@@ -78,8 +78,9 @@ describe('arb prize 2 in a restricted session (component)', () => {
   it('opens the contribution window when the session is not restricted', () => {
     mountPool(false)
     cy.get('[data-testid="deprize-fund-restricted"]').should('not.exist')
+    cy.get('#deprize-fund').should('not.exist')
     cy.contains('button', 'Fund the prize').should('be.enabled').click()
-    cy.contains('Fund the prize').should('exist')
+    cy.get('#deprize-fund').should('exist')
     cy.get('@contributeProps.all').should('have.length.at.least', 1)
   })
 })
