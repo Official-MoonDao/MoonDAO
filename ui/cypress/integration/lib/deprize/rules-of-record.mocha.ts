@@ -108,6 +108,10 @@ describe('rules of record', () => {
     expect(firstTracks).to.include(
       '0x380b57c4342eef02f49e3231460de2a70afec134f5a7aadd7ad7d8ac33595756'
     )
+    expect(firstTracks.toLowerCase()).to.include(
+      '0xb71e299b98dc6e0daa65750cb9aa942348120bf6'
+    )
+    expect(firstTracks).to.include('1858641089')
   })
 
   it('First Tracks slots are rover operators and government rovers cannot win', () => {

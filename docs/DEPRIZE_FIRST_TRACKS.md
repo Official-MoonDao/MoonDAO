@@ -34,6 +34,8 @@ set out in the table above.
 | Opened | 25 November 2026, 17:39:21 UTC, Arbitrum block 527492845 |
 | Register and open transaction | [`0xc1a900fa…8e308a4`](https://arbiscan.io/tx/0xc1a900fa619d940fc2d254e393ad38b7cf9be7653a6c1c8610043b38a8e308a4) |
 | Condition id | `0x380b57c4342eef02f49e3231460de2a70afec134f5a7aadd7ad7d8ac33595756` |
+| Market | `0xb71e299b98dc6e0daa65750cb9aa942348120bf6` |
+| Mint | `0x1D58652aC8dF5dDc762F0D2b531BA3f178f67765` |
 | Prize page | [moondao.com/deprize/arb/2](https://www.moondao.com/deprize/arb/2) |
 
 The executive Safe registered the prize, set its condition and market, and opened
@@ -187,8 +189,8 @@ Touchdown.
 
 ## Sunset
 
-Set at registration to 24 November 2028, 01:11:29 UTC (24 months out). It is
-extended with `setSunset` until the prize resolves. The market fee is 2%, and the
+Set at registration to 1858641089 (24 November 2028, 01:11:29 UTC), 24 months out. It is
+extended with `setSunset` until the prize resolves. The market fee is 2% (`fee()` returns 20000000000000000), and the
 market was seeded with 0.048 ETH (0.008 ETH for each of the six outcomes).
 
 ## Field notes
