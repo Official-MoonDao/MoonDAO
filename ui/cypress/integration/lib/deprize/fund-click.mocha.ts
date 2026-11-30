@@ -28,7 +28,7 @@ describe('fund the prize click', () => {
 
   it('mounts the launchpad contribution modal without waiting for a connected account', () => {
     expect(slot).to.match(
-      /\{props\.jbProjectId != null && props\.chain && props\.deprizeId != null && \(/
+      /\{!props\.restricted && props\.jbProjectId != null && props\.chain && props\.deprizeId != null && \(/
     )
     expect(slot).to.include('open={fundOpen}')
     expect(slot).to.include('DePrizeLaunchpadContribute')

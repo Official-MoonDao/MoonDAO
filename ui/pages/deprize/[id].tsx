@@ -40,6 +40,7 @@ import FirstTracksTeaser, { FIRST_TRACKS_RACE_GOAL_ID } from '@/components/first
 import TouchdownTeaser, { TOUCHDOWN_RACE_GOAL_ID } from '@/components/touchdown/TouchdownTeaser'
 import { orgColor } from '@/lib/lunar-atlas/display'
 import {
+  DEPRIZE_RESTRICTED_NOTICE,
   DePrizeState,
   MarketStage,
   OUTCOME_COLORS,
@@ -796,6 +797,11 @@ function DePrizeDetailContent({ restricted }: DePrizePageProps) {
           markers={odds.markers}
           oddsLoading={odds.loading}
         />
+        {restricted && (
+          <div data-testid="deprize-restricted-notice">
+            <Notice tone="amber">{DEPRIZE_RESTRICTED_NOTICE}</Notice>
+          </div>
+        )}
         <NoticeStack items={pageNotices} />
         <PositionSection
           userAddress={userAddress}
@@ -894,6 +900,7 @@ function DePrizeDetailContent({ restricted }: DePrizePageProps) {
           order={rankedOutcomes.map((o) => o.index)}
           resolved={showResolved}
           bettingAllowed={canPlaceBet}
+          restricted={restricted}
           betUnavailableReason={betUnavailableReason}
           amountEth={ticketAmountEth}
           onAmountChange={setTicketAmountEth}
@@ -912,6 +919,7 @@ function DePrizeDetailContent({ restricted }: DePrizePageProps) {
           volumeLoading={activity.loading && activity.bets.length === 0}
           deprizeId={deprizeId}
           jbProjectId={jbProjectId}
+          restricted={restricted}
           prizeTitle={competition.title}
           chain={chain}
           account={account}

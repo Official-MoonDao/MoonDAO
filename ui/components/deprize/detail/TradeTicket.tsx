@@ -2,7 +2,7 @@
 // and, when ETH betting is open, a starting amount. The button opens the same
 // window as tapping a competitor row.
 import { useEffect, useState } from 'react'
-import { DEPRIZE_PREDICT_CTA } from '@/lib/deprize/constants'
+import { DEPRIZE_PREDICT_CTA, DEPRIZE_RESTRICTED_NOTICE } from '@/lib/deprize/constants'
 import { fmt } from '@/lib/deprize/format'
 import EthUsd from '@/components/deprize/EthUsd'
 import { payoutMultiple } from '@/components/deprize/MarketOutcomeRow'
@@ -18,6 +18,7 @@ export default function TradeTicket({
   order,
   resolved,
   bettingAllowed,
+  restricted,
   betUnavailableReason,
   amountEth,
   onAmountChange,
@@ -32,6 +33,8 @@ export default function TradeTicket({
   order: number[]
   resolved: boolean
   bettingAllowed: boolean
+  /** Restricted jurisdiction (or unknown country): ETH is never offered, the free forecast is. */
+  restricted: boolean
   /** Why the ETH market is closed to this visitor, without a trailing period. */
   betUnavailableReason?: string
   amountEth: string
@@ -50,7 +53,7 @@ export default function TradeTicket({
   const multiple = payoutMultiple(probability)
   const amount = Number(amountEth)
   const payout =
-    bettingAllowed && amount > 0 && Number.isFinite(probability) && probability > 0
+    bettingAllowed && !restricted && amount > 0 && Number.isFinite(probability) && probability > 0
       ? (amount * 100) / probability
       : undefined
 
@@ -90,7 +93,7 @@ export default function TradeTicket({
         })}
       </div>
 
-      {bettingAllowed && !resolved && (
+      {bettingAllowed && !restricted && !resolved && (
         <div className="mt-5">
           <div className="flex items-center justify-between gap-3">
             <label htmlFor="deprize-ticket-amount" className="text-sm text-gray-300">
@@ -145,9 +148,16 @@ export default function TradeTicket({
         <p className="mt-5 rounded-lg bg-white/[0.04] px-3 py-3 text-center text-sm text-gray-400">
           This market has resolved.
         </p>
-      ) : !bettingAllowed ? (
+      ) : restricted || !bettingAllowed ? (
         <div className="mt-4">
-          {betUnavailableReason ? (
+          {restricted ? (
+            <p
+              data-testid="deprize-ticket-restricted"
+              className="mb-3 rounded-lg bg-white/[0.04] px-3 py-3 text-center text-sm text-gray-400"
+            >
+              {DEPRIZE_RESTRICTED_NOTICE}
+            </p>
+          ) : betUnavailableReason ? (
             <p className="mb-3 rounded-lg bg-white/[0.04] px-3 py-3 text-center text-sm text-gray-400">
               {betUnavailableReason}.
             </p>

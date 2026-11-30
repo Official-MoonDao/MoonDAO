@@ -85,6 +85,10 @@ export const DEPRIZE_AVAILABILITY_LEGEND =
 
 export const DEPRIZE_PREDICT_CTA = 'Predict'
 
+/** Shown on every DePrize surface that would otherwise let a restricted visitor add ETH. */
+export const DEPRIZE_RESTRICTED_NOTICE =
+  'Not available to U.S. persons or anyone located in the United States or another restricted jurisdiction.'
+
 /** WebsiteHead cuts descriptions longer than this. */
 export const OG_DESCRIPTION_MAX = 160
 

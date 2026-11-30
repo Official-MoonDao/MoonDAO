@@ -3,6 +3,7 @@ import type { Chain } from 'thirdweb'
 import {
   DEPRIZE_FUND_ENABLED,
   DEPRIZE_PATRONS_ENABLED,
+  DEPRIZE_RESTRICTED_NOTICE,
   PATRONS_PENDING_TTL_MS,
 } from '@/lib/deprize/constants'
 import { usePrizePatrons } from '@/lib/deprize/usePrizePatrons'
@@ -43,6 +44,8 @@ export default function PrizePoolSlot(props: {
   volumeLoading?: boolean
   deprizeId?: number
   jbProjectId?: number
+  /** Restricted jurisdiction (or unknown country): funding adds ETH, so it is blocked. */
+  restricted: boolean
   prizeTitle?: string
   chain?: Chain
   account?: any
@@ -76,6 +79,7 @@ export default function PrizePoolSlot(props: {
   const showFund = DEPRIZE_FUND_ENABLED && props.jbProjectId != null && !!props.chain
 
   function onFund() {
+    if (props.restricted) return
     // Always open the contribution window. A signed-in session with no
     // thirdweb account used to make this click a no-op.
     setFundOpen(true)
@@ -105,13 +109,25 @@ export default function PrizePoolSlot(props: {
           </div>
         </div>
         {showFund && (
-          <button
-            type="button"
-            className={`mt-4 w-full rounded-lg border border-white/15 bg-white/5 px-4 py-3 text-[15px] font-semibold text-white ${TOUCH}`}
-            onClick={onFund}
-          >
-            Fund the prize
-          </button>
+          <>
+            <button
+              type="button"
+              disabled={props.restricted}
+              aria-disabled={props.restricted}
+              className={`mt-4 w-full rounded-lg border border-white/15 bg-white/5 px-4 py-3 text-[15px] font-semibold text-white ${TOUCH} disabled:cursor-not-allowed disabled:text-gray-500`}
+              onClick={onFund}
+            >
+              Fund the prize
+            </button>
+            {props.restricted && (
+              <p
+                data-testid="deprize-fund-restricted"
+                className="mt-2 text-center text-xs text-gray-400"
+              >
+                {DEPRIZE_RESTRICTED_NOTICE}
+              </p>
+            )}
+          </>
         )}
       </div>
 
@@ -134,7 +150,7 @@ export default function PrizePoolSlot(props: {
       />
       </div>
 
-      {props.jbProjectId != null && props.chain && props.deprizeId != null && (
+      {!props.restricted && props.jbProjectId != null && props.chain && props.deprizeId != null && (
         <DePrizeLaunchpadContribute
           jbProjectId={props.jbProjectId}
           chainId={props.chain.id}
