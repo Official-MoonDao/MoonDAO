@@ -99,12 +99,10 @@ export const NAV_GROUPS: NavGroup[] = [
     children: [
       { name: 'Get $MOONEY', href: '/get-mooney' },
       { name: 'Lock & vote', href: '/lock' },
+      { name: 'Proposals', href: '/governance-proposals' },
       { name: 'Bridge', href: '/bridge' },
     ],
-    footerOnly: [
-      { name: 'Governance Proposals', href: '/governance-proposals' },
-      { name: 'Treasury', href: '/treasury' },
-    ],
+    footerOnly: [{ name: 'Treasury', href: '/treasury' }],
     ownedPaths: [
       '/mooney',
       '/get-mooney',
