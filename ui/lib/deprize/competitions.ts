@@ -393,6 +393,23 @@ export function getDePrizeForecastVoteId(chainSlug: string, deprizeId: number): 
   return DEPRIZE_COMPETITIONS[chainSlug]?.[deprizeId]?.forecastVoteId
 }
 
+/**
+ * Prize whose Forecasts row uses this vote id.
+ * A prize with an override does not also answer for its own id.
+ */
+export function deprizeIdForForecastVote(chainSlug: string, voteId: number): number | undefined {
+  if (!Number.isInteger(voteId) || voteId <= 0) return undefined
+  const table = DEPRIZE_COMPETITIONS[chainSlug]
+  if (!table) return undefined
+  for (const [id, competition] of Object.entries(table)) {
+    if (competition.forecastVoteId === voteId) return Number(id)
+  }
+  const direct = table[voteId]
+  if (!direct) return undefined
+  if (direct.forecastVoteId != null && direct.forecastVoteId !== voteId) return undefined
+  return voteId
+}
+
 // Bindings are derived from a static registry, so cache them: callers memoize
 // on binding identity, and a fresh object per call busts those memos on every
 // render (React consumers would recompute odds forever).

@@ -10,7 +10,9 @@ export async function forecastVoteRowExists(args: {
 }): Promise<boolean> {
   const addr = args.address.toLowerCase()
   const statement = `SELECT id FROM ${args.forecastsTableName} WHERE voteId = ${args.voteId} AND address = '${addr}'`
-  const url = `${tablelandQueryEndpoint(args.chainId)}?statement=${encodeURIComponent(statement)}&t=${Date.now()}`
+  const url = `${tablelandQueryEndpoint(args.chainId)}?statement=${encodeURIComponent(
+    statement
+  )}&t=${Date.now()}`
   const res = await fetch(url)
   // A failed read must not look like "no row". Tableland accepts a duplicate
   // insert without changing the existing row, so the caller would toast success.
@@ -32,7 +34,7 @@ export async function writeForecastVote(args: {
   voteId: number
   address: string
   vote: string
-}): Promise<void> {
+}): Promise<string | undefined> {
   const exists = await forecastVoteRowExists({
     chainId: args.chainId,
     forecastsTableName: args.forecastsTableName,
@@ -45,12 +47,15 @@ export async function writeForecastVote(args: {
     method: method as string,
     params: [BigInt(args.voteId), args.vote],
   })
-  await sendAndConfirmTransaction({ transaction, account: args.account })
+  const receipt = await sendAndConfirmTransaction({ transaction, account: args.account })
   try {
     trackForecastSubmitted()
   } catch {
     // A measurement failure must not fail a prediction that already confirmed.
   }
+  const record = receipt as { transactionHash?: unknown; hash?: unknown } | undefined
+  const hash = record?.transactionHash || record?.hash
+  return typeof hash === 'string' ? hash : undefined
 }
 
 /** Erases the sender's Forecasts row. A missing row is a no-op on chain. */

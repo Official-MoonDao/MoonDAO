@@ -48,6 +48,7 @@ import { forecastRosterKey, useGuestForecastHandoff } from '@/lib/forecasts/useG
 import { forecastPanelShouldMount } from '@/lib/forecasts/visibility'
 import { SEED_ATLAS, orgById, projectById } from '@/lib/lunar-atlas'
 import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
+import { sendOnchainNotification } from '@/lib/notifications/sendOnchainNotification'
 import PrivyWalletContext from '@/lib/privy/privy-wallet-context'
 import { sepolia } from '@/lib/rpc/chains'
 import { v4SlugToV5Chain } from '@/lib/thirdweb/chain'
@@ -373,7 +374,7 @@ export default function ForecastPanel(props: {
         return false
       }
       const vote = encodeForecastVote(allocation, isCitizen ? totalVMOONEY || 0 : 0)
-      await writeForecastVote({
+      const txHash = await writeForecastVote({
         forecastsContract,
         account: from,
         forecastsTableName,
@@ -382,6 +383,15 @@ export default function ForecastPanel(props: {
         address: from.address,
         vote,
       })
+      // A bet records this same pick itself and announces the stake. A free
+      // prediction is the announcement.
+      if (!options?.silent && txHash) {
+        void sendOnchainNotification(
+          '/api/deprize/prediction-notification',
+          { txHash, kind: 'predict' },
+          { label: 'prediction-notification' }
+        )
+      }
       // The gateway cannot see this row yet. Keep it locally so signing into
       // an existing account can still move it.
       if (forecastWriter.isGuest || (options?.from && !account)) {

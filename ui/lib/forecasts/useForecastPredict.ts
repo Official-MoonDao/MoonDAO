@@ -37,6 +37,7 @@ import { forecastGasErrorMessage, requestForecastGas } from '@/lib/forecasts/spo
 import { useForecastWriter } from '@/lib/forecasts/useForecastWriter'
 import { forecastRosterKey, useGuestForecastHandoff } from '@/lib/forecasts/useGuestForecastHandoff'
 import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
+import { sendOnchainNotification } from '@/lib/notifications/sendOnchainNotification'
 import useContract from '@/lib/thirdweb/hooks/useContract'
 import { useTotalVMOONEY } from '@/lib/tokens/hooks/useTotalVMOONEY'
 
@@ -336,7 +337,7 @@ export function useForecastPredict(args: {
         return false
       }
       const vote = encodeForecastVote(allocation, votingWeight)
-      await writeForecastVote({
+      const txHash = await writeForecastVote({
         forecastsContract,
         account: writer,
         forecastsTableName,
@@ -345,6 +346,13 @@ export function useForecastPredict(args: {
         address: writer.address,
         vote,
       })
+      if (txHash) {
+        void sendOnchainNotification(
+          '/api/deprize/prediction-notification',
+          { txHash, kind: 'predict' },
+          { label: 'prediction-notification' }
+        )
+      }
       // The gateway cannot see this row yet. Keep it locally so signing into
       // an existing account can still move it. `from` is set on the first
       // predict, before the guest flag has re-rendered.

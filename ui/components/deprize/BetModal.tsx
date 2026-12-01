@@ -68,6 +68,7 @@ import { walletErrorMessage } from '@/lib/deprize/walletError'
 import useOnrampJWT from '@/lib/coinbase/useOnrampJWT'
 import useETHPrice from '@/lib/etherscan/useETHPrice'
 import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
+import { sendOnchainNotification } from '@/lib/notifications/sendOnchainNotification'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import client from '@/lib/thirdweb/client'
 import { BetPrimaryActionContext } from '@/components/deprize/betPrimaryAction'
@@ -625,7 +626,7 @@ export default function BetModal({
         deadline: permit.deadline,
         signature: permit.signature,
       })
-      await sendDePrizeTx(
+      const receipt = await sendDePrizeTx(
         account,
         prepareContractCall({
           contract: mint,
@@ -634,6 +635,15 @@ export default function BetModal({
           value: betAmountWei,
         })
       )
+      const betTx = receipt as { transactionHash?: unknown; hash?: unknown } | undefined
+      const betTxHash = betTx?.transactionHash || betTx?.hash
+      if (typeof betTxHash === 'string') {
+        void sendOnchainNotification(
+          '/api/deprize/prediction-notification',
+          { txHash: betTxHash, kind: 'bet' },
+          { label: 'bet-notification' }
+        )
+      }
       toast.dismiss('bet')
       const qtyNum = Number(shares) / Number(UNIT)
       const onrampToken = getStoredJWT()
