@@ -38,7 +38,7 @@ function GeneralAction({ logo, description, points, href }: GeneralActionProps) 
 
 export default function GeneralActions() {
   return (
-    <div className="p-6">
+    <div className="p-4 sm:p-6">
       <div className="flex gap-5 items-center mb-6">
         <Image
           src={'/assets/icon-action.svg'}

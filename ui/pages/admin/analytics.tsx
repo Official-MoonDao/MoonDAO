@@ -61,7 +61,7 @@ export default function Analytics() {
         title="Site Analytics"
         description="Google Analytics overview for MoonDAO operators."
       />
-      <section className="flex flex-col justify-start px-5 mt-5 items-start animate-fadeIn w-[90vw] md:w-full">
+      <section className="mt-5 flex w-full animate-fadeIn flex-col items-start justify-start">
         <Container>
           <ContentLayout
             header="Site Analytics"

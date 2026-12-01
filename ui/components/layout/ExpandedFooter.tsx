@@ -1,8 +1,10 @@
 // Expanded Footer
 import Image from 'next/image'
 import Link from 'next/link'
+import { useRouter } from 'next/router'
 import { useContext, useEffect, useState } from 'react'
 import { useCitizen } from '@/lib/citizen/useCitizen'
+import { isLayoutPadded } from '@/lib/layout/fullscreenPaths'
 import { NAV_GROUPS } from '@/lib/navigation/nav-config'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import {
@@ -127,6 +129,9 @@ export function ExpandedFooter({
 }: ExpandedFooterProps) {
   const { selectedChain } = useContext(ChainContextV5)
   const isCitizen = useCitizen(selectedChain)
+  const { pathname } = useRouter()
+  // Layout already pads these routes; stacking footer gutters on top squeezes phones.
+  const layoutPadded = isLayoutPadded(pathname)
 
   const [callToAction, setCallToAction] = useState({
     image: callToActionImage || '',
@@ -161,8 +166,8 @@ export function ExpandedFooter({
         <div
           id="expanded-menu"
           className={`overflow-hidden relative ${
-            isFullwidth ? 'bg-dark-cool' : ''
-          } px-6 text-white`}
+            isFullwidth ? 'bg-dark-cool px-6' : layoutPadded ? 'px-0 sm:px-6' : 'px-6'
+          } text-white`}
         >
           <div
             id="expanded-menu-container"
@@ -229,7 +234,7 @@ export function ExpandedFooter({
           </div>
 
           {/* Social Links */}
-          <div className="container mx-auto px-[5vw] xl:px-[2vw] max-w-[1200px] w-full">
+          <div className={`container mx-auto ${layoutPadded ? 'px-0 sm:px-[5vw]' : 'px-[5vw]'} xl:px-[2vw] max-w-[1200px] w-full`}>
             <div className="flex flex-col items-center border-t border-white/10 mt-6 pt-6">
               <h3 className="text-sm font-medium text-gray-400 uppercase mb-4">Follow Us</h3>
               {/*
@@ -297,7 +302,7 @@ export function ExpandedFooter({
           </div>
 
           {/* Footer content moved into main section */}
-          <div className="container mx-auto px-[5vw] xl:px-[2vw] flex flex-col items-center pt-4 pb-10 max-w-[1200px] w-full">
+          <div className={`container mx-auto ${layoutPadded ? 'px-0 sm:px-[5vw]' : 'px-[5vw]'} xl:px-[2vw] flex flex-col items-center pt-4 pb-10 max-w-[1200px] w-full`}>
             <div className="pb-5">
               <Disclaimer isCentered={false} />
             </div>

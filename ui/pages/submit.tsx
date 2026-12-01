@@ -36,7 +36,7 @@ export default function SubmissionPage() {
         title={title}
         description="Share your work, submit proposals, and contribute to MoonDAO's mission to establish a lunar settlement. Choose how you want to contribute to the space program."
       />
-      <section className="flex flex-col justify-start px-5 mt-5 items-start animate-fadeIn w-[90vw] md:w-full">
+      <section className="mt-5 flex w-full animate-fadeIn flex-col items-start justify-start">
         <Container>
           <ContentLayout
             header="Collaborate & Contribute"
@@ -46,12 +46,12 @@ export default function SubmissionPage() {
             mode="compact"
             isProfile={true}
           >
-            <div className="flex flex-col gap-6 p-6 md:p-8 bg-gradient-to-br from-gray-900 via-blue-900/30 to-purple-900/20 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl max-w-[1200px] md:mb-[5vw] 2xl:mb-[2vw]">
+            <div className="flex flex-col gap-6 md:p-8 md:bg-gradient-to-br md:from-gray-900 md:via-blue-900/30 md:to-purple-900/20 md:backdrop-blur-xl md:border md:border-white/10 md:rounded-2xl md:shadow-2xl max-w-[1200px] md:mb-[5vw] 2xl:mb-[2vw]">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto">
                 {submissionTypes.map((type, index) => (
                   <div
                     key={index}
-                    className="bg-black/20 rounded-xl p-6 border border-white/10 hover:border-white/20 transition-all duration-200 hover:transform hover:scale-[1.02] flex flex-col h-full"
+                    className="bg-black/20 rounded-xl p-4 sm:p-6 border border-white/10 hover:border-white/20 transition-all duration-200 hover:transform hover:scale-[1.02] flex flex-col h-full"
                   >
                     <div className="text-4xl mb-4 text-center">{type.icon}</div>
                     <h3 className="text-white font-heading font-semibold text-lg mb-3 text-center min-h-[3.5rem] flex items-center justify-center">
@@ -72,7 +72,7 @@ export default function SubmissionPage() {
                 ))}
               </div>
 
-              <div className="mt-8 bg-black/20 rounded-xl p-6 border border-white/10">
+              <div className="mt-8 bg-black/20 rounded-xl p-4 sm:p-6 border border-white/10">
                 <h3 className="text-white font-heading font-semibold text-lg mb-3">
                   Not Sure Where to Start?
                 </h3>

@@ -230,13 +230,13 @@ export default function FinalReportEditor({ projectsFromLastQuarter }: FinalRepo
   const [isUploadingImage, setIsUploadingImage] = useState(false)
 
   return (
-    <div className="flex flex-col justify-center items-start animate-fadeIn w-[90vw] md:w-full">
+    <div className="flex flex-col justify-center items-start animate-fadeIn w-full">
       <Head title="Final Report Editor" />
 
       <div className="pt-2 w-full md:max-w-[1200px]">
         <form onSubmit={handleSubmit(onSubmit)}>
-          <div className="w-full py-0 rounded-[20px] flex justify-between items-start gap-4">
-            <div className="mb-4 flex-shrink-0 w-2/3">
+          <div className="w-full py-0 rounded-[20px] flex flex-col md:flex-row justify-between items-start gap-4">
+            <div className="mb-0 md:mb-4 flex-shrink-0 w-full md:w-2/3">
               <ProposalTitleInput
                 value={reportTitle}
                 onChange={(s) => {
@@ -244,7 +244,7 @@ export default function FinalReportEditor({ projectsFromLastQuarter }: FinalRepo
                 }}
               />
             </div>
-            <div className="flex flex-col gap-2 flex-shrink-0 w-1/3 mb-4">
+            <div className="flex flex-col gap-2 flex-shrink-0 w-full md:w-1/3 mb-4">
               <ProjectsDropdown
                 projects={projectsFromLastQuarter}
                 selectedProject={selectedProject}

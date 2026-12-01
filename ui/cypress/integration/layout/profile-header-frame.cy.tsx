@@ -48,6 +48,10 @@ function mountProfileHeader() {
   )
 }
 
+beforeEach(() => {
+  cy.mountNextRouter('/')
+})
+
 describe('<ProfileHeaderFrame />', () => {
   viewports.forEach((viewport) => {
     it(`keeps long names and bios inside the card on ${viewport}`, () => {

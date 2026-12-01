@@ -1,6 +1,10 @@
 import ContentLayout from '@/components/layout/ContentLayout'
 
 describe('ContentLayout', () => {
+  beforeEach(() => {
+    cy.mountNextRouter('/')
+  })
+
   it('Renders basic structure correctly', () => {
     cy.mount(
       <ContentLayout header="Test Header">

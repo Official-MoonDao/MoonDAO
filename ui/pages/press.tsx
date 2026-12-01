@@ -56,7 +56,7 @@ export default function Press({ recentUpdates }: PressProps) {
         description="MoonDAO press releases, news coverage, and press kit. Logos, boilerplate, imagery, and media contacts for the Internet's Space Program."
         image="/assets/MoonDAO-OG.png"
       />
-      <section className="mt-5 flex w-[90vw] animate-fadeIn flex-col items-start justify-start px-5 md:w-full">
+      <section className="mt-5 flex w-full animate-fadeIn flex-col items-start justify-start">
         <Container>
           <ContentLayout
             header="Press"

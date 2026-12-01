@@ -996,7 +996,7 @@ function Shell({
     <div className="animate-fadeIn flex flex-col items-center">
       <Head title={title} description={deprizeOgDescription(description)} />
       <Container>
-        <div className="w-full max-w-6xl mx-auto pt-6 sm:pt-8 pb-10 px-4 sm:px-5 md:px-0">
+        <div className="w-full max-w-6xl mx-auto pt-6 sm:pt-8 pb-10 px-0 sm:px-5 md:px-0">
           {children}
         </div>
         <NoticeFooter />

@@ -303,7 +303,7 @@ export default function CitizenReferral({
             {/* Content */}
             <div className="w-full space-y-6 pb-4">
               {!account?.address ? (
-                <div className="bg-yellow-500/10 backdrop-blur-sm border border-yellow-500/20 rounded-xl p-6">
+                <div className="bg-yellow-500/10 backdrop-blur-sm border border-yellow-500/20 rounded-xl p-4 sm:p-6">
                   <div className="flex items-center gap-3 mb-2">
                     <div className="w-6 h-6 rounded-full bg-yellow-500 flex items-center justify-center">
                       <span className="text-white text-sm font-bold">!</span>
@@ -321,7 +321,7 @@ export default function CitizenReferral({
                 </div>
               ) : referrerStatus?.hasReferrer ? (
                 /* Already has referrer - show status */
-                <div className="bg-green-500/10 backdrop-blur-sm border border-green-500/20 rounded-xl p-6">
+                <div className="bg-green-500/10 backdrop-blur-sm border border-green-500/20 rounded-xl p-4 sm:p-6">
                   <div className="flex items-center gap-3 mb-4">
                     <CheckCircleIcon className="w-6 h-6 text-green-400" />
                     <h3 className="text-lg font-semibold text-white">Referrer Already Set</h3>

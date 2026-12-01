@@ -121,7 +121,7 @@ export default function CitizenProjects({ ownerAddress }: CitizenProjectsProps) 
 
   if (isLoading) {
     return (
-      <div className="bg-gradient-to-b from-slate-700/20 to-slate-800/30 rounded-2xl border border-slate-600/30 p-6">
+      <div className="bg-gradient-to-b from-slate-700/20 to-slate-800/30 rounded-2xl border border-slate-600/30 p-4 sm:p-6">
         <h2 className="font-heading font-semibold text-2xl text-white mb-6">Projects</h2>
         <div className="flex flex-col gap-3">
           {Array.from({ length: 3 }).map((_, i) => (
@@ -140,7 +140,7 @@ export default function CitizenProjects({ ownerAddress }: CitizenProjectsProps) 
   }
 
   return (
-    <div className="bg-gradient-to-b from-slate-700/20 to-slate-800/30 rounded-2xl border border-slate-600/30 p-6">
+    <div className="bg-gradient-to-b from-slate-700/20 to-slate-800/30 rounded-2xl border border-slate-600/30 p-4 sm:p-6">
       <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2 mb-6">
         <h2 className="font-heading font-semibold text-2xl text-white">Projects</h2>
         <p className="text-sm text-slate-400">

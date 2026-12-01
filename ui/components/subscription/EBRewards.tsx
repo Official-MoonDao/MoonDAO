@@ -133,7 +133,7 @@ export default function EBRewards({ isManager, teamId }: EBRewardsProps) {
   }
 
   return (
-    <div className="bg-gradient-to-b from-slate-700/20 to-slate-800/30 rounded-2xl border border-slate-600/30 p-6">
+    <div className="bg-gradient-to-b from-slate-700/20 to-slate-800/30 rounded-2xl border border-slate-600/30 p-4 sm:p-6">
       <div className="flex items-center justify-between mb-6">
         <div>
           <h2 className="text-2xl font-semibold text-white">Rewards</h2>
@@ -193,7 +193,7 @@ export default function EBRewards({ isManager, teamId }: EBRewardsProps) {
           <span className="ml-3 text-slate-200">Loading rewards...</span>
         </div>
       ) : error ? (
-        <div className="bg-red-900/30 backdrop-blur-md border border-red-700/50 rounded-2xl p-6 text-red-200 shadow-xl">
+        <div className="bg-red-900/30 backdrop-blur-md border border-red-700/50 rounded-2xl p-4 sm:p-6 text-red-200 shadow-xl">
           <p className="font-semibold mb-2">Error loading rewards</p>
           <p>{error}</p>
         </div>
@@ -218,7 +218,7 @@ export default function EBRewards({ isManager, teamId }: EBRewardsProps) {
               </p>
             </div>
           )}
-          <div className="bg-slate-900/40 backdrop-blur-md border border-slate-700/50 rounded-xl p-6 shadow-xl">
+          <div className="bg-slate-900/40 backdrop-blur-md border border-slate-700/50 rounded-xl p-4 sm:p-6 shadow-xl">
             <div className="flex items-center gap-3 mb-4">
               <CurrencyDollarIcon className="w-6 h-6 text-green-400" />
               <h3 className="text-lg font-semibold text-white">Treasury Growth (Capital Gains)</h3>
@@ -259,7 +259,7 @@ export default function EBRewards({ isManager, teamId }: EBRewardsProps) {
             </div>
           </div>
 
-          <div className="bg-slate-900/40 backdrop-blur-md border border-slate-700/50 rounded-xl p-6 shadow-xl">
+          <div className="bg-slate-900/40 backdrop-blur-md border border-slate-700/50 rounded-xl p-4 sm:p-6 shadow-xl">
             <div className="flex items-center gap-3 mb-4">
               <CurrencyDollarIcon className="w-6 h-6 text-blue-400" />
               <h3 className="text-lg font-semibold text-white">Revenue</h3>
@@ -285,7 +285,7 @@ export default function EBRewards({ isManager, teamId }: EBRewardsProps) {
             </div>
           </div>
 
-          <div className="bg-blue-900/30 backdrop-blur-md border border-blue-700/50 rounded-xl p-6 shadow-xl">
+          <div className="bg-blue-900/30 backdrop-blur-md border border-blue-700/50 rounded-xl p-4 sm:p-6 shadow-xl">
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-lg font-semibold text-white mb-1">Total Reward</h3>

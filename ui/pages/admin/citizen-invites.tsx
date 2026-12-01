@@ -255,7 +255,7 @@ export default function CitizenInvitesAdmin() {
         title="Citizen Invite Links"
         description="Generate one-time citizenship invite links at 100%, 50%, or 20% off."
       />
-      <section className="flex flex-col justify-start px-5 mt-5 items-start animate-fadeIn w-[90vw] md:w-full">
+      <section className="mt-5 flex w-full animate-fadeIn flex-col items-start justify-start">
         <Container>
           <ContentLayout
             header="Citizen Invite Links"

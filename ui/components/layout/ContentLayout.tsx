@@ -1,4 +1,6 @@
+import { useRouter } from 'next/router'
 import React, { ReactNode } from 'react'
+import { isLayoutPadded } from '@/lib/layout/fullscreenPaths'
 import PageHeader from './PageHeader'
 
 interface ContentProps {
@@ -31,7 +33,11 @@ interface ContentProps {
   actions?: ReactNode
   back?: ReactNode
   align?: 'left' | 'center'
-  /** Replaces the default horizontal padding (`px-4 sm:px-5`) on the content column. */
+  /**
+   * Replaces the default horizontal padding on the content column. The default is
+   * `px-4 sm:px-5` on edge-to-edge routes. On routes that `Layout` already pads, it is
+   * `px-0 sm:px-5`, so phones get a single layer of margin instead of two.
+   */
   frameClassName?: string
 }
 
@@ -49,6 +55,8 @@ const ContentLayout: React.FC<ContentProps> = ({
   back,
   frameClassName,
 }) => {
+  const { pathname } = useRouter()
+  const defaultFramePadding = isLayoutPadded(pathname) ? 'px-0 sm:px-5' : 'px-4 sm:px-5'
   const showTitle = Boolean(
     (header != null && header !== '') || subHeader || description || toolbar || actions || back
   )
@@ -59,7 +67,7 @@ const ContentLayout: React.FC<ContentProps> = ({
     <div className="w-full min-w-0">
       {showFrame && (
         <div
-          className={`mx-auto w-full min-w-0 ${frameClassName ?? 'px-4 sm:px-5'}`}
+          className={`mx-auto w-full min-w-0 ${frameClassName ?? defaultFramePadding}`}
           style={frameStyle}
         >
           {showTitle && (

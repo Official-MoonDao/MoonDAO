@@ -44,7 +44,7 @@ function ProposalListSkeleton() {
   return (
     <div className="font-[roboto] mt-4 lg:mt-8">
       <div className="w-full">
-        <div className="p-4 md:p-8 bg-gradient-to-b from-slate-800/90 to-slate-900/95 backdrop-blur-xl border border-slate-700/50 rounded-[2vmax] shadow-2xl">
+        <div className="md:p-8 md:bg-gradient-to-b md:from-slate-800/90 md:to-slate-900/95 md:backdrop-blur-xl md:border md:border-slate-700/50 md:rounded-[2vmax] md:shadow-2xl">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 max-w-5xl items-stretch">
             {[...Array(8).keys()].map((n) => (
               <div
@@ -139,7 +139,7 @@ export default function ProposalList({
                   ? ''
                   : compact
                     ? 'p-2'
-                    : 'p-4 md:p-8 bg-gradient-to-br from-gray-900 via-blue-900/30 to-purple-900/20 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl'
+                    : 'md:p-8 md:bg-gradient-to-br md:from-gray-900 md:via-blue-900/30 md:to-purple-900/20 md:backdrop-blur-xl md:border md:border-white/10 md:rounded-2xl md:shadow-2xl'
               }
             >
               <div

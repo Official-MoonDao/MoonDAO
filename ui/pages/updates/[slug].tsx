@@ -49,9 +49,9 @@ export default function UpdatePage({ update, prev, next }: UpdatePageProps) {
         <meta property="article:section" content={update.category} />
       </WebsiteHead>
       <ScrollProgress />
-      <section className="mt-3 flex w-full animate-fadeIn flex-col items-start justify-start px-3 sm:px-5 md:mt-5">
+      <section className="mt-3 flex w-full animate-fadeIn flex-col items-start justify-start sm:px-5 md:mt-5">
         <Container>
-          <UpdatesPanel className="px-4 py-7 sm:px-8 md:px-12 md:py-14">
+          <UpdatesPanel className="py-7 sm:px-8 md:px-12 md:py-14">
             <UpdateHeader update={update} />
             <div
               className={

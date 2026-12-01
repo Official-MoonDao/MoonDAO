@@ -29,7 +29,7 @@ export default function ProposalsHero({ title, stats }: ProposalsHeroProps) {
       {/* Desktop (xl, so the stats have room beside the film): the film spans
           every row of the right column; the 1fr rows above and below centre
           the left column's content against it. */}
-      <div className="relative z-10 mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-12 sm:px-6 md:px-10 md:py-16 xl:grid xl:max-w-[1400px] xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] xl:grid-rows-[1fr_auto_auto_1fr] xl:gap-x-12 xl:gap-y-0 xl:py-20">
+      <div className="relative z-10 mx-auto flex w-full max-w-3xl flex-col gap-8 px-0 py-12 sm:px-6 md:px-10 md:py-16 xl:grid xl:max-w-[1400px] xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] xl:grid-rows-[1fr_auto_auto_1fr] xl:gap-x-12 xl:gap-y-0 xl:py-20">
         <div className="xl:col-start-1 xl:row-start-2">
           <h1 className="font-heading font-semibold leading-[1.1] text-white text-3xl md:text-5xl drop-shadow-lg">
             {title}
