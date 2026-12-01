@@ -55,7 +55,7 @@ We are an open source community, and data is stored onchain. This means it is wr
 Teams are companies, nonprofits, communities, or internal groups that are coordinating together using our tools to accelerate a permanent human presence on the Moon. MoonDAO teams interface directly with the MoonDAO community, allowing them access to fund, hire, and sell directly to the MoonDAO community.
 
 **How do I create a Team?**
-Anyone can create a team. Open [Create a Team](https://moondao.com/team) and complete checkout. A year is **0.36 ETH** on Arbitrum. There is no application and no member discount. See: [How to Create Your Team](/docs/Network/How-to-Create-Your-Team)
+Anyone can create a team. Open [Create a Team](https://moondao.com/team) and complete checkout. A year is **0.30 ETH** on Arbitrum. There is no application and no member discount. See: [How to Create Your Team](/docs/Network/How-to-Create-Your-Team)
 
 **What is the difference between a Manager and a Member role?**
 Managers can edit the team page directly, Members are displayed as part of the team and can access the teams portal but cannot edit the public team page.

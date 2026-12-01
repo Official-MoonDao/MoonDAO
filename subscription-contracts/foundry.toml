@@ -16,6 +16,7 @@ fs_permissions = [
     { access = "read", path = "./script/backfill/"},
     { access = "read-write", path = "./script/safe-tx-reopen-batch.json"},
     { access = "read-write", path = "./script/safe-tx-pricing-batch.json"},
+    { access = "read-write", path = "./script/safe-tx-team-price-batch.json"},
     # DePrize v2 surface allowlist: the test reads forge artifacts and the
     # committed selector lists (write only when DEPRIZE_SURFACE_WRITE=true).
     { access = "read", path = "./out/"},

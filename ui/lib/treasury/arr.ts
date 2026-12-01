@@ -84,13 +84,13 @@ async function getSANContractPrices() {
 
     return {
       citizenPricePerSecond: isNaN(citizenPrice) ? 856165313 : citizenPrice,
-      teamPricePerSecond: isNaN(teamPrice) ? 11415525114 : teamPrice,
+      teamPricePerSecond: isNaN(teamPrice) ? 9512937595 : teamPrice,
     }
   } catch (error) {
     console.error('Failed to fetch SAN contract prices:', error)
     return {
       citizenPricePerSecond: 856165313,
-      teamPricePerSecond: 11415525114,
+      teamPricePerSecond: 9512937595,
     }
   }
 }

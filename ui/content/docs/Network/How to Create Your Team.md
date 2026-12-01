@@ -20,14 +20,14 @@ _\* If you already have an external wallet such as [MetaMask](https://metamask.i
 
 ## **Price**
 
-Anyone can create a team. A year is **0.36 ETH** on Arbitrum. There is no application and no member discount. Pay the amount shown at checkout.
+Anyone can create a team. A year is **0.30 ETH** on Arbitrum. There is no application and no member discount. Pay the amount shown at checkout.
 
 ## **Fund Your Wallet**
 
    1. You can fund your wallet directly through the “Fund” feature in the **top-right** wallet menu using Coinbase onramp or MoonPay (not affiliated with MoonDAO). Debit cards are usually more successful at this step compared to credit cards.\
       ![](https://lh7-rt.googleusercontent.com/docsz/AD_4nXch-TUWV-G9V53YPucU-J0fAMaGHuUj4mCPgKF1mfabOkMxZ0vqdB6h5VwOD_z4zvHGUtV0PSxeXFmvXxSi0pC62FBVuWvJbKG9IhBglcfXAKaVcq_q7e4ctJ1ja40mTgwHKU0PXA?key=dNK6lTkf7eD9GOYdS33HGA)
 
-   2. Purchase Ethereum (ETH) on **Arbitrum**. A team year is 0.36 ETH, plus a little gas for the transaction. Create the team at [/team](https://moondao.com/team).
+   2. Purchase Ethereum (ETH) on **Arbitrum**. A team year is 0.30 ETH, plus a little gas for the transaction. Create the team at [/team](https://moondao.com/team).
 
 
 ### What if you can’t fund your wallet at this step?
@@ -48,7 +48,7 @@ Anyone can create a team. A year is **0.36 ETH** on Arbitrum. There is no applic
 
 ## **Create a Team**
 
-_\* Please have Arbitrum ETH in your wallet. A year is 0.36 ETH, plus gas._
+_\* Please have Arbitrum ETH in your wallet. A year is 0.30 ETH, plus gas._
 
 1. Visit the onboarding page: <https://moondao.com/team>
 

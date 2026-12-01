@@ -97,7 +97,7 @@ const TeamTier = ({ setSelectedTier, compact = false }: TeamTierProps) => {
         onClick={compact ? () => {} : handleTeamClick}
         type="team"
         compact={compact}
-        priceNote={teamMintOpen ? 'Open to any team. 0.36 ETH for one year.' : undefined}
+        priceNote={teamMintOpen ? 'Open to any team. 0.30 ETH for one year.' : undefined}
       />
     </div>
   )

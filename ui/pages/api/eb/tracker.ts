@@ -78,12 +78,12 @@ async function getSubscriptionPricesETH(): Promise<SubscriptionPrices> {
     }
   } catch (err) {
     console.error('[eb/tracker] pricePerSecond read failed, using fallback:', err)
-    // Fallback matches the pricing Safe batch: 0.027 and 0.36 ETH/year.
+    // Fallback matches the pricing Safe batches: 0.027 and 0.30 ETH/year.
     // citizen: 0.027×(30/365) = 0.002219 ETH/month
-    // team:    0.36×(30/365) = 0.029589 ETH/month
+    // team:    0.30×(30/365) = 0.024658 ETH/month
     return {
       citizenPerMonth: 0.002219,
-      teamPerMonth: 0.029589,
+      teamPerMonth: 0.024658,
       source: 'fallback',
     }
   }

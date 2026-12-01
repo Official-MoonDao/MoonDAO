@@ -5,7 +5,7 @@ export const SECONDS_PER_YEAR = 365 * 24 * 60 * 60
 /** Last-known public citizen year, including the MOONEY quarter (0.027 * 4/3). */
 export const FALLBACK_CITIZEN_YEAR_ETH = 0.036
 /** Last-known public team year. */
-export const FALLBACK_TEAM_YEAR_ETH = 0.36
+export const FALLBACK_TEAM_YEAR_ETH = 0.3
 /** Spot used only when a live ETH/USD quote is unavailable. */
 export const FALLBACK_ETH_USD = 3_500
 
