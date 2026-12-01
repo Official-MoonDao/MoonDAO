@@ -26,6 +26,7 @@ export type Project = {
   tempCheckApproved?: string
   tempCheckFailed?: string
   tempCheckVoteCount?: string | number
+  tempCheckApprovalCount?: string | number
   senateQuorum?: string | number
 }
 
