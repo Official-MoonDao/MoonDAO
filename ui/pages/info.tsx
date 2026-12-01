@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import React from 'react'
 import { useChainDefault } from '@/lib/thirdweb/hooks/useChainDefault'
 import Container from '../components/layout/Container'
@@ -5,53 +6,36 @@ import ContentLayout from '../components/layout/ContentLayout'
 import WebsiteHead from '../components/layout/Head'
 import { NoticeFooter } from '@/components/layout/NoticeFooter'
 
-// Define a new info card component with the new styling
 const InfoCard = ({
   icon,
   iconAlt,
   header,
   paragraph,
   link,
-  hovertext,
 }: {
   icon?: string
   iconAlt?: string
   header?: string
   paragraph?: React.ReactNode
-  link?: string
-  hovertext?: string
-}) => {
-  const handleClick = () => {
-    if (link) {
-      if (link.startsWith('http')) {
-        window.open(link, '_blank')
-      } else {
-        window.location.href = link
-      }
-    }
-  }
-
-  return (
-    <button
-      onClick={handleClick}
-      className="w-full h-full min-h-[140px] p-4 bg-gradient-to-b from-slate-700/20 to-slate-800/30 rounded-2xl border border-slate-600/30 hover:border-slate-500/50 transition-all duration-200 hover:scale-[1.02] group"
-    >
-      <div className="flex flex-row items-start gap-4 w-full h-full">
-        {icon && (
-          <div className="w-[60px] h-[60px] flex-shrink-0">
-            <img className="w-full h-full object-contain" src={icon} alt={iconAlt || ''} />
-          </div>
-        )}
-        <div className="flex-1 min-w-0 text-left flex flex-col justify-start">
-          <h3 className="font-bold font-heading text-lg text-white mb-2 break-words group-hover:text-slate-200 transition-colors">
-            {header}
-          </h3>
-          <div className="text-sm text-slate-300 leading-relaxed break-words">{paragraph}</div>
-        </div>
-      </div>
-    </button>
-  )
-}
+  link: string
+}) => (
+  <Link
+    href={link}
+    className="group flex w-full min-w-0 items-start gap-4 rounded-xl border border-white/10 bg-white/5 p-4 transition-colors hover:border-white/20 hover:bg-white/10"
+  >
+    {icon && (
+      <img
+        className="h-10 w-10 flex-shrink-0 object-contain md:h-12 md:w-12"
+        src={icon}
+        alt={iconAlt || ''}
+      />
+    )}
+    <div className="min-w-0 flex-1">
+      <h3 className="mb-1 break-words font-heading text-lg font-semibold text-white">{header}</h3>
+      <div className="break-words text-sm leading-relaxed text-slate-300">{paragraph}</div>
+    </div>
+  </Link>
+)
 
 const infoCards = [
   {
@@ -132,25 +116,17 @@ const Info: React.FC = () => {
             popOverEffect={false}
             isProfile
           >
-            <div className="mt-10 mb-10">
-              <div className="relative">
-                <div className="absolute inset-0 bg-gradient-to-br from-blue-900/10 via-purple-900/10 to-teal-900/10 rounded-3xl" />
-                <div className="relative p-6 md:p-12 bg-gradient-to-br from-white/5 via-white/10 to-white/5 backdrop-blur-xl border border-white/20 rounded-3xl shadow-2xl">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
-                    {infoCards.map((card, index) => (
-                      <InfoCard
-                        key={`info-card-${index}`}
-                        icon={card.icon}
-                        iconAlt={card.iconAlt}
-                        header={card.header}
-                        paragraph={card.paragraph}
-                        link={card.link}
-                        hovertext={card.hovertext}
-                      />
-                    ))}
-                  </div>
-                </div>
-              </div>
+            <div className="grid grid-cols-1 gap-3 pb-4 md:grid-cols-2 md:gap-4">
+              {infoCards.map((card) => (
+                <InfoCard
+                  key={card.link}
+                  icon={card.icon}
+                  iconAlt={card.iconAlt}
+                  header={card.header}
+                  paragraph={card.paragraph}
+                  link={card.link}
+                />
+              ))}
             </div>
           </ContentLayout>
         </Container>
