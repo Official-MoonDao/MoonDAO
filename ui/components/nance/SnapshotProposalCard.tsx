@@ -1,7 +1,8 @@
 import { ChevronRightIcon } from '@heroicons/react/24/outline'
-import { formatDistanceToNow, fromUnixTime } from 'date-fns'
+import { format, formatDistanceToNow, fromUnixTime } from 'date-fns'
 import Link from 'next/link'
 import { STATUS_CONFIG } from '@/lib/nance/useProposalStatus'
+import VoteResultBar from './VoteResultBar'
 
 export type SnapshotProposal = {
   id: string
@@ -44,41 +45,6 @@ function SnapshotStatusBadge({ state }: { state: string }) {
   )
 }
 
-function ScoreBar({
-  choice,
-  score,
-  total,
-}: {
-  choice: string
-  score: number
-  total: number
-}) {
-  const pct = total > 0 ? (score / total) * 100 : 0
-  const colorMap: Record<string, string> = {
-    for: 'bg-emerald-500',
-    yes: 'bg-emerald-500',
-    against: 'bg-red-500',
-    no: 'bg-red-500',
-    abstain: 'bg-gray-500',
-  }
-  const barColor = colorMap[choice.toLowerCase()] || 'bg-blue-500'
-
-  return (
-    <div className="flex items-center gap-2 text-xs">
-      <span className="w-16 text-gray-400 font-RobotoMono truncate">{choice}</span>
-      <div className="flex-1 h-2 bg-white/5 rounded-full overflow-hidden">
-        <div
-          className={`h-full ${barColor} rounded-full transition-all duration-300`}
-          style={{ width: `${pct}%` }}
-        />
-      </div>
-      <span className="w-12 text-right text-gray-400 font-RobotoMono">
-        {pct.toFixed(1)}%
-      </span>
-    </div>
-  )
-}
-
 export default function SnapshotProposalCard({
   proposal,
 }: {
@@ -86,10 +52,11 @@ export default function SnapshotProposalCard({
 }) {
   const snapshotUrl = `https://snapshot.box/#/s:tomoondao.eth/proposal/${proposal.id}`
 
+  const publishedLabel = format(fromUnixTime(proposal.start), 'MMM d, yyyy')
   const timeLabel =
     proposal.state === 'active'
       ? `Ends ${formatDistanceToNow(fromUnixTime(proposal.end), { addSuffix: true })}`
-      : `Ended ${formatDistanceToNow(fromUnixTime(proposal.end), { addSuffix: true })}`
+      : `Published ${publishedLabel}`
 
   return (
     <Link
@@ -115,7 +82,7 @@ export default function SnapshotProposalCard({
           {proposal.scores && proposal.scores.length > 0 && (
             <div className="mt-3 space-y-1.5">
               {proposal.choices.slice(0, 3).map((choice, i) => (
-                <ScoreBar
+                <VoteResultBar
                   key={choice}
                   choice={choice}
                   score={proposal.scores[i] || 0}
@@ -127,8 +94,8 @@ export default function SnapshotProposalCard({
         </div>
 
         {/* Footer */}
-        <div className="flex justify-between items-center mt-2">
-          <div className="flex items-center gap-4">
+        <div className="flex flex-wrap justify-between items-center gap-x-4 gap-y-1 mt-2">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <span className="text-xs text-gray-500 font-RobotoMono">{timeLabel}</span>
             <span className="text-xs text-gray-500 font-RobotoMono">
               {proposal.votes} vote{proposal.votes !== 1 ? 's' : ''}

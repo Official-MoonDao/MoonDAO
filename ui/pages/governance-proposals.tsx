@@ -2,22 +2,13 @@ import ProposalsABI from 'const/abis/Proposals.json'
 import { DEFAULT_CHAIN_V5, PROJECT_TABLE_NAMES, PROPOSALS_ADDRESSES } from 'const/config'
 import { gql, GraphQLClient } from 'graphql-request'
 import { GetStaticProps } from 'next'
-import { useState } from 'react'
-import { getContract, readContract } from 'thirdweb'
-import {
-  PROJECT_PENDING,
-  PROJECT_ACTIVE,
-  PROJECT_ENDED,
-  PROJECT_TEMP_CHECK_FAILED,
-  PROJECT_VOTE_FAILED,
-} from '@/lib/nance/types'
-import { getProposalStatus } from '@/lib/nance/useProposalStatus'
+import Link from 'next/link'
+import { useMemo, useState } from 'react'
 import { isBlockedProject } from '@/lib/project/isBlockedProject'
 import { Project } from '@/lib/project/useProjectData'
 import queryTable from '@/lib/tableland/queryTable'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import { useChainDefault } from '@/lib/thirdweb/hooks/useChainDefault'
-import { serverClient } from '@/lib/thirdweb/serverClient'
 import { isFetchableUrl } from '@/lib/utils/links'
 import Container from '@/components/layout/Container'
 import ContentLayout from '@/components/layout/ContentLayout'
@@ -25,31 +16,48 @@ import WebsiteHead from '@/components/layout/Head'
 import { NoticeFooter } from '@/components/layout/NoticeFooter'
 import PaginationButtons from '@/components/layout/PaginationButtons'
 import StandardButton from '@/components/layout/StandardButton'
-import ProposalList from '@/components/nance/ProposalList'
+import Proposal from '@/components/nance/Proposal'
 import SnapshotProposalCard, { SnapshotProposal } from '@/components/nance/SnapshotProposalCard'
 
 type GovernanceProposalsPageProps = {
-  pendingProposals: Project[]
-  passedProposals: Project[]
-  failedProposals: Project[]
+  proposals: Project[]
   snapshotProposals: SnapshotProposal[]
 }
 
+const PROPOSALS_PER_PAGE = 10
+
+type FeedItem =
+  | { kind: 'onchain'; key: string; project: Project }
+  | { kind: 'snapshot'; key: string; proposal: SnapshotProposal }
+
 export default function GovernanceProposalsPage({
-  pendingProposals,
-  passedProposals,
-  failedProposals,
+  proposals,
   snapshotProposals,
 }: GovernanceProposalsPageProps) {
   useChainDefault()
 
-  const SNAPSHOT_PER_PAGE = 8
-  const [snapshotPage, setSnapshotPage] = useState(1)
-  const snapshotMaxPage = Math.max(1, Math.ceil(snapshotProposals.length / SNAPSHOT_PER_PAGE))
-  const pagedSnapshots = snapshotProposals.slice(
-    (snapshotPage - 1) * SNAPSHOT_PER_PAGE,
-    snapshotPage * SNAPSHOT_PER_PAGE
+  // On-chain proposals carry no publish timestamp, but MDP numbers are issued
+  // in submission order, so they sort newest-first ahead of the older
+  // Snapshot votes, which are ordered by their real start date.
+  const feed = useMemo<FeedItem[]>(
+    () => [
+      ...proposals.map((project): FeedItem => ({
+        kind: 'onchain',
+        key: `mdp-${project.MDP}`,
+        project,
+      })),
+      ...snapshotProposals.map((proposal): FeedItem => ({
+        kind: 'snapshot',
+        key: `snapshot-${proposal.id}`,
+        proposal,
+      })),
+    ],
+    [proposals, snapshotProposals]
   )
+
+  const [page, setPage] = useState(1)
+  const maxPage = Math.max(1, Math.ceil(feed.length / PROPOSALS_PER_PAGE))
+  const pagedFeed = feed.slice((page - 1) * PROPOSALS_PER_PAGE, page * PROPOSALS_PER_PAGE)
 
   const title = 'Governance Proposals'
   const description =
@@ -58,18 +66,14 @@ export default function GovernanceProposalsPage({
   return (
     <>
       <WebsiteHead title={title} description={description} />
-      <section className="flex flex-col justify-start px-5 mt-5 items-start animate-fadeIn w-[90vw] md:w-full">
+      <section className="w-full animate-fadeIn">
         <Container>
           <ContentLayout
             header="Governance Proposals"
-            headerSize="40px"
             description="Amendments, policy, and other decisions that are not project funding."
-            mainPadding
-            mode="compact"
-            isProfile={true}
+            frameClassName="px-0"
           >
-            <div className="flex flex-col gap-12 max-w-[1200px] md:mb-[5vw] 2xl:mb-[2vw]">
-              {/* Submit CTA */}
+            <div className="flex flex-col gap-6 md:gap-8 md:mb-[5vw] 2xl:mb-[2vw]">
               <div className="flex flex-col sm:flex-row gap-4">
                 <StandardButton
                   backgroundColor="bg-gradient-to-r from-blue-600 to-purple-600"
@@ -77,95 +81,58 @@ export default function GovernanceProposalsPage({
                   borderRadius="rounded-full"
                   hoverEffect={false}
                   link="/proposals"
+                  className="w-full sm:w-auto"
                 >
                   Submit a Proposal
                 </StandardButton>
               </div>
 
-              {/* Pending / Active Proposals */}
-              {pendingProposals.length > 0 && (
-                <div>
-                  <h2 className="text-lg font-heading font-semibold text-white mb-4">
-                    Active Proposals
-                  </h2>
-                  <ProposalList projects={pendingProposals} noPagination />
-                </div>
-              )}
-
-              {/* Passed Proposals */}
-              {passedProposals.length > 0 && (
-                <div>
-                  <h2 className="text-lg font-heading font-semibold text-white mb-4">
-                    Passed Proposals
-                  </h2>
-                  <ProposalList projects={passedProposals} noPagination />
-                </div>
-              )}
-
-              {/* Failed Proposals */}
-              {failedProposals.length > 0 && (
-                <div>
-                  <h2 className="text-lg font-heading font-semibold text-white mb-4">
-                    Failed Proposals
-                  </h2>
-                  <ProposalList projects={failedProposals} noPagination />
-                </div>
-              )}
-
-              {/* Historical Snapshot Proposals */}
-              {snapshotProposals.length > 0 && (
-                <div>
-                  <h2 className="text-lg font-heading font-semibold text-white mb-2">
-                    Historical Snapshot Votes
-                  </h2>
-                  <p className="text-gray-400 text-sm mb-6">
-                    All past governance votes from MoonDAO&apos;s Snapshot space (tomoondao.eth).
-                  </p>
-                  <div className="p-4 md:p-8 bg-gradient-to-br from-gray-900 via-blue-900/30 to-purple-900/20 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl">
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 w-full items-stretch">
-                      {pagedSnapshots.map((proposal) => (
-                        <div
-                          key={proposal.id}
-                          className="h-auto bg-black/20 backdrop-blur-sm rounded-2xl border border-white/10 hover:border-white/20 transition-all duration-200 hover:scale-[1.02]"
-                        >
-                          <SnapshotProposalCard proposal={proposal} />
-                        </div>
-                      ))}
-                    </div>
+              {feed.length > 0 ? (
+                <>
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6 w-full items-stretch">
+                    {pagedFeed.map((item) => (
+                      <div
+                        key={item.key}
+                        className="min-w-0 h-auto bg-black/20 backdrop-blur-sm rounded-2xl border border-white/10 hover:border-white/20 transition-all duration-200"
+                      >
+                        {item.kind === 'onchain' ? (
+                          <Link
+                            href={`/project/${item.project.MDP ?? item.project.id}`}
+                            className="block h-full no-underline"
+                          >
+                            <Proposal project={item.project} linkDisabled showResults />
+                          </Link>
+                        ) : (
+                          <SnapshotProposalCard proposal={item.proposal} />
+                        )}
+                      </div>
+                    ))}
                   </div>
-                  {snapshotMaxPage > 1 && (
-                    <div className="mt-8">
-                      <PaginationButtons
-                        handlePageChange={setSnapshotPage}
-                        maxPage={snapshotMaxPage}
-                        pageIdx={snapshotPage}
-                        label="Page"
-                      />
-                    </div>
+                  {maxPage > 1 && (
+                    <PaginationButtons
+                      handlePageChange={setPage}
+                      maxPage={maxPage}
+                      pageIdx={page}
+                      label="Page"
+                    />
                   )}
+                </>
+              ) : (
+                <div className="text-center py-16">
+                  <p className="text-gray-400 text-lg mb-6">
+                    No governance proposals have been submitted yet.
+                  </p>
+                  <StandardButton
+                    backgroundColor="bg-gradient-to-r from-blue-600 to-purple-600"
+                    textColor="text-white"
+                    borderRadius="rounded-full"
+                    hoverEffect={false}
+                    link="/proposals"
+                  >
+                    Be the First to Submit
+                  </StandardButton>
                 </div>
               )}
-
-              {/* Empty State */}
-              {pendingProposals.length === 0 &&
-                passedProposals.length === 0 &&
-                failedProposals.length === 0 &&
-                snapshotProposals.length === 0 && (
-                  <div className="text-center py-16">
-                    <p className="text-gray-400 text-lg mb-6">
-                      No governance proposals have been submitted yet.
-                    </p>
-                    <StandardButton
-                      backgroundColor="bg-gradient-to-r from-blue-600 to-purple-600"
-                      textColor="text-white"
-                      borderRadius="rounded-full"
-                      hoverEffect={false}
-                      link="/proposals"
-                    >
-                      Be the First to Submit
-                    </StandardButton>
-                  </div>
-                )}
             </div>
           </ContentLayout>
           <NoticeFooter
@@ -191,33 +158,34 @@ export const getStaticProps: GetStaticProps = async () => {
     const projectStatement = `SELECT * FROM ${PROJECT_TABLE_NAMES[chainSlug]}`
     const projects = (await queryTable(chain, projectStatement)) || []
 
-    const proposalContract = getContract({
-      client: serverClient,
-      address: PROPOSALS_ADDRESSES[chainSlug],
-      abi: ProposalsABI.abi as any,
-      chain: chain,
-    })
-
     const { engineBatchRead } = await import('@/lib/thirdweb/engine')
+    const mdpArgs = projects.map((project: Project) => [project.MDP])
 
-    const approveds = await engineBatchRead<string>(
-      PROPOSALS_ADDRESSES[chainSlug],
-      'tempCheckApproved',
-      projects.map((project: Project) => [project.MDP]),
-      ProposalsABI.abi,
-      chain.id
-    )
-    const faileds = await engineBatchRead<string>(
-      PROPOSALS_ADDRESSES[chainSlug],
-      'tempCheckFailed',
-      projects.map((project: Project) => [project.MDP]),
-      ProposalsABI.abi,
-      chain.id
-    )
+    const readTempCheck = (method: string) =>
+      engineBatchRead<string>(
+        PROPOSALS_ADDRESSES[chainSlug],
+        method,
+        mdpArgs,
+        ProposalsABI.abi,
+        chain.id
+      )
 
-    const pendingProposals: Project[] = []
-    const passedProposals: Project[] = []
-    const failedProposals: Project[] = []
+    const approveds = await readTempCheck('tempCheckApproved')
+
+    // Vote tallies only feed the results preview; a failed read must not
+    // take the whole page down.
+    let voteCounts: string[] = []
+    let approvalCounts: string[] = []
+    try {
+      ;[voteCounts, approvalCounts] = await Promise.all([
+        readTempCheck('tempCheckVoteCount'),
+        readTempCheck('tempCheckApprovalCount'),
+      ])
+    } catch (error) {
+      console.error('Error reading Senate vote tallies:', error)
+    }
+
+    const proposals: Project[] = []
 
     await Promise.all(
       projects.map(async (project: Project, index: number) => {
@@ -237,31 +205,24 @@ export const getStaticProps: GetStaticProps = async () => {
           // Only include non-project proposals
           if (!proposalJSON?.nonProjectProposal) return
 
-          const activeStatus = project.active
           project.tempCheckApproved = approveds[index]
-
-          if (activeStatus === PROJECT_PENDING) {
-            pendingProposals.push(project)
-          } else if (
-            activeStatus === PROJECT_TEMP_CHECK_FAILED ||
-            activeStatus === PROJECT_VOTE_FAILED
-          ) {
-            failedProposals.push(project)
-          } else {
-            // PROJECT_ACTIVE or PROJECT_ENDED — these passed
-            passedProposals.push(project)
+          if (voteCounts[index] !== undefined) project.tempCheckVoteCount = voteCounts[index]
+          if (approvalCounts[index] !== undefined) {
+            project.tempCheckApprovalCount = approvalCounts[index]
           }
+
+          proposals.push(project)
         } catch (error) {
           console.error(`Error fetching proposal IPFS for project ${project.id}:`, error)
         }
       })
     )
 
+    proposals.sort((a, b) => Number(b.MDP) - Number(a.MDP))
+
     return {
       props: {
-        pendingProposals: pendingProposals.reverse(),
-        passedProposals: passedProposals.reverse(),
-        failedProposals: failedProposals.reverse(),
+        proposals,
         snapshotProposals: await fetchAllSnapshotProposals(),
       },
       revalidate: 60,
@@ -270,9 +231,7 @@ export const getStaticProps: GetStaticProps = async () => {
     console.error('Error fetching governance proposals:', error)
     return {
       props: {
-        pendingProposals: [],
-        passedProposals: [],
-        failedProposals: [],
+        proposals: [],
         snapshotProposals: [],
       },
       revalidate: 60,
