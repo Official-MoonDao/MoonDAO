@@ -19,7 +19,7 @@ export default function ProposalSubmissionCTA({
 
   return (
     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-gradient-to-br from-gray-900 via-blue-900/30 to-purple-900/20 backdrop-blur-xl border border-white/10 rounded-2xl p-8 shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+      <div className="bg-gradient-to-br from-gray-900 via-blue-900/30 to-purple-900/20 backdrop-blur-xl border border-white/10 rounded-2xl p-4 sm:p-8 shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
         <div className="text-center mb-8">
           <div className="w-16 h-16 bg-gradient-to-r from-green-500 to-blue-600 rounded-full flex items-center justify-center mx-auto mb-4">
             <svg
@@ -46,7 +46,7 @@ export default function ProposalSubmissionCTA({
 
         <div className="space-y-6">
           {aiReview && (
-            <div className="bg-black/20 rounded-xl p-6 border border-white/10">
+            <div className="bg-black/20 rounded-xl p-4 sm:p-6 border border-white/10">
               <h4 className="text-lg font-semibold text-white mb-2">AI review snapshot</h4>
               <p className="text-sm text-gray-400 mb-3">
                 Advisory only — not a Senate vote. Avg {aiReview.average}/10 ·{' '}
@@ -73,7 +73,7 @@ export default function ProposalSubmissionCTA({
           </div>
 
           {/* Townhall CTA */}
-          <div className="bg-black/20 rounded-xl p-6 border border-white/10">
+          <div className="bg-black/20 rounded-xl p-4 sm:p-6 border border-white/10">
             <div className="flex items-start space-x-4">
               <div className="w-12 h-12 bg-gradient-to-r from-purple-500 to-pink-600 rounded-lg flex items-center justify-center flex-shrink-0">
                 <CalendarIcon className="w-6 h-6 text-white" />
@@ -112,7 +112,7 @@ export default function ProposalSubmissionCTA({
           </div>
 
           {/* Discord CTA */}
-          <div className="bg-black/20 rounded-xl p-6 border border-white/10">
+          <div className="bg-black/20 rounded-xl p-4 sm:p-6 border border-white/10">
             <div className="flex items-start space-x-4">
               <div className="w-12 h-12 bg-gradient-to-r from-blue-500 to-indigo-600 rounded-lg flex items-center justify-center flex-shrink-0">
                 <ChatBubbleLeftIcon className="w-6 h-6 text-white" />
@@ -149,7 +149,7 @@ export default function ProposalSubmissionCTA({
           </div>
 
           {/* Pro Tips */}
-          <div className="bg-gradient-to-r from-yellow-500/10 to-orange-500/10 rounded-xl p-6 border border-yellow-500/20">
+          <div className="bg-gradient-to-r from-yellow-500/10 to-orange-500/10 rounded-xl p-4 sm:p-6 border border-yellow-500/20">
             <h4 className="text-lg font-semibold text-white mb-3 flex items-center">
               <span className="text-xl mr-2">💡</span>
               Pro Tips for Success

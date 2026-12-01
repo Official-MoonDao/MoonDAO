@@ -40,7 +40,7 @@ export default function ProposalTemplatePage() {
         title="Project Proposal Template"
         description="Canonical MoonDAO project proposal template: novelty & prior art, lunar bridge, budget classes, IP disclosure, and pre-submit checklist."
       />
-      <section className="w-full px-4 py-10 md:px-8 md:py-16">
+      <section className="w-full px-0 py-10 sm:px-4 md:px-8 md:py-16">
         <Container>
           <div className="mx-auto max-w-4xl">
             <p className="mb-3 font-heading font-semibold text-sm tracking-[0.2em] text-blue-300/80">

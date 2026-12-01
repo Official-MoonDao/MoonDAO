@@ -7,6 +7,7 @@ import { useRouter } from 'next/router'
 import React, { useContext, useEffect, useState } from 'react'
 import { Toaster } from 'react-hot-toast'
 import CitizenContext from '@/lib/citizen/citizen-context'
+import { FULLSCREEN_PATHS } from '@/lib/layout/fullscreenPaths'
 import useNavigation from '@/lib/navigation/useNavigation'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
@@ -74,42 +75,7 @@ export default function Layout({ children, lightMode, setLightMode }: Layout) {
 
   useTranslation('common')
 
-  const fullscreenPaths = [
-    '/launch',
-    '/home',
-    '/about',
-    '/faq',
-    '/constitution',
-    '/privacy-policy',
-    '/terms-of-service',
-    '/project-system-docs',
-    '/docs',
-    '/documentation/[...slug]',
-    '/news',
-    '/mission/[tokenId]',
-    '/network',
-    '/join',
-    '/citizenship/[[...angle]]',
-    '/dude-perfect',
-    '/mooney',
-    '/governance',
-    '/projects-overview',
-    '/get-mooney',
-    '/lock',
-    '/dashboard',
-    '/bridge',
-    '/roadmap',
-    '/moonbase',
-    '/moonbase/[projectId]',
-    '/moonbase/mine',
-    '/moonbase/base/[id]',
-    '/moonbase/touchdown',
-    '/touchdown',
-    '/starship',
-    '/rover',
-  ]
-
-  const isFullscreen = fullscreenPaths.includes(router.pathname)
+  const isFullscreen = FULLSCREEN_PATHS.includes(router.pathname)
   const isHomepage = router.pathname === '/' || router.pathname === '/moonbase/tour'
   // The games (Touchdown, Catch, First Tracks) own the whole viewport: no nav, search
   // button or campaign banners over the canvas. Only the cookie banner (consent) stays.

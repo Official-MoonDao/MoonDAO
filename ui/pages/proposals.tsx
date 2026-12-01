@@ -101,7 +101,7 @@ export default function ProposalsPage({ project }: { project: Project }) {
         )}
       </WebsiteHead>
       {showHero && <ProposalsHero title={title} stats={cycleStats} />}
-      <section className="flex flex-col justify-start px-2 md:px-5 mt-3 md:mt-5 items-start animate-fadeIn w-full">
+      <section className="mt-3 flex w-full animate-fadeIn flex-col items-start justify-start md:mt-5">
         <Container>
           <ContentLayout
             header={showHero ? undefined : 'Propose Project'}

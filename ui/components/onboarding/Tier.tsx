@@ -44,11 +44,11 @@ export default function Tier({
   return (
     <section
       id="callout-card-container"
-      className={`bg-black/20 backdrop-blur-sm border border-white/10 rounded-[2vmax] md:bg-transparent z-[50] ${
+      className={`md:border md:border-white/10 md:rounded-[2vmax] z-[50] ${
         compact && 'max-w-[900px]'
       }`}
     >
-      <div className="bg-black/20 backdrop-blur-sm border border-white/10 md:rounded-[2vmax] p-8">
+      <div className="bg-black/20 backdrop-blur-sm border border-white/10 rounded-2xl md:rounded-[2vmax] p-4 sm:p-8">
         <div
           className={`w-full transition-all duration-150 ${
             !compact && 'pb-10'
@@ -75,7 +75,7 @@ export default function Tier({
               />
             </div>
 
-            <div className="flex flex-col p-6 justify-between w-full items-start">
+            <div className="flex flex-col p-2 sm:p-6 justify-between w-full items-start">
               <div className="w-full flex-col space-y-6">
                 <div className="md:rounded-2xl">
                   <h2 className={'mt-3 font-heading font-semibold text-xl text-white'}>{label}</h2>

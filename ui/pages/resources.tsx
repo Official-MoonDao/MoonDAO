@@ -414,7 +414,7 @@ export default function Resources() {
         title="Resources"
         description="Comprehensive collection of space, geospatial, and research resources curated for the MoonDAO community. Access databases, tools, and platforms for space exploration and research."
       />
-      <section className="flex flex-col justify-start px-5 mt-5 items-start animate-fadeIn w-[90vw] md:w-full">
+      <section className="mt-5 flex w-full animate-fadeIn flex-col items-start justify-start">
         <Container>
           <ContentLayout
             header="Community Resources"
@@ -424,7 +424,7 @@ export default function Resources() {
             mode="compact"
             isProfile={true}
           >
-            <div className="flex flex-col gap-6 p-6 md:p-8 bg-gradient-to-br from-gray-900 via-blue-900/30 to-purple-900/20 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl max-w-[1200px] md:mb-[5vw] 2xl:mb-[2vw]">
+            <div className="flex flex-col gap-6 md:p-8 md:bg-gradient-to-br md:from-gray-900 md:via-blue-900/30 md:to-purple-900/20 md:backdrop-blur-xl md:border md:border-white/10 md:rounded-2xl md:shadow-2xl max-w-[1200px] md:mb-[5vw] 2xl:mb-[2vw]">
               <div className="space-y-8">
                 {resourceCategories.map((category, index) => (
                   <ResourceCategory
@@ -436,7 +436,7 @@ export default function Resources() {
                 ))}
 
                 {/* Call to action section */}
-                <div className="mt-12 p-6 bg-gradient-to-r from-blue-600/20 to-purple-600/20 rounded-2xl border border-blue-500/30">
+                <div className="mt-12 p-4 sm:p-6 bg-gradient-to-r from-blue-600/20 to-purple-600/20 rounded-2xl border border-blue-500/30">
                   <h2 className="font-heading font-semibold text-xl text-white mb-3">
                     Contribute Resources
                   </h2>

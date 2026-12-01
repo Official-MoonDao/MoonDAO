@@ -134,7 +134,7 @@ export default function GoalDePrizeDetail({
     <div className="animate-fadeIn flex flex-col items-center">
       <Head title={goal.title} description={deprizeOgDescription(goal.description.slice(0, 160))} />
       <Container>
-        <div className="w-full max-w-[860px] mx-auto pt-6 sm:pt-8 pb-10 px-4 sm:px-5 md:px-0">
+        <div className="w-full max-w-[860px] mx-auto pt-6 sm:pt-8 pb-10 px-0 sm:px-5 md:px-0">
           <div className="flex flex-col gap-4 w-full">
             <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-slate-900/90 via-slate-900/70 to-indigo-950/40 backdrop-blur-xl border border-white/[0.08] shadow-lg">
               <div className="flex items-center justify-between gap-3 flex-wrap">

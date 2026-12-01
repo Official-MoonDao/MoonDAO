@@ -110,7 +110,7 @@ export default function TeamJobs({
   if (!jobs?.[0] && !(showWhenEmpty && isManager)) return null
 
   return (
-    <section id="jobs section" className="p-6">
+    <section id="jobs section" className="p-4 sm:p-6">
       <div className="w-full flex flex-col justify-between gap-5">
         <div
           id="job-title-container"

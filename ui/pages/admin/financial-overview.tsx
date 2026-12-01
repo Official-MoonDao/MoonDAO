@@ -62,7 +62,7 @@ export default function FinancialOverview() {
         title="Financial Overview"
         description="Executive Branch financial overview — assets, burn rate, revenue, and runway."
       />
-      <section className="flex flex-col justify-start px-5 mt-5 items-start animate-fadeIn w-[90vw] md:w-full">
+      <section className="mt-5 flex w-full animate-fadeIn flex-col items-start justify-start">
         <Container>
           <ContentLayout
             header="Financial Overview"

@@ -406,7 +406,7 @@ export default function ContributionsPage() {
         title="Community Circle"
         description="Submit your mission-aligned work and accomplishments to earn financial rewards and voting power. Senators evaluate all submissions each quarter to distribute rewards."
       />
-      <section className="flex flex-col justify-start items-start animate-fadeIn w-[90vw] md:w-full px-5 mt-5">
+      <section className="mt-5 flex w-full animate-fadeIn flex-col items-start justify-start">
         <Container>
           <ContentLayout
             header="Community Circle"

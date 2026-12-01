@@ -91,7 +91,7 @@ export default function TeamMissions({
   if (!missions?.[0]) return null
 
   return (
-    <section id="team-missions" className="p-6">
+    <section id="team-missions" className="p-4 sm:p-6">
       <div className="flex flex-col lg:flex-row gap-5 justify-between items-start lg:items-center mb-6">
         <div className="flex gap-5 items-center">
           <Image

@@ -89,7 +89,7 @@ export default function TeamMarketplace({
   }, [router.query.listing])
 
   return (
-    <div id="team-marketplace" className="w-full p-6">
+    <div id="team-marketplace" className="w-full p-4 sm:p-6">
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-5 mb-6">
         <div className="flex gap-5 items-center">
           <Image

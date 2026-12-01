@@ -50,7 +50,7 @@ export default function VotingResults({ voteOutcome, votes }: VotingResultsProps
   const passed = isStructuredTally ? Boolean(voteOutcome.passed) : forPctNum > againstPctNum
 
   return (
-    <div className="p-6">
+    <div className="p-4 sm:p-6">
       <div className="mb-6">
         <div className="flex items-center justify-between mb-6">
           <h3 className="text-xl font-bold text-white font-heading">Voting Results</h3>
