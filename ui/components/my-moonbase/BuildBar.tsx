@@ -62,6 +62,8 @@ export type SelectedSummary = {
   detail?: string
   /** The visitor no longer backs this asset, so only its empty plot is drawn. */
   locked: boolean
+  /** Its job and what is holding it back, or what it is for. */
+  status?: { lines: string[]; tone: 'good' | 'warn' | 'info' }
   /** Opens the predict window for it. Unset when no race it runs in is open. */
   onPredictAgain?: () => void
 }
@@ -133,6 +135,21 @@ export default function BuildBar({
                 <p className="truncate text-[11px] text-white/50">{selected.detail}</p>
               )
             )}
+            {!selected.locked &&
+              selected.status?.lines.map((line) => (
+                <p
+                  key={line}
+                  className={`mt-0.5 max-w-[26rem] text-[11px] leading-snug ${
+                    selected.status?.tone === 'good'
+                      ? 'text-emerald-300'
+                      : selected.status?.tone === 'warn'
+                      ? 'text-amber-200'
+                      : 'text-white/60'
+                  }`}
+                >
+                  {line}
+                </p>
+              ))}
           </div>
           <div className="flex items-center gap-1">
             {!selected.locked && (

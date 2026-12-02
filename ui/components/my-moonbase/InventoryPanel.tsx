@@ -11,6 +11,8 @@ export type InventoryRace = {
   assets: AssetInfo[]
   /** Competitors that can be predicted, by outcome slot. */
   field: { index: number; asset: AssetInfo }[]
+  /** Its place in the build order, from 1. */
+  step?: number
   /** Why this race cannot be predicted right now, if it cannot. */
   closedReason?: string
 }
@@ -142,6 +144,7 @@ export default function InventoryPanel({
   status,
   placedRefs,
   pendingRef,
+  focusGoal,
   onPlace,
   onFind,
   onSignIn,
@@ -154,6 +157,8 @@ export default function InventoryPanel({
   placedRefs: ReadonlySet<string>
   /** Asset id riding the pointer, if any. */
   pendingRef: string | null
+  /** A race to open, from the guide. A new nonce opens it again. */
+  focusGoal?: { goalId: string; nonce: number } | null
   onPlace: (projectId: string) => void
   onFind: (projectId: string) => void
   onSignIn: () => void
@@ -165,6 +170,12 @@ export default function InventoryPanel({
   // One race open at a time, so the list stays short enough to read.
   const [expanded, setExpanded] = useState<string | null>(null)
   const toggle = (goalId: string) => setExpanded((prev) => (prev === goalId ? null : goalId))
+  const focusNonce = focusGoal?.nonce
+  useEffect(() => {
+    if (focusGoal) setExpanded(focusGoal.goalId)
+    // One opening per request.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusNonce])
 
   return (
     <div className="pointer-events-auto flex min-h-0 w-full flex-col rounded-2xl border border-white/10 bg-black/50 backdrop-blur-md">
@@ -191,6 +202,7 @@ export default function InventoryPanel({
           <section key={goal.id}>
             <div className="flex items-center gap-2 px-2">
               <h3 className="min-w-0 flex-1 truncate text-[10px] font-semibold uppercase tracking-wide text-white/40">
+                {race.step ? `${race.step}. ` : ''}
                 {goal.title}
               </h3>
               <button
@@ -277,7 +289,10 @@ export default function InventoryPanel({
                       }`}
                     >
                       <LockClosedIcon className="h-3.5 w-3.5 shrink-0 text-white/35" />
-                      <span className="min-w-0 flex-1 truncate">{race.goal.title}</span>
+                      <span className="min-w-0 flex-1 truncate">
+                        {race.step ? `${race.step}. ` : ''}
+                        {race.goal.title}
+                      </span>
                       <ChevronDownIcon
                         className={`h-3.5 w-3.5 shrink-0 text-cyan-300 transition ${
                           open ? 'rotate-180' : ''
