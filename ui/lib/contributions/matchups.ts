@@ -1,0 +1,172 @@
+// Pure helpers for the head-to-head contribution matchup prototype
+// (`/contribute-vote`). See docs/CONTRIBUTIONS_2.0_SPEC.md, "Version 1: the
+// simple system". The pool is the open cycle's contributions from both
+// stores (see getContributions.ts).
+//
+// Everything here is free of I/O so the pairing and scoring rules can be unit
+// tested; Redis access lives in `matchupStore.ts`.
+import type { ContributionEntry } from './archive'
+import { areaLabel } from './onchain'
+
+// A contribution from either store, with its key (`chain:<id>` or
+// `archive:<id>`) as the matchup id.
+export type IdentifiedContribution = Omit<ContributionEntry, 'id'> & { id: string }
+
+// Contributions with fewer matchups than this go to the Senate instead of
+// being paid from matchup results.
+export const MIN_MATCHUPS_FOR_PAYOUT = 5
+// Share of ranked contributions (from the bottom) that earn nothing.
+export const PAYOUT_CUTOFF_FRACTION = 0.25
+// Win rate is raised to this power before normalizing into shares.
+export const PAYOUT_EXPONENT = 2
+export const MAX_VOTES_PER_DAY = 10
+export const MAX_AREAS_SHOWN = 3
+
+export const FLAG_REASONS = {
+  'not-a-contribution': 'Not a real contribution',
+  duplicate: 'Duplicate of another entry',
+  spam: 'Spam or off-topic',
+} as const
+export type FlagReason = keyof typeof FLAG_REASONS
+
+// What the matchup screen shows. Author name, email and wallet are left out on
+// purpose so votes judge the work, not the person.
+export type MatchupCard = {
+  id: string
+  title: string
+  areas: string[]
+  description: string
+  links: string[]
+  submittedAt: string | null
+}
+
+export type MatchupStats = {
+  wins: Record<string, number>
+  matchups: Record<string, number>
+  /** Number of distinct voters who flagged each contribution. */
+  flags?: Record<string, number>
+}
+
+export type Standing = {
+  card: MatchupCard
+  wins: number
+  matchups: number
+  winRate: number | null
+  flags: number
+  /** Projected share of the peer reward pool (0-1); null when not eligible. */
+  share: number | null
+  status: 'paid' | 'cut' | 'needs-votes'
+}
+
+export function toMatchupCard(c: IdentifiedContribution): MatchupCard {
+  return {
+    id: c.id,
+    title: c.title,
+    areas: [areaLabel(c.area) || 'Other'],
+    description: c.description,
+    links: c.links.slice(0, 5),
+    submittedAt: c.createdAt > 0 ? new Date(c.createdAt * 1000).toISOString() : null,
+  }
+}
+
+// Contributions eligible for matchups: the pool for one cycle, de-duplicated by
+// id, and never the voter's own.
+export function eligibleCards(
+  contributions: IdentifiedContribution[],
+  options: { excludeWallet?: string } = {}
+): MatchupCard[] {
+  const exclude = options.excludeWallet?.trim().toLowerCase()
+  const byId = new Map<string, MatchupCard>()
+  for (const c of contributions) {
+    if (exclude && c.wallet === exclude) continue
+    if (!byId.has(c.id)) byId.set(c.id, toMatchupCard(c))
+  }
+  return Array.from(byId.values())
+}
+
+export function pairKey(a: string, b: string): string {
+  return a < b ? `${a}|${b}` : `${b}|${a}`
+}
+
+// Least-compared first: the first card is one of the cards with the fewest
+// matchups; its opponent is the least-compared card this voter hasn't already
+// judged it against. Ties break randomly so the same pair doesn't repeat.
+export function pickPair(
+  cards: MatchupCard[],
+  matchupCounts: Record<string, number>,
+  judgedPairs: Set<string> = new Set(),
+  random: () => number = Math.random
+): [MatchupCard, MatchupCard] | null {
+  if (cards.length < 2) return null
+  const count = (id: string) => matchupCounts[id] || 0
+  const shuffled = cards
+    .map((card) => ({ card, r: random() }))
+    .sort((x, y) => count(x.card.id) - count(y.card.id) || x.r - y.r)
+    .map((x) => x.card)
+
+  for (const first of shuffled) {
+    const opponent = shuffled.find(
+      (c) => c.id !== first.id && !judgedPairs.has(pairKey(first.id, c.id))
+    )
+    if (opponent) {
+      return random() < 0.5 ? [first, opponent] : [opponent, first]
+    }
+  }
+  // The voter has judged every pair; let them go again.
+  return [shuffled[0], shuffled[1]]
+}
+
+const STATUS_ORDER: Record<Standing['status'], number> = {
+  paid: 0,
+  cut: 1,
+  'needs-votes': 2,
+}
+
+// Version 1 scoring: win rate, bottom-quarter cutoff (ties at the line are
+// paid), squared win rates normalized into shares.
+export function computeStandings(cards: MatchupCard[], stats: MatchupStats): Standing[] {
+  const rows = cards.map((card) => {
+    const wins = stats.wins[card.id] || 0
+    const matchups = stats.matchups[card.id] || 0
+    return {
+      card,
+      wins,
+      matchups,
+      winRate: matchups > 0 ? wins / matchups : null,
+      flags: stats.flags?.[card.id] || 0,
+    }
+  })
+
+  const ranked = rows
+    .filter((r) => r.matchups >= MIN_MATCHUPS_FOR_PAYOUT)
+    .sort((a, b) => (b.winRate as number) - (a.winRate as number))
+
+  const cutCount = Math.floor(ranked.length * PAYOUT_CUTOFF_FRACTION)
+  const paidCount = ranked.length - cutCount
+  const lineRate = paidCount > 0 ? (ranked[paidCount - 1].winRate as number) : 1
+  const paid = new Set(
+    ranked.filter((r) => (r.winRate as number) >= lineRate).map((r) => r.card.id)
+  )
+  const total = ranked
+    .filter((r) => paid.has(r.card.id))
+    .reduce((sum, r) => sum + Math.pow(r.winRate as number, PAYOUT_EXPONENT), 0)
+
+  return rows
+    .map((r): Standing => {
+      if (r.matchups < MIN_MATCHUPS_FOR_PAYOUT) {
+        return { ...r, share: null, status: 'needs-votes' }
+      }
+      if (!paid.has(r.card.id)) return { ...r, share: 0, status: 'cut' }
+      return {
+        ...r,
+        share: total > 0 ? Math.pow(r.winRate as number, PAYOUT_EXPONENT) / total : 0,
+        status: 'paid',
+      }
+    })
+    .sort(
+      (a, b) =>
+        STATUS_ORDER[a.status] - STATUS_ORDER[b.status] ||
+        (b.winRate ?? -1) - (a.winRate ?? -1) ||
+        b.matchups - a.matchups
+    )
+}

@@ -1,0 +1,115 @@
+import {
+  type IdentifiedContribution,
+  computeStandings,
+  eligibleCards,
+  pairKey,
+  pickPair,
+  toMatchupCard,
+} from '@/lib/contributions/matchups'
+
+function row(overrides: Partial<IdentifiedContribution> = {}): IdentifiedContribution {
+  const description = overrides.description || 'Built a thing'
+  return {
+    id: `chain:${description}`,
+    key: `chain:${description}`,
+    source: 'onchain',
+    cycleId: 20264,
+    wallet: '0x1111111111111111111111111111111111111111',
+    name: 'Ada',
+    title: 'A thing',
+    description,
+    area: 'technical',
+    links: [],
+    createdAt: 1793891393,
+    ...overrides,
+  }
+}
+
+describe('contribution matchups', () => {
+  it('turns an entry into a card with its title, area label and date', () => {
+    const card = toMatchupCard(
+      row({ links: ['https://a.org/1', 'https://a.org/2'], area: 'community' })
+    )
+    expect(card.title).to.equal('A thing')
+    expect(card.areas).to.deep.equal(['Community Growth & Engagement'])
+    expect(card.links).to.have.length(2)
+    expect(card.submittedAt).to.equal('2026-11-05T15:09:53.000Z')
+  })
+
+  it('hides author identity on cards', () => {
+    const card = toMatchupCard(row()) as Record<string, unknown>
+    expect(card).to.not.have.property('name')
+    expect(card).to.not.have.property('wallet')
+  })
+
+  it('dedupes the pool and drops the voter’s own work', () => {
+    const own = row({ description: 'mine' })
+    const other = row({
+      description: 'theirs',
+      wallet: '0x2222222222222222222222222222222222222222',
+    })
+    const cards = eligibleCards([own, other, other], {
+      excludeWallet: '0x1111111111111111111111111111111111111111',
+    })
+    expect(cards.map((c) => c.description)).to.deep.equal(['theirs'])
+  })
+
+  it('pairs least-compared contributions and avoids pairs already judged', () => {
+    const cards = ['a', 'b', 'c', 'd'].map((d) => toMatchupCard(row({ description: d })))
+    const [a, b, c] = cards
+    const counts = { [a.id]: 0, [b.id]: 1, [c.id]: 1 }
+    const pair = pickPair(cards.slice(0, 3), counts, new Set(), () => 0.9)!
+    expect(pair.map((p) => p.id)).to.include(a.id)
+
+    const judged = new Set([pairKey(a.id, b.id), pairKey(a.id, c.id)])
+    const next = pickPair(cards.slice(0, 3), counts, judged, () => 0.9)!
+    expect(next.map((p) => p.id).sort()).to.deep.equal([b.id, c.id].sort())
+
+    expect(pickPair(cards.slice(0, 1), {})).to.equal(null)
+  })
+
+  it('matches the spec example: squared win rates with the bottom quarter cut', () => {
+    const cards = ['w90', 'w60', 'w45', 'w30', 'new'].map((d) =>
+      toMatchupCard(row({ description: d }))
+    )
+    const [c90, c60, c45, c30, fresh] = cards
+    const standings = computeStandings(cards, {
+      wins: { [c90.id]: 18, [c60.id]: 12, [c45.id]: 9, [c30.id]: 6, [fresh.id]: 2 },
+      matchups: { [c90.id]: 20, [c60.id]: 20, [c45.id]: 20, [c30.id]: 20, [fresh.id]: 2 },
+    })
+    const byDesc = Object.fromEntries(standings.map((s) => [s.card.description, s]))
+    expect(Math.round(byDesc.w90.share! * 100)).to.equal(59)
+    expect(Math.round(byDesc.w60.share! * 100)).to.equal(26)
+    expect(Math.round(byDesc.w45.share! * 100)).to.equal(15)
+    expect(byDesc.w30.status).to.equal('cut')
+    expect(byDesc.new.status).to.equal('needs-votes')
+    expect(byDesc.w90.flags).to.equal(0)
+    expect(standings.map((s) => s.card.description)).to.deep.equal([
+      'w90',
+      'w60',
+      'w45',
+      'w30',
+      'new',
+    ])
+  })
+
+  it('pays everyone tied at the cutoff line', () => {
+    const cards = ['a', 'b', 'c', 'd'].map((d) => toMatchupCard(row({ description: d })))
+    const wins: Record<string, number> = {}
+    const matchups: Record<string, number> = {}
+    cards.forEach((c, i) => {
+      wins[c.id] = i === 0 ? 8 : 5
+      matchups[c.id] = 10
+    })
+    const standings = computeStandings(cards, {
+      wins,
+      matchups,
+      flags: { [cards[1].id]: 2 },
+    })
+    expect(standings.every((s) => s.status === 'paid')).to.equal(true)
+    // Flags are reported but don't change scores.
+    const flaggedRow = standings.find((s) => s.card.id === cards[1].id)!
+    expect(flaggedRow.flags).to.equal(2)
+    expect(flaggedRow.share).to.equal(standings.find((s) => s.card.id === cards[2].id)!.share)
+  })
+})
