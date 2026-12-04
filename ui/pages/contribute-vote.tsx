@@ -21,6 +21,11 @@ const ANON_VOTER_KEY = 'contribute-vote:voter'
 
 type Choice = string | 'neither'
 type CardState = 'idle' | 'won' | 'lost'
+type LastPick = {
+  cards: [MatchupCard, MatchupCard]
+  choice: Choice
+  authors: PickResponse['authors']
+}
 
 // Signed-in voters are keyed by wallet (so they never see their own work);
 // everyone else gets a random id remembered in this browser.
@@ -148,7 +153,6 @@ function ContributionCard({
   side,
   disabled,
   state,
-  author,
   flagged,
   canFlag,
   onPick,
@@ -158,7 +162,6 @@ function ContributionCard({
   side: 'left' | 'right'
   disabled: boolean
   state: CardState
-  author: MatchupAuthor | null
   flagged: boolean
   canFlag: boolean
   onPick: () => void
@@ -225,49 +228,93 @@ function ContributionCard({
         )}
       </div>
 
-      {author ? (
-        <div className="mt-auto pt-5">
-          <div className="flex items-center justify-between gap-3 rounded-xl bg-white/5 border border-white/10 px-4 py-3">
-            <div className="min-w-0">
-              <p className="text-gray-500 text-[11px] uppercase tracking-wide">
-                {state === 'won' ? 'Your pick · by' : 'By'}
-              </p>
-              <p className="text-white font-semibold text-sm truncate">{author.name}</p>
-            </div>
-            {author.profileUrl && (
-              <Link
-                href={author.profileUrl}
-                target="_blank"
-                className="flex-shrink-0 px-3 py-1.5 rounded-lg bg-blue-500/20 hover:bg-blue-500/30 text-blue-200 text-xs font-medium"
-              >
-                View profile ↗
-              </Link>
-            )}
-          </div>
-        </div>
-      ) : (
-        <button
-          type="button"
-          onClick={onPick}
-          disabled={disabled}
-          className="mt-auto pt-5 w-full"
-          aria-label={`Pick the ${side} contribution`}
+      <button
+        type="button"
+        onClick={onPick}
+        disabled={disabled}
+        className="mt-auto pt-5 w-full"
+        aria-label={`Pick the ${side} contribution`}
+      >
+        <span
+          className={`block w-full px-4 py-3 rounded-xl bg-blue-500 hover:bg-blue-400 text-white font-semibold text-sm transition-colors ${
+            disabled ? 'opacity-50' : ''
+          }`}
         >
-          <span
-            className={`block w-full px-4 py-3 rounded-xl bg-blue-500 hover:bg-blue-400 text-white font-semibold text-sm transition-colors ${
-              disabled ? 'opacity-50' : ''
-            }`}
-          >
-            {state === 'won' ? 'Picked ✓' : side === 'left' ? '← This one' : 'This one →'}
-          </span>
-        </button>
-      )}
+          {state === 'won' ? 'Picked ✓' : side === 'left' ? '← This one' : 'This one →'}
+        </span>
+      </button>
 
       {canFlag && (
         <div className="pt-3 min-h-[28px]">
           <FlagControl flagged={flagged} disabled={disabled} onFlag={onFlag} />
         </div>
       )}
+    </div>
+  )
+}
+
+function AuthorChip({ author }: { author: MatchupAuthor | undefined }) {
+  if (!author) return null
+  const initial = author.name.trim().charAt(0).toUpperCase() || '?'
+  const body = (
+    <>
+      {author.image ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={author.image}
+          alt=""
+          className="w-7 h-7 rounded-full object-cover flex-shrink-0 bg-white/10"
+        />
+      ) : (
+        <span className="w-7 h-7 rounded-full bg-white/10 text-gray-300 text-xs font-semibold flex items-center justify-center flex-shrink-0">
+          {initial}
+        </span>
+      )}
+      <span className="truncate">{author.name}</span>
+    </>
+  )
+  return author.profileUrl ? (
+    <Link
+      href={author.profileUrl}
+      target="_blank"
+      className="flex items-center gap-2 min-w-0 text-white text-sm font-medium hover:text-blue-300"
+    >
+      {body}
+    </Link>
+  ) : (
+    <span className="flex items-center gap-2 min-w-0 text-white text-sm font-medium">{body}</span>
+  )
+}
+
+function LastPickRecap({ pick }: { pick: LastPick }) {
+  const neither = pick.choice === 'neither'
+  const ordered = neither
+    ? pick.cards
+    : pick.cards[0].id === pick.choice
+    ? pick.cards
+    : ([pick.cards[1], pick.cards[0]] as const)
+  return (
+    <div className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
+      <p className="text-gray-500 text-[11px] uppercase tracking-wide mb-2">
+        {neither ? 'Last matchup · neither' : 'Your last pick'}
+      </p>
+      <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] gap-2 sm:gap-4 items-center">
+        {ordered.map((card, i) => (
+          <div
+            key={card.id}
+            className={`flex flex-col gap-1.5 min-w-0 ${
+              i === 1 ? 'sm:order-3 opacity-60' : neither ? 'opacity-60' : ''
+            }`}
+          >
+            <p className="text-gray-200 text-sm line-clamp-1 break-words">
+              {!neither && i === 0 && <span className="text-emerald-300 mr-1">✓</span>}
+              {card.title || card.description}
+            </p>
+            <AuthorChip author={pick.authors?.[card.id]} />
+          </div>
+        ))}
+        <span className="hidden sm:block sm:order-2 font-GoodTimes text-gray-600 text-xs">VS</span>
+      </div>
     </div>
   )
 }
@@ -353,7 +400,7 @@ export default function ContributeVotePage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [choice, setChoice] = useState<Choice | null>(null)
-  const [authors, setAuthors] = useState<PickResponse['authors']>(null)
+  const [lastPick, setLastPick] = useState<LastPick | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [sessionPicks, setSessionPicks] = useState(0)
   const [flagged, setFlagged] = useState<Record<string, boolean>>({})
@@ -384,7 +431,6 @@ export default function ContributeVotePage() {
       // cards don't flash back to their unpicked state while loading.
       setMatchup(body)
       setChoice(null)
-      setAuthors(null)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load a matchup')
     } finally {
@@ -449,10 +495,10 @@ export default function ContributeVotePage() {
         const pick = body as PickResponse
         setSessionPicks((n) => n + 1)
         setMatchup((m) => (m ? { ...m, votesToday: pick.votesToday } : m))
-        setAuthors(pick.authors)
+        // Move straight on; who did the work shows in a recap above the next pair.
+        setLastPick({ cards: matchup.cards, choice: next, authors: pick.authors })
         loadStandings()
-        // Without author details there's nothing to show; move straight on.
-        if (!pick.authors) advanceTimer.current = setTimeout(loadMatchup, 450)
+        loadMatchup()
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Could not save your pick')
       } finally {
@@ -485,10 +531,7 @@ export default function ContributeVotePage() {
     [voter, loadStandings]
   )
 
-  const revealed = !!authors
-
-  // Before a pick: ← / → to pick, N for neither, S to skip.
-  // After a pick: Enter (or → / Space) for the next matchup.
+  // ← / → to pick, N for neither, S to skip.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       const target = e.target as HTMLElement | null
@@ -497,13 +540,6 @@ export default function ContributeVotePage() {
       if (target && /^(BUTTON|A)$/.test(target.tagName) && /^(Enter| )$/.test(e.key)) return
       if (!matchup?.cards || loading || atLimit) return
       const key = e.key.toLowerCase()
-      if (revealed) {
-        if (key === 'enter' || key === 'arrowright' || key === ' ') {
-          e.preventDefault()
-          loadMatchup()
-        }
-        return
-      }
       if (key === 'arrowleft') submit(matchup.cards[0].id)
       else if (key === 'arrowright') submit(matchup.cards[1].id)
       else if (key === 'n') submit('neither')
@@ -511,7 +547,7 @@ export default function ContributeVotePage() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [matchup, loading, atLimit, revealed, submit, loadMatchup])
+  }, [matchup, loading, atLimit, submit])
 
   const cards = matchup?.cards
   const busy = loading || submitting || !!choice
@@ -531,7 +567,6 @@ export default function ContributeVotePage() {
         side={i === 0 ? 'left' : 'right'}
         disabled={busy}
         state={cardState(card.id)}
-        author={authors?.[card.id] ?? null}
         flagged={!!flagged[card.id]}
         canFlag={matchup?.storage ?? false}
         onPick={() => submit(card.id)}
@@ -591,6 +626,8 @@ export default function ContributeVotePage() {
                   </p>
                 )}
               </div>
+
+              {lastPick && <LastPickRecap pick={lastPick} />}
 
               {error && (
                 <div className="flex items-center justify-between gap-4 rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3">
@@ -663,51 +700,31 @@ export default function ContributeVotePage() {
 
               {cards && !atLimit && (
                 <div className="flex flex-wrap items-center justify-center gap-3 -mt-2">
-                  {revealed ? (
-                    <>
-                      <p className="text-gray-400 text-sm w-full text-center">
-                        {choice === 'neither'
-                          ? 'Counted as a loss for both. Here’s who submitted them.'
-                          : 'Pick saved. Here’s who did the work. Reach out if it resonated.'}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={loadMatchup}
-                        autoFocus
-                        className="px-6 py-2.5 rounded-xl bg-blue-500 hover:bg-blue-400 text-white font-semibold text-sm"
-                      >
-                        Next matchup →
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => submit('neither')}
-                        disabled={busy}
-                        className="px-5 py-2 rounded-xl border border-white/15 text-gray-300 hover:bg-white/5 text-sm disabled:opacity-50"
-                        title="Neither is a meaningful contribution: both count as a loss"
-                      >
-                        Neither
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => submit(null)}
-                        disabled={busy}
-                        className="px-5 py-2 rounded-xl border border-white/15 text-gray-300 hover:bg-white/5 text-sm disabled:opacity-50"
-                        title="Can't decide: nothing is counted"
-                      >
-                        Skip
-                      </button>
-                    </>
-                  )}
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => submit('neither')}
+                      disabled={busy}
+                      className="px-5 py-2 rounded-xl border border-white/15 text-gray-300 hover:bg-white/5 text-sm disabled:opacity-50"
+                      title="Neither is a meaningful contribution: both count as a loss"
+                    >
+                      Neither
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => submit(null)}
+                      disabled={busy}
+                      className="px-5 py-2 rounded-xl border border-white/15 text-gray-300 hover:bg-white/5 text-sm disabled:opacity-50"
+                      title="Can't decide: nothing is counted"
+                    >
+                      Skip
+                    </button>
+                  </>
                 </div>
               )}
               {cards && !atLimit && (
                 <p className="text-gray-500 text-xs text-center -mt-4 hidden md:block">
-                  {revealed
-                    ? 'Keyboard: Enter for the next matchup'
-                    : 'Keyboard: ← / → to pick, N for neither, S to skip'}
+                  Keyboard: ← / → to pick, N for neither, S to skip
                   {sessionPicks > 0 &&
                     ` · ${sessionPicks} pick${sessionPicks === 1 ? '' : 's'} this visit`}
                 </p>

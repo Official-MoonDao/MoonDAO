@@ -84,6 +84,23 @@ export function eligibleCards(
   return Array.from(byId.values())
 }
 
+// Who submitted an entry, for keeping one person's entries apart: the wallet
+// when there is one, else the name on the entry. Null when neither is known.
+export function authorKey(c: IdentifiedContribution): string | null {
+  if (c.wallet) return c.wallet.toLowerCase()
+  const name = c.name?.trim().toLowerCase()
+  return name ? `name:${name}` : null
+}
+
+export function authorKeys(contributions: IdentifiedContribution[]): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const c of contributions) {
+    const key = authorKey(c)
+    if (key) out[c.id] = key
+  }
+  return out
+}
+
 export function pairKey(a: string, b: string): string {
   return a < b ? `${a}|${b}` : `${b}|${a}`
 }
@@ -91,14 +108,18 @@ export function pairKey(a: string, b: string): string {
 // Least-compared first: the first card is one of the cards with the fewest
 // matchups; its opponent is the least-compared card this voter hasn't already
 // judged it against. Ties break randomly so the same pair doesn't repeat.
+// Two entries by the same person are never paired: comparing someone's work
+// against their own says nothing about either.
 export function pickPair(
   cards: MatchupCard[],
   matchupCounts: Record<string, number>,
   judgedPairs: Set<string> = new Set(),
-  random: () => number = Math.random
+  random: () => number = Math.random,
+  authorOf: Record<string, string> = {}
 ): [MatchupCard, MatchupCard] | null {
   if (cards.length < 2) return null
   const count = (id: string) => matchupCounts[id] || 0
+  const sameAuthor = (a: string, b: string) => !!authorOf[a] && authorOf[a] === authorOf[b]
   const shuffled = cards
     .map((card) => ({ card, r: random() }))
     .sort((x, y) => count(x.card.id) - count(y.card.id) || x.r - y.r)
@@ -106,14 +127,22 @@ export function pickPair(
 
   for (const first of shuffled) {
     const opponent = shuffled.find(
-      (c) => c.id !== first.id && !judgedPairs.has(pairKey(first.id, c.id))
+      (c) =>
+        c.id !== first.id &&
+        !sameAuthor(first.id, c.id) &&
+        !judgedPairs.has(pairKey(first.id, c.id))
     )
     if (opponent) {
       return random() < 0.5 ? [first, opponent] : [opponent, first]
     }
   }
   // The voter has judged every pair; let them go again.
-  return [shuffled[0], shuffled[1]]
+  for (const first of shuffled) {
+    const opponent = shuffled.find((c) => c.id !== first.id && !sameAuthor(first.id, c.id))
+    if (opponent) return [first, opponent]
+  }
+  // Every entry is by the same person: nothing to compare.
+  return null
 }
 
 const STATUS_ORDER: Record<Standing['status'], number> = {

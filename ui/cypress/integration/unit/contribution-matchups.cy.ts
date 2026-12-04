@@ -1,5 +1,6 @@
 import {
   type IdentifiedContribution,
+  authorKeys,
   computeStandings,
   eligibleCards,
   pairKey,
@@ -66,6 +67,42 @@ describe('contribution matchups', () => {
     expect(next.map((p) => p.id).sort()).to.deep.equal([b.id, c.id].sort())
 
     expect(pickPair(cards.slice(0, 1), {})).to.equal(null)
+  })
+
+  it('never pairs two entries by the same person', () => {
+    const a1 = row({ description: 'episode 1' })
+    const a2 = row({ description: 'episode 2' })
+    const a3 = row({ description: 'episode 3' })
+    const b = row({
+      description: 'other work',
+      wallet: '0x2222222222222222222222222222222222222222',
+    })
+    const pool = [a1, a2, a3, b]
+    const cards = eligibleCards(pool)
+    const authors = authorKeys(pool)
+    for (let i = 0; i < 20; i++) {
+      const pair = pickPair(cards, {}, new Set(), Math.random, authors)!
+      expect(pair.map((c) => c.id)).to.include(b.id)
+    }
+    // Even after every cross-author pair is judged, same-author pairs stay out.
+    const judged = new Set([a1, a2, a3].map((a) => pairKey(a.id, b.id)))
+    const again = pickPair(cards, {}, judged, Math.random, authors)!
+    expect(again.map((c) => c.id)).to.include(b.id)
+    // One person's entries alone can't be compared.
+    expect(pickPair(eligibleCards([a1, a2]), {}, new Set(), Math.random, authorKeys([a1, a2]))).to
+      .be.null
+  })
+
+  it('keys authors by wallet, or by name when there is no wallet', () => {
+    const keys = authorKeys([
+      row({ description: 'x', wallet: '0xABCDEF0000000000000000000000000000000001' }),
+      row({ description: 'y', wallet: '', name: ' Ada ' }),
+      row({ description: 'z', wallet: '', name: '' }),
+    ])
+    expect(keys).to.deep.equal({
+      'chain:x': '0xabcdef0000000000000000000000000000000001',
+      'chain:y': 'name:ada',
+    })
   })
 
   it('matches the spec example: squared win rates with the bottom quarter cut', () => {

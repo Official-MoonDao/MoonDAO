@@ -2,6 +2,7 @@
 // connect with whoever did work that resonated with them. Kept out of the
 // matchup cards themselves: authors stay hidden until the pick is saved.
 import { CITIZEN_TABLE_NAMES } from 'const/config'
+import { getIPFSGateway } from '@/lib/ipfs/gateway'
 import { arbitrum, sepolia } from '@/lib/rpc/chains'
 import { generatePrettyLinkWithId } from '@/lib/subscription/pretty-links'
 import queryTable from '@/lib/tableland/queryTable'
@@ -12,13 +13,15 @@ export type MatchupAuthor = {
   name: string
   /** Link to the citizen profile, when the wallet belongs to a citizen. */
   profileUrl: string | null
+  /** Citizen profile picture (https), when there is one. */
+  image: string | null
 }
 
 const WALLET_RE = /^0x[a-f0-9]{40}$/
 
 async function citizensByWallet(
   wallets: string[]
-): Promise<Record<string, { id: number | string; name: string }>> {
+): Promise<Record<string, { id: number | string; name: string; image?: string }>> {
   if (wallets.length === 0) return {}
   const isMainnet = process.env.NEXT_PUBLIC_CHAIN === 'mainnet'
   const tableName = CITIZEN_TABLE_NAMES[isMainnet ? 'arbitrum' : 'sepolia']
@@ -26,15 +29,24 @@ async function citizensByWallet(
 
   // Only validated hex addresses reach SQL.
   const inClause = wallets.map((w) => `'${w}'`).join(',')
-  const rows: { id: number | string; name: string; owner: string }[] = await queryTable(
-    isMainnet ? arbitrum : sepolia,
-    `SELECT id, name, owner FROM ${tableName} WHERE owner IN (${inClause})`
-  )
-  const out: Record<string, { id: number | string; name: string }> = {}
+  const rows: { id: number | string; name: string; owner: string; image?: string }[] =
+    await queryTable(
+      isMainnet ? arbitrum : sepolia,
+      `SELECT id, name, owner, image FROM ${tableName} WHERE owner IN (${inClause})`
+    )
+  const out: Record<string, { id: number | string; name: string; image?: string }> = {}
   for (const row of rows ?? []) {
-    if (row.owner) out[row.owner.toLowerCase()] = { id: row.id, name: row.name }
+    if (row.owner) {
+      out[row.owner.toLowerCase()] = { id: row.id, name: row.name, image: row.image }
+    }
   }
   return out
+}
+
+function avatarUrl(uri: string | undefined): string | null {
+  if (!uri) return null
+  const url = getIPFSGateway(uri)
+  return url.startsWith('https://') ? url : null
 }
 
 export async function getMatchupAuthors(
@@ -66,6 +78,7 @@ export async function getMatchupAuthors(
     out[c.id] = {
       name: citizen?.name || c.name || 'Anonymous',
       profileUrl: slug ? `/citizen/${slug}` : null,
+      image: avatarUrl(citizen?.image),
     }
   }
   return out

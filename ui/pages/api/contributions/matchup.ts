@@ -11,6 +11,7 @@ import {
   recordPick,
 } from '@/lib/contributions/matchupStore'
 import {
+  authorKeys,
   eligibleCards,
   MAX_VOTES_PER_DAY,
   pickPair,
@@ -59,7 +60,13 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
           { judgedPairs: new Set<string>(), votesToday: 0 },
         ]
 
-    const pair = pickPair(cards, stats.matchups, voterState.judgedPairs)
+    const pair = pickPair(
+      cards,
+      stats.matchups,
+      voterState.judgedPairs,
+      Math.random,
+      authorKeys(pool)
+    )
     const matchupId =
       pair && redis ? await issueMatchup(redis, voter, pair[0].id, pair[1].id) : null
 
