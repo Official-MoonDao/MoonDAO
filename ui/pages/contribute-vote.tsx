@@ -20,8 +20,9 @@ const QUESTION = 'Which did more to advance the space industry?'
 const ANON_VOTER_KEY = 'contribute-vote:voter'
 
 type Choice = string | 'neither'
-type CardState = 'idle' | 'won' | 'lost'
 type LastPick = {
+  /** The matchup this pick answered; null in preview mode. */
+  id: string | null
   cards: [MatchupCard, MatchupCard]
   choice: Choice
   authors: PickResponse['authors']
@@ -152,7 +153,6 @@ function ContributionCard({
   card,
   side,
   disabled,
-  state,
   flagged,
   canFlag,
   onPick,
@@ -161,7 +161,6 @@ function ContributionCard({
   card: MatchupCard
   side: 'left' | 'right'
   disabled: boolean
-  state: CardState
   flagged: boolean
   canFlag: boolean
   onPick: () => void
@@ -170,18 +169,11 @@ function ContributionCard({
   const [expanded, setExpanded] = useState(false)
   const long = card.description.length > 420
 
-  const ring =
-    state === 'won'
-      ? 'border-emerald-400 bg-emerald-500/10'
-      : state === 'lost'
-      ? 'border-white/5'
-      : 'border-white/10 hover:border-blue-400/60'
-
   return (
     <div
-      className={`flex flex-col bg-white/5 border rounded-2xl p-5 md:p-6 transition-all duration-200 min-w-0 ${ring}`}
+      className={`flex flex-col bg-white/5 border rounded-2xl p-5 md:p-6 transition-all duration-200 min-w-0 border-white/10 hover:border-blue-400/60`}
     >
-      <div className={`flex flex-col flex-1 ${state === 'lost' ? 'opacity-50' : ''}`}>
+      <div className="flex flex-col flex-1">
         <div className="flex flex-wrap items-center gap-2 mb-4">
           <AreaChips areas={card.areas} />
           {card.submittedAt && (
@@ -240,7 +232,7 @@ function ContributionCard({
             disabled ? 'opacity-50' : ''
           }`}
         >
-          {state === 'won' ? 'Picked ✓' : side === 'left' ? '← This one' : 'This one →'}
+          {side === 'left' ? '← This one' : 'This one →'}
         </span>
       </button>
 
@@ -253,8 +245,16 @@ function ContributionCard({
   )
 }
 
-function AuthorChip({ author }: { author: MatchupAuthor | undefined }) {
-  if (!author) return null
+function AuthorChip({ author, pending }: { author: MatchupAuthor | undefined; pending: boolean }) {
+  if (!author) {
+    // Holds the row's height while the pick is being saved.
+    return pending ? (
+      <span className="flex items-center gap-2">
+        <span className="w-7 h-7 rounded-full bg-white/10 animate-pulse" />
+        <span className="h-3 w-24 rounded bg-white/10 animate-pulse" />
+      </span>
+    ) : null
+  }
   const initial = author.name.trim().charAt(0).toUpperCase() || '?'
   const body = (
     <>
@@ -286,34 +286,38 @@ function AuthorChip({ author }: { author: MatchupAuthor | undefined }) {
   )
 }
 
+// The previous matchup, in the same left/right order as its cards were shown.
 function LastPickRecap({ pick }: { pick: LastPick }) {
   const neither = pick.choice === 'neither'
-  const ordered = neither
-    ? pick.cards
-    : pick.cards[0].id === pick.choice
-    ? pick.cards
-    : ([pick.cards[1], pick.cards[0]] as const)
+  const side = (card: MatchupCard) => {
+    const picked = card.id === pick.choice
+    return (
+      <div
+        className={`flex flex-col gap-1.5 min-w-0 rounded-xl border px-4 py-3 ${
+          picked ? 'border-emerald-400/60 bg-emerald-500/10' : 'border-white/5 opacity-50'
+        }`}
+      >
+        <p className="text-[11px] uppercase tracking-wide text-gray-500">
+          {picked ? <span className="text-emerald-300">✓ Your pick</span> : 'Not picked'}
+        </p>
+        <p className="text-gray-200 text-sm line-clamp-1 break-words">
+          {card.title || card.description}
+        </p>
+        <AuthorChip author={pick.authors?.[card.id]} pending={!pick.authors && !!pick.id} />
+      </div>
+    )
+  }
   return (
-    <div className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
+    <div>
       <p className="text-gray-500 text-[11px] uppercase tracking-wide mb-2">
-        {neither ? 'Last matchup · neither' : 'Your last pick'}
+        {neither ? 'Last matchup · you picked neither' : 'Last matchup'}
       </p>
-      <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] gap-2 sm:gap-4 items-center">
-        {ordered.map((card, i) => (
-          <div
-            key={card.id}
-            className={`flex flex-col gap-1.5 min-w-0 ${
-              i === 1 ? 'sm:order-3 opacity-60' : neither ? 'opacity-60' : ''
-            }`}
-          >
-            <p className="text-gray-200 text-sm line-clamp-1 break-words">
-              {!neither && i === 0 && <span className="text-emerald-300 mr-1">✓</span>}
-              {card.title || card.description}
-            </p>
-            <AuthorChip author={pick.authors?.[card.id]} />
-          </div>
-        ))}
-        <span className="hidden sm:block sm:order-2 font-GoodTimes text-gray-600 text-xs">VS</span>
+      <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] gap-2 md:gap-5 items-stretch">
+        {side(pick.cards[0])}
+        <span className="hidden md:flex items-center font-GoodTimes text-gray-600 text-xs invisible">
+          VS
+        </span>
+        {side(pick.cards[1])}
       </div>
     </div>
   )
@@ -399,15 +403,15 @@ export default function ContributeVotePage() {
   const [matchup, setMatchup] = useState<MatchupResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [choice, setChoice] = useState<Choice | null>(null)
   const [lastPick, setLastPick] = useState<LastPick | null>(null)
-  const [submitting, setSubmitting] = useState(false)
   const [sessionPicks, setSessionPicks] = useState(0)
   const [flagged, setFlagged] = useState<Record<string, boolean>>({})
   // Prototype-only escape hatch for the daily limit.
   const [ignoreLimit, setIgnoreLimit] = useState(false)
   const [standings, setStandings] = useState<StandingsResponse | null>(null)
-  const advanceTimer = useRef<ReturnType<typeof setTimeout>>()
+  // The pair after the one on screen, fetched while the voter reads, so a
+  // pick can move on without waiting for the network.
+  const upcoming = useRef<{ after: string; promise: Promise<MatchupResponse> } | null>(null)
 
   const loadStandings = useCallback(async () => {
     try {
@@ -418,25 +422,52 @@ export default function ContributeVotePage() {
     }
   }, [])
 
-  const loadMatchup = useCallback(async () => {
-    if (!voter) return
-    clearTimeout(advanceTimer.current)
-    setLoading(true)
-    setError(null)
-    try {
-      const res = await fetch(`/api/contributions/matchup?voter=${encodeURIComponent(voter)}`)
+  const fetchMatchup = useCallback(
+    async (exclude: string[] = []): Promise<MatchupResponse> => {
+      const params = new URLSearchParams({ voter: voter || '' })
+      if (exclude.length > 0) params.set('exclude', exclude.join(','))
+      const res = await fetch(`/api/contributions/matchup?${params}`)
       const body = await res.json()
       if (!res.ok) throw new Error(body?.message || 'Could not load a matchup')
-      // Clear the previous pick only once the new pair is ready, so the old
-      // cards don't flash back to their unpicked state while loading.
-      setMatchup(body)
-      setChoice(null)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load a matchup')
-    } finally {
-      setLoading(false)
-    }
-  }, [voter])
+      return body
+    },
+    [voter]
+  )
+
+  // `ahead` is a pair fetched earlier; `exclude` keeps the cards just judged
+  // out of a fresh fetch, whose pick may not be saved yet; `minVotes` covers
+  // a count read before that pick was saved.
+  const loadMatchup = useCallback(
+    async (
+      options: { ahead?: Promise<MatchupResponse>; exclude?: string[]; minVotes?: number } = {}
+    ) => {
+      if (!voter) return
+      setLoading(true)
+      setError(null)
+      try {
+        let body: MatchupResponse
+        try {
+          body = await (options.ahead ?? fetchMatchup(options.exclude))
+        } catch (err) {
+          if (!options.ahead) throw err
+          body = await fetchMatchup(options.exclude)
+        }
+        const next = { ...body, votesToday: Math.max(body.votesToday, options.minVotes ?? 0) }
+        setMatchup(next)
+        upcoming.current = null
+        if (next.cards && next.matchupId) {
+          const promise = fetchMatchup(next.cards.map((c) => c.id))
+          promise.catch(() => {}) // surfaced when it's used
+          upcoming.current = { after: next.matchupId, promise }
+        }
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Could not load a matchup')
+      } finally {
+        setLoading(false)
+      }
+    },
+    [voter, fetchMatchup]
+  )
 
   useEffect(() => {
     loadMatchup()
@@ -444,68 +475,66 @@ export default function ContributeVotePage() {
 
   useEffect(() => {
     loadStandings()
-    return () => clearTimeout(advanceTimer.current)
   }, [loadStandings])
 
   const atLimit =
-    !!matchup &&
-    matchup.storage &&
-    !ignoreLimit &&
-    !choice &&
-    matchup.votesToday >= matchup.maxVotesPerDay
+    !!matchup && matchup.storage && !ignoreLimit && matchup.votesToday >= matchup.maxVotesPerDay
 
-  // `next` is a contribution id, 'neither', or null to skip.
-  const submit = useCallback(
-    async (next: Choice | null) => {
-      if (!matchup?.cards || submitting || choice || !voter) return
-
-      // Preview mode: nothing to save, just show the next pair.
-      if (!matchup.matchupId) {
-        if (next) setChoice(next)
-        advanceTimer.current = setTimeout(loadMatchup, next ? 450 : 0)
-        return
-      }
-
-      setSubmitting(true)
-      if (next) setChoice(next)
+  // Saves a pick in the background; the page has already moved on.
+  const savePick = useCallback(
+    async (matchupId: string, next: Choice | null) => {
+      const dropRecap = () => setLastPick((p) => (p?.id === matchupId ? null : p))
       try {
         const res = await fetch('/api/contributions/matchup', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             voter,
-            matchupId: matchup.matchupId,
+            matchupId,
             winnerId: next,
             ignoreDailyLimit: ignoreLimit,
           }),
         })
         const body = await res.json()
         if (!res.ok) {
-          setChoice(null)
+          if (next) dropRecap()
           if (res.status === 429) {
-            setMatchup({ ...matchup, votesToday: matchup.maxVotesPerDay })
+            setMatchup((m) => (m ? { ...m, votesToday: m.maxVotesPerDay } : m))
             return
           }
           throw new Error(body?.message || 'Could not save your pick')
         }
-        if (!next) {
-          loadMatchup()
-          return
-        }
+        if (!next) return
         const pick = body as PickResponse
         setSessionPicks((n) => n + 1)
-        setMatchup((m) => (m ? { ...m, votesToday: pick.votesToday } : m))
-        // Move straight on; who did the work shows in a recap above the next pair.
-        setLastPick({ cards: matchup.cards, choice: next, authors: pick.authors })
+        setMatchup((m) => (m ? { ...m, votesToday: Math.max(m.votesToday, pick.votesToday) } : m))
+        setLastPick((p) => (p?.id === matchupId ? { ...p, authors: pick.authors } : p))
         loadStandings()
-        loadMatchup()
       } catch (err) {
+        if (next) dropRecap()
         setError(err instanceof Error ? err.message : 'Could not save your pick')
-      } finally {
-        setSubmitting(false)
       }
     },
-    [matchup, submitting, choice, voter, ignoreLimit, loadMatchup, loadStandings]
+    [voter, ignoreLimit, loadStandings]
+  )
+
+  // `next` is a contribution id, 'neither', or null to skip. The next pair
+  // shows at once; the pick saves in the background and the recap fills in
+  // who did the work when it lands.
+  const submit = useCallback(
+    (next: Choice | null) => {
+      if (!matchup?.cards || loading || !voter) return
+      const { matchupId, cards, votesToday } = matchup
+      if (next) setLastPick({ id: matchupId, cards, choice: next, authors: null })
+      if (matchupId) savePick(matchupId, next)
+      loadMatchup({
+        ahead:
+          matchupId && upcoming.current?.after === matchupId ? upcoming.current.promise : undefined,
+        exclude: cards.map((c) => c.id),
+        minVotes: votesToday + (next && matchupId ? 1 : 0),
+      })
+    },
+    [matchup, loading, voter, savePick, loadMatchup]
   )
 
   const flag = useCallback(
@@ -550,13 +579,7 @@ export default function ContributeVotePage() {
   }, [matchup, loading, atLimit, submit])
 
   const cards = matchup?.cards
-  const busy = loading || submitting || !!choice
-
-  const cardState = (id: string): CardState => {
-    if (!choice) return 'idle'
-    if (choice === 'neither') return 'lost'
-    return choice === id ? 'won' : 'lost'
-  }
+  const busy = loading
 
   const renderCard = (i: 0 | 1) => {
     const card = cards![i]
@@ -566,7 +589,6 @@ export default function ContributeVotePage() {
         card={card}
         side={i === 0 ? 'left' : 'right'}
         disabled={busy}
-        state={cardState(card.id)}
         flagged={!!flagged[card.id]}
         canFlag={matchup?.storage ?? false}
         onPick={() => submit(card.id)}
@@ -634,7 +656,7 @@ export default function ContributeVotePage() {
                   <p className="text-red-200 text-sm">{error}</p>
                   <button
                     type="button"
-                    onClick={loadMatchup}
+                    onClick={() => loadMatchup()}
                     className="text-red-100 text-sm underline whitespace-nowrap"
                   >
                     Try again

@@ -36,7 +36,7 @@ export type PickResponse = {
   authors: Record<string, MatchupAuthor> | null
 }
 
-// GET  ?voter=<id>  → a fresh pair of contributions to compare
+// GET  ?voter=<id>[&exclude=<id>,<id>]  → a fresh pair of contributions to compare
 // POST { voter, matchupId, winnerId, ignoreDailyLimit? } → record the pick.
 //      winnerId is a contribution id, 'neither' (both lose) or null (skip).
 async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -48,10 +48,15 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
 
     const redis = getMatchupRedis()
     const { cycleId, rows: pool } = await getMatchupPool()
+    // The page loads the next pair while the voter reads the current one;
+    // `exclude` keeps the cards on screen out of it.
+    const exclude = new Set(
+      typeof req.query.exclude === 'string' ? req.query.exclude.split(',').slice(0, 2) : []
+    )
     // A wallet voter never sees their own submissions.
     const cards = eligibleCards(pool, {
       excludeWallet: voter.startsWith('0x') ? voter : undefined,
-    })
+    }).filter((c) => !exclude.has(c.id))
 
     const [stats, voterState] = redis
       ? await Promise.all([getMatchupStats(redis), getVoterState(redis, voter)])
