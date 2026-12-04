@@ -199,3 +199,67 @@ export function computeStandings(cards: MatchupCard[], stats: MatchupStats): Sta
         b.matchups - a.matchups
     )
 }
+
+export type ContributorStanding = {
+  /** Author key (see `authorKey`), or `entry:<id>` when the author is unknown. */
+  key: string
+  /** This person's entries, most valuable first. */
+  entries: Standing[]
+  /** Best entry in full, the second at 1/2, the third at 1/3, and so on. */
+  score: number
+  /** Share of all contributors' scores (0-1); null until an entry is ranked. */
+  share: number | null
+  /** Entries with enough matchups to be ranked. */
+  rankedEntries: number
+}
+
+// What one entry is worth: its squared win rate when it's above the cutoff,
+// nothing when it's cut or doesn't have enough matchups yet.
+export function entryValue(s: Standing): number {
+  return s.status === 'paid' && s.winRate !== null ? Math.pow(s.winRate, PAYOUT_EXPONENT) : 0
+}
+
+// Per-person leaderboard. Entries are still judged one at a time; a person's
+// score adds theirs up with shrinking weights (1, 1/2, 1/3, ...) from best to
+// worst, so one strong entry outweighs a pile of weak ones and more entries
+// help less each time.
+export function computeContributorStandings(
+  standings: Standing[],
+  authorOf: Record<string, string> = {}
+): ContributorStanding[] {
+  const groups = new Map<string, Standing[]>()
+  for (const s of standings) {
+    const key = authorOf[s.card.id] || `entry:${s.card.id}`
+    const group = groups.get(key)
+    if (group) group.push(s)
+    else groups.set(key, [s])
+  }
+
+  const rows = Array.from(groups, ([key, group]) => {
+    const entries = [...group].sort(
+      (a, b) =>
+        entryValue(b) - entryValue(a) ||
+        STATUS_ORDER[a.status] - STATUS_ORDER[b.status] ||
+        (b.winRate ?? -1) - (a.winRate ?? -1) ||
+        b.matchups - a.matchups
+    )
+    const score = entries.reduce((sum, e, i) => sum + entryValue(e) / (i + 1), 0)
+    const rankedEntries = entries.filter((e) => e.status !== 'needs-votes').length
+    return { key, entries, score, rankedEntries }
+  })
+  const total = rows.reduce((sum, r) => sum + r.score, 0)
+
+  return rows
+    .map(
+      (r): ContributorStanding => ({
+        ...r,
+        share: r.rankedEntries === 0 ? null : total > 0 ? r.score / total : 0,
+      })
+    )
+    .sort(
+      (a, b) =>
+        b.score - a.score ||
+        b.rankedEntries - a.rankedEntries ||
+        b.entries.length - a.entries.length
+    )
+}

@@ -1,6 +1,7 @@
 import {
   type IdentifiedContribution,
   authorKeys,
+  computeContributorStandings,
   computeStandings,
   eligibleCards,
   pairKey,
@@ -148,5 +149,56 @@ describe('contribution matchups', () => {
     const flaggedRow = standings.find((s) => s.card.id === cards[1].id)!
     expect(flaggedRow.flags).to.equal(2)
     expect(flaggedRow.share).to.equal(standings.find((s) => s.card.id === cards[2].id)!.share)
+  })
+
+  it('ranks people so one strong entry beats many weak ones', () => {
+    const A = '0x1111111111111111111111111111111111111111'
+    const B = '0x2222222222222222222222222222222222222222'
+    // Ada: ten weak entries (20% win rate). Bo: one strong entry (90%).
+    const weak = Array.from({ length: 10 }, (_, i) => row({ description: `town hall ${i}` }))
+    const strong = row({ description: 'shipped the thing', wallet: B, name: 'Bo' })
+    // Filler from other people that never wins, so it takes the bottom-quarter cut.
+    const filler = Array.from({ length: 4 }, (_, i) =>
+      row({ description: `filler ${i}`, wallet: `0x${String(i + 3).repeat(40)}` })
+    )
+    const pool = [...weak, strong, ...filler]
+    const stats = { wins: {} as Record<string, number>, matchups: {} as Record<string, number> }
+    for (const c of pool) stats.matchups[c.id] = 10
+    for (const c of weak) stats.wins[c.id] = 2
+    stats.wins[strong.id] = 9
+
+    const people = computeContributorStandings(
+      computeStandings(eligibleCards(pool), stats),
+      authorKeys(pool)
+    )
+    expect(people[0].key).to.equal(B)
+    expect(people[0].score).to.be.closeTo(0.81, 1e-9)
+    const ada = people.find((p) => p.key === A)!
+    expect(ada.entries).to.have.length(10)
+    // 0.04 * (1 + 1/2 + ... + 1/10): far less than ten times one entry.
+    expect(ada.score).to.be.closeTo(0.04 * 2.928968, 1e-6)
+    expect(people[0].share! + ada.share!).to.be.closeTo(1, 1e-9)
+  })
+
+  it('orders a person’s entries best first and leaves unranked people without a share', () => {
+    const a1 = row({ description: 'good' })
+    const a2 = row({ description: 'great' })
+    const a3 = row({ description: 'new' })
+    const b = row({
+      description: 'unseen',
+      wallet: '0x2222222222222222222222222222222222222222',
+    })
+    const pool = [a1, a2, a3, b]
+    const people = computeContributorStandings(
+      computeStandings(eligibleCards(pool), {
+        wins: { [a1.id]: 3, [a2.id]: 6 },
+        matchups: { [a1.id]: 6, [a2.id]: 6, [a3.id]: 1 },
+      }),
+      authorKeys(pool)
+    )
+    expect(people[0].entries.map((e) => e.card.description)).to.deep.equal(['great', 'good', 'new'])
+    expect(people[0].score).to.be.closeTo(1 + 0.25 / 2, 1e-9)
+    expect(people[0].rankedEntries).to.equal(2)
+    expect(people[1].share).to.be.null
   })
 })

@@ -14,7 +14,7 @@ import Container from '@/components/layout/Container'
 import ContentLayout from '@/components/layout/ContentLayout'
 import WebsiteHead from '@/components/layout/Head'
 import type { MatchupResponse, PickResponse } from './api/contributions/matchup'
-import type { StandingsResponse } from './api/contributions/matchup-standings'
+import type { ContributorRow, StandingsResponse } from './api/contributions/matchup-standings'
 
 const QUESTION = 'Which did more to advance the space industry?'
 const ANON_VOTER_KEY = 'contribute-vote:voter'
@@ -323,6 +323,150 @@ function LastPickRecap({ pick }: { pick: LastPick }) {
   )
 }
 
+function Avatar({ author, size = 'w-9 h-9' }: { author: MatchupAuthor; size?: string }) {
+  return author.image ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={author.image}
+      alt=""
+      loading="lazy"
+      className={`${size} rounded-full object-cover flex-shrink-0 bg-white/10`}
+    />
+  ) : (
+    <span
+      className={`${size} rounded-full bg-white/10 text-gray-300 text-sm font-semibold flex items-center justify-center flex-shrink-0`}
+    >
+      {author.name.trim().charAt(0).toUpperCase() || '?'}
+    </span>
+  )
+}
+
+function EntryStatus({ s, minMatchups }: { s: Standing; minMatchups: number }) {
+  if (s.status === 'needs-votes') {
+    return (
+      <span className="text-amber-300/80 text-xs whitespace-nowrap">
+        Needs {minMatchups - s.matchups} more
+      </span>
+    )
+  }
+  return (
+    <span
+      className={`text-xs tabular-nums whitespace-nowrap ${
+        s.status === 'cut' ? 'text-gray-500' : 'text-gray-300'
+      }`}
+    >
+      {Math.round((s.winRate ?? 0) * 100)}% won · {s.matchups} matchups
+      {s.status === 'cut' && ' · below cutoff'}
+    </span>
+  )
+}
+
+function ContributorItem({
+  rank,
+  row,
+  entries,
+  minMatchups,
+}: {
+  rank: number
+  row: ContributorRow
+  entries: Standing[]
+  minMatchups: number
+}) {
+  const [open, setOpen] = useState(false)
+  const counted = entries.filter((e) => e.status === 'paid').length
+  return (
+    <li className="border-b border-white/5">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="w-full flex items-center gap-3 py-3 px-1 text-left hover:bg-white/[0.03]"
+      >
+        <span className="w-6 text-gray-500 text-sm tabular-nums flex-shrink-0">{rank}</span>
+        <Avatar author={row.author} />
+        <span className="min-w-0 flex-1">
+          <span className="block text-white font-medium text-sm truncate">{row.author.name}</span>
+          <span className="block text-gray-500 text-xs">
+            {entries.length} contribution{entries.length === 1 ? '' : 's'}
+            {row.rankedEntries > 0 && ` · ${counted} above cutoff`}
+          </span>
+        </span>
+        <span className="text-right whitespace-nowrap tabular-nums">
+          {row.share === null ? (
+            <span className="text-amber-300/80 text-xs">Needs more votes</span>
+          ) : row.share > 0 ? (
+            <span className="text-emerald-300 font-semibold text-sm">
+              {(row.share * 100).toFixed(1)}%
+            </span>
+          ) : (
+            <span className="text-gray-500 text-xs">Below cutoff</span>
+          )}
+        </span>
+        <span className={`text-gray-500 text-xs transition-transform ${open ? 'rotate-90' : ''}`}>
+          ▸
+        </span>
+      </button>
+      {open && (
+        <div className="pl-10 pr-1 pb-4">
+          <ol className="flex flex-col gap-2">
+            {entries.map((e, i) => (
+              <li
+                key={e.card.id}
+                className={`flex items-start gap-3 rounded-lg bg-white/[0.03] border border-white/5 px-3 py-2 ${
+                  e.status === 'cut' ? 'opacity-60' : ''
+                }`}
+              >
+                <span className="text-gray-500 text-xs tabular-nums pt-0.5">{i + 1}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-gray-200 text-sm line-clamp-1 break-words">
+                    {e.card.title || e.card.description}
+                  </span>
+                  <span className="block text-gray-500 text-xs line-clamp-1 break-words">
+                    {e.card.areas.slice(0, MAX_AREAS_SHOWN).join(' · ')}
+                  </span>
+                </span>
+                <EntryStatus s={e} minMatchups={minMatchups} />
+              </li>
+            ))}
+          </ol>
+          {row.author.profileUrl && (
+            <Link
+              href={row.author.profileUrl}
+              target="_blank"
+              className="inline-block mt-3 text-blue-400 hover:text-blue-300 text-xs underline"
+            >
+              View profile ↗
+            </Link>
+          )}
+        </div>
+      )}
+    </li>
+  )
+}
+
+function Contributors({ data }: { data: StandingsResponse | null }) {
+  if (!data) {
+    return <p className="text-gray-500 text-sm">Loading standings…</p>
+  }
+  if (data.contributors.length === 0) {
+    return <p className="text-gray-500 text-sm">No contributions this quarter yet.</p>
+  }
+  const byId = new Map(data.standings.map((s) => [s.card.id, s]))
+  return (
+    <ol>
+      {data.contributors.map((row, i) => (
+        <ContributorItem
+          key={row.key}
+          rank={i + 1}
+          row={row}
+          entries={row.entryIds.map((id) => byId.get(id)).filter((s): s is Standing => !!s)}
+          minMatchups={data.minMatchups}
+        />
+      ))}
+    </ol>
+  )
+}
+
 function Standings({ data }: { data: StandingsResponse | null }) {
   if (!data) {
     return <p className="text-gray-500 text-sm">Loading standings…</p>
@@ -409,6 +553,7 @@ export default function ContributeVotePage() {
   // Prototype-only escape hatch for the daily limit.
   const [ignoreLimit, setIgnoreLimit] = useState(false)
   const [standings, setStandings] = useState<StandingsResponse | null>(null)
+  const [view, setView] = useState<'people' | 'entries'>('people')
   // The pair after the one on screen, fetched while the voter reads, so a
   // pick can move on without waiting for the network.
   const upcoming = useRef<{ after: string; promise: Promise<MatchupResponse> } | null>(null)
@@ -763,8 +908,8 @@ export default function ContributeVotePage() {
                     'Contributions with the fewest matchups show up first, so every one gets enough votes.',
                   ],
                   [
-                    'Win more, earn more',
-                    'Shares are win rate squared: winning twice as often earns about four times as much.',
+                    'Quality over quantity',
+                    'A contribution is worth its win rate squared. A person’s best counts in full and each extra one counts for less, so one strong contribution beats many weak ones.',
                   ],
                   [
                     'Bottom quarter cut',
@@ -790,7 +935,38 @@ export default function ContributeVotePage() {
                     </p>
                   )}
                 </div>
-                <Standings data={standings} />
+                <div className="flex gap-2 mb-3" role="tablist">
+                  {(
+                    [
+                      ['people', 'Contributors'],
+                      ['entries', 'Contributions'],
+                    ] as const
+                  ).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      role="tab"
+                      aria-selected={view === id}
+                      onClick={() => setView(id)}
+                      className={`px-3 py-1.5 rounded-lg text-sm ${
+                        view === id ? 'bg-white/10 text-white' : 'text-gray-400 hover:text-gray-200'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                {view === 'people' ? (
+                  <>
+                    <p className="text-gray-500 text-xs mb-2">
+                      A person’s best contribution counts in full, their second at half, their third
+                      at a third, and so on. Open a row to see their contributions ranked.
+                    </p>
+                    <Contributors data={standings} />
+                  </>
+                ) : (
+                  <Standings data={standings} />
+                )}
               </div>
             </div>
           </ContentLayout>

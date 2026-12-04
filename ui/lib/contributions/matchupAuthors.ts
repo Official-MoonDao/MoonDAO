@@ -83,3 +83,18 @@ export async function getMatchupAuthors(
   }
   return out
 }
+
+// The standings need every author on each request; look them up once per pool
+// read (the pool array is replaced when it refreshes).
+const authorsByPool = new WeakMap<object, Promise<Record<string, MatchupAuthor>>>()
+
+export function getPoolAuthors(
+  pool: IdentifiedContribution[]
+): Promise<Record<string, MatchupAuthor>> {
+  let authors = authorsByPool.get(pool)
+  if (!authors) {
+    authors = getMatchupAuthors(pool)
+    authorsByPool.set(pool, authors)
+  }
+  return authors
+}
