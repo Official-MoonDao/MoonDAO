@@ -24,6 +24,43 @@ export const MAX_VOTES_PER_DAY = 10
 // quarter they belong to, so there is always something to compare against.
 export const MATCHUP_WINDOW_DAYS = 90
 
+// An entry's votes belong to the text voters read. When the author edits it,
+// the entry gets a new matchup id (`chain:12@1`, `chain:12@2`, …) and starts
+// again with no record; the first version keeps the plain key.
+export type Revision = { hash: string; rev: number }
+
+/** FNV-1a over what a voter judges: title, description and links. */
+export function contentHash(c: { title: string; description: string; links: string[] }): string {
+  const text = JSON.stringify([c.title, c.description, c.links])
+  let h = 0x811c9dc5
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i)
+    h = Math.imul(h, 0x01000193)
+  }
+  return `${(h >>> 0).toString(16)}-${text.length}`
+}
+
+/**
+ * Matchup ids for `entries`, given the revisions seen so far. `changed` holds
+ * the revisions to save: entries seen for the first time, and edited ones.
+ */
+export function reviseIds(
+  entries: { key: string; title: string; description: string; links: string[] }[],
+  stored: Record<string, Revision>
+): { ids: Record<string, string>; changed: Record<string, Revision> } {
+  const ids: Record<string, string> = {}
+  const changed: Record<string, Revision> = {}
+  for (const e of entries) {
+    const hash = contentHash(e)
+    const before = stored[e.key]
+    let rev = before?.rev ?? 0
+    if (!before) changed[e.key] = { hash, rev }
+    else if (before.hash !== hash) changed[e.key] = { hash, rev: ++rev }
+    ids[e.key] = rev === 0 ? e.key : `${e.key}@${rev}`
+  }
+  return { ids, changed }
+}
+
 /** Entries submitted in the last `MATCHUP_WINDOW_DAYS`. `nowMs` is a clock in ms. */
 export function inMatchupWindow<T extends { createdAt: number }>(entries: T[], nowMs: number): T[] {
   const cutoff = nowMs / 1000 - MATCHUP_WINDOW_DAYS * 24 * 60 * 60

@@ -1,7 +1,8 @@
 //server-side only
 import { getContributions } from './getContributions'
 import { getCurrentContributionCycle } from './getOnchainContributions'
-import { inMatchupWindow, type IdentifiedContribution } from './matchups'
+import { getMatchupRedis, getRevisions, saveRevisions } from './matchupStore'
+import { inMatchupWindow, reviseIds, type IdentifiedContribution } from './matchups'
 
 // Matchup requests arrive one pick at a time, so keep the pool in memory. After
 // a minute the cached copy is still served while a fresh one loads in the
@@ -24,7 +25,13 @@ let refreshing: Promise<Pool> | null = null
 async function readPool(): Promise<Pool> {
   const cycleId = await getCurrentContributionCycle()
   if (cycleId == null) return { cycleId: null, rows: [], cycleRows: [] }
-  const all = (await getContributions()).map((e) => ({ ...e, id: e.key }))
+  const entries = await getContributions()
+  // An edited entry gets a new id, so its old votes no longer count for it.
+  // Without vote storage there are no votes to protect: use the plain keys.
+  const redis = getMatchupRedis()
+  const { ids, changed } = reviseIds(entries, redis ? await getRevisions(redis) : {})
+  if (redis) await saveRevisions(redis, changed)
+  const all = entries.map((e) => ({ ...e, id: ids[e.key] }))
   const rows = inMatchupWindow(all, Date.now())
   const cycleRows = all.filter((e) => e.cycleId === cycleId)
   // Don't cache an empty result: it usually means a read failed.

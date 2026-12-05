@@ -7,6 +7,7 @@ import {
   inMatchupWindow,
   pairKey,
   pickPair,
+  reviseIds,
   toMatchupCard,
   voterGate,
 } from '@/lib/contributions/matchups'
@@ -238,5 +239,28 @@ describe('contribution matchups', () => {
       'this quarter',
       'last quarter',
     ])
+  })
+
+  it('gives an edited entry a fresh id and leaves untouched ones alone', () => {
+    const a = row({ description: 'first draft' })
+    const b = row({ description: 'stable' })
+    const first = reviseIds([a, b], {})
+    expect(first.ids).to.deep.equal({ [a.key]: a.key, [b.key]: b.key })
+    expect(Object.keys(first.changed)).to.have.length(2)
+
+    // Same text again: nothing to save, same ids.
+    const again = reviseIds([a, b], first.changed)
+    expect(again.changed).to.deep.equal({})
+
+    const edited = { ...a, description: 'second draft' }
+    const second = reviseIds([edited, b], first.changed)
+    expect(second.ids[a.key]).to.equal(`${a.key}@1`)
+    expect(second.ids[b.key]).to.equal(b.key)
+    expect(Object.keys(second.changed)).to.deep.equal([a.key])
+
+    // A change to the area alone is not a new text.
+    const recategorized = { ...edited, area: 'community' }
+    const stored = { ...first.changed, ...second.changed }
+    expect(reviseIds([recategorized, b], stored).changed).to.deep.equal({})
   })
 })

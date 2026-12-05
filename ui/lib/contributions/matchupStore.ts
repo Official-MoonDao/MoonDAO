@@ -14,19 +14,29 @@
 //   contrib-vote:v2:voter:<id>:pairs     SET of pair keys this voter has judged
 //   contrib-vote:v2:voter:<id>:day:<d>   picks this voter made on UTC day d
 //   contrib-vote:v2:voter:<id>:skips:<d> skips this voter used on UTC day d
+//   contrib-vote:v2:revisions            HASH contribution key -> JSON {hash, rev}; an edit
+//                                     bumps rev, which gives the entry a fresh id
 //
 // A pick must reference a matchup the server issued to the same voter, and an
 // issued matchup can be used once, so a client can't vote on arbitrary pairs
 // or replay a pick.
 import { Redis } from '@upstash/redis'
 import crypto from 'crypto'
-import { MAX_SKIPS_PER_DAY, MAX_VOTES_PER_DAY, pairKey, type FlagReason, type MatchupStats } from './matchups'
+import {
+  MAX_SKIPS_PER_DAY,
+  MAX_VOTES_PER_DAY,
+  pairKey,
+  type FlagReason,
+  type MatchupStats,
+  type Revision,
+} from './matchups'
 
 const WINS_KEY = 'contrib-vote:v2:wins'
 const MATCHUPS_KEY = 'contrib-vote:v2:matchups'
 const LOG_KEY = 'contrib-vote:v2:log'
 const FLAGS_KEY = 'contrib-vote:v2:flags'
 const FLAG_LOG_KEY = 'contrib-vote:v2:flag-log'
+const REVISIONS_KEY = 'contrib-vote:v2:revisions'
 const ISSUED_TTL_SECONDS = 60 * 60
 const DAY_TTL_SECONDS = 2 * 24 * 60 * 60
 
@@ -55,6 +65,23 @@ function toCounts(raw: Record<string, unknown> | null): Record<string, number> {
   const out: Record<string, number> = {}
   for (const [k, v] of Object.entries(raw || {})) out[k] = Number(v) || 0
   return out
+}
+
+export async function getRevisions(redis: Redis): Promise<Record<string, Revision>> {
+  const raw = await redis.hgetall<Record<string, Revision | string>>(REVISIONS_KEY)
+  const out: Record<string, Revision> = {}
+  for (const [key, value] of Object.entries(raw || {})) {
+    const v = typeof value === 'string' ? JSON.parse(value) : value
+    if (v && typeof v.hash === 'string') out[key] = { hash: v.hash, rev: Number(v.rev) || 0 }
+  }
+  return out
+}
+
+export async function saveRevisions(redis: Redis, changed: Record<string, Revision>) {
+  const fields = Object.fromEntries(
+    Object.entries(changed).map(([key, value]) => [key, JSON.stringify(value)])
+  )
+  if (Object.keys(fields).length > 0) await redis.hset(REVISIONS_KEY, fields)
 }
 
 export async function getMatchupStats(redis: Redis): Promise<MatchupStats> {
