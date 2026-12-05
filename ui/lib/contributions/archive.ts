@@ -172,14 +172,32 @@ const CLIENT_EMAIL = process.env.CONTRIBUTIONS_ARCHIVE_CLIENT_EMAIL || ''
 // Vercel stores the key with literal "\n"s.
 const PRIVATE_KEY = (process.env.CONTRIBUTIONS_ARCHIVE_PRIVATE_KEY || '').replace(/\\n/g, '\n')
 const CACHE_MS = 10 * 60 * 1000
+// Local development only: a CSV export of the archive sheet (the seed script's
+// output), read from disk instead of the sheet. Ignored in production, and the
+// file holds wallets and names, so keep it outside the repo.
+const LOCAL_CSV =
+  process.env.NODE_ENV !== 'production' ? process.env.CONTRIBUTIONS_ARCHIVE_CSV || '' : ''
 
 export function isArchiveConfigured(): boolean {
-  return !!(SHEET_ID && CLIENT_EMAIL && PRIVATE_KEY)
+  return !!LOCAL_CSV || !!(SHEET_ID && CLIENT_EMAIL && PRIVATE_KEY)
+}
+
+async function loadLocalArchive(): Promise<ContributionEntry[]> {
+  const [fs, { parseCSV }] = await Promise.all([import('fs'), import('./getSheetContributions')])
+  const csv = await fs.promises.readFile(LOCAL_CSV, 'utf8')
+  const [header = [], ...rows] = parseCSV(csv.replace(/^﻿/, ''))
+  return rows
+    .filter((cells) => cells.some((c) => c.trim()))
+    .map((cells) =>
+      archiveRecordToEntry(Object.fromEntries(header.map((h, i) => [h.trim(), cells[i] ?? ''])))
+    )
+    .filter((e): e is ContributionEntry => e !== null)
 }
 
 let cache: { at: number; entries: Promise<ContributionEntry[]> } | null = null
 
 async function loadArchive(): Promise<ContributionEntry[]> {
+  if (LOCAL_CSV) return loadLocalArchive()
   // Loaded lazily so client bundles that import the types above never pull it in.
   const { GoogleSpreadsheet } = await import('google-spreadsheet')
   const doc = new GoogleSpreadsheet(SHEET_ID)

@@ -1,5 +1,4 @@
 import type { ContributionEntry } from '@/lib/contributions/archive'
-import { reviewRowToArchive, walletMatchedByName } from '@/lib/contributions/archiveSeed'
 import { rowToEntry } from '@/lib/contributions/entries'
 import {
   HISTORY_MAX_PAGE_SIZE,
@@ -182,51 +181,5 @@ describe('contributions history', () => {
     expect(rowToEntry({ ...row, shareBps: 125, reward: 'not json' }).result).to.deep.equal({
       sharePct: 1.25,
     })
-  })
-})
-
-describe('archive seed: wallets matched by name', () => {
-  const row = {
-    review: '',
-    cycleId: '20224',
-    citizen_id: '7',
-    citizen_name: 'Ada Lovelace',
-    author: WALLET,
-    author_name_as_given: 'ada#1234',
-    match: 'matched citizen by discord "ada"',
-    createdAt: '1670000000',
-    description_verbatim: 'Wrote the onboarding docs.',
-    source: 'Q4 2022',
-    source_ref: 'row 3',
-  }
-
-  it('recognizes a wallet that was only matched by name', () => {
-    expect(walletMatchedByName('matched citizen by discord "ada"')).to.equal(true)
-    expect(
-      walletMatchedByName('matched citizen by name "Ada"; submitted wallet 0x1 differs from citizen owner')
-    ).to.equal(true)
-    expect(walletMatchedByName('wallet from results sheets by name "ada#1234"')).to.equal(true)
-    expect(walletMatchedByName('wallet as given = citizen owner')).to.equal(false)
-    expect(walletMatchedByName('wallet as given')).to.equal(false)
-    expect(walletMatchedByName('citizen profile link in Discord post')).to.equal(false)
-    expect(walletMatchedByName('unresolved')).to.equal(false)
-    expect(walletMatchedByName('')).to.equal(false)
-  })
-
-  it('keeps a name-matched row out of any profile until the match is confirmed', () => {
-    const unconfirmed = reviewRowToArchive(row)!
-    expect(unconfirmed.wallet).to.equal('')
-    expect(unconfirmed.citizen_id).to.equal('')
-    expect(unconfirmed.display_name).to.equal('ada#1234')
-
-    const confirmed = reviewRowToArchive({ ...row, review: 'confirm' })!
-    expect(confirmed.wallet).to.equal(WALLET)
-    expect(confirmed.citizen_id).to.equal('7')
-    expect(confirmed.display_name).to.equal('Ada Lovelace')
-    // Confirming later must not change the row's ID.
-    expect(confirmed.archive_id).to.equal(unconfirmed.archive_id)
-
-    const given = reviewRowToArchive({ ...row, match: 'wallet as given = citizen owner' })!
-    expect(given.wallet).to.equal(WALLET)
   })
 })

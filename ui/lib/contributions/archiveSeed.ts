@@ -19,46 +19,22 @@ export function textFingerprint(wallet: string, description: string): string {
   return `${wallet.toLowerCase()}|${description.replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 200)}`
 }
 
-/**
- * True when the review sheet's `match` column says the wallet was found by
- * matching a name or Discord handle to a Citizen, rather than given by the
- * person or taken from their own profile link.
- */
-export function walletMatchedByName(match: string): boolean {
-  return /^(matched citizen by (name|discord)\b|wallet from results sheets by name\b)/i.test(
-    match.trim()
-  )
-}
-
-/**
- * A row of contributions_backfill_review.csv, or null if the review says skip
- * or it has no text. A wallet that was only matched by name is left out, so
- * the row stays in the archive under the name the person gave but is not
- * attached to anyone's profile. Set `review` to "confirm" once a person has
- * checked the match to keep the wallet.
- */
+/** A row of contributions_backfill_review.csv, or null if the review says skip or it has no text. */
 export function reviewRowToArchive(row: Record<string, string>): ArchiveRecord | null {
-  const review = (row.review ?? '').trim().toLowerCase()
-  if (['skip', 'exclude', 'no', 'drop'].includes(review)) return null
+  if (['skip', 'exclude', 'no', 'drop'].includes((row.review ?? '').trim().toLowerCase()))
+    return null
   const description = (row.description_verbatim ?? '').trim()
   const cycleId = Number(row.cycleId)
   if (!description || !Number.isInteger(cycleId) || cycleId <= 0) return null
   const wallet = (row.author ?? '').trim().toLowerCase()
   const reward = (row.result_reward ?? '').trim()
-  const unconfirmed = walletMatchedByName(row.match ?? '') && review !== 'confirm'
   return {
     ...emptyRecord(),
-    // The ID keeps the matched wallet so confirming a match later doesn't change it.
     archive_id: stableId(cycleId, row.source ?? '', row.source_ref ?? '', wallet, row.createdAt ?? ''),
     cycleId: String(cycleId),
-    citizen_id: unconfirmed ? '' : (row.citizen_id ?? '').trim(),
-    wallet: unconfirmed ? '' : wallet,
-    display_name: (
-      (unconfirmed ? '' : row.citizen_name) ||
-      row.author_name_as_given ||
-      row.citizen_name ||
-      ''
-    ).trim(),
+    citizen_id: (row.citizen_id ?? '').trim(),
+    wallet,
+    display_name: (row.citizen_name || row.author_name_as_given || '').trim(),
     title: (row.title_derived ?? '').trim() || deriveTitle(description),
     description,
     area: (row.area ?? '').trim(),
