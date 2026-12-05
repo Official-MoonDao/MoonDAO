@@ -864,7 +864,7 @@ export default function ContributeVotePage() {
                   ],
                   [
                     'Least-compared first',
-                    'Contributions with the fewest matchups show up first, so every one gets enough votes.',
+                    'Contributions with the fewest matchups show up first, so every one gets enough votes. You never see your own work, two contributions by the same person, or the same pair twice.',
                   ],
                   [
                     'Quality over quantity',
