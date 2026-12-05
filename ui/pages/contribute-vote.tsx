@@ -485,7 +485,7 @@ function Contributors({ data }: { data: StandingsResponse | null }) {
     return <p className="text-gray-500 text-sm">Loading standings…</p>
   }
   if (data.contributors.length === 0) {
-    return <p className="text-gray-500 text-sm">No contributions this quarter yet.</p>
+    return <p className="text-gray-500 text-sm">No contributions in the last 90 days yet.</p>
   }
   const byId = new Map(data.standings.map((s) => [s.card.id, s]))
   return (
@@ -508,7 +508,7 @@ function Standings({ data }: { data: StandingsResponse | null }) {
     return <p className="text-gray-500 text-sm">Loading standings…</p>
   }
   if (data.standings.length === 0) {
-    return <p className="text-gray-500 text-sm">No contributions this quarter yet.</p>
+    return <p className="text-gray-500 text-sm">No contributions in the last 90 days yet.</p>
   }
 
   return (
@@ -1038,7 +1038,7 @@ export default function ContributeVotePage() {
               <div>
                 <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
                   <h2 className="text-white font-GoodTimes text-xl">
-                    {standings?.cycleId ? `${cycleLabel(standings.cycleId)} standings` : 'Standings'}
+                    Standings · last {standings?.windowDays ?? 90} days
                   </h2>
                   {standings && (
                     <p className="text-gray-500 text-xs">
@@ -1048,8 +1048,8 @@ export default function ContributeVotePage() {
                   )}
                 </div>
                 <p className="text-gray-500 text-xs -mt-2 mb-4">
-                  Ranks this quarter’s contributions. Matchups also bring in work from the last{' '}
-                  {standings?.windowDays ?? 90} days, including last quarter’s, as comparisons.
+                  Ranks every contribution submitted in the last {standings?.windowDays ?? 90} days.
+                  Older work drops off as new work comes in.
                 </p>
                 <div className="flex gap-2 mb-3" role="tablist">
                   {(
