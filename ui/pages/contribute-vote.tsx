@@ -18,7 +18,7 @@ import WebsiteHead from '@/components/layout/Head'
 import type { MatchupResponse, PickResponse } from './api/contributions/matchup'
 import type { ContributorRow, StandingsResponse } from './api/contributions/matchup-standings'
 
-const QUESTION = 'Which did more to advance the space industry?'
+const QUESTION = 'Which contribution was more impactful?'
 const ANON_VOTER_KEY = 'contribute-vote:voter'
 
 type Choice = string | 'neither'
@@ -390,22 +390,18 @@ function RewardPool({ cycleId }: { cycleId: number }) {
   if (!pool) return null
   const mooney = Number(pool.mooney.toPrecision(3)).toLocaleString('en-US')
   return (
-    <div className="rounded-2xl border border-emerald-400/25 bg-emerald-500/[0.07] px-5 py-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
-      <div>
-        <p className="text-emerald-200/80 text-xs uppercase tracking-wider mb-1">
-          {cycleLabel(cycleId)} Community Circle reward pool
-        </p>
-        <p className="text-white font-GoodTimes text-xl md:text-2xl">
-          {pool.usd != null && <>${pool.usd.toLocaleString('en-US')} USDC + </>}
-          {mooney} MOONEY
-        </p>
-      </div>
-      <p className="text-gray-400 text-xs leading-relaxed md:max-w-[320px]">
-        10% of the quarter’s
-        {pool.potUSD != null && <> ${pool.potUSD.toLocaleString('en-US')}</>} project budget and 10%
-        of its MOONEY budget go to community contributions. The Senate decides the final split.
-      </p>
-    </div>
+    <span className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-xl border border-emerald-400/25 bg-emerald-500/[0.07] px-4 py-2">
+      <span className="text-emerald-200/80 text-xs uppercase tracking-wider">
+        {cycleLabel(cycleId)} reward pool
+      </span>
+      <span className="text-white font-semibold text-base">
+        {pool.usd != null && <>${pool.usd.toLocaleString('en-US')} USDC + </>}
+        {mooney} MOONEY
+      </span>
+      <span className="text-gray-400 text-xs">
+        10% of the quarter’s budget. The Senate decides the final split.
+      </span>
+    </span>
   )
 }
 
@@ -794,7 +790,7 @@ export default function ContributeVotePage() {
     <>
       <WebsiteHead
         title="Contribution Matchups"
-        description="Compare two community contributions head to head and pick the one that did more to advance the space industry."
+        description="Compare two community contributions head to head and pick the one you think had more impact."
       />
       <section className="flex flex-col justify-start items-start animate-fadeIn w-[90vw] md:w-full px-5 mt-5">
         <Container>
@@ -811,11 +807,12 @@ export default function ContributeVotePage() {
                 {standings?.cycleId
                   ? ` from ${cycleLabel(standings.cycleId)}`
                   : ' from this quarter'}{' '}
-                and pick the one that did more. Authors are hidden until you pick, so the work is
+                and pick the one you think had more impact. Authors are hidden until you pick, so the work is
                 judged on its own.{' '}
                 <Link href="/contributions" className="text-blue-400 hover:text-blue-300 underline">
                   See all submissions
                 </Link>
+                {standings?.cycleId != null && <RewardPool cycleId={standings.cycleId} />}
               </>
             }
           >
@@ -827,7 +824,33 @@ export default function ContributeVotePage() {
                 </div>
               )}
 
-              {standings?.cycleId != null && <RewardPool cycleId={standings.cycleId} />}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                {[
+                  [
+                    'Pick one, or neither',
+                    'Two contributions from this quarter. Choose the one you think had more impact, or “Neither” if both fall short; then see who did the work.',
+                  ],
+                  [
+                    'Least-compared first',
+                    'Contributions with the fewest matchups show up first, so every one gets enough votes.',
+                  ],
+                  [
+                    'Quality over quantity',
+                    'A contribution is worth its win rate squared. A person’s best counts in full and each extra one counts for less, so one strong contribution beats many weak ones.',
+                  ],
+                  [
+                    'Bottom quarter cut',
+                    `Contributions need ${
+                      standings?.minMatchups ?? 5
+                    } matchups to be ranked; the bottom 25% earn nothing. Flags go to the Senate and don’t change scores.`,
+                  ],
+                ].map(([title, body]) => (
+                  <div key={title} className="bg-white/5 border border-white/10 rounded-xl px-4 py-3">
+                    <p className="text-white font-semibold text-sm mb-1">{title}</p>
+                    <p className="text-gray-400 text-xs leading-relaxed">{body}</p>
+                  </div>
+                ))}
+              </div>
 
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
                 <h2 className="text-white font-GoodTimes text-lg md:text-2xl">{QUESTION}</h2>
@@ -865,7 +888,8 @@ export default function ContributeVotePage() {
                     {matchup?.votesToday} / {matchup?.maxVotesPerDay} picks today. Thank you!
                   </p>
                   <p className="text-gray-400 text-sm">
-                    Come back tomorrow for more matchups. Standings update as picks come in.
+                    Come back tomorrow for more matchups. Standings update as picks come in, and new
+                    contributions join the pool as they’re submitted.
                   </p>
                   <button
                     type="button"
@@ -946,34 +970,6 @@ export default function ContributeVotePage() {
                     ` · ${sessionPicks} pick${sessionPicks === 1 ? '' : 's'} this visit`}
                 </p>
               )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                {[
-                  [
-                    'Pick one, or neither',
-                    'Two contributions from this quarter. Choose the one that did more, or “Neither” if both fall short; then see who did the work.',
-                  ],
-                  [
-                    'Least-compared first',
-                    'Contributions with the fewest matchups show up first, so every one gets enough votes.',
-                  ],
-                  [
-                    'Quality over quantity',
-                    'A contribution is worth its win rate squared. A person’s best counts in full and each extra one counts for less, so one strong contribution beats many weak ones.',
-                  ],
-                  [
-                    'Bottom quarter cut',
-                    `Contributions need ${
-                      standings?.minMatchups ?? 5
-                    } matchups to be ranked; the bottom 25% earn nothing. Flags go to the Senate and don’t change scores.`,
-                  ],
-                ].map(([title, body]) => (
-                  <div key={title} className="bg-white/5 border border-white/10 rounded-xl p-4">
-                    <p className="text-white font-semibold text-sm mb-1">{title}</p>
-                    <p className="text-gray-400 text-xs leading-relaxed">{body}</p>
-                  </div>
-                ))}
-              </div>
 
               <div>
                 <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
