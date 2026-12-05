@@ -66,6 +66,7 @@ import Tooltip from '@/components/layout/Tooltip'
 import Action from '@/components/subscription/Action'
 import Card from '@/components/subscription/Card'
 import CitizenActions from '@/components/subscription/CitizenActions'
+import CitizenContributions from '@/components/subscription/CitizenContributions'
 import CitizenMetadataModal from '@/components/subscription/CitizenMetadataModal'
 import CitizenProjects from '@/components/subscription/CitizenProjects'
 import GuestActions from '@/components/subscription/GuestActions'
@@ -592,6 +593,7 @@ function CitizenDetailPageContent({ nft, tokenId, hats, proposals }: any) {
               </div>
             )}
             {nft?.owner && <CitizenProjects ownerAddress={nft.owner} />}
+            {nft?.owner && <CitizenContributions ownerAddress={nft.owner} isOwner={isOwner} />}
             {isOwner && (
               <>
                 <div className="bg-gradient-to-b from-slate-700/20 to-slate-800/30 rounded-2xl border border-slate-600/30 p-6">

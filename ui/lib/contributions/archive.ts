@@ -111,7 +111,8 @@ export function extractLinks(text: string): string[] {
   return links
 }
 
-function parseReward(raw: string): Record<string, number> | undefined {
+/** A reward map from its stored JSON, or undefined when there is none. */
+export function parseReward(raw: string): Record<string, number> | undefined {
   if (!raw?.trim()) return undefined
   try {
     const parsed = JSON.parse(raw)
