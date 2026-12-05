@@ -13,13 +13,14 @@
 //   contrib-vote:v2:issued:<matchupId>   JSON {a, b, voter}, expires after an hour
 //   contrib-vote:v2:voter:<id>:pairs     SET of pair keys this voter has judged
 //   contrib-vote:v2:voter:<id>:day:<d>   picks this voter made on UTC day d
+//   contrib-vote:v2:voter:<id>:skips:<d> skips this voter used on UTC day d
 //
 // A pick must reference a matchup the server issued to the same voter, and an
 // issued matchup can be used once, so a client can't vote on arbitrary pairs
 // or replay a pick.
 import { Redis } from '@upstash/redis'
 import crypto from 'crypto'
-import { MAX_VOTES_PER_DAY, pairKey, type FlagReason, type MatchupStats } from './matchups'
+import { MAX_SKIPS_PER_DAY, MAX_VOTES_PER_DAY, pairKey, type FlagReason, type MatchupStats } from './matchups'
 
 const WINS_KEY = 'contrib-vote:v2:wins'
 const MATCHUPS_KEY = 'contrib-vote:v2:matchups'
@@ -47,6 +48,8 @@ const pairsKey = (voter: string) => `contrib-vote:v2:voter:${voter}:pairs`
 const flaggersKey = (id: string) => `contrib-vote:v2:flaggers:${id}`
 const dayKey = (voter: string, now = new Date()) =>
   `contrib-vote:v2:voter:${voter}:day:${now.toISOString().slice(0, 10)}`
+const skipsKey = (voter: string, now = new Date()) =>
+  `contrib-vote:v2:voter:${voter}:skips:${now.toISOString().slice(0, 10)}`
 
 function toCounts(raw: Record<string, unknown> | null): Record<string, number> {
   const out: Record<string, number> = {}
@@ -70,14 +73,16 @@ export async function getMatchupStats(redis: Redis): Promise<MatchupStats> {
 export async function getVoterState(
   redis: Redis,
   voter: string
-): Promise<{ judgedPairs: Set<string>; votesToday: number }> {
-  const [pairs, today] = await Promise.all([
+): Promise<{ judgedPairs: Set<string>; votesToday: number; skipsToday: number }> {
+  const [pairs, today, skips] = await Promise.all([
     redis.smembers(pairsKey(voter)),
     redis.get<number>(dayKey(voter)),
+    redis.get<number>(skipsKey(voter)),
   ])
   return {
     judgedPairs: new Set(pairs as string[]),
     votesToday: Number(today) || 0,
+    skipsToday: Number(skips) || 0,
   }
 }
 
@@ -98,13 +103,14 @@ export async function issueMatchup(
 export type PickChoice = string | 'neither' | null
 
 export type RecordPickResult =
-  | { ok: true; votesToday: number; contributionIds: [string, string] }
+  | { ok: true; votesToday: number; skipsToday: number; contributionIds: [string, string] }
   | { ok: false; status: number; message: string }
 
 // `choice` is the winning contribution id, 'neither' (both count as a loss),
-// or null for a skip (the matchup is consumed but nothing is counted).
-// `ignoreDailyLimit` is the prototype's "continue anyway" override; picks past
-// the limit still count toward votesToday so they show up as e.g. 12 / 10.
+// or null for a skip: nothing is counted, but it uses one of the day's skips
+// and the voter doesn't get that pair again.
+// `ignoreDailyLimit` is a development-only override; picks past the limit
+// still count toward votesToday so they show up as e.g. 12 / 10.
 export async function recordPick(
   redis: Redis,
   voter: string,
@@ -124,9 +130,25 @@ export async function recordPick(
   const contributionIds: [string, string] = [issued.a, issued.b]
 
   const today = dayKey(voter)
+  const skipsDay = skipsKey(voter)
   if (choice === null) {
+    const skipsToday = await redis.incr(skipsDay)
+    if (skipsToday === 1) await redis.expire(skipsDay, DAY_TTL_SECONDS)
+    if (skipsToday > MAX_SKIPS_PER_DAY) {
+      // Put the matchup back so the voter can still answer it.
+      await Promise.all([
+        redis.decr(skipsDay),
+        redis.set(issuedKey(matchupId), JSON.stringify(issued), { ex: ISSUED_TTL_SECONDS }),
+      ])
+      return {
+        ok: false,
+        status: 429,
+        message: `You've used your ${MAX_SKIPS_PER_DAY} skips today. Pick one, or Neither.`,
+      }
+    }
+    await redis.sadd(pairsKey(voter), pairKey(issued.a, issued.b))
     const votesToday = Number(await redis.get<number>(today)) || 0
-    return { ok: true, votesToday, contributionIds }
+    return { ok: true, votesToday, skipsToday, contributionIds }
   }
 
   if (choice !== 'neither' && choice !== issued.a && choice !== issued.b) {
@@ -160,7 +182,8 @@ export async function recordPick(
   }
   await pipeline.exec()
 
-  return { ok: true, votesToday, contributionIds }
+  const skipsToday = Number(await redis.get<number>(skipsDay)) || 0
+  return { ok: true, votesToday, skipsToday, contributionIds }
 }
 
 // One flag per voter per contribution. Flags go to the Senate for review and

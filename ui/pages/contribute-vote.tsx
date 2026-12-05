@@ -1,3 +1,4 @@
+import { getAccessToken, usePrivy } from '@privy-io/react-auth'
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useActiveAccount } from 'thirdweb/react'
@@ -19,8 +20,6 @@ import type { MatchupResponse, PickResponse } from './api/contributions/matchup'
 import type { ContributorRow, StandingsResponse } from './api/contributions/matchup-standings'
 
 const QUESTION = 'Which contribution was more impactful?'
-const ANON_VOTER_KEY = 'contribute-vote:voter'
-
 type Choice = string | 'neither'
 type LastPick = {
   /** The matchup this pick answered; null in preview mode. */
@@ -30,31 +29,24 @@ type LastPick = {
   authors: PickResponse['authors']
 }
 
-// Signed-in voters are keyed by wallet (so they never see their own work);
-// everyone else gets a random id remembered in this browser.
-function useVoterId(): string | null {
-  const account = useActiveAccount()
-  const [anonId, setAnonId] = useState<string | null>(null)
+type Gate = 'sign-in' | 'not-citizen'
 
-  useEffect(() => {
-    let id: string | null = null
-    try {
-      id = window.localStorage.getItem(ANON_VOTER_KEY)
-    } catch {
-      // storage blocked; fall through to a per-visit id
-    }
-    if (!id || !/^anon-[a-z0-9-]{8,64}$/.test(id)) {
-      id = `anon-${crypto.randomUUID()}`
-      try {
-        window.localStorage.setItem(ANON_VOTER_KEY, id)
-      } catch {
-        // ignore
-      }
-    }
-    setAnonId(id)
-  }, [])
+// Requests carry the Privy session so the server can check who is voting.
+async function authFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  const accessToken = await getAccessToken().catch(() => null)
+  return fetch(url, {
+    ...init,
+    headers: {
+      ...(init.headers || {}),
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+    },
+  })
+}
 
-  return account?.address ? account.address.toLowerCase() : anonId
+class GateError extends Error {
+  constructor(message: string, readonly gate: Gate) {
+    super(message)
+  }
 }
 
 function formatDate(iso: string | null): string {
@@ -587,14 +579,18 @@ function Standings({ data }: { data: StandingsResponse | null }) {
 }
 
 export default function ContributeVotePage() {
-  const voter = useVoterId()
+  const { ready, authenticated, login } = usePrivy()
+  const account = useActiveAccount()
+  // Voting is for signed-in Citizens; the server checks both.
+  const voter = authenticated && account?.address ? account.address.toLowerCase() : null
+  const [gate, setGate] = useState<Gate | null>(null)
   const [matchup, setMatchup] = useState<MatchupResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [lastPick, setLastPick] = useState<LastPick | null>(null)
   const [sessionPicks, setSessionPicks] = useState(0)
   const [flagged, setFlagged] = useState<Record<string, boolean>>({})
-  // Prototype-only escape hatch for the daily limit.
+  // Local-testing escape hatch for the daily limit; ignored by a deployed build.
   const [ignoreLimit, setIgnoreLimit] = useState(false)
   const [standings, setStandings] = useState<StandingsResponse | null>(null)
   const [view, setView] = useState<'people' | 'entries'>('people')
@@ -615,9 +611,15 @@ export default function ContributeVotePage() {
     async (exclude: string[] = []): Promise<MatchupResponse> => {
       const params = new URLSearchParams({ voter: voter || '' })
       if (exclude.length > 0) params.set('exclude', exclude.join(','))
-      const res = await fetch(`/api/contributions/matchup?${params}`)
-      const body = await res.json()
-      if (!res.ok) throw new Error(body?.message || 'Could not load a matchup')
+      const res = await authFetch(`/api/contributions/matchup?${params}`)
+      const body = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        const message = body?.message || 'Could not load a matchup'
+        if (body?.reason === 'sign-in' || body?.reason === 'not-citizen') {
+          throw new GateError(message, body.reason)
+        }
+        throw new Error(message)
+      }
       return body
     },
     [voter]
@@ -628,11 +630,17 @@ export default function ContributeVotePage() {
   // a count read before that pick was saved.
   const loadMatchup = useCallback(
     async (
-      options: { ahead?: Promise<MatchupResponse>; exclude?: string[]; minVotes?: number } = {}
+      options: {
+        ahead?: Promise<MatchupResponse>
+        exclude?: string[]
+        minVotes?: number
+        minSkips?: number
+      } = {}
     ) => {
       if (!voter) return
       setLoading(true)
       setError(null)
+      setGate(null)
       try {
         let body: MatchupResponse
         try {
@@ -641,7 +649,11 @@ export default function ContributeVotePage() {
           if (!options.ahead) throw err
           body = await fetchMatchup(options.exclude)
         }
-        const next = { ...body, votesToday: Math.max(body.votesToday, options.minVotes ?? 0) }
+        const next = {
+          ...body,
+          votesToday: Math.max(body.votesToday, options.minVotes ?? 0),
+          skipsToday: Math.max(body.skipsToday, options.minSkips ?? 0),
+        }
         setMatchup(next)
         upcoming.current = null
         if (next.cards && next.matchupId) {
@@ -650,7 +662,10 @@ export default function ContributeVotePage() {
           upcoming.current = { after: next.matchupId, promise }
         }
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Could not load a matchup')
+        if (err instanceof GateError) {
+          setGate(err.gate)
+          setMatchup(null)
+        } else setError(err instanceof Error ? err.message : 'Could not load a matchup')
       } finally {
         setLoading(false)
       }
@@ -659,8 +674,14 @@ export default function ContributeVotePage() {
   )
 
   useEffect(() => {
-    loadMatchup()
-  }, [loadMatchup])
+    if (voter) loadMatchup()
+    else if (ready) {
+      // Signed out: nothing to load, and no pair left over from another account.
+      setMatchup(null)
+      setLastPick(null)
+      setLoading(false)
+    }
+  }, [voter, ready, loadMatchup])
 
   useEffect(() => {
     loadStandings()
@@ -669,12 +690,14 @@ export default function ContributeVotePage() {
   const atLimit =
     !!matchup && matchup.storage && !ignoreLimit && matchup.votesToday >= matchup.maxVotesPerDay
 
+  const skipsLeft = matchup ? Math.max(0, matchup.maxSkipsPerDay - matchup.skipsToday) : 0
+
   // Saves a pick in the background; the page has already moved on.
   const savePick = useCallback(
     async (matchupId: string, next: Choice | null) => {
       const dropRecap = () => setLastPick((p) => (p?.id === matchupId ? null : p))
       try {
-        const res = await fetch('/api/contributions/matchup', {
+        const res = await authFetch('/api/contributions/matchup', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -687,14 +710,20 @@ export default function ContributeVotePage() {
         const body = await res.json()
         if (!res.ok) {
           if (next) dropRecap()
-          if (res.status === 429) {
+          if (res.status === 429 && next) {
             setMatchup((m) => (m ? { ...m, votesToday: m.maxVotesPerDay } : m))
             return
           }
+          if (res.status === 429) {
+            setMatchup((m) => (m ? { ...m, skipsToday: m.maxSkipsPerDay } : m))
+          }
           throw new Error(body?.message || 'Could not save your pick')
         }
-        if (!next) return
         const pick = body as PickResponse
+        if (!next) {
+          setMatchup((m) => (m ? { ...m, skipsToday: Math.max(m.skipsToday, pick.skipsToday) } : m))
+          return
+        }
         setSessionPicks((n) => n + 1)
         setMatchup((m) => (m ? { ...m, votesToday: Math.max(m.votesToday, pick.votesToday) } : m))
         setLastPick((p) => (p?.id === matchupId ? { ...p, authors: pick.authors } : p))
@@ -714,6 +743,7 @@ export default function ContributeVotePage() {
     (next: Choice | null) => {
       if (!matchup?.cards || loading || !voter) return
       const { matchupId, cards, votesToday } = matchup
+      if (!next && skipsLeft <= 0) return
       if (next) setLastPick({ id: matchupId, cards, choice: next, authors: null })
       if (matchupId) savePick(matchupId, next)
       loadMatchup({
@@ -721,9 +751,10 @@ export default function ContributeVotePage() {
           matchupId && upcoming.current?.after === matchupId ? upcoming.current.promise : undefined,
         exclude: cards.map((c) => c.id),
         minVotes: votesToday + (next && matchupId ? 1 : 0),
+        minSkips: matchup.skipsToday + (!next && matchupId ? 1 : 0),
       })
     },
-    [matchup, loading, voter, savePick, loadMatchup]
+    [matchup, loading, voter, skipsLeft, savePick, loadMatchup]
   )
 
   const flag = useCallback(
@@ -731,7 +762,7 @@ export default function ContributeVotePage() {
       if (!voter) return
       setFlagged((f) => ({ ...f, [contributionId]: true }))
       try {
-        const res = await fetch('/api/contributions/matchup-flag', {
+        const res = await authFetch('/api/contributions/matchup-flag', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ voter, contributionId, reason }),
@@ -828,7 +859,7 @@ export default function ContributeVotePage() {
                 {[
                   [
                     'Pick one, or neither',
-                    'Two contributions from this quarter. Choose the one you think had more impact, or “Neither” if both fall short; then see who did the work.',
+                    'Choose the one you think had more impact, then see who did the work. If neither is something the community should reward, such as simply attending a meeting, pick “Neither”: it counts against both.',
                   ],
                   [
                     'Least-compared first',
@@ -882,7 +913,35 @@ export default function ContributeVotePage() {
                 </div>
               )}
 
-              {atLimit ? (
+              {ready && !voter ? (
+                <div className="rounded-2xl border border-white/10 bg-white/5 px-6 py-10 text-center">
+                  <p className="text-white font-semibold mb-1">Sign in to vote</p>
+                  <p className="text-gray-400 text-sm">
+                    Matchups are open to MoonDAO Citizens. Anyone can see the standings below.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => login()}
+                    className="mt-4 px-5 py-2 rounded-xl bg-white text-black font-semibold text-sm hover:bg-gray-200"
+                  >
+                    Sign in
+                  </button>
+                </div>
+              ) : gate === 'not-citizen' ? (
+                <div className="rounded-2xl border border-white/10 bg-white/5 px-6 py-10 text-center">
+                  <p className="text-white font-semibold mb-1">Voting is for Citizens</p>
+                  <p className="text-gray-400 text-sm">
+                    This wallet doesn’t hold an active MoonDAO Citizen. Anyone can see the standings
+                    below.
+                  </p>
+                  <Link
+                    href="/join"
+                    className="inline-block mt-4 text-blue-400 hover:text-blue-300 text-sm underline"
+                  >
+                    Become a Citizen
+                  </Link>
+                </div>
+              ) : atLimit ? (
                 <div className="rounded-2xl border border-white/10 bg-white/5 px-6 py-10 text-center">
                   <p className="text-white font-semibold mb-1">
                     {matchup?.votesToday} / {matchup?.maxVotesPerDay} picks today. Thank you!
@@ -891,16 +950,18 @@ export default function ContributeVotePage() {
                     Come back tomorrow for more matchups. Standings update as picks come in, and new
                     contributions join the pool as they’re submitted.
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIgnoreLimit(true)
-                      loadMatchup()
-                    }}
-                    className="mt-4 text-blue-400 hover:text-blue-300 text-sm underline"
-                  >
-                    Continue anyway (prototype only)
-                  </button>
+                  {process.env.NODE_ENV === 'development' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIgnoreLimit(true)
+                        loadMatchup()
+                      }}
+                      className="mt-4 text-blue-400 hover:text-blue-300 text-sm underline"
+                    >
+                      Continue anyway (local testing only)
+                    </button>
+                  )}
                 </div>
               ) : !cards && !loading && !error ? (
                 <div className="rounded-2xl border border-white/10 bg-white/5 px-6 py-10 text-center">
@@ -947,18 +1008,22 @@ export default function ContributeVotePage() {
                       onClick={() => submit('neither')}
                       disabled={busy}
                       className="px-5 py-2 rounded-xl border border-white/15 text-gray-300 hover:bg-white/5 text-sm disabled:opacity-50"
-                      title="Neither is a meaningful contribution: both count as a loss"
+                      title="Neither is something the community should reward: it counts against both"
                     >
-                      Neither
+                      Neither deserves a reward
                     </button>
                     <button
                       type="button"
                       onClick={() => submit(null)}
-                      disabled={busy}
+                      disabled={busy || skipsLeft <= 0}
                       className="px-5 py-2 rounded-xl border border-white/15 text-gray-300 hover:bg-white/5 text-sm disabled:opacity-50"
-                      title="Can't decide: nothing is counted"
+                      title={
+                        skipsLeft > 0
+                          ? "Can't decide: nothing is counted"
+                          : 'No skips left today. Pick one, or Neither.'
+                      }
                     >
-                      Skip
+                      Skip ({skipsLeft} left)
                     </button>
                   </>
                 </div>

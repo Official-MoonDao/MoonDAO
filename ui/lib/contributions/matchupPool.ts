@@ -46,9 +46,3 @@ export async function getMatchupPool(): Promise<Pool> {
   return refresh()
 }
 
-// Anonymous voters get a client-generated id; signed-in voters use their wallet.
-export function parseVoterId(value: unknown): string | null {
-  if (typeof value !== 'string') return null
-  const v = value.trim().toLowerCase()
-  return /^(0x[a-f0-9]{40}|anon-[a-z0-9-]{8,64})$/.test(v) ? v : null
-}

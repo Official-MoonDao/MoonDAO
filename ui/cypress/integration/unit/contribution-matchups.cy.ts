@@ -7,6 +7,7 @@ import {
   pairKey,
   pickPair,
   toMatchupCard,
+  voterGate,
 } from '@/lib/contributions/matchups'
 import { communityRewardPool } from '@/lib/contributions/rewardPool'
 
@@ -212,5 +213,15 @@ describe('contribution matchups', () => {
     expect(communityRewardPool(20263, live)!.usd).to.equal(2431)
     expect(communityRewardPool(20271, live)!.usd).to.be.null
     expect(communityRewardPool(123, live)).to.be.null
+  })
+
+  it('lets only a signed-in Citizen vote', () => {
+    const wallet = '0xAbC1111111111111111111111111111111111111'
+    expect(voterGate(wallet, 'citizen')).to.deep.equal({ ok: true, voter: wallet.toLowerCase() })
+    expect(voterGate(null, 'citizen')).to.include({ ok: false, status: 401, reason: 'sign-in' })
+    expect(voterGate(wallet, 'none')).to.include({ ok: false, status: 403, reason: 'not-citizen' })
+    expect(voterGate(wallet, 'expired')).to.include({ ok: false, status: 403 })
+    // A failed lookup is not "you are not a Citizen".
+    expect(voterGate(wallet, 'error')).to.include({ ok: false, status: 503, reason: 'unavailable' })
   })
 })

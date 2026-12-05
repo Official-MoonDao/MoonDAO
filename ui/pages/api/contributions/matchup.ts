@@ -2,7 +2,7 @@ import { rateLimit } from 'middleware/rateLimit'
 import withMiddleware from 'middleware/withMiddleware'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { getMatchupAuthors, type MatchupAuthor } from '@/lib/contributions/matchupAuthors'
-import { getMatchupPool, parseVoterId } from '@/lib/contributions/matchupPool'
+import { getMatchupPool } from '@/lib/contributions/matchupPool'
 import {
   getMatchupRedis,
   getMatchupStats,
@@ -10,9 +10,11 @@ import {
   issueMatchup,
   recordPick,
 } from '@/lib/contributions/matchupStore'
+import { citizenVoter } from '@/lib/contributions/matchupVoter'
 import {
   authorKeys,
   eligibleCards,
+  MAX_SKIPS_PER_DAY,
   MAX_VOTES_PER_DAY,
   pickPair,
   type MatchupCard,
@@ -27,24 +29,30 @@ export type MatchupResponse = {
   poolSize: number
   votesToday: number
   maxVotesPerDay: number
+  skipsToday: number
+  maxSkipsPerDay: number
   storage: boolean
 }
 
 export type PickResponse = {
   votesToday: number
+  skipsToday: number
   /** Authors of both contributions, keyed by id; only sent after a counted pick. */
   authors: Record<string, MatchupAuthor> | null
 }
 
-// GET  ?voter=<id>[&exclude=<id>,<id>]  → a fresh pair of contributions to compare
-// POST { voter, matchupId, winnerId, ignoreDailyLimit? } → record the pick.
+// Signed-in Citizens only: the voter is the wallet from the verified session,
+// and `voter` in the request only chooses between that user's own wallets.
+// GET  ?voter=<wallet>[&exclude=<id>,<id>]  → a fresh pair of contributions to compare
+// POST { voter, matchupId, winnerId } → record the pick.
 //      winnerId is a contribution id, 'neither' (both lose) or null (skip).
 async function handler(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader('Cache-Control', 'no-store')
 
   if (req.method === 'GET') {
-    const voter = parseVoterId(req.query.voter)
-    if (!voter) return res.status(400).json({ message: 'Invalid voter id' })
+    const gate = await citizenVoter(req, res, req.query.voter)
+    if (!gate.ok) return res.status(gate.status).json({ message: gate.message, reason: gate.reason })
+    const { voter } = gate
 
     const redis = getMatchupRedis()
     const { cycleId, rows: pool } = await getMatchupPool()
@@ -53,16 +61,14 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     const exclude = new Set(
       typeof req.query.exclude === 'string' ? req.query.exclude.split(',').slice(0, 2) : []
     )
-    // A wallet voter never sees their own submissions.
-    const cards = eligibleCards(pool, {
-      excludeWallet: voter.startsWith('0x') ? voter : undefined,
-    }).filter((c) => !exclude.has(c.id))
+    // A voter never sees their own submissions.
+    const cards = eligibleCards(pool, { excludeWallet: voter }).filter((c) => !exclude.has(c.id))
 
     const [stats, voterState] = redis
       ? await Promise.all([getMatchupStats(redis), getVoterState(redis, voter)])
       : [
           { wins: {}, matchups: {} },
-          { judgedPairs: new Set<string>(), votesToday: 0 },
+          { judgedPairs: new Set<string>(), votesToday: 0, skipsToday: 0 },
         ]
 
     const pair = pickPair(
@@ -82,6 +88,8 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       poolSize: cards.length,
       votesToday: voterState.votesToday,
       maxVotesPerDay: MAX_VOTES_PER_DAY,
+      skipsToday: voterState.skipsToday,
+      maxSkipsPerDay: MAX_SKIPS_PER_DAY,
       storage: !!redis,
     }
     return res.status(200).json(body)
@@ -89,8 +97,9 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
 
   if (req.method === 'POST') {
     const { voter: rawVoter, matchupId, winnerId, ignoreDailyLimit } = req.body || {}
-    const voter = parseVoterId(rawVoter)
-    if (!voter) return res.status(400).json({ message: 'Invalid voter id' })
+    const gate = await citizenVoter(req, res, rawVoter)
+    if (!gate.ok) return res.status(gate.status).json({ message: gate.message, reason: gate.reason })
+    const { voter } = gate
     if (typeof matchupId !== 'string' || !matchupId) {
       return res.status(400).json({ message: 'Missing matchupId' })
     }
@@ -106,7 +115,8 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     }
 
     const result = await recordPick(redis, voter, matchupId, winnerId, {
-      ignoreDailyLimit: ignoreDailyLimit === true,
+      // Local testing only: a deployed build always enforces the limit.
+      ignoreDailyLimit: ignoreDailyLimit === true && process.env.NODE_ENV === 'development',
     })
     if (!result.ok) return res.status(result.status).json({ message: result.message })
 
@@ -117,7 +127,11 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       const pair = pool.filter((c) => result.contributionIds.includes(c.id))
       authors = await getMatchupAuthors(pair)
     }
-    const body: PickResponse = { votesToday: result.votesToday, authors }
+    const body: PickResponse = {
+      votesToday: result.votesToday,
+      skipsToday: result.skipsToday,
+      authors,
+    }
     return res.status(200).json(body)
   }
 

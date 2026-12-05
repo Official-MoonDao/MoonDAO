@@ -1,8 +1,9 @@
 import { rateLimit } from 'middleware/rateLimit'
 import withMiddleware from 'middleware/withMiddleware'
 import type { NextApiRequest, NextApiResponse } from 'next'
-import { getMatchupPool, parseVoterId } from '@/lib/contributions/matchupPool'
+import { getMatchupPool } from '@/lib/contributions/matchupPool'
 import { getMatchupRedis, recordFlag } from '@/lib/contributions/matchupStore'
+import { citizenVoter } from '@/lib/contributions/matchupVoter'
 import { FLAG_REASONS, type FlagReason } from '@/lib/contributions/matchups'
 
 // POST { voter, contributionId, reason } → flag a contribution for Senate review.
@@ -12,8 +13,9 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
   }
 
   const { voter: rawVoter, contributionId, reason } = req.body || {}
-  const voter = parseVoterId(rawVoter)
-  if (!voter) return res.status(400).json({ message: 'Invalid voter id' })
+  const gate = await citizenVoter(req, res, rawVoter)
+  if (!gate.ok) return res.status(gate.status).json({ message: gate.message, reason: gate.reason })
+  const { voter } = gate
   if (typeof reason !== 'string' || !(reason in FLAG_REASONS)) {
     return res.status(400).json({ message: 'Unknown flag reason' })
   }

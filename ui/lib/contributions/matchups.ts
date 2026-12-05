@@ -20,6 +20,47 @@ export const PAYOUT_CUTOFF_FRACTION = 0.25
 // Win rate is raised to this power before normalizing into shares.
 export const PAYOUT_EXPONENT = 2
 export const MAX_VOTES_PER_DAY = 10
+// Skips are capped so a voter can't skip through the pool until a particular
+// contribution comes up.
+export const MAX_SKIPS_PER_DAY = 5
+
+// Voting is for signed-in Citizens. `reason` tells the page what to show.
+export type VoterGate =
+  | { ok: true; voter: string }
+  | {
+      ok: false
+      status: 401 | 403 | 503
+      reason: 'sign-in' | 'not-citizen' | 'unavailable'
+      message: string
+    }
+
+/** `wallet` comes from a verified session; `citizen` is the Citizen lookup for it. */
+export function voterGate(
+  wallet: string | null,
+  citizen: 'citizen' | 'none' | 'expired' | 'error'
+): VoterGate {
+  if (!wallet) {
+    return { ok: false, status: 401, reason: 'sign-in', message: 'Sign in to vote.' }
+  }
+  if (citizen === 'citizen') return { ok: true, voter: wallet.toLowerCase() }
+  if (citizen === 'error') {
+    return {
+      ok: false,
+      status: 503,
+      reason: 'unavailable',
+      message: 'Could not confirm your Citizenship. Try again.',
+    }
+  }
+  return {
+    ok: false,
+    status: 403,
+    reason: 'not-citizen',
+    message:
+      citizen === 'expired'
+        ? 'Your Citizenship has expired. Renew it to vote.'
+        : 'Only Citizens can vote on contributions.',
+  }
+}
 export const MAX_AREAS_SHOWN = 3
 
 export const FLAG_REASONS = {
