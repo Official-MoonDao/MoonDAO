@@ -634,6 +634,7 @@ export default function ContributeVotePage() {
         ahead?: Promise<MatchupResponse>
         exclude?: string[]
         minVotes?: number
+        minPicks?: number
         minSkips?: number
       } = {}
     ) => {
@@ -652,6 +653,7 @@ export default function ContributeVotePage() {
         const next = {
           ...body,
           votesToday: Math.max(body.votesToday, options.minVotes ?? 0),
+          picksTotal: Math.max(body.picksTotal, options.minPicks ?? 0),
           skipsToday: Math.max(body.skipsToday, options.minSkips ?? 0),
         }
         setMatchup(next)
@@ -751,6 +753,7 @@ export default function ContributeVotePage() {
           matchupId && upcoming.current?.after === matchupId ? upcoming.current.promise : undefined,
         exclude: cards.map((c) => c.id),
         minVotes: votesToday + (next && matchupId ? 1 : 0),
+        minPicks: matchup.picksTotal + (next && matchupId ? 1 : 0),
         minSkips: matchup.skipsToday + (!next && matchupId ? 1 : 0),
       })
     },
@@ -1042,7 +1045,13 @@ export default function ContributeVotePage() {
                   </h2>
                   {standings && (
                     <p className="text-gray-500 text-xs">
-                      {standings.totalPicks} pick{standings.totalPicks === 1 ? '' : 's'} so far ·
+                      Evaluations ·{' '}
+                      {matchup && voter && (
+                        <>
+                          You: <span className="text-gray-300">{matchup.picksTotal}</span> ·{' '}
+                        </>
+                      )}
+                      Everyone: <span className="text-gray-300">{standings.totalPicks}</span> ·
                       prototype, not used for payouts
                     </p>
                   )}

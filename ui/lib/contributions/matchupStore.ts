@@ -12,6 +12,7 @@
 //   contrib-vote:v2:flag-log             LIST of JSON flags {voter, contribution, reason, ts}
 //   contrib-vote:v2:issued:<matchupId>   JSON {a, b, voter}, expires after an hour
 //   contrib-vote:v2:voter:<id>:pairs     SET of pair keys this voter has judged
+//   contrib-vote:v2:voter:<id>:skipped   SET of pair keys this voter skipped
 //   contrib-vote:v2:voter:<id>:day:<d>   picks this voter made on UTC day d
 //   contrib-vote:v2:voter:<id>:skips:<d> skips this voter used on UTC day d
 //   contrib-vote:v2:revisions            HASH contribution key -> JSON {hash, rev}; an edit
@@ -55,6 +56,7 @@ export function getMatchupRedis(): Redis | null {
 
 const issuedKey = (id: string) => `contrib-vote:v2:issued:${id}`
 const pairsKey = (voter: string) => `contrib-vote:v2:voter:${voter}:pairs`
+const skippedKey = (voter: string) => `contrib-vote:v2:voter:${voter}:skipped`
 const flaggersKey = (id: string) => `contrib-vote:v2:flaggers:${id}`
 const dayKey = (voter: string, now = new Date()) =>
   `contrib-vote:v2:voter:${voter}:day:${now.toISOString().slice(0, 10)}`
@@ -100,14 +102,23 @@ export async function getMatchupStats(redis: Redis): Promise<MatchupStats> {
 export async function getVoterState(
   redis: Redis,
   voter: string
-): Promise<{ judgedPairs: Set<string>; votesToday: number; skipsToday: number }> {
-  const [pairs, today, skips] = await Promise.all([
+): Promise<{
+  /** Pairs not to offer again: judged or skipped. */
+  judgedPairs: Set<string>
+  /** Every pick this voter has made, all time. */
+  picksTotal: number
+  votesToday: number
+  skipsToday: number
+}> {
+  const [pairs, skipped, today, skips] = await Promise.all([
     redis.smembers(pairsKey(voter)),
+    redis.smembers(skippedKey(voter)),
     redis.get<number>(dayKey(voter)),
     redis.get<number>(skipsKey(voter)),
   ])
   return {
-    judgedPairs: new Set(pairs as string[]),
+    judgedPairs: new Set([...(pairs as string[]), ...(skipped as string[])]),
+    picksTotal: pairs.length,
     votesToday: Number(today) || 0,
     skipsToday: Number(skips) || 0,
   }
@@ -173,7 +184,7 @@ export async function recordPick(
         message: `You've used your ${MAX_SKIPS_PER_DAY} skips today. Pick one, or Neither.`,
       }
     }
-    await redis.sadd(pairsKey(voter), pairKey(issued.a, issued.b))
+    await redis.sadd(skippedKey(voter), pairKey(issued.a, issued.b))
     const votesToday = Number(await redis.get<number>(today)) || 0
     return { ok: true, votesToday, skipsToday, contributionIds }
   }

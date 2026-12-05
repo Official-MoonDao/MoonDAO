@@ -28,6 +28,8 @@ export type MatchupResponse = {
   cycleId: number | null
   poolSize: number
   votesToday: number
+  /** Every pick this voter has made, all time. */
+  picksTotal: number
   maxVotesPerDay: number
   skipsToday: number
   maxSkipsPerDay: number
@@ -68,7 +70,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       ? await Promise.all([getMatchupStats(redis), getVoterState(redis, voter)])
       : [
           { wins: {}, matchups: {} },
-          { judgedPairs: new Set<string>(), votesToday: 0, skipsToday: 0 },
+          { judgedPairs: new Set<string>(), picksTotal: 0, votesToday: 0, skipsToday: 0 },
         ]
 
     const pair = pickPair(
@@ -87,6 +89,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       cycleId,
       poolSize: cards.length,
       votesToday: voterState.votesToday,
+      picksTotal: voterState.picksTotal,
       maxVotesPerDay: MAX_VOTES_PER_DAY,
       skipsToday: voterState.skipsToday,
       maxSkipsPerDay: MAX_SKIPS_PER_DAY,
