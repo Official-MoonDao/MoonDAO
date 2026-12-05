@@ -308,7 +308,7 @@ function LastPickRecap({ pick }: { pick: LastPick }) {
       </p>
       <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] gap-2 md:gap-5 items-stretch">
         {side(pick.cards[0])}
-        <span className="hidden md:flex items-center font-GoodTimes text-gray-600 text-xs invisible">
+        <span className="hidden md:flex items-center font-bold text-gray-600 text-xs invisible">
           VS
         </span>
         {side(pick.cards[1])}
@@ -370,7 +370,7 @@ function RankBadge({ rank, scored }: { rank: number; scored: boolean }) {
   return (
     <span
       aria-label={`Rank ${rank}`}
-      className={`w-9 h-9 flex-shrink-0 flex items-center justify-center rounded-full border font-GoodTimes text-sm tabular-nums ${tone}`}
+      className={`w-9 h-9 flex-shrink-0 flex items-center justify-center rounded-full border font-bold text-sm tabular-nums ${tone}`}
     >
       {rank}
     </span>
@@ -885,7 +885,7 @@ export default function ContributeVotePage() {
               </div>
 
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-                <h2 className="text-white font-GoodTimes text-lg md:text-2xl">{QUESTION}</h2>
+                <h2 className="text-white font-bold text-lg md:text-2xl">{QUESTION}</h2>
                 {matchup?.storage && (
                   <p
                     className={`text-xs tabular-nums whitespace-nowrap ${
@@ -986,7 +986,7 @@ export default function ContributeVotePage() {
                       <>
                         {renderCard(0)}
                         <div className="flex md:flex-col items-center justify-center gap-3">
-                          <span className="font-GoodTimes text-gray-500 text-sm">VS</span>
+                          <span className="font-bold text-gray-500 text-sm">VS</span>
                         </div>
                         {renderCard(1)}
                       </>
@@ -1040,7 +1040,7 @@ export default function ContributeVotePage() {
 
               <div>
                 <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
-                  <h2 className="text-white font-GoodTimes text-xl">
+                  <h2 className="text-white font-bold text-xl">
                     Standings · last {standings?.windowDays ?? 90} days
                   </h2>
                   {standings && (
