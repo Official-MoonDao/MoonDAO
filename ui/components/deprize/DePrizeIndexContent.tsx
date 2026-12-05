@@ -35,6 +35,7 @@ import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import CategoryIcon from '@/components/deprize/CategoryIcon'
 import HeroCarousel, { type HeroSlide } from '@/components/deprize/HeroCarousel'
 import LiveDePrizeHero from '@/components/deprize/LiveDePrizeHero'
+import ExternalMarketsSection from '@/components/deprize/ExternalMarketsSection'
 import RaceMarketCard, { type IndexTab } from '@/components/deprize/RaceMarketCard'
 import { TOUCH } from '@/components/deprize/detail/primitives'
 import Container from '@/components/layout/Container'
@@ -461,6 +462,8 @@ export default function DePrizeIndexContent({ restricted }: DePrizePageProps) {
                         </div>
                       </section>
                     )}
+
+                    {category === 'all' && <ExternalMarketsSection />}
 
                     {filteredRaces.length === 0 && featuredLiveId === undefined && (
                       <div className="p-8 text-center text-gray-400 text-sm">
