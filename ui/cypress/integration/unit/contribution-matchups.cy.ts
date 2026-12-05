@@ -8,6 +8,7 @@ import {
   pickPair,
   toMatchupCard,
 } from '@/lib/contributions/matchups'
+import { communityRewardPool } from '@/lib/contributions/rewardPool'
 
 function row(overrides: Partial<IdentifiedContribution> = {}): IdentifiedContribution {
   const description = overrides.description || 'Built a thing'
@@ -200,5 +201,16 @@ describe('contribution matchups', () => {
     expect(people[0].score).to.be.closeTo(1 + 0.25 / 2, 1e-9)
     expect(people[0].rankedEntries).to.equal(2)
     expect(people[1].share).to.be.null
+  })
+
+  it('sizes the Community Circle pool at 10% of the quarter’s USDC pot and MOONEY budget', () => {
+    const live = { quarter: 4, year: 2026, budgetUSD: 8500 }
+    const q4 = communityRewardPool(20264, live)!
+    expect(q4.usd).to.equal(850)
+    expect(q4.mooney).to.be.closeTo(1_500_000 * 0.95 ** 16, 1e-6)
+    // Closed quarters keep their own pot; unknown quarters have no USDC figure.
+    expect(communityRewardPool(20263, live)!.usd).to.equal(2431)
+    expect(communityRewardPool(20271, live)!.usd).to.be.null
+    expect(communityRewardPool(123, live)).to.be.null
   })
 })

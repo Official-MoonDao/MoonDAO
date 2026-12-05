@@ -10,6 +10,8 @@ import {
   type Standing,
 } from '@/lib/contributions/matchups'
 import { cycleLabel } from '@/lib/contributions/onchain'
+import { communityRewardPool } from '@/lib/contributions/rewardPool'
+import { PROJECT_CYCLE } from 'const/config'
 import Container from '@/components/layout/Container'
 import ContentLayout from '@/components/layout/ContentLayout'
 import WebsiteHead from '@/components/layout/Head'
@@ -361,6 +363,52 @@ function EntryStatus({ s, minMatchups }: { s: Standing; minMatchups: number }) {
   )
 }
 
+const PODIUM = [
+  'bg-amber-400/20 text-amber-200 border-amber-300/50',
+  'bg-slate-300/15 text-slate-100 border-slate-300/40',
+  'bg-orange-500/15 text-orange-200 border-orange-400/40',
+]
+
+// Position on the leaderboard. The top three get podium colors once they
+// have a score; before that the order is provisional, so the number is dim.
+function RankBadge({ rank, scored }: { rank: number; scored: boolean }) {
+  const tone = !scored
+    ? 'bg-white/[0.03] text-gray-500 border-white/10'
+    : PODIUM[rank - 1] ?? 'bg-white/5 text-gray-200 border-white/15'
+  return (
+    <span
+      aria-label={`Rank ${rank}`}
+      className={`w-9 h-9 flex-shrink-0 flex items-center justify-center rounded-full border font-GoodTimes text-sm tabular-nums ${tone}`}
+    >
+      {rank}
+    </span>
+  )
+}
+
+function RewardPool({ cycleId }: { cycleId: number }) {
+  const pool = communityRewardPool(cycleId, PROJECT_CYCLE)
+  if (!pool) return null
+  const mooney = Number(pool.mooney.toPrecision(3)).toLocaleString('en-US')
+  return (
+    <div className="rounded-2xl border border-emerald-400/25 bg-emerald-500/[0.07] px-5 py-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div>
+        <p className="text-emerald-200/80 text-xs uppercase tracking-wider mb-1">
+          {cycleLabel(cycleId)} Community Circle reward pool
+        </p>
+        <p className="text-white font-GoodTimes text-xl md:text-2xl">
+          {pool.usd != null && <>${pool.usd.toLocaleString('en-US')} USDC + </>}
+          {mooney} MOONEY
+        </p>
+      </div>
+      <p className="text-gray-400 text-xs leading-relaxed md:max-w-[320px]">
+        10% of the quarter’s
+        {pool.potUSD != null && <> ${pool.potUSD.toLocaleString('en-US')}</>} project budget and 10%
+        of its MOONEY budget go to community contributions. The Senate decides the final split.
+      </p>
+    </div>
+  )
+}
+
 function ContributorItem({
   rank,
   row,
@@ -382,7 +430,7 @@ function ContributorItem({
         aria-expanded={open}
         className="w-full flex items-center gap-3 py-3 px-1 text-left hover:bg-white/[0.03]"
       >
-        <span className="w-6 text-gray-500 text-sm tabular-nums flex-shrink-0">{rank}</span>
+        <RankBadge rank={rank} scored={!!row.share} />
         <Avatar author={row.author} />
         <span className="min-w-0 flex-1">
           <span className="block text-white font-medium text-sm truncate">{row.author.name}</span>
@@ -778,6 +826,8 @@ export default function ContributeVotePage() {
                   aren&apos;t saved.
                 </div>
               )}
+
+              {standings?.cycleId != null && <RewardPool cycleId={standings.cycleId} />}
 
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
                 <h2 className="text-white font-GoodTimes text-lg md:text-2xl">{QUESTION}</h2>
