@@ -834,10 +834,8 @@ export default function ContributeVotePage() {
             isProfile
             description={
               <>
-                A prototype of peer review for the Community Circle. Read two contributions
-                {standings?.cycleId
-                  ? ` from ${cycleLabel(standings.cycleId)}`
-                  : ' from this quarter'}{' '}
+                A prototype of peer review for the Community Circle. Read two contributions from
+                the last {standings?.windowDays ?? 90} days{' '}
                 and pick the one you think had more impact. Authors are hidden until you pick, so the work is
                 judged on its own.{' '}
                 <Link href="/contributions" className="text-blue-400 hover:text-blue-300 underline">
@@ -969,7 +967,8 @@ export default function ContributeVotePage() {
                     Not enough contributions to compare
                   </p>
                   <p className="text-gray-400 text-sm">
-                    Matchups need at least two contributions this quarter
+                    Matchups need at least two contributions from the last{' '}
+                    {standings?.windowDays ?? 90} days
                     {matchup ? ` (found ${matchup.poolSize}).` : '.'}
                   </p>
                 </div>
@@ -1038,7 +1037,9 @@ export default function ContributeVotePage() {
 
               <div>
                 <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
-                  <h2 className="text-white font-GoodTimes text-xl">Current standings</h2>
+                  <h2 className="text-white font-GoodTimes text-xl">
+                    {standings?.cycleId ? `${cycleLabel(standings.cycleId)} standings` : 'Standings'}
+                  </h2>
                   {standings && (
                     <p className="text-gray-500 text-xs">
                       {standings.totalPicks} pick{standings.totalPicks === 1 ? '' : 's'} so far ·
@@ -1046,6 +1047,10 @@ export default function ContributeVotePage() {
                     </p>
                   )}
                 </div>
+                <p className="text-gray-500 text-xs -mt-2 mb-4">
+                  Ranks this quarter’s contributions. Matchups also bring in work from the last{' '}
+                  {standings?.windowDays ?? 90} days, including last quarter’s, as comparisons.
+                </p>
                 <div className="flex gap-2 mb-3" role="tablist">
                   {(
                     [

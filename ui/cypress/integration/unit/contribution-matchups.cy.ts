@@ -4,6 +4,7 @@ import {
   computeContributorStandings,
   computeStandings,
   eligibleCards,
+  inMatchupWindow,
   pairKey,
   pickPair,
   toMatchupCard,
@@ -223,5 +224,19 @@ describe('contribution matchups', () => {
     expect(voterGate(wallet, 'expired')).to.include({ ok: false, status: 403 })
     // A failed lookup is not "you are not a Citizen".
     expect(voterGate(wallet, 'error')).to.include({ ok: false, status: 503, reason: 'unavailable' })
+  })
+
+  it('draws matchups from the last 90 days, whatever the quarter', () => {
+    const now = Date.UTC(2027, 0, 5)
+    const daysAgo = (d: number) => now / 1000 - d * 86400
+    const pool = [
+      row({ description: 'this quarter', cycleId: 20271, createdAt: daysAgo(2) }),
+      row({ description: 'last quarter', cycleId: 20264, createdAt: daysAgo(60) }),
+      row({ description: 'too old', cycleId: 20264, createdAt: daysAgo(91) }),
+    ]
+    expect(inMatchupWindow(pool, now).map((c) => c.description)).to.deep.equal([
+      'this quarter',
+      'last quarter',
+    ])
   })
 })

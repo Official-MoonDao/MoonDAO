@@ -1,7 +1,7 @@
 //server-side only
 import { getContributions } from './getContributions'
 import { getCurrentContributionCycle } from './getOnchainContributions'
-import type { IdentifiedContribution } from './matchups'
+import { inMatchupWindow, type IdentifiedContribution } from './matchups'
 
 // Matchup requests arrive one pick at a time, so keep the pool in memory. After
 // a minute the cached copy is still served while a fresh one loads in the
@@ -9,18 +9,27 @@ import type { IdentifiedContribution } from './matchups'
 const POOL_FRESH_MS = 60 * 1000
 const POOL_MAX_STALE_MS = 10 * 60 * 1000
 
-type Pool = { cycleId: number | null; rows: IdentifiedContribution[] }
+type Pool = {
+  /** The open cycle, e.g. 20264. */
+  cycleId: number | null
+  /** What matchups draw from: everything submitted in the last 90 days. */
+  rows: IdentifiedContribution[]
+  /** What the leaderboard ranks: the open cycle's contributions, however old. */
+  cycleRows: IdentifiedContribution[]
+}
 
 let cached: (Pool & { at: number }) | null = null
 let refreshing: Promise<Pool> | null = null
 
 async function readPool(): Promise<Pool> {
   const cycleId = await getCurrentContributionCycle()
-  if (cycleId == null) return { cycleId: null, rows: [] }
-  const rows = (await getContributions({ cycleId })).map((e) => ({ ...e, id: e.key }))
+  if (cycleId == null) return { cycleId: null, rows: [], cycleRows: [] }
+  const all = (await getContributions()).map((e) => ({ ...e, id: e.key }))
+  const rows = inMatchupWindow(all, Date.now())
+  const cycleRows = all.filter((e) => e.cycleId === cycleId)
   // Don't cache an empty result: it usually means a read failed.
-  if (rows.length > 0) cached = { at: Date.now(), cycleId, rows }
-  return { cycleId, rows }
+  if (all.length > 0) cached = { at: Date.now(), cycleId, rows, cycleRows }
+  return { cycleId, rows, cycleRows }
 }
 
 function refresh(): Promise<Pool> {
@@ -33,8 +42,10 @@ function refresh(): Promise<Pool> {
 }
 
 /**
- * The open cycle's contributions, onchain and archived: the ones the Senate
- * will review next. Empty until the Contributions table is deployed.
+ * Contributions from both stores. Matchups use a rolling 90-day window, so a
+ * new quarter starts with last quarter's work to compare against; standings
+ * count only the open cycle, the one the Senate reviews next. Empty until the
+ * Contributions table is deployed.
  */
 export async function getMatchupPool(): Promise<Pool> {
   const age = cached ? Date.now() - cached.at : Infinity

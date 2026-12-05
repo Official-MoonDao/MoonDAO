@@ -9,6 +9,7 @@ import {
   computeContributorStandings,
   computeStandings,
   eligibleCards,
+  MATCHUP_WINDOW_DAYS,
   MIN_MATCHUPS_FOR_PAYOUT,
   PAYOUT_CUTOFF_FRACTION,
   type MatchupStats,
@@ -31,6 +32,10 @@ export type StandingsResponse = {
   /** One row per person, best first. */
   contributors: ContributorRow[]
   totalPicks: number
+  /** Matchups draw from contributions this recent, across cycles. */
+  windowDays: number
+  /** How many contributions matchups currently draw from. */
+  windowSize: number
   minMatchups: number
   cutoffFraction: number
   storage: boolean
@@ -43,7 +48,9 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
 
   const redis = getMatchupRedis()
   const emptyStats: MatchupStats = { wins: {}, matchups: {} }
-  const [{ cycleId, rows: pool }, stats] = await Promise.all([
+  // Only the open cycle is ranked; older entries in the 90-day window are
+  // opponents, not competitors for this cycle's pool.
+  const [{ cycleId, cycleRows: pool, rows: inWindow }, stats] = await Promise.all([
     getMatchupPool(),
     redis ? getMatchupStats(redis) : emptyStats,
   ])
@@ -66,6 +73,8 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     standings,
     contributors,
     totalPicks,
+    windowDays: MATCHUP_WINDOW_DAYS,
+    windowSize: inWindow.length,
     minMatchups: MIN_MATCHUPS_FOR_PAYOUT,
     cutoffFraction: PAYOUT_CUTOFF_FRACTION,
     storage: !!redis,

@@ -20,6 +20,15 @@ export const PAYOUT_CUTOFF_FRACTION = 0.25
 // Win rate is raised to this power before normalizing into shares.
 export const PAYOUT_EXPONENT = 2
 export const MAX_VOTES_PER_DAY = 10
+// Matchups draw from contributions submitted in this rolling window, whatever
+// quarter they belong to, so there is always something to compare against.
+export const MATCHUP_WINDOW_DAYS = 90
+
+/** Entries submitted in the last `MATCHUP_WINDOW_DAYS`. `nowMs` is a clock in ms. */
+export function inMatchupWindow<T extends { createdAt: number }>(entries: T[], nowMs: number): T[] {
+  const cutoff = nowMs / 1000 - MATCHUP_WINDOW_DAYS * 24 * 60 * 60
+  return entries.filter((e) => e.createdAt >= cutoff)
+}
 // Skips are capped so a voter can't skip through the pool until a particular
 // contribution comes up.
 export const MAX_SKIPS_PER_DAY = 5
@@ -110,8 +119,7 @@ export function toMatchupCard(c: IdentifiedContribution): MatchupCard {
   }
 }
 
-// Contributions eligible for matchups: the pool for one cycle, de-duplicated by
-// id, and never the voter's own.
+// Contributions as cards, de-duplicated by id, and never the voter's own.
 export function eligibleCards(
   contributions: IdentifiedContribution[],
   options: { excludeWallet?: string } = {}
