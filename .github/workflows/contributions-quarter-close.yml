@@ -1,0 +1,60 @@
+name: Contributions quarter close
+
+permissions:
+  contents: read
+
+on:
+  schedule:
+    # 16:00 UTC is 08:00 America/Los_Angeles in December (PST) and 09:00 in
+    # March, June, and September (PDT). All four are still the 24th locally.
+    # 00:00 UTC is still the 23rd in Los Angeles.
+    - cron: '0 16 24 3,6,9,12 *'
+  workflow_dispatch:
+    inputs:
+      live:
+        description: 'Pass 1 to propose. Anything else, including the default, is a dry run.'
+        required: false
+        default: '0'
+        type: string
+
+jobs:
+  propose-close:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: yarn
+          cache-dependency-path: ui/yarn.lock
+      - name: Install ui dependencies
+        working-directory: ui
+        run: yarn install --frozen-lockfile
+      - name: Propose closeCycle
+        working-directory: ui
+        env:
+          CONTRIBUTIONS_CLOSE_DELEGATE_PK: ${{ secrets.CONTRIBUTIONS_CLOSE_DELEGATE_PK }}
+          LIVE_INPUT: ${{ github.event.inputs.live }}
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ] && [ "${LIVE_INPUT:-}" != "1" ]; then
+            unset CONTRIBUTIONS_CLOSE_DELEGATE_PK
+          fi
+          if [ -z "${CONTRIBUTIONS_CLOSE_DELEGATE_PK:-}" ]; then
+            echo "Dry run: no delegate key in this step."
+          fi
+          yarn tsx --tsconfig tsconfig.json scripts/propose-contributions-close-cycle.ts | tee /tmp/close-cycle.txt
+          mode="$(awk '/^MODE / { print $2 }' /tmp/close-cycle.txt | tail -n 1)"
+          current="$(awk '/^CURRENT / { print $2 }' /tmp/close-cycle.txt | tail -n 1)"
+          next="$(awk '/^NEXT / { print $2 }' /tmp/close-cycle.txt | tail -n 1)"
+          quarter_end="$(awk '/^QUARTER_END / { print $2 }' /tmp/close-cycle.txt | tail -n 1)"
+          safe_url="$(awk '/^SAFE_URL / { print $2 }' /tmp/close-cycle.txt | tail -n 1)"
+          {
+            echo '## Contributions quarter close'
+            echo
+            echo "- Mode: ${mode}"
+            echo "- Current cycle: ${current}"
+            echo "- Next cycle: ${next}"
+            echo "- Execute on or after: ${quarter_end}"
+            echo "- Safe: ${safe_url}"
+          } >> "$GITHUB_STEP_SUMMARY"
