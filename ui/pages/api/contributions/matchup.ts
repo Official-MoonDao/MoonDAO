@@ -16,7 +16,7 @@ import {
   eligibleCards,
   MAX_SKIPS_PER_DAY,
   MAX_VOTES_PER_DAY,
-  pickPair,
+  selectMatchupPair,
   type MatchupCard,
 } from '@/lib/contributions/matchups'
 
@@ -53,18 +53,19 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
 
   if (req.method === 'GET') {
     const gate = await citizenVoter(req, res, req.query.voter)
-    if (!gate.ok) return res.status(gate.status).json({ message: gate.message, reason: gate.reason })
+    if (!gate.ok)
+      return res.status(gate.status).json({ message: gate.message, reason: gate.reason })
     const { voter } = gate
 
     const redis = getMatchupRedis()
     const { cycleId, rows: pool } = await getMatchupPool()
-    // The page loads the next pair while the voter reads the current one;
-    // `exclude` keeps the cards on screen out of it.
-    const exclude = new Set(
+    // The page loads the next pair while the voter reads the current one.
+    // `exclude` is that pair. Prefer two other cards, but don't delete these:
+    // with three contributions in the pool, deleting both left nothing to compare.
+    const excludeIds =
       typeof req.query.exclude === 'string' ? req.query.exclude.split(',').slice(0, 2) : []
-    )
     // A voter never sees their own submissions.
-    const cards = eligibleCards(pool, { excludeWallet: voter }).filter((c) => !exclude.has(c.id))
+    const cards = eligibleCards(pool, { excludeWallet: voter })
 
     const [stats, voterState] = redis
       ? await Promise.all([getMatchupStats(redis), getVoterState(redis, voter)])
@@ -73,10 +74,11 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
           { judgedPairs: new Set<string>(), picksTotal: 0, votesToday: 0, skipsToday: 0 },
         ]
 
-    const pair = pickPair(
+    const pair = selectMatchupPair(
       cards,
       stats.matchups,
       voterState.judgedPairs,
+      excludeIds,
       Math.random,
       authorKeys(pool)
     )
@@ -101,7 +103,8 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method === 'POST') {
     const { voter: rawVoter, matchupId, winnerId, ignoreDailyLimit } = req.body || {}
     const gate = await citizenVoter(req, res, rawVoter)
-    if (!gate.ok) return res.status(gate.status).json({ message: gate.message, reason: gate.reason })
+    if (!gate.ok)
+      return res.status(gate.status).json({ message: gate.message, reason: gate.reason })
     const { voter } = gate
     if (typeof matchupId !== 'string' || !matchupId) {
       return res.status(400).json({ message: 'Missing matchupId' })

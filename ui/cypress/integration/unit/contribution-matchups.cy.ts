@@ -8,6 +8,7 @@ import {
   pairKey,
   pickPair,
   reviseIds,
+  selectMatchupPair,
   toMatchupCard,
   voterGate,
 } from '@/lib/contributions/matchups'
@@ -96,6 +97,54 @@ describe('contribution matchups', () => {
     // One person's entries alone can't be compared.
     expect(pickPair(eligibleCards([a1, a2]), {}, new Set(), Math.random, authorKeys([a1, a2]))).to
       .be.null
+  })
+
+  it('keeps the pair on screen out when another pair is free', () => {
+    const cards = ['a', 'b', 'c', 'd'].map((d) => toMatchupCard(row({ description: d })))
+    const [a, b, c, d] = cards
+    const pair = selectMatchupPair(cards, {}, new Set(), [a.id, b.id], () => 0.9)!
+    expect(pair.map((p) => p.id).sort()).to.deep.equal([c.id, d.id].sort())
+  })
+
+  it('still deals a pair when the cards on screen were the only disjoint ones', () => {
+    const cards = ['a', 'b', 'c'].map((d) => toMatchupCard(row({ description: d })))
+    const [a, b, c] = cards
+    // Dropping both on-screen cards leaves one, which cannot be paired.
+    expect(
+      pickPair(
+        cards.filter((card) => card.id !== a.id && card.id !== b.id),
+        {}
+      )
+    ).to.equal(null)
+    const pair = selectMatchupPair(cards, {}, new Set(), [a.id, b.id], () => 0.9)!
+    expect(pair.map((p) => p.id)).to.include(c.id)
+    expect(pairKey(pair[0].id, pair[1].id)).to.not.equal(pairKey(a.id, b.id))
+  })
+
+  it('pairs the other entry by the same person with the one still to be judged', () => {
+    const a1 = row({ description: 'episode 1' })
+    const a2 = row({ description: 'episode 2' })
+    const b = row({
+      description: 'other work',
+      wallet: '0x2222222222222222222222222222222222222222',
+    })
+    const pool = [a1, a2, b]
+    const pair = selectMatchupPair(
+      eligibleCards(pool),
+      {},
+      new Set(),
+      [a1.id, b.id],
+      () => 0.9,
+      authorKeys(pool)
+    )!
+    expect(pair.map((p) => p.id).sort()).to.deep.equal([a2.id, b.id].sort())
+  })
+
+  it('does not deal the pair still on screen when it is the only one', () => {
+    const cards = ['a', 'b'].map((d) => toMatchupCard(row({ description: d })))
+    expect(selectMatchupPair(cards, {}, new Set(), [cards[0].id, cards[1].id], () => 0.9)).to.equal(
+      null
+    )
   })
 
   it('keys authors by wallet, or by name when there is no wallet', () => {
