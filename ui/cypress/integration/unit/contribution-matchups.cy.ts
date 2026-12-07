@@ -10,6 +10,7 @@ import {
   reviseIds,
   selectMatchupPair,
   toMatchupCard,
+  gateOutcome,
   voterGate,
 } from '@/lib/contributions/matchups'
 import { communityRewardPool } from '@/lib/contributions/rewardPool'
@@ -274,6 +275,15 @@ describe('contribution matchups', () => {
     expect(voterGate(wallet, 'expired')).to.include({ ok: false, status: 403 })
     // A failed lookup is not "you are not a Citizen".
     expect(voterGate(wallet, 'error')).to.include({ ok: false, status: 503, reason: 'unavailable' })
+  })
+
+  it('names the gate outcome for the daily visit tally', () => {
+    const wallet = '0xAbCdEf0000000000000000000000000000000001'
+    expect(gateOutcome(voterGate(wallet, 'citizen'))).to.equal('allowed')
+    expect(gateOutcome(voterGate(null, 'none'))).to.equal('sign-in')
+    expect(gateOutcome(voterGate(wallet, 'none'))).to.equal('not-citizen')
+    expect(gateOutcome(voterGate(wallet, 'expired'))).to.equal('not-citizen')
+    expect(gateOutcome(voterGate(wallet, 'error'))).to.equal('unavailable')
   })
 
   it('draws matchups from the last 90 days, whatever the quarter', () => {

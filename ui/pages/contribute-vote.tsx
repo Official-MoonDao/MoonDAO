@@ -689,6 +689,22 @@ export default function ContributeVotePage() {
     loadStandings()
   }, [loadStandings])
 
+  // Tell the server once per visit who showed up (signed out, a Citizen, or
+  // not), so we can tell "nobody came" from "people were turned away".
+  const visitSent = useRef<string | null>(null)
+  useEffect(() => {
+    // Signed in but the wallet hasn't loaded yet: wait, or it counts as signed out.
+    if (!ready || (authenticated && !voter)) return
+    const who = voter || 'signed-out'
+    if (visitSent.current === who) return
+    visitSent.current = who
+    authFetch('/api/contributions/matchup-visit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ voter: voter || '' }),
+    }).catch(() => {})
+  }, [ready, authenticated, voter])
+
   const atLimit =
     !!matchup && matchup.storage && !ignoreLimit && matchup.votesToday >= matchup.maxVotesPerDay
 

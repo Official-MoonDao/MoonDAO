@@ -28,6 +28,7 @@ import {
   MAX_VOTES_PER_DAY,
   pairKey,
   type FlagReason,
+  type GateOutcome,
   type MatchupStats,
   type Revision,
 } from './matchups'
@@ -62,6 +63,28 @@ const dayKey = (voter: string, now = new Date()) =>
   `contrib-vote:v2:voter:${voter}:day:${now.toISOString().slice(0, 10)}`
 const skipsKey = (voter: string, now = new Date()) =>
   `contrib-vote:v2:voter:${voter}:skips:${now.toISOString().slice(0, 10)}`
+
+const GATE_TTL_SECONDS = 180 * 24 * 60 * 60
+const gateKey = (now = new Date()) => `contrib-vote:v2:gate:${now.toISOString().slice(0, 10)}`
+const gateVotersKey = (now = new Date()) =>
+  `contrib-vote:v2:gate-voters:${now.toISOString().slice(0, 10)}`
+
+/**
+ * Tallies one page visit by what the gate decided, per UTC day, so we can tell
+ * "nobody came" from "people came and were turned away". Counts only: nothing
+ * identifies a visitor who was turned away. Allowed Citizens also go into a
+ * HyperLogLog, which gives a distinct count per day.
+ */
+export async function recordGateOutcome(redis: Redis, outcome: GateOutcome, voter?: string) {
+  const pipeline = redis.pipeline()
+  pipeline.hincrby(gateKey(), outcome, 1)
+  pipeline.expire(gateKey(), GATE_TTL_SECONDS)
+  if (outcome === 'allowed' && voter) {
+    pipeline.pfadd(gateVotersKey(), voter)
+    pipeline.expire(gateVotersKey(), GATE_TTL_SECONDS)
+  }
+  await pipeline.exec()
+}
 
 function toCounts(raw: Record<string, unknown> | null): Record<string, number> {
   const out: Record<string, number> = {}
