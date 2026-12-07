@@ -42,7 +42,7 @@ interface MoonPayOnrampProps {
   /** How long (minutes) to keep polling. Default: 30 */
   pollMaxMinutes?: number
   isWaitingForGasEstimate?: boolean
-  /** Optional content rendered just beneath the "Fund Wallet" header */
+  /** Optional content rendered just beneath the "Add Funds" header */
   headerSlot?: React.ReactNode
 }
 
@@ -368,7 +368,7 @@ export function MoonPayOnramp({
             <Image src={assetIcon} alt={assetSymbol} width={20} height={20} className="w-6 h-6" />
           </div>
           <div>
-            <h2 className="text-lg font-semibold text-white">Fund Wallet</h2>
+            <h2 className="text-lg font-semibold text-white">Add Funds</h2>
           </div>
         </div>
         <button

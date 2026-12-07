@@ -316,7 +316,7 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
     }
 
     if (!account || !address) {
-      return toast.error('Please connect your wallet to continue.')
+      return toast.error('Please sign in to continue.')
     }
 
     setIsLoadingMint(true)

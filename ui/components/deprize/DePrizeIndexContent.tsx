@@ -397,7 +397,7 @@ export default function DePrizeIndexContent({ restricted }: DePrizePageProps) {
               <div className="flex min-w-0 flex-col gap-8">
                 {activeTab === 'positions' && !account ? (
                   <div className="p-8 text-center text-gray-400 text-sm flex flex-col items-center gap-3">
-                    <p>Connect a wallet to see the teams you&apos;ve backed.</p>
+                    <p>Sign in to see the teams you&apos;ve backed.</p>
                     <button
                       onClick={() => login()}
                       className="px-5 py-2.5 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white text-sm font-semibold transition-all"
@@ -495,7 +495,7 @@ export default function DePrizeIndexContent({ restricted }: DePrizePageProps) {
                   onClick={() => (account ? setActiveTab('positions') : login())}
                   className={`flex w-full items-center justify-center gap-2 rounded-xl border border-indigo-400/50 bg-indigo-500/[0.06] py-3 text-sm font-semibold text-white transition-colors hover:bg-indigo-500/15 ${TOUCH}`}
                 >
-                  {account ? 'My positions' : 'Connect wallet'}
+                  {account ? 'My positions' : 'Sign in'}
                   {!!account && (
                     <span className="rounded-md bg-white/10 px-1.5 text-xs tabular-nums">
                       {positionsCount}

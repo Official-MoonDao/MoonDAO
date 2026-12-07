@@ -43,10 +43,10 @@ function submitErrorMessage(err: any): string {
   const text = `${err?.shortMessage ?? ''} ${err?.message ?? ''}`
   if (/CapReached/.test(text))
     return "You've reached this quarter's submission limit. Combine related work into one entry."
-  if (/NotCitizen/.test(text)) return 'This wallet does not hold an active Citizen.'
+  if (/NotCitizen/.test(text)) return 'This account does not have an active Citizenship.'
   if (/TextTooLong/.test(text)) return 'One of the fields is too long.'
   if (/EmptyField/.test(text)) return 'Fill in the title, area and description.'
-  if (/NotAuthor/.test(text)) return 'Only the wallet that submitted this entry can change it.'
+  if (/NotAuthor/.test(text)) return 'Only the account that submitted this entry can change it.'
   if (/CycleClosedForEdits/.test(text))
     return 'This quarter has closed, so its entries can no longer change.'
   if (/NotFound/.test(text)) return 'This entry no longer exists.'
@@ -182,7 +182,7 @@ export default function ContributionSubmitModal({
       await sponsorGas(account.address, chain.id)
 
       await ensureWalletOnChain(wallets, account.address, chain)
-      setStatus('Confirm in your wallet…')
+      setStatus('Waiting for your confirmation…')
       const fields = [title.trim(), description.trim(), area, encodeLinks(checked.links), '']
       const transaction = prepareContractCall({
         contract,
@@ -445,7 +445,7 @@ export function ContributionRemoveModal({
       setStatus('Covering gas…')
       await sponsorGas(account.address, chain.id)
       await ensureWalletOnChain(wallets, account.address, chain)
-      setStatus('Confirm in your wallet…')
+      setStatus('Waiting for your confirmation…')
       const transaction = prepareContractCall({
         contract,
         method: 'remove' as string,

@@ -2700,7 +2700,7 @@ export default function MissionContributeModal({
                         contributeButtonPhase === 'confirm'
                           ? 'Awaiting Confirmation. Please wait.'
                           : contributeButtonPhase === 'wallet'
-                          ? 'Sending Transaction to Wallet. Please wait.'
+                          ? 'Waiting for your confirmation. Please wait.'
                           : undefined
                       }
                       id="contribute-button"

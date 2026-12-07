@@ -459,7 +459,7 @@ function ElectionVote({
                     signInLabel="Sign in to vote"
                     loadingLabel={
                       submitStage === 'wallet'
-                        ? 'Confirm in your wallet…'
+                        ? 'Waiting for your confirmation…'
                         : submitStage === 'recording'
                         ? 'Recording your ballot…'
                         : 'Preparing…'

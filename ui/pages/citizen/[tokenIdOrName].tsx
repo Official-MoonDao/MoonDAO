@@ -310,7 +310,7 @@ function CitizenDetailPageContent({ nft, tokenId, hats, proposals }: any) {
               className="absolute top-0 right-0 p-2 bg-slate-600/50 hover:bg-slate-500/50 rounded-xl transition-colors"
               onClick={() => {
                 if (isOwner) setCitizenMetadataModalEnabled(true)
-                else return toast.error('Connect the profile owner wallet to edit.')
+                else return toast.error('Sign in as the profile owner to edit.')
               }}
             >
               <PencilIcon width={24} height={24} className="text-white" />
@@ -664,10 +664,10 @@ function CitizenDetailPageContent({ nft, tokenId, hats, proposals }: any) {
               </h3>
               <p className="text-slate-300">
                 {isDeleted
-                  ? `This profile has been deleted. Please connect the owner's wallet to submit new data.`
+                  ? `This profile has been deleted. Please sign in as the owner to submit new data.`
                   : isOwner
                   ? `Your citizenship has expired. Extend it to restore your profile and the rest of your citizen benefits.`
-                  : `The profile has expired. Please connect the owner's wallet to extend it.`}
+                  : `The profile has expired. Please sign in as the owner to extend it.`}
               </p>
               {!isDeleted && isOwner && (
                 <button
@@ -791,7 +791,7 @@ export const getServerSideProps: GetServerSideProps = async ({ params }) => {
       metadata: {
         name: 'Your Name Here',
         description:
-          'Start your journey with the Space Acceleration Network by funding your wallet and becoming a Citizen to unlock a myriad of benefits.',
+          'Start your journey with the Space Acceleration Network by becoming a Citizen to unlock a myriad of benefits.',
         image: '/assets/citizen-default.png',
         uri: '',
         id: 'guest',

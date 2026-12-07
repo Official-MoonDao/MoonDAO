@@ -51,7 +51,7 @@ const CitizenTier = ({ setSelectedTier, compact = false }: CitizenTierProps) => 
           params: [address],
         })
         if (citizenBalance > 0) {
-          return toast.error('This wallet is already registered as a citizen.')
+          return toast.error('This account is already registered as a citizen.')
         }
       } catch (err) {
         console.error('Failed to check existing citizen status:', err)

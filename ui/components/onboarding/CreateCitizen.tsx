@@ -953,7 +953,7 @@ export default function CreateCitizen({
   const executeCrossChainMint = useCallback(
     async (imageIpfsHash: string, cost: bigint, profile: CitizenProfileMintFields) => {
       if (!account) {
-        throw new Error('Please connect your wallet to continue.')
+        throw new Error('Please sign in to continue.')
       }
 
       const GAS_LIMIT = 300000
@@ -1014,7 +1014,7 @@ export default function CreateCitizen({
   const executeDirectMint = useCallback(
     async (imageIpfsHash: string, cost: bigint, profile: CitizenProfileMintFields) => {
       if (!account) {
-        throw new Error('Please connect your wallet to continue.')
+        throw new Error('Please sign in to continue.')
       }
 
       const treasury = BigInt(cost)
@@ -1613,7 +1613,7 @@ export default function CreateCitizen({
     if (!imageToUse) return toast.error('Please upload an image and complete the previous steps.')
 
     if (!address) {
-      return toast.error('Please connect your wallet to continue.')
+      return toast.error('Please sign in to continue.')
     }
 
     setIsLoadingMint(true)
@@ -1733,7 +1733,7 @@ export default function CreateCitizen({
           discountPaymentRef.current = savedPayment
         } else if (due > BigInt(0)) {
           if (!account) {
-            throw new Error('Please connect your wallet to continue.')
+            throw new Error('Please sign in to continue.')
           }
           const payment = await sendAndConfirmTransaction({
             transaction: prepareTransaction({

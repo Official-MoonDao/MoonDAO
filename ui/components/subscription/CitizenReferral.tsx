@@ -308,10 +308,10 @@ export default function CitizenReferral({
                     <div className="w-6 h-6 rounded-full bg-yellow-500 flex items-center justify-center">
                       <span className="text-white text-sm font-bold">!</span>
                     </div>
-                    <h3 className="text-lg font-semibold text-white">Wallet Not Connected</h3>
+                    <h3 className="text-lg font-semibold text-white">Not Signed In</h3>
                   </div>
                   <p className="text-gray-300 text-sm">
-                    Please connect your wallet to check your referrer status and record referrals.
+                    Please sign in to check your referrer status and record referrals.
                   </p>
                 </div>
               ) : isLoadingStatus ? (

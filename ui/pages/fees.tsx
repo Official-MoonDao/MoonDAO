@@ -825,7 +825,7 @@ export default function Fees() {
                   label="Your Estimated Reward"
                   value={
                     !address
-                      ? 'Connect wallet'
+                      ? 'Sign in to view'
                       : !hasVMooney
                       ? 'Lock MOONEY'
                       : yourEth
@@ -883,14 +883,14 @@ export default function Fees() {
                         Connect your wallet to check in
                       </h2>
                       <p className="mt-1 text-sm text-gray-300">
-                        You need a connected wallet with vMOONEY to participate in this week's
+                        Sign in with an account that holds vMOONEY to participate in this week's
                         reward pool.
                       </p>
                     </div>
                     <PrivyWeb3Button
                       v5
                       requiredChain={DEFAULT_CHAIN_V5}
-                      label="Connect Wallet"
+                      label="Sign In"
                       action={() => {}}
                       className="px-6 py-3 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white font-RobotoMono rounded-xl transition-all duration-300 shadow-lg whitespace-nowrap"
                     />

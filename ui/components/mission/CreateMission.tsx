@@ -275,7 +275,7 @@ export default function CreateMission({
 
   async function createMission() {
     try {
-      if (!account) throw new Error('Please connect your wallet')
+      if (!account) throw new Error('Please sign in')
       if (!missionLogoUri) throw new Error('Please upload a mission image')
       if (!fundingGoalInETH || +fundingGoalInETH <= 0) throw new Error('Funding goal is not set')
       if (selectedTeamId === undefined) throw new Error('Please select a team')

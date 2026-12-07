@@ -668,7 +668,7 @@ export function PrivyConnectWallet({ citizenContract, type }: PrivyConnectWallet
   // Open the combined fund modal (MoonPay primary, Coinbase secondary)
   const openFundModal = () => {
     if (!displayAddress) {
-      return toast.error('Please connect your wallet.')
+      return toast.error('Please sign in.')
     }
     setFundModalOpen(true)
   }
@@ -1295,7 +1295,7 @@ export function PrivyConnectWallet({ citizenContract, type }: PrivyConnectWallet
             <div className="flex items-center justify-center">
               <Image
                 src="/assets/icon-user.svg"
-                alt="Sign in with your wallet"
+                alt="Sign in"
                 width="20"
                 height="20"
               ></Image>
