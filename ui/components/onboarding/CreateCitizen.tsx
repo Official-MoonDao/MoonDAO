@@ -2969,19 +2969,29 @@ export default function CreateCitizen({
                 />
 
                 {/* Optional profile details — editable while image generates */}
-                <div className="bg-slate-800/30 border border-white/[0.06] rounded-2xl p-5">
-                  <div className="mb-4">
-                    <h3 className="font-heading font-semibold text-base text-white">
-                      Additional Details
-                    </h3>
-                    <p className="text-slate-500 text-xs mt-1">
-                      {isAwaitingAiPortrait && !hasAiPortrait
-                        ? 'Fill this in while your portrait generates — all fields are optional.'
-                        : 'Optional — can be updated anytime from your profile.'}
-                    </p>
-                  </div>
+                <details className="group bg-slate-800/30 border border-white/[0.06] rounded-2xl p-5">
+                  <summary className="flex items-center justify-between gap-4 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                    <div>
+                      <h3 className="font-heading font-semibold text-base text-white">
+                        Additional Details
+                      </h3>
+                      <p className="text-slate-500 text-xs mt-1">
+                        {isAwaitingAiPortrait && !hasAiPortrait
+                          ? 'Fill this in while your portrait generates — all fields are optional.'
+                          : 'Optional — can be updated anytime from your profile.'}
+                      </p>
+                    </div>
+                    <svg
+                      className="w-5 h-5 flex-shrink-0 text-slate-400 transition-transform duration-200 group-open:rotate-180"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
+                    </svg>
+                  </summary>
 
-                  <div className="flex flex-col gap-4">
+                  <div className="flex flex-col gap-4 mt-4">
                     {/* Bio */}
                     <div className="flex flex-col gap-1.5">
                       <label className="text-xs font-medium text-slate-400 uppercase tracking-wider">
@@ -3068,7 +3078,7 @@ export default function CreateCitizen({
                       </div>
                     </div>
                   </div>
-                </div>
+                </details>
 
                 {/* Cost breakdown */}
                 <div className="bg-slate-800/30 border border-white/[0.06] rounded-2xl p-5">
