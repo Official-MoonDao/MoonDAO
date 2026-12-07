@@ -196,16 +196,21 @@ export function pairKey(a: string, b: string): string {
 // judged it against. Ties break randomly so the same pair doesn't repeat.
 // Two entries by the same person are never paired: comparing someone's work
 // against their own says nothing about either.
+// `avoidPair` is a pair key that must not be dealt (the one still on screen).
+// `repeat` is false while a disjoint alternative might still exist, so an
+// already-judged pair is not dealt before that alternative is considered.
 export function pickPair(
   cards: MatchupCard[],
   matchupCounts: Record<string, number>,
   judgedPairs: Set<string> = new Set(),
   random: () => number = Math.random,
-  authorOf: Record<string, string> = {}
+  authorOf: Record<string, string> = {},
+  options: { avoidPair?: string | null; repeat?: boolean } = {}
 ): [MatchupCard, MatchupCard] | null {
   if (cards.length < 2) return null
   const count = (id: string) => matchupCounts[id] || 0
   const sameAuthor = (a: string, b: string) => !!authorOf[a] && authorOf[a] === authorOf[b]
+  const avoid = options.avoidPair || null
   const shuffled = cards
     .map((card) => ({ card, r: random() }))
     .sort((x, y) => count(x.card.id) - count(y.card.id) || x.r - y.r)
@@ -216,19 +221,49 @@ export function pickPair(
       (c) =>
         c.id !== first.id &&
         !sameAuthor(first.id, c.id) &&
-        !judgedPairs.has(pairKey(first.id, c.id))
+        !judgedPairs.has(pairKey(first.id, c.id)) &&
+        pairKey(first.id, c.id) !== avoid
     )
     if (opponent) {
       return random() < 0.5 ? [first, opponent] : [opponent, first]
     }
   }
+  if (options.repeat === false) return null
   // The voter has judged every pair; let them go again.
   for (const first of shuffled) {
-    const opponent = shuffled.find((c) => c.id !== first.id && !sameAuthor(first.id, c.id))
+    const opponent = shuffled.find(
+      (c) => c.id !== first.id && !sameAuthor(first.id, c.id) && pairKey(first.id, c.id) !== avoid
+    )
     if (opponent) return [first, opponent]
   }
-  // Every entry is by the same person: nothing to compare.
+  // Every entry is by the same person, or the only pair is the one on screen.
   return null
+}
+
+/**
+ * The next pair to show. `excludeIds` is the pair on screen (its pick may not
+ * be saved yet). Prefer two other cards. When those can't form a pair — a pool
+ * of three, or the others are all by one person — reuse one on-screen card
+ * against someone else instead of dealing nothing.
+ */
+export function selectMatchupPair(
+  cards: MatchupCard[],
+  matchupCounts: Record<string, number>,
+  judgedPairs: Set<string> = new Set(),
+  excludeIds: string[] = [],
+  random: () => number = Math.random,
+  authorOf: Record<string, string> = {}
+): [MatchupCard, MatchupCard] | null {
+  const excluded = excludeIds.filter(Boolean).slice(0, 2)
+  const exclude = new Set(excluded)
+  const heldBack = exclude.size > 0 ? cards.filter((c) => !exclude.has(c.id)) : cards
+  const disjoint = pickPair(heldBack, matchupCounts, judgedPairs, random, authorOf, {
+    repeat: excluded.length < 2,
+  })
+  if (disjoint || excluded.length < 2) return disjoint
+  return pickPair(cards, matchupCounts, judgedPairs, random, authorOf, {
+    avoidPair: pairKey(excluded[0], excluded[1]),
+  })
 }
 
 const STATUS_ORDER: Record<Standing['status'], number> = {
