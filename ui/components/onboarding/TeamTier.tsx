@@ -91,7 +91,7 @@ const TeamTier = ({ setSelectedTier, compact = false }: TeamTierProps) => {
           'Professional Network: Hire top talent including full-time roles or posting bounties, and connect with other cutting-edge organizations.',
           'Marketplace Listing: Sell products and services in a dedicated space marketplace, whether payload space or satellite imagery.',
           'Capital Raising Tools: Leverage new tools to raise capital or solicit donations from a global network of space enthusiasts.',
-          'Onchain Tools: Utilize advanced and secure onchain tools to manage your organization and interface with smart contracts.',
+          'Team Tools: Use secure, built-in tools to manage your organization, members, and funds.',
         ]}
         buttoncta={compact ? 'Learn More' : 'Create a Team'}
         onClick={compact ? () => {} : handleTeamClick}

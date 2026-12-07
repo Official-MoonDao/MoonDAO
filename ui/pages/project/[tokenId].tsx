@@ -330,7 +330,7 @@ export default function ProjectProfile({
             Setting Up Your Proposal...
           </h1>
           <p className="text-gray-300 text-lg mb-2 max-w-md">
-            Your proposal (MDP-{tokenId}) was submitted successfully and is being set up on-chain.
+            Your proposal (MDP-{tokenId}) was submitted successfully and is being set up.
           </p>
           <p className="text-gray-500 text-sm">
             This page will automatically refresh. It usually takes a few seconds.
@@ -356,7 +356,7 @@ export default function ProjectProfile({
                 d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
               />
             </svg>
-            Waiting for on-chain confirmation...
+            Waiting for confirmation...
           </div>
         </div>
       </Container>

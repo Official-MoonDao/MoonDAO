@@ -57,7 +57,7 @@ const FAQS: { q: string; a: ReactNode }[] = [
   },
   {
     q: 'Who decides the winner?',
-    a: "An expert review committee checks the evidence against the published rules, MoonDAO's Senate votes, anyone can challenge the result for 72 hours, and then it is reported on-chain.",
+    a: "An expert review committee checks the evidence against the published rules, MoonDAO's Senate votes, anyone can challenge the result for 72 hours, and then the result is final.",
   },
   {
     q: 'What if nobody gets there?',
@@ -150,7 +150,7 @@ export default function DePrizeHowItWorks() {
             <Step number={4} title="A winner is decided" scene={<ResolveScene />} flip>
               <p>
                 Experts review the evidence against rules published before betting opened. The
-                Senate votes, anyone can challenge for 72 hours, and then the result goes on-chain.
+                Senate votes, anyone can challenge for 72 hours, and then the result is final.
               </p>
               <p>
                 Winning shares pay 1 ETH each. If there&apos;s no winner or the race is cancelled,

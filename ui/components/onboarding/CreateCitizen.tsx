@@ -2809,7 +2809,7 @@ export default function CreateCitizen({
                     Review & Mint
                   </h2>
                   <p className="text-slate-400 text-sm">
-                    Review your profile before finalizing your registration on-chain.
+                    Review your profile before finalizing your registration.
                   </p>
                 </div>
 
@@ -3178,7 +3178,7 @@ export default function CreateCitizen({
                     Wallet funds are self-custodied and not dependent on registration.
                   </p>
                   <p className="mt-4 text-slate-500 text-xs text-center">
-                    Welcome to the future of on-chain, off-world coordination with MoonDAO.
+                    Welcome to the future of off-world coordination with MoonDAO.
                   </p>
                 </div>
 
@@ -3233,7 +3233,7 @@ export default function CreateCitizen({
                       className="animate-pulse"
                     />
                     <p className="text-slate-300 text-sm text-center">
-                      Creating your citizen profile on the blockchain...
+                      Creating your citizen profile...
                     </p>
                     <p className="text-slate-500 text-xs text-center">
                       This can take up to a minute. Please don't close this page.

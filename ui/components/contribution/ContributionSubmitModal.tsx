@@ -277,8 +277,8 @@ export default function ContributionSubmitModal({
             <p className="text-white font-semibold">Saved.</p>
             <p className="text-sm text-white/60">
               {isEdit
-                ? 'Your changes are recorded onchain. Others may see the old version for a few minutes while the feed refreshes.'
-                : 'Your contribution is recorded onchain under your Citizen wallet. Senators review all submissions at the end of the quarter. You can edit it or submit more work any time before then.'}
+                ? 'Your changes are saved. Others may see the old version for a few minutes while the feed refreshes.'
+                : 'Your contribution is recorded under your Citizen profile. Senators review all submissions at the end of the quarter. You can edit it or submit more work any time before then.'}
             </p>
             <button
               type="button"
@@ -395,7 +395,7 @@ export default function ContributionSubmitModal({
                 }}
               />
               <span>
-                I understand this is public and permanently recorded onchain. Editing or removing it
+                I understand this is public and permanently recorded. Editing or removing it
                 later changes what the site shows, but earlier versions stay in the public record.
               </span>
             </label>

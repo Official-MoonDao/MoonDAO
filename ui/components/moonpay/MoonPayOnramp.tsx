@@ -463,7 +463,7 @@ export function MoonPayOnramp({
             <span className="text-xs font-medium uppercase tracking-wide">Powered by MoonPay</span>
           </div>
           <p className="text-gray-300 text-xs text-center leading-relaxed">
-            MoonPay is a trusted fiat-to-crypto gateway used by millions worldwide.
+            MoonPay is a trusted payment provider used by millions worldwide.
           </p>
         </div>
       </div>

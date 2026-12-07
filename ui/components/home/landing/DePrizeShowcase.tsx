@@ -14,7 +14,7 @@ const steps = [
   },
   {
     title: 'Winner Takes the Prize',
-    description: 'Experts check the evidence, the Senate votes, and the result is settled onchain.',
+    description: 'Experts check the evidence, the Senate votes, and the result is published for everyone to see.',
   },
 ]
 

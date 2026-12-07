@@ -274,8 +274,8 @@ export default function RewardsThankYou() {
                   </h2>
                   <p className="text-gray-300 text-sm sm:text-base mt-1 leading-relaxed">
                     Your Q{quarter} {year}{' '}
-                    {type === 'member' ? 'project vote' : 'reward distribution'} is recorded
-                    on-chain. Thanks for helping shape the next chapter of MoonDAO.
+                    {type === 'member' ? 'project vote' : 'reward distribution'} has been
+                    recorded. Thanks for helping shape the next chapter of MoonDAO.
                   </p>
                 </div>
               </div>

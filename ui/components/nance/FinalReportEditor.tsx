@@ -361,7 +361,7 @@ export default function FinalReportEditor({ projectsFromLastQuarter }: FinalRepo
                 <div className="flex-1">
                   <h3 className="text-sm font-semibold text-yellow-400 mb-1">Network Notice</h3>
                   <p className="text-sm text-yellow-200/80">
-                    Please ensure you're connected to the correct blockchain network before
+                    Please ensure you're connected to the correct network before
                     submitting. You may need to switch networks in your wallet to complete your
                     submission successfully.
                   </p>

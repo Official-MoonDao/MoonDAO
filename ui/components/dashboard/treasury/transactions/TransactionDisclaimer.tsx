@@ -34,7 +34,7 @@ const TransactionDisclaimer = () => {
               </p>
               <br/>
               <p>
-                Like many other web3 organizations and DAOs, MoonDAO gets
+                Like many organizations with a public treasury, MoonDAO gets
                 targeted by scammers. They use the tactic of sending tokens
                 that can drain a wallet if its owner interacts with them.
               </p>

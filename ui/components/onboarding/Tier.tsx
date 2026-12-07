@@ -27,7 +27,6 @@ export default function Tier({
   tierDescription,
   points,
   buttoncta,
-  price,
   usdPrice,
   onClick,
   type,
@@ -89,7 +88,6 @@ export default function Tier({
                             <p className="text-xl md:text-2xl font-semibold text-white">
                               {`~$${Math.round(usdPrice)} / Year`}
                             </p>
-                            <p className="text-sm text-slate-400">({price} Arbitrum ETH)</p>
                           </div>
                         </div>
                       </div>

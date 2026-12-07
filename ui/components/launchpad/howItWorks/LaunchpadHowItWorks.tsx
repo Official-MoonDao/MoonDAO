@@ -8,7 +8,7 @@ const PRIMARY_CTA = `${CTA_BASE} bg-gradient-to-r from-[#6C407D] via-[#5F4BA2] t
 const SECONDARY_CTA = `${CTA_BASE} border border-white/15 hover:bg-white/[0.06]`
 
 const TRACK_RECORD = [
-  { value: '$8M', label: 'raised through decentralized funding' },
+  { value: '$8M', label: 'raised through community funding' },
   { value: '12,000', label: '$MOONEY holders' },
   { value: '80', label: 'projects funded' },
   { value: '2', label: 'people sent to space' },
@@ -76,7 +76,7 @@ export default function LaunchpadHowItWorks({
               How the Launchpad works
             </span>
             <h2 className="mt-2 font-heading text-3xl font-bold tracking-tight text-white sm:text-4xl">
-              Crowdfund a space mission, on-chain
+              Crowdfund a space mission, in the open
             </h2>
             <p className="mt-4 text-base leading-relaxed text-gray-300 sm:text-lg">
               A team sets a funding goal and a deadline. Anyone in the world can back it with ETH or
@@ -96,8 +96,7 @@ export default function LaunchpadHowItWorks({
         <div id="launch-step-1" className="scroll-mt-24">
           <Step number={1} title="Back a mission, get tokens" scene={<ContributeScene />}>
             <p>
-              Contribute with ETH on Ethereum or a supported Layer 2, or pay by card if you have
-              never used crypto. Each contribution mints mission tokens at a fixed rate.
+              Contribute by card, or from a digital wallet if you already have one. Each contribution mints mission tokens at a fixed rate.
             </p>
             <p>
               Half the tokens go to contributors. The rest is reserved: 30% for the team, 17.5% for
@@ -117,7 +116,7 @@ export default function LaunchpadHowItWorks({
             created today, MoonDAO and Juicebox each receive 2.5% when the mission pays out. After
             the treasury-fee creator is deployed, MoonDAO&apos;s 2.5% is taken when a contribution
             arrives and is kept if the mission refunds, and the funding goal is the amount the
-            mission keeps. Every payout is on-chain, so anyone can trace how the money is spent.
+            mission keeps. Every payout is public, so anyone can trace how the money is spent.
           </p>
         </Step>
 
@@ -148,7 +147,7 @@ export default function LaunchpadHowItWorks({
             <ul className="mt-3 flex list-disc flex-col gap-1.5 pl-5 text-sm text-gray-300">
               <li>Launch in minutes with a goal, a deadline and an optional token</li>
               <li>No upfront cost beyond network gas</li>
-              <li>Reach backers around the world, including people new to crypto</li>
+              <li>Reach backers around the world, who can pay by card</li>
               <li>Funds and the mission are controlled by your team&apos;s multisig</li>
             </ul>
           </div>
@@ -158,7 +157,7 @@ export default function LaunchpadHowItWorks({
               <li>Back missions with ETH or a debit card</li>
               <li>Get mission tokens for every contribution</li>
               <li>Refunds if a mission that offers them misses its goal</li>
-              <li>See exactly where the money goes, on-chain</li>
+              <li>See exactly where the money goes</li>
             </ul>
           </div>
         </section>

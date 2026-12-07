@@ -92,7 +92,7 @@ const CONTRIBUTIONS = [
 const CAMPAIGN_CAPTIONS = [
   'A team posts a mission: a 50 ETH goal and 28 days to reach it.',
   'Anyone can contribute, with ETH or a debit card.',
-  'Every contribution is on-chain, so anyone can check the total.',
+  'Every contribution is public, so anyone can check the total.',
   'Contributors get mission tokens back for what they put in.',
   'Goal reached before the deadline. The mission is a go.',
   'The campaign closes at 60 ETH, and the funds go to work.',
@@ -335,7 +335,7 @@ const PAYOUT_CAPTIONS = [
   `5% seeds a Uniswap pool with 2.5% of the tokens, so ${MISSION.token} can be traded.`,
   'After the treasury-fee creator is live, 2.5% goes to the MoonDAO treasury when you contribute, and stays there if the mission refunds.',
   '2.5% goes to Juicebox, the audited protocol that holds the funds.',
-  'Every payout happens on-chain, so anyone can trace where the money went.',
+  'Every payout is public, so anyone can trace where the money went.',
 ]
 
 export function PayoutScene({ variant, active }: SceneProps) {

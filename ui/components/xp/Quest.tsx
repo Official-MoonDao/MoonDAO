@@ -372,7 +372,7 @@ export default function Quest({
         if (claimed) {
           setIsPollingClaim(false)
           pollingTimeoutRef.current = null
-          toast.success('Quest claim confirmed on blockchain!', {
+          toast.success('Quest claim confirmed!', {
             duration: 3000,
             style: toastStyle,
           })
@@ -403,7 +403,7 @@ export default function Quest({
           try {
             const finalCheck = await fetchHasClaimed(true)
             if (finalCheck) {
-              toast.success('Quest claim confirmed on blockchain!', {
+              toast.success('Quest claim confirmed!', {
                 duration: 3000,
                 style: toastStyle,
               })
@@ -525,7 +525,7 @@ export default function Quest({
           console.log('Quest claim successful, txHash:', txHash)
           setError(null) // Clear any previous errors
           toast.success(
-            'Quest claimed successfully! Waiting for blockchain confirmation...',
+            'Quest claimed successfully! Waiting for confirmation...',
             {
               duration: 3000,
               style: toastStyle,
@@ -1113,7 +1113,7 @@ export default function Quest({
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-2 text-yellow-400 text-sm">
               <LoadingSpinner height="h-4" width="w-4" />
-              Confirming on-chain...
+              Confirming...
             </div>
             <button
               onClick={async () => {

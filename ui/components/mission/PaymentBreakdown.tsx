@@ -223,7 +223,7 @@ export function PaymentBreakdown({
                     : 'text-sm text-gray-300 leading-relaxed'
                 }
               >
-                Onchain fees are not collected by MoonDAO.
+                Network fees are not collected by MoonDAO.
               </p>
             )}
           </>

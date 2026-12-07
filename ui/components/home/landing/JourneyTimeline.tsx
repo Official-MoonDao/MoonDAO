@@ -36,8 +36,8 @@ const timelineEvents: TimelineEvent[] = [
     date: 'Feb 2022',
     title: 'Raised $8M',
     description:
-      'Raised 2,600 ETH through community funding and purchased two tickets on a Blue Origin flight.',
-    icon: '/assets/icon-ethereum.svg',
+      'Raised funds from supporters around the world and purchased two tickets on a Blue Origin flight.',
+    icon: '/assets/icon-crowdfunding.svg',
     iconAlt: 'Fundraising Success',
     proof: [{ label: 'Juicebox raise', href: 'https://old.juicebox.money/p/moondao' }],
   },
@@ -109,7 +109,7 @@ const timelineEvents: TimelineEvent[] = [
     date: 'May 2025',
     title: 'Launchpad',
     description:
-      'The MoonDAO Launchpad goes live, enabling decentralized funding for space missions and projects.',
+      'The MoonDAO Launchpad goes live, enabling community funding for space missions and projects.',
     icon: '/assets/MoonDAOLaunchpad.svg',
     iconAlt: 'Launchpad Platform',
     proof: [{ label: 'Launchpad', href: '/launch' }],
@@ -182,7 +182,7 @@ export default function JourneyTimeline() {
         <SectionHeading
           eyebrow="The Roadmap"
           title="Journey to the Moon"
-          description="From an internet community to a permanent lunar settlement — every milestone funded, voted, and verified onchain."
+          description="From an internet community to a permanent lunar settlement — every milestone funded, voted on, and verified in the open."
         />
 
         <div className="mt-20">

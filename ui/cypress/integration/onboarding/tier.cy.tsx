@@ -41,7 +41,7 @@ describe('<Tier />', () => {
 
   it('Displays price correctly', () => {
     cy.get('p').contains(`~$${props.usdPrice} / Year`)
-    cy.get('p').contains(`(${props.price} Arbitrum ETH)`)
+    cy.contains('Arbitrum ETH').should('not.exist')
   })
 
   it('Renders compact view correctly', () => {

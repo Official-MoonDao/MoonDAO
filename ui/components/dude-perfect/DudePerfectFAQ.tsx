@@ -23,10 +23,10 @@ function buildFaqs(offer: CitizenOffer): Faq[] {
       )} and lasts 12 months. You can renew to stay a citizen.`,
     },
     {
-      q: 'Do I need to know crypto?',
+      q: 'Do I need any technical experience?',
       a: offer.cardCheckoutLive
-        ? 'No. You can pay with Apple Pay, Google Pay, or a debit card. The onchain parts are handled for you, and our community is happy to help in Discord.'
-        : 'It helps to have a crypto wallet, but you do not need to be an expert. Our community is happy to walk you through it in Discord.',
+        ? 'No. You can pay with Apple Pay, Google Pay, or a debit card. The technical parts are handled for you, and our community is happy to help in Discord.'
+        : 'It helps to have a digital wallet, but you do not need to be an expert. Our community is happy to walk you through it in Discord.',
     },
     {
       q: 'Will I get to go to space?',

@@ -60,7 +60,7 @@ export default function PreFooter({ mode = 'Default' }) {
                 } text-white/90`}
               >
                 We aim to accelerate the development of a lunar base through better coordination.
-                Want to help? Learn how to contribute to our mission, even if you're new to Web3,
+                Want to help? Learn how to contribute to our mission, even if you're new to space,
                 and get weekly updates.
               </p>
               <MailingList ctaLocation="footer" />

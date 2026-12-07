@@ -14,7 +14,7 @@ const steps = [
   {
     n: '02',
     title: 'Activate your 12-month passport',
-    body: 'One yearly payment makes you an official citizen of the Space Acceleration Network, recorded onchain.',
+    body: 'One yearly payment makes you an official citizen of the Space Acceleration Network.',
   },
   {
     n: '03',
@@ -143,7 +143,7 @@ export function OfferSection({ offer }: { offer: CitizenOffer }) {
               <CtaButton href={offer.ctaHref} variant="primary" className="w-full">
                 {offer.ctaLabel}
               </CtaButton>
-              <p className="text-xs text-white/40">Your citizenship is recorded onchain.</p>
+              <p className="text-xs text-white/40">Your citizenship is permanent and publicly verifiable.</p>
             </div>
           </div>
         </Reveal>

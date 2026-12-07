@@ -7,12 +7,12 @@ const features = [
   {
     icon: '/assets/icon-globe.svg',
     title: 'Global Access',
-    description: 'Tap into a global crypto network with trillions of dollars at your fingertips.',
+    description: 'Reach supporters around the world, who can back your mission by card in a few taps.',
   },
   {
     icon: '/assets/icon-signature.svg',
     title: '100% Transparent',
-    description: 'Every transaction is onchain and fully visible to all.',
+    description: 'Every transaction is public and fully visible to all.',
   },
   {
     icon: '/assets/icon-fasttrack.svg',
@@ -55,7 +55,7 @@ export default function LaunchpadShowcase() {
             align="left"
             eyebrow="Launchpad"
             title="Fund the Next Giant Leap"
-            description="Decentralized crowdfunding for space missions — built on the platform that already sent two people to space and a constitution to the Moon."
+            description="Community crowdfunding for space missions — built on the platform that already sent two people to space and a constitution to the Moon."
           />
 
           <div className="flex flex-col">

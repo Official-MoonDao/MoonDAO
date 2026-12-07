@@ -27,8 +27,8 @@ export default function MissionStory() {
           <SectionHeading
             align="left"
             eyebrow="The Network"
-            title="Bringing the Space Industry Onchain"
-            description="The Space Acceleration Network is an onchain startup society that connects space visionaries and organizations with the funding, tools, and support needed to turn bold ideas into reality."
+            title="Opening Up the Space Industry"
+            description="The Space Acceleration Network is a global startup society that connects space visionaries and organizations with the funding, tools, and support needed to turn bold ideas into reality."
           />
 
           <Reveal delay={0.25}>
@@ -83,7 +83,7 @@ export default function MissionStory() {
                     Space Acceleration Network
                   </p>
                   <p className="mt-1 max-w-xs text-sm text-white/60">
-                    An onchain startup society for the space economy
+                    A global startup society for the space economy
                   </p>
                 </div>
                 <Image

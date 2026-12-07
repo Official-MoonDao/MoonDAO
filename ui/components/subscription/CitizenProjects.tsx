@@ -144,7 +144,7 @@ export default function CitizenProjects({ ownerAddress }: CitizenProjectsProps) 
       <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2 mb-6">
         <h2 className="font-heading font-semibold text-2xl text-white">Projects</h2>
         <p className="text-sm text-slate-400">
-          On-chain proof of work across {projects.length} project
+          Verified proof of work across {projects.length} project
           {projects.length === 1 ? '' : 's'}
         </p>
       </div>
