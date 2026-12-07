@@ -24,20 +24,13 @@ describe('<CreateTeam />', () => {
   })
 
   it('Should complete team onboarding flow', () => {
-    //DESIGN
-    cy.contains(
-      'Upload your team logo or image. For best results, use an image with a white or transparent background.'
-    ).should('exist')
-    // Simulate image upload
-    cy.get('input[type="file"]').attachFile('images/Original.png')
-    cy.get('#team-next-button').click()
-
-    //TYPEFORM
+    //TYPEFORM — teams start on the profile; the logo is optional
     cy.get('iframe').should('exist')
     cy.get('iframe').should('have.attr', 'src').should('include', 'typeform')
     cy.get('#team-next-button').click()
 
-    //MINT
+    //MINT — default image is used unless a logo is added
+    cy.contains('Add your logo (optional)').should('exist')
     cy.get('#team-checkout-button').should('be.disabled')
 
     cy.get('input[type="checkbox"]').check()
