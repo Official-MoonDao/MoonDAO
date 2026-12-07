@@ -716,6 +716,35 @@ export function trackTouchdown(
   sendEvent(name, { ...params, ...gaDebugParam() }, false)
 }
 
+export type MyMoonbaseEventName =
+  | 'my_moonbase_place'
+  | 'my_moonbase_road'
+  | 'my_moonbase_predict_open'
+  | 'my_moonbase_operations_open'
+  | 'my_moonbase_overlay'
+  | 'my_moonbase_operational'
+  | 'my_moonbase_guide_action'
+  | 'my_moonbase_score_open'
+  | 'my_moonbase_leaderboard_join'
+  | 'my_moonbase_leaderboard_visit'
+  | 'my_moonbase_share_open'
+  | 'my_moonbase_share'
+  | 'my_moonbase_visit'
+  | 'my_moonbase_visit_cta'
+
+/**
+ * My Moonbase builder and shared-base events (/moonbase/mine, /moonbase/base/<id>). Params are
+ * counts and choices only: item kind, share method, Operational %, Base Score. Never a base name, a share
+ * id or a wallet.
+ */
+export function trackMyMoonbase(
+  name: MyMoonbaseEventName,
+  params: Record<string, string | number | boolean | undefined> = {}
+) {
+  if (typeof window === 'undefined') return
+  sendEvent(name, { ...params, ...gaDebugParam() }, false)
+}
+
 export type CatchEventName =
   | 'catch_start'
   | 'catch_end'

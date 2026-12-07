@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { SEED_ATLAS } from '@/lib/lunar-atlas'
 import { baseRedis, readBaseById } from '@/lib/my-moonbase/baseStore'
 import { DEFAULT_BASE_NAME, type MoonbaseLayout } from '@/lib/my-moonbase/grid'
+import { readScoreMeta } from '@/lib/my-moonbase/scoreStore'
 import { readVisitorPicks, type VisitorPick } from '@/lib/my-moonbase/serverPicks'
 import { baseSharePath, isBaseId, publicBaseName } from '@/lib/my-moonbase/share'
 import { placeableAssetIds, sanitizeIncomingLayout } from '@/lib/my-moonbase/storedLayout'
@@ -15,6 +16,8 @@ type Props = {
   base: { id: string; name: string; layout: MoonbaseLayout; updatedAt: number } | null
   picks: VisitorPick[] | null
   picksComplete: boolean
+  /** The Base Score last worked out for it, if it has been scored. */
+  score: number | null
   /** Why there is no base to show. */
   missing: 'gone' | 'unavailable' | null
 }
@@ -22,7 +25,7 @@ type Props = {
 const DESCRIPTION =
   'A moonbase built from the hardware its builder predicts will win each race to the Moon. Look around, then build your own.'
 
-export default function VisitMoonbasePage({ base, picks, picksComplete, missing }: Props) {
+export default function VisitMoonbasePage({ base, picks, picksComplete, score, missing }: Props) {
   if (!base) {
     return (
       <>
@@ -64,7 +67,7 @@ export default function VisitMoonbasePage({ base, picks, picksComplete, missing 
         // Reached by its link only, the way its builder shared it.
         robots="noindex, follow"
       />
-      <MoonbaseVisit base={base} picks={picks} picksComplete={picksComplete} />
+      <MoonbaseVisit base={base} picks={picks} picksComplete={picksComplete} score={score} />
     </>
   )
 }
@@ -74,7 +77,7 @@ const assetIds = placeableAssetIds(SEED_ATLAS)
 export const getServerSideProps: GetServerSideProps<Props> = async ({ params, res }) => {
   const none = (missing: 'gone' | 'unavailable'): { props: Props } => {
     res.statusCode = missing === 'gone' ? 404 : 503
-    return { props: { base: null, picks: null, picksComplete: false, missing } }
+    return { props: { base: null, picks: null, picksComplete: false, score: null, missing } }
   }
 
   const id = params?.id
@@ -93,7 +96,10 @@ export const getServerSideProps: GetServerSideProps<Props> = async ({ params, re
   if (!found || !layout) return none('gone')
 
   // The wallet stays on the server: a visitor gets what was predicted, not who by.
-  const picks = await readVisitorPicks(redis, found.owner).catch(() => null)
+  const [picks, scored] = await Promise.all([
+    readVisitorPicks(redis, found.owner).catch(() => null),
+    readScoreMeta(redis, id).catch(() => null),
+  ])
   const name = publicBaseName(layout.name, process.env.TOUCHDOWN_NAME_BLOCKLIST)
 
   return {
@@ -101,6 +107,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async ({ params, re
       base: { id, name, layout: { ...layout, name }, updatedAt: found.base.updatedAt },
       picks: picks?.picks ?? null,
       picksComplete: picks?.complete ?? false,
+      score: scored?.score ?? null,
       missing: null,
     },
   }

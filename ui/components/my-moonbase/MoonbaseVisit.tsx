@@ -1,6 +1,7 @@
 import { ChevronDownIcon, ChevronLeftIcon, ChevronUpIcon } from '@heroicons/react/24/outline'
 import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { trackMyMoonbase } from '@/lib/analytics/ga4'
 import { SEED_ATLAS } from '@/lib/lunar-atlas'
 import { decorById } from '@/lib/my-moonbase/decor'
 import {
@@ -12,11 +13,14 @@ import {
   type ItemKind,
   type PlacedItem,
 } from '@/lib/my-moonbase/grid'
+import { JOBS, analyzeBase, assetRoles } from '@/lib/my-moonbase/operations'
 import { isPredictableRace } from '@/lib/my-moonbase/picks'
+import { formatScore } from '@/lib/my-moonbase/score'
 import type { VisitorPick } from '@/lib/my-moonbase/serverPicks'
 import { baseCounts } from '@/lib/my-moonbase/share'
 import { readStoredShareId } from '@/lib/my-moonbase/useMoonbaseSync'
 import BuilderScene, { SceneFallback } from './LazyBuilderScene'
+import OperationsPanel, { operationsTone, type JobRow } from './OperationsPanel'
 import { buildAssetCatalog, type AssetInfo, type CameraFocus } from './assets'
 
 const NO_ITEMS: ReadonlySet<string> = new Set()
@@ -39,12 +43,15 @@ export default function MoonbaseVisit({
   base,
   picks,
   picksComplete,
+  score = null,
 }: {
   base: VisitedBase
   /** What the builder backs. Null when it could not be read. */
   picks: VisitorPick[] | null
   /** False when `picks` may be missing some, so nothing is shown as given up. */
   picksComplete: boolean
+  /** The Base Score last worked out for it, if any. */
+  score?: number | null
 }) {
   const dataset = SEED_ATLAS
   const catalog = useMemo(() => buildAssetCatalog(dataset), [dataset])
@@ -59,6 +66,7 @@ export default function MoonbaseVisit({
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [focus, setFocus] = useState<CameraFocus | null>(null)
   const [listOpen, setListOpen] = useState(true)
+  const [opsOpen, setOpsOpen] = useState(false)
   const [touch, setTouch] = useState(false)
   const [skipScene, setSkipScene] = useState(false)
   const [mine, setMine] = useState(false)
@@ -71,7 +79,9 @@ export default function MoonbaseVisit({
     }
     if (window.innerWidth < 640) setListOpen(false)
     setTouch(window.matchMedia('(pointer: coarse)').matches)
-    setMine(readStoredShareId() === base.id)
+    const own = readStoredShareId() === base.id
+    setMine(own)
+    trackMyMoonbase('my_moonbase_visit', { own })
   }, [base.id])
 
   // A fixed, fullscreen scene, as in the builder.
@@ -106,6 +116,29 @@ export default function MoonbaseVisit({
     }
     return ids
   }, [picks, picksComplete, layout.items])
+
+  const roles = useMemo(() => assetRoles(dataset.sharedGoals), [dataset.sharedGoals])
+  const report = useMemo(
+    () =>
+      analyzeBase(layout, {
+        rolesOf: (ref) => roles.get(ref),
+        nameOf: (item) =>
+          item.kind === 'asset'
+            ? catalog.get(item.ref)?.project.name ?? 'This hardware'
+            : decorById(item.ref)?.label ?? 'Scenery',
+        inactiveIds: heldBackIds,
+      }),
+    [layout, roles, catalog, heldBackIds]
+  )
+  const jobRows = useMemo<JobRow[]>(
+    () =>
+      JOBS.map((def) => {
+        const itemId = report.jobs.find((status) => status.job === def.id)?.itemId
+        const item = itemId ? layout.items.find((it) => it.id === itemId) : undefined
+        return { job: def.id, itemName: item && catalog.get(item.ref)?.project.name }
+      }),
+    [report.jobs, layout.items, catalog]
+  )
 
   const races = useMemo(
     () =>
@@ -182,6 +215,7 @@ export default function MoonbaseVisit({
             heldBackIds={heldBackIds}
             assetInfo={assetInfo}
             focus={focus}
+            operations={opsOpen ? report : null}
             onCellClick={(cell: Cell) => setSelectedId(itemAt(layout, cell)?.id ?? null)}
             onItemClick={setSelectedId}
             onBackgroundClick={() => setSelectedId(null)}
@@ -201,16 +235,55 @@ export default function MoonbaseVisit({
                 Moon Base Zero
               </Link>
               <h1 className="mt-0.5 truncate text-lg font-semibold text-white">{base.name}</h1>
+              {score !== null && score > 0 && (
+                <p className="text-xs font-semibold text-cyan-300">
+                  Base Score {formatScore(score)}
+                </p>
+              )}
               <div className="flex items-center justify-between gap-2">
                 <p className="text-[11px] text-white/50">
                   {counts.assets} {counts.assets === 1 ? 'asset' : 'assets'} · {counts.scenery}{' '}
                   scenery · {counts.roads} road
                 </p>
+              </div>
+              <div className="mt-2 grid grid-cols-2 gap-2">
                 <button
                   type="button"
-                  onClick={() => setListOpen((value) => !value)}
+                  onClick={() => {
+                    setOpsOpen((value) => !value)
+                    setListOpen(false)
+                  }}
+                  aria-expanded={opsOpen}
+                  className={`flex items-center justify-between gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition ${
+                    opsOpen
+                      ? 'border-cyan-300/50 bg-white/10 text-white'
+                      : 'border-white/10 text-white/70 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <span>
+                    Operational{' '}
+                    <span className={`tabular-nums ${operationsTone(report.percent)}`}>
+                      {report.percent}%
+                    </span>
+                  </span>
+                  {opsOpen ? (
+                    <ChevronUpIcon className="h-3 w-3" />
+                  ) : (
+                    <ChevronDownIcon className="h-3 w-3" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setListOpen((value) => !value)
+                    setOpsOpen(false)
+                  }}
                   aria-expanded={listOpen}
-                  className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold text-white/60 hover:bg-white/10 hover:text-white"
+                  className={`flex items-center justify-between gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition ${
+                    listOpen
+                      ? 'border-cyan-300/50 bg-white/10 text-white'
+                      : 'border-white/10 text-white/70 hover:bg-white/10 hover:text-white'
+                  }`}
                 >
                   Predictions
                   {listOpen ? (
@@ -227,11 +300,28 @@ export default function MoonbaseVisit({
               </p>
               <Link
                 href="/moonbase/mine"
+                onClick={() => trackMyMoonbase('my_moonbase_visit_cta', { own: mine })}
                 className="mt-2 block rounded-lg bg-gradient-to-r from-blue-600 to-purple-600 px-3 py-2 text-center text-xs font-semibold text-white transition hover:from-blue-500 hover:to-purple-500"
               >
-                {mine ? 'Edit your base' : 'Build your own'}
+                {mine ? 'Edit your base' : score ? 'Build yours and beat it' : 'Build your own'}
               </Link>
             </div>
+
+            {opsOpen && (
+              <div className="flex max-h-[38vh] min-h-0 flex-col sm:max-h-none">
+                <OperationsPanel
+                  report={report}
+                  rows={jobRows}
+                  overlay
+                  readOnly
+                  onToggleOverlay={() => setOpsOpen(false)}
+                  onFind={(itemId) => {
+                    const item = layout.items.find((it) => it.id === itemId)
+                    if (item) flyTo(item)
+                  }}
+                />
+              </div>
+            )}
 
             {listOpen && (
               <div className="pointer-events-auto flex max-h-[38vh] min-h-0 flex-col rounded-2xl border border-white/10 bg-black/50 backdrop-blur-md sm:max-h-none">
