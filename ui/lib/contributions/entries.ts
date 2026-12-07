@@ -1,10 +1,14 @@
 // Pure helpers for the shared contributions shape (see getContributions.ts).
 import type { CitizenRow } from '@/lib/citizen/citizenLookup'
-import type { ContributionEntry } from './archive'
+import { parseReward, type ContributionEntry } from './archive'
 import type { Contribution } from './getSheetContributions'
 import { areaLabel, decodeLinks, type ContributionRow } from './onchain'
 
 export function rowToEntry(row: ContributionRow): ContributionEntry {
+  // Both stay empty until the payout Safe records the cycle's results.
+  const shareBps = Number(row.shareBps)
+  const hasShare = Number.isFinite(shareBps) && shareBps > 0
+  const reward = parseReward(typeof row.reward === 'string' ? row.reward : '')
   return {
     key: `chain:${row.id}`,
     source: 'onchain',
@@ -17,6 +21,14 @@ export function rowToEntry(row: ContributionRow): ContributionEntry {
     area: row.area,
     links: decodeLinks(row.links),
     createdAt: Number(row.createdAt),
+    ...(hasShare || reward
+      ? {
+          result: {
+            ...(hasShare ? { sharePct: shareBps / 100 } : {}),
+            ...(reward ? { reward } : {}),
+          },
+        }
+      : {}),
   }
 }
 

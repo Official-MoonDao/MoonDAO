@@ -79,6 +79,7 @@
     "cypress/integration/unit/contribution-matchups.cy.ts",
     "cypress/integration/unit/contributions-wallet-chain.cy.ts",
     "cypress/integration/unit/contributions-archive.cy.ts",
+    "cypress/integration/unit/contributions-history.cy.ts",
     "cypress/integration/unit/contributions-backfill.cy.ts",
     "cypress/integration/unit/safe-transaction-actions.cy.tsx",
     "cypress/integration/unit/guest-checkout-phone.cy.ts",
