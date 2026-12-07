@@ -2380,12 +2380,14 @@ export default function CreateCitizen({
 
   // Cache form state continuously (removed onrampModalOpen guard for more aggressive caching).
   // Do not require a wallet address — signed-out users use the anonymous cache key
-  // until they authenticate at profile submit.
+  // until they authenticate at profile submit. Only write once the user has actual
+  // progress (profile or photo) so initial mount at stage 1 does not overwrite a
+  // restored cache or recreate an expired cache that was just cleared.
   useEffect(() => {
     if (
       stage >= 0 &&
       !mintComplete &&
-      (citizenData.name || citizenImage || inputImage || croppedInputImage || stage > 0)
+      (citizenData.name || citizenImage || inputImage || croppedInputImage)
     ) {
       const performCache = async () => {
         const cacheData = await serializeCacheData()
