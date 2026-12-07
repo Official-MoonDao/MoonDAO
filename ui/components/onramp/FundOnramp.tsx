@@ -47,6 +47,8 @@ interface FundOnrampProps {
     totalFees: number
   ) => void
   allowAmountInput?: boolean
+  /** Fires once the region default is known, and again if the visitor switches. */
+  onProviderChange?: (provider: OnrampProvider) => void
 }
 
 /**
@@ -74,19 +76,24 @@ export function FundOnramp({
   onCoinbaseSuccessInApp,
   onCoinbaseQuoteCalculated,
   allowAmountInput = false,
+  onProviderChange,
 }: FundOnrampProps) {
   // Start with the caller's override (if any), otherwise 'moonpay' until
   // region detection resolves.
-  const [provider, setProvider] = useState<OnrampProvider>(
-    defaultProvider ?? 'moonpay'
-  )
+  const [provider, setProvider] = useState<OnrampProvider>(defaultProvider ?? 'moonpay')
+  // The initial provider is a placeholder until region detection settles, so
+  // analytics must not treat that placeholder as the opened provider.
+  const [providerReady, setProviderReady] = useState(Boolean(defaultProvider))
   // Track whether the user has manually switched so we don't override them.
   const userSwitchedRef = useRef(false)
   const [isUS, setIsUS] = useState<boolean | null>(null)
 
   useEffect(() => {
     // Only auto-select when the caller hasn't forced a defaultProvider.
-    if (defaultProvider) return
+    if (defaultProvider) {
+      setProviderReady(true)
+      return
+    }
     let cancelled = false
     fetch('/api/coinbase/region')
       .then((r) => (r.ok ? r.json() : null))
@@ -99,10 +106,18 @@ export function FundOnramp({
       .catch(() => {
         if (!cancelled) setIsUS(false)
       })
+      .finally(() => {
+        if (!cancelled) setProviderReady(true)
+      })
     return () => {
       cancelled = true
     }
   }, [defaultProvider])
+
+  useEffect(() => {
+    if (!providerReady) return
+    onProviderChange?.(provider)
+  }, [provider, providerReady, onProviderChange])
 
   const handleSetProvider = (p: OnrampProvider) => {
     userSwitchedRef.current = true
@@ -160,19 +175,13 @@ export function FundOnramp({
   // out inside CBHeadlessOnramp itself: sign into an existing Coinbase
   // account, or switch to MoonPay (below) for a card without an account.
   const providerSelector = isUS ? (
-    <div
-      data-testid="onramp-provider-select"
-      className="p-4 space-y-3 border-b border-white/10"
-    >
+    <div data-testid="onramp-provider-select" className="p-4 space-y-3 border-b border-white/10">
       <p className="text-gray-300/80 text-xs leading-relaxed">
         Pay with Apple Pay or Google Pay — no account needed.
       </p>
     </div>
   ) : (
-    <div
-      data-testid="onramp-provider-select"
-      className="p-4 space-y-3 border-b border-white/10"
-    >
+    <div data-testid="onramp-provider-select" className="p-4 space-y-3 border-b border-white/10">
       <p className="text-gray-400 font-semibold text-xs uppercase tracking-wider">
         Choose how to pay
       </p>
@@ -180,8 +189,8 @@ export function FundOnramp({
 
       {provider === 'coinbase' ? (
         <p className="text-gray-300/80 text-xs leading-relaxed">
-          Outside the US, you&apos;ll be redirected to Coinbase to pay — best if you
-          already have a Coinbase account. No account?{' '}
+          Outside the US, you&apos;ll be redirected to Coinbase to pay — best if you already have a
+          Coinbase account. No account?{' '}
           <button
             type="button"
             onClick={() => handleSetProvider('moonpay')}
@@ -193,8 +202,8 @@ export function FundOnramp({
         </p>
       ) : (
         <p className="text-gray-300/80 text-xs leading-relaxed">
-          Recommended for your region. Pay with a debit/credit card, Apple Pay,
-          Google Pay, or bank transfer — no account needed.
+          Recommended for your region. Pay with a debit/credit card, Apple Pay, Google Pay, or bank
+          transfer — no account needed.
         </p>
       )}
     </div>

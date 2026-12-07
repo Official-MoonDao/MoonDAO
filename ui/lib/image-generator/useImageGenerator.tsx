@@ -1,4 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
+import {
+  faceCheckFailedFromJob,
+  trackCitizenPhotoAiResult,
+  trackCitizenPhotoAiStarted,
+} from '@/lib/analytics/ga4'
 import { compressImageForUpload, fitImage } from '../utils/images'
 import {
   clearPendingImageJob,
@@ -6,10 +11,7 @@ import {
   markPendingImageJobUploading,
   readPendingImageJob,
 } from './pendingImageJob'
-import {
-  pollComfyImageJob,
-  type GenerationPhase,
-} from './pollComfyImageJob'
+import { pollComfyImageJob, type GenerationPhase } from './pollComfyImageJob'
 
 export type { GenerationPhase }
 
@@ -73,20 +75,14 @@ export default function useImageGenerator(
     }
   }
 
-  async function uploadToGoogleStorage(
-    file: File
-  ): Promise<{ url: string; filename: string }> {
+  async function uploadToGoogleStorage(file: File): Promise<{ url: string; filename: string }> {
     let lastError: any
     for (let attempt = 1; attempt <= UPLOAD_MAX_ATTEMPTS; attempt++) {
       let response: Response
       try {
         const prepared = await compressImageForUpload(file)
         const formData = new FormData()
-        formData.append(
-          'file',
-          prepared,
-          (prepared as File).name || file.name
-        )
+        formData.append('file', prepared, (prepared as File).name || file.name)
         response = await fetchWithTimeout(
           '/api/image-gen/upload-input',
           { method: 'POST', body: formData },
@@ -99,18 +95,14 @@ export default function useImageGenerator(
           continue
         }
         throw new Error(
-          `Failed to upload image to Google Storage: ${
-            err?.message || 'network error'
-          }`
+          `Failed to upload image to Google Storage: ${err?.message || 'network error'}`
         )
       }
 
       if (response.ok) {
         const result = await response.json().catch(() => null)
         if (!result?.url) {
-          throw new Error(
-            'Failed to upload image to Google Storage: malformed response'
-          )
+          throw new Error('Failed to upload image to Google Storage: malformed response')
         }
         const filename =
           typeof result.filename === 'string'
@@ -139,9 +131,7 @@ export default function useImageGenerator(
         )
       }
 
-      lastError = new Error(
-        `Upload failed (${response.status})${detail ? `: ${detail}` : ''}`
-      )
+      lastError = new Error(`Upload failed (${response.status})${detail ? `: ${detail}` : ''}`)
       await sleep(1500 * attempt)
     }
     throw lastError ?? new Error('Failed to upload image to Google Storage')
@@ -163,9 +153,7 @@ export default function useImageGenerator(
 
         if (!res.ok) {
           const body = await res.text().catch(() => '')
-          const err = new Error(
-            `Job creation failed (${res.status}): ${body || res.statusText}`
-          )
+          const err = new Error(`Job creation failed (${res.status}): ${body || res.statusText}`)
           if (res.status >= 500 && attempt < CREATE_JOB_MAX_RETRIES) {
             lastError = err
             await sleep(1500 * (attempt + 1))
@@ -183,10 +171,7 @@ export default function useImageGenerator(
         lastError = err
         const isAbort = err?.name === 'AbortError'
         const isNetwork = err instanceof TypeError
-        if (
-          (isAbort || isNetwork) &&
-          attempt < CREATE_JOB_MAX_RETRIES
-        ) {
+        if ((isAbort || isNetwork) && attempt < CREATE_JOB_MAX_RETRIES) {
           await sleep(1500 * (attempt + 1))
           continue
         }
@@ -207,6 +192,8 @@ export default function useImageGenerator(
     setIsLoading(true)
     setPhase('uploading')
     let uploadedFilename: string | null = null
+    const tracksCitizen = generateApiRoute.includes('citizen-image')
+    if (tracksCitizen) trackCitizenPhotoAiStarted()
 
     // Generate unique ID to track this generation attempt
     const generationId = `gen_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`
@@ -223,20 +210,27 @@ export default function useImageGenerator(
 
       markPendingImageJobPolling(jobId, filename, generateApiRoute, generationId)
 
-      await pollComfyImageJob(generateApiRoute, jobId, filename, sourceImage, {
-        setPhase,
-        setImage: (file) => setImage(file),
-        setError,
-        setIsLoading,
-      }, generationId)
+      await pollComfyImageJob(
+        generateApiRoute,
+        jobId,
+        filename,
+        sourceImage,
+        {
+          setPhase,
+          setImage: (file) => setImage(file),
+          setError,
+          setIsLoading,
+        },
+        generationId
+      )
     } catch (err: any) {
       console.error('Image generation failed:', err)
       setPhase('error')
-      
+
       // Only clear pending job and apply fallback if this generation is still current
       const currentJob = readPendingImageJob()
       const isCurrentGeneration = currentJob?.generationId === generationId
-      
+
       if (isCurrentGeneration) {
         clearPendingImageJob()
       }
@@ -253,13 +247,25 @@ export default function useImageGenerator(
         }
       }
 
+      let usedOriginal = false
       if (isCurrentGeneration) {
         try {
           const fittedImage = await fitImage(sourceImage, 1024, 1024)
           setImage(fittedImage)
+          usedOriginal = true
         } catch (fitErr) {
           console.error('Failed to fall back to fitted image:', fitErr)
         }
+      }
+      if (tracksCitizen) {
+        const timedOut = err?.name === 'AbortError' || /timed out|timeout/i.test(err?.message || '')
+        const faceCheckFailed = faceCheckFailedFromJob(null, err)
+        trackCitizenPhotoAiResult({
+          status: timedOut ? 'timeout' : 'fail',
+          used_original: usedOriginal,
+          photo_method: 'original',
+          ...(faceCheckFailed === undefined ? {} : { face_check_failed: faceCheckFailed }),
+        })
       }
       const message: string =
         typeof err?.message === 'string' && err.message
@@ -268,7 +274,7 @@ export default function useImageGenerator(
       setError(
         message.startsWith('Failed to upload')
           ? message
-          : 'Unable to generate an image, please try again later.',
+          : 'Unable to generate an image, please try again later.'
       )
       setIsLoading(false)
     }

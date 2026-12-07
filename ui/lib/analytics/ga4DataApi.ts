@@ -22,8 +22,9 @@ export const TRACKED_EVENTS: { name: string; label: string; description: string 
   },
   {
     name: 'begin_checkout',
-    label: 'Sign-up pages opened',
-    description: 'Opened the Citizen or Team sign-up page (fires once the price loads)',
+    label: 'Checkouts started',
+    description:
+      'Citizen checkout step once the price is known, or the Team sign-up page once its price loads',
   },
   {
     name: 'citizen_signup_profile_step',
