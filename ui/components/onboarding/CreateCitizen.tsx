@@ -39,6 +39,8 @@ import {
   classifyProfileError,
   setIsCitizen,
   trackBeginCheckout,
+  trackCitizenInAppAction,
+  trackCitizenInAppBrowser,
   trackCitizenOnrampOpened,
   trackCitizenOnrampReturned,
   trackCitizenProfileError,
@@ -143,6 +145,7 @@ import {
 } from './CitizenImageGenerationProgress'
 import { ImageGenerator } from './CitizenImageGenerator'
 import { DataOverview } from './DataOverview'
+import InAppBrowserNotice from './InAppBrowserNotice'
 import { TermsCheckbox } from './TermsCheckbox'
 
 /**
@@ -2794,6 +2797,13 @@ export default function CreateCitizen({
               </button>
             </div>
           </div>
+
+          {/* Apple Pay and Google Pay often fail inside Instagram's and other
+              apps' built-in browsers, so ask those visitors to switch first. */}
+          <InAppBrowserNotice
+            onDetected={(info) => trackCitizenInAppBrowser(info)}
+            onAction={(action, info) => trackCitizenInAppAction({ action, ...info })}
+          />
 
           {/* Card container */}
           <div className="bg-gradient-to-b from-slate-800/40 to-slate-900/60 backdrop-blur-md border border-white/[0.08] rounded-2xl p-5 sm:p-8">

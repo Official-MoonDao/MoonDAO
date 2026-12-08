@@ -328,6 +328,38 @@ export function trackCitizenPhotoUploaded(params: {
   )
 }
 
+const IN_APP_APPS = ['instagram', 'facebook', 'threads', 'tiktok', 'linkedin', 'snapchat'] as const
+const IN_APP_OSES = ['ios', 'android', 'other'] as const
+const IN_APP_ACTIONS = ['open_link', 'copy_link', 'continue_here'] as const
+
+function inAppParamsValid(app: string, os: string): boolean {
+  return (
+    (IN_APP_APPS as readonly string[]).includes(app) &&
+    (IN_APP_OSES as readonly string[]).includes(os)
+  )
+}
+
+/** The citizen flow opened inside a social app's embedded browser. */
+export function trackCitizenInAppBrowser(params: { app: string; os: string }) {
+  if (!inAppParamsValid(params.app, params.os)) return
+  sendEvent(
+    'citizen_signup_in_app_browser',
+    { plan: 'citizen', app: params.app, os: params.os, ...gaDebugParam() },
+    false
+  )
+}
+
+/** What the visitor did with the in-app browser notice. Not deduped. */
+export function trackCitizenInAppAction(params: { action: string; app: string; os: string }) {
+  if (!(IN_APP_ACTIONS as readonly string[]).includes(params.action)) return
+  if (!inAppParamsValid(params.app, params.os)) return
+  sendEvent(
+    'citizen_signup_in_app_action',
+    { plan: 'citizen', action: params.action, app: params.app, os: params.os, ...gaDebugParam() },
+    false
+  )
+}
+
 /** A new citizen portrait job was submitted. Resuming a job does not call this. */
 export function trackCitizenPhotoAiStarted() {
   sendEvent('citizen_signup_photo_ai_started', { plan: 'citizen', ...gaDebugParam() }, false)
