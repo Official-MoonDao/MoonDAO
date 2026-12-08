@@ -419,7 +419,7 @@ export function ImageGenerator({
   // In the standalone flow (e.g. the edit-profile modal), keep the cropped
   // upload lifted to the parent as the user positions the crop. This way an
   // uploaded photo becomes the selected image automatically — the user can
-  // just save without first clicking "Skip AI and use my photo" / "Use my
+  // just save without first clicking "Use this photo" / "Use my
   // photo instead". The onboarding background flow manages its own selection,
   // so it's intentionally excluded.
   useEffect(() => {
@@ -685,10 +685,12 @@ export function ImageGenerator({
             setFile={setInputImage}
             noBlankImages
             accept="image/png, image/jpeg, image/webp, image/gif, image/svg"
-            acceptText="PNG, JPEG, WEBP, GIF, SVG — must contain a face"
+            acceptText="PNG, JPEG, WEBP, GIF, SVG"
           />
           <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] px-4 py-3">
-            <p className="text-xs font-semibold text-slate-300 mb-1.5">For the best result:</p>
+            <p className="text-xs font-semibold text-slate-300 mb-1.5">
+              For the best result (especially for an AI portrait):
+            </p>
             <ul className="text-xs text-slate-400 space-y-1 list-disc list-inside">
               <li>Use a photo cropped to just your head and shoulders.</li>
               <li>Make sure your face is fully visible.</li>
@@ -910,11 +912,18 @@ export function ImageGenerator({
         </div>
       )}
 
-      {/* Primary action: position the crop, then generate (defaults to AI) */}
+      {/* Primary action: use the cropped photo as-is; AI portrait is opt-in */}
       {inputImage && !image && !generating && (
         <div className="flex flex-col gap-2">
           <button
             className="w-full py-3 px-6 gradient-2 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 rounded-2xl font-semibold text-white text-sm flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed disabled:hover:scale-100"
+            onClick={handleUseCroppedImage}
+            disabled={isGenerating || generating}
+          >
+            Use this photo
+          </button>
+          <button
+            className="w-full py-3 px-6 bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.1] hover:border-white/[0.2] transition-all duration-200 rounded-2xl font-semibold text-white text-sm flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
             onClick={handleGenerateImage}
             disabled={isGenerating || generating}
           >
@@ -926,21 +935,14 @@ export function ImageGenerator({
                 d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"
               />
             </svg>
-            Generate AI Photo
+            Make an AI portrait (optional)
           </button>
           <p className="text-xs text-slate-500 px-1 text-center">
-            Crop to just your head and shoulders, keeping your whole face inside the box.{' '}
+            For an AI portrait, crop to just your head and shoulders.{' '}
             {isBackgroundFlow
-              ? 'You can continue with the rest of your citizen creation while your portrait generates in the background (~30–60s).'
+              ? 'It generates in the background (~30–60s) while you finish checkout.'
               : 'Generation usually takes 30–60 seconds.'}
           </p>
-          <button
-            className="text-xs text-slate-500 hover:text-slate-300 transition-colors underline underline-offset-2 mx-auto disabled:opacity-50 disabled:cursor-not-allowed"
-            onClick={handleUseCroppedImage}
-            disabled={isGenerating || generating}
-          >
-            Skip AI and use my photo
-          </button>
         </div>
       )}
 
