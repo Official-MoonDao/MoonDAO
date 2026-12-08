@@ -1,26 +1,6 @@
-/**
- * Propose closeCycle(next) to the Admin Safe on Arbitrum.
- *
- * From ui/:
- *   yarn tsx --tsconfig tsconfig.json scripts/propose-contributions-close-cycle.ts
- *   yarn tsx --tsconfig tsconfig.json scripts/propose-contributions-close-cycle.ts --next 20271
- *
- * With CONTRIBUTIONS_CLOSE_DELEGATE_PK unset, print calldata and Transaction
- * Builder JSON and do not propose. The key must be a registered delegate and
- * not an owner. This script does not send the Safe transaction.
- */
-import SafeApiKit from '@safe-global/api-kit'
-import Safe from '@safe-global/protocol-kit'
-import { ethers } from 'ethers'
 import fs from 'fs'
-import { createRequire } from 'module'
 import path from 'path'
-
-const require = createRequire(import.meta.url)
-const cycle = require('./contributions-close-cycle.cjs')
-
-const CHAIN_ID = 42161n
-const RPC = process.env.ARBITRUM_RPC_URL || 'https://arb1.arbitrum.io/rpc'
+import { prepareClose, proposePrepared } from '../lib/contributions/closeCycle'
 
 function loadEnvLocal() {
   const envPath = path.resolve(process.cwd(), '.env.local')
@@ -42,149 +22,49 @@ function loadEnvLocal() {
   }
 }
 
-function parseArgs(argv: string[]) {
+function parseArgs(argv: string[]): { override?: number; live: boolean } {
   let override: number | undefined
+  let live = false
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] !== '--next') throw new Error('only --next is accepted')
-    if (override !== undefined) throw new Error('--next was passed twice')
-    const raw = argv[i + 1]
-    if (raw === undefined || !/^[0-9]+$/.test(raw)) throw new Error('--next must be an integer')
-    override = Number(raw)
-    i++
+    const arg = argv[i]
+    if (arg === '--live') {
+      live = true
+      continue
+    }
+    if (arg === '--next') {
+      const raw = argv[++i]
+      if (raw === undefined || !/^-?\d+$/.test(raw)) {
+        throw new Error('--next needs an integer')
+      }
+      override = Number(raw)
+      continue
+    }
+    throw new Error(`unknown argument ${arg}`)
   }
-  return override
-}
-
-function readKey() {
-  const raw = process.env.CONTRIBUTIONS_CLOSE_DELEGATE_PK
-  if (!raw || !raw.trim()) return ''
-  let pk = raw.trim().replace(/^["']|["']$/g, '')
-  if (!pk.startsWith('0x')) pk = `0x${pk}`
-  return pk
-}
-
-function queueUrl() {
-  return `https://app.safe.global/transactions/queue?safe=arb1:${cycle.ADMIN_SAFE}`
-}
-
-function proposedUrl(safeTxHash: string) {
-  return `https://app.safe.global/transactions/tx?safe=arb1:${cycle.ADMIN_SAFE}&id=multisig_${cycle.ADMIN_SAFE}_${safeTxHash}`
-}
-
-function printReport(mode: string, current: number, next: number, safeUrl: string, data: string) {
-  const built = cycle.transactionBuilder({
-    safe: cycle.ADMIN_SAFE,
-    to: cycle.CONTRIBUTIONS,
-    next,
-    data,
-  })
-  console.log(`MODE ${mode}`)
-  console.log(`CURRENT ${current}`)
-  console.log(`NEXT ${next}`)
-  console.log(`QUARTER_END ${cycle.quarterEnd(current)}`)
-  console.log(`SAFE_URL ${safeUrl}`)
-  console.log(`CALLDATA ${data}`)
-  console.log(JSON.stringify(built, null, 2))
-}
-
-async function pageResults<T>(
-  read: (offset: number) => Promise<{ results?: T[]; next?: string | null }>
-) {
-  const rows: T[] = []
-  let offset = 0
-  const limit = 100
-  for (;;) {
-    const page = await read(offset)
-    const results = page.results ?? []
-    rows.push(...results)
-    if (results.length < limit || !page.next) break
-    offset += results.length
-  }
-  return rows
+  return { override, live }
 }
 
 async function main() {
   loadEnvLocal()
-  const override = parseArgs(process.argv.slice(2))
-  const provider = new ethers.providers.JsonRpcProvider(RPC)
-  const table = new ethers.Contract(
-    cycle.CONTRIBUTIONS,
-    ['function owner() view returns (address)', 'function currentCycleId() view returns (uint256)'],
-    provider
-  )
-  const owner: string = await table.owner()
-  cycle.assertOwner(owner, cycle.ADMIN_SAFE)
-  const current = Number((await table.currentCycleId()).toString())
-  const next = cycle.resolveNext(current, override)
-  cycle.assertNextGreater(current, next)
-  const data = cycle.encodeCloseCycle(next)
-
-  const apiKit = new SafeApiKit({ chainId: CHAIN_ID })
-  const pending = await pageResults((offset) =>
-    apiKit.getPendingTransactions(cycle.ADMIN_SAFE, { limit: 100, offset })
-  )
-  if (cycle.identicalPending(pending, cycle.CONTRIBUTIONS, data)) {
-    throw new Error('an identical pending proposal already exists')
-  }
-
-  const pk = readKey()
-  if (!pk) {
-    printReport('dry-run', current, next, queueUrl(), data)
-    return
-  }
-
-  let wallet: ethers.Wallet
-  try {
-    wallet = new ethers.Wallet(pk)
-  } catch {
-    throw new Error('delegate key is not a valid private key')
-  }
-  const safe = new ethers.Contract(
-    cycle.ADMIN_SAFE,
-    ['function getOwners() view returns (address[])'],
-    provider
-  )
-  const owners: string[] = await safe.getOwners()
-  const delegates = await pageResults((offset) =>
-    apiKit.getSafeDelegates({ safeAddress: cycle.ADMIN_SAFE, limit: 100, offset })
-  )
-  cycle.assertProposer(
-    wallet.address,
-    owners,
-    delegates.map((row: { delegate?: string }) => row.delegate).filter(Boolean)
-  )
-
-  const protocolKit = await Safe.init({
-    provider: RPC,
-    signer: pk,
-    safeAddress: cycle.ADMIN_SAFE,
-  })
-  const safeTransaction = await protocolKit.createTransaction({
-    transactions: [{ to: cycle.CONTRIBUTIONS, value: '0', data }],
-  })
-  const safeTxHash = await protocolKit.getTransactionHash(safeTransaction)
-  const signature = await protocolKit.signHash(safeTxHash)
-  await apiKit.proposeTransaction({
-    safeAddress: cycle.ADMIN_SAFE,
-    safeTransactionData: safeTransaction.data,
-    safeTxHash,
-    senderAddress: wallet.address,
-    senderSignature: signature.data,
-    origin: 'contributions-quarter-close',
-  })
-  printReport('proposed', current, next, proposedUrl(safeTxHash), data)
+  const { override, live } = parseArgs(process.argv.slice(2))
+  const plan = await prepareClose(override === undefined ? {} : { override })
+  console.log('MODE dry-run')
+  console.log(`CURRENT ${plan.current}`)
+  console.log(`NEXT ${plan.next}`)
+  console.log(`QUARTER_END ${plan.quarterEnd}`)
+  console.log(`SAFE_URL ${plan.safeUrl}`)
+  console.log(`CALLDATA ${plan.calldata}`)
+  console.log(JSON.stringify(plan.transactionBuilder, null, 2))
+  if (!live) return
+  const proposed = await proposePrepared(plan)
+  console.log('MODE proposed')
+  console.log(`SAFE_URL ${proposed.safeUrl}`)
 }
 
-function isDirectRun() {
-  const entry = process.argv[1] || ''
-  return entry.includes('propose-contributions-close-cycle')
-}
-
-if (isDirectRun()) {
+const entry = process.argv[1] ?? ''
+if (entry.includes('propose-contributions-close-cycle')) {
   main().catch((err) => {
-    const secret = process.env.CONTRIBUTIONS_CLOSE_DELEGATE_PK
-    let message = err?.message || String(err)
-    if (secret && message.includes(secret)) message = 'propose failed'
+    const message = err instanceof Error ? err.message : String(err)
     console.error(message)
     process.exit(1)
   })

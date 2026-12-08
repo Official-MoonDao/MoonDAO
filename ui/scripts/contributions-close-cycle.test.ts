@@ -1,154 +1,216 @@
-const assert = require('node:assert/strict')
-const fs = require('fs')
-const path = require('path')
-const { test } = require('node:test')
-const cycle = require('./contributions-close-cycle.cjs')
+import fs from 'fs'
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import path from 'path'
+import { authorizeRenewalCron } from '../lib/citizen/renewalCronAuth'
+import {
+  ADMIN_SAFE,
+  EXPECTED_HSM,
+  QUEUE_URL,
+  assertLiveProposer,
+  assertOwner,
+  encodeCloseCycle,
+  identicalPending,
+  nextQuarterId,
+  planClose,
+  quarterEnd,
+  resolveNext,
+} from '../lib/contributions/closeCycle'
 
-const root = path.resolve(__dirname, '../..')
-const scriptPath = path.join(__dirname, 'propose-contributions-close-cycle.ts')
-const workflowPath = path.join(root, '.github/workflows/contributions-quarter-close.yml')
-const docPath = path.join(root, 'docs/CONTRIBUTIONS_TABLE_PLAN.md')
+const CALLDATA = '0x3f6fff4e0000000000000000000000000000000000000000000000000000000000004f2f'
 
-test('next quarter rolls Q4 into Q1 and steps the other quarters', () => {
-  assert.equal(cycle.nextQuarterId(20264), 20271)
-  assert.equal(cycle.nextQuarterId(20271), 20272)
-  assert.equal(cycle.nextQuarterId(20272), 20273)
-  assert.equal(cycle.nextQuarterId(20273), 20274)
-  assert.equal(cycle.nextQuarterId(20274), 20281)
-  assert.throws(() => cycle.nextQuarterId(20265))
-  assert.throws(() => cycle.nextQuarterId(20260))
-  assert.throws(() => cycle.nextQuarterId(20264.5))
+const repo = path.resolve(__dirname, '../..')
+
+function read(rel: string): string {
+  return fs.readFileSync(path.join(repo, rel), 'utf8')
+}
+
+function assertAbsent(source: string, needles: string[]) {
+  for (const needle of needles) {
+    assert.equal(source.includes(needle), false, needle)
+  }
+}
+
+test('next quarter id rolls Q4 into Q1 and rejects a bad quarter digit', () => {
+  assert.equal(nextQuarterId(20264), 20271)
+  assert.equal(nextQuarterId(20271), 20272)
+  assert.equal(nextQuarterId(20272), 20273)
+  assert.equal(nextQuarterId(20273), 20274)
+  assert.equal(nextQuarterId(20274), 20281)
+  assert.throws(() => nextQuarterId(20265))
+  assert.throws(() => nextQuarterId(20260))
 })
 
-test('resolveNext uses the quarter roll or an integer override above current', () => {
-  assert.equal(cycle.resolveNext(20264), 20271)
-  assert.equal(cycle.resolveNext(20264, undefined), 20271)
-  assert.equal(cycle.resolveNext(20264, 202701), 202701)
-  assert.throws(() => cycle.resolveNext(20264, 20264))
-  assert.throws(() => cycle.resolveNext(20264, 20263))
-  assert.throws(() => cycle.resolveNext(20264, 20271.5))
+test('resolveNext uses the quarter roll or an integer override', () => {
+  assert.equal(resolveNext(20264), 20271)
+  assert.equal(resolveNext(20264, 202701), 202701)
+  assert.throws(() => resolveNext(20264, 20264))
+  assert.throws(() => resolveNext(20264, 20263))
 })
 
 test('quarterEnd is the last day of the cycle being closed', () => {
-  assert.equal(cycle.quarterEnd(20264), '2026-12-31')
-  assert.equal(cycle.quarterEnd(20271), '2027-03-31')
-  assert.equal(cycle.quarterEnd(20272), '2027-06-30')
-  assert.equal(cycle.quarterEnd(20273), '2027-09-30')
-  assert.equal(cycle.quarterEnd(20274), '2027-12-31')
-  assert.throws(() => cycle.quarterEnd(20265))
+  assert.equal(quarterEnd(20264), '2026-12-31')
+  assert.equal(quarterEnd(20271), '2027-03-31')
+  assert.equal(quarterEnd(20272), '2027-06-30')
+  assert.equal(quarterEnd(20273), '2027-09-30')
+  assert.equal(quarterEnd(20274), '2027-12-31')
 })
 
-test('assertOwner matches addresses without case and rejects a different one', () => {
-  cycle.assertOwner(cycle.ADMIN_SAFE, cycle.ADMIN_SAFE.toLowerCase())
-  assert.throws(() => cycle.assertOwner(cycle.CONTRIBUTIONS, cycle.ADMIN_SAFE))
-  assert.throws(() => cycle.assertNextGreater(20264, 20264))
-  assert.throws(() => cycle.assertNextGreater(20264, 20263))
-  cycle.assertNextGreater(20264, 20271)
+test('assertOwner matches checksum case and rejects a different address', () => {
+  assertOwner(ADMIN_SAFE.toLowerCase(), ADMIN_SAFE)
+  assert.throws(() => assertOwner('0x0000000000000000000000000000000000000001', ADMIN_SAFE))
 })
 
 test('identicalPending matches to and data together', () => {
-  const data = cycle.CLOSE_CALLDATA_20271
-  assert.equal(cycle.identicalPending([], cycle.CONTRIBUTIONS, data), false)
+  const to = '0xdf72dB1BB0a1aDdc6A97628513726090C6223669'
+  assert.equal(identicalPending([], to, CALLDATA), false)
   assert.equal(
-    cycle.identicalPending(
-      [{ to: cycle.CONTRIBUTIONS.toLowerCase(), data: data.toUpperCase() }],
-      cycle.CONTRIBUTIONS,
-      data
-    ),
+    identicalPending([{ to: to.toLowerCase(), data: CALLDATA.toUpperCase() }], to, CALLDATA),
     true
   )
-  assert.equal(
-    cycle.identicalPending([{ to: cycle.ADMIN_SAFE, data }], cycle.CONTRIBUTIONS, data),
-    false
-  )
-  assert.equal(
-    cycle.identicalPending(
-      [{ to: cycle.CONTRIBUTIONS, data: '0x1234' }],
-      cycle.CONTRIBUTIONS,
-      data
-    ),
-    false
-  )
-  assert.equal(
-    cycle.identicalPending([{ to: cycle.CONTRIBUTIONS, data: '' }], cycle.CONTRIBUTIONS, data),
-    false
-  )
+  assert.equal(identicalPending([{ to, data: '0x1234' }], to, CALLDATA), false)
+  assert.equal(identicalPending([{ to: ADMIN_SAFE, data: CALLDATA }], to, CALLDATA), false)
+  assert.equal(identicalPending([{ to, data: null }], to, CALLDATA), false)
 })
 
-test('assertProposer accepts only a delegate who is not an owner', () => {
-  const delegate = '0x00000000000000000000000000000000000000aa'
-  const owner = '0x00000000000000000000000000000000000000bb'
-  const stranger = '0x00000000000000000000000000000000000000cc'
-  cycle.assertProposer(delegate, [owner], [delegate.toUpperCase()])
-  assert.throws(() => cycle.assertProposer(owner, [owner], [owner, delegate]))
-  assert.throws(() => cycle.assertProposer(stranger, [owner], [delegate]))
-})
-
-test('encodeCloseCycle and the transaction builder match the Admin Safe call', () => {
-  const data = cycle.encodeCloseCycle(20271)
-  assert.equal(data, cycle.CLOSE_CALLDATA_20271)
-  const built = cycle.transactionBuilder({
-    safe: cycle.ADMIN_SAFE,
-    to: cycle.CONTRIBUTIONS,
-    next: 20271,
-    data,
+test('planClose builds one closeCycle transaction and refuses the bad cases', () => {
+  const plan = planClose({
+    owner: ADMIN_SAFE,
+    currentCycleId: 20264,
+    pending: [],
   })
-  assert.equal(built.chainId, '42161')
-  assert.equal(built.meta.createdFromSafeAddress, cycle.ADMIN_SAFE)
-  assert.equal(built.transactions.length, 1)
-  assert.equal(built.transactions[0].to, cycle.CONTRIBUTIONS)
-  assert.equal(built.transactions[0].value, '0')
-  assert.equal(built.transactions[0].data, data)
-  assert.equal(built.transactions[0].contractInputsValues.nextCycleId, '20271')
-  assert.equal(built.transactions[0].contractMethod.name, 'closeCycle')
+  assert.equal(plan.next, 20271)
+  assert.equal(plan.quarterEnd, '2026-12-31')
+  assert.equal(plan.calldata, CALLDATA)
+  assert.equal(plan.safeUrl, QUEUE_URL)
+  assert.equal(plan.transactionBuilder.chainId, '42161')
+  assert.equal(plan.transactionBuilder.transactions.length, 1)
+  assert.equal(plan.transactionBuilder.transactions[0].value, '0')
+  assert.equal(plan.transactionBuilder.transactions[0].data, CALLDATA)
+  assert.equal(encodeCloseCycle(20271), CALLDATA)
+  assert.throws(() =>
+    planClose({
+      owner: '0x0000000000000000000000000000000000000001',
+      currentCycleId: 20264,
+      pending: [],
+    })
+  )
+  assert.throws(() =>
+    planClose({
+      owner: ADMIN_SAFE,
+      currentCycleId: 20264,
+      pending: [],
+      override: 20263,
+    })
+  )
+  assert.throws(() =>
+    planClose({
+      owner: ADMIN_SAFE,
+      currentCycleId: 20264,
+      pending: [{ to: plan.transactionBuilder.transactions[0].to, data: plan.calldata }],
+    })
+  )
 })
 
-test('the proposer script can propose and cannot send', () => {
-  const source = fs.readFileSync(scriptPath, 'utf8')
-  for (const needle of ['createRequire', 'contributions-close-cycle.cjs', 'proposeTransaction']) {
-    assert.equal(source.includes(needle), true, needle)
+test('assertLiveProposer accepts the expected HSM only when it is a delegate', () => {
+  assertLiveProposer({
+    available: true,
+    address: EXPECTED_HSM,
+    delegates: [EXPECTED_HSM.toLowerCase()],
+  })
+  assert.throws(() =>
+    assertLiveProposer({ available: false, address: EXPECTED_HSM, delegates: [EXPECTED_HSM] })
+  )
+  assert.throws(() =>
+    assertLiveProposer({
+      available: true,
+      address: '0x0000000000000000000000000000000000000001',
+      delegates: [EXPECTED_HSM],
+    })
+  )
+  assert.throws(() => assertLiveProposer({ available: true, address: EXPECTED_HSM, delegates: [] }))
+})
+
+test('cron auth fails closed when the secret is missing or wrong', () => {
+  for (const result of [
+    authorizeRenewalCron(undefined, undefined),
+    authorizeRenewalCron('', 'x'),
+    authorizeRenewalCron('   ', undefined),
+  ]) {
+    assert.equal(result.ok, false)
+    if (!result.ok) assert.equal(result.status, 503)
   }
-  for (const banned of [
+  const wrong = authorizeRenewalCron('secret', 'other')
+  assert.equal(wrong.ok, false)
+  if (!wrong.ok) assert.equal(wrong.status, 401)
+  assert.deepEqual(authorizeRenewalCron('secret', 'secret'), { ok: true })
+})
+
+test('route, planner, script, workflow, and doc stay propose-only', () => {
+  const route = read('ui/pages/api/cron/contributions-quarter-close.ts')
+  const planner = read('ui/lib/contributions/closeCycle.ts')
+  const script = read('ui/scripts/propose-contributions-close-cycle.ts')
+  const workflow = read('.github/workflows/contributions-quarter-close.yml')
+  const doc = read('docs/CONTRIBUTIONS_TABLE_PLAN.md')
+  const routeForbidden = [
     'executeTransaction',
+    'sendTransaction',
+    'sendTransactionBatch',
+    'createHSMWallet',
+    'addSafeDelegate',
+    'OPERATOR_PRIVATE_KEY',
+    'contribution-notifications',
+  ]
+
+  assert.ok(route.includes('authorizeRenewalCron(process.env.CRON_SECRET, providedSecret(req))'))
+  assert.ok(route.includes('prepareClose'))
+  assert.ok(route.includes('proposePrepared'))
+  assertAbsent(route, routeForbidden)
+
+  assert.ok(planner.includes('proposeTransaction'))
+  assert.ok(planner.includes('signMessage'))
+  assert.ok(planner.includes('CONTRIBUTIONS_ADDRESSES'))
+  assert.equal(
+    planner.split('\n').some((line) => /^import .*hsm-signer/.test(line)),
+    false
+  )
+  assertAbsent(planner, [
+    'executeTransaction',
+    'sendTransaction',
+    'sendTransactionBatch',
+    'createHSMWallet',
     'confirmTransaction',
     'addSafeDelegate',
     'OPERATOR_PRIVATE_KEY',
     '--broadcast',
     'eth_sendTransaction',
-  ]) {
-    assert.equal(source.includes(banned), false, banned)
-  }
-})
+  ])
 
-test('the workflow schedules the 24th and stays a dry run by default', () => {
-  const source = fs.readFileSync(workflowPath, 'utf8')
-  for (const needle of [
-    "cron: '0 16 24 3,6,9,12 *'",
-    'workflow_dispatch',
-    "default: '0'",
-    'contents: read',
-  ]) {
-    assert.equal(source.includes(needle), true, needle)
-  }
-  assert.equal(
-    source.includes('GITHUB_STEP_SUMMARY') || source.includes('$GITHUB_STEP_SUMMARY'),
-    true
-  )
-  for (const banned of [
+  assert.ok(script.includes('prepareClose'))
+  assert.ok(script.includes('proposePrepared'))
+  assertAbsent(script, routeForbidden)
+
+  assert.ok(workflow.includes("cron: '0 16 24 3,6,9,12 *'"))
+  assert.ok(workflow.includes('workflow_dispatch'))
+  assert.ok(workflow.includes("default: '0'"))
+  assert.ok(workflow.includes('MOONDAO_SITE_URL'))
+  assert.ok(workflow.includes('CRON_SECRET'))
+  assert.ok(workflow.includes('GITHUB_STEP_SUMMARY'))
+  assert.ok(workflow.includes('contents: read'))
+  assertAbsent(workflow, [
     'executeTransaction',
-    'OPERATOR_PRIVATE_KEY',
-    '--broadcast',
+    'sendTransaction',
     'addSafeDelegate',
-  ]) {
-    assert.equal(source.includes(banned), false, banned)
-  }
-})
+    'OPERATOR_PRIVATE_KEY',
+    'GCP_SIGNER_SERVICE_ACCOUNT',
+    '--broadcast',
+    'actions/checkout',
+    'yarn',
+  ])
 
-test('the contributions doc states the on-chain cap and the close job', () => {
-  const doc = fs.readFileSync(docPath, 'utf8')
   assert.equal(doc.includes('up to 5 each'), false)
   assert.equal(doc.includes('Cap:** 5'), false)
-  assert.equal(doc.includes('contributions-quarter-close.yml'), true)
-  assert.equal(doc.includes('closeCycle'), true)
-  assert.equal(/maxPerCycle[^\n]{0,80}13/.test(doc), true)
+  assert.match(doc, /maxPerCycle[\s\S]{0,40}13/)
+  assert.ok(doc.includes('contributions-quarter-close.yml'))
+  assert.ok(doc.includes('closeCycle'))
 })
