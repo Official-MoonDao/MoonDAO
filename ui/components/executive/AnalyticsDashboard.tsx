@@ -164,7 +164,7 @@ function Funnel({ report }: { report: AnalyticsReport }) {
   const byName = Object.fromEntries(report.events.map((e) => [e.name, e]))
   const steps = [
     { label: 'Clicked a Join button', users: byName.join_cta_click?.users ?? 0 },
-    { label: 'Opened a sign-up page', users: byName.begin_checkout?.users ?? 0 },
+    { label: 'Started checkout', users: byName.begin_checkout?.users ?? 0 },
     { label: 'Reached the profile step', users: byName.citizen_signup_profile_step?.users ?? 0 },
     { label: 'Reached review and pay', users: byName.citizen_signup_review_step?.users ?? 0 },
     { label: 'Clicked mint', users: byName.citizen_signup_mint_clicked?.users ?? 0 },

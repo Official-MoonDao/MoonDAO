@@ -7,6 +7,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { useEffect, useRef } from 'react'
 import { getContract, readContract } from 'thirdweb'
+import { trackCitizenshipLandingView } from '@/lib/analytics/ga4'
 import { pixelViewContent } from '@/lib/analytics/metaPixel'
 import useETHPrice from '@/lib/etherscan/useETHPrice'
 import { loadJoinSocialProof } from '@/lib/join/socialProof'
@@ -213,10 +214,15 @@ export default function Citizenship({
 
   useEffect(() => {
     pixelViewContent('Citizenship landing')
-  }, [])
+    trackCitizenshipLandingView(angle)
+  }, [angle])
 
   return (
-    <section id="citizenship-container" className="overflow-hidden bg-[#010208] pb-20 md:pb-0">
+    <section
+      id="citizenship-container"
+      data-cta-angle={angle}
+      className="overflow-hidden bg-[#010208] pb-20 md:pb-0"
+    >
       <Head
         title="Become a MoonDAO Citizen"
         description="Join astronauts, scientists, and space builders. Vote on which space projects get funded and become eligible for training and spaceflight opportunities."
@@ -257,9 +263,17 @@ export default function Citizenship({
         />
       </div>
 
-      <FeaturedCitizensMarquee citizens={featuredCitizens} cardHref={JOIN_HREF} />
+      <FeaturedCitizensMarquee
+        citizens={featuredCitizens}
+        cardHref={JOIN_HREF}
+        ctaLocation="paid_landing_citizens"
+      />
 
-      <FeaturedTeamsMarquee teams={featuredTeams} cardHref={JOIN_HREF} />
+      <FeaturedTeamsMarquee
+        teams={featuredTeams}
+        cardHref={JOIN_HREF}
+        ctaLocation="paid_landing_teams"
+      />
 
       <section
         data-cta-location="paid_landing_frank"
@@ -365,6 +379,7 @@ export default function Citizenship({
       <InlineJoinCTA
         headline="Ready to become a Citizen?"
         subtext={`12-month Citizenship · ${price} · No automatic renewal`}
+        ctaLocation="paid_landing_inline"
       />
 
       <footer className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 border-t border-white/10 bg-[#010208] px-6 py-8 text-xs text-white/50">

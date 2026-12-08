@@ -73,13 +73,25 @@ export function racesLine(predicted: number, total: number): string {
   return `${Math.min(predicted, total)} of ${total} races predicted`
 }
 
-/** Prefilled post: what it is, how much of it is predicted, and an invitation. */
-export function baseShareText(name: string, predicted: number, total: number): string {
+/** Prefilled post: what it is, how much of it is predicted, its score, and a dare. */
+export function baseShareText(
+  name: string,
+  predicted: number,
+  total: number,
+  score?: number
+): string {
   const shown = publicBaseName(name)
   const lead =
     shown === DEFAULT_BASE_NAME
       ? 'I built a moonbase out of the hardware I predict will win 🌕'
       : `I built a moonbase out of the hardware I predict will win: ${shown} 🌕`
   const races = racesLine(predicted, total)
-  return [lead, ...(races ? [`${races}.`] : []), '', 'What would yours look like?'].join('\n')
+  const scored = typeof score === 'number' && score > 0
+  return [
+    lead,
+    ...(races ? [`${races}.`] : []),
+    ...(scored ? [`Base Score: ${Math.round(score).toLocaleString('en-US')}.`] : []),
+    '',
+    scored ? 'Can you beat it?' : 'What would yours look like?',
+  ].join('\n')
 }

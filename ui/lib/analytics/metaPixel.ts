@@ -205,6 +205,21 @@ export function pixelInitiateCheckout(valueUsd: number): void {
   })
 }
 
+/** Fiat onramp opened during citizen checkout. Value is the checkout total in USD. */
+export function pixelAddPaymentInfo(valueUsd: number): void {
+  if (!Number.isFinite(valueUsd) || valueUsd <= 0) return
+  send('AddPaymentInfo', {
+    content_name: 'Citizenship',
+    currency: 'USD',
+    value: Math.round(valueUsd * 100) / 100,
+  })
+}
+
+/** Profile answers were accepted. No contact fields. */
+export function pixelCompleteRegistration(): void {
+  send('CompleteRegistration', { content_name: 'Citizenship', status: true })
+}
+
 export function pixelPurchase(valueUsd: number, transactionId?: string): void {
   if (!Number.isFinite(valueUsd) || valueUsd <= 0) return
   const eventId = transactionId && TX_HASH.test(transactionId) ? transactionId : undefined

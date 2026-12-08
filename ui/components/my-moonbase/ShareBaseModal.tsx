@@ -1,6 +1,7 @@
 import { ArrowDownTrayIcon, LinkIcon, ShareIcon } from '@heroicons/react/24/outline'
 import { useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
+import { trackMyMoonbase } from '@/lib/analytics/ga4'
 import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
 import { baseSharePath, baseShareText, baseShareUrl, racesLine } from '@/lib/my-moonbase/share'
 import { canvasToBlob, composeBaseCard, shareBase } from '@/lib/my-moonbase/shareCard'
@@ -29,6 +30,7 @@ export default function ShareBaseModal({
   name,
   predicted,
   total,
+  score,
   status,
   touch,
   capture,
@@ -40,6 +42,8 @@ export default function ShareBaseModal({
   /** Races the visitor has predicted, and how many there are. */
   predicted: number
   total: number
+  /** The Base Score, once the base has one. */
+  score?: number
   status: BaseSyncStatus
   touch: boolean
   /** The plot as it stands, or null when there is no picture to take. */
@@ -112,9 +116,10 @@ export default function ShareBaseModal({
 
   const share = async () => {
     if (!id) return
+    trackMyMoonbase('my_moonbase_share', { method: touch ? 'sheet' : 'x' })
     const result = await shareBase({
       blob: blobRef.current,
-      text: baseShareText(name, predicted, total),
+      text: baseShareText(name, predicted, total, score),
       url: baseShareUrl(window.location.origin, id, touch ? 'sheet' : 'x'),
       preferSheet: touch,
     })
@@ -128,6 +133,7 @@ export default function ShareBaseModal({
     try {
       if (!navigator.clipboard?.writeText) throw new Error('Clipboard API unavailable')
       await navigator.clipboard.writeText(baseShareUrl(window.location.origin, id, 'copy'))
+      trackMyMoonbase('my_moonbase_share', { method: 'copy' })
       toast.success('Link copied', { style: toastStyle })
     } catch {
       toast.error('Could not copy the link. Select it and copy it by hand.', { style: toastStyle })

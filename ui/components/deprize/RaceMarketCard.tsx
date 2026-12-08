@@ -213,7 +213,9 @@ export default function RaceMarketCard({
           const probability = (live.oddsByProjectId?.[c.project.id] ?? 0) * 100
           return {
             projectId: c.project.id,
-            name: c.project.name,
+            // Atlas names can be family labels; the race's vehicle label
+            // matches the Competitors table on the prize page.
+            name: (idx !== undefined ? binding?.outcomes[idx]?.vehicleLabel : undefined) ?? c.project.name,
             color,
             probability,
             heldQty:

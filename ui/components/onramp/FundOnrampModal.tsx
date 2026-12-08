@@ -5,7 +5,7 @@ import useOnrampJWT from '@/lib/coinbase/useOnrampJWT'
 import { OnrampAsset } from '@/lib/onramp/assets'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import Modal from '../layout/Modal'
-import { FundOnramp, OnrampProvider } from './FundOnramp'
+import { FundOnramp, type OnrampProvider } from './FundOnramp'
 
 interface FundOnrampModalProps {
   enabled: boolean
@@ -41,6 +41,7 @@ interface FundOnrampModalProps {
   refetchBalance?: () => Promise<void>
   pollIntervalMs?: number
   pollMaxMinutes?: number
+  onProviderChange?: (provider: OnrampProvider) => void
 }
 
 export const FundOnrampModal: React.FC<FundOnrampModalProps> = ({
@@ -67,6 +68,7 @@ export const FundOnrampModal: React.FC<FundOnrampModalProps> = ({
   refetchBalance,
   pollIntervalMs,
   pollMaxMinutes,
+  onProviderChange,
 }) => {
   const router = useRouter()
   const { generateJWT } = useOnrampJWT()
@@ -134,26 +136,27 @@ export const FundOnrampModal: React.FC<FundOnrampModalProps> = ({
       showCloseButton={false}
     >
       <div className="my-auto w-full max-w-md">
-      <FundOnramp
-        address={address}
-        selectedChain={selectedChain}
-        ethAmount={ethAmount}
-        asset={asset}
-        isWaitingForGasEstimate={isWaitingForGasEstimate}
-        onExit={handleExit}
-        defaultProvider={defaultProvider}
-        allowAmountInput={allowAmountInput}
-        coinbaseRedirectUrl={finalRedirectUrl}
-        onCoinbaseBeforeNavigate={handleCoinbaseBeforeNavigate}
-        onCoinbaseQuoteCalculated={onQuoteCalculated}
-        onMoonPayBeforeOpen={onMoonPayBeforeOpen}
-        onMoonPayPurchaseSubmitted={onMoonPayPurchaseSubmitted}
-        checkBalanceSufficient={checkBalanceSufficient}
-        onBalanceSufficient={onBalanceSufficient}
-        refetchBalance={refetchBalance}
-        pollIntervalMs={pollIntervalMs}
-        pollMaxMinutes={pollMaxMinutes}
-      />
+        <FundOnramp
+          address={address}
+          selectedChain={selectedChain}
+          ethAmount={ethAmount}
+          asset={asset}
+          isWaitingForGasEstimate={isWaitingForGasEstimate}
+          onExit={handleExit}
+          defaultProvider={defaultProvider}
+          allowAmountInput={allowAmountInput}
+          coinbaseRedirectUrl={finalRedirectUrl}
+          onCoinbaseBeforeNavigate={handleCoinbaseBeforeNavigate}
+          onCoinbaseQuoteCalculated={onQuoteCalculated}
+          onMoonPayBeforeOpen={onMoonPayBeforeOpen}
+          onMoonPayPurchaseSubmitted={onMoonPayPurchaseSubmitted}
+          checkBalanceSufficient={checkBalanceSufficient}
+          onBalanceSufficient={onBalanceSufficient}
+          refetchBalance={refetchBalance}
+          pollIntervalMs={pollIntervalMs}
+          pollMaxMinutes={pollMaxMinutes}
+          onProviderChange={onProviderChange}
+        />
       </div>
     </Modal>
   )

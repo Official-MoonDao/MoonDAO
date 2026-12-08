@@ -5,7 +5,7 @@
 // visitor lays out themselves, measured in meters, with the plot centre at the
 // origin and +Y up. The hardware is the atlas's own models.
 
-import { MapControls, useTexture } from '@react-three/drei'
+import { Html, MapControls, useTexture } from '@react-three/drei'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import {
   Suspense,
@@ -58,6 +58,9 @@ import {
 } from '@/components/lunar-atlas/ProjectModel'
 import { rockGeometry } from '@/components/lunar-atlas/rocks'
 import useFrameBudget from '@/components/lunar-atlas/useFrameBudget'
+import type { PlacementVerdict } from '@/lib/my-moonbase/guide'
+import type { OperationsReport } from '@/lib/my-moonbase/operations'
+import OperationsOverlay from './OperationsOverlay'
 import type { AssetInfo, BuilderTool, CameraFocus, PendingPlacement } from './assets'
 
 export type BuilderSceneProps = {
@@ -71,6 +74,10 @@ export type BuilderSceneProps = {
   heldBackIds: ReadonlySet<string>
   assetInfo: (projectId: string) => AssetInfo | undefined
   focus: CameraFocus | null
+  /** Drawn over the plot when set: powered roads, zones and how each item is doing. */
+  operations?: OperationsReport | null
+  /** What setting the carried item down here would do, for a label beside the pointer. */
+  judge?: (ghost: PlacedItem, moveId?: string) => PlacementVerdict | null
   onCellClick: (cell: Cell) => void
   onItemClick: (id: string) => void
   onBackgroundClick: () => void
@@ -620,6 +627,7 @@ function Preview({
   roadStart,
   hover,
   assetInfo,
+  judge,
 }: {
   layout: MoonbaseLayout
   tool: BuilderTool
@@ -627,6 +635,7 @@ function Preview({
   roadStart: Cell | null
   hover: Cell | null
   assetInfo: (projectId: string) => AssetInfo | undefined
+  judge?: (ghost: PlacedItem, moveId?: string) => PlacementVerdict | null
 }) {
   if (tool === 'place' && pending && hover) {
     const anchor = footprintAnchor(hover, pending.span)
@@ -641,9 +650,32 @@ function Preview({
       span: pending.span,
       rot: pending.rot,
     }
+    const verdict: PlacementVerdict | null = free
+      ? judge?.(ghost, pending.moveId) ?? null
+      : { tone: 'bad', lines: ['That ground is taken'] }
+    const mark = !free || verdict?.tone === 'bad' ? BLOCKED : verdict?.tone === 'warn' ? LOCKED : OK
     return (
       <group position={[centre.x, 0, centre.z]}>
-        <FootprintMark span={pending.span} color={free ? OK : BLOCKED} />
+        <FootprintMark span={pending.span} color={mark} />
+        {verdict && (
+          <Html position={[0, 3, 0]} center zIndexRange={[5, 0]} style={{ pointerEvents: 'none' }}>
+            <div
+              className={`-translate-y-14 whitespace-nowrap rounded-lg border bg-black/85 px-2.5 py-1.5 text-[11px] leading-snug shadow-lg ${
+                verdict.tone === 'bad'
+                  ? 'border-red-400/60 text-red-200'
+                  : verdict.tone === 'warn'
+                  ? 'border-amber-300/60 text-amber-100'
+                  : 'border-emerald-400/60 text-emerald-200'
+              }`}
+            >
+              {verdict.lines.map((line, index) => (
+                <p key={line} className={index === 0 ? 'font-semibold' : 'text-white/75'}>
+                  {line}
+                </p>
+              ))}
+            </div>
+          </Html>
+        )}
         <group rotation={[0, (pending.rot * Math.PI) / 2, 0]}>
           <ItemBody
             item={ghost}
@@ -800,6 +832,8 @@ function SceneContents({
   heldBackIds,
   assetInfo,
   focus,
+  operations,
+  judge,
   onCellClick,
   onItemClick,
   onBackgroundClick,
@@ -855,6 +889,7 @@ function SceneContents({
       <Terrain />
       <PlotLines showGrid={building} />
       <Roads roads={layout.roads} />
+      {operations && <OperationsOverlay layout={layout} report={operations} />}
 
       {layout.items.map((item) =>
         item.id === liftedId ? null : (
@@ -877,6 +912,7 @@ function SceneContents({
         roadStart={roadStart}
         hover={hover}
         assetInfo={assetInfo}
+        judge={judge}
       />
 
       {/* Takes every pointer event meant for the ground. Flat and two

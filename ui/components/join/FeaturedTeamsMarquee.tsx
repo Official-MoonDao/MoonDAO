@@ -32,10 +32,13 @@ function TeamCard({ team, href }: { team: FeaturedTeam; href?: string }) {
 export default function FeaturedTeamsMarquee({
   teams,
   cardHref,
+  ctaLocation,
 }: {
   teams: FeaturedTeam[]
   /** When set, every card links here instead of the member's profile. */
   cardHref?: string
+  /** Marks those cards for join_cta_click. Profile links leave this unset. */
+  ctaLocation?: string
 }) {
   if (!teams?.length) return null
 
@@ -43,7 +46,10 @@ export default function FeaturedTeamsMarquee({
   const doubled = [...teams, ...teams]
 
   return (
-    <section className="relative overflow-hidden bg-[#010208] py-16 md:py-24">
+    <section
+      {...(ctaLocation ? { 'data-cta-location': ctaLocation } : {})}
+      className="relative overflow-hidden bg-[#010208] py-16 md:py-24"
+    >
       <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-10 px-5 md:px-10">
         <Reveal>
           <p className="text-center font-RobotoMono text-xs uppercase tracking-[0.35em] text-white/50">

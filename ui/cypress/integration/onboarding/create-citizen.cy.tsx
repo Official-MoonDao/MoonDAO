@@ -34,25 +34,20 @@ describe('<CreateCitizen />', () => {
   })
 
   it('Should complete citizen onboarding flow', () => {
-    // DESIGN — dev shortcuts advance stages without live AI / GCS uploads
-    cy.contains('h2', 'Design', { timeout: 10000 }).should('exist')
-    cy.contains('generate your AI passport photo').should('exist')
+    // PROFILE — citizens start on the profile; the photo is optional
+    cy.contains('h2', 'Profile', { timeout: 10000 }).should('exist')
+    cy.get('iframe', { timeout: 10000 }).should('exist')
+    cy.get('iframe').should('have.attr', 'src').and('include', 'typeform')
 
     cy.get('body').then(($body) => {
       if ($body.find('#citizen-next-button').length > 0) {
-        cy.get('#citizen-next-button').click()
-
-        //TYPEFORM
-        cy.get('iframe', { timeout: 10000 }).should('exist')
-        cy.get('iframe').should('have.attr', 'src').and('include', 'typeform')
-
-        // Check if next button still exists before clicking
         cy.get('#citizen-next-button', { timeout: 5000 })
           .should('exist')
           .then(() => {
             cy.get('#citizen-next-button').click()
 
-            //MINT
+            //MINT — default image is used unless a photo is added
+            cy.contains('Add your photo (optional)').should('exist')
             cy.get('#citizen-checkout-button', { timeout: 5000 }).should('be.disabled')
 
             cy.get('input[type="checkbox"]').first().check()
@@ -61,9 +56,8 @@ describe('<CreateCitizen />', () => {
             cy.get('#citizen-checkout-button').should('not.be.disabled')
           })
       } else {
-        // If buttons don't exist (not in dev mode), verify component still renders
-        cy.get('input[type="file"]').should('exist')
-        cy.contains('generate your AI passport photo').should('exist')
+        // If buttons don't exist (not in dev mode), verify the profile step renders
+        cy.contains('A photo is optional').should('exist')
       }
     })
   })
