@@ -36,10 +36,17 @@ import { useActiveAccount } from 'thirdweb/react'
 import useWindowSize from '../../lib/team/use-window-size'
 import {
   classifyMintError,
+  classifyProfileError,
   setIsCitizen,
   trackBeginCheckout,
+  trackCitizenOnrampOpened,
+  trackCitizenOnrampReturned,
+  trackCitizenProfileError,
+  trackCitizenProfileSubmitted,
   trackCitizenSignupStep,
   type CitizenSignupStep,
+  type MintType,
+  type PaymentMethod,
   trackMintError,
   trackMintSuccess,
   transactionIdFromReceipt,
@@ -81,6 +88,10 @@ import {
   DEFAULT_CITIZEN_IMAGE_PATH,
   loadDefaultImageFile,
 } from '@/lib/onboarding/shared-utils'
+import {
+  rememberCitizenOnrampProvider,
+  readCitizenOnrampProvider,
+} from '@/lib/onramp/citizenOnrampProvider'
 import PrivyWalletContext from '@/lib/privy/privy-wallet-context'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
 import { arbitrum, base, ethereum, sepolia, arbitrumSepolia } from '@/lib/rpc/chains'
@@ -548,11 +559,17 @@ export default function CreateCitizen({
   const paidWithCardRef = useRef(false)
   const citizenCheckoutTracked = useRef(false)
   const signupStepsTracked = useRef(new Set<CitizenSignupStep>())
-  const trackSignupStep = useCallback((step: CitizenSignupStep) => {
-    if (signupStepsTracked.current.has(step)) return
-    signupStepsTracked.current.add(step)
-    trackCitizenSignupStep(step)
-  }, [])
+  const trackSignupStep = useCallback(
+    (step: CitizenSignupStep, extra?: Record<string, string | number | boolean>) => {
+      if (signupStepsTracked.current.has(step)) return
+      signupStepsTracked.current.add(step)
+      trackCitizenSignupStep(step, extra)
+    },
+    []
+  )
+  const onrampOpenTrackedRef = useRef(false)
+  const onrampReturnTrackedRef = useRef(false)
+  const onrampShortfallEthRef = useRef(0)
   const imagesRestoredRef = useRef(false)
   // False when a restored onramp cache had no photo, so auto-mint doesn't wait
   // for images that will never arrive.
@@ -736,8 +753,9 @@ export default function CreateCitizen({
 
   const discountDueEth = discountQuote ? Number(ethers.utils.formatEther(discountQuote.dueWei)) : 0
 
-  // Funnel step: /citizen mint flow started. One begin_checkout per visit,
-  // after the on-chain year price (or a resolved invite) is known.
+  // Card once the fiat onramp is opened or the visitor returns from it.
+  // Crypto otherwise. Read at event time; a later onramp does not rewrite
+  // begin_checkout that already went out as crypto.
   useEffect(() => {
     if (router.isReady && router.query.onrampSuccess === 'true') {
       paidWithCardRef.current = true
@@ -745,14 +763,20 @@ export default function CreateCitizen({
   }, [router.isReady, router.query.onrampSuccess])
 
   useEffect(() => {
-    if (stage === 1) trackSignupStep('profile_step')
+    if (!isClientHydrated || !router.isReady) return
+    // Design (stage 0) is the optional photo step, opened from checkout.
+    if (stage === 0) trackSignupStep('design_step')
+    if (stage === 1) {
+      // Profile is the first render; a restored checkout should not also count it.
+      if (router.query.onrampSuccess === 'true') return
+      if (restoreWizardStageFromSession() === 2) return
+      trackSignupStep('profile_step')
+    }
     if (stage === 2) trackSignupStep('review_step')
-  }, [stage, trackSignupStep])
+  }, [isClientHydrated, router.isReady, router.query.onrampSuccess, stage, trackSignupStep])
 
-  useEffect(() => {
-    if (citizenCheckoutTracked.current) return
-    if (inviteToken && invitePending) return
-
+  const checkoutQuote = useMemo(() => {
+    if (inviteToken && invitePending) return null
     let valueEth: number | null = null
     if (freeMint && !discountQuote) valueEth = 0
     else if (discountQuote) valueEth = discountDueEth
@@ -760,7 +784,7 @@ export default function CreateCitizen({
     else if (renewalPriceWei != null && !isLoadingRenewalUsd) {
       valueEth = Number(ethers.utils.formatEther(renewalPriceWei))
     }
-    if (valueEth == null || !Number.isFinite(valueEth)) return
+    if (valueEth == null || !Number.isFinite(valueEth)) return null
 
     let valueUsd = 0
     if (valueEth > 0) {
@@ -769,16 +793,9 @@ export default function CreateCitizen({
         valueUsd = Math.round((Number(publicYearUsd) * valueEth) / publicYearEth)
       } else if (!isLoadingRenewalUsd && renewalUsd) {
         valueUsd = Math.round(Number(renewalUsd))
-      } else return
+      } else return null
     }
-
-    citizenCheckoutTracked.current = true
-    trackBeginCheckout({
-      plan: 'citizen',
-      payment_method: paidWithCardRef.current ? 'card' : 'crypto',
-      value_eth: valueEth,
-      value: valueUsd,
-    })
+    return { valueEth, valueUsd }
   }, [
     inviteToken,
     invitePending,
@@ -793,6 +810,19 @@ export default function CreateCitizen({
     renewalUsd,
     isLoadingRenewalUsd,
   ])
+
+  // begin_checkout + Meta InitiateCheckout: once, when Checkout (stage 2) is
+  // showing and the price is known. Not on /citizen load.
+  useEffect(() => {
+    if (stage !== 2 || citizenCheckoutTracked.current || !checkoutQuote) return
+    citizenCheckoutTracked.current = true
+    trackBeginCheckout({
+      plan: 'citizen',
+      payment_method: paidWithCardRef.current ? 'card' : 'crypto',
+      value_eth: checkoutQuote.valueEth,
+      value: checkoutQuote.valueUsd,
+    })
+  }, [stage, checkoutQuote])
 
   const discountFullEth = discountQuote
     ? Number(ethers.utils.formatEther(discountQuote.fullPriceWei))
@@ -1614,11 +1644,17 @@ export default function CreateCitizen({
 
   // Mint Handler
   const callMint = useCallback(async () => {
-    trackSignupStep('mint_clicked')
+    const mintType: MintType = discountQuote ? 'discount' : freeMint ? 'sponsored' : 'paid'
+    // Card when this click opens the onramp or the visitor already returned
+    // from one. Crypto when the wallet can cover the mint.
+    let paymentMethod: PaymentMethod = paidWithCardRef.current ? 'card' : 'crypto'
+    const noteMintClick = () =>
+      trackSignupStep('mint_clicked', { mint_type: mintType, payment_method: paymentMethod })
     // Validation
     const selectedImage = hasAiPortrait && citizenImage ? citizenImage : croppedInputImage
 
     if (!address) {
+      noteMintClick()
       return toast.error('Please connect your wallet to continue.')
     }
 
@@ -1626,6 +1662,7 @@ export default function CreateCitizen({
 
     if (invitePending) {
       setIsLoadingMint(false)
+      noteMintClick()
       return toast.error('Still checking your invite. Please wait a moment.')
     }
 
@@ -1649,6 +1686,7 @@ export default function CreateCitizen({
         effectiveGasPrice === BigInt(0)
       ) {
         setIsLoadingMint(false)
+        noteMintClick()
         return toast.error('Gas estimation is still loading. Please wait a moment and try again.')
       }
     }
@@ -1669,6 +1707,7 @@ export default function CreateCitizen({
       if (discountQuote) {
         if (walletChain && walletChain.id !== DEFAULT_CHAIN_V5.id) {
           setIsLoadingMint(false)
+          noteMintClick()
           return toast.error(`Switch to ${DEFAULT_CHAIN_V5.name} to pay this discount.`)
         }
         const due = BigInt(discountQuote.dueWei)
@@ -1681,6 +1720,9 @@ export default function CreateCitizen({
           const shortfall = needed - (nativeBalanceWei ?? BigInt(0))
           trackSignupStep('needs_funds')
           paidWithCardRef.current = true
+          paymentMethod = 'card'
+          noteMintClick()
+          onrampShortfallEthRef.current = Number(shortfall) / 1e18
           setRequiredEthAmount((Number(shortfall) / 1e18) * 1.15)
           setOnrampModalOpen(true)
           setIsLoadingMint(false)
@@ -1700,6 +1742,9 @@ export default function CreateCitizen({
 
           trackSignupStep('needs_funds')
           paidWithCardRef.current = true
+          paymentMethod = 'card'
+          noteMintClick()
+          onrampShortfallEthRef.current = shortfall
           setRequiredEthAmount(requiredAmount)
           setOnrampModalOpen(true)
           setIsLoadingMint(false)
@@ -1707,6 +1752,7 @@ export default function CreateCitizen({
         }
       }
 
+      noteMintClick()
       // Upload to IPFS
       const imageToUse =
         selectedImage ??
@@ -1715,7 +1761,13 @@ export default function CreateCitizen({
       const { cid: newImageIpfsHash } = await pinBlobOrFile(renamedCitizenImage)
 
       if (!newImageIpfsHash) {
-        trackMintError({ plan: 'citizen', error_type: 'network', step: 'ipfs' })
+        trackMintError({
+          plan: 'citizen',
+          error_type: 'network',
+          step: 'ipfs',
+          mint_type: mintType,
+          payment_method: paymentMethod,
+        })
         setIsLoadingMint(false)
         return toast.error('Image upload to IPFS failed. Please try again.')
       }
@@ -1725,7 +1777,7 @@ export default function CreateCitizen({
       // cache seed so they can never drift apart.
       const profile = await buildCitizenProfileMintFields(citizenData)
 
-      trackSignupStep('mint_submitted')
+      trackSignupStep('mint_submitted', { mint_type: mintType, payment_method: paymentMethod })
       // Execute mint based on type
       let receipt: any
       if (discountQuote) {
@@ -1780,7 +1832,13 @@ export default function CreateCitizen({
       const mintedTokenId = extractTokenIdFromReceipt(receipt)
 
       if (!mintedTokenId) {
-        trackMintError({ plan: 'citizen', error_type: 'unknown', step: 'confirm' })
+        trackMintError({
+          plan: 'citizen',
+          error_type: 'unknown',
+          step: 'confirm',
+          mint_type: mintType,
+          payment_method: paymentMethod,
+        })
         setIsLoadingMint(false)
         return toast.error('Mint unverified — check your wallet or contact support.')
       }
@@ -1804,7 +1862,8 @@ export default function CreateCitizen({
           value_eth: valueEth,
           value: valueUsd,
           transaction_id: transactionIdFromReceipt(receipt),
-          payment_method: paidWithCardRef.current ? 'card' : 'crypto',
+          payment_method: paymentMethod,
+          mint_type: mintType,
         })
         setIsCitizen(true)
         mintReported = true
@@ -1813,11 +1872,14 @@ export default function CreateCitizen({
       }
     } catch (err: any) {
       console.error(err)
+      noteMintClick()
       if (!mintReported) {
         trackMintError({
           plan: 'citizen',
           error_type: classifyMintError(err),
           step: 'mint',
+          mint_type: mintType,
+          payment_method: paymentMethod,
         })
       }
       // A TypeError mentioning "buffer" is viem failing to decode an empty RPC
@@ -1917,10 +1979,12 @@ export default function CreateCitizen({
 
         clearPendingTypeformSession()
         setCitizenData(cleanedData as any)
+        trackCitizenProfileSubmitted({ signed_in: authenticated })
         // Only advance to checkout once the response is actually available.
         setStage(2)
       } catch (error: any) {
         console.error('Typeform submission error:', error)
+        trackCitizenProfileError({ error_type: classifyProfileError(error) })
         // Keep the user on the Profile step and offer a retry rather than
         // dumping them back to a blank form (their answers are saved in Typeform).
         setTypeformProcessingFailed(true)
@@ -2208,6 +2272,59 @@ export default function CreateCitizen({
       estimateMintGas()
     }
   }, [stage, address, citizenData.name, selectedChainSlug, estimateMintGas])
+
+  useEffect(() => {
+    if (!onrampModalOpen) onrampOpenTrackedRef.current = false
+  }, [onrampModalOpen])
+
+  const checkoutQuoteRef = useRef(checkoutQuote)
+  checkoutQuoteRef.current = checkoutQuote
+  const publicEthPriceRef = useRef(publicEthPrice)
+  publicEthPriceRef.current = publicEthPrice
+  const handleOnrampProvider = useCallback((provider: 'coinbase' | 'moonpay') => {
+    rememberCitizenOnrampProvider(provider)
+    if (onrampOpenTrackedRef.current) return
+    onrampOpenTrackedRef.current = true
+    const quoteUsd = checkoutQuoteRef.current?.valueUsd
+    const ethPrice = publicEthPriceRef.current
+    const valueUsd =
+      quoteUsd && quoteUsd > 0
+        ? quoteUsd
+        : ethPrice
+        ? Math.round(onrampShortfallEthRef.current * ethPrice)
+        : undefined
+    trackCitizenOnrampOpened({
+      onramp_provider: provider,
+      shortfall_eth: onrampShortfallEthRef.current,
+      chain: selectedChainSlugRef.current,
+      ...(valueUsd !== undefined ? { value_usd: valueUsd } : {}),
+    })
+  }, [])
+
+  // `?onrampSuccess` is handled here, before useOnrampAutoTransaction starts
+  // the mint. Not routed through signupStepsTracked: that ref would drop the
+  // return when other step names were already sent on this mount.
+  useEffect(() => {
+    if (!isClientHydrated || !router.isReady) return
+    if (router.query.onrampSuccess !== 'true') {
+      onrampReturnTrackedRef.current = false
+      return
+    }
+    if (onrampReturnTrackedRef.current) return
+    onrampReturnTrackedRef.current = true
+    const jwtAddress = getAddressFromJWT()
+    const restored = restoreCache(jwtAddress || undefined)
+    trackCitizenOnrampReturned({
+      success: Boolean(restored?.formData?.citizenData),
+      onramp_provider: readCitizenOnrampProvider(),
+    })
+  }, [
+    isClientHydrated,
+    router.isReady,
+    router.query.onrampSuccess,
+    getAddressFromJWT,
+    restoreCache,
+  ])
 
   useOnrampAutoTransaction({
     address,
@@ -2716,6 +2833,7 @@ export default function CreateCitizen({
                   onGenerationStateChange={setIsImageGenerating}
                   onGenerationProgress={handleImageGenProgress}
                   onCrop={handleCrop}
+                  hadExistingProfile={Boolean(citizenData.name)}
                 />
                 {stage === 0 && !inputImage && (
                   <button
@@ -3228,7 +3346,10 @@ export default function CreateCitizen({
                 {/* Terms + Network + Mint */}
                 <TermsCheckbox
                   checked={agreedToCondition}
-                  onChange={(newValue) => setAgreedToCondition(newValue)}
+                  onChange={(newValue) => {
+                    setAgreedToCondition(newValue)
+                    if (newValue) trackSignupStep('terms_accepted')
+                  }}
                 />
                 <NetworkSelector chains={chains} />
                 <PrivyWeb3Button
@@ -3340,6 +3461,7 @@ export default function CreateCitizen({
             setOnrampModalOpen(false)
             callMint()
           }}
+          onProviderChange={handleOnrampProvider}
         />
       )}
 

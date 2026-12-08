@@ -1,8 +1,9 @@
 import Image from 'next/image'
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react'
-import useImageGenerator from '@/lib/image-generator/useImageGenerator'
+import { trackCitizenPhotoUploaded } from '@/lib/analytics/ga4'
 import { clearAiPortraitReady } from '@/lib/image-generator/citizenOnboardingImage'
 import { markPendingImageJobUploading } from '@/lib/image-generator/pendingImageJob'
+import useImageGenerator from '@/lib/image-generator/useImageGenerator'
 import { cropImageWithCoordinates } from '@/lib/utils/images'
 import FileInput from '../layout/FileInput'
 import IPFSRenderer from '../layout/IPFSRenderer'
@@ -34,11 +35,18 @@ export function ImageGenerator({
   onGenerationStateChange, // Add this prop
   onGenerationProgress, // Phase / timer / progress for Review while mounted hidden
   onCrop, // Lifts the cropped upload to the parent (used for "Use my photo")
+  hadExistingProfile,
 }: any) {
   // In the onboarding flow we generate in the background and advance to the next
   // step immediately; the AI image (and Regenerate / Use-my-photo choices) then
   // live on the Review step. Standalone usages (e.g. the edit modal) stay put.
   const isBackgroundFlow = !!(generateInBG && nextStage)
+  const reportCropAdvance = useCallback(() => {
+    trackCitizenPhotoUploaded({
+      photo_ready: 'crop',
+      had_existing_profile: Boolean(hadExistingProfile),
+    })
+  }, [hadExistingProfile])
   const [originalInputImage, setOriginalInputImage] = useState<File | null>(null)
   const [isGenerating, setIsGenerating] = useState(false)
   const [croppedImage, setCroppedImage] = useState<File | null>(null)
@@ -106,15 +114,7 @@ export function ImageGenerator({
       tipIndex,
     }
     onGenerationProgress(snapshot)
-  }, [
-    onGenerationProgress,
-    isGenerating,
-    generating,
-    phase,
-    elapsedMs,
-    progressPct,
-    tipIndex,
-  ])
+  }, [onGenerationProgress, isGenerating, generating, phase, elapsedMs, progressPct, tipIndex])
 
   // The working image is an AI result only when it differs from the user's own
   // cropped upload (which is what "Use my photo" / the error fallback set).
@@ -147,11 +147,7 @@ export function ImageGenerator({
     // Don't clear the parent flag on unmount during background onboarding — the
     // user has already advanced to Profile/Review while generation continues.
     return () => {
-      if (
-        onGenerationStateChange &&
-        hasReportedActiveRef.current &&
-        !isBackgroundFlow
-      ) {
+      if (onGenerationStateChange && hasReportedActiveRef.current && !isBackgroundFlow) {
         hasReportedActiveRef.current = false
         onGenerationStateChange(false)
       }
@@ -181,7 +177,7 @@ export function ImageGenerator({
         inputImage,
         cropArea.x,
         cropArea.y,
-        cropArea.size,
+        cropArea.size
       )
 
       // Store the cropped image for fallback / "Use my photo" and lift to parent
@@ -191,6 +187,12 @@ export function ImageGenerator({
       setImage(null) // Clear any existing generated image
       setShowError(false)
 
+      // Record the accepted crop before the AI job starts, then advance.
+      if (isBackgroundFlow) {
+        reportCropAdvance()
+        nextStage?.()
+      }
+
       // Wrap generateImage to check generation ID before updating image
       const generationPromise = generateImage(croppedFile).then(() => {
         // The hook already called setImage, but we can't intercept it.
@@ -198,9 +200,7 @@ export function ImageGenerator({
         // calls setImage only after completion, and we check in the effect.
       })
 
-      if (isBackgroundFlow) {
-        nextStage?.()
-      } else {
+      if (!isBackgroundFlow) {
         await generationPromise
       }
     } catch (error) {
@@ -225,6 +225,7 @@ export function ImageGenerator({
     onCrop,
     isBackgroundFlow,
     nextStage,
+    reportCropAdvance,
   ])
 
   // Regenerate using the existing crop (no re-upload / re-crop needed).
@@ -283,7 +284,10 @@ export function ImageGenerator({
         setCroppedImage(cropped)
         setImage(cropped)
         onCrop?.(cropped)
-        if (isBackgroundFlow) nextStage?.()
+        if (isBackgroundFlow) {
+          reportCropAdvance()
+          nextStage?.()
+        }
       }
     } catch (error) {
       console.error('Error cropping image:', error)
@@ -298,6 +302,7 @@ export function ImageGenerator({
     onCrop,
     isBackgroundFlow,
     nextStage,
+    reportCropAdvance,
   ])
 
   // When generation completes (success or failure), update image and reset local generating
@@ -429,7 +434,7 @@ export function ImageGenerator({
           inputImage,
           cropArea.x,
           cropArea.y,
-          cropArea.size,
+          cropArea.size
         )
         if (cancelled) return
         setCroppedImage(cropped)
@@ -494,7 +499,7 @@ export function ImageGenerator({
           case 'nw':
             newSize = Math.max(
               50,
-              Math.min(prev.x + prev.size - imageX, prev.y + prev.size - imageY),
+              Math.min(prev.x + prev.size - imageX, prev.y + prev.size - imageY)
             )
             newX = prev.x + prev.size - newSize
             newY = prev.y + prev.size - newSize
@@ -542,7 +547,7 @@ export function ImageGenerator({
       displayedImageSize.height,
       displayedImageSize.offsetX,
       displayedImageSize.offsetY,
-    ],
+    ]
   )
 
   const handleMouseMove = useCallback(
@@ -587,7 +592,7 @@ export function ImageGenerator({
       resizeHandle,
       isDragging,
       handleResize,
-    ],
+    ]
   )
 
   const handleMouseUp = useCallback(() => {
@@ -620,9 +625,10 @@ export function ImageGenerator({
           inputImage,
           cropArea.x,
           cropArea.y,
-          cropArea.size,
+          cropArea.size
         )
         setImage(croppedFile)
+        reportCropAdvance()
       } catch (error) {
         console.error('Error cropping image:', error)
       }
@@ -639,7 +645,7 @@ export function ImageGenerator({
         inputImage,
         cropArea.x,
         cropArea.y,
-        cropArea.size,
+        cropArea.size
       )
 
       // Set the cropped image as the final image
@@ -648,11 +654,21 @@ export function ImageGenerator({
       onCrop?.(croppedFile)
       setIsReCropping(false)
 
+      reportCropAdvance()
       nextStage?.()
     } catch (error) {
       console.error('Error cropping image:', error)
     }
-  }, [inputImage, cropArea.x, cropArea.y, cropArea.size, setImage, onCrop, nextStage])
+  }, [
+    inputImage,
+    cropArea.x,
+    cropArea.y,
+    cropArea.size,
+    setImage,
+    onCrop,
+    nextStage,
+    reportCropAdvance,
+  ])
 
   // Calculate the scale and position for the crop overlay
   const cropScale = displayedImageSize.width / imageSize.width
@@ -694,10 +710,10 @@ export function ImageGenerator({
               {generating
                 ? 'Generating your AI photo…'
                 : inputImage && !image
-                  ? 'Drag to reposition crop · Handles to resize'
-                  : image
-                    ? 'Your photo'
-                    : 'Current image'}
+                ? 'Drag to reposition crop · Handles to resize'
+                : image
+                ? 'Your photo'
+                : 'Current image'}
             </p>
             {inputImage && (
               <button
