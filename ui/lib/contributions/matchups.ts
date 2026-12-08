@@ -19,7 +19,9 @@ export const MIN_MATCHUPS_FOR_PAYOUT = 5
 export const PAYOUT_CUTOFF_FRACTION = 0.25
 // Win rate is raised to this power before normalizing into shares.
 export const PAYOUT_EXPONENT = 2
-export const MAX_VOTES_PER_DAY = 10
+// Raised from 10 while the prototype gathers its first rankings. Meant to come
+// back down once evaluations are required per submission.
+export const MAX_VOTES_PER_DAY = 50
 // Matchups draw from contributions submitted in this rolling window, whatever
 // quarter they belong to, so there is always something to compare against.
 export const MATCHUP_WINDOW_DAYS = 90
@@ -68,7 +70,7 @@ export function inMatchupWindow<T extends { createdAt: number }>(entries: T[], n
 }
 // Skips are capped so a voter can't skip through the pool until a particular
 // contribution comes up.
-export const MAX_SKIPS_PER_DAY = 5
+export const MAX_SKIPS_PER_DAY = 10
 
 // Voting is for signed-in Citizens. `reason` tells the page what to show.
 export type VoterGate =
