@@ -78,6 +78,8 @@ import {
   type CitizenProfileMintFields,
   extractTokenIdFromReceipt,
   handleTypeformSubmission,
+  DEFAULT_CITIZEN_IMAGE_PATH,
+  loadDefaultImageFile,
 } from '@/lib/onboarding/shared-utils'
 import PrivyWalletContext from '@/lib/privy/privy-wallet-context'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
@@ -441,8 +443,9 @@ export default function CreateCitizen({
   const restoredStage = useOnrampInitialStage(address, getCachedForm, 0, 2, getAddressFromJWT)
 
   // ===== State: Form State =====
-  // Always 0 on first render so SSR markup matches the client (session restore runs in useEffect).
-  const [stage, setStage] = useState<number>(0)
+  // Stage 0 is the optional photo step, reached from checkout. New citizens start
+  // on the profile (stage 1). Session restore runs in useEffect so SSR matches.
+  const [stage, setStage] = useState<number>(1)
   const [lastStage, setLastStage] = useState<number>(0)
   const [inputImage, setInputImage] = useState<File>()
   const [citizenImage, setCitizenImage] = useState<any>()
@@ -551,6 +554,9 @@ export default function CreateCitizen({
     trackCitizenSignupStep(step)
   }, [])
   const imagesRestoredRef = useRef(false)
+  // False when a restored onramp cache had no photo, so auto-mint doesn't wait
+  // for images that will never arrive.
+  const cachedFormHasImageRef = useRef(true)
   const agreedToConditionRef = useRef(agreedToCondition)
   const citizenDataRef = useRef(citizenData)
   const citizenImageRef = useRef(citizenImage)
@@ -1481,7 +1487,7 @@ export default function CreateCitizen({
     setImageGenProgress(null)
     setTypeformProcessingFailed(false)
     lastTypeformPayloadRef.current = null
-    setStage(0)
+    setStage(1)
   }, [clearCache, setAgreedToCondition])
 
   // Form Restoration Handler
@@ -1504,6 +1510,7 @@ export default function CreateCitizen({
       }
 
       hasRestoredFormDataRef.current = true
+      cachedFormHasImageRef.current = hasImages
 
       if (typeof restored.stage === 'number') {
         setStage((current) => Math.max(current, restored.stage))
@@ -1609,8 +1616,7 @@ export default function CreateCitizen({
   const callMint = useCallback(async () => {
     trackSignupStep('mint_clicked')
     // Validation
-    const imageToUse = hasAiPortrait && citizenImage ? citizenImage : croppedInputImage
-    if (!imageToUse) return toast.error('Please upload an image and complete the previous steps.')
+    const selectedImage = hasAiPortrait && citizenImage ? citizenImage : croppedInputImage
 
     if (!address) {
       return toast.error('Please connect your wallet to continue.')
@@ -1702,6 +1708,9 @@ export default function CreateCitizen({
       }
 
       // Upload to IPFS
+      const imageToUse =
+        selectedImage ??
+        (await loadDefaultImageFile(DEFAULT_CITIZEN_IMAGE_PATH, 'citizen-default.png'))
       const renamedCitizenImage = renameFile(imageToUse, `${citizenData.name} Citizen Image`)
       const { cid: newImageIpfsHash } = await pinBlobOrFile(renamedCitizenImage)
 
@@ -2219,7 +2228,7 @@ export default function CreateCitizen({
           (formData.citizenImage && formData.citizenImage !== 'PENDING_SERIALIZATION') ||
           (formData.inputImage && formData.inputImage !== 'PENDING_SERIALIZATION') ||
           (formData.croppedInputImage && formData.croppedInputImage !== 'PENDING_SERIALIZATION'))
-      return formData.agreedToCondition && isImageValid
+      return formData.agreedToCondition && (!hasImage || isImageValid)
     },
     restoreCache: getCachedForm,
     getChainSlugFromCache: (restored) => restored?.formData?.selectedChainSlug,
@@ -2229,7 +2238,11 @@ export default function CreateCitizen({
       const gasEstimateReady = !isLoadingGasEstimate && estimatedGas > BigInt(0)
       const gasPriceReady = effectiveGasPrice !== undefined && effectiveGasPrice > BigInt(0)
       const imagesReady =
-        imagesRestoredRef.current || !!citizenImage || !!inputImage || !!croppedInputImage
+        !cachedFormHasImageRef.current ||
+        imagesRestoredRef.current ||
+        !!citizenImage ||
+        !!inputImage ||
+        !!croppedInputImage
       return gasEstimateReady && gasPriceReady && imagesReady
     },
   })
@@ -2367,12 +2380,14 @@ export default function CreateCitizen({
 
   // Cache form state continuously (removed onrampModalOpen guard for more aggressive caching).
   // Do not require a wallet address — signed-out users use the anonymous cache key
-  // until they authenticate at profile submit.
+  // until they authenticate at profile submit. Only write once the user has actual
+  // progress (profile or photo) so initial mount at stage 1 does not overwrite a
+  // restored cache or recreate an expired cache that was just cleared.
   useEffect(() => {
     if (
       stage >= 0 &&
       !mintComplete &&
-      (citizenData.name || citizenImage || inputImage || croppedInputImage || stage > 0)
+      (citizenData.name || citizenImage || inputImage || croppedInputImage)
     ) {
       const performCache = async () => {
         const cacheData = await serializeCacheData()
@@ -2630,17 +2645,17 @@ export default function CreateCitizen({
           {/* Header bar with steps + close */}
           <div className="flex items-center justify-between mb-6">
             <Steps
-              className="w-full max-w-[480px]"
-              steps={['Design', 'Profile', 'Checkout']}
-              currStep={stage}
-              lastStep={lastStage}
+              className="w-full max-w-[320px]"
+              steps={['Profile', 'Checkout']}
+              currStep={stage === 0 ? 1 : stage - 1}
+              lastStep={Math.max(0, lastStage - 1)}
               setStep={(value) => {
-                const next = typeof value === 'function' ? value(stage) : value
-                setStage(next)
+                const next = typeof value === 'function' ? value(stage - 1) : value
+                setStage(next + 1)
               }}
             />
             <div className="ml-4 flex items-center gap-2 flex-shrink-0">
-              {(stage > 0 ||
+              {(stage !== 1 ||
                 !!inputImage ||
                 !!croppedInputImage ||
                 !!citizenImage ||
@@ -2677,12 +2692,13 @@ export default function CreateCitizen({
               >
                 {stage === 0 && (
                   <div className="mb-6">
-                    <h2 className="text-2xl font-heading font-semibold text-white mb-2">Design</h2>
+                    <h2 className="text-2xl font-heading font-semibold text-white mb-2">
+                      Your Photo <span className="text-slate-500 text-base">(optional)</span>
+                    </h2>
                     <p className="text-slate-400 text-sm leading-relaxed">
-                      Upload a photo with a clear face — yourself or an avatar — position the crop,
-                      and we&apos;ll generate your AI passport photo. It renders in the background
-                      (~30–60s) while you keep going; you can regenerate or switch back to your own
-                      photo on the review step.
+                      Upload a photo of yourself or an avatar and position the crop. You can also
+                      turn it into an AI passport portrait, or skip this and use the default image.
+                      You can change your photo anytime from your profile.
                     </p>
                   </div>
                 )}
@@ -2701,9 +2717,32 @@ export default function CreateCitizen({
                   onGenerationProgress={handleImageGenProgress}
                   onCrop={handleCrop}
                 />
-                {stage === 0 && process.env.NEXT_PUBLIC_ENV === 'dev' && (
+                {stage === 0 && !inputImage && (
                   <button
-                    className="mt-4 text-xs text-slate-500 hover:text-slate-300 transition-colors"
+                    onClick={() => setStage(citizenData.name ? 2 : 1)}
+                    className="mt-4 w-full text-sm text-slate-400 hover:text-white transition-colors"
+                  >
+                    {citizenImage || croppedInputImage
+                      ? '← Back to checkout'
+                      : 'Skip — use the default image'}
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Stage 1: Profile / Typeform */}
+            {stage === 1 && (
+              <div className="animate-fadeIn">
+                <div className="mb-6">
+                  <h2 className="text-2xl font-heading font-semibold text-white mb-2">Profile</h2>
+                  <p className="text-slate-400 text-sm">
+                    Tell us a little about yourself. A photo is optional and can be added at
+                    checkout.
+                  </p>
+                </div>
+                {process.env.NEXT_PUBLIC_ENV === 'dev' && (
+                  <button
+                    className="mb-4 text-xs text-slate-500 hover:text-slate-300 transition-colors"
                     onClick={() => {
                       setCitizenData({
                         name: 'Test',
@@ -2716,24 +2755,12 @@ export default function CreateCitizen({
                         view: 'public',
                         formResponseId: '0000',
                       })
-                      const file = new File([''], 'test.png', { type: 'image/png' })
-                      setCitizenImage(file)
                       setStage(2)
                     }}
                   >
                     Use Testing Data
                   </button>
                 )}
-              </div>
-            )}
-
-            {/* Stage 1: Profile / Typeform */}
-            {stage === 1 && (
-              <div className="animate-fadeIn">
-                <div className="mb-6">
-                  <h2 className="text-2xl font-heading font-semibold text-white mb-2">Profile</h2>
-                  <p className="text-slate-400 text-sm">Complete your citizen profile below.</p>
-                </div>
                 {isSubmittingTypeform ? (
                   <div className="flex flex-col items-center gap-4 py-12 px-6 text-center">
                     <Image
@@ -2816,9 +2843,9 @@ export default function CreateCitizen({
                 {/* Image preview */}
                 <div className="flex flex-col items-center gap-4">
                   <div className="relative w-full max-w-[400px] aspect-square rounded-2xl border border-white/[0.08] bg-slate-900/60 overflow-hidden">
-                    {reviewPreviewUrl && (
+                    {(reviewPreviewUrl || !isAwaitingAiPortrait) && (
                       <Image
-                        src={reviewPreviewUrl}
+                        src={reviewPreviewUrl ?? DEFAULT_CITIZEN_IMAGE_PATH}
                         alt="citizen-image"
                         fill
                         style={{ objectFit: 'cover' }}
@@ -2841,21 +2868,27 @@ export default function CreateCitizen({
                         variant="overlay"
                       />
                     )}
-                    {!hasAiPortrait && !croppedInputImage && !isAwaitingAiPortrait && (
-                      <div className="absolute inset-0 flex items-center justify-center bg-slate-800/60">
-                        <p className="text-slate-400 text-center text-sm px-6">
-                          Complete previous steps to generate your citizen image
-                        </p>
-                      </div>
-                    )}
                   </div>
+                  {!hasAiPortrait && !croppedInputImage && !isAwaitingAiPortrait && (
+                    <div className="flex flex-col items-center gap-2">
+                      <p className="text-slate-500 text-xs text-center">
+                        Using the default citizen image. You can change it anytime.
+                      </p>
+                      <button
+                        onClick={() => setStage(0)}
+                        className="text-sky-400 hover:text-sky-300 text-sm transition-colors"
+                      >
+                        Add your photo (optional)
+                      </button>
+                    </div>
+                  )}
                   {(hasAiPortrait || croppedInputImage) && (
                     <div className="flex flex-col items-center gap-3 w-full max-w-[400px]">
                       <div className="flex flex-col sm:flex-row gap-3 w-full">
                         <button
                           onClick={handleRegenerateFromReview}
                           disabled={isImageGenerating || !croppedInputImage}
-                          className="flex-1 py-2.5 px-5 gradient-2 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 rounded-2xl font-semibold text-white text-sm flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+                          className="flex-1 py-2.5 px-5 bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.1] hover:border-white/[0.2] transition-all duration-200 rounded-2xl font-semibold text-white text-sm flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           <svg
                             className="w-4 h-4"
@@ -2870,7 +2903,7 @@ export default function CreateCitizen({
                               d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
                             />
                           </svg>
-                          Regenerate
+                          {hasAiPortrait ? 'Regenerate' : 'Make AI portrait (optional)'}
                         </button>
                         {croppedInputImage && hasAiPortrait && (
                           <button
@@ -2936,19 +2969,29 @@ export default function CreateCitizen({
                 />
 
                 {/* Optional profile details — editable while image generates */}
-                <div className="bg-slate-800/30 border border-white/[0.06] rounded-2xl p-5">
-                  <div className="mb-4">
-                    <h3 className="font-heading font-semibold text-base text-white">
-                      Additional Details
-                    </h3>
-                    <p className="text-slate-500 text-xs mt-1">
-                      {isAwaitingAiPortrait && !hasAiPortrait
-                        ? 'Fill this in while your portrait generates — all fields are optional.'
-                        : 'Optional — can be updated anytime from your profile.'}
-                    </p>
-                  </div>
+                <details className="group bg-slate-800/30 border border-white/[0.06] rounded-2xl p-5">
+                  <summary className="flex items-center justify-between gap-4 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                    <div>
+                      <h3 className="font-heading font-semibold text-base text-white">
+                        Additional Details
+                      </h3>
+                      <p className="text-slate-500 text-xs mt-1">
+                        {isAwaitingAiPortrait && !hasAiPortrait
+                          ? 'Fill this in while your portrait generates — all fields are optional.'
+                          : 'Optional — can be updated anytime from your profile.'}
+                      </p>
+                    </div>
+                    <svg
+                      className="w-5 h-5 flex-shrink-0 text-slate-400 transition-transform duration-200 group-open:rotate-180"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
+                    </svg>
+                  </summary>
 
-                  <div className="flex flex-col gap-4">
+                  <div className="flex flex-col gap-4 mt-4">
                     {/* Bio */}
                     <div className="flex flex-col gap-1.5">
                       <label className="text-xs font-medium text-slate-400 uppercase tracking-wider">
@@ -3035,7 +3078,7 @@ export default function CreateCitizen({
                       </div>
                     </div>
                   </div>
-                </div>
+                </details>
 
                 {/* Cost breakdown */}
                 <div className="bg-slate-800/30 border border-white/[0.06] rounded-2xl p-5">
@@ -3309,18 +3352,16 @@ export default function CreateCitizen({
             aria-labelledby="citizen-welcome-heading"
             className="relative w-full max-w-md rounded-3xl border border-white/10 bg-gradient-to-b from-slate-800/80 to-slate-900/95 p-8 text-center shadow-2xl"
           >
-            {welcomeImageUrl && (
-              <div className="mx-auto mb-6 h-28 w-28 overflow-hidden rounded-2xl border border-white/15 shadow-lg">
-                <Image
-                  src={welcomeImageUrl}
-                  alt={citizenData.name || 'Your citizen'}
-                  width={112}
-                  height={112}
-                  className="h-full w-full object-cover"
-                  unoptimized
-                />
-              </div>
-            )}
+            <div className="mx-auto mb-6 h-28 w-28 overflow-hidden rounded-2xl border border-white/15 shadow-lg">
+              <Image
+                src={welcomeImageUrl ?? DEFAULT_CITIZEN_IMAGE_PATH}
+                alt={citizenData.name || 'Your citizen'}
+                width={112}
+                height={112}
+                className="h-full w-full object-cover"
+                unoptimized
+              />
+            </div>
             <p className="text-xs uppercase tracking-[0.2em] text-amber-300/80 mb-2">
               Welcome to MoonDAO
             </p>
