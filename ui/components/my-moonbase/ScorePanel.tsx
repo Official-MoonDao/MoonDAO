@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { ChevronDownIcon, ChevronUpIcon } from '@heroicons/react/24/outline'
+import { useState } from 'react'
 import {
   CONVICTION_POINTS,
   FULL_TENURE_DAYS,
@@ -7,14 +8,9 @@ import {
   SCORE_MAX,
   formatScore,
 } from '@/lib/my-moonbase/score'
-import { baseSharePath } from '@/lib/my-moonbase/share'
-import type { BaseScoreStatus, BoardStanding, ScoreReply } from '@/lib/my-moonbase/useBaseScore'
-
-type BoardName = 'week' | 'all'
-
-type BoardRow = { id: string; name: string; score: number; percent: number; races: number }
-
-type Board = { enabled: boolean; endsAt: number; top: BoardRow[]; total: number }
+import { placeLabel, rankHeadline, rivalLine } from '@/lib/my-moonbase/standing'
+import type { BaseScoreStatus, ScoreReply } from '@/lib/my-moonbase/useBaseScore'
+import ScoreBoard, { type BoardName } from './ScoreBoard'
 
 function Part({
   label,
@@ -46,17 +42,6 @@ function Part({
   )
 }
 
-function standing(place: BoardStanding, listed: boolean): string {
-  // Not on the board, so one more than it holds.
-  const of = listed ? place.total : place.total + 1
-  return `#${place.rank} of ${Math.max(of, place.rank)}`
-}
-
-function daysLeft(endsAt: number): string {
-  const days = Math.ceil((endsAt - Date.now()) / (24 * 60 * 60 * 1000))
-  return days <= 1 ? 'Ends today' : `Ends in ${days} days`
-}
-
 /**
  * The Base Score, what it is made of, and the leaderboard. The score is the
  * server's, worked out from the saved base, so it follows a save by a moment.
@@ -69,6 +54,8 @@ export default function ScorePanel({
   onSignIn,
   onSetListed,
   onVisit,
+  collapsed = false,
+  onToggle,
 }: {
   status: BaseScoreStatus
   data: ScoreReply | null
@@ -77,26 +64,11 @@ export default function ScorePanel({
   onSignIn: () => void
   onSetListed: (listed: boolean) => Promise<void>
   onVisit?: (board: BoardName) => void
+  /** With `onToggle`, the panel is a card of its own that folds down to its header. */
+  collapsed?: boolean
+  onToggle?: () => void
 }) {
-  const [boardName, setBoardName] = useState<BoardName>('week')
-  const [board, setBoard] = useState<Board | null>(null)
   const [changing, setChanging] = useState(false)
-
-  // Read again when this base's own score or listing changes, so its row is current.
-  const ownScore = data?.score.total
-  const listed = data?.listed
-  useEffect(() => {
-    let cancelled = false
-    fetch(`/api/moonbase/leaderboard?board=${boardName}`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((body) => {
-        if (!cancelled && body && Array.isArray(body.top)) setBoard(body as Board)
-      })
-      .catch(() => {})
-    return () => {
-      cancelled = true
-    }
-  }, [boardName, ownScore, listed])
 
   const toggleListed = async () => {
     if (!data || changing) return
@@ -107,7 +79,42 @@ export default function ScorePanel({
 
   return (
     <div className="pointer-events-auto flex min-h-0 flex-col rounded-2xl border border-white/10 bg-black/50 backdrop-blur-md">
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
+      {onToggle && (
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={!collapsed}
+          className="flex w-full shrink-0 items-center justify-between gap-2 px-4 py-2.5 text-left"
+        >
+          <span className="min-w-0">
+            <span className="block text-[10px] font-semibold uppercase tracking-wide text-white/40">
+              Base Score
+            </span>
+            <span className="flex items-baseline gap-2">
+              <span className="text-2xl font-bold leading-none text-white">
+                {data ? formatScore(data.score.total) : '—'}
+              </span>
+              {data && (
+                <span className="truncate text-xs font-semibold text-amber-300">
+                  {rankHeadline(data.rank.all, data.listed)}
+                </span>
+              )}
+            </span>
+          </span>
+          {collapsed ? (
+            <ChevronDownIcon className="h-4 w-4 shrink-0 text-white/50" />
+          ) : (
+            <ChevronUpIcon className="h-4 w-4 shrink-0 text-white/50" />
+          )}
+        </button>
+      )}
+      {!(onToggle && collapsed) && (
+      <div
+        className={`min-h-0 flex-1 space-y-3 overflow-y-auto px-4 ${
+          onToggle ? 'border-t border-white/10 py-3' : 'py-3'
+        }`}
+      >
+        {!onToggle && (
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-wide text-white/40">
             Base Score
@@ -123,6 +130,7 @@ export default function ScorePanel({
             <p className="text-3xl font-bold leading-none text-white/30">—</p>
           )}
         </div>
+        )}
 
         {status === 'unsaved' && (
           <div>
@@ -178,11 +186,18 @@ export default function ScorePanel({
 
             <div className="rounded-lg border border-white/10 bg-black/30 p-2.5">
               <p className="text-xs font-medium text-white">
-                {data.listed ? 'This week: ' : 'This week you would be '}
-                <span className="tabular-nums text-cyan-300">
-                  {standing(data.rank.week, data.listed)}
+                <span className="text-cyan-300">{rankHeadline(data.rank.all, data.listed)}</span>
+                <span className="text-white/50">
+                  {' · '}
+                  this week{' '}
+                  {placeLabel(data.rank.week, data.listed)}
                 </span>
               </p>
+              {rivalLine(data.rank.all, data.score.total) && (
+                <p className="mt-0.5 text-[11px] text-white/60">
+                  {rivalLine(data.rank.all, data.score.total)}.
+                </p>
+              )}
               <p className="mt-1 text-[11px] leading-snug text-white/50">
                 {data.listed
                   ? 'Your base is on the leaderboard. Its name and score are public, with a link to look around it.'
@@ -204,78 +219,21 @@ export default function ScorePanel({
           </>
         )}
 
-        {board?.enabled !== false && (
-          <section>
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-[10px] font-semibold uppercase tracking-wide text-white/40">
-                Leaderboard
-              </h3>
-              <div className="flex gap-1">
-                {(['week', 'all'] as const).map((name) => (
-                  <button
-                    key={name}
-                    type="button"
-                    onClick={() => setBoardName(name)}
-                    aria-pressed={boardName === name}
-                    className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition ${
-                      boardName === name
-                        ? 'bg-white/15 text-white'
-                        : 'text-white/50 hover:text-white'
-                    }`}
-                  >
-                    {name === 'week' ? 'This week' : 'All bases'}
-                  </button>
-                ))}
-              </div>
-            </div>
-            {boardName === 'week' && board && (
-              <p className="mt-1 text-[11px] text-white/35">
-                Best score this week. {daysLeft(board.endsAt)}.
-              </p>
-            )}
-            {board && board.top.length === 0 && (
-              <p className="mt-2 text-[11px] text-white/55">
-                Nobody is on this board yet. Join and yours is first.
-              </p>
-            )}
-            <ol className="mt-1.5 space-y-0.5">
-              {board?.top.map((row, index) => {
-                const own = row.id === data?.id
-                return (
-                  <li key={row.id}>
-                    <a
-                      href={baseSharePath(row.id)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={() => onVisit?.(boardName)}
-                      className={`flex items-center gap-2 rounded-lg px-2 py-1.5 transition hover:bg-white/10 ${
-                        own ? 'bg-cyan-300/10' : ''
-                      }`}
-                    >
-                      <span className="w-5 shrink-0 text-right text-[11px] tabular-nums text-white/40">
-                        {index + 1}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-xs font-medium text-white">
-                          {row.name}
-                          {own && <span className="ml-1 text-cyan-300">(you)</span>}
-                        </span>
-                        <span className="block text-[10px] text-white/40">
-                          {row.percent}% operational · {row.races}{' '}
-                          {row.races === 1 ? 'race' : 'races'}
-                        </span>
-                      </span>
-                      <span className="shrink-0 text-xs font-semibold tabular-nums text-white">
-                        {formatScore(row.score)}
-                      </span>
-                    </a>
-                  </li>
-                )
-              })}
-            </ol>
-          </section>
-        )}
+        <ScoreBoard
+          ownId={data?.id}
+          refreshKey={`${data?.score.total}:${data?.listed}`}
+          onVisit={onVisit}
+        />
+        <a
+          href="/moonbase/leaderboard"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="block text-center text-[11px] font-semibold text-cyan-300 hover:text-cyan-200"
+        >
+          Open the full leaderboard
+        </a>
       </div>
+      )}
     </div>
   )
 }

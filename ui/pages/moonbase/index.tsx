@@ -49,6 +49,7 @@ import { getChainSlug } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import Head from '@/components/layout/Head'
 import IntroStrip from '@/components/moonbase/IntroStrip'
+import ScoreBoard from '@/components/my-moonbase/ScoreBoard'
 import Legend, { type RaceEntry } from '@/components/lunar-atlas/Legend'
 import type { MarkerStyle } from '@/components/lunar-atlas/MarkerLayer'
 import { rankedMembers } from '@/components/lunar-atlas/MarkerLayer'
@@ -889,6 +890,15 @@ export default function MoonBaseZeroIndex() {
                     <WrenchScrewdriverIcon className="h-4 w-4" />
                     Build your own base
                   </Link>
+                  <div className="mt-3 border-t border-white/10 pt-3">
+                    <ScoreBoard limit={3} initialBoard="all" />
+                    <Link
+                      href="/moonbase/leaderboard"
+                      className="mt-1 block text-center text-xs font-semibold text-cyan-300 hover:text-cyan-200"
+                    >
+                      See the leaderboard
+                    </Link>
+                  </div>
                 </div>
               )}
 

@@ -3,6 +3,7 @@ import {
   ChevronLeftIcon,
   ChevronUpIcon,
   ShareIcon,
+  TrophyIcon,
 } from '@heroicons/react/24/outline'
 import { getAccessToken, useLogin } from '@privy-io/react-auth'
 import Link from 'next/link'
@@ -47,6 +48,7 @@ import {
 } from '@/lib/my-moonbase/guide'
 import { JOBS, analyzeBase, assetRoles } from '@/lib/my-moonbase/operations'
 import { formatScore } from '@/lib/my-moonbase/score'
+import { climbNote, guideEnding, rankHeadline, rivalLine } from '@/lib/my-moonbase/standing'
 import { useBaseScore } from '@/lib/my-moonbase/useBaseScore'
 import { useMoonbaseLayout } from '@/lib/my-moonbase/useMoonbaseLayout'
 import { useMoonbasePicks } from '@/lib/my-moonbase/useMoonbasePicks'
@@ -121,7 +123,14 @@ export default function MyMoonbase() {
     replace,
   })
   const [sharing, setSharing] = useState(false)
-  const [scoreOpen, setScoreOpen] = useState(false)
+  // On a wide screen the score has a card of its own on the right, open or folded.
+  // On a narrow one it is one of the panels under the header.
+  const [wide, setWide] = useState(false)
+  const [scoreCardOpen, setScoreCardOpen] = useState(true)
+  // One panel at a time under the header: the two do not fit side by side.
+  const [panel, setPanel] = useState<'hardware' | 'operations' | 'score' | null>('hardware')
+  const scoreInColumn = panel === 'score'
+  const scoreOpen = wide ? scoreCardOpen : scoreInColumn
   const baseScore = useBaseScore({
     address,
     syncStatus: sync.status,
@@ -137,8 +146,6 @@ export default function MyMoonbase() {
   const [roadStart, setRoadStart] = useState<Cell | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [focus, setFocus] = useState<CameraFocus | null>(null)
-  // One panel at a time under the header: the two do not fit side by side.
-  const [panel, setPanel] = useState<'hardware' | 'operations' | 'score' | null>('hardware')
   const [showOverlay, setShowOverlay] = useState(false)
   const [guideOpen, setGuideOpen] = useState(true)
   const [focusGoal, setFocusGoal] = useState<{ goalId: string; nonce: number } | null>(null)
@@ -156,6 +163,11 @@ export default function MyMoonbase() {
     // A phone has no room for the list and the plot at once.
     if (window.innerWidth < 640) setPanel(null)
     setTouch(window.matchMedia('(pointer: coarse)').matches)
+    const query = window.matchMedia('(min-width: 1024px)')
+    const sync = () => setWide(query.matches)
+    sync()
+    query.addEventListener('change', sync)
+    return () => query.removeEventListener('change', sync)
   }, [])
 
   // A fixed, fullscreen scene. The shared Layout makes the document taller
@@ -330,6 +342,34 @@ export default function MyMoonbase() {
 
   const notify = (message: string) => toast(message, { id: TOAST_ID, style: toastStyle })
 
+  // Where the base stands among every listed base: steadier than the week's board,
+  // which empties each Monday.
+  const standing = baseScore.data?.rank.all ?? null
+  const listed = baseScore.data?.listed ?? false
+  const ending = guideEnding(standing, listed)
+
+  // Say so when a new score moves the base up. The first score of a visit is
+  // where it already stood, not a climb.
+  const placeRef = useRef<{ rank: number; listed: boolean } | null>(null)
+  useEffect(() => {
+    placeRef.current = null
+  }, [address])
+  useEffect(() => {
+    if (!standing) return
+    const now = { rank: standing.rank, listed }
+    const note = climbNote(placeRef.current, now)
+    placeRef.current = now
+    if (!note) return
+    trackMyMoonbase('my_moonbase_rank_up', { rank: now.rank, listed })
+    toast(note, { id: 'my-moonbase-rank', style: toastStyle, icon: '🏆', duration: 6000 })
+  }, [standing, listed])
+
+  const openScore = () => {
+    if (wide) return setScoreCardOpen(true)
+    setPanel('score')
+    setShowOverlay(false)
+  }
+
   const resetTool = () => {
     setTool('select')
     setPending(null)
@@ -383,11 +423,20 @@ export default function MyMoonbase() {
   }
 
   const handleGuideAction = () => {
-    if (step.kind === 'done') return
+    if (step.kind === 'done') {
+      trackMyMoonbase('my_moonbase_guide_action', { step: 0, kind: ending.action ?? 'done' })
+      if (ending.action === 'join') {
+        trackMyMoonbase('my_moonbase_leaderboard_join', { listed: true })
+        openScore()
+        void baseScore.setListed(true)
+      } else if (ending.action === 'share') {
+        openShare()
+      }
+      return
+    }
     trackMyMoonbase('my_moonbase_guide_action', { step: step.number, kind: step.kind })
     if (step.kind === 'predict') {
       setPanel('hardware')
-      setScoreOpen(false)
       setFocusGoal((prev) => ({ goalId: step.stage.goalId, nonce: (prev?.nonce ?? 0) + 1 }))
     } else if (step.kind === 'place') {
       handlePlaceAsset(step.projectId)
@@ -400,9 +449,15 @@ export default function MyMoonbase() {
   }
 
   const togglePanel = (next: 'hardware' | 'operations' | 'score') => {
+    if (next === 'score' && wide) {
+      if (!scoreCardOpen) {
+        trackMyMoonbase('my_moonbase_score_open', { score: baseScore.data?.score.total })
+      }
+      setScoreCardOpen((open) => !open)
+      return
+    }
     const opening = panel !== next
     setPanel(opening ? next : null)
-    setScoreOpen(opening && next === 'score')
     if (next === 'score' && opening) {
       trackMyMoonbase('my_moonbase_score_open', { score: baseScore.data?.score.total })
     }
@@ -639,6 +694,22 @@ export default function MyMoonbase() {
       : null
   }, [tool, pending, roles, catalog])
 
+  const scorePanel = (fold?: { collapsed: boolean; onToggle: () => void }) => (
+    <ScorePanel
+      status={baseScore.status}
+      data={baseScore.data}
+      error={baseScore.error}
+      onRetry={baseScore.refresh}
+      onSignIn={login}
+      onSetListed={(listed) => {
+        trackMyMoonbase('my_moonbase_leaderboard_join', { listed })
+        return baseScore.setListed(listed)
+      }}
+      onVisit={(board) => trackMyMoonbase('my_moonbase_leaderboard_visit', { board })}
+      {...fold}
+    />
+  )
+
   const openShare = () => {
     // The picture is of the base, not of a tool in mid-use.
     resetTool()
@@ -761,9 +832,9 @@ export default function MyMoonbase() {
                 <button
                   type="button"
                   onClick={() => togglePanel('score')}
-                  aria-expanded={panel === 'score'}
+                  aria-expanded={scoreOpen}
                   className={`flex items-center justify-between gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition ${
-                    panel === 'score'
+                    scoreOpen
                       ? 'border-cyan-300/50 bg-white/10 text-white'
                       : 'border-white/10 text-white/70 hover:bg-white/10 hover:text-white'
                   }`}
@@ -793,6 +864,35 @@ export default function MyMoonbase() {
                   )}
                 </button>
               </div>
+              {standing && baseScore.data && (
+                <div className="mt-1.5 flex items-center gap-2 rounded-lg border border-amber-200/25 bg-amber-200/10 px-2 py-1.5">
+                  <TrophyIcon className="h-4 w-4 shrink-0 text-amber-300" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      trackMyMoonbase('my_moonbase_rank_open', { rank: standing.rank, listed })
+                      openScore()
+                    }}
+                    className="min-w-0 flex-1 text-left"
+                  >
+                    <span className="block truncate text-[11px] font-semibold text-white">
+                      {rankHeadline(standing, listed)}
+                    </span>
+                    <span className="block truncate text-[10px] text-white/55">
+                      {listed
+                        ? rivalLine(standing, baseScore.data.score.total) || 'On the leaderboard'
+                        : 'Join the leaderboard to take the place'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={openScore}
+                    className="shrink-0 text-[11px] font-semibold text-cyan-300 hover:text-cyan-200"
+                  >
+                    Leaderboard
+                  </button>
+                </div>
+              )}
               <p
                 role="status"
                 className={`mt-1 text-[11px] ${saveNote.warn ? 'text-amber-200/90' : 'text-white/35'}`}
@@ -843,6 +943,7 @@ export default function MyMoonbase() {
                 step.kind === 'place' ? catalog.get(step.projectId)?.project.name : undefined
               }
               carrying={carrying}
+              ending={ending}
               open={guideOpen}
               onToggle={() => setGuideOpen((value) => !value)}
               onAction={handleGuideAction}
@@ -865,20 +966,9 @@ export default function MyMoonbase() {
               </div>
             )}
 
-            {panel === 'score' && (
+            {scoreInColumn && !wide && (
               <div className="flex max-h-[38vh] min-h-0 flex-col sm:max-h-none">
-                <ScorePanel
-                  status={baseScore.status}
-                  data={baseScore.data}
-                  error={baseScore.error}
-                  onRetry={baseScore.refresh}
-                  onSignIn={login}
-                  onSetListed={(listed) => {
-                    trackMyMoonbase('my_moonbase_leaderboard_join', { listed })
-                    return baseScore.setListed(listed)
-                  }}
-                  onVisit={(board) => trackMyMoonbase('my_moonbase_leaderboard_visit', { board })}
-                />
+                {scorePanel()}
               </div>
             )}
 
@@ -900,6 +990,15 @@ export default function MyMoonbase() {
             )}
           </div>
         </div>
+
+        {wide && !sharing && (
+          <div className="absolute bottom-28 right-5 top-5 flex w-80 flex-col">
+            {scorePanel({
+              collapsed: !scoreCardOpen,
+              onToggle: () => togglePanel('score'),
+            })}
+          </div>
+        )}
 
         <div className="px-3 pb-4 sm:pb-5">
           <BuildBar

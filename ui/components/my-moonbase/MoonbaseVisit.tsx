@@ -238,6 +238,12 @@ export default function MoonbaseVisit({
               {score !== null && score > 0 && (
                 <p className="text-xs font-semibold text-cyan-300">
                   Base Score {formatScore(score)}
+                  <Link
+                    href="/moonbase/leaderboard"
+                    className="ml-2 font-medium text-white/50 underline-offset-2 hover:text-white hover:underline"
+                  >
+                    Leaderboard
+                  </Link>
                 </p>
               )}
               <div className="flex items-center justify-between gap-2">

@@ -62,6 +62,7 @@
     "cypress/integration/unit/my-moonbase-operations.cy.ts",
     "cypress/integration/unit/my-moonbase-score.cy.ts",
     "cypress/integration/unit/my-moonbase-guide.cy.ts",
+    "cypress/integration/unit/my-moonbase-standing.cy.ts",
     "cypress/integration/unit/team-roles.cy.tsx",
     "cypress/integration/unit/renew-subscription.cy.ts",
     "cypress/integration/unit/citizen-subscription.cy.ts",
