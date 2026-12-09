@@ -107,6 +107,14 @@ export function voterGate(
         : 'Only Citizens can vote on contributions.',
   }
 }
+
+// What the gate decided, for the daily visit tally: 'allowed', or why not.
+export type GateOutcome = 'allowed' | 'sign-in' | 'not-citizen' | 'unavailable'
+
+export function gateOutcome(gate: VoterGate): GateOutcome {
+  return gate.ok ? 'allowed' : gate.reason
+}
+
 export const MAX_AREAS_SHOWN = 3
 
 export const FLAG_REASONS = {
