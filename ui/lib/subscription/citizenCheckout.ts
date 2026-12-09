@@ -2,6 +2,7 @@ import CitizenCheckoutABI from 'const/abis/CitizenCheckout.json'
 import {
   CITIZEN_ADDRESSES,
   CITIZEN_CHECKOUT_ADDRESSES,
+  CITIZEN_CROSS_CHAIN_RECEIVER_ADDRESSES,
   DEFAULT_CHAIN_V5,
   TEAM_CREATOR_ADDRESSES,
   MOONEY_ADDRESSES,
@@ -150,6 +151,74 @@ export function useCitizenCheckoutLive(): boolean {
   useEffect(() => {
     let cancelled = false
     citizenCheckoutIsLive(DEFAULT_CHAIN_V5).then((value) => {
+      if (!cancelled) setLive(value)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+  return live
+}
+
+const CROSS_CHAIN_RECEIVER_ABI = [
+  {
+    inputs: [],
+    name: 'citizenAddress',
+    outputs: [{ internalType: 'address', name: '', type: 'address' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+] as const
+
+const CROSS_CHAIN_ADAPTER_ABI = [
+  {
+    inputs: [],
+    name: 'checkout',
+    outputs: [{ internalType: 'address', name: '', type: 'address' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+] as const
+
+/** True once the destination CrossChainMinter mints through CitizenCheckout (CrossChainCheckoutAdapter). */
+export async function crossChainCheckoutIsLive(): Promise<boolean> {
+  const chain = DEFAULT_CHAIN_V5
+  const chainSlug = getChainSlug(chain)
+  const receiver = CITIZEN_CROSS_CHAIN_RECEIVER_ADDRESSES[chainSlug]
+  const checkout = citizenCheckoutAddress(chainSlug)
+  if (!receiver || !checkout) return false
+  try {
+    const target = await readContract({
+      contract: getContract({
+        client,
+        address: receiver,
+        chain,
+        abi: CROSS_CHAIN_RECEIVER_ABI as any,
+      }),
+      method: 'citizenAddress' as string,
+      params: [],
+    })
+    const adapterCheckout = await readContract({
+      contract: getContract({
+        client,
+        address: String(target),
+        chain,
+        abi: CROSS_CHAIN_ADAPTER_ABI as any,
+      }),
+      method: 'checkout' as string,
+      params: [],
+    })
+    return String(adapterCheckout).toLowerCase() === checkout.toLowerCase()
+  } catch {
+    return false
+  }
+}
+
+export function useCrossChainCheckoutLive(): boolean {
+  const [live, setLive] = useState(false)
+  useEffect(() => {
+    let cancelled = false
+    crossChainCheckoutIsLive().then((value) => {
       if (!cancelled) setLive(value)
     })
     return () => {
