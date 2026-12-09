@@ -1,3 +1,8 @@
+import {
+  faceCheckFailedFromJob,
+  trackCitizenPhotoAiResult,
+  type PhotoAiStatus,
+} from '@/lib/analytics/ga4'
 import { fitImage } from '../utils/images'
 import { markAiPortraitReady } from './citizenOnboardingImage'
 import { clearPendingImageJob, type PendingImageJob, readPendingImageJob } from './pendingImageJob'
@@ -28,20 +33,10 @@ const COMFY_OUTPUT_HOSTNAME = 'r2.comfy.icu'
 
 const COMFY_SUCCESS_STATUS = 'COMPLETED'
 const COMFY_CREDIT_STATUS = 'INSUFFICIENT_CREDIT'
-const COMFY_FAILURE_STATUSES = new Set([
-  'ERROR',
-  'FAILED',
-  'CANCELLED',
-  'CANCELED',
-  'TIMEOUT',
-])
+const COMFY_FAILURE_STATUSES = new Set(['ERROR', 'FAILED', 'CANCELLED', 'CANCELED', 'TIMEOUT'])
 const COMFY_GENERATING_STATUSES = new Set(['STARTED', 'RUNNING'])
 
-export type ComfyJobClass =
-  | 'pending'
-  | 'completed'
-  | 'insufficient_credit'
-  | 'failed'
+export type ComfyJobClass = 'pending' | 'completed' | 'insufficient_credit' | 'failed'
 
 /**
  * Classify a comfy.icu run status. Only known terminal statuses stop polling.
@@ -98,7 +93,7 @@ function sleep(ms: number) {
 async function fetchWithTimeout(
   input: RequestInfo,
   init: RequestInit = {},
-  timeoutMs = 30_000,
+  timeoutMs = 30_000
 ): Promise<Response> {
   const controller = new AbortController()
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs)
@@ -166,7 +161,7 @@ async function downloadGeneratedImage(outputUrl: string): Promise<Blob> {
       const direct = await fetchWithTimeout(
         outputUrl,
         { mode: 'cors', credentials: 'omit' },
-        30_000,
+        30_000
       )
       if (direct.ok) {
         const blob = await direct.blob()
@@ -187,7 +182,7 @@ async function downloadGeneratedImage(outputUrl: string): Promise<Blob> {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url: outputUrl }),
     },
-    30_000,
+    30_000
   )
   if (!res.ok) {
     throw new Error(`Image fetch failed (${res.status})`)
@@ -212,7 +207,7 @@ export async function pollComfyImageJob(
   uploadedFilename: string,
   sourceImage: File | undefined,
   callbacks: PollComfyJobCallbacks,
-  generationId?: string,
+  generationId?: string
 ): Promise<void> {
   if (inFlightJobIds.has(jobId)) {
     const existingPromise = inFlightPromises.get(jobId)
@@ -230,6 +225,26 @@ export async function pollComfyImageJob(
     let job: any
     let firstErrorAt: number | null = null
     const deadline = Date.now() + POLL_DEADLINE_MS
+    let reported = false
+    const reportResult = (status: PhotoAiStatus, usedOriginal: boolean, err?: unknown) => {
+      if (reported || !generateApiRoute.includes('citizen-image')) return
+      reported = true
+      const faceCheckFailed = faceCheckFailedFromJob(job, err)
+      trackCitizenPhotoAiResult({
+        status,
+        used_original: usedOriginal,
+        photo_method: status === 'success' ? 'ai' : 'original',
+        ...(faceCheckFailed === undefined ? {} : { face_check_failed: faceCheckFailed }),
+      })
+    }
+    const failureStatus = (err?: unknown): PhotoAiStatus => {
+      const jobStatus = typeof job?.status === 'string' ? job.status : ''
+      const message = err instanceof Error ? err.message : ''
+      if (jobStatus === 'TIMEOUT' || /timed out|timeout/i.test(`${jobStatus} ${message}`)) {
+        return 'timeout'
+      }
+      return 'fail'
+    }
 
     try {
       while (Date.now() < deadline) {
@@ -286,6 +301,7 @@ export async function pollComfyImageJob(
               setImage(file)
               markAiPortraitReady()
               setPhase('done')
+              reportResult('success', false)
             }
             // Don't mark phase as done if this is a stale job
             return
@@ -305,6 +321,7 @@ export async function pollComfyImageJob(
       }
 
       setPhase('error')
+      let usedOriginal = false
       if (sourceImage) {
         const fittedImage = await fitImage(sourceImage, 1024, 1024)
         const currentJob = readPendingImageJob()
@@ -312,12 +329,15 @@ export async function pollComfyImageJob(
           generationId ? currentJob?.generationId === generationId : currentJob?.jobId === jobId
         ) {
           setImage(fittedImage)
+          usedOriginal = true
         }
       }
+      reportResult(failureStatus(), usedOriginal)
     } catch (err: any) {
       console.error('Image generation polling failed:', err)
       setPhase('error')
       setError?.('Unable to generate an image, please try again later.')
+      let usedOriginal = false
       if (sourceImage) {
         try {
           const fittedImage = await fitImage(sourceImage, 1024, 1024)
@@ -326,11 +346,13 @@ export async function pollComfyImageJob(
             generationId ? currentJob?.generationId === generationId : currentJob?.jobId === jobId
           ) {
             setImage(fittedImage)
+            usedOriginal = true
           }
         } catch (fitErr) {
           console.error('Failed to fall back to fitted image:', fitErr)
         }
       }
+      reportResult(failureStatus(err), usedOriginal)
     } finally {
       inFlightJobIds.delete(jobId)
       inFlightPromises.delete(jobId)
@@ -351,7 +373,7 @@ export async function pollComfyImageJob(
 /** Resume polling after Privy (or any full navigation) interrupted the React tree. */
 export async function resumePendingComfyJob(
   callbacks: PollComfyJobCallbacks,
-  sourceImage?: File,
+  sourceImage?: File
 ): Promise<boolean> {
   const pending = readPendingImageJob()
   // Only a job that reached the polling stage has a jobId we can poll against.
@@ -363,7 +385,7 @@ export async function resumePendingComfyJob(
     pending.uploadedFilename,
     sourceImage,
     callbacks,
-    pending.generationId,
+    pending.generationId
   )
   return true
 }

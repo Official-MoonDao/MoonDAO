@@ -1,5 +1,10 @@
 import { COOKIE_CONSENT_EXEMPT_REGIONS } from '../geo/countryCode'
-import { pixelInitiateCheckout, pixelPurchase } from './metaPixel'
+import {
+  pixelAddPaymentInfo,
+  pixelCompleteRegistration,
+  pixelInitiateCheckout,
+  pixelPurchase,
+} from './metaPixel'
 
 /**
  * GA4 helpers for moondao.com (stream G-QPFCD9VH46).
@@ -39,6 +44,14 @@ const TX_HASH = /^0x[0-9a-fA-F]{64}$/
 
 export type AnalyticsPlan = 'citizen' | 'team'
 export type PaymentMethod = 'crypto' | 'card'
+/**
+ * How the citizen mint is priced.
+ * `paid` is the public year price. `sponsored` is a free invite (the relayer
+ * pays). `discount` is an invite that still charges a quoted share.
+ */
+export type MintType = 'paid' | 'sponsored' | 'discount'
+export type OnrampProviderName = 'coinbase' | 'moonpay'
+export type PhotoAiStatus = 'success' | 'fail' | 'timeout'
 export type AttributionParams = Record<string, string | number>
 
 type GtagFn = (...args: any[]) => void
@@ -52,6 +65,7 @@ declare global {
 
 const pending: unknown[][] = []
 const MAX_PENDING = 30
+const citizenshipLandingViews = new Set<string>()
 
 let attributionGetter: () => AttributionParams | null | undefined = () => ({})
 let moonbaseEngagedSent = false
@@ -86,6 +100,7 @@ function clearConsentHoldTimer() {
 
 export function resetAnalyticsState() {
   pending.length = 0
+  citizenshipLandingViews.clear()
   attributionGetter = () => ({})
   moonbaseEngagedSent = false
   moonbaseEngagedHeld = false
@@ -205,20 +220,37 @@ function sendEvent(name: string, params: Record<string, unknown>, includeAttribu
   callGtag('event', name, body)
 }
 
-export function trackJoinCtaClick(params: { cta_location: string; plan: AnalyticsPlan }) {
+export function trackJoinCtaClick(params: {
+  cta_location: string
+  plan: AnalyticsPlan
+  angle?: string
+}) {
   if (!params.cta_location) return
   const utmSource = getAttribution().utm_source
+  const angle = safeAngle(params.angle)
   sendEvent(
     'join_cta_click',
     {
       cta_location: params.cta_location,
       plan: params.plan,
+      ...(angle ? { angle } : {}),
       ...(typeof utmSource === 'string' && utmSource ? { utm_source: utmSource } : {}),
+      ...gaDebugParam(),
     },
     false
   )
 }
 
+/**
+ * `payment_method` is `card` when the visitor opened the fiat onramp or came
+ * back from it, and `crypto` otherwise (a wallet that already covered the
+ * mint). The value is whatever is true at the moment this fires. A later
+ * onramp does not rewrite an event that already went out as crypto.
+ *
+ * For Citizenship this fires once, when the checkout step is shown and the
+ * price is known. Team still fires it when the sign-up page has a price.
+ * Meta InitiateCheckout goes out with the citizen call.
+ */
 export function trackBeginCheckout(params: {
   plan: AnalyticsPlan
   payment_method: PaymentMethod
@@ -237,15 +269,18 @@ export function trackBeginCheckout(params: {
       value_eth: valueEth,
       currency: 'USD',
       value,
+      ...gaDebugParam(),
     },
     false
   )
 }
 
 export const CITIZEN_SIGNUP_STEPS = [
+  'design_step',
   'profile_step',
   'signin_prompt',
   'review_step',
+  'terms_accepted',
   'mint_clicked',
   'needs_funds',
   'mint_submitted',
@@ -253,10 +288,224 @@ export const CITIZEN_SIGNUP_STEPS = [
 export type CitizenSignupStep = (typeof CITIZEN_SIGNUP_STEPS)[number]
 
 // One event name per step, so the funnel reads in GA4 without registering a
-// custom dimension for a `step` parameter.
-export function trackCitizenSignupStep(step: CitizenSignupStep) {
+// custom dimension for a `step` parameter. `onramp_returned` is intentionally
+// not in this list: that return must send even when other step names on this
+// mount were already recorded.
+export function trackCitizenSignupStep(
+  step: CitizenSignupStep,
+  params?: Record<string, string | number | boolean>
+) {
   if (!CITIZEN_SIGNUP_STEPS.includes(step)) return
-  sendEvent(`citizen_signup_${step}`, { plan: 'citizen' }, false)
+  sendEvent(
+    `citizen_signup_${step}`,
+    { plan: 'citizen', ...(params || {}), ...gaDebugParam() },
+    false
+  )
+}
+
+function safeAngle(angle: string | null | undefined): string | undefined {
+  if (!angle) return undefined
+  const safe = String(angle).trim().slice(0, 40)
+  if (!safe || safe.includes('@')) return undefined
+  return safe
+}
+
+/** Crop accepted and the design step advances. Not deduped here. */
+export function trackCitizenPhotoUploaded(params: {
+  photo_ready: 'crop'
+  had_existing_profile: boolean
+}) {
+  if (params.photo_ready !== 'crop') return
+  sendEvent(
+    'citizen_signup_photo_uploaded',
+    {
+      plan: 'citizen',
+      photo_ready: 'crop',
+      had_existing_profile: params.had_existing_profile === true,
+      ...gaDebugParam(),
+    },
+    false
+  )
+}
+
+/** A new citizen portrait job was submitted. Resuming a job does not call this. */
+export function trackCitizenPhotoAiStarted() {
+  sendEvent('citizen_signup_photo_ai_started', { plan: 'citizen', ...gaDebugParam() }, false)
+}
+
+/**
+ * True only when the provider error text says the face check failed.
+ * Undefined when the failure is generic, so callers omit the parameter.
+ */
+export function faceCheckFailedFromText(text: string | null | undefined): boolean | undefined {
+  if (!text) return undefined
+  const lower = text.toLowerCase()
+  if (
+    /\b(no face|face not found|face detection|insightface|failed to detect a face|no face detected|face check)\b/.test(
+      lower
+    )
+  ) {
+    return true
+  }
+  return undefined
+}
+
+export function faceCheckFailedFromJob(job: unknown, err?: unknown): boolean | undefined {
+  const parts: string[] = []
+  if (job && typeof job === 'object') {
+    const record = job as Record<string, unknown>
+    for (const key of ['error', 'message', 'detail', 'details', 'reason', 'status']) {
+      const value = record[key]
+      if (typeof value === 'string') parts.push(value)
+    }
+  }
+  if (typeof err === 'string') parts.push(err)
+  else if (
+    err &&
+    typeof err === 'object' &&
+    typeof (err as { message?: unknown }).message === 'string'
+  ) {
+    parts.push((err as { message: string }).message)
+  }
+  return faceCheckFailedFromText(parts.join(' '))
+}
+
+export function trackCitizenPhotoAiResult(params: {
+  status: PhotoAiStatus
+  used_original: boolean
+  photo_method: 'ai' | 'original'
+  face_check_failed?: boolean
+}) {
+  if (params.status !== 'success' && params.status !== 'fail' && params.status !== 'timeout') return
+  if (params.photo_method !== 'ai' && params.photo_method !== 'original') return
+  sendEvent(
+    'citizen_signup_photo_ai_result',
+    {
+      plan: 'citizen',
+      status: params.status,
+      used_original: params.used_original === true,
+      photo_method: params.photo_method,
+      ...(params.face_check_failed === undefined
+        ? {}
+        : { face_check_failed: params.face_check_failed === true }),
+      ...gaDebugParam(),
+    },
+    false
+  )
+}
+
+/** Profile answers were read back and the wizard can advance. */
+export function trackCitizenProfileSubmitted(params: { signed_in: boolean }) {
+  sendEvent(
+    'citizen_signup_profile_submitted',
+    { plan: 'citizen', signed_in: params.signed_in === true, ...gaDebugParam() },
+    false
+  )
+  pixelCompleteRegistration()
+}
+
+export function classifyProfileError(error: unknown): string {
+  const err = (error || {}) as { message?: string; status?: number }
+  const raw = `${err.status ?? ''} ${err.message || ''}`.toLowerCase()
+  if (
+    raw.includes('session') ||
+    raw.includes('unauthorized') ||
+    raw.includes(' 401') ||
+    raw.includes('status: 401')
+  ) {
+    return 'auth'
+  }
+  if (raw.includes('timed out') || raw.includes('timeout')) return 'timeout'
+  if (
+    raw.includes('failed to fetch') ||
+    raw.includes('network') ||
+    /last status:\s*0\b/.test(raw)
+  ) {
+    return 'network'
+  }
+  if (/last status:\s*404\b/.test(raw) || raw.includes('not ready')) return 'not_ready'
+  return 'unknown'
+}
+
+export function trackCitizenProfileError(params: { error_type: string }) {
+  if (!params.error_type) return
+  sendEvent(
+    'citizen_signup_profile_error',
+    { plan: 'citizen', error_type: params.error_type, ...gaDebugParam() },
+    false
+  )
+}
+
+/**
+ * Fiat onramp modal opened from the citizen checkout. Meta AddPaymentInfo uses
+ * the checkout value in USD when it is known and positive. `chain` is the
+ * wallet chain slug (arbitrum, base, ethereum), not a display name.
+ * `shortfall_eth` is the deficit before the onramp's fee buffer.
+ */
+export function trackCitizenOnrampOpened(params: {
+  onramp_provider: OnrampProviderName
+  shortfall_eth: number
+  chain: string
+  value_usd?: number
+}) {
+  const shortfall = finiteNumber(params.shortfall_eth)
+  if (shortfall === undefined || shortfall < 0) return
+  if (!params.chain) return
+  if (params.onramp_provider !== 'coinbase' && params.onramp_provider !== 'moonpay') return
+  sendEvent(
+    'citizen_signup_onramp_opened',
+    {
+      plan: 'citizen',
+      onramp_provider: params.onramp_provider,
+      shortfall_eth: shortfall,
+      chain: params.chain,
+      ...gaDebugParam(),
+    },
+    false
+  )
+  const valueUsd = finiteNumber(params.value_usd)
+  if (valueUsd !== undefined) pixelAddPaymentInfo(valueUsd)
+}
+
+/**
+ * `?onrampSuccess` was handled, before the auto-mint. Always sends: this is
+ * not a CITIZEN_SIGNUP_STEPS name, so a step ref that already saw other
+ * events must not swallow it. `success` is true when a cached checkout is
+ * present to resume. `onramp_provider` is omitted only when it was not stored
+ * before the redirect (storage blocked).
+ */
+export function trackCitizenOnrampReturned(params: {
+  success: boolean
+  onramp_provider?: OnrampProviderName | null
+}) {
+  const provider =
+    params.onramp_provider === 'coinbase' || params.onramp_provider === 'moonpay'
+      ? params.onramp_provider
+      : undefined
+  sendEvent(
+    'citizen_signup_onramp_returned',
+    {
+      plan: 'citizen',
+      success: params.success === true,
+      ...(provider ? { onramp_provider: provider } : {}),
+      ...gaDebugParam(),
+    },
+    false
+  )
+}
+
+/** Once per page load for each citizenship landing angle. */
+export function trackCitizenshipLandingView(angle: string) {
+  if (typeof window === 'undefined') return
+  const safe = safeAngle(angle) || 'default'
+  if (citizenshipLandingViews.has(safe)) return
+  citizenshipLandingViews.add(safe)
+  const entry = storedEntryPath() || rememberEntryPath(safeLocation().pathname)
+  sendEvent(
+    'citizenship_landing_view',
+    { angle: safe, entry_path: entry, ...gaDebugParam() },
+    false
+  )
 }
 
 export function normalizeWalletType(raw: string | null | undefined): string {
@@ -279,6 +528,7 @@ export function trackMintSuccess(params: {
   value: number
   transaction_id?: string
   payment_method: PaymentMethod
+  mint_type?: MintType
 }) {
   const valueEth = finiteNumber(params.value_eth)
   const value = finiteNumber(params.value)
@@ -286,12 +536,15 @@ export function trackMintSuccess(params: {
   const transactionId =
     params.transaction_id && TX_HASH.test(params.transaction_id) ? params.transaction_id : undefined
   const itemName = params.plan === 'citizen' ? 'Citizenship' : 'Team'
+  const mintType = params.mint_type
   const shared: Record<string, unknown> = {
     plan: params.plan,
     value_eth: valueEth,
     value,
     currency: 'USD',
     payment_method: params.payment_method,
+    ...(mintType ? { mint_type: mintType } : {}),
+    ...gaDebugParam(),
   }
   if (transactionId) shared.transaction_id = transactionId
   const eventName = params.plan === 'citizen' ? 'citizen_mint_success' : 'team_mint_success'
@@ -303,7 +556,10 @@ export function trackMintSuccess(params: {
       ...(transactionId ? { transaction_id: transactionId } : {}),
       value,
       currency: 'USD',
+      payment_method: params.payment_method,
+      ...(mintType ? { mint_type: mintType } : {}),
       items: [{ item_id: params.plan, item_name: itemName, price: value }],
+      ...gaDebugParam(),
     },
     true
   )
@@ -405,6 +661,8 @@ export function trackMintError(params: {
   mission_id?: string
   error_type: string
   step: string
+  mint_type?: MintType
+  payment_method?: PaymentMethod
 }) {
   if (!params.error_type || !params.step) return
   sendEvent(
@@ -414,6 +672,9 @@ export function trackMintError(params: {
       ...(params.mission_id ? { mission_id: params.mission_id } : {}),
       error_type: params.error_type,
       step: params.step,
+      ...(params.mint_type ? { mint_type: params.mint_type } : {}),
+      ...(params.payment_method ? { payment_method: params.payment_method } : {}),
+      ...gaDebugParam(),
     },
     true
   )
@@ -923,7 +1184,8 @@ export function bindJoinCtaClicks(doc: Document = document): () => void {
       inHero: Boolean(anchor.closest('#hero-section, [data-hero]')),
     })
     if (!params) return
-    trackJoinCtaClick(params)
+    const angle = anchor.closest('[data-cta-angle]')?.getAttribute('data-cta-angle')
+    trackJoinCtaClick(angle ? { ...params, angle } : params)
   }
   doc.addEventListener('click', onClick, true)
   return () => doc.removeEventListener('click', onClick, true)

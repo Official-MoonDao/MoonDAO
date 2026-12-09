@@ -1,8 +1,6 @@
 name: Contributions quarter close
-
 permissions:
   contents: read
-
 on:
   schedule:
     # 16:00 UTC is 08:00 America/Los_Angeles in December (PST) and 09:00 in
@@ -21,40 +19,71 @@ jobs:
   propose-close:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: yarn
-          cache-dependency-path: ui/yarn.lock
-      - name: Install ui dependencies
-        working-directory: ui
-        run: yarn install --frozen-lockfile
-      - name: Propose closeCycle
-        working-directory: ui
+      - name: Call the quarter-close route
         env:
-          CONTRIBUTIONS_CLOSE_DELEGATE_PK: ${{ secrets.CONTRIBUTIONS_CLOSE_DELEGATE_PK }}
+          SITE_URL: ${{ secrets.MOONDAO_SITE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
           LIVE_INPUT: ${{ github.event.inputs.live }}
         run: |
-          set -euo pipefail
-          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ] && [ "${LIVE_INPUT:-}" != "1" ]; then
-            unset CONTRIBUTIONS_CLOSE_DELEGATE_PK
+          BASE="${SITE_URL:-https://www.moondao.com}"
+          BASE="${BASE%/}"
+          case "$BASE" in
+            http://moondao.com|https://moondao.com)
+              BASE="https://www.moondao.com"
+              ;;
+          esac
+          if [ "${GITHUB_EVENT_NAME}" != "workflow_dispatch" ] || [ "${LIVE_INPUT}" = "1" ]; then
+            QUERY="live=1"
+          else
+            QUERY=""
           fi
-          if [ -z "${CONTRIBUTIONS_CLOSE_DELEGATE_PK:-}" ]; then
-            echo "Dry run: no delegate key in this step."
+          if [ -n "$QUERY" ]; then
+            URL="$BASE/api/cron/contributions-quarter-close?${QUERY}"
+          else
+            URL="$BASE/api/cron/contributions-quarter-close"
           fi
-          yarn tsx --tsconfig tsconfig.json scripts/propose-contributions-close-cycle.ts | tee /tmp/close-cycle.txt
-          mode="$(awk '/^MODE / { print $2 }' /tmp/close-cycle.txt | tail -n 1)"
-          current="$(awk '/^CURRENT / { print $2 }' /tmp/close-cycle.txt | tail -n 1)"
-          next="$(awk '/^NEXT / { print $2 }' /tmp/close-cycle.txt | tail -n 1)"
-          quarter_end="$(awk '/^QUARTER_END / { print $2 }' /tmp/close-cycle.txt | tail -n 1)"
-          safe_url="$(awk '/^SAFE_URL / { print $2 }' /tmp/close-cycle.txt | tail -n 1)"
+          body_file="$(mktemp)"
+          trap 'rm -f "$body_file"' EXIT
+          http_code="$(curl -sS -o "$body_file" -w "%{http_code}" -X POST \
+            "$URL" \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -H "Accept: application/json" || true)"
+          case "$http_code" in
+            200) ;;
+            *)
+              echo "Quarter close HTTP ${http_code}" >&2
+              exit 1
+              ;;
+          esac
+          if ! jq -e 'type == "object"' "$body_file" >/dev/null; then
+            echo "Quarter close response was not JSON" >&2
+            exit 1
+          fi
+          summary="$(jq -c '{
+            mode: .mode,
+            live: .live,
+            current: .current,
+            next: .next,
+            quarterEnd: .quarterEnd,
+            safeUrl: .safeUrl,
+            calldata: .calldata
+          }' "$body_file")"
+          echo "$summary"
+          safe_url="$(jq -r '.safeUrl // empty' "$body_file")"
+          quarter_end="$(jq -r '.quarterEnd // empty' "$body_file")"
+          mode="$(jq -r '.mode // empty' "$body_file")"
+          if [ -z "$safe_url" ] || [ -z "$quarter_end" ]; then
+            echo "Quarter close response was missing the Safe link or the quarter end" >&2
+            exit 1
+          fi
+          if [ -z "$QUERY" ] && [ "$mode" != "dry-run" ]; then
+            echo "Dry run returned ${mode}" >&2
+            exit 1
+          fi
           {
             echo '## Contributions quarter close'
-            echo
-            echo "- Mode: ${mode}"
-            echo "- Current cycle: ${current}"
-            echo "- Next cycle: ${next}"
-            echo "- Execute on or after: ${quarter_end}"
-            echo "- Safe: ${safe_url}"
+            echo ''
+            echo "$summary"
+            echo ''
+            echo "$safe_url"
           } >> "$GITHUB_STEP_SUMMARY"

@@ -263,6 +263,20 @@ export async function handleTypeformSubmission(params: {
   )
 }
 
+export const DEFAULT_CITIZEN_IMAGE_PATH = '/assets/citizen-default.png'
+export const DEFAULT_TEAM_IMAGE_PATH = '/assets/team_image.png'
+
+/**
+ * Load a bundled default image as a File so it can be pinned to IPFS when the
+ * user registers without uploading their own.
+ */
+export async function loadDefaultImageFile(path: string, fileName: string): Promise<File> {
+  const res = await fetch(path)
+  if (!res.ok) throw new Error(`Failed to load default image (${res.status})`)
+  const blob = await res.blob()
+  return new File([blob], fileName, { type: blob.type || 'image/png' })
+}
+
 /**
  * Extracts token ID from a transaction receipt by parsing the ERC-721 Transfer event.
  * ERC-721 Transfer has 4 topics (sig + from + to + tokenId), while ERC-20 Transfer

@@ -10,8 +10,9 @@ Start simple and add features later (§7). Each later feature is either a new ta
 contribution IDs, or a v2 contract with a row migration, as we did for `CitizenTableV2`.
 
 The contract, tests and deploy script below are in the repo. The Arbitrum contract is
-`0xdf72dB1BB0a1aDdc6A97628513726090C6223669`, its name is in `CONTRIBUTIONS_ADDRESSES`, and its
-owner is the Admin Safe `0x29B0D7d7f0C88Ce0DF1De5888b37B90A6faF75cB`.
+`0xdf72dB1BB0a1aDdc6A97628513726090C6223669`. Its name is `CONTRIBUTIONS_ADDRESSES.arbitrum`
+in `ui/const/config.ts`, and its owner is the Admin Safe
+`0x29B0D7d7f0C88Ce0DF1De5888b37B90A6faF75cB`.
 
 ---
 
@@ -26,10 +27,9 @@ owner is the Admin Safe `0x29B0D7d7f0C88Ce0DF1De5888b37B90A6faF75cB`.
    past quarters sit below the open one. No dates are stored. A cycle is simply the time between two payouts,
    so moving from quarterly to monthly or weekly payouts needs no change.
 3. **The contract doesn't score anything.** An ELO-style wrap-up script, run on a schedule,
-   decides each contribution's share. It does not send the transaction itself. The scheduled job
-   proposes only `closeCycle(next)`. `recordResults` and the payments are a later batch, after
-   shares are approved. The proposer cannot execute. There is one result per contribution and no
-   separate Senate result.
+   decides each contribution's share. The scheduled job proposes only `closeCycle(next)`.
+   `recordResults` and the payments are a later batch, after shares are approved. The proposer
+   cannot execute. There is one result per contribution and no separate Senate result.
 4. **One contract and one table.** Results are columns on the contribution row, so there are no
    joins.
 5. **Citizens pay their own gas.** That's a few cents on Arbitrum, the same as votes and profile
@@ -127,7 +127,7 @@ This follows the `Ownable` plus `operators` pattern from `JobBoardTable`.
 | **Citizen** (holds an unexpired Citizen NFT) | `submit` into the current cycle | `balanceOf(sender) > 0` and `expiresAt(getOwnedToken(sender)) > now`. Below `maxPerCycle` for this cycle. Field size limits |
 | **Author** | `update` or `remove` their own contribution | Caller is the stored author, is still a citizen, and the contribution's cycle is still the current one |
 | **Operator** | `setHidden(id, bool)` | The contribution exists. Hiding does not need a Safe transaction |
-| **Owner** (the Admin Safe) | `closeCycle(next)`, `recordResults(...)`, `importBatch(...)` until `sealImports()`, everything an operator can do, plus `setOperator`, `setCitizenNFT` and `setMaxPerCycle` | `onlyOwner`. A cron wallet cannot call these; it only proposes the Safe transaction |
+| **Owner** (the Admin Safe) | `closeCycle(next)`, `recordResults(...)`, `importBatch(...)` until `sealImports()`, everything an operator can do, plus `setOperator`, `setCitizenNFT` and `setMaxPerCycle` | `onlyOwner`. A cron job cannot call these; it only proposes the Safe transaction |
 
 ### 4.2 What nobody can do
 
@@ -175,15 +175,15 @@ every field as plain text, never as HTML.
 2. On a schedule, a cron job reads the open cycle and computes an ELO-style wrap-up: each
    contribution's share of the pool and what it should be paid. That scoring script is separate
    from this contract.
-3. `.github/workflows/contributions-quarter-close.yml` runs on the 24th of March, June, September,
-   and December. It proposes one Safe transaction whose only call is `closeCycle(next)`, derived
-   from the current quarter code (`20264` becomes `20271`), with a `--next` override. With no
-   proposer key it prints the calldata and Transaction Builder JSON. Signers execute on or after
-   the quarter's last day. Until they do, new submissions stay in the open cycle. `recordResults`
-   and the payments are a separate later batch. A late close cannot be backdated.
-4. Once the Safe executes, `currentCycleId` has moved on, the closed cycle's contributions are
-   locked, and each recorded row has its `shareBps` and `reward`. `recordResults` can be split
-   across more than one call in the batch if the list is long.
+3. `.github/workflows/contributions-quarter-close.yml` runs on the 24th of March, June,
+   September, and December and calls the site route. The route proposes one Safe transaction
+   whose only call is `closeCycle(next)`, derived from the current quarter code (`20264` becomes
+   `20271`), with an override. A dry run returns the calldata and Transaction Builder JSON and
+   proposes nothing. Signers execute on or after the quarter's last day. Until they do, new
+   submissions stay in the open cycle. `recordResults` and the payments are a separate later
+   batch. A late close cannot be backdated.
+4. Once signers execute the close, `currentCycleId` has moved on and that cycle's contributions
+   are locked. `recordResults` is not part of this transaction.
 
 ---
 
