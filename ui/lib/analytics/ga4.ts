@@ -1094,6 +1094,56 @@ export function trackForecastSubmitted() {
   sendEvent('forecast_submitted', { entry_path: entry, ...gaDebugParam() }, false)
 }
 
+export type ExternalMarketSourceParam = 'polymarket' | 'kalshi' | 'manifold'
+
+/**
+ * The /deprize External Markets section scrolled into view (once per page view). Params are
+ * card counts per source.
+ */
+export function trackExternalMarketsView(
+  counts: Partial<Record<ExternalMarketSourceParam, number>>
+) {
+  if (typeof window === 'undefined') return
+  const entry = storedEntryPath() || rememberEntryPath(safeLocation().pathname)
+  sendEvent(
+    'external_markets_view',
+    {
+      polymarket_count: counts.polymarket ?? 0,
+      kalshi_count: counts.kalshi ?? 0,
+      manifold_count: counts.manifold ?? 0,
+      entry_path: entry,
+      ...gaDebugParam(),
+    },
+    false
+  )
+}
+
+/**
+ * A card in the /deprize External Markets section was clicked (opens the venue in a new tab).
+ * market_source, not `source`: GA4 reads a `source` event param as traffic-source attribution.
+ * market_id is the venue's public slug or ticker; position is the 1-based card slot.
+ */
+export function trackExternalMarketClick(params: {
+  market_source: ExternalMarketSourceParam
+  market_id: string
+  position: number
+}) {
+  if (typeof window === 'undefined') return
+  if (!params.market_id) return
+  const entry = storedEntryPath() || rememberEntryPath(safeLocation().pathname)
+  sendEvent(
+    'external_market_click',
+    {
+      market_source: params.market_source,
+      market_id: params.market_id.slice(0, 100),
+      position: params.position,
+      entry_path: entry,
+      ...gaDebugParam(),
+    },
+    false
+  )
+}
+
 export type ForecastShareMethod = 'x' | 'copy'
 
 /**

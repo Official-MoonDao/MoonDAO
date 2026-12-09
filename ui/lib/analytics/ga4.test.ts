@@ -50,6 +50,8 @@ import {
   stripPiiFromUrl,
   stripPiiSearch,
   trackForecastSubmitted,
+  trackExternalMarketClick,
+  trackExternalMarketsView,
   trackForecastShared,
   trackJoinCtaClick,
   trackMintError,
@@ -1151,6 +1153,39 @@ describe('moonbase and forecast events', () => {
     win.location = { hostname: 'moondao.com', search: '?utm_source=ig', pathname: '/touchdown' }
     trackForecastShared('copy')
     assert.deepStrictEqual(calls[0][2], { method: 'copy', entry_path: '/touchdown' })
+  })
+
+  it('sends external_markets_view with per-source counts and the entry path', () => {
+    const calls = installGtag()
+    const win = (global as unknown as { window: Record<string, unknown> }).window
+    win.sessionStorage = memoryStorage({ md_entry_path: '/moonbase' })
+    win.location = { hostname: 'moondao.com', search: '', pathname: '/deprize' }
+    trackExternalMarketsView({ polymarket: 4, kalshi: 5 })
+    assert.deepStrictEqual(calls, [
+      [
+        'event',
+        'external_markets_view',
+        { polymarket_count: 4, kalshi_count: 5, manifold_count: 0, entry_path: '/moonbase' },
+      ],
+    ])
+  })
+
+  it('sends external_market_click with market_source (never a bare source param)', () => {
+    const calls = installGtag()
+    const win = (global as unknown as { window: Record<string, unknown> }).window
+    win.sessionStorage = memoryStorage()
+    win.location = { hostname: 'moondao.com', search: '', pathname: '/deprize' }
+    trackExternalMarketClick({ market_source: 'kalshi', market_id: 'kxmoonman-31', position: 2 })
+    trackExternalMarketClick({ market_source: 'polymarket', market_id: '', position: 1 })
+    assert.deepStrictEqual(calls, [
+      [
+        'event',
+        'external_market_click',
+        { market_source: 'kalshi', market_id: 'kxmoonman-31', position: 2, entry_path: '/deprize' },
+      ],
+    ])
+    const params = calls[0][2] as Record<string, unknown>
+    assert.equal(Object.prototype.hasOwnProperty.call(params, 'source'), false)
   })
 
   it('still hands forecast_shared to gtag when consent is denied or traffic is internal', () => {
