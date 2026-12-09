@@ -96,7 +96,7 @@ import {
 } from '@/lib/onramp/citizenOnrampProvider'
 import PrivyWalletContext from '@/lib/privy/privy-wallet-context'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
-import { arbitrum, base, ethereum, sepolia, arbitrumSepolia } from '@/lib/rpc/chains'
+import { arbitrum, sepolia, arbitrumSepolia } from '@/lib/rpc/chains'
 import { useGasPrice } from '@/lib/rpc/useGasPrice'
 import {
   checkoutProfileTuple,
@@ -422,9 +422,17 @@ export default function CreateCitizen({
   const defaultChainSlug = getChainSlug(DEFAULT_CHAIN_V5)
   const selectedChainSlug = getChainSlug(selectedChain)
   const isTestnet = process.env.NEXT_PUBLIC_CHAIN != 'mainnet'
-  const chains = isTestnet ? [sepolia, arbitrumSepolia] : [arbitrum, base, ethereum]
+  // Mainnet cross-chain mints bypass CitizenCheckout and revert on the destination.
+  const chains = isTestnet ? [sepolia, arbitrumSepolia] : [arbitrum]
   const destinationChain = isTestnet ? sepolia : arbitrum
   const account = useActiveAccount()
+
+  useEffect(() => {
+    if (!chains.some((chain) => getChainSlug(chain) === selectedChainSlug)) {
+      setSelectedChain(chains[0])
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedChainSlug])
   // In test mode (Cypress), use mock address from window if available
   const mockAddress = typeof window !== 'undefined' && (window as any).__CYPRESS_MOCK_ADDRESS__
   const address = account?.address || mockAddress
