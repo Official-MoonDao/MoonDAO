@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { BaseScore } from './score'
+import type { Standing } from './standing'
 import type { BaseSyncStatus } from './useMoonbaseSync'
 
-export type BoardStanding = { rank: number; total: number }
+export type BoardStanding = Standing
 
 export type ScoreReply = {
   id: string
@@ -25,18 +26,20 @@ export type BaseScoreStatus =
 
 /** Scoring reads the chain, so the builder asks at most this often on its own. */
 const MIN_GAP_MS = 45_000
+/** And less often still while the score panel is shut: enough to keep the rank line honest. */
+const IDLE_GAP_MS = 120_000
 
 /**
  * The Base Score of the base saved to this account. The server works it out
  * from the saved layout and the predictions on chain, so it follows a save,
- * not an edit: this asks once when a saved base is found, and again a little
- * after each later save while `watching`.
+ * not an edit: this asks once when a saved base is found, and again after
+ * later saves, sooner while `watching`.
  */
 export function useBaseScore(input: {
   address: string | undefined
   syncStatus: BaseSyncStatus
   shareId: string | null
-  /** Keep the score fresh after saves. Off while nobody is looking at it. */
+  /** The score panel is open, so follow saves closely. */
   watching: boolean
   getToken: () => Promise<string | null>
 }) {
@@ -101,8 +104,8 @@ export function useBaseScore(input: {
   const first = saved && lastAt.current === 0
   useEffect(() => {
     if (!saved) return
-    if (!first && !watching) return
-    const wait = Math.max(0, lastAt.current + MIN_GAP_MS - Date.now())
+    const gap = watching ? MIN_GAP_MS : IDLE_GAP_MS
+    const wait = Math.max(0, lastAt.current + gap - Date.now())
     if (timer.current) clearTimeout(timer.current)
     timer.current = setTimeout(() => void ask(), first ? 0 : wait)
     return () => {
