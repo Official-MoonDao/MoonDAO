@@ -27,6 +27,8 @@ import {
   setAttributionGetter,
   setIsCitizen,
   trackBeginCheckout,
+  trackCitizenInAppAction,
+  trackCitizenInAppBrowser,
   trackCitizenOnrampOpened,
   trackCitizenOnrampReturned,
   trackCitizenPhotoAiResult,
@@ -504,6 +506,8 @@ describe('citizen checkout steps', () => {
       'citizen_signup_profile_error',
       'citizen_signup_onramp_opened',
       'citizen_signup_onramp_returned',
+      'citizen_signup_in_app_browser',
+      'citizen_signup_in_app_action',
       'citizenship_landing_view',
     ]
     for (const name of [...calls.map((call) => String(call[1])), ...extras]) {
@@ -590,6 +594,25 @@ describe('citizen checkout steps', () => {
     )
     assert.strictEqual(faceCheckFailedFromText('no face detected'), true)
     assert.strictEqual(faceCheckFailedFromText('Unable to generate an image'), undefined)
+  })
+
+  it('records the in-app browser notice and ignores unknown values', () => {
+    const calls = installGtag()
+    trackCitizenInAppBrowser({ app: 'instagram', os: 'ios' })
+    trackCitizenInAppAction({ action: 'copy_link', app: 'instagram', os: 'ios' })
+    trackCitizenInAppAction({ action: 'copy_link', app: 'instagram', os: 'ios' })
+    trackCitizenInAppBrowser({ app: 'someone@example.com', os: 'ios' })
+    trackCitizenInAppAction({ action: 'dance', app: 'instagram', os: 'ios' })
+    assert.deepStrictEqual(
+      calls.map((call) => call[1]),
+      [
+        'citizen_signup_in_app_browser',
+        'citizen_signup_in_app_action',
+        'citizen_signup_in_app_action',
+      ]
+    )
+    includes(calls[0][2], { plan: 'citizen', app: 'instagram', os: 'ios' })
+    includes(calls[1][2], { action: 'copy_link', app: 'instagram', os: 'ios' })
   })
 
   it('fires citizenship_landing_view once per angle with the stored entry path', () => {
