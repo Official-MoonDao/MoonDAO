@@ -750,6 +750,8 @@ export const CITIZEN_REFERRAL_VERIFIER_ADDRESSES: Index = {
 
 export const DISCORD_GUILD_ID = '914720248140279868'
 export const GENERAL_CHANNEL_ID = '914720248140279871'
+// Community contribution announcements, kept out of #general.
+export const CONTRIBUTIONS_CHANNEL_ID = '999845612277211277'
 export const TEST_CHANNEL_ID = '1308513773879033886'
 export const DISCORD_CITIZEN_ROLE_ID =
   process.env.NEXT_PUBLIC_CHAIN === 'mainnet'
