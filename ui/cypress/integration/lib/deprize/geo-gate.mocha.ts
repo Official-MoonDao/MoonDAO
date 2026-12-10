@@ -193,6 +193,12 @@ describe('PR-0 DePrize geo gate', () => {
     expect(index).to.not.include('Checking your region')
   })
 
+  it('hides ExternalMarketsSection on the index when restricted', () => {
+    const index = readUi('components/deprize/DePrizeIndexContent.tsx')
+    expect(index).to.include("{category === 'all' && !restricted && <ExternalMarketsSection />}")
+    expect(index).to.not.include('/api/external-markets/space')
+  })
+
   it('does not gate claim or exit on restricted or bettingAllowed', () => {
     const claim = readUi('components/deprize/ClaimPanel.tsx')
     const exit = readUi('components/deprize/ExitPositionModal.tsx')

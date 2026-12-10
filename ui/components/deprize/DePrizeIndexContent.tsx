@@ -463,7 +463,7 @@ export default function DePrizeIndexContent({ restricted }: DePrizePageProps) {
                       </section>
                     )}
 
-                    {category === 'all' && <ExternalMarketsSection />}
+                    {category === 'all' && !restricted && <ExternalMarketsSection />}
 
                     {filteredRaces.length === 0 && featuredLiveId === undefined && (
                       <div className="p-8 text-center text-gray-400 text-sm">
