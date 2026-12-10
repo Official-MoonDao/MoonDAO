@@ -1,10 +1,11 @@
-import { DEFAULT_CHAIN_V5 } from 'const/config'
+import { usePrivy, useWallets } from '@privy-io/react-auth'
+import { DEFAULT_CHAIN_V5, USDC_ADDRESSES } from 'const/config'
 import { ethers } from 'ethers'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { useCallback, useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
-import { prepareContractCall, sendAndConfirmTransaction } from 'thirdweb'
+import { getContract, prepareContractCall, readContract, sendAndConfirmTransaction } from 'thirdweb'
 import { useActiveAccount } from 'thirdweb/react'
 import { eth_getBalance, getRpcClient } from 'thirdweb/rpc'
 import {
@@ -16,6 +17,7 @@ import {
   transactionIdFromReceipt,
 } from '@/lib/analytics/ga4'
 import { clearCachedCitizenExpiry } from '@/lib/citizen/citizenSubscription'
+import { ARBITRUM_CHAIN_ID } from '@/lib/privy/swapTokens'
 import useETHPrice from '@/lib/etherscan/useETHPrice'
 import { useGasPrice } from '@/lib/rpc/useGasPrice'
 import {
@@ -39,6 +41,7 @@ import { LoadingSpinner } from '../layout/LoadingSpinner'
 import Modal from '../layout/Modal'
 import { FundOnrampModal } from '../onramp/FundOnrampModal'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
+import SwapModal from '../swap/SwapModal'
 
 // Generous upper bound for the renew call's gas; on Arbitrum this is a
 // fraction of a cent, so over-reserving is cheaper than a failed tx.
@@ -52,6 +55,13 @@ function formatEthCeil(eth: number): string {
   if (!Number.isFinite(eth) || eth <= 0) return '0'
   return (Math.ceil(eth * 1e4) / 1e4).toFixed(4).replace(/\.?0+$/, '')
 }
+
+// Extra USDC to swap on top of the ETH shortfall, to cover price movement
+// between the quote and the renewal, slippage and the renewal's gas.
+const SWAP_BUFFER = 1.1
+const MIN_SWAP_USDC = 1
+
+type SwapOffer = { usdcAmount: string; usdcBalance: number }
 
 function isInsufficientFundsError(err: any) {
   return /insufficient funds/i.test(err?.message ?? String(err))
@@ -73,6 +83,30 @@ export function SubscriptionModal({
   const [years, setYears] = useState<number>(1)
   const [onrampModalOpen, setOnrampModalOpen] = useState(false)
   const [requiredEthAmount, setRequiredEthAmount] = useState(0)
+  // Set when the wallet is short on ETH but holds enough USDC to cover it:
+  // the user picks between swapping USDC and buying ETH by card.
+  const [swapOffer, setSwapOffer] = useState<SwapOffer | null>(null)
+  const [swapModalOpen, setSwapModalOpen] = useState(false)
+  const [pendingShortfallWei, setPendingShortfallWei] = useState(BigInt(0))
+
+  // Swaps run through Privy's server wallet API, so only embedded Privy
+  // wallets can use them, and only on Arbitrum.
+  const { user } = usePrivy()
+  const { wallets } = useWallets()
+  const isPrivyEmbedded = Boolean(
+    address &&
+      (wallets?.some(
+        (w: any) =>
+          w?.walletClientType === 'privy' && w?.address?.toLowerCase() === address.toLowerCase()
+      ) ||
+        user?.linkedAccounts?.some(
+          (a: any) =>
+            a?.type === 'wallet' &&
+            a?.walletClientType === 'privy' &&
+            a?.address?.toLowerCase() === address.toLowerCase()
+        ))
+  )
+  const canSwap = isPrivyEmbedded && DEFAULT_CHAIN_V5.id === ARBITRUM_CHAIN_ID
 
   const { data: subscriptionCost, isLoading: isLoadingSubscriptionCost } = useRead({
     contract: subscriptionContract,
@@ -109,7 +143,7 @@ export function SubscriptionModal({
   }, [type])
 
   const payEth = payCost != null ? Number(ethers.utils.formatEther(payCost)) : 0
-  const { data: costUsd } = useETHPrice(payEth, 'ETH_TO_USD')
+  const { data: costUsd, ethPrice } = useETHPrice(payEth, 'ETH_TO_USD')
 
   // Renewal is paid on Arbitrum only, so check the Arbitrum balance directly
   // rather than whatever chain the wallet happens to be on. Citizens pay the
@@ -128,6 +162,47 @@ export function SubscriptionModal({
     setOnrampModalOpen(true)
   }, [])
 
+  const getUsdcBalance = useCallback(async () => {
+    if (!address) return 0
+    const usdc = getContract({
+      client,
+      chain: DEFAULT_CHAIN_V5,
+      address: USDC_ADDRESSES.arbitrum,
+    })
+    const raw = await readContract({
+      contract: usdc,
+      method: 'function balanceOf(address) view returns (uint256)',
+      params: [address],
+    })
+    return Number(raw) / 1e6
+  }, [address])
+
+  // Short on ETH: offer a USDC -> ETH swap when the wallet can swap and holds
+  // enough USDC, otherwise go straight to the card onramp as before.
+  const handleShortfall = useCallback(
+    async (shortfallWei: bigint) => {
+      setPendingShortfallWei(shortfallWei)
+      if (canSwap && ethPrice) {
+        try {
+          const shortfallUsd = (Number(shortfallWei) / 1e18) * ethPrice
+          const needed = Math.max(
+            MIN_SWAP_USDC,
+            Math.ceil(shortfallUsd * SWAP_BUFFER * 100) / 100
+          )
+          const usdcBalance = await getUsdcBalance()
+          if (usdcBalance >= needed) {
+            setSwapOffer({ usdcAmount: needed.toFixed(2), usdcBalance })
+            return
+          }
+        } catch (err) {
+          console.error('USDC balance check failed', err)
+        }
+      }
+      openOnramp(shortfallWei)
+    },
+    [canSwap, ethPrice, getUsdcBalance, openOnramp]
+  )
+
   async function extendSubscription() {
     setIsLoading(true)
     if (type === 'citizen') {
@@ -143,7 +218,7 @@ export function SubscriptionModal({
 
       const shortfall = await getShortfallWei()
       if (shortfall > BigInt(0)) {
-        openOnramp(shortfall)
+        await handleShortfall(shortfall)
         setIsLoading(false)
         return
       }
@@ -219,7 +294,7 @@ export function SubscriptionModal({
         // funding flow instead of surfacing the raw RPC error.
         const shortfall = await getShortfallWei().catch(() => BigInt(0))
         const fallback = payCost ?? BigInt(subscriptionCost ?? 0)
-        openOnramp(shortfall > BigInt(0) ? shortfall : fallback / BigInt(10))
+        await handleShortfall(shortfall > BigInt(0) ? shortfall : fallback / BigInt(10))
       } else {
         if (type === 'citizen') {
           trackExtendCitizenshipError({
@@ -231,6 +306,22 @@ export function SubscriptionModal({
       }
     }
     setIsLoading(false)
+  }
+
+  // After a swap, wait for the ETH to show up, then carry on with the renewal
+  // the same way the card onramp does.
+  async function handleSwapSuccess() {
+    setSwapOffer(null)
+    for (let i = 0; i < 6; i++) {
+      if ((await getShortfallWei().catch(() => BigInt(1))) === BigInt(0)) {
+        setSwapModalOpen(false)
+        toast.success('ETH received. Extending your citizenship…')
+        extendSubscription()
+        return
+      }
+      await new Promise((r) => setTimeout(r, 2500))
+    }
+    toast('Swap complete. Your ETH balance may take a moment to update, then click Extend again.')
   }
 
   return (
@@ -320,6 +411,40 @@ export function SubscriptionModal({
               </p>
             </div>
 
+            {swapOffer && (
+              <div
+                data-testid="renewal-swap-offer"
+                className="bg-darkest-cool p-4 rounded-lg border border-moon-orange/40"
+              >
+                <p className="text-white font-medium mb-1">Not enough ETH on Arbitrum</p>
+                <p className="text-gray-300 text-sm mb-4">
+                  You need about{' '}
+                  {formatEthCeil(Number(pendingShortfallWei) / 1e18)} more ETH. You have{' '}
+                  {swapOffer.usdcBalance.toFixed(2)} USDC, so you can swap some of it for ETH.
+                </p>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <button
+                    type="button"
+                    data-testid="renewal-swap-usdc-button"
+                    onClick={() => setSwapModalOpen(true)}
+                    className="flex-1 py-2.5 rounded-full bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold transition-all"
+                  >
+                    Swap {swapOffer.usdcAmount} USDC to ETH
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSwapOffer(null)
+                      openOnramp(pendingShortfallWei)
+                    }}
+                    className="flex-1 py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-sm font-medium transition-all"
+                  >
+                    Buy ETH with card
+                  </button>
+                </div>
+              </div>
+            )}
+
             <PrivyWeb3Button
               dataTestId="extend-subscription-button"
               requiredChain={DEFAULT_CHAIN_V5}
@@ -354,6 +479,18 @@ export function SubscriptionModal({
             setOnrampModalOpen(false)
             extendSubscription()
           }}
+        />
+      )}
+      {address && canSwap && (
+        <SwapModal
+          enabled={swapModalOpen}
+          setEnabled={setSwapModalOpen}
+          onSuccess={handleSwapSuccess}
+          initialFromToken="USDC"
+          initialToToken="ETH"
+          initialAmount={swapOffer?.usdcAmount ?? ''}
+          title="Swap USDC to ETH"
+          description="Swap USDC for the ETH you need to extend your citizenship. We add about 10% extra to cover price changes and gas."
         />
       )}
     </Modal>

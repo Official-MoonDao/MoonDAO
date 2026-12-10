@@ -1,6 +1,6 @@
 import { ArrowsUpDownIcon, ChevronDownIcon } from '@heroicons/react/24/outline'
 import Image from 'next/image'
-import { useContext, useEffect, useMemo, useState } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { useActiveAccount } from 'thirdweb/react'
 import { LoadingSpinner } from '@/components/layout/LoadingSpinner'
@@ -22,6 +22,13 @@ type SwapModalProps = {
   enabled: boolean
   setEnabled: (enabled: boolean) => void
   onSuccess?: () => void
+  /** Prefill the pair and amount each time the modal opens. */
+  initialFromToken?: SwapTokenKey
+  initialToToken?: SwapTokenKey
+  initialAmount?: string
+  title?: string
+  /** Short line under the header, e.g. why the user is swapping. */
+  description?: string
 }
 
 function TokenButton({
@@ -50,7 +57,16 @@ function TokenButton({
   )
 }
 
-export default function SwapModal({ enabled, setEnabled, onSuccess }: SwapModalProps) {
+export default function SwapModal({
+  enabled,
+  setEnabled,
+  onSuccess,
+  initialFromToken = 'ETH',
+  initialToToken = 'USDC',
+  initialAmount = '',
+  title = 'Swap tokens',
+  description,
+}: SwapModalProps) {
   const account = useActiveAccount()
   const address = account?.address
   const { selectedChain, setSelectedChain }: any = useContext(ChainContextV5)
@@ -58,9 +74,9 @@ export default function SwapModal({ enabled, setEnabled, onSuccess }: SwapModalP
 
   const tokens = useMemo(() => getDefaultSwapTokens(), [])
 
-  const [fromKey, setFromKey] = useState<SwapTokenKey>('ETH')
-  const [toKey, setToKey] = useState<SwapTokenKey>('USDC')
-  const [amount, setAmount] = useState('')
+  const [fromKey, setFromKey] = useState<SwapTokenKey>(initialFromToken)
+  const [toKey, setToKey] = useState<SwapTokenKey>(initialToToken)
+  const [amount, setAmount] = useState(initialAmount)
   const [slippageBps, setSlippageBps] = useState(DEFAULT_SLIPPAGE_BPS)
   const [showAdvanced, setShowAdvanced] = useState(false)
   const [pickerOpen, setPickerOpen] = useState<null | 'from' | 'to'>(null)
@@ -79,12 +95,29 @@ export default function SwapModal({ enabled, setEnabled, onSuccess }: SwapModalP
     }
   }, [phase, error])
 
+  // Re-apply the prefill whenever the modal opens, so a caller can open it
+  // with a fresh amount (e.g. the renewal shortfall) each time.
+  useEffect(() => {
+    if (!enabled) return
+    // A caller may have closed the modal without going through handleClose,
+    // so clear any finished swap from last time.
+    reset()
+    setFromKey(initialFromToken)
+    setToKey(initialToToken)
+    setAmount(initialAmount)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled])
+
+  // Fire onSuccess once per completed swap. Callers often pass an inline
+  // function, so depending on its identity would re-run this on every render.
+  const onSuccessRef = useRef(onSuccess)
+  onSuccessRef.current = onSuccess
   useEffect(() => {
     if (phase === 'succeeded') {
       toast.success('Swap complete!')
-      onSuccess?.()
+      onSuccessRef.current?.()
     }
-  }, [phase, onSuccess])
+  }, [phase])
 
   const handleClose = () => {
     reset()
@@ -164,7 +197,7 @@ export default function SwapModal({ enabled, setEnabled, onSuccess }: SwapModalP
         <div className="bg-gradient-to-br from-gray-900 via-blue-900/30 to-purple-900/20 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl text-white overflow-hidden">
           {/* Header */}
           <div className="flex items-center justify-between p-5 border-b border-white/10">
-            <h2 className="text-lg font-semibold">Swap tokens</h2>
+            <h2 className="text-lg font-semibold">{title}</h2>
             <button
               onClick={handleClose}
               className="text-gray-400 hover:text-white transition-colors text-sm"
@@ -172,6 +205,9 @@ export default function SwapModal({ enabled, setEnabled, onSuccess }: SwapModalP
               Close
             </button>
           </div>
+          {description && (
+            <p className="px-5 pt-4 text-sm text-gray-300">{description}</p>
+          )}
 
           {/* Arbitrum guard */}
           {!isArbitrum ? (
