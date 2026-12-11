@@ -65,7 +65,7 @@ const phases: Phase[] = [
       },
     ],
     description:
-      'MoonDAO was born from a simple idea: space exploration should not be controlled by a handful of governments and corporations. By pooling resources through crypto, anyone on Earth can help fund and participate in the journey to the Moon.',
+      'MoonDAO was born from a simple idea: space exploration should not be controlled by a handful of governments and corporations. By pooling resources over the internet, anyone on Earth can help fund and participate in the journey to the Moon.',
     image: '/assets/MoonDAO-OG.png',
   },
   {
@@ -94,7 +94,7 @@ const phases: Phase[] = [
       },
     ],
     description:
-      'MoonDAO proved that a decentralized community can accomplish what only nations and billionaires had done before — send a human being to space. This phase established our credibility and demonstrated the power of crypto-native coordination for space exploration.',
+      'MoonDAO proved that a decentralized community can accomplish what only nations and billionaires had done before — send a human being to space. This phase established our credibility and demonstrated the power of internet-native coordination for space exploration.',
     image: '/home/MoonDAO-New-Shepard.jpg',
   },
   {
@@ -118,7 +118,7 @@ const phases: Phase[] = [
       {
         label: 'Space Acceleration Network Launched',
         detail:
-          'May 2024 — The onchain coordination platform went live, connecting individuals and companies with profiles, a jobs board, marketplace, and governance tools.',
+          'May 2024 — The coordination platform went live, connecting individuals and companies with profiles, a jobs board, marketplace, and governance tools.',
         done: true,
       },
       {
@@ -129,14 +129,14 @@ const phases: Phase[] = [
       },
     ],
     description:
-      'With two successful astronauts and a growing treasury of projects, MoonDAO shifted focus to building the infrastructure needed for long-term coordination — the Space Acceleration Network, an onchain platform for teams and citizens to collaborate on the journey to the Moon.',
+      'With two successful astronauts and a growing treasury of projects, MoonDAO shifted focus to building the infrastructure needed for long-term coordination — the Space Acceleration Network, a platform for teams and citizens to collaborate on the journey to the Moon.',
     image: '/assets/NetworkHero.webp',
   },
   {
     id: 'launchpad',
     era: 'Phase 3',
     title: 'Launchpad',
-    subtitle: 'Decentralized Space Funding',
+    subtitle: 'Community Space Funding',
     year: '2025',
     status: 'active',
     icon: '/assets/MoonDAOLaunchpad.svg',
@@ -147,7 +147,7 @@ const phases: Phase[] = [
       {
         label: 'MoonDAO Launchpad Live',
         detail:
-          'May 2025 — The Launchpad platform launched, enabling permissionless, decentralized crowdfunding for space missions and projects with built-in tokenomics.',
+          'May 2025 — The Launchpad platform launched, enabling open community crowdfunding for space missions and projects with built-in rewards for backers.',
         done: true,
       },
       {

@@ -1536,7 +1536,7 @@ export default function MissionContributeModal({
         })
 
         toast.success(
-          'Payment successfully sent! Onchain settlement and confirmation may take a few minutes. No further action is needed!',
+          'Payment successfully sent! Confirmation may take a few minutes. No further action is needed!',
           { style: toastStyle, duration: 10000 }
         )
 
@@ -2550,7 +2550,7 @@ export default function MissionContributeModal({
                       id="payment-message-input"
                       type="text"
                       className="w-full bg-black/30 border border-white/10 rounded-xl p-4 text-white placeholder-gray-500 hover:bg-black/40 hover:border-white/20 transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500/30"
-                      placeholder="Attach an on-chain message to this payment"
+                      placeholder="Add a public message to this payment"
                       value={message}
                       onChange={(e) => setMessage(e.target.value)}
                       maxLength={100}
@@ -2700,7 +2700,7 @@ export default function MissionContributeModal({
                         contributeButtonPhase === 'confirm'
                           ? 'Awaiting Confirmation. Please wait.'
                           : contributeButtonPhase === 'wallet'
-                          ? 'Sending Transaction to Wallet. Please wait.'
+                          ? 'Waiting for your confirmation. Please wait.'
                           : undefined
                       }
                       id="contribute-button"
@@ -2729,7 +2729,7 @@ export default function MissionContributeModal({
                       id="payment-message-input-onramp"
                       type="text"
                       className="w-full bg-black/30 border border-white/10 rounded-xl p-4 text-white placeholder-gray-500 hover:bg-black/40 hover:border-white/20 transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500/30"
-                      placeholder="Attach an on-chain message to this payment"
+                      placeholder="Add a public message to this payment"
                       value={message}
                       onChange={(e) => setMessage(e.target.value)}
                       maxLength={100}

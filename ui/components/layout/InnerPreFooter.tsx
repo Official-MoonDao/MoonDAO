@@ -33,7 +33,7 @@ export default function InnerPreFooter() {
               <p id="paragraph" className="w-full pt-2 pb-5 pr-0 md:pr-5 mr-5">
                 MoonDAO aims to accelerate the development of a lunar base through better
                 coordination. Want to help? Learn how to contribute to our mission, even if you're
-                new to Web3, and get weekly updates.
+                new to space, and get weekly updates.
               </p>
               <MailingList ctaLocation="footer" />
             </div>

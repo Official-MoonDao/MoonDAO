@@ -242,7 +242,7 @@ export default function TeamMetadataModal({ account, nft, selectedChain, setEnab
               <TeamMetadataForm teamData={teamData} setTeamData={setTeamData} />
               <div className="border-t border-slate-600/30 pt-4">
                 <ConditionCheckbox
-                  label="I acknowledge that this info will be stored permanently onchain."
+                  label="I acknowledge that this info will be stored permanently and publicly."
                   agreedToCondition={agreedToOnChainData}
                   setAgreedToCondition={setAgreedToOnChainData}
                 />

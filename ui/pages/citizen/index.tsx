@@ -51,7 +51,7 @@ export default function Join() {
       <Head
         title={'Become a Citizen'}
         description={
-          'The Space Acceleration Network is an onchain startup society focused on building a permanent settlement on the Moon and beyond.'
+          'The Space Acceleration Network is a global startup society focused on building a permanent settlement on the Moon and beyond.'
         }
         image="https://ipfs.io/ipfs/QmUG1fcYnnzkhTFwSvMAy1gcFcq99VCk3Eps1L9g6qkt49"
       />

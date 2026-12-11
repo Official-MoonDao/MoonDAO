@@ -10,7 +10,7 @@ const milestones = [
   {
     when: '2022',
     title: 'The community picks an astronaut',
-    body: 'MoonDAO members voted onchain to select Coby Cotton, Dude Perfect co-founder, as our first citizen astronaut.',
+    body: 'MoonDAO members voted to select Coby Cotton, Dude Perfect co-founder, as our first citizen astronaut.',
   },
   {
     when: 'Aug 2022',
@@ -20,7 +20,7 @@ const milestones = [
   {
     when: 'Aug 2024',
     title: 'A second astronaut, Dr. Eiman Jahangir',
-    body: 'An everyday person, chosen through an onchain sweepstakes, flew on Blue Origin NS-26.',
+    body: 'An everyday person, chosen through a public sweepstakes, flew on Blue Origin NS-26.',
   },
   {
     when: 'Early 2025',
@@ -107,7 +107,7 @@ export function WhatIsMoonDAO() {
       cta: 'Explore experiences',
     },
     {
-      title: 'Build in the open, onchain',
+      title: 'Build in the open',
       body: 'Every proposal, vote and treasury movement is public. No gatekeepers, no black box. You can verify where every dollar goes.',
       href: '/treasury',
       cta: 'View the treasury',

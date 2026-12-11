@@ -43,10 +43,10 @@ function submitErrorMessage(err: any): string {
   const text = `${err?.shortMessage ?? ''} ${err?.message ?? ''}`
   if (/CapReached/.test(text))
     return "You've reached this quarter's submission limit. Combine related work into one entry."
-  if (/NotCitizen/.test(text)) return 'This wallet does not hold an active Citizen.'
+  if (/NotCitizen/.test(text)) return 'This account does not have an active Citizenship.'
   if (/TextTooLong/.test(text)) return 'One of the fields is too long.'
   if (/EmptyField/.test(text)) return 'Fill in the title, area and description.'
-  if (/NotAuthor/.test(text)) return 'Only the wallet that submitted this entry can change it.'
+  if (/NotAuthor/.test(text)) return 'Only the account that submitted this entry can change it.'
   if (/CycleClosedForEdits/.test(text))
     return 'This quarter has closed, so its entries can no longer change.'
   if (/NotFound/.test(text)) return 'This entry no longer exists.'
@@ -182,7 +182,7 @@ export default function ContributionSubmitModal({
       await sponsorGas(account.address, chain.id)
 
       await ensureWalletOnChain(wallets, account.address, chain)
-      setStatus('Confirm in your wallet…')
+      setStatus('Waiting for your confirmation…')
       const fields = [title.trim(), description.trim(), area, encodeLinks(checked.links), '']
       const transaction = prepareContractCall({
         contract,
@@ -277,8 +277,8 @@ export default function ContributionSubmitModal({
             <p className="text-white font-semibold">Saved.</p>
             <p className="text-sm text-white/60">
               {isEdit
-                ? 'Your changes are recorded onchain. Others may see the old version for a few minutes while the feed refreshes.'
-                : 'Your contribution is recorded onchain under your Citizen wallet. Senators review all submissions at the end of the quarter. You can edit it or submit more work any time before then.'}
+                ? 'Your changes are saved. Others may see the old version for a few minutes while the feed refreshes.'
+                : 'Your contribution is recorded under your Citizen profile. Senators review all submissions at the end of the quarter. You can edit it or submit more work any time before then.'}
             </p>
             <button
               type="button"
@@ -395,7 +395,7 @@ export default function ContributionSubmitModal({
                 }}
               />
               <span>
-                I understand this is public and permanently recorded onchain. Editing or removing it
+                I understand this is public and permanently recorded. Editing or removing it
                 later changes what the site shows, but earlier versions stay in the public record.
               </span>
             </label>
@@ -445,7 +445,7 @@ export function ContributionRemoveModal({
       setStatus('Covering gas…')
       await sponsorGas(account.address, chain.id)
       await ensureWalletOnChain(wallets, account.address, chain)
-      setStatus('Confirm in your wallet…')
+      setStatus('Waiting for your confirmation…')
       const transaction = prepareContractCall({
         contract,
         method: 'remove' as string,

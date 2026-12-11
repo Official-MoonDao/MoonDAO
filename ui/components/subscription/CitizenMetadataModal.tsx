@@ -270,7 +270,7 @@ export default function CitizenMetadataModal({ nft, selectedChain, setEnabled }:
         {/* Acknowledgment + Submit */}
         <div className="w-full">
           <ConditionCheckbox
-            label="I acknowledge that this info will be stored permanently onchain."
+            label="I acknowledge that this info will be stored permanently and publicly."
             agreedToCondition={agreedToOnChainData}
             setAgreedToCondition={setAgreedToOnChainData}
           />
@@ -504,8 +504,8 @@ export default function CitizenMetadataModal({ nft, selectedChain, setEnabled }:
 
           <p className="text-gray-400 text-xs mb-4 leading-relaxed">
             Deleting your profile data is permanent and cannot be undone. All information —
-            including your name, bio, image, and social links — will be erased from the blockchain.
-            Your citizen NFT will remain, but your profile will be blank.
+            including your name, bio, image, and social links — will be erased.
+            Your citizenship will remain, but your profile will be blank.
           </p>
           <DeleteProfileData
             nft={nft}

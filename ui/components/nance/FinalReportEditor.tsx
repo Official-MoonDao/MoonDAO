@@ -147,7 +147,7 @@ export default function FinalReportEditor({ projectsFromLastQuarter }: FinalRepo
 
     if (!account) {
       console.error('FinalReport: No account found')
-      return toast.error('Please connect your wallet to submit the report.', {
+      return toast.error('Please sign in to submit the report.', {
         style: toastStyle,
       })
     }
@@ -219,7 +219,7 @@ export default function FinalReportEditor({ projectsFromLastQuarter }: FinalRepo
   }
 
   const getButtonDisabledReason = () => {
-    if (!address) return 'Please connect your wallet'
+    if (!address) return 'Please sign in'
     if (signingStatus === 'loading') return 'Processing transaction...'
     if (!selectedProject) return 'Please select a project'
     if (!isManager) return 'You must be a project manager'
@@ -361,7 +361,7 @@ export default function FinalReportEditor({ projectsFromLastQuarter }: FinalRepo
                 <div className="flex-1">
                   <h3 className="text-sm font-semibold text-yellow-400 mb-1">Network Notice</h3>
                   <p className="text-sm text-yellow-200/80">
-                    Please ensure you're connected to the correct blockchain network before
+                    Please ensure you're connected to the correct network before
                     submitting. You may need to switch networks in your wallet to complete your
                     submission successfully.
                   </p>

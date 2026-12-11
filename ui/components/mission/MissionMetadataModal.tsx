@@ -214,7 +214,7 @@ export default function MissionMetadataModal({
 
   const handleSubmit = async () => {
     if (!account) {
-      toast.error('Please connect your wallet')
+      toast.error('Please sign in')
       return
     }
 

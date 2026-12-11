@@ -27,7 +27,7 @@ export default function TeamJoin() {
     <Head
       title={'Create a Team'}
       description={
-        'Create a Team within the Space Acceleration Network to bring your organization onchain.'
+        'Create a Team within the Space Acceleration Network to connect your organization with funding, talent, and tools.'
       }
       image="https://ipfs.io/ipfs/QmX7FHDoRhsQ4Ube179qjCnvcVQqwJhVRRASUGLEeqwdh2"
     />

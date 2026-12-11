@@ -38,7 +38,7 @@ describe('<GuestActions />', () => {
       </TestnetProviders>
     )
     cy.get('.header').should('exist')
-    cy.contains('Fund Wallet').should('exist')
+    cy.contains('Add Funds').should('exist')
   })
 
   it('Renders component with become citizen action if native balance >= cost of citizen nft', () => {

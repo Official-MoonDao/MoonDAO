@@ -40,7 +40,7 @@ describe('<CitizenMetadataModal /> ', () => {
     cy.contains('Profile Picture').should('be.visible')
     cy.contains('Basic Information').should('be.visible')
     cy.contains('Update Email').should('be.visible')
-    cy.contains('I acknowledge that this info will be stored permanently onchain.').should(
+    cy.contains('I acknowledge that this info will be stored permanently and publicly.').should(
       'be.visible'
     )
     cy.contains('Update Profile').should('be.visible')

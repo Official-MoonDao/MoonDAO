@@ -318,7 +318,7 @@ function TeamDetailPageContent({
               className="absolute top-0 right-0 p-2 bg-slate-600/50 hover:bg-slate-500/50 rounded-xl transition-colors"
               onClick={() => {
                 if (address === nft?.owner || isManager) setTeamMetadataModalEnabled(true)
-                else return toast.error('Connect the team admin or multisig wallet to edit.')
+                else return toast.error('Sign in as a team admin to edit.')
               }}
             >
               <PencilIcon width={24} height={24} className="text-white" />
@@ -688,8 +688,8 @@ function TeamDetailPageContent({
                   </h3>
                   <p className="text-slate-300">
                     {isDeleted
-                      ? `The profile has been deleted, please connect the owner or admin wallet to submit new data.`
-                      : `The profile has expired, please connect the owner or admin wallet to renew.`}
+                      ? `The profile has been deleted, please sign in as the owner or an admin to submit new data.`
+                      : `The profile has expired, please sign in as the owner or an admin to renew.`}
                   </p>
                 </div>
 

@@ -44,9 +44,9 @@ export function MissionContributeAutoTriggeringView({
       <div className="text-center space-y-2">
         <h3 className="text-xl font-semibold text-white">
           {!account
-            ? 'Connecting Your Wallet'
+            ? 'Signing You In'
             : isVerifyingJWT || (!onrampJWTPayload && getStoredJWT())
-            ? 'Verifying Onramp Success'
+            ? 'Verifying Your Purchase'
             : jwtVerificationError
             ? 'Verification Failed'
             : !hasEnoughBalance || isLoadingGasEstimate
@@ -55,9 +55,9 @@ export function MissionContributeAutoTriggeringView({
         </h3>
         <p className="text-gray-300 text-sm max-w-md">
           {!account
-            ? 'Please connect or unlock your wallet to continue'
+            ? 'Please sign in to continue'
             : isVerifyingJWT || (!onrampJWTPayload && getStoredJWT())
-            ? 'Verifying your onramp session...'
+            ? 'Verifying your purchase...'
             : jwtVerificationError
             ? jwtVerificationError
             : !hasEnoughBalance
@@ -67,8 +67,8 @@ export function MissionContributeAutoTriggeringView({
                 : 'Refreshing balance after purchase...'
               : 'Verifying your balance...'
             : isLoadingGasEstimate
-            ? 'Calculating gas fees...'
-            : 'Please confirm the transaction in your wallet'}
+            ? 'Calculating network fees...'
+            : 'Please confirm your contribution'}
         </p>
         {jwtVerificationError && (
           <button
@@ -83,8 +83,8 @@ export function MissionContributeAutoTriggeringView({
       {isPreparingStep && (
         <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-4 w-full max-w-md">
           <p className="text-amber-200/90 text-sm text-center leading-relaxed">
-            One more step after this: you&apos;ll be asked to confirm a transaction in your
-            wallet to complete your contribution.
+            One more step after this: you&apos;ll be asked to confirm your contribution to
+            complete it.
           </p>
         </div>
       )}
@@ -95,7 +95,7 @@ export function MissionContributeAutoTriggeringView({
           height="24px"
           label={
             !account
-              ? 'Step 1/3: Wallet Connection'
+              ? 'Step 1/3: Sign In'
               : !hasEnoughBalance || isLoadingGasEstimate
               ? 'Step 2/3: Preparing'
               : 'Step 3/3: Contributing'

@@ -84,7 +84,7 @@ export default function JoinHero({
     : [
         { value: mintedSupply, suffix: '+', label: 'Citizens' },
         { value: teamCount > 0 ? teamCount : null, suffix: '+', label: 'Teams' },
-        { value: 8, prefix: '$', suffix: 'M+', label: 'Raised onchain' },
+        { value: 8, prefix: '$', suffix: 'M+', label: 'Raised by our community' },
         { value: 2, suffix: '', label: 'Astronauts sent to space' },
       ]
 
@@ -139,7 +139,7 @@ export default function JoinHero({
               >
                 {subtitle ?? (
                   <>
-                    An onchain startup society funding, training, and flying everyday people to
+                    A global startup society funding, training, and flying everyday people to
                     space — governed by its members, transparent by design.
                   </>
                 )}

@@ -66,7 +66,7 @@ export default function WebsiteHead({
   const fullTitle = `${title} | ${secondaryTitle || 'MoonDAO'}`
 
   const defaultKeywords =
-    "MoonDAO, Nasa, web3, space, space exploration, lunar settlement, the internet's space program, decentralized space program"
+    "MoonDAO, Nasa, space, space exploration, lunar settlement, the internet's space program, decentralized space program"
 
   return (
     <Head>

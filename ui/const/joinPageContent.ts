@@ -101,7 +101,7 @@ export const whyJoinPillars: WhyJoinPillar[] = [
     iconAlt: 'Governance',
     header: 'Governance & Ownership',
     paragraph:
-      'Every proposal, vote, and treasury movement is onchain. As a citizen, you help decide where the mission goes next — not just watch from the sidelines.',
+      'Every proposal, vote, and treasury movement is public. As a citizen, you help decide where the mission goes next — not just watch from the sidelines.',
   },
   {
     icon: '/assets/icon-dao.svg',

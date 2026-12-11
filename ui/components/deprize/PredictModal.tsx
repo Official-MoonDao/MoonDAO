@@ -234,7 +234,7 @@ export default function PredictModal(props: {
               onClick={props.onConnect}
               className={`w-full rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 transition-colors hover:bg-gray-200 ${TOUCH}`}
             >
-              {isBet ? 'Connect wallet to add ETH' : 'Connect wallet to predict'}
+              {isBet ? 'Sign in to add funds' : 'Sign in to predict'}
             </button>
           )}
 

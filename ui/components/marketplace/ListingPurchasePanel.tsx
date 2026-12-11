@@ -123,7 +123,7 @@ export default function ListingPurchasePanel({
       )}
 
       <p className="text-xs text-slate-500 leading-relaxed">
-        Payment goes directly to the selling team onchain. MoonDAO Citizens pay no markup.
+        Payment goes directly to the selling team. MoonDAO Citizens pay no markup.
       </p>
     </div>
   )

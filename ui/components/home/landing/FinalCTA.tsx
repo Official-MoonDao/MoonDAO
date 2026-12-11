@@ -37,7 +37,7 @@ export default function FinalCTA() {
         <Reveal delay={0.2}>
           <p className="mx-auto mt-6 max-w-xl text-base leading-relaxed text-white/75 md:text-lg">
             We&apos;re accelerating the development of a lunar base through better coordination.
-            Whether you&apos;re new to Web3 or a space industry veteran, there&apos;s a place for
+            Whether you&apos;re brand new to space or an industry veteran, there&apos;s a place for
             you in the network.
           </p>
         </Reveal>

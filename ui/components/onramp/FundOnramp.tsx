@@ -214,7 +214,7 @@ export function FundOnramp({
       className={`${shellWidthClass} bg-gray-900 bg-gradient-to-br from-gray-900 via-blue-900/30 to-purple-900/20 border border-white/10 rounded-2xl shadow-2xl text-white overflow-hidden`}
     >
       {/* Selected provider (embedded so it shares this single card). The
-          provider selector renders inside, just below the "Fund Wallet" header. */}
+          provider selector renders inside, just below the "Add Funds" header. */}
       {provider === 'moonpay' ? (
         <MoonPayOnramp
           embedded

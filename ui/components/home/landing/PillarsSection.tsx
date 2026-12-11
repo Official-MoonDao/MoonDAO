@@ -21,11 +21,11 @@ const pillars: Pillar[] = [
     link: '/docs',
     hovertext: 'Our Story',
     paragraph:
-      'Sent the first crowdraised astronaut to space, selected via onchain voting — and a second everyday person via onchain sweepstakes.',
+      'Sent the first crowdraised astronaut to space, selected by community vote — and a second everyday person through a public sweepstakes.',
   },
   {
-    icon: '/assets/icon-ethereum.svg',
-    iconAlt: 'Ethereum',
+    icon: '/assets/icon-lightbulb.svg',
+    iconAlt: 'Lightbulb',
     header: 'Fund Space R&D',
     link: '/proposals',
     hovertext: 'Browse Proposals',
@@ -43,7 +43,7 @@ const pillars: Pillar[] = [
   {
     icon: '/assets/icon-dao.svg',
     iconAlt: 'DAO',
-    header: 'Industry Onchain',
+    header: 'Space Acceleration Network',
     link: '/network',
     hovertext: 'Join the Network',
     paragraph:
@@ -65,7 +65,7 @@ const pillars: Pillar[] = [
     link: '/treasury',
     hovertext: 'View Treasury',
     paragraph:
-      'Every proposal, vote, and treasury movement is onchain — full transparency and accountability.',
+      'Every proposal, vote, and treasury movement is public — full transparency and accountability.',
   },
 ]
 
@@ -114,7 +114,7 @@ export default function PillarsSection() {
       <div className="relative z-10 mx-auto w-full max-w-[1400px] px-5 md:px-10">
         <SectionHeading
           eyebrow="What We Do"
-          title="A Track Record Written Onchain"
+          title="A Track Record Built in the Open"
           description="From sending everyday people to space to landing a constitution on the Moon — MoonDAO turns collective ambition into verifiable results."
         />
 

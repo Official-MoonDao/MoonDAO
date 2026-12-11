@@ -30,7 +30,7 @@ export default function LaunchHero({ citizenHasAccess, onLaunchClick }: LaunchHe
             </h1>
 
             <p className="text-sm sm:text-base md:text-lg lg:text-xl xl:text-2xl text-white/90 mb-6 md:mb-8 leading-relaxed max-w-xl">
-              Fund the future of space exploration with decentralized crowdfunding.
+              Fund the future of space exploration with community crowdfunding.
             </p>
 
             <div className="flex justify-start mb-16 sm:mb-12 md:mb-8 lg:mb-0">

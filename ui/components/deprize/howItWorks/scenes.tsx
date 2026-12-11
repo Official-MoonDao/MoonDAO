@@ -343,13 +343,13 @@ export function BetScene({ variant, active }: SceneProps) {
 
 // ── 4. Resolution ─────────────────────────────────────────────────────────
 
-const RESOLVE_STAGES = ['Evidence checked', 'Senate vote', '72h challenge', 'Result on-chain']
+const RESOLVE_STAGES = ['Evidence checked', 'Senate vote', '72h challenge', 'Result final']
 const RESOLVE_STEPS = 6
 const RESOLVE_CAPTIONS = [
   'Experts check the evidence against rules published before betting opened.',
   'The Senate votes on the result.',
   'Anyone can challenge it for 72 hours.',
-  'The result is reported on-chain.',
+  'The result is made final.',
   'Say Blue Ghost lands first.',
   'Winning shares pay 1 ETH each. If nobody wins or the race is cancelled, bets are refunded.',
 ]
@@ -367,7 +367,7 @@ export function ResolveScene({ variant, active }: SceneProps) {
       variant={variant}
       tag={ETH}
       title="Touchdown"
-      label="Evidence review, Senate vote, a 72 hour challenge, then the result goes on-chain; if Blue Ghost wins, its shares pay 1 ETH each"
+      label="Evidence review, Senate vote, a 72 hour challenge, then the result is final; if Blue Ghost wins, its shares pay 1 ETH each"
       caption={<StepCaption step={step} lines={RESOLVE_CAPTIONS} />}
       onReplay={done ? replay : undefined}
     >

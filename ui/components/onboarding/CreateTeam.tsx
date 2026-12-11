@@ -325,7 +325,7 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
 
   const callMint = useCallback(async () => {
     if (!account || !address) {
-      return toast.error('Please connect your wallet to continue.')
+      return toast.error('Please sign in to continue.')
     }
 
     setIsLoadingMint(true)
@@ -763,7 +763,7 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
                       Review & Mint
                     </h2>
                     <p className="text-slate-400 text-sm">
-                      Review your team information before registering on the blockchain.
+                      Review your team information before registering.
                     </p>
                   </div>
 
@@ -851,7 +851,7 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
                         className="animate-pulse"
                       />
                       <p className="text-slate-300 text-sm text-center">
-                        Creating your team on the blockchain...
+                        Creating your team...
                       </p>
                     </div>
                   )}

@@ -266,7 +266,7 @@ const resourceCategories = [
         name: 'DeSci World',
         url: 'https://desci.world/',
         description:
-          'Decentralized science platform connecting researchers, funding, and collaboration in the web3 ecosystem.',
+          'Decentralized science platform connecting researchers, funding, and collaboration.',
       },
       {
         name: 'AuraSci',

@@ -35,7 +35,7 @@ function MailingListCallout() {
               </h1>
               <p id="paragraph" className="w-full pt-2 pb-5 mr-5">
                 We aim to accelerate the development of a lunar base through better coordination.
-                Want to help? Learn how to contribute to our mission, even if you're new to Web3,
+                Want to help? Learn how to contribute to our mission, even if you're new to space,
                 and get weekly updates.
               </p>
               <MailingList />

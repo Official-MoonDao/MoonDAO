@@ -32,7 +32,7 @@ export default function DudePerfectHero({ offer, citizenCount }: DudePerfectHero
 
   const stats = [
     { value: citizenCount, suffix: '+', label: 'Citizens worldwide' },
-    { value: 8, prefix: '$', suffix: 'M+', label: 'Raised onchain' },
+    { value: 8, prefix: '$', suffix: 'M+', label: 'Raised by our community' },
     { value: 100, suffix: '+', label: 'Projects funded' },
     { value: 2, suffix: '', label: 'Astronauts launched' },
   ]

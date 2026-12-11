@@ -79,11 +79,11 @@ export default function GuestActions({ address, nativeBalance, citizenContract }
             />
           ) : (
             <Action
-              title="Fund Wallet"
+              title="Add Funds"
               description={
                 checkoutLive
-                  ? 'Fund your wallet directly within the website in order to proceed with purchasing Citizenship to the Space Acceleration Network. A year is 0.036 ETH on Arbitrum, plus a little gas. A quarter of that buys MOONEY. Claim the voting power from your dashboard.'
-                  : 'Fund your wallet directly within the website in order to proceed with purchasing Citizenship to the Space Acceleration Network. You will need enough Arbitrum ETH for one year of citizenship, plus a little gas.'
+                  ? 'Add funds to your account right here on the website so you can become a Citizen of the Space Acceleration Network. A quarter of the yearly fee buys MOONEY, and you can claim its voting power from your dashboard.'
+                  : 'Add funds to your account right here on the website so you can become a Citizen of the Space Acceleration Network. You will need enough for one year of citizenship, plus a small network fee.'
               }
               icon={
                 <Image

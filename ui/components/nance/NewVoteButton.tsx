@@ -69,7 +69,7 @@ export default function NewVoteButton({
 }) {
   const [modalIsOpen, setModalIsOpen] = useState(false)
   const { address, isConnected } = useAccountAddress()
-  const { connectWallet: openConnectModal } = usePrivy()
+  const { connectWallet: openConnectModal, authenticated, login } = usePrivy()
   const { breakdown: lockedMooneyBreakdown } = useTotalLockedMooney(address)
   const { totalVMOONEY } = useTotalVMOONEY(address, lockedMooneyBreakdown)
 
@@ -112,7 +112,7 @@ export default function NewVoteButton({
       buttonLabel = 'Vote'
     }
   } else {
-    buttonLabel = 'Connect Wallet'
+    buttonLabel = authenticated ? 'Connect Wallet' : 'Sign In to Vote'
   }
 
   // Tone for the "You voted" pill. Mirrors the per-voter ChoicePill
@@ -149,6 +149,8 @@ export default function NewVoteButton({
           e.stopPropagation()
           if (address) {
             setModalIsOpen(true)
+          } else if (!authenticated) {
+            login()
           } else {
             openConnectModal?.()
           }

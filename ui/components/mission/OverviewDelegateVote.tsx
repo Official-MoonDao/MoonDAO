@@ -518,7 +518,7 @@ export default function OverviewDelegateVote({ leaderboard, tokenAddress }: Over
                       maximumFractionDigits: 2,
                     })
                   : '...'
-                : 'Connect wallet'}
+                : 'Sign in to view'}
             </p>
           </div>
           <Link

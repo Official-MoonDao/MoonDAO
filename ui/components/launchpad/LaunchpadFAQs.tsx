@@ -19,9 +19,9 @@ const FAQS = [
     ),
   },
   {
-    question: 'Why use blockchain for space crowdfunding?',
+    question: 'Why crowdfund a space mission with MoonDAO?',
     answer:
-      'Blockchain ensures transparency, security, and trust in fundraising as well as being open to a global audience in a borderless nature. Every transaction is recorded onchain, meaning full visibility for contributors as to how funds are used, and offers unique opportunities for contributors to continue interacting with the project, including through governance decision making via tokens, ongoing stakeholding, or even revenue share opportunities in some cases, all through transparent and auditable computer code.',
+      'The Launchpad is built for transparency, security, and trust in fundraising, and it is open to a global audience without borders. Every transaction is publicly recorded, meaning full visibility for contributors as to how funds are used, and offers unique opportunities for contributors to continue interacting with the project, including through governance decision making via tokens, ongoing stakeholding, or even revenue share opportunities in some cases, all through transparent and auditable computer code.',
   },
   {
     question: 'Is this platform only for space startups?',
@@ -49,7 +49,7 @@ const FAQS = [
       'If a mission launches successfully using an ERC-20 token, a liquidity pool (LP) will be created on Uniswap after the funding period ends. 5% of the raised ETH and 2.5% of the token supply will be added to the pool. Trading fees from the DEX will accrue to vMOONEY holders.',
   },
   {
-    question: 'Can I fundraise in multiple cryptocurrencies?',
+    question: 'Which payment networks are supported?',
     answer:
       'Fundraising will be limited to the Ethereum Virtual Machine (EVM), but contributors can participate across Ethereum mainnet and Layer 2 networks, including Arbitrum, Base, and Polygon. This ensures broad accessibility while keeping transactions efficient and cost-effective while also tying into the existing Space Acceleration Network and MoonDAO infrastructure, and the wider EVM ecosystem.',
   },
@@ -59,9 +59,9 @@ const FAQS = [
       "By default, if the team doesn't reach its funding goal by the deadline, contributors are refunded. Missions created with the current creator refund the full contribution. Missions created after the treasury-fee creator is deployed refund 97.5%, because MoonDAO's 2.5% was taken when the contribution arrived and is not returned, and their funding goal is the amount the mission keeps. If the fundraiser is successful, the team will be responsible for determining what to do with the treasury, including their policy on refunds if the mission cannot move forward.",
   },
   {
-    question: 'What are the tax and regulatory implications of fundraising with crypto?',
+    question: 'What are the tax and regulatory implications of fundraising?',
     answer:
-      'Tax and regulatory requirements vary by jurisdiction, and funds raised through the Launchpad may be considered taxable income. Depending on local laws, you may need to report contributions, pay capital gains tax on held crypto, or comply with securities regulations if your token is classified as an investment. Some regions also require KYC/AML compliance for fundraising. Since regulations are constantly evolving, we strongly recommend consulting a crypto-savvy legal or tax professional to ensure compliance. MoonDAO does not provide legal or tax advice, and responsibility for compliance rests with campaign creators.',
+      'Tax and regulatory requirements vary by jurisdiction, and funds raised through the Launchpad may be considered taxable income. Depending on local laws, you may need to report contributions, pay capital gains tax on held digital assets, or comply with securities regulations if your token is classified as an investment. Some regions also require KYC/AML compliance for fundraising. Since regulations are constantly evolving, we strongly recommend consulting a qualified legal or tax professional to ensure compliance. MoonDAO does not provide legal or tax advice, and responsibility for compliance rests with campaign creators.',
   },
 ]
 

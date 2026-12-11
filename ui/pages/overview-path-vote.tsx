@@ -776,7 +776,7 @@ export default function OverviewPathVote({
                           maximumFractionDigits: 2,
                         })
                       : '...'
-                    : 'Connect wallet'}
+                    : 'Sign in to view'}
                 </p>
               </div>
 
