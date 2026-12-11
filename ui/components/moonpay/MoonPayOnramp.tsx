@@ -6,12 +6,12 @@ import {
   OnrampAsset,
   onrampAssetIcon,
 } from '@/lib/onramp/assets'
-import { canUseMoonPayPlatform } from '@/lib/moonpay/platform'
+import { canUseMoonPayWidget } from '@/lib/moonpay/widget'
 import { clearOnrampReturn, setOnrampReturn } from '@/lib/onramp/onrampReturn'
 import { useMoonPay } from '@/lib/privy/hooks/useMoonPay'
 import { LoadingSpinner } from '../layout/LoadingSpinner'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
-import { MoonPayPlatformCheckout } from './MoonPayPlatformCheckout'
+import { MoonPayWidgetModal } from './MoonPayWidgetModal'
 
 type FundingState = 'idle' | 'opening' | 'waiting' | 'sufficient'
 
@@ -84,9 +84,9 @@ export function MoonPayOnramp({
   const [fundingState, setFundingState] = useState<FundingState>('idle')
   const [error, setError] = useState<string | null>(null)
   const [pollCount, setPollCount] = useState(0)
-  const [platformOpen, setPlatformOpen] = useState(false)
-  // Once MoonPay's own checkout can't serve this user, stay on Privy's pop-up.
-  const [platformUnavailable, setPlatformUnavailable] = useState(false)
+  const [widgetOpen, setWidgetOpen] = useState(false)
+  // Once MoonPay's widget can't serve this user, stay on Privy's pop-up.
+  const [widgetUnavailable, setWidgetUnavailable] = useState(false)
 
   // Symbol shown in copy / icons. USDC purchases use the stablecoin; otherwise
   // fall back to the chain's native token (ETH on all supported onramp chains).
@@ -268,37 +268,42 @@ export function MoonPayOnramp({
       return
     }
 
-    if (
-      !platformUnavailable &&
-      ethAmount > 0 &&
-      canUseMoonPayPlatform(selectedChain?.id, asset)
-    ) {
-      setPlatformOpen(true)
+    if (!widgetUnavailable && ethAmount > 0 && canUseMoonPayWidget(selectedChain?.id, asset)) {
+      setWidgetOpen(true)
+      // The embedded widget doesn't report purchases, so watch the balance
+      // while it's open and continue as soon as the funds land.
+      if (checkBalanceSufficient) startPolling()
       return
     }
     await fundWithPrivy()
-  }, [address, onBeforeOpen, platformUnavailable, ethAmount, selectedChain, asset, fundWithPrivy])
+  }, [
+    address,
+    onBeforeOpen,
+    widgetUnavailable,
+    ethAmount,
+    selectedChain,
+    asset,
+    checkBalanceSufficient,
+    startPolling,
+    fundWithPrivy,
+  ])
 
-  const handlePlatformSubmitted = useCallback(() => {
-    setPlatformOpen(false)
-    setFundingState('waiting')
-    onPurchaseSubmitted?.()
-    if (checkBalanceSufficient) startPolling()
-  }, [onPurchaseSubmitted, checkBalanceSufficient, startPolling])
+  const handleWidgetClose = useCallback(() => {
+    setWidgetOpen(false)
+    // A purchase may still be settling after the widget closes, so keep
+    // watching the balance; the waiting screen lets the user stop.
+    setFundingState(checkBalanceSufficient ? 'waiting' : 'idle')
+  }, [checkBalanceSufficient])
 
-  const handlePlatformClose = useCallback(() => {
-    setPlatformOpen(false)
-    setFundingState('idle')
-  }, [])
-
-  const handlePlatformUnavailable = useCallback(
+  const handleWidgetUnavailable = useCallback(
     (reason: string) => {
-      console.warn('[MoonPayOnramp] MoonPay checkout unavailable, using Privy:', reason)
-      setPlatformOpen(false)
-      setPlatformUnavailable(true)
+      console.warn('[MoonPayOnramp] MoonPay widget unavailable, using Privy:', reason)
+      stopPolling()
+      setWidgetOpen(false)
+      setWidgetUnavailable(true)
       void fundWithPrivy()
     },
-    [fundWithPrivy]
+    [stopPolling, fundWithPrivy]
   )
 
   const handleExit = useCallback(() => {
@@ -406,15 +411,14 @@ export function MoonPayOnramp({
 
   return (
     <div className={shellChrome('blue')}>
-      {platformOpen && selectedChain?.id && (
-        <MoonPayPlatformCheckout
+      {widgetOpen && fundingState !== 'sufficient' && selectedChain?.id && (
+        <MoonPayWidgetModal
           address={address}
           chainId={selectedChain.id}
           asset={asset}
           cryptoAmount={ethAmount}
-          onSubmitted={handlePlatformSubmitted}
-          onClose={handlePlatformClose}
-          onUnavailable={handlePlatformUnavailable}
+          onClose={handleWidgetClose}
+          onUnavailable={handleWidgetUnavailable}
         />
       )}
       {/* Header */}
@@ -481,7 +485,7 @@ export function MoonPayOnramp({
               <p className="text-emerald-100/80 text-xs leading-relaxed">
                 MoonPay supports debit &amp; credit cards, Apple Pay, Google Pay, and bank transfers. Funds typically arrive within 5–30 minutes.
               </p>
-              {canUseMoonPayPlatform(selectedChain?.id, asset) && (
+              {canUseMoonPayWidget(selectedChain?.id, asset) && (
                 <p className="text-emerald-100/80 text-xs leading-relaxed mt-2">
                   In the US (except New York) and Canada, a debit card needs only your name, date
                   of birth and address. No SSN or ID upload.
