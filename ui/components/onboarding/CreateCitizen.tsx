@@ -103,6 +103,7 @@ import {
   citizenCheckoutContract,
   citizenCheckoutIsLive,
   useCitizenCheckoutLive,
+  useCrossChainCheckoutLive,
   quoteMinMooneyOut,
   unlockedStakeFromReceipt,
   usePublicYearEth,
@@ -407,6 +408,9 @@ function restoreWizardStageFromSession(): number {
   return 1
 }
 
+// lzReceive runs CitizenCheckout.mint (citizen mint + MOONEY swap): ~510k gas on Arbitrum.
+const LZ_RECEIVE_GAS_LIMIT = 900000
+
 export default function CreateCitizen({
   selectedChain,
   setSelectedTier,
@@ -422,9 +426,21 @@ export default function CreateCitizen({
   const defaultChainSlug = getChainSlug(DEFAULT_CHAIN_V5)
   const selectedChainSlug = getChainSlug(selectedChain)
   const isTestnet = process.env.NEXT_PUBLIC_CHAIN != 'mainnet'
-  const chains = isTestnet ? [sepolia, arbitrumSepolia] : [arbitrum, base, ethereum]
+  const crossChainCheckoutLive = useCrossChainCheckoutLive()
+  const chains = isTestnet
+    ? [sepolia, arbitrumSepolia]
+    : crossChainCheckoutLive
+    ? [arbitrum, base, ethereum]
+    : [arbitrum]
   const destinationChain = isTestnet ? sepolia : arbitrum
   const account = useActiveAccount()
+
+  useEffect(() => {
+    if (!chains.some((chain) => getChainSlug(chain) === selectedChainSlug)) {
+      setSelectedChain(chains[0])
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedChainSlug])
   // In test mode (Cypress), use mock address from window if available
   const mockAddress = typeof window !== 'undefined' && (window as any).__CYPRESS_MOCK_ADDRESS__
   const address = account?.address || mockAddress
@@ -995,10 +1011,12 @@ export default function CreateCitizen({
         throw new Error('Please sign in to continue.')
       }
 
-      const GAS_LIMIT = 300000
       const MSG_VALUE = cost
 
-      const _options = Options.newOptions().addExecutorLzReceiveOption(GAS_LIMIT, MSG_VALUE)
+      const _options = Options.newOptions().addExecutorLzReceiveOption(
+        LZ_RECEIVE_GAS_LIMIT,
+        MSG_VALUE
+      )
 
       const transaction = await prepareContractCall({
         contract: crossChainMintContract,
@@ -1276,14 +1294,16 @@ export default function CreateCitizen({
       })
 
       const treasuryWei = BigInt(String(cost))
-      const payWei = await walletPaymentForTreasury(selectedChain, treasuryWei)
+      const payWei = await walletPaymentForTreasury(DEFAULT_CHAIN_V5, treasuryWei)
       let gasEstimate: bigint = BigInt(0)
 
       if (isCrossChain) {
-        const GAS_LIMIT = 300000
-        const MSG_VALUE = cost
+        const MSG_VALUE = payWei
 
-        const _options = Options.newOptions().addExecutorLzReceiveOption(GAS_LIMIT, MSG_VALUE)
+        const _options = Options.newOptions().addExecutorLzReceiveOption(
+          LZ_RECEIVE_GAS_LIMIT,
+          MSG_VALUE
+        )
 
         const transaction = await prepareContractCall({
           contract: crossChainMintContract,
@@ -1703,7 +1723,7 @@ export default function CreateCitizen({
         params: [address, 365 * 24 * 60 * 60],
       })
       const treasuryWei = BigInt(String(cost))
-      const payWei = await walletPaymentForTreasury(selectedChain, treasuryWei)
+      const payWei = await walletPaymentForTreasury(DEFAULT_CHAIN_V5, treasuryWei)
 
       // Balance check only applies to paid mints; sponsored mints cost the
       // user nothing and may not have a gas price loaded at all.
@@ -1822,11 +1842,7 @@ export default function CreateCitizen({
       } else if (freeMint) {
         receipt = await executeFreeMint(newImageIpfsHash, profile)
       } else if (isCrossChain) {
-        if (payWei !== treasuryWei) {
-          setIsLoadingMint(false)
-          return toast.error(`Switch to ${DEFAULT_CHAIN_V5.name} to become a citizen.`)
-        }
-        receipt = await executeCrossChainMint(newImageIpfsHash, cost, profile)
+        receipt = await executeCrossChainMint(newImageIpfsHash, payWei, profile)
       } else {
         receipt = await executeDirectMint(newImageIpfsHash, treasuryWei, profile)
       }
@@ -1921,7 +1937,6 @@ export default function CreateCitizen({
     executeCrossChainMint,
     executeDirectMint,
     handlePostMint,
-    selectedChain,
     discountDueEth,
     renewalPriceWei,
     publicYearEth,
@@ -1937,7 +1952,7 @@ export default function CreateCitizen({
         method: 'getRenewalPrice' as string,
         params: [address, 365 * 24 * 60 * 60],
       })
-      const pay = await walletPaymentForTreasury(selectedChain, BigInt(String(cost)))
+      const pay = await walletPaymentForTreasury(DEFAULT_CHAIN_V5, BigInt(String(cost)))
       const formattedCost = ethers.utils.formatEther(pay.toString()).toString()
       const totalCost = await calculateCost(formattedCost)
       return +(nativeBalance ?? '0') >= totalCost
@@ -1945,7 +1960,7 @@ export default function CreateCitizen({
       console.error('Error checking balance:', error)
       return false
     }
-  }, [address, citizenContract, nativeBalance, calculateCost, selectedChain])
+  }, [address, citizenContract, nativeBalance, calculateCost])
 
   // Typeform Submission Handler
   const submitTypeform = useCallback(
@@ -2250,7 +2265,7 @@ export default function CreateCitizen({
       .then(async (cost: unknown) => {
         if (cancelled) return
         const treasury = BigInt(String(cost))
-        const pay = await walletPaymentForTreasury(selectedChain, treasury)
+        const pay = await walletPaymentForTreasury(DEFAULT_CHAIN_V5, treasury)
         if (cancelled) return
         setRenewalPriceWei(pay)
         setStakeIncluded(pay > treasury)
