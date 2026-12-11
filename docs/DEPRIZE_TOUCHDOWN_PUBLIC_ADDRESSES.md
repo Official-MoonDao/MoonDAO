@@ -162,3 +162,32 @@ nonce 60, one MultiSend with five calls, and `open` was last:
 3. `0x5620749d0579ff08D0DD2389CF9040523DD7B8ea` `setCondition(2, conditionId)`
 4. `0x1D58652aC8dF5dDc762F0D2b531BA3f178f67765` `setMarket(2, market)`
 5. `0x5620749d0579ff08D0DD2389CF9040523DD7B8ea` `open(2)`
+
+## Water Ice — Sepolia prize 3 (2026-12-11)
+
+Broadcast from deployer `0x3c5e2fe76478E99d94D3ca8BfA5154907a52E011` on the
+public Sepolia registry above. Spec:
+`ui/scripts/races/water-ice-sepolia.json`. Do not run it again. The spec
+records the mission and market.
+
+| Slot | Value | Notes |
+|---|---|---|
+| question | `deprize:sepolia:water-ice-public:v1` | |
+| questionId | `0x5a7572a058e1f225297ef7edf78c393938f1346ddf185428fc0ab551cf3a22b8` | Not stored on-chain |
+| conditionId | `0x6af96b21f02f4ddcdb937c41002224ed1cb2c2e2518c27ed2636c79e579b9ca6` | Oracle = Safe `0xE5148e…6127`, 6 slots. Tx `0x6c990be0…8942cbf1` |
+| market | `0x885eA897CEEBCcF3C5BC5a63BfDF1ae27B1BC4Fa` | Stock LMSR, fee `2e16`, owner = Safe. Tx `0x46ee9825…dbe17893`. Ownership `0xbca0389f…e67260ef` |
+| jbProjectId | `283` | missionId `2`. Tx `0x398f6050…d1e3b30f` |
+| payHook | `0x082f682386aA835C384022526E30c766555a17cb` | Owner = Safe. `deprizeRegistry` is still unset |
+| deprizeId | `3` | OPEN. Roster `[641, 642, 643, 644, 645, 24]`. Register `0x277792dd…8bb416ac7`, `setCondition` `0x3059e49a…f40bb4c`, `setMarket` `0xa86ebf17…5ce337b`, `open` `0xa67581a8…8281229` |
+| seed | 0.048 ETH | 0.008 ETH × 6 |
+| sunset | `1860080004` | 10 Dec 2028, 16:53:24 UTC |
+| compliance signer | deployer | Unchanged. Shared with Touchdown and First Tracks |
+
+The Safe still has to call `setDePrizeRegistry` on this pay hook before the
+first bet. To `0x082f682386aA835C384022526E30c766555a17cb`, data
+`0x14c413ea000000000000000000000000342fc1ab7cacc71d13274d3979eae17cf8e93555`.
+The deployer cannot send it. Registry and mint owners are still the deployer;
+the Safe remains `pendingOwner`.
+
+Arbitrum Water Ice is not broadcast yet; `ui/scripts/races/water-ice-public.json`
+holds the draft spec for review before Arbitrum deployment.

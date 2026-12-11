@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-09",
+  "updatedAt": "2026-12-11",
   "organizations": [
     {
       "id": "nasa",
@@ -3647,10 +3647,25 @@
       "orgId": "intuitive-machines",
       "name": "IM-4 volatiles",
       "type": "lander",
-      "summary": "Intuitive Machines IM-4, a Nova-C on the 2027 CLPS volatiles flight aimed at Mons Mouton. Same lander as the Touchdown entry; a different mission.",
+      "summary": "Intuitive Machines IM-4, a Nova-C on the late-2027 CLPS CP-22 flight aimed at Mons Mouton carrying ESA's PROSPECT drill (ProSEED) and miniaturized volatile-analysis lab (ProSPA). Same lander as the Touchdown entry; a different mission.",
       "locationPrecision": "region",
       "regionLabel": "Mons Mouton (planned)",
       "milestones": [
+        {
+          "id": "im4-prospect-integration",
+          "title": "ESA PROSPECT drill integrated with lander interface at Leonardo",
+          "targetDate": "2026-09",
+          "datePrecision": "month",
+          "status": "achieved",
+          "location": "earth",
+          "sources": [
+            {
+              "label": "ESA — Prospect integration (24 Nov 2026)",
+              "url": "https://www.esa.int/media/about-us/directorates/human-and-robotic-exploration/prospect-integration",
+              "retrievedAt": "2026-12-11"
+            }
+          ]
+        },
         {
           "id": "im4-clps",
           "title": "IM-4 CLPS volatiles mission",
@@ -3659,6 +3674,11 @@
           "status": "planned",
           "location": "earth",
           "sources": [
+            {
+              "label": "NASA — Moon Base: Intuitive Machines IM-4",
+              "url": "https://www.nasa.gov/event/clps-flight-intuitive-machines-im-4-2/",
+              "retrievedAt": "2026-12-11"
+            },
             {
               "label": "Intuitive Machines",
               "url": "https://www.intuitivemachines.com/",
@@ -3671,9 +3691,85 @@
       "rosterStatus": "listed",
       "sources": [
         {
+          "label": "ESA — Prospect mission",
+          "url": "https://www.esa.int/media-collection-pro/prospect-mission",
+          "retrievedAt": "2026-12-11"
+        },
+        {
           "label": "Intuitive Machines",
           "url": "https://www.intuitivemachines.com/",
           "retrievedAt": "2026-09-24"
+        }
+      ],
+      "visibility": "public"
+    },
+    {
+      "id": "isro-jaxa-lupex",
+      "orgId": "jaxa",
+      "name": "LUPEX (Chandrayaan-5)",
+      "type": "rover",
+      "summary": "Lunar Polar Exploration mission: joint ISRO–JAXA flagship mission pairing an ISRO lander with JAXA's 350–420 kg polar rover launched on Japan's H3-24L rocket. Carries a 1.5 m drill, the REIWA water-analyzer suite (LTGA, TRITON mass spectrometer, ADORE optical water detector, ISRO ISAP), and ALIS/MIR spectrometers with lunar night survival to quantify south-polar water ice in situ. Targeted NET September 2028.",
+      "locationPrecision": "region",
+      "regionLabel": "Lunar South Pole highlands (planned)",
+      "milestones": [
+        {
+          "id": "lupex-pdr",
+          "title": "Phase B arrangement signed and Preliminary Design Review completed",
+          "targetDate": "2026-04",
+          "datePrecision": "month",
+          "status": "achieved",
+          "location": "earth",
+          "sources": [
+            {
+              "label": "JAXA — Lunar Polar Exploration Mission (LUPEX)",
+              "url": "https://www.exploration.jaxa.jp/e/program/lunarpolar/",
+              "retrievedAt": "2026-12-11"
+            }
+          ]
+        },
+        {
+          "id": "lupex-rover-test-model",
+          "title": "JAXA unveiled LUPEX rover test model",
+          "targetDate": "2026-11",
+          "datePrecision": "month",
+          "status": "achieved",
+          "location": "earth",
+          "sources": [
+            {
+              "label": "The Japan Times — JAXA unveils test model of rover for mission with India to find water on moon",
+              "url": "https://alpha.japantimes.co.jp/article/science_health/20261211/143809/",
+              "retrievedAt": "2026-12-11"
+            }
+          ]
+        },
+        {
+          "id": "lupex-launch",
+          "title": "LUPEX / Chandrayaan-5 launch on H3-24L (NET September 2028)",
+          "targetDate": "2028",
+          "datePrecision": "estimated",
+          "status": "planned",
+          "location": "earth",
+          "sources": [
+            {
+              "label": "JAXA — Lunar Polar Exploration (LUPEX)",
+              "url": "https://humans-in-space.jaxa.jp/en/biz-lab/tech/lupex/",
+              "retrievedAt": "2026-12-11"
+            }
+          ]
+        }
+      ],
+      "sharedGoalIds": ["shared-ice"],
+      "rosterStatus": "listed",
+      "sources": [
+        {
+          "label": "JAXA — Lunar Polar Exploration Mission (LUPEX)",
+          "url": "https://www.exploration.jaxa.jp/e/program/lunarpolar/",
+          "retrievedAt": "2026-12-11"
+        },
+        {
+          "label": "JAXA — Lunar Polar Exploration (LUPEX)",
+          "url": "https://humans-in-space.jaxa.jp/en/biz-lab/tech/lupex/",
+          "retrievedAt": "2026-12-11"
         }
       ],
       "visibility": "public"
@@ -3717,7 +3813,8 @@
           ]
         }
       ],
-      "sharedGoalIds": [],
+      "sharedGoalIds": ["shared-ice"],
+      "rosterStatus": "listed",
       "sources": [
         {
           "label": "NASA — PROMISE",
@@ -4630,11 +4727,13 @@
     {
       "id": "shared-ice",
       "title": "Water Ice — first published in-situ lunar surface water ice",
-      "description": "Which mission will be first to publish confirmation, from in-situ measurements on the lunar surface, that water ice is present? The publication must state plainly that water ice was detected, and it must come from a national space agency that operates the mission or instrument, or be a peer-reviewed paper by the instrument team. A company statement alone, orbital data, and hydrogen or hydration signals do not count. There is no deadline: 2027 is when the named missions are expected to fly. A mission not on the roster, such as NASA's PROMISE rover, can win only through the Open Field. Chang'e-7 can win Touchdown and still have to publish ice to win this prize.",
+      "description": "Which mission will be first to publish confirmation, from in-situ measurements on the lunar surface, that water ice is present? The publication must state plainly that water ice was detected, and it must come from a national space agency that operates the mission or instrument, or be a peer-reviewed paper by the instrument team. A company statement alone, orbital data, Earth-lab sample returns, and hydrogen or hydration signals do not count. There is no deadline: named missions target 2027–2028. Any other mission — such as crewed Artemis IV/V, Firefly Blue Ghost Mission 4, SpaceApps LUVMI-M, or ispace Mission 4 (MAGPIE) — can win through the Open Field. Chang'e-7 can win Touchdown and still have to publish ice to win this prize.",
       "projectIds": [
         "cnsa-change-7",
         "blue-origin-viper",
-        "im-4-volatiles"
+        "im-4-volatiles",
+        "isro-jaxa-lupex",
+        "nasa-promise"
       ],
       "indexCategory": "prospecting",
       "criteria": [
@@ -4661,15 +4760,17 @@
       ],
       "targetWindow": {
         "from": "2027",
-        "to": "2027"
+        "to": "2028"
       },
       "market": {
         "status": "planned",
         "resolutionAuthority": "senate",
         "impliedOdds": {
-          "cnsa-change-7": 0.46,
-          "blue-origin-viper": 0.32,
-          "im-4-volatiles": 0.22
+          "cnsa-change-7": 0.36,
+          "blue-origin-viper": 0.24,
+          "im-4-volatiles": 0.16,
+          "isro-jaxa-lupex": 0.14,
+          "nasa-promise": 0.1
         }
       },
       "sources": [
@@ -4682,6 +4783,21 @@
           "label": "NASA — VIPER",
           "url": "https://science.nasa.gov/mission/viper/",
           "retrievedAt": "2026-09-24"
+        },
+        {
+          "label": "ESA — Prospect mission",
+          "url": "https://www.esa.int/media-collection-pro/prospect-mission",
+          "retrievedAt": "2026-12-11"
+        },
+        {
+          "label": "JAXA — Lunar Polar Exploration Mission (LUPEX)",
+          "url": "https://www.exploration.jaxa.jp/e/program/lunarpolar/",
+          "retrievedAt": "2026-12-11"
+        },
+        {
+          "label": "NASA — PROMISE",
+          "url": "https://www.nasa.gov/mission/promise/",
+          "retrievedAt": "2026-12-11"
         }
       ]
     }

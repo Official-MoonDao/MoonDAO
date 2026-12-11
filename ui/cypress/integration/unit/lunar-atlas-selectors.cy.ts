@@ -314,9 +314,10 @@ describe('lunar-atlas selectors', () => {
   })
 
   // NASA has not named a site for these, so they must not open a district or
-  // stand on open regolith beside one.
+  // stand on open regolith beside one. PROMISE joined the Water Ice roster,
+  // which has no district of its own; the other three sit in no tree at all.
   it('keeps unsited NASA Moon Base missions off the base', () => {
-    const unsited = ['nasa-promise', 'nasa-moonfall', 'nasa-capstone-02', 'nasa-minicast']
+    const unsited = ['nasa-moonfall', 'nasa-capstone-02', 'nasa-minicast']
     const trees = buildTechTrees(SEED_ATLAS.projects, SEED_ATLAS.sharedGoals)
     for (const id of unsited) {
       const p = SEED_ATLAS.projects.find((x) => x.id === id)
@@ -327,6 +328,12 @@ describe('lunar-atlas selectors', () => {
         `${id} stands in no tree`
       ).to.equal(false)
     }
+    const promise = SEED_ATLAS.projects.find((x) => x.id === 'nasa-promise')
+    expect(promise, 'nasa-promise is in the dataset').to.not.equal(undefined)
+    expect(promise!.location, 'nasa-promise has no location').to.equal(undefined)
+    expect(
+      trees.filter((t) => t.projects.some((x) => x.id === 'nasa-promise')).map((t) => t.raceId)
+    ).to.deep.equal(['shared-ice'])
   })
 
   describe('filtering', () => {

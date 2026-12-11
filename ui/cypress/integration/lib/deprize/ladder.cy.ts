@@ -57,18 +57,19 @@ describe('capability ladder', () => {
     expect(result.currentKey).to.equal('touchdown')
   })
 
-  it('marks Sepolia First Tracks live and leaves Water Ice and Night Shift planned', () => {
+  it('marks Sepolia First Tracks and Water Ice live and leaves Night Shift planned', () => {
     const result = getLadderForCompetition('sepolia', 1)
     const byKey = Object.fromEntries(result.rungs.map((rung) => [rung.key, rung]))
     expect(byKey['first-tracks']?.status).to.equal('live')
     expect(byKey['first-tracks']?.deprizeId).to.equal(2)
     expect(byKey['first-tracks']?.current).to.equal(false)
     expect(byKey['first-tracks']?.href).to.equal('/deprize/2')
-    for (const key of ['ice', 'night-shift'] as const) {
-      expect(byKey[key]?.status, key).to.equal('planned')
-      expect(byKey[key]?.deprizeId, key).to.equal(undefined)
-    }
-    expect(byKey['ice']?.href).to.include('DEPRIZE_WATER_ICE.md')
+    expect(byKey['ice']?.status).to.equal('live')
+    expect(byKey['ice']?.deprizeId).to.equal(3)
+    expect(byKey['ice']?.current).to.equal(false)
+    expect(byKey['ice']?.href).to.equal('/deprize/3')
+    expect(byKey['night-shift']?.status).to.equal('planned')
+    expect(byKey['night-shift']?.deprizeId).to.equal(undefined)
     expect(byKey['night-shift']?.href).to.equal(undefined)
   })
 
@@ -132,12 +133,16 @@ describe('LADDER_GOAL_IDS — which races the Moonbase calls real', () => {
 
   // The Moonbase legend must not split its race list on "has a DePrize on
   // the connected chain". These ids are the races we run, on every chain.
-  // A market binding is per registry. Both chains bind Touchdown and First
-  // Tracks.
+  // A market binding is per registry: Sepolia binds Touchdown, First Tracks,
+  // and Water Ice (in review); Arbitrum binds Touchdown and First Tracks.
   it('lists the same races on Sepolia and on Arbitrum', () => {
     const bound = (chain: string) =>
       LADDER_GOAL_IDS.filter((id) => findDePrizeIdForGoal(chain, id) !== undefined)
-    expect(bound('sepolia')).to.deep.equal(['shared-next-landing', 'shared-first-tracks'])
+    expect(bound('sepolia')).to.deep.equal([
+      'shared-next-landing',
+      'shared-first-tracks',
+      'shared-ice',
+    ])
     expect(bound('arbitrum')).to.deep.equal(['shared-next-landing', 'shared-first-tracks'])
     for (const id of LADDER_GOAL_IDS) {
       expect(isLadderGoal(id), id).to.equal(true)

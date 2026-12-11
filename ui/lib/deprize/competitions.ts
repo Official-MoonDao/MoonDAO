@@ -299,6 +299,28 @@ const DEPRIZE_COMPETITIONS: Record<string, Record<number, DePrizeCompetition>> =
         { projectId: OPEN_FIELD_PROJECT_ID, teamId: 24, field: true },
       ],
     },
+    // Public Water Ice on the 2026-10-27 registry. Id 3 is this prize.
+    // Predictions stay on the atlas vote id so rows from the previous
+    // registry's Night Shift (id 3) cannot collide and free picks stay counted.
+    3: {
+      title: 'Water Ice',
+      tagline:
+        'Which mission will be first to publish confirmation, from in-situ measurements on the lunar surface, that water ice is present? Back a competitor — every bet grows the prize pool.',
+      metaDescription:
+        'Sepolia public Water Ice. Chang’e-7, VIPER on Blue Moon MK1, IM-4 (ESA PROSPECT), LUPEX (Chandrayaan-5), NASA PROMISE, and the Open Field.',
+      questionId: '0x5a7572a058e1f225297ef7edf78c393938f1346ddf185428fc0ab551cf3a22b8',
+      sharedGoalId: 'shared-ice',
+      raceLabel: 'Water Ice',
+      outcomes: [
+        { projectId: 'cnsa-change-7', teamId: 641, vehicleLabel: "Chang'e-7" },
+        { projectId: 'blue-origin-viper', teamId: 642, vehicleLabel: 'VIPER on Blue Moon MK1' },
+        { projectId: 'im-4-volatiles', teamId: 643, vehicleLabel: 'IM-4 · ESA PROSPECT' },
+        { projectId: 'isro-jaxa-lupex', teamId: 644, vehicleLabel: 'LUPEX / Chandrayaan-5' },
+        { projectId: 'nasa-promise', teamId: 645, vehicleLabel: 'PROMISE Rover' },
+        { projectId: OPEN_FIELD_PROJECT_ID, teamId: 24, field: true },
+      ],
+      forecastVoteId: ATLAS_FORECAST_VOTE_IDS['shared-ice'],
+    },
     7: {
       title: 'Touchdown v2',
       tagline:
@@ -309,18 +331,10 @@ const DEPRIZE_COMPETITIONS: Record<string, Record<number, DePrizeCompetition>> =
       unlisted: true,
     },
     // Historical copy from the previous Sepolia registry (0x7208…). The
-    // 2026-10-27 registry has Touchdown as id 1 and First Tracks as id 2.
-    // Register assigns ids in order, so 3, 5, and 6 cannot exist there.
-    // Unlisted and unbound so the index and ladder do not treat them as live.
-    3: {
-      title: 'Night Shift',
-      tagline:
-        'Which power system delivers 10 watts, unplugged, through a lunar night in a cold vacuum chamber? Back a competitor — every bet grows the prize pool.',
-      metaDescription:
-        'Sepolia DePrize for lunar night power. Zeno Harmonia, Astrobotic NITE, Venturi, Perpetual Atomics ENDURE, CNNC, Rosatom, ISRO BARC, and the Open Field.',
-      questionId: '0x6058f2c9f314734e1f1ecf8c34c8d8835fff5d8fb5e075d8044823e1717f00d4',
-      unlisted: true,
-    },
+    // 2026-10-27 registry has Touchdown as id 1, First Tracks as id 2, and
+    // Water Ice as id 3. Register assigns ids in order, so 5 and 6 cannot
+    // exist there yet. Unlisted and unbound so the index and ladder do not
+    // treat them as live.
     5: {
       title: 'First Tracks',
       tagline:

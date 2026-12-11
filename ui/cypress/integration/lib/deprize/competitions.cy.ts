@@ -95,8 +95,30 @@ describe('deprize competitions registry', () => {
     expect(getDePrizeRaceBinding('sepolia', 7)).to.equal(undefined)
   })
 
+  it('binds Sepolia DePrize 3 as the public Water Ice roster', () => {
+    expect(isKnownDePrizeCompetition('sepolia', 3)).to.equal(true)
+    const c = getDePrizeCompetition('sepolia', 3)
+    expect(c.title).to.equal('Water Ice')
+    expect(c.unlisted).to.equal(undefined)
+    expect(c.sharedGoalId).to.equal('shared-ice')
+    expect(c.questionId).to.equal(
+      '0x5a7572a058e1f225297ef7edf78c393938f1346ddf185428fc0ab551cf3a22b8'
+    )
+    const binding = getDePrizeRaceBinding('sepolia', 3)
+    expect(binding!.outcomes.map((o) => o.projectId)).to.deep.equal([
+      'cnsa-change-7',
+      'blue-origin-viper',
+      'im-4-volatiles',
+      'isro-jaxa-lupex',
+      'nasa-promise',
+      '__open-field__',
+    ])
+    expect(binding!.outcomes.map((o) => o.teamId)).to.deep.equal([641, 642, 643, 644, 645, 24])
+    expect(binding!.outcomes[5].field).to.equal(true)
+  })
+
   it('keeps previous-registry Sepolia races unlisted after the cutover', () => {
-    for (const id of [3, 5, 6]) {
+    for (const id of [5, 6]) {
       expect(isKnownDePrizeCompetition('sepolia', id), String(id)).to.equal(true)
       expect(getDePrizeCompetition('sepolia', id).unlisted, String(id)).to.equal(true)
       expect(getDePrizeRaceBinding('sepolia', id), String(id)).to.equal(undefined)
@@ -163,7 +185,7 @@ describe('deprize competitions registry', () => {
     expect(findDePrizeIdForGoal('sepolia', 'shared-night-shift')).to.equal(undefined)
     expect(findDePrizeIdForGoal('sepolia', 'shared-lunar-rover')).to.equal(undefined)
     expect(findDePrizeIdForGoal('sepolia', 'shared-first-tracks')).to.equal(2)
-    expect(findDePrizeIdForGoal('sepolia', 'shared-ice')).to.equal(undefined)
+    expect(findDePrizeIdForGoal('sepolia', 'shared-ice')).to.equal(3)
     expect(findDePrizeIdForGoal('sepolia', 'shared-mass-driver')).to.equal(undefined)
     expect(findDePrizeIdForGoal('arbitrum', 'shared-next-landing')).to.equal(1)
     expect(findDePrizeIdForGoal('arbitrum', 'shared-night-shift')).to.equal(undefined)
@@ -179,7 +201,7 @@ describe('deprize competitions registry', () => {
     expect(isDePrizeGoalMarketBound('sepolia', 'shared-night-shift')).to.equal(false)
     expect(isDePrizeGoalMarketBound('sepolia', 'shared-lunar-rover')).to.equal(false)
     expect(isDePrizeGoalMarketBound('sepolia', 'shared-first-tracks')).to.equal(true)
-    expect(isDePrizeGoalMarketBound('sepolia', 'shared-ice')).to.equal(false)
+    expect(isDePrizeGoalMarketBound('sepolia', 'shared-ice')).to.equal(true)
     expect(isDePrizeGoalMarketBound('sepolia', 'shared-mass-driver')).to.equal(false)
     expect(isDePrizeGoalMarketBound('arbitrum', 'shared-next-landing')).to.equal(true)
     expect(isDePrizeGoalMarketBound('arbitrum', 'shared-first-tracks')).to.equal(true)
