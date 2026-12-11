@@ -45,9 +45,10 @@ contract CrossChainCheckoutAdapterTest is LzDelivery {
     CrossChainMinter minter;
     CrossChainCheckoutAdapter adapter;
 
-    address buyer = address(0xB0B);
+    address buyer;
 
     function setUp() public {
+        buyer = makeAddr("cross-chain-adapter-buyer");
         citizen = new MockCitizen();
         citizen.setPrice(TREASURY);
         MockWETH weth = new MockWETH();
