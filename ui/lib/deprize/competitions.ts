@@ -160,13 +160,15 @@ export function findDePrizeChainSlugs(deprizeId: number | undefined): string[] {
 
 /**
  * `/deprize/1` names no registry, and most ids exist on both Arbitrum and the
- * Sepolia rehearsal. Send it to the Arbitrum page instead of asking.
+ * Sepolia rehearsal. Send it to the Arbitrum page when Arbitrum has a listed
+ * prize under that id instead of asking.
  */
 export function unprefixedDePrizeRedirect(resolvedUrl: string): string | null {
   const match = resolvedUrl.match(/^\/deprize\/(\d+)(\?.*)?$/)
   if (!match) return null
   const id = Number(match[1])
-  if (!findDePrizeChainSlugs(id).includes('arbitrum')) return null
+  const arbitrum = DEPRIZE_COMPETITIONS.arbitrum?.[id]
+  if (!arbitrum || arbitrum.unlisted) return null
   return `${deprizePrefixedHref('arbitrum', id)}${match[2] ?? ''}`
 }
 

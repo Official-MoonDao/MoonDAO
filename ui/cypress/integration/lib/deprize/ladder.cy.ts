@@ -24,14 +24,14 @@ describe('capability ladder', () => {
     ])
   })
 
-  it('survives a supersede: with 23 superseding 22 under the same goal, getLadderForCompetition("sepolia", 23) keeps touchdown current and hrefs /deprize/23', () => {
+  it('survives a supersede: with 23 superseding 22 under the same goal, getLadderForCompetition("sepolia", 23) keeps touchdown current and hrefs /deprize/sep/23', () => {
     const result = getLadderForCompetition('sepolia', 23, {
       findDePrizeIdForGoal: () => 23,
     })
     const touchdown = result.rungs.find((r) => r.key === 'touchdown')
     expect(touchdown?.status).to.equal('live')
     expect(touchdown?.current).to.equal(true)
-    expect(touchdown?.href).to.equal('/deprize/23')
+    expect(touchdown?.href).to.equal('/deprize/sep/23')
     expect(result.currentKey).to.equal('touchdown')
     for (const rung of result.rungs) {
       expect(rung.href ?? '').to.not.include('22')
@@ -47,12 +47,12 @@ describe('capability ladder', () => {
     }
   })
 
-  it('getLadderForCompetition("sepolia", 1): public Touchdown is live, current, href /deprize/1', () => {
+  it('getLadderForCompetition("sepolia", 1): public Touchdown is live, current, href /deprize/sep/1', () => {
     const result = getLadderForCompetition('sepolia', 1)
     const touchdown = result.rungs.find((r) => r.key === 'touchdown')
     expect(touchdown?.status).to.equal('live')
     expect(touchdown?.current).to.equal(true)
-    expect(touchdown?.href).to.equal('/deprize/1')
+    expect(touchdown?.href).to.equal('/deprize/sep/1')
     expect(touchdown?.deprizeId).to.equal(1)
     expect(result.currentKey).to.equal('touchdown')
   })
@@ -63,11 +63,11 @@ describe('capability ladder', () => {
     expect(byKey['first-tracks']?.status).to.equal('live')
     expect(byKey['first-tracks']?.deprizeId).to.equal(2)
     expect(byKey['first-tracks']?.current).to.equal(false)
-    expect(byKey['first-tracks']?.href).to.equal('/deprize/2')
+    expect(byKey['first-tracks']?.href).to.equal('/deprize/sep/2')
     expect(byKey['ice']?.status).to.equal('live')
     expect(byKey['ice']?.deprizeId).to.equal(3)
     expect(byKey['ice']?.current).to.equal(false)
-    expect(byKey['ice']?.href).to.equal('/deprize/3')
+    expect(byKey['ice']?.href).to.equal('/deprize/sep/3')
     expect(byKey['night-shift']?.status).to.equal('planned')
     expect(byKey['night-shift']?.deprizeId).to.equal(undefined)
     expect(byKey['night-shift']?.href).to.equal(undefined)
@@ -90,7 +90,8 @@ describe('capability ladder', () => {
       ['ice', 'planned', undefined, false],
       ['night-shift', 'planned', undefined, false],
     ])
-    expect(viewed.rungs[0].href).to.equal('/deprize/1')
+    expect(viewed.rungs[0].href).to.equal('/deprize/arb/1')
+    expect(viewed.rungs[1].href).to.equal('/deprize/arb/2')
   })
 
   it('getLadderForCompetition("sepolia", undefined) returns four rungs, none current', () => {

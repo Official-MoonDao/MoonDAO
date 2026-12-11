@@ -296,10 +296,13 @@ describe('deprize chain-prefixed links', () => {
     expect(findDePrizeChainSlugs(99)).to.deep.equal([])
   })
 
-  it('sends an unprefixed prize id straight to Arbitrum', () => {
+  it('sends an unprefixed prize id straight to Arbitrum only when Arbitrum lists it', () => {
     expect(unprefixedDePrizeRedirect('/deprize/1')).to.equal('/deprize/arb/1')
     expect(unprefixedDePrizeRedirect('/deprize/2?ref=x')).to.equal('/deprize/arb/2?ref=x')
-    // Sepolia-only ids, prefixed paths and race slugs are left alone.
+    // Unlisted historical Arbitrum ids, Sepolia-only ids, prefixed paths and race slugs are left alone.
+    expect(unprefixedDePrizeRedirect('/deprize/3')).to.equal(null)
+    expect(unprefixedDePrizeRedirect('/deprize/4')).to.equal(null)
+    expect(unprefixedDePrizeRedirect('/deprize/5')).to.equal(null)
     expect(unprefixedDePrizeRedirect('/deprize/6')).to.equal(null)
     expect(unprefixedDePrizeRedirect('/deprize/arb/1')).to.equal(null)
     expect(unprefixedDePrizeRedirect('/deprize/sep/1')).to.equal(null)
