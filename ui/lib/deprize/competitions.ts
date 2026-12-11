@@ -97,6 +97,8 @@ export type DePrizeCompetition = {
    * URL still resolves.
    */
   unlisted?: boolean
+  /** Relevant /updates/<slug> field guide or launch article for this prize. */
+  articleHref?: string
 }
 
 export const GENERIC_DEPRIZE_COMPETITION: DePrizeCompetition = {
@@ -204,6 +206,7 @@ const DEPRIZE_COMPETITIONS: Record<string, Record<number, DePrizeCompetition>> =
         // Team 24 is the id this slot was registered with on-chain, as the old Open Field.
         { projectId: 'spacex-starship-hls', teamId: 24, vehicleLabel: 'Starship HLS' },
       ],
+      articleHref: '/updates/ai-forecasters-first-bets-on-touchdown',
     },
     // Public First Tracks on the same registry, opened by the executive Safe.
     // Rows under vote id 2 predate it (the previous registry's Touchdown
@@ -226,6 +229,7 @@ const DEPRIZE_COMPETITIONS: Record<string, Record<number, DePrizeCompetition>> =
         { projectId: OPEN_FIELD_PROJECT_ID, teamId: 24, field: true },
       ],
       forecastVoteId: ATLAS_FORECAST_VOTE_IDS['shared-first-tracks'],
+      articleHref: '/updates/first-tracks',
     },
     // Public Water Ice on the same registry, opened by the executive Safe.
     // Rows under vote id 3 predate it (the previous registry's Night Shift),
@@ -248,6 +252,7 @@ const DEPRIZE_COMPETITIONS: Record<string, Record<number, DePrizeCompetition>> =
         { projectId: OPEN_FIELD_PROJECT_ID, teamId: 24, field: true },
       ],
       forecastVoteId: ATLAS_FORECAST_VOTE_IDS['shared-ice'],
+      articleHref: '/updates/water-ice',
     },
     // Historical copy from the previous Arbitrum registry. Unlisted and unbound
     // so they cannot steal the live race tip. That registry is no longer read.
@@ -293,6 +298,7 @@ const DEPRIZE_COMPETITIONS: Record<string, Record<number, DePrizeCompetition>> =
         // Team 24 is the id this slot was registered with on-chain, as the old Open Field.
         { projectId: 'spacex-starship-hls', teamId: 24, vehicleLabel: 'Starship HLS' },
       ],
+      articleHref: '/updates/ai-forecasters-first-bets-on-touchdown',
     },
     // Public First Tracks on the 2026-10-27 registry. Id 2 is this prize.
     // The previous registry's Touchdown generation 2 is not this id.
@@ -313,6 +319,7 @@ const DEPRIZE_COMPETITIONS: Record<string, Record<number, DePrizeCompetition>> =
         { projectId: 'cmu-iris', teamId: 635, vehicleLabel: 'Iris' },
         { projectId: OPEN_FIELD_PROJECT_ID, teamId: 24, field: true },
       ],
+      articleHref: '/updates/first-tracks',
     },
     // Public Water Ice on the 2026-10-27 registry. Id 3 is this prize.
     // Predictions stay on the atlas vote id so rows from the previous
@@ -335,6 +342,7 @@ const DEPRIZE_COMPETITIONS: Record<string, Record<number, DePrizeCompetition>> =
         { projectId: OPEN_FIELD_PROJECT_ID, teamId: 24, field: true },
       ],
       forecastVoteId: ATLAS_FORECAST_VOTE_IDS['shared-ice'],
+      articleHref: '/updates/water-ice',
     },
     7: {
       title: 'Touchdown v2',

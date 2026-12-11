@@ -21,6 +21,7 @@ export default function PrizeHeader(props: {
   teamContract: any
   showResolved: boolean
   chainSlug: string
+  articleHref?: string
 }) {
   const {
     knownCompetition,
@@ -36,6 +37,7 @@ export default function PrizeHeader(props: {
     teamContract,
     showResolved,
     chainSlug,
+    articleHref,
   } = props
   const indexHref = deprizeIndexHref(chainSlug)
   const category = raceGoal ? goalIndexCategory(raceGoal) : undefined
@@ -70,13 +72,25 @@ export default function PrizeHeader(props: {
             </>
           )}
         </div>
-        {raceGoal && (
-          <Link
-            href={`/moonbase?race=${raceGoal.id}`}
-            className={`inline-flex items-center text-indigo-300/90 hover:text-indigo-200 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/50 rounded ${TOUCH}`}
-          >
-            Open in Moon Base Zero
-          </Link>
+        {(articleHref || raceGoal) && (
+          <div className="flex items-center gap-3 flex-wrap">
+            {articleHref && (
+              <Link
+                href={articleHref}
+                className={`inline-flex items-center text-indigo-300/90 hover:text-indigo-200 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/50 rounded ${TOUCH}`}
+              >
+                Read the guide
+              </Link>
+            )}
+            {raceGoal && (
+              <Link
+                href={`/moonbase?race=${raceGoal.id}`}
+                className={`inline-flex items-center text-indigo-300/90 hover:text-indigo-200 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/50 rounded ${TOUCH}`}
+              >
+                Open in Moon Base Zero
+              </Link>
+            )}
+          </div>
         )}
       </div>
       <div className="mt-1 flex items-center gap-3 flex-wrap">
