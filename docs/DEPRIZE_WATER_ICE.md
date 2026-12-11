@@ -13,7 +13,7 @@
 
 **Owner:** MoonDAO
 
-**Version** 0.2-draft · **Date** 5 November 2026
+**Version** 0.3-draft · **Date** 11 December 2026
 
 Competitor listings are editorial and based solely on public sources. No listed
 organization has been contacted, has consented, or is affiliated with this prize.
@@ -23,8 +23,9 @@ Predictions are open worldwide. Adding ETH to a prediction is unavailable in res
 ## Status
 
 This prize is not registered on the public Arbitrum registry. These rules take
-effect when it is registered and opened. Until then they are a draft and can
-change.
+effect when it is registered and opened on Arbitrum. Until then they are a draft
+and can change. A Sepolia rehearsal is open as public-registry id 3. That
+rehearsal does not freeze these rules.
 
 ## Resolution criteria
 
@@ -46,12 +47,13 @@ analysed on board counts. Measurements from orbit, from a flyby, of an impact
 plume, by telescope, or of returned samples in a laboratory on Earth do not count.
 
 **Mission.** One flight and all of its landed elements. For example, Chang'e-7's
-lander, rover, and hopper are one mission.
+lander, rover, and hopper are one mission, and LUPEX's ISRO lander and JAXA rover
+are one mission.
 
 **Qualifying publication.** One of: (a) a public statement or data release by a
 national space agency that operates the mission or the instrument (for example
-CNSA or NASA); or (b) a peer-reviewed paper by the instrument team. A statement by
-a company alone is not enough.
+CNSA, NASA, ESA, ISRO, or JAXA); or (b) a peer-reviewed paper by the instrument
+team. A statement by a company alone is not enough.
 
 ### Qualifying Confirmation
 
@@ -77,6 +79,7 @@ same mission can still qualify.
 
 A named slot is the **mission** listed. A later mission, even by the same operator,
 is Open Field. Slot 642 is the VIPER rover's first landing, on whichever lander
+carries it. Slot 645 is the PROMISE rover's first landing, on whichever lander
 carries it.
 
 ### Open Field
@@ -92,21 +95,25 @@ in the publications wins.
 
 ### Deadline
 
-None. The "2027" in the capability ladder's one-line bar is when the named missions
-are expected to fly. A confirmation published after 2027 still counts. The prize
-stays open until a Qualifying Confirmation is confirmed, the prize is cancelled, or
-it ends with no winner under the DePrize Terms and Conditions, Section 8.
+None. The "2027" in the capability ladder's one-line bar is when the first wave
+of named missions is expected to fly. A confirmation published in 2028 or later
+still counts. The prize stays open until a Qualifying Confirmation is confirmed,
+the prize is cancelled, or it ends with no winner under the DePrize Terms and
+Conditions, Section 8.
 
 ### Worked examples
 
 | Case | Result |
 |---|---|
-| Chang'e-5's 2022 lander measurement of water in surface regolith | Would not qualify. Hydroxyl and bound water, not ice |
+| Chang'e-5 (2022) or Chang'e-6 (2025–2026) lander measurement of water in surface regolith | Would not qualify. Adsorbed water and hydroxyl (OH), not solid water ice |
 | LCROSS, 2009, water in an impact plume | Would not qualify. An impactor, not in-situ |
-| Orbital ice maps (for example Chandrayaan-1 M3) | Would not qualify. Orbital |
-| VIPER's neutron spectrometer reports a hydrogen signal, and nothing more | Not yet. Hydrogen is not ice |
+| Orbital ice maps (for example Chandrayaan-1 M3 or Chandrayaan-2 radar) | Would not qualify. Orbital |
+| Returned polar samples (for example Chandrayaan-4) analysed in an Earth laboratory | Would not qualify. Not in-situ |
+| VIPER, Griffin-1, or MoonFall neutron spectrometer reports a hydrogen signal, and nothing more | Not yet. Hydrogen is not ice |
 | Chang'e-7's hopper measures inside shadowed ground, and CNSA states that water ice was detected | Qualifies for Chang'e-7 |
-| A NASA instrument on IM-4 detects ice, and NASA states it | Qualifies for IM-4 |
+| ESA's PROSPECT drill and lab on IM-4 detects ice, and ESA or NASA states it | Qualifies for IM-4 |
+| LUPEX's REIWA suite detects ice, and JAXA or ISRO states it | Qualifies for LUPEX (Chandrayaan-5) |
+| PROMISE's drill and spectrometers detect ice inside a shadowed crater, and NASA states it | Qualifies for NASA PROMISE |
 | A company announces ice, with no agency statement or peer-reviewed paper | Not yet. Test 4 is not met |
 
 ## Resolution
@@ -137,10 +144,11 @@ Recheck on the morning of `open`.
 The purse is a community payload purchase. See
 [DEPRIZE_PAYLOAD_PURSE.md](DEPRIZE_PAYLOAD_PURSE.md). The Winner is the
 organization that operates the vehicle carrying the instrument: CNSA for
-Chang'e-7, NASA for VIPER, and Intuitive Machines for an instrument on the IM-4
-lander. A public body that cannot accept a payload agreement may name a nonprofit
-instead. Whether the Winner claims the purse does not change how the market
-resolves.
+Chang'e-7, NASA for VIPER, Intuitive Machines for an instrument on the IM-4
+lander, JAXA (with ISRO as lander partner) for the LUPEX rover, and NASA for
+PROMISE. A public body that cannot accept a payload agreement may name a
+nonprofit instead. Whether the Winner claims the purse does not change how the
+market resolves.
 
 ## Roster
 
@@ -148,7 +156,9 @@ resolves.
 |---|---|---|
 | 641 | Chang'e-7 | CNSA's Chang'e-7 lander, rover, and hopper |
 | 642 | VIPER on Blue Moon MK1 | NASA's VIPER rover, delivered by Blue Origin |
-| 643 | IM-4 | Intuitive Machines' IM-4 lander and its payloads |
+| 643 | IM-4 (PROSPECT) | Intuitive Machines' IM-4 lander and its payloads, including ESA's PROSPECT drill and lab |
+| 644 | LUPEX (Chandrayaan-5) | ISRO and JAXA's Lunar Polar Exploration lander and rover |
+| 645 | NASA PROMISE | NASA JPL's PROMISE nuclear-powered rover, delivered by Blue Origin |
 | 24 | Open Field | Any other mission |
 
 ## Oracle
@@ -164,9 +174,53 @@ registration and published on the prize page before open.
 
 ## Field notes
 
-- Chang'e-7 targets the Shackleton rim, and its hopper is the element that can
-  enter permanently shadowed ground. VIPER flies on the second Blue Moon MK1, late
-  2027. IM-4 goes to Mons Mouton in 2027. See
-  [DEPRIZE_TOUCHDOWN.md](DEPRIZE_TOUCHDOWN.md) for sources.
-- Intuitive Machines' IM-2 carried an ice-prospecting drill in March 2025. The
-  lander tipped and the primary ice objectives were not met.
+- **Pre-open check (11 December 2026):** No mission has published a Qualifying
+  Confirmation of lunar surface water ice in situ. Chang'e-5 (2022) and
+  Chang'e-6 (September 2025, January 2026) measured adsorbed H₂O and hydroxyl
+  in sunlit regolith (~76–105 ppm), not solid water ice. Intuitive Machines'
+  IM-2 / PRIME-1 (March 2025; LPSC March 2026) tipped on landing, and water
+  vapor detected by MSolo was attributed to spacecraft outgassing.
+  Chandrayaan-3's ChaSTE probe (March 2025) measured polar soil temperatures,
+  not water ice.
+- **Chang'e-7 (CNSA, 2027):** Rolled out to Wenchang in August 2026 and
+  postponed on 23 August 2026 after Typhoon Narra closed the 2026 south-pole
+  lighting window. Partner agencies (NARIT, ILOA) point to 2027 (Q1 2027
+  estimates); CNSA has not published a new launch date. Its six-legged
+  rocket-powered hopper carries the LUWA water-molecule mass spectrometer to
+  sample directly inside permanently shadowed craters near Shackleton's rim.
+- **VIPER on Blue Moon MK1 (NASA / Blue Origin, late 2027):** Built and in
+  final testing at NASA JSC. Carries the 1 m TRIDENT drill, MSolo mass
+  spectrometer, NIRVSS near-IR volatile spectrometer, and NSS neutron
+  spectrometer for a ~100-day mission at Mons Mouton. Delivery on Blue Origin's
+  second Blue Moon MK1 (CLPS CS-7) is conditional on Blue Moon MK1 #1
+  (*Endurance*), which slipped to early 2027 after New Glenn's May 2026 pad
+  explosion.
+- **IM-4 / ESA PROSPECT (Intuitive Machines / ESA / NASA, late 2027):** Nova-C
+  lander launching on Falcon 9 to Mons Mouton under CLPS CP-22. Carries ESA's
+  PROSPECT suite (ProSEED 1 m drill + ProSPA oven and mass spectrometers,
+  integrated at Leonardo in September 2026). Stationary lander operating over
+  one sunlit lunar day (~10 days).
+- **LUPEX / Chandrayaan-5 (ISRO / JAXA, NET September 2028):** Joint mission
+  with ISRO's lander and JAXA's 350–420 kg rover launching on Japan's H3-24L.
+  Carries a 1.5 m drill, the REIWA water-analyzer suite (LTGA, TRITON mass
+  spectrometer, ADORE optical detector, ISRO ISAP), and ALIS/MIR spectrometers
+  with lunar night survival. JAXA unveiled the rover test model on 25 November
+  2026.
+- **NASA PROMISE (NASA JPL / Blue Origin, late 2028):** Announced 7 November
+  2026 under NASA's Moon Base program. Six-wheeled rover built from Curiosity
+  and Perseverance spare hardware with a flight-spare MMRTG nuclear generator
+  for an 18-month primary mission through lunar nights and inside permanently
+  shadowed regions. Carries a 1 m regolith/ice drill and VIPER's spare
+  spectrometers; Blue Origin contracted to deliver it on a Blue Moon MK1.
+- **Why other 2027–2029 missions are in Open Field (or cannot qualify):**
+  Astrobotic Griffin-1 (early 2027) and NASA MoonFall drones (NET 2028) carry
+  neutron spectrometers that detect hydrogen only (not solid water ice under
+  Test 3). Blue Moon MK1 #1 *Endurance* (early 2027) and IM-3 *Trinity* (early
+  2027, Reiner Gamma) carry no water-ice instruments. Firefly Blue Ghost M2
+  (NET 2027, far side) carries the SPIDER seismic experiment rather than a
+  direct water-ice instrument. ISRO Chandrayaan-4 (NET late 2027 / 2028) is a
+  sample-return mission whose Earth-lab analyses do not qualify as in-situ.
+  Artemis III (2027) is a low-Earth-orbit docking demonstration. Crewed Artemis
+  IV/V (2028) and later 2029+ polar missions (Firefly Blue Ghost M4 / CLPS CS-6,
+  Space Applications Services LUVMI-M, ispace Mission 4 / ESA MAGPIE,
+  Chang'e-8, Luna-27) remain covered by Open Field.
