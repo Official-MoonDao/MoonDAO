@@ -13,7 +13,7 @@
 
 **Owner:** MoonDAO
 
-**Version** 0.3-draft · **Date** 11 December 2026
+**Version** 1.0 · **Effective** 11 December 2026 (UTC, the day the prize opened)
 
 Competitor listings are editorial and based solely on public sources. No listed
 organization has been contacted, has consented, or is affiliated with this prize.
@@ -22,10 +22,28 @@ Predictions are open worldwide. Adding ETH to a prediction is unavailable in res
 
 ## Status
 
-This prize is not registered on the public Arbitrum registry. These rules take
-effect when it is registered and opened on Arbitrum. Until then they are a draft
-and can change. A Sepolia rehearsal is open as public-registry id 3. That
-rehearsal does not freeze these rules.
+This prize is registered and **OPEN** as prize id 3 on the public Arbitrum One
+registry (chain 42161). These rules took effect when it opened and are frozen as
+set out in the table above.
+
+| | |
+|---|---|
+| Registry | `0x5620749d0579ff08D0DD2389CF9040523DD7B8ea` |
+| Prize id | 3 |
+| State | `OPEN` |
+| Opened | 11 December 2026, 19:24:44 UTC, Arbitrum block 532447955 |
+| Register and open transaction | [`0xc290e3ed…5faee7b3`](https://arbiscan.io/tx/0xc290e3ed69d99c5e7e297f8aabcaf25639e6651123788b9c1a8ea2cb5faee7b3) |
+| Condition id | `0x2075b29eb6d26837e281d57c0109cbcb9b23c0ea452a57fe7c2c5a1316ea6062` |
+| Market | `0x8D3eB144e7A68A408e3b18484111F89be5e615A2` |
+| Mint | `0x1D58652aC8dF5dDc762F0D2b531BA3f178f67765` |
+| Prize page | [moondao.com/deprize/arb/3](https://www.moondao.com/deprize/arb/3) |
+
+The executive Safe registered the prize, set its condition and market, and opened
+it in one transaction. Publications appearing before that block do not qualify
+(test 1).
+
+A Sepolia rehearsal ran earlier as public-registry id 3. It was a rehearsal only
+and does not bind these rules or any outcome here.
 
 ## Resolution criteria
 
@@ -163,14 +181,14 @@ market resolves.
 
 ## Oracle
 
-When this prize is registered, the oracle is
-`0xAF26a002d716508b7e375f1f620338442F5470c0`, the same oracle as Touchdown.
+The oracle is `0xAF26a002d716508b7e375f1f620338442F5470c0`, the same oracle as
+Touchdown.
 
 ## Sunset
 
-Not set. At registration the sunset is set 24 months out. It is extended with
-`setSunset` until the prize resolves. The market fee and seed liquidity are set at
-registration and published on the prize page before open.
+Set at registration to 1860088500 (10 December 2028, 19:15:00 UTC), 24 months out. It is
+extended with `setSunset` until the prize resolves. The market fee is 2% (`fee()` returns 20000000000000000), and the
+market was seeded with 0.048 ETH (0.008 ETH for each of the six outcomes).
 
 ## Field notes
 

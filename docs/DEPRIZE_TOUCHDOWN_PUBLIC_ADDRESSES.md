@@ -189,30 +189,35 @@ first bet. To `0x082f682386aA835C384022526E30c766555a17cb`, data
 The deployer cannot send it. Registry and mint owners are still the deployer;
 the Safe remains `pendingOwner`.
 
-Arbitrum Water Ice is provisioned below and awaiting execution of the
-executive Safe open batch.
+## Water Ice — Arbitrum prize 3 open (2026-12-11)
 
-## Water Ice — Arbitrum prize 3 (2026-12-11)
+Broadcast 11 Dec 2026 from deployer `0x3c5e2fe76478E99d94D3ca8BfA5154907a52E011`
+on the public Arbitrum One registry above, then registered and opened by the
+executive Safe the same day. Spec: `ui/scripts/races/water-ice-public.json`.
+Do not run it again. The spec records the mission and market. A second market
+would take another 0.048 ETH.
 
-Broadcast from deployer `0x3c5e2fe76478E99d94D3ca8BfA5154907a52E011` on the
-public Arbitrum One registry above. Spec:
-`ui/scripts/races/water-ice-public.json`. Do not run it again. The spec
-records the mission and market.
+Registry `count()` is 3 and `state(3)` is OPEN. Read from Arbitrum One on
+11 Dec 2026. The app lists this prize at `/deprize/arb/3`.
 
 | Slot | Value | Notes |
 |---|---|---|
 | question | `deprize:arbitrum:water-ice-public:v1` | |
 | questionId | `0x6a8be0f572819e9fb75d91752563906b52032744b74755b652cfa75c399ce234` | Not stored on-chain |
-| conditionId | `0x2075b29eb6d26837e281d57c0109cbcb9b23c0ea452a57fe7c2c5a1316ea6062` | Oracle = Senate Safe `0xAF26a0…70c0`, 6 slots. Tx `0x618d2c9a…320946` |
-| market | `0x8D3eB144e7A68A408e3b18484111F89be5e615A2` | LMSRWithTWAP, fee `2e16`, owner = executive Safe `0xdFc310…5291`. Tx `0xb52095b3…b5760`. Ownership `0xf8f2a248…726fa` |
+| conditionId | `0x2075b29eb6d26837e281d57c0109cbcb9b23c0ea452a57fe7c2c5a1316ea6062` | Oracle = treasury `0xAF26a002d716508b7e375f1f620338442F5470c0`, 6 slots. Stored in the registry by `setCondition(3)`. Tx `0x618d2c9a…320946` |
+| market | `0x8D3eB144e7A68A408e3b18484111F89be5e615A2` | `createLMSRWithTWAP`, fee `2e16`, funding 0.048 ETH, stage running. Owner = executive Safe. `marketOf(3)` on DePrizeMint returns this address. Tx `0xb52095b3…b5760`. Ownership `0xf8f2a248…726fa` |
 | jbProjectId | `89` | missionId `2`. Tx `0xf0b27bef…6b6d1d8` |
-| payHook | `0x25e933Cce14B952A97A72E1FE8261D9FD5af7efC` | Owner = executive Safe `0xdFc310…5291` |
-| deprizeId | `3` (pending Safe) | Roster `[641, 642, 643, 644, 645, 24]`. Queued in executive Safe batch `0x39ead8c0…5f755d` (nonce 65) via `ui/scripts/propose-water-ice-arbitrum-safe.ts` |
-| seed | 0.048 WETH | 0.008 ETH × 6 |
+| payHook | `0x25e933Cce14B952A97A72E1FE8261D9FD5af7efC` | Owner = executive Safe. `deprizeRegistry` is latched to the public registry |
+| deprizeId | `3` | OPEN. Roster `[641, 642, 643, 644, 645, 24]` |
+| seed | 0.048 ETH | 0.008 ETH × 6 |
 | sunset | `1860088500` | 10 Dec 2028, 19:15:00 UTC |
-| compliance signer | deployer | Unchanged. Shared with Touchdown and First Tracks |
+| compliance signer | deployer | Unchanged. Shared with Touchdown and First Tracks. The batch did not call `setComplianceSigner` |
 
-Executive Safe batch (`0x39ead8c05612c9b565205c4d2a94f747e14700d8e7c788544d169b3fc85f755d`):
+Register and open transaction
+[`0xc290e3ed69d99c5e7e297f8aabcaf25639e6651123788b9c1a8ea2cb5faee7b3`](https://arbiscan.io/tx/0xc290e3ed69d99c5e7e297f8aabcaf25639e6651123788b9c1a8ea2cb5faee7b3),
+Arbitrum block **532447955**, 11 Dec 2026, 19:24:44 UTC. It was executive Safe
+nonce 65 (`safeTxHash` `0x39ead8c05612c9b565205c4d2a94f747e14700d8e7c788544d169b3fc85f755d`),
+one MultiSend with five calls, and `open` was last:
 
 1. `0x25e933Cce14B952A97A72E1FE8261D9FD5af7efC` `setDePrizeRegistry(0x5620749d0579ff08D0DD2389CF9040523DD7B8ea)`
 2. `0x5620749d0579ff08D0DD2389CF9040523DD7B8ea` `register(89, [641, 642, 643, 644, 645, 24], 1860088500)`

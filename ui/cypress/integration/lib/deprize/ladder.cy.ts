@@ -81,17 +81,18 @@ describe('capability ladder', () => {
     expect(CAPABILITY_LADDER[3].specHref).to.equal('')
   })
 
-  it('getLadderForCompetition("arbitrum", 1): Touchdown and First Tracks are live, the rest planned', () => {
+  it('getLadderForCompetition("arbitrum", 1): Touchdown, First Tracks, and Water Ice are live, Night Shift planned', () => {
     const viewed = getLadderForCompetition('arbitrum', 1)
     expect(viewed.currentKey).to.equal('touchdown')
     expect(viewed.rungs.map((r) => [r.key, r.status, r.deprizeId, r.current])).to.deep.equal([
       ['touchdown', 'live', 1, true],
       ['first-tracks', 'live', 2, false],
-      ['ice', 'planned', undefined, false],
+      ['ice', 'live', 3, false],
       ['night-shift', 'planned', undefined, false],
     ])
     expect(viewed.rungs[0].href).to.equal('/deprize/arb/1')
     expect(viewed.rungs[1].href).to.equal('/deprize/arb/2')
+    expect(viewed.rungs[2].href).to.equal('/deprize/arb/3')
   })
 
   it('getLadderForCompetition("sepolia", undefined) returns four rungs, none current', () => {
@@ -134,8 +135,7 @@ describe('LADDER_GOAL_IDS — which races the Moonbase calls real', () => {
 
   // The Moonbase legend must not split its race list on "has a DePrize on
   // the connected chain". These ids are the races we run, on every chain.
-  // A market binding is per registry: Sepolia binds Touchdown, First Tracks,
-  // and Water Ice (in review); Arbitrum binds Touchdown and First Tracks.
+  // Both Sepolia and Arbitrum bind Touchdown, First Tracks, and Water Ice.
   it('lists the same races on Sepolia and on Arbitrum', () => {
     const bound = (chain: string) =>
       LADDER_GOAL_IDS.filter((id) => findDePrizeIdForGoal(chain, id) !== undefined)
@@ -144,7 +144,11 @@ describe('LADDER_GOAL_IDS — which races the Moonbase calls real', () => {
       'shared-first-tracks',
       'shared-ice',
     ])
-    expect(bound('arbitrum')).to.deep.equal(['shared-next-landing', 'shared-first-tracks'])
+    expect(bound('arbitrum')).to.deep.equal([
+      'shared-next-landing',
+      'shared-first-tracks',
+      'shared-ice',
+    ])
     for (const id of LADDER_GOAL_IDS) {
       expect(isLadderGoal(id), id).to.equal(true)
     }

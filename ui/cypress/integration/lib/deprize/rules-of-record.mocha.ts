@@ -63,7 +63,7 @@ describe('rules of record', () => {
       expect(unwrapped, 'status').to.include(
         name === 'First Tracks'
           ? 'This prize is registered and **OPEN** as prize id 2 on the public Arbitrum One registry (chain 42161).'
-          : 'This prize is not registered on the public Arbitrum registry.'
+          : 'This prize is registered and **OPEN** as prize id 3 on the public Arbitrum One registry (chain 42161).'
       )
       for (const needle of FORBIDDEN) {
         expect(text, needle).to.not.include(needle)
@@ -124,6 +124,21 @@ describe('rules of record', () => {
       '0xb71e299b98dc6e0daa65750cb9aa942348120bf6'
     )
     expect(firstTracks).to.include('1858641089')
+  })
+
+  it('Water Ice is released as 1.0 and carries no draft language', () => {
+    expect(waterIce).to.include('**Version** 1.0')
+    expect(waterIce).to.not.match(/draft/i)
+    expect(waterIce).to.include(
+      '0xc290e3ed69d99c5e7e297f8aabcaf25639e6651123788b9c1a8ea2cb5faee7b3'
+    )
+    expect(waterIce).to.include(
+      '0x2075b29eb6d26837e281d57c0109cbcb9b23c0ea452a57fe7c2c5a1316ea6062'
+    )
+    expect(waterIce.toLowerCase()).to.include(
+      '0x8d3eb144e7a68a408e3b18484111f89be5e615a2'
+    )
+    expect(waterIce).to.include('1860088500')
   })
 
   it('First Tracks slots are rover operators and government rovers cannot win', () => {
