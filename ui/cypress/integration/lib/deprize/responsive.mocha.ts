@@ -177,9 +177,10 @@ describe('deprize responsive layout', () => {
         /inline-flex items-center/
       )
     }
-    expect(header.match(/\$\{TOUCH\}/g) ?? [], 'the Moon Base and All prizes links').to.have.length(
-      2
-    )
+    expect(
+      header.match(/\$\{TOUCH\}/g) ?? [],
+      'the All prizes, Read the guide, and Moon Base links'
+    ).to.have.length(3)
   })
 
   it('shows betting volume beside the prize pool without restoring header stats', () => {
