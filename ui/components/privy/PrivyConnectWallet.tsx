@@ -1,6 +1,7 @@
 import {
   ArrowDownOnSquareIcon,
   ArrowUpRightIcon,
+  ArrowsRightLeftIcon,
   ChevronDownIcon,
   ClipboardDocumentIcon,
   PlusIcon,
@@ -39,6 +40,7 @@ import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import client from '@/lib/thirdweb/client'
 import useWatchTokenBalance from '@/lib/tokens/hooks/useWatchTokenBalance'
 import Modal from '../layout/Modal'
+import SwapModal from '../swap/SwapModal'
 import { FundOnrampModal } from '../onramp/FundOnrampModal'
 import CitizenProfileLink from '../subscription/CitizenProfileLink'
 import { LinkAccounts } from './LinkAccounts'
@@ -654,6 +656,7 @@ export function PrivyConnectWallet({ citizenContract, type }: PrivyConnectWallet
   const [enabled, setEnabled] = useState(false)
   const [sendModalEnabled, setSendModalEnabled] = useState(false)
   const [fundModalOpen, setFundModalOpen] = useState(false)
+  const [swapModalOpen, setSwapModalOpen] = useState(false)
 
   const { nativeBalance } = useNativeBalance()
 
@@ -888,6 +891,10 @@ export function PrivyConnectWallet({ citizenContract, type }: PrivyConnectWallet
                     context="wallet-fund"
                     allowAmountInput
                   />
+                )}
+
+                {displayAddress && (
+                  <SwapModal enabled={swapModalOpen} setEnabled={setSwapModalOpen} />
                 )}
 
                 {/* Header Section */}
@@ -1164,7 +1171,13 @@ export function PrivyConnectWallet({ citizenContract, type }: PrivyConnectWallet
                   <h4 className="text-gray-400 font-semibold text-xs uppercase tracking-wider mb-3">
                     Quick Actions
                   </h4>
-                  <div className="grid grid-cols-4 gap-2 md:gap-3">
+                  <div
+                    className={`grid ${
+                      wallets[selectedWallet]?.walletClientType === 'privy'
+                        ? 'grid-cols-5'
+                        : 'grid-cols-4'
+                    } gap-2 md:gap-3`}
+                  >
                     <WalletAction
                       id="wallet-fund-action"
                       label="Fund"
@@ -1179,6 +1192,14 @@ export function PrivyConnectWallet({ citizenContract, type }: PrivyConnectWallet
                         setSendModalEnabled(true)
                       }}
                     />
+                    {wallets[selectedWallet]?.walletClientType === 'privy' && (
+                      <WalletAction
+                        id="wallet-swap-action"
+                        label="Swap"
+                        icon={<ArrowsRightLeftIcon width={20} height={20} />}
+                        onClick={() => setSwapModalOpen(true)}
+                      />
+                    )}
                     <WalletAction
                       id="wallet-add-wallet-action"
                       label="Add"
