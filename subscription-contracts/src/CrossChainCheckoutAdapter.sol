@@ -42,15 +42,15 @@ contract CrossChainCheckoutAdapter {
 
     function mintTo(
         address to,
-        string calldata name,
-        string calldata bio,
-        string calldata image,
-        string calldata location,
-        string calldata discord,
-        string calldata twitter,
-        string calldata website,
-        string calldata viewData,
-        string calldata formId
+        string memory name,
+        string memory bio,
+        string memory image,
+        string memory location,
+        string memory discord,
+        string memory twitter,
+        string memory website,
+        string memory viewData,
+        string memory formId
     ) external payable {
         require(msg.sender == minter, "minter");
         CitizenCheckout.Profile memory profile = CitizenCheckout.Profile(
