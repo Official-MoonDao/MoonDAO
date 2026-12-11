@@ -227,17 +227,30 @@ const DEPRIZE_COMPETITIONS: Record<string, Record<number, DePrizeCompetition>> =
       ],
       forecastVoteId: ATLAS_FORECAST_VOTE_IDS['shared-first-tracks'],
     },
+    // Public Water Ice on the same registry, opened by the executive Safe.
+    // Rows under vote id 3 predate it (the previous registry's Night Shift),
+    // so predictions stay on the atlas vote id.
+    3: {
+      title: 'Water Ice',
+      tagline:
+        'Which mission will be first to publish confirmation, from in-situ measurements on the lunar surface, that water ice is present? Back a competitor — every bet grows the prize pool.',
+      metaDescription:
+        'Arbitrum public Water Ice. Chang’e-7, VIPER on Blue Moon MK1, IM-4 (ESA PROSPECT), LUPEX (Chandrayaan-5), NASA PROMISE, and the Open Field.',
+      questionId: '0x6a8be0f572819e9fb75d91752563906b52032744b74755b652cfa75c399ce234',
+      sharedGoalId: 'shared-ice',
+      raceLabel: 'Water Ice',
+      outcomes: [
+        { projectId: 'cnsa-change-7', teamId: 641, vehicleLabel: "Chang'e-7" },
+        { projectId: 'blue-origin-viper', teamId: 642, vehicleLabel: 'VIPER on Blue Moon MK1' },
+        { projectId: 'im-4-volatiles', teamId: 643, vehicleLabel: 'IM-4 · ESA PROSPECT' },
+        { projectId: 'isro-jaxa-lupex', teamId: 644, vehicleLabel: 'LUPEX / Chandrayaan-5' },
+        { projectId: 'nasa-promise', teamId: 645, vehicleLabel: 'PROMISE Rover' },
+        { projectId: OPEN_FIELD_PROJECT_ID, teamId: 24, field: true },
+      ],
+      forecastVoteId: ATLAS_FORECAST_VOTE_IDS['shared-ice'],
+    },
     // Historical copy from the previous Arbitrum registry. Unlisted and unbound
     // so they cannot steal the live race tip. That registry is no longer read.
-    3: {
-      title: 'Night Shift',
-      tagline:
-        'Which power system delivers 10 watts, unplugged, through a lunar night in a cold vacuum chamber? Back a competitor — every bet grows the prize pool.',
-      metaDescription:
-        'Arbitrum DePrize for lunar night power. Zeno Harmonia, Astrobotic NITE, Venturi, Perpetual Atomics ENDURE, CNNC, Rosatom, ISRO BARC, and the Open Field.',
-      questionId: '0x75be567e6161e270124d3eed4627ecee60fb1fc138e005517fed91cdaeca8602',
-      unlisted: true,
-    },
     4: {
       title: 'First Tracks',
       tagline:

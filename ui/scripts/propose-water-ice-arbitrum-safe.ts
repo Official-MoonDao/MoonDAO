@@ -9,6 +9,9 @@
  * Refuses unless registry count() is still 2, so id 3 is the id register
  * will assign. Open is last.
  *
+ * Executed 2026-12-11 in tx 0xc290e3ed69d99c5e7e297f8aabcaf25639e6651123788b9c1a8ea2cb5faee7b3.
+ * Registry count() is now 3, so this script refuses to run again.
+ *
  *   cd ui && yarn
  *   yarn tsx --tsconfig tsconfig.json scripts/propose-water-ice-arbitrum-safe.ts
  *

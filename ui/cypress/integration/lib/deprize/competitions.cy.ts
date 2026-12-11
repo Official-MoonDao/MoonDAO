@@ -165,8 +165,29 @@ describe('deprize competitions registry', () => {
     expect(binding!.outcomes[5].field).to.equal(true)
   })
 
+  it('binds Arbitrum DePrize 3 as the public Water Ice roster', () => {
+    const c = getDePrizeCompetition('arbitrum', 3)
+    expect(c.title).to.equal('Water Ice')
+    expect(c.unlisted).to.equal(undefined)
+    expect(c.sharedGoalId).to.equal('shared-ice')
+    expect(c.questionId).to.equal(
+      '0x6a8be0f572819e9fb75d91752563906b52032744b74755b652cfa75c399ce234'
+    )
+    const binding = getDePrizeRaceBinding('arbitrum', 3)
+    expect(binding!.outcomes.map((o) => o.projectId)).to.deep.equal([
+      'cnsa-change-7',
+      'blue-origin-viper',
+      'im-4-volatiles',
+      'isro-jaxa-lupex',
+      'nasa-promise',
+      '__open-field__',
+    ])
+    expect(binding!.outcomes.map((o) => o.teamId)).to.deep.equal([641, 642, 643, 644, 645, 24])
+    expect(binding!.outcomes[5].field).to.equal(true)
+  })
+
   it('keeps previous-registry Arbitrum races unlisted after the cutover', () => {
-    for (const id of [3, 4, 5]) {
+    for (const id of [4, 5]) {
       expect(isKnownDePrizeCompetition('arbitrum', id), String(id)).to.equal(true)
       expect(getDePrizeCompetition('arbitrum', id).unlisted, String(id)).to.equal(true)
       expect(getDePrizeRaceBinding('arbitrum', id), String(id)).to.equal(undefined)
@@ -190,7 +211,7 @@ describe('deprize competitions registry', () => {
     expect(findDePrizeIdForGoal('arbitrum', 'shared-next-landing')).to.equal(1)
     expect(findDePrizeIdForGoal('arbitrum', 'shared-night-shift')).to.equal(undefined)
     expect(findDePrizeIdForGoal('arbitrum', 'shared-first-tracks')).to.equal(2)
-    expect(findDePrizeIdForGoal('arbitrum', 'shared-ice')).to.equal(undefined)
+    expect(findDePrizeIdForGoal('arbitrum', 'shared-ice')).to.equal(3)
     expect(findDePrizeIdForGoal('arbitrum', 'shared-fission-power')).to.equal(undefined)
     expect(findDePrizeIdForGoal('sepolia', undefined)).to.equal(undefined)
   })
@@ -205,7 +226,7 @@ describe('deprize competitions registry', () => {
     expect(isDePrizeGoalMarketBound('sepolia', 'shared-mass-driver')).to.equal(false)
     expect(isDePrizeGoalMarketBound('arbitrum', 'shared-next-landing')).to.equal(true)
     expect(isDePrizeGoalMarketBound('arbitrum', 'shared-first-tracks')).to.equal(true)
-    expect(isDePrizeGoalMarketBound('arbitrum', 'shared-ice')).to.equal(false)
+    expect(isDePrizeGoalMarketBound('arbitrum', 'shared-ice')).to.equal(true)
     expect(isDePrizeGoalMarketBound('arbitrum', 'shared-night-shift')).to.equal(false)
     expect(isDePrizeGoalMarketBound('arbitrum', 'shared-fission-power')).to.equal(false)
     expect(isDePrizeGoalMarketBound('sepolia', undefined)).to.equal(false)
@@ -299,8 +320,8 @@ describe('deprize chain-prefixed links', () => {
   it('sends an unprefixed prize id straight to Arbitrum only when Arbitrum lists it', () => {
     expect(unprefixedDePrizeRedirect('/deprize/1')).to.equal('/deprize/arb/1')
     expect(unprefixedDePrizeRedirect('/deprize/2?ref=x')).to.equal('/deprize/arb/2?ref=x')
+    expect(unprefixedDePrizeRedirect('/deprize/3')).to.equal('/deprize/arb/3')
     // Unlisted historical Arbitrum ids, Sepolia-only ids, prefixed paths and race slugs are left alone.
-    expect(unprefixedDePrizeRedirect('/deprize/3')).to.equal(null)
     expect(unprefixedDePrizeRedirect('/deprize/4')).to.equal(null)
     expect(unprefixedDePrizeRedirect('/deprize/5')).to.equal(null)
     expect(unprefixedDePrizeRedirect('/deprize/6')).to.equal(null)

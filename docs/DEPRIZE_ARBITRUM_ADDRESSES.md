@@ -20,6 +20,22 @@ an earlier-registry rehearsal. Full table in
 | JB project | `88` |
 | Roster | `[631, 632, 633, 634, 635, 24]` |
 
+## Public registry — Water Ice (prize id 3, OPEN)
+
+Water Ice is prize id 3 on the public Arbitrum registry
+`0x5620749d0579ff08D0DD2389CF9040523DD7B8ea`. This is not the id 5 below, which is
+an earlier-registry rehearsal. Full table in
+[`DEPRIZE_TOUCHDOWN_PUBLIC_ADDRESSES.md`](./DEPRIZE_TOUCHDOWN_PUBLIC_ADDRESSES.md).
+
+| Slot | Value |
+|---|---|
+| `deprizeId` | `3`, state OPEN |
+| Register and open tx | [`0xc290e3ed69d99c5e7e297f8aabcaf25639e6651123788b9c1a8ea2cb5faee7b3`](https://arbiscan.io/tx/0xc290e3ed69d99c5e7e297f8aabcaf25639e6651123788b9c1a8ea2cb5faee7b3), block 532447955, 11 Dec 2026 19:24:44 UTC |
+| `conditionId` | `0x2075b29eb6d26837e281d57c0109cbcb9b23c0ea452a57fe7c2c5a1316ea6062` |
+| Market | `0x8D3eB144e7A68A408e3b18484111F89be5e615A2` |
+| JB project | `89` |
+| Roster | `[641, 642, 643, 644, 645, 24]` |
+
 Live values for Arbitrum One (chain id 42161). These are the source of truth for
 `ui/const/config.ts` and `fee-hook/script/base/Config.sol`. **Do not invent addresses.**
 Sepolia v2 (the dress rehearsal) is in [`DEPRIZE_SEPOLIA_ADDRESSES.md`](./DEPRIZE_SEPOLIA_ADDRESSES.md).

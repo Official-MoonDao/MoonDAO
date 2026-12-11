@@ -92,7 +92,7 @@ describe('my moonbase picks', () => {
     expect(rovers?.deprizeId).to.equal(2)
     const ice = books.find((book) => book.goalId === 'shared-ice')
     expect(ice?.voteId).to.equal(ATLAS_FORECAST_VOTE_IDS['shared-ice'])
-    expect(ice?.deprizeId).to.equal(undefined)
+    expect(ice?.deprizeId).to.equal(3)
   })
 
   it('never shares a vote id between two races', () => {
@@ -181,20 +181,30 @@ describe('my moonbase picks', () => {
     expect(live.map((book) => book.goalId)).to.deep.equal([
       'shared-next-landing',
       'shared-first-tracks',
+      'shared-ice',
     ])
-    // Slot 6 of Touchdown is Starship HLS. Slot 2 of First Tracks is MAPP.
-    const both = picksFromBetReads(books, [
+    // Slot 6 of Touchdown is Starship HLS. Slot 2 of First Tracks is MAPP. Slot 1 of Water Ice is VIPER.
+    const all = picksFromBetReads(books, [
       [{ index: 6, balance: 1 }],
       [{ index: 2, balance: 1 }],
+      [{ index: 1, balance: 1 }],
     ])
-    expect(both.complete).to.equal(true)
-    expect(both.picks).to.deep.equal([
+    expect(all.complete).to.equal(true)
+    expect(all.picks).to.deep.equal([
       { goalId: 'shared-next-landing', projectId: 'spacex-starship-hls', source: 'bet' },
       { goalId: 'shared-first-tracks', projectId: 'lunar-outpost-mapp', source: 'bet' },
+      { goalId: 'shared-ice', projectId: 'blue-origin-viper', source: 'bet' },
     ])
-    const missed = picksFromBetReads(books, [[{ index: 6, balance: 1 }], null])
+    const missed = picksFromBetReads(books, [
+      [{ index: 6, balance: 1 }],
+      null,
+      [{ index: 1, balance: 1 }],
+    ])
     expect(missed.complete).to.equal(false)
-    expect(missed.picks.map((pick) => pick.projectId)).to.deep.equal(['spacex-starship-hls'])
+    expect(missed.picks.map((pick) => pick.projectId)).to.deep.equal([
+      'spacex-starship-hls',
+      'blue-origin-viper',
+    ])
     expect(picksFromBetReads(books, []).complete).to.equal(false)
   })
 
