@@ -607,7 +607,7 @@ export default function RaceMarketCard({
           )}
         </div>
 
-        <div className="px-4 py-2.5 border-t border-white/[0.06] text-[11px] text-gray-500 flex items-center justify-between gap-2">
+        <div className="px-4 py-2.5 border-t border-white/[0.06] text-[11px] text-gray-500 flex flex-wrap items-center justify-between gap-2">
           {showLiveMarket ? (
             <span className="min-w-0">
               <PrizeAvailable eth={poolEth} loading={poolLoading} size="footer" />
@@ -617,7 +617,7 @@ export default function RaceMarketCard({
           ) : (
             <span />
           )}
-          <span className="flex items-center gap-3 shrink-0">
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             {forecastHref && <PredictLink href={forecastHref} />}
             {articleHref && <ArticleLink href={articleHref} />}
             <MoonbaseLink goalId={goal.id} />
