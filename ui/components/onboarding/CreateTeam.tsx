@@ -3,7 +3,7 @@ import { DEFAULT_TEAM_MULTISIG_SIGNERS, TEAM_ADDRESSES, TEAM_CREATOR_ADDRESSES }
 import { ethers } from 'ethers'
 import Image from 'next/image'
 import { useRouter } from 'next/router'
-import { useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { prepareContractCall, readContract, sendAndConfirmTransaction } from 'thirdweb'
 import { useActiveAccount } from 'thirdweb/react'
@@ -26,6 +26,8 @@ import {
   applyGasBuffer,
   extractTokenIdFromReceipt,
   handleTypeformSubmission,
+  DEFAULT_TEAM_IMAGE_PATH,
+  loadDefaultImageFile,
 } from '@/lib/onboarding/shared-utils'
 import PrivyWalletContext from '@/lib/privy/privy-wallet-context'
 import { useGasPrice } from '@/lib/rpc/useGasPrice'
@@ -106,7 +108,9 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
   const restoredStage = useOnrampInitialStage(address, getCachedForm, 0, 2, getAddressFromJWT)
 
   // ===== State: Form State =====
-  const [stage, setStage] = useState<number>(0)
+  // Stage 0 is the optional logo upload, reached from checkout. New teams start
+  // on the profile (stage 1).
+  const [stage, setStage] = useState<number>(1)
   const teamPriceEth = usePublicYearEth('team')
   const teamMintOpen = useTeamMintOpen()
   const {
@@ -118,6 +122,15 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
   const paidWithCardRef = useRef(false)
   const [lastStage, setLastStage] = useState<number>(0)
   const [teamImage, setTeamImage] = useState<any>()
+  const teamImagePreviewUrl = useMemo(
+    () => (teamImage ? URL.createObjectURL(teamImage) : null),
+    [teamImage]
+  )
+  useEffect(() => {
+    return () => {
+      if (teamImagePreviewUrl) URL.revokeObjectURL(teamImagePreviewUrl)
+    }
+  }, [teamImagePreviewUrl])
   const [teamData, setTeamData] = useState<TeamData>({
     name: '',
     description: '',
@@ -304,17 +317,13 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
         setTeamData(formData.teamData)
       }
 
-      imageRestoredRef.current = restoreImageFromCache(formData.teamImage)
+      imageRestoredRef.current = restoreImageFromCache(formData.teamImage) || !hasImage
       setAgreedToCondition(formData.agreedToCondition ?? false)
     },
     [restoreImageFromCache]
   )
 
   const callMint = useCallback(async () => {
-    if (!teamImage) {
-      return toast.error('Please upload an image and complete the previous steps.')
-    }
-
     if (!account || !address) {
       return toast.error('Please sign in to continue.')
     }
@@ -345,7 +354,9 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
       const managerHatCid = await pinHatMetadata(teamData.name, teamData.description, 'Manager')
       const memberHatCid = await pinHatMetadata(teamData.name, teamData.description, 'Member')
 
-      const renamedTeamImage = renameFile(teamImage, `${teamData.name} Team Image`)
+      const imageToUse =
+        teamImage ?? (await loadDefaultImageFile(DEFAULT_TEAM_IMAGE_PATH, 'team-default.png'))
+      const renamedTeamImage = renameFile(imageToUse, `${teamData.name} Team Image`)
       const { cid: newImageIpfsHash } = await pinBlobOrFile(renamedTeamImage)
 
       if (!newImageIpfsHash) {
@@ -628,10 +639,11 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
     checkBalanceSufficient,
     shouldProceed: (restored) => {
       const formData = restored.formData || restored
-      const hasImage =
-        formData.teamImage &&
-        (isSerializedFile(formData.teamImage) || formData.teamImage !== 'PENDING_SERIALIZATION')
-      return !!formData.agreedToCondition && !!hasImage
+      const imageUsable =
+        !formData.teamImage ||
+        isSerializedFile(formData.teamImage) ||
+        formData.teamImage !== 'PENDING_SERIALIZATION'
+      return !!formData.agreedToCondition && imageUsable
     },
     restoreCache: getCachedForm,
     getChainSlugFromCache: (restored) => restored?.formData?.selectedChainSlug,
@@ -675,11 +687,14 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
             {/* Header bar with steps + close */}
             <div className="flex items-center justify-between mb-6">
               <Steps
-                className="w-full max-w-[480px]"
-                steps={['Design', 'Profile', 'Checkout']}
-                currStep={stage}
-                lastStep={lastStage}
-                setStep={setStage}
+                className="w-full max-w-[320px]"
+                steps={['Profile', 'Checkout']}
+                currStep={stage === 0 ? 1 : stage - 1}
+                lastStep={Math.max(0, lastStage - 1)}
+                setStep={(value) => {
+                  const next = typeof value === 'function' ? value(stage - 1) : value
+                  setStage(next + 1)
+                }}
               />
               <button
                 onClick={() => setSelectedTier(null)}
@@ -692,21 +707,29 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
 
             {/* Card container */}
             <div className="bg-gradient-to-b from-slate-800/40 to-slate-900/60 backdrop-blur-md border border-white/[0.08] rounded-2xl p-5 sm:p-8">
-              {/* Stage 0: Design */}
+              {/* Stage 0: Optional team logo, reached from checkout */}
               {stage === 0 && (
                 <div className="animate-fadeIn">
                   <div className="mb-6">
-                    <h2 className="text-2xl font-heading font-semibold text-white mb-2">Design</h2>
+                    <h2 className="text-2xl font-heading font-semibold text-white mb-2">
+                      Team Logo <span className="text-slate-500 text-base">(optional)</span>
+                    </h2>
                     <p className="text-slate-400 text-sm leading-relaxed">
                       Upload your team logo or image. For best results, use an image with a white or
-                      transparent background.
+                      transparent background. You can also change it later.
                     </p>
                   </div>
                   <ImageGenerator
                     setImage={setTeamImage}
-                    nextStage={() => setStage(1)}
+                    nextStage={() => setStage(teamData.name ? 2 : 1)}
                     stage={stage}
                   />
+                  <button
+                    onClick={() => setStage(teamData.name ? 2 : 1)}
+                    className="mt-4 w-full text-sm text-slate-400 hover:text-white transition-colors"
+                  >
+                    {teamImage ? '← Back to checkout' : 'Skip — use the default MoonDAO flag'}
+                  </button>
                 </div>
               )}
 
@@ -717,7 +740,9 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
                     <h2 className="text-2xl font-heading font-semibold text-white mb-2">
                       Team Profile
                     </h2>
-                    <p className="text-slate-400 text-sm">Fill out your team information below.</p>
+                    <p className="text-slate-400 text-sm">
+                      Tell us about your team. A logo is optional and can be added at checkout.
+                    </p>
                   </div>
                   <div className="w-full rounded-xl overflow-hidden border border-white/[0.06]">
                     <AttributedTypeformWidget
@@ -742,25 +767,28 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
                     </p>
                   </div>
 
-                  {teamImage && (
-                    <div className="flex flex-col items-center gap-3">
-                      <div className="relative w-full max-w-[320px] aspect-square rounded-2xl border border-white/[0.08] bg-slate-900/60 overflow-hidden">
-                        <Image
-                          src={URL.createObjectURL(teamImage)}
-                          alt="team-image"
-                          fill
-                          style={{ objectFit: 'cover' }}
-                          className="rounded-2xl"
-                        />
-                      </div>
-                      <button
-                        onClick={() => setStage(0)}
-                        className="text-sky-400 hover:text-sky-300 text-sm transition-colors"
-                      >
-                        ← Edit Image
-                      </button>
+                  <div className="flex flex-col items-center gap-3">
+                    <div className="relative w-full max-w-[320px] aspect-square rounded-2xl border border-white/[0.08] bg-slate-900/60 overflow-hidden">
+                      <Image
+                        src={teamImagePreviewUrl ?? DEFAULT_TEAM_IMAGE_PATH}
+                        alt="team-image"
+                        fill
+                        style={{ objectFit: 'cover' }}
+                        className="rounded-2xl"
+                      />
                     </div>
-                  )}
+                    {!teamImage && (
+                      <p className="text-slate-500 text-xs text-center">
+                        Using the default MoonDAO flag. You can change it anytime.
+                      </p>
+                    )}
+                    <button
+                      onClick={() => setStage(0)}
+                      className="text-sky-400 hover:text-sky-300 text-sm transition-colors"
+                    >
+                      {teamImage ? 'Change logo' : 'Add your logo (optional)'}
+                    </button>
+                  </div>
 
                   <DataOverview
                     data={teamData}

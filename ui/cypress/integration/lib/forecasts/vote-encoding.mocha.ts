@@ -57,11 +57,12 @@ describe('deprize forecast vote encoding', () => {
     expect(deprizeForecastVoteId(9, 'sepolia')).to.not.equal(deprizeForecastVoteId(10, 'sepolia'))
   })
 
-  it('keeps Arbitrum First Tracks on the atlas vote id its free predictions used', () => {
+  it('keeps Arbitrum First Tracks and Sepolia Water Ice on the atlas vote ids their free predictions used', () => {
     const { deprizeForecastVoteId } = mod
     expect(deprizeForecastVoteId(2, 'arbitrum')).to.equal(1_000_002)
     expect(deprizeForecastVoteId(1_000_002, 'arbitrum')).to.equal(1_000_002)
     expect(deprizeForecastVoteId(2, 'sepolia')).to.equal(2)
+    expect(deprizeForecastVoteId(3, 'sepolia')).to.equal(1_000_003)
   })
 
   it('round-trips an allocation and the stored vMOONEY', () => {

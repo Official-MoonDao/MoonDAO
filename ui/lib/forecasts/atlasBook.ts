@@ -57,6 +57,8 @@ export const ATLAS_FORECAST_OUTCOMES: Readonly<Record<string, Readonly<Record<st
       'cnsa-change-7': 0,
       'blue-origin-viper': 1,
       'im-4-volatiles': 2,
+      'isro-jaxa-lupex': 3,
+      'nasa-promise': 4,
     }),
     'shared-night-shift': Object.freeze({
       'zeno-harmonia': 0,

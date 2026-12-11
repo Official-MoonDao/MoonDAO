@@ -92,7 +92,19 @@ describe('rules of record', () => {
   })
 
   it('Water Ice names the in-situ bar and its roster, and not First Tracks', () => {
-    for (const needle of ['in-situ', '641', '642', '643', '24', 'VIPER', 'IM-4']) {
+    for (const needle of [
+      'in-situ',
+      '641',
+      '642',
+      '643',
+      '644',
+      '645',
+      '24',
+      'VIPER',
+      'IM-4',
+      'LUPEX',
+      'PROMISE',
+    ]) {
       expect(waterIce, needle).to.include(needle)
     }
     expect(waterIce).to.not.include('MDP-262')

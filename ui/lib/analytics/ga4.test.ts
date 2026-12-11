@@ -6,6 +6,10 @@ import path from 'path'
 import vm from 'vm'
 import { COOKIE_CONSENT_EXEMPT_REGIONS, cookieBannerDecision } from '../geo/countryCode'
 import {
+  readCitizenOnrampProvider,
+  rememberCitizenOnrampProvider,
+} from '../onramp/citizenOnrampProvider'
+import {
   buildGtagInitScript,
   buildPiiStripScript,
   buildPagePath,
@@ -23,7 +27,19 @@ import {
   setAttributionGetter,
   setIsCitizen,
   trackBeginCheckout,
+  trackCitizenInAppAction,
+  trackCitizenInAppBrowser,
+  trackCitizenOnrampOpened,
+  trackCitizenOnrampReturned,
+  trackCitizenPhotoAiResult,
+  trackCitizenPhotoAiStarted,
+  trackCitizenPhotoUploaded,
+  trackCitizenProfileError,
+  trackCitizenProfileSubmitted,
   trackCitizenSignupStep,
+  trackCitizenshipLandingView,
+  classifyProfileError,
+  faceCheckFailedFromText,
   trackExtendCitizenshipError,
   trackExtendCitizenshipOpen,
   trackExtendCitizenshipSubmit,
@@ -34,6 +50,8 @@ import {
   stripPiiFromUrl,
   stripPiiSearch,
   trackForecastSubmitted,
+  trackExternalMarketClick,
+  trackExternalMarketsView,
   trackForecastShared,
   trackJoinCtaClick,
   trackMintError,
@@ -322,6 +340,7 @@ describe('ga4 events', () => {
       transaction_id: TX,
       value: 120,
       currency: 'USD',
+      payment_method: 'crypto',
       items: [{ item_id: 'citizen', item_name: 'Citizenship', price: 120 }],
     })
   })
@@ -465,6 +484,160 @@ describe('ga4 events', () => {
         { proposal_id: '274', vote_stage: 'senate', surface: 'projects_list' },
       ],
     ])
+  })
+})
+
+describe('citizen checkout steps', () => {
+  afterEach(() => {
+    resetAnalyticsState()
+    delete (global as { window?: unknown }).window
+  })
+
+  it('sends design and terms with the other step names, and keeps every name within 40 characters', () => {
+    const calls = installGtag()
+    for (const step of CITIZEN_SIGNUP_STEPS) trackCitizenSignupStep(step)
+    assert.deepStrictEqual(
+      calls.map((call) => call[1]),
+      CITIZEN_SIGNUP_STEPS.map((step) => `citizen_signup_${step}`)
+    )
+    const extras = [
+      'citizen_signup_photo_uploaded',
+      'citizen_signup_photo_ai_started',
+      'citizen_signup_photo_ai_result',
+      'citizen_signup_profile_submitted',
+      'citizen_signup_profile_error',
+      'citizen_signup_onramp_opened',
+      'citizen_signup_onramp_returned',
+      'citizen_signup_in_app_browser',
+      'citizen_signup_in_app_action',
+      'citizenship_landing_view',
+    ]
+    for (const name of [...calls.map((call) => String(call[1])), ...extras]) {
+      assert.ok(name.length <= 40, name)
+    }
+  })
+
+  it('adds mint_type and payment_method on the mint click, the success, and the purchase', () => {
+    const calls = installGtag()
+    trackCitizenSignupStep('mint_clicked', { mint_type: 'discount', payment_method: 'card' })
+    trackCitizenSignupStep('mint_submitted', { mint_type: 'sponsored', payment_method: 'crypto' })
+    trackMintSuccess({
+      plan: 'citizen',
+      value_eth: 0.01,
+      value: 40,
+      transaction_id: TX,
+      payment_method: 'card',
+      mint_type: 'discount',
+    })
+    trackMintError({
+      plan: 'citizen',
+      error_type: 'rejected',
+      step: 'mint',
+      mint_type: 'paid',
+      payment_method: 'crypto',
+    })
+    includes(calls[0][2], { plan: 'citizen', mint_type: 'discount', payment_method: 'card' })
+    includes(calls[1][2], { mint_type: 'sponsored', payment_method: 'crypto' })
+    includes(calls[2][2], { mint_type: 'discount', payment_method: 'card' })
+    includes(calls[3][2], { mint_type: 'discount', payment_method: 'card' })
+    includes(calls[4][2], { mint_type: 'paid', payment_method: 'crypto', error_type: 'rejected' })
+  })
+
+  it('records photo, profile, and onramp events, and does not dedupe the onramp return', () => {
+    const calls = installGtag()
+    trackCitizenPhotoUploaded({ photo_ready: 'crop', had_existing_profile: false })
+    trackCitizenPhotoAiStarted()
+    trackCitizenPhotoAiResult({
+      status: 'fail',
+      used_original: true,
+      photo_method: 'original',
+      face_check_failed: true,
+    })
+    trackCitizenPhotoAiResult({ status: 'success', used_original: false, photo_method: 'ai' })
+    trackCitizenProfileSubmitted({ signed_in: true })
+    trackCitizenProfileError({ error_type: 'timeout' })
+    trackCitizenOnrampOpened({
+      onramp_provider: 'moonpay',
+      shortfall_eth: 0.02,
+      chain: 'arbitrum',
+      value_usd: 80,
+    })
+    for (const step of CITIZEN_SIGNUP_STEPS) trackCitizenSignupStep(step)
+    trackCitizenOnrampReturned({ success: true, onramp_provider: 'coinbase' })
+    trackCitizenOnrampReturned({ success: false, onramp_provider: 'moonpay' })
+    const names = calls.map((call) => call[1])
+    assert.deepStrictEqual(names.slice(0, 6), [
+      'citizen_signup_photo_uploaded',
+      'citizen_signup_photo_ai_started',
+      'citizen_signup_photo_ai_result',
+      'citizen_signup_photo_ai_result',
+      'citizen_signup_profile_submitted',
+      'citizen_signup_profile_error',
+    ])
+    includes(calls[0][2], { photo_ready: 'crop', had_existing_profile: false, plan: 'citizen' })
+    includes(calls[2][2], {
+      status: 'fail',
+      used_original: true,
+      photo_method: 'original',
+      face_check_failed: true,
+    })
+    assert.equal(Object.prototype.hasOwnProperty.call(calls[3][2], 'face_check_failed'), false)
+    includes(calls[4][2], { signed_in: true })
+    includes(calls[6][2], { onramp_provider: 'moonpay', shortfall_eth: 0.02, chain: 'arbitrum' })
+    const returns = calls.filter((call) => call[1] === 'citizen_signup_onramp_returned')
+    assert.strictEqual(returns.length, 2)
+    includes(returns[0][2], { success: true, onramp_provider: 'coinbase' })
+    includes(returns[1][2], { success: false, onramp_provider: 'moonpay' })
+    assert.strictEqual(classifyProfileError(new Error('Could not verify your session')), 'auth')
+    assert.strictEqual(classifyProfileError(new Error('Image generation timed out')), 'timeout')
+    assert.strictEqual(
+      classifyProfileError(new Error('Failed to load Typeform response (last status: 0)')),
+      'network'
+    )
+    assert.strictEqual(faceCheckFailedFromText('no face detected'), true)
+    assert.strictEqual(faceCheckFailedFromText('Unable to generate an image'), undefined)
+  })
+
+  it('records the in-app browser notice and ignores unknown values', () => {
+    const calls = installGtag()
+    trackCitizenInAppBrowser({ app: 'instagram', os: 'ios' })
+    trackCitizenInAppAction({ action: 'copy_link', app: 'instagram', os: 'ios' })
+    trackCitizenInAppAction({ action: 'copy_link', app: 'instagram', os: 'ios' })
+    trackCitizenInAppBrowser({ app: 'someone@example.com', os: 'ios' })
+    trackCitizenInAppAction({ action: 'dance', app: 'instagram', os: 'ios' })
+    assert.deepStrictEqual(
+      calls.map((call) => call[1]),
+      [
+        'citizen_signup_in_app_browser',
+        'citizen_signup_in_app_action',
+        'citizen_signup_in_app_action',
+      ]
+    )
+    includes(calls[0][2], { plan: 'citizen', app: 'instagram', os: 'ios' })
+    includes(calls[1][2], { action: 'copy_link', app: 'instagram', os: 'ios' })
+  })
+
+  it('fires citizenship_landing_view once per angle with the stored entry path', () => {
+    const calls = installGtag()
+    const win = (global as unknown as { window: Record<string, unknown> }).window
+    win.sessionStorage = memoryStorage({ md_entry_path: '/citizenship/decide' })
+    win.location = { hostname: 'moondao.com', search: '', pathname: '/citizenship/decide' }
+    trackCitizenshipLandingView('decide')
+    trackCitizenshipLandingView('decide')
+    trackJoinCtaClick({ cta_location: 'paid_landing_hero', plan: 'citizen', angle: 'decide' })
+    assert.deepStrictEqual(calls[0][2], { angle: 'decide', entry_path: '/citizenship/decide' })
+    assert.strictEqual(calls.filter((call) => call[1] === 'citizenship_landing_view').length, 1)
+    includes(calls[1][2], { cta_location: 'paid_landing_hero', angle: 'decide', plan: 'citizen' })
+  })
+
+  it('remembers the onramp provider without a wallet or email', () => {
+    const store = memoryStorage()
+    ;(global as { window?: unknown }).window = { localStorage: store }
+    rememberCitizenOnrampProvider('coinbase')
+    assert.strictEqual(readCitizenOnrampProvider(), 'coinbase')
+    const raw = store.getItem('moondao.citizenOnrampProvider') || ''
+    assert.equal(raw.includes('@'), false)
+    assert.equal(raw.includes('0x'), false)
   })
 })
 
@@ -980,6 +1153,39 @@ describe('moonbase and forecast events', () => {
     win.location = { hostname: 'moondao.com', search: '?utm_source=ig', pathname: '/touchdown' }
     trackForecastShared('copy')
     assert.deepStrictEqual(calls[0][2], { method: 'copy', entry_path: '/touchdown' })
+  })
+
+  it('sends external_markets_view with per-source counts and the entry path', () => {
+    const calls = installGtag()
+    const win = (global as unknown as { window: Record<string, unknown> }).window
+    win.sessionStorage = memoryStorage({ md_entry_path: '/moonbase' })
+    win.location = { hostname: 'moondao.com', search: '', pathname: '/deprize' }
+    trackExternalMarketsView({ polymarket: 4, kalshi: 5 })
+    assert.deepStrictEqual(calls, [
+      [
+        'event',
+        'external_markets_view',
+        { polymarket_count: 4, kalshi_count: 5, manifold_count: 0, entry_path: '/moonbase' },
+      ],
+    ])
+  })
+
+  it('sends external_market_click with market_source (never a bare source param)', () => {
+    const calls = installGtag()
+    const win = (global as unknown as { window: Record<string, unknown> }).window
+    win.sessionStorage = memoryStorage()
+    win.location = { hostname: 'moondao.com', search: '', pathname: '/deprize' }
+    trackExternalMarketClick({ market_source: 'kalshi', market_id: 'kxmoonman-31', position: 2 })
+    trackExternalMarketClick({ market_source: 'polymarket', market_id: '', position: 1 })
+    assert.deepStrictEqual(calls, [
+      [
+        'event',
+        'external_market_click',
+        { market_source: 'kalshi', market_id: 'kxmoonman-31', position: 2, entry_path: '/deprize' },
+      ],
+    ])
+    const params = calls[0][2] as Record<string, unknown>
+    assert.equal(Object.prototype.hasOwnProperty.call(params, 'source'), false)
   })
 
   it('still hands forecast_shared to gtag when consent is denied or traffic is internal', () => {

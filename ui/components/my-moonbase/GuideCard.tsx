@@ -19,7 +19,7 @@ function body(step: GuideStep, hardwareName: string | undefined): string {
     case 'power':
       return 'Your hardware is waiting on power and nothing here makes any. Set a solar array against the same road. Night power and a reactor come in later steps.'
     case 'done':
-      return 'Every race is predicted and its hardware is placed. Work Running up to 100%, then share your base.'
+      return ''
   }
 }
 
@@ -31,6 +31,7 @@ export default function GuideCard({
   step,
   hardwareName,
   carrying,
+  ending,
   open,
   onToggle,
   onAction,
@@ -40,6 +41,8 @@ export default function GuideCard({
   hardwareName?: string
   /** What is riding the pointer, and where it belongs. Takes over the card while set. */
   carrying: { name: string; tip: string } | null
+  /** How the guide closes once every step is done: where the base ranks and what to do about it. */
+  ending: { text: string; label: string; action: 'join' | 'share' | null }
   open: boolean
   onToggle: () => void
   onAction: () => void
@@ -76,15 +79,15 @@ export default function GuideCard({
       {open && (
         <>
           <p className="mt-1 text-[11px] leading-relaxed text-white/75">
-            {carrying ? carrying.tip : body(step, hardwareName)}
+            {carrying ? carrying.tip : step.kind === 'done' ? ending.text : body(step, hardwareName)}
           </p>
-          {!carrying && step.kind !== 'done' && (
+          {!carrying && (step.kind !== 'done' || ending.action) && (
             <button
               type="button"
               onClick={onAction}
               className="mt-2 w-full rounded-lg bg-cyan-300 px-3 py-1.5 text-xs font-bold text-black transition hover:bg-cyan-200"
             >
-              {ACTION[step.kind]}
+              {step.kind === 'done' ? ending.label : ACTION[step.kind]}
             </button>
           )}
           <div

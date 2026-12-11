@@ -4,6 +4,11 @@ import Image from 'next/image'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import useOnrampVerification from '@/lib/coinbase/useOnrampVerification'
 import { OnrampAsset, onrampAssetIcon } from '@/lib/onramp/assets'
+import {
+  detectInAppBrowser,
+  IN_APP_BROWSER_NAMES,
+  openExternallySteps,
+} from '@/lib/utils/inAppBrowser'
 import { LoadingSpinner } from '../layout/LoadingSpinner'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
 import { OnrampVerificationCard } from './OnrampVerificationCard'
@@ -93,6 +98,10 @@ function hasNativeApplePay(): boolean {
   return typeof window !== 'undefined' && !!(window as any).ApplePaySession
 }
 
+function payLabelFor(os: 'ios' | 'android' | 'other'): string {
+  return os === 'android' ? 'Google Pay' : 'Apple Pay'
+}
+
 // Android phones/tablets, where Coinbase renders an in-iframe Google Pay button.
 function isAndroidDevice(): boolean {
   return typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent || '')
@@ -178,6 +187,24 @@ export function CBHeadlessOnramp({
   }, [allowAmountInput, ethAmount, effectiveEthAmount])
 
   const nativeApplePay = useMemo(() => hasNativeApplePay(), [])
+  // Instagram, Facebook and other apps' built-in browsers can't run Apple Pay
+  // or Google Pay, and an iPhone can't scan its own QR code, so those
+  // visitors are told to switch browsers instead.
+  const inAppBrowser = useMemo(
+    () => (typeof navigator === 'undefined' ? null : detectInAppBrowser(navigator.userAgent)),
+    []
+  )
+  const inAppWarning = inAppBrowser ? (
+    <div
+      className="rounded-lg border border-amber-400/30 bg-amber-400/[0.08] p-3 text-xs leading-relaxed text-amber-100"
+      role="alert"
+    >
+      {`${payLabelFor(inAppBrowser.os)} doesn't work in ${
+        IN_APP_BROWSER_NAMES[inAppBrowser.app]
+      }'s browser. `}
+      {openExternallySteps(inAppBrowser)}
+    </div>
+  ) : null
   // Android (without Apple Pay) → Google Pay; everyone else → Apple Pay.
   const useGooglePay = useMemo(() => isAndroidDevice() && !nativeApplePay, [nativeApplePay])
   const paymentMethod: OnrampPaymentMethod = useGooglePay
@@ -605,8 +632,11 @@ export function CBHeadlessOnramp({
               }}
             />
           </div>
+          {inAppWarning}
           <p className="text-gray-400 text-xs text-center leading-relaxed">
-            {nativeApplePay
+            {inAppBrowser && !nativeApplePay && !useGooglePay
+              ? 'Or scan the QR code above with a different phone that has Apple Pay.'
+              : nativeApplePay
               ? 'Press the Apple Pay button above to complete your purchase securely with Coinbase.'
               : useGooglePay
                 ? 'Press the Google Pay button above to complete your purchase securely with Coinbase.'
@@ -650,6 +680,7 @@ export function CBHeadlessOnramp({
       {headerSlot}
 
       <div className="p-6 space-y-6">
+        {inAppWarning}
         {/* USD amount input (generic top-ups) */}
         {allowAmountInput && (
           <div className="space-y-2">

@@ -1,4 +1,4 @@
-import { findDePrizeIdForGoal, resolveLiveDePrizeId } from './competitions'
+import { deprizePrefixedHref, findDePrizeIdForGoal, resolveLiveDePrizeId } from './competitions'
 
 export type DePrizeLadderKey = 'touchdown' | 'first-tracks' | 'ice' | 'night-shift'
 
@@ -91,7 +91,7 @@ export type LadderRung = {
   status: DePrizeLadderStatus
   /** Present only when status === 'live'. */
   deprizeId?: number
-  /** '/deprize/<id>' when live; specHref when non-empty; otherwise undefined → render as text. */
+  /** Chain-prefixed prize path when live; specHref when non-empty; otherwise undefined → render as text. */
   href?: string
   current: boolean
 }
@@ -115,7 +115,7 @@ export function getLadderForCompetition(
     const status: DePrizeLadderStatus =
       entry.statusOverride ?? (liveId != null ? 'live' : 'planned')
     const href =
-      liveId != null ? `/deprize/${liveId}` : entry.specHref ? entry.specHref : undefined
+      liveId != null ? deprizePrefixedHref(chainSlug, liveId) : entry.specHref || undefined
     return {
       rung: entry.rung,
       key: entry.key,

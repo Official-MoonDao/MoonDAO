@@ -1,4 +1,5 @@
 import { useContext, useState } from 'react'
+import { useTeamMintOpen } from '@/lib/subscription/citizenCheckout'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import { useChainDefault } from '@/lib/thirdweb/hooks/useChainDefault'
 import Container from '@/components/layout/Container'
@@ -14,6 +15,10 @@ export default function TeamJoin() {
 
   const [selectedTier, setSelectedTier] = useState<'team' | 'citizen'>()
   const [applyModalEnabled, setApplyModalEnabled] = useState(false)
+  // When team creation is open to everyone there is nothing to gate, so skip
+  // the intro card and open the flow directly. Whitelist-only mode keeps it.
+  const teamMintOpen = useTeamMintOpen()
+  const [flowDismissed, setFlowDismissed] = useState(false)
 
   // Ensure default chain settings
   useChainDefault()
@@ -28,9 +33,16 @@ export default function TeamJoin() {
     />
   )
 
-  // If "team" is selected, render CreateTeam component
-  if (selectedTier === 'team') {
-    return <CreateTeam selectedChain={selectedChain} setSelectedTier={setSelectedTier} />
+  if (selectedTier === 'team' || (teamMintOpen && !flowDismissed)) {
+    return (
+      <CreateTeam
+        selectedChain={selectedChain}
+        setSelectedTier={(tier: 'team' | 'citizen' | undefined) => {
+          setSelectedTier(tier)
+          if (!tier) setFlowDismissed(true)
+        }}
+      />
+    )
   }
 
   return (

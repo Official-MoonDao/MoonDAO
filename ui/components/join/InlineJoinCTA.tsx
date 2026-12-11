@@ -4,15 +4,20 @@ import Reveal from '@/components/home/landing/Reveal'
 type InlineJoinCTAProps = {
   headline: string
   subtext?: string
+  ctaLocation?: string
 }
 
 // A lightweight, repeatable "Become a Citizen" nudge dropped between other
 // sections — the page's primary conversion goal, so it shouldn't only live in
 // the hero and the pricing cards at the very bottom.
-export default function InlineJoinCTA({ headline, subtext }: InlineJoinCTAProps) {
+export default function InlineJoinCTA({
+  headline,
+  subtext,
+  ctaLocation = 'join',
+}: InlineJoinCTAProps) {
   return (
     <section
-      data-cta-location="join"
+      data-cta-location={ctaLocation}
       className="relative overflow-hidden bg-[#010208] py-16 md:py-20"
     >
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_50%,rgba(66,94,235,0.12),transparent_60%)]" />

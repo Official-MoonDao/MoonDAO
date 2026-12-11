@@ -75,6 +75,13 @@ describe('metaPixel', () => {
   describe('event payloads', () => {
     const source = fs.readFileSync(path.join(__dirname, 'metaPixel.ts'), 'utf8')
 
+    it('sends InitiateCheckout, AddPaymentInfo, Purchase, and CompleteRegistration', () => {
+      assert.ok(source.includes("send('InitiateCheckout'"))
+      assert.ok(source.includes("send('AddPaymentInfo'"))
+      assert.ok(source.includes("'Purchase'"))
+      assert.ok(source.includes("send('CompleteRegistration'"))
+    })
+
     it('turns off automatic event collection', () => {
       assert.ok(source.includes("fbq('set', 'autoConfig', false, pixelId)"))
     })

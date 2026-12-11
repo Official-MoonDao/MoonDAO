@@ -123,13 +123,21 @@ export async function rankOn(
   board: ScoreBoardName,
   week: number,
   score: number
-): Promise<{ rank: number; total: number }> {
+): Promise<{ rank: number; total: number; ahead: number | null }> {
   const key = boardKey(board, week)
-  const [better, total] = await Promise.all([
+  const [better, total, next] = await Promise.all([
     redis.zcount(key, `(${score}`, '+inf'),
     redis.zcard(key),
+    // The nearest strictly better score: what it takes to move up a place.
+    redis.zrange<(string | number)[]>(key, `(${score}`, '+inf', {
+      byScore: true,
+      offset: 0,
+      count: 1,
+      withScores: true,
+    }),
   ])
-  return { rank: better + 1, total }
+  const ahead = next.length >= 2 && Number.isFinite(Number(next[1])) ? Number(next[1]) : null
+  return { rank: better + 1, total, ahead }
 }
 
 export async function readScoreBoard(

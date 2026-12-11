@@ -8,8 +8,9 @@
 //   submit. Instead this module is polled on a schedule (a GitHub Actions cron
 //   hits `/api/cron/contribution-notifications`), diffs the sheet against the
 //   set of rows we've already announced, and posts a short summary of each new
-//   one to #general, the same channel used for citizens, teams, and jobs. The
-//   full write-up stays on /contributions.
+//   one to the contributions channel (CONTRIBUTIONS_CHANNEL_ID), separate from
+//   the #general feed used for citizens, teams, and jobs. The full write-up
+//   stays on /contributions.
 //
 //   Dedup + first-run seeding live in Upstash Redis (the same store used for
 //   citizen invites and rate limiting):
@@ -21,7 +22,7 @@
 //   because this poller 307'd on apex moondao.com for months and never
 //   announced anything. After that, only genuinely new rows are announced.
 import { Redis } from '@upstash/redis'
-import { DEPLOYED_ORIGIN, GENERAL_CHANNEL_ID, TEST_CHANNEL_ID } from 'const/config'
+import { CONTRIBUTIONS_CHANNEL_ID, DEPLOYED_ORIGIN, TEST_CHANNEL_ID } from 'const/config'
 import crypto from 'crypto'
 import { getSheetContributions, type Contribution } from '@/lib/contributions/getSheetContributions'
 import { areaLabel } from '@/lib/contributions/onchain'
@@ -57,9 +58,9 @@ const MAX_CONTENT_LENGTH = 1900
 // past its function time limit.
 const DISCORD_FETCH_TIMEOUT_MS = 10_000
 
-// #general on mainnet. Other chains post to the test channel.
+// The contributions channel on mainnet. Other chains post to the test channel.
 const NOTIFICATION_CHANNEL_ID =
-  process.env.NEXT_PUBLIC_CHAIN === 'mainnet' ? GENERAL_CHANNEL_ID : TEST_CHANNEL_ID
+  process.env.NEXT_PUBLIC_CHAIN === 'mainnet' ? CONTRIBUTIONS_CHANNEL_ID : TEST_CHANNEL_ID
 
 export type NotifyResult = {
   ok: boolean

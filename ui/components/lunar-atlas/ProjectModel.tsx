@@ -102,6 +102,10 @@ const PROJECT_SIZE_M: Record<string, number> = {
   // default would reserve a 1.25 m radius for a vehicle that covers 0.85.
   // VIPER_M inverts this exact number.
   'blue-origin-viper': 2.5,
+  // LUPEX rover (JAXA/ISRO): 2.0 m × 1.8 m × 3.3 m tall per JAXA mission spec.
+  'isro-jaxa-lupex': 3.3,
+  // NASA PROMISE rover: Curiosity/Perseverance-derived SUV chassis (~3.0 m).
+  'nasa-promise': 3,
   // The rest of the Touchdown roster (shared-next-landing), which is the race
   // that stands on the landing zone. CLPS-class hardware, so without entries
   // here each one would render at TYPE_SIZE_M.lander's 16 m — Blue Moon MK2

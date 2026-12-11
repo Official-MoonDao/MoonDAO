@@ -35,6 +35,7 @@ import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import CategoryIcon from '@/components/deprize/CategoryIcon'
 import HeroCarousel, { type HeroSlide } from '@/components/deprize/HeroCarousel'
 import LiveDePrizeHero from '@/components/deprize/LiveDePrizeHero'
+import ExternalMarketsSection from '@/components/deprize/ExternalMarketsSection'
 import RaceMarketCard, { type IndexTab } from '@/components/deprize/RaceMarketCard'
 import { TOUCH } from '@/components/deprize/detail/primitives'
 import Container from '@/components/layout/Container'
@@ -167,9 +168,9 @@ export default function DePrizeIndexContent({ restricted }: DePrizePageProps) {
     () => liveRaces.filter((race) => race.goal.id !== 'shared-next-landing'),
     [liveRaces]
   )
-  // On a chain where First Tracks is already open it sits in the Live row.
-  // Until that market is registered it would otherwise land in the long
-  // Planned grid, under races that are not prizes.
+  // On a chain where First Tracks or Water Ice is already open it sits in the
+  // Live row. Until that market is registered it would otherwise land in the
+  // long Planned grid, under races that are not prizes.
   const firstTracksRace = useMemo(
     () =>
       filteredRaces.find(
@@ -179,13 +180,23 @@ export default function DePrizeIndexContent({ restricted }: DePrizePageProps) {
       ),
     [filteredRaces, chainSlug]
   )
+  const waterIceRace = useMemo(
+    () =>
+      filteredRaces.find(
+        (race) =>
+          race.goal.id === 'shared-ice' && !isDePrizeGoalMarketBound(chainSlug, race.goal.id)
+      ),
+    [filteredRaces, chainSlug]
+  )
   const plannedRaces = useMemo(
     () =>
       filteredRaces.filter(
         (r) =>
-          !isDePrizeGoalMarketBound(chainSlug, r.goal.id) && r.goal.id !== firstTracksRace?.goal.id
+          !isDePrizeGoalMarketBound(chainSlug, r.goal.id) &&
+          r.goal.id !== firstTracksRace?.goal.id &&
+          r.goal.id !== waterIceRace?.goal.id
       ),
-    [filteredRaces, chainSlug, firstTracksRace]
+    [filteredRaces, chainSlug, firstTracksRace, waterIceRace]
   )
 
   // Touchdown is the headliner. Unlisted competitions stay off this page.
@@ -437,6 +448,19 @@ export default function DePrizeIndexContent({ restricted }: DePrizePageProps) {
                       </ScrollRow>
                     )}
 
+                    {waterIceRace && (
+                      <ScrollRow heading="Water Ice" headingId="deprize-water-ice-heading">
+                        <div className="w-[min(320px,85vw)] shrink-0 snap-start">
+                          <RaceMarketCard
+                            goal={waterIceRace.goal}
+                            competitors={waterIceRace.competitors}
+                            {...raceCardProps}
+                            variant="grid"
+                          />
+                        </div>
+                      </ScrollRow>
+                    )}
+
                     {plannedRaces.length > 0 && (
                       <section
                         aria-labelledby="deprize-planned-heading"
@@ -461,6 +485,8 @@ export default function DePrizeIndexContent({ restricted }: DePrizePageProps) {
                         </div>
                       </section>
                     )}
+
+                    {category === 'all' && <ExternalMarketsSection />}
 
                     {filteredRaces.length === 0 && featuredLiveId === undefined && (
                       <div className="p-8 text-center text-gray-400 text-sm">
