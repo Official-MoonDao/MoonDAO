@@ -1917,6 +1917,29 @@
   dependencies:
     promise-worker-transferable "^1.0.4"
 
+"@moonpay/platform-protocol@1.42.0":
+  version "1.42.0"
+  resolved "https://registry.yarnpkg.com/@moonpay/platform-protocol/-/platform-protocol-1.42.0.tgz#dad19db6d47b01ce1126346ca0c6f0391acd9896"
+  integrity sha512-zCSP97FDudV67fDONQDBbMbYaaBwSwotpoX1M3xZQQ2yzVz4U42rROb3Sp176aVQCisSahRqSdmnPpcqCpvavw==
+
+"@moonpay/platform-sdk-core@1.42.0":
+  version "1.42.0"
+  resolved "https://registry.yarnpkg.com/@moonpay/platform-sdk-core/-/platform-sdk-core-1.42.0.tgz#c035d469afc997c4d354bc538effaa98958b37a7"
+  integrity sha512-wQJ0cmgLYX3Jm/7822KTwp4Ram44TYuKQ+gSvyclP/re6RCiKihzK9k2wOWEo3X/vbo/ps1UrsmM7NoE0Oc/Rg==
+  dependencies:
+    "@moonpay/platform-protocol" "1.42.0"
+    "@noble/ciphers" "1.2.0"
+    "@noble/curves" "1.8.0"
+    "@noble/hashes" "1.7.0"
+
+"@moonpay/platform-sdk-web@1.42.0":
+  version "1.42.0"
+  resolved "https://registry.yarnpkg.com/@moonpay/platform-sdk-web/-/platform-sdk-web-1.42.0.tgz#c4a023b27e12663af1cbe5020bdc9af3593cdb22"
+  integrity sha512-48CiWZUXCDY3TSdgVIJsR12RgTG9r6CImjomaGta526iqKCDgH2o7gPSGsyfurR8kymCJWrLgddtIXGO3WTC3Q==
+  dependencies:
+    "@moonpay/platform-protocol" "1.42.0"
+    "@moonpay/platform-sdk-core" "1.42.0"
+
 "@motionone/animation@^10.15.1", "@motionone/animation@^10.18.0":
   version "10.18.0"
   resolved "https://registry.npmjs.org/@motionone/animation/-/animation-10.18.0.tgz"
@@ -2087,6 +2110,11 @@
   version "13.5.7"
   resolved "https://registry.yarnpkg.com/@next/swc-win32-x64-msvc/-/swc-win32-x64-msvc-13.5.7.tgz#3eff03a5a80281449c58fece85a780c1e6e3594b"
   integrity sha512-PLyD3Dl6jTTkLG8AoqhPGd5pXtSs8wbqIhWPQt3yEMfnYld/dGYuF2YPs3YHaVFrijCIF9pXY3+QOyvP23Zn7g==
+
+"@noble/ciphers@1.2.0":
+  version "1.2.0"
+  resolved "https://registry.yarnpkg.com/@noble/ciphers/-/ciphers-1.2.0.tgz#a7858e18eb620f6b2a327a7f0e647b6a78fd0727"
+  integrity sha512-YGdEUzYEd+82jeaVbSKKVp1jFZb8LwaNMIIzHFkihGvYdd/KKAr7KaJHdEdSYGredE3ssSravXIa0Jxg28Sv5w==
 
 "@noble/ciphers@1.2.1", "@noble/ciphers@^1.0.0":
   version "1.2.1"
