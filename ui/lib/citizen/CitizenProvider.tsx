@@ -535,6 +535,10 @@ export default function CitizenProvider({ selectedChain, children, mock = false 
       setCitizen,
       seedCitizen,
       isLoading: isLoading || isExpirationPending,
+      lookupFailed: Boolean(citizenQueryError),
+      retryLookup: async () => {
+        await mutate()
+      },
       isRenewalModalOpen,
       openRenewalModal,
       closeRenewalModal,
@@ -545,6 +549,8 @@ export default function CitizenProvider({ selectedChain, children, mock = false 
       expiresAt,
       seedCitizen,
       isLoading,
+      citizenQueryError,
+      mutate,
       isExpirationPending,
       isRenewalModalOpen,
       openRenewalModal,

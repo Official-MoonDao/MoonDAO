@@ -219,7 +219,7 @@ export default function GoalDePrizeDetail({
                 {demoMarket
                   ? 'Switch to Sepolia to view the live on-chain market for this race. '
                   : canPredict
-                  ? 'The ETH market for this race opens soon. Predict the winner for free now. '
+                  ? 'Predict the winner for free now. The ETH market for this race opens soon. '
                   : hasRace
                   ? 'The market for this race opens soon. '
                   : 'No funded developer has entered this capability yet, so there is no market. '}
@@ -274,8 +274,8 @@ export default function GoalDePrizeDetail({
                   Competitors
                 </h3>
                 {(demoMarket || canPredict) && (
-                  <p className="text-sm text-gray-400 mt-1">
-                    Click a competitor to predict them as the winner.
+                  <p className="text-sm text-gray-300 mt-1">
+                    {canPredict ? FORECAST_COPY.panelIntro : 'Choose a competitor to try a demo bet.'}
                   </p>
                 )}
               </div>

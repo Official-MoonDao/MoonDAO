@@ -1,7 +1,6 @@
 // One outcome on an index market, Polymarket-style: a colored initial tile,
 // the name over a thin probability bar, the payout multiple, and the price
-// pill. When betting is open the pill is the Predict control.
-import { DEPRIZE_PREDICT_CTA } from '@/lib/deprize/constants'
+// pill. The pill opens an ETH bet, not the free prediction panel.
 import { fmt } from '@/lib/deprize/format'
 import { TOUCH } from '@/components/deprize/detail/primitives'
 
@@ -16,7 +15,7 @@ type Props = {
   loading?: boolean
   heldQty?: number
   /** Set only while this outcome can be bet on. */
-  onPredict?: () => void
+  onBet?: () => void
   onCashOut?: () => void
   size?: 'hero' | 'card'
 }
@@ -35,7 +34,7 @@ export default function MarketOutcomeRow({
   showOdds,
   loading = false,
   heldQty,
-  onPredict,
+  onBet,
   onCashOut,
   size = 'card',
 }: Props) {
@@ -104,20 +103,16 @@ export default function MarketOutcomeRow({
           {multiple}
         </span>
       )}
-      {onPredict ? (
+      {onBet ? (
         <button
           type="button"
-          onClick={onPredict}
-          aria-label={`${DEPRIZE_PREDICT_CTA} ${name}`}
-          className={`group ${pill} ${TOUCH} border-white/15 bg-white/[0.04] text-white transition-colors
+          onClick={onBet}
+          aria-label={`Bet ETH on ${name}${showOdds && !pending ? `, ${pct} chance` : ''}`}
+          className={`${pill} ${TOUCH} border-white/15 bg-white/[0.04] text-white transition-colors
             hover:border-blue-500 hover:bg-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/60`}
         >
-          <span className="group-hover:hidden group-focus-visible:hidden">
-            {showOdds ? pctLabel : DEPRIZE_PREDICT_CTA}
-          </span>
-          <span className="hidden group-hover:inline group-focus-visible:inline">
-            {DEPRIZE_PREDICT_CTA}
-          </span>
+          {showOdds && <span className="block">{pctLabel}</span>}
+          <span className="block text-[11px]">Bet ETH</span>
         </button>
       ) : showOdds ? (
         <span className={`${pill} border-white/10 text-gray-200`}>{pctLabel}</span>

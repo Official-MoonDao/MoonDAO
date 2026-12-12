@@ -6,6 +6,7 @@ import { useEffect } from 'react'
 import { useSwipeDirection } from '../../../lib/utils/hooks/useSwipeDirection'
 import { LogoSidebar, LogoSidebarLight } from '../../assets'
 import MobileAccountSection from '../account/MobileAccountSection'
+import ColorsAndSocials from './ColorsAndSocials'
 import NavigationLink from './NavigationLink'
 
 const MobileSidebar = ({
@@ -27,6 +28,7 @@ const MobileSidebar = ({
     <Transition.Root show={sidebarOpen} as={Fragment}>
       <Dialog
         as="div"
+        aria-label="Main menu"
         className="relative z-[10000]"
         onClose={setSidebarOpen}
       >
@@ -42,7 +44,7 @@ const MobileSidebar = ({
           <div className="fixed inset-0 bg-black/50 backdrop-blur-sm" />
         </Transition.Child>
 
-        <div className="fixed inset-0 z-[10001] flex w-[320px]">
+        <div className="fixed inset-0 z-[10001] flex w-full max-w-[320px]">
           <Transition.Child
             as={Fragment}
             enter="transition ease-in-out duration-300 transform"
@@ -57,7 +59,7 @@ const MobileSidebar = ({
               <div className="absolute right-0 top-0 -mr-12 pt-2">
                 <button
                   type="button"
-                  className="ml-1 flex h-10 w-10 items-center justify-center text-white/70 hover:text-white focus:outline-none"
+                  className="ml-1 flex h-11 w-11 items-center justify-center text-white/70 hover:text-white"
                   onClick={() => setSidebarOpen(false)}
                 >
                   <span className="sr-only">Close sidebar</span>
@@ -69,6 +71,7 @@ const MobileSidebar = ({
               </div>
               <NavLink
                 href="/"
+                aria-label="MoonDAO home"
                 onClick={() => setSidebarOpen(false)}
                 className="mt-2 ml-4 flex flex-shrink-0 items-center px-4 cursor-pointer"
               >
@@ -88,6 +91,9 @@ const MobileSidebar = ({
                     />
                   ))}
                 </nav>
+                <div className="mt-4 border-t border-white/10 pt-4">
+                  <ColorsAndSocials />
+                </div>
               </div>
             </Dialog.Panel>
           </Transition.Child>

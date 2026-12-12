@@ -1,10 +1,10 @@
 /**
- * /deprize index: one Predict CTA per prize (not per outcome), labeled
- * "Predict", with a USD equivalent next to the prize-pool ETH figure.
+ * Free predictions and paid market actions have separate entry points.
  */
 import fs from 'fs'
 import path from 'path'
-import { DEPRIZE_PREDICT_CTA } from '@/lib/deprize/constants'
+import { deprizeForecastHref, findDePrizeIdForGoal } from '@/lib/deprize/competitions'
+import { FORECAST_COPY } from '@/lib/forecasts/forecastCopy'
 
 const UI_ROOT = path.resolve(__dirname, '../../../../')
 
@@ -16,29 +16,50 @@ describe('deprize index predict CTA and pool USD', () => {
   const hero = readUi('components/deprize/LiveDePrizeHero.tsx')
   const card = readUi('components/deprize/RaceMarketCard.tsx')
 
-  it('labels the CTA Predict with no "free" qualifier', () => {
-    expect(DEPRIZE_PREDICT_CTA).to.equal('Predict')
-    expect(DEPRIZE_PREDICT_CTA).to.not.match(/free/i)
-    expect(hero).to.not.match(/Predict\s+[—–-]\s*free/i)
-    expect(card).to.not.match(/Predict\s+[—–-]\s*free/i)
+  it('links the homepage directly to the public Touchdown forecast, not a paid outcome', () => {
+    const landing = readUi('components/home/landing/LandingHero.tsx')
+    expect(landing).to.include("deprizeForecastHref(TOUCHDOWN_RACE_GOAL_ID, 'arbitrum')")
+    expect(landing).to.include('Predict for Free')
+    const goal = 'shared-next-landing'
+    expect(findDePrizeIdForGoal('arbitrum', goal)).to.be.a('number')
+    expect(deprizeForecastHref(goal, 'arbitrum')).to.equal(
+      '/deprize/arb/shared-next-landing#deprize-forecast'
+    )
   })
 
-  it('puts Predict on each bettable outcome row', () => {
+  it('labels paid outcome buttons explicitly and retains the betting gate', () => {
     const row = readUi('components/deprize/MarketOutcomeRow.tsx')
-    expect(row).to.include('DEPRIZE_PREDICT_CTA')
-    expect(row).to.not.match(/>\s*Buy\s*</)
+    expect(row).to.include('Bet ETH on ${name}')
+    expect(row).to.include('>Bet ETH</span>')
 
     for (const src of [card, hero]) {
-      expect(src).to.include("import MarketOutcomeRow from '@/components/deprize/MarketOutcomeRow'")
-      expect(src).to.match(/onPredict=\{bettingEnabled \?/)
+      expect(src).to.include('!bettingBlockedReason')
+      expect(src).to.match(/onBet=\{bettingEnabled \?/)
     }
   })
 
-  it('keeps the restricted-region Predict link on each card variant', () => {
-    // import and the restricted-region link; the row button lives in MarketOutcomeRow
-    expect(hero.split('DEPRIZE_PREDICT_CTA').length - 1).to.equal(2)
-    expect(card).to.include('function PredictLink')
-    expect(card.split('<PredictLink').length - 1).to.equal(3) // grid, featured, list
+  it('offers a touch-sized free route before each set of paid rows, regardless of region', () => {
+    const link = readUi('components/deprize/PredictLink.tsx')
+    expect(link).to.include('deprizeForecastHref(deprizeId, chainSlug)')
+    expect(link).to.include('Predict for free')
+    expect(link).to.include('${TOUCH}')
+    expect(card).to.match(
+      /const forecastLink =\s+showLiveMarket && !live\.resolved && !live\.payoutDen && deprizeId !== undefined/
+    )
+    expect(card.match(/\{forecastLink\}\s+\{\w+\.map/g)).to.have.length(3)
+    expect(hero.indexOf('<PredictLink')).to.be.greaterThan(-1)
+    expect(hero.indexOf('<PredictLink')).to.be.lessThan(hero.indexOf('<MarketOutcomeRow'))
+  })
+
+  it('explains the free choice before competitor selection and ETH entry', () => {
+    expect(FORECAST_COPY.panelIntro).to.match(/free.*No ETH required/i)
+    expect(FORECAST_COPY.panelIntro).not.to.match(/click/i)
+    const ticket = readUi('components/deprize/detail/TradeTicket.tsx')
+    expect(ticket.indexOf('Predict for free')).to.be.greaterThan(-1)
+    expect(ticket.indexOf('Predict for free')).to.be.lessThan(ticket.indexOf('order.map'))
+    expect(ticket).to.include('Amount (optional)')
+    expect(ticket).to.include('Adding ETH is optional')
+    expect(ticket).not.to.match(/leave .*blank/i)
   })
 
   it('renders the prize as a dollar-led Prize available figure', () => {

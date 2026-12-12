@@ -47,7 +47,7 @@ export type NavGroup = NavItem & {
  */
 export const NAV_GROUPS: NavGroup[] = [
   {
-    name: 'Network',
+    name: 'Network Directory',
     href: '/network',
     icon: UserGroupIcon,
     children: [

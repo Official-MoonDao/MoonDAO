@@ -496,7 +496,8 @@ function DePrizeDetailContent({ restricted }: DePrizePageProps) {
     const el = document.getElementById('deprize-forecast')
     if (!el) return
     setForecastHashHandled(true)
-    el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    el.focus({ preventScroll: true })
+    el.scrollIntoView({ block: 'start' })
   }, [forecastHashHandled, router.isReady, deprize, numOutcomes])
 
   // CTF may already have a payout vector on a still-OPEN/paused test market —
@@ -763,6 +764,10 @@ function DePrizeDetailContent({ restricted }: DePrizePageProps) {
   const showBadge = abnormalStatus || deprize.state !== DePrizeState.OPEN
   const explorerTxBase = EXPLORER_TX[chainSlug] ?? 'https://etherscan.io/tx/'
   const hasLineage = deprize.state === DePrizeState.SUPERSEDED
+  const liveTipId = resolveLiveDePrizeId(chainSlug, deprizeId)
+  const reported = !!market.payoutDen && market.payoutDen > 0n
+  const showFreePrediction =
+    numOutcomes > 0 && !showResolved && !reported && !hasLineage && liveTipId === deprizeId
 
   return (
     <Shell title={shellTitle} description={competition.metaDescription}>
@@ -783,6 +788,14 @@ function DePrizeDetailContent({ restricted }: DePrizePageProps) {
           showResolved={showResolved}
           chainSlug={chainSlug}
         />
+        {showFreePrediction && (
+          <a
+            href="#deprize-forecast"
+            className="inline-flex min-h-[44px] items-center justify-center self-start rounded-full bg-indigo-500/20 px-5 text-sm font-semibold text-white hover:bg-indigo-500/40 focus-visible:ring-2 focus-visible:ring-indigo-300"
+          >
+            Predict for free ↓
+          </a>
+        )}
         <OddsSection
           numOutcomes={numOutcomes}
           question={prizeQuestion(competition.tagline)}
@@ -820,8 +833,8 @@ function DePrizeDetailContent({ restricted }: DePrizePageProps) {
           deprizeId={deprizeId as number}
           labels={predictionLabels}
           marketPercents={market.outcomes.map((o) => o.probability)}
-          liveTipId={resolveLiveDePrizeId(chainSlug, deprizeId)}
-          reported={!!market.payoutDen && market.payoutDen > 0n}
+          liveTipId={liveTipId}
+          reported={reported}
           resolvedVector={resolvedVector}
           numOutcomes={numOutcomes}
           rankedOutcomes={rankedOutcomes}
@@ -893,6 +906,7 @@ function DePrizeDetailContent({ restricted }: DePrizePageProps) {
           probabilities={market.outcomes.map((o) => o.probability)}
           order={rankedOutcomes.map((o) => o.index)}
           resolved={showResolved}
+          showFreePrediction={showFreePrediction}
           bettingAllowed={canPlaceBet}
           betUnavailableReason={betUnavailableReason}
           amountEth={ticketAmountEth}
