@@ -1,24 +1,20 @@
-import CitizenABI from 'const/abis/Citizen.json'
-import { CITIZEN_ADDRESSES, DEFAULT_CHAIN_V5 } from 'const/config'
-import { testimonials as testimonialsContent } from 'const/joinPageContent'
+import { DEFAULT_CHAIN_V5 } from 'const/config'
+import { annualPaymentTerms, testimonials as testimonialsContent } from 'const/joinPageContent'
 import type { TestimonialWithPhoto, WhyJoinPillar } from 'const/joinPageContent'
 import dynamic from 'next/dynamic'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useEffect, useRef } from 'react'
-import { getContract, readContract } from 'thirdweb'
 import { trackCitizenshipLandingView } from '@/lib/analytics/ga4'
 import { pixelViewContent } from '@/lib/analytics/metaPixel'
 import useETHPrice from '@/lib/etherscan/useETHPrice'
-import { loadJoinSocialProof } from '@/lib/join/socialProof'
+import { loadJoinSocialProof, readIssuedCounts } from '@/lib/join/socialProof'
 import { useCitizenCheckoutLive, usePublicYearEth } from '@/lib/subscription/citizenCheckout'
 import {
   displayedYearUsd,
   FALLBACK_CITIZEN_YEAR_USD,
   formatYearlyUsd,
 } from '@/lib/subscription/publicYearPrice'
-import { getChainSlug } from '@/lib/thirdweb/chain'
-import { serverClient } from '@/lib/thirdweb/serverClient'
 import CitizenOfferCard from '@/components/citizenship/CitizenOfferCard'
 import StickyJoinBar from '@/components/citizenship/StickyJoinBar'
 import CtaButton from '@/components/home/landing/CtaButton'
@@ -26,7 +22,7 @@ import Reveal from '@/components/home/landing/Reveal'
 import SectionHeading from '@/components/home/landing/SectionHeading'
 import type { FeaturedCitizen } from '@/components/join/FeaturedCitizensMarquee'
 import type { FeaturedTeam } from '@/components/join/FeaturedTeamsMarquee'
-import JoinHero from '@/components/join/JoinHero'
+import JoinHero, { type MembershipCounts } from '@/components/join/JoinHero'
 import AdaptiveImage from '@/components/layout/AdaptiveImage'
 import FAQs from '@/components/layout/FAQs'
 import Head from '@/components/layout/Head'
@@ -66,7 +62,7 @@ const HEADLINES: Record<string, { title: string; sub: string }> = {
   },
   decide: {
     title: 'Who decides what we build on the Moon?',
-    sub: 'MoonDAO Citizens do. Join astronauts, scientists, and space builders voting on which space projects get funded.',
+    sub: 'Join space builders discussing which projects to fund. Voting power comes from locking MOONEY.',
   },
   people: {
     title: "Space isn't a spectator sport",
@@ -85,9 +81,9 @@ const PILLARS: WhyJoinPillar[] = [
   {
     icon: '/assets/icon-crowdfunding.svg',
     iconAlt: 'Funding',
-    header: 'Get funding for your space project',
+    header: 'Pitch your space project',
     paragraph:
-      'Submit a proposal and pitch the community directly. Skip the grant cycle: Citizen projects can be funded in weeks, not years.',
+      'Request funding through a proposal. Projects need approval, and membership does not guarantee a grant.',
   },
   {
     icon: '/assets/icon-lander.svg',
@@ -100,14 +96,14 @@ const PILLARS: WhyJoinPillar[] = [
     icon: '/assets/icon-governance.svg',
     iconAlt: 'Voting',
     header: 'Vote on what gets funded',
-    paragraph: 'Citizens decide which space projects the community funds.',
+    paragraph: 'Lock MOONEY for vMOONEY voting power. Membership alone does not grant a vote.',
   },
   {
     icon: '/assets/icon-job.svg',
     iconAlt: 'Jobs',
-    header: 'Citizens-only space jobs',
+    header: 'Explore open roles',
     paragraph:
-      'Teams across the space industry post roles on the MoonDAO jobs board. Citizens can read every role and apply directly.',
+      'Anyone can browse the jobs board. Citizens can see application details for open roles. Teams decide whom to hire.',
   },
   {
     icon: '/assets/icon-globe.svg',
@@ -120,24 +116,24 @@ const PILLARS: WhyJoinPillar[] = [
 
 const OFFER_BENEFITS = [
   'Eligible for training & spaceflight opportunities',
-  'Submit proposals and get your project funded',
+  'Submit proposals for funding review',
   'Enter the competition to fly with Frank',
-  'Vote on which space projects get funded',
-  'Apply to citizens-only space jobs',
+  'Join discussions about proposals',
+  'See how to apply for open roles',
 ]
 
 const STEPS = [
   {
-    title: 'Join in about two minutes',
-    body: 'Pay with Apple Pay, Google Pay, or a debit card.',
+    title: 'Create your Citizen profile',
+    body: 'Add a short bio and an optional photo so the network can find you.',
   },
   {
-    title: 'Create your Citizen profile',
-    body: 'Add your photo and a short bio so the network can find you.',
+    title: 'Review and pay',
+    body: annualPaymentTerms,
   },
   {
     title: 'Get involved',
-    body: 'Vote on proposals, apply for roles, and hear about new opportunities.',
+    body: 'Discuss proposals, apply for open roles, and hear about new opportunities.',
   },
 ]
 
@@ -145,7 +141,7 @@ const FAQ = [
   {
     question: 'What is MoonDAO?',
     answer:
-      'A global, member-run space organization. Its Citizens decide which space projects get funded, and its network includes astronauts, scientists, and teams across the space industry.',
+      'A global space organization whose network includes astronauts, scientists, and teams across the space industry.',
   },
   {
     question: 'Will I go to space?',
@@ -155,12 +151,12 @@ const FAQ = [
   {
     question: 'What do I get this year?',
     answer:
-      'Twelve months of Citizenship: you can submit proposals for funding, vote on what gets funded, enter the competition to fly with Frank, apply to citizens-only roles on the jobs board, and apply for training and spaceflight opportunities.',
+      'Twelve months of Citizenship. You can pitch projects, see application details for open roles, and apply for available training and spaceflight opportunities. Voting requires locked MOONEY.',
   },
   {
     question: 'How do I get my project funded?',
     answer:
-      'Submit a proposal describing your project and what it needs. Citizens review and vote on proposals, and approved projects receive community funding.',
+      'Submit a proposal describing your project and what it needs. Funding depends on review and approval.',
   },
   {
     question: 'What is Fly with Frank?',
@@ -178,10 +174,8 @@ const FAQ = [
   },
 ]
 
-type CitizenshipProps = {
+type CitizenshipProps = MembershipCounts & {
   angle: string
-  citizenCount: number | null
-  teamCount: number
   citizenYearUsd: number
   featuredCitizens?: FeaturedCitizen[]
   featuredTeams?: FeaturedTeam[]
@@ -191,7 +185,9 @@ type CitizenshipProps = {
 export default function Citizenship({
   angle = 'default',
   citizenCount = null,
-  teamCount = 0,
+  teamCount = null,
+  activeCitizenCount = null,
+  activeTeamCount = null,
   citizenYearUsd = FALLBACK_CITIZEN_YEAR_USD,
   featuredCitizens = [],
   featuredTeams = [],
@@ -225,7 +221,7 @@ export default function Citizenship({
     >
       <Head
         title="Become a MoonDAO Citizen"
-        description="Join astronauts, scientists, and space builders. Vote on which space projects get funded and become eligible for training and spaceflight opportunities."
+        description="Join astronauts, scientists, and space builders. Pitch projects and explore training and spaceflight opportunities."
         robots="noindex, nofollow"
       >
         <link rel="preload" as="image" href="/assets/NetworkHero.webp" />
@@ -235,7 +231,9 @@ export default function Citizenship({
         <JoinHero
           citizenCount={citizenCount}
           teamCount={teamCount}
-          showTeamCta={false}
+          activeCitizenCount={activeCitizenCount}
+          activeTeamCount={activeTeamCount}
+          citizenPrice={price}
           eyebrow={
             <Image
               src="/Original_White.png"
@@ -248,18 +246,7 @@ export default function Citizenship({
           }
           title={headline.title}
           subtitle={headline.sub}
-          belowCtas={
-            <p className="text-sm text-white/75">
-              <span className="font-semibold text-white">{price}</span>
-              {cardCheckoutLive ? ' · Apple Pay, Google Pay, or debit card' : ' · 12 months'}
-            </p>
-          }
-          stats={(citizens, teams) => [
-            { value: citizens, suffix: '+', label: 'Citizens' },
-            { value: teams > 0 ? teams : null, suffix: '+', label: 'Teams' },
-            { value: 2, label: 'Astronauts sent to space' },
-            { value: 8, prefix: '$', suffix: 'M+', label: 'Raised for space' },
-          ]}
+          includesMooney={cardCheckoutLive}
         />
       </div>
 
@@ -399,28 +386,6 @@ export default function Citizenship({
   )
 }
 
-async function readCitizenTotalSupply(): Promise<number | null> {
-  const address = CITIZEN_ADDRESSES[getChainSlug(DEFAULT_CHAIN_V5)]
-  if (!address) return null
-  try {
-    const supply = await readContract({
-      contract: getContract({
-        client: serverClient,
-        address,
-        chain: DEFAULT_CHAIN_V5,
-        abi: CitizenABI as any,
-      }),
-      method: 'totalSupply' as string,
-      params: [],
-    })
-    const count = Number((supply as any)?.toString?.() ?? supply)
-    return Number.isFinite(count) && count >= 0 ? count : null
-  } catch (error) {
-    console.error('Error reading citizen totalSupply:', error)
-    return null
-  }
-}
-
 export async function getStaticPaths() {
   return {
     paths: Object.keys(HEADLINES).map((angle) => ({
@@ -433,16 +398,17 @@ export async function getStaticPaths() {
 export async function getStaticProps({ params }: { params: { angle?: string[] } }) {
   const angle = params?.angle?.[0] || 'default'
   const { readPublicYearlyUsd } = await import('@/lib/subscription/readPublicYearUsd')
-  const [citizenCount, yearlyUsd, socialProof] = await Promise.all([
-    readCitizenTotalSupply(),
+  const [issuedCounts, yearlyUsd, socialProof] = await Promise.all([
+    readIssuedCounts(DEFAULT_CHAIN_V5),
     readPublicYearlyUsd(),
     loadJoinSocialProof(DEFAULT_CHAIN_V5),
   ])
   return {
     props: {
       angle,
-      citizenCount,
-      teamCount: socialProof.activeTeamCount,
+      ...issuedCounts,
+      activeCitizenCount: socialProof.activeCitizenCount,
+      activeTeamCount: socialProof.activeTeamCount,
       citizenYearUsd: yearlyUsd.citizenYearUsd,
       featuredCitizens: socialProof.featuredCitizens,
       featuredTeams: socialProof.featuredTeams,

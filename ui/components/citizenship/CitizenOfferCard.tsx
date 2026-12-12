@@ -1,3 +1,4 @@
+import { annualPaymentTerms, citizenVotingTerms } from 'const/joinPageContent'
 import Image from 'next/image'
 import { forwardRef } from 'react'
 import SectionHeading from '@/components/home/landing/SectionHeading'
@@ -53,9 +54,9 @@ const CitizenOfferCard = forwardRef<HTMLElement, CitizenOfferCardProps>(function
               <div className="mb-6 flex flex-col items-center">
                 <div className="text-3xl font-semibold text-white">{price}</div>
                 <div className="mt-2 text-sm font-medium text-green-400">✓ 12-Month Passport</div>
-                <p className="mt-2 max-w-[18rem] text-xs text-slate-400">
-                  {cardCheckoutLive ? 'Pay with Apple Pay, Google Pay, or a debit card. ' : ''}
-                  Citizenship lasts 12 months and does not renew automatically.
+                <p className="mt-2 max-w-xs text-sm text-slate-300">{annualPaymentTerms}</p>
+                <p className="mt-2 max-w-xs text-sm text-slate-300">
+                  {citizenVotingTerms(cardCheckoutLive)}
                 </p>
               </div>
               <StandardButton
