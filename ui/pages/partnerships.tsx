@@ -100,7 +100,7 @@ export default function Partnerships() {
           </p>
         </ContentLayout>
       </Container>
-      <ExpandedFooter hasCallToAction={false} />
+      <ExpandedFooter hasCallToAction={false} isFullwidth={false} />
     </>
   )
 }
