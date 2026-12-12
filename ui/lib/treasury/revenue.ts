@@ -1,22 +1,15 @@
 import StakedEthABI from 'const/abis/StakingContract.json'
-import {
-  STAKED_ETH_ADDRESS,
-  MOONDAO_TREASURY,
-  CITIZEN_ADDRESSES,
-  TEAM_ADDRESSES,
-  MOONDAO_ARBITRUM_TREASURY,
-} from 'const/config'
+import { STAKED_ETH_ADDRESS, MOONDAO_TREASURY } from 'const/config'
 import { Contract } from 'ethers'
 import client from 'lib/thirdweb/client'
-import { Chain } from 'thirdweb'
 import { ethers5Adapter } from 'thirdweb/adapters/ethers5'
 import { getRpcClient, eth_getBlockByNumber } from 'thirdweb/rpc'
 import { LineChartData } from '@/components/layout/LineChart'
 import { getValidatorIndicesFromPubKeys, getValidatorPerformance } from '../beaconchain'
-import { MOONDAO_SAFES } from '../coinstats'
-import { fetchInternalTransactions, getETHPrice } from '../etherscan'
-import { arbitrum, ethereum } from '../rpc/chains'
+import { getETHPrice } from '../etherscan'
+import { ethereum } from '../rpc/chains'
 import { getUniswapHistoricalPoolData, PoolSubgraphQueryData } from '../uniswap/subgraph'
+import { getSubscriptionReceipts, TreasuryReceiptsUnavailable } from './canonicalRevenue'
 import {
   withIncrementalCache,
   getIncrementalCacheKey,
@@ -26,8 +19,6 @@ import {
   getIncrementalCacheStats,
   clearExpiredIncrementalCache,
 } from './incrementalCache'
-
-const INTERNAL_TREASURY_ADDRESSES = MOONDAO_SAFES.map((s) => s.address.toLowerCase())
 
 export interface RevenueDataPoint {
   timestamp: number
@@ -81,127 +72,19 @@ interface DeFiData {
   }>
 }
 
-const CITIZEN_ADDRESS = CITIZEN_ADDRESSES['arbitrum']
-const TEAM_ADDRESS = TEAM_ADDRESSES['arbitrum']
-
-async function getEthTransfersToTreasury(
-  chain: Chain,
-  fromContract: string,
-  treasuryAddress: string
-): Promise<Array<{ timestamp: number; value: number }>> {
-  const transfers: Array<{ timestamp: number; value: number }> = []
-
-  try {
-    const cacheKey = getIncrementalCacheKey.internalTransactions(
-      chain.name || 'unknown',
-      fromContract,
-      treasuryAddress
-    )
-
-    const internalTxs = await withIncrementalCache(
-      cacheKey,
-      'internalTransactions',
-      // Full fetch function
-      () => fetchInternalTransactions(chain, treasuryAddress, 0, 99999999),
-      // Incremental fetch function (fetch new transactions since last block)
-      async (since) => {
-        if (since.blockNumber) {
-          return fetchInternalTransactions(chain, treasuryAddress, since.blockNumber + 1, 99999999)
-        }
-        return []
-      },
-      {
-        getTimestamp: (tx: any) => parseInt(tx.timeStamp) * 1000,
-        getBlockNumber: (tx: any) => parseInt(tx.blockNumber),
-        getTransactionHash: (tx: any) => tx.hash,
-        logPrefix: `Internal transactions (${fromContract}): `,
-      }
-    )
-
-    const relevantTxs = internalTxs.filter(
-      (tx: any) =>
-        tx.from?.toLowerCase() === fromContract.toLowerCase() &&
-        tx.to?.toLowerCase() === treasuryAddress.toLowerCase() &&
-        parseFloat(tx.value) > 0
-    )
-
-    // Exclude internal treasury transfers (transfers between MoonDAO safes)
-    const externalTxsOnly = relevantTxs.filter(
-      (tx: any) => !INTERNAL_TREASURY_ADDRESSES.includes(tx.from?.toLowerCase())
-    )
-
-    // Filter transactions to last 365 days only
-    const oneYearAgo = Date.now() - 365 * 24 * 60 * 60 * 1000
-    const recentTxs = externalTxsOnly.filter((tx: any) => {
-      const txTimestamp = parseInt(tx.timeStamp) * 1000
-      return txTimestamp >= oneYearAgo
-    })
-
-    //Format
-    for (const tx of recentTxs) {
-      const valueInEth = parseFloat(tx.value) / 1e18
-      const timestamp = parseInt(tx.timeStamp) * 1000
-
-      transfers.push({
-        timestamp,
-        value: valueInEth,
-      })
-    }
-
-    console.log(`✅ Total ETH transfers from ${fromContract}: ${transfers.length}`)
-    return transfers
-  } catch (error) {
-    console.error(`❌ Error fetching ETH transfers from ${fromContract}:`, error)
-    return []
-  }
-}
-
-async function getSubscriptionRevenue(): Promise<{
-  citizenRevenue: number
-  teamRevenue: number
-  revenueHistory: Array<{
-    timestamp: number
-    citizenRevenue: number
-    teamRevenue: number
-  }>
-}> {
-  try {
-    const chain = arbitrum
-
-    const [citizenTxs, teamTxs] = await Promise.all([
-      getEthTransfersToTreasury(chain, CITIZEN_ADDRESS, MOONDAO_ARBITRUM_TREASURY),
-      getEthTransfersToTreasury(chain, TEAM_ADDRESS, MOONDAO_ARBITRUM_TREASURY),
-    ])
-
-    const citizenRevenue = citizenTxs
-    const teamRevenue = teamTxs
-
-    const allRevenue = [
-      ...citizenRevenue.map((r) => ({ ...r, type: 'citizen' as const })),
-      ...teamRevenue.map((r) => ({ ...r, type: 'team' as const })),
-    ].sort((a, b) => a.timestamp - b.timestamp)
-
-    // Create weekly aggregated history
-    const revenueHistory = aggregateSubscriptionRevenueByWeek(allRevenue)
-
-    const totalCitizenRevenue = citizenRevenue.reduce((sum, r) => sum + r.value, 0)
-    const totalTeamRevenue = teamRevenue.reduce((sum, r) => sum + r.value, 0)
-
-    return {
-      citizenRevenue: totalCitizenRevenue,
-      teamRevenue: totalTeamRevenue,
-      revenueHistory,
-    }
-  } catch (error) {
-    console.error('Failed to get subscription revenue:', error)
-    return { citizenRevenue: 0, teamRevenue: 0, revenueHistory: [] }
-  }
+async function getSubscriptionRevenue() {
+  const now = Date.now()
+  const { citizen, team } = await getSubscriptionReceipts(now - 365 * 86400000, now)
+  return aggregateSubscriptionRevenueByWeek([
+    ...citizen.map((tx) => ({ ...tx, type: 'citizen' as const })),
+    ...team.map((tx) => ({ ...tx, type: 'team' as const })),
+  ])
 }
 
 function aggregateSubscriptionRevenueByWeek(
   allRevenue: Array<{
     timestamp: number
-    value: number
+    valueETH: number
     type: 'citizen' | 'team'
   }>
 ): Array<{ timestamp: number; citizenRevenue: number; teamRevenue: number }> {
@@ -220,9 +103,9 @@ function aggregateSubscriptionRevenueByWeek(
 
     const weekData = weeklyData.get(weekTimestamp)!
     if (revenue.type === 'citizen') {
-      weekData.citizenRevenue += revenue.value
+      weekData.citizenRevenue += revenue.valueETH
     } else {
-      weekData.teamRevenue += revenue.value
+      weekData.teamRevenue += revenue.valueETH
     }
   }
 
@@ -636,7 +519,7 @@ export async function getHistoricalRevenue(
     const combinedHistory = new Map<number, RevenueDataPoint>()
 
     // Add subscription revenue
-    subscriptionData.revenueHistory.forEach((point) => {
+    subscriptionData.forEach((point) => {
       const existing = combinedHistory.get(point.timestamp) || {
         timestamp: point.timestamp,
         totalRevenue: 0,
@@ -766,6 +649,7 @@ export async function getHistoricalRevenue(
       stakingRevenue: finalStakingRevenue,
     }
   } catch (error) {
+    if (error instanceof TreasuryReceiptsUnavailable) throw error
     console.error('Failed to calculate historical revenue:', error)
     return {
       revenueHistory: [],

@@ -1,33 +1,19 @@
 /**
  * Canonical, on-chain subscription revenue.
  *
- * Bypasses the cached/incremental pipeline in revenue.ts and goes straight to
- * Etherscan v2 (Arbitrum) for internal transactions on the treasury, then
- * filters the ones whose `from` is the Citizen NFT or Team NFT contract.
- *
- * This is the source of truth used by /api/eb/audit and /api/eb/rewards. It
- * is deterministic — the only inputs are the public Etherscan API and a fixed
- * set of contract addresses.
- *
- * Verify with:
- *   curl "https://api.etherscan.io/v2/api?chainid=42161&module=account\
- *        &action=txlistinternal&address=0xAF26a002d716508b7e375f1f620338442F5470c0\
- *        &startblock=0&endblock=99999999&sort=asc&apikey=YOUR_KEY"
+ * Share one complete Arbitrum trace snapshot across subscription windows,
+ * historical charts and program revenue. Only cache successful reads.
  */
 import { CITIZEN_ADDRESSES, TEAM_ADDRESSES, MOONDAO_ARBITRUM_TREASURY } from 'const/config'
+import { InternalTx, TreasuryReceipt, treasuryReceipts } from './treasuryReceipts'
 
 const CITIZEN_ADDRESS = CITIZEN_ADDRESSES['arbitrum']
 const TEAM_ADDRESS = TEAM_ADDRESSES['arbitrum']
 
-export interface InternalTx {
-  blockNumber: string
-  timeStamp: string
-  hash: string
-  from: string
-  to: string
-  value: string
-  isError: string
-}
+export type { InternalTx } from './treasuryReceipts'
+export const TREASURY_SOURCE =
+  'https://api.etherscan.io/v2/api?chainid=42161&module=account&action=txlistinternal&address=' +
+  MOONDAO_ARBITRUM_TREASURY
 
 interface TxRecord {
   timestamp: number // ms
@@ -35,94 +21,103 @@ interface TxRecord {
   hash: string
 }
 
-let memo: { fetchedAt: number; txs: InternalTx[] } | null = null
+let memo: { fetchedAt: number; receipts: TreasuryReceipt[] } | null = null
+let pending: Promise<TreasuryReceipt[]> | null = null
 const TTL_MS = 10 * 60 * 1000 // 10 min
+const PAGE_SIZE = 1000
 
-/**
- * Every internal (contract-routed) transaction touching the Arbitrum treasury,
- * memoised for 10 minutes. Exported so other revenue helpers can classify the
- * same list instead of each paying for its own Etherscan round trip — the free
- * tier throttles at 5 req/sec and this endpoint already makes several calls.
- */
-export async function fetchTreasuryInternalTxs(): Promise<InternalTx[]> {
-  return fetchAllInternalTxs()
-}
+export class TreasuryReceiptsUnavailable extends Error {}
 
-async function fetchAllInternalTxs(): Promise<InternalTx[]> {
-  if (memo && Date.now() - memo.fetchedAt < TTL_MS) {
-    return memo.txs
-  }
-
-  const apiKey = process.env.NEXT_PUBLIC_ETHERSCAN_API_KEY
-  if (!apiKey) throw new Error('NEXT_PUBLIC_ETHERSCAN_API_KEY missing')
-
+async function fetchPage(startBlock: number, apiKey: string): Promise<InternalTx[]> {
   const url =
-    `https://api.etherscan.io/v2/api?chainid=42161` +
-    `&module=account&action=txlistinternal` +
-    `&address=${MOONDAO_ARBITRUM_TREASURY}` +
-    `&startblock=0&endblock=99999999&sort=asc` +
-    `&apikey=${apiKey}`
-
-  // Retry on Etherscan rate-limit ("NOTOK") and transient HTTP errors.
-  // Etherscan free tier: 5 req/sec; we may collide with other helpers.
-  const maxAttempts = 6
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    `${TREASURY_SOURCE}&startblock=${startBlock}&endblock=9999999999` +
+    `&page=1&offset=${PAGE_SIZE}&sort=asc&apikey=${encodeURIComponent(apiKey)}`
+  for (let attempt = 1; ; attempt++) {
     try {
       const resp = await fetch(url)
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
-      const data = (await resp.json()) as {
-        status: string
-        message: string
-        result: any
+      const data = await resp.json()
+      if (data.status === '1' && Array.isArray(data.result)) return data.result
+      if (
+        data.status === '0' &&
+        /^no transactions found$/i.test(data.message) &&
+        Array.isArray(data.result) &&
+        data.result.length === 0
+      ) {
+        return []
       }
-      // Etherscan returns status="0" message="NOTOK" with result="Max calls
-      // per sec rate limit reached" when we're throttled. Treat as retryable.
-      if (data.status !== '1') {
-        const resultStr = typeof data.result === 'string' ? data.result : ''
-        const isRateLimit = data.message === 'NOTOK' || /rate limit|max calls/i.test(resultStr)
-        if (isRateLimit && attempt < maxAttempts) {
-          const backoff = 600 * attempt
-          await new Promise((r) => setTimeout(r, backoff))
-          continue
-        }
-        if (Array.isArray(data.result) && data.result.length === 0) {
-          // Empty result is legitimate
-          memo = { fetchedAt: Date.now(), txs: [] }
-          return []
-        }
-        throw new Error(`Etherscan v2 error: ${data.message} ${resultStr}`)
+      if (!/rate limit|max calls/i.test(data.result)) {
+        throw new TreasuryReceiptsUnavailable('Invalid treasury response from Etherscan')
       }
-      const txs = (data.result as InternalTx[]) || []
-      memo = { fetchedAt: Date.now(), txs }
-      return txs
-    } catch (err) {
-      if (attempt >= maxAttempts) throw err
-      await new Promise((r) => setTimeout(r, 600 * attempt))
+    } catch (error) {
+      if (error instanceof TreasuryReceiptsUnavailable) throw error
+      // Retry transient HTTP/network failures as well as API rate limits.
     }
+    if (attempt >= 4) throw new TreasuryReceiptsUnavailable('Treasury traces unavailable')
+    await new Promise((resolve) => setTimeout(resolve, 600 * attempt))
   }
-  throw new Error('canonicalRevenue: exhausted retries')
 }
 
-function filterFromTo(
-  txs: InternalTx[],
-  from: string,
-  to: string,
+async function loadReceipts(): Promise<TreasuryReceipt[]> {
+  const apiKey = process.env.NEXT_PUBLIC_ETHERSCAN_API_KEY
+  if (!apiKey) throw new TreasuryReceiptsUnavailable('Etherscan API key missing')
+
+  const traces: InternalTx[] = []
+  let startBlock = 0
+  while (true) {
+    const page = await fetchPage(startBlock, apiKey)
+    if (startBlock > 0 && Number(page[0]?.blockNumber) !== startBlock) {
+      throw new TreasuryReceiptsUnavailable('Missing treasury trace boundary block')
+    }
+    if (page.length < PAGE_SIZE) {
+      traces.push(...page)
+      break
+    }
+    // Re-read the last block in full so a page boundary can't split a
+    // renewal from its funding leg. Avoid the explorer's result-window cap.
+    const nextBlock = Number(page[page.length - 1].blockNumber)
+    if (!Number.isSafeInteger(nextBlock) || nextBlock <= startBlock) {
+      throw new TreasuryReceiptsUnavailable('Incomplete treasury trace history')
+    }
+    traces.push(...page.filter((tx) => Number(tx.blockNumber) !== nextBlock))
+    startBlock = nextBlock
+  }
+  return treasuryReceipts(traces, MOONDAO_ARBITRUM_TREASURY)
+}
+
+async function snapshot(): Promise<TreasuryReceipt[]> {
+  if (memo && Date.now() - memo.fetchedAt < TTL_MS) return memo.receipts
+  if (pending) return pending
+  pending = loadReceipts()
+  try {
+    const receipts = await pending
+    memo = { fetchedAt: Date.now(), receipts }
+    return receipts
+  } finally {
+    pending = null
+  }
+}
+
+export async function getTreasuryReceipts(
   startMs: number,
   endMs: number
-): TxRecord[] {
-  const fromLc = from.toLowerCase()
-  const toLc = to.toLowerCase()
-  return txs
-    .filter(
-      (t) => t.from?.toLowerCase() === fromLc && t.to?.toLowerCase() === toLc && t.isError === '0'
-    )
-    .map((t) => ({
-      timestamp: parseInt(t.timeStamp, 10) * 1000,
-      valueETH: parseInt(t.value, 10) / 1e18,
-      hash: t.hash,
-    }))
-    .filter((t) => t.valueETH > 0 && t.timestamp >= startMs && t.timestamp <= endMs)
-    .sort((a, b) => a.timestamp - b.timestamp)
+): Promise<TreasuryReceipt[]> {
+  try {
+    const receipts = await snapshot()
+    return receipts.filter((tx) => tx.timestamp >= startMs && tx.timestamp <= endMs)
+  } catch (error) {
+    if (error instanceof TreasuryReceiptsUnavailable) throw error
+    throw new TreasuryReceiptsUnavailable('Invalid treasury trace history')
+  }
+}
+
+export async function getSubscriptionReceipts(startMs: number, endMs: number) {
+  const receipts = await getTreasuryReceipts(startMs, endMs)
+  const fromContract = (address: string): TxRecord[] =>
+    receipts
+      .filter((tx) => tx.from.toLowerCase() === address.toLowerCase())
+      .map(({ timestamp, valueETH, hash }) => ({ timestamp, valueETH, hash }))
+  return { citizen: fromContract(CITIZEN_ADDRESS), team: fromContract(TEAM_ADDRESS) }
 }
 
 export interface CanonicalSubscriptionRevenue {
@@ -155,9 +150,7 @@ export async function getCanonicalSubscriptionRevenue(
   endMs: number,
   ethPriceUSD: number
 ): Promise<CanonicalSubscriptionRevenue> {
-  const txs = await fetchAllInternalTxs()
-  const cit = filterFromTo(txs, CITIZEN_ADDRESS, MOONDAO_ARBITRUM_TREASURY, startMs, endMs)
-  const tm = filterFromTo(txs, TEAM_ADDRESS, MOONDAO_ARBITRUM_TREASURY, startMs, endMs)
+  const { citizen: cit, team: tm } = await getSubscriptionReceipts(startMs, endMs)
 
   const citEth = cit.reduce((s, t) => s + t.valueETH, 0)
   const teamEth = tm.reduce((s, t) => s + t.valueETH, 0)
@@ -180,8 +173,6 @@ export async function getCanonicalSubscriptionRevenue(
     totalETH: citEth + teamEth,
     totalUSD: (citEth + teamEth) * ethPriceUSD,
     ethPriceUSD,
-    source:
-      'https://api.etherscan.io/v2/api?chainid=42161&module=account&action=txlistinternal&address=' +
-      MOONDAO_ARBITRUM_TREASURY,
+    source: TREASURY_SOURCE,
   }
 }
