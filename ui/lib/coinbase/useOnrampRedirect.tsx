@@ -19,8 +19,8 @@ export function useOnrampRedirect(): UseOnrampRedirectReturn {
   }, [router.isReady, router.query.onrampSuccess])
 
   const clearRedirectParams = useCallback(() => {
-    if (router.query.onrampSuccess) {
-      const { onrampSuccess, ...restQuery } = router.query
+    if (router.query.onrampSuccess || router.query.fundProject) {
+      const { onrampSuccess, fundProject, ...restQuery } = router.query
       router.replace(
         {
           pathname: router.pathname,

@@ -1,6 +1,7 @@
 import { useRouter } from 'next/router'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Chain } from 'thirdweb'
+import useOnrampJWT from '@/lib/coinbase/useOnrampJWT'
 import { deprizePrefixedHref } from '@/lib/deprize/competitions'
 import {
   DEPRIZE_FUND_ENABLED,
@@ -79,10 +80,16 @@ export default function PrizePoolSlot(props: {
   const showFund =
     DEPRIZE_FUND_ENABLED && props.jbProjectId != null && props.deprizeId != null && !!props.chain
   const router = useRouter()
+  const { clearJWT: clearOnrampJWT } = useOnrampJWT()
   const resumeFunding =
     showFund && router.isReady && isPrizeFundingReturn(router.query, props.jbProjectId)
+  const dismissedReturnRef = useRef(false)
   useEffect(() => {
-    if (resumeFunding) setFundOpen(true)
+    if (!resumeFunding) {
+      dismissedReturnRef.current = false
+      return
+    }
+    if (!dismissedReturnRef.current) setFundOpen(true)
   }, [resumeFunding])
 
   function onFund() {
@@ -155,6 +162,8 @@ export default function PrizePoolSlot(props: {
           onClose={() => {
             setFundOpen(false)
             if (resumeFunding) {
+              dismissedReturnRef.current = true
+              clearOnrampJWT()
               void router.replace(clearPrizeFundingReturn(router.asPath), undefined, {
                 shallow: true,
                 scroll: false,

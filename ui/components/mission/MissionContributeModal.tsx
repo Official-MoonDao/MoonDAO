@@ -1554,6 +1554,7 @@ export default function MissionContributeModal({
         } else {
           setModalEnabled?.(false)
         }
+        clearOnrampJWT()
         if (!prize && router?.query?.onrampSuccess === 'true') {
           const { onrampSuccess: _, ...restQuery } = router.query
           router.replace(
@@ -1696,6 +1697,7 @@ export default function MissionContributeModal({
       }
 
       // Clean up onramp URL params after successful transaction
+      clearOnrampJWT()
       if (!prize && router?.query?.onrampSuccess === 'true') {
         const { onrampSuccess: _, ...restQuery } = router.query
         router.replace(
@@ -1858,6 +1860,7 @@ export default function MissionContributeModal({
     maxFeePerGas,
     maxPriorityFeePerGas,
     crossChainQuote,
+    clearOnrampJWT,
   ])
 
   // Calculate quote when payment amount or ruleset changes (aligned with USD → ETH, not rounded `input`)
@@ -2866,6 +2869,7 @@ export default function MissionContributeModal({
                       onCoinbaseQuoteCalculated={handleCoinbaseQuote}
                       onCoinbaseBeforeNavigate={saveOnrampForm}
                       onMoonPayBeforeOpen={prize ? saveOnrampForm : undefined}
+                      onMoonPayPurchaseSubmitted={prize ? clearOnrampJWT : undefined}
                       moonPayReturnPath={prizeReturnPath}
                       coinbaseRedirectUrl={
                         prizeReturnPath
