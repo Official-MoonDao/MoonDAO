@@ -118,7 +118,8 @@ describe('treasury receipt accounting', () => {
 describe('treasury receipt ingestion', () => {
   const originalFetch = globalThis.fetch
   const originalNow = Date.now
-  const originalEnv = process.env
+  const key = 'NEXT_PUBLIC_ETHERSCAN_API_KEY'
+  const originalKey = process.env[key]
   let clock = Date.UTC(2020, 0, 1)
   let requests: URL[]
   let replies: unknown[]
@@ -129,7 +130,7 @@ describe('treasury receipt ingestion', () => {
     // Advance past the memo TTL between tests; leave it expired on teardown.
     clock += 3600000
     Date.now = () => clock
-    process.env = { ...originalEnv, NEXT_PUBLIC_ETHERSCAN_API_KEY: 'fixture' }
+    process.env[key] = 'fixture'
     globalThis.fetch = async (input) => {
       requests.push(new URL(String(input)))
       return new Response(JSON.stringify(replies.shift() ?? { status: '0', message: 'NOTOK' }))
@@ -139,7 +140,8 @@ describe('treasury receipt ingestion', () => {
   afterEach(() => {
     globalThis.fetch = originalFetch
     Date.now = originalNow
-    process.env = originalEnv
+    if (originalKey === undefined) Reflect.deleteProperty(process.env, key)
+    else process.env[key] = originalKey
   })
 
   const ok = (result: InternalTx[]) => ({ status: '1', message: 'OK', result })
