@@ -329,15 +329,10 @@ export default function ExecutiveFinancials() {
   const grossMonthly = burn.grossMonthlyUSD
   const maxStream = Math.max(...revenue.streams.map((s) => s.annualUSD), 1)
   const wallets = assets.wallets || []
-  const uncollected: Uncollected = revenue.uncollected ?? {
-    receivableUSD: 0,
-    contingentUSD: 0,
-    lines: [],
-    missionsConsidered: 0,
-    note: 'Projected launchpad revenue was not returned by the API.',
-  }
-  const projectedTotal =
-    uncollected.projectedUSD ?? uncollected.receivableUSD + uncollected.contingentUSD
+  const { uncollected } = revenue
+  const projectedTotal = uncollected
+    ? uncollected.projectedUSD ?? uncollected.receivableUSD + uncollected.contingentUSD
+    : null
   const lpNote =
     assets.defiLpUSD > 0 ? `${usd(assets.defiLpUSD)} in Uniswap LP (non-MOONEY side)` : undefined
 
@@ -396,10 +391,10 @@ export default function ExecutiveFinancials() {
         <MetricTile
           icon={<RocketLaunchIcon className="w-4 h-4" />}
           label="Projected launchpad revenue"
-          value={usd(projectedTotal)}
-          tone={projectedTotal > 0 ? 'positive' : 'neutral'}
+          value={projectedTotal === null ? 'Unavailable' : usd(projectedTotal)}
+          tone={projectedTotal !== null && projectedTotal > 0 ? 'positive' : 'neutral'}
           sub={
-            uncollected.raisedBaseUSD
+            uncollected?.raisedBaseUSD
               ? `7.5% of ${usd(uncollected.raisedBaseUSD)} raised or pledged — not booked`
               : 'Not booked as revenue or runway'
           }
@@ -407,7 +402,11 @@ export default function ExecutiveFinancials() {
         <MetricTile
           icon={<BanknotesIcon className="w-4 h-4" />}
           label="Revenue + projected"
-          value={usd(revenue.cashAnnualUSD + projectedTotal)}
+          value={
+            projectedTotal === null || !revenue.isMeasured
+              ? 'Unavailable'
+              : usd(revenue.cashAnnualUSD + projectedTotal)
+          }
           sub="Trailing-year cash plus everything launchpad raises would route to MoonDAO"
         />
       </div>
@@ -637,9 +636,9 @@ export default function ExecutiveFinancials() {
         <h2 className="font-heading font-semibold text-white text-sm mb-1">
           Projected revenue — launchpad raises
         </h2>
-        <p className="text-[11px] text-slate-500 leading-relaxed mb-4">{uncollected.note}</p>
+        <p className="text-[11px] text-slate-500 leading-relaxed mb-4">{uncollected?.note}</p>
 
-        {uncollected.lines.length === 0 ? (
+        {!uncollected || projectedTotal === null || uncollected.lines.length === 0 ? (
           <p className="text-sm text-amber-300/80">
             No launchpad raise could be priced on this request. See the data-quality notes above.
           </p>

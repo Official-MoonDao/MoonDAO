@@ -96,29 +96,13 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     if (!programs) warnings.push('Program revenue unavailable; excluded from cash receipts.')
     if (!revenueStreams) warnings.push('Accrued LP fees unavailable; excluded from revenue.')
 
-    // Value we have a claim on but have not received. Never folded into revenue
-    // or runway. On failure this still returns a shaped object so the dashboard
-    // reports "unavailable" instead of dropping the section entirely.
-    let uncollected: Awaited<ReturnType<typeof getUncollectedRevenue>> = {
-      projectedUSD: 0,
-      projectedTreasuryUSD: 0,
-      projectedLiquidityUSD: 0,
-      raisedBaseUSD: 0,
-      receivableUSD: 0,
-      contingentUSD: 0,
-      treasuryUSD: 0,
-      liquidityUSD: 0,
-      lines: [],
-      missionsConsidered: 0,
-      note: 'Projected launchpad revenue could not be read on this request.',
-      warnings: [],
-    }
-    try {
-      uncollected = await getUncollectedRevenue(ethPrice)
-      warnings.push(...uncollected.warnings)
-    } catch (err: any) {
-      warnings.push(`Projected launchpad revenue unavailable: ${err?.message || 'read failed'}`)
-    }
+    // A missing price would value on-chain raises at zero while still counting
+    // USD pledges. Keep unavailable projections distinct from a measured $0.
+    const uncollected = priced
+      ? await getUncollectedRevenue(ethPrice).catch(() => null)
+      : null
+    if (uncollected) warnings.push(...uncollected.warnings)
+    else warnings.push('Projected launchpad revenue unavailable on this request.')
 
     const citizenUSD = subs?.citizen.totalUSD ?? 0
     const teamUSD = subs?.team.totalUSD ?? 0
