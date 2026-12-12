@@ -163,15 +163,25 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     const walletByKey = new Map(
       (aum.wallets || []).map((w) => [`${w.chain}:${w.address.toLowerCase()}`, w])
     )
+    const unavailable = new Set(
+      (aum.failedSafes ?? []).map((w) => `${w.chain}:${w.address.toLowerCase()}`)
+    )
     const wallets = COUNTED_SAFES.map((safe) => {
-      const hit = walletByKey.get(`${safe.chain}:${safe.address.toLowerCase()}`)
+      const key = `${safe.chain}:${safe.address.toLowerCase()}`
+      const hit = walletByKey.get(key)
       return {
         name: safe.name,
         address: safe.address,
         chain: safe.chain,
-        usd: hit?.usd ?? 0,
+        usd: unavailable.has(key) ? null : hit?.usd ?? null,
       }
     })
+    const missing = wallets.filter((wallet) => wallet.usd == null)
+    if (missing.length) {
+      warnings.push(
+        `Missing balances: ${missing.map((w) => w.name).join(', ')}. Assets, history and runway are partial estimates. Do not certify a daily close from this snapshot.`
+      )
+    }
 
     const scenario = (assetsUSD: number, netMonthlyUSD: number) => {
       const months = runwayMonths(assetsUSD, netMonthlyUSD)
