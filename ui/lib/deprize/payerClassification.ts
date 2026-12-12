@@ -1,13 +1,15 @@
 import {
   DEPRIZE_FEE_ROUTER_ADDRESSES,
   DEPRIZE_MINT_ADDRESSES,
+  MOONDAO_ARBITRUM_EXECUTIVE_SAFE,
+  MOONDAO_ARBITRUM_TREASURY,
 } from 'const/config'
 
 /** Lowercase 0x-prefixed 20-byte address, or null if the input is not an address. */
 export function normalizeProtocolAddress(
   address: string | null | undefined
 ): string | null {
-  if (!address) return null
+  if (typeof address !== 'string') return null
   const trimmed = address.trim()
   if (!trimmed) return null
   const withPrefix = /^0x/i.test(trimmed) ? trimmed : `0x${trimmed}`
@@ -28,4 +30,13 @@ export function isProtocolPayer(
   const mint = normalizeProtocolAddress(DEPRIZE_MINT_ADDRESSES[chainSlug])
   const feeRouter = normalizeProtocolAddress(DEPRIZE_FEE_ROUTER_ADDRESSES[chainSlug])
   return normalized === mint || normalized === feeRouter
+}
+
+export function isMoonDaoSafe(caller: string, chainSlug: string): boolean {
+  if (chainSlug !== 'arbitrum') return false
+  const address = normalizeProtocolAddress(caller)
+  return (
+    address === MOONDAO_ARBITRUM_EXECUTIVE_SAFE.toLowerCase() ||
+    address === MOONDAO_ARBITRUM_TREASURY.toLowerCase()
+  )
 }
