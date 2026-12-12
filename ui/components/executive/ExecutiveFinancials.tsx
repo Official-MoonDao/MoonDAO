@@ -6,6 +6,7 @@ import {
   RocketLaunchIcon,
   WalletIcon,
 } from '@heroicons/react/24/outline'
+import type { BurnModel } from 'const/executiveFinance'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AUMChart } from '@/components/dashboard/treasury/AUMChart'
 import { LoadingSpinner } from '@/components/layout/LoadingSpinner'
@@ -93,31 +94,16 @@ type FinancialSummary = {
     annualUSD: number
     monthlyUSD: number
     isMeasured: boolean
-    statedAnnualUSD: number
     coverageOfGrossBurn: number
     streams: Stream[]
-    cashAnnualUSD?: number
+    cashAnnualUSD: number
     accruedAnnualUSD?: number
     unattributedInflows?: UnattributedInflows
     uncollected?: Uncollected | null
     excluded?: { label: string; reason: string }[]
     methodology?: string
   }
-  burn: {
-    ebCoreMonthlyUSD: number
-    ebBonusMonthlyUSD: number
-    projectsMonthlyUSD: number
-    grossMonthlyUSD: number
-    revenueMonthlyUSD: number
-    netMonthlyUSD: number
-    netMonthlyWithBonusesUSD: number
-    annual: {
-      grossUSD: number
-      netUSD: number
-      netWithBonusesUSD: number
-    }
-    ebCoreLines: { label: string; monthlyUSD: number; note?: string }[]
-    ebBudgetSource: { mdp: number; title: string; termMonths: number }
+  burn: BurnModel & {
     projectsBasis: {
       quarterlyBudgetUSD: number
       quarter: number
@@ -329,6 +315,7 @@ export default function ExecutiveFinancials() {
   if (!data) return null
 
   const { assets, revenue, burn, runway, meta } = data
+  const budget = burn.ebBudgetSource
   const primaryMonths = runway.primary.months
   const runwayTone =
     primaryMonths === null
@@ -342,15 +329,10 @@ export default function ExecutiveFinancials() {
   const grossMonthly = burn.grossMonthlyUSD
   const maxStream = Math.max(...revenue.streams.map((s) => s.annualUSD), 1)
   const wallets = assets.wallets || []
-  const uncollected: Uncollected = revenue.uncollected ?? {
-    receivableUSD: 0,
-    contingentUSD: 0,
-    lines: [],
-    missionsConsidered: 0,
-    note: 'Projected launchpad revenue was not returned by the API.',
-  }
-  const projectedTotal =
-    uncollected.projectedUSD ?? uncollected.receivableUSD + uncollected.contingentUSD
+  const { uncollected } = revenue
+  const projectedTotal = uncollected
+    ? uncollected.projectedUSD ?? uncollected.receivableUSD + uncollected.contingentUSD
+    : null
   const lpNote =
     assets.defiLpUSD > 0 ? `${usd(assets.defiLpUSD)} in Uniswap LP (non-MOONEY side)` : undefined
 
@@ -399,8 +381,8 @@ export default function ExecutiveFinancials() {
         />
         <MetricTile
           icon={<BanknotesIcon className="w-4 h-4" />}
-          label="Revenue (trailing year)"
-          value={usd(revenue.cashAnnualUSD ?? revenue.annualUSD)}
+          label="Cash credited (trailing year)"
+          value={usd(revenue.cashAnnualUSD)}
           sub={`Covers ${(revenue.coverageOfGrossBurn * 100).toFixed(1)}% of gross cost`}
         />
       </div>
@@ -409,10 +391,10 @@ export default function ExecutiveFinancials() {
         <MetricTile
           icon={<RocketLaunchIcon className="w-4 h-4" />}
           label="Projected launchpad revenue"
-          value={usd(projectedTotal)}
-          tone={projectedTotal > 0 ? 'positive' : 'neutral'}
+          value={projectedTotal === null ? 'Unavailable' : usd(projectedTotal)}
+          tone={projectedTotal !== null && projectedTotal > 0 ? 'positive' : 'neutral'}
           sub={
-            uncollected.raisedBaseUSD
+            uncollected?.raisedBaseUSD
               ? `7.5% of ${usd(uncollected.raisedBaseUSD)} raised or pledged — not booked`
               : 'Not booked as revenue or runway'
           }
@@ -420,7 +402,11 @@ export default function ExecutiveFinancials() {
         <MetricTile
           icon={<BanknotesIcon className="w-4 h-4" />}
           label="Revenue + projected"
-          value={usd((revenue.cashAnnualUSD ?? revenue.annualUSD) + projectedTotal)}
+          value={
+            projectedTotal === null || !revenue.isMeasured
+              ? 'Unavailable'
+              : usd(revenue.cashAnnualUSD + projectedTotal)
+          }
           sub="Trailing-year cash plus everything launchpad raises would route to MoonDAO"
         />
       </div>
@@ -528,7 +514,18 @@ export default function ExecutiveFinancials() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className={PANEL}>
-          <h2 className="font-heading font-semibold text-white text-sm mb-4">Monthly cost</h2>
+          <h2 className="font-heading font-semibold text-white text-sm mb-2">Monthly budget</h2>
+          <p className="text-xs text-slate-300 mb-4">
+            {budget.title}
+            {'q4CoreUSD' in budget && (
+              <>
+                {' '}
+                · Core: {usd(budget.q4CoreUSD)} in Q4 and {usd(budget.q1CoreUSD)} in Q1. No
+                program releases or salary elections assumed. Verified milestones replace the
+                growth reward. The 10% revenue reward continues separately.
+              </>
+            )}
+          </p>
           <div className="space-y-3 text-sm">
             {burn.ebCoreLines.map((line) => (
               <Row
@@ -540,6 +537,7 @@ export default function ExecutiveFinancials() {
                 barClass="bg-indigo-400/70"
               />
             ))}
+            <Row label="EB core" value={usd(burn.ebCoreMonthlyUSD)} emphasis />
             <Row
               label={`Projects (Q${burn.projectsBasis.quarter} ${burn.projectsBasis.year})`}
               value={usd(burn.projectsMonthlyUSD)}
@@ -550,15 +548,22 @@ export default function ExecutiveFinancials() {
             <Row label="Gross burn" value={usd(grossMonthly)} emphasis />
             <Row label="Cash revenue" value={`(${usd(burn.revenueMonthlyUSD)})`} />
             <Row label="Net burn" value={usd(burn.netMonthlyUSD)} emphasis />
+            {budget.gatedProgramsUSD > 0 && (
+              <Row
+                label="Gated programs · term cap"
+                value={usd(budget.gatedProgramsUSD)}
+                note="Excluded from base burn and runway"
+              />
+            )}
             <Row
-              label="If all bonuses pay"
-              value={usd(burn.netMonthlyWithBonusesUSD)}
-              note={`Adds the ${usd(burn.ebBonusMonthlyUSD)} monthly milestone pool`}
+              label="Verified milestones · term cash cap"
+              value={usd(budget.bonusCashCapUSD)}
+              note={`Excluded from base burn. ${usd(budget.bonusNonCashUSD)} in vMOONEY is non-cash.`}
             />
           </div>
           <p className="mt-4 text-[11px] text-slate-500 leading-relaxed">
-            MDP-{burn.ebBudgetSource.mdp} · {usd(burn.annual.grossUSD)} gross /{' '}
-            {usd(burn.annual.netUSD)} net annualized.
+            {usd(burn.annual.grossUSD)} gross / {usd(burn.annual.netUSD)} net annualized at this
+            month’s rate.
           </p>
         </div>
 
@@ -569,7 +574,7 @@ export default function ExecutiveFinancials() {
               <Row
                 key={stream.label}
                 label={stream.label}
-                value={stream.available === false ? 'Not live' : usd(stream.annualUSD)}
+                value={stream.available === false ? 'Unavailable' : usd(stream.annualUSD)}
                 muted={stream.available === false}
                 note={[
                   stream.cash === false ? 'Accrued in the LP, not cash' : null,
@@ -584,8 +589,8 @@ export default function ExecutiveFinancials() {
               />
             ))}
             <Row
-              label="Cash into the treasury"
-              value={usd(revenue.cashAnnualUSD ?? revenue.annualUSD)}
+              label="Cash credited against burn"
+              value={usd(revenue.cashAnnualUSD)}
               emphasis
             />
           </div>
@@ -596,15 +601,14 @@ export default function ExecutiveFinancials() {
             </span>{' '}
             of gross cost. Gap to break-even:{' '}
             <span className="text-white font-semibold">
-              {usd(
-                Math.max(0, burn.annual.grossUSD - (revenue.cashAnnualUSD ?? revenue.annualUSD))
-              )}
+              {usd(Math.max(0, burn.annual.grossUSD - revenue.cashAnnualUSD))}
             </span>
             /year.
           </p>
           {!revenue.isMeasured && (
             <p className="mt-2 text-[11px] text-amber-300/80">
-              Nothing measured on-chain — showing the stated {usd(revenue.statedAnnualUSD)} figure.
+              Cash data incomplete. Only measured receipts reduce burn; missing reads receive no
+              credit.
             </p>
           )}
 
@@ -632,9 +636,9 @@ export default function ExecutiveFinancials() {
         <h2 className="font-heading font-semibold text-white text-sm mb-1">
           Projected revenue — launchpad raises
         </h2>
-        <p className="text-[11px] text-slate-500 leading-relaxed mb-4">{uncollected.note}</p>
+        <p className="text-[11px] text-slate-500 leading-relaxed mb-4">{uncollected?.note}</p>
 
-        {uncollected.lines.length === 0 ? (
+        {!uncollected || projectedTotal === null || uncollected.lines.length === 0 ? (
           <p className="text-sm text-amber-300/80">
             No launchpad raise could be priced on this request. See the data-quality notes above.
           </p>
@@ -687,12 +691,13 @@ export default function ExecutiveFinancials() {
 
       <div className={PANEL}>
         <h2 className="font-heading font-semibold text-white text-sm mb-4">Runway</h2>
+        <p className="mb-4 text-xs text-slate-400">{meta.basis}</p>
         <div className="overflow-x-auto">
           <table className="w-full text-sm min-w-[520px]">
             <thead>
               <tr className="text-slate-400 text-[11px] uppercase tracking-wider">
                 <th className="text-left font-normal pb-2">Basis</th>
-                <th className="text-right font-normal pb-2">Assets</th>
+                <th className="text-right font-normal pb-2">Available assets</th>
                 <th className="text-right font-normal pb-2">Net burn / mo</th>
                 <th className="text-right font-normal pb-2">Runway</th>
                 <th className="text-right font-normal pb-2">Exhausted</th>
@@ -714,8 +719,10 @@ export default function ExecutiveFinancials() {
       </div>
 
       <p className="text-[11px] text-slate-500 leading-relaxed">
-        ETH at {usd(meta.ethPriceUSD, { decimals: 2 })}. Read{' '}
-        {new Date(meta.calculatedAt).toLocaleString()}. Point-in-time, not an audited statement.
+        {meta.ethPriceUSD > 0
+          ? `ETH at ${usd(meta.ethPriceUSD, { decimals: 2 })}`
+          : 'ETH price unavailable'}
+        . Read {new Date(meta.calculatedAt).toLocaleString()}. Point-in-time, not an audited statement.
       </p>
     </div>
   )

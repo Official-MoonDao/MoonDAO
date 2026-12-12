@@ -1,7 +1,7 @@
 /**
  * EB Rewards Audit Endpoint
  *
- * Exposes every intermediate value used in the Q4 EB reward calculation
+ * Exposes every intermediate value used in the selected EB reward calculation
  * so a third party can reproduce the math from public on-chain sources.
  *
  * Usage:  GET /api/eb/audit?quarter=4&year=2025
@@ -11,11 +11,12 @@
  *   - Safe Transaction Service (current portfolio totals)
  *   - DefiLlama coins API (historical USD prices)
  */
+import { EB_REVENUE_REWARD_RATE, getEbGrowthReward } from 'const/executiveFinance'
 import { NextApiRequest, NextApiResponse } from 'next'
-import { getAUMHistoryOnchain } from '@/lib/treasury/aum-onchain'
-import { getHistoricalRevenue } from '@/lib/treasury/revenue'
-import { getCanonicalSubscriptionRevenue } from '@/lib/treasury/canonicalRevenue'
 import { getETHPrice } from '@/lib/etherscan'
+import { getAUMHistoryOnchain } from '@/lib/treasury/aum-onchain'
+import { getCanonicalSubscriptionRevenue } from '@/lib/treasury/canonicalRevenue'
+import { getHistoricalRevenue } from '@/lib/treasury/revenue'
 
 function quarterRange(q: number, y: number) {
   const startMonth = (q - 1) * 3
@@ -31,8 +32,12 @@ function avg(arr: number[]) {
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   try {
-    const q = parseInt((req.query.quarter as string) || '4', 10)
-    const y = parseInt((req.query.year as string) || '2025', 10)
+    const now = new Date()
+    const q = Number(req.query.quarter ?? Math.floor(now.getUTCMonth() / 3) + 1)
+    const y = Number(req.query.year ?? now.getUTCFullYear())
+    if (!Number.isInteger(q) || q < 1 || q > 4 || !Number.isInteger(y) || y < 2020 || y > 2100) {
+      return res.status(400).json({ error: 'Invalid quarter or year' })
+    }
     const cur = quarterRange(q, y)
     const prev = q === 1 ? quarterRange(4, y - 1) : quarterRange(q - 1, y)
 
@@ -57,6 +62,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const prevAvg = avg(prevPoints.map((p) => p.value))
 
     const ethPrice = await getETHPrice()
+    if (!(ethPrice > 0)) {
+      return res.status(503).json({ error: 'ETH price unavailable; cannot calculate rewards.' })
+    }
 
     // Canonical subscription revenue (on-chain Arbitrum internal txs).
     // The cached `getHistoricalRevenue` pipeline can silently return $0 on
@@ -87,13 +95,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     const rawGrowthUSD = curAvg - prevAvg
     const capitalGainsUSD = rawGrowthUSD - quarterRevenue
-    const treasuryRewardUSD = capitalGainsUSD > 0 ? capitalGainsUSD * 0.02 : 0
+    const growth = getEbGrowthReward(q, y, capitalGainsUSD)
+    const treasuryRewardUSD = growth.rewardUSD
     const annualRevenueUSD =
       annualSubs.citizen.totalUSD +
       annualSubs.team.totalUSD +
       defiFeesUSD +
       stakingUSD
-    const revenueRewardUSD = annualRevenueUSD * 0.1
+    const revenueRewardUSD = annualRevenueUSD * EB_REVENUE_REWARD_RATE
 
     res.status(200).json({
       meta: {
@@ -108,6 +117,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           end: prev.endDate.toISOString(),
         },
         ethPriceUSD: ethPrice,
+        treasuryGrowthRate: growth.rate,
+        revenueRewardRate: EB_REVENUE_REWARD_RATE,
+        limitations:
+          'Estimate only. Revenue reward retains the existing subscription, LP fee and staking basis, not the cash-only burn offset. LP fees and staking use the latest 365-day read, not historical quarter-end values.',
         calculatedAt: new Date().toISOString(),
       },
       sources: {
@@ -189,7 +202,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       formula: {
         step1: 'avg(Q_current daily AUM) - avg(Q_previous daily AUM) = rawTreasuryChange',
         step2: 'rawTreasuryChange - quarterRevenue = capitalGains',
-        step3: 'treasuryReward = max(capitalGains, 0) * 2%',
+        step3: growth.basis,
         step4: 'revenueReward = trailingAnnualRevenue * 10%',
         step5: 'totalRewardETH = (treasuryReward + revenueReward) / ethPrice',
       },

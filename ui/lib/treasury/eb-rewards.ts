@@ -1,7 +1,8 @@
-import { getAUMHistoryOnchain } from './aum-onchain'
+import { EB_REVENUE_REWARD_RATE, getEbGrowthReward } from 'const/executiveFinance'
 import { getETHPrice } from '../etherscan'
-import { getHistoricalRevenue } from './revenue'
+import { getAUMHistoryOnchain } from './aum-onchain'
 import { getCanonicalSubscriptionRevenue } from './canonicalRevenue'
+import { getHistoricalRevenue } from './revenue'
 
 export interface QuarterlyData {
   quarter: number
@@ -13,6 +14,8 @@ export interface QuarterlyData {
 }
 
 export interface TreasuryGrowthReward {
+  rate: number
+  basis: string
   currentQuarterAvgUSD: number
   previousQuarterAvgUSD: number
   growthUSD: number
@@ -145,7 +148,7 @@ async function getQuarterlyRevenue(quarter: number, year: number): Promise<numbe
     return canonical.totalUSD
   } catch (error) {
     console.error(`Error fetching quarterly revenue for Q${quarter} ${year}:`, error)
-    return 0
+    throw error
   }
 }
 
@@ -266,10 +269,12 @@ export async function calculateTreasuryGrowthReward(
     // This isolates market appreciation from operational revenue
     const growthUSD = rawGrowthUSD - calculatedQuarterRevenue
 
-    const rewardUSD = growthUSD > 0 ? growthUSD * 0.02 : 0
+    const { rate, basis, rewardUSD } = getEbGrowthReward(currentQuarter, currentYear, growthUSD)
     const rewardETH = ethPrice > 0 ? rewardUSD / ethPrice : 0
 
     return {
+      rate,
+      basis,
       currentQuarterAvgUSD,
       previousQuarterAvgUSD,
       growthUSD,
@@ -310,7 +315,7 @@ export async function calculateRevenueReward(
 
     const finalAnnualRevenueUSD = annualRevenueUSD
 
-    const rewardUSD = finalAnnualRevenueUSD * 0.1
+    const rewardUSD = finalAnnualRevenueUSD * EB_REVENUE_REWARD_RATE
     const rewardETH = ethPrice > 0 ? rewardUSD / ethPrice : 0
 
     return {
@@ -368,7 +373,7 @@ export async function calculateEBRewards(quarter: number, year: number): Promise
       rewardETH: revenueRewardETH,
     }
 
-    // Total reward = 2% of capital gains + 10% of quarterly revenue
+    // Milestones are verified separately, never inferred from price moves.
     const totalRewardETH = treasuryGrowth.rewardETH + revenueRewardETH
 
     return {
