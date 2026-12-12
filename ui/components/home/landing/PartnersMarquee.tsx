@@ -117,6 +117,19 @@ export default function PartnersMarquee() {
           </p>
         </Reveal>
         <MarqueeRow logos={partners} />
+        <div className="flex flex-col items-center gap-3 text-center">
+          <h2 className="text-2xl font-semibold text-white">Bring a challenge to MoonDAO</h2>
+          <p className="max-w-xl text-gray-300">
+            Explore a lunar research workshop, training scholarship or prize sponsorship for your
+            organization.
+          </p>
+          <Link
+            href="/partnerships"
+            className="rounded-full border border-white/30 px-6 py-3 font-medium text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-moon-gold"
+          >
+            Partner with MoonDAO
+          </Link>
+        </div>
         <Reveal>
           <p className="mt-4 text-center font-RobotoMono text-[11px] uppercase tracking-[0.28em] text-white/45">
             As Featured On
