@@ -451,6 +451,7 @@ interface SafeHistory {
   /** date('YYYY-MM-DD') -> total USD on that day. */
   daily: Map<string, number>
   holdings: TokenHolding[]
+  failure?: 'balances-unavailable' | 'processing-failed'
 }
 
 /**
@@ -475,7 +476,12 @@ async function processSafe(
     console.warn(
       `[AUM] Safe API failed for ${safe.name} — returning 0 (distorts averages!)`
     )
-    return { current: 0, daily: new Map(dates.map((d) => [d, 0])), holdings: [] }
+    return {
+      current: 0,
+      daily: new Map(dates.map((d) => [d, 0])),
+      holdings: [],
+      failure: 'balances-unavailable',
+    }
   }
 
   // Walk safe items, build per-token snapshot.
@@ -899,6 +905,10 @@ interface AumResult {
   defiData: DefiData
   holdings: TreasuryHolding[]
   wallets: TreasuryWallet[]
+  /** Skipped or zero-filled Safes only. An empty list does not certify prices or history. */
+  failedSafes: (SafeCfg & {
+    reason: NonNullable<SafeHistory['failure']> | 'not-processed'
+  })[]
 }
 
 /**
@@ -945,6 +955,7 @@ async function _getAUMHistoryOnchainImpl(
     defiData: { balance: 0, firstPoolCreationTimestamp: 0, protocols: [] },
     holdings: [],
     wallets: [],
+    failedSafes: COUNTED_SAFES.map((safe) => ({ ...safe, reason: 'not-processed' })),
   }
   if (!ETHERSCAN_KEY) {
     console.error('NEXT_PUBLIC_ETHERSCAN_API_KEY is required')
@@ -970,7 +981,12 @@ async function _getAUMHistoryOnchainImpl(
       console.error(`[AUM] processSafe failed for ${safe.name}:`, err)
       safeResults.push({
         safe,
-        result: { current: 0, daily: new Map(dates.map((d) => [d, 0])), holdings: [] },
+        result: {
+          current: 0,
+          daily: new Map(dates.map((d) => [d, 0])),
+          holdings: [],
+          failure: 'processing-failed',
+        },
       })
     }
   }
@@ -1139,6 +1155,9 @@ async function _getAUMHistoryOnchainImpl(
     defiData: { balance: defiBalance, firstPoolCreationTimestamp, protocols },
     holdings,
     wallets,
+    failedSafes: safeResults.flatMap(({ safe, result }) =>
+      result.failure ? [{ ...safe, reason: result.failure }] : []
+    ),
   }
 }
 
