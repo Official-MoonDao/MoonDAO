@@ -1,0 +1,34 @@
+import { findCreatorMissionId } from '@/lib/mission/findCreatorMissionId'
+
+describe('prize funding mission lookup', () => {
+  it('finds the first mission when it is the only one and never reads currId', async () => {
+    const reads: number[] = []
+    const id = await findCreatorMissionId(1, 87, async (missionId) => {
+      reads.push(missionId)
+      return 87
+    })
+    expect(id).to.equal(0)
+    expect(reads).to.deep.equal([0])
+  })
+
+  it('distinguishes Touchdown from an unknown project and other creator-local IDs', async () => {
+    const current = [87, 88, 89]
+    const lookup = (project: number) =>
+      findCreatorMissionId(current.length, project, async (id) => current[id])
+    expect(await lookup(87)).to.equal(0)
+    expect(await lookup(88)).to.equal(1)
+    expect(await lookup(89)).to.equal(2)
+    expect(await lookup(83)).to.equal(null)
+  })
+
+  it('does not treat an empty table or an unset project mapping as a match', async () => {
+    expect(await findCreatorMissionId(0, 87, async () => 87)).to.equal(null)
+    expect(await findCreatorMissionId(1, 0, async () => 0)).to.equal(null)
+  })
+
+  it('keeps the existing upper bound inclusive', async () => {
+    const read = async (id: number) => id + 1
+    expect(await findCreatorMissionId(500, 201, read)).to.equal(200)
+    expect(await findCreatorMissionId(500, 202, read)).to.equal(null)
+  })
+})

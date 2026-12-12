@@ -1,6 +1,7 @@
 import { MISSION_TABLE_NAMES } from 'const/config'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { fetchFromIPFSWithFallback } from '@/lib/ipfs/gateway'
+import { ZERO_ADDRESS } from '@/lib/mission/extractActiveDataHook'
 import { findMissionByJuiceboxProject } from '@/lib/mission/findMissionByProject'
 import {
   fetchMissionContracts,
@@ -50,7 +51,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   const projectId = Number(req.query.projectId)
   const chainId = Number(req.query.chainId)
-  if (!Number.isInteger(projectId) || projectId <= 0) {
+  if (!Number.isSafeInteger(projectId) || projectId <= 0) {
     return res.status(400).json({ error: 'Invalid project id' })
   }
   const chain = getChainById(chainId)
@@ -81,11 +82,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       ),
       findMissionByJuiceboxProject(chain as any, projectId),
     ])
-    const listedId = Number(rows?.[0]?.id)
-    const missionRow =
-      Number.isInteger(listedId) && listedId > 0
+    const listedId = Number(rows?.[0]?.id ?? NaN)
+    const listed =
+      Number.isSafeInteger(listedId) && listedId >= 0
         ? await fetchMissionRow(listedId, chain)
-        : scanned
+        : null
+    // IDs repeat across creators. Only use the public row if it still names
+    // the requested project; otherwise keep the creator from the chain scan.
+    const missionRow = listed && Number(listed.projectId) === projectId ? listed : scanned
     if (!missionRow) {
       return res.status(404).json({ error: 'No launchpad mission for this prize pool' })
     }
@@ -96,6 +100,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       chain,
       scanned && missionRow === scanned ? scanned.creator : undefined
     )
+    if (!contractData.primaryTerminalAddress || contractData.primaryTerminalAddress === ZERO_ADDRESS) {
+      return res.status(503).json({ error: 'Prize funding terminal unavailable' })
+    }
     const ipfsHash = String(contractData.metadataURI || '').replace(/^ipfs:\/\//, '')
     const [metadata, token] = await Promise.all([
       ipfsHash

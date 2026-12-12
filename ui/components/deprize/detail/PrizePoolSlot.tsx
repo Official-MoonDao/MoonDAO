@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Chain } from 'thirdweb'
+import { deprizePrefixedHref } from '@/lib/deprize/competitions'
 import {
   DEPRIZE_FUND_ENABLED,
   DEPRIZE_PATRONS_ENABLED,
@@ -73,7 +74,8 @@ export default function PrizePoolSlot(props: {
     return () => clearTimeout(t)
   }, [pendingPayer, patrons.patrons])
 
-  const showFund = DEPRIZE_FUND_ENABLED && props.jbProjectId != null && !!props.chain
+  const showFund =
+    DEPRIZE_FUND_ENABLED && props.jbProjectId != null && props.deprizeId != null && !!props.chain
 
   function onFund() {
     // Always open the contribution window. A signed-in session with no
@@ -136,6 +138,9 @@ export default function PrizePoolSlot(props: {
 
       {props.jbProjectId != null && props.chain && props.deprizeId != null && (
         <DePrizeLaunchpadContribute
+          key={`${props.chain.id}:${props.jbProjectId}`}
+          prizeTitle={props.prizeTitle}
+          prizePath={deprizePrefixedHref(getChainSlug(props.chain), props.deprizeId)}
           jbProjectId={props.jbProjectId}
           chainId={props.chain.id}
           open={fundOpen}

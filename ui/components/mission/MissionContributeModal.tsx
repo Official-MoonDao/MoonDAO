@@ -119,6 +119,8 @@ type MissionContributeModalProps = {
    * a Sepolia prize was being told to pay on Arbitrum.
    */
   paymentChain?: Chain
+  /** Prize creator IDs are not public Launchpad page IDs. */
+  prize?: { title?: string; path: string }
 }
 
 export default function MissionContributeModal({
@@ -140,6 +142,7 @@ export default function MissionContributeModal({
   stayOnSelectedAppChainRef,
   compact = false,
   paymentChain,
+  prize,
 }: MissionContributeModalProps) {
   const { selectedChain, setSelectedChain } = useContext(ChainContextV5)
   const { selectedWallet, setSelectedWallet } = useContext(PrivyWalletContext)
@@ -159,7 +162,10 @@ export default function MissionContributeModal({
   }, [isTestnet, paymentChain])
   const chainSlugs = chains.map((chain) => getChainSlug(chain))
 
-  const isOverviewMission = mission?.id === 4 || String(mission?.id) === '4'
+  const isOverviewMission = !prize && String(mission?.id) === '4'
+  const contributionContext = prize
+    ? `prize:${paymentChain?.id}:${mission.projectId}`
+    : mission?.id?.toString() || 'mission'
 
   /** User picked a network in this modal; stop auto-reverting context to the richest funding chain. */
   const [userChosePayChainInModal, setUserChosePayChainInModal] = useState(false)
@@ -1959,7 +1965,7 @@ export default function MissionContributeModal({
   // Use the onramp auto-transaction hook for handling post-onramp flow
   useOnrampAutoTransaction({
     address,
-    context: mission?.id?.toString() || 'mission',
+    context: contributionContext,
     expectedChainSlug: chainSlug,
     refetchNativeBalance: async () => {
       await refetchNativeBalance()
@@ -2163,7 +2169,8 @@ export default function MissionContributeModal({
     >
       <div className="p-4 sm:p-8 bg-gradient-to-br from-gray-900/95 via-blue-900/20 to-purple-900/15 backdrop-blur-2xl rounded-2xl border border-white/10 shadow-2xl">
         <MissionContributeModalHeader
-          missionName={mission?.metadata?.name}
+          prize={!!prize}
+          missionName={prize?.title || mission?.metadata?.name}
           onClose={handleModalClose}
           compact={compact}
         />
@@ -2846,12 +2853,16 @@ export default function MissionContributeModal({
                           message: message || '',
                           selectedWallet: selectedWallet,
                           missionId: mission?.id?.toString(),
-                          context: mission?.id?.toString(),
+                          context: contributionContext,
                           contributorEmail: contributorEmail.trim(),
                           newsletterOptIn,
                         })
                       }}
-                      coinbaseRedirectUrl={`${DEPLOYED_ORIGIN}/mission/${mission?.id}?onrampSuccess=true`}
+                      coinbaseRedirectUrl={
+                        prize
+                          ? `${DEPLOYED_ORIGIN}${prize.path}?onrampSuccess=true#deprize-prize-pool`
+                          : `${DEPLOYED_ORIGIN}/mission/${mission?.id}?onrampSuccess=true`
+                      }
                       checkBalanceSufficient={async () => !!hasEnoughBalance}
                       refetchBalance={async () => {
                         await refetchNativeBalance()
