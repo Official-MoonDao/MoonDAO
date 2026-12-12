@@ -2869,7 +2869,6 @@ export default function MissionContributeModal({
                       onCoinbaseQuoteCalculated={handleCoinbaseQuote}
                       onCoinbaseBeforeNavigate={saveOnrampForm}
                       onMoonPayBeforeOpen={prize ? saveOnrampForm : undefined}
-                      onMoonPayPurchaseSubmitted={prize ? clearOnrampJWT : undefined}
                       moonPayReturnPath={prizeReturnPath}
                       coinbaseRedirectUrl={
                         prizeReturnPath
