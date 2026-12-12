@@ -1,33 +1,27 @@
 import { PlusCircleIcon } from '@heroicons/react/20/solid'
 import { GlobeAmericasIcon, ListBulletIcon, MoonIcon } from '@heroicons/react/24/outline'
-import CitizenABI from 'const/abis/Citizen.json'
 import CitizenTableABI from 'const/abis/CitizenTable.json'
 import TeamTableABI from 'const/abis/TeamTable.json'
 import {
-  CITIZEN_ADDRESSES,
   CITIZEN_TABLE_ADDRESSES,
   CITIZEN_TABLE_NAMES,
   DEFAULT_CHAIN_V5,
   DEPLOYED_ORIGIN,
   JOBS_TABLE_ADDRESSES,
   JOBS_TABLE_NAMES,
-  TEAM_ADDRESSES,
   TEAM_TABLE_ADDRESSES,
   TEAM_TABLE_NAMES,
 } from 'const/config'
 import {
   JOIN_FILM_UPLOAD_DATE,
   JOIN_FILM_VIMEO_ID,
+  annualPaymentTerms,
+  citizenVotingTerms,
   joinFilm,
   testimonials as testimonialsContent,
 } from 'const/joinPageContent'
 import type { TestimonialWithPhoto } from 'const/joinPageContent'
-import {
-  BLOCKED_CITIZENS,
-  BLOCKED_TEAMS,
-  FEATURED_CITIZENS,
-  FEATURED_TEAMS,
-} from 'const/whitelist'
+import { FEATURED_CITIZENS, FEATURED_TEAMS } from 'const/whitelist'
 import useTranslation from 'next-translate/useTranslation'
 import dynamic from 'next/dynamic'
 import Image from 'next/image'
@@ -63,6 +57,7 @@ import { getAttribute } from '@/lib/utils/nft'
 import {
   filterUnexpiredNFTs,
   matchCitizenPhotoByName,
+  readIssuedCounts,
   toFeaturedCitizen,
   toFeaturedTeam,
 } from '@/lib/join/socialProof'
@@ -74,9 +69,8 @@ import Head from '../components/layout/Head'
 import JobCitizenUpsell from '@/components/jobs/JobCitizenUpsell'
 import type { FeaturedCitizen } from '@/components/join/FeaturedCitizensMarquee'
 import type { FeaturedTeam } from '@/components/join/FeaturedTeamsMarquee'
-import JoinHero from '@/components/join/JoinHero'
+import JoinHero, { type MembershipCounts } from '@/components/join/JoinHero'
 import CardGridContainer from '@/components/layout/CardGridContainer'
-import CardSkeleton from '@/components/layout/CardSkeleton'
 import { NoticeFooter } from '@/components/layout/NoticeFooter'
 import PaginationButtons from '@/components/layout/PaginationButtons'
 import Search from '@/components/layout/Search'
@@ -109,7 +103,7 @@ const InlineJoinCTA = dynamic(() => import('@/components/join/InlineJoinCTA'), {
   loading: () => <SectionSkeleton minHeight="min-h-[200px]" />,
 })
 
-type JoinProps = {
+type JoinProps = MembershipCounts & {
   filteredTeams: any[]
   filteredCitizens: any[]
   jobs: JobType[]
@@ -117,10 +111,6 @@ type JoinProps = {
   featuredCitizens?: FeaturedCitizen[]
   featuredTeams?: FeaturedTeam[]
   testimonials?: TestimonialWithPhoto[]
-  // On-chain Citizen NFT totalSupply. Null when that read failed so the hero
-  // can fetch it in the browser instead of showing the filtered directory count.
-  citizenCount?: number | null
-  teamCount?: number
   // Public yearly dues in USD, resolved at build time. Always positive.
   citizenYearUsd?: number
   teamYearUsd?: number
@@ -135,7 +125,9 @@ export default function Join({
   featuredTeams = [],
   testimonials = [],
   citizenCount = null,
-  teamCount = 0,
+  teamCount = null,
+  activeCitizenCount = null,
+  activeTeamCount = null,
   citizenYearUsd = FALLBACK_CITIZEN_YEAR_USD,
   teamYearUsd = FALLBACK_TEAM_YEAR_USD,
 }: JoinProps) {
@@ -159,6 +151,8 @@ export default function Join({
   )
   const citizenUsd = displayedYearUsd(citizenUsdLive, citizenYearUsd, FALLBACK_CITIZEN_YEAR_USD)
   const teamUsd = displayedYearUsd(teamUsdLive, teamYearUsd, FALLBACK_TEAM_YEAR_USD)
+  const citizenPrice = formatYearlyUsd(citizenUsd, FALLBACK_CITIZEN_YEAR_USD)
+  const teamPrice = formatYearlyUsd(teamUsd, FALLBACK_TEAM_YEAR_USD)
 
   const teamNamesById = useMemo(() => {
     const m = new Map<number, string>()
@@ -173,35 +167,21 @@ export default function Join({
   }, [filteredTeams])
 
   const [input, setInput] = useState('')
-  function filterBySearch(nfts: any[]) {
-    return nfts.filter((nft) => {
-      return nft.metadata.name?.toString().toLowerCase().includes(input.toLowerCase())
-    })
-  }
-
   const [tab, setTab] = useState<string>('map')
   const [mapView, setMapView] = useState<string>('earth') // For map sub-tabs
 
-  function loadByTab(tab: string) {
-    if (tab === 'teams') {
-      setCachedNFTs(input != '' ? filterBySearch(filteredTeams) : filteredTeams)
-    } else if (tab === 'citizens') {
-      setCachedNFTs(input != '' ? filterBySearch(filteredCitizens) : filteredCitizens)
-    } else if (tab === 'map') {
-      // For map tab, we don't need to set cachedNFTs as it shows the globe
-      setCachedNFTs([])
-    } else {
-      const nfts =
-        filteredTeams?.[0] && filteredCitizens?.[0]
-          ? [...filteredTeams, ...filteredCitizens]
-          : filteredCitizens?.[0]
-          ? filteredCitizens
-          : filteredTeams?.[0]
-          ? filteredTeams
-          : []
-      setCachedNFTs(input != '' ? filterBySearch(nfts) : nfts)
-    }
-  }
+  // Derive the list and page bounds from the same verified profiles on each tab.
+  const listings = useMemo(() => {
+    if (tab === 'map') return []
+    const directory = tab === 'teams' ? filteredTeams : filteredCitizens
+    const query = input.trim().toLowerCase()
+    return query
+      ? directory.filter((nft) => nft.metadata.name?.toString().toLowerCase().includes(query))
+      : directory
+  }, [tab, input, filteredTeams, filteredCitizens])
+  const maxPage = Math.max(1, Math.ceil(listings.length / 10))
+  const [requestedPage, setPageIdx] = useState(1)
+  const pageIdx = Math.min(Math.max(1, Math.floor(requestedPage)), maxPage)
 
   const handleTabChange = useCallback(
     (newTab: string) => {
@@ -228,22 +208,6 @@ export default function Join({
     [shallowQueryRoute, tab]
   )
 
-  const [maxPage, setMaxPage] = useState(1)
-
-  useEffect(() => {
-    const totalTeams = input != '' ? filterBySearch(filteredTeams).length : filteredTeams.length
-    const totalCitizens =
-      input != '' ? filterBySearch(filteredCitizens).length : filteredCitizens.length
-
-    if (tab === 'teams') setMaxPage(Math.ceil(totalTeams / 10))
-    else if (tab === 'citizens') setMaxPage(Math.ceil(totalCitizens / 10))
-    else if (tab === 'map') setMaxPage(1) // Map doesn't need pagination
-  }, [tab, input, filteredCitizens, filteredTeams])
-
-  const [cachedNFTs, setCachedNFTs] = useState<any[]>([])
-
-  const [pageIdx, setPageIdx] = useState(1)
-
   useEffect(() => {
     const { tab: urlTab, page: urlPage } = router.query
     if (urlTab && (urlTab === 'teams' || urlTab === 'citizens' || urlTab === 'map')) {
@@ -254,50 +218,19 @@ export default function Join({
     }
   }, [router.query])
 
-  useEffect(() => {
-    loadByTab(tab)
-  }, [tab, input, filteredTeams, filteredCitizens, router.query])
-
   useChainDefault()
 
-  // Modal states instead of full page replacement
-
   const renderNFTs = () => {
-    if (!cachedNFTs?.[0]) {
+    if (!listings.length) {
       return (
-        <>
-          {Array.from({ length: 10 }).map((_, i) => (
-            <CardSkeleton key={`card-skeleton-${i}`} />
-          ))}
-        </>
+        <p className="col-span-full py-6 text-center text-slate-300">
+          {input ? 'No matching profiles.' : 'No verified listings to show right now.'}
+        </p>
       )
     }
 
-    // Always try to show 10 items on each full page
     const startIndex = (pageIdx - 1) * 10
-    let endIndex = pageIdx * 10
-
-    // On the last page, show all remaining items
-    if (pageIdx === maxPage) {
-      endIndex = cachedNFTs.length
-    }
-
-    const nftsToShow = cachedNFTs?.slice(startIndex, endIndex)
-
-    // Fill the last row with empty divs if needed on non-last pages
-    const itemsToRender = [...nftsToShow]
-    if (pageIdx !== maxPage && itemsToRender.length < 10) {
-      const emptyCount = 10 - itemsToRender.length
-      for (let i = 0; i < emptyCount; i++) {
-        itemsToRender.push({ empty: true })
-      }
-    }
-
-    return itemsToRender.map((nft: any, i: number) => {
-      if (nft.empty) {
-        return <div key={`empty-${i}`} className="invisible" />
-      }
-
+    return listings.slice(startIndex, startIndex + 10).map((nft: any, i: number) => {
       if (nft.metadata.name === 'Failed to load NFT metadata') return null
 
       const type = nft.metadata.attributes.find((attr: any) => attr.trait_type === 'communications')
@@ -355,7 +288,15 @@ export default function Join({
           />
         )}
       </Head>
-      <JoinHero citizenCount={citizenCount} teamCount={teamCount} />
+      <JoinHero
+        citizenCount={citizenCount}
+        teamCount={teamCount}
+        activeCitizenCount={activeCitizenCount}
+        activeTeamCount={activeTeamCount}
+        citizenPrice={citizenPrice}
+        teamPrice={teamPrice}
+        includesMooney={citizenStakeIncluded}
+      />
 
       <FeaturedCitizensMarquee citizens={featuredCitizens} />
 
@@ -363,16 +304,16 @@ export default function Join({
 
       <InlineJoinCTA
         headline="Ready to be part of the network?"
-        subtext="Join the citizens and teams building humanity's future in space."
+        subtext={`Citizen passport · ${citizenPrice} · No automatic renewal`}
       />
 
-      <WhyJoinSection />
+      <WhyJoinSection description="Find collaborators, propose a project or explore open roles." />
 
       <TestimonialsCarousel testimonials={testimonials} />
 
       <InlineJoinCTA
         headline="Be Part of the First Space Program by and for the People"
-        subtext="Vote on proposals, apply to roles on the jobs board, and help decide where humanity goes next."
+        subtext={`Meet other space builders and explore open roles. Citizen passport · ${citizenPrice}`}
       />
 
       <Container>
@@ -423,23 +364,22 @@ export default function Join({
                       Become a Citizen
                     </h3>
                     <ul className="text-slate-300 mb-6 leading-relaxed text-left space-y-2 w-full max-w-xs">
-                      <li>✓ Get your space project funded in weeks</li>
-                      <li>✓ Apply to citizens-only jobs &amp; paid roles</li>
-                      <li>✓ Earn quarterly rewards for your contributions</li>
-                      <li>✓ Eligible for training &amp; spaceflight opportunities</li>
+                      <li>✓ Propose a project for funding</li>
+                      <li>✓ See how to apply for open roles</li>
+                      <li>✓ Submit contributions for rewards review</li>
+                      <li>✓ Apply for training when available</li>
                     </ul>
                     <div className="flex flex-col items-center mb-6">
                       <div className="text-2xl font-semibold text-white">
-                        {formatYearlyUsd(citizenUsd, FALLBACK_CITIZEN_YEAR_USD)}
+                        {citizenPrice}
                       </div>
                       <div className="text-green-400 text-sm font-medium mt-2">
                         ✓ 12-Month Passport
                       </div>
-                      {citizenStakeIncluded && (
-                        <p className="text-slate-400 text-xs mt-2 max-w-[16rem]">
-                          Annual dues. Pay with Apple Pay, Google Pay, or a debit card.
-                        </p>
-                      )}
+                      <p className="text-slate-300 text-sm mt-2 max-w-xs">{annualPaymentTerms}</p>
+                      <p className="text-slate-300 text-sm mt-2 max-w-xs">
+                        {citizenVotingTerms(citizenStakeIncluded)}
+                      </p>
                     </div>
                     <StandardButton
                       className="gradient-2 hover:opacity-90 transition-opacity w-full"
@@ -471,22 +411,20 @@ export default function Join({
                     </h3>
                     <ul className="text-slate-300 mb-6 leading-relaxed text-left space-y-2 w-full max-w-xs">
                       <li>✓ List roles on the jobs board</li>
-                      <li>✓ Raise funding through missions</li>
+                      <li>✓ Launch a fundraising mission</li>
                       <li>✓ Reach a space-positive audience</li>
-                      <li>✓ A permanent digital identity</li>
+                      <li>✓ Manage your team profile and treasury</li>
                     </ul>
                     <div className="flex flex-col items-center mb-6">
                       <div className="text-2xl font-semibold text-white">
-                        {formatYearlyUsd(teamUsd, FALLBACK_TEAM_YEAR_USD)}
+                        {teamPrice}
                       </div>
                       <div className="text-green-400 text-sm font-medium mt-2">
                         ✓ 12-Month Passport
                       </div>
-                      {teamMintOpen && (
-                        <p className="text-slate-400 text-xs mt-2 max-w-[16rem]">
-                          Open to any team for one year.
-                        </p>
-                      )}
+                      <p className="text-slate-300 text-sm mt-2 max-w-xs">
+                        {annualPaymentTerms} {teamMintOpen && 'Open to any team.'}
+                      </p>
                     </div>
                     <StandardButton
                       className="gradient-2 hover:opacity-90 transition-opacity w-full"
@@ -510,7 +448,7 @@ export default function Join({
             Explore the Network
           </h2>
           <p className="sub-header text-white/80 text-center mb-8 max-w-3xl mx-auto">
-            Discover and connect with citizens and teams building the future of space exploration
+            The Citizen and Team lists show profiles with unexpired passports at the last update.
           </p>
         </div>
 
@@ -645,7 +583,7 @@ export default function Join({
               </CardGridContainer>
 
               {/* Pagination - Only for non-map tabs */}
-              {tab !== 'map' && (
+              {maxPage > 1 && (
                 <div className="mt-8">
                   <PaginationButtons
                     handlePageChange={handlePageChange}
@@ -672,7 +610,10 @@ export default function Join({
           <div className="bg-white/5 backdrop-blur-sm rounded-2xl border border-white/10 p-6 md:p-8">
             {!citizen && (
               <div className="mb-6">
-                <JobCitizenUpsell variant="banner" />
+                <JobCitizenUpsell
+                  variant="banner"
+                  body={`Browse for free. Citizens can see application details for open roles. Teams make hiring decisions. ${citizenPrice}.`}
+                />
               </div>
             )}
 
@@ -814,41 +755,13 @@ function toDirectoryItem(nft: any, type: 'team' | 'citizen') {
   }
 }
 
-// Public /join citizen stat. On-chain minted supply is the source of truth —
-// not the unexpired Tableland directory length. Returns null on failure so the
-// hero can read totalSupply in the browser instead of falling back to that
-// filtered count.
-async function readCitizenTotalSupply(chain: any, chainSlug: string): Promise<number | null> {
-  const address = CITIZEN_ADDRESSES[chainSlug]
-  if (!address) return null
-
-  try {
-    const supply = await readContract({
-      contract: getContract({
-        client: serverClient,
-        address,
-        chain,
-        abi: CitizenABI as any,
-      }),
-      method: 'totalSupply' as string,
-      params: [],
-    })
-    const count = Number((supply as any)?.toString?.() ?? supply)
-    if (!Number.isFinite(count) || count < 0) return null
-    return count
-  } catch (error) {
-    console.error('Error reading citizen totalSupply:', error)
-    return null
-  }
-}
-
 export async function getStaticProps() {
   const chain = DEFAULT_CHAIN_V5
   const chainSlug = getChainSlug(chain)
   const { readPublicYearlyUsd } = await import('@/lib/subscription/readPublicYearUsd')
   // Overlap the price and supply reads with the directory queries below.
   const yearlyUsdPromise = readPublicYearlyUsd()
-  const citizenCountPromise = readCitizenTotalSupply(chain, chainSlug)
+  const issuedCountsPromise = readIssuedCounts(chain)
 
   try {
     const now = Math.floor(Date.now() / 1000)
@@ -902,11 +815,8 @@ export async function getStaticProps() {
       teams.push(teamRowToNFT(row))
     }
 
-    const filteredValidTeams: any = await filterUnexpiredNFTs(
-      teams,
-      TEAM_ADDRESSES[chainSlug],
-      chain,
-      now
+    const { valid: filteredValidTeams, count: activeTeamCount } = await filterUnexpiredNFTs(
+      teams, 'team', chain, now
     )
 
     const sortedValidTeams = filteredValidTeams.reverse().sort((a: any, b: any) => {
@@ -956,11 +866,8 @@ export async function getStaticProps() {
       citizens.push(citizenRowToNFT(row))
     }
 
-    const filteredValidCitizens: any = await filterUnexpiredNFTs(
-      citizens,
-      CITIZEN_ADDRESSES[chainSlug],
-      chain,
-      now
+    const { valid: filteredValidCitizens, count: activeCitizenCount } = await filterUnexpiredNFTs(
+      citizens, 'citizen', chain, now
     )
 
     // Use the optimized centralized service for location data
@@ -986,7 +893,7 @@ export async function getStaticProps() {
       .filter(Boolean)
       .map(toFeaturedTeam)
 
-    const [citizenCount, yearlyUsd] = await Promise.all([citizenCountPromise, yearlyUsdPromise])
+    const [issuedCounts, yearlyUsd] = await Promise.all([issuedCountsPromise, yearlyUsdPromise])
 
     return {
       props: {
@@ -999,8 +906,9 @@ export async function getStaticProps() {
         featuredCitizens,
         featuredTeams,
         testimonials: testimonialsWithPhotos,
-        citizenCount,
-        teamCount: sortedValidTeams.length,
+        ...issuedCounts,
+        activeCitizenCount: citizenTableName ? activeCitizenCount : null,
+        activeTeamCount: teamTableName ? activeTeamCount : null,
         citizenYearUsd: yearlyUsd.citizenYearUsd,
         teamYearUsd: yearlyUsd.teamYearUsd,
       },
@@ -1008,7 +916,7 @@ export async function getStaticProps() {
     }
   } catch (error) {
     console.error(error)
-    const [citizenCount, yearlyUsd] = await Promise.all([citizenCountPromise, yearlyUsdPromise])
+    const [issuedCounts, yearlyUsd] = await Promise.all([issuedCountsPromise, yearlyUsdPromise])
     return {
       props: {
         filteredTeams: [],
@@ -1018,8 +926,9 @@ export async function getStaticProps() {
         featuredCitizens: [],
         featuredTeams: [],
         testimonials: testimonialsContent,
-        citizenCount,
-        teamCount: 0,
+        ...issuedCounts,
+        activeCitizenCount: null,
+        activeTeamCount: null,
         citizenYearUsd: yearlyUsd.citizenYearUsd,
         teamYearUsd: yearlyUsd.teamYearUsd,
       },

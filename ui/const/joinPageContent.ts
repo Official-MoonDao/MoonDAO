@@ -1,3 +1,16 @@
+export const annualPaymentTerms =
+  'Pay once in ETH for 12 months. Renew manually. Card funding is available where supported. Network and payment fees may apply.'
+
+export function citizenVotingTerms(includesMooney: boolean) {
+  return [
+    includesMooney ? 'One quarter of paid Citizen dues buys MOONEY.' : '',
+    'Voting power requires locked MOONEY, not just membership.',
+    includesMooney ? 'If your MOONEY is unlocked, you can lock it from your dashboard.' : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
 export type Testimonial = {
   name: string
   quote: string
@@ -71,23 +84,23 @@ export const whyJoinPillars: WhyJoinPillar[] = [
   {
     icon: '/assets/icon-ethereum.svg',
     iconAlt: 'Funding',
-    header: 'Fund Your Project, Fast',
+    header: 'Pitch Your Project',
     paragraph:
-      'Skip the grant-cycle bureaucracy. Pitch the community directly and get funded in weeks, not years — even for the ambitious, hard-to-categorize ideas traditional funders pass on.',
+      'Share your idea and request funding through a proposal. Projects need approval. Membership does not guarantee a grant.',
   },
   {
     icon: '/assets/icon-org.svg',
     iconAlt: 'Jobs',
-    header: 'Real Jobs, Real Teams',
+    header: 'Explore the Jobs Board',
     paragraph:
-      'Read every high-signal role from teams already building in space, then apply as a Citizen — no mass-applicant noise, just people genuinely aligned with the mission.',
+      'Anyone can browse open roles. Citizens can see application details when a team is hiring. Each team decides whom to hire.',
   },
   {
     icon: '/assets/icon-contributions.svg',
     iconAlt: 'Rewards',
-    header: 'Get Rewarded for Your Work',
+    header: 'Submit Your Work for Review',
     paragraph:
-      "Every quarter, citizens submit what they've built to advance the mission, and the community rewards it from a shared pool, paid straight to your wallet. Your independent contributions count.",
+      'Share your contributions for community review in the quarterly rewards process. Rewards depend on that review.',
   },
   {
     icon: '/assets/icon-astronaut.svg',
@@ -99,9 +112,9 @@ export const whyJoinPillars: WhyJoinPillar[] = [
   {
     icon: '/assets/icon-governance.svg',
     iconAlt: 'Governance',
-    header: 'Governance & Ownership',
+    header: 'Community Governance',
     paragraph:
-      'Every proposal, vote, and treasury movement is public. As a citizen, you help decide where the mission goes next — not just watch from the sidelines.',
+      'Follow proposals and join the discussion. Locking MOONEY gives you vMOONEY voting power. Buying MOONEY alone does not.',
   },
   {
     icon: '/assets/icon-dao.svg',
@@ -122,7 +135,7 @@ export const JOIN_FILM_UPLOAD_DATE: string = '2026-10-09'
 export const joinFilm = {
   name: 'Why become a MoonDAO Citizen',
   description:
-    'Space access has always needed the right passport, the right funding, or the right connections. MoonDAO is changing that. Citizenship in the Space Acceleration Network unlocks your mission control: a global network of space builders, paid space work, citizens-only jobs, community funding for your ideas, and a real vote. Become a Citizen: https://moondao.com/join',
+    'Meet the Space Acceleration Network. Learn how Citizens connect with space builders, pitch projects for funding and apply for open roles. Become a Citizen: https://moondao.com/join',
   duration: 'PT1M35S',
   durationLabel: '1:35',
   poster: '/assets/join-film-poster.jpg',
