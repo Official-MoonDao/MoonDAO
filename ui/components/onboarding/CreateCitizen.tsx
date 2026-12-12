@@ -54,6 +54,7 @@ import {
   transactionIdFromReceipt,
 } from '@/lib/analytics/ga4'
 import CitizenContext from '@/lib/citizen/citizen-context'
+import { takeCitizenReferral } from '@/lib/citizen/referral'
 import { useOnrampAutoTransaction } from '@/lib/coinbase/useOnrampAutoTransaction'
 import { useOnrampInitialStage } from '@/lib/coinbase/useOnrampInitialStage'
 import useOnrampJWT from '@/lib/coinbase/useOnrampJWT'
@@ -1049,11 +1050,18 @@ export default function CreateCitizen({
         isTestnet ? 19999 : 1,
         originReceipt.transactionHash
       )
-      return await waitForReceipt({
+      const receipt = await waitForReceipt({
         client: client,
         chain: destinationChain,
         transactionHash: message.dstTxHash as `0x${string}`,
       })
+      return {
+        receipt,
+        memberWei:
+          originReceipt.status === 'success' && transactionIdFromReceipt(originReceipt)
+            ? MSG_VALUE
+            : undefined,
+      }
     },
     [
       account,
@@ -1120,7 +1128,7 @@ export default function CreateCitizen({
         if (address) rememberUnlockedCitizenshipMooney(address, unlocked)
         setStakeToClaim(true)
       }
-      return receipt
+      return { receipt, memberWei: pay }
     },
     [account, citizenContract, address, citizenData.name, citizenData.formResponseId, selectedChain]
   )
@@ -1148,10 +1156,9 @@ export default function CreateCitizen({
 
       // Record referral
       try {
-        const urlParams = new URLSearchParams(window.location.search)
-        const referredBy = urlParams.get('referredBy')
+        const referredBy = takeCitizenReferral(address)
 
-        if (accessToken && referredBy && referredBy !== address) {
+        if (accessToken && referredBy && ethers.utils.isAddress(referredBy)) {
           const referralResponse = await fetch('/api/xp/citizen-referred', {
             method: 'POST',
             headers: {
@@ -1802,7 +1809,7 @@ export default function CreateCitizen({
 
       trackSignupStep('mint_submitted', { mint_type: mintType, payment_method: paymentMethod })
       // Execute mint based on type
-      let receipt: any
+      let mint: { receipt: unknown; memberWei?: bigint }
       if (discountQuote) {
         const due = BigInt(discountQuote.dueWei)
         let paymentTxHash: string | undefined
@@ -1838,17 +1845,17 @@ export default function CreateCitizen({
           discountPaymentRef.current = confirmedPayment
           writeDiscountPaymentToSession(confirmedPayment)
         }
-        receipt = await executeFreeMint(newImageIpfsHash, profile, paymentTxHash)
+        mint = { receipt: await executeFreeMint(newImageIpfsHash, profile, paymentTxHash) }
       } else if (freeMint) {
-        receipt = await executeFreeMint(newImageIpfsHash, profile)
+        mint = { receipt: await executeFreeMint(newImageIpfsHash, profile) }
       } else if (isCrossChain) {
-        receipt = await executeCrossChainMint(newImageIpfsHash, payWei, profile)
+        mint = await executeCrossChainMint(newImageIpfsHash, payWei, profile)
       } else {
-        receipt = await executeDirectMint(newImageIpfsHash, treasuryWei, profile)
+        mint = await executeDirectMint(newImageIpfsHash, treasuryWei, profile)
       }
 
       // Verify receipt and extract token ID
-      const mintedTokenId = extractTokenIdFromReceipt(receipt)
+      const mintedTokenId = extractTokenIdFromReceipt(mint.receipt)
 
       if (!mintedTokenId) {
         trackMintError({
@@ -1863,24 +1870,9 @@ export default function CreateCitizen({
       }
 
       if (mintedTokenId) {
-        let valueEth = 0
-        if (!(freeMint && !discountQuote)) {
-          if (discountQuote) valueEth = discountDueEth
-          else if (renewalPriceWei != null) {
-            valueEth = Number(ethers.utils.formatEther(renewalPriceWei))
-          } else if (publicYearEth != null) valueEth = publicYearEth
-        }
-        const valueUsd =
-          valueEth > 0 && publicEthPrice
-            ? Math.round(valueEth * publicEthPrice)
-            : valueEth > 0 && renewalUsd
-            ? Math.round(Number(renewalUsd))
-            : 0
         trackMintSuccess({
           plan: 'citizen',
-          value_eth: valueEth,
-          value: valueUsd,
-          transaction_id: transactionIdFromReceipt(receipt),
+          ...mint,
           payment_method: paymentMethod,
           mint_type: mintType,
         })
@@ -1916,7 +1908,6 @@ export default function CreateCitizen({
     hasAiPortrait,
     citizenImage,
     croppedInputImage,
-    inputImage,
     address,
     estimatedGas,
     estimateMintGas,
@@ -1937,11 +1928,6 @@ export default function CreateCitizen({
     executeCrossChainMint,
     executeDirectMint,
     handlePostMint,
-    discountDueEth,
-    renewalPriceWei,
-    publicYearEth,
-    publicEthPrice,
-    renewalUsd,
   ])
 
   // Balance Check Handler

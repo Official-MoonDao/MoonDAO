@@ -13,7 +13,6 @@ import {
   trackBeginCheckout,
   trackMintError,
   trackMintSuccess,
-  transactionIdFromReceipt,
 } from '@/lib/analytics/ga4'
 import { useOnrampAutoTransaction } from '@/lib/coinbase/useOnrampAutoTransaction'
 import { useOnrampInitialStage } from '@/lib/coinbase/useOnrampInitialStage'
@@ -413,16 +412,10 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
         return toast.error('Mint unverified — check your wallet or contact support.')
       }
 
-      const valueEth = Number(ethers.utils.formatEther(cost))
-      const valueUsd =
-        Number.isFinite(valueEth) && valueEth > 0 && teamEthPrice
-          ? Math.round(valueEth * teamEthPrice)
-          : Math.round(Number(teamUsdPrice) || 0)
       trackMintSuccess({
         plan: 'team',
-        value_eth: Number.isFinite(valueEth) ? valueEth : 0,
-        value: valueUsd,
-        transaction_id: transactionIdFromReceipt(receipt),
+        receipt,
+        memberWei: cost,
         payment_method: paidWithCardRef.current ? 'card' : 'crypto',
       })
       mintReported = true
@@ -476,8 +469,6 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
     teamData,
     teamCreatorContract,
     handlePostMint,
-    teamEthPrice,
-    teamUsdPrice,
   ])
 
   const estimateMintGas = useCallback(async () => {

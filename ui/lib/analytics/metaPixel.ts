@@ -220,14 +220,10 @@ export function pixelCompleteRegistration(): void {
   send('CompleteRegistration', { content_name: 'Citizenship', status: true })
 }
 
-export function pixelPurchase(valueUsd: number, transactionId?: string): void {
-  if (!Number.isFinite(valueUsd) || valueUsd <= 0) return
-  const eventId = transactionId && TX_HASH.test(transactionId) ? transactionId : undefined
-  send(
-    'Purchase',
-    { content_name: 'Citizenship', currency: 'USD', value: Math.round(valueUsd * 100) / 100 },
-    eventId
-  )
+/** Paid acquisitions only. Do not turn a checkout estimate into purchase revenue. */
+export function pixelPurchase(transactionId: string): void {
+  if (!TX_HASH.test(transactionId)) return
+  send('Purchase', { content_name: 'Citizenship' }, transactionId)
 }
 
 /** Test hook. */

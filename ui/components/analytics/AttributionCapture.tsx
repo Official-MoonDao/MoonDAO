@@ -11,6 +11,7 @@ import {
   type DecoratableUrl,
 } from '@/lib/analytics/attribution'
 import { analyticsConsentGate, setAttributionGetter } from '@/lib/analytics/ga4'
+import { updateCitizenReferral } from '@/lib/citizen/referral'
 
 /**
  * Records the landing touch and keeps campaign params on later funnel
@@ -41,7 +42,10 @@ export default function AttributionCapture() {
     })
     captureClientAttribution()
 
-    const onRoute = () => captureClientAttribution()
+    const onRoute = (route: string) => {
+      updateCitizenReferral(route)
+      captureClientAttribution()
+    }
     router.events.on('routeChangeComplete', onRoute)
 
     const mutable = router as typeof router & {
