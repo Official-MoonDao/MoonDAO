@@ -12,7 +12,8 @@ interface MobileMenuTop {
 }
 
 const MobileMenuTop = ({ setSidebarOpen, citizenContract }: MobileMenuTop) => {
-  const { citizen, isExpired, isLoading, lookupFailed } = useContext(CitizenContext)
+  const { citizen, isExpired, isLoading, lookupFailed, retryLookup } = useContext(CitizenContext)
+  const [retrying, setRetrying] = useState(false)
   const [isVisible, setIsVisible] = useState(true)
   const [lastScrollY, setLastScrollY] = useState(0)
 
@@ -64,7 +65,27 @@ const MobileMenuTop = ({ setSidebarOpen, citizenContract }: MobileMenuTop) => {
           <div className="flex items-center space-x-2 flex-shrink-0">
             <LanguageChange />
             <NavSearch />
-            {(!isLoading || lookupFailed) && !citizen && !isExpired && (
+            {lookupFailed && !citizen && !isExpired && retryLookup && (
+              <button
+                type="button"
+                className="min-h-[44px] text-sm text-moon-gold"
+                aria-label="Membership check failed. Retry membership check"
+                disabled={retrying}
+                onClick={async () => {
+                  setRetrying(true)
+                  try {
+                    await retryLookup()
+                  } catch {
+                    // The provider retains the failure state and offers another retry.
+                  } finally {
+                    setRetrying(false)
+                  }
+                }}
+              >
+                {retrying ? 'Checking…' : 'Retry'}
+              </button>
+            )}
+            {!isLoading && !lookupFailed && !citizen && !isExpired && (
               <NavLink
                 href="/join"
                 className="inline-flex min-h-[44px] items-center rounded-full bg-moon-gold px-4 text-sm font-semibold text-[#1c1408]"

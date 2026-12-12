@@ -16,6 +16,7 @@ const CitizenContext = createContext<{
   seedCitizen: (citizen: any) => void
   isLoading: boolean
   lookupFailed?: boolean
+  retryLookup?: () => Promise<void>
   isRenewalModalOpen: boolean
   openRenewalModal: () => void
   closeRenewalModal: () => void
