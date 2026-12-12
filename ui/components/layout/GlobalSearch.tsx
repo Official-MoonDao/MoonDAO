@@ -453,7 +453,15 @@ function searchMappingsFunction(query: string, docsIndex: DocsSearchHit[] = []) 
     }))
     .filter((result) => result.score > 0.27)
 
-  return [...results, ...docsHits].sort((a, b) => b.score - a.score).slice(0, 8)
+  // A destination can be in both the static shortcuts and the docs index.
+  // Keep its best match so each keyboard selection has exactly one row.
+  const ranked = [...results, ...docsHits].sort((a, b) => b.score - a.score)
+  const unique: typeof ranked = []
+  for (const hit of ranked) {
+    if (!unique.some((item) => item.link === hit.link)) unique.push(hit)
+    if (unique.length === 8) break
+  }
+  return unique
 }
 
 export default function GlobalSearch({ onClose }: { onClose: () => void }) {
