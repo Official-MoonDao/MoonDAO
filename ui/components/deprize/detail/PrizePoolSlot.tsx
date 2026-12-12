@@ -7,7 +7,7 @@ import {
   DEPRIZE_PATRONS_ENABLED,
   PATRONS_PENDING_TTL_MS,
 } from '@/lib/deprize/constants'
-import { isPrizeFundingReturn } from '@/lib/deprize/onrampReturn'
+import { clearPrizeFundingReturn, isPrizeFundingReturn } from '@/lib/deprize/onrampReturn'
 import { usePrizePatrons } from '@/lib/deprize/usePrizePatrons'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import DePrizeCallers from '@/components/deprize/DePrizeCallers'
@@ -152,7 +152,15 @@ export default function PrizePoolSlot(props: {
           jbProjectId={props.jbProjectId}
           chainId={props.chain.id}
           open={fundOpen}
-          onClose={() => setFundOpen(false)}
+          onClose={() => {
+            setFundOpen(false)
+            if (resumeFunding) {
+              void router.replace(clearPrizeFundingReturn(router.asPath), undefined, {
+                shallow: true,
+                scroll: false,
+              })
+            }
+          }}
           onFunded={() => {
             const payer = props.account?.address
             if (typeof payer === 'string') setPendingPayer(payer.toLowerCase())

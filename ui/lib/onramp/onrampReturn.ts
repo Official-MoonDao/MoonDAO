@@ -20,6 +20,17 @@ const TTL_MS = 45 * 60 * 1000
 
 type OnrampReturn = { path: string; ts: number }
 
+export function onrampResumePath(returnPath: string, currentPath: string): string | null {
+  const [pathname, query] = returnPath.split(/[?#]/)
+  const [current, currentQuery] = currentPath.split(/[?#]/)
+  const funding = pathname.startsWith('/deprize/') && new URLSearchParams(query).has('fundProject')
+  // A race page can host several checkouts. Reopen its specific funding form
+  // even after returning to that page, but never override an explicit return.
+  if (funding && new URLSearchParams(currentQuery).has('onrampSuccess')) return null
+  if (!funding && pathname === current) return null
+  return `${returnPath}${returnPath.includes('?') ? '&' : '?'}onrampSuccess=true`
+}
+
 /**
  * Remember the current location so we can return here after the onramp. Pass an
  * explicit path to override the default (current pathname + query). A return to

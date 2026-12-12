@@ -1554,7 +1554,7 @@ export default function MissionContributeModal({
         } else {
           setModalEnabled?.(false)
         }
-        if (router?.query?.onrampSuccess === 'true') {
+        if (!prize && router?.query?.onrampSuccess === 'true') {
           const { onrampSuccess: _, ...restQuery } = router.query
           router.replace(
             {
@@ -1696,7 +1696,7 @@ export default function MissionContributeModal({
       }
 
       // Clean up onramp URL params after successful transaction
-      if (router?.query?.onrampSuccess === 'true') {
+      if (!prize && router?.query?.onrampSuccess === 'true') {
         const { onrampSuccess: _, ...restQuery } = router.query
         router.replace(
           {
@@ -1849,6 +1849,7 @@ export default function MissionContributeModal({
     contributorEmail,
     newsletterOptIn,
     isOverviewMission,
+    prize,
     toWei,
     getActiveWalletChainId,
     switchWalletToPayChain,
@@ -2140,8 +2141,8 @@ export default function MissionContributeModal({
     setContributorEmail('')
     setNewsletterOptIn(false)
 
-    // Clean up onramp URL params when modal closes
-    if (router?.query?.onrampSuccess === 'true') {
+    // PrizePoolSlot owns prize return cleanup, including the loading and error states.
+    if (!prize && router?.query?.onrampSuccess === 'true') {
       const { onrampSuccess: _, ...restQuery } = router.query
       router.replace(
         {
@@ -2152,7 +2153,26 @@ export default function MissionContributeModal({
         { shallow: true }
       )
     }
-  }, [setModalEnabled, router, clearOnrampJWT])
+  }, [setModalEnabled, router, clearOnrampJWT, prize])
+
+  const prizeReturnPath = prize ? `${prize.path}?fundProject=${mission.projectId}` : undefined
+  const saveOnrampForm = async () => {
+    const saved = await generateOnrampJWT({
+      address: address || '',
+      chainSlug: getChainSlug(onrampFundingChain),
+      usdAmount: usdInput.replace(/,/g, ''),
+      agreed: agreedToCondition,
+      message: message || '',
+      selectedWallet,
+      missionId: mission?.id?.toString(),
+      context: contributionContext,
+      contributorEmail: contributorEmail.trim(),
+      newsletterOptIn,
+    })
+    if (prize && !saved) {
+      throw new Error('Could not save the prize contribution for checkout. Please try again.')
+    }
+  }
 
   const showEstimatedGas = useMemo(() => {
     return usdInput && parseFloat(usdInput) > 0
@@ -2844,23 +2864,12 @@ export default function MissionContributeModal({
                       ethAmount={adjustedEthDeficit}
                       isWaitingForGasEstimate={isLoadingGasEstimate}
                       onCoinbaseQuoteCalculated={handleCoinbaseQuote}
-                      onCoinbaseBeforeNavigate={async () => {
-                        await generateOnrampJWT({
-                          address: address || '',
-                          chainSlug: getChainSlug(onrampFundingChain),
-                          usdAmount: usdInput.replace(/,/g, ''),
-                          agreed: agreedToCondition,
-                          message: message || '',
-                          selectedWallet: selectedWallet,
-                          missionId: mission?.id?.toString(),
-                          context: contributionContext,
-                          contributorEmail: contributorEmail.trim(),
-                          newsletterOptIn,
-                        })
-                      }}
+                      onCoinbaseBeforeNavigate={saveOnrampForm}
+                      onMoonPayBeforeOpen={prize ? saveOnrampForm : undefined}
+                      moonPayReturnPath={prizeReturnPath}
                       coinbaseRedirectUrl={
-                        prize
-                          ? `${DEPLOYED_ORIGIN}${prize.path}?onrampSuccess=true&fundProject=${mission.projectId}#deprize-prize-pool`
+                        prizeReturnPath
+                          ? `${DEPLOYED_ORIGIN}${prizeReturnPath}&onrampSuccess=true#deprize-prize-pool`
                           : `${DEPLOYED_ORIGIN}/mission/${mission?.id}?onrampSuccess=true`
                       }
                       checkBalanceSufficient={async () => !!hasEnoughBalance}

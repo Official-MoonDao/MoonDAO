@@ -67,6 +67,13 @@ export function isPrizeFundingReturn(
   )
 }
 
+export function clearPrizeFundingReturn(asPath: string): string {
+  const url = new URL(asPath, 'https://moondao.com')
+  url.searchParams.delete('onrampSuccess')
+  url.searchParams.delete('fundProject')
+  return `${url.pathname}${url.search}${url.hash}`
+}
+
 export function parseOnrampReturn(
   query: Record<string, string | string[] | undefined>
 ): ParsedOnrampReturn {

@@ -1,7 +1,26 @@
-import { isPrizeFundingReturn, parseOnrampReturn } from '@/lib/deprize/onrampReturn'
+import {
+  clearPrizeFundingReturn,
+  isPrizeFundingReturn,
+  parseOnrampReturn,
+} from '@/lib/deprize/onrampReturn'
 import { findCreatorMissionId } from '@/lib/mission/findCreatorMissionId'
+import { onrampResumePath } from '@/lib/onramp/onrampReturn'
 
 describe('prize funding mission lookup', () => {
+  it('resumes a MoonPay contribution at the root or on the same race without replacing a bet', () => {
+    const path = '/deprize/arb/0?fundProject=87'
+    for (const current of ['/', '/deprize/arb/0', '/deprize/arb/0#deprize-prize-pool']) {
+      expect(onrampResumePath(path, current)).to.equal(`${path}&onrampSuccess=true`)
+    }
+    expect(onrampResumePath(path, '/deprize/arb/0?outcome=1&onrampSuccess=true')).to.equal(null)
+    expect(onrampResumePath('/join', '/join')).to.equal(null)
+  })
+
+  it('drops only the funding return flags when the contribution is dismissed', () => {
+    const path = '/deprize/arb/0?fundProject=87&ref=test&onrampSuccess=true#deprize-prize-pool'
+    expect(clearPrizeFundingReturn(path)).to.equal('/deprize/arb/0?ref=test#deprize-prize-pool')
+  })
+
   it('resumes only the matching contribution form, never an outcome ticket', () => {
     const query = { onrampSuccess: 'true', fundProject: '87' }
     expect(isPrizeFundingReturn(query, 87)).to.equal(true)
