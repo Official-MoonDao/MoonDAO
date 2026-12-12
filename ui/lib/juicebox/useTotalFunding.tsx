@@ -56,6 +56,8 @@ export default function useTotalFunding(projectId: any, chain: Chain = DEFAULT_C
 
   return {
     totalFunding,
+    // Unlike totalFunding, this excludes prior payouts. A failed read is not a zero balance.
+    balanceWei: projectId != null && !isLoadingBalance && typeof balance === 'bigint' ? balance : null,
     refetch,
     isLoading,
   }

@@ -237,6 +237,7 @@ export default function MissionProfile({
 
   const {
     totalFunding,
+    balanceWei,
     refetch: refreshTotalFunding,
     isLoading: isLoadingTotalFunding,
   } = useTotalFunding(mission?.projectId)
@@ -440,6 +441,7 @@ export default function MissionProfile({
         sendPayouts={sendPayouts}
         deployLiquidityPool={deployLiquidityPool}
         totalFunding={totalFunding}
+        balanceWei={balanceWei}
         subgraphVolume={subgraphData?.volume}
         isLoadingTotalFunding={isLoadingTotalFunding}
         setMissionMetadataModalEnabled={setMissionMetadataModalEnabled}
@@ -781,6 +783,7 @@ export default function MissionProfile({
       {/* Single modal instance for all contribute buttons */}
       <MissionContributeModal
         mission={mission}
+        refundPeriod={refundPeriod}
         token={token}
         modalEnabled={contributeModalEnabled}
         setModalEnabled={setContributeModalEnabled}

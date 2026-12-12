@@ -86,6 +86,7 @@ export default function MissionProfilePage({
       />
       <JuiceProviders projectId={mission?.projectId} selectedChain={selectedChain}>
         <MissionProfile
+          key={mission.id}
           mission={mission}
           _stage={_stage}
           _deadline={_deadline}

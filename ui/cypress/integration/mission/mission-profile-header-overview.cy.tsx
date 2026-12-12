@@ -65,7 +65,7 @@ function buildOverviewProps(overrides: Partial<any> = {}) {
     duration: 'closed',
     deadlinePassed: true,
     refundPeriodPassed: false,
-    refundPeriod: deadline + 60 * 60 * 1000,
+    refundPeriod: 28 * 86400000,
     stage: 2,
     token: baseToken,
     poolDeployerAddress: undefined,
@@ -76,6 +76,8 @@ function buildOverviewProps(overrides: Partial<any> = {}) {
     sendPayouts: () => {},
     deployLiquidityPool: () => {},
     totalFunding: BigInt('5000000000000000000'),
+    balanceWei: BigInt('2000000000000000000'),
+    subgraphVolume: '9000000000000000000',
     isLoadingTotalFunding: false,
     setMissionMetadataModalEnabled: undefined,
     setDeployTokenModalEnabled: undefined,
@@ -210,19 +212,20 @@ describe('MissionProfileHeader — Overview Flight (mission 4) wrapped-up layout
     )
     cy.get('[data-testid="overview-seat-procurement-panel"]').should('exist')
     cy.contains('Period Closed').should('be.visible')
-    cy.contains(/contributors are eligible for a refund/).should('be.visible')
+    cy.contains('Overview Flight Terms and Conditions').should('be.visible')
     cy.get('[data-testid="overview-seat-procurement-countdown"]').should(
       'not.exist'
     )
   })
 
-  it('still renders the headline raised amount and contribute button slot', () => {
+  it('still separates commitments from the balance and renders the contribute button slot', () => {
     cy.mount(
       <TestnetProviders>
         <MissionProfileHeader {...buildOverviewProps()} />
       </TestnetProviders>
     )
-    cy.contains('raised').should('be.visible')
+    cy.contains('Held on-chain').should('be.visible')
+    cy.contains('Off-chain commitments').should('be.visible')
     cy.get('#mock-contribute-btn').should('exist')
   })
 })
@@ -254,12 +257,17 @@ describe('MissionProfileHeader — Overview Flight (mission 4) re-opened raise',
         <MissionProfileHeader {...openProps()} />
       </TestnetProviders>
     )
-    // Live milestone progress bar + Goal tile are back.
+    // Only the 2 ETH balance counts as held, not the 5 ETH total or 9 ETH lifetime volume.
     cy.get('.from-blue-500.via-purple-600.to-blue-500').should('exist')
-    cy.contains('Goal').should('be.visible')
+    cy.contains('2 ETH (≈$6,000)').should('be.visible')
+    cy.contains('$116,500').should('be.visible')
+    cy.contains('≈$122,500').should('be.visible')
+    cy.contains('49%').should('be.visible')
+    cy.contains('28-day refund window configured').should('be.visible')
+    cy.contains('Milestone').should('be.visible')
     // The single re-open milestone renders (the $500k Virgin Galactic
     // stretch milestone was dropped from the campaign).
-    cy.contains('Guaranteed 2nd stratospheric seat').should('exist')
+    cy.contains('Target for a second stratospheric seat').should('exist')
     cy.contains('Virgin Galactic two-seat mission').should('not.exist')
     // The deadline tile reads "Open" instead of a day countdown — the
     // re-open runs without a meaningful closing date.

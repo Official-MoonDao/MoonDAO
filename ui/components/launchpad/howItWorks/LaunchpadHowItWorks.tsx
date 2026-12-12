@@ -81,7 +81,7 @@ export default function LaunchpadHowItWorks({
             <p className="mt-4 text-base leading-relaxed text-gray-300 sm:text-lg">
               A team sets a funding goal and a deadline. Anyone in the world can back it with ETH or
               a debit card and gets mission tokens in return. Reach the goal and the funds go to
-              work. Miss it and contributors can get their money back.
+              work. If the goal is missed, refunds depend on the mission’s terms.
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <LaunchCta citizenHasAccess={citizenHasAccess} onLaunchClick={onLaunchClick} />
@@ -108,28 +108,25 @@ export default function LaunchpadHowItWorks({
 
         <Step number={2} title="Goal reached: the funds go to work" scene={<PayoutScene />} flip>
           <p>
-            If the mission reaches its goal by the deadline, 90% of the ETH goes to the team&apos;s
-            multisig to build the mission.
+            In this example, the mission reaches its goal by the deadline and 90% of the ETH
+            goes to the team&apos;s multisig to build the mission.
           </p>
           <p>
-            5% and 2.5% of the tokens seed a Uniswap pool so the token can be traded. On missions
-            created today, MoonDAO and Juicebox each receive 2.5% when the mission pays out. After
-            the treasury-fee creator is deployed, MoonDAO&apos;s 2.5% is taken when a contribution
-            arrives and is kept if the mission refunds, and the funding goal is the amount the
-            mission keeps. Every payout is public, so anyone can trace how the money is spent.
+            Another 5% of the ETH and 2.5% of the tokens seed a Uniswap pool. MoonDAO and
+            Juicebox each receive 2.5% of the ETH in this example. Check the mission’s terms
+            for the fees that apply to your contribution.
           </p>
         </Step>
 
-        <Step number={3} title="Goal missed: get your money back" scene={<RefundScene />}>
+        <Step number={3} title="Goal missed: check the refund terms" scene={<RefundScene />}>
           <p>
-            If the deadline passes before the goal is reached, the mission doesn&apos;t go ahead and
-            the team receives nothing.
+            Teams choose whether to enable refunds. A missed goal does not automatically
+            return your contribution.
           </p>
           <p>
-            Contributors can return their tokens for a refund during a 28-day window. Missions
-            created today refund the full contribution. Missions created after the treasury-fee
-            creator is deployed refund 97.5%. Teams choose whether to offer refunds when they
-            launch, so check the mission page before you contribute.
+            If a refund window opens, eligible contributors must redeem their mission tokens
+            before it closes. The amount may be less than you contributed. Check the window,
+            conditions and fees on the mission page or ask the team before contributing.
           </p>
         </Step>
 
@@ -156,7 +153,7 @@ export default function LaunchpadHowItWorks({
             <ul className="mt-3 flex list-disc flex-col gap-1.5 pl-5 text-sm text-gray-300">
               <li>Back missions with ETH or a debit card</li>
               <li>Get mission tokens for every contribution</li>
-              <li>Refunds if a mission that offers them misses its goal</li>
+              <li>Check each mission’s refund settings before you contribute</li>
               <li>See exactly where the money goes</li>
             </ul>
           </div>
