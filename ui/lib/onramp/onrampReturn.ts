@@ -20,10 +20,23 @@ const TTL_MS = 45 * 60 * 1000
 
 type OnrampReturn = { path: string; ts: number }
 
+export function sanitizeDefaultOnrampReturn(pathname: string, search: string): string {
+  if (!search) return pathname
+  const params = new URLSearchParams(search)
+  params.delete('fundProject')
+  params.delete('onrampSuccess')
+  const query = params.toString()
+  return query ? `${pathname}?${query}` : pathname
+}
+
 export function onrampResumePath(returnPath: string, currentPath: string): string | null {
   const [pathname, query] = returnPath.split(/[?#]/)
   const [current, currentQuery] = currentPath.split(/[?#]/)
-  const funding = pathname.startsWith('/deprize/') && new URLSearchParams(query).has('fundProject')
+  const returnParams = new URLSearchParams(query)
+  const funding =
+    pathname.startsWith('/deprize/') &&
+    returnParams.has('fundProject') &&
+    !returnParams.has('outcome')
   // A race page can host several checkouts. Reopen its specific funding form
   // even after returning to that page, but never override an explicit return.
   if (funding && new URLSearchParams(currentQuery).has('onrampSuccess')) return null
@@ -65,7 +78,8 @@ export function mergeOnrampReloadUrl(currentHref: string, redirectUrl?: string):
 export function setOnrampReturn(path?: string): void {
   if (typeof window === 'undefined') return
   try {
-    const target = path || window.location.pathname + window.location.search
+    const target =
+      path || sanitizeDefaultOnrampReturn(window.location.pathname, window.location.search)
     if (!target || target === '/') return
     const payload: OnrampReturn = { path: target, ts: Date.now() }
     window.localStorage.setItem(KEY, JSON.stringify(payload))

@@ -521,13 +521,9 @@ export const CBOnramp: React.FC<CBOnrampProps> = ({
     if (ethAmount > 0) widgetParams.presetCryptoAmount = ethAmount
 
     const url = generateOnRampURL(widgetParams)
-    try {
-      if (onBeforeNavigate) {
-        await onBeforeNavigate()
-        await new Promise((resolve) => setTimeout(resolve, 100))
-      }
-    } catch (error) {
-      console.error('[CBOnramp] onBeforeNavigate (hosted fallback) failed:', error)
+    if (onBeforeNavigate) {
+      await onBeforeNavigate()
+      await new Promise((resolve) => setTimeout(resolve, 100))
     }
     window.location.href = url
   }, [address, asset, ethAmount, redirectUrl, onBeforeNavigate, generateSessionToken, selectedChain])
@@ -590,18 +586,14 @@ export const CBOnramp: React.FC<CBOnrampProps> = ({
 
       const url = generateOnRampURL(widgetParams)
 
-      try {
-        if (onBeforeNavigate) {
-          await onBeforeNavigate()
-          // Add small delay to ensure localStorage write completes
-          await new Promise(resolve => setTimeout(resolve, 100))
-        }
-      } catch (error) {
-        console.error('[CBOnramp] onBeforeNavigate failed:', error)
-        // Continue anyway but log the error
+      if (onBeforeNavigate) {
+        await onBeforeNavigate()
+        // Add small delay to ensure localStorage write completes
+        await new Promise((resolve) => setTimeout(resolve, 100))
       }
       window.location.href = url
     } catch (error: any) {
+      console.error('[CBOnramp] Failed to open onramp:', error)
       setError('Failed to initialize payment system: ' + error.message)
       setIsLoading(false)
     }

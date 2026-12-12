@@ -8,7 +8,11 @@ import {
   DEPRIZE_PATRONS_ENABLED,
   PATRONS_PENDING_TTL_MS,
 } from '@/lib/deprize/constants'
-import { clearPrizeFundingReturn, isPrizeFundingReturn } from '@/lib/deprize/onrampReturn'
+import {
+  clearPrizeFundingReturn,
+  hasPrizeFundingReturn,
+  isPrizeFundingReturn,
+} from '@/lib/deprize/onrampReturn'
 import { usePrizePatrons } from '@/lib/deprize/usePrizePatrons'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import DePrizeCallers from '@/components/deprize/DePrizeCallers'
@@ -81,6 +85,8 @@ export default function PrizePoolSlot(props: {
     DEPRIZE_FUND_ENABLED && props.jbProjectId != null && props.deprizeId != null && !!props.chain
   const router = useRouter()
   const { clearJWT: clearOnrampJWT } = useOnrampJWT()
+  const hasFundingReturn =
+    showFund && router.isReady && hasPrizeFundingReturn(router.query, props.jbProjectId)
   const resumeFunding =
     showFund && router.isReady && isPrizeFundingReturn(router.query, props.jbProjectId)
   const dismissedReturnRef = useRef(false)
@@ -161,7 +167,7 @@ export default function PrizePoolSlot(props: {
           open={fundOpen}
           onClose={() => {
             setFundOpen(false)
-            if (resumeFunding) {
+            if (resumeFunding || hasFundingReturn) {
               dismissedReturnRef.current = true
               clearOnrampJWT()
               void router.replace(clearPrizeFundingReturn(router.asPath), undefined, {

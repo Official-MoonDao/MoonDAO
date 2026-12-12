@@ -1,10 +1,15 @@
 import {
   clearPrizeFundingReturn,
+  hasPrizeFundingReturn,
   isPrizeFundingReturn,
   parseOnrampReturn,
 } from '@/lib/deprize/onrampReturn'
 import { findCreatorMissionId } from '@/lib/mission/findCreatorMissionId'
-import { mergeOnrampReloadUrl, onrampResumePath } from '@/lib/onramp/onrampReturn'
+import {
+  mergeOnrampReloadUrl,
+  onrampResumePath,
+  sanitizeDefaultOnrampReturn,
+} from '@/lib/onramp/onrampReturn'
 
 describe('prize funding mission lookup', () => {
   it('preserves prize funding params when mock or headless Coinbase checkout reloads locally', () => {
@@ -44,7 +49,20 @@ describe('prize funding mission lookup', () => {
       expect(onrampResumePath(path, current)).to.equal(`${path}&onrampSuccess=true`)
     }
     expect(onrampResumePath(path, '/deprize/arb/0?outcome=1&onrampSuccess=true')).to.equal(null)
+    expect(onrampResumePath('/deprize/arb/0?fundProject=87&outcome=1', '/deprize/arb/0')).to.equal(
+      null
+    )
     expect(onrampResumePath('/join', '/join')).to.equal(null)
+  })
+
+  it('strips leftover funding return markers from default MoonPay return paths', () => {
+    expect(sanitizeDefaultOnrampReturn('/deprize/arb/0', '?fundProject=87')).to.equal(
+      '/deprize/arb/0'
+    )
+    expect(
+      sanitizeDefaultOnrampReturn('/deprize/arb/0', '?fundProject=87&ref=test&onrampSuccess=true')
+    ).to.equal('/deprize/arb/0?ref=test')
+    expect(sanitizeDefaultOnrampReturn('/deprize/arb/0', '')).to.equal('/deprize/arb/0')
   })
 
   it('drops only the funding return flags when the contribution is dismissed', () => {
@@ -61,6 +79,8 @@ describe('prize funding mission lookup', () => {
     expect(isPrizeFundingReturn({ ...query, outcome: '0' }, 87)).to.equal(false)
     expect(isPrizeFundingReturn({ onrampSuccess: 'true' }, 87)).to.equal(false)
     expect(isPrizeFundingReturn({ fundProject: '87' }, 87)).to.equal(false)
+    expect(hasPrizeFundingReturn({ fundProject: '87' }, 87)).to.equal(true)
+    expect(hasPrizeFundingReturn({ fundProject: '87', outcome: '0' }, 87)).to.equal(false)
   })
 
   it('finds the first mission when it is the only one and never reads currId', async () => {
