@@ -53,6 +53,7 @@ export const NAV_GROUPS: NavGroup[] = [
     children: [
       { name: 'Citizens', href: '/network?tab=citizens' },
       { name: 'Teams', href: '/network?tab=teams' },
+      { name: 'For organizations', href: '/partnerships' },
       { name: 'Map', href: '/map' },
       { name: 'Jobs', href: '/jobs' },
       { name: 'Marketplace', href: '/marketplace' },
