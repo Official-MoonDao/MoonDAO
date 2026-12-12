@@ -54,6 +54,7 @@ import {
 } from 'const/config'
 import {
   getMissionMinimumUsdGoal,
+  getMissionTagline,
   MISSION_MINIMUM_GOAL_TOOLTIP,
 } from 'const/missionMilestones'
 import dynamic from 'next/dynamic'
@@ -84,6 +85,7 @@ import WalletInfoCard from '@/components/home/WalletInfoCard'
 import Container from '@/components/layout/Container'
 import { ExpandedFooter } from '@/components/layout/ExpandedFooter'
 import { LoadingSpinner } from '@/components/layout/LoadingSpinner'
+import MissionFundingBreakdown from '@/components/mission/MissionFundingBreakdown'
 import StandardButton from '@/components/layout/StandardButton'
 import Tooltip from '@/components/layout/Tooltip'
 import { NewsletterSubModal } from '@/components/newsletter/NewsletterSubModal'
@@ -583,9 +585,11 @@ export default function SignedInDashboard({
   })
 
   const featuredMinUsdGoal = getMissionMinimumUsdGoal(featuredMission?.id)
+  const featuredTagline = getMissionTagline(featuredMission?.id, featuredMission?.metadata?.tagline)
 
   const {
     raisedUsd: featuredRaisedUsd,
+    milestoneFunding: featuredFunding,
     milestoneProgressPercent: featuredMilestoneProgress,
     milestoneCaption: featuredMilestoneCaption,
     isLoading: isLoadingFeaturedRaised,
@@ -1151,9 +1155,9 @@ export default function SignedInDashboard({
                     <h4 className="font-bold text-white text-xl lg:text-2xl mb-2 leading-tight">
                       {featuredMission.metadata.name}
                     </h4>
-                    {featuredMission.metadata.tagline && (
+                    {featuredTagline && (
                       <p className="text-blue-200/80 text-sm md:text-base mb-3 leading-relaxed">
-                        {featuredMission.metadata.tagline}
+                        {featuredTagline}
                       </p>
                     )}
                   </div>
@@ -1175,15 +1179,16 @@ export default function SignedInDashboard({
                   {/* Mission Stats - Exact same as launchpad */}
                   {featuredMission.projectId && featuredMission.projectId > 0 ? (
                     <div className="space-y-4">
+                      {featuredFunding && <MissionFundingBreakdown funding={featuredFunding} />}
                       {/* Progress Bar */}
                       {featuredMilestoneProgress != null && (
                         <div className="space-y-2">
                           <div className="flex justify-between items-center">
                             <span className="text-blue-200 text-xs font-medium">
-                              Funding Progress
+                              Combined progress
                             </span>
                             <span className="text-white font-bold text-sm">
-                              {Math.round(featuredMilestoneProgress)}%
+                              {Math.floor(featuredMilestoneProgress)}%
                             </span>
                           </div>
                           <div className="w-full bg-blue-900/30 rounded-full h-2 overflow-hidden">
@@ -1203,27 +1208,31 @@ export default function SignedInDashboard({
                       )}
 
                       {/* Stats Grid */}
-                      <div className="grid grid-cols-2 gap-3">
+                      <div className={`grid grid-cols-2 gap-3 ${featuredFunding ? 'sm:grid-cols-3' : ''}`}>
                         {/* Raised - shown first like on launch page */}
-                        <div className="bg-blue-900/20 rounded-lg p-3 border border-blue-500/10">
-                          <div className="flex items-center gap-2 mb-2">
-                            <BanknotesIcon className="w-4 h-4 text-blue-400" />
-                            <span className="text-blue-200 text-xs font-medium">Raised</span>
+                        {!featuredFunding && (
+                          <div className="bg-blue-900/20 rounded-lg p-3 border border-blue-500/10">
+                            <div className="flex items-center gap-2 mb-2">
+                              <BanknotesIcon className="w-4 h-4 text-blue-400" />
+                              <span className="text-blue-200 text-xs font-medium">Raised</span>
+                            </div>
+                            <p className="text-white font-bold text-sm">
+                              {isLoadingFeaturedRaised || featuredRaisedUsd == null ? (
+                                <LoadingSpinner width="w-4" height="h-4" />
+                              ) : (
+                                `$${Math.round(featuredRaisedUsd).toLocaleString()}`
+                              )}
+                            </p>
                           </div>
-                          <p className="text-white font-bold text-sm">
-                            {isLoadingFeaturedRaised || featuredRaisedUsd == null ? (
-                              <LoadingSpinner width="w-4" height="h-4" />
-                            ) : (
-                              `$${Math.round(featuredRaisedUsd).toLocaleString()}`
-                            )}
-                          </p>
-                        </div>
+                        )}
 
                         {/* Goal - shown second like on launch page */}
                         <div className="bg-blue-900/20 rounded-lg p-3 border border-blue-500/10">
                           <div className="flex items-center gap-2 mb-2">
                             <TrophyIcon className="w-4 h-4 text-blue-400" />
-                            <span className="text-blue-200 text-xs font-medium">Goal</span>
+                            <span className="text-blue-200 text-xs font-medium">
+                              {featuredMinUsdGoal != null ? 'Milestone' : 'Goal'}
+                            </span>
                             {featuredMinUsdGoal != null ? (
                               <Tooltip
                                 compact

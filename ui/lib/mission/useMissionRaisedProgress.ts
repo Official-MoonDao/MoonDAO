@@ -1,12 +1,8 @@
 import { useMemo } from 'react'
 import { formatUnits } from 'ethers/lib/utils'
-import {
-  getMissionOffChainCommittedUsd,
-  MISSION_FUNDING_MILESTONES_USD,
-} from 'const/missionMilestones'
 import useETHPrice from '@/lib/etherscan/useETHPrice'
 import useTotalFunding from '@/lib/juicebox/useTotalFunding'
-import { milestoneSegmentProgress, formatUsdCompact } from './milestoneProgress'
+import { getMissionMilestoneFunding } from './milestoneProgress'
 
 /** Juicebox subgraph `volume` is string | number; cumulative pay-in wei. */
 export function jbSubgraphVolumeToBigIntWei(volume: unknown): bigint {
@@ -46,7 +42,7 @@ export function weiBigintToEthNumber(wei: bigint): number {
 
 export interface MissionRaisedProgress {
   onChainEthRaised: number
-  offChainCommittedUsd: number
+  milestoneFunding: ReturnType<typeof getMissionMilestoneFunding>
   raisedUsd: number | null
   milestoneProgressPercent: number | null
   milestoneCaption: string | null
@@ -55,11 +51,7 @@ export interface MissionRaisedProgress {
 }
 
 /**
- * Single source of truth for "total raised" and "milestone progress" across
- * the mission page, featured-mission section, and dashboard.
- *
- * Combines on-chain funding (max of terminal-store balance and subgraph volume)
- * with off-chain committed USD, and computes milestone-segment progress.
+ * Keep historical on-chain contributions separate from current milestone funding.
  */
 export default function useMissionRaisedProgress({
   projectId,
@@ -70,12 +62,11 @@ export default function useMissionRaisedProgress({
   missionId: number | string | undefined
   subgraphVolume: unknown
 }): MissionRaisedProgress {
-  const { totalFunding, isLoading: isLoadingTotalFunding } =
+  const { totalFunding, balanceWei, isLoading: isLoadingTotalFunding } =
     useTotalFunding(projectId)
   const { ethPrice } = useETHPrice(1, 'ETH_TO_USD')
 
   return useMemo(() => {
-    const offChainCommittedUsd = getMissionOffChainCommittedUsd(missionId)
     const terminalWei = totalFunding ?? BigInt(0)
     const subgraphWei = jbSubgraphVolumeToBigIntWei(subgraphVolume)
     const onChainRaisedWei =
@@ -83,40 +74,21 @@ export default function useMissionRaisedProgress({
     const onChainEthRaised = weiBigintToEthNumber(onChainRaisedWei)
 
     const isLoading = isLoadingTotalFunding || !ethPrice || ethPrice <= 0
-    const raisedUsd = isLoading
-      ? null
-      : onChainEthRaised * ethPrice! + offChainCommittedUsd
-
-    const numId =
-      missionId !== undefined && missionId !== null ? Number(missionId) : NaN
-    const steps = Number.isFinite(numId)
-      ? MISSION_FUNDING_MILESTONES_USD[numId]
-      : undefined
-
-    let milestoneProgressPercent: number | null = null
-    let milestoneCaption: string | null = null
-
-    if (steps?.length && raisedUsd != null) {
-      const seg = milestoneSegmentProgress(raisedUsd, steps)
-      milestoneProgressPercent = seg.progressPercent
-      milestoneCaption = seg.allMilestonesComplete
-        ? 'All milestones below are unlocked. Funding continues toward the full campaign goal.'
-        : `Toward the ${formatUsdCompact(seg.segmentEndUsd)} milestone · ${formatUsdCompact(
-            Math.max(0, seg.segmentEndUsd - raisedUsd)
-          )} to go`
-    }
+    const raisedUsd = isLoading ? null : onChainEthRaised * ethPrice!
+    const milestoneFunding = getMissionMilestoneFunding(missionId, balanceWei, ethPrice)
 
     return {
       onChainEthRaised,
-      offChainCommittedUsd,
+      milestoneFunding,
       raisedUsd,
-      milestoneProgressPercent,
-      milestoneCaption,
+      milestoneProgressPercent: milestoneFunding?.segment?.progressPercent ?? null,
+      milestoneCaption: milestoneFunding?.caption ?? null,
       ethPrice,
       isLoading,
     }
   }, [
     totalFunding,
+    balanceWei,
     subgraphVolume,
     missionId,
     isLoadingTotalFunding,

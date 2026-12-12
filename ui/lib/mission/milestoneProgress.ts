@@ -1,4 +1,8 @@
-import type { MissionFundingMilestone } from 'const/missionMilestones'
+import {
+  getMissionOffChainCommittedUsd,
+  MISSION_FUNDING_MILESTONES_USD,
+  type MissionFundingMilestone,
+} from 'const/missionMilestones'
 
 export type MilestoneSegment = {
   /** Fill % for the bar toward the current segment end */
@@ -69,4 +73,33 @@ export function formatUsdCompact(usd: number): string {
     return k % 1 === 0 ? `$${k}K` : `$${k.toFixed(0)}K`
   }
   return `$${Math.round(usd).toLocaleString()}`
+}
+
+/** Campaign milestones count the current terminal balance, not lifetime payments or payouts. */
+export function getMissionMilestoneFunding(
+  missionId: number | string | undefined,
+  balanceWei: bigint | null | undefined,
+  ethPrice: number | null
+) {
+  const steps = MISSION_FUNDING_MILESTONES_USD[Number(missionId)]
+  if (!steps?.length) return null
+
+  const committedUsd = getMissionOffChainCommittedUsd(missionId)
+  const heldEth = balanceWei == null ? null : Number(balanceWei) / 1e18
+  const heldUsd =
+    heldEth != null && ethPrice != null && Number.isFinite(ethPrice) && ethPrice > 0
+      ? heldEth * ethPrice
+      : null
+  const combinedUsd = heldUsd == null ? null : heldUsd + committedUsd
+  const segment = combinedUsd == null ? null : milestoneSegmentProgress(combinedUsd, steps)
+  const caption =
+    segment && combinedUsd != null
+      ? segment.allMilestonesComplete
+        ? 'Combined total meets the campaign milestone. This does not confirm a booking.'
+        : `≈$${Math.ceil(segment.segmentEndUsd - combinedUsd).toLocaleString(
+            'en-US'
+          )} to go toward the ${formatUsdCompact(segment.segmentEndUsd)} campaign milestone`
+      : null
+
+  return { heldEth, heldUsd, committedUsd, combinedUsd, steps, segment, caption }
 }

@@ -1,10 +1,8 @@
 import { PencilIcon } from '@heroicons/react/24/outline'
-import { DEFAULT_CHAIN_V5 } from 'const/config'
+import { DEFAULT_CHAIN_V5, OVERVIEW_FLIGHT_TERMS_AND_CONDITIONS_DOCS_URL } from 'const/config'
 import {
   getMissionMinimumUsdGoal,
-  getMissionOffChainCommittedUsd,
   getMissionTagline,
-  MISSION_FUNDING_MILESTONES_USD,
   MISSION_MINIMUM_GOAL_TOOLTIP,
 } from 'const/missionMilestones'
 import Image from 'next/image'
@@ -13,7 +11,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { useActiveAccount } from 'thirdweb/react'
 import useETHPrice from '@/lib/etherscan/useETHPrice'
 import type { MissionFundingStats } from '@/lib/mission/fetchMissionFundingStats'
-import { formatUsdCompact, milestoneSegmentProgress } from '@/lib/mission/milestoneProgress'
+import { getMissionMilestoneFunding } from '@/lib/mission/milestoneProgress'
 import {
   jbSubgraphVolumeToBigIntWei,
   weiBigintToEthNumber,
@@ -25,8 +23,10 @@ import StandardButton from '../layout/StandardButton'
 import Tooltip from '../layout/Tooltip'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
 import MissionDeadlineCountdown from './MissionDeadlineCountdown'
+import MissionFundingBreakdown from './MissionFundingBreakdown'
 import MissionFundingMilestonesList from './MissionFundingMilestonesList'
 import MissionFundingProgressBar from './MissionFundingProgressBar'
+import MissionRefundNotice from './MissionRefundNotice'
 import MissionSingleLineTitle from './MissionSingleLineTitle'
 
 // Loading skeleton components
@@ -73,6 +73,7 @@ interface MissionProfileHeaderProps {
   sendPayouts: () => void
   deployLiquidityPool: () => void
   totalFunding: bigint
+  balanceWei?: bigint | null
   /** Subgraph cumulative native volume (wei); terminal balance alone can read 0 after payouts. */
   subgraphVolume?: unknown
   isLoadingTotalFunding: boolean
@@ -93,9 +94,7 @@ interface MissionProfileHeaderProps {
   overviewRaiseClosed?: boolean
 }
 
-/** 30-day post-deadline window during which Frank's team works to convert
- *  contributions into an actual seat to space. After this period elapses,
- *  contributors become eligible for a refund if a seat couldn't be secured. */
+/** The seat procurement countdown is separate from the on-chain refund window. */
 const SEAT_PROCUREMENT_DAYS = 30
 const SEAT_PROCUREMENT_MS = SEAT_PROCUREMENT_DAYS * 24 * 60 * 60 * 1000
 
@@ -121,6 +120,7 @@ const MissionProfileHeader = React.memo(
     sendPayouts,
     deployLiquidityPool,
     totalFunding,
+    balanceWei,
     subgraphVolume,
     isLoadingTotalFunding,
     setMissionMetadataModalEnabled,
@@ -134,7 +134,7 @@ const MissionProfileHeader = React.memo(
 
     const missionTagline = getMissionTagline(mission?.id, mission?.metadata?.tagline)
     const minUsdGoal = getMissionMinimumUsdGoal(mission?.id)
-    const offChainCommittedUsd = getMissionOffChainCommittedUsd(mission?.id)
+    const milestone = getMissionMilestoneFunding(mission?.id, balanceWei, ethPrice)
     const terminalWei = totalFunding ?? BigInt(0)
     const subgraphWei = jbSubgraphVolumeToBigIntWei(subgraphVolume)
     const onChainRaisedWei = terminalWei >= subgraphWei ? terminalWei : subgraphWei
@@ -151,32 +151,6 @@ const MissionProfileHeader = React.memo(
      *  `isOverviewMission` alone drives the page layout so the special layout
      *  is preserved whether the raise is open or closed. */
     const isOverviewRaiseClosed = isOverviewMission && !!overviewRaiseClosed
-
-    const milestoneBar = useMemo(() => {
-      // While the Overview Flight raise is wrapped up the funding card shows
-      // success stats + a seat procurement countdown instead of the milestone
-      // progress bar / list, so skip the milestone computation entirely (the
-      // bar/list never render even momentarily). Once the raise re-opens this
-      // guard clears and mission 4 gets the standard live milestone UI.
-      if (isOverviewRaiseClosed) return null
-      const steps = mission?.id != null ? MISSION_FUNDING_MILESTONES_USD[mission.id] : undefined
-      if (!steps?.length || !ethPrice || ethPrice <= 0 || isLoadingTotalFunding) return null
-      const raisedUsd = onChainEthRaised * ethPrice + offChainCommittedUsd
-      const seg = milestoneSegmentProgress(raisedUsd, steps)
-      const caption = seg.allMilestonesComplete
-        ? 'All milestones below are unlocked. Funding continues toward the full campaign goal.'
-        : `Toward the ${formatUsdCompact(seg.segmentEndUsd)} milestone · ${formatUsdCompact(
-            Math.max(0, seg.segmentEndUsd - raisedUsd)
-          )} to go`
-      return { seg, raisedUsd, steps, caption }
-    }, [
-      isOverviewRaiseClosed,
-      mission?.id,
-      ethPrice,
-      isLoadingTotalFunding,
-      onChainEthRaised,
-      offChainCommittedUsd,
-    ])
 
     /** Now-anchored values for the seat procurement countdown. We avoid
      *  rendering anything until after the first client commit so the SSR
@@ -434,15 +408,17 @@ const MissionProfileHeader = React.memo(
                 >
                   {/* Amount Raised + CTA Row */}
                   <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-4">
-                    <div className="min-w-0 w-full sm:w-auto">
+                    {milestone ? (
+                      <div className="min-w-0 w-full">
+                        <MissionFundingBreakdown funding={milestone} />
+                      </div>
+                    ) : (
                       <div className="flex items-baseline gap-2 flex-wrap">
                         {isLoadingTotalFunding || !ethPrice || ethPrice <= 0 ? (
                           <TextSkeleton width="w-24" height="h-8" />
                         ) : (
                           <span className="text-2xl sm:text-3xl font-heading font-semibold text-white">
-                            {`$${Math.round(
-                              onChainEthRaised * ethPrice + offChainCommittedUsd
-                            ).toLocaleString()}`}
+                            {`$${Math.round(onChainEthRaised * ethPrice).toLocaleString()}`}
                           </span>
                         )}
                         <div className="flex items-center gap-1 flex-shrink-0">
@@ -454,13 +430,6 @@ const MissionProfileHeader = React.memo(
                             text={
                               isLoadingTotalFunding
                                 ? 'Loading...'
-                                : offChainCommittedUsd > 0
-                                ? `The total includes both on-chain and off-chain committed funds. On-chain: ${truncateTokenValue(
-                                    onChainEthRaised,
-                                    'ETH'
-                                  )} ETH (about $${Math.round(
-                                    onChainEthRaised * (ethPrice ?? 0)
-                                  ).toLocaleString()} at the current ETH price). Off-chain committed: $${offChainCommittedUsd.toLocaleString()}.`
                                 : `${truncateTokenValue(
                                     onChainEthRaised,
                                     'ETH'
@@ -472,7 +441,7 @@ const MissionProfileHeader = React.memo(
                           </Tooltip>
                         </div>
                       </div>
-                    </div>
+                    )}
                     <div className="flex flex-col items-stretch sm:items-end gap-2">
                       {contributeButton}
                       {/* Manager Actions */}
@@ -556,31 +525,46 @@ const MissionProfileHeader = React.memo(
                   {/* Progress Bar — hidden while the Overview Flight raise is
                     wrapped up (mission 4). All other missions, and mission 4
                     once its raise re-opens, get the live bar + milestone list. */}
-                  {!isOverviewRaiseClosed && (
+                  {!isOverviewRaiseClosed && (!milestone || milestone.segment) && (
                     <div className="mb-4">
                       <MissionFundingProgressBar
                         fundingGoal={fundingGoal}
                         volume={onChainEthRaised}
                         compact={true}
-                        progressOverride={
-                          milestoneBar ? milestoneBar.seg.progressPercent : undefined
-                        }
-                        caption={milestoneBar?.caption}
+                        progressOverride={milestone?.segment?.progressPercent}
+                        caption={milestone?.caption ?? undefined}
                       />
-                      {milestoneBar ? (
+                      {milestone?.segment && milestone.combinedUsd != null ? (
                         <MissionFundingMilestonesList
-                          milestones={milestoneBar.steps}
-                          raisedUsd={milestoneBar.raisedUsd}
-                          nextMilestoneIndex={milestoneBar.seg.nextMilestoneIndex}
+                          milestones={milestone.steps}
+                          raisedUsd={milestone.combinedUsd}
+                          nextMilestoneIndex={milestone.segment.nextMilestoneIndex}
                         />
                       ) : null}
+                    </div>
+                  )}
+
+                  {!isOverviewRaiseClosed && !deadlinePassed && Number(stage) !== 3 && Number(stage) !== 4 && (
+                    <div className="mb-4">
+                      <MissionRefundNotice
+                        refundPeriod={refundPeriod}
+                        isOverviewMission={isOverviewMission}
+                      />
+                      {isOverviewMission && (
+                        <Link
+                          href={OVERVIEW_FLIGHT_TERMS_AND_CONDITIONS_DOCS_URL}
+                          className="text-sm text-indigo-300 underline"
+                        >
+                          Overview Flight Terms and Conditions
+                        </Link>
+                      )}
                     </div>
                   )}
 
                   {/* Contributions-closed banner — Overview Flight only. Sits
                     directly above the Seat Procurement panel so the reader
                     immediately understands why the live progress / pay UI
-                    is gone before reading about the 30-day refund window. */}
+                    is gone before reading about the 30-day procurement period. */}
                   {isOverviewRaiseClosed && (
                     <div
                       data-testid="overview-contributions-closed-banner"
@@ -619,7 +603,7 @@ const MissionProfileHeader = React.memo(
                             </span>
                             <Tooltip
                               compact
-                              text={`A ${SEAT_PROCUREMENT_DAYS}-day window (starting at the close of the raise) during which Frank's team works to convert raised funds into a confirmed seat to space. After this window closes, contributors become eligible for a refund if a seat could not be secured.`}
+                              text="The seat procurement period is separate from any refund window."
                               buttonClassName="!h-3.5 !w-3.5 !text-[8px] !pl-0 -ml-0.5"
                             >
                               ?
@@ -647,8 +631,13 @@ const MissionProfileHeader = React.memo(
                       </div>
                       <p className="text-gray-300/90 text-xs sm:text-sm leading-relaxed mt-3">
                         {seatProcurement.periodElapsed
-                          ? `The ${SEAT_PROCUREMENT_DAYS}-day seat procurement period has ended. If Frank is unable to secure a seat to space, contributors are eligible for a refund.`
-                          : `Frank's team has ${SEAT_PROCUREMENT_DAYS} days from the close of the raise to secure a confirmed seat to space. Once this window ends, refunds will be made available if a seat cannot be secured.`}
+                          ? `The ${SEAT_PROCUREMENT_DAYS}-day seat procurement period has ended.`
+                          : `Frank's team has ${SEAT_PROCUREMENT_DAYS} days from the close of the raise to secure a confirmed seat to space.`}{' '}
+                        If a seat cannot be secured, check the{' '}
+                        <Link href={OVERVIEW_FLIGHT_TERMS_AND_CONDITIONS_DOCS_URL} className="underline">
+                          Overview Flight Terms and Conditions
+                        </Link>{' '}
+                        for refund eligibility and timing.
                       </p>
                     </div>
                   )}
@@ -684,7 +673,7 @@ const MissionProfileHeader = React.memo(
                             className="opacity-60 flex-shrink-0"
                           />
                           <span className="text-gray-500 text-[11px] uppercase tracking-wider font-medium truncate">
-                            Goal
+                            {minUsdGoal != null ? 'Milestone' : 'Goal'}
                           </span>
                           <span className="flex-shrink-0">
                             <Tooltip
@@ -692,7 +681,7 @@ const MissionProfileHeader = React.memo(
                               text={
                                 minUsdGoal != null
                                   ? MISSION_MINIMUM_GOAL_TOOLTIP
-                                  : 'This is an all-or-nothing mission. Refunds are available if the goal is not met.'
+                                  : 'The on-chain funding goal. Refunds depend on this mission’s settings and terms.'
                               }
                               buttonClassName="!h-3.5 !w-3.5 !text-[8px] !pl-0 -ml-0.5"
                             >

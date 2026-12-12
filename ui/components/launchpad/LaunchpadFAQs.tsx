@@ -31,7 +31,7 @@ const FAQS = [
   {
     question: 'How much does it cost to launch a campaign?',
     answer:
-      'There is no upfront cost to create a Mission, but standard Ethereum network (gas) fees apply when deploying smart contracts. Of the funds raised by a successful Mission created with the current creator, 90% goes to the team, 5% seeds a liquidity pool for the Mission token, and MoonDAO and Juicebox each receive 2.5% when that mission pays out. A missed goal on those missions refunds the full contribution. Missions created after the treasury-fee creator is deployed work differently: MoonDAO takes 2.5% when the contribution arrives and keeps it if the mission refunds, so a refund returns 97.5%, and the funding goal is the amount the mission keeps. Likewise, 17.5% of the tokens created for a Mission are reserved for the MoonDAO treasury to align long-term interests, with a 1-year cliff and vesting through year four, meaning that tokens cannot be immediately sold. Furthermore, any outlays from the MoonDAO treasury require a vote.',
+      'There is no upfront cost to create a Mission, but standard Ethereum network (gas) fees apply when deploying smart contracts. The payout example above shows how a successful campaign can allocate funds. Check the specific mission’s terms for applicable fees and whether they are refundable. The MoonDAO treasury’s 17.5% token allocation has a 1-year cliff and vests through year four. Outlays from the MoonDAO treasury require a vote.',
   },
   {
     question: 'How does the cliff and streaming work?',
@@ -56,7 +56,7 @@ const FAQS = [
   {
     question: 'Can contributors withdraw their funds if they change their minds?',
     answer:
-      "By default, if the team doesn't reach its funding goal by the deadline, contributors are refunded. Missions created with the current creator refund the full contribution. Missions created after the treasury-fee creator is deployed refund 97.5%, because MoonDAO's 2.5% was taken when the contribution arrived and is not returned, and their funding goal is the amount the mission keeps. If the fundraiser is successful, the team will be responsible for determining what to do with the treasury, including their policy on refunds if the mission cannot move forward.",
+      'Do not assume you can withdraw a contribution. Teams can disable refunds. If a mission misses its goal and opens a refund window, eligible contributors must redeem their tokens during that window. The amount may be less than the original contribution. Check the mission’s terms or ask the team about eligibility, timing and fees before you contribute.',
   },
   {
     question: 'What are the tax and regulatory implications of fundraising?',

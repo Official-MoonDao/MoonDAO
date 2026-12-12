@@ -9,11 +9,7 @@ import {
   type SceneTag,
 } from '@/components/explainer/scene'
 
-// One mission, followed through every scene. Numbers carry over: the 1 ETH you
-// contribute is the 1 ETH you get back in the refund scene, and the 60 ETH the
-// campaign ends on is the 60 ETH that gets split. That is the current creator.
-// The treasury-fee creator takes MoonDAO's 2.5% when a contribution arrives.
-// Illustrative, not live data.
+// Illustrative campaign, with an alternate outcome for a missed goal.
 const MISSION = { name: 'Lunar Seed Vault', token: '$SEED', goal: 50 }
 
 const CAMPAIGN: SceneTag = {
@@ -325,7 +321,7 @@ const PAYOUTS = [
     to: 'MoonDAO treasury',
     pct: 2.5,
     color: '#818cf8',
-    note: 'Taken when you contribute once the treasury-fee creator is live. Kept if the mission refunds',
+    note: 'Example treasury allocation',
   },
   { to: 'Juicebox', pct: 2.5, color: '#94a3b8', note: 'The audited protocol under the hood' },
 ]
@@ -333,7 +329,7 @@ const PAYOUT_CAPTIONS = [
   `The mission closed at ${RAISED_TOTAL} ETH, past its ${MISSION.goal} ETH goal.`,
   `90%, ${(RAISED_TOTAL * 0.9).toFixed(0)} ETH, goes to the team to build the mission.`,
   `5% seeds a Uniswap pool with 2.5% of the tokens, so ${MISSION.token} can be traded.`,
-  'After the treasury-fee creator is live, 2.5% goes to the MoonDAO treasury when you contribute, and stays there if the mission refunds.',
+  'In this example, 2.5% goes to the MoonDAO treasury.',
   '2.5% goes to Juicebox, the audited protocol that holds the funds.',
   'Every payout is public, so anyone can trace where the money went.',
 ]
@@ -349,7 +345,7 @@ export function PayoutScene({ variant, active }: SceneProps) {
       variant={variant}
       tag={PAYOUT}
       title={MISSION.name}
-      label={`${RAISED_TOTAL} ETH raised is split 90% to the team, 5% to a trading pool, 2.5% to the MoonDAO treasury and 2.5% to Juicebox`}
+      label={`Example: ${RAISED_TOTAL} ETH raised is split 90% to the team, 5% to a trading pool, 2.5% to the MoonDAO treasury and 2.5% to Juicebox`}
       caption={<StepCaption step={step} lines={PAYOUT_CAPTIONS} />}
     >
       <div className="flex h-full flex-col justify-center gap-3">
@@ -414,23 +410,23 @@ const MISSED = [
   { raised: 32, days: 'Deadline', status: 'Funding' },
   { raised: 32, days: 'Deadline passed', status: 'Goal missed' },
   { raised: 32, days: 'Refunds open · 28 days', status: 'Refunds open' },
-  { raised: 31, days: 'Refunds open · 27 days', status: 'Refunds open' },
-  { raised: 31, days: 'Refunds open · 27 days', status: 'Refunds open' },
+  { raised: 32, days: 'Refunds open · 27 days', status: 'Refunds open' },
+  { raised: 32, days: 'Refunds open · 27 days', status: 'Refunds open' },
 ]
 const REFUND_CAPTIONS = [
-  'Say a mission has 3 days left and is short of its goal.',
+  'In this example the team enabled refunds. Other teams may not.',
   'The deadline arrives with 32 of 50 ETH raised.',
-  'The goal was missed, so the mission does not go ahead. The team receives nothing.',
-  'A 28-day refund window opens.',
-  'You hand back your 1,000 tokens and get your 1 ETH back.',
-  'Teams choose whether to offer refunds when they launch, so check before you contribute.',
+  'Missing a goal does not trigger an automatic payment.',
+  'This example mission opens a 28-day refund window.',
+  'Eligible contributors can redeem their tokens during the window.',
+  'The amount may be less than you contributed. Check the terms before backing a mission.',
 ]
 
 export function RefundScene({ variant, active }: SceneProps) {
   const ref = useRef<HTMLDivElement>(null)
   const { step } = useSceneStep(ref, MISSED.length, active, 0, true)
   const now = MISSED[step]
-  const refunded = step >= 4
+  const canRedeem = step >= 3
   const missed = step >= 2
 
   return (
@@ -438,8 +434,8 @@ export function RefundScene({ variant, active }: SceneProps) {
       sceneRef={ref}
       variant={variant}
       tag={REFUND}
-      title="Another mission"
-      label="A mission reaches its deadline with 32 of 50 ETH; the goal is missed, a 28-day refund window opens, and you return 1,000 tokens for your 1 ETH"
+      title="Example: refunds enabled"
+      label="Example only: a mission with refunds enabled misses its goal. Eligible contributors can redeem tokens within 28 days. The amount depends on the mission’s terms."
       caption={<StepCaption step={step} lines={REFUND_CAPTIONS} />}
     >
       <div className="flex h-full flex-col justify-center gap-4">
@@ -472,32 +468,25 @@ export function RefundScene({ variant, active }: SceneProps) {
             <p className="text-[10px] uppercase tracking-wider text-gray-500">
               Your {MISSION.token}
             </p>
-            <motion.p
-              key={refunded ? 'r' : 'h'}
-              initial={{ opacity: 0.4 }}
-              animate={{ opacity: 1 }}
-              className="text-lg font-bold tabular-nums text-white"
-            >
-              {refunded ? '0' : '1,000'}
-            </motion.p>
+            <p className="text-lg font-bold tabular-nums text-white">1,000</p>
           </div>
           <div
             className={`rounded-lg border px-3 py-2 transition-colors duration-300 ${
-              refunded
+              canRedeem
                 ? 'border-emerald-400/40 bg-emerald-400/[0.07]'
                 : 'border-white/[0.06] bg-white/[0.02]'
             }`}
           >
-            <p className="text-[10px] uppercase tracking-wider text-gray-500">Refunded to you</p>
+            <p className="text-[10px] uppercase tracking-wider text-gray-500">Token redemption</p>
             <motion.p
-              key={refunded ? 'r' : 'h'}
+              key={canRedeem ? 'open' : 'closed'}
               initial={{ opacity: 0.4 }}
               animate={{ opacity: 1 }}
               className={`text-lg font-bold tabular-nums ${
-                refunded ? 'text-emerald-300' : 'text-gray-500'
+                canRedeem ? 'text-emerald-300' : 'text-gray-500'
               }`}
             >
-              {refunded ? '+1 ETH' : '0 ETH'}
+              {canRedeem ? 'Open' : 'Closed'}
             </motion.p>
           </div>
         </div>

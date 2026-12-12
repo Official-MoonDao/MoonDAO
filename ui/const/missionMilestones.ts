@@ -6,11 +6,11 @@ export type MissionFundingMilestone = {
 
 export const MISSION_FUNDING_MILESTONES_USD: Record<number, MissionFundingMilestone[]> = {
   4: [
-    { usd: 250_000, label: 'Guaranteed 2nd stratospheric seat' },
+    { usd: 250_000, label: 'Target for a second stratospheric seat' },
   ],
 }
 
-/** USD pledged off-chain but counted toward campaign “raised” in the UI (mission id → USD). */
+/** Off-chain USD commitments toward campaign milestones, not terminal funds (mission id → USD). */
 export const MISSION_OFF_CHAIN_COMMITTED_USD: Partial<Record<number, number>> = {
   4: 116_500,
 }
@@ -33,7 +33,7 @@ export function getMissionMinimumUsdGoal(missionId: unknown): number | undefined
 }
 
 export const MISSION_MINIMUM_GOAL_TOOLTIP =
-  'Our near-term goal is $250,000 — enough to lock in a guaranteed second stratospheric seat so a community member can fly alongside Frank. Nothing raised in the first round has been spent, and refunds are made available if a seat cannot be secured.'
+  'The campaign targets a second stratospheric seat alongside Frank. Its USD milestone includes off-chain commitments and is separate from the on-chain funding goal. Reaching it does not confirm a booking.'
 
 /**
  * Tagline overrides (mission id → tagline). Takes precedence over the on-chain
@@ -43,7 +43,7 @@ export const MISSION_MINIMUM_GOAL_TOOLTIP =
  * (team-editable via the Edit Mission flow) becomes the source of truth again.
  */
 export const MISSION_TAGLINE_OVERRIDES: Partial<Record<number, string>> = {
-  4: 'The competition is back on. Every dollar from round one is still held — now we’re raising to send a member of our community to near space alongside Frank White.',
+  4: 'The competition is back on — now we’re raising to send a member of our community to near space alongside Frank White.',
 }
 
 export function getMissionTagline(
@@ -71,19 +71,19 @@ export function getMissionTagline(
 export const MISSION_DESCRIPTION_OVERRIDES: Partial<Record<number, string>> = {
   4: `
 <h2>The competition is back on</h2>
-<p>The campaign to send Frank White to space is live again — and the contest to fly alongside him is back on. The winner of the competition will go to near space alongside Frank. This isn&#39;t a reset; it&#39;s step two. Nothing from the first raise has been spent: every dollar is still held, and every original backer keeps their place in the story.</p>
+<p>The campaign to send Frank White to space is live again — and the contest to fly alongside him is back on.</p>
 <p>After a month of calls with spaceflight providers across three continents and a community vote on where to go next, the answer came back loud and clear: finish what we started.</p>
 <h3>What&#39;s new this round</h3>
 <ul>
-<li><strong>A reachable goal.</strong> Our near-term target is <strong>$250,000</strong> — enough to lock in a guaranteed second seat on a stratospheric flight. Frank&#39;s seat is the floor we&#39;re building on; this milestone is about making good on the original promise: sending the winner of the competition to near space with him.</li>
+<li><strong>A second seat.</strong> Our <strong>$250,000</strong> campaign milestone combines the estimated value of ETH held on-chain with off-chain commitments. It is a fundraising target for a second stratospheric seat, not a confirmed booking.</li>
 <li><strong>Early backers win.</strong> $OVERVIEW now opens at <strong>500 per ETH</strong>. As we reach milestones, we will reduce the rate of $OVERVIEW contributors get. The earlier you contribute, the more voice you get.</li>
 <li><strong>Contributing is effortless.</strong> We rebuilt the flow end to end, including an Apple Pay on-ramp — backing a real spaceflight now takes seconds, whether or not you&#39;ve ever touched crypto.</li>
 </ul>
 <h3>A flight forty years in the making</h3>
 <p>For nearly four decades, Frank White has been the world&#39;s most patient witness to an experience he never had. He interviewed more than fifty astronauts and gave the feeling they described a name: the Overview Effect. He wrote the language the entire industry now speaks — and he has never been to space.</p>
-<p>In the first round, supporters raised over <strong>$172,000 from 157 contributions</strong> worldwide, with <strong>$0 spent</strong>. We said from the start that if we couldn&#39;t secure at least one seat for Frank, all funds would be returned. That promise still stands.</p>
+<p>The first round drew <strong>157 contributions</strong> worldwide. See the Overview Flight Terms and Conditions for the refund conditions if a seat for Frank cannot be secured.</p>
 <h3>How to fly with Frank</h3>
-<p>The winner of the competition will go to near space alongside Frank. Any contribution of <strong>$100 or more</strong> grants free MoonDAO citizenship, which is required to enter. From there it&#39;s merit-based: community backing, an essay on what the Overview Effect means to you, review by a committee of professional and commercial astronauts, and a final community governance vote.</p>
+<p>The competition aims to send the winner to near space alongside Frank. Any contribution of <strong>$100 or more</strong> grants free MoonDAO citizenship, which is required to enter. From there it&#39;s merit-based: community backing, an essay on what the Overview Effect means to you, review by a committee of professional and commercial astronauts, and a final community governance vote.</p>
 <p>The competition is back on. Frank could be next. Let&#39;s get him there.</p>
 `.trim(),
 }
