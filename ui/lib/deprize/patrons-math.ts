@@ -1,4 +1,4 @@
-import { housePayerLabel, isProtocolPayer, normalizeProtocolAddress } from './payerClassification'
+import { isMoonDaoSafe, isProtocolPayer, normalizeProtocolAddress } from './payerClassification'
 
 export type PayEventLike = {
   id?: string
@@ -13,7 +13,6 @@ export type PayEventLike = {
 
 export type PatronRow = {
   payer: string
-  houseLabel: string | null
   totalWei: bigint
   count: number
   firstTs: number
@@ -36,8 +35,8 @@ export function classifyPayEvent(
   ev: PayEventLike,
   chainSlug: string
 ):
-  | { kind: 'patron'; amount: bigint; payer: string; houseLabel: string | null }
-  | { kind: 'automatic' | 'other'; amount: bigint }
+  | { kind: 'patron'; amount: bigint; payer: string }
+  | { kind: 'automatic' | 'safe' | 'other'; amount: bigint }
   | { kind: 'excluded'; reason: PatronExclusionReason } {
   const amount = parseAmount(ev.amount)
   if (amount == null) return { kind: 'excluded', reason: 'malformed' }
@@ -50,10 +49,12 @@ export function classifyPayEvent(
   if (isProtocolPayer(caller, chainSlug)) return { kind: 'automatic', amount }
   if (caller !== normalizeProtocolAddress(ev.beneficiary)) return { kind: 'other', amount }
 
-  const houseLabel = housePayerLabel(caller, chainSlug)
+  // A Safe can both seed a prize and forward trading fees. The Pay event
+  // proves the route, not which of these it was.
+  if (isMoonDaoSafe(caller, chainSlug)) return { kind: 'safe', amount }
   // Don't guess whether an unfamiliar intermediary is paying on its own behalf.
-  if (!houseLabel && caller !== normalizeProtocolAddress(ev.from)) return { kind: 'other', amount }
-  return { kind: 'patron', amount, payer: caller, houseLabel }
+  if (caller !== normalizeProtocolAddress(ev.from)) return { kind: 'other', amount }
+  return { kind: 'patron', amount, payer: caller }
 }
 
 export function isDirectPatronPay(ev: PayEventLike, chainSlug: string): boolean {
@@ -69,6 +70,7 @@ export function aggregatePatrons(
   totalDirectWei: bigint
   patronCount: number
   automatic: { count: number; totalWei: bigint }
+  safePayments: { count: number; totalWei: bigint }
   otherRoutes: { count: number; totalWei: bigint }
   excluded: {
     zeroAmount: number
@@ -79,6 +81,7 @@ export function aggregatePatrons(
   let totalPaidWei = 0n
   let totalDirectWei = 0n
   const automatic = { count: 0, totalWei: 0n }
+  const safePayments = { count: 0, totalWei: 0n }
   const otherRoutes = { count: 0, totalWei: 0n }
   const excluded = {
     zeroAmount: 0,
@@ -94,18 +97,17 @@ export function aggregatePatrons(
     const { amount } = classified
     totalPaidWei += amount
     if (classified.kind !== 'patron') {
-      const route = classified.kind === 'automatic' ? automatic : otherRoutes
+      const route = { automatic, safe: safePayments, other: otherRoutes }[classified.kind]
       route.count += 1
       route.totalWei += amount
       continue
     }
-    const { payer, houseLabel } = classified
+    const { payer } = classified
     const ts = typeof ev.timestamp === 'number' && Number.isFinite(ev.timestamp) ? ev.timestamp : 0
     const existing = byPayer.get(payer)
     if (!existing) {
       byPayer.set(payer, {
         payer,
-        houseLabel,
         totalWei: amount,
         count: 1,
         firstTs: ts,
@@ -131,6 +133,7 @@ export function aggregatePatrons(
     totalDirectWei,
     patronCount: patrons.length,
     automatic,
+    safePayments,
     otherRoutes,
     excluded,
   }

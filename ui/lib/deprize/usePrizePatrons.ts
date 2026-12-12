@@ -3,7 +3,6 @@ import { UNIT } from './constants'
 
 export type PatronApiRow = {
   payer: string
-  houseLabel: string | null
   displayName?: string
   totalWei: string
   count: number
@@ -19,6 +18,7 @@ export type PrizePatronsState = {
   totalDirectEth: number
   patronCount: number
   automatic: { count: number; totalEth: number }
+  safePayments: { count: number; totalEth: number }
   otherRoutes: { count: number; totalEth: number }
   asOf: number | null
   complete: boolean
@@ -32,6 +32,7 @@ const EMPTY_PAYMENTS = {
   totalDirectEth: 0,
   patronCount: 0,
   automatic: { count: 0, totalEth: 0 },
+  safePayments: { count: 0, totalEth: 0 },
   otherRoutes: { count: 0, totalEth: 0 },
   asOf: null,
   complete: true,
@@ -62,7 +63,7 @@ export function usePrizePatrons(opts: {
           chainId: String(opts.chainId),
           jbProjectId: String(opts.jbProjectId),
           // Avoid reusing cached sender-based totals during rollout.
-          attribution: 'caller',
+          attribution: 'caller-safe',
         })
         if (fresh) qs.set('fresh', '1')
         const res = await fetch(`/api/deprize/patrons?${qs}`)
@@ -83,6 +84,10 @@ export function usePrizePatrons(opts: {
           automatic: {
             count: body.automatic.count,
             totalEth: Number(BigInt(body.automatic.totalWei)) / Number(UNIT),
+          },
+          safePayments: {
+            count: body.safePayments.count,
+            totalEth: Number(BigInt(body.safePayments.totalWei)) / Number(UNIT),
           },
           otherRoutes: {
             count: body.otherRoutes?.count || 0,

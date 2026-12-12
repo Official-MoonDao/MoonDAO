@@ -160,9 +160,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     return res.status(502).json({ error: 'upstream' })
   }
 
-  const ens = await resolveEnsNames(
-    aggregated.patrons.filter((row) => !row.houseLabel).map((row) => row.payer)
-  )
+  const ens = await resolveEnsNames(aggregated.patrons.map((row) => row.payer))
   return res.status(200).json({
     asOf: Date.now(),
     complete: true,
@@ -173,8 +171,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     totalDirectWei: aggregated.totalDirectWei.toString(),
     patrons: aggregated.patrons.map((row) => ({
       payer: row.payer,
-      houseLabel: row.houseLabel,
-      displayName: row.houseLabel || ens.get(row.payer) || shortAddress(row.payer),
+      displayName: ens.get(row.payer) || shortAddress(row.payer),
       totalWei: row.totalWei.toString(),
       count: row.count,
       firstTs: row.firstTs,
@@ -183,6 +180,10 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     automatic: {
       count: aggregated.automatic.count,
       totalWei: aggregated.automatic.totalWei.toString(),
+    },
+    safePayments: {
+      count: aggregated.safePayments.count,
+      totalWei: aggregated.safePayments.totalWei.toString(),
     },
     otherRoutes: {
       count: aggregated.otherRoutes.count,

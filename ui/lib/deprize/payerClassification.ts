@@ -1,6 +1,7 @@
 import {
   DEPRIZE_FEE_ROUTER_ADDRESSES,
   DEPRIZE_MINT_ADDRESSES,
+  MOONDAO_ARBITRUM_EXECUTIVE_SAFE,
   MOONDAO_ARBITRUM_TREASURY,
 } from 'const/config'
 
@@ -31,14 +32,11 @@ export function isProtocolPayer(
   return normalized === mint || normalized === feeRouter
 }
 
-// Executive Safe used by the Arbitrum prize-opening proposals in ui/scripts.
-// A transaction executor, beneficiary, memo or ENS name is not proof of ownership.
-const EXECUTIVE_SAFE = '0xdfc31084ad3887076913e5d0759a27c65a3c5291'
-
-export function housePayerLabel(caller: string, chainSlug: string): string | null {
-  if (chainSlug !== 'arbitrum') return null
+export function isMoonDaoSafe(caller: string, chainSlug: string): boolean {
+  if (chainSlug !== 'arbitrum') return false
   const address = normalizeProtocolAddress(caller)
-  if (address === EXECUTIVE_SAFE) return 'MoonDAO Executive Safe'
-  if (address === MOONDAO_ARBITRUM_TREASURY.toLowerCase()) return 'MoonDAO Treasury'
-  return null
+  return (
+    address === MOONDAO_ARBITRUM_EXECUTIVE_SAFE.toLowerCase() ||
+    address === MOONDAO_ARBITRUM_TREASURY.toLowerCase()
+  )
 }

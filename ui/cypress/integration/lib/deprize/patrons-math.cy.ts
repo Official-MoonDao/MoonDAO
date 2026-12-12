@@ -57,26 +57,26 @@ describe('isDirectPatronPay / aggregatePatrons', () => {
     expect(result.totalDirectWei).to.equal(0n)
   })
 
-  it('attributes bets to the mint, fees to the router and direct seeds to the Safe, not its executor', () => {
+  it('separates mint, fee router and Safe payments without inferring who supplied Safe funds', () => {
     const result = aggregatePatrons(
       [
         { ...direct(BETTOR, '10'), caller: DEPRIZE_MINT_ADDRESSES.arbitrum },
         { ...direct(SAFE, '2'), caller: DEPRIZE_FEE_ROUTER_ADDRESSES.arbitrum },
         { ...direct(EXECUTIVE, '500000000000000000'), from: ALICE },
+        { ...direct(EXECUTIVE, '15'), from: BETTOR },
         direct(BETTOR, '3'),
       ],
       'arbitrum'
     )
     expect(result.automatic).to.deep.equal({ count: 2, totalWei: 12n })
-    expect(result.totalPaidWei).to.equal(500000000000000015n)
+    expect(result.totalPaidWei).to.equal(500000000000000030n)
+    expect(result.safePayments).to.deep.equal({ count: 2, totalWei: 500000000000000015n })
     expect(result.otherRoutes.count).to.equal(0)
-    expect(result.patronCount).to.equal(2)
-    expect(result.totalDirectWei).to.equal(500000000000000003n)
-    expect(result.patrons[0].payer).to.equal(EXECUTIVE.toLowerCase())
-    expect(result.patrons[0].houseLabel).to.equal('MoonDAO Executive Safe')
-    expect(result.patrons[1].houseLabel).to.equal(null)
-    expect(result.patrons[1].totalWei).to.equal(3n)
-    expect(result.patrons[1].count).to.equal(1)
+    expect(result.patronCount).to.equal(1)
+    expect(result.totalDirectWei).to.equal(3n)
+    expect(result.patrons[0].payer).to.equal(BETTOR)
+    expect(result.patrons[0].totalWei).to.equal(3n)
+    expect(result.patrons[0].count).to.equal(1)
   })
 
   it('keeps missing, malformed and ambiguous callers unlisted, even when from matches', () => {

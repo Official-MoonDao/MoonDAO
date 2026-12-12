@@ -19,7 +19,7 @@ export default function DePrizePatrons(props: {
 }) {
   const { patrons, pendingOwn, chainSlug = 'arbitrum' } = props
   const citizens = useCitizenRowsByOwners(
-    patrons.patrons.filter((row) => !row.houseLabel).map((row) => row.payer),
+    patrons.patrons.map((row) => row.payer),
     chainSlug
   )
   const stale =
@@ -77,11 +77,22 @@ export default function DePrizePatrons(props: {
       </div>
       <dl className="space-y-1 text-sm text-gray-300">
         <div className="flex justify-between gap-3">
-          <dt>Automatic shares of bets and fees ({patrons.automatic.count})</dt>
+          <dt>Automatic transfers from bets and fee routers ({patrons.automatic.count})</dt>
           <dd>
             <EthUsd eth={patrons.automatic.totalEth} decimals={6} />
           </dd>
         </div>
+        {patrons.safePayments.count > 0 && (
+          <div className="flex justify-between gap-3">
+            <dt>
+              Via MoonDAO Safes ({patrons.safePayments.count})
+              <span className="block text-xs text-gray-400">May include seeds or swept fees</span>
+            </dt>
+            <dd>
+              <EthUsd eth={patrons.safePayments.totalEth} decimals={6} />
+            </dd>
+          </div>
+        )}
         {patrons.otherRoutes.count > 0 && (
           <div className="flex justify-between gap-3">
             <dt>Unattributed or unlisted ({patrons.otherRoutes.count})</dt>
@@ -112,18 +123,12 @@ export default function DePrizePatrons(props: {
             className="flex items-center justify-between gap-2 sm:gap-3 text-sm"
           >
             <span className="min-w-0 flex-1">
-              {row.houseLabel ? (
-                <span className="text-white">{row.houseLabel} (house)</span>
-              ) : (
-                <>
-                  <CitizenIdentity
-                    address={row.payer}
-                    citizen={citizens.get(row.payer.toLowerCase())}
-                    fallbackName={row.displayName}
-                  />
-                  <span className="block text-xs text-gray-400">Funding source unverified</span>
-                </>
-              )}
+              <CitizenIdentity
+                address={row.payer}
+                citizen={citizens.get(row.payer.toLowerCase())}
+                fallbackName={row.displayName}
+              />
+              <span className="block text-xs text-gray-400">Funding source unverified</span>
             </span>
             <span className="shrink-0 text-[15px] font-semibold tabular-nums text-white">
               <EthUsd eth={Number(BigInt(row.totalWei)) / Number(UNIT)} decimals={6} />
