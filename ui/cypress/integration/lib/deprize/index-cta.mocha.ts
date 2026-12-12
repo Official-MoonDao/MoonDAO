@@ -58,6 +58,8 @@ describe('deprize index predict CTA and pool USD', () => {
     expect(ticket.indexOf('Predict for free')).to.be.greaterThan(-1)
     expect(ticket.indexOf('Predict for free')).to.be.lessThan(ticket.indexOf('order.map'))
     expect(ticket).to.include('Amount (optional)')
+    expect(ticket).to.include('Adding ETH is optional')
+    expect(ticket).not.to.match(/leave .*blank/i)
   })
 
   it('renders the prize as a dollar-led Prize available figure', () => {

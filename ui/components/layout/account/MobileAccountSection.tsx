@@ -23,11 +23,12 @@ const ITEM_CLASS =
  * enough to start one — the same reason they are not in the public nav.
  */
 export default function MobileAccountSection({ onNavigate }: { onNavigate?: () => void }) {
-  const { citizen, isExpired } = useContext(CitizenContext)
+  const { citizen, isExpired, isLoading } = useContext(CitizenContext)
   const account = useActiveAccount()
   const { authenticated } = usePrivyAccount()
 
   if (!authenticated && !account?.address) {
+    if (isLoading || citizen || isExpired) return null
     return (
       <NavLink
         href="/join"

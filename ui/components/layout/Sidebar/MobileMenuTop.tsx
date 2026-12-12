@@ -12,7 +12,7 @@ interface MobileMenuTop {
 }
 
 const MobileMenuTop = ({ setSidebarOpen, citizenContract }: MobileMenuTop) => {
-  const { citizen, isExpired } = useContext(CitizenContext)
+  const { citizen, isExpired, isLoading } = useContext(CitizenContext)
   const [isVisible, setIsVisible] = useState(true)
   const [lastScrollY, setLastScrollY] = useState(0)
 
@@ -64,7 +64,7 @@ const MobileMenuTop = ({ setSidebarOpen, citizenContract }: MobileMenuTop) => {
           <div className="flex items-center space-x-2 flex-shrink-0">
             <LanguageChange />
             <NavSearch />
-            {!citizen && !isExpired && (
+            {!isLoading && !citizen && !isExpired && (
               <NavLink
                 href="/join"
                 className="inline-flex min-h-[44px] items-center rounded-full bg-moon-gold px-4 text-sm font-semibold text-[#1c1408]"

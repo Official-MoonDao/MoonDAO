@@ -67,7 +67,9 @@ export default function TradeTicket({
       {showFreePrediction && (
         <p className="my-2 text-sm text-gray-300">
           <strong className="text-white">Predict for free.</strong>{' '}
-          {bettingAllowed ? 'Leave the ETH amount blank to make a free pick.' : 'No ETH required.'}
+          {bettingAllowed
+            ? 'Adding ETH is optional. You can review the amount in the next step.'
+            : 'No ETH required.'}
         </p>
       )}
       <p className="mt-0.5 truncate text-base font-semibold text-white">{name}</p>

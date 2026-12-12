@@ -458,7 +458,7 @@ function searchMappingsFunction(query: string, docsIndex: DocsSearchHit[] = []) 
 
 export default function GlobalSearch({ onClose }: { onClose: () => void }) {
   const [query, setQuery] = useState('')
-  const [selectedIndex, setSelectedIndex] = useState(-1)
+  const [selectedLink, setSelectedLink] = useState<string | null>(null)
   const [docsIndex, setDocsIndex] = useState<DocsSearchHit[]>([])
   const router = useRouter()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -467,6 +467,8 @@ export default function GlobalSearch({ onClose }: { onClose: () => void }) {
     () => (query.trim() ? searchMappingsFunction(query, docsIndex) : []),
     [query, docsIndex]
   )
+  // The documentation index can arrive after keyboard navigation has begun.
+  const selectedIndex = results.findIndex((result) => result.link === selectedLink)
 
   useEffect(() => {
     inputRef.current?.focus()
@@ -494,19 +496,17 @@ export default function GlobalSearch({ onClose }: { onClose: () => void }) {
     switch (e.key) {
       case 'ArrowDown':
         e.preventDefault()
-        setSelectedIndex((prev) => (prev < results.length - 1 ? prev + 1 : prev))
+        if (selectedIndex < results.length - 1) setSelectedLink(results[selectedIndex + 1].link)
         break
       case 'ArrowUp':
         e.preventDefault()
-        setSelectedIndex((prev) => (prev > 0 ? prev - 1 : -1))
+        setSelectedLink(results[selectedIndex - 1]?.link ?? null)
         break
       case 'Enter':
         e.preventDefault()
-        if (selectedIndex >= 0 && results[selectedIndex]) {
-          handleResultClick(results[selectedIndex])
-        } else if (results[0]) {
-          handleResultClick(results[0])
-        }
+        // Never substitute the first result if the chosen one fell out of the top eight.
+        if (selectedLink === null) handleResultClick(results[0])
+        else if (selectedIndex >= 0) handleResultClick(results[selectedIndex])
         break
     }
   }
@@ -550,7 +550,7 @@ export default function GlobalSearch({ onClose }: { onClose: () => void }) {
           value={query}
           onChange={(e) => {
             setQuery(e.target.value)
-            setSelectedIndex(-1)
+            setSelectedLink(null)
           }}
           onKeyDown={handleKeyDown}
           placeholder="Search MoonDAO..."
