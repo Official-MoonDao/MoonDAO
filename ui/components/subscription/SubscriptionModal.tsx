@@ -14,7 +14,6 @@ import {
   trackExtendCitizenshipOpen,
   trackExtendCitizenshipSubmit,
   trackExtendCitizenshipSuccess,
-  transactionIdFromReceipt,
 } from '@/lib/analytics/ga4'
 import { clearCachedCitizenExpiry } from '@/lib/citizen/citizenSubscription'
 import { ARBITRUM_CHAIN_ID } from '@/lib/privy/swapTokens'
@@ -280,9 +279,8 @@ export function SubscriptionModal({
         }
         trackExtendCitizenshipSuccess({
           years,
-          value_eth: payEth,
-          value: typeof costUsd === 'number' ? costUsd : undefined,
-          transaction_id: transactionIdFromReceipt(receipt),
+          receipt,
+          memberWei: useCheckout ? total : treasury,
         })
       }
       setEnabled(false)
