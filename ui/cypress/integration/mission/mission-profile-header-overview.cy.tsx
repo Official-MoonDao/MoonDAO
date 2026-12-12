@@ -309,7 +309,7 @@ describe('MissionProfileHeader — non-Overview missions are unaffected', () => 
     duration: '23h 59m',
     deadlinePassed: false,
     refundPeriodPassed: false,
-    refundPeriod: defaultDeadline + 60 * 60 * 1000,
+    refundPeriod: 60 * 60 * 1000,
     stage: 1,
     token: baseToken,
     poolDeployerAddress: undefined,

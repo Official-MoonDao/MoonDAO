@@ -175,14 +175,13 @@ export const getServerSideProps: GetServerSideProps = async ({
     // now+5s) made `deadlinePassed` turn true mid-test on slow remote
     // browsers (BrowserStack tunnel), swapping the header's "REFUND" label
     // for a close date and randomly failing mission-refund.cy.ts.
+    // Match the PayHook: refundPeriod is a duration added to the deadline.
+    const dayMs = 86_400_000
+    const dummyRefundPeriod = 14 * dayMs
     const dummyDeadline =
       dummyStage === 4
-        ? Date.now() - 86400 * 1000 // deadline in the past for closed missions
-        : Date.now() + 7 * 86400 * 1000
-    const dummyRefundPeriod =
-      dummyStage === 4
-        ? Date.now() - 3600 * 1000 // refund period in the past for closed missions
-        : Date.now() + 14 * 86400 * 1000
+        ? Date.now() - dummyRefundPeriod - dayMs
+        : Date.now() + 7 * dayMs
 
     return {
       props: {
