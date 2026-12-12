@@ -119,6 +119,8 @@ type MissionContributeModalProps = {
    * a Sepolia prize was being told to pay on Arbitrum.
    */
   paymentChain?: Chain
+  /** Prize creator IDs are not public Launchpad page IDs. */
+  prize?: { title?: string; path: string }
 }
 
 export default function MissionContributeModal({
@@ -140,6 +142,7 @@ export default function MissionContributeModal({
   stayOnSelectedAppChainRef,
   compact = false,
   paymentChain,
+  prize,
 }: MissionContributeModalProps) {
   const { selectedChain, setSelectedChain } = useContext(ChainContextV5)
   const { selectedWallet, setSelectedWallet } = useContext(PrivyWalletContext)
@@ -159,7 +162,10 @@ export default function MissionContributeModal({
   }, [isTestnet, paymentChain])
   const chainSlugs = chains.map((chain) => getChainSlug(chain))
 
-  const isOverviewMission = mission?.id === 4 || String(mission?.id) === '4'
+  const isOverviewMission = !prize && String(mission?.id) === '4'
+  const contributionContext = prize
+    ? `prize:${paymentChain?.id}:${mission.projectId}`
+    : mission?.id?.toString() || 'mission'
 
   /** User picked a network in this modal; stop auto-reverting context to the richest funding chain. */
   const [userChosePayChainInModal, setUserChosePayChainInModal] = useState(false)
@@ -1548,7 +1554,8 @@ export default function MissionContributeModal({
         } else {
           setModalEnabled?.(false)
         }
-        if (router?.query?.onrampSuccess === 'true') {
+        clearOnrampJWT()
+        if (!prize && router?.query?.onrampSuccess === 'true') {
           const { onrampSuccess: _, ...restQuery } = router.query
           router.replace(
             {
@@ -1690,7 +1697,8 @@ export default function MissionContributeModal({
       }
 
       // Clean up onramp URL params after successful transaction
-      if (router?.query?.onrampSuccess === 'true') {
+      clearOnrampJWT()
+      if (!prize && router?.query?.onrampSuccess === 'true') {
         const { onrampSuccess: _, ...restQuery } = router.query
         router.replace(
           {
@@ -1843,6 +1851,7 @@ export default function MissionContributeModal({
     contributorEmail,
     newsletterOptIn,
     isOverviewMission,
+    prize,
     toWei,
     getActiveWalletChainId,
     switchWalletToPayChain,
@@ -1851,6 +1860,7 @@ export default function MissionContributeModal({
     maxFeePerGas,
     maxPriorityFeePerGas,
     crossChainQuote,
+    clearOnrampJWT,
   ])
 
   // Calculate quote when payment amount or ruleset changes (aligned with USD → ETH, not rounded `input`)
@@ -1959,7 +1969,7 @@ export default function MissionContributeModal({
   // Use the onramp auto-transaction hook for handling post-onramp flow
   useOnrampAutoTransaction({
     address,
-    context: mission?.id?.toString() || 'mission',
+    context: contributionContext,
     expectedChainSlug: chainSlug,
     refetchNativeBalance: async () => {
       await refetchNativeBalance()
@@ -2134,8 +2144,8 @@ export default function MissionContributeModal({
     setContributorEmail('')
     setNewsletterOptIn(false)
 
-    // Clean up onramp URL params when modal closes
-    if (router?.query?.onrampSuccess === 'true') {
+    // PrizePoolSlot owns prize return cleanup, including the loading and error states.
+    if (!prize && router?.query?.onrampSuccess === 'true') {
       const { onrampSuccess: _, ...restQuery } = router.query
       router.replace(
         {
@@ -2146,7 +2156,26 @@ export default function MissionContributeModal({
         { shallow: true }
       )
     }
-  }, [setModalEnabled, router, clearOnrampJWT])
+  }, [setModalEnabled, router, clearOnrampJWT, prize])
+
+  const prizeReturnPath = prize ? `${prize.path}?fundProject=${mission.projectId}` : undefined
+  const saveOnrampForm = async () => {
+    const saved = await generateOnrampJWT({
+      address: address || '',
+      chainSlug: getChainSlug(onrampFundingChain),
+      usdAmount: usdInput.replace(/,/g, ''),
+      agreed: agreedToCondition,
+      message: message || '',
+      selectedWallet,
+      missionId: mission?.id?.toString(),
+      context: contributionContext,
+      contributorEmail: contributorEmail.trim(),
+      newsletterOptIn,
+    })
+    if (prize && !saved) {
+      throw new Error('Could not save the prize contribution for checkout. Please try again.')
+    }
+  }
 
   const showEstimatedGas = useMemo(() => {
     return usdInput && parseFloat(usdInput) > 0
@@ -2163,7 +2192,8 @@ export default function MissionContributeModal({
     >
       <div className="p-4 sm:p-8 bg-gradient-to-br from-gray-900/95 via-blue-900/20 to-purple-900/15 backdrop-blur-2xl rounded-2xl border border-white/10 shadow-2xl">
         <MissionContributeModalHeader
-          missionName={mission?.metadata?.name}
+          prize={!!prize}
+          missionName={prize?.title || mission?.metadata?.name}
           onClose={handleModalClose}
           compact={compact}
         />
@@ -2837,21 +2867,14 @@ export default function MissionContributeModal({
                       ethAmount={adjustedEthDeficit}
                       isWaitingForGasEstimate={isLoadingGasEstimate}
                       onCoinbaseQuoteCalculated={handleCoinbaseQuote}
-                      onCoinbaseBeforeNavigate={async () => {
-                        await generateOnrampJWT({
-                          address: address || '',
-                          chainSlug: getChainSlug(onrampFundingChain),
-                          usdAmount: usdInput.replace(/,/g, ''),
-                          agreed: agreedToCondition,
-                          message: message || '',
-                          selectedWallet: selectedWallet,
-                          missionId: mission?.id?.toString(),
-                          context: mission?.id?.toString(),
-                          contributorEmail: contributorEmail.trim(),
-                          newsletterOptIn,
-                        })
-                      }}
-                      coinbaseRedirectUrl={`${DEPLOYED_ORIGIN}/mission/${mission?.id}?onrampSuccess=true`}
+                      onCoinbaseBeforeNavigate={saveOnrampForm}
+                      onMoonPayBeforeOpen={prize ? saveOnrampForm : undefined}
+                      moonPayReturnPath={prizeReturnPath}
+                      coinbaseRedirectUrl={
+                        prizeReturnPath
+                          ? `${DEPLOYED_ORIGIN}${prizeReturnPath}&onrampSuccess=true#deprize-prize-pool`
+                          : `${DEPLOYED_ORIGIN}/mission/${mission?.id}?onrampSuccess=true`
+                      }
                       checkBalanceSufficient={async () => !!hasEnoughBalance}
                       refetchBalance={async () => {
                         await refetchNativeBalance()

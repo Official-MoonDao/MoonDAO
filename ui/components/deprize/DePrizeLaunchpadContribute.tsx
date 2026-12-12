@@ -24,6 +24,8 @@ type ContributeProps = {
  * prize pool. Same form, terms checkbox, and payment path as /mission.
  */
 export default function DePrizeLaunchpadContribute(props: {
+  prizeTitle?: string
+  prizePath: string
   jbProjectId: number
   chainId: number
   open: boolean
@@ -32,48 +34,73 @@ export default function DePrizeLaunchpadContribute(props: {
 }) {
   const [usdInput, setUsdInput] = useState('')
   const [payload, setPayload] = useState<ContributeProps | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
+    if (!props.open) {
+      setPayload(null)
+      setFailed(false)
+      return
+    }
     void loadContributeModal()
-  }, [])
-
-  useEffect(() => {
     let cancelled = false
-    setPayload(null)
-    setError(null)
+    setFailed(false)
     const url = `/api/mission/contribute-props?projectId=${props.jbProjectId}&chainId=${props.chainId}`
     fetch(url)
       .then(async (res) => {
-        const body = await res.json().catch(() => ({}))
-        if (!res.ok) throw new Error(body?.error || 'Could not open the contribution')
-        return body as ContributeProps
+        if (!res.ok) throw new Error('Funding unavailable')
+        const body: ContributeProps = await res.json()
+        if (body.mission?.projectId !== props.jbProjectId) throw new Error('Prize mismatch')
+        return body
       })
       .then((body) => {
         if (!cancelled) setPayload(body)
       })
-      .catch((err: unknown) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : 'Could not open the contribution')
+      .catch(() => {
+        if (!cancelled) setFailed(true)
       })
     return () => {
       cancelled = true
     }
-  }, [props.jbProjectId, props.chainId])
+  }, [props.open, props.jbProjectId, props.chainId, attempt])
 
   if (!props.open) return null
 
   if (!payload) {
     return (
       <Modal id="deprize-fund" setEnabled={(v) => !v && props.onClose()} title="Fund the prize">
-        <p className="text-sm text-gray-300 px-1 py-2">
-          {error || 'Opening the launchpad contribution…'}
-        </p>
+        {failed ? (
+          <div className="space-y-3 text-sm text-gray-200">
+            <p role="alert">We couldn’t open the funding form for this prize.</p>
+            <button
+              type="button"
+              className="rounded-lg border border-white/30 px-4 py-3 text-white"
+              onClick={() => setAttempt((n) => n + 1)}
+            >
+              Try again
+            </button>
+            <a
+              className="ml-4 inline-block py-3 underline"
+              href={`mailto:info@moondao.com?subject=${encodeURIComponent(
+                `Prize sponsorship: ${props.prizeTitle || props.prizePath}`
+              )}`}
+            >
+              Ask about sponsorship
+            </a>
+          </div>
+        ) : (
+          <p role="status" className="text-sm text-gray-300 px-1 py-2">
+            Opening the prize funding form…
+          </p>
+        )}
       </Modal>
     )
   }
 
   return (
     <MissionContributeModal
+      prize={{ title: props.prizeTitle, path: props.prizePath }}
       mission={payload.mission}
       token={payload.token}
       modalEnabled

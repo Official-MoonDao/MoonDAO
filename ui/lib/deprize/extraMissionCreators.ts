@@ -1,7 +1,8 @@
 /**
  * MissionCreators outside the app-wide deployment. DePrize prize pools register
  * on these creators, so their Juicebox project ids are not in the public
- * mission table. Arbitrum Touchdown (DePrize 2) is project 83, mission 1.
+ * mission table. The current Arbitrum creator starts with Touchdown at
+ * mission 0 (Juicebox project 87); older creators reuse the same IDs.
  */
 export const EXTRA_MISSION_CREATORS: Partial<Record<string, readonly string[]>> = {
   arbitrum: [

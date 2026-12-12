@@ -24,6 +24,7 @@ interface MoonPayOnrampProps {
   /** Crypto to purchase. Defaults to ETH (native). */
   asset?: OnrampAsset
   onExit?: () => void
+  returnPath?: string
   /** Called just before the MoonPay widget opens (e.g. cache form data) */
   onBeforeOpen?: () => Promise<void>
   /** Called when the MoonPay widget closes (purchase submitted, funds in flight) */
@@ -55,6 +56,7 @@ export function MoonPayOnramp({
   ethAmount,
   asset = 'ETH',
   onExit,
+  returnPath,
   onBeforeOpen,
   onPurchaseSubmitted,
   fullWidth = false,
@@ -212,7 +214,7 @@ export function MoonPayOnramp({
       // 3-D Secure step can perform a top-level redirect (Privy's in-app onramp
       // has no return-URL option), which would otherwise drop the user on the
       // site root. The breadcrumb lets us send them back here on the next load.
-      setOnrampReturn()
+      setOnrampReturn(returnPath)
 
       // fund() opens Privy's in-app modal and resolves once the user finishes (or
       // exits) the flow. It rejects if the user closes the modal before submitting.
@@ -249,6 +251,7 @@ export function MoonPayOnramp({
     ethAmount,
     asset,
     selectedChain,
+    returnPath,
     onBeforeOpen,
     onPurchaseSubmitted,
     fund,
