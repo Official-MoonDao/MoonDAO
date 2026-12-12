@@ -1,3 +1,4 @@
+import { useRouter } from 'next/router'
 import { useEffect, useState } from 'react'
 import type { Chain } from 'thirdweb'
 import { deprizePrefixedHref } from '@/lib/deprize/competitions'
@@ -6,6 +7,7 @@ import {
   DEPRIZE_PATRONS_ENABLED,
   PATRONS_PENDING_TTL_MS,
 } from '@/lib/deprize/constants'
+import { isPrizeFundingReturn } from '@/lib/deprize/onrampReturn'
 import { usePrizePatrons } from '@/lib/deprize/usePrizePatrons'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import DePrizeCallers from '@/components/deprize/DePrizeCallers'
@@ -76,6 +78,12 @@ export default function PrizePoolSlot(props: {
 
   const showFund =
     DEPRIZE_FUND_ENABLED && props.jbProjectId != null && props.deprizeId != null && !!props.chain
+  const router = useRouter()
+  const resumeFunding =
+    showFund && router.isReady && isPrizeFundingReturn(router.query, props.jbProjectId)
+  useEffect(() => {
+    if (resumeFunding) setFundOpen(true)
+  }, [resumeFunding])
 
   function onFund() {
     // Always open the contribution window. A signed-in session with no

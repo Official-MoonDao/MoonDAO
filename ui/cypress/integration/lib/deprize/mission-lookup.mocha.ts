@@ -1,6 +1,18 @@
+import { isPrizeFundingReturn, parseOnrampReturn } from '@/lib/deprize/onrampReturn'
 import { findCreatorMissionId } from '@/lib/mission/findCreatorMissionId'
 
 describe('prize funding mission lookup', () => {
+  it('resumes only the matching contribution form, never an outcome ticket', () => {
+    const query = { onrampSuccess: 'true', fundProject: '87' }
+    expect(isPrizeFundingReturn(query, 87)).to.equal(true)
+    expect(parseOnrampReturn(query).active).to.equal(false)
+    expect(isPrizeFundingReturn(query, 88)).to.equal(false)
+    expect(isPrizeFundingReturn(query, undefined)).to.equal(false)
+    expect(isPrizeFundingReturn({ ...query, outcome: '0' }, 87)).to.equal(false)
+    expect(isPrizeFundingReturn({ onrampSuccess: 'true' }, 87)).to.equal(false)
+    expect(isPrizeFundingReturn({ fundProject: '87' }, 87)).to.equal(false)
+  })
+
   it('finds the first mission when it is the only one and never reads currId', async () => {
     const reads: number[] = []
     const id = await findCreatorMissionId(1, 87, async (missionId) => {

@@ -52,6 +52,21 @@ export function buildOnrampReturnUrl(opts: {
   return url.toString()
 }
 
+// A prize contribution and a prediction can return to the same race page.
+// The query only selects the form; the existing checkout verifies the payment context.
+export function isPrizeFundingReturn(
+  query: Record<string, string | string[] | undefined>,
+  projectId?: number
+): boolean {
+  return (
+    query.onrampSuccess === 'true' &&
+    query.outcome == null &&
+    projectId != null &&
+    projectId > 0 &&
+    query.fundProject === String(projectId)
+  )
+}
+
 export function parseOnrampReturn(
   query: Record<string, string | string[] | undefined>
 ): ParsedOnrampReturn {

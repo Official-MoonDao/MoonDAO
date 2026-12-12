@@ -2860,7 +2860,7 @@ export default function MissionContributeModal({
                       }}
                       coinbaseRedirectUrl={
                         prize
-                          ? `${DEPLOYED_ORIGIN}${prize.path}?onrampSuccess=true#deprize-prize-pool`
+                          ? `${DEPLOYED_ORIGIN}${prize.path}?onrampSuccess=true&fundProject=${mission.projectId}#deprize-prize-pool`
                           : `${DEPLOYED_ORIGIN}/mission/${mission?.id}?onrampSuccess=true`
                       }
                       checkBalanceSufficient={async () => !!hasEnoughBalance}
