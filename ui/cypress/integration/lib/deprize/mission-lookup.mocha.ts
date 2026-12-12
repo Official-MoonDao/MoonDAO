@@ -4,9 +4,28 @@ import {
   parseOnrampReturn,
 } from '@/lib/deprize/onrampReturn'
 import { findCreatorMissionId } from '@/lib/mission/findCreatorMissionId'
-import { onrampResumePath } from '@/lib/onramp/onrampReturn'
+import { mergeOnrampReloadUrl, onrampResumePath } from '@/lib/onramp/onrampReturn'
 
 describe('prize funding mission lookup', () => {
+  it('preserves prize funding params when mock or headless Coinbase checkout reloads locally', () => {
+    const redirect =
+      'https://moondao.com/deprize/arb/0?fundProject=87&onrampSuccess=true#deprize-prize-pool'
+    expect(mergeOnrampReloadUrl('http://localhost:3000/deprize/arb/0', redirect)).to.equal(
+      'http://localhost:3000/deprize/arb/0?fundProject=87&onrampSuccess=true#deprize-prize-pool'
+    )
+    expect(
+      mergeOnrampReloadUrl('http://localhost:3000/deprize/arb/0?outcome=1', redirect)
+    ).to.equal(
+      'http://localhost:3000/deprize/arb/0?fundProject=87&onrampSuccess=true#deprize-prize-pool'
+    )
+    expect(
+      mergeOnrampReloadUrl(
+        'http://localhost:3000/mission/1?stage=1',
+        'https://moondao.com/mission/1?onrampSuccess=true'
+      )
+    ).to.equal('http://localhost:3000/mission/1?stage=1&onrampSuccess=true')
+  })
+
   it('resumes a MoonPay contribution at the root or on the same race without replacing a bet', () => {
     const path = '/deprize/arb/0?fundProject=87'
     for (const current of ['/', '/deprize/arb/0', '/deprize/arb/0#deprize-prize-pool']) {

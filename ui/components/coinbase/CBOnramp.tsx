@@ -4,6 +4,7 @@ import { DEPLOYED_ORIGIN } from 'const/config'
 import Image from 'next/image'
 import { useEffect, useState, useMemo, useCallback } from 'react'
 import { OnrampAsset, onrampAssetIcon } from '@/lib/onramp/assets'
+import { mergeOnrampReloadUrl } from '@/lib/onramp/onrampReturn'
 import { arbitrum } from '@/lib/rpc/chains'
 import { LoadingSpinner } from '../layout/LoadingSpinner'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
@@ -117,11 +118,10 @@ export const CBOnramp: React.FC<CBOnrampProps> = ({
     } catch (error) {
       console.error('[CBOnramp] onBeforeNavigate (headless) failed:', error)
     }
-    const url = new URL(window.location.href)
-    url.searchParams.set('onrampSuccess', 'true')
-    window.history.replaceState({}, '', url.toString())
+    const url = mergeOnrampReloadUrl(window.location.href, redirectUrl)
+    window.history.replaceState({}, '', url)
     window.location.reload()
-  }, [onBeforeNavigate, onHeadlessSuccessInApp])
+  }, [onBeforeNavigate, onHeadlessSuccessInApp, redirectUrl])
 
   const [isLoading, setIsLoading] = useState(false)
   const [isLoadingQuote, setIsLoadingQuote] = useState(false)
@@ -502,9 +502,8 @@ export const CBOnramp: React.FC<CBOnrampProps> = ({
     // Mock mode: simulate onramp return instead of redirecting.
     if (MOCK_ONRAMP) {
       await onBeforeNavigate?.()
-      const currentUrl = new URL(window.location.href)
-      currentUrl.searchParams.set('onrampSuccess', 'true')
-      window.history.replaceState({}, '', currentUrl.toString())
+      const nextUrl = mergeOnrampReloadUrl(window.location.href, redirectUrl)
+      window.history.replaceState({}, '', nextUrl)
       window.location.reload()
       return
     }
@@ -559,10 +558,8 @@ export const CBOnramp: React.FC<CBOnrampProps> = ({
       if (MOCK_ONRAMP) {
         await onBeforeNavigate?.()
 
-        const currentUrl = new URL(window.location.href)
-        currentUrl.searchParams.set('onrampSuccess', 'true')
-
-        window.history.replaceState({}, '', currentUrl.toString())
+        const nextUrl = mergeOnrampReloadUrl(window.location.href, redirectUrl)
+        window.history.replaceState({}, '', nextUrl)
 
         window.location.reload()
         return

@@ -31,6 +31,30 @@ export function onrampResumePath(returnPath: string, currentPath: string): strin
   return `${returnPath}${returnPath.includes('?') ? '&' : '?'}onrampSuccess=true`
 }
 
+export function mergeOnrampReloadUrl(currentHref: string, redirectUrl?: string): string {
+  const url = new URL(currentHref)
+  if (redirectUrl) {
+    try {
+      const target = new URL(redirectUrl, url.origin)
+      if (target.searchParams.has('fundProject')) {
+        url.searchParams.delete('outcome')
+      } else if (target.searchParams.has('outcome')) {
+        url.searchParams.delete('fundProject')
+      }
+      target.searchParams.forEach((value, key) => {
+        url.searchParams.set(key, value)
+      })
+      if (target.hash && !url.hash) {
+        url.hash = target.hash
+      }
+    } catch {
+      // Fall back to the current URL when redirectUrl cannot be parsed.
+    }
+  }
+  url.searchParams.set('onrampSuccess', 'true')
+  return url.toString()
+}
+
 /**
  * Remember the current location so we can return here after the onramp. Pass an
  * explicit path to override the default (current pathname + query). A return to
