@@ -1,7 +1,8 @@
-import { useState, useEffect, useRef } from 'react'
-import { useRouter } from 'next/router'
-import { planForJoinHref, trackJoinCtaClick } from '@/lib/analytics/ga4'
-import { XMarkIcon } from '@heroicons/react/24/outline'
+import { XMarkIcon } from '@heroicons/react/24/outline';
+import { useRouter } from 'next/router';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { planForJoinHref, trackJoinCtaClick } from '@/lib/analytics/ga4';
+
 
 // Search mappings for intelligent routing
 const searchMappings = [
@@ -123,9 +124,9 @@ const searchMappings = [
   {
     keywords: [
       'network', 'explore network', 'community', 'citizens', 'teams', 'members',
-      'space acceleration network', 'san', 'discover people', 'browse members',
+      'space acceleration network', 'san', 'discover people', 'browse members', 'directory',
     ],
-    title: 'Explore Network',
+    title: 'Network Directory',
     description: 'Discover citizens and teams building the future of space exploration',
     link: '/network',
     category: 'Network',
@@ -427,20 +428,20 @@ function scoreDocsEntry(query: string, entry: DocsSearchHit): number {
 // Enhanced search function
 function searchMappingsFunction(query: string, docsIndex: DocsSearchHit[] = []) {
   if (!query.trim()) return []
-  
+
   const results = searchMappings
-    .map(mapping => {
+    .map((mapping) => {
       const keywordScore = Math.max(
-        ...mapping.keywords.map(keyword => fuzzyMatch(query, keyword))
+        ...mapping.keywords.map((keyword) => fuzzyMatch(query, keyword))
       )
       const titleScore = fuzzyMatch(query, mapping.title) * 0.9
       const descriptionScore = fuzzyMatch(query, mapping.description) * 0.4
-      
+
       const totalScore = Math.max(keywordScore, titleScore, descriptionScore)
-      
+
       return { ...mapping, score: totalScore }
     })
-    .filter(result => result.score > 0.2)
+    .filter((result) => result.score > 0.2)
 
   const docsHits = docsIndex
     .map((entry) => ({
@@ -452,51 +453,23 @@ function searchMappingsFunction(query: string, docsIndex: DocsSearchHit[] = []) 
     }))
     .filter((result) => result.score > 0.27)
 
-  return [...results, ...docsHits]
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 8)
+  return [...results, ...docsHits].sort((a, b) => b.score - a.score).slice(0, 8)
 }
 
-export default function GlobalSearch() {
+export default function GlobalSearch({ onClose }: { onClose: () => void }) {
   const [query, setQuery] = useState('')
-  const [results, setResults] = useState<any[]>([])
-  const [isOpen, setIsOpen] = useState(false)
-  const [isExpanded, setIsExpanded] = useState(false)
   const [selectedIndex, setSelectedIndex] = useState(-1)
-  const [isNavbarVisible, setIsNavbarVisible] = useState(true)
-  const [lastScrollY, setLastScrollY] = useState(0)
   const [docsIndex, setDocsIndex] = useState<DocsSearchHit[]>([])
   const router = useRouter()
-  const searchRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
-
-  // Track navbar visibility based on scroll - same logic as navbar
-  useEffect(() => {
-    const handleScroll = () => {
-      const currentScrollY = window.scrollY
-      
-      // Show navbar if at top of page
-      if (currentScrollY < 10) {
-        setIsNavbarVisible(true)
-      }
-      // Hide when scrolling down, show when scrolling up
-      else if (currentScrollY > lastScrollY && currentScrollY > 100) {
-        setIsNavbarVisible(false)
-      } else if (currentScrollY < lastScrollY) {
-        setIsNavbarVisible(true)
-      }
-      
-      setLastScrollY(currentScrollY)
-    }
-
-    window.addEventListener('scroll', handleScroll, { passive: true })
-    
-    return () => {
-      window.removeEventListener('scroll', handleScroll)
-    }
-  }, [lastScrollY])
+  const resultsRef = useRef<HTMLDivElement>(null)
+  const results = useMemo(
+    () => (query.trim() ? searchMappingsFunction(query, docsIndex) : []),
+    [query, docsIndex]
+  )
 
   useEffect(() => {
+    inputRef.current?.focus()
     let cancelled = false
     fetch('/doc-search-index.json')
       .then((res) => (res.ok ? res.json() : []))
@@ -512,40 +485,20 @@ export default function GlobalSearch() {
   }, [])
 
   useEffect(() => {
-    if (query.trim()) {
-      const searchResults = searchMappingsFunction(query, docsIndex)
-      setResults(searchResults)
-      setIsOpen(searchResults.length > 0)
-    } else {
-      setResults([])
-      setIsOpen(false)
-    }
-    setSelectedIndex(-1)
-  }, [query, docsIndex])
-
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (searchRef.current && !searchRef.current.contains(event.target as Node)) {
-        setIsOpen(false)
-        setIsExpanded(false)
-      }
-    }
-
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [])
+    resultsRef.current?.children[selectedIndex]?.scrollIntoView({ block: 'nearest' })
+  }, [selectedIndex])
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (!isOpen) return
+    if (!results.length) return
 
     switch (e.key) {
       case 'ArrowDown':
         e.preventDefault()
-        setSelectedIndex(prev => (prev < results.length - 1 ? prev + 1 : prev))
+        setSelectedIndex((prev) => (prev < results.length - 1 ? prev + 1 : prev))
         break
       case 'ArrowUp':
         e.preventDefault()
-        setSelectedIndex(prev => (prev > 0 ? prev - 1 : -1))
+        setSelectedIndex((prev) => (prev > 0 ? prev - 1 : -1))
         break
       case 'Enter':
         e.preventDefault()
@@ -555,21 +508,13 @@ export default function GlobalSearch() {
           handleResultClick(results[0])
         }
         break
-      case 'Escape':
-        setIsOpen(false)
-        setIsExpanded(false)
-        inputRef.current?.blur()
-        break
     }
   }
 
-  const handleResultClick = (result: any) => {
+  const handleResultClick = (result: (typeof results)[number]) => {
     const joinPlan = planForJoinHref(typeof result.link === 'string' ? result.link : '')
     if (joinPlan) trackJoinCtaClick({ cta_location: 'search', plan: joinPlan })
-    setQuery('')
-    setIsOpen(false)
-    setIsExpanded(false)
-    inputRef.current?.blur()
+    onClose()
     // Docs live at /docs/* via a rewrite onto /documentation/[...slug], so the
     // client router has no matching route and router.push would fall back to a
     // full load anyway. Navigate directly. See components/docs/DocsLink.tsx.
@@ -580,108 +525,100 @@ export default function GlobalSearch() {
     router.push(result.link)
   }
 
-  const clearSearch = () => {
-    setQuery('')
-    setIsOpen(false)
-    inputRef.current?.focus()
-  }
-
-  const toggleExpanded = () => {
-    setIsExpanded(!isExpanded)
-    if (!isExpanded) {
-      setTimeout(() => inputRef.current?.focus(), 100)
-    }
-  }
-
   return (
-    <div
-      ref={searchRef}
-      className={`fixed ${isNavbarVisible ? 'top-20' : 'top-4'} right-4 z-50 transition-all duration-300`}
-    >
-      {/* Collapsed state - just a search icon */}
-      {!isExpanded && (
-        <button
-          onClick={toggleExpanded}
-          className="bg-gradient-to-br from-dark-cool to-darkest-cool backdrop-blur-md border border-white/10 rounded-full p-3 text-white/80 hover:text-light-cool hover:border-light-cool/30 transition-all shadow-lg hover:shadow-light-cool/10"
-        >
-          <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-          </svg>
-        </button>
-      )}
-
-      {/* Expanded state - full search bar */}
-      {isExpanded && (
-        <div className="w-72 md:w-80">
-          <div className="relative">
-            <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none z-10">
-              <svg className="h-4 w-4 text-white/50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
-            </div>
-            <input
-              ref={inputRef}
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={handleKeyDown}
-              onFocus={() => query.trim() && setIsOpen(results.length > 0)}
-              placeholder="Search MoonDAO..."
-              className="w-full pl-10 pr-10 py-2.5 bg-gradient-to-br from-dark-cool to-darkest-cool backdrop-blur-md border border-white/10 rounded-xl text-sm text-white placeholder-white/40 focus:outline-none focus:border-light-cool/40 focus:ring-1 focus:ring-light-cool/20 transition-all"
+    <div className="absolute right-2 top-full z-50 mt-2 w-[min(20rem,calc(100vw-1rem))] sm:right-4">
+      <div className="relative">
+        <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none z-10">
+          <svg
+            className="h-4 w-4 text-white/50"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
             />
-            <div className="absolute inset-y-0 right-0 flex items-center pr-3">
-              <button
-                onClick={() => setIsExpanded(false)}
-                className="text-white/40 hover:text-white/70 transition-colors p-0.5"
-              >
-                <XMarkIcon className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
+          </svg>
+        </div>
+        <input
+          ref={inputRef}
+          type="text"
+          aria-label="Search MoonDAO"
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value)
+            setSelectedIndex(-1)
+          }}
+          onKeyDown={handleKeyDown}
+          placeholder="Search MoonDAO..."
+          className="w-full pl-10 pr-12 py-2.5 bg-gradient-to-br from-dark-cool to-darkest-cool backdrop-blur-md border border-white/10 rounded-xl text-base sm:text-sm text-white placeholder-white/40 focus:outline-none focus:border-light-cool/40 focus:ring-1 focus:ring-light-cool/20 transition-all"
+        />
+        <div className="absolute inset-y-0 right-0 flex items-center">
+          <button
+            type="button"
+            aria-label="Close search"
+            onClick={onClose}
+            className="grid h-11 w-11 place-items-center text-white/70 hover:text-white transition-colors"
+          >
+            <XMarkIcon className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
 
-          {isOpen && results.length > 0 && (
-            <div className="absolute top-full mt-2 w-full bg-gradient-to-b from-dark-cool to-darkest-cool backdrop-blur-xl border border-white/10 rounded-xl shadow-2xl overflow-hidden">
-              {results.map((result, index) => (
-                <button
-                  key={`${result.link}-${index}`}
-                  onClick={() => handleResultClick(result)}
-                  className={`w-full px-4 py-3 text-left transition-all border-b border-white/5 last:border-b-0 group ${
-                    index === selectedIndex 
-                      ? 'bg-white/5' 
-                      : 'hover:bg-white/5'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-0.5">
-                        <span className={`text-sm font-medium truncate transition-colors ${
-                          index === selectedIndex ? 'text-light-cool' : 'text-white group-hover:text-light-cool'
-                        }`}>
-                          {result.title}
-                        </span>
-                        <span className="text-[10px] px-1.5 py-0.5 bg-white/5 text-white/50 rounded shrink-0 uppercase tracking-wide font-medium">
-                          {result.category}
-                        </span>
-                      </div>
-                      <p className="text-xs text-white/40 line-clamp-1">{result.description}</p>
-                    </div>
-                    <svg 
-                      className={`h-4 w-4 shrink-0 mt-0.5 transition-all ${
-                        index === selectedIndex 
-                          ? 'text-light-cool/60 translate-x-0' 
-                          : 'text-white/20 -translate-x-1 opacity-0 group-hover:translate-x-0 group-hover:opacity-100'
-                      }`} 
-                      fill="none" 
-                      stroke="currentColor" 
-                      viewBox="0 0 24 24"
+      {results.length > 0 && (
+        <div
+          ref={resultsRef}
+          className="absolute top-full mt-2 max-h-[calc(100dvh-9rem)] w-full overflow-y-auto overscroll-contain bg-gradient-to-b from-dark-cool to-darkest-cool backdrop-blur-xl border border-white/10 rounded-xl shadow-2xl"
+        >
+          {results.map((result, index) => (
+            <button
+              key={`${result.link}-${index}`}
+              onClick={() => handleResultClick(result)}
+              className={`w-full px-4 py-3 text-left transition-all border-b border-white/5 last:border-b-0 group ${
+                index === selectedIndex ? 'bg-white/5' : 'hover:bg-white/5'
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 mb-0.5">
+                    <span
+                      className={`text-sm font-medium truncate transition-colors ${
+                        index === selectedIndex
+                          ? 'text-light-cool'
+                          : 'text-white group-hover:text-light-cool'
+                      }`}
                     >
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                    </svg>
+                      {result.title}
+                    </span>
+                    <span className="text-[10px] px-1.5 py-0.5 bg-white/5 text-white/50 rounded shrink-0 uppercase tracking-wide font-medium">
+                      {result.category}
+                    </span>
                   </div>
-                </button>
-              ))}
-            </div>
-          )}
+                  <p className="text-xs text-white/40 line-clamp-1">{result.description}</p>
+                </div>
+                <svg
+                  className={`h-4 w-4 shrink-0 mt-0.5 transition-all ${
+                    index === selectedIndex
+                      ? 'text-light-cool/60 translate-x-0'
+                      : 'text-white/20 -translate-x-1 opacity-0 group-hover:translate-x-0 group-hover:opacity-100'
+                  }`}
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M9 5l7 7-7 7"
+                  />
+                </svg>
+              </div>
+            </button>
+          ))}
         </div>
       )}
     </div>

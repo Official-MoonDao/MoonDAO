@@ -11,7 +11,7 @@ const ColorsAndSocials = ({
   setLightMode,
 }: ColorsAndSocials) => {
   return (
-    <div className="flex items-center px-4 md:px-0">
+    <div className="flex items-center px-4 md:px-0 [&>a]:grid [&>a]:h-11 [&>a]:w-11 [&>a]:place-items-center">
       {/* <button
         aria-label="Toggle Light Mode"
         className="mr-5 h-6 w-6 fill-current text-black dark:text-white hover:scale-105"
@@ -32,7 +32,7 @@ const ColorsAndSocials = ({
       </Link>
       <Link
         className="ml-5 opacity-[50%] hover:opacity-[100%] hover:scale-105 duration-150 ease-in-out max-[330px]:hidden"
-        aria-label="Link to Twitter"
+        aria-label="MoonDAO on GitHub"
         href="https://github.com/Official-MoonDao"
         target="_blank"
         rel="noreferrer"
@@ -42,7 +42,7 @@ const ColorsAndSocials = ({
       </Link>
       <Link
         className="ml-5 opacity-[50%] hover:opacity-[100%] hover:scale-105 duration-150 ease-in-out"
-        aria-label="Link to Twitter"
+        aria-label="MoonDAO on X"
         href="https://x.com/OfficialMoonDAO"
         target="_blank"
         rel="noreferrer"

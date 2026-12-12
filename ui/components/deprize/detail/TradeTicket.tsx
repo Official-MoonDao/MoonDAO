@@ -17,6 +17,7 @@ export default function TradeTicket({
   probabilities,
   order,
   resolved,
+  showFreePrediction,
   bettingAllowed,
   betUnavailableReason,
   amountEth,
@@ -31,6 +32,7 @@ export default function TradeTicket({
   /** Outcome indexes, best first. */
   order: number[]
   resolved: boolean
+  showFreePrediction: boolean
   bettingAllowed: boolean
   /** Why the ETH market is closed to this visitor, without a trailing period. */
   betUnavailableReason?: string
@@ -62,6 +64,12 @@ export default function TradeTicket({
   return (
     <section className="rounded-2xl border border-white/[0.08] bg-white/[0.035] p-4 sm:p-5">
       <p className="min-w-0 truncate text-xs text-gray-400">{title}</p>
+      {showFreePrediction && (
+        <p className="my-2 text-sm text-gray-300">
+          <strong className="text-white">Predict for free.</strong>{' '}
+          {bettingAllowed ? 'Leave the ETH amount blank to make a free pick.' : 'No ETH required.'}
+        </p>
+      )}
       <p className="mt-0.5 truncate text-base font-semibold text-white">{name}</p>
 
       <div className="mt-4 grid grid-cols-2 gap-2">
@@ -94,7 +102,7 @@ export default function TradeTicket({
         <div className="mt-5">
           <div className="flex items-center justify-between gap-3">
             <label htmlFor="deprize-ticket-amount" className="text-sm text-gray-300">
-              Amount
+              Amount (optional)
             </label>
             <div className="flex min-w-0 items-baseline gap-1">
               <input

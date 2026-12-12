@@ -27,7 +27,17 @@ export default function MobileAccountSection({ onNavigate }: { onNavigate?: () =
   const account = useActiveAccount()
   const { authenticated } = usePrivyAccount()
 
-  if (!authenticated && !account?.address) return null
+  if (!authenticated && !account?.address) {
+    return (
+      <NavLink
+        href="/join"
+        onClick={onNavigate}
+        className="mb-3 flex min-h-[44px] items-center justify-center rounded-full bg-moon-gold px-4 text-sm font-semibold text-[#1c1408]"
+      >
+        Join MoonDAO
+      </NavLink>
+    )
+  }
 
   const citizenName = citizen?.metadata?.name
   const profileHref = citizenName
