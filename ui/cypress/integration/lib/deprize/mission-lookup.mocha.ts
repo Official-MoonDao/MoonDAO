@@ -14,10 +14,22 @@ describe('prize funding mission lookup', () => {
       'http://localhost:3000/deprize/arb/0?fundProject=87&onrampSuccess=true#deprize-prize-pool'
     )
     expect(
-      mergeOnrampReloadUrl('http://localhost:3000/deprize/arb/0?outcome=1', redirect)
+      mergeOnrampReloadUrl('http://localhost:3000/deprize/arb/0?outcome=1&amount=0.5', redirect)
     ).to.equal(
       'http://localhost:3000/deprize/arb/0?fundProject=87&onrampSuccess=true#deprize-prize-pool'
     )
+    expect(
+      mergeOnrampReloadUrl(
+        'http://localhost:3000/deprize/arb/0?amount=0.5',
+        'https://moondao.com/deprize/arb/0?outcome=2&onrampSuccess=true'
+      )
+    ).to.equal('http://localhost:3000/deprize/arb/0?outcome=2&onrampSuccess=true')
+    expect(
+      mergeOnrampReloadUrl(
+        'http://localhost:3000/deprize/arb/0?fundProject=87&amount=0.5',
+        'https://moondao.com/deprize/arb/0?outcome=2&amount=0.25&onrampSuccess=true'
+      )
+    ).to.equal('http://localhost:3000/deprize/arb/0?outcome=2&amount=0.25&onrampSuccess=true')
     expect(
       mergeOnrampReloadUrl(
         'http://localhost:3000/mission/1?stage=1',

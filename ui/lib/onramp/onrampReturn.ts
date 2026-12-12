@@ -38,8 +38,10 @@ export function mergeOnrampReloadUrl(currentHref: string, redirectUrl?: string):
       const target = new URL(redirectUrl, url.origin)
       if (target.searchParams.has('fundProject')) {
         url.searchParams.delete('outcome')
+        url.searchParams.delete('amount')
       } else if (target.searchParams.has('outcome')) {
         url.searchParams.delete('fundProject')
+        url.searchParams.delete('amount')
       }
       target.searchParams.forEach((value, key) => {
         url.searchParams.set(key, value)
