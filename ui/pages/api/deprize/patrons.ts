@@ -4,9 +4,14 @@ import { rateLimit } from 'middleware/rateLimit'
 import withMiddleware from 'middleware/withMiddleware'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { normalizeProtocolAddress } from '@/lib/deprize/payerClassification'
-import { aggregatePatrons, applyPatronSuppression } from '@/lib/deprize/patrons-math'
+import {
+  aggregatePatrons,
+  applyPatronSuppression,
+  type PayEventLike,
+} from '@/lib/deprize/patrons-math'
 import {
   PATRONS_MAX_PAGES,
+  PATRONS_PAGE_SIZE,
   bendystrawGraphqlHost,
   buildPatronPayEventsQuery,
   dedupeEventsById,
@@ -94,13 +99,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
   const url = bendystrawUrl(parsed.chainId)
   if (!url) return res.status(503).json({ error: 'subgraph-unconfigured' })
 
-  const events: Array<{
-    id?: string
-    amount?: string
-    from?: string
-    beneficiary?: string
-    timestamp?: number
-  }> = []
+  const events: PayEventLike[] = []
   let cursor: number | null = null
   let exhausted = false
 
@@ -122,7 +121,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     }
     const body = await upstream.json()
     const items = body?.data?.payEvents?.items
-    if (!Array.isArray(items)) {
+    if (body?.errors?.length || !Array.isArray(items) || items.some((ev) => !ev?.id)) {
       return res.status(502).json({ error: 'upstream' })
     }
     if (items.length === 0) {
@@ -132,15 +131,16 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     events.push(...items)
     const last = items[items.length - 1]
     const nextCursor = Number(last?.timestamp)
-    if (!Number.isFinite(nextCursor) || items.length < 1000) {
+    if (items.length < PATRONS_PAGE_SIZE) {
       exhausted = true
       break
     }
+    if (last?.timestamp == null || !Number.isFinite(nextCursor) || nextCursor === cursor) break
     cursor = nextCursor
   }
 
   if (!exhausted) {
-    console.warn('[deprize] patrons hit MAX_PAGES; refusing partial aggregates')
+    console.warn('[deprize] patrons pagination incomplete; refusing partial aggregates')
     return res.status(200).json({
       asOf: Date.now(),
       complete: false,
@@ -156,23 +156,34 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     projectId: parsed.projectId,
     ...aggregated.excluded,
   })
+  if (aggregated.excluded.malformed > 0) {
+    return res.status(502).json({ error: 'upstream' })
+  }
 
-  const ens = await resolveEnsNames(aggregated.patrons.map((row) => row.payer))
+  const ens = await resolveEnsNames(
+    aggregated.patrons.filter((row) => !row.houseLabel).map((row) => row.payer)
+  )
   return res.status(200).json({
     asOf: Date.now(),
     complete: true,
     chainId: parsed.chainId,
     projectId: parsed.projectId,
     patronCount: aggregated.patronCount,
+    totalPaidWei: aggregated.totalPaidWei.toString(),
     totalDirectWei: aggregated.totalDirectWei.toString(),
     patrons: aggregated.patrons.map((row) => ({
       payer: row.payer,
-      displayName: ens.get(row.payer) || shortAddress(row.payer),
+      houseLabel: row.houseLabel,
+      displayName: row.houseLabel || ens.get(row.payer) || shortAddress(row.payer),
       totalWei: row.totalWei.toString(),
       count: row.count,
       firstTs: row.firstTs,
       lastTs: row.lastTs,
     })),
+    automatic: {
+      count: aggregated.automatic.count,
+      totalWei: aggregated.automatic.totalWei.toString(),
+    },
     otherRoutes: {
       count: aggregated.otherRoutes.count,
       totalWei: aggregated.otherRoutes.totalWei.toString(),

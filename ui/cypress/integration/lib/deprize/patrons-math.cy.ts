@@ -16,6 +16,11 @@ const VITALIK = '0x2222222222222222222222222222222222222222'
 const ATTACKER = '0x3333333333333333333333333333333333333333'
 const SAFE = '0x4444444444444444444444444444444444444444'
 const BETTOR = '0x5555555555555555555555555555555555555555'
+const EXECUTIVE = '0xdFc31084ad3887076913e5d0759a27C65A3C5291'
+
+function direct(payer: string, amount: string, timestamp = 1) {
+  return { from: payer, caller: payer, beneficiary: payer, amount, timestamp }
+}
 
 describe('bendystrawGraphqlHost', () => {
   it('reads Sepolia from the testnet index and Arbitrum One from production', () => {
@@ -26,21 +31,21 @@ describe('bendystrawGraphqlHost', () => {
 })
 
 describe('isDirectPatronPay / aggregatePatrons', () => {
-  it('impersonation: from != beneficiary is never credited', () => {
+  it('impersonation: caller != beneficiary is never credited', () => {
     const result = aggregatePatrons(
-      [{ from: ALICE, beneficiary: VITALIK, amount: '1', timestamp: 1, id: '1' }],
+      [{ ...direct(ALICE, '1'), beneficiary: VITALIK }],
       'sepolia'
     )
     expect(result.patrons).to.deep.equal([])
     expect(result.totalDirectWei).to.equal(0n)
     expect(result.otherRoutes.count).to.equal(1)
-    expect(result.excluded.mismatchedBeneficiary).to.equal(1)
+    expect(result.otherRoutes.totalWei).to.equal(1n)
   })
 
   it('treasury re-insertion via beneficiary does not appear', () => {
     const result = aggregatePatrons(
-      [{ from: ATTACKER, beneficiary: SAFE, amount: '1', timestamp: 1 }],
-      'sepolia'
+      [{ ...direct(ATTACKER, '1'), beneficiary: EXECUTIVE }],
+      'arbitrum'
     )
     expect(result.patronCount).to.equal(0)
     expect(result.otherRoutes.count).to.equal(1)
@@ -52,54 +57,58 @@ describe('isDirectPatronPay / aggregatePatrons', () => {
     expect(result.totalDirectWei).to.equal(0n)
   })
 
-  it('mint and fee-router pays are protocol exclusions', () => {
-    const mint = aggregatePatrons(
+  it('attributes bets to the mint, fees to the router and direct seeds to the Safe, not its executor', () => {
+    const result = aggregatePatrons(
       [
-        {
-          from: DEPRIZE_MINT_ADDRESSES.sepolia,
-          beneficiary: BETTOR,
-          amount: '10',
-          timestamp: 1,
-        },
-      ],
-      'sepolia'
-    )
-    expect(mint.excluded.protocolPayer).to.equal(1)
-    expect(mint.patronCount).to.equal(0)
-
-    // Sepolia's v2 fee router is unset. Arbitrum's is the configured exclusion.
-    const router = aggregatePatrons(
-      [
-        {
-          from: DEPRIZE_FEE_ROUTER_ADDRESSES.arbitrum,
-          beneficiary: SAFE,
-          amount: '10',
-          timestamp: 1,
-        },
+        { ...direct(BETTOR, '10'), caller: DEPRIZE_MINT_ADDRESSES.arbitrum },
+        { ...direct(SAFE, '2'), caller: DEPRIZE_FEE_ROUTER_ADDRESSES.arbitrum },
+        { ...direct(EXECUTIVE, '500000000000000000'), from: ALICE },
+        direct(BETTOR, '3'),
       ],
       'arbitrum'
     )
-    expect(router.excluded.protocolPayer).to.equal(1)
+    expect(result.automatic).to.deep.equal({ count: 2, totalWei: 12n })
+    expect(result.totalPaidWei).to.equal(500000000000000015n)
+    expect(result.otherRoutes.count).to.equal(0)
+    expect(result.patronCount).to.equal(2)
+    expect(result.totalDirectWei).to.equal(500000000000000003n)
+    expect(result.patrons[0].payer).to.equal(EXECUTIVE.toLowerCase())
+    expect(result.patrons[0].houseLabel).to.equal('MoonDAO Executive Safe')
+    expect(result.patrons[1].houseLabel).to.equal(null)
+    expect(result.patrons[1].totalWei).to.equal(3n)
+    expect(result.patrons[1].count).to.equal(1)
+  })
+
+  it('keeps missing, malformed and ambiguous callers unlisted, even when from matches', () => {
+    const result = aggregatePatrons(
+      [
+        { from: ALICE, beneficiary: ALICE, amount: '7' },
+        { ...direct(ALICE, '5'), caller: 'not-an-address' },
+        { ...direct(ALICE, '3'), caller: SAFE },
+        { ...direct(SAFE, '2'), from: ALICE },
+        { ...direct(EXECUTIVE, '1'), from: ALICE }, // not a known Safe on this chain
+      ],
+      'sepolia'
+    )
+    expect(result.otherRoutes).to.deep.equal({ count: 5, totalWei: 18n })
+    expect(result.totalPaidWei).to.equal(18n)
+    expect(result.patronCount).to.equal(0)
+    expect(result.automatic.count).to.equal(0)
   })
 
   it('a protocol payer that pays itself is still excluded', () => {
     const mint = DEPRIZE_MINT_ADDRESSES.sepolia
-    expect(isDirectPatronPay({ from: mint, beneficiary: mint, amount: '5' }, 'sepolia')).to.equal(
-      false
-    )
-    expect(
-      aggregatePatrons([{ from: mint, beneficiary: mint, amount: '5' }], 'sepolia').excluded
-        .protocolPayer
-    ).to.equal(1)
+    expect(isDirectPatronPay(direct(mint, '5'), 'sepolia')).to.equal(false)
+    expect(aggregatePatrons([direct(mint, '5')], 'sepolia').automatic.count).to.equal(1)
   })
 
   it('direct pays aggregate and sort deterministically', () => {
     const result = aggregatePatrons(
       [
-        { from: ALICE, beneficiary: ALICE, amount: '5', timestamp: 20 },
-        { from: ALICE, beneficiary: '0x1111111111111111111111111111111111111111', amount: '7', timestamp: 10 },
-        { from: VITALIK, beneficiary: VITALIK, amount: '12', timestamp: 5 },
-        { from: ATTACKER, beneficiary: ATTACKER, amount: '12', timestamp: 15 },
+        direct(ALICE, '5', 20),
+        direct(ALICE, '7', 10),
+        direct(VITALIK, '12', 5),
+        direct(ATTACKER, '12', 15),
       ],
       'sepolia'
     )
@@ -112,12 +121,8 @@ describe('isDirectPatronPay / aggregatePatrons', () => {
   })
 
   it('checksum / case folds into one row', () => {
-    const mixed = ALICE.slice(0, 2) + ALICE.slice(2).toUpperCase()
     const result = aggregatePatrons(
-      [
-        { from: ALICE, beneficiary: ALICE, amount: '1' },
-        { from: mixed, beneficiary: mixed, amount: '2' },
-      ],
+      [direct(EXECUTIVE, '1'), direct(EXECUTIVE.toLowerCase(), '2')],
       'sepolia'
     )
     expect(result.patronCount).to.equal(1)
@@ -127,10 +132,10 @@ describe('isDirectPatronPay / aggregatePatrons', () => {
   it('malformed and zero amounts are excluded under the right key', () => {
     const result = aggregatePatrons(
       [
-        { from: null, beneficiary: ALICE, amount: '1' },
-        { from: ALICE, beneficiary: null, amount: '1' },
-        { from: 'not-an-address', beneficiary: ALICE, amount: '1' },
-        { from: ALICE, beneficiary: ALICE, amount: '0' },
+        direct(ALICE, ''),
+        direct(ALICE, 'malformed'),
+        { ...direct(ALICE, '1'), amount: 1.5 },
+        direct(ALICE, '0'),
       ],
       'sepolia'
     )
@@ -138,23 +143,22 @@ describe('isDirectPatronPay / aggregatePatrons', () => {
     expect(result.excluded.zeroAmount).to.equal(1)
   })
 
-  it('unconfigured chain still applies conditions 1–4', () => {
-    const result = aggregatePatrons(
-      [{ from: ALICE, beneficiary: ALICE, amount: '3', timestamp: 1 }],
-      'arbitrum-sepolia'
-    )
+  it('still recognizes direct self-pays on an unconfigured chain', () => {
+    const result = aggregatePatrons([direct(ALICE, '3')], 'arbitrum-sepolia')
     expect(result.patronCount).to.equal(1)
   })
 
   it('suppressed payers leave patrons and move into otherRoutes', () => {
     const base = aggregatePatrons(
-      [{ from: ALICE, beneficiary: ALICE, amount: '4', timestamp: 1 }],
+      [direct(ALICE, '4'), direct(ALICE, '6')],
       'sepolia'
     )
     const next = applyPatronSuppression(base, new Set([ALICE]))
     expect(next.patronCount).to.equal(0)
-    expect(next.otherRoutes.count).to.equal(1)
-    expect(next.otherRoutes.totalWei).to.equal(4n)
+    expect(next.totalPaidWei).to.equal(10n)
+    expect(next.totalDirectWei).to.equal(0n)
+    expect(next.otherRoutes.count).to.equal(2)
+    expect(next.otherRoutes.totalWei).to.equal(10n)
   })
 })
 
@@ -198,6 +202,15 @@ describe('patrons request validation and pagination helpers', () => {
     })
   })
 
+  it('dedupes reindexed logs without collapsing distinct payments in a single transaction', () => {
+    const page = dedupeEventsById([
+      { id: 'a', txHash: '0xAB', logIndex: 0 },
+      { id: 'b', txHash: '0xab', logIndex: 0 },
+      { id: 'c', txHash: '0xab', logIndex: 1 },
+    ])
+    expect(page.map((e) => e.id)).to.deep.equal(['a', 'c'])
+  })
+
   it('dedupes timestamp-tied pages by id and names MAX_PAGES', () => {
     const page = dedupeEventsById([
       { id: 'a', timestamp: 10 },
@@ -213,6 +226,9 @@ describe('patrons request validation and pagination helpers', () => {
       timestampCursor: 10,
     })
     expect(q).to.include('from')
+    expect(q).to.include('caller')
+    expect(q).to.include('txHash')
+    expect(q).to.include('logIndex')
     expect(q).to.include('timestamp_lte: 10')
     expect(q).to.not.include('memo')
   })

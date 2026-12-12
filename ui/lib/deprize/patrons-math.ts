@@ -1,8 +1,11 @@
-import { isProtocolPayer, normalizeProtocolAddress } from './payerClassification'
+import { housePayerLabel, isProtocolPayer, normalizeProtocolAddress } from './payerClassification'
 
 export type PayEventLike = {
   id?: string
+  txHash?: string | null
+  logIndex?: number | null
   from?: string | null
+  caller?: string | null
   beneficiary?: string | null
   amount?: string | number | null
   timestamp?: number | null
@@ -10,23 +13,20 @@ export type PayEventLike = {
 
 export type PatronRow = {
   payer: string
+  houseLabel: string | null
   totalWei: bigint
   count: number
   firstTs: number
   lastTs: number
 }
 
-export type PatronExclusionReason =
-  | 'protocolPayer'
-  | 'mismatchedBeneficiary'
-  | 'zeroAmount'
-  | 'malformed'
+export type PatronExclusionReason = 'zeroAmount' | 'malformed'
 
 function parseAmount(value: string | number | null | undefined): bigint | null {
-  if (value == null || value === '') return null
+  if (value == null || (typeof value === 'number' && !Number.isSafeInteger(value))) return null
+  if (typeof value === 'string' && !/^\d+$/.test(value)) return null
   try {
-    const asBig = typeof value === 'number' ? BigInt(Math.trunc(value)) : BigInt(value)
-    return asBig
+    return BigInt(value)
   } catch {
     return null
   }
@@ -35,15 +35,25 @@ function parseAmount(value: string | number | null | undefined): bigint | null {
 export function classifyPayEvent(
   ev: PayEventLike,
   chainSlug: string
-): { kind: 'patron' } | { kind: 'other' } | { kind: 'excluded'; reason: PatronExclusionReason } {
-  const from = normalizeProtocolAddress(ev.from)
-  const beneficiary = normalizeProtocolAddress(ev.beneficiary)
+):
+  | { kind: 'patron'; amount: bigint; payer: string; houseLabel: string | null }
+  | { kind: 'automatic' | 'other'; amount: bigint }
+  | { kind: 'excluded'; reason: PatronExclusionReason } {
   const amount = parseAmount(ev.amount)
-  if (!from || !beneficiary || amount == null) return { kind: 'excluded', reason: 'malformed' }
+  if (amount == null) return { kind: 'excluded', reason: 'malformed' }
   if (amount <= 0n) return { kind: 'excluded', reason: 'zeroAmount' }
-  if (isProtocolPayer(from, chainSlug)) return { kind: 'excluded', reason: 'protocolPayer' }
-  if (from !== beneficiary) return { kind: 'other' }
-  return { kind: 'patron' }
+
+  // Bendystraw's `from` is the transaction sender: the bettor for a mint
+  // slice, or the executor for a Safe payment. `caller` is from Juicebox Pay.
+  const caller = normalizeProtocolAddress(ev.caller)
+  if (!caller) return { kind: 'other', amount }
+  if (isProtocolPayer(caller, chainSlug)) return { kind: 'automatic', amount }
+  if (caller !== normalizeProtocolAddress(ev.beneficiary)) return { kind: 'other', amount }
+
+  const houseLabel = housePayerLabel(caller, chainSlug)
+  // Don't guess whether an unfamiliar intermediary is paying on its own behalf.
+  if (!houseLabel && caller !== normalizeProtocolAddress(ev.from)) return { kind: 'other', amount }
+  return { kind: 'patron', amount, payer: caller, houseLabel }
 }
 
 export function isDirectPatronPay(ev: PayEventLike, chainSlug: string): boolean {
@@ -55,45 +65,47 @@ export function aggregatePatrons(
   chainSlug: string
 ): {
   patrons: PatronRow[]
+  totalPaidWei: bigint
   totalDirectWei: bigint
   patronCount: number
+  automatic: { count: number; totalWei: bigint }
   otherRoutes: { count: number; totalWei: bigint }
   excluded: {
-    protocolPayer: number
-    mismatchedBeneficiary: number
     zeroAmount: number
     malformed: number
   }
 } {
   const byPayer = new Map<string, PatronRow>()
+  let totalPaidWei = 0n
   let totalDirectWei = 0n
+  const automatic = { count: 0, totalWei: 0n }
   const otherRoutes = { count: 0, totalWei: 0n }
   const excluded = {
-    protocolPayer: 0,
-    mismatchedBeneficiary: 0,
     zeroAmount: 0,
     malformed: 0,
   }
 
   for (const ev of events) {
     const classified = classifyPayEvent(ev, chainSlug)
-    const amount = parseAmount(ev.amount) ?? 0n
-    const ts = typeof ev.timestamp === 'number' && Number.isFinite(ev.timestamp) ? ev.timestamp : 0
     if (classified.kind === 'excluded') {
       excluded[classified.reason] += 1
       continue
     }
-    if (classified.kind === 'other') {
-      otherRoutes.count += 1
-      otherRoutes.totalWei += amount
-      excluded.mismatchedBeneficiary += 1
+    const { amount } = classified
+    totalPaidWei += amount
+    if (classified.kind !== 'patron') {
+      const route = classified.kind === 'automatic' ? automatic : otherRoutes
+      route.count += 1
+      route.totalWei += amount
       continue
     }
-    const payer = normalizeProtocolAddress(ev.from) as string
+    const { payer, houseLabel } = classified
+    const ts = typeof ev.timestamp === 'number' && Number.isFinite(ev.timestamp) ? ev.timestamp : 0
     const existing = byPayer.get(payer)
     if (!existing) {
       byPayer.set(payer, {
         payer,
+        houseLabel,
         totalWei: amount,
         count: 1,
         firstTs: ts,
@@ -115,8 +127,10 @@ export function aggregatePatrons(
 
   return {
     patrons,
+    totalPaidWei,
     totalDirectWei,
     patronCount: patrons.length,
+    automatic,
     otherRoutes,
     excluded,
   }
@@ -132,7 +146,7 @@ export function applyPatronSuppression(
   let removedWei = 0n
   for (const row of result.patrons) {
     if (suppressed.has(row.payer)) {
-      removedCount += 1
+      removedCount += row.count
       removedWei += row.totalWei
     } else {
       kept.push(row)
