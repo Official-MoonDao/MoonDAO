@@ -2,12 +2,24 @@ import { DEFAULT_CHAIN_V5, DEFAULT_CHAIN_V5_SLUG } from 'const/config'
 import { useOnchainContributionsEnabled } from 'const/flags'
 import Image from 'next/image'
 import Link from 'next/link'
-import React, { useEffect, useState } from 'react'
+import { useRouter } from 'next/router'
+import React, { useCallback, useEffect, useState } from 'react'
 import { useActiveAccount } from 'thirdweb/react'
 import { usePrizeChainCitizen } from '@/lib/citizen/usePrizeChainCitizen'
 import { contributionsTable, splitTextLinks } from '@/lib/contributions/onchain'
+import {
+  SUBMISSION_GATE,
+  countSince,
+  gateStartMs,
+  submissionGate,
+  type SubmissionGate,
+} from '@/lib/contributions/submissionGate'
 import { getIPFSGateway } from '@/lib/ipfs/gateway'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
+import ContributionMatchups, {
+  RewardPool,
+  type MatchupProgress,
+} from '../components/contribution/ContributionMatchups'
 import ContributionSubmitModal, {
   ContributionRemoveModal,
 } from '../components/contribution/ContributionSubmitModal'
@@ -140,7 +152,48 @@ function entryDate(c: Contribution): string {
     : ''
 }
 
+// Shown in place of the submit button while evaluations are owed.
+function SubmissionLocked({ gate, evaluations }: { gate: SubmissionGate; evaluations: number }) {
+  const done = Math.min(evaluations, gate.required)
+  return (
+    <div className="flex flex-col sm:flex-row items-center gap-4 bg-white/5 border border-amber-400/25 rounded-2xl px-6 py-5">
+      <div className="flex-1 min-w-0 w-full">
+        <p className="text-white font-semibold text-sm mb-1">
+          Evaluate {gate.remaining} more to submit again
+        </p>
+        <p className="text-gray-400 text-xs">
+          Your first submission is free. After that, each new one takes{' '}
+          {SUBMISSION_GATE.evaluationsPerSubmission} evaluations of other people&apos;s work.
+        </p>
+        <div
+          className="mt-3 h-1.5 rounded-full bg-white/10 overflow-hidden"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={gate.required}
+          aria-valuenow={done}
+        >
+          <div
+            className="h-full rounded-full bg-amber-300/80"
+            style={{ width: `${(done / gate.required) * 100}%` }}
+          />
+        </div>
+        <p className="text-gray-500 text-xs mt-1 tabular-nums">
+          {done} / {gate.required} evaluations
+        </p>
+      </div>
+      <a
+        href="#evaluate"
+        className="flex-shrink-0 inline-flex items-center gap-2 px-6 py-3 font-semibold text-sm rounded-xl whitespace-nowrap bg-blue-500 hover:bg-blue-400 text-white"
+      >
+        Evaluate now ↓
+      </a>
+    </div>
+  )
+}
+
 type ContributionFeedProps = {
+  /** Called once with the feed as the server returned it. */
+  onLoaded?: (contributions: Contribution[]) => void
   justSubmitted?: Contribution[]
   /** Local edits by id, or null for a removed entry, until the cached feed catches up. */
   changed?: Record<number, Contribution | null>
@@ -151,6 +204,7 @@ type ContributionFeedProps = {
 }
 
 function ContributionFeed({
+  onLoaded,
   justSubmitted = [],
   changed = {},
   editor,
@@ -171,6 +225,7 @@ function ContributionFeed({
       .then((data) => {
         const contribs: Contribution[] = data.contributions || []
         setFetched(contribs)
+        onLoaded?.(contribs)
 
         // Fetch citizen profile images for all unique, valid wallet addresses.
         // Addresses come from an untrusted public sheet, so validate the format
@@ -195,6 +250,7 @@ function ContributionFeed({
         setFetched([])
       })
       .finally(() => setLoading(false))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // The feed is cached for a few minutes. Show the caller's own new entries
@@ -399,17 +455,70 @@ export default function ContributionsPage() {
   const [editing, setEditing] = useState<Contribution | null>(null)
   const [removing, setRemoving] = useState<Contribution | null>(null)
   const account = useActiveAccount()
+  const router = useRouter()
+  const [feed, setFeed] = useState<Contribution[] | null>(null)
+  const [progress, setProgress] = useState<MatchupProgress>({
+    evaluations: null,
+    picksTotal: null,
+    cycleId: null,
+  })
+  const onProgress = useCallback((next: MatchupProgress) => setProgress(next), [])
+
+  // Evaluate-to-submit. Only submissions made since the rule went live count.
+  // Counts stay null until both the feed and the voter's evaluation total have
+  // loaded, and null never locks the form.
+  // `?gate=on` previews the rule on a local build, as if it had always been live.
+  const gateConfig =
+    process.env.NODE_ENV === 'development' && router.query.gate === 'on'
+      ? { ...SUBMISSION_GATE, startsAt: '1970-01-01T00:00:00Z' }
+      : SUBMISSION_GATE
+  const gateStart = gateStartMs(gateConfig)
+  const wallet = account?.address?.toLowerCase()
+  const feedIds = new Set((feed || []).map((c) => c.id).filter((id) => id != null))
+  const ownEntries =
+    feed && wallet
+      ? [...justSubmitted.filter((c) => c.id == null || !feedIds.has(c.id)), ...feed].filter(
+          (c) =>
+            c.walletAddress?.toLowerCase() === wallet && !(c.id != null && changed[c.id] === null)
+        )
+      : null
+  const ownSubmissions =
+    ownEntries && gateStart != null ? countSince(ownEntries.map(entryTime), gateStart) : null
+
+  // Someone who has both submitted and evaluated knows how this works, so the
+  // 1-2-3 explainer steps aside. Remembered per wallet, so it doesn't flash in
+  // on later visits while the counts load.
+  const knowsTheRopes = !!ownEntries?.length && (progress.picksTotal ?? 0) > 0
+  const [explainerHidden, setExplainerHidden] = useState(false)
+  useEffect(() => {
+    const key = wallet && `contributions:explainer-hidden:${wallet}`
+    if (!key) return setExplainerHidden(false)
+    try {
+      if (knowsTheRopes) localStorage.setItem(key, '1')
+      setExplainerHidden(knowsTheRopes || localStorage.getItem(key) === '1')
+    } catch {
+      setExplainerHidden(knowsTheRopes)
+    }
+  }, [wallet, knowsTheRopes])
+  const gate = submissionGate(
+    { submissions: ownSubmissions, evaluations: progress.evaluations },
+    gateConfig
+  )
+  const goEvaluate = () => {
+    setFormOpen(false)
+    document.getElementById('evaluate')?.scrollIntoView({ behavior: 'smooth' })
+  }
 
   return (
     <>
       <WebsiteHead
-        title="Community Circle"
-        description="Submit your mission-aligned work and accomplishments to earn financial rewards and voting power. Senators evaluate all submissions each quarter to distribute rewards."
+        title="Citizen Contributions"
+        description="Submit any independent space work to earn financial rewards and voting power, and help evaluate what other Citizens submitted this quarter."
       />
       <section className="mt-5 flex w-full animate-fadeIn flex-col items-start justify-start">
         <Container>
           <ContentLayout
-            header="Community Circle"
+            header="Citizen Contributions"
             headerSize="max(20px, 3vw)"
             mainPadding
             mode="compact"
@@ -417,7 +526,8 @@ export default function ContributionsPage() {
             isProfile
             description={
               <p className="text-sm md:text-base text-white/60">
-                Submit work that advances the mission. Senators score it each quarter.{' '}
+                Submit any independent space work you&apos;ve done. It doesn&apos;t have to be for
+                MoonDAO. Then help evaluate what other Citizens submitted.{' '}
                 <a
                   href="/docs/Reference/Nested-Docs/Community-Rewards"
                   className="text-blue-400 hover:text-blue-300 underline"
@@ -442,58 +552,79 @@ export default function ContributionsPage() {
           >
             <div className="flex flex-col gap-8 max-w-[1200px] md:mb-[5vw] 2xl:mb-[2vw]">
               {/* How it works */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                {[
-                  {
-                    step: '01',
-                    title: 'Submit',
-                    body: 'Describe your work using the form. Any contribution that moves the mission forward counts.',
-                  },
-                  {
-                    step: '02',
-                    title: 'Evaluate',
-                    body: 'Senators independently review all submissions and distribute the reward pool based on impact.',
-                  },
-                  {
-                    step: '03',
-                    title: 'Get Paid',
-                    body: 'Financial rewards and voting power are sent to your wallet at the end of each quarter.',
-                  },
-                ].map(({ step, title, body }) => (
-                  <div key={step} className="bg-white/5 border border-white/10 rounded-xl p-5">
-                    <p className="text-blue-400 font-heading font-semibold text-xs mb-2">{step}</p>
-                    <p className="text-white font-semibold text-sm mb-1">{title}</p>
-                    <p className="text-gray-400 text-xs leading-relaxed">{body}</p>
-                  </div>
-                ))}
-              </div>
+              {!explainerHidden && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  {[
+                    {
+                      step: '01',
+                      title: 'Submit',
+                      body: 'Describe your work using the form. Any independent space work counts, inside MoonDAO or out.',
+                    },
+                    {
+                      step: '02',
+                      title: 'Evaluate',
+                      body: 'Citizens compare submissions head to head through the quarter. The Senate reviews the results and decides the final split.',
+                    },
+                    {
+                      step: '03',
+                      title: 'Get Paid',
+                      body: 'Financial rewards and voting power are sent to your wallet after each quarter closes.',
+                    },
+                  ].map(({ step, title, body }) => (
+                    <div key={step} className="bg-white/5 border border-white/10 rounded-xl p-5">
+                      <p className="text-blue-400 font-heading font-semibold text-xs mb-2">
+                        {step}
+                      </p>
+                      <p className="text-white font-semibold text-sm mb-1">{title}</p>
+                      <p className="text-gray-400 text-xs leading-relaxed">{body}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {progress.cycleId != null && (
+                <div className={explainerHidden ? '' : '-mt-4'}>
+                  <RewardPool cycleId={progress.cycleId} />
+                </div>
+              )}
 
               {/* Submit CTA */}
-              <div className="flex flex-col sm:flex-row items-center gap-4 bg-gradient-to-r from-blue-900/40 to-purple-900/30 border border-blue-500/20 rounded-2xl px-6 py-5">
-                <div className="flex-1 min-w-0">
-                  <p className="text-white font-semibold text-sm mb-1">Ready to submit?</p>
-                  <p className="text-gray-400 text-xs">
-                    {inApp
-                      ? 'Add a title, an area, what you did and links to the work. Submissions are reviewed at the end of each quarter.'
-                      : 'The form takes about 5 minutes. Submissions are reviewed at the end of each quarter.'}
-                  </p>
+              {!gate.allowed ? (
+                <SubmissionLocked gate={gate} evaluations={progress.evaluations ?? 0} />
+              ) : (
+                <div
+                  id="submit"
+                  className="flex flex-col sm:flex-row items-center gap-4 bg-gradient-to-r from-blue-900/40 to-purple-900/30 border border-blue-500/20 rounded-2xl px-6 py-5 scroll-mt-24"
+                >
+                  <div className="flex-1 min-w-0">
+                    <p className="text-blue-400 font-heading font-semibold text-xs mb-1">SUBMIT</p>
+                    <p className="text-white font-semibold text-sm mb-1">
+                      What space work have you done?
+                    </p>
+                    <p className="text-gray-400 text-xs">
+                      {inApp
+                        ? 'Add a title, an area, what you did and links to the work. Rewards are distributed after each quarter.'
+                        : 'The form takes about 5 minutes. Rewards are distributed after each quarter.'}
+                    </p>
+                  </div>
+                  <CitizenSubmitButton onOpenForm={inApp ? () => setFormOpen(true) : undefined} />
                 </div>
-                <CitizenSubmitButton onOpenForm={inApp ? () => setFormOpen(true) : undefined} />
-              </div>
+              )}
 
-              {/* Feed */}
-              <div>
-                <h2 className="text-white font-heading font-semibold text-xl mb-5">
-                  Recent Submissions
-                </h2>
-                <ContributionFeed
-                  justSubmitted={justSubmitted}
-                  changed={changed}
-                  editor={inApp ? account?.address : undefined}
-                  onEdit={setEditing}
-                  onRemove={setRemoving}
-                />
-              </div>
+              {/* Evaluate, then the standings, with every submission on its own tab */}
+              <ContributionMatchups
+                onProgress={onProgress}
+                submissions={
+                  <ContributionFeed
+                    onLoaded={setFeed}
+                    justSubmitted={justSubmitted}
+                    changed={changed}
+                    editor={inApp ? account?.address : undefined}
+                    onEdit={setEditing}
+                    onRemove={setRemoving}
+                  />
+                }
+              />
             </div>
           </ContentLayout>
         </Container>
@@ -501,6 +632,7 @@ export default function ContributionsPage() {
       {formOpen && (
         <ContributionSubmitModal
           setEnabled={setFormOpen}
+          onEvaluate={goEvaluate}
           onSubmitted={(c) => setJustSubmitted((prev) => [c, ...prev])}
         />
       )}

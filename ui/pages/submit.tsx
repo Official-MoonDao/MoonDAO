@@ -23,7 +23,7 @@ export default function SubmissionPage() {
     {
       title: 'Submit Your Contribution',
       description:
-        'Document your mission-aligned work to participate in quarterly retroactive rewards. The community votes on contribution value, and rewards are distributed from a shared pool of financial rewards and voting power based on community evaluation of impact.',
+        'Document any independent space work to take part in quarterly rewards. Citizens evaluate one another’s contributions, and rewards are distributed from a shared pool of financial rewards and voting power after each quarter.',
       href: '/contributions',
       icon: '🚀',
       buttonText: 'Submit Contribution',
