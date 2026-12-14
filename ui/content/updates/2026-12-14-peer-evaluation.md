@@ -24,9 +24,9 @@ MoonDAO's community has always made its biggest calls: who we send to space, whi
 {
  "items": [
   {"value": "10%", "label": "of each quarter's project budget goes to the contributor reward pool"},
-  {"value": "1 question", "label": "per matchup: which of these two had more impact?"},
+  {"value": "2", "label": "contributions per matchup, and one question: which had more impact?"},
   {"value": "Any", "label": "independent space work counts, inside MoonDAO or out"},
-  {"value": "Every Citizen", "label": "can submit work and evaluate their peers"}
+  {"value": "All", "label": "Citizens can submit work and evaluate their peers"}
  ]
 }
 ```
