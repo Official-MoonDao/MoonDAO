@@ -18,7 +18,7 @@ draft: false
 
 The people who will get humanity to the Moon are not all at space agencies. They write open-source flight software on weekends, teach kids how rockets work, publish research nobody paid them to do and build the communities that keep space in the public eye. MoonDAO exists to back those people.
 
-Every quarter, MoonDAO sets aside part of its budget to reward that work. Until now, a small group of people decided who received it. Starting this quarter, **Citizens decide together**, through a peer evaluation system built into the new [Citizen Contributions](/contributions) page. You compare two contributions, pick the one with more impact, and thousands of those small judgments become the standings.
+MoonDAO's community has always made its biggest calls: who we send to space, which projects get funded and how project rewards are divided. One program still ran from the top down. Every quarter, MoonDAO sets aside part of its budget to reward Citizens' independent space work, and the Senate reviewed those submissions and decided who received it. Starting this quarter, **Citizens decide that together too**, through a peer evaluation system built into the new [Citizen Contributions](/contributions) page. You compare two contributions, pick the one with more impact, and thousands of those small judgments become the standings.
 
 ```stats
 {
@@ -33,15 +33,15 @@ Every quarter, MoonDAO sets aside part of its budget to reward that work. Until 
 
 ## Why we changed it
 
-Earlier versions of the program asked core contributors to vouch for each submission, then used allocation circles and a form. That worked when MoonDAO was small. As the community grew, it put the same few people in the position of judging everyone, and it meant work outside their view was easy to miss.
+Citizens already vote on MoonDAO's missions, projects and project rewards. Citizen Contributions was the exception: a handful of people reviewed every submission. That worked when MoonDAO was small. As the community grew, it put the same few people in the position of judging everyone, and work outside their view was easy to miss.
 
-The people closest to the work are best placed to judge it. MoonDAO's mission is to decentralize access to space, and that includes who decides which work moves the industry forward.
+Opening it to peer evaluation brings the last top-down reward in line with everything else. The people closest to the work are best placed to judge it. MoonDAO's mission is to decentralize access to space, and that includes who decides which work moves the industry forward.
 
 ```graphic
 {
  "figure": "Figure 1",
  "title": "From a few reviewers to the whole community",
- "subtitle": "Before, every submission waited on the same reviewers. Now any Citizen can compare any two contributions, so judgment is spread across everyone who shows up.",
+ "subtitle": "Before, every Citizen Contributions submission waited on the same reviewers. Now any Citizen can compare any two contributions, so judgment is spread across everyone who shows up.",
  "src": "/assets/updates/peer-evaluation/who-decides.svg",
  "narrow": "/assets/updates/peer-evaluation/who-decides-narrow.svg",
  "alt": "Before: twelve submissions all funnel into two reviewers. Now: twelve Citizens connected by many comparison lines, with no center."
@@ -110,7 +110,7 @@ We want to reward the work that actually moves the industry forward, not the lon
 
 ## The Senate keeps the final check
 
-Peer evaluation produces the standings, but it doesn't send payments on its own. At the end of each quarter, MoonDAO's Senate reviews the standings and any flagged entries, then sets each contributor's final share. The community does the judging; the Senate guards against gaming and mistakes. Rewards are paid in voting power ($vMOONEY) plus a cash-side asset, so the people doing the work also gain a bigger say in where MoonDAO goes next.
+The Senate's role changes from judging every entry to checking the result. Peer evaluation produces the standings, but it doesn't send payments on its own. At the end of each quarter, the Senate reviews the standings and any flagged entries, then sets each contributor's final share. The community does the judging; the Senate guards against gaming and mistakes. Rewards are paid in voting power ($vMOONEY) plus a cash-side asset, so the people doing the work also gain a bigger say in where MoonDAO goes next.
 
 ## What counts
 
