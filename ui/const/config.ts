@@ -917,42 +917,40 @@ export interface ProjectCycleConfig {
 }
 
 export const PROJECT_CYCLE: ProjectCycleConfig = {
-  // Q4 2026 intake. A leftover Upstash override stamped to a previous
+  // Q1 2027 intake. A leftover Upstash override stamped to a previous
   // cycle (or unstamped, from before cycle-stamping shipped) is ignored
   // automatically — see `resolveLivePhase`.
   phase: 'intake',
-  quarter: 4,
-  year: 2026,
+  quarter: 1,
+  year: 2027,
   enforceSubmissionDeadline: true,
-  // Q4 2026 closed early (end of October 8 UTC, still afternoon Pacific).
-  // One extra day keeps submissions open until 3:00 AM Pacific on October 10.
-  submissionGraceDays: 1,
+  submissionGraceDays: 0,
   memberVoteSubmissionsOpen: false,
   memberVoteExcludedAddresses: [],
-  // Q4 2026 deadlines (second Thursday / 48h before third Thursday / third Thursday).
-  submissionDeadline: 'October 8, 2026',
-  editingDeadline: 'October 13, 2026',
-  votingDate: 'October 15, 2026',
-  // Q4 2026 (MDP-267 / v9.0): $8,500 = 3% of official liquid AUM
-  // ($288,847) at 2026-07-01 00:00 UTC (ETH $1,569.94), rounded to the
-  // nearest $500. Grant cap $2,125 (¼ pot). Official AUM = eight
+  // Q1 2027 deadlines (second Thursday / 48h before third Thursday / third Thursday).
+  submissionDeadline: 'January 14, 2027',
+  editingDeadline: 'January 19, 2027',
+  votingDate: 'January 21, 2027',
+  // Q1 2027 (MDP-267 / v9.0): $10,000 = 3% of official liquid AUM
+  // ($326,844) at 2026-10-01 00:00 UTC (ETH $2,684.71), rounded to the
+  // nearest $500. Grant cap $2,500 (¼ pot). Official AUM = eight
   // designated Safes + Uniswap V3 WETH; exclude MOONEY and staked ETH.
-  // Recalculated 2026-09-16 via
-  // `scripts/calculate-budget.mjs --year 2026 --quarter 4`.
-  budgetUSD: 8500,
+  // Recalculated 2026-12-14 via
+  // `scripts/calculate-budget.mjs --year 2027 --quarter 1`.
+  budgetUSD: 10000,
   retro: {
-    // Q3 2026 retroactives (the cohort paid out this cycle), USDC-paid
-    // under the v8 rules that cycle actually ran:
-    //   - $4,427 for projects = ($24,310 * 0.9) - $17,452 upfront to the
-    //     5 Member-Vote winners (MDP-260 $4,640 + MDP-265 $1,100 +
-    //     MDP-259 $2,430 + MDP-262 $4,600 + MDP-258 $4,682).
-    //   - $2,431 community circle = 10% of Q3's $24,310 budget (pinned to
-    //     the cohort's own quarter, NOT the current $8,500 pot).
+    // Q4 2026 retroactives (the cohort paid out this cycle), USDC-paid
+    // under the v9 rules that cycle ran:
+    //   - $1,300 for projects = ($8,500 * 0.9) - $6,350 upfront to the
+    //     3 Member-Vote winners at min(ask, $2,125) (MDP-273 $2,100 +
+    //     MDP-274 $2,125 + MDP-276 $2,125).
+    //   - $850 community circle = 10% of Q4's $8,500 budget (pinned to
+    //     the cohort's own quarter, NOT the current $10,000 pot).
     // The prior ETH cycle (Q1 2026) kept 2.215 ETH here for reference.
     payoutToken: 'USDC',
-    usdBudget: 4427,
+    usdBudget: 1300,
     ethBudget: 2.215,
-    communityCirclePrimary: 2431,
+    communityCirclePrimary: 850,
   },
 }
 
