@@ -6,10 +6,9 @@
  */
 import { expect } from 'chai'
 import {
-  EB_BONUS_POOL_MONTHLY_USD,
-  STATED_ANNUAL_REVENUE_USD,
+  EB_REVENUE_REWARD_RATE,
   computeBurnModel,
-  getEbCoreMonthlyUSD,
+  getEbGrowthReward,
   runwayExhaustionDate,
   runwayMonths,
 } from 'const/executiveFinance'
@@ -25,39 +24,78 @@ import {
 
 describe('executiveFinance', () => {
   describe('computeBurnModel', () => {
+    const q4 = Date.UTC(2026, 9, 1)
+    const q1 = Date.UTC(2027, 0, 1)
+    const budgetAt = (asOfMs: number) =>
+      computeBurnModel({ asOfMs, quarterlyProjectBudgetUSD: 0, annualRevenueUSD: 0 })
+
+    it('preserves the MDP-249 monthly averages through September UTC', () => {
+      const legacy = budgetAt(q4 - 1)
+      expect(legacy.ebBudgetSource).to.include({ mdp: 249, termMonths: 5 })
+      expect(legacy.ebCoreMonthlyUSD).to.equal(26400)
+      expect(legacy.ebBonusMonthlyUSD).to.equal(4800)
+    })
+
+    it('adds the full third-lead allocation only in Q1, without monthly rounding', () => {
+      const first = budgetAt(q4)
+      const second = budgetAt(q1)
+      expect(first.ebBudgetSource).to.include({
+        termMonths: 6,
+        q4CoreUSD: 75750,
+        q1CoreUSD: 82250,
+        gatedProgramsUSD: 39000,
+        bonusCashCapUSD: 4500,
+        bonusNonCashUSD: 13500,
+      })
+      expect(first.grossMonthlyUSD * 3).to.equal(75750)
+      expect(budgetAt(q1 - 1).grossMonthlyUSD).to.equal(25250)
+      expect(second.grossMonthlyUSD * 3).to.equal(82250)
+      expect((first.grossMonthlyUSD + second.grossMonthlyUSD) * 3).to.equal(158000)
+      expect(budgetAt(Date.UTC(2027, 3, 1) - 1).grossMonthlyUSD).to.equal(82250 / 3)
+      expect(() => budgetAt(Date.UTC(2027, 3, 1))).to.throw('No approved EB budget')
+    })
+
     it('assembles monthly and annual burn from the approved cost stack', () => {
       const quarterlyProjectBudgetUSD = 30000
       const annualRevenueUSD = 12000
-      const burn = computeBurnModel({ quarterlyProjectBudgetUSD, annualRevenueUSD })
+      const burn = computeBurnModel({ quarterlyProjectBudgetUSD, annualRevenueUSD, asOfMs: q4 })
 
-      const ebCoreMonthlyUSD = getEbCoreMonthlyUSD()
+      const ebCoreMonthlyUSD = 25250
       const projectsMonthlyUSD = quarterlyProjectBudgetUSD / 3
       const grossMonthlyUSD = ebCoreMonthlyUSD + projectsMonthlyUSD
       const revenueMonthlyUSD = annualRevenueUSD / 12
       const netMonthlyUSD = grossMonthlyUSD - revenueMonthlyUSD
 
       expect(burn.ebCoreMonthlyUSD).to.equal(ebCoreMonthlyUSD)
-      expect(burn.ebBonusMonthlyUSD).to.equal(EB_BONUS_POOL_MONTHLY_USD)
+      expect(burn.ebBonusMonthlyUSD).to.equal(750)
       expect(burn.projectsMonthlyUSD).to.equal(projectsMonthlyUSD)
       expect(burn.grossMonthlyUSD).to.equal(grossMonthlyUSD)
       expect(burn.revenueMonthlyUSD).to.equal(revenueMonthlyUSD)
       expect(burn.netMonthlyUSD).to.equal(netMonthlyUSD)
-      expect(burn.netMonthlyWithBonusesUSD).to.equal(netMonthlyUSD + EB_BONUS_POOL_MONTHLY_USD)
+      expect(burn.netMonthlyWithBonusesUSD).to.equal(netMonthlyUSD + 750)
       expect(burn.annual.grossUSD).to.equal(grossMonthlyUSD * 12)
       expect(burn.annual.revenueUSD).to.equal(annualRevenueUSD)
       expect(burn.annual.netUSD).to.equal(netMonthlyUSD * 12)
-      expect(burn.annual.netWithBonusesUSD).to.equal(
-        (netMonthlyUSD + EB_BONUS_POOL_MONTHLY_USD) * 12
-      )
+      expect(burn.annual.netWithBonusesUSD).to.equal(netMonthlyUSD * 12 + 4500)
     })
 
-    it('credits the stated MDP-249 figure when that is the annual revenue passed in', () => {
-      const burn = computeBurnModel({
-        quarterlyProjectBudgetUSD: 24310,
-        annualRevenueUSD: STATED_ANNUAL_REVENUE_USD,
-      })
-      expect(burn.annual.revenueUSD).to.equal(STATED_ANNUAL_REVENUE_USD)
-      expect(burn.revenueMonthlyUSD).to.equal(STATED_ANNUAL_REVENUE_USD / 12)
+    it('credits no cash on zero or unavailable reads', () => {
+      for (const annualRevenueUSD of [0, null, NaN]) {
+        const burn = computeBurnModel({ annualRevenueUSD, asOfMs: q4 })
+        expect(burn.annual.revenueUSD).to.equal(0)
+        expect(burn.netMonthlyUSD).to.equal(burn.grossMonthlyUSD)
+      }
+    })
+  })
+
+  describe('EB reward policy', () => {
+    it('keeps historical positive gains only and replaces growth with verified milestones', () => {
+      expect(getEbGrowthReward(3, 2026, 10000).rewardUSD).to.equal(200)
+      expect(getEbGrowthReward(3, 2026, -10000).rewardUSD).to.equal(0)
+      expect(getEbGrowthReward(4, 2026, 10000)).to.include({ rate: 0, rewardUSD: 0 })
+      expect(getEbGrowthReward(1, 2027, 10000)).to.include({ rate: 0, rewardUSD: 0 })
+      expect(EB_REVENUE_REWARD_RATE).to.equal(0.1)
+      expect(() => getEbGrowthReward(2, 2027, 10000)).to.throw('No EB reward policy')
     })
   })
 
