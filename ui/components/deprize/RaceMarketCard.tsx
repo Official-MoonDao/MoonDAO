@@ -16,7 +16,6 @@ import { useEffect, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 import type { Chain } from 'thirdweb'
 import {
-  deprizeForecastHref,
   deprizePrefixedHref,
   findDePrizeIdForGoal,
   getDePrizeCompetition,
@@ -24,12 +23,7 @@ import {
   isCompetitiveRace,
   isDePrizeGoalMarketBound,
 } from '@/lib/deprize/competitions'
-import {
-  DEPRIZE_PREDICT_CTA,
-  MarketStage,
-  OUTCOME_COLORS,
-  UNIT,
-} from '@/lib/deprize/constants'
+import { MarketStage, OUTCOME_COLORS, UNIT } from '@/lib/deprize/constants'
 import { fmt } from '@/lib/deprize/format'
 import { exitMockPosition, useMockMarket } from '@/lib/deprize/mockMarket'
 import { raceCardHeading } from '@/lib/deprize/raceCardHeading'
@@ -51,7 +45,9 @@ import ExitPositionModal from '@/components/deprize/ExitPositionModal'
 import HeroOddsChart from '@/components/deprize/HeroOddsChart'
 import MarketHero from '@/components/deprize/MarketHero'
 import MarketOutcomeRow from '@/components/deprize/MarketOutcomeRow'
+import PredictLink from '@/components/deprize/PredictLink'
 import PrizeAvailable from '@/components/deprize/PrizeAvailable'
+import { TOUCH } from '@/components/deprize/detail/primitives'
 
 export type IndexTab = 'all' | 'positions'
 
@@ -93,7 +89,7 @@ function MoonbaseLink({ goalId }: { goalId: string }) {
   return (
     <a
       href={`/moonbase?race=${goalId}`}
-      className="shrink-0 text-[11px] text-indigo-300/90 hover:text-indigo-200 transition-colors"
+      className={`inline-flex shrink-0 items-center text-xs text-indigo-300/90 hover:text-indigo-200 transition-colors ${TOUCH}`}
     >
       See in Moonbase
     </a>
@@ -108,19 +104,6 @@ function ArticleLink({ href }: { href: string }) {
     >
       Read guide
     </Link>
-  )
-}
-
-function PredictLink({ href }: { href: string }) {
-  return (
-    <a
-      href={href}
-      className="inline-flex px-3 py-1 rounded-full text-xs font-semibold
-        bg-white/10 hover:bg-white/15 text-white transition-all
-        focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/50"
-    >
-      {DEPRIZE_PREDICT_CTA}
-    </a>
   )
 }
 
@@ -303,10 +286,15 @@ export default function RaceMarketCard({
   const showLiveMarket = bound && hasRace
   const oddsPending = showLiveMarket && !live.resolved && !live.oddsByProjectId
   const bettingEnabled = showLiveMarket && bettingOpenReal
-  const forecastHref =
-    bound && !!bettingBlockedReason && deprizeId !== undefined
-      ? deprizeForecastHref(deprizeId, chainSlug)
-      : undefined
+  // Free predictions use the prize page's own checks, independent of the ETH market.
+  const forecastLink =
+    showLiveMarket &&
+    live.numOutcomes > 0 &&
+    !live.resolved &&
+    !live.payoutDen &&
+    deprizeId !== undefined ? (
+      <PredictLink deprizeId={deprizeId} chainSlug={chainSlug} title={goal.title} />
+    ) : null
 
   // Stage is unknown until the first market read returns. Treating that as
   // "not Running" painted every live race as Paused, then flipped to Live.
@@ -585,6 +573,7 @@ export default function RaceMarketCard({
         </div>
 
         <div className="flex flex-1 flex-col px-4 pb-3 pt-2">
+          {forecastLink}
           {gridTop.map((o) => (
             <MarketOutcomeRow
               key={o.projectId}
@@ -594,13 +583,13 @@ export default function RaceMarketCard({
               showOdds={showLiveMarket}
               loading={oddsPending}
               heldQty={o.heldQty}
-              onPredict={bettingEnabled ? () => handleBet(o) : undefined}
+              onBet={bettingEnabled ? () => handleBet(o) : undefined}
             />
           ))}
           {gridMore > 0 && (
             <a
               href={detailHref}
-              className="mt-1 text-[11px] text-gray-500 transition-colors hover:text-gray-300"
+              className={`mt-1 inline-flex items-center text-xs text-gray-400 transition-colors hover:text-white ${TOUCH}`}
             >
               +{gridMore} more
             </a>
@@ -618,7 +607,6 @@ export default function RaceMarketCard({
             <span />
           )}
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-            {forecastHref && <PredictLink href={forecastHref} />}
             {articleHref && <ArticleLink href={articleHref} />}
             <MoonbaseLink goalId={goal.id} />
           </span>
@@ -665,6 +653,7 @@ export default function RaceMarketCard({
           href={detailHref}
           rows={
             <>
+              {forecastLink}
               {featuredTop.map((o) => (
                 <MarketOutcomeRow
                   key={o.projectId}
@@ -675,13 +664,13 @@ export default function RaceMarketCard({
                   showOdds={showLiveMarket}
                   loading={oddsPending}
                   heldQty={o.heldQty}
-                  onPredict={bettingEnabled ? () => handleBet(o) : undefined}
+                  onBet={bettingEnabled ? () => handleBet(o) : undefined}
                 />
               ))}
               {featuredMore > 0 && (
                 <a
                   href={detailHref}
-                  className="mt-1 text-xs text-gray-500 transition-colors hover:text-gray-300"
+                  className={`mt-1 inline-flex items-center text-sm text-gray-400 transition-colors hover:text-white ${TOUCH}`}
                 >
                   +{featuredMore} more · View all →
                 </a>
@@ -707,7 +696,6 @@ export default function RaceMarketCard({
           pool={showLiveMarket ? <PrizeAvailable eth={poolEth} loading={poolLoading} /> : undefined}
           footer={
             <div className="flex flex-wrap items-center gap-3">
-              {forecastHref && <PredictLink href={forecastHref} />}
               {articleHref && <ArticleLink href={articleHref} />}
               <MoonbaseLink goalId={goal.id} />
             </div>
@@ -773,6 +761,7 @@ export default function RaceMarketCard({
           </div>
 
           <div className="mt-3 flex flex-col">
+            {forecastLink}
             {top.map((o) => (
               <MarketOutcomeRow
                 key={o.projectId}
@@ -782,24 +771,18 @@ export default function RaceMarketCard({
                 showOdds={showLiveMarket}
                 loading={oddsPending}
                 heldQty={o.heldQty}
-                onPredict={bettingEnabled ? () => handleBet(o) : undefined}
+                onBet={bettingEnabled ? () => handleBet(o) : undefined}
               />
             ))}
             {more > 0 && (
               <a
                 href={detailHref}
-                className="text-gray-500 hover:text-gray-300 text-xs mt-0.5 transition-colors"
+                className={`mt-0.5 inline-flex items-center text-xs text-gray-400 transition-colors hover:text-white ${TOUCH}`}
               >
                 +{more} more · View all →
               </a>
             )}
           </div>
-
-          {forecastHref && (
-            <div className="mt-3">
-              <PredictLink href={forecastHref} />
-            </div>
-          )}
         </div>
       </div>
 

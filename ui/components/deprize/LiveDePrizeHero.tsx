@@ -7,13 +7,12 @@ import { DEPRIZE_MINT_ADDRESSES, TEAM_ADDRESSES } from 'const/config'
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import { getContract, type Chain } from 'thirdweb'
-import { deprizePrefixedHref, getDePrizeCompetition } from '@/lib/deprize/competitions'
 import {
-  DEPRIZE_PREDICT_CTA,
-  DePrizeState,
-  OUTCOME_COLORS,
-  UNIT,
-} from '@/lib/deprize/constants'
+  deprizePrefixedHref,
+  getDePrizeCompetition,
+  resolveLiveDePrizeId,
+} from '@/lib/deprize/competitions'
+import { DePrizeState, OUTCOME_COLORS, UNIT } from '@/lib/deprize/constants'
 import { isMintConfigured, reconcileBettingStatus } from '@/lib/deprize/status'
 import { useDePrize } from '@/lib/deprize/useDePrize'
 import { useDePrizeMarket } from '@/lib/deprize/useDePrizeMarket'
@@ -24,6 +23,7 @@ import { useDePrizeTeamNames } from '@/components/deprize/DePrizeTeamLink'
 import HeroOddsChart from '@/components/deprize/HeroOddsChart'
 import MarketHero from '@/components/deprize/MarketHero'
 import MarketOutcomeRow from '@/components/deprize/MarketOutcomeRow'
+import PredictLink from '@/components/deprize/PredictLink'
 import PrizeAvailable from '@/components/deprize/PrizeAvailable'
 import { TOUCH } from '@/components/deprize/detail/primitives'
 
@@ -121,10 +121,15 @@ export default function LiveDePrizeHero({
   }, [deprize?.teamIds, market.outcomes, colors])
 
   const detailHref = deprizePrefixedHref(chainSlug, deprizeId)
-  const forecastHref = `${detailHref}#deprize-forecast`
   const betOutcome = betIndex !== null ? market.outcomes[betIndex] : undefined
-  const showPredict = !!bettingBlockedReason
   const more = ranked.length - HERO_ROWS
+  const liveTipId = resolveLiveDePrizeId(chainSlug, deprizeId)
+  const showFreePrediction =
+    numOutcomes > 0 &&
+    !market.resolved &&
+    !market.payoutDen &&
+    deprize?.state !== DePrizeState.SUPERSEDED &&
+    liveTipId === deprizeId
 
   return (
     <>
@@ -144,6 +149,9 @@ export default function LiveDePrizeHero({
         href={detailHref}
         rows={
           <>
+            {showFreePrediction && (
+              <PredictLink deprizeId={deprizeId} chainSlug={chainSlug} title={competition.title} />
+            )}
             {ranked.slice(0, HERO_ROWS).map((o) => (
               <MarketOutcomeRow
                 key={o.index}
@@ -158,11 +166,14 @@ export default function LiveDePrizeHero({
                     ? market.outcomes[o.index]?.balance
                     : undefined
                 }
-                onPredict={bettingEnabled ? () => setBetIndex(o.index) : undefined}
+                onBet={bettingEnabled ? () => setBetIndex(o.index) : undefined}
               />
             ))}
             {more > 0 && (
-              <a href={detailHref} className="mt-1 text-xs text-gray-500 hover:text-gray-300">
+              <a
+                href={detailHref}
+                className={`mt-1 inline-flex items-center text-sm text-gray-400 hover:text-white ${TOUCH}`}
+              >
                 +{more} more
               </a>
             )}
@@ -187,27 +198,17 @@ export default function LiveDePrizeHero({
         pool={<PrizeAvailable eth={poolEth} loading={poolLoading} />}
         footer={
           <div className="flex flex-wrap items-center gap-3">
-            {showPredict && (
-              <a
-                href={forecastHref}
-                className={`inline-flex items-center px-4 py-1.5 rounded-full text-sm font-semibold
-                  bg-white/10 hover:bg-white/15 text-white transition-all
-                  focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/50 ${TOUCH}`}
-              >
-                {DEPRIZE_PREDICT_CTA}
-              </a>
-            )}
             {competition.articleHref && (
               <Link
                 href={competition.articleHref}
-                className="text-sm text-indigo-300/90 hover:text-indigo-200 transition-colors"
+                className={`inline-flex items-center text-sm text-indigo-300/90 hover:text-indigo-200 transition-colors ${TOUCH}`}
               >
                 Read guide
               </Link>
             )}
             <a
               href={detailHref}
-              className="text-sm text-indigo-300 hover:text-indigo-200 transition-colors"
+              className={`inline-flex items-center text-sm text-indigo-300 hover:text-indigo-200 transition-colors ${TOUCH}`}
             >
               Open market →
             </a>

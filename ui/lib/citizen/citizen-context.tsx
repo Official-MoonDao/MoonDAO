@@ -15,6 +15,8 @@ const CitizenContext = createContext<{
   // waiting on Tableland indexing. The real record replaces it once indexed.
   seedCitizen: (citizen: any) => void
   isLoading: boolean
+  lookupFailed?: boolean
+  retryLookup?: () => Promise<void>
   isRenewalModalOpen: boolean
   openRenewalModal: () => void
   closeRenewalModal: () => void

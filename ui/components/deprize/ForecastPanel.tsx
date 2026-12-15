@@ -546,9 +546,21 @@ export default function ForecastPanel(props: {
   if (numOutcomes <= 0) return null
 
   return (
-    <section id="deprize-forecast" className="scroll-mt-24">
-      <h2 className="text-white text-lg font-heading font-semibold">Competitors</h2>
-      <p className="mt-1 text-sm text-gray-400">{FORECAST_COPY.panelIntro}</p>
+    <section
+      id="deprize-forecast"
+      aria-labelledby="forecast-heading"
+      tabIndex={-1}
+      className="scroll-mt-24"
+    >
+      <h2 id="forecast-heading" className="text-white text-lg font-heading font-semibold">
+        {raceBinding?.raceLabel && (
+          <span className="block text-sm font-medium text-indigo-300">{raceBinding.raceLabel}</span>
+        )}
+        Competitors
+      </h2>
+      {isLive && !reported && !showResolved && (
+        <p className="mt-1 text-sm text-gray-300">{FORECAST_COPY.panelIntro}</p>
+      )}
       {shareOffer && modalIndex == null ? (
         <div className="mt-3">
           <ForecastSharePrompt

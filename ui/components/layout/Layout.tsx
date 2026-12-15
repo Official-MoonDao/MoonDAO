@@ -17,9 +17,6 @@ import MobileSidebar from './Sidebar/MobileSidebar'
 import TopNavBar from './TopNavBar'
 
 // Lazy load non-critical components for better LCP
-const GlobalSearch = dynamic(() => import('./GlobalSearch'), {
-  ssr: false,
-})
 const MissionBanner = dynamic(() => import('./MissionBanner'), {
   ssr: false,
 })
@@ -100,10 +97,7 @@ export default function Layout({ children, lightMode, setLightMode }: Layout) {
             <div className="xl:hidden">
               <MobileMenuTop
                 setSidebarOpen={setSidebarOpen}
-                lightMode={lightMode}
-                setLightMode={setLightMode}
                 citizenContract={citizenContract}
-                isFullscreen={isFullscreen}
               />
             </div>
 
@@ -143,7 +137,6 @@ export default function Layout({ children, lightMode, setLightMode }: Layout) {
         <ClientOnly>
           {!isChromeless && (
             <>
-              <GlobalSearch />
               <MissionBanner />
               <ProjectBanner />
               <ElectionBanner />

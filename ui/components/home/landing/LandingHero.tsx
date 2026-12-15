@@ -2,8 +2,11 @@ import { HOME_FILM_VIMEO_ID, homeFilm, homePlate } from 'const/homePageContent'
 import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion'
 import useTranslation from 'next-translate/useTranslation'
 import { useRef } from 'react'
+import { deprizeForecastHref } from '@/lib/deprize/competitions'
+import { MOONBASE_DEPRIZE_LAUNCHED } from '@/lib/gate/access'
 import { useAmbientVideo } from '@/lib/utils/hooks/useAmbientVideo'
 import FilmPlayer from '@/components/layout/FilmPlayer'
+import { TOUCHDOWN_RACE_GOAL_ID } from '@/components/touchdown/TouchdownTeaser'
 import CountUp from './CountUp'
 import CtaButton from './CtaButton'
 import Starfield from './Starfield'
@@ -56,14 +59,11 @@ export default function LandingHero() {
 
   return (
     <>
-      {/* Hero — exactly one viewport tall, no overflow */}
       <section
         ref={sectionRef}
         id="landing-hero"
         data-cta-location="hero"
-        className={`relative flex w-full flex-col overflow-hidden bg-[#010208] ${
-          hasFilm ? 'min-h-[70svh]' : 'h-[70svh] min-h-[520px]'
-        }`}
+        className="relative flex min-h-[max(70svh,520px)] w-full flex-col overflow-hidden bg-[#010208]"
       >
         {/* Parallax backdrop: the text-free plate (Earth's lit horizon low in
             frame, the Moon beyond). Its poster is the first paint; the H1 never
@@ -97,7 +97,7 @@ export default function LandingHero() {
           // The scroll fade would fade a playing film out mid-watch, so it only
           // runs on the text-only hero.
           style={hasFilm ? undefined : { opacity: contentOpacity, y: contentY }}
-          className={`relative z-10 mx-auto flex w-full max-w-[1400px] flex-1 flex-col items-center justify-center px-5 py-24 text-center md:px-10 ${
+          className={`relative z-10 mx-auto flex w-full max-w-[1400px] flex-1 flex-col items-center justify-center px-5 py-12 text-center md:px-10 md:py-24 ${
             hasFilm ? 'gap-12 lg:grid lg:grid-cols-2 lg:gap-14 lg:py-20 lg:text-left' : ''
           }`}
         >
@@ -130,14 +130,19 @@ export default function LandingHero() {
 
             <motion.div
               variants={item}
-              className={`mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row sm:gap-6 ${
+              className={`mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row sm:flex-wrap sm:gap-x-5 ${
                 hasFilm ? 'lg:justify-start' : ''
               }`}
             >
-              <CtaButton href="/join" variant="primary">
+              {MOONBASE_DEPRIZE_LAUNCHED && (
+                <CtaButton href={deprizeForecastHref(TOUCHDOWN_RACE_GOAL_ID, 'arbitrum')}>
+                  Predict for Free
+                </CtaButton>
+              )}
+              <CtaButton href="/join" variant={MOONBASE_DEPRIZE_LAUNCHED ? 'secondary' : 'primary'}>
                 Join the Network
               </CtaButton>
-              <CtaButton href="/launch" variant="quiet">
+              <CtaButton href="/launch" variant="quiet" className="min-h-[44px]">
                 Explore Missions
               </CtaButton>
             </motion.div>

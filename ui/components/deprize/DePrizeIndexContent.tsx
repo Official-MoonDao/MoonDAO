@@ -7,6 +7,7 @@ import {
 import { useLogin } from '@privy-io/react-auth'
 import Link from 'next/link'
 import {
+  Children,
   useCallback,
   useContext,
   useEffect,
@@ -58,21 +59,33 @@ function ScrollRow({
     const row = rowRef.current
     if (row) row.scrollBy({ left: dir * row.clientWidth * 0.9, behavior: 'smooth' })
   }
-  const arrow = `grid h-8 w-8 place-items-center rounded-lg text-gray-400 transition-colors hover:bg-white/10 hover:text-white ${TOUCH}`
+  const arrow = `grid w-11 place-items-center rounded-lg text-gray-400 transition-colors hover:bg-white/10 hover:text-white sm:h-8 sm:w-8 ${TOUCH}`
   return (
     <section aria-labelledby={headingId} className="flex min-w-0 flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
         <h2 id={headingId} className="text-lg font-semibold text-white">
           {heading}
         </h2>
-        <div className="hidden items-center gap-1 sm:flex">
-          <button type="button" aria-label="Scroll left" onClick={() => page(-1)} className={arrow}>
-            <ChevronLeftIcon className="h-4 w-4" />
-          </button>
-          <button type="button" aria-label="Scroll right" onClick={() => page(1)} className={arrow}>
-            <ChevronRightIcon className="h-4 w-4" />
-          </button>
-        </div>
+        {Children.count(children) > 1 && (
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              aria-label={`Scroll ${heading} left`}
+              onClick={() => page(-1)}
+              className={arrow}
+            >
+              <ChevronLeftIcon className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              aria-label={`Scroll ${heading} right`}
+              onClick={() => page(1)}
+              className={arrow}
+            >
+              <ChevronRightIcon className="h-4 w-4" />
+            </button>
+          </div>
+        )}
       </div>
       <div
         ref={rowRef}
@@ -355,6 +368,7 @@ export default function DePrizeIndexContent({ restricted }: DePrizePageProps) {
                   <input
                     ref={searchRef}
                     type="text"
+                    aria-label="Search races or teams"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     placeholder="Search races or teams…"
@@ -366,6 +380,10 @@ export default function DePrizeIndexContent({ restricted }: DePrizePageProps) {
                 </div>
               </div>
 
+              <p className="text-sm leading-relaxed text-gray-300">
+                <strong className="text-white">Predict for free.</strong> Pick who reaches a lunar
+                milestone first. No ETH required.
+              </p>
               <nav
                 aria-label="DePrize categories"
                 className="flex items-end gap-5 overflow-x-auto border-b border-white/[0.08] scrollbar-hide"
@@ -546,8 +564,8 @@ export default function DePrizeIndexContent({ restricted }: DePrizePageProps) {
                 <div className="rounded-xl border border-white/[0.08] bg-white/[0.035] p-4">
                   <p className="text-xs text-gray-500">How it works</p>
                   <p id="deprize-intro" className="mt-1.5 text-sm leading-relaxed text-gray-300">
-                    A DePrize is a market on who reaches a lunar capability first. You back a
-                    competitor, and every bet grows the prize. See each one in Moonbase:{' '}
+                    A DePrize is a market on who reaches a lunar capability first. Predictions are
+                    free. Where available, optional ETH bets grow the prize. See each one in Moonbase:{' '}
                     {CAPABILITY_LADDER.filter((rung) => rung.sharedGoalId).map((rung, i, list) => (
                       <span key={rung.key}>
                         <a

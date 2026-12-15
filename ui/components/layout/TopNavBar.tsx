@@ -7,6 +7,7 @@ import { LogoSidebar } from '../assets'
 import { PrivyConnectWallet } from '../privy/PrivyConnectWallet'
 import AccountMenu from './account/AccountMenu'
 import { NavLink } from './NavLink'
+import NavSearch from './NavSearch'
 import LanguageChange from './Sidebar/LanguageChange'
 
 interface TopNavBarProps {
@@ -82,7 +83,7 @@ const TopNavBar = ({ navigation, citizenContract }: TopNavBarProps) => {
 
   return (
     <nav
-      className={`fixed top-0 left-0 right-0 z-[9999] border-b border-white/[0.08] bg-dark-cool transition-transform duration-300 ease-in-out ${
+      className={`fixed top-0 left-0 right-0 z-[9999] border-b border-white/[0.08] bg-dark-cool transition-transform duration-300 ease-in-out focus-within:translate-y-0 ${
         isVisible ? 'translate-y-0' : '-translate-y-full'
       }`}
     >
@@ -92,6 +93,7 @@ const TopNavBar = ({ navigation, citizenContract }: TopNavBarProps) => {
       <div className="mx-auto flex h-16 min-w-0 items-stretch px-4 navwide:px-6">
         <NavLink
           href="/"
+          aria-label="MoonDAO home"
           className="ml-2 mr-4 flex shrink-0 cursor-pointer items-center navwide:ml-4 navwide:mr-8"
         >
           <div className="w-28 navwide:w-32">
@@ -186,6 +188,7 @@ const TopNavBar = ({ navigation, citizenContract }: TopNavBarProps) => {
         </div>
 
         <div className="flex shrink-0 items-center gap-3 navwide:gap-4">
+          <NavSearch />
           <div className="max-w-[200px] min-w-0 shrink-0 overflow-hidden [&>*]:max-w-full [&>*]:overflow-hidden [&>*]:text-ellipsis [&>*]:whitespace-nowrap [&>button]:max-w-[200px]">
             <PrivyConnectWallet
               type="desktop"
