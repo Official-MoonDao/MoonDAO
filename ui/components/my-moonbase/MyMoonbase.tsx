@@ -10,6 +10,7 @@ import Link from 'next/link'
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { trackMyMoonbase } from '@/lib/analytics/ga4'
+import CitizenContext from '@/lib/citizen/citizen-context'
 import { SEED_ATLAS } from '@/lib/lunar-atlas'
 import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
 import { decorById } from '@/lib/my-moonbase/decor'
@@ -48,6 +49,7 @@ import {
 } from '@/lib/my-moonbase/guide'
 import { JOBS, analyzeBase, assetRoles } from '@/lib/my-moonbase/operations'
 import { formatScore } from '@/lib/my-moonbase/score'
+import { leaderboardName } from '@/lib/my-moonbase/share'
 import { climbNote, guideEnding, rankHeadline, rivalLine } from '@/lib/my-moonbase/standing'
 import { useBaseScore } from '@/lib/my-moonbase/useBaseScore'
 import { useMoonbaseLayout } from '@/lib/my-moonbase/useMoonbaseLayout'
@@ -370,6 +372,38 @@ export default function MyMoonbase() {
     setShowOverlay(false)
   }
 
+  // A base goes on the board under a name of its own. A citizen's is offered
+  // to a base that has none, and it is theirs to accept or change.
+  const { citizen } = useContext(CitizenContext)
+  const suggestedName = leaderboardName(citizen?.metadata?.name) ?? ''
+  const unnamed = leaderboardName(layout.name) === null
+
+  // Naming and joining in one go: the name has to reach the account before the
+  // server scores the base, since the board takes the name from the saved copy.
+  const namingRef = useRef<{ name: string; done: () => void } | null>(null)
+  const nameAndList = (name: string) =>
+    new Promise<void>((done) => {
+      namingRef.current?.done()
+      namingRef.current = { name, done }
+      edit((current) => renameBase(current, name), 'name')
+    })
+  const { saveNow } = sync
+  const { setListed } = baseScore
+  useEffect(() => {
+    const naming = namingRef.current
+    if (!naming || layout.name !== naming.name) return
+    namingRef.current = null
+    void (async () => {
+      try {
+        if (await saveNow()) await setListed(true)
+        else notify('Could not save the name. Try again in a moment.')
+      } finally {
+        naming.done()
+      }
+    })()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [layout.name, saveNow, setListed])
+
   const resetTool = () => {
     setTool('select')
     setPending(null)
@@ -426,9 +460,12 @@ export default function MyMoonbase() {
     if (step.kind === 'done') {
       trackMyMoonbase('my_moonbase_guide_action', { step: 0, kind: ending.action ?? 'done' })
       if (ending.action === 'join') {
-        trackMyMoonbase('my_moonbase_leaderboard_join', { listed: true })
         openScore()
-        void baseScore.setListed(true)
+        // An unnamed base is asked for a name in the score panel first.
+        if (!unnamed) {
+          trackMyMoonbase('my_moonbase_leaderboard_join', { listed: true })
+          void baseScore.setListed(true)
+        }
       } else if (ending.action === 'share') {
         openShare()
       }
@@ -704,6 +741,12 @@ export default function MyMoonbase() {
       onSetListed={(listed) => {
         trackMyMoonbase('my_moonbase_leaderboard_join', { listed })
         return baseScore.setListed(listed)
+      }}
+      baseName={layout.name}
+      suggestedName={suggestedName}
+      onNameAndList={(name) => {
+        trackMyMoonbase('my_moonbase_leaderboard_join', { listed: true })
+        return nameAndList(name)
       }}
       onVisit={(board) => trackMyMoonbase('my_moonbase_leaderboard_visit', { board })}
       {...fold}

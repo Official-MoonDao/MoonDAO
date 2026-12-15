@@ -26,6 +26,7 @@ import {
   baseShareText,
   baseShareUrl,
   isBaseId,
+  leaderboardName,
   publicBaseName,
   racesLine,
 } from '../../../lib/my-moonbase/share'
@@ -399,6 +400,16 @@ describe('my moonbase share links', () => {
     expect(publicBaseName('Yard\u202e\u0007')).to.equal('Yard')
     expect(publicBaseName('Tranquility', 'tranquility')).to.equal(DEFAULT_BASE_NAME)
     expect(publicBaseName('月面基地')).to.equal('月面基地')
+  })
+
+  it('asks for a name of its own before a base goes on the leaderboard', () => {
+    expect(leaderboardName('  Shackleton   Yard ')).to.equal('Shackleton Yard')
+    expect(leaderboardName(DEFAULT_BASE_NAME)).to.equal(null)
+    expect(leaderboardName('my moonbase ')).to.equal(null)
+    expect(leaderboardName('')).to.equal(null)
+    expect(leaderboardName('X')).to.equal(null)
+    expect(leaderboardName(undefined)).to.equal(null)
+    expect(leaderboardName('Tranquility', 'tranquility')).to.equal(null)
   })
 
   it('writes a post that counts the races predicted', () => {

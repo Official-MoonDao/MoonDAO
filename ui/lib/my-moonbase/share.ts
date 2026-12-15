@@ -60,7 +60,17 @@ export function publicBaseName(name: unknown, extraBlocklist = ''): string {
   return clean
 }
 
-export type BaseCounts = { assets: number; scenery: number; roads: number }
+/**
+ * A name a base can go on the leaderboard under, or null when it has none the
+ * board would show: blank, refused, or still the default every base starts with.
+ */
+export function leaderboardName(name: unknown, extraBlocklist = ''): string | null {
+  const shown = publicBaseName(name, extraBlocklist)
+  if (shown.length < 2 || shown.toLowerCase() === DEFAULT_BASE_NAME.toLowerCase()) return null
+  return shown
+}
+
+export type BaseCounts ={ assets: number; scenery: number; roads: number }
 
 export function baseCounts(layout: MoonbaseLayout): BaseCounts {
   const assets = layout.items.filter((item) => item.kind === 'asset').length
