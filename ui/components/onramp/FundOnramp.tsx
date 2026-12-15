@@ -25,6 +25,7 @@ interface FundOnrampProps {
   defaultProvider?: OnrampProvider
 
   // MoonPay-specific
+  moonPayReturnPath?: string
   onMoonPayBeforeOpen?: () => Promise<void>
   onMoonPayPurchaseSubmitted?: () => void
   checkBalanceSufficient?: () => Promise<boolean>
@@ -64,6 +65,7 @@ export function FundOnramp({
   isWaitingForGasEstimate = false,
   onExit,
   defaultProvider,
+  moonPayReturnPath,
   onMoonPayBeforeOpen,
   onMoonPayPurchaseSubmitted,
   checkBalanceSufficient,
@@ -226,6 +228,7 @@ export function FundOnramp({
           asset={asset}
           isWaitingForGasEstimate={isWaitingForGasEstimate}
           onExit={onExit}
+          returnPath={moonPayReturnPath}
           onBeforeOpen={onMoonPayBeforeOpen}
           onPurchaseSubmitted={onMoonPayPurchaseSubmitted}
           checkBalanceSufficient={checkBalanceSufficient}

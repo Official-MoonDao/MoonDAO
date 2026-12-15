@@ -3,12 +3,14 @@ import Image from 'next/image'
 
 interface MissionContributeModalHeaderProps {
   missionName?: string
+  prize?: boolean
   onClose: () => void
   compact?: boolean
 }
 
 export function MissionContributeModalHeader({
   missionName,
+  prize = false,
   onClose,
   compact = false,
 }: MissionContributeModalHeaderProps) {
@@ -26,13 +28,19 @@ export function MissionContributeModalHeader({
         </div>
         <div>
           <h2 className={`${compact ? 'text-lg' : 'text-2xl'} font-bold text-white tracking-tight`}>
-            Contribute to Mission
+            {prize ? 'Fund the prize' : 'Contribute to Mission'}
           </h2>
-          <p className="text-gray-400 text-sm mt-0.5">{missionName}</p>
+          <p className="text-gray-300 text-sm mt-0.5">{missionName}</p>
+          {prize && (
+            <p className="mt-1 text-sm text-gray-300">
+              This contribution funds the prize pool through Launchpad. It does not place a bet.
+            </p>
+          )}
         </div>
       </div>
       <button
         type="button"
+        aria-label="Close contribution form"
         className="p-2.5 hover:bg-white/10 rounded-xl transition-all duration-300 border border-transparent hover:border-white/10"
         onClick={onClose}
       >
