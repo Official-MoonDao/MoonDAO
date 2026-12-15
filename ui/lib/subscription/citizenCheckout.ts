@@ -4,7 +4,6 @@ import {
   CITIZEN_CHECKOUT_ADDRESSES,
   CITIZEN_CROSS_CHAIN_RECEIVER_ADDRESSES,
   DEFAULT_CHAIN_V5,
-  TEAM_CREATOR_ADDRESSES,
   MOONEY_ADDRESSES,
   MOONEY_WETH_POOL_FEE,
   TEAM_ADDRESSES,
@@ -227,45 +226,6 @@ export function useCrossChainCheckoutLive(): boolean {
     }
   }, [])
   return live
-}
-
-/** True once team creation no longer requires a whitelist. */
-export function useTeamMintOpen(): boolean {
-  const [open, setOpen] = useState(false)
-  useEffect(() => {
-    let cancelled = false
-    const chain = DEFAULT_CHAIN_V5
-    const address = TEAM_CREATOR_ADDRESSES[getChainSlug(chain)]
-    if (!address) return
-    readContract({
-      contract: getContract({
-        client,
-        address,
-        chain,
-        abi: [
-          {
-            inputs: [],
-            name: 'openAccess',
-            outputs: [{ internalType: 'bool', name: '', type: 'bool' }],
-            stateMutability: 'view',
-            type: 'function',
-          },
-        ] as any,
-      }),
-      method: 'openAccess' as string,
-      params: [],
-    })
-      .then((value) => {
-        if (!cancelled) setOpen(Boolean(value))
-      })
-      .catch((err) => {
-        console.error('Failed to read team open access', err)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [])
-  return open
 }
 
 export function citizenCheckoutIsLive(

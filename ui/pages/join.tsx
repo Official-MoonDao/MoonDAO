@@ -36,7 +36,6 @@ import { ownerDisplayName } from '@/lib/project/projectOwnerId'
 import {
   useCitizenCheckoutLive,
   usePublicYearEth,
-  useTeamMintOpen,
 } from '@/lib/subscription/citizenCheckout'
 import { generatePrettyLink, generatePrettyLinkWithId } from '@/lib/subscription/pretty-links'
 import {
@@ -140,7 +139,6 @@ export default function Join({
   const citizenPriceEth = usePublicYearEth('citizen')
   const teamPriceEth = usePublicYearEth('team')
   const citizenStakeIncluded = useCitizenCheckoutLive()
-  const teamMintOpen = useTeamMintOpen()
   const { data: citizenUsdLive } = useETHPrice(
     citizenPriceEth != null && citizenPriceEth > 0 ? citizenPriceEth : 0,
     'ETH_TO_USD'
@@ -423,7 +421,7 @@ export default function Join({
                         ✓ 12-Month Passport
                       </div>
                       <p className="text-slate-300 text-sm mt-2 max-w-xs">
-                        {annualPaymentTerms} {teamMintOpen && 'Open to any team.'}
+                        {annualPaymentTerms} Open to any team.
                       </p>
                     </div>
                     <StandardButton

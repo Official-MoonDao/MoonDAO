@@ -30,7 +30,7 @@ import {
 } from '@/lib/onboarding/shared-utils'
 import PrivyWalletContext from '@/lib/privy/privy-wallet-context'
 import { useGasPrice } from '@/lib/rpc/useGasPrice'
-import { usePublicYearEth, useTeamMintOpen } from '@/lib/subscription/citizenCheckout'
+import { usePublicYearEth } from '@/lib/subscription/citizenCheckout'
 import { generatePrettyLink } from '@/lib/subscription/pretty-links'
 import { escapeSingleQuotes } from '@/lib/tableland/cleanData'
 import { getChainSlug } from '@/lib/thirdweb/chain'
@@ -112,7 +112,6 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
   // on the profile (stage 1).
   const [stage, setStage] = useState<number>(1)
   const teamPriceEth = usePublicYearEth('team')
-  const teamMintOpen = useTeamMintOpen()
   const {
     data: teamUsdPrice,
     isLoading: isLoadingTeamUsd,
@@ -818,7 +817,7 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
                     </h3>
                     <SignupPrice kind="team" priceEth={teamPriceEth} priceUsd={teamUsdPrice} />
                     <p className="mt-3 text-slate-400 text-sm leading-relaxed">
-                      Team passports are issued on Arbitrum.{teamMintOpen && ' Open to any team.'}
+                      Team passports are issued on Arbitrum. Open to any team.
                     </p>
                   </div>
 
