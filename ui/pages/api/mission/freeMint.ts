@@ -778,7 +778,12 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         }
         return value
       })
-      res.status(200).json(JSON.parse(jsonReceipt))
+      // The relayer's mint receipt alone can't distinguish an accepted
+      // discount transfer from a fully included mint. No payer data needed.
+      res.status(200).json({
+        ...JSON.parse(jsonReceipt),
+        memberSettlement: discountPayment ? 'paid' : 'included',
+      })
     } catch (err) {
       // Only restore the invite if the mint transaction itself failed. If the
       // transaction succeeded but response serialization/sending failed, the

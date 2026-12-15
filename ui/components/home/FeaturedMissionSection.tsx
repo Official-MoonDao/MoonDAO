@@ -11,7 +11,11 @@ import {
   MISSION_CREATOR_ADDRESSES,
   MISSION_TABLE_ADDRESSES,
 } from 'const/config'
-import { getMissionMinimumUsdGoal, MISSION_MINIMUM_GOAL_TOOLTIP } from 'const/missionMilestones'
+import {
+  getMissionMinimumUsdGoal,
+  getMissionTagline,
+  MISSION_MINIMUM_GOAL_TOOLTIP,
+} from 'const/missionMilestones'
 import Image from 'next/image'
 import { useRouter } from 'next/router'
 import { getIPFSGateway } from '@/lib/ipfs/gateway'
@@ -23,6 +27,7 @@ import useContract from '@/lib/thirdweb/hooks/useContract'
 import { truncateTokenValue } from '@/lib/utils/numbers'
 import StandardButton from '@/components/layout/StandardButton'
 import Tooltip from '@/components/layout/Tooltip'
+import MissionFundingBreakdown from '@/components/mission/MissionFundingBreakdown'
 import MissionSingleLineTitle from '@/components/mission/MissionSingleLineTitle'
 
 function FeaturedMissionSectionInner({ missions, featuredMissionData }: any) {
@@ -86,6 +91,7 @@ function FeaturedMissionSectionInner({ missions, featuredMissionData }: any) {
 
   const {
     raisedUsd,
+    milestoneFunding,
     milestoneProgressPercent,
     milestoneCaption,
     isLoading: isLoadingRaised,
@@ -101,6 +107,7 @@ function FeaturedMissionSectionInner({ missions, featuredMissionData }: any) {
   }
 
   const minUsdGoal = getMissionMinimumUsdGoal(featuredMission?.id)
+  const tagline = getMissionTagline(featuredMission.id, featuredMission.metadata?.tagline)
 
   return (
     <section className="relative min-h-[600px] md:min-h-[700px] lg:min-h-[800px] overflow-x-clip">
@@ -177,9 +184,9 @@ function FeaturedMissionSectionInner({ missions, featuredMissionData }: any) {
                   maxPx={60}
                   data-testid="mission-featured-title"
                 />
-                {(featuredMission?.metadata?.tagline || featuredMission?.metadata?.description) && (
+                {(tagline || featuredMission?.metadata?.description) && (
                   <p className="text-sm md:text-lg lg:text-xl xl:text-2xl text-white/80 font-light">
-                    {featuredMission?.metadata?.tagline || featuredMission?.metadata?.description}
+                    {tagline || featuredMission?.metadata?.description}
                   </p>
                 )}
               </div>
@@ -211,27 +218,34 @@ function FeaturedMissionSectionInner({ missions, featuredMissionData }: any) {
               )}
 
               {/* Mission Stats Grid */}
-              <div className="grid grid-cols-3 gap-1 md:gap-2 lg:gap-4 xl:gap-6">
+              {milestoneFunding && <MissionFundingBreakdown funding={milestoneFunding} />}
+              <div
+                className={`grid ${
+                  milestoneFunding ? 'grid-cols-2' : 'grid-cols-3'
+                } gap-1 md:gap-2 lg:gap-4 xl:gap-6`}
+              >
                 {/* Amount Raised */}
-                <div className="bg-gradient-to-br from-[#6C407D]/20 to-[#5F4BA2]/20 backdrop-blur-sm rounded-xl md:rounded-2xl p-2 md:p-4 lg:p-6 border border-white/20 flex flex-col justify-between">
-                  <div className="flex items-center gap-1 md:gap-2 mb-2 md:mb-3">
-                    <Image
-                      src="/assets/icon-raised-tokens.svg"
-                      alt="Raised"
-                      width={24}
-                      height={24}
-                      className="w-4 h-4 md:w-6 md:h-6 flex-shrink-0"
-                    />
-                    <span className="text-white/70 text-xs md:text-sm font-medium whitespace-nowrap">
-                      Raised
-                    </span>
+                {!milestoneFunding && (
+                  <div className="bg-gradient-to-br from-[#6C407D]/20 to-[#5F4BA2]/20 backdrop-blur-sm rounded-xl md:rounded-2xl p-2 md:p-4 lg:p-6 border border-white/20 flex flex-col justify-between">
+                    <div className="flex items-center gap-1 md:gap-2 mb-2 md:mb-3">
+                      <Image
+                        src="/assets/icon-raised-tokens.svg"
+                        alt="Raised"
+                        width={24}
+                        height={24}
+                        className="w-4 h-4 md:w-6 md:h-6 flex-shrink-0"
+                      />
+                      <span className="text-white/70 text-xs md:text-sm font-medium whitespace-nowrap">
+                        Raised
+                      </span>
+                    </div>
+                    <p className="text-sm md:text-lg lg:text-2xl font-bold text-white">
+                      {isLoadingRaised || raisedUsd == null
+                        ? '...'
+                        : `$${Math.round(raisedUsd).toLocaleString()}`}
+                    </p>
                   </div>
-                  <p className="text-sm md:text-lg lg:text-2xl font-bold text-white">
-                    {isLoadingRaised || raisedUsd == null
-                      ? '...'
-                      : `$${Math.round(raisedUsd).toLocaleString()}`}
-                  </p>
-                </div>
+                )}
 
                 {/* Funding Goal */}
                 <div className="bg-white/10 backdrop-blur-sm rounded-xl md:rounded-2xl p-2 md:p-4 lg:p-6 border border-white/20 flex flex-col justify-between">
@@ -244,7 +258,7 @@ function FeaturedMissionSectionInner({ missions, featuredMissionData }: any) {
                       className="w-4 h-4 md:w-6 md:h-6 flex-shrink-0"
                     />
                     <span className="text-white/70 text-xs md:text-sm font-medium whitespace-nowrap">
-                      Goal
+                      {minUsdGoal != null ? 'Milestone' : 'Goal'}
                     </span>
                     {minUsdGoal != null ? (
                       <Tooltip
@@ -287,27 +301,29 @@ function FeaturedMissionSectionInner({ missions, featuredMissionData }: any) {
               </div>
 
               {/* Progress Bar */}
-              <div className="space-y-3 md:space-y-4">
-                <div className="flex justify-between items-center">
-                  <span className="text-white/80 text-sm md:text-base font-medium">
-                    Funding Progress
-                  </span>
-                  <span className="text-white font-bold text-sm md:text-base">
-                    {milestoneProgressPercent != null ? Math.round(milestoneProgressPercent) : 0}%
-                  </span>
+              {(!milestoneFunding || milestoneProgressPercent != null) && (
+                <div className="space-y-3 md:space-y-4">
+                  <div className="flex justify-between items-center">
+                    <span className="text-white/80 text-sm md:text-base font-medium">
+                      {milestoneFunding ? 'Combined progress' : 'Funding Progress'}
+                    </span>
+                    <span className="text-white font-bold text-sm md:text-base">
+                      {milestoneProgressPercent != null ? Math.floor(milestoneProgressPercent) : 0}%
+                    </span>
+                  </div>
+                  <div className="w-full bg-white/20 rounded-full h-2 md:h-3 overflow-hidden">
+                    <div
+                      className="bg-gradient-to-r from-[#6C407D] to-[#5F4BA2] h-full rounded-full transition-all duration-1000"
+                      style={{
+                        width: `${Math.min(100, milestoneProgressPercent ?? 0)}%`,
+                      }}
+                    />
+                  </div>
+                  {milestoneCaption && (
+                    <p className="text-white/60 text-xs md:text-sm">{milestoneCaption}</p>
+                  )}
                 </div>
-                <div className="w-full bg-white/20 rounded-full h-2 md:h-3 overflow-hidden">
-                  <div
-                    className="bg-gradient-to-r from-[#6C407D] to-[#5F4BA2] h-full rounded-full transition-all duration-1000"
-                    style={{
-                      width: `${Math.min(100, milestoneProgressPercent ?? 0)}%`,
-                    }}
-                  />
-                </div>
-                {milestoneCaption && (
-                  <p className="text-white/60 text-xs md:text-sm">{milestoneCaption}</p>
-                )}
-              </div>
+              )}
 
               {/* CTA Buttons */}
               <div className="flex flex-row gap-2 md:gap-4 pt-4">

@@ -128,6 +128,20 @@ const HISTORICAL_RETRO_POOLS: Record<string, FrozenRetroPool> = {
     communityCirclePrimary: 2340.9,
     communityCircleMooney: 731_512.4686732944,
   },
+  // Q3 2026 retroactives (paid in USDC, the cohort paid out during Q4 2026).
+  // Cohort quarterly budget: $24,310 + ~6,949,368 MOONEY.
+  //   - Projects: $4,427 USDC = ($24,310 * 0.9) - $17,452 upfront to the
+  //     5 Q3 Member-Vote winners, plus 90% of the MOONEY budget
+  //     (~6,254,432) with no MOONEY upfront.
+  //   - Community circle: $2,431 USDC + ~694,937 MOONEY (10% of the
+  //     cohort's own quarterly budget).
+  '2026-Q3': {
+    primaryAsset: 'USDC',
+    primaryProjectsAmount: 4427,
+    mooneyProjectsAmount: 6_254_431.607156667,
+    communityCirclePrimary: 2431,
+    communityCircleMooney: 694_936.8452396296,
+  },
 }
 
 /**

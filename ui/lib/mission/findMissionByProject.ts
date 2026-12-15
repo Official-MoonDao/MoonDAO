@@ -6,6 +6,7 @@ import type { Chain } from 'thirdweb/chains'
 import { EXTRA_MISSION_CREATORS } from '@/lib/deprize/extraMissionCreators'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import { serverClient } from '@/lib/thirdweb/serverClient'
+import { findCreatorMissionId } from './findCreatorMissionId'
 
 const creatorAbi = ((MissionCreatorABI as any).abi ?? MissionCreatorABI) as any
 const tableAbi = ((MissionTableABI as any).abi ?? MissionTableABI) as any
@@ -75,20 +76,14 @@ export async function findMissionByJuiceboxProject(
             params: [],
           })
         )
-        if (!Number.isFinite(curr) || curr <= 1) return null
-
-        const ids = Array.from({ length: Math.min(curr - 1, 200) }, (_, i) => i + 1)
-        const projectIds = await Promise.all(
-          ids.map((id) =>
-            readContract({
-              contract: creator,
-              method: 'missionIdToProjectId' as string,
-              params: [BigInt(id)],
-            }).then((pid) => Number(pid))
-          )
+        const missionId = await findCreatorMissionId(curr, projectId, (id) =>
+          readContract({
+            contract: creator,
+            method: 'missionIdToProjectId' as string,
+            params: [BigInt(id)],
+          }).then((pid) => Number(pid))
         )
-        const missionId = ids[projectIds.indexOf(projectId)]
-        if (!missionId) return null
+        if (missionId == null) return null
 
         const teamId = Number(
           await readContract({

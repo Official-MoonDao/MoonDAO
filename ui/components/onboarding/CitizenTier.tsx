@@ -1,5 +1,6 @@
 import CitizenABI from 'const/abis/Citizen.json'
 import { CITIZEN_ADDRESSES } from 'const/config'
+import { annualPaymentTerms, citizenVotingTerms } from 'const/joinPageContent'
 import { useContext } from 'react'
 import toast from 'react-hot-toast'
 import { getContract, readContract } from 'thirdweb'
@@ -7,6 +8,7 @@ import { useActiveAccount } from 'thirdweb/react'
 import useETHPrice from '@/lib/etherscan/useETHPrice'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
 import { useCitizenCheckoutLive, usePublicYearEth } from '@/lib/subscription/citizenCheckout'
+import { displayedYearUsd, FALLBACK_CITIZEN_YEAR_USD } from '@/lib/subscription/publicYearPrice'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import client from '@/lib/thirdweb/client'
@@ -65,25 +67,21 @@ const CitizenTier = ({ setSelectedTier, compact = false }: CitizenTierProps) => 
     <div id="citizen-tier-container">
       <Tier
         price={priceEth == null ? 0 : Number(priceEth.toFixed(4))}
-        usdPrice={usdPrice}
+        usdPrice={displayedYearUsd(usdPrice, null, FALLBACK_CITIZEN_YEAR_USD)}
         label="Become a Citizen"
         description="Citizens are the trailblazers supporting the creation of off-world settlements. Whether you're already part of a team or seeking to join one, everyone has a crucial role to play in this mission."
         points={[
           'Unique Identity: Create a personalized, AI-generated passport image representing your digital identity.',
           'Professional Networking: Connect with top space startups, non-profits, and ambitious teams.',
-          'Career Advancement: Access jobs, gigs, hackathons, and more, building verifiable credentials to showcase your experience.',
-          'Early Project Access: Engage in space projects, earn money, and advance your career.',
+          'Jobs Board: See application details when teams have open roles.',
+          'Projects: Connect with other builders and explore opportunities to contribute.',
         ]}
         buttoncta={compact ? 'Learn More' : 'Become a Citizen'}
         onClick={compact ? () => {} : handleCitizenClick}
         type="citizen"
         compact={compact}
         gateOnAuth={false}
-        priceNote={
-          stakeIncluded
-            ? '0.036 ETH for one year. A quarter of this buys MOONEY. Claim the voting power from your dashboard.'
-            : undefined
-        }
+        priceNote={`${annualPaymentTerms} ${citizenVotingTerms(stakeIncluded)}`}
       />
     </div>
   )

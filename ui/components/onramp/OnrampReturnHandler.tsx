@@ -1,6 +1,6 @@
 import { useRouter } from 'next/router'
 import { useEffect, useRef } from 'react'
-import { consumeOnrampReturn } from '@/lib/onramp/onrampReturn'
+import { consumeOnrampReturn, onrampResumePath } from '@/lib/onramp/onrampReturn'
 
 /**
  * Returns the user to the page they were funding from after a fiat onramp.
@@ -26,13 +26,8 @@ export function OnrampReturnHandler() {
     const returnPath = consumeOnrampReturn()
     if (!returnPath) return
 
-    // Already on the right page — the page's own restore-on-mount handles it.
-    const returnPathname = returnPath.split('?')[0]
-    const currentPathname = router.asPath.split('?')[0]
-    if (returnPathname === currentPathname) return
-
-    const separator = returnPath.includes('?') ? '&' : '?'
-    router.replace(`${returnPath}${separator}onrampSuccess=true`)
+    const target = onrampResumePath(returnPath, router.asPath)
+    if (target) void router.replace(target)
   }, [router.isReady, router])
 
   return null

@@ -787,6 +787,7 @@ function DePrizeDetailContent({ restricted }: DePrizePageProps) {
           teamContract={teamContract}
           showResolved={showResolved}
           chainSlug={chainSlug}
+          articleHref={competition.articleHref}
         />
         {showFreePrediction && (
           <a
@@ -890,6 +891,8 @@ function DePrizeDetailContent({ restricted }: DePrizePageProps) {
         <DePrizeQuestionCard
           description={raceGoal?.description}
           criteria={raceGoal?.criteria}
+          articleHref={competition.articleHref}
+          title={knownCompetition ? competition.title : undefined}
         />
         {raceBinding?.sharedGoalId === TOUCHDOWN_RACE_GOAL_ID && <TouchdownTeaser variant="prize" />}
         {raceBinding?.sharedGoalId === FIRST_TRACKS_RACE_GOAL_ID && <FirstTracksTeaser variant="prize" />}

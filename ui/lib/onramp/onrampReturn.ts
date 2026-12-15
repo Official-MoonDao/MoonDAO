@@ -20,6 +20,56 @@ const TTL_MS = 45 * 60 * 1000
 
 type OnrampReturn = { path: string; ts: number }
 
+export function sanitizeDefaultOnrampReturn(pathname: string, search: string): string {
+  if (!search) return pathname
+  const params = new URLSearchParams(search)
+  params.delete('fundProject')
+  params.delete('onrampSuccess')
+  const query = params.toString()
+  return query ? `${pathname}?${query}` : pathname
+}
+
+export function onrampResumePath(returnPath: string, currentPath: string): string | null {
+  const [pathname, query] = returnPath.split(/[?#]/)
+  const [current, currentQuery] = currentPath.split(/[?#]/)
+  const returnParams = new URLSearchParams(query)
+  const funding =
+    pathname.startsWith('/deprize/') &&
+    returnParams.has('fundProject') &&
+    !returnParams.has('outcome')
+  // A race page can host several checkouts. Reopen its specific funding form
+  // even after returning to that page, but never override an explicit return.
+  if (funding && new URLSearchParams(currentQuery).has('onrampSuccess')) return null
+  if (!funding && pathname === current) return null
+  return `${returnPath}${returnPath.includes('?') ? '&' : '?'}onrampSuccess=true`
+}
+
+export function mergeOnrampReloadUrl(currentHref: string, redirectUrl?: string): string {
+  const url = new URL(currentHref)
+  if (redirectUrl) {
+    try {
+      const target = new URL(redirectUrl, url.origin)
+      if (target.searchParams.has('fundProject')) {
+        url.searchParams.delete('outcome')
+        url.searchParams.delete('amount')
+      } else if (target.searchParams.has('outcome')) {
+        url.searchParams.delete('fundProject')
+        url.searchParams.delete('amount')
+      }
+      target.searchParams.forEach((value, key) => {
+        url.searchParams.set(key, value)
+      })
+      if (target.hash && !url.hash) {
+        url.hash = target.hash
+      }
+    } catch {
+      // Fall back to the current URL when redirectUrl cannot be parsed.
+    }
+  }
+  url.searchParams.set('onrampSuccess', 'true')
+  return url.toString()
+}
+
 /**
  * Remember the current location so we can return here after the onramp. Pass an
  * explicit path to override the default (current pathname + query). A return to
@@ -28,7 +78,8 @@ type OnrampReturn = { path: string; ts: number }
 export function setOnrampReturn(path?: string): void {
   if (typeof window === 'undefined') return
   try {
-    const target = path || window.location.pathname + window.location.search
+    const target =
+      path || sanitizeDefaultOnrampReturn(window.location.pathname, window.location.search)
     if (!target || target === '/') return
     const payload: OnrampReturn = { path: target, ts: Date.now() }
     window.localStorage.setItem(KEY, JSON.stringify(payload))

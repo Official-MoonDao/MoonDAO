@@ -1,5 +1,5 @@
-// Pure helpers for the head-to-head contribution matchup prototype
-// (`/contribute-vote`). See docs/CONTRIBUTIONS_2.0_SPEC.md, "Version 1: the
+// Pure helpers for the head-to-head contribution matchups
+// (the Evaluate section of `/contributions`). See docs/CONTRIBUTIONS_2.0_SPEC.md, "Version 1: the
 // simple system". The pool is the open cycle's contributions from both
 // stores (see getContributions.ts).
 //
@@ -19,7 +19,7 @@ export const MIN_MATCHUPS_FOR_PAYOUT = 5
 export const PAYOUT_CUTOFF_FRACTION = 0.25
 // Win rate is raised to this power before normalizing into shares.
 export const PAYOUT_EXPONENT = 2
-// Raised from 10 while the prototype gathers its first rankings. Meant to come
+// Raised from 10 while the matchups gather their first rankings. Meant to come
 // back down once evaluations are required per submission.
 export const MAX_VOTES_PER_DAY = 50
 // Matchups draw from contributions submitted in this rolling window, whatever

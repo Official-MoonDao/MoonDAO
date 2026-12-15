@@ -846,6 +846,7 @@ function FallbackOptions({
   onUnsupported?: () => void
   className?: string
 }) {
+  const [accountFlowError, setAccountFlowError] = useState<string | null>(null)
   if (!onUseAccountFlow && !onUnsupported) return null
 
   return (
@@ -857,9 +858,15 @@ function FallbackOptions({
             type="button"
             disabled={accountFlowLoading}
             onClick={async () => {
+              setAccountFlowError(null)
               setAccountFlowLoading(true)
               try {
                 await onUseAccountFlow()
+              } catch (err: any) {
+                console.error('[CBHeadlessOnramp] hosted fallback failed:', err)
+                setAccountFlowError(
+                  err?.message || 'Unable to open Coinbase checkout. Please try again.'
+                )
               } finally {
                 setAccountFlowLoading(false)
               }
@@ -868,6 +875,11 @@ function FallbackOptions({
           >
             {accountFlowLoading ? 'Opening Coinbase…' : 'Use your Coinbase account'}
           </button>
+        )}
+        {accountFlowError && (
+          <p role="alert" className="text-xs text-red-300 leading-relaxed">
+            {accountFlowError}
+          </p>
         )}
         {onUnsupported && (
           <button

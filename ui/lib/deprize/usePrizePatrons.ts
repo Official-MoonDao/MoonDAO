@@ -14,13 +14,28 @@ export type PrizePatronsStatus = 'loading' | 'ready' | 'error' | 'incomplete'
 
 export type PrizePatronsState = {
   patrons: PatronApiRow[]
+  totalPaidEth: number
   totalDirectEth: number
   patronCount: number
+  automatic: { count: number; totalEth: number }
+  safePayments: { count: number; totalEth: number }
   otherRoutes: { count: number; totalEth: number }
   asOf: number | null
   complete: boolean
   status: PrizePatronsStatus
   refresh: (opts?: { fresh?: boolean }) => void
+}
+
+const EMPTY_PAYMENTS = {
+  patrons: [],
+  totalPaidEth: 0,
+  totalDirectEth: 0,
+  patronCount: 0,
+  automatic: { count: 0, totalEth: 0 },
+  safePayments: { count: 0, totalEth: 0 },
+  otherRoutes: { count: 0, totalEth: 0 },
+  asOf: null,
+  complete: true,
 }
 
 export function usePrizePatrons(opts: {
@@ -31,19 +46,14 @@ export function usePrizePatrons(opts: {
   enabled?: boolean
 }): PrizePatronsState {
   const [state, setState] = useState<Omit<PrizePatronsState, 'refresh'>>({
-    patrons: [],
-    totalDirectEth: 0,
-    patronCount: 0,
-    otherRoutes: { count: 0, totalEth: 0 },
-    asOf: null,
-    complete: true,
+    ...EMPTY_PAYMENTS,
     status: 'loading',
   })
 
   const load = useCallback(
     async (fresh?: boolean) => {
       if (!opts.enabled || !opts.deprizeId || !opts.chainId || !opts.jbProjectId) {
-        setState((prev) => ({ ...prev, status: 'ready', patrons: [], patronCount: 0 }))
+        setState({ ...EMPTY_PAYMENTS, status: 'ready' })
         return
       }
       setState((prev) => ({ ...prev, status: prev.asOf ? prev.status : 'loading' }))
@@ -52,6 +62,8 @@ export function usePrizePatrons(opts: {
           deprizeId: String(opts.deprizeId),
           chainId: String(opts.chainId),
           jbProjectId: String(opts.jbProjectId),
+          // Avoid reusing cached sender-based totals during rollout.
+          attribution: 'caller-safe',
         })
         if (fresh) qs.set('fresh', '1')
         const res = await fetch(`/api/deprize/patrons?${qs}`)
@@ -66,8 +78,17 @@ export function usePrizePatrons(opts: {
         }
         setState({
           patrons: body.patrons || [],
+          totalPaidEth: Number(BigInt(body.totalPaidWei)) / Number(UNIT),
           totalDirectEth: Number(BigInt(body.totalDirectWei || '0')) / Number(UNIT),
           patronCount: body.patronCount || 0,
+          automatic: {
+            count: body.automatic.count,
+            totalEth: Number(BigInt(body.automatic.totalWei)) / Number(UNIT),
+          },
+          safePayments: {
+            count: body.safePayments.count,
+            totalEth: Number(BigInt(body.safePayments.totalWei)) / Number(UNIT),
+          },
           otherRoutes: {
             count: body.otherRoutes?.count || 0,
             totalEth: Number(BigInt(body.otherRoutes?.totalWei || '0')) / Number(UNIT),

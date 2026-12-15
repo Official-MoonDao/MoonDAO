@@ -392,6 +392,12 @@ module.exports = withBundleAnalyzer(
             destination: '/contributions',
             permanent: true,
           },
+          // Matchups moved onto /contributions, under the submit panel.
+          {
+            source: '/contribute-vote',
+            destination: '/contributions#evaluate',
+            permanent: false,
+          },
           {
             source: '/citizens',
             destination: '/network?tab=citizens',

@@ -116,7 +116,7 @@ function ByteCounter({ used, max }: { used: number; max: number }) {
 // Shown in the empty box and gone as soon as they start typing. Senators see
 // many "attended a town hall" entries; this steers people toward work with
 // an outcome someone can check.
-const DESCRIPTION_PLACEHOLDER = `Describe the completed work, your part in it, and its impact on the mission.
+const DESCRIPTION_PLACEHOLDER = `Describe the completed work, your part in it, and its impact.
 
 Good: "Published open-source research on lunar timekeeping: <link>"
 Good: "Made an original post explaining why people should become Citizens: <link>"
@@ -131,12 +131,15 @@ type ContributionSubmitModalProps = {
   editing?: Contribution
   /** Called with the saved entry so the page can show it before the feed cache refreshes. */
   onSubmitted?: (contribution: Contribution) => void
+  /** Takes the contributor to the matchups; offered after a new submission. */
+  onEvaluate?: () => void
 }
 
 export default function ContributionSubmitModal({
   setEnabled,
   editing,
   onSubmitted,
+  onEvaluate,
 }: ContributionSubmitModalProps) {
   const account = useActiveAccount()
   const { wallets } = useWallets()
@@ -278,15 +281,43 @@ export default function ContributionSubmitModal({
             <p className="text-sm text-white/60">
               {isEdit
                 ? 'Your changes are saved. Others may see the old version for a few minutes while the feed refreshes.'
-                : 'Your contribution is recorded under your Citizen profile. Senators review all submissions at the end of the quarter. You can edit it or submit more work any time before then.'}
+                : 'Your contribution is recorded under your Citizen profile. Citizens evaluate submissions through the quarter, and rewards are distributed after it closes. You can edit it or submit more work any time before then.'}
             </p>
-            <button
-              type="button"
-              onClick={() => setEnabled(false)}
-              className="self-start rounded-xl bg-blue-500 hover:bg-blue-400 px-5 py-2 text-sm font-semibold text-white"
-            >
-              Done
-            </button>
+            {!isEdit && onEvaluate ? (
+              <>
+                <div className="rounded-xl border border-blue-500/25 bg-blue-500/10 px-4 py-3">
+                  <p className="text-white font-semibold text-sm">Now evaluate your peers</p>
+                  <p className="text-sm text-white/60 mt-1">
+                    Compare other Citizens&apos; contributions two at a time. Your picks help shape
+                    how the reward pool is shared.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-4">
+                  <button
+                    type="button"
+                    onClick={onEvaluate}
+                    className="rounded-xl bg-blue-500 hover:bg-blue-400 px-5 py-2 text-sm font-semibold text-white"
+                  >
+                    Evaluate contributions
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEnabled(false)}
+                    className="text-sm text-white/60 hover:text-white underline"
+                  >
+                    Not now
+                  </button>
+                </div>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setEnabled(false)}
+                className="self-start rounded-xl bg-blue-500 hover:bg-blue-400 px-5 py-2 text-sm font-semibold text-white"
+              >
+                Done
+              </button>
+            )}
           </div>
         ) : gate ? (
           gate
@@ -395,8 +426,8 @@ export default function ContributionSubmitModal({
                 }}
               />
               <span>
-                I understand this is public and permanently recorded. Editing or removing it
-                later changes what the site shows, but earlier versions stay in the public record.
+                I understand this is public and permanently recorded. Editing or removing it later
+                changes what the site shows, but earlier versions stay in the public record.
               </span>
             </label>
             {ackError && (

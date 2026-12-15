@@ -99,6 +99,10 @@ describe('Mission Refund Flow — E2E', () => {
         .and('contain', 'Dummy Mission')
     })
 
+    it('shows the configured refund duration rather than a timestamp', () => {
+      cy.contains('14-day refund window configured', { timeout: 60000 }).should('be.visible')
+    })
+
     it('should NOT display "REFUND" status in the header', () => {
       // Stage 1 should show deadline duration, not "REFUND"
       cy.get('body', { timeout: 60000 }).then(($body) => {

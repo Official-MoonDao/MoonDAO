@@ -4,6 +4,7 @@
 // Touchdown is the headliner; this card only renders behind it.
 import TeamABI from 'const/abis/Team.json'
 import { DEPRIZE_MINT_ADDRESSES, TEAM_ADDRESSES } from 'const/config'
+import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import { getContract, type Chain } from 'thirdweb'
 import { deprizePrefixedHref, getDePrizeCompetition } from '@/lib/deprize/competitions'
@@ -185,12 +186,22 @@ export default function LiveDePrizeHero({
         }
         pool={<PrizeAvailable eth={poolEth} loading={poolLoading} />}
         footer={
-          <a
-            href={detailHref}
-            className={`inline-flex items-center text-sm text-indigo-300 hover:text-indigo-200 transition-colors ${TOUCH}`}
-          >
-            Open market →
-          </a>
+          <div className="flex flex-wrap items-center gap-3">
+            {competition.articleHref && (
+              <Link
+                href={competition.articleHref}
+                className={`inline-flex items-center text-sm text-indigo-300/90 hover:text-indigo-200 transition-colors ${TOUCH}`}
+              >
+                Read guide
+              </Link>
+            )}
+            <a
+              href={detailHref}
+              className={`inline-flex items-center text-sm text-indigo-300 hover:text-indigo-200 transition-colors ${TOUCH}`}
+            >
+              Open market →
+            </a>
+          </div>
         }
       />
 

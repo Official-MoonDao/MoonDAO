@@ -56,7 +56,7 @@ export const TRACKED_EVENTS: { name: string; label: string; description: string 
     label: 'Mint sent',
     description: 'Passed the checks and sent the mint',
   },
-  { name: 'purchase', label: 'Purchases', description: 'Completed Citizen or Team mints' },
+  { name: 'purchase', label: 'Purchases', description: 'Paid Citizen or Team mints, not renewals' },
   { name: 'citizen_mint_success', label: 'Citizens minted', description: 'New Citizenship NFTs' },
   { name: 'team_mint_success', label: 'Teams created', description: 'New Team NFTs' },
   {

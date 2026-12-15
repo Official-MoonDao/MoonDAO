@@ -57,6 +57,8 @@ export function getMatchupRedis(): Redis | null {
 
 const issuedKey = (id: string) => `contrib-vote:v2:issued:${id}`
 const pairsKey = (voter: string) => `contrib-vote:v2:voter:${voter}:pairs`
+// Each pick with its time, so evaluations can be counted from a given date.
+const pickTimesKey = (voter: string) => `contrib-vote:v2:voter:${voter}:pick-times`
 const skippedKey = (voter: string) => `contrib-vote:v2:voter:${voter}:skipped`
 const flaggersKey = (id: string) => `contrib-vote:v2:flaggers:${id}`
 const dayKey = (voter: string, now = new Date()) =>
@@ -124,24 +126,30 @@ export async function getMatchupStats(redis: Redis): Promise<MatchupStats> {
 
 export async function getVoterState(
   redis: Redis,
-  voter: string
+  voter: string,
+  /** Count `picksSince` from this time (ms); null counts every pick. */
+  sinceMs: number | null = null
 ): Promise<{
   /** Pairs not to offer again: judged or skipped. */
   judgedPairs: Set<string>
   /** Every pick this voter has made, all time. */
   picksTotal: number
+  /** Picks made since `sinceMs`. */
+  picksSince: number
   votesToday: number
   skipsToday: number
 }> {
-  const [pairs, skipped, today, skips] = await Promise.all([
+  const [pairs, skipped, today, skips, since] = await Promise.all([
     redis.smembers(pairsKey(voter)),
     redis.smembers(skippedKey(voter)),
     redis.get<number>(dayKey(voter)),
     redis.get<number>(skipsKey(voter)),
+    sinceMs == null ? null : redis.zcount(pickTimesKey(voter), sinceMs, '+inf'),
   ])
   return {
     judgedPairs: new Set([...(pairs as string[]), ...(skipped as string[])]),
     picksTotal: pairs.length,
+    picksSince: since ?? pairs.length,
     votesToday: Number(today) || 0,
     skipsToday: Number(skips) || 0,
   }
@@ -231,6 +239,7 @@ export async function recordPick(
   pipeline.hincrby(MATCHUPS_KEY, issued.a, 1)
   pipeline.hincrby(MATCHUPS_KEY, issued.b, 1)
   pipeline.sadd(pairsKey(voter), pairKey(issued.a, issued.b))
+  pipeline.zadd(pickTimesKey(voter), { score: Date.now(), member: pairKey(issued.a, issued.b) })
   if (choice === 'neither') {
     pipeline.lpush(
       LOG_KEY,

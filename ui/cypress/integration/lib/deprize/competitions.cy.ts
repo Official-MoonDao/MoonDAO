@@ -186,6 +186,20 @@ describe('deprize competitions registry', () => {
     expect(binding!.outcomes[5].field).to.equal(true)
   })
 
+  it('links each live prize on Arbitrum and Sepolia to its update article', () => {
+    const expected: Record<number, string> = {
+      1: '/updates/ai-forecasters-first-bets-on-touchdown',
+      2: '/updates/first-tracks',
+      3: '/updates/water-ice',
+    }
+    for (const chain of ['arbitrum', 'sepolia'] as const) {
+      for (const [idStr, href] of Object.entries(expected)) {
+        const id = Number(idStr)
+        expect(getDePrizeCompetition(chain, id).articleHref, `${chain} #${id}`).to.equal(href)
+      }
+    }
+  })
+
   it('keeps previous-registry Arbitrum races unlisted after the cutover', () => {
     for (const id of [4, 5]) {
       expect(isKnownDePrizeCompetition('arbitrum', id), String(id)).to.equal(true)
