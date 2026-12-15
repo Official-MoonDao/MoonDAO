@@ -1,5 +1,6 @@
 import { useSession } from 'next-auth/react'
 import { useEffect, useRef, useState } from 'react'
+import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
 
 type Status = 'idle' | 'loading' | 'success' | 'error'
 
@@ -7,10 +8,13 @@ type Status = 'idle' | 'loading' | 'success' | 'error'
 // `OPERATORS` in `const/config.ts`). Server-side gate is `isOperator`
 // middleware on `/api/operator/check-eb`.
 //
-// We only watch the NextAuth session — that's the cookie the API route
-// reads. Privy/Thirdweb wallet activation timing is irrelevant.
+// Prefer a fresh Privy access token over the NextAuth cookie: NextAuth JWTs
+// live 24h while Privy access tokens expire after 1h, so relying solely on the
+// cookie causes stale-token 401s on long-lived sessions.
 export function useIsExecutive() {
   const { data: session, status: sessionStatus } = useSession()
+  const { ready: privyReady, authenticated: privyAuthenticated, user, getAccessToken } =
+    usePrivyAccount()
 
   const [isExecutive, setIsExecutive] = useState(false)
   const [status, setStatus] = useState<Status>('idle')
@@ -35,8 +39,11 @@ export function useIsExecutive() {
         return
       }
 
-      if (sessionStatus === 'loading') return
-      if (sessionStatus !== 'authenticated') {
+      const hasPrivy = privyReady && privyAuthenticated && Boolean(user?.id)
+      const hasSession = sessionStatus === 'authenticated'
+
+      if (!hasPrivy && (!privyReady || sessionStatus === 'loading')) return
+      if (!hasPrivy && !hasSession) {
         setIsExecutive(false)
         setStatus('idle')
         setLastError(null)
@@ -44,15 +51,20 @@ export function useIsExecutive() {
         return
       }
 
-      const key = (session as any)?.accessToken?.slice(-12) || 'session'
+      const key = hasPrivy
+        ? `privy:${user!.id}`
+        : `session:${(session as any)?.accessToken?.slice(-12) || 'session'}`
       if (checkedKey.current === key) return
       checkedKey.current = key
 
       setStatus('loading')
       setLastError(null)
       try {
+        const accessToken = hasPrivy ? await getAccessToken().catch(() => null) : null
+        if (cancelled) return
         const res = await fetch('/api/operator/check-eb', {
           credentials: 'include',
+          headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
         })
         if (cancelled) return
         if (res.ok) {
@@ -79,7 +91,7 @@ export function useIsExecutive() {
     return () => {
       cancelled = true
     }
-  }, [sessionStatus, session])
+  }, [sessionStatus, session, privyReady, privyAuthenticated, user, getAccessToken])
 
   return { isExecutive, status, lastError, session }
 }

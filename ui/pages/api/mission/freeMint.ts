@@ -207,6 +207,28 @@ async function isCitizenFreeMintListed(address: string): Promise<boolean | null>
 }
 
 const ONE_YEAR_SECONDS = 365 * 24 * 60 * 60
+const MIN_SPONSOR_GAS_WEI = BigInt('100000000000000') // 0.0001 ETH minimum L2 gas buffer
+
+class InsufficientSponsorBalanceError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'InsufficientSponsorBalanceError'
+  }
+}
+
+async function getSponsorBalanceWei(sponsorAddress: string): Promise<bigint | null> {
+  try {
+    const provider = ethers5Adapter.provider.toEthers({
+      client: serverClient,
+      chain,
+    })
+    const bal = await provider.getBalance(sponsorAddress)
+    return BigInt(bal.toString())
+  } catch (err) {
+    console.warn('[freeMint] could not read sponsor ETH balance:', err)
+    return null
+  }
+}
 
 type LoadedPayment = {
   from: string | null
@@ -232,7 +254,7 @@ async function readTreasuryPrice(address: string): Promise<bigint> {
 
 async function quotedInviteFullPrice(address: string): Promise<bigint> {
   const treasury = await readTreasuryPrice(address)
-  return walletPaymentForTreasury(chain, treasury)
+  return walletPaymentForTreasury(chain, treasury, serverClient)
 }
 
 async function loadDiscountPayment(txHash: string): Promise<LoadedPayment | null> {
@@ -653,57 +675,118 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     // Track whether the mint transaction succeeded so we only restore the invite
     // on actual mint failures, not on subsequent response serialization errors.
     let mintSucceeded = false
+    let addedToDiscountList = false
+    let hsmAccount: any = null
+    const discountListAddress = CITIZEN_DISCOUNTLIST_ADDRESSES[chainSlug]
+    const discountListContract = discountListAddress
+      ? getContract({
+          client: serverClient,
+          address: discountListAddress,
+          abi: WhitelistABI as any,
+          chain,
+        })
+      : null
     try {
       const account = await createHSMWallet()
+      hsmAccount = account
+      const sponsorBalanceWei = await getSponsorBalanceWei(account.address)
 
-      // For invite-token redeemers, attempt to add the recipient to the
-      // DiscountList so that getRenewalPrice() returns 0 and the HSM wallet
-      // only covers gas — not the renewal fee — when calling mintTo.
-      // PREREQUISITE: the DiscountList contract's owner must be the HSM wallet
-      // (0xb206325E6562517532686dFeeEaD4C104D9F5d32). Until that one-time Safe
-      // transaction is done (transferOwnership on 0x755D48e6C3744B723bd0326C57F99A92a3Ca3287),
-      // this step will fail silently and the HSM will continue paying the
-      // renewal fee as before — no regression in behavior.
+      // For fully sponsored invite-token redeemers, add the recipient to
+      // DiscountList before minting to reduce (or zero, when Citizen.discount
+      // is 1000) the treasury payment. Pre-check the HSM ETH balance before
+      // mutating DiscountList so a drained sponsor wallet never leaves a
+      // failed recipient permanently on the on-chain discount list.
       if (
         shouldAddInviteToDiscountList({
           partialDiscount,
           consumedInvite: Boolean(consumedInvite),
         }) &&
-        CITIZEN_DISCOUNTLIST_ADDRESSES[chainSlug]
+        discountListContract
       ) {
+        let alreadyOnDiscountList = false
         try {
-          const discountListContract = getContract({
-            client: serverClient,
-            address: CITIZEN_DISCOUNTLIST_ADDRESSES[chainSlug],
-            abi: WhitelistABI as any,
-            chain,
-          })
-          const addToDiscountListTx = prepareContractCall({
-            contract: discountListContract,
-            method: 'addToWhitelist' as string,
-            params: [address],
-          })
-          await sendAndConfirmTransaction({ transaction: addToDiscountListTx, account })
-          console.log(`[freeMint] Added ${address} to DiscountList — mint will be gas-only`)
-        } catch (discountErr: any) {
-          console.warn(
-            `[freeMint] Could not add ${address} to DiscountList (HSM may not own it yet): ${
-              discountErr?.message ?? discountErr
-            }. ` +
-              `Transfer DiscountList ownership (0x755D48e6C3744B723bd0326C57F99A92a3Ca3287) to HSM ` +
-              `(0xb206325E6562517532686dFeeEaD4C104D9F5d32) to eliminate renewal-fee payments.`
+          alreadyOnDiscountList = Boolean(
+            await readContract({
+              contract: discountListContract,
+              method: 'isWhitelisted' as string,
+              params: [address],
+            })
           )
+        } catch (err) {
+          console.warn('[freeMint] DiscountList.isWhitelisted check failed:', err)
+        }
+
+        if (!alreadyOnDiscountList) {
+          if (sponsorBalanceWei !== null) {
+            try {
+              const [currentPriceRaw, contractDiscountRaw]: any[] = await Promise.all([
+                readContract({
+                  contract: citizenContract,
+                  method: 'getRenewalPrice' as string,
+                  params: [address, ONE_YEAR_SECONDS],
+                }),
+                readContract({
+                  contract: citizenContract,
+                  method: 'discount' as string,
+                  params: [],
+                }),
+              ])
+              const currentPrice = BigInt(currentPriceRaw)
+              const contractDiscount = BigInt(contractDiscountRaw)
+              const postDiscountTreasury =
+                contractDiscount >= BigInt(1000)
+                  ? BigInt(0)
+                  : (currentPrice * (BigInt(1000) - contractDiscount)) / BigInt(1000)
+              if (sponsorBalanceWei < postDiscountTreasury + MIN_SPONSOR_GAS_WEI) {
+                console.error(
+                  `[freeMint] Sponsor wallet ${account.address} has insufficient ETH ` +
+                    `(balance=${sponsorBalanceWei}, postDiscountTreasury=${postDiscountTreasury}, ` +
+                    `citizenDiscount=${contractDiscount}). Top up the HSM wallet` +
+                    `${
+                      contractDiscount < BigInt(1000)
+                        ? ` or call MoonDAOCitizen.setDiscount(1000) from the Admin Safe`
+                        : ''
+                    }.`
+                )
+                throw new InsufficientSponsorBalanceError(
+                  'Sponsored minting is temporarily unavailable. Please try again later or contact support.'
+                )
+              }
+            } catch (precheckErr) {
+              if (precheckErr instanceof InsufficientSponsorBalanceError) throw precheckErr
+              console.warn('[freeMint] sponsor pre-flight price check failed:', precheckErr)
+            }
+          }
+
+          try {
+            const addToDiscountListTx = prepareContractCall({
+              contract: discountListContract,
+              method: 'addToWhitelist' as string,
+              params: [address],
+            })
+            await sendAndConfirmTransaction({ transaction: addToDiscountListTx, account })
+            addedToDiscountList = true
+            console.log(`[freeMint] Added ${address} to DiscountList`)
+          } catch (discountErr: any) {
+            console.warn(
+              `[freeMint] Could not add ${address} to DiscountList (HSM may not own it yet): ${
+                discountErr?.message ?? discountErr
+              }. ` +
+                `Transfer DiscountList ownership (0x755D48e6C3744B723bd0326C57F99A92a3Ca3287) to HSM ` +
+                `(0xb206325E6562517532686dFeeEaD4C104D9F5d32) to reduce renewal-fee payments.`
+            )
+          }
         }
       }
 
       const cost: any = await readContract({
         contract: citizenContract,
         method: 'getRenewalPrice' as string,
-        params: [address, 365 * 24 * 60 * 60],
+        params: [address, ONE_YEAR_SECONDS],
       })
       const treasury = BigInt(cost)
-      const checkout = citizenCheckoutContract(chain)
-      const useCheckout = Boolean(checkout) && (await citizenCheckoutIsLive(chain))
+      const checkout = citizenCheckoutContract(chain, serverClient)
+      const useCheckout = Boolean(checkout) && (await citizenCheckoutIsLive(chain, serverClient))
       // A partial invite already paid the discounted wallet total to the
       // sponsor. One quarter of that payment buys MOONEY. Fully sponsored
       // invites buy none.
@@ -711,6 +794,16 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         useCheckout && partialDiscount && discountPayment
           ? discountPayment.valueWei / BigInt(4)
           : BigInt(0)
+      const mintValueWei = useCheckout ? treasury + stakeWei : treasury
+      if (sponsorBalanceWei !== null && sponsorBalanceWei < mintValueWei + MIN_SPONSOR_GAS_WEI) {
+        console.error(
+          `[freeMint] Sponsor wallet ${account.address} has insufficient ETH for mint ` +
+            `(balance=${sponsorBalanceWei}, required=${mintValueWei}, treasury=${treasury}, stakeWei=${stakeWei}).`
+        )
+        throw new InsufficientSponsorBalanceError(
+          'Sponsored minting is temporarily unavailable. Please try again later or contact support.'
+        )
+      }
       // Escape single quotes on every free-text field. The Citizen contract
       // builds the Tableland INSERT with SQLHelpers.quote(), which does NOT
       // escape embedded quotes, so an apostrophe (e.g. a bio with "Brazil's")
@@ -737,7 +830,9 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
             params: [
               profile,
               stakeWei,
-              stakeWei > BigInt(0) ? await quoteMinMooneyOut(chain, stakeWei) : BigInt(1),
+              stakeWei > BigInt(0)
+                ? await quoteMinMooneyOut(chain, stakeWei, serverClient)
+                : BigInt(1),
             ],
             value: treasury + stakeWei,
           })
@@ -788,12 +883,12 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       // Only restore the invite if the mint transaction itself failed. If the
       // transaction succeeded but response serialization/sending failed, the
       // citizen already exists and we must not restore the one-time token.
-      if (!mintSucceeded && !partialDiscount && inviteToken && consumedInvite) {
-        await restoreInvite(inviteToken, consumedInvite)
-      }
-      let paymentRefunded = false
-      if (!mintSucceeded && partialDiscount && discountPayment && consumedInvite && inviteToken) {
-        let mintedAnyway = false
+      let mintedAnyway = false
+      if (
+        !mintSucceeded &&
+        !(err instanceof InsufficientSponsorBalanceError) &&
+        (addedToDiscountList || (partialDiscount && discountPayment))
+      ) {
         try {
           const balanceAfter: any = await readContract({
             contract: citizenContract,
@@ -803,10 +898,32 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
           mintedAnyway = balanceAfter !== BigInt(0)
         } catch (balanceErr) {
           // Can't tell whether the mint landed. Leave the invite consumed and
-          // the payment unrefunded so we don't pay twice or revive a used link.
+          // state intact so we don't pay twice or revive a used link.
           mintedAnyway = true
           console.error('[freeMint] balance check after mint error failed:', balanceErr)
         }
+      }
+      if (!mintSucceeded && !mintedAnyway && !partialDiscount && inviteToken && consumedInvite) {
+        await restoreInvite(inviteToken, consumedInvite)
+      }
+      if (!mintSucceeded && !mintedAnyway && addedToDiscountList && discountListContract && hsmAccount) {
+        try {
+          const removeTx = prepareContractCall({
+            contract: discountListContract,
+            method: 'removeFromWhitelist' as string,
+            params: [address],
+          })
+          await sendAndConfirmTransaction({ transaction: removeTx, account: hsmAccount })
+          console.log(`[freeMint] Rolled back DiscountList entry for ${address} after failed mint`)
+        } catch (rollbackErr) {
+          console.warn(
+            `[freeMint] Failed to roll back DiscountList entry for ${address}:`,
+            rollbackErr
+          )
+        }
+      }
+      let paymentRefunded = false
+      if (!mintSucceeded && partialDiscount && discountPayment && consumedInvite && inviteToken) {
         if (!mintedAnyway) {
           await restoreInvite(inviteToken, consumedInvite)
           try {
@@ -828,6 +945,14 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         }
       }
       console.error('Free mint failed:', err)
+      if (err instanceof InsufficientSponsorBalanceError) {
+        return res.status(503).json({
+          error: paymentRefunded
+            ? 'Sponsored minting is temporarily unavailable and your payment was refunded. Please try again later.'
+            : err.message,
+          refunded: paymentRefunded,
+        })
+      }
       return res.status(500).json({
         error: paymentRefunded
           ? 'Mint failed and your payment was refunded. Please try again.'

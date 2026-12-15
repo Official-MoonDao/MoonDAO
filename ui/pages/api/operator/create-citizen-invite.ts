@@ -26,8 +26,10 @@ function getOrigin(req: NextApiRequest): string {
   const envBase = process.env.NEXT_PUBLIC_BASE_URL
   if (envBase) return envBase.replace(/\/$/, '')
   const forwardedProto = req.headers['x-forwarded-proto']
-  const proto = (Array.isArray(forwardedProto) ? forwardedProto[0] : forwardedProto) || 'https'
+  const rawProto = (Array.isArray(forwardedProto) ? forwardedProto[0] : forwardedProto) || 'https'
+  const proto = rawProto.split(',')[0].trim() || 'https'
   const host = req.headers.host
+  if (!host) return 'https://moondao.com'
   return `${proto}://${host}`
 }
 
@@ -62,7 +64,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
   }
 
   const origin = getOrigin(req)
-  const ttlSeconds = ttlDays * 24 * 60 * 60
+  const ttlSeconds = Math.round(ttlDays * 24 * 60 * 60)
 
   const links: Array<{ token: string; url: string }> = []
   try {

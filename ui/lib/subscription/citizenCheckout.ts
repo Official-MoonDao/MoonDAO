@@ -62,9 +62,10 @@ export function citizenCheckoutTotalWei(treasuryWei: bigint): bigint {
 
 export async function walletPaymentForTreasury(
   chain: { id: number },
-  treasuryWei: bigint
+  treasuryWei: bigint,
+  rpcClient = client
 ): Promise<bigint> {
-  if (!(await citizenCheckoutIsLive(chain))) return treasuryWei
+  if (!(await citizenCheckoutIsLive(chain, rpcClient))) return treasuryWei
   return citizenCheckoutTotalWei(treasuryWei)
 }
 
@@ -133,12 +134,12 @@ export function formatEthAmount(wei: bigint): string {
   return eth.toFixed(4).replace(/0+$/, '').replace(/\.$/, '')
 }
 
-export function citizenCheckoutContract(chain: { id: number }) {
+export function citizenCheckoutContract(chain: { id: number }, rpcClient = client) {
   const chainSlug = getChainSlug(chain as any)
   const address = citizenCheckoutAddress(chainSlug)
   if (!address) return null
   return getContract({
-    client,
+    client: rpcClient,
     address,
     chain: chain as any,
     abi: CitizenCheckoutABI as any,
@@ -267,7 +268,10 @@ export function useTeamMintOpen(): boolean {
   return open
 }
 
-export function citizenCheckoutIsLive(chain: { id: number }): Promise<boolean> {
+export function citizenCheckoutIsLive(
+  chain: { id: number },
+  rpcClient = client
+): Promise<boolean> {
   const chainSlug = getChainSlug(chain as any)
   const address = citizenCheckoutAddress(chainSlug)
   if (!address) return Promise.resolve(false)
@@ -275,7 +279,7 @@ export function citizenCheckoutIsLive(chain: { id: number }): Promise<boolean> {
   if (cached) return cached
   const pending = readContract({
     contract: getContract({
-      client,
+      client: rpcClient,
       address,
       chain: chain as any,
       abi: CitizenCheckoutABI as any,
@@ -292,11 +296,15 @@ export function citizenCheckoutIsLive(chain: { id: number }): Promise<boolean> {
   return rememberCheckoutLiveness(liveCache, chainSlug, pending)
 }
 
-export async function quoteMinMooneyOut(chain: { id: number }, stakeWei: bigint): Promise<bigint> {
+export async function quoteMinMooneyOut(
+  chain: { id: number },
+  stakeWei: bigint,
+  rpcClient = client
+): Promise<bigint> {
   if (stakeWei <= BigInt(0)) return BigInt(0)
   const chainSlug = getChainSlug(chain as any)
   const quoter = getContract({
-    client,
+    client: rpcClient,
     address: UNISWAP_V3_QUOTER_V2_ADDRESSES[chainSlug],
     chain: chain as any,
     abi: QUOTER_ABI as any,

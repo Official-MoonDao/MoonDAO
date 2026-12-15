@@ -19,14 +19,15 @@ type Status = 'idle' | 'generating' | 'success' | 'error'
 
 export default function CitizenInvitesAdmin() {
   useChainDefault()
-  const { authenticated, login } = usePrivyAccount()
-  const { isExecutive, status: authStatus } = useIsExecutive()
+  const { authenticated, login, getAccessToken } = usePrivyAccount()
+  const { isExecutive, status: authStatus, lastError } = useIsExecutive()
 
   const [count, setCount] = useState(1)
   const [label, setLabel] = useState('')
   const [ttlDays, setTtlDays] = useState(30)
   const [discountBps, setDiscountBps] = useState<DiscountBps>(1000)
   const [offerLabel, setOfferLabel] = useState<string | null>(null)
+  const [createdDiscountBps, setCreatedDiscountBps] = useState<DiscountBps | null>(null)
   const [status, setStatus] = useState<Status>('idle')
   const [links, setLinks] = useState<GeneratedLink[]>([])
 
@@ -45,11 +46,16 @@ export default function CitizenInvitesAdmin() {
     setStatus('generating')
     setLinks([])
     setOfferLabel(null)
+    setCreatedDiscountBps(null)
     try {
+      const accessToken = await getAccessToken().catch(() => null)
       const res = await fetch('/api/operator/create-citizen-invite', {
         method: 'POST',
         credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        },
         body: JSON.stringify({
           count,
           ttlDays,
@@ -63,6 +69,7 @@ export default function CitizenInvitesAdmin() {
       }
       setLinks(json.links || [])
       setOfferLabel(json.offerLabel || discountOfferLabel(discountBps))
+      setCreatedDiscountBps((json.discountBps as DiscountBps | undefined) ?? discountBps)
       if (res.status === 207) {
         toast(`Partial success: ${json.links?.length || 0} of ${count} links created.`, {
           style: toastStyle,
@@ -107,6 +114,18 @@ export default function CitizenInvitesAdmin() {
       return (
         <div className="bg-black/20 rounded-xl p-6 border border-white/10 text-center text-gray-300">
           Checking operator access…
+        </div>
+      )
+    }
+
+    // Operator check itself errored (transient network/server failure).
+    if (authStatus === 'error') {
+      return (
+        <div className="bg-black/20 rounded-xl p-6 border border-amber-400/30 text-center">
+          <p className="text-amber-200">
+            Could not verify operator access{lastError ? ` (${lastError})` : ''}. Refresh to try
+            again.
+          </p>
         </div>
       )
     }
@@ -159,7 +178,9 @@ export default function CitizenInvitesAdmin() {
                 max={365}
                 value={ttlDays}
                 onChange={(e) =>
-                  setTtlDays(Math.max(1, Math.min(365, Number(e.target.value) || 30)))
+                  setTtlDays(
+                    Math.max(1, Math.min(365, Math.round(Number(e.target.value)) || 30))
+                  )
                 }
                 className="bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-400/40"
                 disabled={isGenerating}
@@ -241,7 +262,9 @@ export default function CitizenInvitesAdmin() {
             </ul>
             <p className="text-[11px] text-gray-500">
               Share each link with one person. Once redeemed, a link can&apos;t be used again.
-              {discountBps === 1000 ? '' : ' Partial discounts apply to the first year only.'}
+              {(createdDiscountBps ?? discountBps) === 1000
+                ? ''
+                : ' Partial discounts apply to the first year only.'}
             </p>
           </div>
         )}
