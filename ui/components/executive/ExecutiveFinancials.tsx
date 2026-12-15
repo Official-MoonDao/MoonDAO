@@ -73,7 +73,7 @@ type Wallet = {
   name: string
   address: string
   chain: string
-  usd: number
+  usd: number | null
 }
 
 type FinancialSummary = {
@@ -335,6 +335,7 @@ export default function ExecutiveFinancials() {
     : null
   const lpNote =
     assets.defiLpUSD > 0 ? `${usd(assets.defiLpUSD)} in Uniswap LP (non-MOONEY side)` : undefined
+  const partial = wallets.some((wallet) => wallet.usd == null)
 
   return (
     <div className="flex flex-col gap-6">
@@ -358,7 +359,7 @@ export default function ExecutiveFinancials() {
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <MetricTile
           icon={<WalletIcon className="w-4 h-4" />}
-          label="Assets"
+          label={partial ? 'Assets (partial)' : 'Assets'}
           value={usd(assets.liquidUSD)}
           sub={lpNote}
         />
@@ -370,7 +371,7 @@ export default function ExecutiveFinancials() {
         />
         <MetricTile
           icon={<ClockIcon className="w-4 h-4" />}
-          label="Runway"
+          label={partial ? 'Runway (partial estimate)' : 'Runway'}
           value={months(primaryMonths)}
           tone={runwayTone as any}
           sub={
@@ -502,7 +503,9 @@ export default function ExecutiveFinancials() {
                           </>
                         )}
                       </td>
-                      <td className="py-2.5 text-right text-slate-100">{usd(w.usd)}</td>
+                      <td className="py-2.5 text-right text-slate-100">
+                        {w.usd == null ? 'Unavailable' : usd(w.usd)}
+                      </td>
                     </tr>
                   )
                 })}
