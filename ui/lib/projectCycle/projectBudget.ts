@@ -19,12 +19,16 @@ export const V9_START = { year: 2026, quarter: 4 } as const
 export type ProjectFundingRules = 'v8' | 'v9'
 
 /**
- * Closed-cycle pots. Used so historical audits keep the pot and rules they
- * actually ran under, instead of inheriting the live `PROJECT_CYCLE.budgetUSD`.
+ * Pots for quarters other than the live `PROJECT_CYCLE`. Add a quarter here
+ * when PROJECT_CYCLE rolls past it, even if its contributions cycle is still
+ * open, so audits and the Community Circle reward pool keep its real pot
+ * instead of inheriting the live `PROJECT_CYCLE.budgetUSD`.
  */
 export const HISTORICAL_PROJECT_POT_USD: Record<string, number> = {
   '2026-2': 23409,
   '2026-3': 24310,
+  // Q4 2026 (MDP-267 / v9.0): 3% of official liquid AUM at 2026-07-01.
+  '2026-4': 8500,
 }
 
 export function cycleKey(quarter: number, year: number): string {

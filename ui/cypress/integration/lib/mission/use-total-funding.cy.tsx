@@ -9,68 +9,72 @@ type RpcCall = { jsonrpc: string; id: number; method: string; params: any[] }
 describe('useTotalFunding', () => {
   it('rejects stale balances before effects, on errors and after out-of-order reads', () => {
     cy.mountNextRouter('/')
-
-    let markSlowReadStarted!: () => void
+    let finishSlowRead: (value: bigint) => void
+    const slowRead = new Promise<bigint>((resolve) => {
+      finishSlowRead = resolve
+    })
+    let markSlowReadStarted: () => void
     const slowReadStarted = new Promise<void>((resolve) => {
       markSlowReadStarted = resolve
     })
-    let finishSlowRead!: () => void
-    const slowRead = new Promise<void>((resolve) => {
-      finishSlowRead = resolve
-    })
     let rpcCalls = 0
 
-    // Answer /api/rpc at the network layer (module stubs don't intercept the
-    // hook's webpack ESM binding of readContract).
-    cy.intercept('POST', '**/api/rpc/**', (req) => {
-      const calls: RpcCall[] = Array.isArray(req.body) ? req.body : [req.body]
-      let isSlowRequest = false
-
-      const answers = calls.map((call) => {
-        rpcCalls += 1
-        if (call.method === 'eth_chainId') {
-          return { jsonrpc: '2.0', id: call.id, result: '0xaa36a7' }
-        }
-        if (call.method === 'eth_call') {
-          const { functionName, args } = decodeFunctionData({
-            abi: JBV5TerminalStore.abi as any,
-            data: call.params[0].data,
-          })
-          if (functionName === 'usedPayoutLimitOf') {
-            return { jsonrpc: '2.0', id: call.id, result: encodeUint(1n) }
-          }
-          if (functionName === 'balanceOf') {
-            const projectId = Number(args?.[1])
-            if (projectId === 1) {
-              return { jsonrpc: '2.0', id: call.id, result: encodeUint(10n) }
-            }
-            if (projectId === 2) {
-              isSlowRequest = true
-              return { jsonrpc: '2.0', id: call.id, result: encodeUint(999n) }
-            }
-            if (projectId === 3) {
-              return {
-                jsonrpc: '2.0',
-                id: call.id,
-                error: { code: -32000, message: 'Balance unavailable' },
-              }
-            }
-            return { jsonrpc: '2.0', id: call.id, result: encodeUint(0n) }
-          }
-        }
-        return { jsonrpc: '2.0', id: call.id, result: '0x' }
+    const answer = async (call: RpcCall) => {
+      if (call.method !== 'eth_call') {
+        return { jsonrpc: '2.0', id: call.id, result: '0xaa36a7' }
+      }
+      rpcCalls += 1
+      const { functionName, args } = decodeFunctionData({
+        abi: JBV5TerminalStore.abi,
+        data: call.params[0].data,
       })
-
-      const response = Array.isArray(req.body) ? answers : answers[0]
-      if (isSlowRequest) {
-        req.alias = 'slowRpc'
+      const projectId = Number(args?.[1])
+      if (functionName === 'usedPayoutLimitOf') {
+        return { jsonrpc: '2.0', id: call.id, result: encodeUint(1n) }
+      }
+      if (projectId === 1) {
+        return { jsonrpc: '2.0', id: call.id, result: encodeUint(10n) }
+      }
+      if (projectId === 2) {
         markSlowReadStarted()
-        return slowRead.then(() => {
-          req.reply(response)
+        const value = await slowRead
+        return { jsonrpc: '2.0', id: call.id, result: encodeUint(value) }
+      }
+      if (projectId === 3) {
+        return {
+          jsonrpc: '2.0',
+          id: call.id,
+          error: { code: -32000, message: 'Balance unavailable' },
+        }
+      }
+      return { jsonrpc: '2.0', id: call.id, result: encodeUint(0n) }
+    }
+
+    // Component tests run on Cypress's webpack dev server (no Next /api/rpc
+    // route) and webpack ESM bindings bypass cy.stub(thirdweb, 'readContract'),
+    // so mock at the JSON-RPC network boundary.
+    cy.intercept('POST', '**/api/rpc/**', (req) => {
+      const body = req.body
+      const calls = Array.isArray(body) ? body : [body]
+      const isSlowBatch = calls.some((call) => {
+        if (call.method !== 'eth_call') return false
+        const { functionName, args } = decodeFunctionData({
+          abi: JBV5TerminalStore.abi,
+          data: call.params[0].data,
+        })
+        return functionName === 'balanceOf' && Number(args?.[1]) === 2
+      })
+      if (isSlowBatch) req.alias = 'slowRpc'
+
+      if (Array.isArray(body)) {
+        return Promise.all(body.map(answer)).then((responses) => {
+          req.reply(responses)
         })
       }
-      req.reply(response)
-    })
+      return answer(body).then((response) => {
+        req.reply(response)
+      })
+    }).as('rpc')
 
     const frames: Array<{ id: number; held: bigint | null }> = []
 
@@ -87,15 +91,20 @@ describe('useTotalFunding', () => {
 
     cy.mount(<Probe />)
     cy.contains('button', '1:10:11:false').click()
-    cy.contains('button', /^2:null:(0|1):true$/).should('be.visible')
+    // thirdweb may batch project 2's balanceOf + usedPayoutLimitOf in one RPC
+    // request, so totalFunding can be 0 (batched) or 1 (unbatched) while held.
     cy.wrap(null).then(() => slowReadStarted)
-    cy.contains('button', /^2:null:(0|1):true$/).click()
+    cy.contains('button', /^2:null:[01]:true$/).click()
     cy.contains('button', '3:null:1:false').click()
     cy.contains('button', '4:0:1:false').then(() => {
       expect(rpcCalls).to.be.greaterThan(0)
-      finishSlowRead()
+      finishSlowRead(999n)
+      return slowRead
     })
     cy.wait('@slowRpc')
+    cy.window().then(
+      (win) => new Promise((resolve) => win.requestAnimationFrame(() => resolve(undefined)))
+    )
     cy.contains('button', '4:0:1:false').should('be.visible')
     cy.then(() => {
       expect(frames.filter(({ id, held }) => id > 1 && held != null && held !== 0n)).to.be.empty
