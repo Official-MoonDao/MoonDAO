@@ -57,20 +57,21 @@ describe('submission window close', () => {
     )
   })
 
-  it('keeps Q4 2026 open until 3:00 AM Pacific on October 10', () => {
-    expectEqual(PROJECT_CYCLE.submissionDeadline, 'October 8, 2026', 'advertised deadline')
-    expectEqual(PROJECT_CYCLE.submissionGraceDays, 1, 'one-cycle extension')
+  it('closes Q1 2027 intake at 3:00 AM Pacific on January 15', () => {
+    expectEqual(PROJECT_CYCLE.submissionDeadline, 'January 14, 2027', 'advertised deadline')
+    expectEqual(PROJECT_CYCLE.submissionGraceDays, 0, 'no extension')
     const closesAt = getSubmissionWindowClose()
-    expectEqual(closesAt.toISOString(), '2026-10-10T10:00:00.000Z', 'Q4 close instant')
+    // January is PST (UTC-8), so 3:00 AM Pacific is 11:00 UTC.
+    expectEqual(closesAt.toISOString(), '2027-01-15T11:00:00.000Z', 'Q1 close instant')
     expectEqual(
       formatSubmissionWindowClose(closesAt).label,
-      'October 10, 2026, 3:00 AM Pacific',
-      'Q4 close label'
+      'January 15, 2027, 3:00 AM Pacific',
+      'Q1 close label'
     )
-    expectEqual(formatSubmissionWindowClose(closesAt).timeLabel, '3:00 AM Pacific', 'Q4 close time')
+    expectEqual(formatSubmissionWindowClose(closesAt).timeLabel, '3:00 AM Pacific', 'Q1 close time')
     expectEqual(
       getSubmissionCycleInfo('intake').deadlineFormatted,
-      'October 10, 2026, 3:00 AM Pacific',
+      'January 15, 2027, 3:00 AM Pacific',
       'confirmation email close'
     )
   })
