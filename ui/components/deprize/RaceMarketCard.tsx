@@ -11,6 +11,7 @@
 // ledger in `lib/deprize/mockMarket.ts` so the whole product can be tested
 // before every race has a contract.
 import { useDemoMarketsEnabled } from 'const/flags'
+import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 import type { Chain } from 'thirdweb'
@@ -18,6 +19,7 @@ import {
   deprizeForecastHref,
   deprizePrefixedHref,
   findDePrizeIdForGoal,
+  getDePrizeCompetition,
   getDePrizeRaceBinding,
   isCompetitiveRace,
   isDePrizeGoalMarketBound,
@@ -95,6 +97,17 @@ function MoonbaseLink({ goalId }: { goalId: string }) {
     >
       See in Moonbase
     </a>
+  )
+}
+
+function ArticleLink({ href }: { href: string }) {
+  return (
+    <Link
+      href={href}
+      className="shrink-0 text-[11px] text-indigo-300/90 hover:text-indigo-200 transition-colors"
+    >
+      Read guide
+    </Link>
   )
 }
 
@@ -184,6 +197,8 @@ export default function RaceMarketCard({
   const bound = isDePrizeGoalMarketBound(chainSlug, goal.id)
   const deprizeId = bound ? findDePrizeIdForGoal(chainSlug, goal.id) : undefined
   const binding = deprizeId !== undefined ? getDePrizeRaceBinding(chainSlug, deprizeId) : undefined
+  const articleHref =
+    deprizeId !== undefined ? getDePrizeCompetition(chainSlug, deprizeId).articleHref : undefined
 
   // Real on-chain bridge — cheap no-op RPC-wise when the race isn't bound
   // (deprizeId stays undefined, so useDePrize/useDePrizeMarket short-circuit).
@@ -592,7 +607,7 @@ export default function RaceMarketCard({
           )}
         </div>
 
-        <div className="px-4 py-2.5 border-t border-white/[0.06] text-[11px] text-gray-500 flex items-center justify-between gap-2">
+        <div className="px-4 py-2.5 border-t border-white/[0.06] text-[11px] text-gray-500 flex flex-wrap items-center justify-between gap-2">
           {showLiveMarket ? (
             <span className="min-w-0">
               <PrizeAvailable eth={poolEth} loading={poolLoading} size="footer" />
@@ -602,8 +617,9 @@ export default function RaceMarketCard({
           ) : (
             <span />
           )}
-          <span className="flex items-center gap-3 shrink-0">
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             {forecastHref && <PredictLink href={forecastHref} />}
+            {articleHref && <ArticleLink href={articleHref} />}
             <MoonbaseLink goalId={goal.id} />
           </span>
         </div>
@@ -692,6 +708,7 @@ export default function RaceMarketCard({
           footer={
             <div className="flex flex-wrap items-center gap-3">
               {forecastHref && <PredictLink href={forecastHref} />}
+              {articleHref && <ArticleLink href={articleHref} />}
               <MoonbaseLink goalId={goal.id} />
             </div>
           }
@@ -740,6 +757,7 @@ export default function RaceMarketCard({
                 {showStatusPill && statusLabel && statusTone && (
                   <StatusPill label={statusLabel} tone={statusTone} />
                 )}
+                {articleHref && <ArticleLink href={articleHref} />}
                 <MoonbaseLink goalId={goal.id} />
               </div>
             </div>
