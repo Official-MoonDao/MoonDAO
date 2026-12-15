@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
 import {
@@ -289,6 +290,9 @@ export default function CitizenInvitesAdmin() {
             isProfile={true}
           >
             <div className="max-w-[900px] w-full">
+              <Link href="/admin" className="mb-4 inline-block text-sm text-slate-400 hover:text-white">
+                Admin
+              </Link>
               <p className="mb-4 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm leading-relaxed text-white/70">
                 A full year is 0.036 ETH. 100% off is a fully sponsored mint and does not buy
                 MOONEY. 50% and 20% off links ask the recipient to pay the rest, and a quarter of

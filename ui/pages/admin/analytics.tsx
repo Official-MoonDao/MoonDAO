@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { useIsExecutive } from '@/lib/operator/useIsExecutive'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
 import { useChainDefault } from '@/lib/thirdweb/hooks/useChainDefault'
@@ -71,7 +72,12 @@ export default function Analytics() {
             mode="compact"
             isProfile={true}
           >
-            <div className="max-w-[1200px] w-full">{renderBody()}</div>
+            <div className="max-w-[1200px] w-full">
+              <Link href="/admin" className="mb-4 inline-block text-sm text-slate-400 hover:text-white">
+                Admin
+              </Link>
+              {renderBody()}
+            </div>
           </ContentLayout>
           <NoticeFooter />
         </Container>
