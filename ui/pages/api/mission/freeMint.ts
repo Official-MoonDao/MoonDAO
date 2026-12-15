@@ -28,9 +28,11 @@ import {
 } from '@/lib/citizen/discountInvite'
 import {
   CitizenInvite,
+  acquireCitizenMintLock,
   claimDiscountPayment,
   consumeInvite,
   peekInvite,
+  releaseCitizenMintLock,
   releaseDiscountPaymentLock,
   restoreInvite,
   setDiscountPaymentStatus,
@@ -544,22 +546,32 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     if (!isValidEvmAddress(address)) {
       return res.status(400).json({ error: 'Invalid wallet address format.' })
     }
-    const citizenContract = getContract({
-      client: serverClient,
-      address: CITIZEN_ADDRESSES[chainSlug],
-      abi: CitizenABI as any,
-      chain: chain,
-    })
-    const balance: any = await readContract({
-      contract: citizenContract,
-      method: 'balanceOf' as string,
-      params: [address],
-    })
-    if (balance !== BigInt(0)) {
-      return res.status(400).json({ error: 'You are already a citizen!' })
+    const mintLock = await acquireCitizenMintLock(address)
+    if (mintLock.status === 'locked') {
+      return res.status(409).json({
+        error:
+          'A citizen mint is already in progress for this wallet. Please wait a moment and try again.',
+      })
     }
+    const mintLockToken = mintLock.status === 'acquired' ? mintLock.token : null
 
-    // Check existing eligibility first (allowlist or contribution threshold)
+    try {
+      const citizenContract = getContract({
+        client: serverClient,
+        address: CITIZEN_ADDRESSES[chainSlug],
+        abi: CitizenABI as any,
+        chain: chain,
+      })
+      const balance: any = await readContract({
+        contract: citizenContract,
+        method: 'balanceOf' as string,
+        params: [address],
+      })
+      if (balance !== BigInt(0)) {
+        return res.status(400).json({ error: 'You are already a citizen!' })
+      }
+
+      // Check existing eligibility first (allowlist or contribution threshold)
     // before consuming any invite token. This prevents burning a one-time invite
     // when the user is already eligible through other means.
     const listed = await isCitizenFreeMintListed(address)
@@ -703,7 +715,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         }) &&
         discountListContract
       ) {
-        let alreadyOnDiscountList = false
+        let alreadyOnDiscountList: boolean | null = null
         try {
           alreadyOnDiscountList = Boolean(
             await readContract({
@@ -716,7 +728,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
           console.warn('[freeMint] DiscountList.isWhitelisted check failed:', err)
         }
 
-        if (!alreadyOnDiscountList) {
+        if (alreadyOnDiscountList !== true) {
           if (sponsorBalanceWei !== null) {
             try {
               const [currentPriceRaw, contractDiscountRaw]: any[] = await Promise.all([
@@ -765,7 +777,12 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
               params: [address],
             })
             await sendAndConfirmTransaction({ transaction: addToDiscountListTx, account })
-            addedToDiscountList = true
+            // Only mark for rollback when we confirmed the address was not
+            // already listed before this request; an unknown prior state must
+            // not be erased if the mint later fails.
+            if (alreadyOnDiscountList === false) {
+              addedToDiscountList = true
+            }
             console.log(`[freeMint] Added ${address} to DiscountList`)
           } catch (discountErr: any) {
             console.warn(
@@ -903,24 +920,51 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
           console.error('[freeMint] balance check after mint error failed:', balanceErr)
         }
       }
-      if (!mintSucceeded && !mintedAnyway && !partialDiscount && inviteToken && consumedInvite) {
-        await restoreInvite(inviteToken, consumedInvite)
-      }
-      if (!mintSucceeded && !mintedAnyway && addedToDiscountList && discountListContract && hsmAccount) {
+      if (
+        !mintSucceeded &&
+        !mintedAnyway &&
+        addedToDiscountList &&
+        discountListContract &&
+        hsmAccount
+      ) {
+        let shouldRemove = false
         try {
-          const removeTx = prepareContractCall({
-            contract: discountListContract,
-            method: 'removeFromWhitelist' as string,
+          const balanceBeforeRollback: any = await readContract({
+            contract: citizenContract,
+            method: 'balanceOf' as string,
             params: [address],
           })
-          await sendAndConfirmTransaction({ transaction: removeTx, account: hsmAccount })
-          console.log(`[freeMint] Rolled back DiscountList entry for ${address} after failed mint`)
-        } catch (rollbackErr) {
+          shouldRemove = BigInt(balanceBeforeRollback) === BigInt(0)
+          if (!shouldRemove) {
+            mintedAnyway = true
+          }
+        } catch (balanceErr) {
+          // If we can't confirm the wallet still holds no citizen NFT, leave
+          // the discount listing intact rather than stripping a valid citizen.
           console.warn(
-            `[freeMint] Failed to roll back DiscountList entry for ${address}:`,
-            rollbackErr
+            `[freeMint] Skipping DiscountList rollback for ${address}: balanceOf check failed:`,
+            balanceErr
           )
         }
+        if (shouldRemove) {
+          try {
+            const removeTx = prepareContractCall({
+              contract: discountListContract,
+              method: 'removeFromWhitelist' as string,
+              params: [address],
+            })
+            await sendAndConfirmTransaction({ transaction: removeTx, account: hsmAccount })
+            console.log(`[freeMint] Rolled back DiscountList entry for ${address} after failed mint`)
+          } catch (rollbackErr) {
+            console.warn(
+              `[freeMint] Failed to roll back DiscountList entry for ${address}:`,
+              rollbackErr
+            )
+          }
+        }
+      }
+      if (!mintSucceeded && !mintedAnyway && !partialDiscount && inviteToken && consumedInvite) {
+        await restoreInvite(inviteToken, consumedInvite)
       }
       let paymentRefunded = false
       if (!mintSucceeded && partialDiscount && discountPayment && consumedInvite && inviteToken) {
@@ -962,6 +1006,11 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     } finally {
       if (discountPayment) {
         await releaseDiscountPaymentLock(discountPayment.txHash)
+      }
+    }
+    } finally {
+      if (mintLockToken) {
+        await releaseCitizenMintLock(address, mintLockToken)
       }
     }
   }

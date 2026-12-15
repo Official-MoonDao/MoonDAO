@@ -4,6 +4,17 @@ import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
 
 type Status = 'idle' | 'loading' | 'success' | 'error'
 
+export async function getOperatorAuthHeaders(
+  getAccessToken: () => Promise<string | null>,
+  extra?: Record<string, string>
+): Promise<Record<string, string>> {
+  const accessToken = await getAccessToken().catch(() => null)
+  return {
+    ...(extra ?? {}),
+    ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+  }
+}
+
 // Client-side check that the user is an allow-listed operator (see
 // `OPERATORS` in `const/config.ts`). Server-side gate is `isOperator`
 // middleware on `/api/operator/check-eb`.
@@ -20,6 +31,11 @@ export function useIsExecutive() {
   const [status, setStatus] = useState<Status>('idle')
   const [lastError, setLastError] = useState<string | null>(null)
   const checkedKey = useRef<string | null>(null)
+  const getAccessTokenRef = useRef(getAccessToken)
+  getAccessTokenRef.current = getAccessToken
+
+  const privyUserId = user?.id ?? null
+  const sessionAccessToken = (session as any)?.accessToken ?? null
 
   useEffect(() => {
     let cancelled = false
@@ -39,7 +55,7 @@ export function useIsExecutive() {
         return
       }
 
-      const hasPrivy = privyReady && privyAuthenticated && Boolean(user?.id)
+      const hasPrivy = privyReady && privyAuthenticated && Boolean(privyUserId)
       const hasSession = sessionStatus === 'authenticated'
 
       if (!hasPrivy && (!privyReady || sessionStatus === 'loading')) return
@@ -52,22 +68,30 @@ export function useIsExecutive() {
       }
 
       const key = hasPrivy
-        ? `privy:${user!.id}`
-        : `session:${(session as any)?.accessToken?.slice(-12) || 'session'}`
+        ? `privy:${privyUserId}`
+        : `session:${sessionAccessToken?.slice(-12) || 'session'}`
       if (checkedKey.current === key) return
-      checkedKey.current = key
 
       setStatus('loading')
       setLastError(null)
       try {
-        const accessToken = hasPrivy ? await getAccessToken().catch(() => null) : null
+        const accessToken = hasPrivy
+          ? await getAccessTokenRef.current().catch(() => null)
+          : null
         if (cancelled) return
+        if (hasPrivy && !accessToken && !hasSession) {
+          setIsExecutive(false)
+          setStatus('error')
+          setLastError('Unable to obtain Privy access token')
+          return
+        }
         const res = await fetch('/api/operator/check-eb', {
           credentials: 'include',
           headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
         })
         if (cancelled) return
         if (res.ok) {
+          checkedKey.current = key
           setIsExecutive(true)
           setStatus('success')
         } else {
@@ -76,7 +100,16 @@ export function useIsExecutive() {
             body = await res.json()
           } catch {}
           setIsExecutive(false)
-          setStatus(res.status === 401 || res.status === 403 ? 'success' : 'error')
+          // Only cache a denial when we verified the current auth source. A
+          // missing Privy token falling back to a stale session cookie must be
+          // treated as a transient error so it can be retried once a fresh
+          // token is available.
+          const definitiveDenial =
+            (!hasPrivy || Boolean(accessToken)) && (res.status === 401 || res.status === 403)
+          if (definitiveDenial) {
+            checkedKey.current = key
+          }
+          setStatus(definitiveDenial ? 'success' : 'error')
           setLastError(body?.error || `check-eb returned ${res.status}`)
         }
       } catch (err: any) {
@@ -91,7 +124,7 @@ export function useIsExecutive() {
     return () => {
       cancelled = true
     }
-  }, [sessionStatus, session, privyReady, privyAuthenticated, user, getAccessToken])
+  }, [sessionStatus, sessionAccessToken, privyReady, privyAuthenticated, privyUserId])
 
   return { isExecutive, status, lastError, session }
 }

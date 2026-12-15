@@ -21,6 +21,8 @@ import {
   YAxis,
 } from 'recharts'
 import type { AnalyticsReport, RangeKey } from '@/lib/analytics/ga4DataApi'
+import { getOperatorAuthHeaders } from '@/lib/operator/useIsExecutive'
+import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
 import { LoadingSpinner } from '@/components/layout/LoadingSpinner'
 
 type ApiResponse =
@@ -291,6 +293,9 @@ function SetupNotice({ missing }: { missing: string[] }) {
 }
 
 export default function AnalyticsDashboard() {
+  const { getAccessToken } = usePrivyAccount()
+  const getAccessTokenRef = useRef(getAccessToken)
+  getAccessTokenRef.current = getAccessToken
   const [range, setRange] = useState<RangeKey>('28d')
   const [data, setData] = useState<ApiResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -302,9 +307,10 @@ export default function AnalyticsDashboard() {
     setIsLoading(true)
     setError(null)
     try {
+      const headers = await getOperatorAuthHeaders(getAccessTokenRef.current)
       const res = await fetch(
         `/api/operator/analytics?range=${selected}${fresh ? '&fresh=1' : ''}`,
-        { credentials: 'include' }
+        { credentials: 'include', headers }
       )
       const json = await res.json()
       if (fetchId !== fetchIdRef.current) return

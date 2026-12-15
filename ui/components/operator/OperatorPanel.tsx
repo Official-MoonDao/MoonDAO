@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
 import { PROJECT_ACTIVE } from '@/lib/nance/types'
-import { useIsExecutive } from '@/lib/operator/useIsExecutive'
+import { getOperatorAuthHeaders, useIsExecutive } from '@/lib/operator/useIsExecutive'
+import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
 import { Project } from '@/lib/project/useProjectData'
 import { getProposalCycle } from '@/lib/projectCycle/cycleQuarters'
 import { formatSubmissionWindowClose, getSubmissionWindowClose } from '@/lib/utils/dates'
@@ -81,6 +82,7 @@ export default function OperatorPanel({
   onAfterChange,
 }: Props) {
   const { isExecutive } = useIsExecutive()
+  const { getAccessToken } = usePrivyAccount()
   const [selectedProjectId, setSelectedProjectId] = useState<string>('')
   const [modalProject, setModalProject] = useState<Project | null>(null)
   const [clearProgress, setClearProgress] = useState<ClearProgress | null>(null)
@@ -111,10 +113,13 @@ export default function OperatorPanel({
     setAdvancing(true)
     setAdvanceResult(null)
     try {
+      const headers = await getOperatorAuthHeaders(getAccessToken, {
+        'Content-Type': 'application/json',
+      })
       const res = await fetch('/api/operator/advance-phase', {
         method: 'POST',
         credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ dryRun: true }),
       })
       const json = await res.json()
@@ -143,10 +148,13 @@ export default function OperatorPanel({
     if (!window.confirm(confirmMsg + (force ? '\n\nFORCING past blockers.' : ''))) return
     setAdvancing(true)
     try {
+      const headers = await getOperatorAuthHeaders(getAccessToken, {
+        'Content-Type': 'application/json',
+      })
       const res = await fetch('/api/operator/advance-phase', {
         method: 'POST',
         credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ force }),
       })
       const json = await res.json()
@@ -185,10 +193,13 @@ export default function OperatorPanel({
       return
     setAdvancing(true)
     try {
+      const headers = await getOperatorAuthHeaders(getAccessToken, {
+        'Content-Type': 'application/json',
+      })
       const res = await fetch('/api/operator/advance-phase', {
         method: 'POST',
         credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ reset: true }),
       })
       const json = await res.json()
@@ -217,10 +228,13 @@ export default function OperatorPanel({
     setTallying(true)
     try {
       const { quarter, year } = getProposalCycle()
+      const headers = await getOperatorAuthHeaders(getAccessToken, {
+        'Content-Type': 'application/json',
+      })
       const res = await fetch('/api/proposals/vote', {
         method: 'POST',
         credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ quarter, year }),
       })
       const json = await res.json().catch(() => ({}))
@@ -293,10 +307,13 @@ export default function OperatorPanel({
     // ordered submission keeps the on-chain history readable.
     for (const project of eligibleCohort) {
       try {
+        const headers = await getOperatorAuthHeaders(getAccessToken, {
+          'Content-Type': 'application/json',
+        })
         const res = await fetch('/api/operator/project-add-to-retroactives', {
           method: 'POST',
           credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           body: JSON.stringify({
             projectId: project.id,
             markEligible: false,

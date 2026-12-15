@@ -27,7 +27,6 @@ import Safe from '@safe-global/protocol-kit'
 import SafeApiKit from '@safe-global/api-kit'
 
 const CHAIN_ID = 42161n
-const RPC = process.env.ARBITRUM_RPC_URL || 'https://arb1.arbitrum.io/rpc'
 const SAFE_ADDRESS = '0xdFc31084ad3887076913e5d0759a27C65A3C5291'
 const EXPECTED_HSM = '0xb206325E6562517532686dFeeEaD4C104D9F5d32'
 const USDC = '0xaf88d065e77c8cC2239327C5EDb3A432268e5831'
@@ -36,9 +35,6 @@ const ROUTER = '0x68b3465833fb72A70ecDF485E0e4C7bD8665Fc45'
 const QUOTER = '0x61fFE014bA17989E743c5F6cB21bF9697530B21e'
 const ADDRESS_THIS = '0x0000000000000000000000000000000000000002'
 const POOL_FEE = 500
-const AMOUNT_ETH = process.env.AMOUNT_ETH || '0.25'
-const SLIPPAGE_BPS = Number(process.env.SLIPPAGE_BPS || '500')
-const DEADLINE_DAYS = Number(process.env.DEADLINE_DAYS || '14')
 const ORIGIN = 'hsm-citizen-invites-funding'
 
 const erc20 = new ethers.utils.Interface([
@@ -84,6 +80,10 @@ function safeEthSign(personalSig: string, safeTxHash: string, signer: string) {
 
 async function main() {
   loadEnvLocal()
+  const RPC = process.env.ARBITRUM_RPC_URL || 'https://arb1.arbitrum.io/rpc'
+  const AMOUNT_ETH = process.env.AMOUNT_ETH || '0.25'
+  const SLIPPAGE_BPS = Number(process.env.SLIPPAGE_BPS || '500')
+  const DEADLINE_DAYS = Number(process.env.DEADLINE_DAYS || '14')
   const doPropose = process.argv.includes('--propose')
   const amountWei = ethers.utils.parseEther(AMOUNT_ETH)
   if (amountWei.lte(0)) throw new Error(`Invalid AMOUNT_ETH: ${AMOUNT_ETH}`)

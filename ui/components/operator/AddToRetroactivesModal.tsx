@@ -2,6 +2,8 @@ import { useState } from 'react'
 import toast from 'react-hot-toast'
 import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
 import { PROJECT_ACTIVE } from '@/lib/nance/types'
+import { getOperatorAuthHeaders } from '@/lib/operator/useIsExecutive'
+import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
 import { Project } from '@/lib/project/useProjectData'
 import Modal from '@/components/layout/Modal'
 
@@ -60,6 +62,7 @@ export default function AddToRetroactivesModal({ project, onClose, onSuccess }: 
   const [activeAction, setActiveAction] = useState<ActiveAction>(
     Number(project.active) === PROJECT_ACTIVE ? 'noop' : 'activate'
   )
+  const { getAccessToken } = usePrivyAccount()
   const [status, setStatus] = useState<SignStatus>('idle')
   const [resultTxs, setResultTxs] = useState<Array<{ label: string; hash: string }>>([])
 
@@ -110,10 +113,13 @@ export default function AddToRetroactivesModal({ project, onClose, onSuccess }: 
       if (rewardDistribution) body.rewardDistribution = rewardDistribution
       if (upfrontPayments) body.upfrontPayments = upfrontPayments
 
+      const headers = await getOperatorAuthHeaders(getAccessToken, {
+        'Content-Type': 'application/json',
+      })
       const res = await fetch('/api/operator/project-add-to-retroactives', {
         method: 'POST',
         credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify(body),
         signal: controller.signal,
       })

@@ -28,11 +28,15 @@ const TOKEN_PREFIX = 'citizen:invite:'
 const REDEEMED_PREFIX = 'citizen:invite:redeemed:'
 const PAYMENT_PREFIX = 'citizen:discount:payment:'
 const PAYMENT_LOCK_PREFIX = 'citizen:discount:payment-lock:'
+const MINT_LOCK_PREFIX = 'citizen:mint-lock:'
 const GIFT_TX_PREFIX = 'marketplace:gift-tx:'
 const DEFAULT_TTL_SECONDS = 30 * 24 * 60 * 60 // 30 days
 const REDEEMED_AUDIT_TTL_SECONDS = 90 * 24 * 60 * 60 // keep an audit trail 90 days
 const PAYMENT_TTL_SECONDS = REDEEMED_AUDIT_TTL_SECONDS
 const PAYMENT_LOCK_TTL_SECONDS = 180
+const MINT_LOCK_TTL_SECONDS = 180
+const RELEASE_LOCK_SCRIPT =
+  'if redis.call("get", KEYS[1]) == ARGV[1] then return redis.call("del", KEYS[1]) else return 0 end'
 
 export type CitizenInvite = {
   /** ms epoch the invite was created. */
@@ -92,6 +96,10 @@ function paymentKey(txHash: string): string {
 
 function paymentLockKey(txHash: string): string {
   return `${PAYMENT_LOCK_PREFIX}${txHash.toLowerCase()}`
+}
+
+function mintLockKey(address: string): string {
+  return `${MINT_LOCK_PREFIX}${address.toLowerCase()}`
 }
 
 function giftTxKey(txHash: string): string {
@@ -349,6 +357,42 @@ export async function releaseDiscountPaymentLock(txHash: string): Promise<void> 
     await client.del(paymentLockKey(txHash))
   } catch (err) {
     console.warn('[citizen-invite] failed to release payment lock:', err)
+  }
+}
+
+export type CitizenMintLockResult =
+  | { status: 'acquired'; token: string }
+  | { status: 'locked' }
+  | { status: 'unavailable' }
+
+/**
+ * Serialize sponsored citizen mints (and any DiscountList rollback) per wallet
+ * so two concurrent invite redemptions or a timed-out retry cannot race on
+ * addToWhitelist / removeFromWhitelist.
+ */
+export async function acquireCitizenMintLock(address: string): Promise<CitizenMintLockResult> {
+  const client = getRedis()
+  if (!client || !address) return { status: 'unavailable' }
+  const token = randomBytes(16).toString('hex')
+  try {
+    const locked = await client.set(mintLockKey(address), token, {
+      nx: true,
+      ex: MINT_LOCK_TTL_SECONDS,
+    })
+    return locked === 'OK' ? { status: 'acquired', token } : { status: 'locked' }
+  } catch (err) {
+    console.error('[citizen-invite] failed to acquire mint lock:', err)
+    return { status: 'unavailable' }
+  }
+}
+
+export async function releaseCitizenMintLock(address: string, token: string): Promise<void> {
+  const client = getRedis()
+  if (!client || !address || !token) return
+  try {
+    await client.eval(RELEASE_LOCK_SCRIPT, [mintLockKey(address)], [token])
+  } catch (err) {
+    console.warn('[citizen-invite] failed to release mint lock:', err)
   }
 }
 

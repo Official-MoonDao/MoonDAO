@@ -8,6 +8,8 @@ import {
 } from '@heroicons/react/24/outline'
 import type { BurnModel } from 'const/executiveFinance'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { getOperatorAuthHeaders } from '@/lib/operator/useIsExecutive'
+import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
 import { AUMChart } from '@/components/dashboard/treasury/AUMChart'
 import { LoadingSpinner } from '@/components/layout/LoadingSpinner'
 
@@ -255,6 +257,9 @@ function Row({
 }
 
 export default function ExecutiveFinancials() {
+  const { getAccessToken } = usePrivyAccount()
+  const getAccessTokenRef = useRef(getAccessToken)
+  getAccessTokenRef.current = getAccessToken
   const [data, setData] = useState<FinancialSummary | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
@@ -265,7 +270,8 @@ export default function ExecutiveFinancials() {
     setIsLoading(true)
     setError(null)
     try {
-      const res = await fetch('/api/eb/financial-summary', { credentials: 'include' })
+      const headers = await getOperatorAuthHeaders(getAccessTokenRef.current)
+      const res = await fetch('/api/eb/financial-summary', { credentials: 'include', headers })
       const json = await res.json()
       if (fetchId !== fetchIdRef.current) return
       if (!res.ok) throw new Error(json?.error || `Request failed (${res.status})`)
