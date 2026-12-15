@@ -31,6 +31,11 @@ MoonDAO's community has always made its biggest calls: who we send to space, whi
 }
 ```
 
+<figure>
+<iframe src="https://www.youtube.com/embed/eUw-LQ2xCaE" title="Builders Rewarding Builders: MoonDAO Citizen Contributions"></iframe>
+<figcaption>Prefer to watch? This short explainer walks through peer evaluation.</figcaption>
+</figure>
+
 ## Why we changed it
 
 Citizens already vote on MoonDAO's missions, projects and project rewards. Citizen Contributions was the exception: a handful of people reviewed every submission. That worked when MoonDAO was small. As the community grew, it put the same few people in the position of judging everyone, and work outside their view was easy to miss.
