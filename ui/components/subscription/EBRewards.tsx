@@ -1,26 +1,7 @@
 import { CurrencyDollarIcon, ArrowPathIcon } from '@heroicons/react/24/outline'
 import { useState, useEffect } from 'react'
+import type { EBRewardResult } from '@/lib/treasury/eb-rewards'
 import { LoadingSpinner } from '../layout/LoadingSpinner'
-
-interface EBRewardResult {
-  quarter: number
-  year: number
-  treasuryGrowth: {
-    currentQuarterAvgUSD: number
-    previousQuarterAvgUSD: number
-    growthUSD: number
-    rewardUSD: number
-    rewardETH: number
-  }
-  revenue: {
-    annualRevenueUSD: number
-    rewardUSD: number
-    rewardETH: number
-  }
-  totalRewardETH: number
-  ethPrice: number
-  calculatedAt: string
-}
 
 interface EBRewardsProps {
   isManager: boolean
@@ -30,10 +11,10 @@ interface EBRewardsProps {
 export default function EBRewards({ isManager, teamId }: EBRewardsProps) {
   const [selectedQuarter, setSelectedQuarter] = useState<number>(() => {
     const now = new Date()
-    return Math.floor(now.getMonth() / 3) + 1
+    return Math.floor(now.getUTCMonth() / 3) + 1
   })
   const [selectedYear, setSelectedYear] = useState<number>(() => {
-    return new Date().getFullYear()
+    return new Date().getUTCFullYear()
   })
   const [rewards, setRewards] = useState<EBRewardResult | null>(null)
   const [loading, setLoading] = useState(false)
@@ -45,6 +26,8 @@ export default function EBRewards({ isManager, teamId }: EBRewardsProps) {
   }
 
   useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
     // Clear old rewards immediately when selection changes
     setRewards(null)
 
@@ -56,7 +39,8 @@ export default function EBRewards({ isManager, teamId }: EBRewardsProps) {
           // Managers use the gated /api/eb/rewards endpoint (cached, full result)
           const nocache = refreshTrigger > 0 ? '&nocache=1' : ''
           const response = await fetch(
-            `/api/eb/rewards?quarter=${selectedQuarter}&year=${selectedYear}${nocache}`
+            `/api/eb/rewards?quarter=${selectedQuarter}&year=${selectedYear}${nocache}`,
+            { signal }
           )
           if (!response.ok) {
             const errorData = await response.json()
@@ -68,16 +52,17 @@ export default function EBRewards({ isManager, teamId }: EBRewardsProps) {
               `[EB Rewards UI] MISMATCH! Requested Q${selectedQuarter} ${selectedYear} but got Q${data.quarter} ${data.year}`
             )
           }
-          setRewards(data)
+          if (!signal.aborted) setRewards(data)
         } else {
           // Community members use the public /api/eb/audit endpoint and we
           // normalise the shape to match EBRewardResult.
           const response = await fetch(
-            `/api/eb/audit?quarter=${selectedQuarter}&year=${selectedYear}`
+            `/api/eb/audit?quarter=${selectedQuarter}&year=${selectedYear}`,
+            { signal }
           )
           if (!response.ok) {
             const errorData = await response.json()
-            throw new Error(errorData.message || 'Failed to fetch audit data')
+            throw new Error(errorData.message || errorData.error || 'Failed to fetch audit data')
           }
           const audit = await response.json()
           // Map audit shape → EBRewardResult shape
@@ -85,6 +70,8 @@ export default function EBRewards({ isManager, teamId }: EBRewardsProps) {
             quarter: audit.meta.quarter,
             year: audit.meta.year,
             treasuryGrowth: {
+              rate: audit.meta.treasuryGrowthRate,
+              basis: audit.formula.step3,
               currentQuarterAvgUSD: audit.currentQuarter.averageUSD,
               previousQuarterAvgUSD: audit.previousQuarter.averageUSD,
               growthUSD: audit.result.capitalGainsUSD,
@@ -100,16 +87,17 @@ export default function EBRewards({ isManager, teamId }: EBRewardsProps) {
             ethPrice: audit.meta.ethPriceUSD,
             calculatedAt: audit.meta.calculatedAt,
           }
-          setRewards(mapped)
+          if (!signal.aborted) setRewards(mapped)
         }
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to load rewards')
+        if (!signal.aborted) setError(err instanceof Error ? err.message : 'Failed to load rewards')
       } finally {
-        setLoading(false)
+        if (!signal.aborted) setLoading(false)
       }
     }
 
     fetchRewards()
+    return () => controller.abort()
   }, [selectedQuarter, selectedYear, isManager, refreshTrigger])
 
   const formatETH = (value: number) => {
@@ -127,8 +115,8 @@ export default function EBRewards({ isManager, teamId }: EBRewardsProps) {
 
   const isIncompleteQuarter = () => {
     const now = new Date()
-    const currentQuarter = Math.floor(now.getMonth() / 3) + 1
-    const currentYear = now.getFullYear()
+    const currentQuarter = Math.floor(now.getUTCMonth() / 3) + 1
+    const currentYear = now.getUTCFullYear()
     return selectedQuarter === currentQuarter && selectedYear === currentYear
   }
 
@@ -247,7 +235,11 @@ export default function EBRewards({ isManager, teamId }: EBRewardsProps) {
               </div>
               <div className="pt-2 border-t border-slate-700">
                 <div className="flex justify-between">
-                  <span className="text-slate-200">Reward (2% of Capital Gains):</span>
+                  <span className="text-slate-200">
+                    {rewards.treasuryGrowth.rate === 0
+                      ? 'No growth reward this term'
+                      : `Reward (${rewards.treasuryGrowth.rate * 100}% of positive capital gains):`}
+                  </span>
                   <span className="text-green-400 font-semibold">
                     {formatETH(rewards.treasuryGrowth.rewardETH)} ETH
                   </span>
@@ -255,6 +247,9 @@ export default function EBRewards({ isManager, teamId }: EBRewardsProps) {
                 <div className="text-xs text-slate-300 mt-1">
                   {formatUSD(rewards.treasuryGrowth.rewardUSD)}
                 </div>
+                {rewards.treasuryGrowth.rate === 0 && (
+                  <p className="mt-2 text-xs text-slate-300">{rewards.treasuryGrowth.basis}</p>
+                )}
               </div>
             </div>
           </div>
@@ -266,7 +261,7 @@ export default function EBRewards({ isManager, teamId }: EBRewardsProps) {
             </div>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between text-slate-200">
-                <span>Quarterly Revenue (Q{selectedQuarter} {selectedYear}):</span>
+                <span>Trailing 365-day revenue:</span>
                 <span className="text-white">
                   {formatUSD(rewards.revenue.annualRevenueUSD)}
                 </span>
@@ -288,7 +283,7 @@ export default function EBRewards({ isManager, teamId }: EBRewardsProps) {
           <div className="bg-blue-900/30 backdrop-blur-md border border-blue-700/50 rounded-xl p-4 sm:p-6 shadow-xl">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-lg font-semibold text-white mb-1">Total Reward</h3>
+                <h3 className="text-lg font-semibold text-white mb-1">Estimated reward</h3>
                 <p className="text-sm text-blue-200">
                   Q{rewards.quarter} {rewards.year}
                 </p>
@@ -317,10 +312,8 @@ export default function EBRewards({ isManager, teamId }: EBRewardsProps) {
                 <div>
                   <p className="font-semibold text-slate-300 mb-2">1. API Request Flow</p>
                   <p>
-                    When you select a quarter and year, the component calls{' '}
-                    <code className="bg-slate-900/50 px-1 rounded">/api/eb/rewards</code> with the
-                    selected parameters. The API endpoint is protected by manager authentication
-                    middleware.
+                    Managers read the selected quarter from /api/eb/rewards. The public view uses
+                    /api/eb/audit.
                   </p>
                 </div>
 
@@ -365,9 +358,8 @@ export default function EBRewards({ isManager, teamId }: EBRewardsProps) {
                     audit endpoint response.
                   </p>
                   <p className="mt-1">
-                    DeFi fees come from the Uniswap V3 subgraph. Staking rewards are sourced from
-                    the beacon chain. The revenue reward uses the trailing 365-day total anchored
-                    to the end of the selected quarter.
+                    Subscriptions use the 365 days ending at quarter close or today, whichever is
+                    earlier. LP fees and staking use the latest 365 days, even for past quarters.
                   </p>
                 </div>
 
@@ -389,13 +381,9 @@ export default function EBRewards({ isManager, teamId }: EBRewardsProps) {
 
                 <div>
                   <p className="font-semibold text-slate-300 mb-2">6. Reward Calculation</p>
-                  <p>The EB receives two separate rewards:</p>
                   <ul className="list-disc list-inside ml-2 mt-1 space-y-1">
                     <li>
-                      <strong>Capital Gains Reward:</strong> 2% of positive capital gains{' '}
-                      <code className="bg-slate-900/50 px-1 rounded">
-                        Reward = Capital Gains × 0.02
-                      </code>
+                      <strong>Treasury growth:</strong> {rewards.treasuryGrowth.basis}
                     </li>
                     <li>
                       <strong>Revenue Reward:</strong> 10% of trailing 365-day annual revenue{' '}
@@ -405,8 +393,7 @@ export default function EBRewards({ isManager, teamId }: EBRewardsProps) {
                     </li>
                   </ul>
                   <p className="mt-1">
-                    Both rewards are converted to ETH using the current ETH price and added
-                    together for the total reward.
+                    The estimate converts the applicable rewards to ETH at the current price.
                   </p>
                 </div>
 

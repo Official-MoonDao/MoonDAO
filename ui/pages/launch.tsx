@@ -105,7 +105,7 @@ export default function Launch({ missions, featuredMissionData }: LaunchProps) {
     <>
       <Head
         title="Launchpad"
-        description="Crowdfund a space mission. Set a goal and a deadline, take contributions by card or digital wallet, and refund backers if the goal is missed."
+        description="Crowdfund a space mission. Set a goal and a deadline, take contributions by card or digital wallet, and choose whether to enable refunds."
       />
       <LaunchHero citizenHasAccess={citizenHasAccess} onLaunchClick={handleCreateMission} />
       <LaunchpadHowItWorks

@@ -1,8 +1,11 @@
+import Link from 'next/link'
 import type { CapabilityCriterion } from '@/lib/lunar-atlas/types'
 
 type Props = {
   description?: string
   criteria?: CapabilityCriterion[]
+  articleHref?: string
+  title?: string
 }
 
 const CARD =
@@ -23,9 +26,9 @@ function CriteriaList({ criteria }: { criteria: CapabilityCriterion[] }) {
 }
 
 /** Win criteria for a prize. The market question lives on the odds chart. */
-export default function DePrizeQuestionCard({ description, criteria }: Props) {
+export default function DePrizeQuestionCard({ description, criteria, articleHref, title }: Props) {
   const hasCriteria = !!criteria && criteria.length > 0
-  if (!description && !hasCriteria) return null
+  if (!description && !hasCriteria && !articleHref) return null
   return (
     <div className={CARD}>
       <details className="group" open>
@@ -39,6 +42,17 @@ export default function DePrizeQuestionCard({ description, criteria }: Props) {
         <div className="mt-3 flex flex-col gap-3">
           {description && <p className="text-gray-400 text-sm">{description}</p>}
           {hasCriteria && <CriteriaList criteria={criteria!} />}
+          {articleHref && (
+            <div className="pt-2 border-t border-white/[0.06]">
+              <Link
+                href={articleHref}
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-indigo-300 hover:text-indigo-200 underline-offset-2 hover:underline"
+              >
+                Read the {title ? `${title} ` : ''}field guide
+                <span aria-hidden>→</span>
+              </Link>
+            </div>
+          )}
         </div>
       </details>
     </div>

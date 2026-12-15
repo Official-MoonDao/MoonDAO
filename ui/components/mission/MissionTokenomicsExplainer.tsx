@@ -5,8 +5,7 @@ export default function MissionTokenomicsExplainer() {
   return (
     <div>
       <Point
-        point="Goal & Timeline: Missions have until their deadline to raise their Funding Goal; otherwise, the Mission will not proceed and contributions can be refunded within 28 days of the deadline if refunds are enabled. This form still uses the current creator, so a missed goal refunds the full contribution and MoonDAO's 2.5% is taken from a successful payout. After the treasury-fee creator is deployed, the goal is the amount the mission keeps, the 2.5% is taken when someone contributes, and a refund is 97.5%.
-"
+        point="Goal & Timeline: This form lets you enable a 28-day refund window for a missed funding goal or disable refunds. Explain the conditions, timing and applicable fees to contributors before they contribute."
       />
       <Point
         point="ETH Price Fluctuations: The value of ETH may fluctuate during the mission campaign, meaning the actual funds raised could be higher or lower than initially anticipated. Teams should account for potential volatility.

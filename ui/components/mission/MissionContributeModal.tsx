@@ -85,11 +85,13 @@ import { MissionContributeAutoTriggeringView } from './MissionContributeAutoTrig
 import { MissionContributeModalHeader } from './MissionContributeModalHeader'
 import { MissionContributeStatusNotices } from './MissionContributeStatusNotices'
 import MissionFundingChainBanner from './MissionFundingChainBanner'
+import MissionRefundNotice from './MissionRefundNotice'
 import MissionTokenNotice from './MissionTokenNotice'
 import { PaymentBreakdown } from './PaymentBreakdown'
 
 type MissionContributeModalProps = {
   mission: any
+  refundPeriod?: number
   token: any
   modalEnabled: boolean
   setModalEnabled: (enabled: boolean) => void
@@ -125,6 +127,7 @@ type MissionContributeModalProps = {
 
 export default function MissionContributeModal({
   mission,
+  refundPeriod,
   token,
   modalEnabled,
   setModalEnabled,
@@ -2667,6 +2670,7 @@ export default function MissionContributeModal({
                         </span>
                       </p>
                     </div>
+                    <MissionRefundNotice refundPeriod={refundPeriod} isOverviewMission={isOverviewMission} />
                     <MissionTokenNotice />
                     <ConditionCheckbox
                       id="contribution-terms-checkbox"
@@ -2847,6 +2851,7 @@ export default function MissionContributeModal({
                         </span>
                       </p>
                     </div>
+                    <MissionRefundNotice refundPeriod={refundPeriod} isOverviewMission={isOverviewMission} />
                     <MissionTokenNotice />
                     <ConditionCheckbox
                       id="pre-contribution-terms-checkbox"
