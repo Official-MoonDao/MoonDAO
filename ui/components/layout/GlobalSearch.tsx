@@ -191,7 +191,7 @@ const searchMappings = [
       'submit work', 'submit contribution', 'earn usdc', 'earn rewards', 'earn vmooney', 'impact reward',
     ],
     title: 'Submit Contribution',
-    description: 'Submit mission-aligned work for quarterly retroactive community rewards: financial rewards and voting power',
+    description: 'Submit independent space work for quarterly rewards, and evaluate what other Citizens submitted',
     link: '/contributions',
     category: 'Contribute',
   },

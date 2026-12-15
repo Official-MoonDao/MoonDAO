@@ -19,6 +19,7 @@ import {
   selectMatchupPair,
   type MatchupCard,
 } from '@/lib/contributions/matchups'
+import { gateStartMs } from '@/lib/contributions/submissionGate'
 
 export type MatchupResponse = {
   /** Null when votes can't be saved (storage not configured). */
@@ -30,6 +31,8 @@ export type MatchupResponse = {
   votesToday: number
   /** Every pick this voter has made, all time. */
   picksTotal: number
+  /** Picks that count toward the submission gate: those made since it went live. */
+  gateEvaluations: number
   maxVotesPerDay: number
   skipsToday: number
   maxSkipsPerDay: number
@@ -68,10 +71,16 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     const cards = eligibleCards(pool, { excludeWallet: voter })
 
     const [stats, voterState] = redis
-      ? await Promise.all([getMatchupStats(redis), getVoterState(redis, voter)])
+      ? await Promise.all([getMatchupStats(redis), getVoterState(redis, voter, gateStartMs())])
       : [
           { wins: {}, matchups: {} },
-          { judgedPairs: new Set<string>(), picksTotal: 0, votesToday: 0, skipsToday: 0 },
+          {
+            judgedPairs: new Set<string>(),
+            picksTotal: 0,
+            picksSince: 0,
+            votesToday: 0,
+            skipsToday: 0,
+          },
         ]
 
     const pair = selectMatchupPair(
@@ -92,6 +101,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       poolSize: cards.length,
       votesToday: voterState.votesToday,
       picksTotal: voterState.picksTotal,
+      gateEvaluations: voterState.picksSince,
       maxVotesPerDay: MAX_VOTES_PER_DAY,
       skipsToday: voterState.skipsToday,
       maxSkipsPerDay: MAX_SKIPS_PER_DAY,

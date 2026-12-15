@@ -5,7 +5,7 @@ import { getMatchupRedis, recordGateOutcome } from '@/lib/contributions/matchupS
 import { citizenVoter } from '@/lib/contributions/matchupVoter'
 import { gateOutcome } from '@/lib/contributions/matchups'
 
-// POST { voter } → tally one visit to /contribute-vote by what the gate decided
+// POST { voter } → tally one visit to the matchups on /contributions by what the gate decided
 // for it. The page sends this once per load. It is a diagnostic, never a
 // reason to fail the page, so it always answers 204.
 async function handler(req: NextApiRequest, res: NextApiResponse) {

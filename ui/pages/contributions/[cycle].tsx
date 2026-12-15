@@ -33,7 +33,7 @@ export default function ContributionReportPage({ report }: ContributionReportPag
                 href="/contributions"
                 className="text-sm text-white/60 hover:text-white transition-colors"
               >
-                ← Community Circle
+                ← Citizen Contributions
               </Link>
             }
             preFooter={
