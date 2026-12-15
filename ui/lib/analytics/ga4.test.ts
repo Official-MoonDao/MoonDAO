@@ -4,6 +4,7 @@ import assert from 'assert'
 import fs from 'fs'
 import path from 'path'
 import vm from 'vm'
+import { takeCitizenReferral, updateCitizenReferral } from '../citizen/referral'
 import { COOKIE_CONSENT_EXEMPT_REGIONS, cookieBannerDecision } from '../geo/countryCode'
 import {
   readCitizenOnrampProvider,
@@ -67,9 +68,11 @@ import {
   rememberEntryPath,
   transactionIdFromReceipt,
 } from './ga4'
+import * as metaPixel from './metaPixel'
 
 const TX = `0x${'ab'.repeat(32)}`
 const WALLET = `0x${'cd'.repeat(20)}`
+const RECEIPT = { status: 'success', transactionHash: TX }
 
 function installGtag() {
   const calls: unknown[][] = []
@@ -315,13 +318,12 @@ describe('ga4 events', () => {
     }
   })
 
-  it('fires citizen_mint_success and purchase with the tx hash', () => {
+  it('counts confirmed purchases with a tx hash, without claiming USD revenue', () => {
     const calls = installGtag()
     trackMintSuccess({
       plan: 'citizen',
-      value_eth: 0.036,
-      value: 120,
-      transaction_id: TX,
+      receipt: RECEIPT,
+      memberWei: BigInt(1),
       payment_method: 'crypto',
     })
     assert.deepStrictEqual(
@@ -330,33 +332,84 @@ describe('ga4 events', () => {
     )
     includes(calls[0][2], {
       plan: 'citizen',
-      value_eth: 0.036,
-      value: 120,
-      currency: 'USD',
+      settlement: 'paid',
+      membership_action: 'acquisition',
       transaction_id: TX,
       payment_method: 'crypto',
     })
     assert.deepStrictEqual(calls[1][2], {
       transaction_id: TX,
-      value: 120,
-      currency: 'USD',
+      settlement: 'paid',
+      membership_action: 'acquisition',
       payment_method: 'crypto',
-      items: [{ item_id: 'citizen', item_name: 'Citizenship', price: 120 }],
+      items: [{ item_id: 'citizen', item_name: 'Citizenship' }],
     })
+  })
+
+  it('gates GA4 and consented Meta purchases on member payment, never relayer spend or quotes', () => {
+    const calls = installGtag()
+    const pixelCalls: unknown[][] = []
+    const originalId = metaPixel.META_PIXEL_ID
+    Object.assign(window, {
+      location: { pathname: '/citizen' },
+      localStorage: { getItem: (key: string) => (key === 'cookie_consent' ? 'true' : null) },
+      fbq: (...args: unknown[]) => pixelCalls.push(args),
+    })
+    Object.assign(metaPixel, { META_PIXEL_ID: '123456789012345' })
+    try {
+      const mint = {
+        plan: 'citizen',
+        payment_method: 'crypto',
+        receipt: RECEIPT,
+        memberWei: BigInt(1),
+        value: 120,
+        value_eth: 0.036,
+      } as const
+      const cases = [
+        ['included', { mint_type: 'sponsored' }],
+        ['included', { mint_type: 'paid', memberWei: BigInt(0) }],
+        ['included', { plan: 'team', memberWei: BigInt(0) }],
+        [
+          'included',
+          { mint_type: 'discount', receipt: { ...RECEIPT, memberSettlement: 'included' } },
+        ],
+        ['unknown', { mint_type: 'discount' }],
+        ['unknown', { memberWei: undefined }],
+        ['unknown', { memberWei: BigInt(-1) }],
+        ['unknown', { receipt: { ...RECEIPT, status: 'reverted' } }],
+        ['unknown', { receipt: { ...RECEIPT, transactionHash: WALLET } }],
+      ] as const
+      for (const [settlement, overrides] of cases) {
+        const before = calls.length
+        trackMintSuccess({ ...mint, ...overrides })
+        assert.strictEqual(calls.length, before + 1)
+        includes(calls[before][2], { settlement, payment_method: undefined, value: undefined })
+      }
+      trackExtendCitizenshipSuccess({ receipt: RECEIPT, years: 1, memberWei: BigInt(1) })
+      assert.ok(!calls.some((call) => call[1] === 'purchase'))
+      assert.ok(!JSON.stringify(calls).includes('"value'))
+      assert.deepStrictEqual(pixelCalls, [])
+      trackMintSuccess({ ...mint, mint_type: 'paid' })
+      assert.deepStrictEqual(pixelCalls, [
+        ['track', 'Purchase', { content_name: 'Citizenship' }, { eventID: TX }],
+      ])
+    } finally {
+      Object.assign(metaPixel, { META_PIXEL_ID: originalId })
+      metaPixel.resetMetaPixelState()
+    }
   })
 
   it('fires team_mint_success beside purchase', () => {
     const calls = installGtag()
     trackMintSuccess({
       plan: 'team',
-      value_eth: 0.36,
-      value: 900,
-      transaction_id: TX,
+      receipt: RECEIPT,
+      memberWei: BigInt(1),
       payment_method: 'card',
     })
     assert.strictEqual(calls[0][1], 'team_mint_success')
     includes(calls[1][2], {
-      items: [{ item_id: 'team', item_name: 'Team', price: 900 }],
+      items: [{ item_id: 'team', item_name: 'Team' }],
     })
   })
 
@@ -366,13 +419,12 @@ describe('ga4 events', () => {
     assert.strictEqual(transactionIdFromReceipt({ transactionHash: TX }), TX)
     trackMintSuccess({
       plan: 'citizen',
-      value_eth: 0,
-      value: 0,
-      transaction_id: WALLET,
+      memberWei: BigInt(1),
+      receipt: { ...RECEIPT, transactionHash: WALLET },
       payment_method: 'crypto',
     })
     assert.strictEqual((calls[0][2] as { transaction_id?: string }).transaction_id, undefined)
-    assert.strictEqual((calls[1][2] as { transaction_id?: string }).transaction_id, undefined)
+    assert.strictEqual(calls.length, 1)
   })
 
   it('merges attribution into mint, purchase, and mint_error only', () => {
@@ -383,18 +435,20 @@ describe('ga4 events', () => {
       value: 1,
       email: 'person@example.com',
       address: WALLET,
+      referredBy: WALLET,
+      first_referrer: 'https://example.com/private',
+      referrer: 'https://example.com/private',
+      landing_page: `/citizen/${WALLET}`,
       name: 'Ada',
     }))
     assert.deepStrictEqual(getAttribution(), {
       utm_source: 'instagram',
       gclid: 'abc',
-      value: 1,
     })
     trackMintSuccess({
       plan: 'citizen',
-      value_eth: 0.036,
-      value: 80,
-      transaction_id: TX,
+      memberWei: BigInt(1),
+      receipt: RECEIPT,
       payment_method: 'crypto',
     })
     trackMintError({ plan: 'citizen', error_type: 'rejected', step: 'mint' })
@@ -404,11 +458,13 @@ describe('ga4 events', () => {
     const failure = calls[2][2] as Record<string, unknown>
     const click = calls[3][2] as Record<string, unknown>
     assert.strictEqual(success.utm_source, 'instagram')
-    assert.strictEqual(success.value, 80)
+    assert.strictEqual(success.value, undefined)
     assert.strictEqual(success.email, undefined)
     assert.strictEqual(success.address, undefined)
     assert.strictEqual(purchase.gclid, 'abc')
-    assert.strictEqual(purchase.value, 80)
+    assert.strictEqual(purchase.value, undefined)
+    assert.ok(!JSON.stringify(calls).includes(WALLET))
+    assert.ok(!JSON.stringify(calls).includes('example.com'))
     includes(failure, {
       utm_source: 'instagram',
       plan: 'citizen',
@@ -523,9 +579,7 @@ describe('citizen checkout steps', () => {
     trackCitizenSignupStep('mint_submitted', { mint_type: 'sponsored', payment_method: 'crypto' })
     trackMintSuccess({
       plan: 'citizen',
-      value_eth: 0.01,
-      value: 40,
-      transaction_id: TX,
+      receipt: { ...RECEIPT, memberSettlement: 'paid' },
       payment_method: 'card',
       mint_type: 'discount',
     })
@@ -697,9 +751,8 @@ describe('extend citizenship events', () => {
     trackExtendCitizenshipSubmit({ years: 1, value_eth: 0.036, value: 80 })
     trackExtendCitizenshipSuccess({
       years: 1,
-      value_eth: 0.036,
-      value: 80,
-      transaction_id: TX,
+      receipt: RECEIPT,
+      memberWei: BigInt(1),
     })
     trackExtendCitizenshipError({ error_type: 'rejected', step: 'extend' })
     assert.deepStrictEqual(
@@ -712,7 +765,13 @@ describe('extend citizenship events', () => {
       ]
     )
     includes(calls[0][2], { plan: 'citizen', surface: 'extend_modal', utm_source: 'kit' })
-    includes(calls[2][2], { transaction_id: TX, years: 1, value: 80 })
+    includes(calls[2][2], {
+      transaction_id: TX,
+      years: 1,
+      membership_action: 'renewal',
+      settlement: 'paid',
+      value: undefined,
+    })
     includes(calls[3][2], { error_type: 'rejected', step: 'extend' })
     const encoded = JSON.stringify(calls)
     assert.equal(encoded.includes('person@example.com'), false)
@@ -722,9 +781,9 @@ describe('extend citizenship events', () => {
   it('drops a success event when years are missing and ignores a non-hash transaction id', () => {
     const calls = installGtag()
     trackExtendCitizenshipSubmit({ years: 0 })
-    trackExtendCitizenshipSuccess({ years: 1, transaction_id: WALLET })
+    trackExtendCitizenshipSuccess({ years: 1, receipt: { transactionHash: WALLET } })
     assert.strictEqual(calls.length, 1)
-    assert.strictEqual((calls[0][2] as { transaction_id?: string }).transaction_id, undefined)
+    includes(calls[0][2], { transaction_id: undefined, settlement: 'unknown' })
   })
 })
 
@@ -798,6 +857,73 @@ describe('pii query stripping', () => {
     assert.equal(JSON.stringify(queued).includes('person@example.com'), false)
     assert.equal(script.includes('page_path'), false)
     assert.equal(script.includes('send_page_view'), false)
+  })
+})
+
+describe('citizen referral handoff', () => {
+  const previous = (global as { window?: unknown }).window
+  const member = `0x${'ef'.repeat(20)}`
+  const origin = 'https://moondao.com'
+  const host = global as { window?: unknown }
+
+  afterEach(() => {
+    if (previous === undefined) delete host.window
+    else host.window = previous
+  })
+
+  function land(pathname: string, ref: string) {
+    const location = { origin, pathname, search: `?utm_source=ig&referredBy=${ref}` }
+    host.window = {
+      location,
+      history: {
+        replaceState(_state: unknown, _title: string, url: string) {
+          location.search = new URL(url, origin).search
+        },
+      },
+    }
+    vm.runInNewContext(buildPiiStripScript(), { window, URLSearchParams })
+    assert.strictEqual(location.search, '?utm_source=ig')
+    return location
+  }
+
+  it('removes the wallet before analytics and keeps it once through the checkout route', () => {
+    for (const path of ['/citizenship', '/citizenship/people', '/citizen/']) {
+      const location = land(path, WALLET)
+      location.pathname = '/citizen'
+      updateCitizenReferral('/citizen?utm_source=ig')
+      assert.strictEqual(takeCitizenReferral(member), WALLET)
+      assert.strictEqual(takeCitizenReferral(member), undefined)
+    }
+  })
+
+  it('handles client navigation and clears the referral outside the funnel', () => {
+    const location = land('/join', WALLET)
+    assert.strictEqual(window.__mdCitizenReferral, undefined)
+    const route = `/citizenship/decide?referredBy=${WALLET}`
+    assert.strictEqual(cleanHistoryTarget(route, origin), '/citizenship/decide')
+    updateCitizenReferral(route)
+    assert.strictEqual(window.__mdCitizenReferral, WALLET)
+    for (const other of ['/join', '/team', '/citizen/profile', 'https://example.com/citizen']) {
+      updateCitizenReferral(route)
+      updateCitizenReferral(other)
+      location.pathname = '/citizen'
+      assert.strictEqual(takeCitizenReferral(member), undefined)
+    }
+  })
+
+  it('rejects duplicate, malformed, zero, and self referrals', () => {
+    for (const ref of [
+      `${WALLET}&referredBy=${WALLET}`,
+      `${WALLET}extra`,
+      'someone@example.com',
+      `0x${'0'.repeat(40)}`,
+      member.toUpperCase().replace('0X', '0x'),
+    ]) {
+      land('/citizen', ref)
+      assert.strictEqual(takeCitizenReferral(member), undefined)
+      updateCitizenReferral(`/citizen?referredBy=${ref}`)
+      assert.strictEqual(takeCitizenReferral(member), undefined)
+    }
   })
 })
 

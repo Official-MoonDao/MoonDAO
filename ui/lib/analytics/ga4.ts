@@ -1,4 +1,6 @@
+import { REFERRAL_ADDRESS, REFERRAL_PATH } from '../citizen/referral'
 import { COOKIE_CONSENT_EXEMPT_REGIONS } from '../geo/countryCode'
+import { ATTRIBUTION_PARAM_KEYS } from './attribution'
 import {
   pixelAddPaymentInfo,
   pixelCompleteRegistration,
@@ -37,10 +39,20 @@ const BLOCKED_KEYS = new Set([
   'first_name',
   'last_name',
   'username',
+  'referredby',
+  'referred_by',
+  'referrer',
+  'first_referrer',
+  'referreraddress',
 ])
 
-const WALLET_ADDRESS = /^0x[0-9a-fA-F]{40}$/
+const WALLET_ADDRESS = /0x[0-9a-f]{40}(?![0-9a-f])/i
 const TX_HASH = /^0x[0-9a-fA-F]{64}$/
+// Exclude raw referrers. Campaign attribution may not add payment fields to
+// an event that deliberately omits them.
+const GA_ATTRIBUTION_KEYS = new Set(
+  [...ATTRIBUTION_PARAM_KEYS, 'landing_page'].flatMap((key) => [key, `first_${key}`])
+)
 
 export type AnalyticsPlan = 'citizen' | 'team'
 export type PaymentMethod = 'crypto' | 'card'
@@ -182,7 +194,7 @@ function cleanAttribution(input: unknown): AttributionParams {
   if (!input || typeof input !== 'object') return {}
   const out: AttributionParams = {}
   for (const [key, value] of Object.entries(input as Record<string, unknown>)) {
-    if (BLOCKED_KEYS.has(key.toLowerCase())) continue
+    if (!GA_ATTRIBUTION_KEYS.has(key)) continue
     if (typeof value === 'string') {
       if (value.includes('@')) continue
       if (WALLET_ADDRESS.test(value)) continue
@@ -199,6 +211,7 @@ function sanitize(params: Record<string, unknown>): Record<string, unknown> {
   for (const [key, value] of Object.entries(params)) {
     if (BLOCKED_KEYS.has(key.toLowerCase())) continue
     if (value === undefined || value === null) continue
+    if (typeof value === 'string' && WALLET_ADDRESS.test(value)) continue
     out[key] = value
   }
   return out
@@ -554,44 +567,63 @@ export function trackWalletConnect(walletType: string | null | undefined) {
   sendEvent('wallet_connect', { wallet_type: normalizeWalletType(walletType) }, false)
 }
 
-export function trackMintSuccess(params: {
-  plan: AnalyticsPlan
-  value_eth: number
-  value: number
-  transaction_id?: string
-  payment_method: PaymentMethod
-  mint_type?: MintType
-}) {
-  const valueEth = finiteNumber(params.value_eth)
-  const value = finiteNumber(params.value)
-  if (valueEth === undefined || value === undefined) return
-  const transactionId =
-    params.transaction_id && TX_HASH.test(params.transaction_id) ? params.transaction_id : undefined
-  const itemName = params.plan === 'citizen' ? 'Citizenship' : 'Team'
-  const mintType = params.mint_type
-  const shared: Record<string, unknown> = {
-    plan: params.plan,
-    value_eth: valueEth,
-    value,
-    currency: 'USD',
-    payment_method: params.payment_method,
-    ...(mintType ? { mint_type: mintType } : {}),
+type MembershipEvidence = {
+  receipt: unknown
+  /** Member's confirmed call value excluding gas/bridge fees, never the displayed price. */
+  memberWei?: bigint
+}
+
+function membershipSettlement(
+  { receipt, memberWei }: MembershipEvidence,
+  mintType?: MintType
+): 'paid' | 'included' | 'unknown' {
+  if (mintType === 'sponsored') return 'included'
+  const result = receipt as { status?: unknown; memberSettlement?: unknown } | null
+  if (result?.status !== 'success' || !transactionIdFromReceipt(receipt)) return 'unknown'
+  if (result.memberSettlement === 'included') return 'included'
+  // Relayer spend isn't member spend. Only the server knows if a discount
+  // transfer was accepted, including when eligibility changed after a quote.
+  if (mintType === 'discount') {
+    return result.memberSettlement === 'paid' ? 'paid' : 'unknown'
+  }
+  if (typeof memberWei !== 'bigint' || memberWei < BigInt(0)) return 'unknown'
+  return memberWei > BigInt(0) ? 'paid' : 'included'
+}
+
+/** A conversion count, not a revenue ledger. Checkout includes non-treasury
+ * spend and a browser FX quote is not evidence of USD settlement. */
+export function trackMintSuccess(
+  params: MembershipEvidence & {
+    plan: AnalyticsPlan
+    payment_method: PaymentMethod
+    mint_type?: MintType
+  }
+) {
+  const transactionId = transactionIdFromReceipt(params.receipt)
+  const settlement = membershipSettlement(params, params.mint_type)
+  const citizen = params.plan === 'citizen'
+  const shared = {
+    settlement,
+    membership_action: 'acquisition',
+    ...(transactionId ? { transaction_id: transactionId } : {}),
+    ...(settlement === 'paid' ? { payment_method: params.payment_method } : {}),
+    ...(params.mint_type && (params.mint_type !== 'paid' || settlement === 'paid')
+      ? { mint_type: params.mint_type }
+      : {}),
     ...gaDebugParam(),
   }
-  if (transactionId) shared.transaction_id = transactionId
-  const eventName = params.plan === 'citizen' ? 'citizen_mint_success' : 'team_mint_success'
-  if (params.plan === 'citizen') pixelPurchase(value, transactionId)
-  sendEvent(eventName, shared, true)
+  sendEvent(
+    citizen ? 'citizen_mint_success' : 'team_mint_success',
+    { plan: params.plan, ...shared },
+    true
+  )
+  if (settlement !== 'paid' || !transactionId) return
+  if (citizen) pixelPurchase(transactionId)
   sendEvent(
     'purchase',
     {
-      ...(transactionId ? { transaction_id: transactionId } : {}),
-      value,
-      currency: 'USD',
-      payment_method: params.payment_method,
-      ...(mintType ? { mint_type: mintType } : {}),
-      items: [{ item_id: params.plan, item_name: itemName, price: value }],
-      ...gaDebugParam(),
+      ...shared,
+      items: [{ item_id: params.plan, item_name: citizen ? 'Citizenship' : 'Team' }],
     },
     true
   )
@@ -654,25 +686,17 @@ export function trackExtendCitizenshipSubmit(params: {
   )
 }
 
-export function trackExtendCitizenshipSuccess(params: {
-  years: number
-  value_eth?: number
-  value?: number
-  transaction_id?: string
-}) {
+export function trackExtendCitizenshipSuccess(params: MembershipEvidence & { years: number }) {
   const years = finiteNumber(params.years)
   if (years === undefined || years < 1) return
-  const valueEth = finiteNumber(params.value_eth)
-  const value = finiteNumber(params.value)
-  const transactionId =
-    params.transaction_id && TX_HASH.test(params.transaction_id) ? params.transaction_id : undefined
+  const transactionId = transactionIdFromReceipt(params.receipt)
   sendEvent(
     'extend_citizenship_success',
     {
       plan: 'citizen',
       years,
-      ...(valueEth !== undefined ? { value_eth: valueEth } : {}),
-      ...(value !== undefined ? { currency: 'USD', value } : {}),
+      membership_action: 'renewal',
+      settlement: membershipSettlement(params),
       ...(transactionId ? { transaction_id: transactionId } : {}),
     },
     true
@@ -1295,6 +1319,7 @@ export const PII_QUERY_TOKENS = [
   'mobile',
   'telephone',
   'address',
+  'referredby',
 ] as const
 
 const PII_QUERY_TOKEN_SET = new Set<string>(PII_QUERY_TOKENS)
@@ -1344,6 +1369,11 @@ export function buildPiiStripScript(): string {
     var loc = window.location || {};
     var search = loc.search || '';
     var params = new URLSearchParams(search.charAt(0) === '?' ? search.slice(1) : search);
+    // Strip before either analytics provider can see the landing URL.
+    var refs = params.getAll('referredBy');
+    if (${REFERRAL_PATH}.test(loc.pathname) && refs.length === 1 && ${REFERRAL_ADDRESS}.test(refs[0])) {
+      window.__mdCitizenReferral = refs[0];
+    }
     var piiTokens = ${piiTokens};
     var isPiiKey = function (key) {
       var parts = String(key).toLowerCase().split(/[^a-z0-9]+/);
