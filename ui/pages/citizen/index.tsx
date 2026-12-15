@@ -1,15 +1,21 @@
 import { useRouter } from 'next/router'
 import { useCallback, useContext } from 'react'
+import useETHPrice from '@/lib/etherscan/useETHPrice'
 import useRegionRestriction from '@/lib/geo/useRegionRestriction'
+import { useCitizenCheckoutLive, usePublicYearEth } from '@/lib/subscription/citizenCheckout'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import { useChainDefault } from '@/lib/thirdweb/hooks/useChainDefault'
 import Head from '@/components/layout/Head'
 import CreateCitizen from '@/components/onboarding/CreateCitizen'
 import RegionRestrictedNotice from '@/components/onboarding/RegionRestrictedNotice'
+import SignupPrice from '@/components/onboarding/SignupPrice'
 
 export default function Join() {
   const { selectedChain } = useContext(ChainContextV5)
   const router = useRouter()
+  const priceEth = usePublicYearEth('citizen')
+  const { data: priceUsd } = useETHPrice(priceEth ?? 0)
+  const includesMooney = useCitizenCheckoutLive()
 
   // EU/EEA visitors may browse the site but cannot permanently store personal
   // data on chain (GDPR), so they don't get the citizen creation flow. We only
@@ -60,12 +66,23 @@ export default function Join() {
       {isResolvingRegion ? null : isRestricted ? (
         <RegionRestrictedNotice type="citizen" />
       ) : (
-        <CreateCitizen
-          selectedChain={selectedChain}
-          setSelectedTier={handleExitFlow}
-          freeMintProp={freeMint}
-          inviteToken={inviteToken}
-        />
+        <>
+          <div className="mx-auto w-full max-w-[1200px] sm:px-5">
+            <SignupPrice
+              kind="citizen"
+              priceEth={priceEth}
+              priceUsd={priceUsd}
+              includesMooney={includesMooney}
+              hasInvite={!!inviteToken || freeMint}
+            />
+          </div>
+          <CreateCitizen
+            selectedChain={selectedChain}
+            setSelectedTier={handleExitFlow}
+            freeMintProp={freeMint}
+            inviteToken={inviteToken}
+          />
+        </>
       )}
     </>
   )

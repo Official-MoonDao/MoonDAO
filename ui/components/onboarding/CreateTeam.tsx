@@ -59,6 +59,7 @@ import { Steps } from '../layout/Steps'
 import { FundOnrampModal } from '../onramp/FundOnrampModal'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
 import { DataOverview } from './DataOverview'
+import SignupPrice from './SignupPrice'
 import { ImageGenerator } from './TeamImageGenerator'
 import { TermsCheckbox } from './TermsCheckbox'
 
@@ -740,7 +741,8 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
                     <h2 className="text-2xl font-heading font-semibold text-white mb-2">
                       Team Profile
                     </h2>
-                    <p className="text-slate-400 text-sm">
+                    <SignupPrice kind="team" priceEth={teamPriceEth} priceUsd={teamUsdPrice} />
+                    <p className="mt-3 text-slate-400 text-sm">
                       Tell us about your team. A logo is optional and can be added at checkout.
                     </p>
                   </div>
@@ -823,13 +825,9 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
                     <h3 className="font-heading font-semibold text-base mb-3 text-white">
                       Team passport
                     </h3>
-                    <p className="text-slate-400 text-sm leading-relaxed">
-                      {teamPriceEth == null
-                        ? 'A team passport is one year on Arbitrum.'
-                        : `A team passport is ${Number(
-                            teamPriceEth.toFixed(4)
-                          )} ETH for one year on Arbitrum.`}
-                      {teamMintOpen ? ' Open to any team.' : ''}
+                    <SignupPrice kind="team" priceEth={teamPriceEth} priceUsd={teamUsdPrice} />
+                    <p className="mt-3 text-slate-400 text-sm leading-relaxed">
+                      Team passports are issued on Arbitrum.{teamMintOpen && ' Open to any team.'}
                     </p>
                   </div>
 
