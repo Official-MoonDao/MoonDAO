@@ -288,7 +288,11 @@ export default function RaceMarketCard({
   const bettingEnabled = showLiveMarket && bettingOpenReal
   // Free predictions use the prize page's own checks, independent of the ETH market.
   const forecastLink =
-    showLiveMarket && !live.resolved && !live.payoutDen && deprizeId !== undefined ? (
+    showLiveMarket &&
+    live.numOutcomes > 0 &&
+    !live.resolved &&
+    !live.payoutDen &&
+    deprizeId !== undefined ? (
       <PredictLink deprizeId={deprizeId} chainSlug={chainSlug} title={goal.title} />
     ) : null
 

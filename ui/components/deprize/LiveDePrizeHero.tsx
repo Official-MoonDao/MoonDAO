@@ -7,7 +7,11 @@ import { DEPRIZE_MINT_ADDRESSES, TEAM_ADDRESSES } from 'const/config'
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import { getContract, type Chain } from 'thirdweb'
-import { deprizePrefixedHref, getDePrizeCompetition } from '@/lib/deprize/competitions'
+import {
+  deprizePrefixedHref,
+  getDePrizeCompetition,
+  resolveLiveDePrizeId,
+} from '@/lib/deprize/competitions'
 import { DePrizeState, OUTCOME_COLORS, UNIT } from '@/lib/deprize/constants'
 import { isMintConfigured, reconcileBettingStatus } from '@/lib/deprize/status'
 import { useDePrize } from '@/lib/deprize/useDePrize'
@@ -119,6 +123,13 @@ export default function LiveDePrizeHero({
   const detailHref = deprizePrefixedHref(chainSlug, deprizeId)
   const betOutcome = betIndex !== null ? market.outcomes[betIndex] : undefined
   const more = ranked.length - HERO_ROWS
+  const liveTipId = resolveLiveDePrizeId(chainSlug, deprizeId)
+  const showFreePrediction =
+    numOutcomes > 0 &&
+    !market.resolved &&
+    !market.payoutDen &&
+    deprize?.state !== DePrizeState.SUPERSEDED &&
+    liveTipId === deprizeId
 
   return (
     <>
@@ -138,7 +149,7 @@ export default function LiveDePrizeHero({
         href={detailHref}
         rows={
           <>
-            {numOutcomes > 0 && !market.resolved && !market.payoutDen && (
+            {showFreePrediction && (
               <PredictLink deprizeId={deprizeId} chainSlug={chainSlug} title={competition.title} />
             )}
             {ranked.slice(0, HERO_ROWS).map((o) => (

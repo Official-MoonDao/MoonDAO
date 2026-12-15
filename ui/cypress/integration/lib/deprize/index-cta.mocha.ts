@@ -44,9 +44,11 @@ describe('deprize index predict CTA and pool USD', () => {
     expect(link).to.include('Predict for free')
     expect(link).to.include('${TOUCH}')
     expect(card).to.match(
-      /const forecastLink =\s+showLiveMarket && !live\.resolved && !live\.payoutDen && deprizeId !== undefined/
+      /const forecastLink =\s+showLiveMarket &&\s+live\.numOutcomes > 0 &&\s+!live\.resolved &&\s+!live\.payoutDen &&\s+deprizeId !== undefined/
     )
     expect(card.match(/\{forecastLink\}\s+\{\w+\.map/g)).to.have.length(3)
+    expect(hero).to.include('deprize?.state !== DePrizeState.SUPERSEDED')
+    expect(hero).to.include('liveTipId === deprizeId')
     expect(hero.indexOf('<PredictLink')).to.be.greaterThan(-1)
     expect(hero.indexOf('<PredictLink')).to.be.lessThan(hero.indexOf('<MarketOutcomeRow'))
   })
