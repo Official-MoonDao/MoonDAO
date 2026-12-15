@@ -76,8 +76,11 @@ export function buildPatronPayEventsQuery(opts: {
       ) {
         items {
           id
+          txHash
+          logIndex
           amount
           from
+          caller
           beneficiary
           timestamp
         }
@@ -92,13 +95,23 @@ export function bendystrawGraphqlHost(chainId: number): string {
   return 'bendystraw.xyz'
 }
 
-export function dedupeEventsById<T extends { id?: string | null }>(events: T[]): T[] {
+export function dedupeEventsById<
+  T extends { id?: string | null; txHash?: string | null; logIndex?: number | null }
+>(events: T[]): T[] {
   const seen = new Set<string>()
+  const logs = new Set<string>()
   const out: T[] = []
   for (const ev of events) {
     const id = ev.id || ''
     if (!id || seen.has(id)) continue
     seen.add(id)
+    // A reindexed payment can have a different UUID. A batch can also contain
+    // several real payments, so a transaction hash alone isn't a unique key.
+    if (ev.txHash && ev.logIndex != null) {
+      const log = `${ev.txHash.toLowerCase()}:${ev.logIndex}`
+      if (logs.has(log)) continue
+      logs.add(log)
+    }
     out.push(ev)
   }
   return out
