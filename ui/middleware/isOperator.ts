@@ -18,13 +18,22 @@ export async function isOperator(
     return
   }
 
-  const session = await getServerSession(req, res, authOptions)
-  if (!session?.accessToken) {
+  const authHeader = req.headers.authorization
+  const bearerToken = authHeader?.startsWith('Bearer ')
+    ? authHeader.slice('Bearer '.length).trim() || undefined
+    : undefined
+
+  let accessToken = bearerToken
+  if (!accessToken) {
+    const session = await getServerSession(req, res, authOptions)
+    accessToken = session?.accessToken
+  }
+  if (!accessToken) {
     res.status(401).json({ error: 'Unauthorized' })
     return
   }
 
-  const privyUserData = await getPrivyUserData(session.accessToken)
+  const privyUserData = await getPrivyUserData(accessToken)
   if (!privyUserData || privyUserData.walletAddresses.length === 0) {
     res.status(401).json({ error: 'No wallet addresses found' })
     return
