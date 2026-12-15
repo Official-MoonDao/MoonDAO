@@ -28,7 +28,8 @@ import {
   MOONDAO_TREASURY,
   TEAM_ADDRESSES,
 } from 'const/config'
-import { fetchTreasuryInternalTxs } from './canonicalRevenue'
+import { getTreasuryReceipts, TREASURY_SOURCE } from './canonicalRevenue'
+import type { TreasuryReceipt } from './treasuryReceipts'
 
 /**
  * Launchpad payout splits, per `MissionCreator.createMission` split group
@@ -46,12 +47,7 @@ export const LAUNCHPAD_MOONDAO_RATE =
 
 export type StreamKey = 'citizen' | 'team' | 'launchpad' | 'deprize'
 
-export interface InflowTx {
-  from: string
-  timestamp: number
-  valueETH: number
-  hash: string
-}
+export type InflowTx = TreasuryReceipt
 
 export interface InflowBucket {
   totalETH: number
@@ -211,19 +207,7 @@ export async function getProgramRevenue(
   endMs: number,
   ethPriceUSD: number
 ): Promise<ProgramRevenueResult> {
-  const txs = await fetchTreasuryInternalTxs()
-  const treasury = MOONDAO_ARBITRUM_TREASURY.toLowerCase()
-
-  const inflows: InflowTx[] = txs
-    .filter((t) => t.to?.toLowerCase() === treasury && t.isError === '0')
-    .map((t) => ({
-      from: t.from,
-      timestamp: parseInt(t.timeStamp, 10) * 1000,
-      valueETH: Number(t.value) / 1e18,
-      hash: t.hash,
-    }))
-    .filter((t) => t.timestamp >= startMs && t.timestamp <= endMs)
-
+  const inflows = await getTreasuryReceipts(startMs, endMs)
   const sources = getArbitrumProgramSources()
   const classified = classifyTreasuryInflows(inflows, sources)
 
@@ -263,8 +247,6 @@ export async function getProgramRevenue(
       note: 'Contract-routed ETH into the Arbitrum treasury from an unrecognised sender. Not counted as revenue — could be a refund, a returned project budget, or a bridge. Listed so a new revenue route is visible instead of missing.',
     },
     internalTransfersETH: classified.internalTransfers.totalETH,
-    source:
-      'https://api.etherscan.io/v2/api?chainid=42161&module=account&action=txlistinternal&address=' +
-      MOONDAO_ARBITRUM_TREASURY,
+    source: TREASURY_SOURCE,
   }
 }

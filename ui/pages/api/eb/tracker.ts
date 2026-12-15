@@ -20,7 +20,10 @@ import { getETHPrice } from '@/lib/etherscan'
 import { arbitrum } from '@/lib/rpc/chains'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import { serverClient } from '@/lib/thirdweb/serverClient'
-import { getCanonicalSubscriptionRevenue } from '@/lib/treasury/canonicalRevenue'
+import {
+  getCanonicalSubscriptionRevenue,
+  TreasuryReceiptsUnavailable,
+} from '@/lib/treasury/canonicalRevenue'
 
 // ─── Frozen baseline (captured 2026-05-27) ───────────────────────────────────
 const BASELINE = {
@@ -95,23 +98,22 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const trailing30dStart = now - 30 * 24 * 60 * 60 * 1000
     const trailing365dStart = now - 365 * 24 * 60 * 60 * 1000
 
-    const [ethPrice, prices] = await Promise.all([getETHPrice(), getSubscriptionPricesETH()])
+    const [ethPrice, prices] = await Promise.all([
+      getETHPrice().catch(() => NaN),
+      getSubscriptionPricesETH(),
+    ])
 
-    // getETHPrice() returns 0 on failure. Bail rather than silently emitting
-    // $0 for every USD field while the ETH figures look correct.
-    if (!ethPrice || ethPrice <= 0) {
+    if (!Number.isFinite(ethPrice) || ethPrice <= 0) {
       return res
         .status(502)
         .json({ error: 'ETH price unavailable — refusing to emit $0 USD metrics' })
     }
 
-    // NOTE: these run sequentially on purpose. canonicalRevenue.ts memoises the
-    // Etherscan response but has no in-flight dedup, so running both in
-    // Promise.all on a cold cache would fire two identical requests and can
-    // trip the free-tier rate limit. The first await warms `memo`; the second
-    // reuses it for free.
-    const trailing30d = await getCanonicalSubscriptionRevenue(trailing30dStart, now, ethPrice)
-    const trailing365d = await getCanonicalSubscriptionRevenue(trailing365dStart, now, ethPrice)
+    // Both windows share the same in-flight receipt snapshot.
+    const [trailing30d, trailing365d] = await Promise.all([
+      getCanonicalSubscriptionRevenue(trailing30dStart, now, ethPrice),
+      getCanonicalSubscriptionRevenue(trailing365dStart, now, ethPrice),
+    ])
 
     // Monthly cost for ALL baseline subscribers at current on-chain prices
     const monthlySubscriptionCostETH =
@@ -187,8 +189,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         source: trailing365d.source,
       },
     })
-  } catch (err: any) {
+  } catch (err) {
+    if (err instanceof TreasuryReceiptsUnavailable) {
+      return res.status(502).json({ error: 'Treasury receipts unavailable' })
+    }
     console.error('[eb/tracker]', err)
-    res.status(500).json({ error: err?.message || 'tracker failed' })
+    res.status(500).json({ error: 'tracker failed' })
   }
 }
