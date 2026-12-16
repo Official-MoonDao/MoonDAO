@@ -35,6 +35,7 @@ import {
   deliverMarketplaceReceipts,
   parsePurchaseBody,
 } from '@/lib/marketplace/purchaseNotification'
+import { isNativeContactId, readCitizenContact } from '@/lib/citizen/contactStore'
 import {
   extractEmailFromTypeformAnswers,
   lookupVendorEmail,
@@ -88,7 +89,12 @@ const citizenContract = getContract({
 })
 
 async function fetchTypeformEmail(formIds: string[], responseId: string): Promise<string | null> {
-  if (!formIds.length || !responseId) return null
+  if (!responseId) return null
+  if (isNativeContactId(responseId)) {
+    const contact = await readCitizenContact(responseId)
+    return contact?.email ?? null
+  }
+  if (!formIds.length) return null
   const data = await fetchResponseFromFormIds(formIds, responseId)
   return extractEmailFromTypeformAnswers(data?.items?.[0]?.answers)
 }
