@@ -15,7 +15,6 @@ import Image from 'next/image'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import useSWR from 'swr'
-import { getIPFSGateway } from '@/lib/ipfs/gateway'
 import { ACTIVITY_SUMMARY_VERSION } from '@/lib/activity-summary/prompt'
 import type {
   ActivitySummary,
@@ -23,10 +22,17 @@ import type {
   SectionKind,
   SummaryLink,
 } from '@/lib/activity-summary/prompt'
+import { getIPFSGateway } from '@/lib/ipfs/gateway'
 
 const SECTION_STYLES: Record<
   SectionKind,
-  { label: string; spotlightLabel?: string; icon: typeof SparklesIcon; gradient: string; text: string }
+  {
+    label: string
+    spotlightLabel?: string
+    icon: typeof SparklesIcon
+    gradient: string
+    text: string
+  }
 > = {
   governance: {
     label: 'Governance',
@@ -151,7 +157,7 @@ function LinkChip({ link, gradient }: { link: SummaryLink; gradient: string }) {
     return (
       <LinkTarget
         link={link}
-        className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs text-white/60 hover:text-white bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 hover:border-white/20 transition-colors"
+        className="inline-flex items-center px-3 py-1.5 rounded-full text-xs text-white/55 hover:text-white bg-white/[0.04] hover:bg-white/[0.09] transition-colors"
       >
         {link.label}
       </LinkTarget>
@@ -165,10 +171,12 @@ function LinkChip({ link, gradient }: { link: SummaryLink; gradient: string }) {
   return (
     <LinkTarget
       link={link}
-      className="group inline-flex items-center gap-2 max-w-full pl-1 pr-2.5 py-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 hover:border-white/20 transition-colors"
+      className="group inline-flex items-center gap-2 max-w-full pl-1 pr-3 py-1 rounded-full bg-white/[0.04] hover:bg-white/[0.09] transition-colors"
     >
       <span
-        className={`${isEvent ? 'w-9 h-6 rounded-md' : 'w-6 h-6 rounded-full'} flex-shrink-0 overflow-hidden bg-gradient-to-br ${gradient} flex items-center justify-center`}
+        className={`${
+          isEvent ? 'w-9' : 'w-6'
+        } h-6 rounded-full flex-shrink-0 overflow-hidden bg-gradient-to-br ${gradient} flex items-center justify-center`}
       >
         {link.image ? (
           <Image
@@ -206,30 +214,28 @@ function SectionRow({ section }: { section: ActivitySummarySection }) {
       : null
 
   return (
-    <li className="flex gap-3">
-      <span
-        className={`w-7 h-7 mt-0.5 rounded-lg bg-gradient-to-br ${style.gradient} flex items-center justify-center flex-shrink-0 shadow-lg shadow-black/20`}
-      >
-        <Icon className="w-4 h-4 text-white" />
+    <li className="flex gap-3.5 py-4 first:pt-1">
+      <span className="w-8 h-8 rounded-full bg-white/[0.05] flex items-center justify-center flex-shrink-0">
+        <Icon className={`w-4 h-4 ${style.text}`} />
       </span>
       <div className="min-w-0 flex-1">
         <p
-          className={`flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider ${style.text}`}
+          className={`flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider leading-8 ${style.text}`}
         >
           {section.spotlight && <StarIcon className="w-3 h-3" />}
           {label}
         </p>
-        <p className="text-sm text-white/75 leading-snug mt-0.5">{section.summary}</p>
+        <p className="text-sm text-white/70 leading-relaxed">{section.summary}</p>
         {voteLink ? (
           <Link
             href={voteLink.href}
-            className="inline-flex items-center gap-1.5 mt-2 px-3 py-1 text-xs font-semibold rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border border-emerald-400/30 transition-colors"
+            className="inline-flex items-center gap-1.5 mt-3 px-3.5 py-1.5 text-xs font-semibold rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 transition-colors"
           >
             {voteLink.label} →
           </Link>
         ) : (
           section.links.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 mt-2">
+            <div className="flex flex-wrap gap-2 mt-3">
               {section.links.map((link) => (
                 <LinkChip key={link.href} link={link} gradient={style.gradient} />
               ))}
@@ -259,21 +265,26 @@ export default function ActivitySummaryCard() {
   // Every section is shown: the panel scrolls, so the summary reads as the
   // top news and the activity feed continues below it.
   return (
-    <div className="mb-3 rounded-xl border border-purple-400/15 bg-gradient-to-br from-indigo-500/[0.10] via-purple-500/[0.04] to-transparent px-3.5 py-3">
+    <div className="mb-5 pb-2 border-b border-white/[0.06]">
       {!data ? (
         <SummarySkeleton />
       ) : (
         <>
-          <ul className="space-y-3">
+          <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mb-2 text-xs text-white/40">
+            <SparklesIcon className="w-3.5 h-3.5 text-purple-300/70" />
+            <span className="font-medium text-white/60">This week</span>
+            <span>
+              · {formatDay(data.periodStart)} – {formatDay(data.periodEnd)}
+            </span>
+            <span className="ml-auto text-[10px] text-white/25">
+              AI summary · may contain mistakes
+            </span>
+          </p>
+          <ul className="divide-y divide-white/[0.06]">
             {data.sections.map((section) => (
               <SectionRow key={section.kind} section={section} />
             ))}
           </ul>
-          <p className="flex items-center gap-1 mt-2.5 text-[10px] text-white/30">
-            <SparklesIcon className="w-3 h-3" />
-            AI summary, {formatDay(data.periodStart)} – {formatDay(data.periodEnd)} · may contain
-            mistakes
-          </p>
         </>
       )}
     </div>
