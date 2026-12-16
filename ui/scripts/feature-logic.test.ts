@@ -3,7 +3,22 @@
  * No network. Each describe is one feature.
  */
 import { expect } from 'chai'
+import fs from 'fs'
+import path from 'path'
 import { BigNumber } from 'ethers'
+import {
+  buildLikenessReviewHtml,
+  computePercentile,
+  computeProviderStats,
+  formatBenchmarkSummaryTable,
+  parseProviderIds,
+  TARGET_MEDIAN_GENERATION_MS,
+} from '@/lib/image-generator/portraitBenchmark'
+import {
+  computeMovedSquareCrop,
+  computeResizedSquareCropFromPoint,
+  computeResponsiveCropScale,
+} from '@/lib/onboarding/cropGeometry'
 import { parseLocationData, locationGroupKey } from '@/lib/citizen/citizenDataService'
 import {
   deleteCitizenContact,
@@ -1027,3 +1042,206 @@ describe('native citizen onboarding profile & contact store', () => {
     expect(missing).to.equal(null)
   })
 })
+
+describe('Photo cropper geometry and touch pointer support', () => {
+  it('moves and clamps a square crop area inside image boundaries', () => {
+    const img = { width: 1000, height: 800 }
+    const start = { x: 100, y: 100, size: 400 }
+
+    expect(computeMovedSquareCrop(start, 150, -40, img)).to.deep.equal({
+      x: 250,
+      y: 60,
+      size: 400,
+    })
+
+    // Clamps cleanly at top-left and bottom-right boundaries
+    expect(computeMovedSquareCrop(start, -500, -500, img)).to.deep.equal({
+      x: 0,
+      y: 0,
+      size: 400,
+    })
+    expect(computeMovedSquareCrop(start, 999, 999, img)).to.deep.equal({
+      x: 600,
+      y: 400,
+      size: 400,
+    })
+  })
+
+  it('resizes a square crop area from corners and edges while respecting minSize and bounds', () => {
+    const img = { width: 1000, height: 800 }
+    const start = { x: 200, y: 200, size: 300 }
+
+    // Southeast corner grow
+    expect(computeResizedSquareCropFromPoint(start, 'se', 650, 700, img, 50)).to.deep.equal({
+      x: 200,
+      y: 200,
+      size: 450,
+    })
+
+    // Northwest corner shrink down to minSize
+    expect(computeResizedSquareCropFromPoint(start, 'nw', 490, 490, img, 50)).to.deep.equal({
+      x: 450,
+      y: 450,
+      size: 50,
+    })
+
+    // North edge expand clamped against y = 0
+    const northExpanded = computeResizedSquareCropFromPoint(start, 'n', 300, -200, img, 50)
+    expect(northExpanded.y).to.equal(0)
+    expect(northExpanded.size).to.equal(500)
+
+    // East edge clamped against image height/width
+    const eastExpanded = computeResizedSquareCropFromPoint(start, 'e', 2000, 300, img, 50)
+    expect(eastExpanded.x + eastExpanded.size).to.be.at.most(img.width)
+    expect(eastExpanded.y + eastExpanded.size).to.be.at.most(img.height)
+  })
+
+  it('computes safe responsive crop scale without dividing by zero', () => {
+    expect(computeResponsiveCropScale({ width: 0, height: 0 }, 400)).to.equal(1)
+    expect(computeResponsiveCropScale({ width: 1000, height: 500 }, 320)).to.equal(0.32)
+    expect(computeResponsiveCropScale({ width: 200, height: 200 }, 400)).to.equal(1)
+  })
+
+  it('uses unified Pointer Events and touch-none in both photo croppers', () => {
+    const files = [
+      path.resolve(__dirname, '../components/onboarding/CitizenImageGenerator.tsx'),
+      path.resolve(__dirname, '../components/onboarding/ImageCropper.tsx'),
+    ]
+    for (const file of files) {
+      const src = fs.readFileSync(file, 'utf8')
+      expect(src).to.include('onPointerDown')
+      expect(src).to.include('onPointerMove')
+      expect(src).to.include('onPointerUp')
+      expect(src).to.include('onPointerCancel')
+      expect(src).to.include('setPointerCapture')
+      expect(src).to.include('touch-none')
+      expect(src).to.not.include('onMouseDown')
+      expect(src).to.not.include('onMouseMove')
+    }
+  })
+})
+
+describe('Welcome portrait flow & zero required checkout time', () => {
+  it('does not block Citizen checkout on AI image generation and moves portrait creation to the welcome modal', () => {
+    const createCitizenSrc = fs.readFileSync(
+      path.resolve(__dirname, '../components/onboarding/CreateCitizen.tsx'),
+      'utf8'
+    )
+    expect(createCitizenSrc).to.include('<CitizenWelcomePortraitModal')
+    expect(createCitizenSrc).to.not.include('Add your photo (optional)')
+
+    // Ensure actionDisabled block around #citizen-checkout-button does not include isImageGenerating
+    const checkoutBtnIndex = createCitizenSrc.indexOf('id="citizen-checkout-button"')
+    expect(checkoutBtnIndex).to.be.greaterThan(-1)
+    const checkoutBtnSlice = createCitizenSrc.slice(checkoutBtnIndex, checkoutBtnIndex + 2400)
+    expect(checkoutBtnSlice).to.include('actionDisabled={')
+    expect(checkoutBtnSlice).to.not.include('isImageGenerating')
+  })
+})
+
+describe('AI portrait provider benchmark & likeness review', () => {
+  it('computes median, p95, cost estimates, and <5s SLA pass/fail accurately', () => {
+    expect(computePercentile([1000, 2000, 3000, 4000, 10000], 50)).to.equal(3000)
+    expect(computePercentile([], 50)).to.equal(null)
+
+    const samples = [
+      {
+        providerId: 'flux2-klein-4b' as const,
+        subjectId: 's1',
+        subjectFileName: 'alice.jpg',
+        runIndex: 1,
+        ok: true,
+        totalMs: 2100,
+      },
+      {
+        providerId: 'flux2-klein-4b' as const,
+        subjectId: 's1',
+        subjectFileName: 'alice.jpg',
+        runIndex: 2,
+        ok: true,
+        totalMs: 2900,
+      },
+      {
+        providerId: 'flux2-klein-4b' as const,
+        subjectId: 's1',
+        subjectFileName: 'alice.jpg',
+        runIndex: 3,
+        ok: true,
+        totalMs: 4100,
+      },
+      {
+        providerId: 'comfyicu' as const,
+        subjectId: 's1',
+        subjectFileName: 'alice.jpg',
+        runIndex: 1,
+        ok: true,
+        totalMs: 32000,
+      },
+      {
+        providerId: 'gemini-3.1-flash-image' as const,
+        subjectId: 's1',
+        subjectFileName: 'alice.jpg',
+        runIndex: 1,
+        ok: true,
+        totalMs: 5200,
+      },
+    ]
+
+    const fluxStats = computeProviderStats('flux2-klein-4b', samples, TARGET_MEDIAN_GENERATION_MS)
+    expect(fluxStats.medianMs).to.equal(2900)
+    expect(fluxStats.meetsMedianTarget).to.equal(true)
+    expect(fluxStats.estimatedCostUsdPerPortrait).to.equal(0.015)
+    expect(fluxStats.totalEstimatedCostUsd).to.equal(0.045)
+
+    const comfyStats = computeProviderStats('comfyicu', samples, TARGET_MEDIAN_GENERATION_MS)
+    expect(comfyStats.medianMs).to.equal(32000)
+    expect(comfyStats.meetsMedianTarget).to.equal(false)
+
+    const geminiStats = computeProviderStats(
+      'gemini-3.1-flash-image',
+      samples,
+      TARGET_MEDIAN_GENERATION_MS
+    )
+    expect(geminiStats.medianMs).to.equal(5200)
+    expect(geminiStats.meetsMedianTarget).to.equal(false)
+    expect(geminiStats.estimatedCostUsdPerPortrait).to.be.closeTo(0.068, 0.0001)
+
+    const table = formatBenchmarkSummaryTable([comfyStats, fluxStats, geminiStats])
+    expect(table).to.include('FLUX.2 Klein 4B')
+    expect(table).to.include('PASS')
+    expect(table).to.include('FAIL')
+  })
+
+  it('validates provider lists and builds an escaped interactive likeness review HTML sheet', () => {
+    expect(parseProviderIds('flux2-klein-4b,gemini-3.1-flash-image')).to.deep.equal([
+      'flux2-klein-4b',
+      'gemini-3.1-flash-image',
+    ])
+    expect(() => parseProviderIds('unknown-model')).to.throw(/Unknown provider/)
+
+    const summaries = [
+      computeProviderStats('comfyicu', []),
+      computeProviderStats('flux2-klein-4b', []),
+    ]
+    const html = buildLikenessReviewHtml({
+      generatedAtIso: '2026-12-16T22:00:00.000Z',
+      targetMedianMs: TARGET_MEDIAN_GENERATION_MS,
+      blindByDefault: true,
+      subjects: [
+        {
+          subjectId: 's1',
+          subjectFileName: '<script>alert(1)</script>.jpg',
+          referenceRelativePath: 'references/s1.jpg',
+        },
+      ],
+      summaries,
+      samples: [],
+    })
+
+    expect(html).to.include('class="blind-mode"')
+    expect(html).to.include('Export Likeness Scores JSON')
+    expect(html).to.include('&lt;script&gt;alert(1)&lt;/script&gt;.jpg')
+    expect(html).to.not.include('<script>alert(1)</script>')
+  })
+})
+
