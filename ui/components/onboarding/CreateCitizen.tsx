@@ -1953,8 +1953,8 @@ export default function CreateCitizen({
             txHash: matchingSavedDiscountPayment.txHash,
             chainId: DEFAULT_CHAIN_V5.id,
             chainName: DEFAULT_CHAIN_V5.name,
-            token: inviteToken,
-            dueWei: discountQuote?.dueWei,
+            token: inviteToken ?? matchingSavedDiscountPayment.token,
+            dueWei: discountQuote?.dueWei ?? matchingSavedDiscountPayment.dueWei,
             errorMessage: 'Image upload failed while resuming activation. Click resume to try again.',
             submittedAt: Date.now(),
           }
