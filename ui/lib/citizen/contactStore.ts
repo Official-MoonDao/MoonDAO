@@ -88,6 +88,8 @@ function contactKey(contactId: string): string {
 }
 
 async function readWithTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  // Prevent unhandled rejection if the timeout wins and the Redis call rejects later.
+  promise.catch(() => {})
   let timer: ReturnType<typeof setTimeout> | undefined
   const timeoutPromise = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new Error('Contact store read timed out')), ms)
