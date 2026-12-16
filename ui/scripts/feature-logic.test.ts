@@ -1094,6 +1094,30 @@ describe('Photo cropper geometry and touch pointer support', () => {
     const eastExpanded = computeResizedSquareCropFromPoint(start, 'e', 2000, 300, img, 50)
     expect(eastExpanded.x + eastExpanded.size).to.be.at.most(img.width)
     expect(eastExpanded.y + eastExpanded.size).to.be.at.most(img.height)
+
+    // Crop sitting against the right edge can still grow via north handle by shifting left
+    const rightEdgeCrop = { x: 700, y: 400, size: 300 }
+    const rightEdgeNorthGrow = computeResizedSquareCropFromPoint(
+      rightEdgeCrop,
+      'n',
+      850,
+      100,
+      img,
+      50
+    )
+    expect(rightEdgeNorthGrow).to.deep.equal({ x: 400, y: 100, size: 600 })
+
+    // Crop sitting against the bottom edge can still grow via west handle by shifting up
+    const bottomEdgeCrop = { x: 400, y: 500, size: 300 }
+    const bottomEdgeWestGrow = computeResizedSquareCropFromPoint(
+      bottomEdgeCrop,
+      'w',
+      100,
+      650,
+      img,
+      50
+    )
+    expect(bottomEdgeWestGrow).to.deep.equal({ x: 100, y: 200, size: 600 })
   })
 
   it('computes safe responsive crop scale without dividing by zero', () => {

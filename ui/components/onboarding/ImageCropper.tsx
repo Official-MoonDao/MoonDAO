@@ -133,21 +133,50 @@ export default function ImageCropper({
     [imageSize]
   )
 
-  const handlePointerUpOrCancel = useCallback((e: React.PointerEvent) => {
-    if (activePointerIdRef.current !== null && e.pointerId !== activePointerIdRef.current) return
-
-    try {
-      if (containerRef.current?.hasPointerCapture(e.pointerId)) {
-        containerRef.current.releasePointerCapture(e.pointerId)
+  const endPointerInteraction = useCallback((pointerId?: number) => {
+    if (pointerId !== undefined) {
+      try {
+        if (containerRef.current?.hasPointerCapture(pointerId)) {
+          containerRef.current.releasePointerCapture(pointerId)
+        }
+      } catch {
+        // Ignore if capture was already released
       }
-    } catch {
-      // Ignore if capture was already released
     }
 
     activePointerIdRef.current = null
     interactionModeRef.current = null
     resizeHandleRef.current = null
   }, [])
+
+  const handlePointerUpOrCancel = useCallback(
+    (e: React.PointerEvent) => {
+      if (activePointerIdRef.current !== null && e.pointerId !== activePointerIdRef.current) return
+      endPointerInteraction(e.pointerId)
+    },
+    [endPointerInteraction]
+  )
+
+  useEffect(() => {
+    const handleWindowPointerEnd = (e: PointerEvent) => {
+      if (activePointerIdRef.current === null || e.pointerId !== activePointerIdRef.current) return
+      endPointerInteraction(e.pointerId)
+    }
+    const handleWindowBlur = () => {
+      if (activePointerIdRef.current !== null) {
+        endPointerInteraction(activePointerIdRef.current)
+      }
+    }
+
+    window.addEventListener('pointerup', handleWindowPointerEnd)
+    window.addEventListener('pointercancel', handleWindowPointerEnd)
+    window.addEventListener('blur', handleWindowBlur)
+    return () => {
+      window.removeEventListener('pointerup', handleWindowPointerEnd)
+      window.removeEventListener('pointercancel', handleWindowPointerEnd)
+      window.removeEventListener('blur', handleWindowBlur)
+    }
+  }, [endPointerInteraction])
 
   const handleCrop = async () => {
     try {
@@ -175,124 +204,129 @@ export default function ImageCropper({
         </p>
       </div>
 
-      <div
-        ref={containerRef}
-        className="relative border-2 border-white/20 rounded-xl mx-auto mb-4 overflow-hidden select-none touch-none"
-        style={{
-          width: imageSize.width * scale,
-          height: imageSize.height * scale,
-        }}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUpOrCancel}
-        onPointerCancel={handlePointerUpOrCancel}
-      >
-        {imageUrl && (
-          <img
-            ref={imageRef}
-            src={imageUrl}
-            alt="Crop preview"
-            className="w-full h-full object-contain select-none pointer-events-none"
-            draggable={false}
-          />
-        )}
+      <div className="p-5 mx-auto mb-4 overflow-visible">
+        <div
+          ref={containerRef}
+          className="relative border-2 border-white/20 rounded-xl overflow-visible select-none touch-none"
+          style={{
+            width: imageSize.width * scale,
+            height: imageSize.height * scale,
+          }}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUpOrCancel}
+          onPointerCancel={handlePointerUpOrCancel}
+          onLostPointerCapture={handlePointerUpOrCancel}
+        >
+          <div className="absolute inset-0 overflow-hidden rounded-[10px] pointer-events-none select-none">
+            {imageUrl && (
+              <img
+                ref={imageRef}
+                src={imageUrl}
+                alt="Crop preview"
+                className="w-full h-full object-contain select-none pointer-events-none"
+                draggable={false}
+              />
+            )}
 
-        {/* Crop overlay */}
-        {imageSize.width > 0 && (
-          <div
-            className="crop-area absolute border-2 border-blue-400 bg-blue-400/20 cursor-move rounded-lg select-none touch-none"
-            style={{
-              left: cropArea.x * scale,
-              top: cropArea.y * scale,
-              width: cropArea.size * scale,
-              height: cropArea.size * scale,
-            }}
-            onPointerDown={handlePointerDown}
-          >
-            {/* Corner handles */}
-            {(['nw', 'ne', 'sw', 'se'] as const).map((handle) => (
-              <div
-                key={handle}
-                className="resize-handle absolute flex items-center justify-center w-9 h-9 select-none touch-none"
-                data-handle={handle}
-                style={{
-                  top: handle.includes('n') ? -18 : undefined,
-                  bottom: handle.includes('s') ? -18 : undefined,
-                  left: handle.includes('w') ? -18 : undefined,
-                  right: handle.includes('e') ? -18 : undefined,
-                  cursor: `${handle}-resize`,
-                }}
-                onPointerDown={handlePointerDown}
-              >
-                <span className="pointer-events-none w-3.5 h-3.5 bg-blue-400 border border-white rounded-full shadow" />
+            {/* Dark overlay */}
+            {imageSize.width > 0 && (
+              <div className="absolute inset-0 pointer-events-none select-none">
+                <div
+                  className="absolute bg-black/50 select-none"
+                  style={{
+                    left: 0,
+                    top: 0,
+                    width: cropArea.x * scale,
+                    height: imageSize.height * scale,
+                  }}
+                />
+                <div
+                  className="absolute bg-black/50 select-none"
+                  style={{
+                    left: (cropArea.x + cropArea.size) * scale,
+                    top: 0,
+                    width: (imageSize.width - cropArea.x - cropArea.size) * scale,
+                    height: imageSize.height * scale,
+                  }}
+                />
+                <div
+                  className="absolute bg-black/50 select-none"
+                  style={{
+                    left: cropArea.x * scale,
+                    top: 0,
+                    width: cropArea.size * scale,
+                    height: cropArea.y * scale,
+                  }}
+                />
+                <div
+                  className="absolute bg-black/50 select-none"
+                  style={{
+                    left: cropArea.x * scale,
+                    top: (cropArea.y + cropArea.size) * scale,
+                    width: cropArea.size * scale,
+                    height: (imageSize.height - cropArea.y - cropArea.size) * scale,
+                  }}
+                />
               </div>
-            ))}
-
-            {/* Edge handles */}
-            {(['n', 's', 'e', 'w'] as const).map((handle) => (
-              <div
-                key={handle}
-                className="resize-handle absolute flex items-center justify-center w-9 h-9 select-none touch-none"
-                data-handle={handle}
-                style={{
-                  top: handle === 'n' ? -18 : handle === 's' ? undefined : '50%',
-                  bottom: handle === 's' ? -18 : undefined,
-                  left: handle === 'w' ? -18 : handle === 'e' ? undefined : '50%',
-                  right: handle === 'e' ? -18 : undefined,
-                  transform:
-                    handle === 'n' || handle === 's'
-                      ? 'translateX(-50%)'
-                      : 'translateY(-50%)',
-                  cursor: `${handle}-resize`,
-                }}
-                onPointerDown={handlePointerDown}
-              >
-                <span className="pointer-events-none w-3 h-3 bg-blue-400 border border-white rounded-full shadow" />
-              </div>
-            ))}
+            )}
           </div>
-        )}
 
-        {/* Dark overlay */}
-        {imageSize.width > 0 && (
-          <div className="absolute inset-0 pointer-events-none select-none">
+          {/* Crop overlay (above overflow-hidden wrapper so 36px touch handles are never clipped) */}
+          {imageSize.width > 0 && (
             <div
-              className="absolute bg-black/50 select-none"
-              style={{
-                left: 0,
-                top: 0,
-                width: cropArea.x * scale,
-                height: imageSize.height * scale,
-              }}
-            />
-            <div
-              className="absolute bg-black/50 select-none"
-              style={{
-                left: (cropArea.x + cropArea.size) * scale,
-                top: 0,
-                width: (imageSize.width - cropArea.x - cropArea.size) * scale,
-                height: imageSize.height * scale,
-              }}
-            />
-            <div
-              className="absolute bg-black/50 select-none"
+              className="crop-area absolute z-10 border-2 border-blue-400 bg-blue-400/20 cursor-move rounded-lg select-none touch-none"
               style={{
                 left: cropArea.x * scale,
-                top: 0,
+                top: cropArea.y * scale,
                 width: cropArea.size * scale,
-                height: cropArea.y * scale,
+                height: cropArea.size * scale,
               }}
-            />
-            <div
-              className="absolute bg-black/50 select-none"
-              style={{
-                left: cropArea.x * scale,
-                top: (cropArea.y + cropArea.size) * scale,
-                width: cropArea.size * scale,
-                height: (imageSize.height - cropArea.y - cropArea.size) * scale,
-              }}
-            />
-          </div>
-        )}
+              onPointerDown={handlePointerDown}
+            >
+              {/* Corner handles */}
+              {(['nw', 'ne', 'sw', 'se'] as const).map((handle) => (
+                <div
+                  key={handle}
+                  className="resize-handle absolute flex items-center justify-center w-9 h-9 select-none touch-none"
+                  data-handle={handle}
+                  style={{
+                    top: handle.includes('n') ? -18 : undefined,
+                    bottom: handle.includes('s') ? -18 : undefined,
+                    left: handle.includes('w') ? -18 : undefined,
+                    right: handle.includes('e') ? -18 : undefined,
+                    cursor: `${handle}-resize`,
+                  }}
+                  onPointerDown={handlePointerDown}
+                >
+                  <span className="pointer-events-none w-3.5 h-3.5 bg-blue-400 border border-white rounded-full shadow" />
+                </div>
+              ))}
+
+              {/* Edge handles */}
+              {(['n', 's', 'e', 'w'] as const).map((handle) => (
+                <div
+                  key={handle}
+                  className="resize-handle absolute flex items-center justify-center w-9 h-9 select-none touch-none"
+                  data-handle={handle}
+                  style={{
+                    top: handle === 'n' ? -18 : handle === 's' ? undefined : '50%',
+                    bottom: handle === 's' ? -18 : undefined,
+                    left: handle === 'w' ? -18 : handle === 'e' ? undefined : '50%',
+                    right: handle === 'e' ? -18 : undefined,
+                    transform:
+                      handle === 'n' || handle === 's'
+                        ? 'translateX(-50%)'
+                        : 'translateY(-50%)',
+                    cursor: `${handle}-resize`,
+                  }}
+                  onPointerDown={handlePointerDown}
+                >
+                  <span className="pointer-events-none w-3 h-3 bg-blue-400 border border-white rounded-full shadow" />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="flex gap-4 justify-end">

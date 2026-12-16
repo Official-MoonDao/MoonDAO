@@ -529,6 +529,46 @@ export function ImageGenerator({
     ]
   )
 
+  const applyPointerMoveAt = useCallback(
+    (clientX: number, clientY: number) => {
+      if (!containerRef.current || !displayedImageSize.width) return
+
+      if (interactionModeRef.current === 'resize') {
+        applyResizeAtClientPoint(clientX, clientY)
+      } else if (interactionModeRef.current === 'drag') {
+        const scaleX = imageSize.width / displayedImageSize.width
+        const scaleY = imageSize.height / displayedImageSize.height
+
+        const deltaX = (clientX - dragStartRef.current.x) * scaleX
+        const deltaY = (clientY - dragStartRef.current.y) * scaleY
+
+        dragStartRef.current = { x: clientX, y: clientY }
+        setCropArea((prev) => computeMovedSquareCrop(prev, deltaX, deltaY, imageSize))
+      }
+    },
+    [displayedImageSize.width, displayedImageSize.height, imageSize, applyResizeAtClientPoint]
+  )
+
+  const endPointerInteraction = useCallback((pointerId?: number) => {
+    if (pointerId !== undefined) {
+      try {
+        if (containerRef.current?.hasPointerCapture(pointerId)) {
+          containerRef.current.releasePointerCapture(pointerId)
+        }
+      } catch {
+        // Ignore if capture was already released
+      }
+    }
+
+    activePointerIdRef.current = null
+    interactionModeRef.current = null
+    resizeHandleRef.current = null
+    if (animationFrameRef.current) {
+      cancelAnimationFrame(animationFrameRef.current)
+      animationFrameRef.current = undefined
+    }
+  }, [])
+
   const handlePointerMove = useCallback(
     (e: React.PointerEvent) => {
       if (activePointerIdRef.current === null || e.pointerId !== activePointerIdRef.current) return
@@ -545,56 +585,65 @@ export function ImageGenerator({
       }
 
       animationFrameRef.current = requestAnimationFrame(() => {
-        if (interactionModeRef.current === 'resize') {
-          applyResizeAtClientPoint(clientX, clientY)
-        } else if (interactionModeRef.current === 'drag') {
-          const scaleX = imageSize.width / displayedImageSize.width
-          const scaleY = imageSize.height / displayedImageSize.height
-
-          const deltaX = (clientX - dragStartRef.current.x) * scaleX
-          const deltaY = (clientY - dragStartRef.current.y) * scaleY
-
-          dragStartRef.current = { x: clientX, y: clientY }
-          setCropArea((prev) => computeMovedSquareCrop(prev, deltaX, deltaY, imageSize))
-        }
+        animationFrameRef.current = undefined
+        applyPointerMoveAt(clientX, clientY)
       })
     },
-    [
-      inputImage,
-      displayedImageSize.width,
-      displayedImageSize.height,
-      imageSize,
-      applyResizeAtClientPoint,
-    ]
+    [inputImage, displayedImageSize.width, applyPointerMoveAt]
   )
 
-  const handlePointerUpOrCancel = useCallback((e: React.PointerEvent) => {
-    if (activePointerIdRef.current !== null && e.pointerId !== activePointerIdRef.current) return
+  const handlePointerUpOrCancel = useCallback(
+    (e: React.PointerEvent) => {
+      if (activePointerIdRef.current === null || e.pointerId !== activePointerIdRef.current) return
 
-    try {
-      if (containerRef.current?.hasPointerCapture(e.pointerId)) {
-        containerRef.current.releasePointerCapture(e.pointerId)
+      // Cancel any pending rAF and flush the final pointer position on release
+      // so quick touch drags/resizes never stop short of the finger lift point.
+      if (animationFrameRef.current) {
+        cancelAnimationFrame(animationFrameRef.current)
+        animationFrameRef.current = undefined
       }
-    } catch {
-      // Ignore if capture was already released
-    }
+      if (e.type === 'pointerup') {
+        applyPointerMoveAt(e.clientX, e.clientY)
+      }
 
-    activePointerIdRef.current = null
-    interactionModeRef.current = null
-    resizeHandleRef.current = null
-    if (animationFrameRef.current) {
-      cancelAnimationFrame(animationFrameRef.current)
-      animationFrameRef.current = undefined
-    }
-  }, [])
+      endPointerInteraction(e.pointerId)
+    },
+    [applyPointerMoveAt, endPointerInteraction]
+  )
 
+  // Window-level safety net: if setPointerCapture fails and the pointer is
+  // released outside the crop container (or the window blurs), always clear
+  // the active pointer so future drags are never locked out.
   useEffect(() => {
+    const handleWindowPointerEnd = (e: PointerEvent) => {
+      if (activePointerIdRef.current === null || e.pointerId !== activePointerIdRef.current) return
+      if (animationFrameRef.current) {
+        cancelAnimationFrame(animationFrameRef.current)
+        animationFrameRef.current = undefined
+      }
+      if (e.type === 'pointerup') {
+        applyPointerMoveAt(e.clientX, e.clientY)
+      }
+      endPointerInteraction(e.pointerId)
+    }
+    const handleWindowBlur = () => {
+      if (activePointerIdRef.current !== null) {
+        endPointerInteraction(activePointerIdRef.current)
+      }
+    }
+
+    window.addEventListener('pointerup', handleWindowPointerEnd)
+    window.addEventListener('pointercancel', handleWindowPointerEnd)
+    window.addEventListener('blur', handleWindowBlur)
     return () => {
+      window.removeEventListener('pointerup', handleWindowPointerEnd)
+      window.removeEventListener('pointercancel', handleWindowPointerEnd)
+      window.removeEventListener('blur', handleWindowBlur)
       if (animationFrameRef.current) {
         cancelAnimationFrame(animationFrameRef.current)
       }
     }
-  }, [])
+  }, [applyPointerMoveAt, endPointerInteraction])
 
   async function submitImage() {
     // If we're generating in background, avoid capturing a screenshot placeholder
@@ -732,15 +781,16 @@ export function ImageGenerator({
             )}
           </div>
 
-          {/* Main preview container */}
-          <div className="rounded-2xl border border-white/[0.08] bg-slate-900/40 overflow-hidden">
+          {/* Main preview container (padded + overflow-visible so 36px edge touch handles are never clipped) */}
+          <div className="rounded-2xl border border-white/[0.08] bg-slate-900/40 p-5 overflow-visible">
             <div
               id="citizenPic"
               ref={containerRef}
-              className="relative w-full aspect-square max-w-[520px] mx-auto select-none touch-none"
+              className="relative w-full aspect-square max-w-[520px] mx-auto select-none touch-none overflow-visible"
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUpOrCancel}
               onPointerCancel={handlePointerUpOrCancel}
+              onLostPointerCapture={handlePointerUpOrCancel}
             >
               {currImage && !inputImage && (
                 <IPFSRenderer

@@ -500,6 +500,9 @@ export default function CreateCitizen({
   const [mintComplete, setMintComplete] = useState<boolean>(false)
   const [mintedTokenId, setMintedTokenId] = useState<string | null>(null)
   const [mintedCitizen, setMintedCitizen] = useState<any>(null)
+  // Exact image file written on-chain during mint (or updated explicitly via the welcome portrait studio),
+  // isolated from any leftover pre-checkout background generation jobs.
+  const [mintedImageFile, setMintedImageFile] = useState<File | null>(null)
   const [stakeToClaim, setStakeToClaim] = useState(false)
   const [isImageGenerating, setIsImageGenerating] = useState(false)
   const [imageGenProgress, setImageGenProgress] = useState<ImageGenProgressSnapshot | null>(null)
@@ -1115,7 +1118,12 @@ export default function CreateCitizen({
   )
 
   const handlePostMint = useCallback(
-    async (mintedTokenId: string, profile: CitizenProfileMintFields, imageURI: string) => {
+    async (
+      mintedTokenId: string,
+      profile: CitizenProfileMintFields,
+      imageURI: string,
+      mintedImage?: File | null
+    ) => {
       await tagToNetworkSignup(citizenData.email)
 
       const citizenName = citizenData.name
@@ -1204,6 +1212,11 @@ export default function CreateCitizen({
       seedCitizen(normalizedCitizen)
       setMintedTokenId(mintedTokenId)
       setMintedCitizen(normalizedCitizen)
+      setMintedImageFile(mintedImage ?? null)
+      // Stop any leftover pre-checkout background generation so it cannot race
+      // or overwrite the portrait that was actually minted on-chain.
+      setIsImageGenerating(false)
+      setHasPendingImageJob(false)
 
       // Celebrate: show the welcome experience (including optional portrait creation)
       // and fire confetti.
@@ -1861,7 +1874,7 @@ export default function CreateCitizen({
         })
         setIsCitizen(true)
         mintReported = true
-        await handlePostMint(mintedTokenId, profile, `ipfs://${newImageIpfsHash}`)
+        await handlePostMint(mintedTokenId, profile, `ipfs://${newImageIpfsHash}`, imageToUse)
         setIsLoadingMint(false)
       }
     } catch (err: any) {
@@ -2519,6 +2532,7 @@ export default function CreateCitizen({
 
   const handleWelcomePortraitSaved = useCallback(
     (savedFile: File, ipfsUri: string) => {
+      setMintedImageFile(savedFile)
       setCitizenImage(savedFile)
       if (mintedCitizen) {
         const updatedCitizen = {
@@ -2559,10 +2573,9 @@ export default function CreateCitizen({
     }
   }, [reviewPreviewUrl])
 
-  const welcomeImageFile = citizenImage || croppedInputImage || inputImage
   const welcomeImageUrl = useMemo(
-    () => (welcomeImageFile ? URL.createObjectURL(welcomeImageFile) : null),
-    [welcomeImageFile]
+    () => (mintedImageFile ? URL.createObjectURL(mintedImageFile) : null),
+    [mintedImageFile]
   )
   useEffect(() => {
     return () => {

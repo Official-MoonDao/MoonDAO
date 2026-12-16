@@ -91,25 +91,29 @@ export function computeResizedSquareCropFromPoint(
       break
     }
     case 'n': {
-      const maxSize = Math.min(bottomEdge, imageSize.width - prev.x)
+      const maxSize = Math.min(bottomEdge, imageSize.width)
       newSize = clampCropValue(bottomEdge - imageY, effectiveMin, maxSize)
       newY = bottomEdge - newSize
+      newX = clampCropValue(prev.x, 0, imageSize.width - newSize)
       break
     }
     case 's': {
-      const maxSize = Math.min(imageSize.height - prev.y, imageSize.width - prev.x)
+      const maxSize = Math.min(imageSize.height - prev.y, imageSize.width)
       newSize = clampCropValue(imageY - prev.y, effectiveMin, maxSize)
+      newX = clampCropValue(prev.x, 0, imageSize.width - newSize)
       break
     }
     case 'e': {
-      const maxSize = Math.min(imageSize.width - prev.x, imageSize.height - prev.y)
+      const maxSize = Math.min(imageSize.width - prev.x, imageSize.height)
       newSize = clampCropValue(imageX - prev.x, effectiveMin, maxSize)
+      newY = clampCropValue(prev.y, 0, imageSize.height - newSize)
       break
     }
     case 'w': {
-      const maxSize = Math.min(rightEdge, imageSize.height - prev.y)
+      const maxSize = Math.min(rightEdge, imageSize.height)
       newSize = clampCropValue(rightEdge - imageX, effectiveMin, maxSize)
       newX = rightEdge - newSize
+      newY = clampCropValue(prev.y, 0, imageSize.height - newSize)
       break
     }
   }
