@@ -57,7 +57,6 @@ export const TEAM_CHECKOUT_PROGRESS_STEPS: ReadonlyArray<{
 
 export const UNRESOLVED_TEAM_CHECKOUT_SESSION_KEY = 'CreateTeam_unresolvedCheckoutPayment'
 export const COMPLETED_TEAM_MINT_SESSION_KEY = 'CreateTeam_completedMint'
-const UNRESOLVED_TEAM_PAYMENT_TTL_MS = 24 * 60 * 60 * 1000
 
 export type CompletedTeamMintRecord = {
   address: string
@@ -277,9 +276,6 @@ function parseUnresolvedTeamCheckoutPayment(
     !parsed.txHash ||
     typeof parsed.submittedAt !== 'number'
   ) {
-    return null
-  }
-  if (Date.now() - parsed.submittedAt > UNRESOLVED_TEAM_PAYMENT_TTL_MS) {
     return null
   }
   if (address && parsed.address.toLowerCase() !== address.toLowerCase()) {

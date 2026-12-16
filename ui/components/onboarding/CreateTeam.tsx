@@ -236,6 +236,7 @@ export default function CreateTeam({
     useState<UnresolvedTeamCheckoutPayment | null>(null)
   const [mintComplete, setMintComplete] = useState<boolean>(false)
   const [mintedTokenId, setMintedTokenId] = useState<string | null>(null)
+  const [completedMintAddress, setCompletedMintAddress] = useState<string | undefined>()
   const [welcomeTeamName, setWelcomeTeamName] = useState<string>('')
   const [welcomeImageUrl, setWelcomeImageUrl] = useState<string>(DEFAULT_TEAM_IMAGE_PATH)
   const [metadataReady, setMetadataReady] = useState<boolean>(false)
@@ -369,6 +370,7 @@ export default function CreateTeam({
       clearCache()
       clearTeamProfileDraftSession()
       if (address) {
+        setCompletedMintAddress(address)
         writeCompletedTeamMint({
           address,
           tokenId: params.tokenId,
@@ -530,6 +532,7 @@ export default function CreateTeam({
       setUnresolvedPayment(null)
       setActiveTxHash(completed.txHash)
       setMintedTokenId(completed.tokenId)
+      setCompletedMintAddress(completed.address)
       setWelcomeTeamName(completed.teamName)
       setWelcomeImageUrl(ipfsUriToGatewayUrl(completed.imageUri) || DEFAULT_TEAM_IMAGE_PATH)
       setCheckoutSubstate('complete')
@@ -1332,10 +1335,12 @@ export default function CreateTeam({
           metadataReady={metadataReady}
           metadataTimedOut={metadataTimedOut}
           onGoToTeamPage={() => {
+            clearCompletedTeamMint(completedMintAddress)
             clearCompletedTeamMint(address)
             router.push(`/team/${mintedTokenId}`)
           }}
           onGoToNetwork={() => {
+            clearCompletedTeamMint(completedMintAddress)
             clearCompletedTeamMint(address)
             router.push('/network')
           }}
