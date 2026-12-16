@@ -4,7 +4,6 @@
 // real south-pole terrain, measured in Moon radii. This one is a flat pad the
 // visitor lays out themselves, measured in meters, with the plot centre at the
 // origin and +Y up. The hardware is the atlas's own models.
-
 import { Html, MapControls, useTexture } from '@react-three/drei'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import {
@@ -44,11 +43,12 @@ import {
   type MoonbaseLayout,
   type PlacedItem,
 } from '@/lib/my-moonbase/grid'
+import type { PlacementVerdict } from '@/lib/my-moonbase/guide'
+import type { OperationsReport } from '@/lib/my-moonbase/operations'
 import {
   CableReel,
   CrateCluster,
   BrickPallet,
-  Excavator,
   ProceduralModel,
   RoverDepotYard,
   RoverGasStation,
@@ -58,8 +58,7 @@ import {
 } from '@/components/lunar-atlas/ProjectModel'
 import { rockGeometry } from '@/components/lunar-atlas/rocks'
 import useFrameBudget from '@/components/lunar-atlas/useFrameBudget'
-import type { PlacementVerdict } from '@/lib/my-moonbase/guide'
-import type { OperationsReport } from '@/lib/my-moonbase/operations'
+import MoonbaseExcavator from './MoonbaseExcavator'
 import OperationsOverlay from './OperationsOverlay'
 import type { AssetInfo, BuilderTool, CameraFocus, PendingPlacement } from './assets'
 
@@ -505,7 +504,7 @@ function DecorModel({ id, seed }: { id: string; seed: number }) {
     case 'depot-yard':
       return <RoverDepotYard accent={ACCENT} />
     case 'excavator':
-      return <Excavator seed={seed} digging />
+      return <MoonbaseExcavator seed={seed} />
     case 'crates':
       return <CrateCluster seed={seed} count={3 + (seed % 2)} spread={1.7} />
     case 'cable-reel':
@@ -845,9 +844,7 @@ function SceneContents({
   const [hover, setHover] = useState<Cell | null>(null)
   const handleGroundMove = (e: ThreeEvent<PointerEvent>) => {
     const cell = cellAtM(e.point.x, e.point.z)
-    setHover((prev) =>
-      prev?.x === cell?.x && prev?.z === cell?.z ? prev : cell
-    )
+    setHover((prev) => (prev?.x === cell?.x && prev?.z === cell?.z ? prev : cell))
   }
   const handleGroundClick = (e: ThreeEvent<MouseEvent>) => {
     if (e.delta > CLICK_DRAG_TOLERANCE_PX) return
