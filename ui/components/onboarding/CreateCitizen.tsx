@@ -2297,11 +2297,14 @@ export default function CreateCitizen({
           view: citizenData.view || 'public',
         }))
         setIsCitizen(true)
+        const recoveredImageFile =
+          lastMintedImageFileRef.current ??
+          (hasAiPortrait && citizenImage ? citizenImage : croppedInputImage ?? inputImage ?? null)
         await handlePostMint(
           probe.tokenId,
           profile,
           lastMintedImageUriRef.current || '',
-          lastMintedImageFileRef.current
+          recoveredImageFile
         )
         return
       }
@@ -2332,6 +2335,10 @@ export default function CreateCitizen({
     address,
     isCheckingMembershipStatus,
     citizenData,
+    hasAiPortrait,
+    citizenImage,
+    croppedInputImage,
+    inputImage,
     handlePostMint,
     destinationChain.name,
     unresolvedPayment?.kind,

@@ -1,10 +1,12 @@
+import { useWallets } from '@privy-io/react-auth'
 import CitizenTableABI from 'const/abis/CitizenTable.json'
 import { CITIZEN_TABLE_ADDRESSES, DEFAULT_CHAIN_V5 } from 'const/config'
 import Image from 'next/image'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { prepareContractCall, sendAndConfirmTransaction } from 'thirdweb'
-import { useActiveAccount, useActiveWallet, useActiveWalletChain } from 'thirdweb/react'
+import { useActiveAccount } from 'thirdweb/react'
+import { ensureWalletOnChain } from '@/lib/contributions/walletChain'
 import { pinBlobOrFile } from '@/lib/ipfs/pinBlobOrFile'
 import { DEFAULT_CITIZEN_IMAGE_PATH } from '@/lib/onboarding/shared-utils'
 import { getChainSlug } from '@/lib/thirdweb/chain'
@@ -45,8 +47,7 @@ export function CitizenWelcomePortraitModal({
   onPortraitSaved,
 }: CitizenWelcomePortraitModalProps) {
   const account = useActiveAccount()
-  const activeWallet = useActiveWallet()
-  const activeWalletChain = useActiveWalletChain()
+  const { wallets } = useWallets()
   // CitizenTable always lives on the canonical Citizen chain (DEFAULT_CHAIN_V5),
   // even when checkout was paid cross-chain from Base or Ethereum.
   const citizenTableChain = CITIZEN_TABLE_ADDRESSES[getChainSlug(selectedChain)]
@@ -114,6 +115,8 @@ export function CitizenWelcomePortraitModal({
     setSaveError(null)
 
     try {
+      await ensureWalletOnChain(wallets, account.address, citizenTableChain)
+
       const ext = portraitFile.name?.split('.').pop() || 'png'
       const renamedPortrait = renameFile(
         portraitFile,
@@ -126,9 +129,6 @@ export function CitizenWelcomePortraitModal({
       }
 
       const ipfsUri = `ipfs://${cid}`
-      if (activeWallet && activeWalletChain?.id !== citizenTableChain.id) {
-        await activeWallet.switchChain(citizenTableChain)
-      }
       const transaction = prepareContractCall({
         contract: citizenTableContract,
         method: 'updateTableDynamic' as string,
@@ -151,6 +151,9 @@ export function CitizenWelcomePortraitModal({
           'Saving on-chain requires a tiny amount of Arbitrum ETH for gas. You can download your portrait now and set it from your dashboard anytime.'
         setSaveError(msg)
         toast.error('Need a little Arbitrum ETH for gas to save on-chain')
+      } else if (String(err?.message || '').startsWith('Switch your wallet to ')) {
+        setSaveError(err.message)
+        toast.error(err.message)
       } else if (
         String(err?.message || '').toLowerCase().includes('rejected') ||
         String(err?.message || '').toLowerCase().includes('denied')
@@ -170,8 +173,7 @@ export function CitizenWelcomePortraitModal({
     mintedTokenId,
     citizenTableContract,
     account,
-    activeWallet,
-    activeWalletChain?.id,
+    wallets,
     citizenTableChain,
     citizenName,
     onPortraitSaved,
