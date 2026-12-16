@@ -60,6 +60,7 @@ export function validateCitizenContactInput(input: {
 }
 
 let redisClient: Redis | null = null
+let redisClientKey: string | null = null
 const devFallbackStore = new Map<string, CitizenContactRecord>()
 let warnedDevFallback = false
 
@@ -72,11 +73,13 @@ function isProductionRuntime(): boolean {
 }
 
 function getRedis(): Redis | null {
-  if (redisClient) return redisClient
   const url = process.env.UPSTASH_REDIS_URL
   const token = process.env.UPSTASH_REDIS_TOKEN
   if (!url || !token) return null
+  const key = `${url}\0${token}`
+  if (redisClient && redisClientKey === key) return redisClient
   redisClient = new Redis({ url, token })
+  redisClientKey = key
   return redisClient
 }
 

@@ -890,9 +890,15 @@ describe('cycle query params', () => {
 
 describe('native citizen onboarding profile & contact store', () => {
   const store = new Map<string, string>()
+  let prevUpstashUrl: string | undefined
+  let prevUpstashToken: string | undefined
 
   beforeEach(() => {
     store.clear()
+    prevUpstashUrl = process.env.UPSTASH_REDIS_URL
+    prevUpstashToken = process.env.UPSTASH_REDIS_TOKEN
+    delete process.env.UPSTASH_REDIS_URL
+    delete process.env.UPSTASH_REDIS_TOKEN
     ;(global as any).window = {}
     ;(global as any).sessionStorage = {
       getItem: (k: string) => store.get(k) ?? null,
@@ -902,6 +908,10 @@ describe('native citizen onboarding profile & contact store', () => {
   })
 
   afterEach(() => {
+    if (prevUpstashUrl === undefined) delete process.env.UPSTASH_REDIS_URL
+    else process.env.UPSTASH_REDIS_URL = prevUpstashUrl
+    if (prevUpstashToken === undefined) delete process.env.UPSTASH_REDIS_TOKEN
+    else process.env.UPSTASH_REDIS_TOKEN = prevUpstashToken
     delete (global as any).window
     delete (global as any).sessionStorage
   })
