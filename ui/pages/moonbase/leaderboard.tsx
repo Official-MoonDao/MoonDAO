@@ -9,6 +9,7 @@ import {
   SCORE_MAX,
   formatScore,
 } from '@/lib/my-moonbase/score'
+import { WEEKLY_BOARD_SHOWN } from '@/lib/my-moonbase/standing'
 import { readStoredShareId } from '@/lib/my-moonbase/useMoonbaseSync'
 import Head from '@/components/layout/Head'
 import ScoreBoard from '@/components/my-moonbase/ScoreBoard'
@@ -110,8 +111,8 @@ export default function MoonbaseLeaderboardPage() {
                 ))}
               </ul>
               <p className="mt-3 text-[11px] leading-snug text-white/40">
-                A base appears here only once its builder joins. The weekly board starts again
-                every Monday, 00:00 UTC.
+                A base appears here only once its builder joins.
+                {WEEKLY_BOARD_SHOWN && ' The weekly board starts again every Monday, 00:00 UTC.'}
               </p>
             </div>
           </aside>

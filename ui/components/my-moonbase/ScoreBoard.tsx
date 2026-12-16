@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { formatScore } from '@/lib/my-moonbase/score'
 import { baseSharePath } from '@/lib/my-moonbase/share'
+import { WEEKLY_BOARD_SHOWN } from '@/lib/my-moonbase/standing'
 
 export type BoardName = 'week' | 'all'
 
@@ -25,7 +26,7 @@ export default function ScoreBoard({
   refreshKey,
   limit,
   size = 'compact',
-  initialBoard = 'week',
+  initialBoard = WEEKLY_BOARD_SHOWN ? 'week' : 'all',
   onVisit,
   onLoad,
 }: {
@@ -83,7 +84,7 @@ export default function ScoreBoard({
           {page ? 'Top bases' : 'Leaderboard'}
         </h3>
         <div className="flex gap-1">
-          {(['week', 'all'] as const).map((name) => (
+          {WEEKLY_BOARD_SHOWN && (['week', 'all'] as const).map((name) => (
             <button
               key={name}
               type="button"
@@ -102,7 +103,9 @@ export default function ScoreBoard({
         <p className={`mt-1 text-white/35 ${page ? 'text-xs' : 'text-[11px]'}`}>
           {boardName === 'week'
             ? `Best score this week. ${daysLeft(board.endsAt)}.`
-            : 'Every listed base, as it stands now.'}
+            : WEEKLY_BOARD_SHOWN
+            ? 'Every listed base, as it stands now.'
+            : 'Every base on the board, ranked by its score now.'}
         </p>
       )}
       {!board && (

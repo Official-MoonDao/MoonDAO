@@ -14,6 +14,13 @@ export type Standing = {
   ahead: number | null
 }
 
+/**
+ * Whether the weekly board is shown. Off while there are too few bases for a
+ * board that empties every Monday to look like anything but an empty one.
+ * Weekly scores are still recorded, so turning this on brings it straight back.
+ */
+export const WEEKLY_BOARD_SHOWN = false
+
 /** A board this small is not worth quoting a size for: "#2 of 3" undersells a climb. */
 export const MIN_BOARD_TO_QUOTE = 10
 

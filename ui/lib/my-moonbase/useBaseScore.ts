@@ -7,6 +7,8 @@ export type BoardStanding = Standing
 
 export type ScoreReply = {
   id: string
+  /** The name the board shows this base under. */
+  name?: string
   listed: boolean
   score: BaseScore
   percent: number

@@ -8,7 +8,14 @@ import {
   SCORE_MAX,
   formatScore,
 } from '@/lib/my-moonbase/score'
-import { placeLabel, rankHeadline, rivalLine } from '@/lib/my-moonbase/standing'
+import { MAX_NAME_LENGTH } from '@/lib/my-moonbase/grid'
+import { leaderboardName } from '@/lib/my-moonbase/share'
+import {
+  WEEKLY_BOARD_SHOWN,
+  placeLabel,
+  rankHeadline,
+  rivalLine,
+} from '@/lib/my-moonbase/standing'
 import type { BaseScoreStatus, ScoreReply } from '@/lib/my-moonbase/useBaseScore'
 import ScoreBoard, { type BoardName } from './ScoreBoard'
 
@@ -53,6 +60,9 @@ export default function ScorePanel({
   onRetry,
   onSignIn,
   onSetListed,
+  baseName,
+  suggestedName = '',
+  onNameAndList,
   onVisit,
   collapsed = false,
   onToggle,
@@ -63,6 +73,12 @@ export default function ScorePanel({
   onRetry: () => void
   onSignIn: () => void
   onSetListed: (listed: boolean) => Promise<void>
+  /** The base's name as its builder typed it. */
+  baseName: string
+  /** A name to offer a base that has none: the builder's citizen name, if they have one. */
+  suggestedName?: string
+  /** Names the base, saves it, and puts it on the leaderboard under that name. */
+  onNameAndList: (name: string) => Promise<void>
   onVisit?: (board: BoardName) => void
   /** With `onToggle`, the panel is a card of its own that folds down to its header. */
   collapsed?: boolean
@@ -70,10 +86,19 @@ export default function ScorePanel({
 }) {
   const [changing, setChanging] = useState(false)
 
+  // A base still called what every base starts as cannot be told from the next
+  // one on the board, so it is asked for a name of its own first.
+  const unnamed = leaderboardName(baseName) === null
+  const [typedName, setTypedName] = useState<string | null>(null)
+  const nameValue = typedName ?? suggestedName
+  const nameToUse = leaderboardName(nameValue)
+
   const toggleListed = async () => {
     if (!data || changing) return
+    if (unnamed && !nameToUse) return
     setChanging(true)
-    await onSetListed(!data.listed)
+    if (unnamed && nameToUse) await onNameAndList(nameToUse)
+    else await onSetListed(!data.listed)
     setChanging(false)
   }
 
@@ -187,11 +212,13 @@ export default function ScorePanel({
             <div className="rounded-lg border border-white/10 bg-black/30 p-2.5">
               <p className="text-xs font-medium text-white">
                 <span className="text-cyan-300">{rankHeadline(data.rank.all, data.listed)}</span>
-                <span className="text-white/50">
-                  {' · '}
-                  this week{' '}
-                  {placeLabel(data.rank.week, data.listed)}
-                </span>
+                {WEEKLY_BOARD_SHOWN && (
+                  <span className="text-white/50">
+                    {' · '}
+                    this week{' '}
+                    {placeLabel(data.rank.week, data.listed)}
+                  </span>
+                )}
               </p>
               {rivalLine(data.rank.all, data.score.total) && (
                 <p className="mt-0.5 text-[11px] text-white/60">
@@ -199,29 +226,78 @@ export default function ScorePanel({
                 </p>
               )}
               <p className="mt-1 text-[11px] leading-snug text-white/50">
-                {data.listed
+                {unnamed
+                  ? data.listed
+                    ? 'Your base is on the leaderboard without a name of its own. Give it one so people can tell it from the rest.'
+                    : 'Name your base to put it on the leaderboard. Its name and score become public, with a link to look around it.'
+                  : data.listed
                   ? 'Your base is on the leaderboard. Its name and score are public, with a link to look around it.'
                   : 'Join to put your base on the leaderboard. Its name and score become public, with a link to look around it.'}
               </p>
+              {unnamed && (
+                <form
+                  className="mt-2"
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    void toggleListed()
+                  }}
+                >
+                  <input
+                    value={nameValue}
+                    onChange={(e) => setTypedName(e.target.value)}
+                    maxLength={MAX_NAME_LENGTH}
+                    placeholder="Name your base"
+                    aria-label="Name your base for the leaderboard"
+                    spellCheck={false}
+                    autoComplete="off"
+                    className="w-full rounded-lg border border-white/15 bg-black/40 px-2.5 py-1.5 text-xs font-medium text-white outline-none transition placeholder:text-white/30 focus:border-cyan-300/60"
+                  />
+                  {nameValue.trim().length >= 2 && !nameToUse && (
+                    <p className="mt-1 text-[11px] text-amber-200/90">
+                      Please choose a different name.
+                    </p>
+                  )}
+                </form>
+              )}
               <button
                 type="button"
                 onClick={() => void toggleListed()}
-                disabled={changing}
+                disabled={changing || (unnamed && !nameToUse)}
                 className={`mt-2 w-full rounded-lg px-3 py-1.5 text-xs font-semibold transition disabled:opacity-50 ${
-                  data.listed
+                  data.listed && !unnamed
                     ? 'border border-white/15 text-white/70 hover:border-white/30 hover:text-white'
                     : 'bg-cyan-300 text-black hover:bg-cyan-200'
                 }`}
               >
-                {data.listed ? 'Leave the leaderboard' : 'Join the leaderboard'}
+                {unnamed
+                  ? data.listed
+                    ? 'Save name'
+                    : 'Join the leaderboard'
+                  : data.listed
+                  ? 'Leave the leaderboard'
+                  : 'Join the leaderboard'}
               </button>
+              {unnamed && data.listed && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (changing) return
+                    setChanging(true)
+                    void onSetListed(false).then(() => setChanging(false))
+                  }}
+                  disabled={changing}
+                  className="mt-1.5 w-full text-center text-[11px] font-semibold text-white/50 transition hover:text-white disabled:opacity-50"
+                >
+                  Leave the leaderboard
+                </button>
+              )}
             </div>
           </>
         )}
 
         <ScoreBoard
           ownId={data?.id}
-          refreshKey={`${data?.score.total}:${data?.listed}`}
+          refreshKey={`${data?.score.total}:${data?.listed}:${data?.name}`}
           onVisit={onVisit}
         />
         <a

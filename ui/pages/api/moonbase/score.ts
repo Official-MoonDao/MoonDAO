@@ -64,6 +64,8 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     ])
     return res.status(200).json({
       id: scored.id,
+      // The name the board shows this base under.
+      name: scored.name,
       listed,
       score: scored.score,
       percent: scored.percent,
