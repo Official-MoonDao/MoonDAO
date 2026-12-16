@@ -4,6 +4,11 @@ import { trackCitizenPhotoUploaded } from '@/lib/analytics/ga4'
 import { clearAiPortraitReady } from '@/lib/image-generator/citizenOnboardingImage'
 import { markPendingImageJobUploading } from '@/lib/image-generator/pendingImageJob'
 import useImageGenerator from '@/lib/image-generator/useImageGenerator'
+import {
+  computeMovedSquareCrop,
+  computeResizedSquareCropFromPoint,
+  type ResizeHandle as CropResizeHandle,
+} from '@/lib/onboarding/cropGeometry'
 import { cropImageWithCoordinates } from '@/lib/utils/images'
 import FileInput from '../layout/FileInput'
 import IPFSRenderer from '../layout/IPFSRenderer'
@@ -14,7 +19,7 @@ import {
   type ImageGenProgressSnapshot,
 } from './CitizenImageGenerationProgress'
 
-type ResizeHandle = 'nw' | 'ne' | 'sw' | 'se' | 'n' | 's' | 'e' | 'w' | null
+type ResizeHandle = CropResizeHandle | null
 
 // Rotating messages shown during the wait to keep things feeling alive.
 const GENERATION_TIPS = [
@@ -315,10 +320,10 @@ export function ImageGenerator({
     }
   }, [generating, generateError, croppedImage, setImage, image])
   const [showError, setShowError] = useState(false)
-  const [isDragging, setIsDragging] = useState(false)
-  const [isResizing, setIsResizing] = useState(false)
-  const [resizeHandle, setResizeHandle] = useState<ResizeHandle>(null)
-  const [dragStart, setDragStart] = useState({ x: 0, y: 0 })
+  const activePointerIdRef = useRef<number | null>(null)
+  const interactionModeRef = useRef<'drag' | 'resize' | null>(null)
+  const resizeHandleRef = useRef<ResizeHandle>(null)
+  const dragStartRef = useRef({ x: 0, y: 0 })
   const [imageSize, setImageSize] = useState({ width: 0, height: 0 })
   const [displayedImageSize, setDisplayedImageSize] = useState({
     width: 0,
@@ -466,83 +471,57 @@ export function ImageGenerator({
     }
   }, [generateError])
 
-  const handleMouseDown = useCallback((e: React.MouseEvent) => {
-    e.preventDefault()
-    const target = e.target as HTMLElement
-    if (target.classList.contains('resize-handle')) {
-      setIsResizing(true)
-      setResizeHandle(target.dataset.handle as ResizeHandle)
-    } else if (target.classList.contains('crop-area')) {
-      setIsDragging(true)
+  const handlePointerDown = useCallback((e: React.PointerEvent) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return
+    if (activePointerIdRef.current !== null) return
+
+    const target = e.target as HTMLElement | null
+    const handleEl = target?.closest('.resize-handle') as HTMLElement | null
+    const cropEl = target?.closest('.crop-area') as HTMLElement | null
+
+    if (handleEl?.dataset.handle) {
+      interactionModeRef.current = 'resize'
+      resizeHandleRef.current = handleEl.dataset.handle as CropResizeHandle
+    } else if (cropEl) {
+      interactionModeRef.current = 'drag'
+      resizeHandleRef.current = null
+    } else {
+      return
     }
-    setDragStart({ x: e.clientX, y: e.clientY })
+
+    e.preventDefault()
+    e.stopPropagation()
+
+    activePointerIdRef.current = e.pointerId
+    dragStartRef.current = { x: e.clientX, y: e.clientY }
+
+    // Capture pointer on the crop container so touch/mouse drags continue smoothly
+    // even if the pointer moves outside the crop box or container edge.
+    try {
+      containerRef.current?.setPointerCapture(e.pointerId)
+    } catch {
+      // Synthetic events or unsupported environments can throw on setPointerCapture
+    }
   }, [])
 
-  const handleResize = useCallback(
-    (mouseX: number, mouseY: number) => {
-      if (!containerRef.current || !displayedImageSize.width) return
+  const applyResizeAtClientPoint = useCallback(
+    (clientX: number, clientY: number) => {
+      const activeHandle = resizeHandleRef.current
+      if (!containerRef.current || !displayedImageSize.width || !activeHandle) return
 
       const rect = containerRef.current.getBoundingClientRect()
       const scaleX = imageSize.width / displayedImageSize.width
       const scaleY = imageSize.height / displayedImageSize.height
 
-      // Convert mouse position to image coordinates
-      const imageX = (mouseX - rect.left - displayedImageSize.offsetX) * scaleX
-      const imageY = (mouseY - rect.top - displayedImageSize.offsetY) * scaleY
+      const imageX = (clientX - rect.left - displayedImageSize.offsetX) * scaleX
+      const imageY = (clientY - rect.top - displayedImageSize.offsetY) * scaleY
 
-      setCropArea((prev) => {
-        let newX = prev.x
-        let newY = prev.y
-        let newSize = prev.size
-
-        switch (resizeHandle) {
-          case 'nw':
-            newSize = Math.max(
-              50,
-              Math.min(prev.x + prev.size - imageX, prev.y + prev.size - imageY)
-            )
-            newX = prev.x + prev.size - newSize
-            newY = prev.y + prev.size - newSize
-            break
-          case 'ne':
-            newSize = Math.max(50, Math.min(imageX - prev.x, prev.y + prev.size - imageY))
-            newY = prev.y + prev.size - newSize
-            break
-          case 'sw':
-            newSize = Math.max(50, Math.min(prev.x + prev.size - imageX, imageY - prev.y))
-            newX = prev.x + prev.size - newSize
-            break
-          case 'se':
-            newSize = Math.max(50, Math.min(imageX - prev.x, imageY - prev.y))
-            break
-          case 'n':
-            newSize = Math.max(50, prev.y + prev.size - imageY)
-            newY = prev.y + prev.size - newSize
-            break
-          case 's':
-            newSize = Math.max(50, imageY - prev.y)
-            break
-          case 'e':
-            newSize = Math.max(50, imageX - prev.x)
-            break
-          case 'w':
-            newSize = Math.max(50, prev.x + prev.size - imageX)
-            newX = prev.x + prev.size - newSize
-            break
-        }
-
-        // Final bounds checking - this will handle the max size limits
-        newX = Math.max(0, Math.min(imageSize.width - newSize, newX))
-        newY = Math.max(0, Math.min(imageSize.height - newSize, newY))
-        newSize = Math.min(newSize, imageSize.width - newX, imageSize.height - newY)
-
-        return { x: newX, y: newY, size: newSize }
-      })
+      setCropArea((prev) =>
+        computeResizedSquareCropFromPoint(prev, activeHandle, imageX, imageY, imageSize, 50)
+      )
     },
     [
-      resizeHandle,
-      imageSize.width,
-      imageSize.height,
+      imageSize,
       displayedImageSize.width,
       displayedImageSize.height,
       displayedImageSize.offsetX,
@@ -550,57 +529,70 @@ export function ImageGenerator({
     ]
   )
 
-  const handleMouseMove = useCallback(
-    (e: React.MouseEvent) => {
-      e.preventDefault()
+  const handlePointerMove = useCallback(
+    (e: React.PointerEvent) => {
+      if (activePointerIdRef.current === null || e.pointerId !== activePointerIdRef.current) return
       if (!containerRef.current || !inputImage || !displayedImageSize.width) return
 
-      // Cancel previous animation frame
+      e.preventDefault()
+
+      // Capture coordinates synchronously before scheduling the animation frame
+      const clientX = e.clientX
+      const clientY = e.clientY
+
       if (animationFrameRef.current) {
         cancelAnimationFrame(animationFrameRef.current)
       }
 
-      // Use requestAnimationFrame to throttle updates
       animationFrameRef.current = requestAnimationFrame(() => {
-        if (isResizing && resizeHandle) {
-          handleResize(e.clientX, e.clientY)
-        } else if (isDragging) {
-          const rect = containerRef.current!.getBoundingClientRect()
+        if (interactionModeRef.current === 'resize') {
+          applyResizeAtClientPoint(clientX, clientY)
+        } else if (interactionModeRef.current === 'drag') {
           const scaleX = imageSize.width / displayedImageSize.width
           const scaleY = imageSize.height / displayedImageSize.height
 
-          const deltaX = (e.clientX - dragStart.x) * scaleX
-          const deltaY = (e.clientY - dragStart.y) * scaleY
+          const deltaX = (clientX - dragStartRef.current.x) * scaleX
+          const deltaY = (clientY - dragStartRef.current.y) * scaleY
 
-          setCropArea((prev) => ({
-            ...prev,
-            x: Math.max(0, Math.min(imageSize.width - prev.size, prev.x + deltaX)),
-            y: Math.max(0, Math.min(imageSize.height - prev.size, prev.y + deltaY)),
-          }))
-          setDragStart({ x: e.clientX, y: e.clientY })
+          dragStartRef.current = { x: clientX, y: clientY }
+          setCropArea((prev) => computeMovedSquareCrop(prev, deltaX, deltaY, imageSize))
         }
       })
     },
     [
-      containerRef,
       inputImage,
       displayedImageSize.width,
       displayedImageSize.height,
       imageSize,
-      dragStart,
-      isResizing,
-      resizeHandle,
-      isDragging,
-      handleResize,
+      applyResizeAtClientPoint,
     ]
   )
 
-  const handleMouseUp = useCallback(() => {
-    setIsDragging(false)
-    setIsResizing(false)
-    setResizeHandle(null)
+  const handlePointerUpOrCancel = useCallback((e: React.PointerEvent) => {
+    if (activePointerIdRef.current !== null && e.pointerId !== activePointerIdRef.current) return
+
+    try {
+      if (containerRef.current?.hasPointerCapture(e.pointerId)) {
+        containerRef.current.releasePointerCapture(e.pointerId)
+      }
+    } catch {
+      // Ignore if capture was already released
+    }
+
+    activePointerIdRef.current = null
+    interactionModeRef.current = null
+    resizeHandleRef.current = null
     if (animationFrameRef.current) {
       cancelAnimationFrame(animationFrameRef.current)
+      animationFrameRef.current = undefined
+    }
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (animationFrameRef.current) {
+        cancelAnimationFrame(animationFrameRef.current)
+      }
     }
   }, [])
 
@@ -745,10 +737,10 @@ export function ImageGenerator({
             <div
               id="citizenPic"
               ref={containerRef}
-              className="relative w-full aspect-square max-w-[520px] mx-auto select-none"
-              onMouseMove={handleMouseMove}
-              onMouseUp={handleMouseUp}
-              onMouseLeave={handleMouseUp}
+              className="relative w-full aspect-square max-w-[520px] mx-auto select-none touch-none"
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUpOrCancel}
+              onPointerCancel={handlePointerUpOrCancel}
             >
               {currImage && !inputImage && (
                 <IPFSRenderer
@@ -800,7 +792,7 @@ export function ImageGenerator({
                       {displayedImageSize.width > 0 && (
                         <>
                           <div
-                            className="crop-area absolute border-2 border-indigo-400 bg-indigo-400/10 cursor-move"
+                            className="crop-area absolute border-2 border-indigo-400 bg-indigo-400/10 cursor-move touch-none"
                             style={{
                               left: cropArea.x * cropScale + cropOffsetX,
                               top: cropArea.y * cropScale + cropOffsetY,
@@ -808,43 +800,47 @@ export function ImageGenerator({
                               height: cropArea.size * cropScale,
                               boxShadow: '0 0 0 1px rgba(99,102,241,0.3)',
                             }}
-                            onMouseDown={handleMouseDown}
+                            onPointerDown={handlePointerDown}
                           >
-                            {/* Corner handles */}
+                            {/* Corner handles (36px touch hit target wrapping visible dot) */}
                             {(['nw', 'ne', 'sw', 'se'] as const).map((handle) => (
                               <div
                                 key={handle}
-                                className="resize-handle absolute w-3.5 h-3.5 bg-indigo-400 border-2 border-white rounded-full shadow-lg"
+                                className="resize-handle absolute flex items-center justify-center w-9 h-9 touch-none"
                                 data-handle={handle}
                                 style={{
-                                  top: handle.includes('n') ? -7 : undefined,
-                                  bottom: handle.includes('s') ? -7 : undefined,
-                                  left: handle.includes('w') ? -7 : undefined,
-                                  right: handle.includes('e') ? -7 : undefined,
+                                  top: handle.includes('n') ? -18 : undefined,
+                                  bottom: handle.includes('s') ? -18 : undefined,
+                                  left: handle.includes('w') ? -18 : undefined,
+                                  right: handle.includes('e') ? -18 : undefined,
                                   cursor: `${handle}-resize`,
                                 }}
-                                onMouseDown={handleMouseDown}
-                              />
+                                onPointerDown={handlePointerDown}
+                              >
+                                <span className="pointer-events-none w-3.5 h-3.5 bg-indigo-400 border-2 border-white rounded-full shadow-lg" />
+                              </div>
                             ))}
-                            {/* Edge handles */}
+                            {/* Edge handles (36px touch hit target wrapping visible dot) */}
                             {(['n', 's', 'e', 'w'] as const).map((handle) => (
                               <div
                                 key={handle}
-                                className="resize-handle absolute w-3 h-3 bg-indigo-400 border-2 border-white rounded-full shadow-lg"
+                                className="resize-handle absolute flex items-center justify-center w-9 h-9 touch-none"
                                 data-handle={handle}
                                 style={{
-                                  top: handle === 'n' ? -6 : handle === 's' ? undefined : '50%',
-                                  bottom: handle === 's' ? -6 : undefined,
-                                  left: handle === 'w' ? -6 : handle === 'e' ? undefined : '50%',
-                                  right: handle === 'e' ? -6 : undefined,
+                                  top: handle === 'n' ? -18 : handle === 's' ? undefined : '50%',
+                                  bottom: handle === 's' ? -18 : undefined,
+                                  left: handle === 'w' ? -18 : handle === 'e' ? undefined : '50%',
+                                  right: handle === 'e' ? -18 : undefined,
                                   transform:
                                     handle === 'n' || handle === 's'
                                       ? 'translateX(-50%)'
                                       : 'translateY(-50%)',
                                   cursor: `${handle}-resize`,
                                 }}
-                                onMouseDown={handleMouseDown}
-                              />
+                                onPointerDown={handlePointerDown}
+                              >
+                                <span className="pointer-events-none w-3 h-3 bg-indigo-400 border-2 border-white rounded-full shadow-lg" />
+                              </div>
                             ))}
                           </div>
 
