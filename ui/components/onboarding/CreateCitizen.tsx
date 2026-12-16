@@ -1977,6 +1977,11 @@ export default function CreateCitizen({
             chainName: DEFAULT_CHAIN_V5.name,
             token: inviteToken ?? matchingSavedDiscountPayment.token,
             dueWei: discountQuote?.dueWei ?? matchingSavedDiscountPayment.dueWei,
+            imageUri:
+              lastMintedImageUriRef.current ||
+              persistedUnresolved?.imageUri ||
+              unresolvedPayment?.imageUri ||
+              undefined,
             errorMessage: 'Image upload failed while resuming activation. Click resume to try again.',
             submittedAt: Date.now(),
           }
