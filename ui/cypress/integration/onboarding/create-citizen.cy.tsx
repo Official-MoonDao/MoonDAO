@@ -34,10 +34,11 @@ describe('<CreateCitizen />', () => {
   })
 
   it('Should complete citizen onboarding flow', () => {
-    // PROFILE — citizens start on the profile; the photo is optional
+    // PROFILE — citizens start on the native profile form; the photo is optional
     cy.contains('h2', 'Profile', { timeout: 10000 }).should('exist')
-    cy.get('iframe', { timeout: 10000 }).should('exist')
-    cy.get('iframe').should('have.attr', 'src').and('include', 'typeform')
+    cy.get('#citizen-name-input', { timeout: 10000 }).should('exist')
+    cy.get('#citizen-email-input').should('exist')
+    cy.get('iframe').should('not.exist')
 
     cy.get('body').then(($body) => {
       if ($body.find('#citizen-next-button').length > 0) {
@@ -57,7 +58,7 @@ describe('<CreateCitizen />', () => {
           })
       } else {
         // If buttons don't exist (not in dev mode), verify the profile step renders
-        cy.contains('A photo is optional').should('exist')
+        cy.contains('You can add a photo at checkout').should('exist')
       }
     })
   })

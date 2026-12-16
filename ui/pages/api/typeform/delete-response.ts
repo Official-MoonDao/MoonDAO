@@ -1,6 +1,7 @@
 import { authMiddleware } from 'middleware/authMiddleware'
 import withMiddleware from 'middleware/withMiddleware'
 import { NextApiRequest, NextApiResponse } from 'next'
+import { deleteCitizenContact, isNativeContactId } from '@/lib/citizen/contactStore'
 import { getPrivyUserData } from '@/lib/privy'
 import {
   hasAccessToResponse,
@@ -16,11 +17,11 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
 
   try {
     // Validate required parameters
-    if (!formId || !responseId) {
+    if (!responseId || (!formId && !isNativeContactId(responseId))) {
       return res.status(400).json({ message: 'Missing formId or responseId' })
     }
 
-    if (!process.env.TYPEFORM_PERSONAL_ACCESS_TOKEN) {
+    if (!isNativeContactId(responseId) && !process.env.TYPEFORM_PERSONAL_ACCESS_TOKEN) {
       console.error('TYPEFORM_PERSONAL_ACCESS_TOKEN is not set')
       return res.status(500).json({ message: 'Server configuration error' })
     }
@@ -42,6 +43,11 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
 
     if (!hasAccess) {
       return res.status(401).json({ message: error || 'Access denied' })
+    }
+
+    if (isNativeContactId(responseId)) {
+      const deleted = await deleteCitizenContact(responseId)
+      return res.status(200).json({ deleted })
     }
 
     // First, find which form contains the response

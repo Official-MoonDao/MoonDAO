@@ -20,6 +20,7 @@ import {
   UpstreamNonJsonError,
   type CoverageInput,
 } from '@/lib/citizen/renewalCoverage'
+import { isNativeContactId, readCitizenContact } from '@/lib/citizen/contactStore'
 import { extractEmailFromTypeformAnswers } from '@/lib/marketplace/vendorEmail'
 import { tablelandQueryEndpoint } from '@/lib/tableland/endpoint'
 
@@ -358,6 +359,14 @@ export async function loadTypeformEmail(
   formIds: string[],
   token: string
 ): Promise<string | null | 'unauthorized' | 'failed'> {
+  if (isNativeContactId(responseId)) {
+    try {
+      const contact = await readCitizenContact(responseId)
+      return contact?.email ? normalizeEmail(contact.email) : null
+    } catch {
+      return 'failed'
+    }
+  }
   for (const formId of formIds) {
     const email = await typeformEmailOnForm(formId, responseId, token)
     if (email === 'unauthorized' || email === 'failed') return email

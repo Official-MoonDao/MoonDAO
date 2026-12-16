@@ -5,7 +5,23 @@
 import { expect } from 'chai'
 import { BigNumber } from 'ethers'
 import { parseLocationData, locationGroupKey } from '@/lib/citizen/citizenDataService'
+import {
+  deleteCitizenContact,
+  isNativeContactId,
+  readCitizenContact,
+  saveCitizenContact,
+  validateCitizenContactInput,
+} from '@/lib/citizen/contactStore'
 import { generateInviteToken } from '@/lib/citizen/inviteTokens'
+import {
+  clearProfileDraftSession,
+  extractPrivyUserEmail,
+  normalizeOtpCode,
+  readProfileDraftFromSession,
+  validateCitizenProfileInput,
+  waitForPrivyAccessToken,
+  writeProfileDraftToSession,
+} from '@/lib/onboarding/citizenProfile'
 import { isValidContributorEmail } from '@/lib/contribution/validateContributorEmail'
 import { contributionGasSponsorKey } from '@/lib/contributions/contributionGas'
 import { newsletterClientIp } from '@/lib/convert-kit/subscribeRateLimit'
@@ -869,5 +885,145 @@ describe('cycle query params', () => {
     expect(badYear.ok).to.equal(false)
     expect(parseCycleParams({ query: { quarter: '1.5' } } as any, fallback).ok).to.equal(false)
     expect(parseCycleParams({ query: { quarter: '0' } } as any, fallback).ok).to.equal(false)
+  })
+})
+
+describe('native citizen onboarding profile & contact store', () => {
+  const store = new Map<string, string>()
+  let prevUpstashUrl: string | undefined
+  let prevUpstashToken: string | undefined
+
+  beforeEach(() => {
+    store.clear()
+    prevUpstashUrl = process.env.UPSTASH_REDIS_URL
+    prevUpstashToken = process.env.UPSTASH_REDIS_TOKEN
+    delete process.env.UPSTASH_REDIS_URL
+    delete process.env.UPSTASH_REDIS_TOKEN
+    ;(global as any).window = {}
+    ;(global as any).sessionStorage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => store.set(k, v),
+      removeItem: (k: string) => store.delete(k),
+    }
+  })
+
+  afterEach(() => {
+    if (prevUpstashUrl === undefined) delete process.env.UPSTASH_REDIS_URL
+    else process.env.UPSTASH_REDIS_URL = prevUpstashUrl
+    if (prevUpstashToken === undefined) delete process.env.UPSTASH_REDIS_TOKEN
+    else process.env.UPSTASH_REDIS_TOKEN = prevUpstashToken
+    delete (global as any).window
+    delete (global as any).sessionStorage
+  })
+
+  it('validates citizen profile name and email and normalizes email case', () => {
+    expect(validateCitizenProfileInput({ name: '  ', email: 'a@b.co' })).to.deep.equal({
+      ok: false,
+      field: 'name',
+      error: 'Enter a display name or alias.',
+    })
+    expect(validateCitizenProfileInput({ name: 'MoonWalker', email: 'not-an-email' })).to.deep.equal({
+      ok: false,
+      field: 'email',
+      error: 'Enter a valid email address.',
+    })
+    expect(
+      validateCitizenProfileInput({ name: '  MoonWalker ', email: '  Alex@Example.COM ' })
+    ).to.deep.equal({
+      ok: true,
+      name: 'MoonWalker',
+      email: 'alex@example.com',
+    })
+  })
+
+  it('normalizes 6-digit OTP inputs and extracts Privy user email from email or Google accounts', () => {
+    expect(normalizeOtpCode(' 12-34 5678 ')).to.equal('123456')
+    expect(extractPrivyUserEmail({ email: { address: 'User@MoonDAO.com' } })).to.equal(
+      'user@moondao.com'
+    )
+    expect(extractPrivyUserEmail({ google: { email: 'Google@MoonDAO.com' } })).to.equal(
+      'google@moondao.com'
+    )
+    expect(
+      extractPrivyUserEmail({
+        linkedAccounts: [{ type: 'wallet', address: '0xabc' }, { type: 'google_oauth', email: 'OAuth@MoonDAO.com' }],
+      })
+    ).to.equal('oauth@moondao.com')
+    expect(extractPrivyUserEmail({ linkedAccounts: [{ type: 'wallet', address: '0xabc' }] })).to.equal('')
+  })
+
+  it('persists and clears profile draft across Privy remounts', () => {
+    expect(readProfileDraftFromSession()).to.equal(null)
+    writeProfileDraftToSession({ name: 'Nova', email: 'nova@example.com', pendingSubmit: true })
+    expect(readProfileDraftFromSession()).to.deep.equal({
+      name: 'Nova',
+      email: 'nova@example.com',
+      pendingSubmit: true,
+    })
+    clearProfileDraftSession()
+    expect(readProfileDraftFromSession()).to.equal(null)
+  })
+
+  it('stores, reads, and deletes native citizen contacts with Tableland-safe nat_ IDs', async () => {
+    expect(isNativeContactId('nat_12345678')).to.equal(true)
+    expect(isNativeContactId('0000')).to.equal(false)
+    expect(isNativeContactId('tf_response_abc')).to.equal(false)
+    expect(isNativeContactId("nat_bad'quote")).to.equal(false)
+    expect(validateCitizenContactInput({ name: 'A', email: 'bad' }).ok).to.equal(false)
+
+    const { contactId } = await saveCitizenContact({
+      name: '  Luna  ',
+      email: 'LUNA@Example.com',
+    })
+    expect(isNativeContactId(contactId)).to.equal(true)
+    const loaded = await readCitizenContact(contactId)
+    expect(loaded?.name).to.equal('Luna')
+    expect(loaded?.email).to.equal('luna@example.com')
+
+    expect(await deleteCitizenContact(contactId)).to.equal(true)
+    expect(await readCitizenContact(contactId)).to.equal(null)
+  })
+
+  it('refuses in-memory fallback in production when Upstash Redis is missing', async () => {
+    const prevEnv = process.env.NEXT_PUBLIC_ENV
+    const prevUrl = process.env.UPSTASH_REDIS_URL
+    const prevToken = process.env.UPSTASH_REDIS_TOKEN
+    try {
+      process.env.NEXT_PUBLIC_ENV = 'prod'
+      delete process.env.UPSTASH_REDIS_URL
+      delete process.env.UPSTASH_REDIS_TOKEN
+      let threw = false
+      try {
+        await saveCitizenContact({ name: 'Luna', email: 'luna@example.com' })
+      } catch (err: any) {
+        threw = true
+        expect(err?.message).to.include('Upstash Redis')
+      }
+      expect(threw).to.equal(true)
+    } finally {
+      if (prevEnv === undefined) delete process.env.NEXT_PUBLIC_ENV
+      else process.env.NEXT_PUBLIC_ENV = prevEnv
+      if (prevUrl !== undefined) process.env.UPSTASH_REDIS_URL = prevUrl
+      if (prevToken !== undefined) process.env.UPSTASH_REDIS_TOKEN = prevToken
+    }
+  })
+
+  it('retries Privy access token fetch briefly right after sign-in', async () => {
+    let calls = 0
+    const token = await waitForPrivyAccessToken(
+      async () => {
+        calls += 1
+        return calls < 3 ? null : 'fresh-jwt'
+      },
+      { maxAttempts: 4, delayMs: 1 }
+    )
+    expect(token).to.equal('fresh-jwt')
+    expect(calls).to.equal(3)
+
+    const missing = await waitForPrivyAccessToken(async () => null, {
+      maxAttempts: 2,
+      delayMs: 1,
+    })
+    expect(missing).to.equal(null)
   })
 })

@@ -82,12 +82,20 @@ import { resumePendingComfyJob } from '@/lib/image-generator/pollComfyImageJob'
 import useImageGenerator from '@/lib/image-generator/useImageGenerator'
 import { pinBlobOrFile } from '@/lib/ipfs/pinBlobOrFile'
 import {
+  clearProfileDraftSession,
+  extractPrivyUserEmail,
+  readProfileDraftFromSession,
+  submitNativeCitizenProfile,
+  validateCitizenProfileInput,
+  writeProfileDraftToSession,
+  type CitizenProfileDraft,
+} from '@/lib/onboarding/citizenProfile'
+import {
   estimateGasWithAPI,
   applyGasBuffer,
   buildCitizenProfileMintFields,
   type CitizenProfileMintFields,
   extractTokenIdFromReceipt,
-  handleTypeformSubmission,
   DEFAULT_CITIZEN_IMAGE_PATH,
   loadDefaultImageFile,
 } from '@/lib/onboarding/shared-utils'
@@ -118,7 +126,7 @@ import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import client from '@/lib/thirdweb/client'
 import useContract from '@/lib/thirdweb/hooks/useContract'
 import { useNativeBalance } from '@/lib/thirdweb/hooks/useNativeBalance'
-import { CitizenData, formatCitizenShortFormData } from '@/lib/typeform/citizenFormData'
+import { CitizenData } from '@/lib/typeform/citizenFormData'
 import {
   renameFile,
   fileToBase64,
@@ -129,7 +137,6 @@ import {
 import { useClientHydrated } from '@/lib/utils/hooks/useClientHydrated'
 import { useFormCache } from '@/lib/utils/hooks/useFormCache'
 import { compressImageForStorage } from '@/lib/utils/images'
-import AttributedTypeformFrame from '@/components/analytics/AttributedTypeformFrame'
 import NetworkSelector from '@/components/thirdweb/NetworkSelector'
 import CitizenABI from '../../const/abis/Citizen.json'
 import CrossChainMinterABI from '../../const/abis/CrossChainMinter.json'
@@ -146,6 +153,7 @@ import {
   type ImageGenProgressSnapshot,
 } from './CitizenImageGenerationProgress'
 import { ImageGenerator } from './CitizenImageGenerator'
+import CitizenProfileStep from './CitizenProfileStep'
 import { DataOverview } from './DataOverview'
 import InAppBrowserNotice from './InAppBrowserNotice'
 import { TermsCheckbox } from './TermsCheckbox'
@@ -183,7 +191,6 @@ function fireCelebrationConfetti() {
 }
 
 const ANONYMOUS_FORM_CACHE_KEY = 'CreateCitizenCacheV1'
-const PENDING_TYPEFORM_SESSION_KEY = 'CreateCitizen_pendingTypeform'
 const RESUME_STAGE_SESSION_KEY = 'CreateCitizen_resumeStage'
 const CROPPED_IMAGE_SESSION_KEY = 'CreateCitizen_croppedImage'
 const INPUT_IMAGE_SESSION_KEY = 'CreateCitizen_inputImage'
@@ -285,39 +292,18 @@ function formatEthAmount(eth: number): string {
   return eth.toFixed(6).replace(/\.?0+$/, '')
 }
 
-type PendingTypeformPayload = { formId: string; responseId: string }
-
-function readPendingTypeformFromSession(): PendingTypeformPayload | null {
-  if (typeof window === 'undefined') return null
-  try {
-    const raw = sessionStorage.getItem(PENDING_TYPEFORM_SESSION_KEY)
-    if (!raw) return null
-    const parsed = JSON.parse(raw)
-    if (parsed?.formId && parsed?.responseId) return parsed
-  } catch {
-    /* ignore */
-  }
-  return null
-}
-
-function writePendingTypeformToSession(payload: PendingTypeformPayload) {
+function clearResumeStageSession() {
   if (typeof window === 'undefined') return
   try {
-    sessionStorage.setItem(PENDING_TYPEFORM_SESSION_KEY, JSON.stringify(payload))
-    sessionStorage.setItem(RESUME_STAGE_SESSION_KEY, '2')
-  } catch {
-    /* ignore */
-  }
-}
-
-function clearPendingTypeformSession() {
-  if (typeof window === 'undefined') return
-  try {
-    sessionStorage.removeItem(PENDING_TYPEFORM_SESSION_KEY)
     sessionStorage.removeItem(RESUME_STAGE_SESSION_KEY)
   } catch {
     /* ignore */
   }
+}
+
+function clearPendingProfileSession() {
+  clearProfileDraftSession()
+  clearResumeStageSession()
 }
 
 function readSerializedImageFromSession(key: string): SerializedFile | null {
@@ -400,7 +386,8 @@ function restoreAnonymousFormCache(): {
 
 /** Client-only: restore wizard step after Privy remount (must not run during SSR). */
 function restoreWizardStageFromSession(): number {
-  if (readPendingTypeformFromSession()) return 1
+  const pendingDraft = readProfileDraftFromSession()
+  if (pendingDraft?.pendingSubmit) return 1
   const resume = sessionStorage.getItem(RESUME_STAGE_SESSION_KEY)
   if (resume !== '2') return 0
   const anon = restoreAnonymousFormCache()
@@ -417,6 +404,9 @@ export default function CreateCitizen({
   setSelectedTier,
   freeMintProp,
   inviteToken,
+  priceEth,
+  priceUsd,
+  priceDisclosure,
 }: any) {
   // ===== Context & Constants =====
   const router = useRouter()
@@ -445,7 +435,7 @@ export default function CreateCitizen({
   // In test mode (Cypress), use mock address from window if available
   const mockAddress = typeof window !== 'undefined' && (window as any).__CYPRESS_MOCK_ADDRESS__
   const address = account?.address || mockAddress
-  const { authenticated, login } = usePrivyAccount()
+  const { authenticated, isGuest, login, user: privyUser } = usePrivyAccount()
   const isClientHydrated = useClientHydrated()
 
   // Form state caching - needs to be defined before useOnrampInitialStage
@@ -516,20 +506,11 @@ export default function CreateCitizen({
   const [regenElapsedMs, setRegenElapsedMs] = useState(0)
   const wasRegeneratingRef = useRef(false)
   const [isLoadingGasEstimate, setIsLoadingGasEstimate] = useState(false)
-  const [isSubmittingTypeform, setIsSubmittingTypeform] = useState(false)
-  // Seconds elapsed while we wait on Typeform indexing, so the processing UI
-  // can reassure the user during the (sometimes long) wait.
-  const [processingElapsedSec, setProcessingElapsedSec] = useState(0)
-  // True when polling for the submitted response timed out — lets the user
-  // retry without re-filling the form (instead of being dropped back to it).
-  const [typeformProcessingFailed, setTypeformProcessingFailed] = useState(false)
-  const lastTypeformPayloadRef = useRef<{ formId: string; responseId: string } | null>(null)
+  const [isSavingProfile, setIsSavingProfile] = useState(false)
+  const [profileSaveError, setProfileSaveError] = useState<string | null>(null)
+  const [profileResetKey, setProfileResetKey] = useState(0)
   const [hasPendingImageJob, setHasPendingImageJob] = useState(false)
-  // When a signed-out user submits the profile, we hold the Typeform response
-  // here and prompt sign-in; processing the response needs an authenticated
-  // Privy session (the /api/typeform/response route is auth-guarded).
-  const [pendingTypeform, setPendingTypeform] = useState<PendingTypeformPayload | null>(null)
-  const processingPendingTypeformRef = useRef(false)
+  const processingPendingProfileRef = useRef(false)
   const hasRestoredInProgressFlowRef = useRef(false)
   const hasRestoredFromSessionRef = useRef(false)
   const hasRestoredWizardArtifactsRef = useRef(false)
@@ -1255,7 +1236,7 @@ export default function CreateCitizen({
 
       // Clear the onboarding form cache (the citizen cache was just seeded).
       clearCache()
-      clearPendingTypeformSession()
+      clearPendingProfileSession()
       clearPendingImageJob()
       clearSessionImageSnapshots()
       clearAiPortraitReady()
@@ -1513,7 +1494,7 @@ export default function CreateCitizen({
   const handleStartOver = useCallback(() => {
     clearCache()
     clearAnonymousFormCache()
-    clearPendingTypeformSession()
+    clearPendingProfileSession()
     clearPendingImageJob()
     clearSessionImageSnapshots()
     clearAiPortraitReady()
@@ -1523,9 +1504,8 @@ export default function CreateCitizen({
     hasRestoredWizardArtifactsRef.current = false
     hasRestoredInProgressFlowRef.current = false
     hasMigratedAnonCacheRef.current = false
-    processingPendingTypeformRef.current = false
+    processingPendingProfileRef.current = false
 
-    setPendingTypeform(null)
     setCitizenImage(undefined)
     setSavedAiImage(undefined)
     setInputImage(undefined)
@@ -1545,8 +1525,8 @@ export default function CreateCitizen({
     setIsImageGenerating(false)
     setHasPendingImageJob(false)
     setImageGenProgress(null)
-    setTypeformProcessingFailed(false)
-    lastTypeformPayloadRef.current = null
+    setProfileSaveError(null)
+    setProfileResetKey((prev) => prev + 1)
     setStage(1)
   }, [clearCache, setAgreedToCondition])
 
@@ -1948,81 +1928,54 @@ export default function CreateCitizen({
     }
   }, [address, citizenContract, nativeBalance, calculateCost])
 
-  // Typeform Submission Handler
-  const submitTypeform = useCallback(
-    async (formResponse: any) => {
-      const { formId, responseId } = formResponse
-
-      // Reading back the profile answers requires an authenticated Privy
-      // session. Sign-in is deferred until this point, so if the user is still
-      // signed out, stash the response and prompt login; an effect re-runs this
-      // once they're authenticated.
-      if (!authenticated) {
-        const payload = { formId, responseId }
-        setPendingTypeform(payload)
-        writePendingTypeformToSession(payload)
-        trackSignupStep('signin_prompt')
-        login()
-        return
-      }
-
-      lastTypeformPayloadRef.current = { formId, responseId }
-      setTypeformProcessingFailed(false)
-      setIsSubmittingTypeform(true)
+  // Native Profile Submission Handler
+  const finalizeNativeProfile = useCallback(
+    async (profile: { name: string; email: string }) => {
+      setProfileSaveError(null)
+      setIsSavingProfile(true)
       try {
-        const cleanedData = await handleTypeformSubmission({
-          formId,
-          responseId,
-          formatter: formatCitizenShortFormData,
-        })
+        const saved = await submitNativeCitizenProfile(profile)
 
-        // Subscribe to ConvertKit in background - don't block the flow
-        subscribeToNetworkSignup(cleanedData.email).catch((err) => {
+        // Subscribe to ConvertKit in background — don't block the flow.
+        subscribeToNetworkSignup(saved.email).catch((err) => {
           console.warn('ConvertKit signup failed (non-blocking):', err)
         })
 
-        clearPendingTypeformSession()
-        setCitizenData(cleanedData as any)
+        clearPendingProfileSession()
+        setCitizenData((prev) => ({
+          ...prev,
+          name: saved.name,
+          email: saved.email,
+          formResponseId: saved.contactId,
+        }))
         trackCitizenProfileSubmitted({ signed_in: authenticated })
-        // Only advance to checkout once the response is actually available.
         setStage(2)
       } catch (error: any) {
-        console.error('Typeform submission error:', error)
+        console.error('Citizen profile save error:', error)
         trackCitizenProfileError({ error_type: classifyProfileError(error) })
-        // Keep the user on the Profile step and offer a retry rather than
-        // dumping them back to a blank form (their answers are saved in Typeform).
-        setTypeformProcessingFailed(true)
-        toast.error(
-          error?.message || 'Still finalizing your profile. Please try again in a moment.',
-          { duration: 6000 }
-        )
+        const message =
+          error?.message || 'Could not save your profile right now. Please try again.'
+        setProfileSaveError(message)
+        toast.error(message, { duration: 6000 })
       } finally {
-        setIsSubmittingTypeform(false)
+        setIsSavingProfile(false)
       }
     },
-    [subscribeToNetworkSignup, authenticated, login, trackSignupStep]
+    [subscribeToNetworkSignup, authenticated]
   )
 
-  const retryTypeformProcessing = useCallback(() => {
-    if (lastTypeformPayloadRef.current) {
-      void submitTypeform(lastTypeformPayloadRef.current)
-    }
-  }, [submitTypeform])
-
-  // Tick a 1s counter while the profile is processing so the UI can show
-  // elapsed time and progressively reassuring copy during the Typeform wait.
-  useEffect(() => {
-    if (!isSubmittingTypeform) {
-      setProcessingElapsedSec(0)
-      return
-    }
-    setProcessingElapsedSec(0)
-    const startedAt = Date.now()
-    const timer = setInterval(() => {
-      setProcessingElapsedSec(Math.floor((Date.now() - startedAt) / 1000))
-    }, 1000)
-    return () => clearInterval(timer)
-  }, [isSubmittingTypeform])
+  const handleExternalLogin = useCallback(
+    (draft: CitizenProfileDraft) => {
+      writeProfileDraftToSession(draft)
+      trackSignupStep('signin_prompt')
+      if (draft.email) {
+        login({ prefill: { type: 'email', value: draft.email } })
+      } else {
+        login()
+      }
+    },
+    [login, trackSignupStep]
+  )
 
   // Persist original upload (compressed) so re-cropping survives a Privy navigation.
   // This is the lowest-priority artifact — the resilient session writer will evict
@@ -2041,13 +1994,9 @@ export default function CreateCitizen({
     if (!isClientHydrated || hasRestoredFromSessionRef.current) return
     hasRestoredFromSessionRef.current = true
 
-    const pendingTypeform = readPendingTypeformFromSession()
     const restoredStage = restoreWizardStageFromSession()
 
     startTransition(() => {
-      if (pendingTypeform) {
-        setPendingTypeform(pendingTypeform)
-      }
       if (restoredStage > 0) {
         setStage((current) => (current < restoredStage ? restoredStage : current))
       }
@@ -2125,40 +2074,58 @@ export default function CreateCitizen({
     applyCachedFormImages,
   ])
 
-  // After profile submit we prompt Privy sign-in. That can remount this tree and
-  // wipe React state, so we also persist the pending Typeform in sessionStorage
-  // and restore in-progress flow from the anonymous form cache when needed.
+  // After Privy sign-in (inline OTP or Google/Wallet OAuth), finish saving any
+  // pending native profile draft and restore in-progress flow when needed.
   useEffect(() => {
-    if (!isClientHydrated || !authenticated || processingPendingTypeformRef.current) return
+    if (!isClientHydrated || !authenticated || processingPendingProfileRef.current) return
 
-    const pending = pendingTypeform || readPendingTypeformFromSession()
-    if (pending) {
-      // We're authenticated and about to process, so the OAuth redirect has
-      // already happened — clear the persisted payload now so a failed/slow
-      // attempt can't auto-retrigger this effect into a perpetual spinner.
-      // The explicit "Try again" button replays from an in-memory ref instead.
-      clearPendingTypeformSession()
-      startTransition(() => {
-        if (stage === 0) setStage(1)
-        setPendingTypeform(null)
+    const pendingDraft = readProfileDraftFromSession()
+    if (pendingDraft?.pendingSubmit) {
+      const resolvedEmail = pendingDraft.email || extractPrivyUserEmail(privyUser)
+      const validated = validateCitizenProfileInput({
+        name: pendingDraft.name,
+        email: resolvedEmail,
       })
-      processingPendingTypeformRef.current = true
+
+      if (validated.ok) {
+        // Mark no longer pending before the async call so a transient failure
+        // leaves their typed name/email intact without auto-looping.
+        writeProfileDraftToSession({
+          name: validated.name,
+          email: validated.email,
+          pendingSubmit: false,
+        })
+        startTransition(() => {
+          if (stage === 0) setStage(1)
+        })
+        processingPendingProfileRef.current = true
+        hasRestoredInProgressFlowRef.current = true
+        finalizeNativeProfile({ name: validated.name, email: validated.email }).finally(() => {
+          processingPendingProfileRef.current = false
+        })
+        return
+      }
+
+      // User signed in (e.g. with wallet or Google) before completing both fields;
+      // keep whatever they typed and let them finish on the Profile step.
+      writeProfileDraftToSession({
+        name: pendingDraft.name,
+        email: resolvedEmail,
+        pendingSubmit: false,
+      })
       hasRestoredInProgressFlowRef.current = true
-      submitTypeform(pending).finally(() => {
-        processingPendingTypeformRef.current = false
-      })
       return
     }
 
     if (hasRestoredInProgressFlowRef.current) return
 
     startTransition(() => {
-      // Typeform already processed before a remount — jump straight to checkout.
+      // Profile already completed before a remount — jump straight to checkout.
       if (stage < 2) {
         if (citizenData.name) {
           hasRestoredInProgressFlowRef.current = true
           setStage(2)
-          clearPendingTypeformSession()
+          clearPendingProfileSession()
           return
         }
         const walletCache = address ? restoreCache() : null
@@ -2170,7 +2137,7 @@ export default function CreateCitizen({
           const toRestore = walletCache || restoreAnonymousFormCache()
           if (toRestore) handleFormRestore(toRestore)
           else setStage(2)
-          clearPendingTypeformSession()
+          clearPendingProfileSession()
           return
         }
       }
@@ -2196,8 +2163,8 @@ export default function CreateCitizen({
   }, [
     isClientHydrated,
     authenticated,
-    pendingTypeform,
-    submitTypeform,
+    privyUser,
+    finalizeNativeProfile,
     stage,
     citizenData.name,
     handleFormRestore,
@@ -2530,21 +2497,6 @@ export default function CreateCitizen({
     mintComplete,
   ])
 
-  // Listen for Typeform submit via postMessage (raw iframe approach)
-  useEffect(() => {
-    if (stage !== 1) return
-    const handler = (e: MessageEvent) => {
-      if (e.data && e.data.type === 'form-submit') {
-        submitTypeform({
-          formId: e.data.formId,
-          responseId: e.data.responseId,
-        })
-      }
-    }
-    window.addEventListener('message', handler)
-    return () => window.removeEventListener('message', handler)
-  }, [stage, submitTypeform])
-
   // Navigate to the citizen dashboard (context is already seeded, so it renders
   // immediately instead of bouncing to the marketing homepage).
   const goToDashboard = useCallback(() => {
@@ -2859,19 +2811,12 @@ export default function CreateCitizen({
               </div>
             )}
 
-            {/* Stage 1: Profile / Typeform */}
+            {/* Stage 1: Native Profile & Sign-in */}
             {stage === 1 && (
               <div className="animate-fadeIn">
-                <div className="mb-6">
-                  <h2 className="text-2xl font-heading font-semibold text-white mb-2">Profile</h2>
-                  <p className="text-slate-400 text-sm">
-                    Tell us a little about yourself. A photo is optional and can be added at
-                    checkout.
-                  </p>
-                </div>
                 {process.env.NEXT_PUBLIC_ENV === 'dev' && (
                   <button
-                    className="mb-4 text-xs text-slate-500 hover:text-slate-300 transition-colors"
+                    className="mb-3 text-xs text-slate-500 hover:text-slate-300 transition-colors"
                     onClick={() => {
                       setCitizenData({
                         name: 'Test',
@@ -2890,70 +2835,23 @@ export default function CreateCitizen({
                     Use Testing Data
                   </button>
                 )}
-                {isSubmittingTypeform ? (
-                  <div className="flex flex-col items-center gap-4 py-12 px-6 text-center">
-                    <Image
-                      src="/assets/MoonDAO-Loading-Animation.svg"
-                      alt="Processing"
-                      width={80}
-                      height={80}
-                      className="animate-pulse"
-                    />
-                    <p className="text-white font-medium">
-                      {processingElapsedSec < 12
-                        ? 'Processing your profile...'
-                        : processingElapsedSec < 30
-                        ? 'Saving your answers...'
-                        : 'Almost there — finalizing your profile...'}
-                    </p>
-                    <p className="text-slate-400 text-sm max-w-[420px]">
-                      This can take up to a minute while we securely sync your responses. We&apos;ll
-                      move you to checkout automatically as soon as it&apos;s ready — no need to
-                      refresh or resubmit.
-                    </p>
-                    <p className="text-slate-500 text-xs tabular-nums">
-                      Elapsed: {processingElapsedSec}s
-                    </p>
-                  </div>
-                ) : pendingTypeform && !authenticated ? (
-                  <div className="flex flex-col items-center gap-4 py-12 px-6 text-center">
-                    <h3 className="font-heading font-semibold text-lg text-white">
-                      One last step — sign in to finish
-                    </h3>
-                    <p className="text-slate-400 text-sm max-w-[420px]">
-                      Your profile is saved. Sign in or create your wallet to finalize your details
-                      and continue to mint your citizenship.
-                    </p>
-                    <button
-                      onClick={() => login()}
-                      className="mt-2 py-3 px-6 gradient-2 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 rounded-2xl font-semibold text-white text-sm"
-                    >
-                      Sign in to continue
-                    </button>
-                  </div>
-                ) : typeformProcessingFailed ? (
-                  <div className="flex flex-col items-center gap-4 py-12 px-6 text-center">
-                    <h3 className="font-heading font-semibold text-lg text-white">
-                      Still finalizing your profile
-                    </h3>
-                    <p className="text-slate-400 text-sm max-w-[420px]">
-                      Your answers are saved with Typeform — they&apos;re just taking a little
-                      longer than usual to sync. No need to fill anything out again.
-                    </p>
-                    <button
-                      onClick={retryTypeformProcessing}
-                      className="mt-2 py-3 px-6 gradient-2 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 rounded-2xl font-semibold text-white text-sm"
-                    >
-                      Try again
-                    </button>
-                  </div>
-                ) : (
-                  <div className="w-full rounded-xl overflow-hidden border border-white/[0.06]">
-                    <AttributedTypeformFrame
-                      formId={process.env.NEXT_PUBLIC_TYPEFORM_CITIZEN_SHORT_FORM_ID as string}
-                    />
-                  </div>
-                )}
+                <CitizenProfileStep
+                  key={profileResetKey}
+                  initialName={citizenData.name}
+                  initialEmail={citizenData.email}
+                  authenticated={authenticated}
+                  isGuest={isGuest}
+                  privyUser={privyUser}
+                  isSavingProfile={isSavingProfile}
+                  saveError={profileSaveError}
+                  priceEth={priceEth}
+                  priceUsd={priceUsd}
+                  hasInvite={Boolean(inviteToken) || Boolean(freeMintProp) || freeMint}
+                  onClearSaveError={() => setProfileSaveError(null)}
+                  onCompleteAuthenticated={finalizeNativeProfile}
+                  onOpenExternalLogin={handleExternalLogin}
+                  onSignInPrompted={() => trackSignupStep('signin_prompt')}
+                />
               </div>
             )}
 
@@ -3418,6 +3316,8 @@ export default function CreateCitizen({
               </div>
             )}
           </div>
+
+          {priceDisclosure && <div className="mt-5">{priceDisclosure}</div>}
 
           {/* Dev Buttons */}
           {process.env.NEXT_PUBLIC_ENV === 'dev' && (

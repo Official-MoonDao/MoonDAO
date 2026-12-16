@@ -1,4 +1,5 @@
 import { ChevronDownIcon, UserCircleIcon } from '@heroicons/react/24/outline'
+import { useRouter } from 'next/router'
 import { useContext, useEffect, useRef, useState } from 'react'
 import { useActiveAccount } from 'thirdweb/react'
 import CitizenContext from '@/lib/citizen/citizen-context'
@@ -25,6 +26,7 @@ const ITEM_CLASS =
  * lists out of the public bar; they only run once this menu is opened.
  */
 export default function AccountMenu() {
+  const router = useRouter()
   const [open, setOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
 
@@ -54,8 +56,10 @@ export default function AccountMenu() {
 
   // Signed out, this is the bar's primary call to action. Sign in is the
   // outline control for people who already belong; Join is solid gold so the
-  // two are not a matched pair.
+  // two are not a matched pair. Hide it on /citizen so we don't send people
+  // backward out of the signup wizard.
   if (!isSignedIn) {
+    if (router.pathname === '/citizen') return null
     return (
       <NavLink
         href="/join"

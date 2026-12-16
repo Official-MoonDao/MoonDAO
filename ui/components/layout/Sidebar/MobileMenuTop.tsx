@@ -1,4 +1,5 @@
 import { Bars3BottomLeftIcon } from '@heroicons/react/24/outline'
+import { useRouter } from 'next/router'
 import { useContext, useState, useEffect } from 'react'
 import CitizenContext from '@/lib/citizen/citizen-context'
 import { PrivyConnectWallet } from '../../privy/PrivyConnectWallet'
@@ -12,6 +13,7 @@ interface MobileMenuTop {
 }
 
 const MobileMenuTop = ({ setSidebarOpen, citizenContract }: MobileMenuTop) => {
+  const router = useRouter()
   const { citizen, isExpired, isLoading, lookupFailed, retryLookup } = useContext(CitizenContext)
   const [retrying, setRetrying] = useState(false)
   const [isVisible, setIsVisible] = useState(true)
@@ -85,14 +87,18 @@ const MobileMenuTop = ({ setSidebarOpen, citizenContract }: MobileMenuTop) => {
                 {retrying ? 'Checking…' : 'Retry'}
               </button>
             )}
-            {!isLoading && !lookupFailed && !citizen && !isExpired && (
-              <NavLink
-                href="/join"
-                className="inline-flex min-h-[44px] items-center rounded-full bg-moon-gold px-4 text-sm font-semibold text-[#1c1408]"
-              >
-                Join
-              </NavLink>
-            )}
+            {!isLoading &&
+              !lookupFailed &&
+              !citizen &&
+              !isExpired &&
+              router.pathname !== '/citizen' && (
+                <NavLink
+                  href="/join"
+                  className="inline-flex min-h-[44px] items-center rounded-full bg-moon-gold px-4 text-sm font-semibold text-[#1c1408]"
+                >
+                  Join
+                </NavLink>
+              )}
           </div>
         </div>
       </div>

@@ -6,6 +6,7 @@ import { useState } from 'react'
 // Same reasoning as ProjectBanner: the moonbase docks its own controls along
 // the bottom edge, where this banner would sit on top of them.
 const FULLSCREEN_PAGES = ['/moonbase']
+const ONBOARDING_PAGES = ['/citizen']
 
 // The published election that is open right now. Companion elections are
 // skipped because their ballot already appears on the main election's page.
@@ -47,6 +48,7 @@ export default function ElectionBanner() {
   const isOnFullscreenPage = FULLSCREEN_PAGES.some(
     (page) => router.pathname === page || router.pathname.startsWith(`${page}/`)
   )
+  const isOnOnboardingPage = ONBOARDING_PAGES.includes(router.pathname)
 
   if (
     !election ||
@@ -54,6 +56,7 @@ export default function ElectionBanner() {
     !isVisible ||
     isOnElectionPage ||
     isOnFullscreenPage ||
+    isOnOnboardingPage ||
     process.env.NEXT_PUBLIC_HIDE_ELECTION_BANNER === 'true'
   ) {
     return null

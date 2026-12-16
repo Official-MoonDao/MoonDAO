@@ -1,9 +1,12 @@
 /// <reference types="node" />
 /// <reference types="mocha" />
 import assert from 'assert'
+import fs from 'fs'
+import path from 'path'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { unexpiredDirectory } from '../lib/join/unexpired'
+import { Steps } from '../components/layout/Steps'
 import SignupPrice from '../components/onboarding/SignupPrice'
 
 describe('annual signup disclosures', () => {
@@ -45,6 +48,30 @@ describe('annual signup disclosures', () => {
     assert.match(html, /0.25 ETH \/ Year/)
     assert.match(html, /12 months/)
     assert.doesNotMatch(html, /MOONEY|\$/)
+  })
+
+  it('seeds /citizen pricing on the server so first paint never flashes the stale fallback', () => {
+    const citizenPage = fs.readFileSync(
+      path.join(__dirname, '..', 'pages/citizen/index.tsx'),
+      'utf8'
+    )
+    assert.match(citizenPage, /getStaticProps/)
+    assert.match(citizenPage, /readPublicYearlyUsd/)
+    assert.match(citizenPage, /displayedYearUsd/)
+  })
+
+  it('keeps short step labels visible on mobile viewports', () => {
+    const html = renderToStaticMarkup(
+      createElement(Steps, {
+        steps: ['Profile', 'Checkout'],
+        currStep: 0,
+        lastStep: 0,
+        setStep: () => {},
+      })
+    )
+    assert.match(html, />Profile</)
+    assert.match(html, />Checkout</)
+    assert.doesNotMatch(html, /hidden sm:inline">Profile/)
   })
 })
 

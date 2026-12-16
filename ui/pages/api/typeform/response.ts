@@ -1,6 +1,7 @@
 import { authMiddleware } from 'middleware/authMiddleware'
 import withMiddleware from 'middleware/withMiddleware'
 import { NextApiRequest, NextApiResponse } from 'next'
+import { isNativeContactId, readCitizenContact } from '@/lib/citizen/contactStore'
 import { getPrivyUserData } from '@/lib/privy'
 import {
   hasAccessToResponse,
@@ -86,7 +87,38 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
   const { accessToken, responseId, formId, onboarding } = parsedBody
 
   try {
-    if (!formId || !responseId) {
+    if (!responseId) {
+      return res.status(400).json({ message: 'Missing formId or responseId' })
+    }
+
+    if (isNativeContactId(responseId)) {
+      const privyUserData = await getPrivyUserData(accessToken as string)
+      if (!privyUserData) {
+        return res.status(401).json({ message: 'Invalid access token' })
+      }
+      const { hasAccess, error } = await hasAccessToResponse(
+        privyUserData.walletAddresses,
+        responseId
+      )
+      if (!hasAccess) {
+        return res.status(401).json({ message: error || 'Access denied' })
+      }
+      const contact = await readCitizenContact(responseId)
+      if (!contact) {
+        return res.status(404).json({ message: 'Response not found' })
+      }
+      return res.status(200).json({
+        answers: [
+          {
+            type: 'email',
+            email: contact.email,
+            field: { type: 'email' },
+          },
+        ],
+      })
+    }
+
+    if (!formId) {
       return res.status(400).json({ message: 'Missing formId or responseId' })
     }
 
