@@ -1,15 +1,16 @@
-import type { NextApiRequest, NextApiResponse } from 'next'
 import { DEPLOYED_ORIGIN } from 'const/config'
-import { DEPRIZE_AVAILABILITY_LEGEND, UNIT } from '@/lib/deprize/constants'
+import type { NextApiRequest, NextApiResponse } from 'next'
 import {
   deprizePrefixedHref,
   getDePrizeCompetition,
   resolveLiveDePrizeId,
 } from '@/lib/deprize/competitions'
-import { readServerMarket } from '@/lib/deprize/serverMarket'
+import { DEPRIZE_AVAILABILITY_LEGEND, UNIT } from '@/lib/deprize/constants'
 import { DePrizeState } from '@/lib/deprize/constants'
 import { ODDS_ACK_BUDGET_MS } from '@/lib/deprize/oddsWire'
+import { readServerMarket } from '@/lib/deprize/serverMarket'
 import { escapeDiscordUserText } from '@/lib/discord/escapeUserText'
+import { gmLeaderboardEmbed, gmStreakMessage } from '@/lib/discord/gmStreak'
 import { discordGuildThrottleKey, getOddsWireRedis } from '@/lib/discord/oddsWireStore'
 import { deprizeOutcomeLabels } from '@/lib/discord/outcomeLabels'
 import { DEFAULT_DEPRIZE_CHAIN, parsePrizeArg } from '@/lib/discord/prizeArg'
@@ -120,21 +121,32 @@ export async function handleDiscordInteraction(
     return res.status(200).json({ type: 1 })
   }
 
-  const guildId =
-    String(body?.guild_id || body?.member?.user?.id || body?.user?.id || 'unknown')
+  const guildId = String(body?.guild_id || body?.member?.user?.id || body?.user?.id || 'unknown')
   const redis = deps.redis ?? getOddsWireRedis()
   if (redis) {
     const key = discordGuildThrottleKey(guildId)
     const n = Number(await redis.incr(key))
     if (n === 1) await redis.expire(key, 60)
     if (n > GUILD_THROTTLE_PER_MIN) {
-      return res.status(200).json(
-        ephemeral("MoonDAO's bot is busy in this server — try again in a minute.")
-      )
+      return res
+        .status(200)
+        .json(ephemeral("MoonDAO's bot is busy in this server — try again in a minute."))
     }
   }
 
   const command = String(body?.data?.name || '')
+
+  if (command === 'gm-streak' || command === 'gm-leaderboard') {
+    if (!redis) return res.status(200).json(ephemeral('GM streaks are unavailable right now.'))
+    const nowMs = (deps.nowMs ?? Date.now)()
+    if (command === 'gm-leaderboard') {
+      return res.status(200).json(message('', [await gmLeaderboardEmbed(redis, nowMs)]))
+    }
+    const userId =
+      optionValue(body, 'member') || String(body?.member?.user?.id || body?.user?.id || '')
+    return res.status(200).json(message(await gmStreakMessage(redis, userId, nowMs)))
+  }
+
   const prizeRaw = optionValue(body, 'prize')
   const chainSlug = DEFAULT_DEPRIZE_CHAIN
   const parsed = parsePrizeArg(prizeRaw, chainSlug)
@@ -166,21 +178,17 @@ export async function handleDiscordInteraction(
 
   const raced = await Promise.race([
     work,
-    new Promise<'timeout'>((resolve) =>
-      setTimeout(() => resolve('timeout'), ODDS_ACK_BUDGET_MS)
-    ),
+    new Promise<'timeout'>((resolve) => setTimeout(() => resolve('timeout'), ODDS_ACK_BUDGET_MS)),
   ])
   work.catch(() => {})
 
   if (raced === 'timeout') {
-    return res.status(200).json(
-      ephemeral(`Odds are taking longer than usual to read — they're live at ${prizeUrl}`)
-    )
+    return res
+      .status(200)
+      .json(ephemeral(`Odds are taking longer than usual to read — they're live at ${prizeUrl}`))
   }
   if (!raced) {
-    return res.status(200).json(
-      ephemeral(`Couldn't read the market — try ${prizeUrl}`)
-    )
+    return res.status(200).json(ephemeral(`Couldn't read the market — try ${prizeUrl}`))
   }
 
   const competition = getDePrizeCompetition(chainSlug, deprizeId)
@@ -217,9 +225,11 @@ export async function handleDiscordInteraction(
 
   const liveTip = resolveLiveDePrizeId(chainSlug, deprizeId)
   if (liveTip != null && liveTip !== deprizeId) {
-    return res.status(200).json(
-      ephemeral(`Forecasts and live odds are on the live generation: ${site}/deprize/${liveTip}`)
-    )
+    return res
+      .status(200)
+      .json(
+        ephemeral(`Forecasts and live odds are on the live generation: ${site}/deprize/${liveTip}`)
+      )
   }
 
   const prices = raced.probabilitiesNormalized

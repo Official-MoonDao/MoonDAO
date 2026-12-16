@@ -35,6 +35,15 @@ const G1_COMMANDS = [
     description: 'Open the website bet page (link only).',
     options: [OPTIONAL_PRIZE],
   },
+  {
+    name: 'gm-streak',
+    description: 'Your daily gm streak (or another member’s).',
+    options: [{ type: 6, name: 'member', description: 'Member to look up.', required: false }],
+  },
+  {
+    name: 'gm-leaderboard',
+    description: 'Top live gm streaks in the server.',
+  },
 ]
 
 async function main() {
@@ -70,7 +79,9 @@ async function main() {
     console.error(response.status, body)
     process.exit(1)
   }
-  console.log(clear ? 'Cleared guild commands' : 'Registered /odds /pool /bet')
+  console.log(
+    clear ? 'Cleared guild commands' : 'Registered /odds /pool /bet /gm-streak /gm-leaderboard'
+  )
 }
 
 main().catch((err) => {
