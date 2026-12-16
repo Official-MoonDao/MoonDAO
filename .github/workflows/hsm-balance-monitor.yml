@@ -1,0 +1,145 @@
+name: HSM Balance Monitor
+
+# Checks the Arbitrum ETH balance of the GCP HSM signer daily via
+# /api/cron/hsm-balance. Alerts DISCORD_WEBHOOK_URL and ALERT_EMAILS when the
+# balance drops under 0.03 ETH (ahead of the 0.01 ETH oracle failure floor) or
+# when the check itself fails.
+on:
+  schedule:
+    - cron: "0 16 * * *" # daily, 16:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      ALERT_EMAILS: pablo@moondao.com,ryan@moondao.com,miguel@moondao.com
+      ALERT_FILE: ${{ github.workspace }}/hsm-balance-alert.txt
+      EMAIL_FILE: ${{ github.workspace }}/hsm-balance-email.txt
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      # Same Gmail app password the site uses for its email (Vercel env).
+      NODEMAILER_PASSWORD: ${{ secrets.NODEMAILER_PASSWORD }}
+    steps:
+      - name: Check Arbitrum HSM balance
+        env:
+          SITE_URL: ${{ secrets.MOONDAO_SITE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          # Apex moondao.com 307s to www.moondao.com, and curl does not follow it
+          # (a cross-host -L would also drop Authorization), so post straight to www.
+          BASE="${SITE_URL:-https://www.moondao.com}"
+          BASE="${BASE%/}"
+          case "$BASE" in
+            http://moondao.com|https://moondao.com)
+              BASE="https://www.moondao.com"
+              ;;
+          esac
+
+          body_file="$(mktemp)"
+          trap 'rm -f "$body_file"' EXIT
+          http_code="$(curl -sS -o "$body_file" -w "%{http_code}" -X POST \
+            "$BASE/api/cron/hsm-balance" \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -H "Accept: application/json" || true)"
+
+          if [ "$http_code" -lt 200 ] || [ "$http_code" -ge 300 ]; then
+            echo "ALERT_SUBJECT=MoonDAO Arbitrum HSM balance check failed" >> "$GITHUB_ENV"
+            {
+              echo "**Arbitrum HSM balance check failed**"
+              echo "- Endpoint \`$BASE/api/cron/hsm-balance\` returned HTTP ${http_code}."
+              echo "Logs: <${RUN_URL}>"
+            } > "$ALERT_FILE"
+            cat "$body_file" >&2 || true
+            exit 1
+          fi
+
+          if ! jq -e 'type == "object" and .ok == true' "$body_file" >/dev/null 2>&1; then
+            echo "ALERT_SUBJECT=MoonDAO Arbitrum HSM balance check failed" >> "$GITHUB_ENV"
+            {
+              echo "**Arbitrum HSM balance check failed**"
+              echo "- Endpoint returned an unexpected or failing payload."
+              echo "Logs: <${RUN_URL}>"
+            } > "$ALERT_FILE"
+            cat "$body_file" >&2 || true
+            exit 1
+          fi
+
+          cat "$body_file"
+          status="$(jq -r '.status // "unknown"' "$body_file")"
+          balance_eth="$(jq -r '.balanceEth // "unknown"' "$body_file")"
+          threshold_eth="$(jq -r '.thresholdEth // "0.03"' "$body_file")"
+          address="$(jq -r '.address // "unknown"' "$body_file")"
+
+          {
+            echo "## Arbitrum HSM Balance Monitor"
+            echo ""
+            echo "- Status: \`${status}\`"
+            echo "- Address: \`${address}\`"
+            echo "- Balance: \`${balance_eth} ETH\`"
+            echo "- Warning threshold: \`${threshold_eth} ETH\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$status" = "low" ]; then
+            echo "ALERT_SUBJECT=MoonDAO Arbitrum HSM signer balance is low (${balance_eth} ETH)" >> "$GITHUB_ENV"
+            {
+              echo "**Arbitrum HSM signer ETH balance is low**"
+              echo "- Address: \`${address}\`"
+              echo "- Balance: ${balance_eth} ETH (warning threshold: ${threshold_eth} ETH; oracle claims fail below 0.01 ETH)"
+              echo "- Affected flows if depleted: XP oracle claims, forecast/contribution gas sponsorship, and mission free mints."
+              echo "- Arbiscan: <https://arbiscan.io/address/${address}>"
+              echo "Logs: <${RUN_URL}>"
+            } > "$ALERT_FILE"
+            exit 1
+          fi
+
+          if [ "$status" != "ok" ]; then
+            echo "ALERT_SUBJECT=MoonDAO Arbitrum HSM balance check returned unknown status" >> "$GITHUB_ENV"
+            {
+              echo "**Arbitrum HSM balance check returned unexpected status \`${status}\`**"
+              echo "Logs: <${RUN_URL}>"
+            } > "$ALERT_FILE"
+            exit 1
+          fi
+
+      - name: Prepare alert files
+        if: failure()
+        run: |
+          if [ ! -s "$ALERT_FILE" ]; then
+            printf 'The Arbitrum HSM balance check failed before it could report a reason.\nLogs: %s\n' "$RUN_URL" > "$ALERT_FILE"
+          fi
+          if [ -z "${ALERT_SUBJECT:-}" ]; then
+            echo "ALERT_SUBJECT=MoonDAO Arbitrum HSM balance check failed" >> "$GITHUB_ENV"
+          fi
+          sed 's/\*\*//g; s/`//g; s/<http/http/g; s/>$//g' "$ALERT_FILE" > "$EMAIL_FILE"
+
+      - name: Alert Discord on failure
+        if: failure()
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          if [ -z "$DISCORD_WEBHOOK_URL" ]; then
+            echo "No DISCORD_WEBHOOK_URL configured; skipping Discord alert."
+            exit 0
+          fi
+          MESSAGE="$(cat "$ALERT_FILE")"
+          jq -n --arg content "$MESSAGE" '{content: $content, allowed_mentions: {parse: []}}' \
+            | curl -sS --fail-with-body -X POST "$DISCORD_WEBHOOK_URL" \
+                -H 'Content-Type: application/json' --data-binary @- \
+            || echo "Discord alert failed to send."
+
+      - name: Email alert
+        if: failure() && env.NODEMAILER_PASSWORD != ''
+        uses: dawidd6/action-send-mail@v3
+        with:
+          server_address: smtp.gmail.com
+          server_port: 465
+          secure: true
+          username: ${{ secrets.NODEMAILER_USER || 'info@moondao.com' }}
+          password: ${{ secrets.NODEMAILER_PASSWORD }}
+          from: MoonDAO Alerts <${{ secrets.NODEMAILER_USER || 'info@moondao.com' }}>
+          to: ${{ env.ALERT_EMAILS }}
+          subject: ${{ env.ALERT_SUBJECT }}
+          body: file://${{ env.EMAIL_FILE }}
