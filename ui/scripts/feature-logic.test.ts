@@ -1125,14 +1125,23 @@ describe('citizen checkout transaction reliability & progress states', () => {
     expect(
       matchesSavedDiscountPayment(saved, {
         token: 'invite-50-off',
-        dueWei: '18000000000000000',
         address: '0xabcd000000000000000000000000000000000001',
       })
+    ).to.equal(true)
+    // Still matches if the invite quote later changes dueWei, so the user can
+    // resume and hit the server's mint-or-refund path with their confirmed tx.
+    expect(
+      matchesSavedDiscountPayment(
+        { ...saved, dueWei: '19000000000000000' },
+        {
+          token: 'invite-50-off',
+          address: saved.address,
+        }
+      )
     ).to.equal(true)
     expect(
       matchesSavedDiscountPayment(saved, {
         token: 'invite-other',
-        dueWei: '18000000000000000',
         address: saved.address,
       })
     ).to.equal(false)
@@ -1250,7 +1259,22 @@ describe('citizen checkout transaction reliability & progress states', () => {
       readUnresolvedCheckoutPayment('0x0000000000000000000000000000000000000002')
     ).to.equal(null)
 
-    clearUnresolvedCheckoutPayment()
+    // Another wallet writing and clearing its own unresolved payment must not
+    // overwrite or erase the first wallet's unresolved payment.
+    const otherWalletUnresolved = {
+      ...unresolved,
+      address: '0x0000000000000000000000000000000000000002',
+      txHash: '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+    }
+    writeUnresolvedCheckoutPayment(otherWalletUnresolved)
+    expect(readUnresolvedCheckoutPayment(otherWalletUnresolved.address)?.txHash).to.equal(
+      otherWalletUnresolved.txHash
+    )
+    clearUnresolvedCheckoutPayment(otherWalletUnresolved.address)
+    expect(readUnresolvedCheckoutPayment(otherWalletUnresolved.address)).to.equal(null)
+    expect(readUnresolvedCheckoutPayment(unresolved.address)?.txHash).to.equal(unresolved.txHash)
+
+    clearUnresolvedCheckoutPayment(unresolved.address)
     expect(readUnresolvedCheckoutPayment(unresolved.address)).to.equal(null)
   })
 
@@ -1315,6 +1339,7 @@ describe('citizen checkout transaction reliability & progress states', () => {
         view: recoveryView,
         onResumeActivation: () => {},
         onCheckStatus: () => {},
+        onRetryInviteCheck: () => {},
       })
     )
     expect(html).to.include('Checking payment')
@@ -1325,6 +1350,7 @@ describe('citizen checkout transaction reliability & progress states', () => {
     expect(html).to.include('you will not be charged again')
     expect(html).to.include('Resume activation (no extra charge)')
     expect(html).to.include('Check membership status')
+    expect(html).to.include('Retry invite check')
     expect(html).to.include('https://arbiscan.io/tx/0x1234567890abcdef')
     expect(html).to.not.include('Become a Citizen')
   })

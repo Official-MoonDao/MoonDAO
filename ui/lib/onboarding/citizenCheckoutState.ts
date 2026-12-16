@@ -106,14 +106,12 @@ export function matchesSavedDiscountPayment(
   saved: SavedDiscountPayment | null | undefined,
   params: {
     token?: string
-    dueWei?: string
     address?: string
   }
 ): saved is SavedDiscountPayment {
-  if (!saved || !params.address || !params.dueWei) return false
+  if (!saved || !params.address || !saved.txHash) return false
   return (
     saved.token === params.token &&
-    saved.dueWei === params.dueWei &&
     saved.address.toLowerCase() === params.address.toLowerCase()
   )
 }
@@ -526,62 +524,92 @@ export async function runPostMintNonCriticalTasks(
   return { succeeded, failed }
 }
 
+export function getUnresolvedCheckoutStorageKey(address: string): string {
+  return `${UNRESOLVED_CHECKOUT_PAYMENT_SESSION_KEY}_${address.toLowerCase()}`
+}
+
+function parseUnresolvedCheckoutPayment(
+  raw: string | null,
+  address?: string
+): UnresolvedCheckoutPayment | null {
+  if (!raw) return null
+  const parsed = JSON.parse(raw)
+  if (
+    !parsed ||
+    typeof parsed !== 'object' ||
+    (parsed.kind !== 'discount_activation_failed' &&
+      parsed.kind !== 'tx_submitted_unverified') ||
+    typeof parsed.address !== 'string' ||
+    typeof parsed.submittedAt !== 'number'
+  ) {
+    return null
+  }
+  if (address && parsed.address.toLowerCase() !== address.toLowerCase()) {
+    return null
+  }
+  return {
+    kind: parsed.kind,
+    mode:
+      parsed.mode === 'discount' ||
+      parsed.mode === 'direct' ||
+      parsed.mode === 'cross_chain' ||
+      parsed.mode === 'free'
+        ? parsed.mode
+        : 'direct',
+    address: parsed.address,
+    txHash: typeof parsed.txHash === 'string' ? parsed.txHash : undefined,
+    chainId: typeof parsed.chainId === 'number' ? parsed.chainId : undefined,
+    chainName: typeof parsed.chainName === 'string' ? parsed.chainName : undefined,
+    token: typeof parsed.token === 'string' ? parsed.token : undefined,
+    dueWei: typeof parsed.dueWei === 'string' ? parsed.dueWei : undefined,
+    errorMessage: typeof parsed.errorMessage === 'string' ? parsed.errorMessage : undefined,
+    submittedAt: parsed.submittedAt,
+  }
+}
+
 export function readUnresolvedCheckoutPayment(
   address?: string
 ): UnresolvedCheckoutPayment | null {
-  if (typeof window === 'undefined') return null
+  if (typeof window === 'undefined' || !address) return null
   try {
-    const raw = sessionStorage.getItem(UNRESOLVED_CHECKOUT_PAYMENT_SESSION_KEY)
-    if (!raw) return null
-    const parsed = JSON.parse(raw)
-    if (
-      !parsed ||
-      typeof parsed !== 'object' ||
-      (parsed.kind !== 'discount_activation_failed' &&
-        parsed.kind !== 'tx_submitted_unverified') ||
-      typeof parsed.address !== 'string' ||
-      typeof parsed.submittedAt !== 'number'
-    ) {
-      return null
-    }
-    if (address && parsed.address.toLowerCase() !== address.toLowerCase()) {
-      return null
-    }
-    return {
-      kind: parsed.kind,
-      mode:
-        parsed.mode === 'discount' ||
-        parsed.mode === 'direct' ||
-        parsed.mode === 'cross_chain' ||
-        parsed.mode === 'free'
-          ? parsed.mode
-          : 'direct',
-      address: parsed.address,
-      txHash: typeof parsed.txHash === 'string' ? parsed.txHash : undefined,
-      chainId: typeof parsed.chainId === 'number' ? parsed.chainId : undefined,
-      chainName: typeof parsed.chainName === 'string' ? parsed.chainName : undefined,
-      token: typeof parsed.token === 'string' ? parsed.token : undefined,
-      dueWei: typeof parsed.dueWei === 'string' ? parsed.dueWei : undefined,
-      errorMessage: typeof parsed.errorMessage === 'string' ? parsed.errorMessage : undefined,
-      submittedAt: parsed.submittedAt,
-    }
+    const scopedRaw = sessionStorage.getItem(getUnresolvedCheckoutStorageKey(address))
+    const scoped = parseUnresolvedCheckoutPayment(scopedRaw, address)
+    if (scoped) return scoped
+
+    // Backwards-compatible fallback if an entry was written under the legacy unscoped key.
+    const legacyRaw = sessionStorage.getItem(UNRESOLVED_CHECKOUT_PAYMENT_SESSION_KEY)
+    return parseUnresolvedCheckoutPayment(legacyRaw, address)
   } catch {
     return null
   }
 }
 
 export function writeUnresolvedCheckoutPayment(payment: UnresolvedCheckoutPayment) {
-  if (typeof window === 'undefined') return
+  if (typeof window === 'undefined' || !payment.address) return
   try {
-    sessionStorage.setItem(UNRESOLVED_CHECKOUT_PAYMENT_SESSION_KEY, JSON.stringify(payment))
+    sessionStorage.setItem(
+      getUnresolvedCheckoutStorageKey(payment.address),
+      JSON.stringify(payment)
+    )
   } catch {
     /* ignore */
   }
 }
 
-export function clearUnresolvedCheckoutPayment() {
+export function clearUnresolvedCheckoutPayment(address?: string) {
   if (typeof window === 'undefined') return
   try {
+    if (address) {
+      sessionStorage.removeItem(getUnresolvedCheckoutStorageKey(address))
+      const legacy = parseUnresolvedCheckoutPayment(
+        sessionStorage.getItem(UNRESOLVED_CHECKOUT_PAYMENT_SESSION_KEY),
+        address
+      )
+      if (legacy) {
+        sessionStorage.removeItem(UNRESOLVED_CHECKOUT_PAYMENT_SESSION_KEY)
+      }
+      return
+    }
     sessionStorage.removeItem(UNRESOLVED_CHECKOUT_PAYMENT_SESSION_KEY)
   } catch {
     /* ignore */

@@ -17,6 +17,7 @@ type CitizenCheckoutProgressProps = {
   view: CheckoutProgressView
   onResumeActivation?: () => void
   onCheckStatus?: () => void
+  onRetryInviteCheck?: () => void
   isBusy?: boolean
 }
 
@@ -24,6 +25,7 @@ export function CitizenCheckoutProgress({
   view,
   onResumeActivation,
   onCheckStatus,
+  onRetryInviteCheck,
   isBusy = false,
 }: CitizenCheckoutProgressProps) {
   const activeStepIndex = getCheckoutStepIndex(view.step)
@@ -230,6 +232,17 @@ export function CitizenCheckoutProgress({
                 aria-hidden="true"
               />
               Check membership status
+            </button>
+          )}
+          {onRetryInviteCheck && (
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={onRetryInviteCheck}
+              className="sm:w-auto border border-white/15 bg-slate-800/70 hover:bg-slate-800 text-slate-200 inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+            >
+              <ArrowPathIcon className="h-4 w-4" aria-hidden="true" />
+              Retry invite check
             </button>
           )}
         </div>
