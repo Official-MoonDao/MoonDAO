@@ -535,6 +535,10 @@ export default function CreateCitizen({
   const [isCheckingMembershipStatus, setIsCheckingMembershipStatus] = useState<boolean>(false)
   const lastMintedImageUriRef = useRef<string>('')
   const lastMintedImageFileRef = useRef<File | null>(null)
+  useEffect(() => {
+    lastMintedImageUriRef.current = ''
+    lastMintedImageFileRef.current = null
+  }, [address])
   // Celebration & welcome experience shown after a successful mint.
   const [mintComplete, setMintComplete] = useState<boolean>(false)
   const [mintedTokenId, setMintedTokenId] = useState<string | null>(null)
@@ -1977,11 +1981,7 @@ export default function CreateCitizen({
             chainName: DEFAULT_CHAIN_V5.name,
             token: inviteToken ?? matchingSavedDiscountPayment.token,
             dueWei: discountQuote?.dueWei ?? matchingSavedDiscountPayment.dueWei,
-            imageUri:
-              lastMintedImageUriRef.current ||
-              persistedUnresolved?.imageUri ||
-              unresolvedPayment?.imageUri ||
-              undefined,
+            imageUri: persistedUnresolved?.imageUri,
             errorMessage: 'Image upload failed while resuming activation. Click resume to try again.',
             submittedAt: Date.now(),
           }
