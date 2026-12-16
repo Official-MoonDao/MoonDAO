@@ -81,31 +81,50 @@ export function TeamWelcomeModal({
     setIsSavingLogo(true)
     setLogoError(null)
     try {
+      // Ensure the wallet is on `teamChain` BEFORE pinning to IPFS or sending
+      // the on-chain update, and abort if the network switch does not complete.
+      const activeWallet = wallets[selectedWallet]
+      const readWalletChainId = async (): Promise<number | undefined> => {
+        try {
+          const provider = await activeWallet?.getEthereumProvider?.()
+          const hexChainId = await provider?.request?.({ method: 'eth_chainId' })
+          if (typeof hexChainId === 'string') {
+            const parsed = parseInt(hexChainId, 16)
+            if (Number.isFinite(parsed)) return parsed
+          }
+        } catch {
+          /* fall back to wallet.chainId */
+        }
+        return activeWallet?.chainId ? Number(activeWallet.chainId.split(':')[1]) : undefined
+      }
+
+      if (activeWallet) {
+        let currentChainId = await readWalletChainId()
+        if (currentChainId !== teamChain.id) {
+          const added = await addNetworkToWallet(teamChain)
+          if (!added) {
+            throw new Error(
+              `Please switch your wallet to ${teamChain.name || 'Arbitrum'} to update your Team logo.`
+            )
+          }
+          await activeWallet.switchChain(teamChain.id)
+          for (let attempt = 0; attempt < 30; attempt++) {
+            currentChainId = await readWalletChainId()
+            if (currentChainId === teamChain.id) break
+            await new Promise((resolve) => setTimeout(resolve, 100))
+          }
+          if (currentChainId !== teamChain.id) {
+            throw new Error(
+              `Wallet did not finish switching to ${teamChain.name || 'Arbitrum'}. Please switch networks in your wallet and try again.`
+            )
+          }
+        }
+      }
+
       const renamed = renameFile(file, `${teamName || 'Team'} Logo`)
       const { cid } = await pinBlobOrFile(renamed)
       if (!cid) {
         throw new Error('Logo upload to IPFS failed. Try a smaller image.')
-      }
-
-      const activeWallet = wallets[selectedWallet]
-      const currentChainId = activeWallet?.chainId
-        ? Number(activeWallet.chainId.split(':')[1])
-        : undefined
-      if (activeWallet && currentChainId !== teamChain.id) {
-        const added = await addNetworkToWallet(teamChain)
-        if (!added) {
-          throw new Error(
-            `Please switch your wallet to ${teamChain.name || 'Arbitrum'} to update your Team logo.`
-          )
-        }
-        await activeWallet.switchChain(teamChain.id)
-        for (let attempt = 0; attempt < 30; attempt++) {
-          const updatedId = activeWallet.chainId
-            ? Number(activeWallet.chainId.split(':')[1])
-            : undefined
-          if (updatedId === teamChain.id) break
-          await new Promise((resolve) => setTimeout(resolve, 100))
-        }
       }
 
       const transaction = prepareContractCall({

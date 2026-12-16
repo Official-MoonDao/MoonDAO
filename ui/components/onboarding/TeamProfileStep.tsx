@@ -86,29 +86,34 @@ export default function TeamProfileStep({
 
   const { sendCode, loginWithCode } = useLoginWithEmail()
 
-  // Hydrate once on mount: initial props > sessionStorage draft > Privy account email.
+  // Hydrate once on mount: newer sessionStorage draft > saved initialValues > Privy email.
+  // Preferring the session draft ensures edits made after returning from checkout
+  // (including switching visibility back from private to public) are not overwritten
+  // by older saved profile values on remount.
   useEffect(() => {
     if (restoredDraftRef.current) return
     restoredDraftRef.current = true
     const draft = readTeamProfileDraftFromSession()
-    const restoredName = initialValues?.name || draft?.name || ''
-    const restoredEmail =
-      initialValues?.email ||
-      draft?.email ||
-      (authenticated ? extractPrivyUserEmail(privyUser) : '')
-    const restoredDescription = initialValues?.description || draft?.description || ''
-    const restoredWebsite = initialValues?.website || draft?.website || ''
-    const restoredTwitter = initialValues?.twitter || draft?.twitter || ''
-    const restoredComms = initialValues?.communications || draft?.communications || ''
-    const restoredView: TeamVisibility =
-      initialValues?.view === 'private' || draft?.view === 'private' ? 'private' : 'public'
+    const restoredName = draft ? draft.name : initialValues?.name || ''
+    const restoredEmail = draft
+      ? draft.email || (authenticated ? extractPrivyUserEmail(privyUser) : '')
+      : initialValues?.email || (authenticated ? extractPrivyUserEmail(privyUser) : '')
+    const restoredDescription = draft ? draft.description : initialValues?.description || ''
+    const restoredWebsite = draft ? draft.website : initialValues?.website || ''
+    const restoredTwitter = draft ? draft.twitter : initialValues?.twitter || ''
+    const restoredComms = draft ? draft.communications : initialValues?.communications || ''
+    const restoredView: TeamVisibility = draft
+      ? draft.view
+      : initialValues?.view === 'private'
+      ? 'private'
+      : 'public'
 
-    if (!userEditedNameRef.current && restoredName) setName((prev) => prev || restoredName)
-    if (!userEditedEmailRef.current && restoredEmail) setEmail((prev) => prev || restoredEmail)
-    if (restoredDescription) setDescription((prev) => prev || restoredDescription)
-    if (restoredWebsite) setWebsite((prev) => prev || restoredWebsite)
-    if (restoredTwitter) setTwitter((prev) => prev || restoredTwitter)
-    if (restoredComms) setCommunications((prev) => prev || restoredComms)
+    if (!userEditedNameRef.current) setName(restoredName)
+    if (!userEditedEmailRef.current) setEmail(restoredEmail)
+    setDescription(restoredDescription)
+    setWebsite(restoredWebsite)
+    setTwitter(restoredTwitter)
+    setCommunications(restoredComms)
     if (restoredWebsite || restoredTwitter || restoredComms) setShowLinks(true)
     setView(restoredView)
   }, [initialValues, authenticated, privyUser])

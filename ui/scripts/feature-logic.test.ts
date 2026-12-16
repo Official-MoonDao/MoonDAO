@@ -11,10 +11,13 @@ import TeamCheckoutProgress from '@/components/onboarding/TeamCheckoutProgress'
 import { parseLocationData, locationGroupKey } from '@/lib/citizen/citizenDataService'
 import {
   buildTeamCheckoutProgressView,
+  clearCompletedTeamMint,
   clearUnresolvedTeamCheckoutPayment,
+  readCompletedTeamMint,
   readUnresolvedTeamCheckoutPayment,
   shouldBlockTeamRepayment,
   TEAM_CHECKOUT_PROGRESS_STEPS,
+  writeCompletedTeamMint,
   writeUnresolvedTeamCheckoutPayment,
   type TeamCheckoutSubstate,
 } from '@/lib/onboarding/teamCheckoutState'
@@ -1456,12 +1459,25 @@ describe('Team onboarding improvements: open access, native profile, checkout pr
         chainId: 42161,
         chainName: 'Arbitrum One',
         teamName: 'Orbital Works',
-        submittedAt: 1700000000000,
+        submittedAt: Date.now(),
       })
       expect(readUnresolvedTeamCheckoutPayment(addrA)?.teamName).to.equal('Orbital Works')
       expect(readUnresolvedTeamCheckoutPayment(addrB)).to.equal(null)
       clearUnresolvedTeamCheckoutPayment(addrA)
       expect(readUnresolvedTeamCheckoutPayment(addrA)).to.equal(null)
+
+      writeCompletedTeamMint({
+        address: addrA,
+        tokenId: '42',
+        txHash: '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef',
+        teamName: 'Orbital Works',
+        imageUri: 'ipfs://QmTest',
+        completedAt: Date.now(),
+      })
+      expect(readCompletedTeamMint(addrA)?.tokenId).to.equal('42')
+      expect(readCompletedTeamMint(addrB)).to.equal(null)
+      clearCompletedTeamMint(addrA)
+      expect(readCompletedTeamMint(addrA)).to.equal(null)
     } finally {
       ;(globalThis as any).window = prevWindow
       ;(globalThis as any).sessionStorage = prevSession

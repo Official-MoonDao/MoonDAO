@@ -56,6 +56,17 @@ export const TEAM_CHECKOUT_PROGRESS_STEPS: ReadonlyArray<{
 ]
 
 export const UNRESOLVED_TEAM_CHECKOUT_SESSION_KEY = 'CreateTeam_unresolvedCheckoutPayment'
+export const COMPLETED_TEAM_MINT_SESSION_KEY = 'CreateTeam_completedMint'
+const UNRESOLVED_TEAM_PAYMENT_TTL_MS = 24 * 60 * 60 * 1000
+
+export type CompletedTeamMintRecord = {
+  address: string
+  tokenId: string
+  txHash: string
+  teamName: string
+  imageUri?: string
+  completedAt: number
+}
 
 export function shouldBlockTeamRepayment(params: {
   isLoadingMint: boolean
@@ -232,6 +243,25 @@ export function getUnresolvedTeamCheckoutStorageKey(address: string): string {
   return `${UNRESOLVED_TEAM_CHECKOUT_SESSION_KEY}_${address.toLowerCase()}`
 }
 
+export function getCompletedTeamMintStorageKey(address: string): string {
+  return `${COMPLETED_TEAM_MINT_SESSION_KEY}_${address.toLowerCase()}`
+}
+
+function getPersistentStorage(): Storage | null {
+  if (typeof window === 'undefined') return null
+  try {
+    if (typeof localStorage !== 'undefined' && localStorage) return localStorage
+  } catch {
+    /* ignore */
+  }
+  try {
+    if (typeof sessionStorage !== 'undefined' && sessionStorage) return sessionStorage
+  } catch {
+    /* ignore */
+  }
+  return null
+}
+
 function parseUnresolvedTeamCheckoutPayment(
   raw: string | null,
   address?: string
@@ -247,6 +277,9 @@ function parseUnresolvedTeamCheckoutPayment(
     !parsed.txHash ||
     typeof parsed.submittedAt !== 'number'
   ) {
+    return null
+  }
+  if (Date.now() - parsed.submittedAt > UNRESOLVED_TEAM_PAYMENT_TTL_MS) {
     return null
   }
   if (address && parsed.address.toLowerCase() !== address.toLowerCase()) {
@@ -270,21 +303,38 @@ export function readUnresolvedTeamCheckoutPayment(
   address?: string
 ): UnresolvedTeamCheckoutPayment | null {
   if (typeof window === 'undefined' || !address) return null
+  const key = getUnresolvedTeamCheckoutStorageKey(address)
   try {
-    const raw = sessionStorage.getItem(getUnresolvedTeamCheckoutStorageKey(address))
-    return parseUnresolvedTeamCheckoutPayment(raw, address)
+    const persistent = getPersistentStorage()
+    const raw = persistent?.getItem(key) ?? null
+    const parsed = parseUnresolvedTeamCheckoutPayment(raw, address)
+    if (parsed) return parsed
+    if (raw) persistent?.removeItem(key)
   } catch {
-    return null
+    /* ignore */
   }
+  try {
+    const raw = sessionStorage.getItem(key)
+    const parsed = parseUnresolvedTeamCheckoutPayment(raw, address)
+    if (parsed) return parsed
+    if (raw) sessionStorage.removeItem(key)
+  } catch {
+    /* ignore */
+  }
+  return null
 }
 
 export function writeUnresolvedTeamCheckoutPayment(payment: UnresolvedTeamCheckoutPayment) {
   if (typeof window === 'undefined' || !payment.address) return
+  const key = getUnresolvedTeamCheckoutStorageKey(payment.address)
+  const serialized = JSON.stringify(payment)
   try {
-    sessionStorage.setItem(
-      getUnresolvedTeamCheckoutStorageKey(payment.address),
-      JSON.stringify(payment)
-    )
+    getPersistentStorage()?.setItem(key, serialized)
+  } catch {
+    /* ignore */
+  }
+  try {
+    sessionStorage.setItem(key, serialized)
   } catch {
     /* ignore */
   }
@@ -292,8 +342,67 @@ export function writeUnresolvedTeamCheckoutPayment(payment: UnresolvedTeamChecko
 
 export function clearUnresolvedTeamCheckoutPayment(address?: string) {
   if (typeof window === 'undefined' || !address) return
+  const key = getUnresolvedTeamCheckoutStorageKey(address)
   try {
-    sessionStorage.removeItem(getUnresolvedTeamCheckoutStorageKey(address))
+    getPersistentStorage()?.removeItem(key)
+  } catch {
+    /* ignore */
+  }
+  try {
+    sessionStorage.removeItem(key)
+  } catch {
+    /* ignore */
+  }
+}
+
+export function readCompletedTeamMint(address?: string): CompletedTeamMintRecord | null {
+  if (typeof window === 'undefined' || !address) return null
+  try {
+    const raw = sessionStorage.getItem(getCompletedTeamMintStorageKey(address))
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    if (
+      !parsed ||
+      typeof parsed !== 'object' ||
+      typeof parsed.address !== 'string' ||
+      typeof parsed.tokenId !== 'string' ||
+      !parsed.tokenId ||
+      typeof parsed.txHash !== 'string' ||
+      typeof parsed.teamName !== 'string' ||
+      typeof parsed.completedAt !== 'number'
+    ) {
+      return null
+    }
+    if (parsed.address.toLowerCase() !== address.toLowerCase()) return null
+    return {
+      address: parsed.address,
+      tokenId: parsed.tokenId,
+      txHash: parsed.txHash,
+      teamName: parsed.teamName,
+      imageUri: typeof parsed.imageUri === 'string' ? parsed.imageUri : undefined,
+      completedAt: parsed.completedAt,
+    }
+  } catch {
+    return null
+  }
+}
+
+export function writeCompletedTeamMint(record: CompletedTeamMintRecord) {
+  if (typeof window === 'undefined' || !record.address) return
+  try {
+    sessionStorage.setItem(
+      getCompletedTeamMintStorageKey(record.address),
+      JSON.stringify(record)
+    )
+  } catch {
+    /* ignore */
+  }
+}
+
+export function clearCompletedTeamMint(address?: string) {
+  if (typeof window === 'undefined' || !address) return
+  try {
+    sessionStorage.removeItem(getCompletedTeamMintStorageKey(address))
   } catch {
     /* ignore */
   }

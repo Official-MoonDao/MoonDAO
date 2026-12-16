@@ -45,11 +45,14 @@ import {
 } from '@/lib/onboarding/shared-utils'
 import {
   buildTeamCheckoutProgressView,
+  clearCompletedTeamMint,
   clearUnresolvedTeamCheckoutPayment,
+  readCompletedTeamMint,
   readUnresolvedTeamCheckoutPayment,
   shouldBlockTeamRepayment,
   TeamCheckoutSubstate,
   UnresolvedTeamCheckoutPayment,
+  writeCompletedTeamMint,
   writeUnresolvedTeamCheckoutPayment,
 } from '@/lib/onboarding/teamCheckoutState'
 import {
@@ -365,6 +368,16 @@ export default function CreateTeam({
       setIsCheckingStatus(false)
       clearCache()
       clearTeamProfileDraftSession()
+      if (address) {
+        writeCompletedTeamMint({
+          address,
+          tokenId: params.tokenId,
+          txHash: params.txHash,
+          teamName: params.teamName || 'Your Team',
+          imageUri: params.imageUri || undefined,
+          completedAt: Date.now(),
+        })
+      }
       fireCelebrationConfetti()
 
       // Non-critical announcement runs in the background and can never block
@@ -495,8 +508,9 @@ export default function CreateTeam({
     })
   }, [isClientHydrated, authenticated, privyUser, finalizeNativeProfile])
 
-  // Restore any unresolved submitted transaction from sessionStorage so
-  // reloading never re-enables payment for an already-submitted tx.
+  // Restore any unresolved submitted transaction OR recently completed mint so
+  // refreshing /team never reopens a blank paid creation flow for a Team that
+  // was just submitted or minted.
   useEffect(() => {
     if (!isClientHydrated || !address) return
     const saved = readUnresolvedTeamCheckoutPayment(address)
@@ -508,7 +522,23 @@ export default function CreateTeam({
         setTeamData((prev) => (prev.name ? prev : { ...prev, name: saved.teamName || '' }))
       }
       setStage((current) => Math.max(current, 2))
-    } else if (!isLoadingMint && !mintComplete) {
+      return
+    }
+
+    const completed = readCompletedTeamMint(address)
+    if (completed) {
+      setUnresolvedPayment(null)
+      setActiveTxHash(completed.txHash)
+      setMintedTokenId(completed.tokenId)
+      setWelcomeTeamName(completed.teamName)
+      setWelcomeImageUrl(ipfsUriToGatewayUrl(completed.imageUri) || DEFAULT_TEAM_IMAGE_PATH)
+      setCheckoutSubstate('complete')
+      setMintComplete(true)
+      setStage((current) => Math.max(current, 2))
+      return
+    }
+
+    if (!isLoadingMint && !mintComplete) {
       setUnresolvedPayment(null)
       setActiveTxHash(undefined)
       setCheckoutSubstate(null)
@@ -788,8 +818,9 @@ export default function CreateTeam({
       submittedTxHash = sent.transactionHash
       setActiveTxHash(submittedTxHash)
 
-      // Persist immediately once a tx hash exists so a reload or RPC timeout
-      // can never allow a double payment.
+      // Persist immediately once a tx hash exists so a reload or tab close
+      // can never allow a double payment. Stay on `confirming_payment`
+      // (`safeToLeave: false`) until `waitForReceipt` confirms on-chain.
       const pendingRecord: UnresolvedTeamCheckoutPayment = {
         kind: 'tx_submitted_unverified',
         address,
@@ -803,7 +834,6 @@ export default function CreateTeam({
       }
       writeUnresolvedTeamCheckoutPayment(pendingRecord)
       setUnresolvedPayment(pendingRecord)
-      setCheckoutSubstate('creating_team')
 
       const receipt: any = await waitForReceipt({
         client,
@@ -1301,8 +1331,14 @@ export default function CreateTeam({
           initialImageUrl={welcomeImageUrl}
           metadataReady={metadataReady}
           metadataTimedOut={metadataTimedOut}
-          onGoToTeamPage={() => router.push(`/team/${mintedTokenId}`)}
-          onGoToNetwork={() => router.push('/network')}
+          onGoToTeamPage={() => {
+            clearCompletedTeamMint(address)
+            router.push(`/team/${mintedTokenId}`)
+          }}
+          onGoToNetwork={() => {
+            clearCompletedTeamMint(address)
+            router.push('/network')
+          }}
         />
       )}
 
