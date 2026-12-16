@@ -2051,6 +2051,7 @@ export default function CreateCitizen({
             chainName: DEFAULT_CHAIN_V5.name,
             token: inviteToken,
             dueWei: discountQuote.dueWei,
+            imageUri: lastMintedImageUriRef.current || undefined,
             submittedAt: Date.now(),
           }
           writeUnresolvedCheckoutPayment(pendingDiscount)
@@ -2077,6 +2078,7 @@ export default function CreateCitizen({
             txHash: originTxHash,
             chainId: selectedChain.id,
             chainName: selectedChain.name,
+            imageUri: lastMintedImageUriRef.current || undefined,
             submittedAt: Date.now(),
           }
           writeUnresolvedCheckoutPayment(pendingCrossChain)
@@ -2098,6 +2100,7 @@ export default function CreateCitizen({
             txHash,
             chainId: selectedChain.id,
             chainName: selectedChain.name,
+            imageUri: lastMintedImageUriRef.current || undefined,
             submittedAt: Date.now(),
           }
           writeUnresolvedCheckoutPayment(pendingDirect)
@@ -2139,6 +2142,7 @@ export default function CreateCitizen({
           chainName: confirmedTxChainName ?? selectedChain.name,
           token: isDiscountFlow ? inviteToken ?? matchingSavedDiscountPayment?.token : undefined,
           dueWei: discountQuote?.dueWei ?? matchingSavedDiscountPayment?.dueWei,
+          imageUri: lastMintedImageUriRef.current || undefined,
           errorMessage:
             'Your transaction was submitted, but we could not read the Citizen token ID yet. Check your membership status before trying anything else.',
           submittedAt: Date.now(),
@@ -2231,6 +2235,7 @@ export default function CreateCitizen({
             confirmedTxChainName ?? (isDiscountFlow ? DEFAULT_CHAIN_V5.name : selectedChain.name),
           token: isDiscountFlow ? inviteToken ?? matchingSavedDiscountPayment?.token : undefined,
           dueWei: discountQuote?.dueWei ?? matchingSavedDiscountPayment?.dueWei,
+          imageUri: lastMintedImageUriRef.current || undefined,
           errorMessage: friendlyError,
           submittedAt: Date.now(),
         }
@@ -2297,15 +2302,19 @@ export default function CreateCitizen({
           view: citizenData.view || 'public',
         }))
         setIsCitizen(true)
+        const recoveredImageUri =
+          lastMintedImageUriRef.current || unresolvedPayment?.imageUri || ''
+        // Use the exact minted IPFS URI when persisted across reloads so a later
+        // local/AI image can never replace the portrait written on-chain, and
+        // never fall back to raw uncropped `inputImage`.
         const recoveredImageFile =
           lastMintedImageFileRef.current ??
-          (hasAiPortrait && citizenImage ? citizenImage : croppedInputImage ?? inputImage ?? null)
-        await handlePostMint(
-          probe.tokenId,
-          profile,
-          lastMintedImageUriRef.current || '',
-          recoveredImageFile
-        )
+          (recoveredImageUri
+            ? null
+            : hasAiPortrait && citizenImage
+            ? citizenImage
+            : croppedInputImage ?? null)
+        await handlePostMint(probe.tokenId, profile, recoveredImageUri, recoveredImageFile)
         return
       }
 
@@ -2338,10 +2347,10 @@ export default function CreateCitizen({
     hasAiPortrait,
     citizenImage,
     croppedInputImage,
-    inputImage,
     handlePostMint,
     destinationChain.name,
     unresolvedPayment?.kind,
+    unresolvedPayment?.imageUri,
   ])
 
   // Balance Check Handler (used by MoonPay polling and Coinbase onramp return).
