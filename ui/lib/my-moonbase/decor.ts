@@ -17,7 +17,7 @@ export const DECOR: readonly DecorDef[] = [
   { id: 'solar-array', label: 'Solar array', group: 'Power and light', span: 2 },
   { id: 'gas-station', label: 'Rover charging bay', group: 'Logistics', span: 2 },
   { id: 'depot-yard', label: 'Rover depot', group: 'Logistics', span: 3 },
-  { id: 'excavator', label: 'Excavator', group: 'Logistics', span: 1 },
+  { id: 'excavator', label: 'Excavator', group: 'Logistics', span: 2 },
   { id: 'crates', label: 'Cargo crates', group: 'Logistics', span: 1 },
   { id: 'cable-reel', label: 'Cable reel', group: 'Logistics', span: 1 },
   { id: 'spare-parts', label: 'Spare parts', group: 'Logistics', span: 1 },
