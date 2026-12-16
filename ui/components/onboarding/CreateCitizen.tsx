@@ -10,6 +10,7 @@ import {
   CK_NETWORK_SIGNUP_FORM_ID,
   CK_NETWORK_SIGNUP_TAG_ID,
   DEFAULT_CHAIN_V5,
+  IPFS_GATEWAY,
 } from 'const/config'
 import { ethers } from 'ethers'
 import Image from 'next/image'
@@ -533,13 +534,15 @@ export default function CreateCitizen({
   )
   const [isCheckingMembershipStatus, setIsCheckingMembershipStatus] = useState<boolean>(false)
   const lastMintedImageUriRef = useRef<string>('')
+  const lastMintedImageFileRef = useRef<File | null>(null)
   // Celebration & welcome experience shown after a successful mint.
   const [mintComplete, setMintComplete] = useState<boolean>(false)
   const [mintedTokenId, setMintedTokenId] = useState<string | null>(null)
   const [mintedCitizen, setMintedCitizen] = useState<any>(null)
-  // Exact image file written on-chain during mint (or updated explicitly via the welcome portrait studio),
-  // isolated from any leftover pre-checkout background generation jobs.
+  // Exact image file / IPFS URI written on-chain during mint (or updated explicitly
+  // via the welcome portrait studio), isolated from any leftover pre-checkout jobs.
   const [mintedImageFile, setMintedImageFile] = useState<File | null>(null)
+  const [mintedImageUri, setMintedImageUri] = useState<string | null>(null)
   const [stakeToClaim, setStakeToClaim] = useState(false)
   const [isImageGenerating, setIsImageGenerating] = useState(false)
   const [imageGenProgress, setImageGenProgress] = useState<ImageGenProgressSnapshot | null>(null)
@@ -1244,7 +1247,8 @@ export default function CreateCitizen({
       setCheckoutSubstate('complete')
       setMintedTokenId(mintedTokenId)
       setMintedCitizen(normalizedCitizen)
-      setMintedImageFile(mintedImage ?? null)
+      setMintedImageFile(mintedImage ?? lastMintedImageFileRef.current ?? null)
+      setMintedImageUri(imageURI || lastMintedImageUriRef.current || null)
       // Stop any leftover pre-checkout background generation so it cannot race
       // or overwrite the portrait that was actually minted on-chain.
       setIsImageGenerating(false)
@@ -1986,6 +1990,7 @@ export default function CreateCitizen({
       }
 
       lastMintedImageUriRef.current = `ipfs://${newImageIpfsHash}`
+      lastMintedImageFileRef.current = imageToUse
 
       // Resolve the optional profile fields once (this geocodes the location via
       // a network call) and reuse the result for both the mint and the local
@@ -2202,7 +2207,12 @@ export default function CreateCitizen({
           }))
           setIsCitizen(true)
           mintReported = true
-          await handlePostMint(probe.tokenId, fallbackProfile, lastMintedImageUriRef.current || '')
+          await handlePostMint(
+            probe.tokenId,
+            fallbackProfile,
+            lastMintedImageUriRef.current || '',
+            lastMintedImageFileRef.current
+          )
           setIsLoadingMint(false)
           return
         }
@@ -2287,7 +2297,12 @@ export default function CreateCitizen({
           view: citizenData.view || 'public',
         }))
         setIsCitizen(true)
-        await handlePostMint(probe.tokenId, profile, lastMintedImageUriRef.current || '')
+        await handlePostMint(
+          probe.tokenId,
+          profile,
+          lastMintedImageUriRef.current || '',
+          lastMintedImageFileRef.current
+        )
         return
       }
 
@@ -3145,6 +3160,7 @@ export default function CreateCitizen({
   const handleWelcomePortraitSaved = useCallback(
     (savedFile: File, ipfsUri: string) => {
       setMintedImageFile(savedFile)
+      setMintedImageUri(ipfsUri)
       setCitizenImage(savedFile)
       if (mintedCitizen) {
         const updatedCitizen = {
@@ -3185,15 +3201,24 @@ export default function CreateCitizen({
     }
   }, [reviewPreviewUrl])
 
-  const welcomeImageUrl = useMemo(
+  const mintedObjectUrl = useMemo(
     () => (mintedImageFile ? URL.createObjectURL(mintedImageFile) : null),
     [mintedImageFile]
   )
   useEffect(() => {
     return () => {
-      if (welcomeImageUrl) URL.revokeObjectURL(welcomeImageUrl)
+      if (mintedObjectUrl) URL.revokeObjectURL(mintedObjectUrl)
     }
-  }, [welcomeImageUrl])
+  }, [mintedObjectUrl])
+
+  const welcomeImageUrl = useMemo(() => {
+    if (mintedObjectUrl) return mintedObjectUrl
+    if (!mintedImageUri) return null
+    if (mintedImageUri.startsWith('ipfs://')) {
+      return `${IPFS_GATEWAY}${mintedImageUri.slice('ipfs://'.length)}`
+    }
+    return mintedImageUri
+  }, [mintedObjectUrl, mintedImageUri])
 
   // ===== Effect Group: Data Fetching =====
   useEffect(() => {
@@ -4015,7 +4040,7 @@ export default function CreateCitizen({
           citizenName={citizenData.name}
           mintedTokenId={mintedTokenId}
           address={address}
-          selectedChain={selectedChain}
+          selectedChain={DEFAULT_CHAIN_V5}
           initialImageUrl={welcomeImageUrl}
           stakeToClaim={stakeToClaim}
           onGoToDashboard={goToDashboard}

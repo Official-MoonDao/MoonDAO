@@ -1,10 +1,10 @@
 import CitizenTableABI from 'const/abis/CitizenTable.json'
-import { CITIZEN_TABLE_ADDRESSES } from 'const/config'
+import { CITIZEN_TABLE_ADDRESSES, DEFAULT_CHAIN_V5 } from 'const/config'
 import Image from 'next/image'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { prepareContractCall, sendAndConfirmTransaction } from 'thirdweb'
-import { useActiveAccount } from 'thirdweb/react'
+import { useActiveAccount, useActiveWallet, useActiveWalletChain } from 'thirdweb/react'
 import { pinBlobOrFile } from '@/lib/ipfs/pinBlobOrFile'
 import { DEFAULT_CITIZEN_IMAGE_PATH } from '@/lib/onboarding/shared-utils'
 import { getChainSlug } from '@/lib/thirdweb/chain'
@@ -45,9 +45,16 @@ export function CitizenWelcomePortraitModal({
   onPortraitSaved,
 }: CitizenWelcomePortraitModalProps) {
   const account = useActiveAccount()
-  const citizenTableAddress = CITIZEN_TABLE_ADDRESSES[getChainSlug(selectedChain)]
+  const activeWallet = useActiveWallet()
+  const activeWalletChain = useActiveWalletChain()
+  // CitizenTable always lives on the canonical Citizen chain (DEFAULT_CHAIN_V5),
+  // even when checkout was paid cross-chain from Base or Ethereum.
+  const citizenTableChain = CITIZEN_TABLE_ADDRESSES[getChainSlug(selectedChain)]
+    ? selectedChain
+    : DEFAULT_CHAIN_V5
+  const citizenTableAddress = CITIZEN_TABLE_ADDRESSES[getChainSlug(citizenTableChain)]
   const citizenTableContract = useContract({
-    chain: selectedChain,
+    chain: citizenTableChain,
     address: citizenTableAddress,
     abi: CitizenTableABI,
   })
@@ -119,6 +126,9 @@ export function CitizenWelcomePortraitModal({
       }
 
       const ipfsUri = `ipfs://${cid}`
+      if (activeWallet && activeWalletChain?.id !== citizenTableChain.id) {
+        await activeWallet.switchChain(citizenTableChain)
+      }
       const transaction = prepareContractCall({
         contract: citizenTableContract,
         method: 'updateTableDynamic' as string,
@@ -155,7 +165,17 @@ export function CitizenWelcomePortraitModal({
     } finally {
       setIsSavingPortrait(false)
     }
-  }, [portraitFile, mintedTokenId, citizenTableContract, account, citizenName, onPortraitSaved])
+  }, [
+    portraitFile,
+    mintedTokenId,
+    citizenTableContract,
+    account,
+    activeWallet,
+    activeWalletChain?.id,
+    citizenTableChain,
+    citizenName,
+    onPortraitSaved,
+  ])
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/80 backdrop-blur-md px-4 py-6 overflow-y-auto animate-fadeIn">
