@@ -4,7 +4,23 @@
  */
 import { expect } from 'chai'
 import { BigNumber } from 'ethers'
+import React from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import CitizenCheckoutProgress from '@/components/onboarding/CitizenCheckoutProgress'
 import { parseLocationData, locationGroupKey } from '@/lib/citizen/citizenDataService'
+import {
+  buildCheckoutProgressView,
+  CHECKOUT_PROGRESS_STEPS,
+  clearUnresolvedCheckoutPayment,
+  DISCOUNT_TRANSFER_GAS_UNITS,
+  evaluateCheckoutBalance,
+  matchesSavedDiscountPayment,
+  readUnresolvedCheckoutPayment,
+  runPostMintNonCriticalTasks,
+  shouldBlockRepayment,
+  writeUnresolvedCheckoutPayment,
+  type CheckoutProgressSubstate,
+} from '@/lib/onboarding/citizenCheckoutState'
 import {
   deleteCitizenContact,
   isNativeContactId,
@@ -1025,5 +1041,317 @@ describe('native citizen onboarding profile & contact store', () => {
       delayMs: 1,
     })
     expect(missing).to.equal(null)
+  })
+})
+
+describe('citizen checkout transaction reliability & progress states', () => {
+  const prevWindow = (globalThis as any).window
+  const prevSessionStorage = (globalThis as any).sessionStorage
+
+  beforeEach(() => {
+    const store = new Map<string, string>()
+    const mockStorage = {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        store.set(key, String(value))
+      },
+      removeItem: (key: string) => {
+        store.delete(key)
+      },
+      clear: () => {
+        store.clear()
+      },
+    }
+    ;(globalThis as any).window = {}
+    ;(globalThis as any).sessionStorage = mockStorage
+  })
+
+  afterEach(() => {
+    clearUnresolvedCheckoutPayment()
+    if (prevWindow === undefined) delete (globalThis as any).window
+    else (globalThis as any).window = prevWindow
+    if (prevSessionStorage === undefined) delete (globalThis as any).sessionStorage
+    else (globalThis as any).sessionStorage = prevSessionStorage
+  })
+
+  it('considers a 50%-discounted membership sufficiently funded once discounted funds + transfer gas arrive', () => {
+    // Full price 0.036 ETH, 50% discount dueWei = 0.018 ETH
+    const dueWei = BigInt('18000000000000000')
+    const effectiveGasPrice = BigInt('1000000000') // 1 gwei
+    const transferGas = effectiveGasPrice * DISCOUNT_TRANSFER_GAS_UNITS // 0.00005 ETH
+    const discountQuote = { dueWei: dueWei.toString() }
+
+    // Wallet received ~1.15x the discounted amount (0.0207 ETH), still far below full 0.036 ETH.
+    const fundedAfterOnramp = BigInt('20700000000000000')
+    const result = evaluateCheckoutBalance({
+      balanceWei: fundedAfterOnramp,
+      freeMint: false,
+      discountQuote,
+      effectiveGasPrice,
+    })
+    expect(result.sufficient).to.equal(true)
+    expect(result.requiredWei).to.equal(dueWei + transferGas)
+    expect(result.shortfallWei).to.equal(BigInt(0))
+
+    // Exact discounted amount + transfer gas is also sufficient.
+    expect(
+      evaluateCheckoutBalance({
+        balanceWei: dueWei + transferGas,
+        freeMint: false,
+        discountQuote,
+        effectiveGasPrice,
+      }).sufficient
+    ).to.equal(true)
+
+    // Still short by 0.003 ETH + transfer gas when only 0.015 ETH is present.
+    const underfunded = evaluateCheckoutBalance({
+      balanceWei: BigInt('15000000000000000'),
+      freeMint: false,
+      discountQuote,
+      effectiveGasPrice,
+    })
+    expect(underfunded.sufficient).to.equal(false)
+    expect(underfunded.shortfallWei).to.equal(BigInt('3000000000000000') + transferGas)
+  })
+
+  it('requires 0 wei and never asks to fund again when a confirmed discount payment is already saved', () => {
+    const saved = {
+      token: 'invite-50-off',
+      txHash: '0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef',
+      dueWei: '18000000000000000',
+      address: '0xAbCd000000000000000000000000000000000001',
+    }
+
+    expect(
+      matchesSavedDiscountPayment(saved, {
+        token: 'invite-50-off',
+        address: '0xabcd000000000000000000000000000000000001',
+      })
+    ).to.equal(true)
+    // Still matches if the invite quote later changes dueWei, so the user can
+    // resume and hit the server's mint-or-refund path with their confirmed tx.
+    expect(
+      matchesSavedDiscountPayment(
+        { ...saved, dueWei: '19000000000000000' },
+        {
+          token: 'invite-50-off',
+          address: saved.address,
+        }
+      )
+    ).to.equal(true)
+    expect(
+      matchesSavedDiscountPayment(saved, {
+        token: 'invite-other',
+        address: saved.address,
+      })
+    ).to.equal(false)
+
+    // Wallet spent its 0.018 ETH on the discount transfer and now has 0 wei.
+    const resumed = evaluateCheckoutBalance({
+      balanceWei: BigInt(0),
+      freeMint: false,
+      discountQuote: { dueWei: saved.dueWei },
+      hasSavedDiscountPayment: true,
+      effectiveGasPrice: BigInt('1000000000'),
+    })
+    expect(resumed.sufficient).to.equal(true)
+    expect(resumed.requiredWei).to.equal(BigInt(0))
+    expect(resumed.shortfallWei).to.equal(BigInt(0))
+  })
+
+  it('evaluates free, direct, and cross-chain balance sufficiency accurately in wei', () => {
+    expect(
+      evaluateCheckoutBalance({
+        balanceWei: BigInt(0),
+        freeMint: true,
+      }).sufficient
+    ).to.equal(true)
+
+    const payWei = BigInt('36000000000000000')
+    const gas = BigInt(300000)
+    const gasPrice = BigInt('1000000000')
+    const lzFee = BigInt('2000000000000000')
+
+    const directEnough = evaluateCheckoutBalance({
+      balanceWei: payWei + gas * gasPrice,
+      freeMint: false,
+      payWei,
+      estimatedGas: gas,
+      effectiveGasPrice: gasPrice,
+      isCrossChain: false,
+    })
+    expect(directEnough.sufficient).to.equal(true)
+
+    const crossChainShort = evaluateCheckoutBalance({
+      balanceWei: payWei + gas * gasPrice,
+      freeMint: false,
+      payWei,
+      estimatedGas: gas,
+      effectiveGasPrice: gasPrice,
+      isCrossChain: true,
+      layerZeroTransferCostWei: lzFee,
+    })
+    expect(crossChainShort.sufficient).to.equal(false)
+    expect(crossChainShort.shortfallWei).to.equal(lzFee)
+  })
+
+  it('never fails or throws when post-mint email tagging or Discord notification rejects', async () => {
+    const summary = await runPostMintNonCriticalTasks([
+      {
+        name: 'convertkit-tag',
+        run: async () => {
+          throw new Error('ConvertKit 502 Bad Gateway')
+        },
+      },
+      {
+        name: 'citizen-referral',
+        run: async () => ({ ok: true, status: 200 }),
+      },
+      {
+        name: 'discord-notify-new-citizen',
+        run: async () => ({ ok: false, status: 503 }),
+      },
+    ])
+
+    expect(summary.succeeded).to.deep.equal(['citizen-referral'])
+    expect(summary.failed.map((f) => f.name)).to.deep.equal([
+      'convertkit-tag',
+      'discord-notify-new-citizen',
+    ])
+  })
+
+  it('blocks repayment whenever a payment is in flight, unresolved, or completed and persists unresolved payments per wallet', () => {
+    const unresolved = {
+      kind: 'discount_activation_failed' as const,
+      mode: 'discount' as const,
+      address: '0xAbCd000000000000000000000000000000000001',
+      txHash: '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      chainId: 42161,
+      chainName: 'Arbitrum One',
+      token: 'invite-50',
+      dueWei: '18000000000000000',
+      errorMessage: 'Relayer timed out',
+      submittedAt: Date.now(),
+    }
+
+    expect(
+      shouldBlockRepayment({ isLoadingMint: false, mintComplete: false, unresolvedPayment: null })
+    ).to.equal(false)
+    expect(
+      shouldBlockRepayment({ isLoadingMint: true, mintComplete: false, unresolvedPayment: null })
+    ).to.equal(true)
+    expect(
+      shouldBlockRepayment({ isLoadingMint: false, mintComplete: true, unresolvedPayment: null })
+    ).to.equal(true)
+    expect(
+      shouldBlockRepayment({
+        isLoadingMint: false,
+        mintComplete: false,
+        unresolvedPayment: unresolved,
+      })
+    ).to.equal(true)
+
+    writeUnresolvedCheckoutPayment(unresolved)
+    expect(
+      readUnresolvedCheckoutPayment('0xabcd000000000000000000000000000000000001')?.txHash
+    ).to.equal(unresolved.txHash)
+    expect(
+      readUnresolvedCheckoutPayment('0x0000000000000000000000000000000000000002')
+    ).to.equal(null)
+
+    // Another wallet writing and clearing its own unresolved payment must not
+    // overwrite or erase the first wallet's unresolved payment.
+    const otherWalletUnresolved = {
+      ...unresolved,
+      address: '0x0000000000000000000000000000000000000002',
+      txHash: '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+    }
+    writeUnresolvedCheckoutPayment(otherWalletUnresolved)
+    expect(readUnresolvedCheckoutPayment(otherWalletUnresolved.address)?.txHash).to.equal(
+      otherWalletUnresolved.txHash
+    )
+    clearUnresolvedCheckoutPayment(otherWalletUnresolved.address)
+    expect(readUnresolvedCheckoutPayment(otherWalletUnresolved.address)).to.equal(null)
+    expect(readUnresolvedCheckoutPayment(unresolved.address)?.txHash).to.equal(unresolved.txHash)
+
+    clearUnresolvedCheckoutPayment(unresolved.address)
+    expect(readUnresolvedCheckoutPayment(unresolved.address)).to.equal(null)
+  })
+
+  it('defines all four checkout progress stages and renders clear action + safe-to-leave guidance for active and recovery states', () => {
+    expect(CHECKOUT_PROGRESS_STEPS.map((s) => s.label)).to.deep.equal([
+      'Checking payment',
+      'Payment received',
+      'Activating membership',
+      "You're a Citizen",
+    ])
+
+    const allSubstates: CheckoutProgressSubstate[] = [
+      'checking_balance',
+      'verifying_invite',
+      'preparing_profile',
+      'confirming_payment',
+      'payment_confirmed',
+      'sponsored_verified',
+      'activating_direct',
+      'activating_cross_chain',
+      'activating_sponsored',
+      'resuming_activation',
+      'checking_status',
+      'recovery_discount_activation',
+      'recovery_unverified_tx',
+      'complete',
+    ]
+
+    for (const substate of allSubstates) {
+      const view = buildCheckoutProgressView({
+        substate,
+        chainName: 'Arbitrum One',
+        destinationChainName: 'Arbitrum One',
+        txHash: '0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef',
+        chainId: 42161,
+      })
+      expect(view.whatIsHappening.length).to.be.greaterThan(10)
+      expect(view.actionRequired.length).to.be.greaterThan(5)
+      expect(view.safeToLeaveDetail.length).to.be.greaterThan(10)
+      expect(view.blocksRepayment).to.equal(true)
+    }
+
+    // Pre-payment states instruct staying on page; post-payment states confirm safe to leave.
+    expect(buildCheckoutProgressView({ substate: 'confirming_payment' }).safeToLeave).to.equal(false)
+    expect(buildCheckoutProgressView({ substate: 'payment_confirmed' }).safeToLeave).to.equal(true)
+    expect(buildCheckoutProgressView({ substate: 'activating_cross_chain' }).safeToLeave).to.equal(true)
+    expect(
+      buildCheckoutProgressView({ substate: 'recovery_discount_activation' }).safeToLeave
+    ).to.equal(true)
+    expect(buildCheckoutProgressView({ substate: 'recovery_unverified_tx' }).safeToLeave).to.equal(true)
+
+    const recoveryView = buildCheckoutProgressView({
+      substate: 'recovery_discount_activation',
+      chainName: 'Arbitrum One',
+      destinationChainName: 'Arbitrum One',
+      txHash: '0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef',
+      chainId: 42161,
+      errorMessage: 'Temporary relayer timeout',
+    })
+    const html = renderToStaticMarkup(
+      React.createElement(CitizenCheckoutProgress, {
+        view: recoveryView,
+        onResumeActivation: () => {},
+        onCheckStatus: () => {},
+        onRetryInviteCheck: () => {},
+      })
+    )
+    expect(html).to.include('Checking payment')
+    expect(html).to.include('Payment received')
+    expect(html).to.include('Activating membership')
+    expect(html).to.include("You&#x27;re a Citizen")
+    expect(html).to.include('Safe to leave')
+    expect(html).to.include('you will not be charged again')
+    expect(html).to.include('Resume activation (no extra charge)')
+    expect(html).to.include('Check membership status')
+    expect(html).to.include('Retry invite check')
+    expect(html).to.include('https://arbiscan.io/tx/0x1234567890abcdef')
+    expect(html).to.not.include('Become a Citizen')
   })
 })
