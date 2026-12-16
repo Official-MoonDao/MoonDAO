@@ -47,8 +47,9 @@ describe('<CreateCitizen />', () => {
           .then(() => {
             cy.get('#citizen-next-button').click()
 
-            //MINT — default image is used unless a photo is added
-            cy.contains('Add your photo (optional)').should('exist')
+            // MINT — default Citizen badge is used for zero-wait checkout;
+            // portrait creation happens on the post-mint welcome screen.
+            cy.contains('welcome screen after becoming a Citizen').should('exist')
             cy.get('#citizen-checkout-button', { timeout: 5000 }).should('be.disabled')
 
             cy.get('input[type="checkbox"]').first().check()
@@ -58,7 +59,7 @@ describe('<CreateCitizen />', () => {
           })
       } else {
         // If buttons don't exist (not in dev mode), verify the profile step renders
-        cy.contains('You can add a photo at checkout').should('exist')
+        cy.contains('You can create your portrait right after becoming a Citizen').should('exist')
       }
     })
   })
