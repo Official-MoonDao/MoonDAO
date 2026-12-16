@@ -19,6 +19,7 @@ import {
   normalizeOtpCode,
   readProfileDraftFromSession,
   validateCitizenProfileInput,
+  waitForPrivyAccessToken,
   writeProfileDraftToSession,
 } from '@/lib/onboarding/citizenProfile'
 import { isValidContributorEmail } from '@/lib/contribution/validateContributorEmail'
@@ -971,5 +972,48 @@ describe('native citizen onboarding profile & contact store', () => {
 
     expect(await deleteCitizenContact(contactId)).to.equal(true)
     expect(await readCitizenContact(contactId)).to.equal(null)
+  })
+
+  it('refuses in-memory fallback in production when Upstash Redis is missing', async () => {
+    const prevEnv = process.env.NEXT_PUBLIC_ENV
+    const prevUrl = process.env.UPSTASH_REDIS_URL
+    const prevToken = process.env.UPSTASH_REDIS_TOKEN
+    try {
+      process.env.NEXT_PUBLIC_ENV = 'prod'
+      delete process.env.UPSTASH_REDIS_URL
+      delete process.env.UPSTASH_REDIS_TOKEN
+      let threw = false
+      try {
+        await saveCitizenContact({ name: 'Luna', email: 'luna@example.com' })
+      } catch (err: any) {
+        threw = true
+        expect(err?.message).to.include('Upstash Redis')
+      }
+      expect(threw).to.equal(true)
+    } finally {
+      if (prevEnv === undefined) delete process.env.NEXT_PUBLIC_ENV
+      else process.env.NEXT_PUBLIC_ENV = prevEnv
+      if (prevUrl !== undefined) process.env.UPSTASH_REDIS_URL = prevUrl
+      if (prevToken !== undefined) process.env.UPSTASH_REDIS_TOKEN = prevToken
+    }
+  })
+
+  it('retries Privy access token fetch briefly right after sign-in', async () => {
+    let calls = 0
+    const token = await waitForPrivyAccessToken(
+      async () => {
+        calls += 1
+        return calls < 3 ? null : 'fresh-jwt'
+      },
+      { maxAttempts: 4, delayMs: 1 }
+    )
+    expect(token).to.equal('fresh-jwt')
+    expect(calls).to.equal(3)
+
+    const missing = await waitForPrivyAccessToken(async () => null, {
+      maxAttempts: 2,
+      delayMs: 1,
+    })
+    expect(missing).to.equal(null)
   })
 })

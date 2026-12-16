@@ -75,33 +75,60 @@ export default function CitizenProfileStep({
   const [isVerifyingCode, setIsVerifyingCode] = useState(false)
   const otpInputRef = useRef<HTMLInputElement>(null)
   const restoredDraftRef = useRef(false)
+  const userEditedNameRef = useRef(false)
+  const userEditedEmailRef = useRef(false)
+  const syncedInitialNameRef = useRef(initialName)
+  const syncedInitialEmailRef = useRef(initialEmail)
 
   const { sendCode, loginWithCode } = useLoginWithEmail()
 
-  // Hydrate from session draft or existing citizenData once on mount.
+  // Hydrate name and email once on mount with explicit priority:
+  // initial props (existing citizenData) > sessionStorage draft > Privy account email.
+  // Keeping this in a single pass prevents a later Privy prefill effect in the
+  // same commit from overwriting a restored draft or initialEmail.
   useEffect(() => {
     if (restoredDraftRef.current) return
     restoredDraftRef.current = true
     const draft = readProfileDraftFromSession()
-    if (!initialName && draft?.name) setName(draft.name)
-    if (!initialEmail && draft?.email) setEmail(draft.email)
-  }, [initialName, initialEmail])
+    const restoredName = initialName || draft?.name || ''
+    const restoredEmail =
+      initialEmail || draft?.email || (authenticated ? extractPrivyUserEmail(privyUser) : '')
+    if (!userEditedNameRef.current && restoredName) {
+      setName((prev) => prev || restoredName)
+    }
+    if (!userEditedEmailRef.current && restoredEmail) {
+      setEmail((prev) => prev || restoredEmail)
+    }
+  }, [initialName, initialEmail, authenticated, privyUser])
 
-  // Sync edits if parent populates citizenData (e.g. from cache restore).
+  // Sync if parent asynchronously populates citizenData (e.g. from cache restore),
+  // but never overwrite a field the visitor has already edited or cleared.
   useEffect(() => {
-    if (initialName && !name) setName(initialName)
-  }, [initialName, name])
+    if (initialName && initialName !== syncedInitialNameRef.current) {
+      syncedInitialNameRef.current = initialName
+      if (!userEditedNameRef.current) {
+        setName((prev) => prev || initialName)
+      }
+    }
+  }, [initialName])
 
   useEffect(() => {
-    if (initialEmail && !email) setEmail(initialEmail)
-  }, [initialEmail, email])
+    if (initialEmail && initialEmail !== syncedInitialEmailRef.current) {
+      syncedInitialEmailRef.current = initialEmail
+      if (!userEditedEmailRef.current) {
+        setEmail((prev) => prev || initialEmail)
+      }
+    }
+  }, [initialEmail])
 
-  // Pre-fill email from the signed-in Privy account (email or Google) when blank.
+  // Pre-fill email if the visitor signs in after mount (e.g. via Google) and
+  // hasn't typed, cleared, or restored an email yet.
   useEffect(() => {
-    if (!authenticated || email) return
+    if (!authenticated || userEditedEmailRef.current) return
     const privyEmail = extractPrivyUserEmail(privyUser)
-    if (privyEmail) setEmail(privyEmail)
-  }, [authenticated, privyUser, email])
+    if (!privyEmail) return
+    setEmail((prev) => prev || privyEmail)
+  }, [authenticated, privyUser])
 
   // If the user finishes sign-in while viewing the OTP screen, exit OTP state.
   useEffect(() => {
@@ -297,7 +324,6 @@ export default function CitizenProfileStep({
               type="text"
               inputMode="numeric"
               autoComplete="one-time-code"
-              maxLength={6}
               placeholder="000000"
               value={otpCode}
               onChange={(e) => {
@@ -368,6 +394,7 @@ export default function CitizenProfileStep({
               value={name}
               onChange={(e) => {
                 const next = e.target.value
+                userEditedNameRef.current = true
                 setName(next)
                 persistDraft(next, email, false)
                 if (fieldError?.field === 'name') setFieldError(null)
@@ -408,6 +435,7 @@ export default function CitizenProfileStep({
               value={email}
               onChange={(e) => {
                 const next = e.target.value
+                userEditedEmailRef.current = true
                 setEmail(next)
                 persistDraft(name, next, false)
                 if (fieldError?.field === 'email') setFieldError(null)

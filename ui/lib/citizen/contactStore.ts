@@ -63,6 +63,14 @@ let redisClient: Redis | null = null
 const devFallbackStore = new Map<string, CitizenContactRecord>()
 let warnedDevFallback = false
 
+function isProductionRuntime(): boolean {
+  return (
+    process.env.NODE_ENV === 'production' ||
+    process.env.NEXT_PUBLIC_ENV === 'prod' ||
+    process.env.VERCEL === '1'
+  )
+}
+
 function getRedis(): Redis | null {
   if (redisClient) return redisClient
   const url = process.env.UPSTASH_REDIS_URL
@@ -74,6 +82,18 @@ function getRedis(): Redis | null {
 
 function contactKey(contactId: string): string {
   return `citizen:contact:${contactId.trim()}`
+}
+
+async function readWithTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('Contact store read timed out')), ms)
+  })
+  try {
+    return await Promise.race([promise, timeoutPromise])
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
 }
 
 export async function saveCitizenContact(input: {
@@ -98,9 +118,13 @@ export async function saveCitizenContact(input: {
     return { contactId, record }
   }
 
+  if (isProductionRuntime()) {
+    throw new Error('Citizen contact storage is unavailable: Upstash Redis is not configured.')
+  }
+
   if (!warnedDevFallback) {
     warnedDevFallback = true
-    console.warn('[citizen-contact] Upstash Redis not configured; using in-memory fallback')
+    console.warn('[citizen-contact] Upstash Redis not configured; using in-memory fallback (dev only)')
   }
   devFallbackStore.set(contactId, record)
   return { contactId, record }
@@ -114,12 +138,10 @@ export async function readCitizenContact(
 
   const client = getRedis()
   if (client) {
-    const stored = await Promise.race([
+    const stored = await readWithTimeout(
       client.get<CitizenContactRecord>(contactKey(normalizedId)),
-      new Promise<null>((_, reject) =>
-        setTimeout(() => reject(new Error('Contact store read timed out')), READ_TIMEOUT_MS)
-      ),
-    ])
+      READ_TIMEOUT_MS
+    )
     if (stored && typeof stored.email === 'string' && isValidEmail(stored.email)) {
       return {
         name: typeof stored.name === 'string' ? stored.name : '',
@@ -128,6 +150,10 @@ export async function readCitizenContact(
       }
     }
     return null
+  }
+
+  if (isProductionRuntime()) {
+    throw new Error('Citizen contact storage is unavailable: Upstash Redis is not configured.')
   }
 
   return devFallbackStore.get(normalizedId) ?? null
@@ -141,6 +167,10 @@ export async function deleteCitizenContact(contactId: string): Promise<boolean> 
   if (client) {
     const deleted = await client.del(contactKey(normalizedId))
     return Number(deleted) > 0
+  }
+
+  if (isProductionRuntime()) {
+    throw new Error('Citizen contact storage is unavailable: Upstash Redis is not configured.')
   }
 
   return devFallbackStore.delete(normalizedId)

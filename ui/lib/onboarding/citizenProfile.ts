@@ -98,6 +98,30 @@ export function clearProfileDraftSession() {
   }
 }
 
+async function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+export async function waitForPrivyAccessToken(
+  fetchToken: () => Promise<string | null> = getAccessToken,
+  options: { maxAttempts?: number; delayMs?: number } = {}
+): Promise<string | null> {
+  const maxAttempts = options.maxAttempts ?? 8
+  const delayMs = options.delayMs ?? 250
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const token = await fetchToken()
+      if (token) return token
+    } catch {
+      // Transient Privy token fetch failure right after sign-in; retry briefly.
+    }
+    if (attempt < maxAttempts) {
+      await sleep(delayMs)
+    }
+  }
+  return null
+}
+
 export async function submitNativeCitizenProfile(input: {
   name: string
   email: string
@@ -107,22 +131,32 @@ export async function submitNativeCitizenProfile(input: {
     throw new Error(validated.error)
   }
 
-  const accessToken = await getAccessToken()
+  const postContact = async (token: string) =>
+    fetch('/api/citizen/contact', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        name: validated.name,
+        email: validated.email,
+      }),
+    })
+
+  const accessToken = await waitForPrivyAccessToken()
   if (!accessToken) {
     throw new Error('Your sign-in session is not ready yet. Please try again.')
   }
 
-  const res = await fetch('/api/citizen/contact', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${accessToken}`,
-    },
-    body: JSON.stringify({
-      name: validated.name,
-      email: validated.email,
-    }),
-  })
+  let res = await postContact(accessToken)
+  if (res.status === 401) {
+    await sleep(300)
+    const refreshed = await waitForPrivyAccessToken(getAccessToken, { maxAttempts: 3, delayMs: 250 })
+    if (refreshed) {
+      res = await postContact(refreshed)
+    }
+  }
 
   const data = await res.json().catch(() => ({}))
   if (!res.ok || typeof data?.contactId !== 'string' || !data.contactId) {
