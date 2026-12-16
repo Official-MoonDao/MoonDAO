@@ -29,7 +29,7 @@ type LastPick = {
 type Gate = 'sign-in' | 'not-citizen'
 
 // Requests carry the Privy session so the server can check who is voting.
-async function authFetch(url: string, init: RequestInit = {}): Promise<Response> {
+export async function authFetch(url: string, init: RequestInit = {}): Promise<Response> {
   const accessToken = await getAccessToken().catch(() => null)
   return fetch(url, {
     ...init,

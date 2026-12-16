@@ -61,7 +61,7 @@ import dynamic from 'next/dynamic'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
-import React, { useContext, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { toast } from 'react-hot-toast'
 import { useActiveAccount } from 'thirdweb/react'
 import CitizenContext from '@/lib/citizen/citizen-context'
@@ -101,10 +101,12 @@ import ProposalList from '../nance/ProposalList'
 import NewMarketplaceListings from '../subscription/NewMarketplaceListings'
 import DashboardActiveProjects from '../project/DashboardActiveProjects'
 import ActivitySummaryCard from './ActivitySummaryCard'
+import DashboardMatchupPreview from './DashboardMatchupPreview'
 import DashboardQuests from './DashboardQuests'
 import DiscordAnnouncements from './DiscordAnnouncements'
 import RecentActivity from './RecentActivity'
 import { useClaimableQuestsCount } from '@/lib/xp/useClaimableQuestsCount'
+import { useTopBuilders } from '@/lib/contributions/useTopBuilders'
 import LazyEarth from '@/components/globe/LazyEarth'
 
 // Parse citizen location from Tableland (can be JSON or plain string)
@@ -393,6 +395,11 @@ export default function SignedInDashboard({
 
   // Newsletter modal state
   const [newsletterModalOpen, setNewsletterModalOpen] = useState(false)
+
+  // Top of the contribution standings; reloads when a dashboard pick is saved.
+  const [builderRefresh, setBuilderRefresh] = useState(0)
+  const { builders: topBuilders, ranked: buildersRanked } = useTopBuilders(8, builderRefresh)
+  const onMatchupPickSaved = useCallback(() => setBuilderRefresh((n) => n + 1), [])
 
   // Citizen metadata modal state
   const [citizenMetadataModalEnabled, setCitizenMetadataModalEnabled] = useState(false)
@@ -831,6 +838,8 @@ export default function SignedInDashboard({
                 Submit Contribution
               </Link>
             </div>
+            {/* One live contribution matchup; hides itself when there is none */}
+            <DashboardMatchupPreview onPickSaved={onMatchupPickSaved} />
             <div className="bg-white/[0.03] backdrop-blur-xl border border-white/10 rounded-2xl p-5 sm:p-6 flex-1 flex flex-col lg:min-h-0">
               <SectionHeader
                 title="Recent Activity"
@@ -863,9 +872,81 @@ export default function SignedInDashboard({
           </div>
           </div>
 
-          {/* LEFT — New Citizens + Featured Teams (3 cols) */}
+          {/* LEFT — Top Builders + Featured Teams (3 cols) */}
           <div className="lg:col-span-3 flex flex-col gap-6 order-3 lg:order-1 min-w-0">
-            {newestCitizens && newestCitizens.length > 0 && (
+            {topBuilders === null ? (
+              // Holds the panel's place while the standings load.
+              <div className="bg-white/[0.03] border border-white/10 rounded-2xl p-4 flex-1 min-h-[480px] animate-pulse" />
+            ) : topBuilders.length > 0 ? (
+              <div className="bg-white/[0.03] backdrop-blur-xl border border-white/10 rounded-2xl p-4 flex-1">
+                <SectionHeader
+                  small
+                  title="Top Builders"
+                  icon={<TrophyIcon className="w-5 h-5 text-amber-400" />}
+                  actions={<SubtleButton color="teal" link="/contributions#standings">All →</SubtleButton>}
+                />
+                <p className="text-white/40 text-[11px] -mt-1">
+                  {buildersRanked
+                    ? 'Ranked by peer votes on contributions'
+                    : 'Ranking in progress: more votes needed'}
+                </p>
+                <div className="grid grid-cols-2 gap-2 mt-2">
+                  {topBuilders.map((b, i) => {
+                    const name = b.author.name
+                    const scored = b.share !== null && b.share > 0
+                    const podium = [
+                      'bg-amber-400 text-black',
+                      'bg-slate-300 text-black',
+                      'bg-orange-400 text-black',
+                    ][i]
+                    return (
+                      <Link
+                        key={b.key}
+                        href={b.author.profileUrl || '/contributions#standings'}
+                        className="group flex flex-col items-center gap-1.5 py-3 px-1 rounded-xl hover:bg-white/[0.05] transition-all text-center"
+                      >
+                        <div className="relative">
+                          <div className="w-20 h-20 rounded-xl overflow-hidden flex-shrink-0 ring-2 ring-white/10 group-hover:ring-amber-400/40 transition-all">
+                            {b.author.image ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={b.author.image}
+                                alt={name}
+                                loading="lazy"
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <div className="w-full h-full bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center">
+                                <span className="text-white font-bold text-xl">{name[0]?.toUpperCase()}</span>
+                              </div>
+                            )}
+                          </div>
+                          <span
+                            aria-label={`Rank ${i + 1}`}
+                            className={`absolute -top-1.5 -left-1.5 w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold tabular-nums ring-2 ring-[#0b0f24] ${
+                              scored && podium ? podium : 'bg-slate-700 text-white/80'
+                            }`}
+                          >
+                            {i + 1}
+                          </span>
+                        </div>
+                        <p className="text-white text-xs font-medium truncate w-full">{name}</p>
+                        <p className="text-[10px] tabular-nums -mt-1">
+                          {b.share === null ? (
+                            <span className="text-amber-300/70">Needs votes</span>
+                          ) : scored ? (
+                            <span className="text-emerald-300">{(b.share * 100).toFixed(1)}% share</span>
+                          ) : (
+                            <span className="text-white/40">Below cutoff</span>
+                          )}
+                        </p>
+                      </Link>
+                    )
+                  })}
+                </div>
+              </div>
+            ) : newestCitizens && newestCitizens.length > 0 && (
+              // No standings to show (or they failed to load): the old panel.
               <div className="bg-white/[0.03] backdrop-blur-xl border border-white/10 rounded-2xl p-4 flex-1">
                 <SectionHeader
                   small
