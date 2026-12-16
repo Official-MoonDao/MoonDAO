@@ -1139,6 +1139,7 @@ describe('Photo cropper geometry and touch pointer support', () => {
       expect(src).to.include('onPointerCancel')
       expect(src).to.include('setPointerCapture')
       expect(src).to.include('touch-none')
+      expect(src).to.not.include('onLostPointerCapture')
       expect(src).to.not.include('onMouseDown')
       expect(src).to.not.include('onMouseMove')
     }

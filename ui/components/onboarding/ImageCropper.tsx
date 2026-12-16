@@ -204,10 +204,10 @@ export default function ImageCropper({
         </p>
       </div>
 
-      <div className="p-5 mx-auto mb-4 overflow-visible">
+      <div className="p-5 mb-4 flex justify-center overflow-visible">
         <div
           ref={containerRef}
-          className="relative border-2 border-white/20 rounded-xl overflow-visible select-none touch-none"
+          className="relative mx-auto border-2 border-white/20 rounded-xl overflow-visible select-none touch-none"
           style={{
             width: imageSize.width * scale,
             height: imageSize.height * scale,
@@ -215,7 +215,6 @@ export default function ImageCropper({
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUpOrCancel}
           onPointerCancel={handlePointerUpOrCancel}
-          onLostPointerCapture={handlePointerUpOrCancel}
         >
           <div className="absolute inset-0 overflow-hidden rounded-[10px] pointer-events-none select-none">
             {imageUrl && (

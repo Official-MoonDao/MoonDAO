@@ -790,7 +790,6 @@ export function ImageGenerator({
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUpOrCancel}
               onPointerCancel={handlePointerUpOrCancel}
-              onLostPointerCapture={handlePointerUpOrCancel}
             >
               {currImage && !inputImage && (
                 <IPFSRenderer
