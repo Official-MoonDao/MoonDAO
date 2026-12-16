@@ -81,6 +81,21 @@ import {
 import { resumePendingComfyJob } from '@/lib/image-generator/pollComfyImageJob'
 import useImageGenerator from '@/lib/image-generator/useImageGenerator'
 import { pinBlobOrFile } from '@/lib/ipfs/pinBlobOrFile'
+import { probeCitizen } from '@/lib/citizen/probeCitizen'
+import {
+  buildCheckoutProgressView,
+  clearUnresolvedCheckoutPayment,
+  evaluateCheckoutBalance,
+  matchesSavedDiscountPayment,
+  readUnresolvedCheckoutPayment,
+  runPostMintNonCriticalTasks,
+  shouldBlockRepayment,
+  writeUnresolvedCheckoutPayment,
+  type CheckoutProgressSubstate,
+  type DiscountQuote,
+  type SavedDiscountPayment,
+  type UnresolvedCheckoutPayment,
+} from '@/lib/onboarding/citizenCheckoutState'
 import {
   clearProfileDraftSession,
   extractPrivyUserEmail,
@@ -152,6 +167,7 @@ import {
   PHASE_LABELS,
   type ImageGenProgressSnapshot,
 } from './CitizenImageGenerationProgress'
+import { CitizenCheckoutProgress } from './CitizenCheckoutProgress'
 import { ImageGenerator } from './CitizenImageGenerator'
 import CitizenProfileStep from './CitizenProfileStep'
 import { DataOverview } from './DataOverview'
@@ -227,20 +243,6 @@ async function readContractWithRetry<T>(
     }
   }
   throw lastError
-}
-
-type DiscountQuote = {
-  discountBps: number
-  fullPriceWei: string
-  dueWei: string
-  payTo: string
-}
-
-type SavedDiscountPayment = {
-  token?: string
-  txHash: string
-  dueWei: string
-  address: string
 }
 
 function readDiscountPaymentFromSession(): SavedDiscountPayment | null {
@@ -495,6 +497,14 @@ export default function CreateCitizen({
 
   // ===== State: Loading State =====
   const [isLoadingMint, setIsLoadingMint] = useState<boolean>(false)
+  const [checkoutSubstate, setCheckoutSubstate] = useState<CheckoutProgressSubstate | null>(null)
+  const [activeTxHash, setActiveTxHash] = useState<string | undefined>(undefined)
+  const [activeTxChainId, setActiveTxChainId] = useState<number | undefined>(undefined)
+  const [unresolvedPayment, setUnresolvedPayment] = useState<UnresolvedCheckoutPayment | null>(
+    null
+  )
+  const [isCheckingMembershipStatus, setIsCheckingMembershipStatus] = useState<boolean>(false)
+  const lastMintedImageUriRef = useRef<string>('')
   // Celebration shown after a successful mint, before landing on the dashboard.
   const [mintComplete, setMintComplete] = useState<boolean>(false)
   // Set when the new citizen interacts with the "Copy your invite link" action,
@@ -609,6 +619,7 @@ export default function CreateCitizen({
     nativeBalanceWei,
     walletChain,
     refetch: refetchNativeBalance,
+    fetchFreshBalance,
   } = useNativeBalance()
 
   // Hook for regenerating AI images from Review step
@@ -843,19 +854,6 @@ export default function CreateCitizen({
 
   // ===== Internal Helper Functions =====
 
-  const calculateTotalCost = useCallback(
-    (baseCost: bigint, gasEstimate: bigint, gasPrice: bigint, crossChain: boolean) => {
-      const gasCostWei = gasEstimate * gasPrice
-      const gasCostEth = Number(gasCostWei) / 1e18
-      let totalCost = Number(ethers.utils.formatEther(baseCost)) + gasCostEth
-      if (crossChain) {
-        totalCost += Number(LAYER_ZERO_TRANSFER_COST) / 1e18
-      }
-      return totalCost
-    },
-    [LAYER_ZERO_TRANSFER_COST]
-  )
-
   // Persisted images are JPEG-compressed so the cache survives the storage quota
   // across a Privy sign-in navigation. Full-resolution copies stay in React state
   // for the active session; this only affects what we can restore after a remount.
@@ -966,6 +964,8 @@ export default function CreateCitizen({
         if (errorData?.refunded) {
           discountPaymentRef.current = null
           clearDiscountPaymentSession()
+          clearUnresolvedCheckoutPayment()
+          setUnresolvedPayment(null)
         }
         if ((res.status === 409 || errorData?.refunded) && errorData?.dueWei) {
           setDiscountQuote((prev) =>
@@ -980,7 +980,13 @@ export default function CreateCitizen({
               : prev
           )
         }
-        throw new Error(errorData.error || 'Failed to mint citizen')
+        const mintError: Error & { refunded?: boolean } = new Error(
+          errorData.error || 'Failed to mint citizen'
+        )
+        if (errorData?.refunded) {
+          mintError.refunded = true
+        }
+        throw mintError
       }
       return await res.json()
     },
@@ -988,7 +994,12 @@ export default function CreateCitizen({
   )
 
   const executeCrossChainMint = useCallback(
-    async (imageIpfsHash: string, cost: bigint, profile: CitizenProfileMintFields) => {
+    async (
+      imageIpfsHash: string,
+      cost: bigint,
+      profile: CitizenProfileMintFields,
+      onOriginConfirmed?: (txHash: string) => void
+    ) => {
       if (!account) {
         throw new Error('Please sign in to continue.')
       }
@@ -1027,6 +1038,9 @@ export default function CreateCitizen({
         transaction,
         account,
       })
+      if (originReceipt?.transactionHash) {
+        onOriginConfirmed?.(originReceipt.transactionHash)
+      }
       const message = await waitForMessageReceived(
         isTestnet ? 19999 : 1,
         originReceipt.transactionHash
@@ -1058,7 +1072,12 @@ export default function CreateCitizen({
   )
 
   const executeDirectMint = useCallback(
-    async (imageIpfsHash: string, cost: bigint, profile: CitizenProfileMintFields) => {
+    async (
+      imageIpfsHash: string,
+      cost: bigint,
+      profile: CitizenProfileMintFields,
+      onPaymentConfirmed?: (txHash: string) => void
+    ) => {
       if (!account) {
         throw new Error('Please sign in to continue.')
       }
@@ -1104,6 +1123,9 @@ export default function CreateCitizen({
         transaction,
         account,
       })
+      if (receipt?.transactionHash) {
+        onPaymentConfirmed?.(receipt.transactionHash)
+      }
       const unlocked = unlockedStakeFromReceipt(receipt)
       if (unlocked && unlocked > BigInt(0)) {
         if (address) rememberUnlockedCitizenshipMooney(address, unlocked)
@@ -1116,11 +1138,15 @@ export default function CreateCitizen({
 
   const handlePostMint = useCallback(
     async (mintedTokenId: string, profile: CitizenProfileMintFields, imageURI: string) => {
-      await tagToNetworkSignup(citizenData.email)
-
       const citizenName = citizenData.name
       const citizenPrettyLink = generatePrettyLinkWithId(citizenName, mintedTokenId)
-      const accessToken = await getAccessToken().catch(() => null)
+
+      // Clear unresolved payment state immediately once the on-chain mint is
+      // confirmed so recovery banners disappear and repayment stays locked.
+      discountPaymentRef.current = null
+      clearDiscountPaymentSession()
+      clearUnresolvedCheckoutPayment()
+      setUnresolvedPayment(null)
 
       // The citizen's on-chain tokenURI is a Tableland gateway query, so its
       // metadata (name/image/attributes) only resolves once Tableland has
@@ -1130,39 +1156,8 @@ export default function CreateCitizen({
       // to seed the citizen is known locally (token id, name, profile, image).
       // CitizenProvider's optimistic seed + Tableland polling reconciles the
       // record (including the real tokenURI) as soon as it's indexed, so we
-      // seed immediately and never wait on the gateway here. Previously this
-      // awaited waitForERC721, which threw "Failed to fetch NFT after 60
-      // seconds" whenever indexing was slow — failing onboarding for a citizen
-      // whose NFT had already minted successfully on-chain.
-
-      // Record referral
-      try {
-        const referredBy = takeCitizenReferral(address)
-
-        if (accessToken && referredBy && ethers.utils.isAddress(referredBy)) {
-          const referralResponse = await fetch('/api/xp/citizen-referred', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${accessToken}`,
-            },
-            body: JSON.stringify({
-              referrerAddress: referredBy,
-              accessToken: accessToken,
-            }),
-          })
-
-          if (referralResponse.ok) {
-            toast.success('Referral recorded successfully!')
-          } else {
-            const error = await referralResponse.json()
-            console.error('Failed to record referral:', error)
-          }
-        }
-      } catch (error) {
-        console.error('Error recording referral:', error)
-      }
-
+      // seed immediately and never wait on the gateway here.
+      //
       // Build the seed entirely from local data (matching the Tableland row
       // shape produced by citizenRowToNFT). Reusing the exact profile fields
       // written on-chain guarantees the seed matches the mint — otherwise it
@@ -1198,12 +1193,12 @@ export default function CreateCitizen({
         type: 'ERC721',
       }
 
-      // Seed the citizen into context/cache so the app recognizes them right
-      // away. Without this, Tableland indexing lag can land a brand-new citizen
-      // on the marketing homepage instead of their dashboard.
+      // Seed the citizen into context/cache and open the welcome screen FIRST,
+      // before any non-critical network side effects (ConvertKit email tagging,
+      // referral XP, Discord announcement). A failure in any downstream request
+      // must never hide the welcome screen or re-enable the payment button.
       seedCitizen(normalizedCitizen)
-
-      // Celebrate: show the welcome screen and fire confetti.
+      setCheckoutSubstate('complete')
       setMintComplete(true)
       fireCelebrationConfetti()
 
@@ -1214,32 +1209,74 @@ export default function CreateCitizen({
         localStorage.setItem('dashboardTourPending', '1')
       } catch {}
 
-      // Fire-and-forget: announce the new citizen in Discord. Pass the portrait
-      // URI and bio we just wrote on-chain so the server can upload the image
-      // with the message instead of relying on Discord to crawl the profile page
-      // (which needs Tableland to have indexed the row, and which drops the
-      // image whenever the IPFS gateway is slow).
-      fetch('/api/discord/notify-new-citizen', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-        },
-        body: JSON.stringify({
-          tokenId: mintedTokenId,
-          citizenName,
-          prettyLink: citizenPrettyLink,
-          image: imageURI,
-          description: profile.bio,
-        }),
-      }).catch((err) => console.error('Failed to send Discord notification:', err))
-
       // Clear the onboarding form cache (the citizen cache was just seeded).
       clearCache()
       clearPendingProfileSession()
       clearPendingImageJob()
       clearSessionImageSnapshots()
       clearAiPortraitReady()
+
+      // Run non-critical post-mint side effects in the background without ever
+      // throwing out of handlePostMint.
+      const referredBy = takeCitizenReferral(address)
+      void (async () => {
+        const accessToken = await getAccessToken().catch(() => null)
+        const summary = await runPostMintNonCriticalTasks([
+          ...(citizenData.email
+            ? [
+                {
+                  name: 'convertkit-tag',
+                  run: () => tagToNetworkSignup(citizenData.email),
+                },
+              ]
+            : []),
+          ...(accessToken && referredBy && ethers.utils.isAddress(referredBy)
+            ? [
+                {
+                  name: 'citizen-referral',
+                  run: async () => {
+                    const referralResponse = await fetch('/api/xp/citizen-referred', {
+                      method: 'POST',
+                      headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: `Bearer ${accessToken}`,
+                      },
+                      body: JSON.stringify({
+                        referrerAddress: referredBy,
+                        accessToken,
+                      }),
+                    })
+                    if (referralResponse.ok) {
+                      toast.success('Referral recorded successfully!')
+                    }
+                    return referralResponse
+                  },
+                },
+              ]
+            : []),
+          {
+            name: 'discord-notify-new-citizen',
+            run: () =>
+              fetch('/api/discord/notify-new-citizen', {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+                },
+                body: JSON.stringify({
+                  tokenId: mintedTokenId,
+                  citizenName,
+                  prettyLink: citizenPrettyLink,
+                  image: imageURI,
+                  description: profile.bio,
+                }),
+              }),
+          },
+        ])
+        for (const item of summary.failed) {
+          console.error(`Post-mint side effect "${item.name}" failed:`, item.error)
+        }
+      })()
     },
     [
       tagToNetworkSignup,
@@ -1253,15 +1290,6 @@ export default function CreateCitizen({
   )
 
   // ===== Event Handlers & Callbacks =====
-
-  const calculateCost = useCallback(
-    async (formattedCost: string) => {
-      const gasPriceToUse = effectiveGasPrice || BigInt(0)
-      const baseCost = BigInt(ethers.utils.parseEther(formattedCost).toString())
-      return calculateTotalCost(baseCost, estimatedGas, gasPriceToUse, isCrossChain)
-    },
-    [estimatedGas, effectiveGasPrice, calculateTotalCost, isCrossChain]
-  )
 
   // Gas Estimation Handler. Returns the buffered gas estimate (and also stores
   // it in state) so callers can use the value immediately without waiting for a
@@ -1668,12 +1696,47 @@ export default function CreateCitizen({
       return toast.error('Please connect your wallet to continue.')
     }
 
+    if (mintComplete) {
+      return
+    }
+
+    const existingSavedPayment = discountPaymentRef.current ?? readDiscountPaymentFromSession()
+    const matchingSavedDiscountPayment =
+      discountQuote &&
+      matchesSavedDiscountPayment(existingSavedPayment, {
+        token: inviteToken,
+        dueWei: discountQuote.dueWei,
+        address,
+      })
+        ? existingSavedPayment
+        : null
+
+    // Never allow a fresh payment while a prior on-chain payment is unresolved.
+    // Resuming an unresolved discount payment is only allowed when it reuses
+    // the exact confirmed saved payment without charging the wallet again.
+    if (unresolvedPayment && !matchingSavedDiscountPayment) {
+      return
+    }
+
     setIsLoadingMint(true)
 
     if (invitePending) {
       setIsLoadingMint(false)
       noteMintClick()
       return toast.error('Still checking your invite. Please wait a moment.')
+    }
+
+    setCheckoutSubstate(
+      matchingSavedDiscountPayment
+        ? 'resuming_activation'
+        : freeMint
+        ? 'verifying_invite'
+        : 'checking_balance'
+    )
+    if (matchingSavedDiscountPayment) {
+      discountPaymentRef.current = matchingSavedDiscountPayment
+      setActiveTxHash(matchingSavedDiscountPayment.txHash)
+      setActiveTxChainId(DEFAULT_CHAIN_V5.id)
     }
 
     // Sponsored mints skip gas checks (the relayer pays everything).
@@ -1696,74 +1759,107 @@ export default function CreateCitizen({
         effectiveGasPrice === BigInt(0)
       ) {
         setIsLoadingMint(false)
+        setCheckoutSubstate(null)
         noteMintClick()
         return toast.error('Gas estimation is still loading. Please wait a moment and try again.')
       }
     }
 
     let mintReported = false
+    let confirmedTxHash: string | undefined = matchingSavedDiscountPayment?.txHash
+    let confirmedTxChainId: number | undefined = matchingSavedDiscountPayment
+      ? DEFAULT_CHAIN_V5.id
+      : undefined
+    let confirmedTxChainName: string | undefined = matchingSavedDiscountPayment
+      ? DEFAULT_CHAIN_V5.name
+      : undefined
+
     try {
-      // Get cost and check balance
-      const cost: any = await readContractWithRetry({
-        contract: citizenContract,
-        method: 'getRenewalPrice' as string,
-        params: [address, 365 * 24 * 60 * 60],
-      })
-      const treasuryWei = BigInt(String(cost))
-      const payWei = await walletPaymentForTreasury(DEFAULT_CHAIN_V5, treasuryWei)
+      let treasuryWei = BigInt(0)
+      let payWei = BigInt(0)
 
-      // Balance check only applies to paid mints; sponsored mints cost the
-      // user nothing and may not have a gas price loaded at all.
-      if (discountQuote) {
-        if (walletChain && walletChain.id !== DEFAULT_CHAIN_V5.id) {
-          setIsLoadingMint(false)
-          noteMintClick()
-          return toast.error(`Switch to ${DEFAULT_CHAIN_V5.name} to pay this discount.`)
-        }
-        const due = BigInt(discountQuote.dueWei)
-        const transferGas =
-          effectiveGasPrice && effectiveGasPrice > BigInt(0)
-            ? effectiveGasPrice * BigInt(50000)
-            : BigInt(0)
-        const needed = due + transferGas
-        if ((nativeBalanceWei ?? BigInt(0)) < needed) {
-          const shortfall = needed - (nativeBalanceWei ?? BigInt(0))
-          trackSignupStep('needs_funds')
-          paidWithCardRef.current = true
-          paymentMethod = 'card'
-          noteMintClick()
-          onrampShortfallEthRef.current = Number(shortfall) / 1e18
-          setRequiredEthAmount((Number(shortfall) / 1e18) * 1.15)
-          setOnrampModalOpen(true)
-          setIsLoadingMint(false)
-          return
-        }
-      } else if (!freeMint) {
-        const totalCost = calculateTotalCost(
-          payWei,
-          gasToUse,
-          effectiveGasPrice ?? BigInt(0),
-          isCrossChain
-        )
+      // Refresh live balance before deciding whether the user needs to fund.
+      // Never ask for funds when a confirmed discount payment is already on-chain
+      // or when the mint is sponsored.
+      if (!freeMint && !matchingSavedDiscountPayment) {
+        const fresh = await fetchFreshBalance()
+        const currentBalanceWei = fresh?.wei ?? nativeBalanceWei ?? BigInt(0)
+        const currentWalletChain = fresh?.chain ?? walletChain
 
-        if (+(nativeBalance ?? '0') < totalCost) {
-          const shortfall = totalCost - +(nativeBalance ?? '0')
-          const requiredAmount = shortfall * 1.15
+        if (discountQuote) {
+          if (currentWalletChain && currentWalletChain.id !== DEFAULT_CHAIN_V5.id) {
+            setIsLoadingMint(false)
+            setCheckoutSubstate(null)
+            noteMintClick()
+            return toast.error(`Switch to ${DEFAULT_CHAIN_V5.name} to pay this discount.`)
+          }
+          const balanceCheck = evaluateCheckoutBalance({
+            balanceWei: currentBalanceWei,
+            freeMint: false,
+            discountQuote,
+            hasSavedDiscountPayment: false,
+            effectiveGasPrice: effectiveGasPrice ?? BigInt(0),
+          })
+          if (!balanceCheck.sufficient) {
+            trackSignupStep('needs_funds')
+            paidWithCardRef.current = true
+            paymentMethod = 'card'
+            noteMintClick()
+            const shortfallEth = Number(balanceCheck.shortfallWei) / 1e18
+            onrampShortfallEthRef.current = shortfallEth
+            setRequiredEthAmount(shortfallEth * 1.15)
+            setOnrampModalOpen(true)
+            setIsLoadingMint(false)
+            setCheckoutSubstate(null)
+            return
+          }
+        } else {
+          const cost: any = await readContractWithRetry({
+            contract: citizenContract,
+            method: 'getRenewalPrice' as string,
+            params: [address, 365 * 24 * 60 * 60],
+          })
+          treasuryWei = BigInt(String(cost))
+          payWei = await walletPaymentForTreasury(DEFAULT_CHAIN_V5, treasuryWei)
 
-          trackSignupStep('needs_funds')
-          paidWithCardRef.current = true
-          paymentMethod = 'card'
-          noteMintClick()
-          onrampShortfallEthRef.current = shortfall
-          setRequiredEthAmount(requiredAmount)
-          setOnrampModalOpen(true)
-          setIsLoadingMint(false)
-          return
+          const balanceCheck = evaluateCheckoutBalance({
+            balanceWei: currentBalanceWei,
+            freeMint: false,
+            payWei,
+            estimatedGas: gasToUse,
+            effectiveGasPrice: effectiveGasPrice ?? BigInt(0),
+            isCrossChain,
+            layerZeroTransferCostWei: LAYER_ZERO_TRANSFER_COST,
+          })
+
+          if (!balanceCheck.sufficient) {
+            const shortfallEth = Number(balanceCheck.shortfallWei) / 1e18
+            const requiredAmount = shortfallEth * 1.15
+
+            trackSignupStep('needs_funds')
+            paidWithCardRef.current = true
+            paymentMethod = 'card'
+            noteMintClick()
+            onrampShortfallEthRef.current = shortfallEth
+            setRequiredEthAmount(requiredAmount)
+            setOnrampModalOpen(true)
+            setIsLoadingMint(false)
+            setCheckoutSubstate(null)
+            return
+          }
         }
       }
 
       noteMintClick()
-      // Upload to IPFS
+      if (matchingSavedDiscountPayment) {
+        setCheckoutSubstate('payment_confirmed')
+      } else if (freeMint) {
+        setCheckoutSubstate('sponsored_verified')
+      } else {
+        setCheckoutSubstate('preparing_profile')
+      }
+
+      // Upload to IPFS before taking payment so an upload failure never charges the user.
       const imageToUse =
         selectedImage ??
         (await loadDefaultImageFile(DEFAULT_CITIZEN_IMAGE_PATH, 'citizen-default.png'))
@@ -1779,8 +1875,29 @@ export default function CreateCitizen({
           payment_method: paymentMethod,
         })
         setIsLoadingMint(false)
+        if (matchingSavedDiscountPayment) {
+          const paused: UnresolvedCheckoutPayment = {
+            kind: 'discount_activation_failed',
+            mode: 'discount',
+            address,
+            txHash: matchingSavedDiscountPayment.txHash,
+            chainId: DEFAULT_CHAIN_V5.id,
+            chainName: DEFAULT_CHAIN_V5.name,
+            token: inviteToken,
+            dueWei: discountQuote?.dueWei,
+            errorMessage: 'Image upload failed while resuming activation. Click resume to try again.',
+            submittedAt: Date.now(),
+          }
+          writeUnresolvedCheckoutPayment(paused)
+          setUnresolvedPayment(paused)
+          setCheckoutSubstate('recovery_discount_activation')
+        } else {
+          setCheckoutSubstate(null)
+        }
         return toast.error('Image upload to IPFS failed. Please try again.')
       }
+
+      lastMintedImageUriRef.current = `ipfs://${newImageIpfsHash}`
 
       // Resolve the optional profile fields once (this geocodes the location via
       // a network call) and reuse the result for both the mint and the local
@@ -1788,24 +1905,17 @@ export default function CreateCitizen({
       const profile = await buildCitizenProfileMintFields(citizenData)
 
       trackSignupStep('mint_submitted', { mint_type: mintType, payment_method: paymentMethod })
+
       // Execute mint based on type
       let mint: { receipt: unknown; memberWei?: bigint }
       if (discountQuote) {
         const due = BigInt(discountQuote.dueWei)
-        let paymentTxHash: string | undefined
-        const savedPayment = discountPaymentRef.current ?? readDiscountPaymentFromSession()
-        if (
-          savedPayment &&
-          savedPayment.token === inviteToken &&
-          savedPayment.dueWei === discountQuote.dueWei &&
-          savedPayment.address.toLowerCase() === address.toLowerCase()
-        ) {
-          paymentTxHash = savedPayment.txHash
-          discountPaymentRef.current = savedPayment
-        } else if (due > BigInt(0)) {
+        let paymentTxHash: string | undefined = matchingSavedDiscountPayment?.txHash
+        if (!paymentTxHash && due > BigInt(0)) {
           if (!account) {
             throw new Error('Please sign in to continue.')
           }
+          setCheckoutSubstate('confirming_payment')
           const payment = await sendAndConfirmTransaction({
             transaction: prepareTransaction({
               client,
@@ -1816,6 +1926,9 @@ export default function CreateCitizen({
             account,
           })
           paymentTxHash = payment.transactionHash
+          confirmedTxHash = paymentTxHash
+          confirmedTxChainId = DEFAULT_CHAIN_V5.id
+          confirmedTxChainName = DEFAULT_CHAIN_V5.name
           const confirmedPayment: SavedDiscountPayment = {
             token: inviteToken,
             txHash: paymentTxHash,
@@ -1824,14 +1937,75 @@ export default function CreateCitizen({
           }
           discountPaymentRef.current = confirmedPayment
           writeDiscountPaymentToSession(confirmedPayment)
+          const pendingDiscount: UnresolvedCheckoutPayment = {
+            kind: 'discount_activation_failed',
+            mode: 'discount',
+            address,
+            txHash: paymentTxHash,
+            chainId: DEFAULT_CHAIN_V5.id,
+            chainName: DEFAULT_CHAIN_V5.name,
+            token: inviteToken,
+            dueWei: discountQuote.dueWei,
+            submittedAt: Date.now(),
+          }
+          writeUnresolvedCheckoutPayment(pendingDiscount)
+          setUnresolvedPayment(pendingDiscount)
+          setActiveTxHash(paymentTxHash)
+          setActiveTxChainId(DEFAULT_CHAIN_V5.id)
+          setCheckoutSubstate('payment_confirmed')
+        } else if (paymentTxHash) {
+          setActiveTxHash(paymentTxHash)
+          setActiveTxChainId(DEFAULT_CHAIN_V5.id)
         }
+        setCheckoutSubstate(
+          matchingSavedDiscountPayment ? 'resuming_activation' : 'activating_sponsored'
+        )
         mint = { receipt: await executeFreeMint(newImageIpfsHash, profile, paymentTxHash) }
       } else if (freeMint) {
+        setCheckoutSubstate('activating_sponsored')
         mint = { receipt: await executeFreeMint(newImageIpfsHash, profile) }
       } else if (isCrossChain) {
-        mint = await executeCrossChainMint(newImageIpfsHash, payWei, profile)
+        setCheckoutSubstate('confirming_payment')
+        mint = await executeCrossChainMint(newImageIpfsHash, payWei, profile, (originTxHash) => {
+          confirmedTxHash = originTxHash
+          confirmedTxChainId = selectedChain.id
+          confirmedTxChainName = selectedChain.name
+          const pendingCrossChain: UnresolvedCheckoutPayment = {
+            kind: 'tx_submitted_unverified',
+            mode: 'cross_chain',
+            address,
+            txHash: originTxHash,
+            chainId: selectedChain.id,
+            chainName: selectedChain.name,
+            submittedAt: Date.now(),
+          }
+          writeUnresolvedCheckoutPayment(pendingCrossChain)
+          setUnresolvedPayment(pendingCrossChain)
+          setActiveTxHash(originTxHash)
+          setActiveTxChainId(selectedChain.id)
+          setCheckoutSubstate('activating_cross_chain')
+        })
       } else {
-        mint = await executeDirectMint(newImageIpfsHash, treasuryWei, profile)
+        setCheckoutSubstate('confirming_payment')
+        mint = await executeDirectMint(newImageIpfsHash, treasuryWei, profile, (txHash) => {
+          confirmedTxHash = txHash
+          confirmedTxChainId = selectedChain.id
+          confirmedTxChainName = selectedChain.name
+          const pendingDirect: UnresolvedCheckoutPayment = {
+            kind: 'tx_submitted_unverified',
+            mode: 'direct',
+            address,
+            txHash,
+            chainId: selectedChain.id,
+            chainName: selectedChain.name,
+            submittedAt: Date.now(),
+          }
+          writeUnresolvedCheckoutPayment(pendingDirect)
+          setUnresolvedPayment(pendingDirect)
+          setActiveTxHash(txHash)
+          setActiveTxChainId(selectedChain.id)
+          setCheckoutSubstate('activating_direct')
+        })
       }
 
       // Verify receipt and extract token ID
@@ -1845,8 +2019,39 @@ export default function CreateCitizen({
           mint_type: mintType,
           payment_method: paymentMethod,
         })
+        const receiptTxHash =
+          confirmedTxHash ??
+          (typeof (mint.receipt as any)?.transactionHash === 'string'
+            ? (mint.receipt as any).transactionHash
+            : undefined)
+        const unverified: UnresolvedCheckoutPayment = {
+          kind: discountQuote ? 'discount_activation_failed' : 'tx_submitted_unverified',
+          mode: discountQuote
+            ? 'discount'
+            : freeMint
+            ? 'free'
+            : isCrossChain
+            ? 'cross_chain'
+            : 'direct',
+          address,
+          txHash: receiptTxHash,
+          chainId: confirmedTxChainId ?? selectedChain.id,
+          chainName: confirmedTxChainName ?? selectedChain.name,
+          token: discountQuote ? inviteToken : undefined,
+          dueWei: discountQuote?.dueWei,
+          errorMessage:
+            'Your transaction was submitted, but we could not read the Citizen token ID yet. Check your membership status before trying anything else.',
+          submittedAt: Date.now(),
+        }
+        writeUnresolvedCheckoutPayment(unverified)
+        setUnresolvedPayment(unverified)
+        setActiveTxHash(receiptTxHash)
+        setActiveTxChainId(unverified.chainId)
+        setCheckoutSubstate(
+          discountQuote ? 'recovery_discount_activation' : 'recovery_unverified_tx'
+        )
         setIsLoadingMint(false)
-        return toast.error('Mint unverified — check your wallet or contact support.')
+        return
       }
 
       if (mintedTokenId) {
@@ -1863,24 +2068,82 @@ export default function CreateCitizen({
       }
     } catch (err: any) {
       console.error(err)
-      noteMintClick()
-      if (!mintReported) {
-        trackMintError({
-          plan: 'citizen',
-          error_type: classifyMintError(err),
-          step: 'mint',
-          mint_type: mintType,
-          payment_method: paymentMethod,
-        })
+      // Once the mint has already been confirmed and reported, never overwrite
+      // completion state or re-enable payment.
+      if (mintReported) {
+        setIsLoadingMint(false)
+        return
       }
+      noteMintClick()
+      trackMintError({
+        plan: 'citizen',
+        error_type: classifyMintError(err),
+        step: 'mint',
+        mint_type: mintType,
+        payment_method: paymentMethod,
+      })
+
       // A TypeError mentioning "buffer" is viem failing to decode an empty RPC
       // response — a transient network issue, not a user-actionable error.
       const isRpcDecodeError = err instanceof TypeError && String(err?.message).includes('buffer')
-      toast.error(
-        isRpcDecodeError
-          ? 'Network hiccup while reading the mint price. Please try again.'
-          : err?.message || 'Something went wrong during minting.'
-      )
+      const friendlyError = isRpcDecodeError
+        ? 'Network hiccup while reading the mint price. Please try again.'
+        : err?.message || 'Something went wrong during minting.'
+
+      // If an on-chain payment was already confirmed and NOT refunded, first
+      // check whether the Citizen NFT actually landed on-chain (e.g. a network
+      // timeout after the server already minted). If it did, complete onboarding
+      // immediately instead of stranding the user on an error.
+      if (confirmedTxHash && !err?.refunded) {
+        const probe = await probeCitizen(DEFAULT_CHAIN_V5, address).catch(() => null)
+        if (probe?.status === 'citizen' && probe.tokenId) {
+          const fallbackProfile = await buildCitizenProfileMintFields(citizenData).catch(() => ({
+            bio: cleanData(citizenData.description),
+            location: '',
+            discord: cleanData(citizenData.discord),
+            twitter: cleanData(citizenData.twitter),
+            website: cleanData(citizenData.website),
+            view: citizenData.view || 'public',
+          }))
+          setIsCitizen(true)
+          mintReported = true
+          await handlePostMint(probe.tokenId, fallbackProfile, lastMintedImageUriRef.current || '')
+          setIsLoadingMint(false)
+          return
+        }
+
+        const unresolved: UnresolvedCheckoutPayment = {
+          kind: discountQuote ? 'discount_activation_failed' : 'tx_submitted_unverified',
+          mode: discountQuote
+            ? 'discount'
+            : isCrossChain
+            ? 'cross_chain'
+            : 'direct',
+          address,
+          txHash: confirmedTxHash,
+          chainId: confirmedTxChainId ?? (discountQuote ? DEFAULT_CHAIN_V5.id : selectedChain.id),
+          chainName:
+            confirmedTxChainName ?? (discountQuote ? DEFAULT_CHAIN_V5.name : selectedChain.name),
+          token: discountQuote ? inviteToken : undefined,
+          dueWei: discountQuote?.dueWei,
+          errorMessage: friendlyError,
+          submittedAt: Date.now(),
+        }
+        writeUnresolvedCheckoutPayment(unresolved)
+        setUnresolvedPayment(unresolved)
+        setActiveTxHash(confirmedTxHash)
+        setActiveTxChainId(unresolved.chainId)
+        setCheckoutSubstate(
+          discountQuote ? 'recovery_discount_activation' : 'recovery_unverified_tx'
+        )
+        setIsLoadingMint(false)
+        return
+      }
+
+      toast.error(friendlyError)
+      setCheckoutSubstate(null)
+      setActiveTxHash(undefined)
+      setActiveTxChainId(undefined)
       setIsLoadingMint(false)
     }
   }, [
@@ -1889,18 +2152,21 @@ export default function CreateCitizen({
     citizenImage,
     croppedInputImage,
     address,
+    mintComplete,
+    unresolvedPayment,
     estimatedGas,
     estimateMintGas,
     effectiveGasPrice,
     citizenContract,
-    calculateTotalCost,
+    LAYER_ZERO_TRANSFER_COST,
     isCrossChain,
     freeMint,
     discountQuote,
     invitePending,
-    nativeBalance,
     nativeBalanceWei,
     walletChain,
+    fetchFreshBalance,
+    selectedChain,
     citizenData,
     account,
     inviteToken,
@@ -1910,23 +2176,125 @@ export default function CreateCitizen({
     handlePostMint,
   ])
 
-  // Balance Check Handler
+  const handleCheckMembershipStatus = useCallback(async () => {
+    if (!address || isCheckingMembershipStatus) return
+    setIsCheckingMembershipStatus(true)
+    setCheckoutSubstate('checking_status')
+    try {
+      const probe = await probeCitizen(DEFAULT_CHAIN_V5, address)
+      if (probe.status === 'citizen' && probe.tokenId) {
+        const profile = await buildCitizenProfileMintFields(citizenData).catch(() => ({
+          bio: cleanData(citizenData.description),
+          location: '',
+          discord: cleanData(citizenData.discord),
+          twitter: cleanData(citizenData.twitter),
+          website: cleanData(citizenData.website),
+          view: citizenData.view || 'public',
+        }))
+        setIsCitizen(true)
+        await handlePostMint(probe.tokenId, profile, lastMintedImageUriRef.current || '')
+        return
+      }
+
+      const fallbackMessage =
+        probe.status === 'error'
+          ? 'Could not reach the network to check your status. Please try checking again in a moment.'
+          : `Membership is not confirmed on ${destinationChain.name} yet. Confirmations can take a few minutes — your payment button remains locked so you are not charged twice.`
+
+      setUnresolvedPayment((prev) => {
+        if (!prev) return prev
+        const updated: UnresolvedCheckoutPayment = {
+          ...prev,
+          errorMessage: fallbackMessage,
+        }
+        writeUnresolvedCheckoutPayment(updated)
+        return updated
+      })
+      setCheckoutSubstate(
+        unresolvedPayment?.kind === 'discount_activation_failed'
+          ? 'recovery_discount_activation'
+          : 'recovery_unverified_tx'
+      )
+    } finally {
+      setIsCheckingMembershipStatus(false)
+    }
+  }, [
+    address,
+    isCheckingMembershipStatus,
+    citizenData,
+    handlePostMint,
+    destinationChain.name,
+    unresolvedPayment?.kind,
+  ])
+
+  // Balance Check Handler (used by MoonPay polling and Coinbase onramp return).
+  // Fetches the live on-chain balance and evaluates against the SAME
+  // discounted / free / saved-payment / standard requirements as callMint.
   const checkBalanceSufficient = useCallback(async () => {
     try {
+      if (freeMint) return true
+
+      const existingSaved = discountPaymentRef.current ?? readDiscountPaymentFromSession()
+      if (
+        discountQuote &&
+        matchesSavedDiscountPayment(existingSaved, {
+          token: inviteToken,
+          dueWei: discountQuote.dueWei,
+          address,
+        })
+      ) {
+        return true
+      }
+
+      const fresh = await fetchFreshBalance()
+      const currentBalanceWei = fresh?.wei ?? nativeBalanceWei ?? BigInt(0)
+      const currentWalletChain = fresh?.chain ?? walletChain
+
+      if (discountQuote) {
+        if (currentWalletChain && currentWalletChain.id !== DEFAULT_CHAIN_V5.id) {
+          return false
+        }
+        return evaluateCheckoutBalance({
+          balanceWei: currentBalanceWei,
+          freeMint: false,
+          discountQuote,
+          effectiveGasPrice: effectiveGasPrice ?? BigInt(0),
+        }).sufficient
+      }
+
       const cost: any = await readContractWithRetry({
         contract: citizenContract,
         method: 'getRenewalPrice' as string,
         params: [address, 365 * 24 * 60 * 60],
       })
-      const pay = await walletPaymentForTreasury(DEFAULT_CHAIN_V5, BigInt(String(cost)))
-      const formattedCost = ethers.utils.formatEther(pay.toString()).toString()
-      const totalCost = await calculateCost(formattedCost)
-      return +(nativeBalance ?? '0') >= totalCost
+      const payWei = await walletPaymentForTreasury(DEFAULT_CHAIN_V5, BigInt(String(cost)))
+      return evaluateCheckoutBalance({
+        balanceWei: currentBalanceWei,
+        freeMint: false,
+        payWei,
+        estimatedGas: estimatedGas ?? BigInt(0),
+        effectiveGasPrice: effectiveGasPrice ?? BigInt(0),
+        isCrossChain,
+        layerZeroTransferCostWei: LAYER_ZERO_TRANSFER_COST,
+      }).sufficient
     } catch (error) {
       console.error('Error checking balance:', error)
       return false
     }
-  }, [address, citizenContract, nativeBalance, calculateCost])
+  }, [
+    address,
+    citizenContract,
+    discountQuote,
+    effectiveGasPrice,
+    estimatedGas,
+    fetchFreshBalance,
+    freeMint,
+    inviteToken,
+    isCrossChain,
+    LAYER_ZERO_TRANSFER_COST,
+    nativeBalanceWei,
+    walletChain,
+  ])
 
   // Native Profile Submission Handler
   const finalizeNativeProfile = useCallback(
@@ -2323,8 +2691,11 @@ export default function CreateCitizen({
     setStage,
     setSelectedWallet,
     waitForReady: () => {
-      const gasEstimateReady = !isLoadingGasEstimate && estimatedGas > BigInt(0)
-      const gasPriceReady = effectiveGasPrice !== undefined && effectiveGasPrice > BigInt(0)
+      if (invitePending) return false
+      const gasEstimateReady =
+        Boolean(freeMint || discountQuote) || (!isLoadingGasEstimate && estimatedGas > BigInt(0))
+      const gasPriceReady =
+        Boolean(freeMint) || (effectiveGasPrice !== undefined && effectiveGasPrice > BigInt(0))
       const imagesReady =
         !cachedFormHasImageRef.current ||
         imagesRestoredRef.current ||
@@ -2334,6 +2705,124 @@ export default function CreateCitizen({
       return gasEstimateReady && gasPriceReady && imagesReady
     },
   })
+
+  // Hydrate any unresolved on-chain payment from sessionStorage after a page
+  // refresh so the user is never asked to pay again while their prior payment
+  // is still awaiting activation or confirmation. Also clear stale recovery
+  // state if the user switches to a different wallet address.
+  useEffect(() => {
+    if (!isClientHydrated || !address || mintComplete) return
+
+    const storedUnresolved = readUnresolvedCheckoutPayment(address)
+    if (storedUnresolved) {
+      setUnresolvedPayment((prev) =>
+        prev && prev.address.toLowerCase() === address.toLowerCase() ? prev : storedUnresolved
+      )
+      setActiveTxHash((prev) =>
+        prev && unresolvedPayment?.address.toLowerCase() === address.toLowerCase()
+          ? prev
+          : storedUnresolved.txHash
+      )
+      setActiveTxChainId((prev) =>
+        prev && unresolvedPayment?.address.toLowerCase() === address.toLowerCase()
+          ? prev
+          : storedUnresolved.chainId
+      )
+      setCheckoutSubstate((prev) =>
+        prev && unresolvedPayment?.address.toLowerCase() === address.toLowerCase()
+          ? prev
+          : storedUnresolved.kind === 'discount_activation_failed'
+          ? 'recovery_discount_activation'
+          : 'recovery_unverified_tx'
+      )
+      return
+    }
+
+    if (discountQuote) {
+      const savedDiscount = discountPaymentRef.current ?? readDiscountPaymentFromSession()
+      if (
+        matchesSavedDiscountPayment(savedDiscount, {
+          token: inviteToken,
+          dueWei: discountQuote.dueWei,
+          address,
+        })
+      ) {
+        discountPaymentRef.current = savedDiscount
+        const restored: UnresolvedCheckoutPayment = {
+          kind: 'discount_activation_failed',
+          mode: 'discount',
+          address,
+          txHash: savedDiscount.txHash,
+          chainId: DEFAULT_CHAIN_V5.id,
+          chainName: DEFAULT_CHAIN_V5.name,
+          token: inviteToken,
+          dueWei: discountQuote.dueWei,
+          submittedAt: Date.now(),
+        }
+        setUnresolvedPayment((prev) =>
+          prev && prev.address.toLowerCase() === address.toLowerCase() ? prev : restored
+        )
+        setActiveTxHash(savedDiscount.txHash)
+        setActiveTxChainId(DEFAULT_CHAIN_V5.id)
+        setCheckoutSubstate((prev) =>
+          prev && unresolvedPayment?.address.toLowerCase() === address.toLowerCase()
+            ? prev
+            : 'recovery_discount_activation'
+        )
+        return
+      }
+    }
+
+    if (unresolvedPayment && unresolvedPayment.address.toLowerCase() !== address.toLowerCase()) {
+      setUnresolvedPayment(null)
+      setActiveTxHash(undefined)
+      setActiveTxChainId(undefined)
+      setCheckoutSubstate(null)
+    }
+  }, [isClientHydrated, address, mintComplete, discountQuote, inviteToken, unresolvedPayment])
+
+  const repaymentBlocked = shouldBlockRepayment({
+    isLoadingMint,
+    mintComplete,
+    unresolvedPayment,
+  })
+
+  const checkoutProgressView = useMemo(() => {
+    const effectiveSubstate: CheckoutProgressSubstate | null =
+      checkoutSubstate ??
+      (mintComplete
+        ? 'complete'
+        : unresolvedPayment?.kind === 'discount_activation_failed'
+        ? 'recovery_discount_activation'
+        : unresolvedPayment?.kind === 'tx_submitted_unverified'
+        ? 'recovery_unverified_tx'
+        : isLoadingMint
+        ? 'checking_balance'
+        : null)
+
+    if (!effectiveSubstate) return null
+
+    return buildCheckoutProgressView({
+      substate: effectiveSubstate,
+      chainName:
+        unresolvedPayment?.chainName ??
+        (discountQuote ? DEFAULT_CHAIN_V5.name : selectedChain?.name ?? 'Arbitrum'),
+      destinationChainName: destinationChain?.name ?? 'Arbitrum',
+      txHash: activeTxHash ?? unresolvedPayment?.txHash,
+      chainId: activeTxChainId ?? unresolvedPayment?.chainId,
+      errorMessage: unresolvedPayment?.errorMessage,
+    })
+  }, [
+    checkoutSubstate,
+    mintComplete,
+    unresolvedPayment,
+    isLoadingMint,
+    discountQuote,
+    selectedChain?.name,
+    destinationChain?.name,
+    activeTxHash,
+    activeTxChainId,
+  ])
 
   // ===== Effect Group: UI State Sync =====
   useEffect(() => {
@@ -3252,66 +3741,67 @@ export default function CreateCitizen({
                   </p>
                 </div>
 
-                {/* Terms + Network + Mint */}
-                <TermsCheckbox
-                  checked={agreedToCondition}
-                  onChange={(newValue) => {
-                    setAgreedToCondition(newValue)
-                    if (newValue) trackSignupStep('terms_accepted')
-                  }}
-                />
-                <NetworkSelector chains={chains} />
-                <PrivyWeb3Button
-                  id="citizen-checkout-button"
-                  skipNetworkCheck={!discountQuote}
-                  requiredChain={discountQuote ? DEFAULT_CHAIN_V5 : undefined}
-                  loadingLabel={
-                    discountQuote ? 'Paying and creating your citizen...' : 'Creating Citizen...'
-                  }
-                  signInLabel={inviteToken ? 'Sign In to Redeem Invite' : undefined}
-                  label={
-                    invitePending && inviteCheckError
-                      ? 'Retry Invite Check'
-                      : invitePending && !address
-                      ? 'Connecting wallet...'
-                      : invitePending
-                      ? 'Checking invite...'
-                      : isLoadingMint
-                      ? 'Creating Citizen...'
-                      : !discountQuote && isLoadingGasEstimate
-                      ? 'Estimating Gas...'
-                      : discountQuote
-                      ? `Pay ${formatEthAmount(discountDueEth)} ETH`
-                      : 'Become a Citizen'
-                  }
-                  className="w-full py-3 gradient-2 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 rounded-2xl font-semibold text-base disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
-                  actionDisabled={
-                    invitePending && inviteCheckError
-                      ? false
-                      : !agreedToCondition ||
-                        isLoadingMint ||
-                        invitePending ||
-                        isImageGenerating ||
-                        (!discountQuote && isLoadingGasEstimate)
-                  }
-                  action={invitePending && inviteCheckError ? retryInviteCheck : callMint}
-                />
-                {isLoadingMint && (
-                  <div className="flex flex-col items-center gap-3 py-6 px-4 bg-slate-800/30 border border-white/[0.06] rounded-2xl">
-                    <Image
-                      src="/assets/MoonDAO-Loading-Animation.svg"
-                      alt="loading"
-                      width={48}
-                      height={48}
-                      className="animate-pulse"
+                {/* Terms + Network + Mint (hidden whenever a payment is in flight, unresolved, or already minted) */}
+                {!repaymentBlocked && (
+                  <>
+                    <TermsCheckbox
+                      checked={agreedToCondition}
+                      onChange={(newValue) => {
+                        setAgreedToCondition(newValue)
+                        if (newValue) trackSignupStep('terms_accepted')
+                      }}
                     />
-                    <p className="text-slate-300 text-sm text-center">
-                      Creating your citizen profile...
-                    </p>
-                    <p className="text-slate-500 text-xs text-center">
-                      This can take up to a minute. Please don't close this page.
-                    </p>
-                  </div>
+                    <NetworkSelector chains={chains} />
+                    <PrivyWeb3Button
+                      id="citizen-checkout-button"
+                      skipNetworkCheck={!discountQuote}
+                      requiredChain={discountQuote ? DEFAULT_CHAIN_V5 : undefined}
+                      loadingLabel={
+                        discountQuote
+                          ? 'Paying and creating your citizen...'
+                          : 'Creating Citizen...'
+                      }
+                      signInLabel={inviteToken ? 'Sign In to Redeem Invite' : undefined}
+                      label={
+                        invitePending && inviteCheckError
+                          ? 'Retry Invite Check'
+                          : invitePending && !address
+                          ? 'Connecting wallet...'
+                          : invitePending
+                          ? 'Checking invite...'
+                          : isLoadingMint
+                          ? 'Creating Citizen...'
+                          : !discountQuote && isLoadingGasEstimate
+                          ? 'Estimating Gas...'
+                          : discountQuote
+                          ? `Pay ${formatEthAmount(discountDueEth)} ETH`
+                          : 'Become a Citizen'
+                      }
+                      className="w-full py-3 gradient-2 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 rounded-2xl font-semibold text-base disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+                      actionDisabled={
+                        invitePending && inviteCheckError
+                          ? false
+                          : !agreedToCondition ||
+                            isLoadingMint ||
+                            invitePending ||
+                            isImageGenerating ||
+                            (!discountQuote && isLoadingGasEstimate)
+                      }
+                      action={invitePending && inviteCheckError ? retryInviteCheck : callMint}
+                    />
+                  </>
+                )}
+                {checkoutProgressView && (
+                  <CitizenCheckoutProgress
+                    view={checkoutProgressView}
+                    isBusy={isLoadingMint || isCheckingMembershipStatus || invitePending}
+                    onResumeActivation={
+                      unresolvedPayment?.kind === 'discount_activation_failed' && discountQuote
+                        ? callMint
+                        : undefined
+                    }
+                    onCheckStatus={handleCheckMembershipStatus}
+                  />
                 )}
               </div>
             )}
@@ -3345,7 +3835,7 @@ export default function CreateCitizen({
           enabled={onrampModalOpen}
           setEnabled={setOnrampModalOpen}
           address={address}
-          selectedChain={selectedChain}
+          selectedChain={discountQuote ? DEFAULT_CHAIN_V5 : selectedChain}
           ethAmount={requiredEthAmount}
           isWaitingForGasEstimate={isLoadingGasEstimate}
           context="citizen"

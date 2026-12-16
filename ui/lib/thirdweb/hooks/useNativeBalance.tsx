@@ -5,6 +5,12 @@ import PrivyWalletContext from '@/lib/privy/privy-wallet-context'
 import { getChainById } from '@/lib/thirdweb/chain'
 import { Chain } from '@/lib/rpc/chains'
 
+export type NativeBalanceSnapshot = {
+  wei: bigint
+  eth: number
+  chain: Chain | undefined
+}
+
 export function useNativeBalance() {
   const { selectedWallet } = useContext(PrivyWalletContext)
   const { wallets } = useWallets()
@@ -13,14 +19,14 @@ export function useNativeBalance() {
   const [nativeBalanceWei, setNativeBalanceWei] = useState<bigint | undefined>()
   const [walletChain, setWalletChain] = useState<Chain | undefined>()
 
-  const getNativeBalance = useCallback(async () => {
+  const fetchNativeBalance = useCallback(async (): Promise<NativeBalanceSnapshot | undefined> => {
     const wallet = wallets[selectedWallet]
     if (!wallet) {
       // Clear stale data when wallet is disconnected
       setWalletChain(undefined)
       setNativeBalance(undefined)
       setNativeBalanceWei(undefined)
-      return
+      return undefined
     }
 
     // IMPORTANT: Do NOT auto-switch chains here!
@@ -52,11 +58,17 @@ export function useNativeBalance() {
       setWalletChain(chain)
       setNativeBalanceWei(wei)
       setNativeBalance(balanceNumber)
+      return { wei, eth: balanceNumber, chain }
     } catch (error: any) {
       console.warn('Failed to fetch native balance:', error.message)
       // Don't update state on error - keep previous consistent values
+      return undefined
     }
   }, [wallets, selectedWallet])
+
+  const getNativeBalance = useCallback(async () => {
+    await fetchNativeBalance()
+  }, [fetchNativeBalance])
 
   useEffect(() => {
     // Poll at a relaxed cadence and skip entirely while the tab is hidden.
@@ -80,5 +92,11 @@ export function useNativeBalance() {
     }
   }, [getNativeBalance])
 
-  return { nativeBalance, nativeBalanceWei, walletChain, refetch: getNativeBalance }
+  return {
+    nativeBalance,
+    nativeBalanceWei,
+    walletChain,
+    refetch: getNativeBalance,
+    fetchFreshBalance: fetchNativeBalance,
+  }
 }
