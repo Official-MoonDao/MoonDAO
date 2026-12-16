@@ -7,12 +7,14 @@ export default function MissionBanner() {
   const router = useRouter()
   const [isVisible, setIsVisible] = useState(true)
 
-  // Hide banner if user is on any mission page
+  // Hide banner if user is on any mission page or the citizen signup funnel
   const isOnMissionPage = router.pathname === '/mission/[tokenId]'
+  const isOnOnboardingPage = router.pathname === '/citizen'
 
   if (
     !isVisible ||
     isOnMissionPage ||
+    isOnOnboardingPage ||
     process.env.NEXT_PUBLIC_HIDE_BANNER === 'true' ||
     !FEATURED_MISSION
   ) {

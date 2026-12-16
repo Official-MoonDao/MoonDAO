@@ -24,6 +24,9 @@ const PROJECT_PAGES = [
 // as well as /moonbase itself.
 const FULLSCREEN_PAGES = ['/moonbase']
 
+// Exact signup funnel routes where fixed bottom promos distract and cover actions.
+const ONBOARDING_PAGES = ['/citizen']
+
 // Close instant for this cycle (3:00 AM Pacific, including any grace day).
 const SUBMISSION_DEADLINE = getSubmissionWindowClose()
 const SUBMISSION_DEADLINE_LABEL = formatSubmissionWindowClose(SUBMISSION_DEADLINE).label
@@ -39,6 +42,7 @@ export default function ProjectBanner() {
     (page) =>
       router.pathname === page || router.pathname.startsWith(`${page}/`)
   )
+  const isOnOnboardingPage = ONBOARDING_PAGES.includes(router.pathname)
 
   // Hide banner if submission deadline has passed
   const isDeadlinePassed = new Date() >= SUBMISSION_DEADLINE
@@ -48,6 +52,7 @@ export default function ProjectBanner() {
     !isVisible ||
     isOnProjectPage ||
     isOnFullscreenPage ||
+    isOnOnboardingPage ||
     isDeadlinePassed ||
     process.env.NEXT_PUBLIC_HIDE_PROJECT_BANNER === 'true'
   ) {

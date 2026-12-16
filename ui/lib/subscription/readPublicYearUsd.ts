@@ -49,6 +49,8 @@ const READ_TIMEOUT_MS = 8_000
 export type PublicYearlyUsd = {
   citizenYearUsd: number
   teamYearUsd: number
+  citizenYearEth: number | null
+  teamYearEth: number | null
 }
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
@@ -163,6 +165,8 @@ async function readPublicYearlyUsdInner(): Promise<PublicYearlyUsd> {
       fallbackEth: FALLBACK_TEAM_YEAR_ETH,
       fallbackUsd: FALLBACK_TEAM_YEAR_USD,
     }),
+    citizenYearEth: citizenEth,
+    teamYearEth: teamEth,
   }
 }
 
@@ -175,6 +179,8 @@ export async function readPublicYearlyUsd(): Promise<PublicYearlyUsd> {
     return {
       citizenYearUsd: FALLBACK_CITIZEN_YEAR_USD,
       teamYearUsd: FALLBACK_TEAM_YEAR_USD,
+      citizenYearEth: null,
+      teamYearEth: null,
     }
   }
 }
