@@ -76,6 +76,17 @@ describe('<ProjectBanner />', () => {
     })
   })
 
+  it('Does not render on the /citizen signup funnel', () => {
+    const beforeDeadline = new Date(PROJECT_SYSTEM_CONFIG.submissionDeadline)
+    beforeDeadline.setDate(beforeDeadline.getDate() - 1)
+    cy.clock(beforeDeadline)
+
+    cy.mountNextRouter('/citizen')
+    cy.mount(<ProjectBanner />)
+    cy.get('div').contains('Project Proposals Open').should('not.exist')
+    cy.contains('Submit Proposal').should('not.exist')
+  })
+
   it('Can be closed by clicking the close button', () => {
     // Set clock to a date before the deadline
     const beforeDeadline = new Date(PROJECT_SYSTEM_CONFIG.submissionDeadline)
