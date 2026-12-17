@@ -567,13 +567,24 @@ export default function CreateTeam({
 
     const completed = readCompletedTeamMint(address)
     if (completed) {
+      // A mint that just finished in this session already shows a local welcome
+      // preview (object URL, or the bundled default flag). Re-applying the stored
+      // IPFS gateway URL here drops that preview on the next render, before the
+      // gateway has the file.
+      const sameLiveMint =
+        mintComplete &&
+        mintedTokenId === completed.tokenId &&
+        completedMintAddress?.toLowerCase() === address.toLowerCase()
+
       setUnresolvedPayment(null)
       setActiveTxHash(completed.txHash)
       setMintedTokenId(completed.tokenId)
       setCompletedMintAddress(completed.address)
       setWelcomeTeamName(completed.teamName)
-      setWelcomeImageFile(null)
-      setWelcomeImageUrl(ipfsUriToGatewayUrl(completed.imageUri) || DEFAULT_TEAM_IMAGE_PATH)
+      if (!sameLiveMint) {
+        setWelcomeImageFile(null)
+        setWelcomeImageUrl(ipfsUriToGatewayUrl(completed.imageUri) || DEFAULT_TEAM_IMAGE_PATH)
+      }
       setCheckoutSubstate('complete')
       setMintComplete(true)
       return
@@ -599,7 +610,15 @@ export default function CreateTeam({
       setActiveTxHash(undefined)
       setCheckoutSubstate(null)
     }
-  }, [isClientHydrated, address, isLoadingMint, mintComplete, completedMintAddress, teamData.name])
+  }, [
+    isClientHydrated,
+    address,
+    isLoadingMint,
+    mintComplete,
+    mintedTokenId,
+    completedMintAddress,
+    teamData.name,
+  ])
 
   // ===== Event Handlers & Callbacks =====
 

@@ -1833,6 +1833,8 @@ describe('Team onboarding improvements: open access, native profile, checkout pr
     expect(createTeamSrc).to.include('evaluateCheckoutBalance')
     expect(createTeamSrc).to.include('requiredChain={teamChain}')
     expect(createTeamSrc).to.include('actionDisabled={')
+    expect(createTeamSrc).to.include('welcomeObjectUrl || welcomeImageUrl')
+    expect(createTeamSrc).to.include('if (!sameLiveMint)')
 
     const welcomeSrc = fs.readFileSync(
       path.join(root, 'components/onboarding/TeamWelcomeModal.tsx'),
