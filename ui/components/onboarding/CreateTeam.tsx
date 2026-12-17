@@ -361,14 +361,20 @@ export default function CreateTeam({
       setCheckoutSubstate('complete')
       setMintedTokenId(params.tokenId)
       setWelcomeTeamName(params.teamName || 'Your Team')
-      setWelcomeImageUrl(
-        teamImagePreviewUrl || ipfsUriToGatewayUrl(params.imageUri) || DEFAULT_TEAM_IMAGE_PATH
-      )
+      setWelcomeImageUrl(ipfsUriToGatewayUrl(params.imageUri) || DEFAULT_TEAM_IMAGE_PATH)
       setMetadataReady(false)
       setMetadataTimedOut(false)
       setMintComplete(true)
       setIsLoadingMint(false)
       setIsCheckingStatus(false)
+      // Clear the completed wallet's form state immediately so a subsequent
+      // wallet switch can never reuse its profile or private `formResponseId`.
+      setTeamData(EMPTY_TEAM_DATA)
+      setTeamEmail('')
+      setTeamImage(undefined)
+      setAgreedToCondition(false)
+      setProfileSaveError(null)
+      hasRestoredFormDataRef.current = false
       clearCache()
       clearTeamProfileDraftSession()
       if (address) {
@@ -406,7 +412,7 @@ export default function CreateTeam({
         },
       ])
     },
-    [address, clearCache, teamImagePreviewUrl]
+    [address, clearCache]
   )
 
   // Poll Tableland metadata silently in the background once the welcome modal
@@ -535,14 +541,8 @@ export default function CreateTeam({
       if (isStaleWalletMint) {
         setWelcomeTeamName('')
         setWelcomeImageUrl(DEFAULT_TEAM_IMAGE_PATH)
-        setTeamData({ ...EMPTY_TEAM_DATA, name: saved.teamName || '' })
-        setTeamEmail('')
-        setTeamImage(undefined)
-        setAgreedToCondition(false)
-        setProfileSaveError(null)
-        hasRestoredFormDataRef.current = false
-        clearTeamProfileDraftSession()
-      } else if (saved.teamName) {
+      }
+      if (saved.teamName) {
         setTeamData((prev) => (prev.name ? prev : { ...prev, name: saved.teamName || '' }))
       }
       setStage((current) => Math.max(current, 2))
@@ -559,16 +559,6 @@ export default function CreateTeam({
       setWelcomeImageUrl(ipfsUriToGatewayUrl(completed.imageUri) || DEFAULT_TEAM_IMAGE_PATH)
       setCheckoutSubstate('complete')
       setMintComplete(true)
-      if (isStaleWalletMint) {
-        setTeamData(EMPTY_TEAM_DATA)
-        setTeamEmail('')
-        setTeamImage(undefined)
-        setAgreedToCondition(false)
-        setProfileSaveError(null)
-        hasRestoredFormDataRef.current = false
-        clearTeamProfileDraftSession()
-      }
-      setStage((current) => Math.max(current, 2))
       return
     }
 
@@ -580,15 +570,10 @@ export default function CreateTeam({
       setWelcomeImageUrl(DEFAULT_TEAM_IMAGE_PATH)
       setMetadataReady(false)
       setMetadataTimedOut(false)
-      setStage(1)
-      setLastStage(1)
-      setTeamData(EMPTY_TEAM_DATA)
-      setTeamEmail('')
-      setTeamImage(undefined)
-      setAgreedToCondition(false)
-      setProfileSaveError(null)
-      hasRestoredFormDataRef.current = false
-      clearTeamProfileDraftSession()
+      if (!teamData.name) {
+        setStage(1)
+        setLastStage(1)
+      }
     }
 
     if (!isLoadingMint && (!mintComplete || isStaleWalletMint)) {
@@ -596,7 +581,7 @@ export default function CreateTeam({
       setActiveTxHash(undefined)
       setCheckoutSubstate(null)
     }
-  }, [isClientHydrated, address, isLoadingMint, mintComplete, completedMintAddress])
+  }, [isClientHydrated, address, isLoadingMint, mintComplete, completedMintAddress, teamData.name])
 
   // ===== Event Handlers & Callbacks =====
 
