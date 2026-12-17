@@ -559,6 +559,21 @@ export default function CreateTeam({
       setWelcomeImageUrl(DEFAULT_TEAM_IMAGE_PATH)
       setMetadataReady(false)
       setMetadataTimedOut(false)
+      setStage(1)
+      setLastStage(1)
+      setTeamData({
+        name: '',
+        description: '',
+        twitter: '',
+        communications: '',
+        website: '',
+        view: 'public',
+        formResponseId: '',
+      })
+      setTeamEmail('')
+      setTeamImage(undefined)
+      setAgreedToCondition(false)
+      clearTeamProfileDraftSession()
     }
 
     if (!isLoadingMint && (!mintComplete || isStaleWalletMint)) {
