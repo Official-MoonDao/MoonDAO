@@ -1,13 +1,24 @@
 import { XMarkIcon } from '@heroicons/react/24/outline'
-import { DEFAULT_TEAM_MULTISIG_SIGNERS, TEAM_ADDRESSES, TEAM_CREATOR_ADDRESSES } from 'const/config'
+import { useLogin } from '@privy-io/react-auth'
+import confetti from 'canvas-confetti'
+import {
+  DEFAULT_CHAIN_V5,
+  DEFAULT_TEAM_MULTISIG_SIGNERS,
+  TEAM_ADDRESSES,
+  TEAM_CREATOR_ADDRESSES,
+} from 'const/config'
 import { ethers } from 'ethers'
 import Image from 'next/image'
 import { useRouter } from 'next/router'
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { prepareContractCall, readContract, sendAndConfirmTransaction } from 'thirdweb'
+import {
+  prepareContractCall,
+  readContract,
+  sendTransaction,
+  waitForReceipt,
+} from 'thirdweb'
 import { useActiveAccount } from 'thirdweb/react'
-import useWindowSize from '../../lib/team/use-window-size'
 import {
   classifyMintError,
   trackBeginCheckout,
@@ -21,23 +32,52 @@ import useETHPrice from '@/lib/etherscan/useETHPrice'
 import { pinBlobOrFile } from '@/lib/ipfs/pinBlobOrFile'
 import { sendOnchainNotification } from '@/lib/notifications/sendOnchainNotification'
 import {
-  estimateGasWithAPI,
+  evaluateCheckoutBalance,
+  runPostMintNonCriticalTasks,
+} from '@/lib/onboarding/citizenCheckoutState'
+import { extractPrivyUserEmail } from '@/lib/onboarding/citizenProfile'
+import {
   applyGasBuffer,
-  extractTokenIdFromReceipt,
-  handleTypeformSubmission,
   DEFAULT_TEAM_IMAGE_PATH,
+  estimateGasWithAPI,
+  extractTokenIdFromReceipt,
   loadDefaultImageFile,
 } from '@/lib/onboarding/shared-utils'
+import {
+  buildTeamCheckoutProgressView,
+  clearCompletedTeamMint,
+  clearUnresolvedTeamCheckoutPayment,
+  readCompletedTeamMint,
+  readUnresolvedTeamCheckoutPayment,
+  shouldBlockTeamRepayment,
+  TeamCheckoutSubstate,
+  UnresolvedTeamCheckoutPayment,
+  writeCompletedTeamMint,
+  writeUnresolvedTeamCheckoutPayment,
+} from '@/lib/onboarding/teamCheckoutState'
+import {
+  clearTeamProfileDraftSession,
+  readTeamProfileDraftFromSession,
+  submitNativeTeamProfile,
+  TeamProfileDraft,
+  TeamProfileInput,
+  TeamVisibility,
+  validateTeamProfileInput,
+  writeTeamProfileDraftToSession,
+} from '@/lib/onboarding/teamProfile'
 import PrivyWalletContext from '@/lib/privy/privy-wallet-context'
+import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
 import { useGasPrice } from '@/lib/rpc/useGasPrice'
-import { usePublicYearEth, useTeamMintOpen } from '@/lib/subscription/citizenCheckout'
+import { usePublicYearEth } from '@/lib/subscription/citizenCheckout'
 import { generatePrettyLink } from '@/lib/subscription/pretty-links'
+import { displayedYearUsd, FALLBACK_TEAM_YEAR_USD } from '@/lib/subscription/publicYearPrice'
 import { escapeSingleQuotes } from '@/lib/tableland/cleanData'
 import { getChainSlug } from '@/lib/thirdweb/chain'
+import client from '@/lib/thirdweb/client'
 import useContract from '@/lib/thirdweb/hooks/useContract'
 import { useNativeBalance } from '@/lib/thirdweb/hooks/useNativeBalance'
 import waitForERC721 from '@/lib/thirdweb/waitForERC721'
-import formatTeamFormData, { TeamData } from '@/lib/typeform/teamFormData'
+import { TeamData } from '@/lib/typeform/teamFormData'
 import {
   base64ToFile,
   fileToBase64,
@@ -48,7 +88,6 @@ import {
 import { useClientHydrated } from '@/lib/utils/hooks/useClientHydrated'
 import { useFormCache } from '@/lib/utils/hooks/useFormCache'
 import { compressImageForStorage } from '@/lib/utils/images'
-import AttributedTypeformWidget from '@/components/analytics/AttributedTypeformWidget'
 import MoonDAOTeamCreatorABI from '../../const/abis/MoonDAOTeamCreator.json'
 import TeamABI from '../../const/abis/Team.json'
 import Container from '../layout/Container'
@@ -59,36 +98,82 @@ import { FundOnrampModal } from '../onramp/FundOnrampModal'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
 import { DataOverview } from './DataOverview'
 import SignupPrice from './SignupPrice'
-import { ImageGenerator } from './TeamImageGenerator'
+import { TeamCheckoutProgress } from './TeamCheckoutProgress'
+import TeamProfileStep from './TeamProfileStep'
+import { TeamWelcomeModal } from './TeamWelcomeModal'
 import { TermsCheckbox } from './TermsCheckbox'
 
-/**
- * CreateTeam Component
- *
- * Component Structure:
- * 1. Context & Constants
- * 2. State Declarations (Form, Loading, Gas)
- * 3. Custom Hooks
- * 4. Computed Values (useMemo)
- * 5. Internal Helper Functions
- * 6. Event Handlers & Callbacks
- * 7. Side Effects (grouped by purpose)
- * 8. JSX Render
- */
-export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
+const ONE_YEAR_SECONDS = 365 * 24 * 60 * 60
+
+const EMPTY_TEAM_DATA: TeamData = {
+  name: '',
+  description: '',
+  twitter: '',
+  communications: '',
+  website: '',
+  view: 'public',
+  formResponseId: '',
+}
+
+function fireCelebrationConfetti() {
+  if (typeof window === 'undefined') return
+  const colors = ['#ffffff', '#FFD700', '#00FFFF', '#ff69b4', '#8A2BE2']
+  const fire = (originY: number, particleCount: number, spread: number) =>
+    confetti({
+      particleCount,
+      spread,
+      origin: { y: originY },
+      shapes: ['circle', 'star'],
+      colors,
+    })
+  fire(0.6, 160, 100)
+  setTimeout(() => fire(0.7, 120, 120), 250)
+  setTimeout(() => fire(0.5, 100, 90), 550)
+}
+
+function ipfsUriToGatewayUrl(uri: string | undefined): string | undefined {
+  if (!uri) return undefined
+  if (uri.startsWith('ipfs://')) {
+    return `https://ipfs.io/ipfs/${uri.slice('ipfs://'.length)}`
+  }
+  return uri
+}
+
+type CreateTeamProps = {
+  selectedChain: any
+  setSelectedTier: Function
+  priceEth?: number | null
+  priceUsd?: number
+}
+
+export default function CreateTeam({
+  selectedChain,
+  setSelectedTier,
+  priceEth: priceEthProp,
+  priceUsd: priceUsdProp,
+}: CreateTeamProps) {
   // ===== Context & Constants =====
   const router = useRouter()
-  const chainSlug = getChainSlug(selectedChain)
+  // Team contracts only deploy on DEFAULT_CHAIN_V5 (Arbitrum in prod, Sepolia in dev).
+  // Use selectedChain only when it actually hosts Team contracts (e.g. Cypress testnet).
+  const teamChain = TEAM_ADDRESSES[getChainSlug(selectedChain)] ? selectedChain : DEFAULT_CHAIN_V5
+  const chainSlug = getChainSlug(teamChain)
+  const chainName = teamChain?.name || 'Arbitrum'
+
   const account = useActiveAccount()
   const address = account?.address
+  const { user: privyUser, authenticated: privyAuthenticated } = usePrivyAccount()
+  const isGuest = Boolean(privyUser?.isGuest)
+  const authenticated = Boolean(privyAuthenticated && privyUser && !isGuest)
   const { selectedWallet, setSelectedWallet } = useContext(PrivyWalletContext)
+  const { login } = useLogin()
   const isClientHydrated = useClientHydrated()
 
-  // Form state caching - needs to be defined before useOnrampInitialStage so the
-  // onramp redirect/reload (US Apple Pay) can restore progress and auto-resume the mint.
+  // Form state caching - restores progress across onramp redirects/reloads.
   const { setCache, restoreCache, clearCache } = useFormCache<{
     stage: number
     teamData: TeamData
+    teamEmail?: string
     teamImage: SerializedFile | null
     agreedToCondition: boolean
     selectedChainSlug: string
@@ -105,23 +190,27 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
     return restoreCacheRef.current(addressOverride)
   }, [])
 
-  const restoredStage = useOnrampInitialStage(address, getCachedForm, 0, 2, getAddressFromJWT)
+  const restoredStage = useOnrampInitialStage(address, getCachedForm, 1, 2, getAddressFromJWT)
 
-  // ===== State: Form State =====
-  // Stage 0 is the optional logo upload, reached from checkout. New teams start
-  // on the profile (stage 1).
-  const [stage, setStage] = useState<number>(1)
-  const teamPriceEth = usePublicYearEth('team')
-  const teamMintOpen = useTeamMintOpen()
+  // ===== Pricing =====
+  const livePriceEth = usePublicYearEth('team')
+  const teamPriceEth = priceEthProp ?? livePriceEth
   const {
-    data: teamUsdPrice,
+    data: liveUsdPrice,
     isLoading: isLoadingTeamUsd,
     ethPrice: teamEthPrice,
   } = useETHPrice(teamPriceEth ?? 0, 'ETH_TO_USD')
-  const teamCheckoutTracked = useRef(false)
-  const paidWithCardRef = useRef(false)
-  const [lastStage, setLastStage] = useState<number>(0)
-  const [teamImage, setTeamImage] = useState<any>()
+  const teamUsdPrice = displayedYearUsd(
+    liveUsdPrice,
+    priceUsdProp ?? null,
+    FALLBACK_TEAM_YEAR_USD
+  )
+
+  // ===== State: Form & Profile =====
+  // Stage 1: Native Team Profile & sign-in; Stage 2: Review & Checkout.
+  const [stage, setStage] = useState<number>(1)
+  const [lastStage, setLastStage] = useState<number>(1)
+  const [teamImage, setTeamImage] = useState<File | undefined>()
   const teamImagePreviewUrl = useMemo(
     () => (teamImage ? URL.createObjectURL(teamImage) : null),
     [teamImage]
@@ -131,31 +220,49 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
       if (teamImagePreviewUrl) URL.revokeObjectURL(teamImagePreviewUrl)
     }
   }, [teamImagePreviewUrl])
-  const [teamData, setTeamData] = useState<TeamData>({
-    name: '',
-    description: '',
-    twitter: '',
-    communications: '',
-    website: '',
-    view: 'private',
-    formResponseId: '',
-  })
+
+  const [teamData, setTeamData] = useState<TeamData>(EMPTY_TEAM_DATA)
+  const [teamEmail, setTeamEmail] = useState<string>('')
   const [agreedToCondition, setAgreedToCondition] = useState<boolean>(false)
+  const [isSavingProfile, setIsSavingProfile] = useState<boolean>(false)
+  const [profileSaveError, setProfileSaveError] = useState<string | null>(null)
 
-  // ===== State: Loading State =====
+  // ===== State: Checkout, Progress, Recovery & Welcome =====
   const [isLoadingMint, setIsLoadingMint] = useState<boolean>(false)
-  const [isLoadingGasEstimate, setIsLoadingGasEstimate] = useState(false)
-
-  // ===== State: Gas Estimation =====
+  const [isCheckingStatus, setIsCheckingStatus] = useState<boolean>(false)
+  const [isLoadingGasEstimate, setIsLoadingGasEstimate] = useState<boolean>(false)
   const [estimatedGas, setEstimatedGas] = useState<bigint>(BigInt(0))
+  const [checkoutSubstate, setCheckoutSubstate] = useState<TeamCheckoutSubstate | null>(null)
+  const [activeTxHash, setActiveTxHash] = useState<string | undefined>()
+  const [unresolvedPayment, setUnresolvedPayment] =
+    useState<UnresolvedTeamCheckoutPayment | null>(null)
+  const [mintComplete, setMintComplete] = useState<boolean>(false)
+  const [mintedTokenId, setMintedTokenId] = useState<string | null>(null)
+  const [completedMintAddress, setCompletedMintAddress] = useState<string | undefined>()
+  const [welcomeTeamName, setWelcomeTeamName] = useState<string>('')
+  const [welcomeImageFile, setWelcomeImageFile] = useState<File | null>(null)
+  const welcomeObjectUrl = useMemo(
+    () => (welcomeImageFile ? URL.createObjectURL(welcomeImageFile) : null),
+    [welcomeImageFile]
+  )
+  useEffect(() => {
+    return () => {
+      if (welcomeObjectUrl) URL.revokeObjectURL(welcomeObjectUrl)
+    }
+  }, [welcomeObjectUrl])
+  const [welcomeImageUrl, setWelcomeImageUrl] = useState<string>(DEFAULT_TEAM_IMAGE_PATH)
+  const [metadataReady, setMetadataReady] = useState<boolean>(false)
+  const [metadataTimedOut, setMetadataTimedOut] = useState<boolean>(false)
 
-  // ===== State: Onramp State =====
+  // ===== State: Onramp =====
   const [onrampModalOpen, setOnrampModalOpen] = useState(false)
   const [requiredEthAmount, setRequiredEthAmount] = useState(0)
 
   // ===== Refs =====
+  const teamCheckoutTracked = useRef(false)
+  const paidWithCardRef = useRef(false)
   const hasRestoredFormDataRef = useRef(false)
-  const imageRestoredRef = useRef(false)
+  const processingPendingProfileRef = useRef(false)
   const stageRef = useRef(stage)
 
   useEffect(() => {
@@ -167,11 +274,11 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
   useEffect(() => {
     if (teamCheckoutTracked.current) return
     if (teamPriceEth == null || isLoadingTeamUsd) return
-    if (teamPriceEth > 0 && !teamEthPrice && !Number(teamUsdPrice)) return
+    if (teamPriceEth > 0 && !teamEthPrice && !Number(liveUsdPrice)) return
     const valueUsd =
       teamPriceEth > 0 && teamEthPrice
         ? Math.round(teamPriceEth * teamEthPrice)
-        : Math.round(Number(teamUsdPrice) || 0)
+        : Math.round(Number(liveUsdPrice) || teamUsdPrice || 0)
     teamCheckoutTracked.current = true
     trackBeginCheckout({
       plan: 'team',
@@ -179,25 +286,28 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
       value_eth: teamPriceEth,
       value: valueUsd,
     })
-  }, [teamPriceEth, isLoadingTeamUsd, teamEthPrice, teamUsdPrice])
+  }, [teamPriceEth, isLoadingTeamUsd, teamEthPrice, liveUsdPrice, teamUsdPrice])
 
   // ===== Custom Hooks =====
-  const { effectiveGasPrice } = useGasPrice(selectedChain)
-  const { isMobile } = useWindowSize()
+  const { effectiveGasPrice } = useGasPrice(teamChain)
 
   const teamContract = useContract({
     address: TEAM_ADDRESSES[chainSlug],
     abi: TeamABI,
-    chain: selectedChain,
+    chain: teamChain,
   })
 
   const teamCreatorContract = useContract({
     address: TEAM_CREATOR_ADDRESSES[chainSlug],
     abi: MoonDAOTeamCreatorABI,
-    chain: selectedChain,
+    chain: teamChain,
   })
 
-  const { nativeBalance, refetch: refetchNativeBalance } = useNativeBalance()
+  const {
+    nativeBalanceWei,
+    refetch: refetchNativeBalance,
+    fetchFreshBalance,
+  } = useNativeBalance()
 
   // ===== Internal Helper Functions =====
 
@@ -218,26 +328,6 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
     return cid
   }, [])
 
-  const handlePostMint = useCallback(
-    (tokenId: string, metadataReady: boolean) => {
-      clearCache()
-      // Numeric `/team/<id>` skips the 60s pretty-link cache, which never
-      // contains a team minted in the last minute. Only go there once
-      // `waitForERC721` has seen `metadata.name` — that read is Tableland-
-      // backed, so a miss means `fetchTeamWithOwner` would 404 too.
-      if (metadataReady) {
-        router.push(`/team/${tokenId}`)
-      } else {
-        toast.success(
-          'Team created. Profile indexing is taking longer than usual — it will appear on the network shortly.'
-        )
-        router.push('/network')
-      }
-      setIsLoadingMint(false)
-    },
-    [router, clearCache]
-  )
-
   const serializeForStorage = useCallback(async (file: File | undefined | null) => {
     if (!file) return null
     try {
@@ -256,49 +346,336 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
     return false
   }, [])
 
-  // ===== Event Handlers & Callbacks =====
+  const finalizeSuccessfulMint = useCallback(
+    (params: {
+      tokenId: string
+      txHash: string
+      teamName: string
+      description: string
+      imageUri: string
+      costWei?: bigint
+      receipt?: any
+    }) => {
+      if (params.receipt && params.costWei !== undefined) {
+        trackMintSuccess({
+          plan: 'team',
+          receipt: params.receipt,
+          memberWei: params.costWei,
+          payment_method: paidWithCardRef.current ? 'card' : 'crypto',
+        })
+      }
 
-  const calculateCost = useCallback(
-    (renewalCost: bigint) => {
-      const gasCostWei = estimatedGas * effectiveGasPrice
-      const gasCostEth = Number(gasCostWei) / 1e18
-      const totalCost = Number(ethers.utils.formatEther(renewalCost)) + gasCostEth
-      return totalCost
+      clearUnresolvedTeamCheckoutPayment(address)
+      setUnresolvedPayment(null)
+      setActiveTxHash(params.txHash)
+      setCheckoutSubstate('complete')
+      setMintedTokenId(params.tokenId)
+      setWelcomeTeamName(params.teamName || 'Your Team')
+      setWelcomeImageFile(teamImage ?? null)
+      setWelcomeImageUrl(
+        teamImage
+          ? ipfsUriToGatewayUrl(params.imageUri) || DEFAULT_TEAM_IMAGE_PATH
+          : DEFAULT_TEAM_IMAGE_PATH
+      )
+      setMetadataReady(false)
+      setMetadataTimedOut(false)
+      setMintComplete(true)
+      setIsLoadingMint(false)
+      setIsCheckingStatus(false)
+      // Clear the completed wallet's form state immediately so a subsequent
+      // wallet switch can never reuse its profile or private `formResponseId`.
+      setTeamData(EMPTY_TEAM_DATA)
+      setTeamEmail('')
+      setTeamImage(undefined)
+      setAgreedToCondition(false)
+      setProfileSaveError(null)
+      hasRestoredFormDataRef.current = false
+      clearCache()
+      clearTeamProfileDraftSession()
+      if (address) {
+        setCompletedMintAddress(address)
+        writeCompletedTeamMint({
+          address,
+          tokenId: params.tokenId,
+          txHash: params.txHash,
+          teamName: params.teamName || 'Your Team',
+          imageUri: params.imageUri || undefined,
+          completedAt: Date.now(),
+        })
+      }
+      fireCelebrationConfetti()
+
+      // Non-critical announcement runs in the background and can never block
+      // the welcome screen or re-enable repayment.
+      const teamPrettyLink = generatePrettyLink(params.teamName || `team-${params.tokenId}`)
+      void runPostMintNonCriticalTasks([
+        {
+          name: 'discord-notify-new-team',
+          run: () =>
+            sendOnchainNotification(
+              '/api/discord/notify-new-team',
+              {
+                txHash: params.txHash,
+                tokenId: params.tokenId,
+                teamName: params.teamName,
+                prettyLink: teamPrettyLink,
+                image: params.imageUri,
+                description: params.description,
+              },
+              { label: 'notify-new-team' }
+            ),
+        },
+      ])
     },
-    [estimatedGas, effectiveGasPrice]
+    [address, clearCache, teamImage]
   )
+
+  // Poll Tableland metadata silently in the background once the welcome modal
+  // opens so clicking "Go to your Team page" never hits a 404.
+  useEffect(() => {
+    if (!mintComplete || !mintedTokenId) return
+    let cancelled = false
+
+    ;(async () => {
+      try {
+        await waitForERC721(teamContract, Number(mintedTokenId))
+        if (!cancelled) setMetadataReady(true)
+      } catch (err) {
+        console.error('Team NFT metadata not indexed within timeout:', err)
+        if (!cancelled) setMetadataTimedOut(true)
+      }
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [mintComplete, mintedTokenId, teamContract])
+
+  // ===== Profile Submission & Auth Handlers =====
+
+  const finalizeNativeProfile = useCallback(async (input: TeamProfileInput) => {
+    setIsSavingProfile(true)
+    setProfileSaveError(null)
+    try {
+      const { teamData: savedTeamData, email } = await submitNativeTeamProfile(input)
+      setTeamData(savedTeamData)
+      setTeamEmail(email)
+      clearTeamProfileDraftSession()
+      setStage(2)
+    } catch (err: any) {
+      console.error('Failed to save team profile:', err)
+      setProfileSaveError(
+        err?.message || 'Could not save your team profile right now. Please try again.'
+      )
+    } finally {
+      setIsSavingProfile(false)
+    }
+  }, [])
+
+  const handleExternalLogin = useCallback(
+    (draft: TeamProfileDraft) => {
+      writeTeamProfileDraftToSession(draft)
+      login()
+    },
+    [login]
+  )
+
+  // Auto-complete a pending Team profile draft once the user finishes Privy
+  // email OTP, Google, or wallet sign-in.
+  useEffect(() => {
+    if (!isClientHydrated || !authenticated || processingPendingProfileRef.current) return
+
+    const pendingDraft = readTeamProfileDraftFromSession()
+    if (!pendingDraft?.pendingSubmit) return
+
+    const resolvedEmail = pendingDraft.email || extractPrivyUserEmail(privyUser)
+    const validated = validateTeamProfileInput({
+      name: pendingDraft.name,
+      email: resolvedEmail,
+      description: pendingDraft.description,
+      website: pendingDraft.website,
+      twitter: pendingDraft.twitter,
+      communications: pendingDraft.communications,
+      view: pendingDraft.view,
+    })
+
+    if (validated.ok) {
+      writeTeamProfileDraftToSession({
+        ...pendingDraft,
+        name: validated.name,
+        email: validated.email,
+        description: validated.description,
+        website: validated.website,
+        twitter: validated.twitter,
+        communications: validated.communications,
+        view: validated.view,
+        pendingSubmit: false,
+      })
+      processingPendingProfileRef.current = true
+      finalizeNativeProfile({
+        name: validated.name,
+        email: validated.email,
+        description: validated.description,
+        website: validated.website,
+        twitter: validated.twitter,
+        communications: validated.communications,
+        view: validated.view,
+      }).finally(() => {
+        processingPendingProfileRef.current = false
+      })
+      return
+    }
+
+    writeTeamProfileDraftToSession({
+      ...pendingDraft,
+      email: resolvedEmail,
+      pendingSubmit: false,
+    })
+  }, [isClientHydrated, authenticated, privyUser, finalizeNativeProfile])
+
+  // Restore any unresolved submitted transaction OR recently completed mint so
+  // refreshing /team never reopens a blank paid creation flow for a Team that
+  // was just submitted or minted.
+  useEffect(() => {
+    if (!isClientHydrated || !address) return
+    const isStaleWalletMint =
+      mintComplete &&
+      completedMintAddress !== undefined &&
+      completedMintAddress.toLowerCase() !== address.toLowerCase()
+
+    const saved = readUnresolvedTeamCheckoutPayment(address)
+    if (saved) {
+      setUnresolvedPayment(saved)
+      setActiveTxHash(saved.txHash)
+      setCheckoutSubstate('recovery_unverified_tx')
+      setMintComplete(false)
+      setMintedTokenId(null)
+      setCompletedMintAddress(undefined)
+      setMetadataReady(false)
+      setMetadataTimedOut(false)
+      if (isStaleWalletMint) {
+        setWelcomeTeamName('')
+        setWelcomeImageFile(null)
+        setWelcomeImageUrl(DEFAULT_TEAM_IMAGE_PATH)
+      }
+      if (saved.teamName) {
+        setTeamData((prev) => (prev.name ? prev : { ...prev, name: saved.teamName || '' }))
+      }
+      setStage((current) => Math.max(current, 2))
+      return
+    }
+
+    const completed = readCompletedTeamMint(address)
+    if (completed) {
+      // A mint that just finished in this session already shows a local welcome
+      // preview (object URL, or the bundled default flag). Re-applying the stored
+      // IPFS gateway URL here drops that preview on the next render, before the
+      // gateway has the file.
+      const sameLiveMint =
+        mintComplete &&
+        mintedTokenId === completed.tokenId &&
+        completedMintAddress?.toLowerCase() === address.toLowerCase()
+
+      setUnresolvedPayment(null)
+      setActiveTxHash(completed.txHash)
+      setMintedTokenId(completed.tokenId)
+      setCompletedMintAddress(completed.address)
+      setWelcomeTeamName(completed.teamName)
+      if (!sameLiveMint) {
+        setWelcomeImageFile(null)
+        setWelcomeImageUrl(ipfsUriToGatewayUrl(completed.imageUri) || DEFAULT_TEAM_IMAGE_PATH)
+      }
+      setCheckoutSubstate('complete')
+      setMintComplete(true)
+      return
+    }
+
+    if (isStaleWalletMint) {
+      setMintComplete(false)
+      setMintedTokenId(null)
+      setCompletedMintAddress(undefined)
+      setWelcomeTeamName('')
+      setWelcomeImageFile(null)
+      setWelcomeImageUrl(DEFAULT_TEAM_IMAGE_PATH)
+      setMetadataReady(false)
+      setMetadataTimedOut(false)
+      if (!teamData.name) {
+        setStage(1)
+        setLastStage(1)
+      }
+    }
+
+    if (!isLoadingMint && (!mintComplete || isStaleWalletMint)) {
+      setUnresolvedPayment(null)
+      setActiveTxHash(undefined)
+      setCheckoutSubstate(null)
+    }
+  }, [
+    isClientHydrated,
+    address,
+    isLoadingMint,
+    mintComplete,
+    mintedTokenId,
+    completedMintAddress,
+    teamData.name,
+  ])
+
+  // ===== Event Handlers & Callbacks =====
 
   const serializeCacheData = useCallback(async () => {
     const serializedTeamImage = await serializeForStorage(teamImage)
     return {
       stage,
       teamData,
+      teamEmail,
       teamImage: serializedTeamImage,
       agreedToCondition,
       selectedChainSlug: chainSlug,
     }
-  }, [stage, teamData, teamImage, agreedToCondition, chainSlug, serializeForStorage])
+  }, [stage, teamData, teamEmail, teamImage, agreedToCondition, chainSlug, serializeForStorage])
 
   const checkBalanceSufficient = useCallback(async () => {
+    if (!address) return false
     try {
-      const cost: any = await readContract({
-        contract: teamContract,
-        method: 'getRenewalPrice' as string,
-        params: [address, 365 * 24 * 60 * 60],
+      const [costRaw, fresh] = await Promise.all([
+        readContract({
+          contract: teamContract,
+          method: 'getRenewalPrice' as string,
+          params: [address, ONE_YEAR_SECONDS],
+        }),
+        fetchFreshBalance(),
+      ])
+      if (fresh?.chain && fresh.chain.id !== teamChain.id) {
+        return false
+      }
+      const costWei = BigInt(costRaw as any)
+      const balanceWei = fresh?.wei ?? nativeBalanceWei ?? BigInt(0)
+      const check = evaluateCheckoutBalance({
+        balanceWei,
+        freeMint: false,
+        payWei: costWei,
+        estimatedGas,
+        effectiveGasPrice: effectiveGasPrice ?? BigInt(0),
       })
-      const totalCost = calculateCost(cost)
-      return +(nativeBalance ?? '0') >= totalCost
+      return check.sufficient
     } catch (error) {
       console.error('Error checking balance:', error)
       return false
     }
-  }, [address, teamContract, nativeBalance, calculateCost])
+  }, [
+    address,
+    teamContract,
+    fetchFreshBalance,
+    teamChain.id,
+    nativeBalanceWei,
+    estimatedGas,
+    effectiveGasPrice,
+  ])
 
   const handleFormRestore = useCallback(
     (restored: any) => {
       if (hasRestoredFormDataRef.current) return
 
-      // Handle both old and new cache formats
       const formData = restored.formData || restored
       const hasProfile = !!formData?.teamData?.name
       const hasImage = !!formData?.teamImage
@@ -307,7 +684,7 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
 
       hasRestoredFormDataRef.current = true
 
-      if (typeof restored.stage === 'number') {
+      if (typeof restored.stage === 'number' && restored.stage >= 1) {
         setStage((current) => Math.max(current, restored.stage))
       } else if (hasProfile) {
         setStage((current) => (current < 2 ? 2 : current))
@@ -316,43 +693,150 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
       if (hasProfile) {
         setTeamData(formData.teamData)
       }
+      if (typeof formData.teamEmail === 'string' && formData.teamEmail) {
+        setTeamEmail(formData.teamEmail)
+      }
 
-      imageRestoredRef.current = restoreImageFromCache(formData.teamImage) || !hasImage
+      restoreImageFromCache(formData.teamImage)
       setAgreedToCondition(formData.agreedToCondition ?? false)
     },
     [restoreImageFromCache]
   )
+
+  const handleCheckTeamStatus = useCallback(async () => {
+    if (!unresolvedPayment?.txHash || isCheckingStatus) return
+
+    setIsCheckingStatus(true)
+    setCheckoutSubstate('checking_status')
+
+    try {
+      const receipt: any = await waitForReceipt({
+        client,
+        chain: teamChain,
+        transactionHash: unresolvedPayment.txHash as `0x${string}`,
+      })
+
+      if (receipt?.status === 'reverted') {
+        clearUnresolvedTeamCheckoutPayment(address)
+        setUnresolvedPayment(null)
+        setActiveTxHash(undefined)
+        setCheckoutSubstate(null)
+        toast.error(
+          'Your previous transaction reverted on-chain (your payment was not taken). You can try again.'
+        )
+        return
+      }
+
+      const tokenId = extractTokenIdFromReceipt(receipt)
+      if (!tokenId) {
+        const updated: UnresolvedTeamCheckoutPayment = {
+          ...unresolvedPayment,
+          errorMessage:
+            'Receipt confirmed but Team token ID was not found. Please check your wallet or contact support.',
+        }
+        writeUnresolvedTeamCheckoutPayment(updated)
+        setUnresolvedPayment(updated)
+        setCheckoutSubstate('recovery_unverified_tx')
+        return
+      }
+
+      finalizeSuccessfulMint({
+        tokenId,
+        txHash: unresolvedPayment.txHash,
+        teamName: unresolvedPayment.teamName || teamData.name,
+        description: unresolvedPayment.description || teamData.description,
+        imageUri: unresolvedPayment.imageUri || '',
+        receipt,
+      })
+    } catch (err: any) {
+      const updated: UnresolvedTeamCheckoutPayment = {
+        ...unresolvedPayment,
+        errorMessage:
+          err?.message ||
+          'Still waiting for on-chain confirmation. Wait a moment and click "Check team status" again.',
+      }
+      writeUnresolvedTeamCheckoutPayment(updated)
+      setUnresolvedPayment(updated)
+      setCheckoutSubstate('recovery_unverified_tx')
+    } finally {
+      setIsCheckingStatus(false)
+    }
+  }, [
+    unresolvedPayment,
+    isCheckingStatus,
+    teamChain,
+    address,
+    finalizeSuccessfulMint,
+    teamData.name,
+    teamData.description,
+  ])
 
   const callMint = useCallback(async () => {
     if (!account || !address) {
       return toast.error('Please sign in to continue.')
     }
 
+    if (
+      shouldBlockTeamRepayment({
+        isLoadingMint,
+        mintComplete,
+        unresolvedPayment,
+      })
+    ) {
+      return
+    }
+
     setIsLoadingMint(true)
+    setCheckoutSubstate('checking_balance')
     let mintReported = false
+    let submittedTxHash: string | undefined
+    let uploadedImageUri = ''
 
     try {
-      const cost: any = await readContract({
-        contract: teamContract,
-        method: 'getRenewalPrice' as string,
-        params: [address, 365 * 24 * 60 * 60],
+      const [costRaw, freshBalance] = await Promise.all([
+        readContract({
+          contract: teamContract,
+          method: 'getRenewalPrice' as string,
+          params: [address, ONE_YEAR_SECONDS],
+        }),
+        fetchFreshBalance(),
+      ])
+
+      if (freshBalance?.chain && freshBalance.chain.id !== teamChain.id) {
+        setCheckoutSubstate(null)
+        setIsLoadingMint(false)
+        toast.error(`Please switch your wallet to ${chainName} before continuing.`)
+        return
+      }
+
+      const costWei = BigInt(costRaw as any)
+      const balanceWei = freshBalance?.wei ?? nativeBalanceWei ?? BigInt(0)
+      const balanceCheck = evaluateCheckoutBalance({
+        balanceWei,
+        freeMint: false,
+        payWei: costWei,
+        estimatedGas,
+        effectiveGasPrice: effectiveGasPrice ?? BigInt(0),
       })
 
-      const totalCost = calculateCost(cost)
-
-      if (+(nativeBalance ?? '0') < totalCost) {
-        const shortfall = totalCost - +(nativeBalance ?? '0')
-        const requiredAmount = shortfall * 1.15
+      if (!balanceCheck.sufficient) {
+        const shortfallEth = Number(ethers.utils.formatEther(balanceCheck.shortfallWei))
+        const requiredAmount = Math.max(shortfallEth * 1.15, 0.001)
         paidWithCardRef.current = true
         setRequiredEthAmount(requiredAmount)
         setOnrampModalOpen(true)
+        setCheckoutSubstate(null)
         setIsLoadingMint(false)
         return
       }
 
-      const adminHatCid = await pinHatMetadata(teamData.name, teamData.description, 'Admin')
-      const managerHatCid = await pinHatMetadata(teamData.name, teamData.description, 'Manager')
-      const memberHatCid = await pinHatMetadata(teamData.name, teamData.description, 'Member')
+      setCheckoutSubstate('preparing_team')
+
+      const [adminHatCid, managerHatCid, memberHatCid] = await Promise.all([
+        pinHatMetadata(teamData.name, teamData.description, 'Admin'),
+        pinHatMetadata(teamData.name, teamData.description, 'Manager'),
+        pinHatMetadata(teamData.name, teamData.description, 'Member'),
+      ])
 
       const imageToUse =
         teamImage ?? (await loadDefaultImageFile(DEFAULT_TEAM_IMAGE_PATH, 'team-default.png'))
@@ -361,9 +845,11 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
 
       if (!newImageIpfsHash) {
         trackMintError({ plan: 'team', error_type: 'network', step: 'ipfs' })
+        setCheckoutSubstate(null)
         setIsLoadingMint(false)
-        return toast.error('Image upload to IPFS failed. Try a smaller file.')
+        return toast.error('Image upload to IPFS failed. Please try again.')
       }
+      uploadedImageUri = `ipfs://${newImageIpfsHash}`
 
       // Add MoonDAO stewards as co-signers on the team Safe (the creator is
       // added as the first owner by the contract). Filter the creator out to
@@ -383,12 +869,10 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
           },
           {
             // Escape single quotes so an apostrophe in any field can't produce
-            // malformed SQL that the Tableland validator silently rejects (the
-            // team contract builds its INSERT with the same unescaped
-            // SQLHelpers.quote()). `_view` is a fixed enum, so it's left as-is.
+            // malformed SQL that the Tableland validator silently rejects.
             name: escapeSingleQuotes(teamData.name),
             bio: escapeSingleQuotes(teamData.description),
-            image: 'ipfs://' + newImageIpfsHash,
+            image: uploadedImageUri,
             twitter: escapeSingleQuotes(teamData.twitter),
             communications: escapeSingleQuotes(teamData.communications),
             website: escapeSingleQuotes(teamData.website),
@@ -397,79 +881,131 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
           },
           defaultSigners,
         ],
-        value: cost,
+        value: costWei,
       })
 
-      const receipt: any = await sendAndConfirmTransaction({
+      setCheckoutSubstate('confirming_payment')
+      const sent = await sendTransaction({
         transaction,
         account,
       })
 
-      const mintedTokenId = extractTokenIdFromReceipt(receipt)
+      submittedTxHash = sent.transactionHash
+      setActiveTxHash(submittedTxHash)
 
-      if (!mintedTokenId) {
-        trackMintError({ plan: 'team', error_type: 'unknown', step: 'confirm' })
-        setIsLoadingMint(false)
-        return toast.error('Mint unverified — check your wallet or contact support.')
+      // Persist immediately once a tx hash exists so a reload or tab close
+      // can never allow a double payment. Stay on `confirming_payment`
+      // (`safeToLeave: false`) until `waitForReceipt` confirms on-chain.
+      const pendingRecord: UnresolvedTeamCheckoutPayment = {
+        kind: 'tx_submitted_unverified',
+        address,
+        txHash: submittedTxHash,
+        chainId: teamChain.id,
+        chainName,
+        teamName: teamData.name,
+        imageUri: uploadedImageUri,
+        description: teamData.description,
+        submittedAt: Date.now(),
       }
+      writeUnresolvedTeamCheckoutPayment(pendingRecord)
+      setUnresolvedPayment(pendingRecord)
 
-      trackMintSuccess({
-        plan: 'team',
-        receipt,
-        memberWei: cost,
-        payment_method: paidWithCardRef.current ? 'card' : 'crypto',
+      const receipt: any = await waitForReceipt({
+        client,
+        chain: teamChain,
+        transactionHash: submittedTxHash as `0x${string}`,
       })
-      mintReported = true
 
-      // Announce immediately. The old path waited for Tableland metadata
-      // (`waitForERC721`, up to 60s) and then another 10s before calling
-      // `/api/discord/send` without a Privy Bearer token. Any failure in that
-      // chain — including the 401 from `authMiddleware` — silently dropped
-      // the Discord message after the on-chain mint had already succeeded.
-      const txHash = receipt?.transactionHash || receipt?.hash || `team-mint-${mintedTokenId}`
-      const teamPrettyLink = generatePrettyLink(teamData.name)
-      void sendOnchainNotification(
-        '/api/discord/notify-new-team',
-        {
-          txHash,
-          tokenId: mintedTokenId,
-          teamName: teamData.name,
-          prettyLink: teamPrettyLink,
-          image: 'ipfs://' + newImageIpfsHash,
-          description: teamData.description,
-        },
-        { label: 'notify-new-team' }
-      )
-
-      let metadataReady = false
-      try {
-        await waitForERC721(teamContract, +mintedTokenId)
-        metadataReady = true
-      } catch (err) {
-        // Announcement already fired. Do not send the payer to a pretty-link
-        // (or even `/team/<id>`) while Tableland is still missing the row —
-        // getServerSideProps 404s in that case.
-        console.error('Team NFT metadata not ready yet:', err)
+      if (receipt?.status === 'reverted') {
+        clearUnresolvedTeamCheckoutPayment(address)
+        setUnresolvedPayment(null)
+        setActiveTxHash(undefined)
+        setCheckoutSubstate(null)
+        setIsLoadingMint(false)
+        trackMintError({ plan: 'team', error_type: 'revert', step: 'confirm' })
+        return toast.error('Transaction reverted on-chain. Please try again.')
       }
-      handlePostMint(mintedTokenId, metadataReady)
-    } catch (err) {
+
+      setCheckoutSubstate('payment_confirmed')
+
+      const tokenId = extractTokenIdFromReceipt(receipt)
+      if (!tokenId) {
+        trackMintError({ plan: 'team', error_type: 'unknown', step: 'confirm' })
+        const updated: UnresolvedTeamCheckoutPayment = {
+          ...pendingRecord,
+          errorMessage:
+            'Your transaction confirmed, but we could not read the Team ID yet. Click "Check team status" below.',
+        }
+        writeUnresolvedTeamCheckoutPayment(updated)
+        setUnresolvedPayment(updated)
+        setCheckoutSubstate('recovery_unverified_tx')
+        setIsLoadingMint(false)
+        return
+      }
+
+      mintReported = true
+      finalizeSuccessfulMint({
+        tokenId,
+        txHash: submittedTxHash,
+        teamName: teamData.name,
+        description: teamData.description,
+        imageUri: uploadedImageUri,
+        costWei,
+        receipt,
+      })
+    } catch (err: any) {
       console.error(err)
       if (!mintReported) {
         trackMintError({ plan: 'team', error_type: classifyMintError(err), step: 'mint' })
       }
+
+      if (submittedTxHash) {
+        // Transaction was already submitted — keep repayment locked and guide
+        // the user through non-destructive status verification.
+        const recoveryRecord: UnresolvedTeamCheckoutPayment = {
+          kind: 'tx_submitted_unverified',
+          address,
+          txHash: submittedTxHash,
+          chainId: teamChain.id,
+          chainName,
+          teamName: teamData.name,
+          imageUri: uploadedImageUri,
+          description: teamData.description,
+          errorMessage: err?.message || 'Confirmation timed out while waiting on RPC.',
+          submittedAt: Date.now(),
+        }
+        writeUnresolvedTeamCheckoutPayment(recoveryRecord)
+        setUnresolvedPayment(recoveryRecord)
+        setCheckoutSubstate('recovery_unverified_tx')
+      } else {
+        setCheckoutSubstate(null)
+        const errorType = classifyMintError(err)
+        if (errorType === 'user_rejected') {
+          toast.error('Transaction cancelled in wallet.')
+        } else {
+          toast.error(err?.message || 'Could not create your Team. Please try again.')
+        }
+      }
       setIsLoadingMint(false)
     }
   }, [
-    teamImage,
     account,
     address,
+    isLoadingMint,
+    mintComplete,
+    unresolvedPayment,
     teamContract,
-    calculateCost,
-    nativeBalance,
+    fetchFreshBalance,
+    teamChain,
+    chainName,
+    nativeBalanceWei,
+    estimatedGas,
+    effectiveGasPrice,
     pinHatMetadata,
     teamData,
+    teamImage,
     teamCreatorContract,
-    handlePostMint,
+    finalizeSuccessfulMint,
   ])
 
   const estimateMintGas = useCallback(async () => {
@@ -478,13 +1014,14 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
     setIsLoadingGasEstimate(true)
 
     try {
-      const cost: any = await readContract({
+      const costRaw: any = await readContract({
         contract: teamContract,
         method: 'getRenewalPrice' as string,
-        params: [address, 365 * 24 * 60 * 60],
+        params: [address, ONE_YEAR_SECONDS],
       })
+      const costWei = BigInt(costRaw)
 
-      const transaction = await prepareContractCall({
+      const transaction = prepareContractCall({
         contract: teamCreatorContract,
         method: 'createMoonDAOTeam' as string,
         params: [
@@ -494,7 +1031,6 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
             memberHatURI: 'ipfs://placeholder',
           },
           {
-            // Match the real mint's escaping so the gas estimate is accurate.
             name: escapeSingleQuotes(teamData.name),
             bio: escapeSingleQuotes(teamData.description),
             image: 'ipfs://placeholder',
@@ -508,7 +1044,7 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
             (signer) => signer.toLowerCase() !== address.toLowerCase()
           ),
         ],
-        value: cost,
+        value: costWei,
       })
 
       let gasEstimate: bigint = BigInt(0)
@@ -522,11 +1058,11 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
         }
 
         gasEstimate = await estimateGasWithAPI({
-          chainId: selectedChain.id,
+          chainId: teamChain.id,
           from: address,
           to: TEAM_CREATOR_ADDRESSES[chainSlug],
           data: txData,
-          value: `0x${cost.toString(16)}`,
+          value: `0x${costWei.toString(16)}`,
         })
       } catch (estimationError: any) {
         console.error('Gas estimation error:', estimationError)
@@ -555,70 +1091,43 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
     teamData.formResponseId,
     teamContract,
     teamCreatorContract,
-    selectedChain,
+    teamChain,
     chainSlug,
   ])
 
-  const submitTypeform = useCallback(async (formResponse: any) => {
-    try {
-      const { formId, responseId } = formResponse
-
-      const cleanedData = await handleTypeformSubmission({
-        formId,
-        responseId,
-        formatter: formatTeamFormData,
-      })
-
-      setTeamData(cleanedData)
-      setStage(2)
-    } catch (error) {
-      console.error('Error submitting typeform:', error)
-      alert('There was an error processing your form submission. Please try again.')
-    }
-  }, [])
-
   // ===== Side Effects =====
 
-  // ===== Effect Group: UI State Sync =====
   useEffect(() => {
     if (stage > lastStage) {
       setLastStage(stage)
     }
   }, [stage, lastStage])
 
-  // Apply the stage restored from the onramp redirect/reload once hydrated.
   useEffect(() => {
-    if (!isClientHydrated || restoredStage === 0) return
+    if (!isClientHydrated || restoredStage <= 1) return
     setStage((current) => Math.max(current, restoredStage))
   }, [isClientHydrated, restoredStage])
 
-  // Keep refs in sync for callbacks that run after an onramp redirect.
   useEffect(() => {
     stageRef.current = stage
-    imageRestoredRef.current = imageRestoredRef.current || !!teamImage
-  }, [teamImage, stage])
+  }, [stage])
 
-  // ===== Effect Group: Gas Estimation =====
   useEffect(() => {
-    if (stage === 2 && address && teamData.name) {
+    if (stage === 2 && address && teamData.name && !mintComplete) {
       estimateMintGas()
     }
-  }, [stage, address, teamData.name, estimateMintGas])
+  }, [stage, address, teamData.name, mintComplete, estimateMintGas])
 
-  // ===== Effect Group: Caching =====
-  // Persist progress at checkout so the onramp redirect (non-US Coinbase / MoonPay)
-  // or in-page reload (US Apple Pay) can restore the form and auto-resume the mint.
   useEffect(() => {
-    if (stage === 2 && agreedToCondition && address) {
+    if (stage === 2 && agreedToCondition && address && !mintComplete) {
       const performCache = async () => {
         const cacheData = await serializeCacheData()
         setCache(cacheData, stage)
       }
       performCache()
     }
-  }, [agreedToCondition, stage, address, serializeCacheData, setCache])
+  }, [agreedToCondition, stage, address, mintComplete, serializeCacheData, setCache])
 
-  // ===== Effect Group: Onramp Auto-Transaction =====
   useOnrampAutoTransaction({
     address,
     context: 'team',
@@ -644,10 +1153,41 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
     waitForReady: () => {
       const gasEstimateReady = !isLoadingGasEstimate && estimatedGas > BigInt(0)
       const gasPriceReady = effectiveGasPrice !== undefined && effectiveGasPrice > BigInt(0)
-      const imageReady = imageRestoredRef.current || !!teamImage
-      return gasEstimateReady && gasPriceReady && imageReady
+      return gasEstimateReady && gasPriceReady
     },
   })
+
+  // ===== Computed Values =====
+
+  const repaymentBlocked = shouldBlockTeamRepayment({
+    isLoadingMint,
+    mintComplete,
+    unresolvedPayment,
+  })
+
+  const progressView = useMemo(() => {
+    if (!checkoutSubstate) return null
+    return buildTeamCheckoutProgressView({
+      substate: checkoutSubstate,
+      chainName,
+      txHash: activeTxHash || unresolvedPayment?.txHash,
+      chainId: unresolvedPayment?.chainId || teamChain.id,
+      errorMessage: unresolvedPayment?.errorMessage,
+    })
+  }, [checkoutSubstate, chainName, activeTxHash, unresolvedPayment, teamChain.id])
+
+  const initialProfileValues = useMemo<Partial<TeamProfileDraft>>(
+    () => ({
+      name: teamData.name,
+      email: teamEmail,
+      description: teamData.description,
+      website: teamData.website,
+      twitter: teamData.twitter,
+      communications: teamData.communications,
+      view: (teamData.view === 'private' ? 'private' : 'public') as TeamVisibility,
+    }),
+    [teamData, teamEmail]
+  )
 
   // ===== JSX Render =====
 
@@ -681,9 +1221,10 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
               <Steps
                 className="w-full max-w-[320px]"
                 steps={['Profile', 'Checkout']}
-                currStep={stage === 0 ? 1 : stage - 1}
+                currStep={Math.max(0, stage - 1)}
                 lastStep={Math.max(0, lastStage - 1)}
                 setStep={(value) => {
+                  if (repaymentBlocked) return
                   const next = typeof value === 'function' ? value(stage - 1) : value
                   setStage(next + 1)
                 }}
@@ -699,88 +1240,68 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
 
             {/* Card container */}
             <div className="bg-gradient-to-b from-slate-800/40 to-slate-900/60 backdrop-blur-md border border-white/[0.08] rounded-2xl p-5 sm:p-8">
-              {/* Stage 0: Optional team logo, reached from checkout */}
-              {stage === 0 && (
-                <div className="animate-fadeIn">
-                  <div className="mb-6">
-                    <h2 className="text-2xl font-heading font-semibold text-white mb-2">
-                      Team Logo <span className="text-slate-500 text-base">(optional)</span>
-                    </h2>
-                    <p className="text-slate-400 text-sm leading-relaxed">
-                      Upload your team logo or image. For best results, use an image with a white or
-                      transparent background. You can also change it later.
-                    </p>
-                  </div>
-                  <ImageGenerator
-                    setImage={setTeamImage}
-                    nextStage={() => setStage(teamData.name ? 2 : 1)}
-                    stage={stage}
-                  />
-                  <button
-                    onClick={() => setStage(teamData.name ? 2 : 1)}
-                    className="mt-4 w-full text-sm text-slate-400 hover:text-white transition-colors"
-                  >
-                    {teamImage ? '← Back to checkout' : 'Skip — use the default MoonDAO flag'}
-                  </button>
-                </div>
-              )}
-
-              {/* Stage 1: Team Profile */}
+              {/* Stage 1: Native Team Profile & inline sign-in */}
               {stage === 1 && (
-                <div className="animate-fadeIn">
-                  <div className="mb-6">
-                    <h2 className="text-2xl font-heading font-semibold text-white mb-2">
-                      Team Profile
-                    </h2>
-                    <SignupPrice kind="team" priceEth={teamPriceEth} priceUsd={teamUsdPrice} />
-                    <p className="mt-3 text-slate-400 text-sm">
-                      Tell us about your team. A logo is optional and can be added at checkout.
-                    </p>
-                  </div>
-                  <div className="w-full rounded-xl overflow-hidden border border-white/[0.06]">
-                    <AttributedTypeformWidget
-                      className="w-full"
-                      id={process.env.NEXT_PUBLIC_TYPEFORM_TEAM_FORM_ID as string}
-                      onSubmit={submitTypeform}
-                      height={700}
-                    />
-                  </div>
-                </div>
+                <TeamProfileStep
+                  initialValues={initialProfileValues}
+                  authenticated={authenticated}
+                  isGuest={isGuest}
+                  privyUser={privyUser}
+                  isSavingProfile={isSavingProfile}
+                  saveError={profileSaveError}
+                  priceEth={teamPriceEth}
+                  priceUsd={teamUsdPrice}
+                  onClearSaveError={() => setProfileSaveError(null)}
+                  onCompleteAuthenticated={finalizeNativeProfile}
+                  onOpenExternalLogin={handleExternalLogin}
+                />
               )}
 
-              {/* Stage 2: Review & Mint */}
+              {/* Stage 2: Review & Checkout */}
               {stage === 2 && (
-                <div className="animate-fadeIn flex flex-col gap-8">
-                  <div>
-                    <h2 className="text-2xl font-heading font-semibold text-white mb-2">
-                      Review & Mint
-                    </h2>
-                    <p className="text-slate-400 text-sm">
-                      Review your team information before registering.
-                    </p>
+                <div className="animate-fadeIn flex flex-col gap-6">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h2 className="text-2xl font-heading font-semibold text-white mb-1">
+                        Review &amp; Checkout
+                      </h2>
+                      <p className="text-slate-400 text-sm">
+                        Review your team details before issuing your passport and Safe treasury on{' '}
+                        {chainName}.
+                      </p>
+                    </div>
+                    {!repaymentBlocked && (
+                      <button
+                        type="button"
+                        onClick={() => setStage(1)}
+                        className="text-xs sm:text-sm text-indigo-300 hover:text-indigo-200 transition-colors"
+                      >
+                        ← Edit profile
+                      </button>
+                    )}
                   </div>
 
-                  <div className="flex flex-col items-center gap-3">
-                    <div className="relative w-full max-w-[320px] aspect-square rounded-2xl border border-white/[0.08] bg-slate-900/60 overflow-hidden">
+                  {/* Team Flag preview — zero-wait checkout; logo can be customized on welcome screen */}
+                  <div className="flex flex-col sm:flex-row items-center gap-4 rounded-2xl border border-white/[0.08] bg-slate-900/40 p-4">
+                    <div className="relative w-24 h-24 shrink-0 rounded-xl border border-white/[0.08] bg-slate-900/60 overflow-hidden">
                       <Image
                         src={teamImagePreviewUrl ?? DEFAULT_TEAM_IMAGE_PATH}
                         alt="team-image"
                         fill
                         style={{ objectFit: 'cover' }}
-                        className="rounded-2xl"
+                        className="rounded-xl"
                       />
                     </div>
-                    {!teamImage && (
-                      <p className="text-slate-500 text-xs text-center">
-                        Using the default MoonDAO flag. You can change it anytime.
+                    <div className="text-center sm:text-left">
+                      <p className="text-sm font-medium text-white">
+                        {teamData.name || 'Your Team'} Flag
                       </p>
-                    )}
-                    <button
-                      onClick={() => setStage(0)}
-                      className="text-sky-400 hover:text-sky-300 text-sm transition-colors"
-                    >
-                      {teamImage ? 'Change logo' : 'Add your logo (optional)'}
-                    </button>
+                      <p className="text-slate-400 text-xs mt-1 leading-relaxed">
+                        {teamImage
+                          ? 'Using your selected Team logo. You can change it anytime.'
+                          : 'Starts with the default MoonDAO Team Flag so checkout is instant — you can upload and customize your Team logo right after creation.'}
+                      </p>
+                    </div>
                   </div>
 
                   <DataOverview
@@ -789,25 +1310,24 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
                     excludeKeys={['formResponseId']}
                   />
 
-                  <div className="flex flex-col gap-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="bg-slate-800/30 border border-white/[0.06] rounded-2xl p-5">
-                      <h3 className="font-heading font-semibold text-base mb-3 text-white">
-                        Treasury
+                      <h3 className="font-heading font-semibold text-base mb-2 text-white">
+                        Safe Multisig Treasury
                       </h3>
                       <p className="text-slate-400 text-sm leading-relaxed">
-                        A self-custodied multisignature treasury will secure your organization's
-                        assets. Your wallet plus two MoonDAO stewards are added as co-signers so we
-                        can help you get set up. You can add, remove, or change signers anytime via
-                        your Team management portal.
+                        A self-custodied multisignature treasury secures your organization&apos;s
+                        assets. Your wallet plus two MoonDAO stewards start as co-signers so we can
+                        help you get set up. You can update signers anytime in your Team portal.
                       </p>
                     </div>
                     <div className="bg-slate-800/30 border border-white/[0.06] rounded-2xl p-5">
-                      <h3 className="font-heading font-semibold text-base mb-3 text-white">
-                        Manager
+                      <h3 className="font-heading font-semibold text-base mb-2 text-white">
+                        Manager &amp; Roles
                       </h3>
                       <p className="text-slate-400 text-sm leading-relaxed">
-                        The connected wallet will act as Manager. You can add managers or members
-                        later via your Team Management Portal.
+                        Your connected wallet acts as the initial Team Manager. Add managers or
+                        members anytime from your Team Management Portal.
                       </p>
                     </div>
                   </div>
@@ -818,31 +1338,38 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
                     </h3>
                     <SignupPrice kind="team" priceEth={teamPriceEth} priceUsd={teamUsdPrice} />
                     <p className="mt-3 text-slate-400 text-sm leading-relaxed">
-                      Team passports are issued on Arbitrum.{teamMintOpen && ' Open to any team.'}
+                      Team passports are issued on {chainName}. Open to any team — no application
+                      required.
                     </p>
                   </div>
 
-                  <TermsCheckbox checked={agreedToCondition} onChange={setAgreedToCondition} />
-                  <PrivyWeb3Button
-                    id="team-checkout-button"
-                    label={isLoadingMint ? 'Creating Team...' : 'Create Team'}
-                    className="w-full py-3 gradient-2 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 rounded-2xl font-semibold text-base disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
-                    isDisabled={!agreedToCondition || isLoadingMint || isLoadingGasEstimate}
-                    action={callMint}
-                  />
-                  {isLoadingMint && (
-                    <div className="flex flex-col items-center gap-3 py-6 px-4 bg-slate-800/30 border border-white/[0.06] rounded-2xl">
-                      <Image
-                        src="/assets/MoonDAO-Loading-Animation.svg"
-                        alt="loading"
-                        width={48}
-                        height={48}
-                        className="animate-pulse"
-                      />
-                      <p className="text-slate-300 text-sm text-center">
-                        Creating your team...
-                      </p>
-                    </div>
+                  {!repaymentBlocked && (
+                    <TermsCheckbox checked={agreedToCondition} onChange={setAgreedToCondition} />
+                  )}
+
+                  {progressView && (
+                    <TeamCheckoutProgress
+                      view={progressView}
+                      onCheckStatus={handleCheckTeamStatus}
+                      isBusy={isCheckingStatus}
+                    />
+                  )}
+
+                  {!repaymentBlocked && (
+                    <PrivyWeb3Button
+                      id="team-checkout-button"
+                      label={isLoadingMint ? 'Creating Team...' : 'Create Team'}
+                      loadingLabel={progressView?.headline}
+                      className="w-full py-3 gradient-2 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 rounded-2xl font-semibold text-base disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+                      requiredChain={teamChain}
+                      actionDisabled={
+                        !agreedToCondition ||
+                        isLoadingMint ||
+                        isLoadingGasEstimate ||
+                        repaymentBlocked
+                      }
+                      action={callMint}
+                    />
                   )}
                 </div>
               )}
@@ -853,14 +1380,14 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
                 <button
                   id="team-back-button"
                   className="text-xs text-slate-500 hover:text-white transition-colors"
-                  onClick={() => setStage(stage - 1)}
+                  onClick={() => setStage(Math.max(1, stage - 1))}
                 >
                   ← BACK
                 </button>
                 <button
                   id="team-next-button"
                   className="text-xs text-slate-500 hover:text-white transition-colors"
-                  onClick={() => setStage(stage + 1)}
+                  onClick={() => setStage(Math.min(2, stage + 1))}
                 >
                   NEXT →
                 </button>
@@ -869,12 +1396,36 @@ export default function CreateTeam({ selectedChain, setSelectedTier }: any) {
           </div>
         </ContentLayout>
       </div>
+
+      {/* Post-mint welcome & inline Team Logo customizer */}
+      {mintComplete && mintedTokenId && (
+        <TeamWelcomeModal
+          teamName={welcomeTeamName || teamData.name}
+          tokenId={mintedTokenId}
+          teamChain={teamChain}
+          initialImageUrl={welcomeObjectUrl || welcomeImageUrl}
+          metadataReady={metadataReady}
+          metadataTimedOut={metadataTimedOut}
+          onGoToTeamPage={() => {
+            clearCompletedTeamMint(completedMintAddress)
+            clearCompletedTeamMint(address)
+            router.push(`/team/${mintedTokenId}`)
+          }}
+          onGoToNetwork={() => {
+            clearCompletedTeamMint(completedMintAddress)
+            clearCompletedTeamMint(address)
+            router.push('/network')
+          }}
+        />
+      )}
+
+      {/* Fund Onramp Modal */}
       {address && (
         <FundOnrampModal
           enabled={onrampModalOpen}
           setEnabled={setOnrampModalOpen}
           address={address}
-          selectedChain={selectedChain}
+          selectedChain={teamChain}
           ethAmount={requiredEthAmount}
           isWaitingForGasEstimate={isLoadingGasEstimate}
           context="team"

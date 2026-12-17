@@ -9,6 +9,7 @@ import { BigNumber } from 'ethers'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import CitizenCheckoutProgress from '@/components/onboarding/CitizenCheckoutProgress'
+import TeamCheckoutProgress from '@/components/onboarding/TeamCheckoutProgress'
 import {
   buildLikenessReviewHtml,
   computePercentile,
@@ -23,6 +24,24 @@ import {
   computeResponsiveCropScale,
 } from '@/lib/onboarding/cropGeometry'
 import { parseLocationData, locationGroupKey } from '@/lib/citizen/citizenDataService'
+import {
+  buildTeamCheckoutProgressView,
+  clearCompletedTeamMint,
+  clearUnresolvedTeamCheckoutPayment,
+  readCompletedTeamMint,
+  readUnresolvedTeamCheckoutPayment,
+  shouldBlockTeamRepayment,
+  TEAM_CHECKOUT_PROGRESS_STEPS,
+  writeCompletedTeamMint,
+  writeUnresolvedTeamCheckoutPayment,
+  type TeamCheckoutSubstate,
+} from '@/lib/onboarding/teamCheckoutState'
+import {
+  clearTeamProfileDraftSession,
+  readTeamProfileDraftFromSession,
+  validateTeamProfileInput,
+  writeTeamProfileDraftToSession,
+} from '@/lib/onboarding/teamProfile'
 import {
   buildCheckoutProgressView,
   CHECKOUT_PROGRESS_STEPS,
@@ -1595,5 +1614,234 @@ describe('citizen checkout transaction reliability & progress states', () => {
     expect(html).to.include('Retry invite check')
     expect(html).to.include('https://arbiscan.io/tx/0x1234567890abcdef')
     expect(html).to.not.include('Become a Citizen')
+  })
+})
+
+describe('Team onboarding improvements: open access, native profile, checkout progress & welcome logo', () => {
+  it('validates and normalizes native Team profile input', () => {
+    expect(validateTeamProfileInput({ name: '   ', email: 'team@space.org' })).to.deep.equal({
+      ok: false,
+      field: 'name',
+      error: 'Enter a team or organization name.',
+    })
+    expect(validateTeamProfileInput({ name: 'Lunar Lab', email: 'not-an-email' })).to.deep.equal({
+      ok: false,
+      field: 'email',
+      error: 'Enter a valid contact email address.',
+    })
+
+    const valid = validateTeamProfileInput({
+      name: '  Lunar Robotics Lab  ',
+      email: '  Team@LunarRobotics.Space ',
+      description: '  Autonomous rovers for Mare Tranquillitatis  ',
+      website: 'lunarrobotics.space',
+      twitter: '@lunar_lab',
+      communications: 'https://discord.gg/lunar',
+      view: 'public',
+    })
+    expect(valid).to.deep.equal({
+      ok: true,
+      name: 'Lunar Robotics Lab',
+      email: 'team@lunarrobotics.space',
+      description: 'Autonomous rovers for Mare Tranquillitatis',
+      website: 'https://lunarrobotics.space',
+      twitter: 'https://x.com/lunar_lab',
+      communications: 'https://discord.gg/lunar',
+      view: 'public',
+    })
+
+    const privateTeam = validateTeamProfileInput({
+      name: 'Stealth Orbit',
+      email: 'ops@stealth.space',
+      twitter: 'https://twitter.com/stealthorbit',
+      view: 'private',
+    })
+    expect(privateTeam.ok).to.equal(true)
+    if (privateTeam.ok) {
+      expect(privateTeam.view).to.equal('private')
+      expect(privateTeam.twitter).to.equal('https://twitter.com/stealthorbit')
+    }
+  })
+
+  it('persists and clears Team profile drafts and unresolved checkout payments in sessionStorage', () => {
+    const store = new Map<string, string>()
+    const prevWindow = (globalThis as any).window
+    const prevSession = (globalThis as any).sessionStorage
+    const mockStorage = {
+      getItem: (k: string) => (store.has(k) ? store.get(k)! : null),
+      setItem: (k: string, v: string) => store.set(k, v),
+      removeItem: (k: string) => store.delete(k),
+    }
+    ;(globalThis as any).window = {}
+    ;(globalThis as any).sessionStorage = mockStorage
+
+    try {
+      writeTeamProfileDraftToSession({
+        name: 'Orbital Works',
+        email: 'hi@orbital.space',
+        description: 'Propulsion R&D',
+        website: 'https://orbital.space',
+        twitter: '@orbitalworks',
+        communications: '',
+        view: 'public',
+        pendingSubmit: true,
+      })
+      const draft = readTeamProfileDraftFromSession()
+      expect(draft?.name).to.equal('Orbital Works')
+      expect(draft?.pendingSubmit).to.equal(true)
+      clearTeamProfileDraftSession()
+      expect(readTeamProfileDraftFromSession()).to.equal(null)
+
+      const addrA = '0xAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAa'
+      const addrB = '0xBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBb'
+      writeUnresolvedTeamCheckoutPayment({
+        kind: 'tx_submitted_unverified',
+        address: addrA,
+        txHash: '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef',
+        chainId: 42161,
+        chainName: 'Arbitrum One',
+        teamName: 'Orbital Works',
+        submittedAt: Date.now() - 48 * 60 * 60 * 1000,
+      })
+      expect(readUnresolvedTeamCheckoutPayment(addrA)?.teamName).to.equal('Orbital Works')
+      expect(readUnresolvedTeamCheckoutPayment(addrB)).to.equal(null)
+      clearUnresolvedTeamCheckoutPayment(addrA)
+      expect(readUnresolvedTeamCheckoutPayment(addrA)).to.equal(null)
+
+      writeCompletedTeamMint({
+        address: addrA,
+        tokenId: '42',
+        txHash: '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef',
+        teamName: 'Orbital Works',
+        imageUri: 'ipfs://QmTest',
+        completedAt: Date.now(),
+      })
+      expect(readCompletedTeamMint(addrA)?.tokenId).to.equal('42')
+      expect(readCompletedTeamMint(addrB)).to.equal(null)
+      clearCompletedTeamMint(addrA)
+      expect(readCompletedTeamMint(addrA)).to.equal(null)
+    } finally {
+      ;(globalThis as any).window = prevWindow
+      ;(globalThis as any).sessionStorage = prevSession
+    }
+  })
+
+  it('covers all Team checkout progress stages, repayment locking, and SSR rendering', () => {
+    expect(TEAM_CHECKOUT_PROGRESS_STEPS.map((s) => s.id)).to.deep.equal([
+      'checking_payment',
+      'payment_received',
+      'creating_team',
+      'complete',
+    ])
+
+    expect(
+      shouldBlockTeamRepayment({
+        isLoadingMint: false,
+        mintComplete: false,
+        unresolvedPayment: null,
+      })
+    ).to.equal(false)
+    expect(
+      shouldBlockTeamRepayment({
+        isLoadingMint: true,
+        mintComplete: false,
+        unresolvedPayment: null,
+      })
+    ).to.equal(true)
+    expect(
+      shouldBlockTeamRepayment({
+        isLoadingMint: false,
+        mintComplete: false,
+        unresolvedPayment: {
+          kind: 'tx_submitted_unverified',
+          address: '0x1234',
+          txHash: '0xabc',
+          submittedAt: 1,
+        },
+      })
+    ).to.equal(true)
+
+    const allSubstates: TeamCheckoutSubstate[] = [
+      'checking_balance',
+      'preparing_team',
+      'confirming_payment',
+      'payment_confirmed',
+      'creating_team',
+      'checking_status',
+      'recovery_unverified_tx',
+      'complete',
+    ]
+    for (const substate of allSubstates) {
+      const view = buildTeamCheckoutProgressView({
+        substate,
+        chainName: 'Arbitrum One',
+        txHash: '0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef',
+        chainId: 42161,
+      })
+      expect(view.whatIsHappening.length).to.be.greaterThan(10)
+      expect(view.actionRequired.length).to.be.greaterThan(5)
+      expect(view.blocksRepayment).to.equal(true)
+    }
+
+    const recoveryView = buildTeamCheckoutProgressView({
+      substate: 'recovery_unverified_tx',
+      chainName: 'Arbitrum One',
+      txHash: '0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef',
+      chainId: 42161,
+      errorMessage: 'RPC confirmation timed out',
+    })
+    const html = renderToStaticMarkup(
+      React.createElement(TeamCheckoutProgress, {
+        view: recoveryView,
+        onCheckStatus: () => {},
+      })
+    )
+    expect(html).to.include('Checking payment')
+    expect(html).to.include('Payment received')
+    expect(html).to.include('Creating Team')
+    expect(html).to.include('Your Team is live')
+    expect(html).to.include('Safe to leave')
+    expect(html).to.include('Check team status')
+    expect(html).to.include('https://arbiscan.io/tx/0x1234567890abcdef')
+    expect(html).to.not.include('Create Team')
+  })
+
+  it('removes the Team application gate and Typeform iframe across Team onboarding entrypoints', () => {
+    const fs = require('fs')
+    const path = require('path')
+    const root = path.resolve(__dirname, '..')
+
+    const teamPageSrc = fs.readFileSync(path.join(root, 'pages/team/index.tsx'), 'utf8')
+    expect(teamPageSrc).to.not.include('ApplyModal')
+    expect(teamPageSrc).to.not.include('useTeamMintOpen')
+    expect(teamPageSrc).to.include('<CreateTeam')
+
+    const teamTierSrc = fs.readFileSync(path.join(root, 'components/onboarding/TeamTier.tsx'), 'utf8')
+    expect(teamTierSrc).to.not.include('ApplyModal')
+    expect(teamTierSrc).to.not.include('TEAM_WHITELIST_ADDRESSES')
+    expect(teamTierSrc).to.not.include('WhitelistABI')
+    expect(teamTierSrc).to.include('Open to any team.')
+
+    const createTeamSrc = fs.readFileSync(
+      path.join(root, 'components/onboarding/CreateTeam.tsx'),
+      'utf8'
+    )
+    expect(createTeamSrc).to.not.include('AttributedTypeformWidget')
+    expect(createTeamSrc).to.include('<TeamProfileStep')
+    expect(createTeamSrc).to.include('<TeamCheckoutProgress')
+    expect(createTeamSrc).to.include('<TeamWelcomeModal')
+    expect(createTeamSrc).to.include('evaluateCheckoutBalance')
+    expect(createTeamSrc).to.include('requiredChain={teamChain}')
+    expect(createTeamSrc).to.include('actionDisabled={')
+    expect(createTeamSrc).to.include('welcomeObjectUrl || welcomeImageUrl')
+    expect(createTeamSrc).to.include('if (!sameLiveMint)')
+
+    const welcomeSrc = fs.readFileSync(
+      path.join(root, 'components/onboarding/TeamWelcomeModal.tsx'),
+      'utf8'
+    )
+    expect(welcomeSrc).to.include("method: 'updateTableDynamic'")
+    expect(welcomeSrc).to.include("['image']")
+    expect(welcomeSrc).to.include('switchChain(teamChain.id)')
   })
 })

@@ -29,7 +29,7 @@ describe('CreateTeam Discord announcement wiring', () => {
   })
 
   it('does not send a just-minted team to a pretty-link that can 404', () => {
-    expect(source).to.include('router.push(`/team/${tokenId}`)')
+    expect(source).to.include('router.push(`/team/${mintedTokenId}`)')
     expect(source).to.include("router.push('/network')")
     expect(source).to.not.match(/router\.push\(`\/team\/\$\{teamPrettyLink\}`\)/)
   })
