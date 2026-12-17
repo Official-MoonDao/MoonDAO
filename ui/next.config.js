@@ -56,9 +56,8 @@ module.exports = withBundleAnalyzer(
         esmExternals: 'loose',
         // Standard builders have 8 GB. Next otherwise runs 4 static-page
         // workers, and on a cache miss that fills the machine and the build
-        // is killed. The Node heap cap is 5120 MB on Vercel (see package.json),
-        // so a second worker on top of the Privy/Stripe compile exceeds 8 GB
-        // and the kernel kills the build. One worker finishes inside the cap.
+        // is killed. One worker on Vercel. Its heap is capped separately in
+        // scripts/vercel-build.js so it does not inherit the parent's cap.
         cpus: process.env.VERCEL ? 1 : 4,
         serverComponentsExternalPackages: ['thirdweb'],
         // vercel.json includeFiles is ignored for Next.js — only NFT / this
@@ -527,6 +526,17 @@ module.exports = withBundleAnalyzer(
         ]
       },
       webpack: (config, { isServer, webpack }) => {
+        // Webpack keeps an infinite in-memory cache in production. On the
+        // 8 GB Vercel builder that cache stays live while the static-page
+        // worker is also running. Disk cache only, on Vercel.
+        if (
+          process.env.VERCEL &&
+          config.cache &&
+          typeof config.cache === 'object'
+        ) {
+          config.cache.maxMemoryGenerations = 0
+        }
+
         if (!isServer) {
           config.resolve.fallback.fs = false
           config.resolve.fallback.tls = false
