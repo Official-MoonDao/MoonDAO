@@ -533,12 +533,15 @@ export default function CreateCitizen({
     null
   )
   const [isCheckingMembershipStatus, setIsCheckingMembershipStatus] = useState<boolean>(false)
-  const lastMintedImageUriRef = useRef<string>('')
-  const lastMintedImageFileRef = useRef<File | null>(null)
-  useEffect(() => {
-    lastMintedImageUriRef.current = ''
-    lastMintedImageFileRef.current = null
-  }, [address])
+  const lastMintedImageRef = useRef<{ address: string; uri: string; file: File | null } | null>(
+    null
+  )
+  const getMintedImageForAddress = useCallback((addr: string | undefined) => {
+    if (!addr || !lastMintedImageRef.current) return null
+    return lastMintedImageRef.current.address.toLowerCase() === addr.toLowerCase()
+      ? lastMintedImageRef.current
+      : null
+  }, [])
   // Celebration & welcome experience shown after a successful mint.
   const [mintComplete, setMintComplete] = useState<boolean>(false)
   const [mintedTokenId, setMintedTokenId] = useState<string | null>(null)
@@ -1251,8 +1254,9 @@ export default function CreateCitizen({
       setCheckoutSubstate('complete')
       setMintedTokenId(mintedTokenId)
       setMintedCitizen(normalizedCitizen)
-      setMintedImageFile(mintedImage ?? lastMintedImageFileRef.current ?? null)
-      setMintedImageUri(imageURI || lastMintedImageUriRef.current || null)
+      const mintedForAddress = getMintedImageForAddress(address)
+      setMintedImageFile(mintedImage ?? mintedForAddress?.file ?? null)
+      setMintedImageUri(imageURI || mintedForAddress?.uri || null)
       // Stop any leftover pre-checkout background generation so it cannot race
       // or overwrite the portrait that was actually minted on-chain.
       setIsImageGenerating(false)
@@ -1863,6 +1867,8 @@ export default function CreateCitizen({
 
     let mintReported = false
     let confirmedTxHash: string | undefined = matchingSavedDiscountPayment?.txHash
+    let mintedImageUri = ''
+    let mintedImageFile: File | null = null
     let confirmedTxChainId: number | undefined = matchingSavedDiscountPayment
       ? DEFAULT_CHAIN_V5.id
       : undefined
@@ -1994,8 +2000,13 @@ export default function CreateCitizen({
         return toast.error('Image upload to IPFS failed. Please try again.')
       }
 
-      lastMintedImageUriRef.current = `ipfs://${newImageIpfsHash}`
-      lastMintedImageFileRef.current = imageToUse
+      mintedImageUri = `ipfs://${newImageIpfsHash}`
+      mintedImageFile = imageToUse
+      lastMintedImageRef.current = {
+        address,
+        uri: mintedImageUri,
+        file: imageToUse,
+      }
 
       // Resolve the optional profile fields once (this geocodes the location via
       // a network call) and reuse the result for both the mint and the local
@@ -2056,7 +2067,7 @@ export default function CreateCitizen({
             chainName: DEFAULT_CHAIN_V5.name,
             token: inviteToken,
             dueWei: discountQuote.dueWei,
-            imageUri: lastMintedImageUriRef.current || undefined,
+            imageUri: mintedImageUri || undefined,
             submittedAt: Date.now(),
           }
           writeUnresolvedCheckoutPayment(pendingDiscount)
@@ -2083,7 +2094,7 @@ export default function CreateCitizen({
             txHash: originTxHash,
             chainId: selectedChain.id,
             chainName: selectedChain.name,
-            imageUri: lastMintedImageUriRef.current || undefined,
+            imageUri: mintedImageUri || undefined,
             submittedAt: Date.now(),
           }
           writeUnresolvedCheckoutPayment(pendingCrossChain)
@@ -2105,7 +2116,7 @@ export default function CreateCitizen({
             txHash,
             chainId: selectedChain.id,
             chainName: selectedChain.name,
-            imageUri: lastMintedImageUriRef.current || undefined,
+            imageUri: mintedImageUri || undefined,
             submittedAt: Date.now(),
           }
           writeUnresolvedCheckoutPayment(pendingDirect)
@@ -2147,7 +2158,7 @@ export default function CreateCitizen({
           chainName: confirmedTxChainName ?? selectedChain.name,
           token: isDiscountFlow ? inviteToken ?? matchingSavedDiscountPayment?.token : undefined,
           dueWei: discountQuote?.dueWei ?? matchingSavedDiscountPayment?.dueWei,
-          imageUri: lastMintedImageUriRef.current || undefined,
+          imageUri: mintedImageUri || undefined,
           errorMessage:
             'Your transaction was submitted, but we could not read the Citizen token ID yet. Check your membership status before trying anything else.',
           submittedAt: Date.now(),
@@ -2219,8 +2230,8 @@ export default function CreateCitizen({
           await handlePostMint(
             probe.tokenId,
             fallbackProfile,
-            lastMintedImageUriRef.current || '',
-            lastMintedImageFileRef.current
+            mintedImageUri || '',
+            mintedImageFile
           )
           setIsLoadingMint(false)
           return
@@ -2240,7 +2251,7 @@ export default function CreateCitizen({
             confirmedTxChainName ?? (isDiscountFlow ? DEFAULT_CHAIN_V5.name : selectedChain.name),
           token: isDiscountFlow ? inviteToken ?? matchingSavedDiscountPayment?.token : undefined,
           dueWei: discountQuote?.dueWei ?? matchingSavedDiscountPayment?.dueWei,
-          imageUri: lastMintedImageUriRef.current || undefined,
+          imageUri: mintedImageUri || undefined,
           errorMessage: friendlyError,
           submittedAt: Date.now(),
         }
@@ -2307,13 +2318,18 @@ export default function CreateCitizen({
           view: citizenData.view || 'public',
         }))
         setIsCitizen(true)
-        const recoveredImageUri =
-          lastMintedImageUriRef.current || unresolvedPayment?.imageUri || ''
+        const mintedForAddress = getMintedImageForAddress(address)
+        const scopedUnresolvedImageUri =
+          unresolvedPayment &&
+          unresolvedPayment.address.toLowerCase() === address.toLowerCase()
+            ? unresolvedPayment.imageUri
+            : undefined
+        const recoveredImageUri = mintedForAddress?.uri || scopedUnresolvedImageUri || ''
         // Use the exact minted IPFS URI when persisted across reloads so a later
         // local/AI image can never replace the portrait written on-chain, and
         // never fall back to raw uncropped `inputImage`.
         const recoveredImageFile =
-          lastMintedImageFileRef.current ??
+          mintedForAddress?.file ??
           (recoveredImageUri
             ? null
             : hasAiPortrait && citizenImage
