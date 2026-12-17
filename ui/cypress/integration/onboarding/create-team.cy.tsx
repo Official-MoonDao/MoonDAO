@@ -7,7 +7,6 @@ describe('<CreateTeam />', () => {
 
   beforeEach(() => {
     props = {
-      address: '0x1234567890abcdef',
       selectedChain: CYPRESS_CHAIN_V5,
       setSelectedTier: cy.stub(),
     }
@@ -19,18 +18,22 @@ describe('<CreateTeam />', () => {
     )
   })
 
-  it('Should render the component', () => {
+  it('Should render the native Team profile step with no Typeform iframe', () => {
     cy.contains('Create a Team').should('exist')
+    cy.contains('Open to any team').should('exist')
+    cy.get('iframe').should('not.exist')
+    cy.get('#team-name-input').should('exist')
+    cy.get('#team-email-input').should('exist')
   })
 
-  it('Should complete team onboarding flow', () => {
-    //TYPEFORM — teams start on the profile; the logo is optional
-    cy.get('iframe').should('exist')
-    cy.get('iframe').should('have.attr', 'src').should('include', 'typeform')
+  it('Should complete team onboarding flow to checkout', () => {
+    cy.get('#team-name-input').type('Lunar Robotics Lab')
+    cy.get('#team-email-input').type('team@lunarrobotics.space')
     cy.get('#team-next-button').click()
 
-    //MINT — default image is used unless a logo is added
-    cy.contains('Add your logo (optional)').should('exist')
+    // Checkout uses the default MoonDAO Team Flag; logo is customized on welcome screen
+    cy.contains('Review & Checkout').should('exist')
+    cy.contains('Open to any team').should('exist')
     cy.get('#team-checkout-button').should('be.disabled')
 
     cy.get('input[type="checkbox"]').check()

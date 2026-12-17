@@ -3,11 +3,45 @@
  * No network. Each describe is one feature.
  */
 import { expect } from 'chai'
+import fs from 'fs'
+import path from 'path'
 import { BigNumber } from 'ethers'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import CitizenCheckoutProgress from '@/components/onboarding/CitizenCheckoutProgress'
+import TeamCheckoutProgress from '@/components/onboarding/TeamCheckoutProgress'
+import {
+  buildLikenessReviewHtml,
+  computePercentile,
+  computeProviderStats,
+  formatBenchmarkSummaryTable,
+  parseProviderIds,
+  TARGET_MEDIAN_GENERATION_MS,
+} from '@/lib/image-generator/portraitBenchmark'
+import {
+  computeMovedSquareCrop,
+  computeResizedSquareCropFromPoint,
+  computeResponsiveCropScale,
+} from '@/lib/onboarding/cropGeometry'
 import { parseLocationData, locationGroupKey } from '@/lib/citizen/citizenDataService'
+import {
+  buildTeamCheckoutProgressView,
+  clearCompletedTeamMint,
+  clearUnresolvedTeamCheckoutPayment,
+  readCompletedTeamMint,
+  readUnresolvedTeamCheckoutPayment,
+  shouldBlockTeamRepayment,
+  TEAM_CHECKOUT_PROGRESS_STEPS,
+  writeCompletedTeamMint,
+  writeUnresolvedTeamCheckoutPayment,
+  type TeamCheckoutSubstate,
+} from '@/lib/onboarding/teamCheckoutState'
+import {
+  clearTeamProfileDraftSession,
+  readTeamProfileDraftFromSession,
+  validateTeamProfileInput,
+  writeTeamProfileDraftToSession,
+} from '@/lib/onboarding/teamProfile'
 import {
   buildCheckoutProgressView,
   CHECKOUT_PROGRESS_STEPS,
@@ -1070,6 +1104,233 @@ describe('native citizen onboarding profile & contact store', () => {
   })
 })
 
+describe('Photo cropper geometry and touch pointer support', () => {
+  it('moves and clamps a square crop area inside image boundaries', () => {
+    const img = { width: 1000, height: 800 }
+    const start = { x: 100, y: 100, size: 400 }
+
+    expect(computeMovedSquareCrop(start, 150, -40, img)).to.deep.equal({
+      x: 250,
+      y: 60,
+      size: 400,
+    })
+
+    // Clamps cleanly at top-left and bottom-right boundaries
+    expect(computeMovedSquareCrop(start, -500, -500, img)).to.deep.equal({
+      x: 0,
+      y: 0,
+      size: 400,
+    })
+    expect(computeMovedSquareCrop(start, 999, 999, img)).to.deep.equal({
+      x: 600,
+      y: 400,
+      size: 400,
+    })
+  })
+
+  it('resizes a square crop area from corners and edges while respecting minSize and bounds', () => {
+    const img = { width: 1000, height: 800 }
+    const start = { x: 200, y: 200, size: 300 }
+
+    // Southeast corner grow
+    expect(computeResizedSquareCropFromPoint(start, 'se', 650, 700, img, 50)).to.deep.equal({
+      x: 200,
+      y: 200,
+      size: 450,
+    })
+
+    // Northwest corner shrink down to minSize
+    expect(computeResizedSquareCropFromPoint(start, 'nw', 490, 490, img, 50)).to.deep.equal({
+      x: 450,
+      y: 450,
+      size: 50,
+    })
+
+    // North edge expand clamped against y = 0
+    const northExpanded = computeResizedSquareCropFromPoint(start, 'n', 300, -200, img, 50)
+    expect(northExpanded.y).to.equal(0)
+    expect(northExpanded.size).to.equal(500)
+
+    // East edge clamped against image height/width
+    const eastExpanded = computeResizedSquareCropFromPoint(start, 'e', 2000, 300, img, 50)
+    expect(eastExpanded.x + eastExpanded.size).to.be.at.most(img.width)
+    expect(eastExpanded.y + eastExpanded.size).to.be.at.most(img.height)
+
+    // Crop sitting against the right edge can still grow via north handle by shifting left
+    const rightEdgeCrop = { x: 700, y: 400, size: 300 }
+    const rightEdgeNorthGrow = computeResizedSquareCropFromPoint(
+      rightEdgeCrop,
+      'n',
+      850,
+      100,
+      img,
+      50
+    )
+    expect(rightEdgeNorthGrow).to.deep.equal({ x: 400, y: 100, size: 600 })
+
+    // Crop sitting against the bottom edge can still grow via west handle by shifting up
+    const bottomEdgeCrop = { x: 400, y: 500, size: 300 }
+    const bottomEdgeWestGrow = computeResizedSquareCropFromPoint(
+      bottomEdgeCrop,
+      'w',
+      100,
+      650,
+      img,
+      50
+    )
+    expect(bottomEdgeWestGrow).to.deep.equal({ x: 100, y: 200, size: 600 })
+  })
+
+  it('computes safe responsive crop scale without dividing by zero', () => {
+    expect(computeResponsiveCropScale({ width: 0, height: 0 }, 400)).to.equal(1)
+    expect(computeResponsiveCropScale({ width: 1000, height: 500 }, 320)).to.equal(0.32)
+    expect(computeResponsiveCropScale({ width: 200, height: 200 }, 400)).to.equal(1)
+  })
+
+  it('uses unified Pointer Events and touch-none in both photo croppers', () => {
+    const files = [
+      path.resolve(__dirname, '../components/onboarding/CitizenImageGenerator.tsx'),
+      path.resolve(__dirname, '../components/onboarding/ImageCropper.tsx'),
+    ]
+    for (const file of files) {
+      const src = fs.readFileSync(file, 'utf8')
+      expect(src).to.include('onPointerDown')
+      expect(src).to.include('onPointerMove')
+      expect(src).to.include('onPointerUp')
+      expect(src).to.include('onPointerCancel')
+      expect(src).to.include('setPointerCapture')
+      expect(src).to.include('touch-none')
+      expect(src).to.not.include('onLostPointerCapture')
+      expect(src).to.not.include('onMouseDown')
+      expect(src).to.not.include('onMouseMove')
+    }
+  })
+})
+
+describe('Welcome portrait flow & zero required checkout time', () => {
+  it('does not block Citizen checkout on AI image generation and moves portrait creation to the welcome modal', () => {
+    const createCitizenSrc = fs.readFileSync(
+      path.resolve(__dirname, '../components/onboarding/CreateCitizen.tsx'),
+      'utf8'
+    )
+    expect(createCitizenSrc).to.include('<CitizenWelcomePortraitModal')
+    expect(createCitizenSrc).to.not.include('Add your photo (optional)')
+
+    // Ensure actionDisabled block around #citizen-checkout-button does not include isImageGenerating
+    const checkoutBtnIndex = createCitizenSrc.indexOf('id="citizen-checkout-button"')
+    expect(checkoutBtnIndex).to.be.greaterThan(-1)
+    const checkoutBtnSlice = createCitizenSrc.slice(checkoutBtnIndex, checkoutBtnIndex + 2400)
+    expect(checkoutBtnSlice).to.include('actionDisabled={')
+    expect(checkoutBtnSlice).to.not.include('isImageGenerating')
+  })
+})
+
+describe('AI portrait provider benchmark & likeness review', () => {
+  it('computes median, p95, cost estimates, and <5s SLA pass/fail accurately', () => {
+    expect(computePercentile([1000, 2000, 3000, 4000, 10000], 50)).to.equal(3000)
+    expect(computePercentile([], 50)).to.equal(null)
+
+    const samples = [
+      {
+        providerId: 'flux2-klein-4b' as const,
+        subjectId: 's1',
+        subjectFileName: 'alice.jpg',
+        runIndex: 1,
+        ok: true,
+        totalMs: 2100,
+      },
+      {
+        providerId: 'flux2-klein-4b' as const,
+        subjectId: 's1',
+        subjectFileName: 'alice.jpg',
+        runIndex: 2,
+        ok: true,
+        totalMs: 2900,
+      },
+      {
+        providerId: 'flux2-klein-4b' as const,
+        subjectId: 's1',
+        subjectFileName: 'alice.jpg',
+        runIndex: 3,
+        ok: true,
+        totalMs: 4100,
+      },
+      {
+        providerId: 'comfyicu' as const,
+        subjectId: 's1',
+        subjectFileName: 'alice.jpg',
+        runIndex: 1,
+        ok: true,
+        totalMs: 32000,
+      },
+      {
+        providerId: 'gemini-3.1-flash-image' as const,
+        subjectId: 's1',
+        subjectFileName: 'alice.jpg',
+        runIndex: 1,
+        ok: true,
+        totalMs: 5200,
+      },
+    ]
+
+    const fluxStats = computeProviderStats('flux2-klein-4b', samples, TARGET_MEDIAN_GENERATION_MS)
+    expect(fluxStats.medianMs).to.equal(2900)
+    expect(fluxStats.meetsMedianTarget).to.equal(true)
+    expect(fluxStats.estimatedCostUsdPerPortrait).to.equal(0.015)
+    expect(fluxStats.totalEstimatedCostUsd).to.equal(0.045)
+
+    const comfyStats = computeProviderStats('comfyicu', samples, TARGET_MEDIAN_GENERATION_MS)
+    expect(comfyStats.medianMs).to.equal(32000)
+    expect(comfyStats.meetsMedianTarget).to.equal(false)
+
+    const geminiStats = computeProviderStats(
+      'gemini-3.1-flash-image',
+      samples,
+      TARGET_MEDIAN_GENERATION_MS
+    )
+    expect(geminiStats.medianMs).to.equal(5200)
+    expect(geminiStats.meetsMedianTarget).to.equal(false)
+    expect(geminiStats.estimatedCostUsdPerPortrait).to.be.closeTo(0.068, 0.0001)
+
+    const table = formatBenchmarkSummaryTable([comfyStats, fluxStats, geminiStats])
+    expect(table).to.include('FLUX.2 Klein 4B')
+    expect(table).to.include('PASS')
+    expect(table).to.include('FAIL')
+  })
+
+  it('validates provider lists and builds an escaped interactive likeness review HTML sheet', () => {
+    expect(parseProviderIds('flux2-klein-4b,gemini-3.1-flash-image')).to.deep.equal([
+      'flux2-klein-4b',
+      'gemini-3.1-flash-image',
+    ])
+    expect(() => parseProviderIds('unknown-model')).to.throw(/Unknown provider/)
+
+    const summaries = [
+      computeProviderStats('comfyicu', []),
+      computeProviderStats('flux2-klein-4b', []),
+    ]
+    const html = buildLikenessReviewHtml({
+      generatedAtIso: '2026-12-16T22:00:00.000Z',
+      targetMedianMs: TARGET_MEDIAN_GENERATION_MS,
+      blindByDefault: true,
+      subjects: [
+        {
+          subjectId: 's1',
+          subjectFileName: '<script>alert(1)</script>.jpg',
+          referenceRelativePath: 'references/s1.jpg',
+        },
+      ],
+      summaries,
+      samples: [],
+    })
+
+    expect(html).to.include('class="blind-mode"')
+    expect(html).to.include('Export Likeness Scores JSON')
+    expect(html).to.include('&lt;script&gt;alert(1)&lt;/script&gt;.jpg')
+    expect(html).to.not.include('<script>alert(1)</script>')
+  })
+})
+
 describe('citizen checkout transaction reliability & progress states', () => {
   const prevWindow = (globalThis as any).window
   const prevSessionStorage = (globalThis as any).sessionStorage
@@ -1633,5 +1894,234 @@ describe('Track A card onramp routing, currency, auto-swap, return intents & mar
     expect(renewalResumeMatches(null, { type: 'team', tokenId: '12' }, now)).to.equal(false)
     expect(renewalOnrampContext('team')).to.equal('team-renewal')
     expect(renewalOnrampContext('citizen')).to.equal('citizen-renewal')
+  })
+})
+
+describe('Team onboarding improvements: open access, native profile, checkout progress & welcome logo', () => {
+  it('validates and normalizes native Team profile input', () => {
+    expect(validateTeamProfileInput({ name: '   ', email: 'team@space.org' })).to.deep.equal({
+      ok: false,
+      field: 'name',
+      error: 'Enter a team or organization name.',
+    })
+    expect(validateTeamProfileInput({ name: 'Lunar Lab', email: 'not-an-email' })).to.deep.equal({
+      ok: false,
+      field: 'email',
+      error: 'Enter a valid contact email address.',
+    })
+
+    const valid = validateTeamProfileInput({
+      name: '  Lunar Robotics Lab  ',
+      email: '  Team@LunarRobotics.Space ',
+      description: '  Autonomous rovers for Mare Tranquillitatis  ',
+      website: 'lunarrobotics.space',
+      twitter: '@lunar_lab',
+      communications: 'https://discord.gg/lunar',
+      view: 'public',
+    })
+    expect(valid).to.deep.equal({
+      ok: true,
+      name: 'Lunar Robotics Lab',
+      email: 'team@lunarrobotics.space',
+      description: 'Autonomous rovers for Mare Tranquillitatis',
+      website: 'https://lunarrobotics.space',
+      twitter: 'https://x.com/lunar_lab',
+      communications: 'https://discord.gg/lunar',
+      view: 'public',
+    })
+
+    const privateTeam = validateTeamProfileInput({
+      name: 'Stealth Orbit',
+      email: 'ops@stealth.space',
+      twitter: 'https://twitter.com/stealthorbit',
+      view: 'private',
+    })
+    expect(privateTeam.ok).to.equal(true)
+    if (privateTeam.ok) {
+      expect(privateTeam.view).to.equal('private')
+      expect(privateTeam.twitter).to.equal('https://twitter.com/stealthorbit')
+    }
+  })
+
+  it('persists and clears Team profile drafts and unresolved checkout payments in sessionStorage', () => {
+    const store = new Map<string, string>()
+    const prevWindow = (globalThis as any).window
+    const prevSession = (globalThis as any).sessionStorage
+    const mockStorage = {
+      getItem: (k: string) => (store.has(k) ? store.get(k)! : null),
+      setItem: (k: string, v: string) => store.set(k, v),
+      removeItem: (k: string) => store.delete(k),
+    }
+    ;(globalThis as any).window = {}
+    ;(globalThis as any).sessionStorage = mockStorage
+
+    try {
+      writeTeamProfileDraftToSession({
+        name: 'Orbital Works',
+        email: 'hi@orbital.space',
+        description: 'Propulsion R&D',
+        website: 'https://orbital.space',
+        twitter: '@orbitalworks',
+        communications: '',
+        view: 'public',
+        pendingSubmit: true,
+      })
+      const draft = readTeamProfileDraftFromSession()
+      expect(draft?.name).to.equal('Orbital Works')
+      expect(draft?.pendingSubmit).to.equal(true)
+      clearTeamProfileDraftSession()
+      expect(readTeamProfileDraftFromSession()).to.equal(null)
+
+      const addrA = '0xAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAa'
+      const addrB = '0xBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBb'
+      writeUnresolvedTeamCheckoutPayment({
+        kind: 'tx_submitted_unverified',
+        address: addrA,
+        txHash: '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef',
+        chainId: 42161,
+        chainName: 'Arbitrum One',
+        teamName: 'Orbital Works',
+        submittedAt: Date.now() - 48 * 60 * 60 * 1000,
+      })
+      expect(readUnresolvedTeamCheckoutPayment(addrA)?.teamName).to.equal('Orbital Works')
+      expect(readUnresolvedTeamCheckoutPayment(addrB)).to.equal(null)
+      clearUnresolvedTeamCheckoutPayment(addrA)
+      expect(readUnresolvedTeamCheckoutPayment(addrA)).to.equal(null)
+
+      writeCompletedTeamMint({
+        address: addrA,
+        tokenId: '42',
+        txHash: '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef',
+        teamName: 'Orbital Works',
+        imageUri: 'ipfs://QmTest',
+        completedAt: Date.now(),
+      })
+      expect(readCompletedTeamMint(addrA)?.tokenId).to.equal('42')
+      expect(readCompletedTeamMint(addrB)).to.equal(null)
+      clearCompletedTeamMint(addrA)
+      expect(readCompletedTeamMint(addrA)).to.equal(null)
+    } finally {
+      ;(globalThis as any).window = prevWindow
+      ;(globalThis as any).sessionStorage = prevSession
+    }
+  })
+
+  it('covers all Team checkout progress stages, repayment locking, and SSR rendering', () => {
+    expect(TEAM_CHECKOUT_PROGRESS_STEPS.map((s) => s.id)).to.deep.equal([
+      'checking_payment',
+      'payment_received',
+      'creating_team',
+      'complete',
+    ])
+
+    expect(
+      shouldBlockTeamRepayment({
+        isLoadingMint: false,
+        mintComplete: false,
+        unresolvedPayment: null,
+      })
+    ).to.equal(false)
+    expect(
+      shouldBlockTeamRepayment({
+        isLoadingMint: true,
+        mintComplete: false,
+        unresolvedPayment: null,
+      })
+    ).to.equal(true)
+    expect(
+      shouldBlockTeamRepayment({
+        isLoadingMint: false,
+        mintComplete: false,
+        unresolvedPayment: {
+          kind: 'tx_submitted_unverified',
+          address: '0x1234',
+          txHash: '0xabc',
+          submittedAt: 1,
+        },
+      })
+    ).to.equal(true)
+
+    const allSubstates: TeamCheckoutSubstate[] = [
+      'checking_balance',
+      'preparing_team',
+      'confirming_payment',
+      'payment_confirmed',
+      'creating_team',
+      'checking_status',
+      'recovery_unverified_tx',
+      'complete',
+    ]
+    for (const substate of allSubstates) {
+      const view = buildTeamCheckoutProgressView({
+        substate,
+        chainName: 'Arbitrum One',
+        txHash: '0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef',
+        chainId: 42161,
+      })
+      expect(view.whatIsHappening.length).to.be.greaterThan(10)
+      expect(view.actionRequired.length).to.be.greaterThan(5)
+      expect(view.blocksRepayment).to.equal(true)
+    }
+
+    const recoveryView = buildTeamCheckoutProgressView({
+      substate: 'recovery_unverified_tx',
+      chainName: 'Arbitrum One',
+      txHash: '0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef',
+      chainId: 42161,
+      errorMessage: 'RPC confirmation timed out',
+    })
+    const html = renderToStaticMarkup(
+      React.createElement(TeamCheckoutProgress, {
+        view: recoveryView,
+        onCheckStatus: () => {},
+      })
+    )
+    expect(html).to.include('Checking payment')
+    expect(html).to.include('Payment received')
+    expect(html).to.include('Creating Team')
+    expect(html).to.include('Your Team is live')
+    expect(html).to.include('Safe to leave')
+    expect(html).to.include('Check team status')
+    expect(html).to.include('https://arbiscan.io/tx/0x1234567890abcdef')
+    expect(html).to.not.include('Create Team')
+  })
+
+  it('removes the Team application gate and Typeform iframe across Team onboarding entrypoints', () => {
+    const fs = require('fs')
+    const path = require('path')
+    const root = path.resolve(__dirname, '..')
+
+    const teamPageSrc = fs.readFileSync(path.join(root, 'pages/team/index.tsx'), 'utf8')
+    expect(teamPageSrc).to.not.include('ApplyModal')
+    expect(teamPageSrc).to.not.include('useTeamMintOpen')
+    expect(teamPageSrc).to.include('<CreateTeam')
+
+    const teamTierSrc = fs.readFileSync(path.join(root, 'components/onboarding/TeamTier.tsx'), 'utf8')
+    expect(teamTierSrc).to.not.include('ApplyModal')
+    expect(teamTierSrc).to.not.include('TEAM_WHITELIST_ADDRESSES')
+    expect(teamTierSrc).to.not.include('WhitelistABI')
+    expect(teamTierSrc).to.include('Open to any team.')
+
+    const createTeamSrc = fs.readFileSync(
+      path.join(root, 'components/onboarding/CreateTeam.tsx'),
+      'utf8'
+    )
+    expect(createTeamSrc).to.not.include('AttributedTypeformWidget')
+    expect(createTeamSrc).to.include('<TeamProfileStep')
+    expect(createTeamSrc).to.include('<TeamCheckoutProgress')
+    expect(createTeamSrc).to.include('<TeamWelcomeModal')
+    expect(createTeamSrc).to.include('evaluateCheckoutBalance')
+    expect(createTeamSrc).to.include('requiredChain={teamChain}')
+    expect(createTeamSrc).to.include('actionDisabled={')
+    expect(createTeamSrc).to.include('welcomeObjectUrl || welcomeImageUrl')
+    expect(createTeamSrc).to.include('if (!sameLiveMint)')
+
+    const welcomeSrc = fs.readFileSync(
+      path.join(root, 'components/onboarding/TeamWelcomeModal.tsx'),
+      'utf8'
+    )
+    expect(welcomeSrc).to.include("method: 'updateTableDynamic'")
+    expect(welcomeSrc).to.include("['image']")
+    expect(welcomeSrc).to.include('switchChain(teamChain.id)')
   })
 })

@@ -1,82 +1,71 @@
-import { useContext, useState } from 'react'
-import { useTeamMintOpen } from '@/lib/subscription/citizenCheckout'
+import type { GetStaticProps } from 'next'
+import { useRouter } from 'next/router'
+import { useCallback, useContext } from 'react'
+import useETHPrice from '@/lib/etherscan/useETHPrice'
+import { usePublicYearEth } from '@/lib/subscription/citizenCheckout'
+import { displayedYearUsd, FALLBACK_TEAM_YEAR_USD } from '@/lib/subscription/publicYearPrice'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import { useChainDefault } from '@/lib/thirdweb/hooks/useChainDefault'
-import Container from '@/components/layout/Container'
-import ContentLayout from '@/components/layout/ContentLayout'
 import Head from '@/components/layout/Head'
-import { NoticeFooter } from '@/components/layout/NoticeFooter'
-import ApplyModal from '@/components/onboarding/ApplyModal'
 import CreateTeam from '@/components/onboarding/CreateTeam'
-import TeamTier from '@/components/onboarding/TeamTier'
 
-export default function TeamJoin() {
+type TeamPageProps = {
+  teamYearUsd?: number
+  teamYearEth?: number | null
+}
+
+export default function TeamJoin({
+  teamYearUsd = FALLBACK_TEAM_YEAR_USD,
+  teamYearEth = null,
+}: TeamPageProps) {
   const { selectedChain } = useContext(ChainContextV5)
+  const router = useRouter()
+  const livePriceEth = usePublicYearEth('team')
+  const { data: livePriceUsd } = useETHPrice(livePriceEth ?? 0, 'ETH_TO_USD')
 
-  const [selectedTier, setSelectedTier] = useState<'team' | 'citizen'>()
-  const [applyModalEnabled, setApplyModalEnabled] = useState(false)
-  // When team creation is open to everyone there is nothing to gate, so skip
-  // the intro card and open the flow directly. Whitelist-only mode keeps it.
-  const teamMintOpen = useTeamMintOpen()
-  const [flowDismissed, setFlowDismissed] = useState(false)
+  const displayedPriceEth = livePriceEth ?? teamYearEth ?? null
+  const displayedPriceUsd = displayedYearUsd(livePriceUsd, teamYearUsd, FALLBACK_TEAM_YEAR_USD)
 
-  // Ensure default chain settings
   useChainDefault()
 
-  const head = (
-    <Head
-      title={'Create a Team'}
-      description={
-        'Create a Team within the Space Acceleration Network to connect your organization with funding, talent, and tools.'
+  // Anyone can create a Team without applying. Open the Team creation wizard
+  // directly rather than gating behind an intro card or application modal.
+  const handleExitFlow = useCallback(
+    (tier?: 'team' | 'citizen' | null) => {
+      if (!tier) {
+        router.push('/join')
       }
-      image="https://ipfs.io/ipfs/QmX7FHDoRhsQ4Ube179qjCnvcVQqwJhVRRASUGLEeqwdh2"
-    />
+    },
+    [router]
   )
-
-  if (selectedTier === 'team' || (teamMintOpen && !flowDismissed)) {
-    return (
-      <CreateTeam
-        selectedChain={selectedChain}
-        setSelectedTier={(tier: 'team' | 'citizen' | undefined) => {
-          setSelectedTier(tier)
-          if (!tier) setFlowDismissed(true)
-        }}
-      />
-    )
-  }
 
   return (
-    <div className="animate-fadeIn flex flex-col items-center">
-      {head}
-      <Container>
-        <ContentLayout
-          header="Create a Team"
-          mainPadding
-          mode="compact"
-          popOverEffect={false}
-          isProfile
-          preFooter={
-            <>
-              <NoticeFooter
-                defaultTitle="Need Help?"
-                defaultDescription="Submit a ticket in the support channel on MoonDAO's Discord!"
-                defaultButtonText="Submit a Ticket"
-                defaultButtonLink="https://moondao.com/discord"
-              />
-            </>
-          }
-        >
-          {/* Apply Modal for teams */}
-          {applyModalEnabled && <ApplyModal type="team" setEnabled={setApplyModalEnabled} />}
-
-          {/* Use the TeamTier component to display team tier */}
-          <div className="flex flex-col">
-            <div className="mb-10 z-50 flex flex-col">
-              <TeamTier setSelectedTier={setSelectedTier} />
-            </div>
-          </div>
-        </ContentLayout>
-      </Container>
-    </div>
+    <>
+      <Head
+        title={'Create a Team'}
+        description={
+          'Create a Team within the Space Acceleration Network to connect your organization with funding, talent, and tools. Open to any team with no application required.'
+        }
+        image="https://ipfs.io/ipfs/QmX7FHDoRhsQ4Ube179qjCnvcVQqwJhVRRASUGLEeqwdh2"
+      />
+      <CreateTeam
+        selectedChain={selectedChain}
+        setSelectedTier={handleExitFlow}
+        priceEth={displayedPriceEth}
+        priceUsd={displayedPriceUsd}
+      />
+    </>
   )
+}
+
+export const getStaticProps: GetStaticProps<TeamPageProps> = async () => {
+  const { readPublicYearlyUsd } = await import('@/lib/subscription/readPublicYearUsd')
+  const yearly = await readPublicYearlyUsd()
+  return {
+    props: {
+      teamYearUsd: yearly.teamYearUsd,
+      teamYearEth: yearly.teamYearEth,
+    },
+    revalidate: 60,
+  }
 }
