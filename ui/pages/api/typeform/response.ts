@@ -1,17 +1,15 @@
 import { authMiddleware } from 'middleware/authMiddleware'
 import withMiddleware from 'middleware/withMiddleware'
 import { NextApiRequest, NextApiResponse } from 'next'
-import { isNativeContactId, readCitizenContact } from '@/lib/citizen/contactStore'
+import {
+  isNativeContactId,
+  mayAccessNativeContact,
+  readCitizenContact,
+} from '@/lib/citizen/contactStore'
 import { getPrivyUserData } from '@/lib/privy'
-import {
-  hasAccessToResponse,
-  fetchResponseFromFormIds,
-} from '@/lib/typeform/hasAccessToResponse'
+import { hasAccessToResponse, fetchResponseFromFormIds } from '@/lib/typeform/hasAccessToResponse'
 import { parseTypeformApiRequestBody } from '@/lib/typeform/parseApiRequestBody'
-import {
-  cacheTypeformAnswers,
-  readCachedTypeformAnswers,
-} from '@/lib/typeform/responseCache'
+import { cacheTypeformAnswers, readCachedTypeformAnswers } from '@/lib/typeform/responseCache'
 
 //https://github.com/mathio/nextjs-embed-demo/blob/main/pages/api/response.js
 
@@ -33,7 +31,7 @@ async function getResponse(formId: string, responseId: string) {
           Authorization: `Bearer ${process.env.TYPEFORM_PERSONAL_ACCESS_TOKEN}`,
         },
         signal: controller.signal,
-      },
+      }
     )
   } finally {
     clearTimeout(timeout)
@@ -43,7 +41,7 @@ async function getResponse(formId: string, responseId: string) {
 async function retryGetResponse(
   formId: string,
   responseId: string,
-  options?: { maxAttempts?: number; delayMs?: number },
+  options?: { maxAttempts?: number; delayMs?: number }
 ) {
   const maxAttempts = options?.maxAttempts ?? 5
   const delayMs = options?.delayMs ?? 700
@@ -59,7 +57,7 @@ async function retryGetResponse(
 
       if (!result.ok) {
         console.error(
-          `Typeform API error: ${result.status} - ${data.description || 'Unknown error'}`,
+          `Typeform API error: ${result.status} - ${data.description || 'Unknown error'}`
         )
       }
     } catch (error) {
@@ -93,17 +91,24 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
 
     if (isNativeContactId(responseId)) {
       const privyUserData = await getPrivyUserData(accessToken as string)
-      if (!privyUserData) {
+      if (!privyUserData?.userId) {
         return res.status(401).json({ message: 'Invalid access token' })
       }
-      const { hasAccess, error } = await hasAccessToResponse(
-        privyUserData.walletAddresses,
-        responseId
-      )
-      if (!hasAccess) {
-        return res.status(401).json({ message: error || 'Access denied' })
-      }
+      const access = await hasAccessToResponse(privyUserData.walletAddresses, responseId)
       const contact = await readCitizenContact(responseId)
+      // A missing table row used to fall through to hasAccess:true. The contact
+      // id is already in the public mint transaction, so only the Privy user
+      // who saved the email may read it until the row is indexed.
+      if (
+        !mayAccessNativeContact({
+          indexedOnChain: access.indexed === true,
+          onChainAccess: access.hasAccess,
+          ownerPrivyUserId: contact?.ownerPrivyUserId,
+          callerPrivyUserId: privyUserData.userId,
+        })
+      ) {
+        return res.status(401).json({ message: access.error || 'Access denied' })
+      }
       if (!contact) {
         return res.status(404).json({ message: 'Response not found' })
       }
@@ -151,9 +156,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       }
 
       if (!answers) {
-        return res
-          .status(404)
-          .json({ message: 'Response not yet available from Typeform' })
+        return res.status(404).json({ message: 'Response not yet available from Typeform' })
       }
 
       // We have answers — confirm identity and prevent IDOR for responses
@@ -164,10 +167,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       }
 
       const { walletAddresses } = privyUserData
-      const { hasAccess, error } = await hasAccessToResponse(
-        walletAddresses,
-        responseId as string
-      )
+      const { hasAccess, error } = await hasAccessToResponse(walletAddresses, responseId as string)
 
       // Only block when we DEFINITIVELY determine the response is owned by a
       // different on-chain citizen/team. Transient infra failures (Tableland /
@@ -213,9 +213,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     }
 
     if (!data) {
-      return res
-        .status(500)
-        .json({ message: 'Error while fetching from typeform api' })
+      return res.status(500).json({ message: 'Error while fetching from typeform api' })
     }
 
     const response = data.items[0]

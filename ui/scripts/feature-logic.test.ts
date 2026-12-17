@@ -58,6 +58,7 @@ import {
 import {
   deleteCitizenContact,
   isNativeContactId,
+  mayAccessNativeContact,
   readCitizenContact,
   saveCitizenContact,
   validateCitizenContactInput,
@@ -1024,14 +1025,51 @@ describe('native citizen onboarding profile & contact store', () => {
     const { contactId } = await saveCitizenContact({
       name: '  Luna  ',
       email: 'LUNA@Example.com',
+      ownerPrivyUserId: 'did:privy:luna',
     })
     expect(isNativeContactId(contactId)).to.equal(true)
     const loaded = await readCitizenContact(contactId)
     expect(loaded?.name).to.equal('Luna')
     expect(loaded?.email).to.equal('luna@example.com')
+    expect(loaded?.ownerPrivyUserId).to.equal('did:privy:luna')
 
     expect(await deleteCitizenContact(contactId)).to.equal(true)
     expect(await readCitizenContact(contactId)).to.equal(null)
+  })
+
+  it('keeps an unindexed native contact private to the Privy user who saved it', () => {
+    const saved = {
+      indexedOnChain: false,
+      onChainAccess: true,
+      ownerPrivyUserId: 'did:privy:luna',
+    }
+    expect(mayAccessNativeContact({ ...saved, callerPrivyUserId: 'did:privy:luna' })).to.equal(true)
+    expect(mayAccessNativeContact({ ...saved, callerPrivyUserId: 'did:privy:attacker' })).to.equal(
+      false
+    )
+    expect(
+      mayAccessNativeContact({
+        indexedOnChain: false,
+        onChainAccess: true,
+        callerPrivyUserId: 'did:privy:luna',
+      })
+    ).to.equal(false)
+    expect(
+      mayAccessNativeContact({
+        indexedOnChain: true,
+        onChainAccess: false,
+        ownerPrivyUserId: 'did:privy:luna',
+        callerPrivyUserId: 'did:privy:luna',
+      })
+    ).to.equal(false)
+    expect(
+      mayAccessNativeContact({
+        indexedOnChain: true,
+        onChainAccess: true,
+        ownerPrivyUserId: 'did:privy:luna',
+        callerPrivyUserId: 'did:privy:buyer',
+      })
+    ).to.equal(true)
   })
 
   it('refuses in-memory fallback in production when Upstash Redis is missing', async () => {
@@ -1044,7 +1082,11 @@ describe('native citizen onboarding profile & contact store', () => {
       delete process.env.UPSTASH_REDIS_TOKEN
       let threw = false
       try {
-        await saveCitizenContact({ name: 'Luna', email: 'luna@example.com' })
+        await saveCitizenContact({
+          name: 'Luna',
+          email: 'luna@example.com',
+          ownerPrivyUserId: 'did:privy:luna',
+        })
       } catch (err: any) {
         threw = true
         expect(err?.message).to.include('Upstash Redis')

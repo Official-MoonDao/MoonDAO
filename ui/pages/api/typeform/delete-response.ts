@@ -1,12 +1,14 @@
 import { authMiddleware } from 'middleware/authMiddleware'
 import withMiddleware from 'middleware/withMiddleware'
 import { NextApiRequest, NextApiResponse } from 'next'
-import { deleteCitizenContact, isNativeContactId } from '@/lib/citizen/contactStore'
-import { getPrivyUserData } from '@/lib/privy'
 import {
-  hasAccessToResponse,
-  fetchResponseFromFormIds,
-} from '@/lib/typeform/hasAccessToResponse'
+  deleteCitizenContact,
+  isNativeContactId,
+  mayAccessNativeContact,
+  readCitizenContact,
+} from '@/lib/citizen/contactStore'
+import { getPrivyUserData } from '@/lib/privy'
+import { hasAccessToResponse, fetchResponseFromFormIds } from '@/lib/typeform/hasAccessToResponse'
 
 async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'POST') {
@@ -29,25 +31,38 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     // Get user data from Privy
     const privyUserData = await getPrivyUserData(accessToken as string)
 
-    if (!privyUserData) {
+    if (!privyUserData?.userId) {
       return res.status(401).json({ message: 'Invalid access token' })
     }
 
     const { walletAddresses } = privyUserData
 
     // Check if user has access to this response
-    const { hasAccess, error, type, formIds } = await hasAccessToResponse(
+    const { hasAccess, error, type, formIds, indexed } = await hasAccessToResponse(
       walletAddresses,
       responseId
     )
 
-    if (!hasAccess) {
-      return res.status(401).json({ message: error || 'Access denied' })
+    if (isNativeContactId(responseId)) {
+      const contact = await readCitizenContact(responseId)
+      // Same window as the read route: no table row yet must not allow every
+      // signed-in wallet to delete the email.
+      if (
+        !mayAccessNativeContact({
+          indexedOnChain: indexed === true,
+          onChainAccess: hasAccess,
+          ownerPrivyUserId: contact?.ownerPrivyUserId,
+          callerPrivyUserId: privyUserData.userId,
+        })
+      ) {
+        return res.status(401).json({ message: error || 'Access denied' })
+      }
+      const deleted = contact ? await deleteCitizenContact(responseId) : false
+      return res.status(200).json({ deleted })
     }
 
-    if (isNativeContactId(responseId)) {
-      const deleted = await deleteCitizenContact(responseId)
-      return res.status(200).json({ deleted })
+    if (!hasAccess) {
+      return res.status(401).json({ message: error || 'Access denied' })
     }
 
     // First, find which form contains the response

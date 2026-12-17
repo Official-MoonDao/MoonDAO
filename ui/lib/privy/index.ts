@@ -2,6 +2,7 @@ import { fetchPrivyUserRecord, isGuestRecord, rememberPrivyUser } from './guest'
 import { verifyPrivyAuth } from './privyAuth'
 
 export interface PrivyUserData {
+  userId: string
   walletAddresses: string[]
   discordAccount: any
   userData: any
@@ -45,6 +46,7 @@ export async function getPrivyUserData(
     }
 
     return {
+      userId: verifiedClaims.userId,
       walletAddresses,
       discordAccount,
       userData,

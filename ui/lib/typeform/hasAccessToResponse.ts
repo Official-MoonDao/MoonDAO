@@ -129,6 +129,8 @@ export async function hasAccessToResponse(
   error?: string
   type?: 'team' | 'citizen'
   formIds?: string[]
+  /** True when a citizen or team table row already exists for this form id. */
+  indexed?: boolean
 }> {
   try {
     if (walletAddresses.length === 0) {
@@ -198,18 +200,22 @@ export async function hasAccessToResponse(
       }
     }
 
+    const indexed = team.length > 0 || citizen.length > 0
+
     // Check access permissions
     if (team.length > 0 && !responseBelongsToTeamAndUserIsManager) {
-      return { hasAccess: false, error: 'User is not a manager of the team' }
+      return { hasAccess: false, error: 'User is not a manager of the team', indexed: true }
     }
 
     if (citizen.length > 0 && !responseBelongsToCitizenAndUserOwnsCitizen) {
-      return { hasAccess: false, error: 'User does not own the citizen nft' }
+      return { hasAccess: false, error: 'User does not own the citizen nft', indexed: true }
     }
 
     const type = team.length > 0 ? 'team' : 'citizen'
     const formIds = await getFormIdsByType(type)
-    return { hasAccess: true, type, formIds }
+    // No matching row still returns hasAccess for legacy Typeform polling.
+    // Native contact routes must not treat that as authorization; they use `indexed`.
+    return { hasAccess: true, type, formIds, indexed }
   } catch (error) {
     console.error('Error checking access to response:', error)
     return { hasAccess: false, error: 'Internal server error' }
