@@ -385,7 +385,7 @@ export function RewardPool({ cycleId }: { cycleId: number }) {
       </span>
       <span className="text-white font-semibold text-base">
         {pool.usd != null && <>${pool.usd.toLocaleString('en-US')} USDC + </>}
-        {mooney} MOONEY
+        {mooney} vMOONEY
       </span>
       <span className="text-gray-400 text-xs">
         10% of the quarter’s budget. The Senate decides the final split.
