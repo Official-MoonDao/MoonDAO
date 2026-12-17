@@ -9,12 +9,16 @@ import { walletFromSession } from '@/lib/deprize/sessionWallet'
 import { hsmRpcForChain, isHSMAvailable, sendEthFromHSM } from '@/lib/google/hsm-signer'
 import {
   isEligibleForMarketplaceGas,
+  MARKETPLACE_GAS_GLOBAL_SPONSORSHIPS_PER_DAY,
   MARKETPLACE_GAS_SPONSOR_TTL_SECONDS,
   MARKETPLACE_GAS_SPONSORSHIPS_PER_DAY,
   marketplaceGasBudgetWei,
+  marketplaceGasGlobalKey,
+  marketplaceGasRequiredUsdcUnits,
   marketplaceGasSponsorKey,
   marketplaceGasTopUpWei,
 } from '@/lib/marketplace/marketplaceGas'
+import { fetchListingById } from '@/lib/marketplace/marketplaceTable'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 
 const redis = new Redis({
@@ -24,33 +28,53 @@ const redis = new Redis({
 
 const ERC20_BALANCE_ABI = ['function balanceOf(address) view returns (uint256)']
 
-async function reserveSlot(
-  chainId: number,
-  wallet: string
-): Promise<'ok' | 'capped' | 'unchecked'> {
-  const key = marketplaceGasSponsorKey(chainId, wallet)
-  try {
-    const used = await redis.incr(key)
-    if (used === 1) await redis.expire(key, MARKETPLACE_GAS_SPONSOR_TTL_SECONDS)
-    if (used > MARKETPLACE_GAS_SPONSORSHIPS_PER_DAY) return 'capped'
-    return 'ok'
-  } catch (err) {
-    console.error('[marketplace] gas rate limit unavailable', err)
-    return 'unchecked'
+async function reserve(key: string, limit: number): Promise<boolean> {
+  const used = await redis.incr(key)
+  if (used === 1) await redis.expire(key, MARKETPLACE_GAS_SPONSOR_TTL_SECONDS)
+  if (used > limit) {
+    await release(key)
+    return false
   }
+  return true
 }
 
-async function releaseSlot(chainId: number, wallet: string) {
+async function release(key: string) {
   try {
-    await redis.decr(marketplaceGasSponsorKey(chainId, wallet))
+    await redis.decr(key)
   } catch {
     // Ignore release race or unreachable Redis.
   }
 }
 
+// Fails closed: without Redis there is no cap on HSM spend.
+async function reserveSlot(
+  chainId: number,
+  wallet: string
+): Promise<'ok' | 'capped' | 'unavailable'> {
+  const walletKey = marketplaceGasSponsorKey(chainId, wallet)
+  const globalKey = marketplaceGasGlobalKey(chainId)
+  try {
+    if (!(await reserve(walletKey, MARKETPLACE_GAS_SPONSORSHIPS_PER_DAY))) return 'capped'
+    if (!(await reserve(globalKey, MARKETPLACE_GAS_GLOBAL_SPONSORSHIPS_PER_DAY))) {
+      await release(walletKey)
+      return 'capped'
+    }
+    return 'ok'
+  } catch (err) {
+    console.error('[marketplace] gas rate limit unavailable', err)
+    return 'unavailable'
+  }
+}
+
+async function releaseSlot(chainId: number, wallet: string) {
+  await release(marketplaceGasSponsorKey(chainId, wallet))
+  await release(marketplaceGasGlobalKey(chainId))
+}
+
 // Tops up a USDC buyer's wallet with a tiny amount of ETH on the default chain
 // (Arbitrum) so first-time card buyers who received USDC with 0 ETH can sign
-// their ERC-20 transfer without getting stranded on gas.
+// their ERC-20 transfer without getting stranded on gas. Only for an active
+// USDC listing the wallet can already pay for.
 async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' })
@@ -69,6 +93,28 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     return res.status(400).json({
       sponsored: false,
       message: 'Gas sponsorship is only available on the default network.',
+    })
+  }
+
+  const listingId = Number(req.body?.listingId)
+  if (!Number.isInteger(listingId) || listingId < 0) {
+    return res.status(400).json({ sponsored: false, message: 'Missing listing.' })
+  }
+
+  let requiredUsdcUnits: bigint | null
+  try {
+    requiredUsdcUnits = marketplaceGasRequiredUsdcUnits(await fetchListingById(chain, listingId))
+  } catch (err) {
+    console.error('[marketplace] gas listing lookup failed', err)
+    return res.status(503).json({
+      sponsored: false,
+      message: 'Could not load this listing. Try again.',
+    })
+  }
+  if (requiredUsdcUnits === null) {
+    return res.status(403).json({
+      sponsored: false,
+      message: 'Gas sponsorship is only available for active USDC listings.',
     })
   }
 
@@ -106,10 +152,10 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     })
   }
 
-  if (!isEligibleForMarketplaceGas(usdcBalanceUnits)) {
+  if (!isEligibleForMarketplaceGas(usdcBalanceUnits, requiredUsdcUnits)) {
     return res.status(403).json({
       sponsored: false,
-      message: 'Add USDC to your wallet on Arbitrum before purchasing.',
+      message: 'Add enough USDC on Arbitrum to cover this listing before purchasing.',
     })
   }
 
@@ -127,12 +173,18 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       message: 'Daily gas sponsorship limit reached. Add a little ETH for gas and try again.',
     })
   }
+  if (slot === 'unavailable') {
+    return res.status(503).json({
+      sponsored: false,
+      message: 'Gas sponsorship is temporarily unavailable. Add a little ETH for gas and try again.',
+    })
+  }
 
   try {
     const txHash = await sendEthFromHSM(wallet, topUp, chainId)
     return res.status(200).json({ sponsored: true, txHash })
   } catch (err) {
-    if (slot === 'ok') await releaseSlot(chainId, wallet)
+    await releaseSlot(chainId, wallet)
     console.error('[marketplace] gas sponsorship failed', err)
     return res.status(503).json({
       sponsored: false,

@@ -239,6 +239,7 @@ export default function BuyTeamListingModal({
               body: JSON.stringify({
                 wallet: account.address,
                 chainId: selectedChain.id,
+                listingId: listing.id,
               }),
             })
             if (gasRes.ok) {

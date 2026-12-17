@@ -2883,7 +2883,7 @@ export default function MissionContributeModal({
                       isWaitingForGasEstimate={isLoadingGasEstimate}
                       onCoinbaseQuoteCalculated={handleCoinbaseQuote}
                       onCoinbaseBeforeNavigate={saveOnrampForm}
-                      onMoonPayBeforeOpen={prize ? saveOnrampForm : undefined}
+                      onMoonPayBeforeOpen={saveOnrampForm}
                       moonPayReturnPath={prizeReturnPath}
                       coinbaseRedirectUrl={
                         prizeReturnPath

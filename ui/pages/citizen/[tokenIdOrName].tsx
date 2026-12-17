@@ -39,6 +39,7 @@ import { PROJECT_PENDING } from '@/lib/nance/types'
 import { isBlockedProject } from '@/lib/project/isBlockedProject'
 import { isOwnerActive } from '@/lib/project/isOwnerActive'
 import { generatePrettyLinkWithId } from '@/lib/subscription/pretty-links'
+import { useReopenRenewalAfterOnramp } from '@/lib/subscription/renewalOnrampResume'
 import { useTablelandQuery } from '@/lib/swr/useTablelandQuery'
 import { citizenRowToNFT } from '@/lib/tableland/convertRow'
 import queryTable from '@/lib/tableland/queryTable'
@@ -135,6 +136,11 @@ function CitizenDetailPageContent({ nft, tokenId, hats, proposals }: any) {
       setCitizenMetadataModalEnabled(true)
     }
   }, [router.query.edit, isOwner])
+
+  useReopenRenewalAfterOnramp(
+    { type: 'citizen', tokenId: nft?.metadata?.id ?? nft?.id, enabled: isOwner },
+    () => setSubModalEnabled(true)
+  )
 
   // Canonical vote count (on-chain governance + legacy Snapshot), matching the
   // "Votes" XP quest. Fetched via a public endpoint so it stays in sync with

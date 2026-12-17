@@ -66,9 +66,15 @@ import {
 import { stationOffsetM } from '@/lib/lunar-atlas/skyplan'
 import {
   isEligibleForMarketplaceGas,
+  marketplaceGasGlobalKey,
+  marketplaceGasRequiredUsdcUnits,
   marketplaceGasSponsorKey,
   MIN_USDC_FOR_GAS_SPONSORSHIP_UNITS,
 } from '@/lib/marketplace/marketplaceGas'
+import {
+  renewalOnrampContext,
+  renewalResumeMatches,
+} from '@/lib/subscription/renewalOnrampResume'
 import { pickChainWithMaxNativeBalance } from '@/lib/mission/contributeModalDefaultChain'
 import { formatEthFiveSigFigs } from '@/lib/mission/formatEthFiveSigFigs'
 import { formatUsdCompact, milestoneSegmentProgress } from '@/lib/mission/milestoneProgress'
@@ -1590,16 +1596,42 @@ describe('Track A card onramp routing, currency, auto-swap, return intents & mar
     ).to.equal(false)
   })
 
-  it('gates marketplace USDC gas sponsorship by >= 1 USDC and formats per-wallet Redis keys', () => {
-    expect(isEligibleForMarketplaceGas(BigInt(0))).to.equal(false)
-    expect(isEligibleForMarketplaceGas(MIN_USDC_FOR_GAS_SPONSORSHIP_UNITS - BigInt(1))).to.equal(
-      false
+  it('ties marketplace gas sponsorship to an active USDC listing the wallet can pay for', () => {
+    const now = 1_700_000_000
+    const listing = { currency: 'USDC', price: '1,250.5', startTime: 0, endTime: 0 }
+    const required = marketplaceGasRequiredUsdcUnits(listing, now)
+    expect(required).to.equal(BigInt(1_250_500_000))
+    expect(isEligibleForMarketplaceGas(BigInt(1_250_499_999), required)).to.equal(false)
+    expect(isEligibleForMarketplaceGas(BigInt(1_250_500_000), required)).to.equal(true)
+
+    expect(marketplaceGasRequiredUsdcUnits({ ...listing, price: '0.5' }, now)).to.equal(
+      MIN_USDC_FOR_GAS_SPONSORSHIP_UNITS
     )
-    expect(isEligibleForMarketplaceGas(MIN_USDC_FOR_GAS_SPONSORSHIP_UNITS)).to.equal(true)
-    expect(isEligibleForMarketplaceGas(BigInt(50_000_000))).to.equal(true)
+    expect(marketplaceGasRequiredUsdcUnits({ ...listing, currency: 'ETH' }, now)).to.equal(null)
+    expect(marketplaceGasRequiredUsdcUnits({ ...listing, price: '0' }, now)).to.equal(null)
+    expect(marketplaceGasRequiredUsdcUnits({ ...listing, startTime: now + 1 }, now)).to.equal(null)
+    expect(marketplaceGasRequiredUsdcUnits({ ...listing, endTime: now - 1 }, now)).to.equal(null)
+    expect(marketplaceGasRequiredUsdcUnits(null, now)).to.equal(null)
+    expect(isEligibleForMarketplaceGas(BigInt(50_000_000), null)).to.equal(false)
 
     expect(
       marketplaceGasSponsorKey(42161, '0xAbCdEf0123456789012345678901234567890123')
     ).to.equal('marketplace:gas:42161:0xabcdef0123456789012345678901234567890123')
+    expect(marketplaceGasGlobalKey(42161)).to.equal('marketplace:gas:42161:all')
+  })
+
+  it('reopens only the renewal whose checkout was interrupted, within the TTL', () => {
+    const now = 1_700_000_000_000
+    const resume = { type: 'team' as const, tokenId: '12', ts: now }
+    expect(renewalResumeMatches(resume, { type: 'team', tokenId: '12' }, now)).to.equal(true)
+    expect(renewalResumeMatches(resume, { type: 'team', tokenId: '13' }, now)).to.equal(false)
+    expect(renewalResumeMatches(resume, { type: 'citizen', tokenId: '12' }, now)).to.equal(false)
+    expect(renewalResumeMatches(resume, { type: 'team', tokenId: '' }, now)).to.equal(false)
+    expect(
+      renewalResumeMatches(resume, { type: 'team', tokenId: '12' }, now + 46 * 60 * 1000)
+    ).to.equal(false)
+    expect(renewalResumeMatches(null, { type: 'team', tokenId: '12' }, now)).to.equal(false)
+    expect(renewalOnrampContext('team')).to.equal('team-renewal')
+    expect(renewalOnrampContext('citizen')).to.equal('citizen-renewal')
   })
 })
