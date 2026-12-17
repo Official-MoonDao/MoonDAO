@@ -2319,12 +2319,12 @@ export default function CreateCitizen({
         }))
         setIsCitizen(true)
         const mintedForAddress = getMintedImageForAddress(address)
-        const scopedUnresolvedImageUri =
+        const activeUnresolved =
           unresolvedPayment &&
           unresolvedPayment.address.toLowerCase() === address.toLowerCase()
-            ? unresolvedPayment.imageUri
-            : undefined
-        const recoveredImageUri = mintedForAddress?.uri || scopedUnresolvedImageUri || ''
+            ? unresolvedPayment
+            : readUnresolvedCheckoutPayment(address)
+        const recoveredImageUri = mintedForAddress?.uri || activeUnresolved?.imageUri || ''
         // Use the exact minted IPFS URI when persisted across reloads so a later
         // local/AI image can never replace the portrait written on-chain, and
         // never fall back to raw uncropped `inputImage`.
@@ -2368,10 +2368,10 @@ export default function CreateCitizen({
     hasAiPortrait,
     citizenImage,
     croppedInputImage,
+    getMintedImageForAddress,
     handlePostMint,
     destinationChain.name,
-    unresolvedPayment?.kind,
-    unresolvedPayment?.imageUri,
+    unresolvedPayment,
   ])
 
   // Balance Check Handler (used by MoonPay polling and Coinbase onramp return).
