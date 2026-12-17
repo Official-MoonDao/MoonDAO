@@ -105,6 +105,16 @@ import { TermsCheckbox } from './TermsCheckbox'
 
 const ONE_YEAR_SECONDS = 365 * 24 * 60 * 60
 
+const EMPTY_TEAM_DATA: TeamData = {
+  name: '',
+  description: '',
+  twitter: '',
+  communications: '',
+  website: '',
+  view: 'public',
+  formResponseId: '',
+}
+
 function fireCelebrationConfetti() {
   if (typeof window === 'undefined') return
   const colors = ['#ffffff', '#FFD700', '#00FFFF', '#ff69b4', '#8A2BE2']
@@ -211,15 +221,7 @@ export default function CreateTeam({
     }
   }, [teamImagePreviewUrl])
 
-  const [teamData, setTeamData] = useState<TeamData>({
-    name: '',
-    description: '',
-    twitter: '',
-    communications: '',
-    website: '',
-    view: 'public',
-    formResponseId: '',
-  })
+  const [teamData, setTeamData] = useState<TeamData>(EMPTY_TEAM_DATA)
   const [teamEmail, setTeamEmail] = useState<string>('')
   const [agreedToCondition, setAgreedToCondition] = useState<boolean>(false)
   const [isSavingProfile, setIsSavingProfile] = useState<boolean>(false)
@@ -515,6 +517,11 @@ export default function CreateTeam({
   // was just submitted or minted.
   useEffect(() => {
     if (!isClientHydrated || !address) return
+    const isStaleWalletMint =
+      mintComplete &&
+      completedMintAddress !== undefined &&
+      completedMintAddress.toLowerCase() !== address.toLowerCase()
+
     const saved = readUnresolvedTeamCheckoutPayment(address)
     if (saved) {
       setUnresolvedPayment(saved)
@@ -525,7 +532,17 @@ export default function CreateTeam({
       setCompletedMintAddress(undefined)
       setMetadataReady(false)
       setMetadataTimedOut(false)
-      if (saved.teamName) {
+      if (isStaleWalletMint) {
+        setWelcomeTeamName('')
+        setWelcomeImageUrl(DEFAULT_TEAM_IMAGE_PATH)
+        setTeamData({ ...EMPTY_TEAM_DATA, name: saved.teamName || '' })
+        setTeamEmail('')
+        setTeamImage(undefined)
+        setAgreedToCondition(false)
+        setProfileSaveError(null)
+        hasRestoredFormDataRef.current = false
+        clearTeamProfileDraftSession()
+      } else if (saved.teamName) {
         setTeamData((prev) => (prev.name ? prev : { ...prev, name: saved.teamName || '' }))
       }
       setStage((current) => Math.max(current, 2))
@@ -542,14 +559,18 @@ export default function CreateTeam({
       setWelcomeImageUrl(ipfsUriToGatewayUrl(completed.imageUri) || DEFAULT_TEAM_IMAGE_PATH)
       setCheckoutSubstate('complete')
       setMintComplete(true)
+      if (isStaleWalletMint) {
+        setTeamData(EMPTY_TEAM_DATA)
+        setTeamEmail('')
+        setTeamImage(undefined)
+        setAgreedToCondition(false)
+        setProfileSaveError(null)
+        hasRestoredFormDataRef.current = false
+        clearTeamProfileDraftSession()
+      }
       setStage((current) => Math.max(current, 2))
       return
     }
-
-    const isStaleWalletMint =
-      mintComplete &&
-      completedMintAddress !== undefined &&
-      completedMintAddress.toLowerCase() !== address.toLowerCase()
 
     if (isStaleWalletMint) {
       setMintComplete(false)
@@ -561,18 +582,12 @@ export default function CreateTeam({
       setMetadataTimedOut(false)
       setStage(1)
       setLastStage(1)
-      setTeamData({
-        name: '',
-        description: '',
-        twitter: '',
-        communications: '',
-        website: '',
-        view: 'public',
-        formResponseId: '',
-      })
+      setTeamData(EMPTY_TEAM_DATA)
       setTeamEmail('')
       setTeamImage(undefined)
       setAgreedToCondition(false)
+      setProfileSaveError(null)
+      hasRestoredFormDataRef.current = false
       clearTeamProfileDraftSession()
     }
 
@@ -1076,20 +1091,20 @@ export default function CreateTeam({
   }, [stage])
 
   useEffect(() => {
-    if (stage === 2 && address && teamData.name) {
+    if (stage === 2 && address && teamData.name && !mintComplete) {
       estimateMintGas()
     }
-  }, [stage, address, teamData.name, estimateMintGas])
+  }, [stage, address, teamData.name, mintComplete, estimateMintGas])
 
   useEffect(() => {
-    if (stage === 2 && agreedToCondition && address) {
+    if (stage === 2 && agreedToCondition && address && !mintComplete) {
       const performCache = async () => {
         const cacheData = await serializeCacheData()
         setCache(cacheData, stage)
       }
       performCache()
     }
-  }, [agreedToCondition, stage, address, serializeCacheData, setCache])
+  }, [agreedToCondition, stage, address, mintComplete, serializeCacheData, setCache])
 
   useOnrampAutoTransaction({
     address,
