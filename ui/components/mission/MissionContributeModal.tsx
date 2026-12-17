@@ -408,10 +408,12 @@ export default function MissionContributeModal({
   /** Balance on `payChain` (funding network). RPC when wallet is elsewhere. */
   const [rpcFundingChainWei, setRpcFundingChainWei] = useState<bigint | null>(null)
   const [isLoadingRpcFundingBalance, setIsLoadingRpcFundingBalance] = useState(false)
-  /** True while an in-app Apple/Google Pay purchase is settling. We poll the
-   *  balance in place (no reload) so the Contribute button appears the moment
-   *  the funds land. */
+  /** True while an in-app card / Apple Pay purchase is settling. We poll the
+   *  balance in place (no reload) and automatically submit the contribution the
+   *  moment the funds land. */
   const [awaitingOnrampFunds, setAwaitingOnrampFunds] = useState(false)
+  const inAppAutoContributeRef = useRef(false)
+  const buyMissionTokenRef = useRef<(() => Promise<unknown>) | null>(null)
 
   useEffect(() => {
     if (!modalEnabled || !address) {
@@ -1075,13 +1077,18 @@ export default function MissionContributeModal({
   }, [fundingBalanceResolved, fundingBalanceWei, requiredWei])
 
   // In-app onramp settling: poll the balance in place until the purchased funds
-  // land, then stop. No reload and no auto-contribute — once the balance is
-  // sufficient the normal Contribute button renders and the user taps it.
+  // land, then automatically submit the contribution once (single-flight).
   useEffect(() => {
     if (!awaitingOnrampFunds) return
     if (!address) return
     if (hasEnoughBalance) {
       setAwaitingOnrampFunds(false)
+      if (!inAppAutoContributeRef.current && buyMissionTokenRef.current) {
+        inAppAutoContributeRef.current = true
+        void Promise.resolve(buyMissionTokenRef.current()).finally(() => {
+          inAppAutoContributeRef.current = false
+        })
+      }
       return
     }
     let cancelled = false
@@ -1968,6 +1975,8 @@ export default function MissionContributeModal({
     output,
     message,
   ])
+
+  buyMissionTokenRef.current = buyMissionToken
 
   // Use the onramp auto-transaction hook for handling post-onramp flow
   useOnrampAutoTransaction({
@@ -2870,6 +2879,7 @@ export default function MissionContributeModal({
                       address={address || ''}
                       selectedChain={onrampFundingChain}
                       ethAmount={adjustedEthDeficit}
+                      context={contributionContext}
                       isWaitingForGasEstimate={isLoadingGasEstimate}
                       onCoinbaseQuoteCalculated={handleCoinbaseQuote}
                       onCoinbaseBeforeNavigate={saveOnrampForm}
@@ -2885,12 +2895,16 @@ export default function MissionContributeModal({
                         await refetchNativeBalance()
                       }}
                       onBalanceSufficient={() => {
-                        buyMissionToken()
+                        if (inAppAutoContributeRef.current) return
+                        inAppAutoContributeRef.current = true
+                        setAwaitingOnrampFunds(false)
+                        void Promise.resolve(buyMissionToken()).finally(() => {
+                          inAppAutoContributeRef.current = false
+                        })
                       }}
                       onCoinbaseSuccessInApp={() => {
-                        // In-app Apple/Google Pay: no reload, no auto-contribute.
-                        // Poll for the funds in place; when they land the normal
-                        // Contribute button appears and the user taps it.
+                        // In-app Apple Pay: poll for funds in place and
+                        // auto-submit the contribution as soon as they land.
                         setAwaitingOnrampFunds(true)
                       }}
                     />

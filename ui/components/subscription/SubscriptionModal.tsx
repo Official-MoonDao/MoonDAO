@@ -3,7 +3,7 @@ import { DEFAULT_CHAIN_V5, USDC_ADDRESSES } from 'const/config'
 import { ethers } from 'ethers'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { getContract, prepareContractCall, readContract, sendAndConfirmTransaction } from 'thirdweb'
 import { useActiveAccount } from 'thirdweb/react'
@@ -79,7 +79,17 @@ export function SubscriptionModal({
   const account = useActiveAccount()
   const address = account?.address
   const [isLoading, setIsLoading] = useState(false)
-  const [years, setYears] = useState<number>(1)
+  const yearsStorageKey = `moondao.renewalYears.${type}`
+  const [years, setYears] = useState<number>(() => {
+    if (typeof window === 'undefined') return 1
+    try {
+      const saved = window.sessionStorage.getItem(yearsStorageKey)
+      const parsed = saved ? parseInt(saved, 10) : NaN
+      return Number.isFinite(parsed) && parsed >= 1 ? parsed : 1
+    } catch {
+      return 1
+    }
+  })
   const [onrampModalOpen, setOnrampModalOpen] = useState(false)
   const [requiredEthAmount, setRequiredEthAmount] = useState(0)
   // Set when the wallet is short on ETH but holds enough USDC to cover it:
@@ -87,6 +97,16 @@ export function SubscriptionModal({
   const [swapOffer, setSwapOffer] = useState<SwapOffer | null>(null)
   const [swapModalOpen, setSwapModalOpen] = useState(false)
   const [pendingShortfallWei, setPendingShortfallWei] = useState(BigInt(0))
+  const renewInFlightRef = useRef(false)
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !Number.isFinite(years) || years < 1) return
+    try {
+      window.sessionStorage.setItem(yearsStorageKey, String(years))
+    } catch {
+      // Ignore storage errors in restricted contexts.
+    }
+  }, [years, yearsStorageKey])
 
   // Swaps run through Privy's server wallet API, so only embedded Privy
   // wallets can use them, and only on Arbitrum.
@@ -157,9 +177,19 @@ export function SubscriptionModal({
   }, [address, payCost, effectiveGasPrice])
 
   const openOnramp = useCallback((shortfallWei: bigint) => {
-    setRequiredEthAmount((Number(shortfallWei) / 1e18) * 1.15)
+    setRequiredEthAmount((Number(shortfallWei) / 1e18) * 1.08)
     setOnrampModalOpen(true)
   }, [])
+
+  const handlePayWithCard = useCallback(async () => {
+    if (!address || payCost == null) return
+    const shortfall = await getShortfallWei().catch(() => BigInt(0))
+    const targetWei =
+      shortfall > BigInt(0)
+        ? shortfall
+        : payCost + (effectiveGasPrice ?? BigInt(0)) * RENEW_GAS_LIMIT
+    openOnramp(targetWei)
+  }, [address, payCost, getShortfallWei, effectiveGasPrice, openOnramp])
 
   const getUsdcBalance = useCallback(async () => {
     if (!address) return 0
@@ -203,6 +233,8 @@ export function SubscriptionModal({
   )
 
   async function extendSubscription() {
+    if (renewInFlightRef.current) return
+    renewInFlightRef.current = true
     setIsLoading(true)
     if (type === 'citizen') {
       trackExtendCitizenshipSubmit({
@@ -218,7 +250,6 @@ export function SubscriptionModal({
       const shortfall = await getShortfallWei()
       if (shortfall > BigInt(0)) {
         await handleShortfall(shortfall)
-        setIsLoading(false)
         return
       }
 
@@ -283,6 +314,11 @@ export function SubscriptionModal({
           memberWei: useCheckout ? total : treasury,
         })
       }
+      try {
+        window.sessionStorage.removeItem(yearsStorageKey)
+      } catch {
+        // ignore
+      }
       setEnabled(false)
       router.reload()
     } catch (err: any) {
@@ -302,8 +338,10 @@ export function SubscriptionModal({
         }
         toast.error(err?.message || 'Failed to extend subscription. Please try again.')
       }
+    } finally {
+      renewInFlightRef.current = false
+      setIsLoading(false)
     }
-    setIsLoading(false)
   }
 
   // After a swap, wait for the ETH to show up, then carry on with the renewal
@@ -443,23 +481,43 @@ export function SubscriptionModal({
               </div>
             )}
 
-            <PrivyWeb3Button
-              dataTestId="extend-subscription-button"
-              requiredChain={DEFAULT_CHAIN_V5}
-              label={type === 'citizen' ? 'Extend Citizenship' : 'Extend Subscription'}
-              action={async () => {
-                await extendSubscription()
-              }}
-              className="w-full rounded-full"
-              isDisabled={isLoading}
-              actionDisabled={
-                isLoadingSubscriptionCost ||
-                subscriptionCost === undefined ||
-                payCost == null ||
-                !years ||
-                years < 1
-              }
-            />
+            <div className="flex flex-col sm:flex-row gap-3">
+              <PrivyWeb3Button
+                dataTestId="extend-subscription-button"
+                requiredChain={DEFAULT_CHAIN_V5}
+                label={type === 'citizen' ? 'Extend Citizenship' : 'Extend Subscription'}
+                action={async () => {
+                  await extendSubscription()
+                }}
+                className="w-full rounded-full"
+                isDisabled={isLoading}
+                actionDisabled={
+                  isLoadingSubscriptionCost ||
+                  subscriptionCost === undefined ||
+                  payCost == null ||
+                  !years ||
+                  years < 1
+                }
+              />
+              {address && (
+                <button
+                  type="button"
+                  data-testid="extend-with-card-button"
+                  onClick={handlePayWithCard}
+                  disabled={
+                    isLoading ||
+                    isLoadingSubscriptionCost ||
+                    subscriptionCost === undefined ||
+                    payCost == null ||
+                    !years ||
+                    years < 1
+                  }
+                  className="w-full py-3 px-6 rounded-full border border-white/20 bg-white/10 hover:bg-white/20 text-white font-semibold text-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Pay with Card / Apple Pay
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>

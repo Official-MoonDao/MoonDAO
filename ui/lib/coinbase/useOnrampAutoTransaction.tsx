@@ -1,4 +1,9 @@
 import { useEffect, useCallback, useRef } from 'react'
+import {
+  clearOnrampReturnIntent,
+  matchesOnrampReturnIntent,
+  readOnrampReturnIntent,
+} from '@/lib/onramp/onrampReturn'
 import useOnrampJWT from './useOnrampJWT'
 import { useOnrampRedirect } from './useOnrampRedirect'
 
@@ -38,8 +43,8 @@ export function useOnrampAutoTransaction({
   getChainSlugFromCache,
   setStage,
   setSelectedWallet,
-  maxAttempts = 10,
-  delayMs = 1000,
+  maxAttempts = 40,
+  delayMs = 3000,
   waitForReady,
   waitForReadyMaxAttempts = 30,
   waitForReadyDelayMs = 500,
@@ -125,6 +130,7 @@ export function useOnrampAutoTransaction({
           try {
             await onTransactionRef.current()
             clearJWT()
+            clearOnrampReturnIntent()
             clearExpectedAddress()
             clearRedirectParams()
           } catch (error) {
@@ -139,16 +145,16 @@ export function useOnrampAutoTransaction({
       }
     }
 
-    try {
-      await onTransactionRef.current()
-      clearJWT()
-      clearExpectedAddress()
-      clearRedirectParams()
-    } catch (error) {
-      console.error('[useOnrampAutoTransaction] Final transaction attempt failed:', error)
-      hasProcessedRef.current = false
-      throw error
-    }
+    // Never fire the on-chain tx when balance is still insufficient after the
+    // polling window — doing so causes an avoidable "insufficient funds" revert.
+    console.warn(
+      '[useOnrampAutoTransaction] Balance still insufficient after polling; skipping auto-submit.'
+    )
+    clearJWT()
+    clearOnrampReturnIntent()
+    clearExpectedAddress()
+    clearRedirectParams()
+    hasProcessedRef.current = false
   }, [
     maxAttempts,
     delayMs,
@@ -310,19 +316,23 @@ export function useOnrampAutoTransaction({
 
       const storedJWT = getStoredJWT()
       const isMockMode = process.env.NEXT_PUBLIC_MOCK_ONRAMP === 'true'
-
-      if (!storedJWT) {
-        if (isMockMode) {
-          // Continue with auto-transaction in mock mode
-        } else {
-          isProcessingRef.current = false
-          processingStartTimeRef.current = null
-          return
-        }
-      }
-
       const cachedChainSlug = getChainSlugFromCache ? getChainSlugFromCache(cache) : undefined
       const chainSlugToVerify = cachedChainSlug || expectedChainSlug
+      const returnIntent = !storedJWT ? readOnrampReturnIntent() : null
+      const hasValidReturnIntent = Boolean(
+        addressRef.current &&
+          matchesOnrampReturnIntent(returnIntent, {
+            address: addressRef.current,
+            chainSlug: chainSlugToVerify,
+            context,
+          })
+      )
+
+      if (!storedJWT && !isMockMode && !hasValidReturnIntent) {
+        isProcessingRef.current = false
+        processingStartTimeRef.current = null
+        return
+      }
 
       const resetProcessing = () => {
         if (!isCancelled) {
@@ -390,6 +400,11 @@ export function useOnrampAutoTransaction({
       }
 
       if (!storedJWT) {
+        if (hasValidReturnIntent && returnIntent) {
+          expectedAddressRef.current = returnIntent.address
+          executeAutoTransaction()
+          return
+        }
         resetProcessing()
         return
       }

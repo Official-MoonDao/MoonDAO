@@ -10,7 +10,7 @@ import {
   DEFAULT_CHAIN_V5,
   DEPLOYED_ORIGIN,
 } from 'const/config'
-import { useContext, useEffect, useMemo, useState } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { prepareContractCall, sendAndConfirmTransaction, toUnits } from 'thirdweb'
 import { useActiveAccount, useWalletBalance } from 'thirdweb/react'
@@ -141,19 +141,8 @@ export default function BuyTeamListingModal({
   )
 
   const [awaitingUsdcOnramp, setAwaitingUsdcOnramp] = useState(false)
-
-  // Poll USDC after an in-app onramp so the Buy button appears once funds land.
-  useEffect(() => {
-    if (!awaitingUsdcOnramp || !isUsdcListing) return
-    if (hasEnoughUsdc) {
-      setAwaitingUsdcOnramp(false)
-      return
-    }
-    const id = setInterval(() => {
-      refetchUsdcBalance()
-    }, 10_000)
-    return () => clearInterval(id)
-  }, [awaitingUsdcOnramp, isUsdcListing, hasEnoughUsdc, refetchUsdcBalance])
+  const autoBuyInFlightRef = useRef(false)
+  const buyListingRef = useRef<(() => Promise<void>) | null>(null)
 
   const {
     nft: teamNFT,
@@ -169,6 +158,47 @@ export default function BuyTeamListingModal({
   // missing when the RPC is rate-limited. Fall back to the owner fetched here so
   // the Buy button isn't permanently disabled.
   const resolvedRecipient = recipient || teamNFT?.owner
+
+  const hasValidBuyerDetails = Boolean(
+    resolvedRecipient &&
+      email &&
+      email.trim() !== '' &&
+      email.includes('@') &&
+      (listing.shipping !== 'true' ||
+        (shippingInfo.streetAddress.trim() !== '' &&
+          shippingInfo.city.trim() !== '' &&
+          shippingInfo.state.trim() !== '' &&
+          shippingInfo.postalCode.trim() !== '' &&
+          shippingInfo.country.trim() !== ''))
+  )
+
+  const triggerAutoPurchaseIfReady = () => {
+    if (autoBuyInFlightRef.current) return
+    if (hasValidBuyerDetails && buyListingRef.current) {
+      autoBuyInFlightRef.current = true
+      toast.success('USDC received! Completing your purchase…')
+      void Promise.resolve(buyListingRef.current()).finally(() => {
+        autoBuyInFlightRef.current = false
+      })
+    } else {
+      toast.success('USDC received! Enter your details and click Buy to complete your purchase.')
+    }
+  }
+
+  // Poll USDC after an in-app onramp so the purchase continues once funds land.
+  useEffect(() => {
+    if (!awaitingUsdcOnramp || !isUsdcListing) return
+    if (hasEnoughUsdc) {
+      setAwaitingUsdcOnramp(false)
+      triggerAutoPurchaseIfReady()
+      return
+    }
+    const id = setInterval(() => {
+      refetchUsdcBalance()
+    }, 6_000)
+    return () => clearInterval(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [awaitingUsdcOnramp, isUsdcListing, hasEnoughUsdc, refetchUsdcBalance])
 
   async function buyListing() {
     if (!account || !resolvedRecipient) return
@@ -192,6 +222,33 @@ export default function BuyTeamListingModal({
         })
         transactionHash = tx?.transactionHash
       } else {
+        // First-time card buyers on Arbitrum receive USDC with 0 ETH for gas.
+        // Request a small HSM gas top-up before signing the ERC-20 transfer.
+        if (isUsdcListing && selectedChain?.id === DEFAULT_CHAIN_V5.id) {
+          try {
+            const accessToken = await getAccessToken()
+            const gasRes = await fetch('/api/marketplace/sponsor-gas', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+              },
+              body: JSON.stringify({
+                wallet: account.address,
+                chainId: selectedChain.id,
+              }),
+            })
+            if (gasRes.ok) {
+              const gasData = await gasRes.json().catch(() => ({}))
+              if (gasData?.sponsored) {
+                await new Promise((resolve) => setTimeout(resolve, 1500))
+              }
+            }
+          } catch (gasErr) {
+            console.warn('[BuyTeamListingModal] gas sponsorship skipped:', gasErr)
+          }
+        }
+
         // buy with erc20
         const transaction = prepareContractCall({
           contract: currencyContract,
@@ -311,6 +368,8 @@ export default function BuyTeamListingModal({
     }
     setIsLoading(false)
   }
+
+  buyListingRef.current = buyListing
 
   return (
     <Modal
@@ -528,6 +587,7 @@ export default function BuyTeamListingModal({
                   }}
                   onBalanceSufficient={() => {
                     setAwaitingUsdcOnramp(false)
+                    triggerAutoPurchaseIfReady()
                   }}
                   onCoinbaseSuccessInApp={() => {
                     setAwaitingUsdcOnramp(true)

@@ -1,13 +1,15 @@
+import type { OnrampProvider } from './providerSelection'
+
 /**
  * Short-lived breadcrumb used to return a user to the page they were funding
  * from after a fiat onramp.
  *
- * Privy's in-app fiat onramp (MoonPay) exposes no return-URL option, and a
- * provider's KYC / 3-D Secure step can perform a top-level browser redirect.
- * When that happens the user is dropped back at the site root instead of the
- * flow they were in (e.g. citizen creation), losing their place. We persist the
- * originating path right before opening the widget and, on the next full page
- * load, send the user back there (see OnrampReturnHandler).
+ * Privy's in-app fiat onramp (Stripe / Meld / MoonPay) exposes no return-URL
+ * option, and a provider's KYC / 3-D Secure step can perform a top-level
+ * browser redirect. When that happens the user is dropped back at the site
+ * root instead of the flow they were in (e.g. citizen creation), losing their
+ * place. We persist the originating path right before opening the widget and,
+ * on the next full page load, send the user back there (see OnrampReturnHandler).
  *
  * localStorage (not sessionStorage) is used so the breadcrumb survives a
  * provider redirect that returns in a new tab. A short TTL bounds staleness so
@@ -15,10 +17,19 @@
  */
 
 const KEY = 'moondao.onrampReturn'
+const INTENT_KEY = 'moondao.onrampReturnIntent'
 // Matches the onramp balance-poll window (see MoonPayOnramp pollMaxMinutes).
 const TTL_MS = 45 * 60 * 1000
 
 type OnrampReturn = { path: string; ts: number }
+
+export type OnrampReturnIntent = {
+  address: string
+  chainSlug: string
+  context?: string
+  provider?: OnrampProvider
+  ts: number
+}
 
 export function sanitizeDefaultOnrampReturn(pathname: string, search: string): string {
   if (!search) return pathname
@@ -114,4 +125,60 @@ export function consumeOnrampReturn(): string | null {
   } catch {
     return null
   }
+}
+
+/**
+ * Record a short-lived return intent before opening a non-Coinbase fiat onramp
+ * (Privy Card / MoonPay). If 3-D Secure or KYC triggers a full-page redirect,
+ * `useOnrampAutoTransaction` validates this intent instead of aborting when no
+ * Coinbase JWT exists.
+ */
+export function setOnrampReturnIntent(intent: Omit<OnrampReturnIntent, 'ts'>): void {
+  if (typeof window === 'undefined') return
+  if (!intent.address || !intent.chainSlug) return
+  try {
+    const payload: OnrampReturnIntent = { ...intent, ts: Date.now() }
+    window.localStorage.setItem(INTENT_KEY, JSON.stringify(payload))
+  } catch {
+    // Storage may be unavailable — degrade gracefully.
+  }
+}
+
+export function readOnrampReturnIntent(now = Date.now()): OnrampReturnIntent | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = window.localStorage.getItem(INTENT_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as OnrampReturnIntent
+    if (!parsed?.address || !parsed?.chainSlug || typeof parsed.ts !== 'number') return null
+    if (now - parsed.ts > TTL_MS) {
+      window.localStorage.removeItem(INTENT_KEY)
+      return null
+    }
+    return parsed
+  } catch {
+    return null
+  }
+}
+
+export function clearOnrampReturnIntent(): void {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.removeItem(INTENT_KEY)
+  } catch {
+    // no-op
+  }
+}
+
+export function matchesOnrampReturnIntent(
+  intent: OnrampReturnIntent | null,
+  expected: { address: string; chainSlug: string; context: string },
+  now = Date.now()
+): boolean {
+  if (!intent) return false
+  if (now - intent.ts > TTL_MS) return false
+  if (intent.address.toLowerCase() !== expected.address.toLowerCase()) return false
+  if (intent.chainSlug !== expected.chainSlug) return false
+  if (intent.context && intent.context !== expected.context) return false
+  return true
 }
