@@ -6,6 +6,7 @@ import { ethers5Adapter } from 'thirdweb/adapters/ethers5'
 import { useActiveWallet, useDisconnect, useSetActiveWallet } from 'thirdweb/react'
 import { createWalletAdapter } from 'thirdweb/wallets'
 import { chainForDeprizePath } from '@/lib/deprize/route-chain'
+import { ensureSponsoredGas, refundSponsoredGas } from '@/lib/gas/client'
 import { withClientFeeOverrides } from '@/lib/rpc/eip1559Fees'
 import client from '@/lib/thirdweb/client'
 import { getWalletEthersProvider } from './getWalletEthersProvider'
@@ -90,10 +91,38 @@ export function PrivyThirdwebV5Provider({ selectedChain, children }: any) {
         // the signer has enough ETH for the real L2 fee. Stamp our gas-price
         // API values (2.4× base + priority) onto every send from this adapter.
         const originalSendTransaction = adaptedAccount.sendTransaction.bind(adaptedAccount)
+        //
+        // Every send from the site's active wallet passes through here, so
+        // this is also where the HSM pays gas for MoonDAO's own contracts: a
+        // top-up before the send if the wallet is short, and a refund of the
+        // fee after it. Both are no-ops for any other transaction.
         adaptedAccount.sendTransaction = async (tx) => {
-          const txChainId = Number((tx as Record<string, unknown>)?.chainId) || selectedChain.id
-          const decorated = await withClientFeeOverrides(tx as Record<string, unknown>, txChainId)
-          return originalSendTransaction(decorated as typeof tx)
+          const fields = tx as Record<string, unknown>
+          const txChainId = Number(fields?.chainId) || selectedChain.id
+          const sponsoredTx = { chainId: txChainId, to: fields?.to, value: fields?.value }
+          const getToken = () => getAccessToken()
+
+          await ensureSponsoredGas({
+            wallet: wallet.address,
+            tx: sponsoredTx,
+            getToken,
+            getBalance: async () => {
+              // The wallet's provider only answers for the chain it is on.
+              const walletChainId = wallet.chainId ? +wallet.chainId.split(':')[1] : null
+              if (!provider || walletChainId !== txChainId) return null
+              return BigInt((await provider.getBalance(wallet.address)).toString())
+            },
+          })
+
+          const decorated = await withClientFeeOverrides(fields, txChainId)
+          const result = await originalSendTransaction(decorated as typeof tx)
+          void refundSponsoredGas({
+            wallet: wallet.address,
+            tx: sponsoredTx,
+            txHash: result.transactionHash,
+            getToken,
+          })
+          return result
         }
 
         const thirdwebWallet = createWalletAdapter({
