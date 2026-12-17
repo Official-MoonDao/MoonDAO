@@ -240,6 +240,16 @@ export default function CreateTeam({
   const [mintedTokenId, setMintedTokenId] = useState<string | null>(null)
   const [completedMintAddress, setCompletedMintAddress] = useState<string | undefined>()
   const [welcomeTeamName, setWelcomeTeamName] = useState<string>('')
+  const [welcomeImageFile, setWelcomeImageFile] = useState<File | null>(null)
+  const welcomeObjectUrl = useMemo(
+    () => (welcomeImageFile ? URL.createObjectURL(welcomeImageFile) : null),
+    [welcomeImageFile]
+  )
+  useEffect(() => {
+    return () => {
+      if (welcomeObjectUrl) URL.revokeObjectURL(welcomeObjectUrl)
+    }
+  }, [welcomeObjectUrl])
   const [welcomeImageUrl, setWelcomeImageUrl] = useState<string>(DEFAULT_TEAM_IMAGE_PATH)
   const [metadataReady, setMetadataReady] = useState<boolean>(false)
   const [metadataTimedOut, setMetadataTimedOut] = useState<boolean>(false)
@@ -361,7 +371,12 @@ export default function CreateTeam({
       setCheckoutSubstate('complete')
       setMintedTokenId(params.tokenId)
       setWelcomeTeamName(params.teamName || 'Your Team')
-      setWelcomeImageUrl(ipfsUriToGatewayUrl(params.imageUri) || DEFAULT_TEAM_IMAGE_PATH)
+      setWelcomeImageFile(teamImage ?? null)
+      setWelcomeImageUrl(
+        teamImage
+          ? ipfsUriToGatewayUrl(params.imageUri) || DEFAULT_TEAM_IMAGE_PATH
+          : DEFAULT_TEAM_IMAGE_PATH
+      )
       setMetadataReady(false)
       setMetadataTimedOut(false)
       setMintComplete(true)
@@ -412,7 +427,7 @@ export default function CreateTeam({
         },
       ])
     },
-    [address, clearCache]
+    [address, clearCache, teamImage]
   )
 
   // Poll Tableland metadata silently in the background once the welcome modal
@@ -540,6 +555,7 @@ export default function CreateTeam({
       setMetadataTimedOut(false)
       if (isStaleWalletMint) {
         setWelcomeTeamName('')
+        setWelcomeImageFile(null)
         setWelcomeImageUrl(DEFAULT_TEAM_IMAGE_PATH)
       }
       if (saved.teamName) {
@@ -556,6 +572,7 @@ export default function CreateTeam({
       setMintedTokenId(completed.tokenId)
       setCompletedMintAddress(completed.address)
       setWelcomeTeamName(completed.teamName)
+      setWelcomeImageFile(null)
       setWelcomeImageUrl(ipfsUriToGatewayUrl(completed.imageUri) || DEFAULT_TEAM_IMAGE_PATH)
       setCheckoutSubstate('complete')
       setMintComplete(true)
@@ -567,6 +584,7 @@ export default function CreateTeam({
       setMintedTokenId(null)
       setCompletedMintAddress(undefined)
       setWelcomeTeamName('')
+      setWelcomeImageFile(null)
       setWelcomeImageUrl(DEFAULT_TEAM_IMAGE_PATH)
       setMetadataReady(false)
       setMetadataTimedOut(false)
@@ -1366,7 +1384,7 @@ export default function CreateTeam({
           teamName={welcomeTeamName || teamData.name}
           tokenId={mintedTokenId}
           teamChain={teamChain}
-          initialImageUrl={welcomeImageUrl}
+          initialImageUrl={welcomeObjectUrl || welcomeImageUrl}
           metadataReady={metadataReady}
           metadataTimedOut={metadataTimedOut}
           onGoToTeamPage={() => {

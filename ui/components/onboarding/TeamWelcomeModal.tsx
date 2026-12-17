@@ -54,6 +54,11 @@ export function TeamWelcomeModal({
   const [displayImageUrl, setDisplayImageUrl] = useState<string>(
     initialImageUrl || DEFAULT_TEAM_IMAGE_PATH
   )
+  useEffect(() => {
+    if (!logoSaved) {
+      setDisplayImageUrl(initialImageUrl || DEFAULT_TEAM_IMAGE_PATH)
+    }
+  }, [initialImageUrl, logoSaved])
   const localPreviewUrlRef = useRef<string | null>(null)
   const pendingLogoFileRef = useRef<File | null>(null)
 
@@ -244,6 +249,11 @@ export function TeamWelcomeModal({
                   alt={`${teamName || 'Team'} flag`}
                   fill
                   unoptimized
+                  onError={() => {
+                    if (displayImageUrl !== DEFAULT_TEAM_IMAGE_PATH) {
+                      setDisplayImageUrl(DEFAULT_TEAM_IMAGE_PATH)
+                    }
+                  }}
                   style={{ objectFit: 'cover' }}
                 />
               </div>
