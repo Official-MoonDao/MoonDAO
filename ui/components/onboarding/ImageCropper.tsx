@@ -1,4 +1,10 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useCallback } from 'react'
+import {
+  computeMovedSquareCrop,
+  computeResizedSquareCropFromPoint,
+  computeResponsiveCropScale,
+  type ResizeHandle as CropResizeHandle,
+} from '@/lib/onboarding/cropGeometry'
 import { cropImageWithCoordinates } from '@/lib/utils/images'
 
 interface ImageCropperProps {
@@ -7,7 +13,7 @@ interface ImageCropperProps {
   onCancel: () => void
 }
 
-type ResizeHandle = 'nw' | 'ne' | 'sw' | 'se' | 'n' | 's' | 'e' | 'w' | null
+type ResizeHandle = CropResizeHandle | null
 
 export default function ImageCropper({
   image,
@@ -19,17 +25,34 @@ export default function ImageCropper({
     y: 0,
     size: 200,
   })
-  const [isDragging, setIsDragging] = useState(false)
-  const [isResizing, setIsResizing] = useState(false)
-  const [resizeHandle, setResizeHandle] = useState<ResizeHandle>(null)
-  const [dragStart, setDragStart] = useState({ x: 0, y: 0 })
   const [imageSize, setImageSize] = useState({ width: 0, height: 0 })
+  const [imageUrl, setImageUrl] = useState<string | null>(null)
+  const [maxPreviewSize, setMaxPreviewSize] = useState(400)
   const imageRef = useRef<HTMLImageElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
+  const activePointerIdRef = useRef<number | null>(null)
+  const interactionModeRef = useRef<'drag' | 'resize' | null>(null)
+  const resizeHandleRef = useRef<ResizeHandle>(null)
+  const dragStartRef = useRef({ x: 0, y: 0 })
 
   useEffect(() => {
+    const updateMaxPreview = () => {
+      if (typeof window === 'undefined') return
+      setMaxPreviewSize(Math.min(400, Math.max(240, window.innerWidth - 48)))
+    }
+    updateMaxPreview()
+    window.addEventListener('resize', updateMaxPreview)
+    return () => window.removeEventListener('resize', updateMaxPreview)
+  }, [])
+
+  useEffect(() => {
+    const objectUrl = URL.createObjectURL(image)
+    setImageUrl(objectUrl)
+
+    let cancelled = false
     const img = new Image()
     img.onload = () => {
+      if (cancelled) return
       setImageSize({ width: img.width, height: img.height })
 
       // Initialize crop area as largest possible square (full width or height)
@@ -41,172 +64,119 @@ export default function ImageCropper({
         size: minDimension,
       })
     }
-    img.src = URL.createObjectURL(image)
+    img.src = objectUrl
+
+    return () => {
+      cancelled = true
+      URL.revokeObjectURL(objectUrl)
+    }
   }, [image])
 
-  const handleMouseDown = (e: React.MouseEvent) => {
-    e.preventDefault() // Prevent text selection
-    const target = e.target as HTMLElement
-    if (target.classList.contains('resize-handle')) {
-      setIsResizing(true)
-      setResizeHandle(target.dataset.handle as ResizeHandle)
-    } else if (target.classList.contains('crop-area')) {
-      setIsDragging(true)
-    }
-    setDragStart({ x: e.clientX, y: e.clientY })
-  }
+  const handlePointerDown = useCallback((e: React.PointerEvent) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return
+    if (activePointerIdRef.current !== null) return
 
-  const handleMouseMove = (e: React.MouseEvent) => {
-    e.preventDefault() // Prevent text selection
-    if (!containerRef.current) return
+    const target = e.target as HTMLElement | null
+    const handleEl = target?.closest('.resize-handle') as HTMLElement | null
+    const cropEl = target?.closest('.crop-area') as HTMLElement | null
 
-    const rect = containerRef.current.getBoundingClientRect()
-    const scaleX = imageSize.width / rect.width
-    const scaleY = imageSize.height / rect.height
-
-    const deltaX = (e.clientX - dragStart.x) * scaleX
-    const deltaY = (e.clientY - dragStart.y) * scaleY
-
-    if (isResizing && resizeHandle) {
-      handleResize(deltaX, deltaY)
-    } else if (isDragging) {
-      setCropArea((prev) => ({
-        ...prev,
-        x: Math.max(0, Math.min(imageSize.width - prev.size, prev.x + deltaX)),
-        y: Math.max(0, Math.min(imageSize.height - prev.size, prev.y + deltaY)),
-      }))
+    if (handleEl?.dataset.handle) {
+      interactionModeRef.current = 'resize'
+      resizeHandleRef.current = handleEl.dataset.handle as CropResizeHandle
+    } else if (cropEl) {
+      interactionModeRef.current = 'drag'
+      resizeHandleRef.current = null
+    } else {
+      return
     }
 
-    setDragStart({ x: e.clientX, y: e.clientY })
-  }
+    e.preventDefault()
+    e.stopPropagation()
 
-  const handleResize = (deltaX: number, deltaY: number) => {
-    setCropArea((prev) => {
-      let newX = prev.x
-      let newY = prev.y
-      let newSize = prev.size
+    activePointerIdRef.current = e.pointerId
+    dragStartRef.current = { x: e.clientX, y: e.clientY }
 
-      switch (resizeHandle) {
-        case 'nw':
-          // Top-left: dragging away from corner increases size
-          const nwDelta = -(deltaX + deltaY) / 2 // Average of both deltas, negative because we're moving away from top-left
-          newSize = Math.max(
-            50,
-            Math.min(
-              prev.size + nwDelta,
-              Math.min(prev.x + prev.size, prev.y + prev.size)
-            )
-          )
-          newX = prev.x + (prev.size - newSize)
-          newY = prev.y + (prev.size - newSize)
-          break
-        case 'ne':
-          // Top-right: dragging away from corner increases size
-          const neDelta = (deltaX - deltaY) / 2 // X increases, Y decreases when moving away from top-right
-          newSize = Math.max(
-            50,
-            Math.min(
-              prev.size + neDelta,
-              Math.min(imageSize.width - prev.x, prev.y + prev.size)
-            )
-          )
-          newY = prev.y + (prev.size - newSize)
-          break
-        case 'sw':
-          // Bottom-left: dragging away from corner increases size
-          const swDelta = (-deltaX + deltaY) / 2 // X decreases, Y increases when moving away from bottom-left
-          newSize = Math.max(
-            50,
-            Math.min(
-              prev.size + swDelta,
-              Math.min(prev.x + prev.size, imageSize.height - prev.y)
-            )
-          )
-          newX = prev.x + (prev.size - newSize)
-          break
-        case 'se':
-          // Bottom-right: dragging away from corner increases size
-          const seDelta = (deltaX + deltaY) / 2 // Both X and Y increase when moving away from bottom-right
-          newSize = Math.max(
-            50,
-            Math.min(
-              prev.size + seDelta,
-              Math.min(imageSize.width - prev.x, imageSize.height - prev.y)
-            )
-          )
-          break
-        case 'n':
-          // Top edge: only resize if we can grow upward or are shrinking
-          if (prev.y > 0 || deltaY < 0) {
-            newSize = Math.max(
-              50,
-              Math.min(prev.size - deltaY, prev.y + prev.size)
-            )
-            newY = prev.y + (prev.size - newSize)
-          } else {
-            // If we can't resize, don't change anything
-            return prev
-          }
-          break
-        case 's':
-          // Bottom edge: only resize if we can grow downward or are shrinking
-          if (prev.y + prev.size < imageSize.height || deltaY > 0) {
-            newSize = Math.max(
-              50,
-              Math.min(prev.size + deltaY, imageSize.height - prev.y)
-            )
-          } else {
-            // If we can't resize, don't change anything
-            return prev
-          }
-          break
-        case 'e':
-          // Right edge: only resize if we can grow rightward or are shrinking
-          if (prev.x + prev.size < imageSize.width || deltaX > 0) {
-            newSize = Math.max(
-              50,
-              Math.min(prev.size + deltaX, imageSize.width - prev.x)
-            )
-          } else {
-            // If we can't resize, don't change anything
-            return prev
-          }
-          break
-        case 'w':
-          // Left edge: only resize if we can grow leftward or are shrinking
-          if (prev.x > 0 || deltaX < 0) {
-            newSize = Math.max(
-              50,
-              Math.min(prev.size - deltaX, prev.x + prev.size)
-            )
-            newX = prev.x + (prev.size - newSize)
-          } else {
-            // If we can't resize, don't change anything
-            return prev
-          }
-          break
+    try {
+      containerRef.current?.setPointerCapture(e.pointerId)
+    } catch {
+      // Synthetic events or unsupported environments can throw on setPointerCapture
+    }
+  }, [])
+
+  const handlePointerMove = useCallback(
+    (e: React.PointerEvent) => {
+      if (activePointerIdRef.current === null || e.pointerId !== activePointerIdRef.current) return
+      if (!containerRef.current || imageSize.width <= 0 || imageSize.height <= 0) return
+
+      e.preventDefault()
+
+      const rect = containerRef.current.getBoundingClientRect()
+      if (rect.width <= 0 || rect.height <= 0) return
+
+      const scaleX = imageSize.width / rect.width
+      const scaleY = imageSize.height / rect.height
+
+      if (interactionModeRef.current === 'resize' && resizeHandleRef.current) {
+        const imageX = (e.clientX - rect.left) * scaleX
+        const imageY = (e.clientY - rect.top) * scaleY
+        const handle = resizeHandleRef.current
+        setCropArea((prev) =>
+          computeResizedSquareCropFromPoint(prev, handle, imageX, imageY, imageSize, 50)
+        )
+      } else if (interactionModeRef.current === 'drag') {
+        const deltaX = (e.clientX - dragStartRef.current.x) * scaleX
+        const deltaY = (e.clientY - dragStartRef.current.y) * scaleY
+        dragStartRef.current = { x: e.clientX, y: e.clientY }
+        setCropArea((prev) => computeMovedSquareCrop(prev, deltaX, deltaY, imageSize))
       }
+    },
+    [imageSize]
+  )
 
-      // Ensure crop area stays within image bounds
-      newX = Math.max(0, Math.min(imageSize.width - newSize, newX))
-      newY = Math.max(0, Math.min(imageSize.height - newSize, newY))
+  const endPointerInteraction = useCallback((pointerId?: number) => {
+    if (pointerId !== undefined) {
+      try {
+        if (containerRef.current?.hasPointerCapture(pointerId)) {
+          containerRef.current.releasePointerCapture(pointerId)
+        }
+      } catch {
+        // Ignore if capture was already released
+      }
+    }
 
-      // Ensure size doesn't exceed available space
-      newSize = Math.min(
-        newSize,
-        imageSize.width - newX,
-        imageSize.height - newY
-      )
+    activePointerIdRef.current = null
+    interactionModeRef.current = null
+    resizeHandleRef.current = null
+  }, [])
 
-      return { x: newX, y: newY, size: newSize }
-    })
-  }
+  const handlePointerUpOrCancel = useCallback(
+    (e: React.PointerEvent) => {
+      if (activePointerIdRef.current !== null && e.pointerId !== activePointerIdRef.current) return
+      endPointerInteraction(e.pointerId)
+    },
+    [endPointerInteraction]
+  )
 
-  const handleMouseUp = () => {
-    setIsDragging(false)
-    setIsResizing(false)
-    setResizeHandle(null)
-  }
+  useEffect(() => {
+    const handleWindowPointerEnd = (e: PointerEvent) => {
+      if (activePointerIdRef.current === null || e.pointerId !== activePointerIdRef.current) return
+      endPointerInteraction(e.pointerId)
+    }
+    const handleWindowBlur = () => {
+      if (activePointerIdRef.current !== null) {
+        endPointerInteraction(activePointerIdRef.current)
+      }
+    }
+
+    window.addEventListener('pointerup', handleWindowPointerEnd)
+    window.addEventListener('pointercancel', handleWindowPointerEnd)
+    window.addEventListener('blur', handleWindowBlur)
+    return () => {
+      window.removeEventListener('pointerup', handleWindowPointerEnd)
+      window.removeEventListener('pointercancel', handleWindowPointerEnd)
+      window.removeEventListener('blur', handleWindowBlur)
+    }
+  }, [endPointerInteraction])
 
   const handleCrop = async () => {
     try {
@@ -222,7 +192,7 @@ export default function ImageCropper({
     }
   }
 
-  const scale = Math.min(400 / imageSize.width, 400 / imageSize.height, 1)
+  const scale = computeResponsiveCropScale(imageSize, maxPreviewSize)
 
   return (
     <div className="flex flex-col">
@@ -234,127 +204,127 @@ export default function ImageCropper({
         </p>
       </div>
 
-      <div
-        ref={containerRef}
-        className="relative border-2 border-white/20 rounded-xl mx-auto mb-4 overflow-hidden select-none"
-        style={{
-          width: imageSize.width * scale,
-          height: imageSize.height * scale,
-        }}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-        onMouseLeave={handleMouseUp}
-      >
-        <img
-          ref={imageRef}
-          src={URL.createObjectURL(image)}
-          alt="Crop preview"
-          className="w-full h-full object-contain select-none pointer-events-none"
-          draggable={false}
-        />
-
-        {/* Crop overlay */}
+      <div className="p-5 mb-4 flex justify-center overflow-visible">
         <div
-          className="crop-area absolute border-2 border-blue-400 bg-blue-400/20 cursor-move rounded-lg select-none"
+          ref={containerRef}
+          className="relative mx-auto border-2 border-white/20 rounded-xl overflow-visible select-none touch-none"
           style={{
-            left: cropArea.x * scale,
-            top: cropArea.y * scale,
-            width: cropArea.size * scale,
-            height: cropArea.size * scale,
+            width: imageSize.width * scale,
+            height: imageSize.height * scale,
           }}
-          onMouseDown={handleMouseDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUpOrCancel}
+          onPointerCancel={handlePointerUpOrCancel}
         >
-          {/* Corner handles */}
-          <div
-            className="resize-handle absolute w-3 h-3 bg-blue-400 border border-white rounded-full cursor-nw-resize select-none"
-            data-handle="nw"
-            style={{ top: -6, left: -6 }}
-            onMouseDown={handleMouseDown}
-          />
-          <div
-            className="resize-handle absolute w-3 h-3 bg-blue-400 border border-white rounded-full cursor-ne-resize select-none"
-            data-handle="ne"
-            style={{ top: -6, right: -6 }}
-            onMouseDown={handleMouseDown}
-          />
-          <div
-            className="resize-handle absolute w-3 h-3 bg-blue-400 border border-white rounded-full cursor-sw-resize select-none"
-            data-handle="sw"
-            style={{ bottom: -6, left: -6 }}
-            onMouseDown={handleMouseDown}
-          />
-          <div
-            className="resize-handle absolute w-3 h-3 bg-blue-400 border border-white rounded-full cursor-se-resize select-none"
-            data-handle="se"
-            style={{ bottom: -6, right: -6 }}
-            onMouseDown={handleMouseDown}
-          />
+          <div className="absolute inset-0 overflow-hidden rounded-[10px] pointer-events-none select-none">
+            {imageUrl && (
+              <img
+                ref={imageRef}
+                src={imageUrl}
+                alt="Crop preview"
+                className="w-full h-full object-contain select-none pointer-events-none"
+                draggable={false}
+              />
+            )}
 
-          {/* Edge handles */}
-          <div
-            className="resize-handle absolute w-3 h-3 bg-blue-400 border border-white rounded-full cursor-n-resize select-none"
-            data-handle="n"
-            style={{ top: -6, left: '50%', transform: 'translateX(-50%)' }}
-            onMouseDown={handleMouseDown}
-          />
-          <div
-            className="resize-handle absolute w-3 h-3 bg-blue-400 border border-white rounded-full cursor-s-resize select-none"
-            data-handle="s"
-            style={{ bottom: -6, left: '50%', transform: 'translateX(-50%)' }}
-            onMouseDown={handleMouseDown}
-          />
-          <div
-            className="resize-handle absolute w-3 h-3 bg-blue-400 border border-white rounded-full cursor-e-resize select-none"
-            data-handle="e"
-            style={{ right: -6, top: '50%', transform: 'translateY(-50%)' }}
-            onMouseDown={handleMouseDown}
-          />
-          <div
-            className="resize-handle absolute w-3 h-3 bg-blue-400 border border-white rounded-full cursor-w-resize select-none"
-            data-handle="w"
-            style={{ left: -6, top: '50%', transform: 'translateY(-50%)' }}
-            onMouseDown={handleMouseDown}
-          />
-        </div>
+            {/* Dark overlay */}
+            {imageSize.width > 0 && (
+              <div className="absolute inset-0 pointer-events-none select-none">
+                <div
+                  className="absolute bg-black/50 select-none"
+                  style={{
+                    left: 0,
+                    top: 0,
+                    width: cropArea.x * scale,
+                    height: imageSize.height * scale,
+                  }}
+                />
+                <div
+                  className="absolute bg-black/50 select-none"
+                  style={{
+                    left: (cropArea.x + cropArea.size) * scale,
+                    top: 0,
+                    width: (imageSize.width - cropArea.x - cropArea.size) * scale,
+                    height: imageSize.height * scale,
+                  }}
+                />
+                <div
+                  className="absolute bg-black/50 select-none"
+                  style={{
+                    left: cropArea.x * scale,
+                    top: 0,
+                    width: cropArea.size * scale,
+                    height: cropArea.y * scale,
+                  }}
+                />
+                <div
+                  className="absolute bg-black/50 select-none"
+                  style={{
+                    left: cropArea.x * scale,
+                    top: (cropArea.y + cropArea.size) * scale,
+                    width: cropArea.size * scale,
+                    height: (imageSize.height - cropArea.y - cropArea.size) * scale,
+                  }}
+                />
+              </div>
+            )}
+          </div>
 
-        {/* Dark overlay */}
-        <div className="absolute inset-0 pointer-events-none select-none">
-          <div
-            className="absolute bg-black/50 select-none"
-            style={{
-              left: 0,
-              top: 0,
-              width: cropArea.x * scale,
-              height: imageSize.height * scale,
-            }}
-          />
-          <div
-            className="absolute bg-black/50 select-none"
-            style={{
-              left: (cropArea.x + cropArea.size) * scale,
-              top: 0,
-              width: (imageSize.width - cropArea.x - cropArea.size) * scale,
-              height: imageSize.height * scale,
-            }}
-          />
-          <div
-            className="absolute bg-black/50 select-none"
-            style={{
-              left: cropArea.x * scale,
-              top: 0,
-              width: cropArea.size * scale,
-              height: cropArea.y * scale,
-            }}
-          />
-          <div
-            className="absolute bg-black/50 select-none"
-            style={{
-              left: cropArea.x * scale,
-              top: (cropArea.y + cropArea.size) * scale,
-              width: cropArea.size * scale,
-              height: (imageSize.height - cropArea.y - cropArea.size) * scale,
-            }}
-          />
+          {/* Crop overlay (above overflow-hidden wrapper so 36px touch handles are never clipped) */}
+          {imageSize.width > 0 && (
+            <div
+              className="crop-area absolute z-10 border-2 border-blue-400 bg-blue-400/20 cursor-move rounded-lg select-none touch-none"
+              style={{
+                left: cropArea.x * scale,
+                top: cropArea.y * scale,
+                width: cropArea.size * scale,
+                height: cropArea.size * scale,
+              }}
+              onPointerDown={handlePointerDown}
+            >
+              {/* Corner handles */}
+              {(['nw', 'ne', 'sw', 'se'] as const).map((handle) => (
+                <div
+                  key={handle}
+                  className="resize-handle absolute flex items-center justify-center w-9 h-9 select-none touch-none"
+                  data-handle={handle}
+                  style={{
+                    top: handle.includes('n') ? -18 : undefined,
+                    bottom: handle.includes('s') ? -18 : undefined,
+                    left: handle.includes('w') ? -18 : undefined,
+                    right: handle.includes('e') ? -18 : undefined,
+                    cursor: `${handle}-resize`,
+                  }}
+                  onPointerDown={handlePointerDown}
+                >
+                  <span className="pointer-events-none w-3.5 h-3.5 bg-blue-400 border border-white rounded-full shadow" />
+                </div>
+              ))}
+
+              {/* Edge handles */}
+              {(['n', 's', 'e', 'w'] as const).map((handle) => (
+                <div
+                  key={handle}
+                  className="resize-handle absolute flex items-center justify-center w-9 h-9 select-none touch-none"
+                  data-handle={handle}
+                  style={{
+                    top: handle === 'n' ? -18 : handle === 's' ? undefined : '50%',
+                    bottom: handle === 's' ? -18 : undefined,
+                    left: handle === 'w' ? -18 : handle === 'e' ? undefined : '50%',
+                    right: handle === 'e' ? -18 : undefined,
+                    transform:
+                      handle === 'n' || handle === 's'
+                        ? 'translateX(-50%)'
+                        : 'translateY(-50%)',
+                    cursor: `${handle}-resize`,
+                  }}
+                  onPointerDown={handlePointerDown}
+                >
+                  <span className="pointer-events-none w-3 h-3 bg-blue-400 border border-white rounded-full shadow" />
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 

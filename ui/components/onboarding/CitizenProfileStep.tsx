@@ -290,7 +290,7 @@ export default function CitizenProfileStep({
           <p className="mt-1 text-slate-400 text-sm">
             {otpStep
               ? 'Enter the 6-digit code to finish signing in and continue to checkout.'
-              : 'Enter your public display name and private email. You can add a photo at checkout.'}
+              : 'Enter your public display name and private email. You can create your portrait right after becoming a Citizen.'}
           </p>
         </div>
 
@@ -523,8 +523,8 @@ export default function CitizenProfileStep({
                 2
               </span>
               <span>
-                <strong className="font-medium text-slate-200">Optional portrait</strong> — add your
-                own photo or generate an AI space portrait on the checkout screen.
+                <strong className="font-medium text-slate-200">12-month membership</strong> — fund
+                with card or ETH on Arbitrum. Renew manually; never auto-charged.
               </span>
             </li>
             <li className="flex gap-3">
@@ -532,8 +532,9 @@ export default function CitizenProfileStep({
                 3
               </span>
               <span>
-                <strong className="font-medium text-slate-200">12-month membership</strong> — fund
-                with card or ETH on Arbitrum. Renew manually; never auto-charged.
+                <strong className="font-medium text-slate-200">Welcome portrait studio</strong> —
+                once you&apos;re a Citizen, upload a photo or generate an AI astronaut portrait right
+                from your welcome screen.
               </span>
             </li>
           </ol>

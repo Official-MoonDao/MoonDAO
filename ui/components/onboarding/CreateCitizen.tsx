@@ -10,6 +10,7 @@ import {
   CK_NETWORK_SIGNUP_FORM_ID,
   CK_NETWORK_SIGNUP_TAG_ID,
   DEFAULT_CHAIN_V5,
+  IPFS_GATEWAY,
 } from 'const/config'
 import { ethers } from 'ethers'
 import Image from 'next/image'
@@ -170,6 +171,7 @@ import {
 import { CitizenCheckoutProgress } from './CitizenCheckoutProgress'
 import { ImageGenerator } from './CitizenImageGenerator'
 import CitizenProfileStep from './CitizenProfileStep'
+import { CitizenWelcomePortraitModal } from './CitizenWelcomePortraitModal'
 import { DataOverview } from './DataOverview'
 import InAppBrowserNotice from './InAppBrowserNotice'
 import { TermsCheckbox } from './TermsCheckbox'
@@ -531,12 +533,23 @@ export default function CreateCitizen({
     null
   )
   const [isCheckingMembershipStatus, setIsCheckingMembershipStatus] = useState<boolean>(false)
-  const lastMintedImageUriRef = useRef<string>('')
-  // Celebration shown after a successful mint, before landing on the dashboard.
+  const lastMintedImageRef = useRef<{ address: string; uri: string; file: File | null } | null>(
+    null
+  )
+  const getMintedImageForAddress = useCallback((addr: string | undefined) => {
+    if (!addr || !lastMintedImageRef.current) return null
+    return lastMintedImageRef.current.address.toLowerCase() === addr.toLowerCase()
+      ? lastMintedImageRef.current
+      : null
+  }, [])
+  // Celebration & welcome experience shown after a successful mint.
   const [mintComplete, setMintComplete] = useState<boolean>(false)
-  // Set when the new citizen interacts with the "Copy your invite link" action,
-  // so the 6s auto-redirect doesn't pull them off the welcome screen mid-share.
-  const [autoRedirectCancelled, setAutoRedirectCancelled] = useState<boolean>(false)
+  const [mintedTokenId, setMintedTokenId] = useState<string | null>(null)
+  const [mintedCitizen, setMintedCitizen] = useState<any>(null)
+  // Exact image file / IPFS URI written on-chain during mint (or updated explicitly
+  // via the welcome portrait studio), isolated from any leftover pre-checkout jobs.
+  const [mintedImageFile, setMintedImageFile] = useState<File | null>(null)
+  const [mintedImageUri, setMintedImageUri] = useState<string | null>(null)
   const [stakeToClaim, setStakeToClaim] = useState(false)
   const [isImageGenerating, setIsImageGenerating] = useState(false)
   const [imageGenProgress, setImageGenProgress] = useState<ImageGenProgressSnapshot | null>(null)
@@ -1172,7 +1185,12 @@ export default function CreateCitizen({
   )
 
   const handlePostMint = useCallback(
-    async (mintedTokenId: string, profile: CitizenProfileMintFields, imageURI: string) => {
+    async (
+      mintedTokenId: string,
+      profile: CitizenProfileMintFields,
+      imageURI: string,
+      mintedImage?: File | null
+    ) => {
       const citizenName = citizenData.name
       const citizenPrettyLink = generatePrettyLinkWithId(citizenName, mintedTokenId)
 
@@ -1234,6 +1252,18 @@ export default function CreateCitizen({
       // must never hide the welcome screen or re-enable the payment button.
       seedCitizen(normalizedCitizen)
       setCheckoutSubstate('complete')
+      setMintedTokenId(mintedTokenId)
+      setMintedCitizen(normalizedCitizen)
+      const mintedForAddress = getMintedImageForAddress(address)
+      setMintedImageFile(mintedImage ?? mintedForAddress?.file ?? null)
+      setMintedImageUri(imageURI || mintedForAddress?.uri || null)
+      // Stop any leftover pre-checkout background generation so it cannot race
+      // or overwrite the portrait that was actually minted on-chain.
+      setIsImageGenerating(false)
+      setHasPendingImageJob(false)
+
+      // Celebrate: show the welcome experience (including optional portrait creation)
+      // and fire confetti.
       setMintComplete(true)
       fireCelebrationConfetti()
 
@@ -1837,6 +1867,8 @@ export default function CreateCitizen({
 
     let mintReported = false
     let confirmedTxHash: string | undefined = matchingSavedDiscountPayment?.txHash
+    let mintedImageUri = ''
+    let mintedImageFile: File | null = null
     let confirmedTxChainId: number | undefined = matchingSavedDiscountPayment
       ? DEFAULT_CHAIN_V5.id
       : undefined
@@ -1955,6 +1987,7 @@ export default function CreateCitizen({
             chainName: DEFAULT_CHAIN_V5.name,
             token: inviteToken ?? matchingSavedDiscountPayment.token,
             dueWei: discountQuote?.dueWei ?? matchingSavedDiscountPayment.dueWei,
+            imageUri: persistedUnresolved?.imageUri,
             errorMessage: 'Image upload failed while resuming activation. Click resume to try again.',
             submittedAt: Date.now(),
           }
@@ -1967,7 +2000,13 @@ export default function CreateCitizen({
         return toast.error('Image upload to IPFS failed. Please try again.')
       }
 
-      lastMintedImageUriRef.current = `ipfs://${newImageIpfsHash}`
+      mintedImageUri = `ipfs://${newImageIpfsHash}`
+      mintedImageFile = imageToUse
+      lastMintedImageRef.current = {
+        address,
+        uri: mintedImageUri,
+        file: imageToUse,
+      }
 
       // Resolve the optional profile fields once (this geocodes the location via
       // a network call) and reuse the result for both the mint and the local
@@ -2028,6 +2067,7 @@ export default function CreateCitizen({
             chainName: DEFAULT_CHAIN_V5.name,
             token: inviteToken,
             dueWei: discountQuote.dueWei,
+            imageUri: mintedImageUri || undefined,
             submittedAt: Date.now(),
           }
           writeUnresolvedCheckoutPayment(pendingDiscount)
@@ -2054,6 +2094,7 @@ export default function CreateCitizen({
             txHash: originTxHash,
             chainId: selectedChain.id,
             chainName: selectedChain.name,
+            imageUri: mintedImageUri || undefined,
             submittedAt: Date.now(),
           }
           writeUnresolvedCheckoutPayment(pendingCrossChain)
@@ -2075,6 +2116,7 @@ export default function CreateCitizen({
             txHash,
             chainId: selectedChain.id,
             chainName: selectedChain.name,
+            imageUri: mintedImageUri || undefined,
             submittedAt: Date.now(),
           }
           writeUnresolvedCheckoutPayment(pendingDirect)
@@ -2116,6 +2158,7 @@ export default function CreateCitizen({
           chainName: confirmedTxChainName ?? selectedChain.name,
           token: isDiscountFlow ? inviteToken ?? matchingSavedDiscountPayment?.token : undefined,
           dueWei: discountQuote?.dueWei ?? matchingSavedDiscountPayment?.dueWei,
+          imageUri: mintedImageUri || undefined,
           errorMessage:
             'Your transaction was submitted, but we could not read the Citizen token ID yet. Check your membership status before trying anything else.',
           submittedAt: Date.now(),
@@ -2140,7 +2183,7 @@ export default function CreateCitizen({
         })
         setIsCitizen(true)
         mintReported = true
-        await handlePostMint(mintedTokenId, profile, `ipfs://${newImageIpfsHash}`)
+        await handlePostMint(mintedTokenId, profile, `ipfs://${newImageIpfsHash}`, imageToUse)
         setIsLoadingMint(false)
       }
     } catch (err: any) {
@@ -2184,7 +2227,12 @@ export default function CreateCitizen({
           }))
           setIsCitizen(true)
           mintReported = true
-          await handlePostMint(probe.tokenId, fallbackProfile, lastMintedImageUriRef.current || '')
+          await handlePostMint(
+            probe.tokenId,
+            fallbackProfile,
+            mintedImageUri || '',
+            mintedImageFile
+          )
           setIsLoadingMint(false)
           return
         }
@@ -2203,6 +2251,7 @@ export default function CreateCitizen({
             confirmedTxChainName ?? (isDiscountFlow ? DEFAULT_CHAIN_V5.name : selectedChain.name),
           token: isDiscountFlow ? inviteToken ?? matchingSavedDiscountPayment?.token : undefined,
           dueWei: discountQuote?.dueWei ?? matchingSavedDiscountPayment?.dueWei,
+          imageUri: mintedImageUri || undefined,
           errorMessage: friendlyError,
           submittedAt: Date.now(),
         }
@@ -2269,7 +2318,24 @@ export default function CreateCitizen({
           view: citizenData.view || 'public',
         }))
         setIsCitizen(true)
-        await handlePostMint(probe.tokenId, profile, lastMintedImageUriRef.current || '')
+        const mintedForAddress = getMintedImageForAddress(address)
+        const activeUnresolved =
+          unresolvedPayment &&
+          unresolvedPayment.address.toLowerCase() === address.toLowerCase()
+            ? unresolvedPayment
+            : readUnresolvedCheckoutPayment(address)
+        const recoveredImageUri = mintedForAddress?.uri || activeUnresolved?.imageUri || ''
+        // Use the exact minted IPFS URI when persisted across reloads so a later
+        // local/AI image can never replace the portrait written on-chain, and
+        // never fall back to raw uncropped `inputImage`.
+        const recoveredImageFile =
+          mintedForAddress?.file ??
+          (recoveredImageUri
+            ? null
+            : hasAiPortrait && citizenImage
+            ? citizenImage
+            : croppedInputImage ?? null)
+        await handlePostMint(probe.tokenId, profile, recoveredImageUri, recoveredImageFile)
         return
       }
 
@@ -2299,9 +2365,13 @@ export default function CreateCitizen({
     address,
     isCheckingMembershipStatus,
     citizenData,
+    hasAiPortrait,
+    citizenImage,
+    croppedInputImage,
+    getMintedImageForAddress,
     handlePostMint,
     destinationChain.name,
-    unresolvedPayment?.kind,
+    unresolvedPayment,
   ])
 
   // Balance Check Handler (used by MoonPay polling and Coinbase onramp return).
@@ -3114,10 +3184,8 @@ export default function CreateCitizen({
   }, [router])
 
   // Copy the new citizen's referral link so they can invite someone right from
-  // the welcome screen. Also cancels the auto-redirect so they aren't pulled to
-  // the dashboard mid-share.
+  // the welcome screen.
   const copyInviteLink = useCallback(async () => {
-    setAutoRedirectCancelled(true)
     try {
       await navigator.clipboard.writeText(`https://moondao.com/citizen/?referredBy=${address}`)
       toast.success('Invite link copied')
@@ -3125,6 +3193,26 @@ export default function CreateCitizen({
       toast.error('Could not copy. Try again.')
     }
   }, [address])
+
+  const handleWelcomePortraitSaved = useCallback(
+    (savedFile: File, ipfsUri: string) => {
+      setMintedImageFile(savedFile)
+      setMintedImageUri(ipfsUri)
+      setCitizenImage(savedFile)
+      if (mintedCitizen) {
+        const updatedCitizen = {
+          ...mintedCitizen,
+          metadata: {
+            ...mintedCitizen.metadata,
+            image: ipfsUri,
+          },
+        }
+        setMintedCitizen(updatedCitizen)
+        seedCitizen(updatedCitizen)
+      }
+    },
+    [mintedCitizen, seedCitizen]
+  )
 
   // Memoize the welcome image object URL so the overlay doesn't allocate a new
   // one on every render, and revoke it when the source changes / on unmount.
@@ -3150,31 +3238,24 @@ export default function CreateCitizen({
     }
   }, [reviewPreviewUrl])
 
-  const welcomeImageFile = citizenImage || croppedInputImage || inputImage
-  const welcomeImageUrl = useMemo(
-    () => (welcomeImageFile ? URL.createObjectURL(welcomeImageFile) : null),
-    [welcomeImageFile]
+  const mintedObjectUrl = useMemo(
+    () => (mintedImageFile ? URL.createObjectURL(mintedImageFile) : null),
+    [mintedImageFile]
   )
   useEffect(() => {
     return () => {
-      if (welcomeImageUrl) URL.revokeObjectURL(welcomeImageUrl)
+      if (mintedObjectUrl) URL.revokeObjectURL(mintedObjectUrl)
     }
-  }, [welcomeImageUrl])
+  }, [mintedObjectUrl])
 
-  const welcomeButtonRef = useRef<HTMLButtonElement>(null)
-
-  // ===== Effect Group: Post-Mint Celebration =====
-  // Auto-advance to the dashboard a few seconds after the welcome screen so the
-  // user lands there even if they don't click the button. Move keyboard focus to
-  // the primary action so keyboard users can proceed without extra tabbing.
-  useEffect(() => {
-    if (!mintComplete) return
-    welcomeButtonRef.current?.focus()
-    // Don't auto-redirect once the citizen starts sharing their invite link.
-    if (autoRedirectCancelled) return
-    const timer = setTimeout(goToDashboard, 6000)
-    return () => clearTimeout(timer)
-  }, [mintComplete, goToDashboard, autoRedirectCancelled])
+  const welcomeImageUrl = useMemo(() => {
+    if (mintedObjectUrl) return mintedObjectUrl
+    if (!mintedImageUri) return null
+    if (mintedImageUri.startsWith('ipfs://')) {
+      return `${IPFS_GATEWAY}${mintedImageUri.slice('ipfs://'.length)}`
+    }
+    return mintedImageUri
+  }, [mintedObjectUrl, mintedImageUri])
 
   // ===== Effect Group: Data Fetching =====
   useEffect(() => {
@@ -3507,16 +3588,12 @@ export default function CreateCitizen({
                     )}
                   </div>
                   {!hasAiPortrait && !croppedInputImage && !isAwaitingAiPortrait && (
-                    <div className="flex flex-col items-center gap-2">
-                      <p className="text-slate-500 text-xs text-center">
-                        Using the default citizen image. You can change it anytime.
+                    <div className="flex flex-col items-center gap-1.5 max-w-[400px]">
+                      <p className="text-slate-400 text-xs text-center leading-relaxed">
+                        You&apos;ll start with the default Citizen badge so checkout is instant.
+                        Upload a photo or create your AI astronaut portrait right on your welcome
+                        screen after becoming a Citizen.
                       </p>
-                      <button
-                        onClick={() => setStage(0)}
-                        className="text-sky-400 hover:text-sky-300 text-sm transition-colors"
-                      >
-                        Add your photo (optional)
-                      </button>
                     </div>
                   )}
                   {(hasAiPortrait || croppedInputImage) && (
@@ -3905,7 +3982,6 @@ export default function CreateCitizen({
                           : !agreedToCondition ||
                             isLoadingMint ||
                             invitePending ||
-                            isImageGenerating ||
                             (!discountQuote && isLoadingGasEstimate)
                       }
                       action={invitePending && inviteCheckError ? retryInviteCheck : callMint}
@@ -3995,75 +4071,19 @@ export default function CreateCitizen({
         />
       )}
 
-      {/* Post-mint celebration / welcome screen */}
+      {/* Post-mint celebration & welcome portrait studio */}
       {mintComplete && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/80 backdrop-blur-md px-4 animate-fadeIn">
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="citizen-welcome-heading"
-            className="relative w-full max-w-md rounded-3xl border border-white/10 bg-gradient-to-b from-slate-800/80 to-slate-900/95 p-8 text-center shadow-2xl"
-          >
-            <div className="mx-auto mb-6 h-28 w-28 overflow-hidden rounded-2xl border border-white/15 shadow-lg">
-              <Image
-                src={welcomeImageUrl ?? DEFAULT_CITIZEN_IMAGE_PATH}
-                alt={citizenData.name || 'Your citizen'}
-                width={112}
-                height={112}
-                className="h-full w-full object-cover"
-                unoptimized
-              />
-            </div>
-            <p className="text-xs uppercase tracking-[0.2em] text-amber-300/80 mb-2">
-              Welcome to MoonDAO
-            </p>
-            <h2
-              id="citizen-welcome-heading"
-              className="font-heading font-semibold text-2xl sm:text-3xl text-white mb-3"
-            >
-              You&apos;re a Citizen!
-            </h2>
-            <p className="text-slate-300 text-sm leading-relaxed mb-7">
-              {citizenData.name ? `Welcome aboard, ${citizenData.name}. ` : 'Welcome aboard. '}
-              You&apos;re now part of the Space Acceleration Network. Your dashboard is ready with
-              everything you can do next.
-              {stakeToClaim
-                ? ' Your citizenship included MOONEY. Voting power is waiting there to claim.'
-                : ''}
-            </p>
-            <button
-              ref={welcomeButtonRef}
-              onClick={goToDashboard}
-              className="w-full py-3 gradient-2 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 rounded-2xl font-semibold text-white flex items-center justify-center gap-2"
-            >
-              Enter your Dashboard
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                  d="M9 5l7 7-7 7"
-                />
-              </svg>
-            </button>
-            {address && (
-              <div className="mt-5">
-                <button
-                  onClick={copyInviteLink}
-                  className="text-sm font-medium text-slate-300 hover:text-white transition-colors underline underline-offset-4"
-                >
-                  Copy your invite link
-                </button>
-                <p className="mt-1 text-sm text-slate-500">
-                  Know someone who belongs here? Send them your link.
-                </p>
-              </div>
-            )}
-            {!autoRedirectCancelled && (
-              <p className="mt-3 text-xs text-slate-500">Taking you there automatically…</p>
-            )}
-          </div>
-        </div>
+        <CitizenWelcomePortraitModal
+          citizenName={citizenData.name}
+          mintedTokenId={mintedTokenId}
+          address={address}
+          selectedChain={DEFAULT_CHAIN_V5}
+          initialImageUrl={welcomeImageUrl}
+          stakeToClaim={stakeToClaim}
+          onGoToDashboard={goToDashboard}
+          onCopyInviteLink={copyInviteLink}
+          onPortraitSaved={handleWelcomePortraitSaved}
+        />
       )}
     </Container>
   )

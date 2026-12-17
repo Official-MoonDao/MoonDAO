@@ -27,6 +27,7 @@ export type UnresolvedCheckoutPayment = {
   chainName?: string
   token?: string
   dueWei?: string
+  imageUri?: string
   errorMessage?: string
   submittedAt: number
 }
@@ -562,6 +563,7 @@ function parseUnresolvedCheckoutPayment(
     chainName: typeof parsed.chainName === 'string' ? parsed.chainName : undefined,
     token: typeof parsed.token === 'string' ? parsed.token : undefined,
     dueWei: typeof parsed.dueWei === 'string' ? parsed.dueWei : undefined,
+    imageUri: typeof parsed.imageUri === 'string' ? parsed.imageUri : undefined,
     errorMessage: typeof parsed.errorMessage === 'string' ? parsed.errorMessage : undefined,
     submittedAt: parsed.submittedAt,
   }
