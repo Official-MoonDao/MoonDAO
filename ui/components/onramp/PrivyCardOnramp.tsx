@@ -15,6 +15,8 @@ import { isStripeCryptoOnrampRegion } from '@/lib/onramp/fiatCurrency'
 import {
   clearOnrampReturn,
   clearOnrampReturnIntent,
+  matchesOnrampReturnIntent,
+  readOnrampReturnIntent,
   setOnrampReturn,
   setOnrampReturnIntent,
 } from '@/lib/onramp/onrampReturn'
@@ -273,6 +275,7 @@ export function PrivyCardOnramp({
 
       setFundingState('swapping')
       setError(null)
+      clearOnrampReturnIntent()
       setCanRetrySwap(false)
 
       const accessToken = await getAccessToken()
@@ -306,8 +309,8 @@ export function PrivyCardOnramp({
         startFinalBalancePolling()
       } catch (err: any) {
         if (controller.signal.aborted) return
-        // Reset idempotency key on terminal failure so retry creates a fresh swap.
-        swapIdempotencyRef.current = null
+        // Keep the idempotency key so a retry hits the same swap instead of
+        // submitting a second conversion of the same USDC.
         setCanRetrySwap(true)
         setError(
           err?.message ||
@@ -362,6 +365,34 @@ export function PrivyCardOnramp({
     [address, pollIntervalMs, pollMaxMinutes, runUsdcToEthSwap, stopPolling]
   )
 
+  const resumedSwapRef = useRef(false)
+  useEffect(() => {
+    if (resumedSwapRef.current || !shouldAutoSwap || !address) return
+    const intent = readOnrampReturnIntent()
+    if (!intent?.autoSwap || typeof intent.baselineUsdc !== 'number') return
+    const matches = matchesOnrampReturnIntent(intent, {
+      address,
+      chainSlug: getChainSlug(selectedChain),
+      context,
+    })
+    if (!matches) return
+    resumedSwapRef.current = true
+    baselineUsdcRef.current = intent.baselineUsdc
+    targetUsdcRef.current = intent.targetUsdc ?? 0
+    setFundingState('waiting_usdc')
+    stopPolling()
+    pollStartRef.current = Date.now()
+    setPollCount(0)
+    pollUsdcArrivalThenSwap(500)
+  }, [
+    address,
+    context,
+    pollUsdcArrivalThenSwap,
+    selectedChain,
+    shouldAutoSwap,
+    stopPolling,
+  ])
+
   const handleRetrySwap = useCallback(async () => {
     setError(null)
     try {
@@ -393,7 +424,15 @@ export function PrivyCardOnramp({
       }
 
       if (shouldAutoSwap) {
-        baselineUsdcRef.current = await readArbitrumUsdcBalance(address).catch(() => 0)
+        try {
+          baselineUsdcRef.current = await readArbitrumUsdcBalance(address)
+        } catch {
+          setFundingState('idle')
+          setError(
+            'Could not read your current USDC balance, so automatic conversion was not started. Your existing USDC was left untouched.'
+          )
+          return
+        }
         targetUsdcRef.current = estimatedUsd ?? 0
         swapIdempotencyRef.current = null
       }
@@ -406,6 +445,9 @@ export function PrivyCardOnramp({
         chainSlug: getChainSlug(selectedChain),
         context,
         provider: 'card',
+        autoSwap: shouldAutoSwap,
+        baselineUsdc: shouldAutoSwap ? baselineUsdcRef.current : undefined,
+        targetUsdc: shouldAutoSwap ? targetUsdcRef.current : undefined,
       })
       const result = await depositCard({
         fiatAmount: estimatedUsd,

@@ -42,7 +42,12 @@ export function useCardDeposit() {
       throw new Error('Destination chain ID is required')
     }
 
-    const defaultFiat = defaultFiatCurrencyForCountry(country)
+    // fiatAmount is computed in USD. Sending that number with a local
+    // defaultAsset quotes the wrong purchase size, so a prefilled amount
+    // stays in USD. Local currency is only the default when the visitor
+    // enters the amount themselves.
+    const defaultFiat =
+      fiatAmount && fiatAmount > 0 ? 'usd' : defaultFiatCurrencyForCountry(country)
     // Prefer Stripe in US/EU when delivering USDC; Privy ignores the hint and
     // falls back to Meld/MoonPay automatically if Stripe is unavailable (e.g. NY).
     const preferredProvider =

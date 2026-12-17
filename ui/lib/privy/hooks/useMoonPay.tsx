@@ -42,7 +42,11 @@ export function useMoonPay() {
       throw new Error('Destination chain ID is required')
     }
 
-    const defaultFiat = defaultFiatCurrencyForCountry(country)
+    // fiatAmount is computed in USD. A prefilled amount stays in USD so it is
+    // not quoted as the visitor's local currency. Local currency is the
+    // default only when the visitor enters the amount themselves.
+    const defaultFiat =
+      fiatAmount && fiatAmount > 0 ? 'usd' : defaultFiatCurrencyForCountry(country)
 
     return fund({
       source: { defaultAsset: defaultFiat as any },

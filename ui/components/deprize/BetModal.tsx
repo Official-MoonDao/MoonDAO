@@ -1116,6 +1116,7 @@ export default function BetModal({
                           address={wallet}
                           selectedChain={chain}
                           ethAmount={betAmountNum || ONRAMP_SUGGESTED_PURCHASE_ETH}
+                          context="deprize"
                           defaultProvider={fundingStrategy.defaultProvider}
                           onExit={() => setShowFunding(false)}
                           coinbaseRedirectUrl={buildOnrampReturnUrl({

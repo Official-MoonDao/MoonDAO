@@ -28,6 +28,10 @@ export type OnrampReturnIntent = {
   chainSlug: string
   context?: string
   provider?: OnrampProvider
+  /** Card checkout bought USDC that still needs to be swapped to ETH after a redirect. */
+  autoSwap?: boolean
+  baselineUsdc?: number
+  targetUsdc?: number
   ts: number
 }
 
@@ -172,13 +176,14 @@ export function clearOnrampReturnIntent(): void {
 
 export function matchesOnrampReturnIntent(
   intent: OnrampReturnIntent | null,
-  expected: { address: string; chainSlug: string; context: string },
+  expected: { address: string; chainSlug: string; context?: string },
   now = Date.now()
 ): boolean {
   if (!intent) return false
   if (now - intent.ts > TTL_MS) return false
   if (intent.address.toLowerCase() !== expected.address.toLowerCase()) return false
   if (intent.chainSlug !== expected.chainSlug) return false
-  if (intent.context && intent.context !== expected.context) return false
+  // A missing context must not match every flow that shares the wallet and chain.
+  if (intent.context !== expected.context) return false
   return true
 }

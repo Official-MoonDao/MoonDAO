@@ -1567,6 +1567,18 @@ describe('Track A card onramp routing, currency, auto-swap, return intents & mar
 
     expect(
       matchesOnrampReturnIntent(
+        { ...intent, context: undefined },
+        {
+          address: intent.address,
+          chainSlug: 'arbitrum',
+          context: 'citizen',
+        },
+        now
+      )
+    ).to.equal(false)
+
+    expect(
+      matchesOnrampReturnIntent(
         { ...intent, ts: now - 46 * 60 * 1000 },
         {
           address: intent.address,

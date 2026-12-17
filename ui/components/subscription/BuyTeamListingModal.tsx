@@ -142,6 +142,7 @@ export default function BuyTeamListingModal({
 
   const [awaitingUsdcOnramp, setAwaitingUsdcOnramp] = useState(false)
   const autoBuyInFlightRef = useRef(false)
+  const purchaseInFlightRef = useRef(false)
   const buyListingRef = useRef<(() => Promise<void>) | null>(null)
 
   const {
@@ -202,6 +203,8 @@ export default function BuyTeamListingModal({
 
   async function buyListing() {
     if (!account || !resolvedRecipient) return
+    if (purchaseInFlightRef.current) return
+    purchaseInFlightRef.current = true
 
     // Gifted citizenship is always the flat citizen price (no markup).
     const price = purchasePrice
@@ -365,6 +368,8 @@ export default function BuyTeamListingModal({
       if (err && !err.message.startsWith('user rejected transaction')) {
         toast.error(err.message)
       }
+    } finally {
+      purchaseInFlightRef.current = false
     }
     setIsLoading(false)
   }
@@ -574,6 +579,7 @@ export default function BuyTeamListingModal({
                   selectedChain={DEFAULT_CHAIN_V5}
                   ethAmount={usdcDeficit}
                   asset="USDC"
+                  context="marketplace"
                   coinbaseRedirectUrl={`${DEPLOYED_ORIGIN}/marketplace?onrampSuccess=true`}
                   checkBalanceSufficient={async () => {
                     const result = await refetchUsdcBalance()
