@@ -520,6 +520,11 @@ export default function CreateTeam({
       setUnresolvedPayment(saved)
       setActiveTxHash(saved.txHash)
       setCheckoutSubstate('recovery_unverified_tx')
+      setMintComplete(false)
+      setMintedTokenId(null)
+      setCompletedMintAddress(undefined)
+      setMetadataReady(false)
+      setMetadataTimedOut(false)
       if (saved.teamName) {
         setTeamData((prev) => (prev.name ? prev : { ...prev, name: saved.teamName || '' }))
       }
@@ -541,12 +546,27 @@ export default function CreateTeam({
       return
     }
 
-    if (!isLoadingMint && !mintComplete) {
+    const isStaleWalletMint =
+      mintComplete &&
+      completedMintAddress !== undefined &&
+      completedMintAddress.toLowerCase() !== address.toLowerCase()
+
+    if (isStaleWalletMint) {
+      setMintComplete(false)
+      setMintedTokenId(null)
+      setCompletedMintAddress(undefined)
+      setWelcomeTeamName('')
+      setWelcomeImageUrl(DEFAULT_TEAM_IMAGE_PATH)
+      setMetadataReady(false)
+      setMetadataTimedOut(false)
+    }
+
+    if (!isLoadingMint && (!mintComplete || isStaleWalletMint)) {
       setUnresolvedPayment(null)
       setActiveTxHash(undefined)
       setCheckoutSubstate(null)
     }
-  }, [isClientHydrated, address, isLoadingMint, mintComplete])
+  }, [isClientHydrated, address, isLoadingMint, mintComplete, completedMintAddress])
 
   // ===== Event Handlers & Callbacks =====
 

@@ -1459,7 +1459,7 @@ describe('Team onboarding improvements: open access, native profile, checkout pr
         chainId: 42161,
         chainName: 'Arbitrum One',
         teamName: 'Orbital Works',
-        submittedAt: Date.now(),
+        submittedAt: Date.now() - 48 * 60 * 60 * 1000,
       })
       expect(readUnresolvedTeamCheckoutPayment(addrA)?.teamName).to.equal('Orbital Works')
       expect(readUnresolvedTeamCheckoutPayment(addrB)).to.equal(null)
