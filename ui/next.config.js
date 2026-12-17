@@ -56,8 +56,9 @@ module.exports = withBundleAnalyzer(
         esmExternals: 'loose',
         // Standard builders have 8 GB. Next otherwise runs 4 static-page
         // workers, and on a cache miss that fills the machine and the build
-        // is killed. One worker on Vercel. Its heap is capped separately in
-        // scripts/vercel-build.js so it does not inherit the parent's cap.
+        // is killed. Next also strips --max-old-space-size from the worker,
+        // so the worker keeps Node's ~2 GB default. The parent is capped at
+        // 4096 MB in package.json. One worker keeps 4096 + ~2048 under 8 GB.
         cpus: process.env.VERCEL ? 1 : 4,
         serverComponentsExternalPackages: ['thirdweb'],
         // vercel.json includeFiles is ignored for Next.js — only NFT / this
