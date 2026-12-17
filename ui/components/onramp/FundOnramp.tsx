@@ -1,10 +1,18 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { OnrampAsset } from '@/lib/onramp/assets'
+import {
+  chooseDefaultOnrampProvider,
+  detectAndroidDevice,
+  detectNativeApplePay,
+  orderedOnrampProviders,
+  type OnrampProvider,
+} from '@/lib/onramp/providerSelection'
+import { detectInAppBrowser } from '@/lib/utils/inAppBrowser'
 import { CBOnramp } from '../coinbase/CBOnramp'
 import { MoonPayOnramp } from '../moonpay/MoonPayOnramp'
+import { PrivyCardOnramp } from './PrivyCardOnramp'
 
-export type OnrampProvider = 'moonpay' | 'coinbase'
-export type { OnrampAsset }
+export type { OnrampProvider, OnrampAsset }
 
 interface FundOnrampProps {
   address: string
@@ -20,11 +28,12 @@ interface FundOnrampProps {
   fullWidth?: boolean
   isWaitingForGasEstimate?: boolean
   onExit?: () => void
-  /** Forces a provider. When omitted, auto-selects by region: Coinbase for US
-   *  users, MoonPay for everyone else. */
+  /** Forces a provider. When omitted, auto-selects by region and browser. */
   defaultProvider?: OnrampProvider
+  /** Optional flow context (e.g. 'citizen', 'team', 'mission') for redirect recovery. */
+  context?: string
 
-  // MoonPay-specific
+  // Card / MoonPay (in-app modal & balance polling)
   moonPayReturnPath?: string
   onMoonPayBeforeOpen?: () => Promise<void>
   onMoonPayPurchaseSubmitted?: () => void
@@ -37,7 +46,7 @@ interface FundOnrampProps {
   // Coinbase-specific
   coinbaseRedirectUrl?: string
   onCoinbaseBeforeNavigate?: () => Promise<void>
-  /** In-app Coinbase (Apple/Google Pay) success handler. When provided, a
+  /** In-app Coinbase (Apple Pay) success handler. When provided, a
    *  successful purchase stays on the same screen and calls this instead of
    *  reloading — the caller polls for funds and reveals its own action. */
   onCoinbaseSuccessInApp?: () => void
@@ -53,8 +62,9 @@ interface FundOnrampProps {
 }
 
 /**
- * Combined fiat onramp. Defaults to Coinbase (Apple/Google Pay) for US users
- * and MoonPay for everyone else. The user can always switch manually.
+ * Combined fiat onramp across Privy Card (Stripe US/EU + Meld global), MoonPay,
+ * and Coinbase (Apple Pay / Coinbase account). Defaults by region and browser
+ * capabilities while always letting the visitor switch with one click.
  */
 export function FundOnramp({
   address,
@@ -65,6 +75,7 @@ export function FundOnramp({
   isWaitingForGasEstimate = false,
   onExit,
   defaultProvider,
+  context,
   moonPayReturnPath,
   onMoonPayBeforeOpen,
   onMoonPayPurchaseSubmitted,
@@ -80,30 +91,40 @@ export function FundOnramp({
   allowAmountInput = false,
   onProviderChange,
 }: FundOnrampProps) {
-  // Start with the caller's override (if any), otherwise 'moonpay' until
-  // region detection resolves.
-  const [provider, setProvider] = useState<OnrampProvider>(defaultProvider ?? 'moonpay')
-  // The initial provider is a placeholder until region detection settles, so
-  // analytics must not treat that placeholder as the opened provider.
+  const browserCaps = useMemo(() => {
+    const hasNativeApplePay = detectNativeApplePay()
+    const isAndroid = detectAndroidDevice()
+    const isInAppBrowser =
+      typeof navigator !== 'undefined' && Boolean(detectInAppBrowser(navigator.userAgent))
+    return { hasNativeApplePay, isAndroid, isInAppBrowser }
+  }, [])
+
+  const [provider, setProvider] = useState<OnrampProvider>(defaultProvider ?? 'card')
   const [providerReady, setProviderReady] = useState(Boolean(defaultProvider))
-  // Track whether the user has manually switched so we don't override them.
   const userSwitchedRef = useRef(false)
   const [isUS, setIsUS] = useState<boolean | null>(null)
+  const [country, setCountry] = useState<string | null>(null)
 
   useEffect(() => {
-    // Only auto-select when the caller hasn't forced a defaultProvider.
-    if (defaultProvider) {
-      setProviderReady(true)
-      return
-    }
     let cancelled = false
     fetch('/api/coinbase/region')
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (cancelled || userSwitchedRef.current) return
-        // US → Coinbase (Apple/Google Pay); everyone else → MoonPay
-        setIsUS(data ? !!data.isUS : false)
-        setProvider(data?.isUS ? 'coinbase' : 'moonpay')
+        if (cancelled) return
+        const resolvedIsUS = data ? !!data.isUS : false
+        const resolvedCountry: string | null =
+          typeof data?.country === 'string' ? data.country : resolvedIsUS ? 'US' : null
+        setIsUS(resolvedIsUS)
+        setCountry(resolvedCountry)
+
+        if (!defaultProvider && !userSwitchedRef.current) {
+          setProvider(
+            chooseDefaultOnrampProvider({
+              isUS: resolvedIsUS,
+              ...browserCaps,
+            })
+          )
+        }
       })
       .catch(() => {
         if (!cancelled) setIsUS(false)
@@ -114,7 +135,7 @@ export function FundOnramp({
     return () => {
       cancelled = true
     }
-  }, [defaultProvider])
+  }, [defaultProvider, browserCaps])
 
   useEffect(() => {
     if (!providerReady) return
@@ -128,84 +149,134 @@ export function FundOnramp({
 
   const shellWidthClass = fullWidth ? 'w-full' : 'w-full max-w-md mx-auto'
 
-  const moonPayButton = (
-    <button
-      key="moonpay"
-      type="button"
-      data-testid="onramp-select-moonpay"
-      onClick={() => handleSetProvider('moonpay')}
-      aria-pressed={provider === 'moonpay'}
-      className={`relative flex flex-col items-start gap-1 rounded-xl border p-3 text-left transition-all duration-200 ${
-        provider === 'moonpay'
-          ? 'border-indigo-400/60 bg-indigo-500/15 ring-2 ring-indigo-500/40'
-          : 'border-white/10 bg-white/5 hover:bg-white/10'
-      }`}
-    >
-      <span className="text-sm font-semibold text-white">MoonPay</span>
-      <span className="text-[10px] font-semibold uppercase tracking-wide text-emerald-300">
-        Recommended
-      </span>
-    </button>
+  const orderedProviders = useMemo(
+    () =>
+      orderedOnrampProviders({
+        isUS: Boolean(isUS),
+        ...browserCaps,
+      }),
+    [isUS, browserCaps]
   )
-  const coinbaseButton = (
-    <button
-      key="coinbase"
-      type="button"
-      data-testid="onramp-select-coinbase"
-      onClick={() => handleSetProvider('coinbase')}
-      aria-pressed={provider === 'coinbase'}
-      className={`relative flex flex-col items-start gap-1 rounded-xl border p-3 text-left transition-all duration-200 ${
-        provider === 'coinbase'
-          ? 'border-blue-400/60 bg-blue-500/15 ring-2 ring-blue-500/40'
-          : 'border-white/10 bg-white/5 hover:bg-white/10'
-      }`}
-    >
-      <span className="text-sm font-semibold text-white">Coinbase</span>
-      <span className="text-[10px] font-semibold uppercase tracking-wide text-emerald-300">
-        Have an account?
-      </span>
-    </button>
-  )
-  // The recommended provider (the region default) is shown first / on the left.
-  const orderedProviderButtons = [moonPayButton, coinbaseButton]
+  const recommendedProvider = orderedProviders[0]
 
-  // Rendered just beneath the embedded provider's "Fund Wallet" header so the
-  // user picks how to pay after they see what they're funding. US users only
-  // get Coinbase (Apple/Google Pay) by default — no upfront provider toggle,
-  // just an informational line. Coinbase's guest/debit-card checkout was
-  // deprecated, so anyone who can't use Apple/Google Pay is offered two ways
-  // out inside CBHeadlessOnramp itself: sign into an existing Coinbase
-  // account, or switch to MoonPay (below) for a card without an account.
-  const providerSelector = isUS ? (
-    <div data-testid="onramp-provider-select" className="p-4 space-y-3 border-b border-white/10">
-      <p className="text-gray-300/80 text-xs leading-relaxed">
-        Pay with Apple Pay or Google Pay — no account needed.
-      </p>
-    </div>
-  ) : (
+  const renderProviderButton = (p: OnrampProvider) => {
+    const isRecommended = p === recommendedProvider
+    const selected = provider === p
+
+    if (p === 'card') {
+      return (
+        <button
+          key="card"
+          type="button"
+          data-testid="onramp-select-card"
+          onClick={() => handleSetProvider('card')}
+          aria-pressed={selected}
+          className={`relative flex flex-col items-start gap-1 rounded-xl border p-2.5 text-left transition-all duration-200 ${
+            selected
+              ? 'border-blue-400/60 bg-blue-500/15 ring-2 ring-blue-500/40'
+              : 'border-white/10 bg-white/5 hover:bg-white/10'
+          }`}
+        >
+          <span className="text-sm font-semibold text-white">Card / Pay</span>
+          <span className="text-[10px] font-semibold uppercase tracking-wide text-emerald-300">
+            {isRecommended ? 'Recommended' : 'Credit / Debit'}
+          </span>
+        </button>
+      )
+    }
+
+    if (p === 'moonpay') {
+      return (
+        <button
+          key="moonpay"
+          type="button"
+          data-testid="onramp-select-moonpay"
+          onClick={() => handleSetProvider('moonpay')}
+          aria-pressed={selected}
+          className={`relative flex flex-col items-start gap-1 rounded-xl border p-2.5 text-left transition-all duration-200 ${
+            selected
+              ? 'border-indigo-400/60 bg-indigo-500/15 ring-2 ring-indigo-500/40'
+              : 'border-white/10 bg-white/5 hover:bg-white/10'
+          }`}
+        >
+          <span className="text-sm font-semibold text-white">MoonPay</span>
+          <span className="text-[10px] font-semibold uppercase tracking-wide text-indigo-200">
+            {isRecommended ? 'Recommended' : 'Card / Bank'}
+          </span>
+        </button>
+      )
+    }
+
+    return (
+      <button
+        key="coinbase"
+        type="button"
+        data-testid="onramp-select-coinbase"
+        onClick={() => handleSetProvider('coinbase')}
+        aria-pressed={selected}
+        className={`relative flex flex-col items-start gap-1 rounded-xl border p-2.5 text-left transition-all duration-200 ${
+          selected
+            ? 'border-blue-400/60 bg-blue-500/15 ring-2 ring-blue-500/40'
+            : 'border-white/10 bg-white/5 hover:bg-white/10'
+        }`}
+      >
+        <span className="text-sm font-semibold text-white">Coinbase</span>
+        <span className="text-[10px] font-semibold uppercase tracking-wide text-emerald-300">
+          {isUS && browserCaps.hasNativeApplePay ? 'Apple Pay' : 'Account'}
+        </span>
+      </button>
+    )
+  }
+
+  const providerSelector = (
     <div data-testid="onramp-provider-select" className="p-4 space-y-3 border-b border-white/10">
       <p className="text-gray-400 font-semibold text-xs uppercase tracking-wider">
         Choose how to pay
       </p>
-      <div className="grid grid-cols-2 gap-2">{orderedProviderButtons}</div>
+      <div className="grid grid-cols-3 gap-2">{orderedProviders.map(renderProviderButton)}</div>
 
-      {provider === 'coinbase' ? (
+      {provider === 'card' ? (
         <p className="text-gray-300/80 text-xs leading-relaxed">
-          Outside the US, you&apos;ll be redirected to Coinbase to pay — best if you already have a
-          Coinbase account. No account?{' '}
-          <button
-            type="button"
-            onClick={() => handleSetProvider('moonpay')}
-            className="underline font-semibold text-emerald-300 hover:text-emerald-200"
-          >
-            MoonPay
-          </button>{' '}
-          needs none and is recommended for your region.
+          Pay with credit or debit card, Apple Pay, or Google Pay — no exchange account needed.
         </p>
+      ) : provider === 'coinbase' ? (
+        isUS && browserCaps.hasNativeApplePay && !browserCaps.isInAppBrowser ? (
+          <p className="text-gray-300/80 text-xs leading-relaxed">
+            Pay with Apple Pay — no Coinbase account needed. Want to use a card directly? Switch to{' '}
+            <button
+              type="button"
+              onClick={() => handleSetProvider('card')}
+              className="underline font-semibold text-emerald-300 hover:text-emerald-200"
+            >
+              Card / Pay
+            </button>{' '}
+            above.
+          </p>
+        ) : (
+          <p className="text-gray-300/80 text-xs leading-relaxed">
+            Best if you already have a Coinbase account. No account?{' '}
+            <button
+              type="button"
+              onClick={() => handleSetProvider('card')}
+              className="underline font-semibold text-emerald-300 hover:text-emerald-200"
+            >
+              Card / Pay
+            </button>{' '}
+            or{' '}
+            <button
+              type="button"
+              onClick={() => handleSetProvider('moonpay')}
+              className="underline font-semibold text-indigo-300 hover:text-indigo-200"
+            >
+              MoonPay
+            </button>{' '}
+            needs none.
+          </p>
+        )
       ) : (
         <p className="text-gray-300/80 text-xs leading-relaxed">
-          Recommended for your region. Pay with a debit/credit card, Apple Pay, Google Pay, or bank
-          transfer — no account needed.
+          Pay with a debit/credit card, Apple Pay, Google Pay, or bank transfer — no Coinbase
+          account needed.
         </p>
       )}
     </div>
@@ -215,9 +286,31 @@ export function FundOnramp({
     <div
       className={`${shellWidthClass} bg-gray-900 bg-gradient-to-br from-gray-900 via-blue-900/30 to-purple-900/20 border border-white/10 rounded-2xl shadow-2xl text-white overflow-hidden`}
     >
-      {/* Selected provider (embedded so it shares this single card). The
-          provider selector renders inside, just below the "Add Funds" header. */}
-      {provider === 'moonpay' ? (
+      {provider === 'card' ? (
+        <PrivyCardOnramp
+          embedded
+          fullWidth
+          headerSlot={providerSelector}
+          address={address}
+          selectedChain={selectedChain}
+          ethAmount={ethAmount}
+          asset={asset}
+          country={country}
+          context={context}
+          allowAmountInput={allowAmountInput}
+          isWaitingForGasEstimate={isWaitingForGasEstimate}
+          onExit={onExit}
+          returnPath={moonPayReturnPath}
+          onBeforeOpen={onMoonPayBeforeOpen}
+          onPurchaseSubmitted={onMoonPayPurchaseSubmitted}
+          checkBalanceSufficient={checkBalanceSufficient}
+          onBalanceSufficient={onBalanceSufficient}
+          refetchBalance={refetchBalance}
+          pollIntervalMs={pollIntervalMs}
+          pollMaxMinutes={pollMaxMinutes}
+          onSwitchProvider={(next) => handleSetProvider(next)}
+        />
+      ) : provider === 'moonpay' ? (
         <MoonPayOnramp
           embedded
           fullWidth
@@ -226,6 +319,8 @@ export function FundOnramp({
           selectedChain={selectedChain}
           ethAmount={ethAmount}
           asset={asset}
+          country={country}
+          context={context}
           isWaitingForGasEstimate={isWaitingForGasEstimate}
           onExit={onExit}
           returnPath={moonPayReturnPath}
@@ -254,7 +349,7 @@ export function FundOnramp({
           onBeforeNavigate={onCoinbaseBeforeNavigate}
           onHeadlessSuccessInApp={onCoinbaseSuccessInApp}
           redirectUrl={coinbaseRedirectUrl}
-          onUnsupported={() => handleSetProvider('moonpay')}
+          onUnsupported={() => handleSetProvider('card')}
         />
       )}
     </div>

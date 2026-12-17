@@ -7,8 +7,15 @@ import {
   onrampAssetIcon,
 } from '@/lib/onramp/assets'
 import { canUseMoonPayWidget } from '@/lib/moonpay/widget'
-import { clearOnrampReturn, setOnrampReturn } from '@/lib/onramp/onrampReturn'
+import { defaultFiatCurrencyForCountry } from '@/lib/onramp/fiatCurrency'
+import {
+  clearOnrampReturn,
+  clearOnrampReturnIntent,
+  setOnrampReturn,
+  setOnrampReturnIntent,
+} from '@/lib/onramp/onrampReturn'
 import { useMoonPay } from '@/lib/privy/hooks/useMoonPay'
+import { getChainSlug } from '@/lib/thirdweb/chain'
 import { LoadingSpinner } from '../layout/LoadingSpinner'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
 import { MoonPayWidgetModal } from './MoonPayWidgetModal'
@@ -25,6 +32,8 @@ interface MoonPayOnrampProps {
   ethAmount: number
   /** Crypto to purchase. Defaults to ETH (native). */
   asset?: OnrampAsset
+  country?: string | null
+  context?: string
   onExit?: () => void
   returnPath?: string
   /** Called just before the MoonPay widget opens (e.g. cache form data) */
@@ -57,6 +66,8 @@ export function MoonPayOnramp({
   selectedChain,
   ethAmount,
   asset = 'ETH',
+  country,
+  context,
   onExit,
   returnPath,
   onBeforeOpen,
@@ -210,15 +221,22 @@ export function MoonPayOnramp({
       // has no return-URL option), which would otherwise drop the user on the
       // site root. The breadcrumb lets us send them back here on the next load.
       setOnrampReturn(returnPath)
+      setOnrampReturnIntent({
+        address,
+        chainSlug: getChainSlug(selectedChain),
+        context,
+        provider: 'moonpay',
+      })
 
       // fund() opens Privy's in-app modal and resolves once the user finishes (or
       // exits) the flow. It rejects if the user closes the modal before submitting.
       // Pass the known address directly — Privy's useWallets() list can be empty
       // right after load, which would otherwise throw "No wallet selected to fund".
-      const result = await fund(fiatAmount, selectedChain?.id, address, asset)
+      const result = await fund(fiatAmount, selectedChain?.id, address, asset, country)
 
       // Resolved in-context (no redirect happened) — the breadcrumb isn't needed.
       clearOnrampReturn()
+      clearOnrampReturnIntent()
 
       setFundingState('waiting')
       onPurchaseSubmitted?.()
@@ -236,6 +254,7 @@ export function MoonPayOnramp({
       const message: string = err?.message ?? ''
       const userCancelled = /exit|close|cancel|dismiss/i.test(message)
       clearOnrampReturn()
+      clearOnrampReturnIntent()
       setFundingState('idle')
       if (!userCancelled) {
         setError('Failed to open the funding flow: ' + (message || 'Unknown error'))
@@ -245,6 +264,8 @@ export function MoonPayOnramp({
     address,
     ethAmount,
     asset,
+    country,
+    context,
     selectedChain,
     returnPath,
     onBeforeOpen,
@@ -313,6 +334,7 @@ export function MoonPayOnramp({
   const handleExit = useCallback(() => {
     stopPolling()
     clearOnrampReturn()
+    clearOnrampReturnIntent()
     setFundingState('idle')
     onExit?.()
   }, [stopPolling, onExit])
@@ -421,6 +443,7 @@ export function MoonPayOnramp({
           chainId={selectedChain.id}
           asset={asset}
           cryptoAmount={ethAmount}
+          baseCurrencyCode={defaultFiatCurrencyForCountry(country)}
           onClose={handleWidgetClose}
           onUnavailable={handleWidgetUnavailable}
         />

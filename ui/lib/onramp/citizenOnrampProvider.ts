@@ -8,7 +8,7 @@ const TTL_MS = 45 * 60 * 1000
 type StoredProvider = { provider: OnrampProviderName; ts: number }
 
 function isProvider(value: unknown): value is OnrampProviderName {
-  return value === 'coinbase' || value === 'moonpay'
+  return value === 'card' || value === 'coinbase' || value === 'moonpay'
 }
 
 /**

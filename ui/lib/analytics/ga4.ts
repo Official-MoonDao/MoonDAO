@@ -62,7 +62,7 @@ export type PaymentMethod = 'crypto' | 'card'
  * pays). `discount` is an invite that still charges a quoted share.
  */
 export type MintType = 'paid' | 'sponsored' | 'discount'
-export type OnrampProviderName = 'coinbase' | 'moonpay'
+export type OnrampProviderName = 'card' | 'coinbase' | 'moonpay'
 export type PhotoAiStatus = 'success' | 'fail' | 'timeout'
 export type AttributionParams = Record<string, string | number>
 
@@ -496,7 +496,13 @@ export function trackCitizenOnrampOpened(params: {
   const shortfall = finiteNumber(params.shortfall_eth)
   if (shortfall === undefined || shortfall < 0) return
   if (!params.chain) return
-  if (params.onramp_provider !== 'coinbase' && params.onramp_provider !== 'moonpay') return
+  if (
+    params.onramp_provider !== 'card' &&
+    params.onramp_provider !== 'coinbase' &&
+    params.onramp_provider !== 'moonpay'
+  ) {
+    return
+  }
   sendEvent(
     'citizen_signup_onramp_opened',
     {
@@ -524,7 +530,9 @@ export function trackCitizenOnrampReturned(params: {
   onramp_provider?: OnrampProviderName | null
 }) {
   const provider =
-    params.onramp_provider === 'coinbase' || params.onramp_provider === 'moonpay'
+    params.onramp_provider === 'card' ||
+    params.onramp_provider === 'coinbase' ||
+    params.onramp_provider === 'moonpay'
       ? params.onramp_provider
       : undefined
   sendEvent(
