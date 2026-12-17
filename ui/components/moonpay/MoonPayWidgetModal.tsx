@@ -10,6 +10,7 @@ interface MoonPayWidgetModalProps {
   asset: OnrampAsset
   /** Crypto amount to buy, in `asset` units. */
   cryptoAmount: number
+  baseCurrencyCode?: string
   onClose: () => void
   /** MoonPay can't serve this purchase (not configured, network, auth); use another provider. */
   onUnavailable: (message: string) => void
@@ -20,6 +21,7 @@ export function MoonPayWidgetModal({
   chainId,
   asset,
   cryptoAmount,
+  baseCurrencyCode,
   onClose,
   onUnavailable,
 }: MoonPayWidgetModalProps) {
@@ -39,7 +41,13 @@ export function MoonPayWidgetModal({
           'Content-Type': 'application/json',
           ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
         },
-        body: JSON.stringify({ walletAddress: address, chainId, asset, amount: cryptoAmount }),
+        body: JSON.stringify({
+          walletAddress: address,
+          chainId,
+          asset,
+          amount: cryptoAmount,
+          ...(baseCurrencyCode ? { baseCurrencyCode } : {}),
+        }),
       })
       const body = await res.json().catch(() => ({}))
       if (cancelled) return
@@ -54,7 +62,7 @@ export function MoonPayWidgetModal({
     return () => {
       cancelled = true
     }
-  }, [address, chainId, asset, cryptoAmount])
+  }, [address, chainId, asset, cryptoAmount, baseCurrencyCode])
 
   return (
     <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">

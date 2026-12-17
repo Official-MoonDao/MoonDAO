@@ -115,6 +115,7 @@ import {
   DEFAULT_CITIZEN_IMAGE_PATH,
   loadDefaultImageFile,
 } from '@/lib/onboarding/shared-utils'
+import { OnrampProvider } from '@/lib/onramp/providerSelection'
 import {
   rememberCitizenOnrampProvider,
   readCitizenOnrampProvider,
@@ -2771,7 +2772,7 @@ export default function CreateCitizen({
   checkoutQuoteRef.current = checkoutQuote
   const publicEthPriceRef = useRef(publicEthPrice)
   publicEthPriceRef.current = publicEthPrice
-  const handleOnrampProvider = useCallback((provider: 'coinbase' | 'moonpay') => {
+  const handleOnrampProvider = useCallback((provider: OnrampProvider) => {
     rememberCitizenOnrampProvider(provider)
     if (onrampOpenTrackedRef.current) return
     onrampOpenTrackedRef.current = true

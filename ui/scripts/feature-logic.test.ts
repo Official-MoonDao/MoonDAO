@@ -98,9 +98,35 @@ import {
   formatTokenAmount,
 } from '@/lib/juicebox/tokenCalculations'
 import { stationOffsetM } from '@/lib/lunar-atlas/skyplan'
+import {
+  isEligibleForMarketplaceGas,
+  marketplaceGasGlobalKey,
+  marketplaceGasRequiredUsdcUnits,
+  marketplaceGasSponsorKey,
+  MIN_USDC_FOR_GAS_SPONSORSHIP_UNITS,
+} from '@/lib/marketplace/marketplaceGas'
+import {
+  renewalOnrampContext,
+  renewalResumeMatches,
+} from '@/lib/subscription/renewalOnrampResume'
 import { pickChainWithMaxNativeBalance } from '@/lib/mission/contributeModalDefaultChain'
 import { formatEthFiveSigFigs } from '@/lib/mission/formatEthFiveSigFigs'
 import { formatUsdCompact, milestoneSegmentProgress } from '@/lib/mission/milestoneProgress'
+import {
+  canAutoSwapUsdcToEth,
+  classifySwapActionStatus,
+  computeUsdcAmountToSwap,
+  computeUsdcNeededForEth,
+} from '@/lib/onramp/autoSwapUsdcToEth'
+import {
+  defaultFiatCurrencyForCountry,
+  isStripeCryptoOnrampRegion,
+} from '@/lib/onramp/fiatCurrency'
+import { matchesOnrampReturnIntent } from '@/lib/onramp/onrampReturn'
+import {
+  chooseDefaultOnrampProvider,
+  orderedOnrampProviders,
+} from '@/lib/onramp/providerSelection'
 import formatPressDate, { pressYear } from '@/lib/press/formatPressDate'
 import { getLinkedEvmAddresses } from '@/lib/privy/linkedEvmAddresses'
 import { getProjectDisplayName, isUntitledLike } from '@/lib/project/getProjectDisplayName'
@@ -1614,6 +1640,260 @@ describe('citizen checkout transaction reliability & progress states', () => {
     expect(html).to.include('Retry invite check')
     expect(html).to.include('https://arbiscan.io/tx/0x1234567890abcdef')
     expect(html).to.not.include('Become a Citizen')
+  })
+})
+
+describe('Track A card onramp routing, currency, auto-swap, return intents & marketplace gas', () => {
+  it('maps visitor countries to regional fiat currencies and identifies Stripe Crypto Onramp regions', () => {
+    expect(defaultFiatCurrencyForCountry('US')).to.equal('usd')
+    expect(defaultFiatCurrencyForCountry('fr')).to.equal('eur')
+    expect(defaultFiatCurrencyForCountry('DE')).to.equal('eur')
+    expect(defaultFiatCurrencyForCountry('GB')).to.equal('gbp')
+    expect(defaultFiatCurrencyForCountry('CA')).to.equal('cad')
+    expect(defaultFiatCurrencyForCountry('JP')).to.equal('jpy')
+    expect(defaultFiatCurrencyForCountry('BR')).to.equal('brl')
+    expect(defaultFiatCurrencyForCountry('HU')).to.equal('huf')
+    expect(defaultFiatCurrencyForCountry('XX')).to.equal('usd')
+    expect(defaultFiatCurrencyForCountry(null)).to.equal('usd')
+
+    expect(isStripeCryptoOnrampRegion('US')).to.equal(true)
+    expect(isStripeCryptoOnrampRegion('FR')).to.equal(true)
+    expect(isStripeCryptoOnrampRegion('SE')).to.equal(true)
+    expect(isStripeCryptoOnrampRegion('PL')).to.equal(true)
+    expect(isStripeCryptoOnrampRegion('GB')).to.equal(false)
+    expect(isStripeCryptoOnrampRegion('CA')).to.equal(false)
+    expect(isStripeCryptoOnrampRegion(undefined)).to.equal(false)
+  })
+
+  it('routes US Safari to Coinbase Apple Pay and US desktop/Android/in-app + international to Card', () => {
+    // US Safari (not in-app) -> Coinbase Apple Pay
+    expect(
+      chooseDefaultOnrampProvider({
+        isUS: true,
+        hasNativeApplePay: true,
+        isAndroid: false,
+        isInAppBrowser: false,
+      })
+    ).to.equal('coinbase')
+
+    // US desktop Chrome/Windows -> Card (avoids iPhone-only QR code trap)
+    expect(
+      chooseDefaultOnrampProvider({
+        isUS: true,
+        hasNativeApplePay: false,
+        isAndroid: false,
+        isInAppBrowser: false,
+      })
+    ).to.equal('card')
+
+    // US Android Chrome -> Card (avoids WebView-only Coinbase Google Pay)
+    expect(
+      chooseDefaultOnrampProvider({
+        isUS: true,
+        hasNativeApplePay: false,
+        isAndroid: true,
+        isInAppBrowser: false,
+      })
+    ).to.equal('card')
+
+    // US iOS in-app browser (Instagram/X) -> Card
+    expect(
+      chooseDefaultOnrampProvider({
+        isUS: true,
+        hasNativeApplePay: true,
+        isAndroid: false,
+        isInAppBrowser: true,
+      })
+    ).to.equal('card')
+
+    // Non-US -> Card
+    expect(
+      chooseDefaultOnrampProvider({
+        isUS: false,
+        hasNativeApplePay: true,
+        isAndroid: false,
+        isInAppBrowser: false,
+      })
+    ).to.equal('card')
+
+    // Explicit caller override (e.g. DePrize MoonPay) always wins
+    expect(
+      chooseDefaultOnrampProvider({
+        defaultProvider: 'moonpay',
+        isUS: true,
+        hasNativeApplePay: true,
+        isAndroid: false,
+        isInAppBrowser: false,
+      })
+    ).to.equal('moonpay')
+
+    // Provider ordering places recommended provider first and preserves all alternatives
+    expect(
+      orderedOnrampProviders({
+        isUS: true,
+        hasNativeApplePay: true,
+        isAndroid: false,
+        isInAppBrowser: false,
+      })
+    ).to.deep.equal(['coinbase', 'card', 'moonpay'])
+
+    expect(
+      orderedOnrampProviders({
+        isUS: true,
+        hasNativeApplePay: false,
+        isAndroid: false,
+        isInAppBrowser: false,
+      })
+    ).to.deep.equal(['card', 'moonpay', 'coinbase'])
+  })
+
+  it('computes Arbitrum USDC->ETH auto-swap eligibility, amounts, and terminal statuses', () => {
+    expect(canAutoSwapUsdcToEth({ chainId: 42161, isPrivyEmbedded: true })).to.equal(true)
+    expect(canAutoSwapUsdcToEth({ chainId: 1, isPrivyEmbedded: true })).to.equal(false)
+    expect(canAutoSwapUsdcToEth({ chainId: 42161, isPrivyEmbedded: false })).to.equal(false)
+
+    // 0.036 ETH at $3000 = $108 * 1.06 = $114.48
+    expect(computeUsdcNeededForEth(0.036, 3000)).to.equal(114.48)
+    // Enforces minimum card onramp floor ($5)
+    expect(computeUsdcNeededForEth(0.0005, 3000)).to.equal(5)
+    expect(computeUsdcNeededForEth(0, 3000)).to.equal(0)
+
+    // Computes exact swap amount without exceeding balance
+    expect(
+      computeUsdcAmountToSwap({ usdcBalance: 115.1234567, baselineUsdc: 0, targetUsdc: 115 })
+    ).to.equal('115.123456')
+    expect(
+      computeUsdcAmountToSwap({ usdcBalance: 215, baselineUsdc: 100, targetUsdc: 115 })
+    ).to.equal('115')
+    expect(computeUsdcAmountToSwap({ usdcBalance: 0.25, baselineUsdc: 0 })).to.equal(null)
+
+    expect(classifySwapActionStatus('succeeded')).to.equal('succeeded')
+    expect(classifySwapActionStatus('COMPLETED')).to.equal('succeeded')
+    expect(classifySwapActionStatus('failed')).to.equal('failed')
+    expect(classifySwapActionStatus('rejected')).to.equal('failed')
+    expect(classifySwapActionStatus('pending')).to.equal('pending')
+  })
+
+  it('validates non-Coinbase onramp return intents by address, chain, context, and TTL', () => {
+    const now = 1_700_000_000_000
+    const intent = {
+      address: '0xAbCdEf0123456789012345678901234567890123',
+      chainSlug: 'arbitrum',
+      context: 'citizen',
+      provider: 'card' as const,
+      ts: now - 60_000,
+    }
+
+    expect(
+      matchesOnrampReturnIntent(
+        intent,
+        {
+          address: '0xabcdef0123456789012345678901234567890123',
+          chainSlug: 'arbitrum',
+          context: 'citizen',
+        },
+        now
+      )
+    ).to.equal(true)
+
+    expect(
+      matchesOnrampReturnIntent(
+        intent,
+        {
+          address: '0x0000000000000000000000000000000000000001',
+          chainSlug: 'arbitrum',
+          context: 'citizen',
+        },
+        now
+      )
+    ).to.equal(false)
+
+    expect(
+      matchesOnrampReturnIntent(
+        intent,
+        {
+          address: intent.address,
+          chainSlug: 'ethereum',
+          context: 'citizen',
+        },
+        now
+      )
+    ).to.equal(false)
+
+    expect(
+      matchesOnrampReturnIntent(
+        intent,
+        {
+          address: intent.address,
+          chainSlug: 'arbitrum',
+          context: 'team',
+        },
+        now
+      )
+    ).to.equal(false)
+
+    expect(
+      matchesOnrampReturnIntent(
+        { ...intent, context: undefined },
+        {
+          address: intent.address,
+          chainSlug: 'arbitrum',
+          context: 'citizen',
+        },
+        now
+      )
+    ).to.equal(false)
+
+    expect(
+      matchesOnrampReturnIntent(
+        { ...intent, ts: now - 46 * 60 * 1000 },
+        {
+          address: intent.address,
+          chainSlug: 'arbitrum',
+          context: 'citizen',
+        },
+        now
+      )
+    ).to.equal(false)
+  })
+
+  it('ties marketplace gas sponsorship to an active USDC listing the wallet can pay for', () => {
+    const now = 1_700_000_000
+    const listing = { currency: 'USDC', price: '1,250.5', startTime: 0, endTime: 0 }
+    const required = marketplaceGasRequiredUsdcUnits(listing, now)
+    expect(required).to.equal(BigInt(1_250_500_000))
+    expect(isEligibleForMarketplaceGas(BigInt(1_250_499_999), required)).to.equal(false)
+    expect(isEligibleForMarketplaceGas(BigInt(1_250_500_000), required)).to.equal(true)
+
+    expect(marketplaceGasRequiredUsdcUnits({ ...listing, price: '0.5' }, now)).to.equal(
+      MIN_USDC_FOR_GAS_SPONSORSHIP_UNITS
+    )
+    expect(marketplaceGasRequiredUsdcUnits({ ...listing, currency: 'ETH' }, now)).to.equal(null)
+    expect(marketplaceGasRequiredUsdcUnits({ ...listing, price: '0' }, now)).to.equal(null)
+    expect(marketplaceGasRequiredUsdcUnits({ ...listing, startTime: now + 1 }, now)).to.equal(null)
+    expect(marketplaceGasRequiredUsdcUnits({ ...listing, endTime: now - 1 }, now)).to.equal(null)
+    expect(marketplaceGasRequiredUsdcUnits(null, now)).to.equal(null)
+    expect(isEligibleForMarketplaceGas(BigInt(50_000_000), null)).to.equal(false)
+
+    expect(
+      marketplaceGasSponsorKey(42161, '0xAbCdEf0123456789012345678901234567890123')
+    ).to.equal('marketplace:gas:42161:0xabcdef0123456789012345678901234567890123')
+    expect(marketplaceGasGlobalKey(42161)).to.equal('marketplace:gas:42161:all')
+  })
+
+  it('reopens only the renewal whose checkout was interrupted, within the TTL', () => {
+    const now = 1_700_000_000_000
+    const resume = { type: 'team' as const, tokenId: '12', ts: now }
+    expect(renewalResumeMatches(resume, { type: 'team', tokenId: '12' }, now)).to.equal(true)
+    expect(renewalResumeMatches(resume, { type: 'team', tokenId: '13' }, now)).to.equal(false)
+    expect(renewalResumeMatches(resume, { type: 'citizen', tokenId: '12' }, now)).to.equal(false)
+    expect(renewalResumeMatches(resume, { type: 'team', tokenId: '' }, now)).to.equal(false)
+    expect(
+      renewalResumeMatches(resume, { type: 'team', tokenId: '12' }, now + 46 * 60 * 1000)
+    ).to.equal(false)
+    expect(renewalResumeMatches(null, { type: 'team', tokenId: '12' }, now)).to.equal(false)
+    expect(renewalOnrampContext('team')).to.equal('team-renewal')
+    expect(renewalOnrampContext('citizen')).to.equal('citizen-renewal')
   })
 })
 

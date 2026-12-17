@@ -1,5 +1,5 @@
 {
-  "installCommand": "yarn install --frozen-lockfile",
+  "installCommand": "h=$(cksum < yarn.lock); if [ \"$(cat node_modules/.yarn-lock-cksum 2>/dev/null)\" != \"$h\" ]; then rm -rf node_modules; fi; yarn install --frozen-lockfile && echo \"$h\" > node_modules/.yarn-lock-cksum",
   "functions": {
     "pages/api/og/job.tsx": {
       "includeFiles": "lib/og/fonts/Lato-Regular.ttf"

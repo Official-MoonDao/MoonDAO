@@ -1,6 +1,7 @@
 import { useFiatOnramp, useWallets } from '@privy-io/react-auth'
 import { useContext } from 'react'
 import { destinationAssetFor, OnrampAsset } from '@/lib/onramp/assets'
+import { defaultFiatCurrencyForCountry } from '@/lib/onramp/fiatCurrency'
 import PrivyWalletContext from '../privy-wallet-context'
 
 /**
@@ -24,25 +25,14 @@ export function useMoonPay() {
 
   /**
    * Opens Privy's in-app fiat onramp modal to buy ETH (native) or USDC.
-   * The entire purchase flow (provider selection, KYC, payment) renders inside
-   * the Privy modal — there is no redirect to an external page. Privy routes the
-   * purchase through an available provider (MoonPay, Coinbase, or Meld) based on
-   * the user's region. Card/MoonPay theming is configured app-wide via
-   * `fundingMethodConfig.moonpay` in _app.tsx.
-   *
-   * @param fiatAmount - USD amount to pre-fill in the widget; omit or pass 0 to let the user choose
-   * @param chainId - destination chain ID for the purchased funds
-   * @param address - destination wallet address. When provided, it's used directly
-   *   (the caller already knows the active wallet); otherwise we fall back to the
-   *   Privy `useWallets()` list, which can be empty/lagging right after load.
-   * @param asset - crypto to purchase. Defaults to ETH (native). Pass 'USDC' for
-   *   marketplace listings priced in USDC.
+   * Defaults the fiat currency picker to the visitor's regional currency.
    */
   async function fundWallet(
     fiatAmount?: number,
     chainId?: number,
     address?: string,
-    asset: OnrampAsset = 'ETH'
+    asset: OnrampAsset = 'ETH',
+    country?: string | null
   ) {
     const destinationAddress = address || wallets[selectedWallet]?.address
     if (!destinationAddress) {
@@ -52,18 +42,21 @@ export function useMoonPay() {
       throw new Error('Destination chain ID is required')
     }
 
+    // fiatAmount is computed in USD. A prefilled amount stays in USD so it is
+    // not quoted as the visitor's local currency. Local currency is the
+    // default only when the visitor enters the amount themselves.
+    const defaultFiat =
+      fiatAmount && fiatAmount > 0 ? 'usd' : defaultFiatCurrencyForCountry(country)
+
     return fund({
-      // Default the fiat picker to USD but allow the user's local currency too.
-      source: { defaultAsset: 'usd' },
+      source: { defaultAsset: defaultFiat as any },
       destination: {
         asset: destinationAssetFor(chainId, asset),
         chain: `eip155:${chainId}`,
         address: destinationAddress,
       },
       environment: 'production',
-      ...(fiatAmount && fiatAmount > 0
-        ? { defaultAmount: String(Math.ceil(fiatAmount)) }
-        : {}),
+      ...(fiatAmount && fiatAmount > 0 ? { defaultAmount: String(Math.ceil(fiatAmount)) } : {}),
     })
   }
 

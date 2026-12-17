@@ -3,7 +3,7 @@ import { DEFAULT_CHAIN_V5, USDC_ADDRESSES } from 'const/config'
 import { ethers } from 'ethers'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { getContract, prepareContractCall, readContract, sendAndConfirmTransaction } from 'thirdweb'
 import { useActiveAccount } from 'thirdweb/react'
@@ -16,6 +16,7 @@ import {
   trackExtendCitizenshipSuccess,
 } from '@/lib/analytics/ga4'
 import { clearCachedCitizenExpiry } from '@/lib/citizen/citizenSubscription'
+import { matchesOnrampReturnIntent, readOnrampReturnIntent } from '@/lib/onramp/onrampReturn'
 import { ARBITRUM_CHAIN_ID } from '@/lib/privy/swapTokens'
 import useETHPrice from '@/lib/etherscan/useETHPrice'
 import { useGasPrice } from '@/lib/rpc/useGasPrice'
@@ -33,6 +34,13 @@ import {
   renewalDurationSeconds,
   toRenewalValue,
 } from '@/lib/subscription/renewSubscription'
+import {
+  clearRenewalResume,
+  isRenewalResumePending,
+  renewalOnrampContext,
+  saveRenewalResume,
+} from '@/lib/subscription/renewalOnrampResume'
+import { getChainSlug } from '@/lib/thirdweb/chain'
 import client from '@/lib/thirdweb/client'
 import useRead from '@/lib/thirdweb/hooks/useRead'
 import Input from '../layout/Input'
@@ -60,6 +68,10 @@ function formatEthCeil(eth: number): string {
 const SWAP_BUFFER = 1.1
 const MIN_SWAP_USDC = 1
 
+// After a checkout redirect, how long to wait for the purchased ETH.
+const RESUME_POLL_MS = 30 * 60 * 1000
+const RESUME_POLL_INTERVAL_MS = 5_000
+
 type SwapOffer = { usdcAmount: string; usdcBalance: number }
 
 function isInsufficientFundsError(err: any) {
@@ -79,7 +91,17 @@ export function SubscriptionModal({
   const account = useActiveAccount()
   const address = account?.address
   const [isLoading, setIsLoading] = useState(false)
-  const [years, setYears] = useState<number>(1)
+  const yearsStorageKey = `moondao.renewalYears.${type}`
+  const [years, setYears] = useState<number>(() => {
+    if (typeof window === 'undefined') return 1
+    try {
+      const saved = window.sessionStorage.getItem(yearsStorageKey)
+      const parsed = saved ? parseInt(saved, 10) : NaN
+      return Number.isFinite(parsed) && parsed >= 1 ? parsed : 1
+    } catch {
+      return 1
+    }
+  })
   const [onrampModalOpen, setOnrampModalOpen] = useState(false)
   const [requiredEthAmount, setRequiredEthAmount] = useState(0)
   // Set when the wallet is short on ETH but holds enough USDC to cover it:
@@ -87,6 +109,23 @@ export function SubscriptionModal({
   const [swapOffer, setSwapOffer] = useState<SwapOffer | null>(null)
   const [swapModalOpen, setSwapModalOpen] = useState(false)
   const [pendingShortfallWei, setPendingShortfallWei] = useState(BigInt(0))
+  const [onrampProvider, setOnrampProvider] = useState<'card' | undefined>()
+  const renewInFlightRef = useRef(false)
+  const renewalType = type === 'team' ? 'team' : 'citizen'
+  const renewalTokenId = String(nft?.metadata?.id ?? nft?.id ?? '')
+  const onrampContext = renewalOnrampContext(renewalType)
+  const rememberRenewal = useCallback(async () => {
+    saveRenewalResume(renewalType, renewalTokenId)
+  }, [renewalType, renewalTokenId])
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !Number.isFinite(years) || years < 1) return
+    try {
+      window.sessionStorage.setItem(yearsStorageKey, String(years))
+    } catch {
+      // Ignore storage errors in restricted contexts.
+    }
+  }, [years, yearsStorageKey])
 
   // Swaps run through Privy's server wallet API, so only embedded Privy
   // wallets can use them, and only on Arbitrum.
@@ -157,9 +196,19 @@ export function SubscriptionModal({
   }, [address, payCost, effectiveGasPrice])
 
   const openOnramp = useCallback((shortfallWei: bigint) => {
-    setRequiredEthAmount((Number(shortfallWei) / 1e18) * 1.15)
+    setRequiredEthAmount((Number(shortfallWei) / 1e18) * 1.08)
     setOnrampModalOpen(true)
   }, [])
+
+  const handlePayWithCard = useCallback(async () => {
+    if (!address || payCost == null) return
+    const shortfall = await getShortfallWei().catch(() => BigInt(0))
+    const targetWei =
+      shortfall > BigInt(0)
+        ? shortfall
+        : payCost + (effectiveGasPrice ?? BigInt(0)) * RENEW_GAS_LIMIT
+    openOnramp(targetWei)
+  }, [address, payCost, getShortfallWei, effectiveGasPrice, openOnramp])
 
   const getUsdcBalance = useCallback(async () => {
     if (!address) return 0
@@ -203,6 +252,8 @@ export function SubscriptionModal({
   )
 
   async function extendSubscription() {
+    if (renewInFlightRef.current) return
+    renewInFlightRef.current = true
     setIsLoading(true)
     if (type === 'citizen') {
       trackExtendCitizenshipSubmit({
@@ -218,7 +269,6 @@ export function SubscriptionModal({
       const shortfall = await getShortfallWei()
       if (shortfall > BigInt(0)) {
         await handleShortfall(shortfall)
-        setIsLoading(false)
         return
       }
 
@@ -283,6 +333,11 @@ export function SubscriptionModal({
           memberWei: useCheckout ? total : treasury,
         })
       }
+      try {
+        window.sessionStorage.removeItem(yearsStorageKey)
+      } catch {
+        // ignore
+      }
       setEnabled(false)
       router.reload()
     } catch (err: any) {
@@ -302,8 +357,10 @@ export function SubscriptionModal({
         }
         toast.error(err?.message || 'Failed to extend subscription. Please try again.')
       }
+    } finally {
+      renewInFlightRef.current = false
+      setIsLoading(false)
     }
-    setIsLoading(false)
   }
 
   // After a swap, wait for the ETH to show up, then carry on with the renewal
@@ -321,6 +378,80 @@ export function SubscriptionModal({
     }
     toast('Swap complete. Your ETH balance may take a moment to update, then click Extend again.')
   }
+
+  const extendRef = useRef(extendSubscription)
+  extendRef.current = extendSubscription
+  const shortfallRef = useRef(getShortfallWei)
+  shortfallRef.current = getShortfallWei
+
+  // A 3-D Secure / KYC redirect closed this dialog mid-checkout. Finish the
+  // extension once the purchased ETH lands.
+  const resumedRef = useRef(false)
+  const unmountedRef = useRef(false)
+  useEffect(() => {
+    unmountedRef.current = false
+    return () => {
+      unmountedRef.current = true
+    }
+  }, [])
+  useEffect(() => {
+    if (resumedRef.current || !address || payCost == null) return
+    if (
+      !isRenewalResumePending({
+        type: renewalType,
+        tokenId: renewalTokenId,
+        address,
+        onrampSuccess: router?.query?.onrampSuccess === 'true',
+      })
+    ) {
+      return
+    }
+    resumedRef.current = true
+    clearRenewalResume()
+
+    const intent = readOnrampReturnIntent()
+    const owesSwap =
+      intent?.autoSwap &&
+      matchesOnrampReturnIntent(intent, {
+        address,
+        chainSlug: getChainSlug(DEFAULT_CHAIN_V5),
+        context: onrampContext,
+      })
+    if (owesSwap) {
+      // The card bought USDC; reopening card checkout resumes its USDC -> ETH
+      // swap, and onBalanceSufficient then submits the extension.
+      setOnrampProvider('card')
+      handlePayWithCard()
+      return
+    }
+
+    setIsLoading(true)
+    toast('Waiting for your purchase to arrive, then extending…')
+    const deadline = Date.now() + RESUME_POLL_MS
+    void (async () => {
+      while (Date.now() < deadline) {
+        if (unmountedRef.current) return
+        if ((await shortfallRef.current().catch(() => BigInt(1))) === BigInt(0)) {
+          if (unmountedRef.current) return
+          setIsLoading(false)
+          extendRef.current()
+          return
+        }
+        await new Promise((r) => setTimeout(r, RESUME_POLL_INTERVAL_MS))
+      }
+      if (unmountedRef.current) return
+      setIsLoading(false)
+      toast('Your purchase has not arrived yet. Click Extend once it does.')
+    })()
+  }, [
+    address,
+    payCost,
+    renewalType,
+    renewalTokenId,
+    onrampContext,
+    router?.query?.onrampSuccess,
+    handlePayWithCard,
+  ])
 
   return (
     <Modal
@@ -443,23 +574,43 @@ export function SubscriptionModal({
               </div>
             )}
 
-            <PrivyWeb3Button
-              dataTestId="extend-subscription-button"
-              requiredChain={DEFAULT_CHAIN_V5}
-              label={type === 'citizen' ? 'Extend Citizenship' : 'Extend Subscription'}
-              action={async () => {
-                await extendSubscription()
-              }}
-              className="w-full rounded-full"
-              isDisabled={isLoading}
-              actionDisabled={
-                isLoadingSubscriptionCost ||
-                subscriptionCost === undefined ||
-                payCost == null ||
-                !years ||
-                years < 1
-              }
-            />
+            <div className="flex flex-col sm:flex-row gap-3">
+              <PrivyWeb3Button
+                dataTestId="extend-subscription-button"
+                requiredChain={DEFAULT_CHAIN_V5}
+                label={type === 'citizen' ? 'Extend Citizenship' : 'Extend Subscription'}
+                action={async () => {
+                  await extendSubscription()
+                }}
+                className="w-full rounded-full"
+                isDisabled={isLoading}
+                actionDisabled={
+                  isLoadingSubscriptionCost ||
+                  subscriptionCost === undefined ||
+                  payCost == null ||
+                  !years ||
+                  years < 1
+                }
+              />
+              {address && (
+                <button
+                  type="button"
+                  data-testid="extend-with-card-button"
+                  onClick={handlePayWithCard}
+                  disabled={
+                    isLoading ||
+                    isLoadingSubscriptionCost ||
+                    subscriptionCost === undefined ||
+                    payCost == null ||
+                    !years ||
+                    years < 1
+                  }
+                  className="w-full py-3 px-6 rounded-full border border-white/20 bg-white/10 hover:bg-white/20 text-white font-semibold text-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Pay with Card / Apple Pay
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -470,7 +621,11 @@ export function SubscriptionModal({
           address={address}
           selectedChain={DEFAULT_CHAIN_V5}
           ethAmount={requiredEthAmount}
-          context={type === 'team' ? 'team-renewal' : 'citizen-renewal'}
+          context={onrampContext}
+          defaultProvider={onrampProvider}
+          onBeforeNavigate={rememberRenewal}
+          onMoonPayBeforeOpen={rememberRenewal}
+          onMoonPayPurchaseSubmitted={clearRenewalResume}
           onExit={() => setIsLoading(false)}
           checkBalanceSufficient={async () => (await getShortfallWei()) === BigInt(0)}
           onBalanceSufficient={() => {

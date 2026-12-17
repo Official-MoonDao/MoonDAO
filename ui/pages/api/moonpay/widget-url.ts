@@ -1,9 +1,11 @@
 import { getTrustedClientIp, ipRateLimit, rateLimit } from 'middleware/rateLimit'
 import withMiddleware from 'middleware/withMiddleware'
 import { NextApiRequest, NextApiResponse } from 'next'
+import { getCountryFromHeaders } from '@/lib/geo'
 import { buildSignedMoonPayUrl, canonicalizeIp } from '@/lib/moonpay/signWidgetUrl'
 import { moonPayCurrencyCode } from '@/lib/moonpay/widget'
 import type { OnrampAsset } from '@/lib/onramp/assets'
+import { defaultFiatCurrencyForCountry } from '@/lib/onramp/fiatCurrency'
 import { getPrivyUserData } from '@/lib/privy'
 
 const MAX_AMOUNT: Record<OnrampAsset, number> = { ETH: 5, USDC: 10_000 }
@@ -43,7 +45,10 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     return res.status(503).json({ error: 'MoonPay checkout is not configured.' })
   }
 
-  const { walletAddress, chainId, asset, amount } = (req.body || {}) as Record<string, unknown>
+  const { walletAddress, chainId, asset, amount, baseCurrencyCode } = (req.body || {}) as Record<
+    string,
+    unknown
+  >
   if (!isValidEvmAddress(walletAddress)) {
     return res.status(400).json({ error: 'A valid wallet address is required.' })
   }
@@ -74,6 +79,11 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     return res.status(403).json({ error: 'This wallet does not belong to your account.' })
   }
 
+  const requestedCurrency =
+    typeof baseCurrencyCode === 'string' && /^[a-z]{3}$/.test(baseCurrencyCode.trim().toLowerCase())
+      ? baseCurrencyCode.trim().toLowerCase()
+      : defaultFiatCurrencyForCountry(getCountryFromHeaders(req))
+
   const url = buildSignedMoonPayUrl({
     publishableKey,
     secretKey,
@@ -82,7 +92,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       currencyCode,
       walletAddress,
       quoteCurrencyAmount: asset === 'USDC' ? cryptoAmount.toFixed(2) : cryptoAmount.toFixed(6),
-      baseCurrencyCode: 'usd',
+      baseCurrencyCode: requestedCurrency,
       email: verifiedEmail(privyUser.userData),
       externalCustomerId: privyUser.userData.id,
       theme: 'dark',

@@ -141,6 +141,7 @@ export const FundOnrampModal: React.FC<FundOnrampModalProps> = ({
           selectedChain={selectedChain}
           ethAmount={ethAmount}
           asset={asset}
+          context={context}
           isWaitingForGasEstimate={isWaitingForGasEstimate}
           onExit={handleExit}
           defaultProvider={defaultProvider}

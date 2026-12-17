@@ -12,17 +12,17 @@ const tablelandGateways = [
 
 const cspHeaderBase = `
     default-src 'self';
-    script-src 'self' 'unsafe-eval' 'unsafe-inline' https://fonts.googleapis.com https://www.googletagmanager.com https://pay.google.com https://challenges.cloudflare.com https://*.lu.ma https://lu.ma https://*.luma.com https://luma.com https://connect.facebook.net;
+    script-src 'self' 'unsafe-eval' 'unsafe-inline' https://fonts.googleapis.com https://www.googletagmanager.com https://pay.google.com https://challenges.cloudflare.com https://*.lu.ma https://lu.ma https://*.luma.com https://luma.com https://connect.facebook.net https://js.stripe.com https://crypto-js.stripe.com;
     style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.lu.ma https://lu.ma https://*.luma.com https://luma.com;
-    img-src 'self' blob: data: https://*.ipfscdn.io https://r2.comfy.icu https://ipfs.io https://cdn.discordapp.com https://media.discordapp.net https://cdn.stamp.fyi https://cdn.shopify.com https://cryptologos.cc https://ipfs.cf-ipfs.com https://*.walletconnect.com https://unpkg.com ipfs://* https://gray-main-toad-36.mypinata.cloud  https://safe-transaction-assets.safe.global https://*.lu.ma https://lu.ma https://*.luma.com https://luma.com https://*.lumacdn.com https://images.lumacdn.com https://pbs.twimg.com https://img.youtube.com https://embed.filekitcdn.com https://api.filekitcdn.com https://image.mux.com https://www.facebook.com;
+    img-src 'self' blob: data: https://*.ipfscdn.io https://r2.comfy.icu https://ipfs.io https://cdn.discordapp.com https://media.discordapp.net https://cdn.stamp.fyi https://cdn.shopify.com https://cryptologos.cc https://ipfs.cf-ipfs.com https://*.walletconnect.com https://unpkg.com ipfs://* https://gray-main-toad-36.mypinata.cloud  https://safe-transaction-assets.safe.global https://*.lu.ma https://lu.ma https://*.luma.com https://luma.com https://*.lumacdn.com https://images.lumacdn.com https://pbs.twimg.com https://img.youtube.com https://embed.filekitcdn.com https://api.filekitcdn.com https://image.mux.com https://www.facebook.com https://*.stripe.com https://b.stripecdn.com;
     media-src 'self' https://api.filekitcdn.com https://stream.mux.com;
     font-src 'self' https://fonts.gstatic.com https://*.lu.ma https://lu.ma https://*.luma.com https://luma.com;
     object-src 'none';
     base-uri 'self';
     form-action 'self';
     frame-ancestors 'none';
-    connect-src 'self' blob: https://r2.comfy.icu https://auth.privy.io https://*.privy.systems https://*.rpc.privy.systems wss://*.rpc.privy.systems https://*.moonpay.com https://*.meld.io https://*.thirdweb.com https://*.nance.app https://*.walletconnect.com wss://*.walletconnect.com https://www.walletlink.org wss://*.walletlink.org https://*.safe.global https://*.ipfscdn.io https://*.ensideas.com https://*.amazonaws.com https://apple.com https://google.com https://www.apple.com https://www.google.com https://pay.google.com https://*.snapshot.org ${tablelandGateways} https://*.coinbase.com https://*.cb-device-intelligence.com https://*.browser-intake-datadoghq.eu https://ipfs.io https://cloudflare-ipfs.com/* https://*.etherscan.io https://*.vimeo.com https://*.uniswap.org https://*.layerzero-scan.com https://docs.google.com https://*.layerzero-scan.com https://*.juicebox.money https://rpc2.base.org https://rpc2.arbitrum.org https://rpc2.sepolia.org https://rpc2.mainnet.org https://gray-main-toad-36.mypinata.cloud https://tan-collective-smelt-690.mypinata.cloud https://google-analytics.com https://*.google-analytics.com https://*.infura.io https://*.lu.ma https://lu.ma https://*.luma.com https://luma.com https://nance-ts-production.up.railway.app https://bendystraw.xyz https://*.bendystraw.xyz https://rpc.ankr.com https://cloudflare-eth.com https://ethereum.publicnode.com https://eth.llamarpc.com https://1rpc.io https://arb1.arbitrum.io https://mainnet.base.org https://rpc.sepolia.org https://sepolia.optimism.io https://www.facebook.com https://connect.facebook.net;
-    frame-src 'self' https://*.youtube.com https://youtu.be/ https://*.privy.io https://*.privy.systems https://challenges.cloudflare.com https://*.moonpay.com https://*.meld.io https://*.moondao.com https://*.typeform.com https://*.snapshot.org https://*.coinbase.com https://*.cb-device-intelligence.com https://pay.google.com https://*.google.com https://moondao.ck.page https://moondao.kit.com https://*.vimeo.com https://docs.google.com https://gray-main-toad-36.mypinata.cloud https://tan-collective-smelt-690.mypinata.cloud https://*.lu.ma https://lu.ma https://*.luma.com https://luma.com;
+    connect-src 'self' blob: https://r2.comfy.icu https://auth.privy.io https://*.privy.systems https://*.rpc.privy.systems wss://*.rpc.privy.systems https://*.moonpay.com https://*.meld.io https://*.stripe.com https://*.stripe.network https://*.thirdweb.com https://*.nance.app https://*.walletconnect.com wss://*.walletconnect.com https://www.walletlink.org wss://*.walletlink.org https://*.safe.global https://*.ipfscdn.io https://*.ensideas.com https://*.amazonaws.com https://apple.com https://google.com https://www.apple.com https://www.google.com https://pay.google.com https://*.snapshot.org ${tablelandGateways} https://*.coinbase.com https://*.cb-device-intelligence.com https://*.browser-intake-datadoghq.eu https://ipfs.io https://cloudflare-ipfs.com/* https://*.etherscan.io https://*.vimeo.com https://*.uniswap.org https://*.layerzero-scan.com https://docs.google.com https://*.layerzero-scan.com https://*.juicebox.money https://rpc2.base.org https://rpc2.arbitrum.org https://rpc2.sepolia.org https://rpc2.mainnet.org https://gray-main-toad-36.mypinata.cloud https://tan-collective-smelt-690.mypinata.cloud https://google-analytics.com https://*.google-analytics.com https://*.infura.io https://*.lu.ma https://lu.ma https://*.luma.com https://luma.com https://nance-ts-production.up.railway.app https://bendystraw.xyz https://*.bendystraw.xyz https://rpc.ankr.com https://cloudflare-eth.com https://ethereum.publicnode.com https://eth.llamarpc.com https://1rpc.io https://arb1.arbitrum.io https://mainnet.base.org https://rpc.sepolia.org https://sepolia.optimism.io https://www.facebook.com https://connect.facebook.net;
+    frame-src 'self' https://*.youtube.com https://youtu.be/ https://*.privy.io https://*.privy.systems https://challenges.cloudflare.com https://*.moonpay.com https://*.meld.io https://*.stripe.com https://*.stripe.network https://*.moondao.com https://*.typeform.com https://*.snapshot.org https://*.coinbase.com https://*.cb-device-intelligence.com https://pay.google.com https://*.google.com https://moondao.ck.page https://moondao.kit.com https://*.vimeo.com https://docs.google.com https://gray-main-toad-36.mypinata.cloud https://tan-collective-smelt-690.mypinata.cloud https://*.lu.ma https://lu.ma https://*.luma.com https://luma.com;
     upgrade-insecure-requests;
     worker-src 'self' blob:;
 `
@@ -56,8 +56,10 @@ module.exports = withBundleAnalyzer(
         esmExternals: 'loose',
         // Standard builders have 8 GB. Next otherwise runs 4 static-page
         // workers, and on a cache miss that fills the machine and the build
-        // is killed. Two workers still finish; they just take less memory.
-        cpus: process.env.VERCEL ? 2 : 4,
+        // is killed. Next also strips --max-old-space-size from the worker,
+        // so the worker keeps Node's ~2 GB default. The parent is capped at
+        // 4096 MB in package.json. One worker keeps 4096 + ~2048 under 8 GB.
+        cpus: process.env.VERCEL ? 1 : 4,
         serverComponentsExternalPackages: ['thirdweb'],
         // vercel.json includeFiles is ignored for Next.js — only NFT / this
         // map can put Lato and the fallback OG cards into the serverless bundles.
@@ -525,6 +527,17 @@ module.exports = withBundleAnalyzer(
         ]
       },
       webpack: (config, { isServer, webpack }) => {
+        // Webpack keeps an infinite in-memory cache in production. On the
+        // 8 GB Vercel builder that cache stays live while the static-page
+        // worker is also running. Disk cache only, on Vercel.
+        if (
+          process.env.VERCEL &&
+          config.cache &&
+          typeof config.cache === 'object'
+        ) {
+          config.cache.maxMemoryGenerations = 0
+        }
+
         if (!isServer) {
           config.resolve.fallback.fs = false
           config.resolve.fallback.tls = false
@@ -533,11 +546,10 @@ module.exports = withBundleAnalyzer(
         }
 
         // @privy-io/react-auth v3 ships optional connectors for features we
-        // don't use (Solana wallets, Farcaster mini-apps, the Stripe fiat
-        // onramp — we use MoonPay). None of their peer dependencies are
-        // installed, so alias the whole family to empty modules. This keeps
-        // webpack from failing to resolve them ("Module not found") and stops
-        // the cascade into their deeper optional deps.
+        // don't use (Solana wallets, Farcaster mini-apps). None of their peer
+        // dependencies are installed, so alias them to empty modules. Stripe
+        // Crypto Onramp (@stripe/crypto + @stripe/stripe-js) IS installed so
+        // Privy's embedded card onramp works in the US and EU.
         config.resolve.alias = {
           ...config.resolve.alias,
           // Force every `@noble/hashes` import (including ones nested deep in
@@ -550,8 +562,6 @@ module.exports = withBundleAnalyzer(
           // utils), which @noble/curves@1.9.1 then imports and fails to find.
           // Pinning at the bundler level makes resolution deterministic.
           '@noble/hashes': path.resolve(__dirname, 'node_modules/@noble/hashes'),
-          '@stripe/crypto': false,
-          '@stripe/stripe-js': false,
           '@farcaster/mini-app-solana': false,
           '@farcaster/miniapp-sdk': false,
           '@solana/wallet-adapter-react': false,

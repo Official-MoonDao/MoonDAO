@@ -5,6 +5,7 @@ import { useRouter } from 'next/router'
 import { useContext, useEffect, useState } from 'react'
 import CitizenContext from '@/lib/citizen/citizen-context'
 import { CITIZEN_GATED_ROUTES } from '@/lib/citizen/citizenSubscription'
+import { useReopenRenewalAfterOnramp } from '@/lib/subscription/renewalOnrampResume'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import useContract from '@/lib/thirdweb/hooks/useContract'
 import Modal from '../layout/Modal'
@@ -58,6 +59,18 @@ export default function CitizenExpiredModal() {
     if (sessionStorage.getItem(DISMISSED_KEY)) return
     openRenewalModal()
   }, [isExpired, router.pathname, openRenewalModal])
+
+  useReopenRenewalAfterOnramp(
+    {
+      type: 'citizen',
+      tokenId: expiredCitizen?.metadata?.id ?? expiredCitizen?.id,
+      enabled: Boolean(expiredCitizen),
+    },
+    () => {
+      openRenewalModal()
+      setIsRenewing(true)
+    }
+  )
 
   function dismiss() {
     try {

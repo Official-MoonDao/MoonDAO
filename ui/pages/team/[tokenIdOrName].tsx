@@ -63,6 +63,7 @@ import {
   listingOgFieldsFrom,
 } from '@/lib/og/preview'
 import useSafe from '@/lib/safe/useSafe'
+import { useReopenRenewalAfterOnramp } from '@/lib/subscription/renewalOnrampResume'
 import queryTable from '@/lib/tableland/queryTable'
 import { resolveTeamIdFromPrettyLink } from '@/lib/team/teamPrettyLinks'
 import { useTeamData } from '@/lib/team/useTeamData'
@@ -226,6 +227,15 @@ function TeamDetailPageContent({
 
   const isSigner = resolvedSafeOwners.some(
     (owner: string) => owner.toLowerCase() === (address || '').toLowerCase()
+  )
+
+  useReopenRenewalAfterOnramp(
+    {
+      type: 'team',
+      tokenId: nft?.metadata?.id ?? nft?.id,
+      enabled: Boolean(isManager || (address && address === nft?.owner)),
+    },
+    () => setTeamSubscriptionModalEnabled(true)
   )
 
   // Only citizens (or team managers / owners / signers) can see team content

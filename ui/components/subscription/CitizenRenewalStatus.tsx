@@ -7,6 +7,7 @@ import {
   citizenshipRenewalLabel,
   isCitizenshipRenewalUrgent,
 } from '@/lib/citizen/citizenSubscription'
+import { useReopenRenewalAfterOnramp } from '@/lib/subscription/renewalOnrampResume'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import useContract from '@/lib/thirdweb/hooks/useContract'
 import { SubscriptionModal } from './SubscriptionModal'
@@ -84,6 +85,10 @@ export default function CitizenRenewalStatus({ className }: { className?: string
   })
 
   const tokenId = citizen?.metadata?.id ?? citizen?.id
+  useReopenRenewalAfterOnramp(
+    { type: 'citizen', tokenId, enabled: typeof subscriptionExpiresAt === 'number' },
+    () => setOpen(true)
+  )
   if (typeof subscriptionExpiresAt !== 'number') return null
   if (tokenId === undefined || tokenId === null || tokenId === '') return null
 

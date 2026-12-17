@@ -205,12 +205,12 @@ export function CBHeadlessOnramp({
       {openExternallySteps(inAppBrowser)}
     </div>
   ) : null
-  // Android (without Apple Pay) → Google Pay; everyone else → Apple Pay.
-  const useGooglePay = useMemo(() => isAndroidDevice() && !nativeApplePay, [nativeApplePay])
-  const paymentMethod: OnrampPaymentMethod = useGooglePay
-    ? 'GUEST_CHECKOUT_GOOGLE_PAY'
-    : 'GUEST_CHECKOUT_APPLE_PAY'
-  const payLabel = useGooglePay ? 'Google Pay' : 'Apple Pay'
+  // Coinbase Headless Google Pay is only supported in native Android WebViews,
+  // never in web browser iframes. Never request GUEST_CHECKOUT_GOOGLE_PAY from
+  // web browsers; on Android web, surface a direct switch to Card / Pay.
+  const isAndroidWeb = useMemo(() => isAndroidDevice() && !nativeApplePay, [nativeApplePay])
+  const paymentMethod: OnrampPaymentMethod = 'GUEST_CHECKOUT_APPLE_PAY'
+  const payLabel = 'Apple Pay'
 
   const onBalanceSufficientRef = useRef(onBalanceSufficient)
   const refetchBalanceRef = useRef(refetchBalance)
@@ -372,8 +372,8 @@ export function CBHeadlessOnramp({
       const total = parseFloat(data?.order?.paymentTotal || '0')
       if (total > 0) setPaymentTotal(total)
 
-      // Sandbox mode swaps the real Apple Pay sheet for a fake popup (Apple Pay only).
-      if (MOCK_ONRAMP && !useGooglePay) {
+      // Sandbox mode swaps the real Apple Pay sheet for a fake popup.
+      if (MOCK_ONRAMP) {
         url += (url.includes('?') ? '&' : '?') + 'useApplePaySandbox=true'
       }
 
@@ -400,7 +400,6 @@ export function CBHeadlessOnramp({
     asset,
     effectiveEthAmount,
     paymentMethod,
-    useGooglePay,
     selectedChain,
     user?.id,
     verification.email,
@@ -438,11 +437,8 @@ export function CBHeadlessOnramp({
           // On non-Safari Apple Pay browsers, Coinbase renders an Apple Pay QR
           // code instead of the native sheet. Per Coinbase docs this "not
           // supported" error is expected there and must be ignored so the QR
-          // code stays visible. This QR fallback doesn't apply to Google Pay.
-          if (
-            !useGooglePay &&
-            errorCode === 'ERROR_CODE_GUEST_APPLE_PAY_NOT_SUPPORTED'
-          ) {
+          // code stays visible.
+          if (errorCode === 'ERROR_CODE_GUEST_APPLE_PAY_NOT_SUPPORTED') {
             break
           }
           // The chosen method genuinely isn't available/set up on this device
@@ -518,7 +514,7 @@ export function CBHeadlessOnramp({
 
     window.addEventListener('message', handleMessage)
     return () => window.removeEventListener('message', handleMessage)
-  }, [fundingState, useGooglePay, waitForFundsInApp])
+  }, [fundingState, waitForFundsInApp])
 
   // --- Success state ---
   if (fundingState === 'success') {
@@ -624,23 +620,19 @@ export function CBHeadlessOnramp({
               referrerPolicy="no-referrer"
               className="w-full"
               style={{
-                height: nativeApplePay ? 220 : useGooglePay ? 360 : 560,
-                // The QR-code screen needs its full height to render without an
-                // internal scrollbar; the button-only screens stay capped.
-                maxHeight: nativeApplePay || useGooglePay ? '60vh' : '90vh',
+                height: nativeApplePay ? 220 : 560,
+                maxHeight: nativeApplePay ? '60vh' : '90vh',
                 border: 'none',
               }}
             />
           </div>
           {inAppWarning}
           <p className="text-gray-400 text-xs text-center leading-relaxed">
-            {inAppBrowser && !nativeApplePay && !useGooglePay
+            {inAppBrowser && !nativeApplePay
               ? 'Or scan the QR code above with a different phone that has Apple Pay.'
               : nativeApplePay
               ? 'Press the Apple Pay button above to complete your purchase securely with Coinbase.'
-              : useGooglePay
-                ? 'Press the Google Pay button above to complete your purchase securely with Coinbase.'
-                : 'Scan the QR code above with your iPhone to complete your purchase securely with Apple Pay.'}
+              : 'Scan the QR code above with your iPhone to complete your purchase securely with Apple Pay.'}
           </p>
           {/* Coinbase's guest/debit-card checkout was deprecated, so someone
               without Apple/Google Pay set up (or no iPhone to scan the QR
@@ -681,6 +673,27 @@ export function CBHeadlessOnramp({
 
       <div className="p-6 space-y-6">
         {inAppWarning}
+        {isAndroidWeb && (
+          <div
+            className="rounded-lg border border-amber-400/30 bg-amber-400/[0.08] p-3 text-xs leading-relaxed text-amber-100 space-y-2"
+            role="alert"
+          >
+            <p>
+              Coinbase instant guest checkout only supports Apple Pay in web browsers (not Android
+              web). Use Card / Pay for Google Pay and credit or debit cards, or sign into your
+              Coinbase account below.
+            </p>
+            {onUnsupported && (
+              <button
+                type="button"
+                onClick={onUnsupported}
+                className="underline font-semibold text-amber-200 hover:text-white"
+              >
+                Switch to Card / Google Pay
+              </button>
+            )}
+          </div>
+        )}
         {/* USD amount input (generic top-ups) */}
         {allowAmountInput && (
           <div className="space-y-2">
@@ -789,6 +802,7 @@ export function CBHeadlessOnramp({
           className="w-full bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white py-4 px-6 rounded-lg font-semibold transition-all duration-200 transform hover:scale-105 shadow-lg disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
           skipNetworkCheck={true}
           isDisabled={
+            isAndroidWeb ||
             fundingState === 'creating' ||
             isWaitingForGasEstimate ||
             !verification.isReady ||
@@ -887,7 +901,7 @@ function FallbackOptions({
             onClick={onUnsupported}
             className="text-sm font-semibold text-blue-300 hover:text-blue-200 underline"
           >
-            {`Don't have ${payLabel}? Use a debit card on MoonPay`}
+            {`Don't have ${payLabel}? Pay with a credit or debit card instead`}
           </button>
         )}
       </div>
