@@ -12,7 +12,7 @@ import {
   type Standing,
 } from '@/lib/contributions/matchups'
 import { cycleLabel } from '@/lib/contributions/onchain'
-import { communityRewardPool } from '@/lib/contributions/rewardPool'
+import { communityRewardPool, type CommunityRewardPool } from '@/lib/contributions/rewardPool'
 import type { MatchupResponse, PickResponse } from '@/pages/api/contributions/matchup'
 import type { ContributorRow, StandingsResponse } from '@/pages/api/contributions/matchup-standings'
 
@@ -385,7 +385,7 @@ export function RewardPool({ cycleId }: { cycleId: number }) {
       </span>
       <span className="text-white font-semibold text-base">
         {pool.usd != null && <>${pool.usd.toLocaleString('en-US')} USDC + </>}
-        {mooney} MOONEY
+        {mooney} vMOONEY
       </span>
       <span className="text-gray-400 text-xs">
         10% of the quarter’s budget. The Senate decides the final split.
@@ -394,53 +394,137 @@ export function RewardPool({ cycleId }: { cycleId: number }) {
   )
 }
 
+// A contributor's share of the cycle's reward pool, in tokens. Rounded like
+// the pool banner, since it moves with every pick.
+function estimateFor(share: number, pool: CommunityRewardPool | null) {
+  if (!pool || share <= 0) return null
+  return {
+    usd: pool.usd == null ? null : Math.round(share * pool.usd).toLocaleString('en-US'),
+    mooney: Number((share * pool.mooney).toPrecision(2)).toLocaleString('en-US'),
+  }
+}
+
+const ESTIMATE_NOTE = 'Subject to final Senate approval and distribution.'
+
 function ContributorItem({
   rank,
   row,
   entries,
   minMatchups,
+  pool,
 }: {
   rank: number
   row: ContributorRow
   entries: Standing[]
   minMatchups: number
+  pool: CommunityRewardPool | null
 }) {
   const [open, setOpen] = useState(false)
   const counted = entries.filter((e) => e.status === 'paid').length
+  const estimate = row.share ? estimateFor(row.share, pool) : null
+  const estimateText = estimate
+    ? `${estimate.usd != null ? `$${estimate.usd} + ` : ''}${estimate.mooney} vMOONEY`
+    : null
+  const identity = (
+    <>
+      <Avatar author={row.author} />
+      <span className="min-w-0">
+        <span className="block text-white font-medium text-sm truncate group-hover/profile:underline">
+          {row.author.name}
+        </span>
+        <span className="block text-gray-500 text-xs">
+          {entries.length} contribution{entries.length === 1 ? '' : 's'}
+          {row.rankedEntries > 0 && ` · ${counted} above cutoff`}
+        </span>
+      </span>
+    </>
+  )
   return (
     <li className="border-b border-white/5">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        className="w-full flex items-center gap-3 py-3 px-1 text-left hover:bg-white/[0.03]"
-      >
-        <RankBadge rank={rank} scored={!!row.share} />
-        <Avatar author={row.author} />
-        <span className="min-w-0 flex-1">
-          <span className="block text-white font-medium text-sm truncate">{row.author.name}</span>
-          <span className="block text-gray-500 text-xs">
-            {entries.length} contribution{entries.length === 1 ? '' : 's'}
-            {row.rankedEntries > 0 && ` · ${counted} above cutoff`}
-          </span>
+      {/* The whole row toggles the entry list; the name and the share sit
+          above that button so they can link out and show the estimate. */}
+      <div className="relative flex items-center gap-3 py-3 px-1 hover:bg-white/[0.03]">
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          aria-label={`${open ? 'Hide' : 'Show'} ${row.author.name}'s contributions`}
+          className="absolute inset-0 w-full"
+        />
+        <span className="relative pointer-events-none">
+          <RankBadge rank={rank} scored={!!row.share} />
+        </span>
+        <span className="min-w-0 flex-1 flex">
+          {row.author.profileUrl ? (
+            <Link
+              href={row.author.profileUrl}
+              title={`View ${row.author.name}'s profile`}
+              className="group/profile relative z-10 min-w-0 flex items-center gap-3"
+            >
+              {identity}
+            </Link>
+          ) : (
+            <span className="relative min-w-0 flex items-center gap-3 pointer-events-none">
+              {identity}
+            </span>
+          )}
         </span>
         <span className="text-right whitespace-nowrap tabular-nums">
           {row.share === null ? (
-            <span className="text-amber-300/80 text-xs">Needs more votes</span>
+            <span className="relative pointer-events-none text-amber-300/80 text-xs">
+              Needs more votes
+            </span>
           ) : row.share > 0 ? (
-            <span className="text-emerald-300 font-semibold text-sm">
+            <span
+              tabIndex={estimateText ? 0 : undefined}
+              aria-label={
+                estimateText
+                  ? `${(row.share * 100).toFixed(
+                      1
+                    )}%. Current estimate: ${estimateText}. ${ESTIMATE_NOTE}`
+                  : undefined
+              }
+              className="group/share relative z-10 inline-block text-emerald-300 font-semibold text-sm cursor-help outline-none"
+            >
               {(row.share * 100).toFixed(1)}%
+              {estimateText && (
+                <span
+                  role="tooltip"
+                  className="pointer-events-none absolute right-0 bottom-full mb-2 w-60 rounded-lg border border-emerald-400/25 bg-[#0b0d1f] px-3 py-2 text-left font-normal shadow-xl opacity-0 translate-y-1 transition group-hover/share:opacity-100 group-hover/share:translate-y-0 group-focus/share:opacity-100 group-focus/share:translate-y-0"
+                >
+                  <span className="block text-gray-400 text-[11px] uppercase tracking-wider">
+                    Current estimate
+                  </span>
+                  <span className="block text-white text-sm font-semibold whitespace-normal">
+                    {estimateText}
+                  </span>
+                  <span className="block mt-1 text-gray-500 text-[11px] whitespace-normal">
+                    {ESTIMATE_NOTE}
+                  </span>
+                </span>
+              )}
             </span>
           ) : (
-            <span className="text-gray-500 text-xs">Below cutoff</span>
+            <span className="relative pointer-events-none text-gray-500 text-xs">Below cutoff</span>
           )}
         </span>
-        <span className={`text-gray-500 text-xs transition-transform ${open ? 'rotate-90' : ''}`}>
+        <span
+          className={`relative pointer-events-none text-gray-500 text-xs transition-transform ${
+            open ? 'rotate-90' : ''
+          }`}
+        >
           ▸
         </span>
-      </button>
+      </div>
       {open && (
         <div className="pl-10 pr-1 pb-4">
+          {estimateText && (
+            <p className="mb-3 text-xs text-gray-400">
+              Current estimate:{' '}
+              <span className="text-emerald-300 font-semibold">{estimateText}</span>
+              <span className="text-gray-500"> · {ESTIMATE_NOTE}</span>
+            </p>
+          )}
           <ol className="flex flex-col gap-2">
             {entries.map((e, i) => (
               <li
@@ -485,6 +569,7 @@ function Contributors({ data }: { data: StandingsResponse | null }) {
     return <p className="text-gray-500 text-sm">No contributions in the last 90 days yet.</p>
   }
   const byId = new Map(data.standings.map((s) => [s.card.id, s]))
+  const pool = data.cycleId == null ? null : communityRewardPool(data.cycleId, PROJECT_CYCLE)
   return (
     <ol>
       {data.contributors.map((row, i) => (
@@ -494,6 +579,7 @@ function Contributors({ data }: { data: StandingsResponse | null }) {
           row={row}
           entries={row.entryIds.map((id) => byId.get(id)).filter((s): s is Standing => !!s)}
           minMatchups={data.minMatchups}
+          pool={pool}
         />
       ))}
     </ol>
