@@ -133,6 +133,14 @@ export const CITIZEN_CHECKOUT_ADDRESSES: Index = {
   arbitrum: '0xdCad6AD8B576FbD113e17dDB50C924453DE1D04D',
 }
 
+// CitizenCheckoutV2 adds referral rewards. The address is the CREATE2 result of
+// subscription-contracts/script/PrintCheckoutV2SafeBatch.s.sol, so it is known
+// before the Admin Safe executes the batch. The app probes it and keeps using
+// V1 until code exists here.
+export const CITIZEN_CHECKOUT_V2_ADDRESSES: Index = {
+  arbitrum: '0x1252a4a3BFE523DcCe19d691e4Dd54317597b714',
+}
+
 export const UNISWAP_V3_QUOTER_V2_ADDRESSES: Index = {
   arbitrum: '0x61fFE014bA17989E743c5F6cB21bF9697530B21e',
 }

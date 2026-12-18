@@ -12,6 +12,7 @@ import { DEFAULT_CITIZEN_IMAGE_PATH } from '@/lib/onboarding/shared-utils'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import useContract from '@/lib/thirdweb/hooks/useContract'
 import { renameFile } from '@/lib/utils/files'
+import ClaimCitizenshipMooney from '../subscription/ClaimCitizenshipMooney'
 import { ImageGenerator } from './CitizenImageGenerator'
 
 interface CitizenWelcomePortraitModalProps {
@@ -155,8 +156,12 @@ export function CitizenWelcomePortraitModal({
         setSaveError(err.message)
         toast.error(err.message)
       } else if (
-        String(err?.message || '').toLowerCase().includes('rejected') ||
-        String(err?.message || '').toLowerCase().includes('denied')
+        String(err?.message || '')
+          .toLowerCase()
+          .includes('rejected') ||
+        String(err?.message || '')
+          .toLowerCase()
+          .includes('denied')
       ) {
         setSaveError('Transaction cancelled. Your portrait is still ready if you want to retry.')
       } else {
@@ -213,10 +218,12 @@ export function CitizenWelcomePortraitModal({
             <p className="text-slate-300 text-sm leading-relaxed mb-6">
               {citizenName ? `Welcome aboard, ${citizenName}. ` : 'Welcome aboard. '}
               You&apos;re now part of the Space Acceleration Network.
-              {stakeToClaim
-                ? ' Your citizenship included MOONEY — voting power is waiting on your dashboard to claim.'
-                : ''}
             </p>
+
+            {/* Lock the MOONEY the mint bought without leaving the welcome
+                screen. The card resolves the pending amount itself and hides
+                once it is locked (or when the mint bought none). */}
+            {stakeToClaim && <ClaimCitizenshipMooney address={address} />}
 
             {/* Welcome experience portrait creation card */}
             <div className="mb-6 rounded-2xl border border-indigo-400/25 bg-indigo-500/[0.08] p-4 text-left">

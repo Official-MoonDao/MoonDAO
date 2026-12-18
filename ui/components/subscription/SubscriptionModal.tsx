@@ -16,13 +16,12 @@ import {
   trackExtendCitizenshipSuccess,
 } from '@/lib/analytics/ga4'
 import { clearCachedCitizenExpiry } from '@/lib/citizen/citizenSubscription'
+import useETHPrice from '@/lib/etherscan/useETHPrice'
 import { matchesOnrampReturnIntent, readOnrampReturnIntent } from '@/lib/onramp/onrampReturn'
 import { ARBITRUM_CHAIN_ID } from '@/lib/privy/swapTokens'
-import useETHPrice from '@/lib/etherscan/useETHPrice'
 import { useGasPrice } from '@/lib/rpc/useGasPrice'
 import {
-  citizenCheckoutContract,
-  citizenCheckoutIsLive,
+  resolveCitizenCheckout,
   quoteMinMooneyOut,
   unlockedStakeFromReceipt,
   walletPaymentForTreasury,
@@ -233,10 +232,7 @@ export function SubscriptionModal({
       if (canSwap && ethPrice) {
         try {
           const shortfallUsd = (Number(shortfallWei) / 1e18) * ethPrice
-          const needed = Math.max(
-            MIN_SWAP_USDC,
-            Math.ceil(shortfallUsd * SWAP_BUFFER * 100) / 100
-          )
+          const needed = Math.max(MIN_SWAP_USDC, Math.ceil(shortfallUsd * SWAP_BUFFER * 100) / 100)
           const usdcBalance = await getUsdcBalance()
           if (usdcBalance >= needed) {
             setSwapOffer({ usdcAmount: needed.toFixed(2), usdcBalance })
@@ -274,12 +270,8 @@ export function SubscriptionModal({
 
       const treasury = toRenewalValue(subscriptionCost)
       const total = type === 'citizen' ? payCost ?? treasury : treasury
-      const checkout = citizenCheckoutContract(DEFAULT_CHAIN_V5)
-      const useCheckout =
-        type === 'citizen' &&
-        Boolean(checkout) &&
-        (await citizenCheckoutIsLive(DEFAULT_CHAIN_V5)) &&
-        total > treasury
+      const checkout = type === 'citizen' ? await resolveCitizenCheckout(DEFAULT_CHAIN_V5) : null
+      const useCheckout = Boolean(checkout) && total > treasury
 
       let receipt: any
       if (useCheckout) {
@@ -288,7 +280,7 @@ export function SubscriptionModal({
         receipt = await sendAndConfirmTransaction({
           account,
           transaction: prepareContractCall({
-            contract: checkout!,
+            contract: checkout!.contract,
             method: 'renew' as string,
             params: [
               tokenId,
@@ -547,9 +539,8 @@ export function SubscriptionModal({
               >
                 <p className="text-white font-medium mb-1">Not enough ETH on Arbitrum</p>
                 <p className="text-gray-300 text-sm mb-4">
-                  You need about{' '}
-                  {formatEthCeil(Number(pendingShortfallWei) / 1e18)} more ETH. You have{' '}
-                  {swapOffer.usdcBalance.toFixed(2)} USDC, so you can swap some of it for ETH.
+                  You need about {formatEthCeil(Number(pendingShortfallWei) / 1e18)} more ETH. You
+                  have {swapOffer.usdcBalance.toFixed(2)} USDC, so you can swap some of it for ETH.
                 </p>
                 <div className="flex flex-col sm:flex-row gap-2">
                   <button
