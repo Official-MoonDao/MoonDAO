@@ -123,7 +123,7 @@ import {
   defaultFiatCurrencyForCountry,
   isStripeCryptoOnrampRegion,
 } from '@/lib/onramp/fiatCurrency'
-import { matchesOnrampReturnIntent } from '@/lib/onramp/onrampReturn'
+import { matchesOnrampReturnIntent, pendingCardAutoSwapIntent } from '@/lib/onramp/onrampReturn'
 import {
   chooseDefaultOnrampProvider,
   orderedOnrampProviders,
@@ -1897,6 +1897,31 @@ describe('Track A card onramp routing, currency, auto-swap, return intents & mar
         now
       )
     ).to.equal(false)
+  })
+
+  it('reopens card checkout only for a matching USDC auto-swap intent', () => {
+    const now = 1_700_000_000_000
+    const intent = {
+      address: '0xAbCdEf0123456789012345678901234567890123',
+      chainSlug: 'arbitrum',
+      context: 'citizen',
+      provider: 'card' as const,
+      autoSwap: true,
+      baselineUsdc: 12.5,
+      ts: now - 60_000,
+    }
+    const expected = {
+      address: intent.address,
+      chainSlug: 'arbitrum',
+      context: 'citizen',
+    }
+
+    expect(pendingCardAutoSwapIntent(intent, expected, now)).to.equal(true)
+    expect(pendingCardAutoSwapIntent({ ...intent, autoSwap: false }, expected, now)).to.equal(false)
+    expect(
+      pendingCardAutoSwapIntent({ ...intent, baselineUsdc: undefined }, expected, now)
+    ).to.equal(false)
+    expect(pendingCardAutoSwapIntent(intent, { ...expected, context: 'team' }, now)).to.equal(false)
   })
 
   it('ties marketplace gas sponsorship to an active USDC listing the wallet can pay for', () => {
