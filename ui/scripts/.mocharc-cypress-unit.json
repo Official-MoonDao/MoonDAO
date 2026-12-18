@@ -25,6 +25,7 @@
     "scripts/contribution-discord-notification.test.ts",
     "scripts/owner-display-name.test.ts",
     "scripts/table-nft.test.ts",
+    "scripts/citizen-trial-invite.test.ts",
     "cypress/integration/unit/job-metadata.cy.ts",
     "cypress/integration/unit/google-docs-title.cy.ts",
     "cypress/integration/unit/google-docs-html.cy.ts",

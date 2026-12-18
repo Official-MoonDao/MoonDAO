@@ -1,6 +1,7 @@
 import { Redis } from '@upstash/redis'
 import { randomBytes } from 'crypto'
 import type { DiscountBps } from '@/lib/citizen/discountInvite'
+import type { TrialDays } from '@/lib/citizen/trialInvite'
 
 /**
  * One-time "magic link" invite tokens for citizen mints.
@@ -46,6 +47,11 @@ export type CitizenInvite = {
    * Missing on invites created before partial discounts existed.
    */
   discountBps?: DiscountBps
+  /**
+   * Free-trial length. Missing on regular invites, which grant a full year.
+   * Only valid on fully sponsored invites.
+   */
+  trialDays?: TrialDays
 }
 
 export type RedeemedInvite = CitizenInvite & {
