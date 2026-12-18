@@ -4,7 +4,11 @@ import assert from 'assert'
 import fs from 'fs'
 import path from 'path'
 import vm from 'vm'
-import { takeCitizenReferral, updateCitizenReferral } from '../citizen/referral'
+import {
+  peekCitizenReferral,
+  takeCitizenReferral,
+  updateCitizenReferral,
+} from '../citizen/referral'
 import { COOKIE_CONSENT_EXEMPT_REGIONS, cookieBannerDecision } from '../geo/countryCode'
 import {
   readCitizenOnrampProvider,
@@ -894,6 +898,18 @@ describe('citizen referral handoff', () => {
       assert.strictEqual(takeCitizenReferral(member), WALLET)
       assert.strictEqual(takeCitizenReferral(member), undefined)
     }
+  })
+
+  it('peeks the referrer for the checkout mint without consuming it', () => {
+    const location = land('/citizen', WALLET)
+    location.pathname = '/citizen'
+    updateCitizenReferral('/citizen?utm_source=ig')
+    assert.strictEqual(peekCitizenReferral(member), WALLET)
+    assert.strictEqual(peekCitizenReferral(member), WALLET)
+    // Self-referrals peek as nothing, and the XP record still consumes once.
+    assert.strictEqual(peekCitizenReferral(WALLET), undefined)
+    assert.strictEqual(takeCitizenReferral(member), WALLET)
+    assert.strictEqual(peekCitizenReferral(member), undefined)
   })
 
   it('handles client navigation and clears the referral outside the funnel', () => {

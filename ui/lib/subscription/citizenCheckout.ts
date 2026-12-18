@@ -1,7 +1,9 @@
 import CitizenCheckoutABI from 'const/abis/CitizenCheckout.json'
+import CitizenCheckoutV2ABI from 'const/abis/CitizenCheckoutV2.json'
 import {
   CITIZEN_ADDRESSES,
   CITIZEN_CHECKOUT_ADDRESSES,
+  CITIZEN_CHECKOUT_V2_ADDRESSES,
   CITIZEN_CROSS_CHAIN_RECEIVER_ADDRESSES,
   DEFAULT_CHAIN_V5,
   TEAM_CREATOR_ADDRESSES,
@@ -50,9 +52,20 @@ const QUOTER_ABI = [
 ] as const
 
 const liveCache = new Map<string, Promise<boolean>>()
+const v2LiveCache = new Map<string, Promise<boolean>>()
 
 export function citizenCheckoutAddress(chainSlug: string): string | undefined {
   return CITIZEN_CHECKOUT_ADDRESSES[chainSlug]
+}
+
+export function citizenCheckoutV2Address(chainSlug: string): string | undefined {
+  return CITIZEN_CHECKOUT_V2_ADDRESSES[chainSlug]
+}
+
+/** Every address whose Stake logs count as citizenship MOONEY. */
+export function citizenCheckoutLogAddresses(chainSlug: string): string[] {
+  const addresses = [citizenCheckoutAddress(chainSlug), citizenCheckoutV2Address(chainSlug)]
+  return addresses.filter((a): a is string => Boolean(a))
 }
 
 /** Wallet total is 4/3 of the treasury share, so one quarter of the payment buys MOONEY. */
@@ -146,6 +159,41 @@ export function citizenCheckoutContract(chain: { id: number }, rpcClient = clien
   })
 }
 
+export type ResolvedCitizenCheckout = {
+  contract: ReturnType<typeof getContract>
+  /** V2 pays referral rewards through the 3-argument mint. */
+  isV2: boolean
+}
+
+/**
+ * The checkout the app should transact with. V2 wins once it has code; before
+ * that the V1 contract keeps serving, and after the Safe batch (which points
+ * the citizen mint allowlist at V2) V1 could no longer mint anyway.
+ */
+export async function resolveCitizenCheckout(
+  chain: { id: number },
+  rpcClient = client
+): Promise<ResolvedCitizenCheckout | null> {
+  const chainSlug = getChainSlug(chain as any)
+  const v2Address = citizenCheckoutV2Address(chainSlug)
+  if (v2Address && (await citizenCheckoutV2IsLive(chain, rpcClient))) {
+    return {
+      contract: getContract({
+        client: rpcClient,
+        address: v2Address,
+        chain: chain as any,
+        abi: CitizenCheckoutV2ABI as any,
+      }),
+      isV2: true,
+    }
+  }
+  const v1 = citizenCheckoutContract(chain, rpcClient)
+  if (v1 && (await citizenCheckoutV1IsLive(chain, rpcClient))) {
+    return { contract: v1, isV2: false }
+  }
+  return null
+}
+
 /** True once the pricing Safe batch has deployed CitizenCheckout. */
 export function useCitizenCheckoutLive(): boolean {
   const [live, setLive] = useState(false)
@@ -186,8 +234,8 @@ export async function crossChainCheckoutIsLive(): Promise<boolean> {
   const chain = DEFAULT_CHAIN_V5
   const chainSlug = getChainSlug(chain)
   const receiver = CITIZEN_CROSS_CHAIN_RECEIVER_ADDRESSES[chainSlug]
-  const checkout = citizenCheckoutAddress(chainSlug)
-  if (!receiver || !checkout) return false
+  const checkouts = citizenCheckoutLogAddresses(chainSlug).map((a) => a.toLowerCase())
+  if (!receiver || checkouts.length === 0) return false
   try {
     const target = await readContract({
       contract: getContract({
@@ -209,7 +257,7 @@ export async function crossChainCheckoutIsLive(): Promise<boolean> {
       method: 'checkout' as string,
       params: [],
     })
-    return String(adapterCheckout).toLowerCase() === checkout.toLowerCase()
+    return checkouts.includes(String(adapterCheckout).toLowerCase())
   } catch {
     return false
   }
@@ -268,10 +316,16 @@ export function useTeamMintOpen(): boolean {
   return open
 }
 
-export function citizenCheckoutIsLive(
+/** True once either checkout generation can serve mints and renewals. */
+export async function citizenCheckoutIsLive(
   chain: { id: number },
   rpcClient = client
 ): Promise<boolean> {
+  if (await citizenCheckoutV2IsLive(chain, rpcClient)) return true
+  return citizenCheckoutV1IsLive(chain, rpcClient)
+}
+
+function citizenCheckoutV1IsLive(chain: { id: number }, rpcClient = client): Promise<boolean> {
   const chainSlug = getChainSlug(chain as any)
   const address = citizenCheckoutAddress(chainSlug)
   if (!address) return Promise.resolve(false)
@@ -294,6 +348,36 @@ export function citizenCheckoutIsLive(
   // the pre-deploy eth_call, or from one RPC blip — would keep paid and
   // sponsored mints on that closed path for the life of the process.
   return rememberCheckoutLiveness(liveCache, chainSlug, pending)
+}
+
+/**
+ * True once the checkout-v2 Safe batch has deployed CitizenCheckoutV2 at its
+ * CREATE2 address. `referralBps` only exists on V2, so the probe cannot
+ * mistake V1 for it. Misses are not cached for the same reason as V1: that
+ * batch also closes V1 minting in the same transaction.
+ */
+export function citizenCheckoutV2IsLive(
+  chain: { id: number },
+  rpcClient = client
+): Promise<boolean> {
+  const chainSlug = getChainSlug(chain as any)
+  const address = citizenCheckoutV2Address(chainSlug)
+  if (!address) return Promise.resolve(false)
+  const cached = v2LiveCache.get(chainSlug)
+  if (cached) return cached
+  const pending = readContract({
+    contract: getContract({
+      client: rpcClient,
+      address,
+      chain: chain as any,
+      abi: CitizenCheckoutV2ABI as any,
+    }),
+    method: 'referralBps' as string,
+    params: [],
+  })
+    .then(() => true)
+    .catch(() => false)
+  return rememberCheckoutLiveness(v2LiveCache, chainSlug, pending)
 }
 
 export async function quoteMinMooneyOut(

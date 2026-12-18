@@ -55,7 +55,8 @@ import {
   transactionIdFromReceipt,
 } from '@/lib/analytics/ga4'
 import CitizenContext from '@/lib/citizen/citizen-context'
-import { takeCitizenReferral } from '@/lib/citizen/referral'
+import { probeCitizen } from '@/lib/citizen/probeCitizen'
+import { peekCitizenReferral, takeCitizenReferral } from '@/lib/citizen/referral'
 import { useOnrampAutoTransaction } from '@/lib/coinbase/useOnrampAutoTransaction'
 import { useOnrampInitialStage } from '@/lib/coinbase/useOnrampInitialStage'
 import useOnrampJWT from '@/lib/coinbase/useOnrampJWT'
@@ -82,7 +83,6 @@ import {
 import { resumePendingComfyJob } from '@/lib/image-generator/pollComfyImageJob'
 import useImageGenerator from '@/lib/image-generator/useImageGenerator'
 import { pinBlobOrFile } from '@/lib/ipfs/pinBlobOrFile'
-import { probeCitizen } from '@/lib/citizen/probeCitizen'
 import {
   buildCheckoutProgressView,
   clearUnresolvedCheckoutPayment,
@@ -115,19 +115,18 @@ import {
   DEFAULT_CITIZEN_IMAGE_PATH,
   loadDefaultImageFile,
 } from '@/lib/onboarding/shared-utils'
-import { OnrampProvider } from '@/lib/onramp/providerSelection'
 import {
   rememberCitizenOnrampProvider,
   readCitizenOnrampProvider,
 } from '@/lib/onramp/citizenOnrampProvider'
+import { OnrampProvider } from '@/lib/onramp/providerSelection'
 import PrivyWalletContext from '@/lib/privy/privy-wallet-context'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
 import { arbitrum, base, ethereum, sepolia, arbitrumSepolia } from '@/lib/rpc/chains'
 import { useGasPrice } from '@/lib/rpc/useGasPrice'
 import {
   checkoutProfileTuple,
-  citizenCheckoutContract,
-  citizenCheckoutIsLive,
+  resolveCitizenCheckout,
   useCitizenCheckoutLive,
   useCrossChainCheckoutLive,
   quoteMinMooneyOut,
@@ -163,13 +162,13 @@ import { ExpandedFooter } from '../layout/ExpandedFooter'
 import { Steps } from '../layout/Steps'
 import { FundOnrampModal } from '../onramp/FundOnrampModal'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
+import { CitizenCheckoutProgress } from './CitizenCheckoutProgress'
 import {
   CitizenImageGenerationProgress,
   computeProgressPct,
   PHASE_LABELS,
   type ImageGenProgressSnapshot,
 } from './CitizenImageGenerationProgress'
-import { CitizenCheckoutProgress } from './CitizenCheckoutProgress'
 import { ImageGenerator } from './CitizenImageGenerator'
 import CitizenProfileStep from './CitizenProfileStep'
 import { CitizenWelcomePortraitModal } from './CitizenWelcomePortraitModal'
@@ -530,9 +529,7 @@ export default function CreateCitizen({
   const [checkoutSubstate, setCheckoutSubstate] = useState<CheckoutProgressSubstate | null>(null)
   const [activeTxHash, setActiveTxHash] = useState<string | undefined>(undefined)
   const [activeTxChainId, setActiveTxChainId] = useState<number | undefined>(undefined)
-  const [unresolvedPayment, setUnresolvedPayment] = useState<UnresolvedCheckoutPayment | null>(
-    null
-  )
+  const [unresolvedPayment, setUnresolvedPayment] = useState<UnresolvedCheckoutPayment | null>(null)
   const [isCheckingMembershipStatus, setIsCheckingMembershipStatus] = useState<boolean>(false)
   const lastMintedImageRef = useRef<{ address: string; uri: string; file: File | null } | null>(
     null
@@ -1132,8 +1129,8 @@ export default function CreateCitizen({
       }
 
       const treasury = BigInt(cost)
-      const checkout = citizenCheckoutContract(selectedChain)
-      const useCheckout = Boolean(checkout) && (await citizenCheckoutIsLive(selectedChain))
+      const checkout = await resolveCitizenCheckout(selectedChain)
+      const useCheckout = Boolean(checkout)
       const pay = useCheckout ? await walletPaymentForTreasury(selectedChain, treasury) : treasury
       const profileTuple = checkoutProfileTuple({
         to: address,
@@ -1151,14 +1148,31 @@ export default function CreateCitizen({
         viewData: profile.view,
         formId: escapeSingleQuotes(citizenData.formResponseId),
       })
+      // A referral link pays the referrer from the MOONEY quarter, so the
+      // slippage floor is quoted on the smaller swap. If the contract rejects
+      // the referrer (not a citizen), the swap only gets bigger and the floor
+      // still holds. V1 ignores referrals.
+      const referrer = checkout?.isV2 ? peekCitizenReferral(address) : undefined
+      let swapWei = pay > treasury ? pay - treasury : BigInt(0)
+      if (referrer && swapWei > BigInt(0)) {
+        const referralBps = BigInt(
+          (await readContract({
+            contract: checkout!.contract,
+            method: 'referralBps' as string,
+            params: [],
+          })) as any
+        )
+        swapWei -= (pay * referralBps) / BigInt(1000)
+      }
+      const minMooneyOut =
+        swapWei > BigInt(0) ? await quoteMinMooneyOut(selectedChain, swapWei) : BigInt(1)
       const transaction = useCheckout
         ? await prepareContractCall({
-            contract: checkout!,
+            contract: checkout!.contract,
             method: 'mint' as string,
-            params: [
-              profileTuple,
-              pay > treasury ? await quoteMinMooneyOut(selectedChain, pay - treasury) : BigInt(1),
-            ],
+            params: referrer
+              ? [profileTuple, minMooneyOut, referrer]
+              : [profileTuple, minMooneyOut],
             value: pay,
           })
         : await prepareContractCall({
@@ -1427,11 +1441,11 @@ export default function CreateCitizen({
           gasEstimate = BigInt(500000)
         }
       } else {
-        const checkout = citizenCheckoutContract(selectedChain)
-        const useCheckout = Boolean(checkout) && (await citizenCheckoutIsLive(selectedChain))
+        const checkout = await resolveCitizenCheckout(selectedChain)
+        const useCheckout = Boolean(checkout)
         const transaction = useCheckout
           ? await prepareContractCall({
-              contract: checkout!,
+              contract: checkout!.contract,
               method: 'mint' as string,
               params: [
                 checkoutProfileTuple({
@@ -1479,7 +1493,7 @@ export default function CreateCitizen({
           gasEstimate = await estimateGasWithAPI({
             chainId: selectedChain.id,
             from: address,
-            to: useCheckout ? checkout!.address : CITIZEN_ADDRESSES[defaultChainSlug],
+            to: useCheckout ? checkout!.contract.address : CITIZEN_ADDRESSES[defaultChainSlug],
             data: txData,
             value: `0x${(useCheckout ? payWei : BigInt(String(cost))).toString(16)}`,
           })
@@ -1989,7 +2003,8 @@ export default function CreateCitizen({
             token: inviteToken ?? matchingSavedDiscountPayment.token,
             dueWei: discountQuote?.dueWei ?? matchingSavedDiscountPayment.dueWei,
             imageUri: persistedUnresolved?.imageUri,
-            errorMessage: 'Image upload failed while resuming activation. Click resume to try again.',
+            errorMessage:
+              'Image upload failed while resuming activation. Click resume to try again.',
             submittedAt: Date.now(),
           }
           writeUnresolvedCheckoutPayment(paused)
@@ -2240,11 +2255,7 @@ export default function CreateCitizen({
 
         const unresolved: UnresolvedCheckoutPayment = {
           kind: isDiscountFlow ? 'discount_activation_failed' : 'tx_submitted_unverified',
-          mode: isDiscountFlow
-            ? 'discount'
-            : isCrossChain
-            ? 'cross_chain'
-            : 'direct',
+          mode: isDiscountFlow ? 'discount' : isCrossChain ? 'cross_chain' : 'direct',
           address,
           txHash: confirmedTxHash,
           chainId: confirmedTxChainId ?? (isDiscountFlow ? DEFAULT_CHAIN_V5.id : selectedChain.id),
@@ -2321,8 +2332,7 @@ export default function CreateCitizen({
         setIsCitizen(true)
         const mintedForAddress = getMintedImageForAddress(address)
         const activeUnresolved =
-          unresolvedPayment &&
-          unresolvedPayment.address.toLowerCase() === address.toLowerCase()
+          unresolvedPayment && unresolvedPayment.address.toLowerCase() === address.toLowerCase()
             ? unresolvedPayment
             : readUnresolvedCheckoutPayment(address)
         const recoveredImageUri = mintedForAddress?.uri || activeUnresolved?.imageUri || ''
@@ -2473,8 +2483,7 @@ export default function CreateCitizen({
       } catch (error: any) {
         console.error('Citizen profile save error:', error)
         trackCitizenProfileError({ error_type: classifyProfileError(error) })
-        const message =
-          error?.message || 'Could not save your profile right now. Please try again.'
+        const message = error?.message || 'Could not save your profile right now. Please try again.'
         setProfileSaveError(message)
         toast.error(message, { duration: 6000 })
       } finally {
@@ -2971,7 +2980,14 @@ export default function CreateCitizen({
       }
     }
     return null
-  }, [mintComplete, unresolvedPayment, address, isClientHydrated, inviteToken, discountQuote?.dueWei])
+  }, [
+    mintComplete,
+    unresolvedPayment,
+    address,
+    isClientHydrated,
+    inviteToken,
+    discountQuote?.dueWei,
+  ])
 
   const repaymentBlocked = shouldBlockRepayment({
     isLoadingMint,
@@ -3702,7 +3718,12 @@ export default function CreateCitizen({
                       stroke="currentColor"
                       viewBox="0 0 24 24"
                     >
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2"
+                        d="M19 9l-7 7-7-7"
+                      />
                     </svg>
                   </summary>
 
