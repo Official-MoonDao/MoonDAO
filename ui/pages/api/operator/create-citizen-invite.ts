@@ -3,16 +3,19 @@ import withMiddleware from 'middleware/withMiddleware'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import {
   discountOfferLabel,
+  isFullDiscount,
   parseDiscountBps,
   percentOffFromBps,
 } from '@/lib/citizen/discountInvite'
 import { createInvite, generateInviteToken } from '@/lib/citizen/inviteTokens'
+import { resolveTrialDays, trialOfferLabel } from '@/lib/citizen/trialInvite'
 
 type Body = {
   count?: number | string
   label?: string
   ttlDays?: number | string
   discountBps?: number | string
+  trialDays?: number | string
 }
 
 const MAX_COUNT = 50
@@ -63,6 +66,15 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     return res.status(400).json({ error: 'discountBps must be 200, 500, or 1000.' })
   }
 
+  const trialDays = resolveTrialDays(body.trialDays)
+  if (trialDays === 'invalid') {
+    return res.status(400).json({ error: 'trialDays must be 30 when set.' })
+  }
+  if (trialDays && !isFullDiscount(discountBps)) {
+    return res.status(400).json({ error: 'Free trials must be 100% off.' })
+  }
+  const offerLabel = trialDays ? trialOfferLabel(trialDays) : discountOfferLabel(discountBps)
+
   const origin = getOrigin(req)
   const ttlSeconds = Math.round(ttlDays * 24 * 60 * 60)
 
@@ -72,7 +84,13 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       const token = generateInviteToken()
       const created = await createInvite(
         token,
-        { createdAt: Date.now(), label, createdBy: 'operator-panel', discountBps },
+        {
+          createdAt: Date.now(),
+          label,
+          createdBy: 'operator-panel',
+          discountBps,
+          ...(trialDays ? { trialDays } : {}),
+        },
         ttlSeconds
       )
       if (!created) {
@@ -95,8 +113,9 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         ttlDays,
         label: label ?? null,
         discountBps,
+        trialDays,
         percentOff: percentOffFromBps(discountBps),
-        offerLabel: discountOfferLabel(discountBps),
+        offerLabel,
         links,
       })
     }
@@ -109,8 +128,9 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     ttlDays,
     label: label ?? null,
     discountBps,
+    trialDays,
     percentOff: percentOffFromBps(discountBps),
-    offerLabel: discountOfferLabel(discountBps),
+    offerLabel,
     links,
   })
 }

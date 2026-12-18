@@ -5,6 +5,7 @@ import {
   discountOfferLabel,
   type DiscountBps,
 } from '@/lib/citizen/discountInvite'
+import { TRIAL_DAY_PRESETS, trialOfferLabel, type TrialDays } from '@/lib/citizen/trialInvite'
 import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
 import { useIsExecutive } from '@/lib/operator/useIsExecutive'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
@@ -26,6 +27,7 @@ export default function CitizenInvitesAdmin() {
   const [label, setLabel] = useState('')
   const [ttlDays, setTtlDays] = useState(30)
   const [discountBps, setDiscountBps] = useState<DiscountBps>(1000)
+  const [trialDays, setTrialDays] = useState<TrialDays | null>(null)
   const [offerLabel, setOfferLabel] = useState<string | null>(null)
   const [createdDiscountBps, setCreatedDiscountBps] = useState<DiscountBps | null>(null)
   const [status, setStatus] = useState<Status>('idle')
@@ -59,7 +61,8 @@ export default function CitizenInvitesAdmin() {
         body: JSON.stringify({
           count,
           ttlDays,
-          discountBps,
+          discountBps: trialDays ? 1000 : discountBps,
+          ...(trialDays ? { trialDays } : {}),
           label: label.trim() || undefined,
         }),
       })
@@ -68,8 +71,13 @@ export default function CitizenInvitesAdmin() {
         throw new Error(json?.error || `Request failed (${res.status})`)
       }
       setLinks(json.links || [])
-      setOfferLabel(json.offerLabel || discountOfferLabel(discountBps))
-      setCreatedDiscountBps((json.discountBps as DiscountBps | undefined) ?? discountBps)
+      setOfferLabel(
+        json.offerLabel ||
+          (trialDays ? trialOfferLabel(trialDays) : discountOfferLabel(discountBps))
+      )
+      setCreatedDiscountBps(
+        (json.discountBps as DiscountBps | undefined) ?? (trialDays ? 1000 : discountBps)
+      )
       if (res.status === 207) {
         toast(`Partial success: ${json.links?.length || 0} of ${count} links created.`, {
           style: toastStyle,
@@ -147,14 +155,16 @@ export default function CitizenInvitesAdmin() {
       <div className="flex flex-col gap-6">
         <div className="bg-black/20 rounded-xl p-6 border border-white/10 flex flex-col gap-4">
           <p className="text-gray-300 text-sm">
-            {discountBps === 1000
+            {trialDays
+              ? `Each link gives one person a free ${trialDays}-day citizenship, fully sponsored. They approve MoonDAO's relayer once before minting so it can shorten the first year to the trial. Renewal after the trial is full price.`
+              : discountBps === 1000
               ? 'Each link lets one person sign up and mint a free 1-year citizenship, fully sponsored. A link can be redeemed exactly once.'
               : `Each link takes ${
                   discountBps / 10
                 }% off the first year. A full year is 0.036 ETH. The recipient pays the rest on Arbitrum, and a quarter of what they pay buys MOONEY. The link still works exactly once. Renewal is full price.`}
           </p>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
             <label className="flex flex-col gap-1">
               <span className="text-xs uppercase tracking-wider text-gray-400">How many links</span>
               <input
@@ -178,9 +188,7 @@ export default function CitizenInvitesAdmin() {
                 max={365}
                 value={ttlDays}
                 onChange={(e) =>
-                  setTtlDays(
-                    Math.max(1, Math.min(365, Math.round(Number(e.target.value)) || 30))
-                  )
+                  setTtlDays(Math.max(1, Math.min(365, Math.round(Number(e.target.value)) || 30)))
                 }
                 className="bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-400/40"
                 disabled={isGenerating}
@@ -188,12 +196,31 @@ export default function CitizenInvitesAdmin() {
             </label>
 
             <label className="flex flex-col gap-1">
-              <span className="text-xs uppercase tracking-wider text-gray-400">Discount</span>
+              <span className="text-xs uppercase tracking-wider text-gray-400">Term</span>
               <select
-                value={discountBps}
-                onChange={(e) => setDiscountBps(Number(e.target.value) as DiscountBps)}
+                value={trialDays ?? ''}
+                onChange={(e) =>
+                  setTrialDays(e.target.value ? (Number(e.target.value) as TrialDays) : null)
+                }
                 className="bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-400/40"
                 disabled={isGenerating}
+              >
+                <option value="">1 year</option>
+                {TRIAL_DAY_PRESETS.map((days) => (
+                  <option key={days} value={days}>
+                    {trialOfferLabel(days)}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="flex flex-col gap-1">
+              <span className="text-xs uppercase tracking-wider text-gray-400">Discount</span>
+              <select
+                value={trialDays ? 1000 : discountBps}
+                onChange={(e) => setDiscountBps(Number(e.target.value) as DiscountBps)}
+                className="bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-400/40 disabled:opacity-60"
+                disabled={isGenerating || Boolean(trialDays)}
               >
                 {[...DISCOUNT_PRESETS].reverse().map((bps) => (
                   <option key={bps} value={bps}>

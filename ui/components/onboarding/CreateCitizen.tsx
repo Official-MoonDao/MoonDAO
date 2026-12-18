@@ -55,6 +55,7 @@ import {
   transactionIdFromReceipt,
 } from '@/lib/analytics/ga4'
 import CitizenContext from '@/lib/citizen/citizen-context'
+import { probeCitizen } from '@/lib/citizen/probeCitizen'
 import { takeCitizenReferral } from '@/lib/citizen/referral'
 import { useOnrampAutoTransaction } from '@/lib/coinbase/useOnrampAutoTransaction'
 import { useOnrampInitialStage } from '@/lib/coinbase/useOnrampInitialStage'
@@ -82,7 +83,6 @@ import {
 import { resumePendingComfyJob } from '@/lib/image-generator/pollComfyImageJob'
 import useImageGenerator from '@/lib/image-generator/useImageGenerator'
 import { pinBlobOrFile } from '@/lib/ipfs/pinBlobOrFile'
-import { probeCitizen } from '@/lib/citizen/probeCitizen'
 import {
   buildCheckoutProgressView,
   clearUnresolvedCheckoutPayment,
@@ -115,11 +115,11 @@ import {
   DEFAULT_CITIZEN_IMAGE_PATH,
   loadDefaultImageFile,
 } from '@/lib/onboarding/shared-utils'
-import { OnrampProvider } from '@/lib/onramp/providerSelection'
 import {
   rememberCitizenOnrampProvider,
   readCitizenOnrampProvider,
 } from '@/lib/onramp/citizenOnrampProvider'
+import { OnrampProvider } from '@/lib/onramp/providerSelection'
 import PrivyWalletContext from '@/lib/privy/privy-wallet-context'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
 import { arbitrum, base, ethereum, sepolia, arbitrumSepolia } from '@/lib/rpc/chains'
@@ -163,13 +163,13 @@ import { ExpandedFooter } from '../layout/ExpandedFooter'
 import { Steps } from '../layout/Steps'
 import { FundOnrampModal } from '../onramp/FundOnrampModal'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
+import { CitizenCheckoutProgress } from './CitizenCheckoutProgress'
 import {
   CitizenImageGenerationProgress,
   computeProgressPct,
   PHASE_LABELS,
   type ImageGenProgressSnapshot,
 } from './CitizenImageGenerationProgress'
-import { CitizenCheckoutProgress } from './CitizenCheckoutProgress'
 import { ImageGenerator } from './CitizenImageGenerator'
 import CitizenProfileStep from './CitizenProfileStep'
 import { CitizenWelcomePortraitModal } from './CitizenWelcomePortraitModal'
@@ -530,9 +530,7 @@ export default function CreateCitizen({
   const [checkoutSubstate, setCheckoutSubstate] = useState<CheckoutProgressSubstate | null>(null)
   const [activeTxHash, setActiveTxHash] = useState<string | undefined>(undefined)
   const [activeTxChainId, setActiveTxChainId] = useState<number | undefined>(undefined)
-  const [unresolvedPayment, setUnresolvedPayment] = useState<UnresolvedCheckoutPayment | null>(
-    null
-  )
+  const [unresolvedPayment, setUnresolvedPayment] = useState<UnresolvedCheckoutPayment | null>(null)
   const [isCheckingMembershipStatus, setIsCheckingMembershipStatus] = useState<boolean>(false)
   const lastMintedImageRef = useRef<{ address: string; uri: string; file: File | null } | null>(
     null
@@ -583,6 +581,9 @@ export default function CreateCitizen({
   const [onrampModalOpen, setOnrampModalOpen] = useState(false)
   const [requiredEthAmount, setRequiredEthAmount] = useState(0)
   const [freeMint, setFreeMint] = useState(false)
+  // Set for a free-trial invite. The trial mint needs a one-time approval for
+  // `operator` (MoonDAO's relayer) so it can shorten the first year.
+  const [trialInvite, setTrialInvite] = useState<{ days: number; operator: string } | null>(null)
   const [discountQuote, setDiscountQuote] = useState<DiscountQuote | null>(null)
   const [resolvedInviteToken, setResolvedInviteToken] = useState<string | null>(null)
   const invitePending = Boolean(inviteToken) && resolvedInviteToken !== inviteToken
@@ -985,28 +986,63 @@ export default function CreateCitizen({
       // Invite-sponsored mints must prove the signed-in Privy user owns this
       // wallet, so the one-time token can only be redeemed by its recipient.
       const tokenToSend = inviteToken ?? inviteTokenOverride
-      const accessToken = tokenToSend ? await getAccessToken() : null
-      const res = await fetch(`/api/mission/freeMint`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-        },
-        body: JSON.stringify({
-          address: address,
-          name: citizenData.name,
-          image: `ipfs://${imageIpfsHash}`,
-          bio: profile.bio,
-          location: profile.location,
-          discord: profile.discord,
-          twitter: profile.twitter,
-          website: profile.website,
-          privacy: profile.view,
-          formId: citizenData.formResponseId,
-          ...(tokenToSend ? { inviteToken: tokenToSend, accessToken } : {}),
-          ...(paymentTxHash ? { paymentTxHash } : {}),
-        }),
-      })
+      const postMint = async () => {
+        const accessToken = tokenToSend ? await getAccessToken() : null
+        return fetch(`/api/mission/freeMint`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+          },
+          body: JSON.stringify({
+            address: address,
+            name: citizenData.name,
+            image: `ipfs://${imageIpfsHash}`,
+            bio: profile.bio,
+            location: profile.location,
+            discord: profile.discord,
+            twitter: profile.twitter,
+            website: profile.website,
+            privacy: profile.view,
+            formId: citizenData.formResponseId,
+            ...(tokenToSend ? { inviteToken: tokenToSend, accessToken } : {}),
+            ...(paymentTxHash ? { paymentTxHash } : {}),
+          }),
+        })
+      }
+      let res = await postMint()
+      if (res.status === 409) {
+        const blocked = await res
+          .clone()
+          .json()
+          .catch(() => null)
+        if (blocked?.needsTrialApproval && blocked?.trialOperator) {
+          if (!account || !citizenContract) {
+            throw new Error('Connect your wallet to start your free trial.')
+          }
+          // The server topped up gas for this signature. It lets MoonDAO's
+          // relayer shorten the free year to the trial right after the mint.
+          toast('Approve MoonDAO to set up your free trial.')
+          try {
+            await sendAndConfirmTransaction({
+              transaction: prepareContractCall({
+                contract: citizenContract,
+                method: 'setApprovalForAll' as string,
+                params: [String(blocked.trialOperator), true],
+              }),
+              account,
+            })
+          } catch (approvalErr: any) {
+            console.error('Trial approval failed:', approvalErr)
+            throw new Error(
+              /insufficient funds/i.test(String(approvalErr?.message ?? ''))
+                ? 'Add a little ETH on Arbitrum for gas, then try again.'
+                : 'The free-trial approval was not completed. Please try again.'
+            )
+          }
+          res = await postMint()
+        }
+      }
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({ error: 'Mint failed' }))
         console.error(errorData)
@@ -1039,7 +1075,7 @@ export default function CreateCitizen({
       }
       return await res.json()
     },
-    [address, citizenData.name, citizenData.formResponseId, inviteToken]
+    [account, address, citizenContract, citizenData.name, citizenData.formResponseId, inviteToken]
   )
 
   const executeCrossChainMint = useCallback(
@@ -1989,7 +2025,8 @@ export default function CreateCitizen({
             token: inviteToken ?? matchingSavedDiscountPayment.token,
             dueWei: discountQuote?.dueWei ?? matchingSavedDiscountPayment.dueWei,
             imageUri: persistedUnresolved?.imageUri,
-            errorMessage: 'Image upload failed while resuming activation. Click resume to try again.',
+            errorMessage:
+              'Image upload failed while resuming activation. Click resume to try again.',
             submittedAt: Date.now(),
           }
           writeUnresolvedCheckoutPayment(paused)
@@ -2240,11 +2277,7 @@ export default function CreateCitizen({
 
         const unresolved: UnresolvedCheckoutPayment = {
           kind: isDiscountFlow ? 'discount_activation_failed' : 'tx_submitted_unverified',
-          mode: isDiscountFlow
-            ? 'discount'
-            : isCrossChain
-            ? 'cross_chain'
-            : 'direct',
+          mode: isDiscountFlow ? 'discount' : isCrossChain ? 'cross_chain' : 'direct',
           address,
           txHash: confirmedTxHash,
           chainId: confirmedTxChainId ?? (isDiscountFlow ? DEFAULT_CHAIN_V5.id : selectedChain.id),
@@ -2321,8 +2354,7 @@ export default function CreateCitizen({
         setIsCitizen(true)
         const mintedForAddress = getMintedImageForAddress(address)
         const activeUnresolved =
-          unresolvedPayment &&
-          unresolvedPayment.address.toLowerCase() === address.toLowerCase()
+          unresolvedPayment && unresolvedPayment.address.toLowerCase() === address.toLowerCase()
             ? unresolvedPayment
             : readUnresolvedCheckoutPayment(address)
         const recoveredImageUri = mintedForAddress?.uri || activeUnresolved?.imageUri || ''
@@ -2473,8 +2505,7 @@ export default function CreateCitizen({
       } catch (error: any) {
         console.error('Citizen profile save error:', error)
         trackCitizenProfileError({ error_type: classifyProfileError(error) })
-        const message =
-          error?.message || 'Could not save your profile right now. Please try again.'
+        const message = error?.message || 'Could not save your profile right now. Please try again.'
         setProfileSaveError(message)
         toast.error(message, { duration: 6000 })
       } finally {
@@ -2971,7 +3002,14 @@ export default function CreateCitizen({
       }
     }
     return null
-  }, [mintComplete, unresolvedPayment, address, isClientHydrated, inviteToken, discountQuote?.dueWei])
+  }, [
+    mintComplete,
+    unresolvedPayment,
+    address,
+    isClientHydrated,
+    inviteToken,
+    discountQuote?.dueWei,
+  ])
 
   const repaymentBlocked = shouldBlockRepayment({
     isLoadingMint,
@@ -3279,6 +3317,7 @@ export default function CreateCitizen({
         // while the new eligibility check is still in flight.
         setDiscountQuote(null)
         setFreeMint(false)
+        setTrialInvite(null)
         setResolvedInviteToken(null)
         setInviteCheckError(null)
       }
@@ -3366,6 +3405,11 @@ export default function CreateCitizen({
         } else if (data.eligible) {
           setDiscountQuote(null)
           setFreeMint(true)
+          setTrialInvite(
+            data.trialDays && data.trialOperator
+              ? { days: Number(data.trialDays), operator: String(data.trialOperator) }
+              : null
+          )
         } else {
           // Clear sponsored state when definitively ineligible (200 OK means the
           // service is up and the invite/eligibility was checked successfully).
@@ -3702,7 +3746,12 @@ export default function CreateCitizen({
                       stroke="currentColor"
                       viewBox="0 0 24 24"
                     >
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2"
+                        d="M19 9l-7 7-7-7"
+                      />
                     </svg>
                   </summary>
 
@@ -3906,6 +3955,12 @@ export default function CreateCitizen({
                             ? ' A quarter of the ETH you pay buys MOONEY. Claim the voting power from your dashboard.'
                             : ''
                         }`
+                      : freeMint && trialInvite
+                      ? `Your invite is a free ${
+                          trialInvite.days
+                        }-day citizenship trial. You approve MoonDAO once before minting so it can set the trial length. After the trial, renewal is full price${
+                          checkoutLive ? ' (0.036 ETH a year)' : ''
+                        }.`
                       : freeMint
                       ? `Your citizenship and network fees are fully sponsored — you pay nothing to mint.${
                           checkoutLive ? ' A free invite does not buy MOONEY.' : ''
