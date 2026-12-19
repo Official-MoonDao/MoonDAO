@@ -23,7 +23,6 @@ import { getContract, readContract } from 'thirdweb'
 import CitizenContext from '@/lib/citizen/citizen-context'
 import { getAUMHistory, getMooneyPrice } from '@/lib/coinstats'
 import { getIPFSGateway } from '@/lib/ipfs/gateway'
-import { getCitizensLocationData } from '@/lib/map'
 import { PROJECT_ACTIVE } from '@/lib/nance/types'
 import {
   getAllNetworkTransfers,
@@ -37,6 +36,9 @@ import { excludeNonProjectProposals } from '@/lib/project/excludeNonProjectPropo
 import { getCurrentCycleProposals } from '@/lib/project/getCurrentCycleProposals'
 import { isBlockedProject } from '@/lib/project/isBlockedProject'
 import { Project } from '@/lib/project/useProjectData'
+import { getCitizensLocationData } from '@/lib/map'
+import { fetchOverviewLeaderboard } from '@/lib/overview-delegate/fetchLeaderboard'
+import { getUpcomingLumaEvents, type LumaCalendarEvent } from '@/lib/townhall/luma'
 import queryTable from '@/lib/tableland/queryTable'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import { serverClient } from '@/lib/thirdweb/serverClient'
@@ -59,6 +61,8 @@ const SignedInDashboard = dynamic(() => import('@/components/home/SignedInDashbo
 })
 
 export default function Dashboard({
+  frankCampaign,
+  citizensLocationData,
   newestCitizens,
   newestListings,
   newestJobs,
@@ -71,7 +75,7 @@ export default function Dashboard({
   featuredProposals,
   missions,
   featuredMissionData,
-  citizensLocationData,
+  upcomingEvents,
   citizensCount,
 }: any) {
   const router = useRouter()
@@ -133,6 +137,8 @@ export default function Dashboard({
         description="Your MoonDAO citizen dashboard - manage your profile, view missions, and connect with the community."
       />
       <SignedInDashboard
+        frankCampaign={frankCampaign}
+        citizensLocationData={citizensLocationData}
         newestCitizens={newestCitizens}
         newestListings={newestListings}
         newestJobs={newestJobs}
@@ -145,7 +151,7 @@ export default function Dashboard({
         featuredProposals={featuredProposals}
         missions={missions}
         featuredMissionData={featuredMissionData}
-        citizensLocationData={citizensLocationData}
+        upcomingEvents={upcomingEvents}
         citizensCount={citizensCount}
       />
     </>
@@ -186,7 +192,7 @@ export async function getStaticProps() {
   let featuredProposals: Project[] = []
   let missions: any = []
   let featuredMissionData: any = null
-  let citizensLocationData: any[] = []
+  let upcomingEvents: LumaCalendarEvent[] = []
 
   const contractOperations = async () => {
     try {
@@ -344,7 +350,7 @@ export async function getStaticProps() {
                   Date.now() / 1000
                 )}) AND (endTime = 0 OR endTime >= ${Math.floor(
                   Date.now() / 1000
-                )}) ORDER BY id DESC LIMIT 5`
+                )}) ORDER BY id DESC LIMIT 30`
               ).catch((error) => {
                 console.error('Error querying marketplace table:', error)
                 return []
@@ -355,7 +361,7 @@ export async function getStaticProps() {
                 chain,
                 `SELECT * FROM ${jobTableNameWithFallback} WHERE (endTime = 0 OR endTime >= ${Math.floor(
                   Date.now() / 1000
-                )}) ORDER BY id DESC LIMIT 5`
+                )}) ORDER BY id DESC LIMIT 30`
               ).catch((error) => {
                 console.error('Error querying job board table:', error)
                 return []
@@ -423,14 +429,37 @@ export async function getStaticProps() {
     }
   }
 
+  const getEvents = async () => {
+    try {
+      return await getUpcomingLumaEvents(4)
+    } catch (error) {
+      console.error('Upcoming events fetch failed:', error)
+      return []
+    }
+  }
+
+  // Fly with Frank (mission 4): the $OVERVIEW leaderboard and the Juicebox
+  // project behind the raise.
   const getLocationData = async () => {
     try {
-      const locationData = await getCitizensLocationData()
-      return locationData
+      return await getCitizensLocationData()
     } catch (error) {
       console.error('Location data fetch failed:', error)
       return []
     }
+  }
+
+  const getFrankCampaign = async () => {
+    const chain = DEFAULT_CHAIN_V5
+    const table = MISSION_TABLE_NAMES[getChainSlug(chain)]
+    const [leaderboard, rows] = await Promise.all([
+      fetchOverviewLeaderboard().catch(() => []),
+      table
+        ? queryTable(chain, `SELECT projectId FROM ${table} WHERE id = 4`).catch(() => [])
+        : Promise.resolve([]),
+    ])
+    const projectId = Number(rows?.[0]?.projectId)
+    return { leaderboard, projectId: Number.isFinite(projectId) && projectId > 0 ? projectId : null }
   }
 
   const [
@@ -438,6 +467,8 @@ export async function getStaticProps() {
     contractResult,
     aumResult,
     mooneyPriceResult,
+    eventsResult,
+    frankResult,
     locationResult,
     recentCitizenResult,
     recentTeamResult,
@@ -446,6 +477,8 @@ export async function getStaticProps() {
     contractOperations(),
     getAUMData(),
     getMooneyPriceData(),
+    getEvents(),
+    getFrankCampaign(),
     getLocationData(),
     getRecentCitizenTransfers(50),
     getRecentTeamTransfers(20),
@@ -623,12 +656,23 @@ export async function getStaticProps() {
     mooneyPrice = mooneyPriceResult.value
   }
 
-  if (locationResult.status === 'fulfilled') {
-    citizensLocationData = locationResult.value
+  if (eventsResult.status === 'fulfilled') {
+    // undefined is not serializable in page props, so drop unset fields.
+    upcomingEvents = JSON.parse(JSON.stringify(eventsResult.value))
   }
+
+  const frankCampaign =
+    frankResult.status === 'fulfilled'
+      ? JSON.parse(JSON.stringify(frankResult.value))
+      : { leaderboard: [], projectId: null }
+
+  const citizensLocationData =
+    locationResult.status === 'fulfilled' ? locationResult.value : []
 
   return {
     props: {
+      frankCampaign,
+      citizensLocationData,
       newestCitizens,
       newestListings,
       newestJobs,
@@ -641,7 +685,7 @@ export async function getStaticProps() {
       featuredProposals,
       missions,
       featuredMissionData,
-      citizensLocationData,
+      upcomingEvents,
       citizensCount,
     },
     revalidate: 60, // 1 minute - optimized with batched validation

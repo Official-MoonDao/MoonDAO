@@ -10,23 +10,28 @@ import { XP_VERIFIERS } from './config'
 
 export { buildQuestEligibilityRequest }
 
+/** `claimable`: eligible and not yet claimed. `open`: still to do. */
+export type QuestStatus = 'claimed' | 'claimable' | 'open'
+export type QuestStatuses = Record<number, QuestStatus>
+
 /**
- * Returns the number of XP quests the user is eligible to claim but hasn't yet.
- * Checks both on-chain claim status (verifierId) and the quest's backend API.
- * Returns null while still loading (including during revalidation).
+ * Each XP quest's status for this wallet, keyed by verifierId. Checks both
+ * on-chain claim status and the quest's backend API. Returns null while still
+ * loading (including during revalidation), and an empty map when the visitor
+ * is not signed in.
  */
-export function useClaimableQuestsCount(userAddress?: string): number | null {
-  const [count, setCount] = useState<number | null>(null)
+export function useQuestStatuses(userAddress?: string): QuestStatuses | null {
+  const [statuses, setStatuses] = useState<QuestStatuses | null>(null)
 
   useEffect(() => {
     if (!userAddress) {
-      setCount(null)
+      setStatuses(null)
       return
     }
 
     // Reset to loading state whenever we (re)validate so consumers don't
     // display a stale count for the previous address.
-    setCount(null)
+    setStatuses(null)
 
     let cancelled = false
 
@@ -37,7 +42,7 @@ export function useClaimableQuestsCount(userAddress?: string): number | null {
       const oracleChain = getChainById(Number(XP_ORACLE_CHAIN_ID))
       const managerAddress = XP_MANAGER_ADDRESSES[XP_ORACLE_CHAIN]
       if (!oracleChain || !managerAddress) {
-        setCount(0)
+        setStatuses({})
         return
       }
 
@@ -50,7 +55,7 @@ export function useClaimableQuestsCount(userAddress?: string): number | null {
         // Not authenticated
       }
       if (!accessToken) {
-        if (!cancelled) setCount(0)
+        if (!cancelled) setStatuses({})
         return
       }
 
@@ -63,7 +68,7 @@ export function useClaimableQuestsCount(userAddress?: string): number | null {
 
       const checks = await Promise.allSettled(
         XP_VERIFIERS.map(async (v) => {
-          if (!v.route) return false
+          if (!v.route) return 'open' as QuestStatus
 
           // 1. Check on-chain: has the user already claimed this verifier?
           let claimed = false
@@ -76,9 +81,9 @@ export function useClaimableQuestsCount(userAddress?: string): number | null {
               })
             )
           } catch {
-            return false
+            return 'open' as QuestStatus
           }
-          if (claimed) return false
+          if (claimed) return 'claimed' as QuestStatus
 
           // 2. Check eligibility via the quest's backend API. This MUST be a
           // GET: on every proof route GET only *checks* eligibility and is
@@ -95,22 +100,22 @@ export function useClaimableQuestsCount(userAddress?: string): number | null {
               `${v.route}?user=${userAddress}&accessToken=${accessToken}`,
               { method: 'GET' }
             )
-            if (!res.ok) return false
+            if (!res.ok) return 'open' as QuestStatus
             const data = await res.json()
-            return Boolean(data.eligible)
+            return (data.eligible ? 'claimable' : 'open') as QuestStatus
           } catch {
-            return false
+            return 'open' as QuestStatus
           }
         })
       )
 
       if (cancelled) return
 
-      const claimable = checks.filter(
-        (r) => r.status === 'fulfilled' && r.value === true
-      ).length
-
-      setCount(claimable)
+      const next: QuestStatuses = {}
+      checks.forEach((r, i) => {
+        next[XP_VERIFIERS[i].verifierId] = r.status === 'fulfilled' ? r.value : 'open'
+      })
+      setStatuses(next)
     }
 
     check()
@@ -119,5 +124,19 @@ export function useClaimableQuestsCount(userAddress?: string): number | null {
     }
   }, [userAddress])
 
-  return count
+  return statuses
+}
+
+/** How many quests in `statuses` are ready to claim; null while loading. */
+export function countClaimable(statuses: QuestStatuses | null): number | null {
+  if (!statuses) return null
+  return Object.values(statuses).filter((status) => status === 'claimable').length
+}
+
+/**
+ * Returns the number of XP quests the user is eligible to claim but hasn't yet.
+ * Returns null while still loading (including during revalidation).
+ */
+export function useClaimableQuestsCount(userAddress?: string): number | null {
+  return countClaimable(useQuestStatuses(userAddress))
 }
