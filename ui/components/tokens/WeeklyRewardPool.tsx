@@ -60,7 +60,19 @@ async function safeRead<T>(
   return null
 }
 
-export default function WeeklyRewardPool() {
+export type WeeklyCheckInStatus = {
+  /** Holds vMOONEY on at least one chain. */
+  eligible: boolean
+  checkedIn: boolean
+  estimatedEth: string | null
+}
+
+export default function WeeklyRewardPool({
+  onStatus,
+}: {
+  /** Called once the chain has been read, and again when the state changes. */
+  onStatus?: (status: WeeklyCheckInStatus) => void
+} = {}) {
   const account = useActiveAccount()
   const address = account?.address
 
@@ -323,6 +335,18 @@ export default function WeeklyRewardPool() {
     const allChecked = eligibleChains.length > 0 && eligibleChains.every((d) => d.checkedInOnChain)
     setIsCheckedIn(allChecked)
   }, [feeData])
+
+  useEffect(() => {
+    if (!onStatus || !feeData || feeData.length === 0) return
+    const eligibleChains = feeData.filter((d) => d.hasVMooney)
+    onStatus({
+      eligible: eligibleChains.length > 0,
+      checkedIn: eligibleChains.length > 0 && eligibleChains.every((d) => d.checkedInOnChain),
+      estimatedEth: estimatedFees,
+    })
+    // `onStatus` is a report, not an input.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [feeData, estimatedFees])
 
   const handleCheckIn = async () => {
     try {

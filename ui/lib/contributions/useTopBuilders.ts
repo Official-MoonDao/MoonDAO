@@ -4,6 +4,8 @@ import type { ContributorRow, StandingsResponse } from '@/pages/api/contribution
 export type TopBuilders = {
   /** Null while the first load is in flight. */
   builders: ContributorRow[] | null
+  /** Every contributor, best first; null while the first load is in flight. */
+  all: ContributorRow[] | null
   /** False until at least one contributor has enough votes to be ranked. */
   ranked: boolean
 }
@@ -11,7 +13,7 @@ export type TopBuilders = {
 // The top of the contributor standings from /contributions, for the dashboard.
 // Bump `refreshKey` to reload after a pick; a failed reload keeps the last list.
 export function useTopBuilders(count: number, refreshKey = 0): TopBuilders {
-  const [state, setState] = useState<TopBuilders>({ builders: null, ranked: false })
+  const [state, setState] = useState<TopBuilders>({ builders: null, all: null, ranked: false })
 
   useEffect(() => {
     let cancelled = false
@@ -21,11 +23,12 @@ export function useTopBuilders(count: number, refreshKey = 0): TopBuilders {
         if (cancelled) return
         setState({
           builders: data.contributors.slice(0, count),
+          all: data.contributors,
           ranked: data.contributors.some((c) => c.share !== null),
         })
       })
       .catch(() => {
-        if (!cancelled) setState((s) => (s.builders ? s : { builders: [], ranked: false }))
+        if (!cancelled) setState((s) => (s.builders ? s : { builders: [], all: [], ranked: false }))
       })
     return () => {
       cancelled = true

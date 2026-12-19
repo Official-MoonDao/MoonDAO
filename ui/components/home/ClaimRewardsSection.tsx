@@ -8,7 +8,11 @@ import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
 const REWARDS_TOOLTIP =
   'MoonDAO rewards the builders. Submit your independent space work each quarter to earn financial rewards and voting power, or propose a project to get funding upfront.'
 
-export default function ClaimRewardsSection() {
+/**
+ * `hideWhenEmpty` renders nothing while there is nothing to claim, so the
+ * dashboard does not show a 0.00 box between quarterly payouts.
+ */
+export default function ClaimRewardsSection({ hideWhenEmpty = false }: { hideWhenEmpty?: boolean }) {
   const { withdrawable, withdraw } = useRetroactiveRewards()
 
   const hasRewards = Number(withdrawable) > 0
@@ -19,6 +23,8 @@ export default function ClaimRewardsSection() {
         maximumFractionDigits: 2,
       })
     : null
+
+  if (hideWhenEmpty && !hasRewards) return null
 
   return (
     <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl p-4">
