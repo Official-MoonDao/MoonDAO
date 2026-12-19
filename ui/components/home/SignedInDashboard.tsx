@@ -101,6 +101,7 @@ import ProposalList from '../nance/ProposalList'
 import NewMarketplaceListings from '../subscription/NewMarketplaceListings'
 import DashboardActiveProjects from '../project/DashboardActiveProjects'
 import ActivitySummaryCard from './ActivitySummaryCard'
+import DashboardForecastPrizeBox from './DashboardForecastPrizeBox'
 import DashboardMatchupPreview from './DashboardMatchupPreview'
 import DashboardQuests from './DashboardQuests'
 import DiscordAnnouncements from './DiscordAnnouncements'
@@ -840,6 +841,7 @@ export default function SignedInDashboard({
             </div>
             {/* One live contribution matchup; hides itself when there is none */}
             <DashboardMatchupPreview onPickSaved={onMatchupPickSaved} />
+            <DashboardForecastPrizeBox />
             <div className="bg-white/[0.03] backdrop-blur-xl border border-white/10 rounded-2xl p-5 sm:p-6 flex-1 flex flex-col lg:min-h-0">
               <SectionHeader
                 title="Recent Activity"
