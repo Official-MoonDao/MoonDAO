@@ -15,6 +15,14 @@ export type IdentifiedContribution = Omit<ContributionEntry, 'id'> & { id: strin
 // Contributions with fewer matchups than this go to the Senate instead of
 // being paid from matchup results.
 export const MIN_MATCHUPS_FOR_PAYOUT = 5
+// …and from at least this many different voters, so one person's picks can't
+// rank an entry on their own.
+export const MIN_VOTERS_FOR_PAYOUT = 3
+// One voter judges a given entry at most this many times in a rolling 24
+// hours. Least-compared-first deals a brand-new entry into nearly every pair,
+// so without this whoever is voting when it lands decides its whole record.
+export const MAX_PICKS_PER_ENTRY_PER_DAY = 3
+export const ENTRY_CAP_WINDOW_MS = 24 * 60 * 60 * 1000
 // Share of ranked contributions (from the bottom) that earn nothing.
 export const PAYOUT_CUTOFF_FRACTION = 0.25
 // Win rate is raised to this power before normalizing into shares.
@@ -144,10 +152,17 @@ export type MatchupStats = {
   flags?: Record<string, number>
 }
 
+export type StandingsStats = MatchupStats & {
+  /** Number of distinct voters who judged each contribution. */
+  voters: Record<string, number>
+}
+
 export type Standing = {
   card: MatchupCard
   wins: number
   matchups: number
+  /** Distinct voters who judged it. */
+  voters: number
   winRate: number | null
   flags: number
   /** Projected share of the peer reward pool (0-1); null when not eligible. */
@@ -251,10 +266,26 @@ export function pickPair(
 }
 
 /**
+ * How many times a voter judged each entry, from the pair keys of the picks
+ * they made in the last `ENTRY_CAP_WINDOW_MS`.
+ */
+export function picksPerEntry(recentPairKeys: string[]): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const key of recentPairKeys) {
+    for (const id of key.split('|')) if (id) out[id] = (out[id] || 0) + 1
+  }
+  return out
+}
+
+/**
  * The next pair to show. `excludeIds` is the pair on screen (its pick may not
  * be saved yet). Prefer two other cards. When those can't form a pair — a pool
  * of three, or the others are all by one person — reuse one on-screen card
  * against someone else instead of dealing nothing.
+ *
+ * `recentPicks` counts this voter's picks per entry in the last 24 hours.
+ * Entries at `MAX_PICKS_PER_ENTRY_PER_DAY` sit out, so a new entry waits for
+ * other voters; the cap is only lifted when it leaves nothing to deal.
  */
 export function selectMatchupPair(
   cards: MatchupCard[],
@@ -262,9 +293,29 @@ export function selectMatchupPair(
   judgedPairs: Set<string> = new Set(),
   excludeIds: string[] = [],
   random: () => number = Math.random,
-  authorOf: Record<string, string> = {}
+  authorOf: Record<string, string> = {},
+  recentPicks: Record<string, number> = {}
 ): [MatchupCard, MatchupCard] | null {
   const excluded = excludeIds.filter(Boolean).slice(0, 2)
+  // The pair on screen is about to be judged, so count it already.
+  const seen = { ...recentPicks }
+  for (const id of excluded) seen[id] = (seen[id] || 0) + 1
+  const open = cards.filter((c) => (seen[c.id] || 0) < MAX_PICKS_PER_ENTRY_PER_DAY)
+  if (open.length < cards.length) {
+    const pair = dealPair(open, matchupCounts, judgedPairs, excluded, random, authorOf)
+    if (pair) return pair
+  }
+  return dealPair(cards, matchupCounts, judgedPairs, excluded, random, authorOf)
+}
+
+function dealPair(
+  cards: MatchupCard[],
+  matchupCounts: Record<string, number>,
+  judgedPairs: Set<string>,
+  excluded: string[],
+  random: () => number,
+  authorOf: Record<string, string>
+): [MatchupCard, MatchupCard] | null {
   const exclude = new Set(excluded)
   const heldBack = exclude.size > 0 ? cards.filter((c) => !exclude.has(c.id)) : cards
   const disjoint = pickPair(heldBack, matchupCounts, judgedPairs, random, authorOf, {
@@ -282,9 +333,14 @@ const STATUS_ORDER: Record<Standing['status'], number> = {
   'needs-votes': 2,
 }
 
+/** Whether an entry has enough matchups, from enough voters, to be ranked. */
+export function hasEnoughVotes(s: { matchups: number; voters: number }): boolean {
+  return s.matchups >= MIN_MATCHUPS_FOR_PAYOUT && s.voters >= MIN_VOTERS_FOR_PAYOUT
+}
+
 // Version 1 scoring: win rate, bottom-quarter cutoff (ties at the line are
 // paid), squared win rates normalized into shares.
-export function computeStandings(cards: MatchupCard[], stats: MatchupStats): Standing[] {
+export function computeStandings(cards: MatchupCard[], stats: StandingsStats): Standing[] {
   const rows = cards.map((card) => {
     const wins = stats.wins[card.id] || 0
     const matchups = stats.matchups[card.id] || 0
@@ -292,13 +348,14 @@ export function computeStandings(cards: MatchupCard[], stats: MatchupStats): Sta
       card,
       wins,
       matchups,
+      voters: stats.voters[card.id] || 0,
       winRate: matchups > 0 ? wins / matchups : null,
       flags: stats.flags?.[card.id] || 0,
     }
   })
 
   const ranked = rows
-    .filter((r) => r.matchups >= MIN_MATCHUPS_FOR_PAYOUT)
+    .filter(hasEnoughVotes)
     .sort((a, b) => (b.winRate as number) - (a.winRate as number))
 
   const cutCount = Math.floor(ranked.length * PAYOUT_CUTOFF_FRACTION)
@@ -313,7 +370,7 @@ export function computeStandings(cards: MatchupCard[], stats: MatchupStats): Sta
 
   return rows
     .map((r): Standing => {
-      if (r.matchups < MIN_MATCHUPS_FOR_PAYOUT) {
+      if (!hasEnoughVotes(r)) {
         return { ...r, share: null, status: 'needs-votes' }
       }
       if (!paid.has(r.card.id)) return { ...r, share: 0, status: 'cut' }

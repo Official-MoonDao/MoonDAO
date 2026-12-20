@@ -5,7 +5,10 @@ import {
   computeStandings,
   eligibleCards,
   inMatchupWindow,
+  MAX_PICKS_PER_ENTRY_PER_DAY,
+  type MatchupStats,
   pairKey,
+  picksPerEntry,
   pickPair,
   reviseIds,
   selectMatchupPair,
@@ -30,6 +33,14 @@ function row(overrides: Partial<IdentifiedContribution> = {}): IdentifiedContrib
     links: [],
     createdAt: 1793891393,
     ...overrides,
+  }
+}
+
+// Standings stats where every judged entry has enough distinct voters.
+function judgedBy(stats: MatchupStats, voters = 3) {
+  return {
+    ...stats,
+    voters: Object.fromEntries(Object.keys(stats.matchups).map((id) => [id, voters])),
   }
 }
 
@@ -148,6 +159,74 @@ describe('contribution matchups', () => {
     )
   })
 
+  it('counts a voter’s recent picks per entry from their pair keys', () => {
+    expect(
+      picksPerEntry(['chain:1|chain:2', 'chain:1|archive:3', 'chain:1|chain:2'])
+    ).to.deep.equal({
+      'chain:1': 3,
+      'chain:2': 2,
+      'archive:3': 1,
+    })
+  })
+
+  it('stops dealing a new entry to a voter who judged it 3 times in the last day', () => {
+    const cards = ['fresh', 'a', 'b', 'c', 'd'].map((d) => toMatchupCard(row({ description: d })))
+    const fresh = cards[0]
+    const counts = Object.fromEntries(cards.slice(1).map((c) => [c.id, 19]))
+    // Least-compared first: with no cap, the new entry is in every pair.
+    for (let i = 0; i < 10; i++) {
+      const pair = selectMatchupPair(cards, counts, new Set(), [], Math.random)!
+      expect(pair.map((p) => p.id)).to.include(fresh.id)
+    }
+    const capped = { [fresh.id]: MAX_PICKS_PER_ENTRY_PER_DAY }
+    for (let i = 0; i < 20; i++) {
+      const pair = selectMatchupPair(cards, counts, new Set(), [], Math.random, {}, capped)!
+      expect(pair.map((p) => p.id)).to.not.include(fresh.id)
+    }
+  })
+
+  it('counts the pair on screen toward the cap', () => {
+    const cards = ['fresh', 'a', 'b', 'c', 'd'].map((d) => toMatchupCard(row({ description: d })))
+    const [fresh, a] = cards
+    const counts = Object.fromEntries(cards.slice(1).map((c) => [c.id, 19]))
+    const recent = { [fresh.id]: MAX_PICKS_PER_ENTRY_PER_DAY - 1 }
+    for (let i = 0; i < 20; i++) {
+      const pair = selectMatchupPair(
+        cards,
+        counts,
+        new Set(),
+        [fresh.id, a.id],
+        Math.random,
+        {},
+        recent
+      )!
+      expect(pair.map((p) => p.id)).to.not.include(fresh.id)
+    }
+  })
+
+  it('lifts the cap rather than deal nothing', () => {
+    const cards = ['a', 'b', 'c'].map((d) => toMatchupCard(row({ description: d })))
+    const recent = Object.fromEntries(cards.map((c) => [c.id, MAX_PICKS_PER_ENTRY_PER_DAY]))
+    expect(selectMatchupPair(cards, {}, new Set(), [], Math.random, {}, recent)).to.not.equal(null)
+  })
+
+  it('leaves an entry unranked until enough different people have judged it', () => {
+    const cards = ['solo', 'a', 'b', 'c'].map((d) => toMatchupCard(row({ description: d })))
+    const [solo] = cards
+    const stats: MatchupStats = { wins: { [solo.id]: 19 }, matchups: {} }
+    for (const c of cards) stats.matchups[c.id] = 19
+    const oneJudge = computeStandings(cards, {
+      ...judgedBy(stats),
+      voters: { ...judgedBy(stats).voters, [solo.id]: 1 },
+    })
+    const soloRow = oneJudge.find((s) => s.card.id === solo.id)!
+    expect(soloRow.status).to.equal('needs-votes')
+    expect(soloRow.share).to.equal(null)
+    expect(soloRow.voters).to.equal(1)
+    const three = computeStandings(cards, judgedBy(stats))
+    expect(three.find((s) => s.card.id === solo.id)!.status).to.equal('paid')
+  })
+
   it('keys authors by wallet, or by name when there is no wallet', () => {
     const keys = authorKeys([
       row({ description: 'x', wallet: '0xABCDEF0000000000000000000000000000000001' }),
@@ -165,10 +244,13 @@ describe('contribution matchups', () => {
       toMatchupCard(row({ description: d }))
     )
     const [c90, c60, c45, c30, fresh] = cards
-    const standings = computeStandings(cards, {
-      wins: { [c90.id]: 18, [c60.id]: 12, [c45.id]: 9, [c30.id]: 6, [fresh.id]: 2 },
-      matchups: { [c90.id]: 20, [c60.id]: 20, [c45.id]: 20, [c30.id]: 20, [fresh.id]: 2 },
-    })
+    const standings = computeStandings(
+      cards,
+      judgedBy({
+        wins: { [c90.id]: 18, [c60.id]: 12, [c45.id]: 9, [c30.id]: 6, [fresh.id]: 2 },
+        matchups: { [c90.id]: 20, [c60.id]: 20, [c45.id]: 20, [c30.id]: 20, [fresh.id]: 2 },
+      })
+    )
     const byDesc = Object.fromEntries(standings.map((s) => [s.card.description, s]))
     expect(Math.round(byDesc.w90.share! * 100)).to.equal(59)
     expect(Math.round(byDesc.w60.share! * 100)).to.equal(26)
@@ -193,11 +275,14 @@ describe('contribution matchups', () => {
       wins[c.id] = i === 0 ? 8 : 5
       matchups[c.id] = 10
     })
-    const standings = computeStandings(cards, {
-      wins,
-      matchups,
-      flags: { [cards[1].id]: 2 },
-    })
+    const standings = computeStandings(
+      cards,
+      judgedBy({
+        wins,
+        matchups,
+        flags: { [cards[1].id]: 2 },
+      })
+    )
     expect(standings.every((s) => s.status === 'paid')).to.equal(true)
     // Flags are reported but don't change scores.
     const flaggedRow = standings.find((s) => s.card.id === cards[1].id)!
@@ -222,7 +307,7 @@ describe('contribution matchups', () => {
     stats.wins[strong.id] = 9
 
     const people = computeContributorStandings(
-      computeStandings(eligibleCards(pool), stats),
+      computeStandings(eligibleCards(pool), judgedBy(stats)),
       authorKeys(pool)
     )
     expect(people[0].key).to.equal(B)
@@ -244,10 +329,13 @@ describe('contribution matchups', () => {
     })
     const pool = [a1, a2, a3, b]
     const people = computeContributorStandings(
-      computeStandings(eligibleCards(pool), {
-        wins: { [a1.id]: 3, [a2.id]: 6 },
-        matchups: { [a1.id]: 6, [a2.id]: 6, [a3.id]: 1 },
-      }),
+      computeStandings(
+        eligibleCards(pool),
+        judgedBy({
+          wins: { [a1.id]: 3, [a2.id]: 6 },
+          matchups: { [a1.id]: 6, [a2.id]: 6, [a3.id]: 1 },
+        })
+      ),
       authorKeys(pool)
     )
     expect(people[0].entries.map((e) => e.card.description)).to.deep.equal(['great', 'good', 'new'])
