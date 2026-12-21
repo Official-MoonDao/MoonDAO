@@ -194,6 +194,63 @@ a plant this size could collect on its own roof, so it plugs into the base
 grid instead of carrying its own field, the same reasoning `SierraLife`'s
 softgoods module uses for its own power feed.
 
+### Night Shift — lunar night power (DONE — 7 of 7)
+
+All seven competitors in `shared-night-shift` used to fall through to the bare
+`GenericStructure` cube. **All seven now have their own models** in
+`PROJECT_MODEL`, completing per-competitor hardware across all 12 districts:
+
+| Odds | Org | Project | id | Status |
+|---|---|---|---|---|
+| 32% | Zeno Power | Harmonia | `zeno-harmonia` | **done** — `ZenoHarmonia` |
+| 22% | Venturi Space | Lunar-cycle battery | `venturi-lunar-battery` | **done** — `VenturiLunarBattery` |
+| 16% | Voyager Lunar Systems (Astrobotic) | NITE | `astrobotic-nite` | **done** — `AstroboticNite` |
+| 12% | Perpetual Atomics | ENDURE Am-241 RHU | `perpetual-atomics-endure` | **done** — `PerpetualAtomicsEndure` |
+| 8% | CNNC / CIAE | Chang'e lunar RTG | `cnnc-lunar-rtg` | **done** — `CnncLunarRtg` |
+| 5% | Rosatom | Rosatom lunar RTG | `rosatom-lunar-rtg` | **done** — `RosatomLunarRtg` |
+| 5% | ISRO / BARC | BARC / LUPEX night survival | `isro-barc-rhu` | **done** — `IsroBarcRhu` |
+
+None of the seven carry solar panels, because the race's premise is surviving
+354 hours of lunar night at ≤ 100 K with nothing plugged in and no sunlight.
+Each silhouette is anchored to a distinct thermal/power architecture so no two
+read alike at street or overview distance:
+
+- **Zeno Power (`ZenoHarmonia`, 2.6 m):** asymmetric lander-deployable truss
+  skid pairing a tall 8-fin cylindrical Am-241/Sr-90 radioisotope core tower
+  with a white thermal-electric power conversion cabinet under a flat
+  zenith-facing radiator canopy, linked by a two-pipe hot/cold loop.
+- **Astrobotic (`AstroboticNite`, 2.8 m):** the only chemical / fuel-cell rig
+  in the field (zero radial fins) — twin horizontal white insulated
+  cryo/reactant pressure tanks with creased gold-MLI end domes, an oxidizer
+  pump and condensate recovery sphere, a 10-rib fuel-cell stack cabinet, and a
+  flat zenith radiator deck.
+- **Venturi Space (`VenturiLunarBattery`, 2.4 m):** low, wide armored sled of
+  six gold-MLI thermal-insulated modular cell enclosures (2×3) linked by heavy
+  exposed copper HV busbars into a front BMS head (fixed charge-green SoC bar)
+  under a raised variable-emittance thermal-louver hood.
+- **Perpetual Atomics (`PerpetualAtomicsEndure`, 1.5 m):** compact European
+  Am-241 RHU capsule and open 6-fin silver shroud suspended on spider struts
+  inside a square 4-pillar aluminum TVAC thermal-test frame with a circular
+  upper metrology ring, thermocouple probes, and a copper-bridged side
+  thermoelectric conversion bench.
+- **CNNC / CIAE (`CnncLunarRtg`, 1.8 m):** flight-heritage Chang'e Pu-238 RTG
+  reusing `ILRS_GOLD` / `ILRS_GOLD_DARK` — an octagonal creased-gold MLI lunar
+  surface thermal shroud on four splayed legs cradling a 12-blade
+  radial-finned cylindrical core, circular top baffle cap, and side HX box.
+- **Rosatom (`RosatomLunarRtg`, 3.1 m):** heaviest, broadest ILRS industrial
+  profile — a horizontal 9-ribbed sage-slate cylindrical generator drum on a
+  twin-runner steel sled with four wide swept X-wing radiator panels.
+- **ISRO / BARC (`IsroBarcRhu`, 1.6 m):** compact stepped circular lunar-deck
+  plinth carrying a bronze Am-241 isotope canister inside a lantern-like
+  protective thermal cage of seven stacked concentric baffle rings and six
+  vertical cage bars, capped by a domed hood and side LUPEX conduction sensor
+  box.
+
+Every model is authored in real meters inside its `..._M` scale wrapper,
+bedded below grade (`minY` between −0.16 and −0.20 m), and carries an explicit
+`PROJECT_SIZE_M` and `FOOTPRINT_FRACTION` entry. Sub-2.5 m units scale
+smoothly via `DISPLAY_FLOOR_M` while preserving relative size order.
+
 ### Not actually duplicated (lower priority)
 
 - **`thales-mph`** renders the generic `habitat` model, but that model *is* the
