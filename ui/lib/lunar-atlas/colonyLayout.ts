@@ -17,7 +17,6 @@ import {
   type Slot,
 } from '@/lib/lunar-atlas/baseplan'
 import { buildTechTrees, type TechTree } from '@/lib/lunar-atlas/selectors'
-import { earthSideVenue } from '@/lib/lunar-atlas/display'
 import type { Project, ProjectType, SharedGoal } from '@/lib/lunar-atlas/types'
 import {
   rankedMembers,
@@ -61,13 +60,7 @@ export function buildColonyLayout(trees: TechTree[]): ColonyLayout {
   // spaced for fewer races than actually stand in it.
   const zoned = new Set<ProjectType>()
   const isZoned = (t: TechTree) => {
-    if (
-      earthSideVenue(t.goal?.id) ||
-      !BASE_PLAN[t.category] ||
-      zoned.has(t.category)
-    ) {
-      return false
-    }
+    if (!BASE_PLAN[t.category] || zoned.has(t.category)) return false
     zoned.add(t.category)
     return true
   }
@@ -100,15 +93,10 @@ export function buildColonyLayout(trees: TechTree[]): ColonyLayout {
   // be itself. Night Shift fields seven reactors all typed `other`, all
   // unmodelled, which is seven identical crates under seven companies' names.
   //
-  // A race settled on Earth (see EARTH_SIDE_VENUE — today Night Shift, won in
-  // a thermal-vacuum chamber) never stands at Moon Base Zero even once every
-  // entrant has its own model.
-  //
   // A race that stands nowhere keeps its legend row, its panel and its market.
   const unplanned = (t: TechTree) => !BASE_PLAN[t.category]
   const canStand = (t: TechTree, zonedHere: boolean) =>
-    !earthSideVenue(t.goal?.id) &&
-    (zonedHere || (unplanned(t) && t.projects.every(hasOwnModel)))
+    zonedHere || (unplanned(t) && t.projects.every(hasOwnModel))
 
   const nUnmapped = ordered.filter(
     (t) => !isZoned(t) && canStand(t, false)
