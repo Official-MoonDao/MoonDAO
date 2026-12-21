@@ -196,9 +196,9 @@ export const MODEL_NOTE: Record<string, string> = {
 // now · surface night 2028+"); this is the same fact, said where someone
 // looking at the Moon can see it.
 //
-// So Night Shift is marked rather than sited, and the marking has to be
-// explicit — a race that is simply absent from the globe reads as one whose
-// models are still to come.
+// So Night Shift carries an explicit Earth-side venue note — even when its
+// entrants are staged on the outlier row for comparison, the panel still has
+// to say where the prize is actually decided.
 export type EarthSideVenue = {
   /** Short enough for a legend row. */
   chip: string
@@ -213,8 +213,9 @@ export const EARTH_SIDE_VENUE: Record<string, EarthSideVenue> = {
       'This one is not won on the Moon. The bar is 354 hours — one lunar ' +
       'night — in a thermal-vacuum chamber below 100 K, with nothing crossing ' +
       'the chamber boundary but data. The verifier weighs and seals the ' +
-      'article on day 0 and collects the files on day 15. No entrant stands ' +
-      'at Moon Base Zero until a qualified unit flies.',
+      'article on day 0 and collects the files on day 15. Entrants are ' +
+      'staged on the Moon Base Zero outlier row for comparison while they ' +
+      'qualify on Earth.',
   },
 }
 

@@ -387,10 +387,12 @@ export default function MoonBaseZeroIndex() {
             // odds it promises cannot disagree.
             onLadder: isLadderGoal(tree.goal?.id),
             tradable: findDePrizeIdForGoal(chainSlug, tree.goal?.id) !== undefined,
-            // Night Shift only. Every other row here either has a district or
-            // is waiting on one; this row is neither, and the legend has to
-            // say which.
-            venueChip: earthSideVenue(tree.goal?.id)?.chip,
+            // Only mark an Earth-side venue in the legend when the race has no
+            // district on the surface; once it stands on the outlier row, the
+            // legend row matches every other sited race.
+            venueChip: layout.districts.has(tree.raceId)
+              ? undefined
+              : earthSideVenue(tree.goal?.id)?.chip,
           }
         })
         .sort((a, b) => {
@@ -405,7 +407,7 @@ export default function MoonBaseZeroIndex() {
           }
           return b.count - a.count
         }),
-    [surfaceTrees, dataset, chainSlug]
+    [surfaceTrees, dataset, chainSlug, layout]
   )
 
   // What the GLOBE is told is open, which is not always what the panel has
