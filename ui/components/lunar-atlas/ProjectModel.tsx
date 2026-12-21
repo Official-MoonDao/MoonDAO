@@ -20799,12 +20799,12 @@ function RosatomLunarRtg({ accent }: { accent: string }) {
             <boxGeometry args={[0.14, 0.36, 1.88]} />
             <meshStandardMaterial color={ROSA_STEEL} metalness={0.55} roughness={0.52} />
           </mesh>
-          {/* Upturned sled ski tips fore and aft */}
+          {/* Upturned sled ski tips fore and aft (negative X rotation lifts +Z) */}
           {[-1, 1].map((sz) => (
             <mesh
               key={sz}
               position={[x, 0.14, sz * 0.99]}
-              rotation={[sz * 0.5, 0, 0]}
+              rotation={[-sz * 0.5, 0, 0]}
             >
               <boxGeometry args={[0.14, 0.1, 0.2]} />
               <meshStandardMaterial color={ROSA_STEEL} metalness={0.55} roughness={0.52} />
