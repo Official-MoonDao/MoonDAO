@@ -1,0 +1,280 @@
+import {
+  MOONDAO_PROOF,
+  NIGHT_SHIFT_PROBLEM,
+  NIGHT_SHIFT_REQUIREMENTS,
+  NIGHT_SHIFT_SUMMARY,
+  OPERATIONS_COVERS,
+  PARTNERSHIPS_EMAIL,
+  SPONSOR_CALL_URL,
+  SPONSOR_PACKAGES,
+  SPONSOR_TERMS,
+  formatUSD,
+} from 'const/nightShiftSponsorship'
+import Image from 'next/image'
+import Link from 'next/link'
+import { trackSponsorCtaClick } from '@/lib/analytics/ga4'
+import WebsiteHead from '@/components/layout/Head'
+
+// One Letter or A4 page when printed. The site chrome around it comes from
+// Layout, so print hides everything except the sheet.
+export default function NightShiftBrief() {
+  return (
+    <>
+      <WebsiteHead
+        title="Night Shift sponsor brief"
+        description="One page on the Night Shift lunar power prize: the problem, the bar, the sponsorships and the terms."
+      />
+      <div className="mx-auto w-full max-w-[816px] py-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <Link
+            href="/partnerships"
+            className="py-2 text-white underline underline-offset-4 focus-visible:outline focus-visible:outline-moon-gold"
+          >
+            Back to sponsorship
+          </Link>
+          <button
+            type="button"
+            className="min-h-[44px] rounded-full bg-moon-gold px-5 py-2 font-semibold text-black hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-moon-gold"
+            onClick={() => {
+              trackSponsorCtaClick({ action: 'print_brief', cta_location: 'brief' })
+              window.print()
+            }}
+          >
+            Print or save as PDF
+          </button>
+        </div>
+
+        <article className="brief">
+          <header>
+            <div>
+              <h1>Night Shift</h1>
+              <p className="sub">Sponsor brief</p>
+            </div>
+            <Image src="/Original_Black.png" alt="MoonDAO" width={150} height={42} priority />
+          </header>
+
+          <p className="lead">{NIGHT_SHIFT_SUMMARY}</p>
+
+          <h2>The problem</h2>
+          <p>{NIGHT_SHIFT_PROBLEM.join(' ')}</p>
+
+          <h2>What a team has to do</h2>
+          <dl className="grid2">
+            {NIGHT_SHIFT_REQUIREMENTS.map(({ title, detail }) => (
+              <div key={title}>
+                <dt>{title}</dt>
+                <dd>{detail}</dd>
+              </div>
+            ))}
+          </dl>
+
+          <h2>Ways to sponsor</h2>
+          <div className="table">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Sponsorship</th>
+                  <th scope="col" className="num">
+                    Price
+                  </th>
+                  <th scope="col" className="num">
+                    To the purse
+                  </th>
+                  <th scope="col" className="num">
+                    To run it
+                  </th>
+                  <th scope="col">What you get</th>
+                </tr>
+              </thead>
+              <tbody>
+                {SPONSOR_PACKAGES.map((item) => (
+                  <tr key={item.id}>
+                    <th scope="row">
+                      {item.name}
+                      <span>{item.availability}</span>
+                    </th>
+                    <td className="num">{formatUSD(item.priceUSD)}</td>
+                    <td className="num">{formatUSD(item.purseUSD)}</td>
+                    <td className="num">{formatUSD(item.operationsUSD)}</td>
+                    <td>{item.includes.join('. ')}.</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="note">{OPERATIONS_COVERS}</p>
+
+          <h2>Terms</h2>
+          <dl className="grid2">
+            {SPONSOR_TERMS.map(({ question, answer }) => (
+              <div key={question}>
+                <dt>{question}</dt>
+                <dd>{answer}</dd>
+              </div>
+            ))}
+          </dl>
+
+          <h2>About MoonDAO</h2>
+          <p>
+            An open community working toward a lasting human presence on the Moon.{' '}
+            {MOONDAO_PROOF.map(({ value, label }) => `${value} ${label}`).join('. ')}.
+          </p>
+
+          <footer>
+            <p>
+              <strong>Next step:</strong> book a call with Pablo, MoonDAO’s founder, at{' '}
+              <a href={SPONSOR_CALL_URL}>{SPONSOR_CALL_URL.replace('https://', '')}</a>, or write to{' '}
+              <a href={`mailto:${PARTNERSHIPS_EMAIL}`}>{PARTNERSHIPS_EMAIL}</a>.
+            </p>
+            <p className="note">The prize is in preparation. Rules may change until it opens.</p>
+          </footer>
+        </article>
+      </div>
+
+      <style jsx>{`
+        .brief {
+          background: #fff;
+          color: #1c1f2b;
+          padding: 40px 44px;
+          font-size: 14px;
+          line-height: 1.5;
+        }
+        header {
+          display: flex;
+          align-items: flex-start;
+          justify-content: space-between;
+          gap: 24px;
+          border-bottom: 2px solid #1c1f2b;
+          padding-bottom: 14px;
+        }
+        h1 {
+          font-size: 34px;
+          font-weight: 700;
+          line-height: 1.1;
+          color: #1c1f2b;
+        }
+        .sub {
+          margin-top: 2px;
+          color: #555b6e;
+        }
+        .lead {
+          margin-top: 16px;
+          font-size: 17px;
+          line-height: 1.45;
+        }
+        h2 {
+          margin: 20px 0 6px;
+          font-size: 16px;
+          font-weight: 700;
+          color: #1c1f2b;
+        }
+        .grid2 {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 10px 28px;
+        }
+        dt {
+          font-weight: 600;
+        }
+        dd {
+          color: #3c4254;
+        }
+        .table {
+          overflow-x: auto;
+        }
+        table {
+          width: 100%;
+          border-collapse: collapse;
+          font-size: inherit;
+        }
+        th,
+        td {
+          padding: 7px 14px 7px 0;
+          border-bottom: 1px solid #d5d8e0;
+          text-align: left;
+          vertical-align: top;
+          font-weight: 400;
+        }
+        thead th {
+          color: #555b6e;
+          white-space: nowrap;
+        }
+        tbody th {
+          font-weight: 600;
+          white-space: nowrap;
+        }
+        tbody th span {
+          display: block;
+          font-weight: 400;
+          color: #555b6e;
+        }
+        .num {
+          text-align: right;
+          font-variant-numeric: tabular-nums;
+          white-space: nowrap;
+        }
+        .note {
+          margin-top: 6px;
+          color: #555b6e;
+        }
+        footer {
+          margin-top: 20px;
+          border-top: 2px solid #1c1f2b;
+          padding-top: 12px;
+        }
+        a {
+          text-decoration: underline;
+        }
+        @media (max-width: 640px) {
+          .brief {
+            padding: 24px 20px;
+          }
+          .grid2 {
+            grid-template-columns: 1fr;
+          }
+          table {
+            min-width: 560px;
+          }
+        }
+      `}</style>
+      <style jsx global>{`
+        @media print {
+          @page {
+            margin: 12mm;
+          }
+          html,
+          body {
+            background: #fff !important;
+          }
+          body *:not(:has(.brief)):not(.brief):not(.brief *) {
+            display: none !important;
+          }
+          body *:has(.brief) {
+            display: block !important;
+            position: static !important;
+            width: auto !important;
+            max-width: none !important;
+            height: auto !important;
+            min-height: 0 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #fff !important;
+            overflow: visible !important;
+          }
+          .brief {
+            padding: 0 !important;
+            font-size: 11.5px !important;
+            line-height: 1.4 !important;
+          }
+          .brief table {
+            font-size: 11.5px !important;
+            line-height: 1.4 !important;
+          }
+          .brief h2 {
+            margin-top: 14px !important;
+          }
+        }
+      `}</style>
+    </>
+  )
+}
