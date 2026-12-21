@@ -56,7 +56,7 @@ import {
 } from '@/lib/analytics/ga4'
 import CitizenContext from '@/lib/citizen/citizen-context'
 import { probeCitizen } from '@/lib/citizen/probeCitizen'
-import { takeCitizenReferral } from '@/lib/citizen/referral'
+import { peekCitizenReferral, takeCitizenReferral } from '@/lib/citizen/referral'
 import { useOnrampAutoTransaction } from '@/lib/coinbase/useOnrampAutoTransaction'
 import { useOnrampInitialStage } from '@/lib/coinbase/useOnrampInitialStage'
 import useOnrampJWT from '@/lib/coinbase/useOnrampJWT'
@@ -126,8 +126,7 @@ import { arbitrum, base, ethereum, sepolia, arbitrumSepolia } from '@/lib/rpc/ch
 import { useGasPrice } from '@/lib/rpc/useGasPrice'
 import {
   checkoutProfileTuple,
-  citizenCheckoutContract,
-  citizenCheckoutIsLive,
+  resolveCitizenCheckout,
   useCitizenCheckoutLive,
   useCrossChainCheckoutLive,
   quoteMinMooneyOut,
@@ -1168,8 +1167,8 @@ export default function CreateCitizen({
       }
 
       const treasury = BigInt(cost)
-      const checkout = citizenCheckoutContract(selectedChain)
-      const useCheckout = Boolean(checkout) && (await citizenCheckoutIsLive(selectedChain))
+      const checkout = await resolveCitizenCheckout(selectedChain)
+      const useCheckout = Boolean(checkout)
       const pay = useCheckout ? await walletPaymentForTreasury(selectedChain, treasury) : treasury
       const profileTuple = checkoutProfileTuple({
         to: address,
@@ -1187,14 +1186,31 @@ export default function CreateCitizen({
         viewData: profile.view,
         formId: escapeSingleQuotes(citizenData.formResponseId),
       })
+      // A referral link pays the referrer from the MOONEY quarter, so the
+      // slippage floor is quoted on the smaller swap. If the contract rejects
+      // the referrer (not a citizen), the swap only gets bigger and the floor
+      // still holds. V1 ignores referrals.
+      const referrer = checkout?.isV2 ? peekCitizenReferral(address) : undefined
+      let swapWei = pay > treasury ? pay - treasury : BigInt(0)
+      if (referrer && swapWei > BigInt(0)) {
+        const referralBps = BigInt(
+          (await readContract({
+            contract: checkout!.contract,
+            method: 'referralBps' as string,
+            params: [],
+          })) as any
+        )
+        swapWei -= (pay * referralBps) / BigInt(1000)
+      }
+      const minMooneyOut =
+        swapWei > BigInt(0) ? await quoteMinMooneyOut(selectedChain, swapWei) : BigInt(1)
       const transaction = useCheckout
         ? await prepareContractCall({
-            contract: checkout!,
+            contract: checkout!.contract,
             method: 'mint' as string,
-            params: [
-              profileTuple,
-              pay > treasury ? await quoteMinMooneyOut(selectedChain, pay - treasury) : BigInt(1),
-            ],
+            params: referrer
+              ? [profileTuple, minMooneyOut, referrer]
+              : [profileTuple, minMooneyOut],
             value: pay,
           })
         : await prepareContractCall({
@@ -1463,11 +1479,11 @@ export default function CreateCitizen({
           gasEstimate = BigInt(500000)
         }
       } else {
-        const checkout = citizenCheckoutContract(selectedChain)
-        const useCheckout = Boolean(checkout) && (await citizenCheckoutIsLive(selectedChain))
+        const checkout = await resolveCitizenCheckout(selectedChain)
+        const useCheckout = Boolean(checkout)
         const transaction = useCheckout
           ? await prepareContractCall({
-              contract: checkout!,
+              contract: checkout!.contract,
               method: 'mint' as string,
               params: [
                 checkoutProfileTuple({
@@ -1515,7 +1531,7 @@ export default function CreateCitizen({
           gasEstimate = await estimateGasWithAPI({
             chainId: selectedChain.id,
             from: address,
-            to: useCheckout ? checkout!.address : CITIZEN_ADDRESSES[defaultChainSlug],
+            to: useCheckout ? checkout!.contract.address : CITIZEN_ADDRESSES[defaultChainSlug],
             data: txData,
             value: `0x${(useCheckout ? payWei : BigInt(String(cost))).toString(16)}`,
           })

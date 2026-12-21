@@ -27,6 +27,19 @@ export function updateCitizenReferral(route: string) {
   }
 }
 
+/**
+ * Read the captured referrer without consuming it. The checkout mint needs the
+ * address at transaction time, while the XP record (takeCitizenReferral) still
+ * consumes it after the mint.
+ */
+export function peekCitizenReferral(member: string | undefined): string | undefined {
+  if (typeof window === 'undefined') return
+  const ref = window.__mdCitizenReferral
+  if (!/^\/citizen\/?$/.test(window.location.pathname)) return
+  if (!member || !ref || !REFERRAL_ADDRESS.test(ref)) return
+  return ref.toLowerCase() === member.toLowerCase() ? undefined : ref
+}
+
 export function takeCitizenReferral(member: string | undefined): string | undefined {
   if (typeof window === 'undefined') return
   const ref = window.__mdCitizenReferral

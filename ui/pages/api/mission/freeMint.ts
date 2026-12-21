@@ -54,8 +54,7 @@ import { addressBelongsToPrivyUser } from '@/lib/privy'
 import { L2_GAS_BUDGET_WEI } from '@/lib/rpc/gasBudget'
 import {
   checkoutProfileTuple,
-  citizenCheckoutContract,
-  citizenCheckoutIsLive,
+  resolveCitizenCheckout,
   quoteMinMooneyOut,
   walletPaymentForTreasury,
 } from '@/lib/subscription/citizenCheckout'
@@ -885,8 +884,8 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         params: [address, ONE_YEAR_SECONDS],
       })
       const treasury = BigInt(cost)
-      const checkout = citizenCheckoutContract(chain, serverClient)
-      const useCheckout = Boolean(checkout) && (await citizenCheckoutIsLive(chain, serverClient))
+      const checkout = await resolveCitizenCheckout(chain, serverClient)
+      const useCheckout = Boolean(checkout)
       // A partial invite already paid the discounted wallet total to the
       // sponsor. One quarter of that payment buys MOONEY. Fully sponsored
       // invites buy none.
@@ -925,7 +924,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       })
       const transaction = useCheckout
         ? prepareContractCall({
-            contract: checkout!,
+            contract: checkout!.contract,
             method: 'mintSponsored' as string,
             params: [
               profile,
