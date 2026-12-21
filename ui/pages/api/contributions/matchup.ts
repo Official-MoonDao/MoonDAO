@@ -16,6 +16,7 @@ import {
   eligibleCards,
   MAX_SKIPS_PER_DAY,
   MAX_VOTES_PER_DAY,
+  picksPerEntry,
   selectMatchupPair,
   type MatchupCard,
 } from '@/lib/contributions/matchups'
@@ -80,6 +81,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
             picksSince: 0,
             votesToday: 0,
             skipsToday: 0,
+            recentPairs: [] as string[],
           },
         ]
 
@@ -89,7 +91,8 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       voterState.judgedPairs,
       excludeIds,
       Math.random,
-      authorKeys(pool)
+      authorKeys(pool),
+      picksPerEntry(voterState.recentPairs)
     )
     const matchupId =
       pair && redis ? await issueMatchup(redis, voter, pair[0].id, pair[1].id) : null

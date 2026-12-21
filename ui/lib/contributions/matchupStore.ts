@@ -10,8 +10,11 @@
 //   contrib-vote:v2:flags                HASH contributionId -> distinct voters who flagged it
 //   contrib-vote:v2:flaggers:<id>        SET of voters who flagged that contribution
 //   contrib-vote:v2:flag-log             LIST of JSON flags {voter, contribution, reason, ts}
+//   contrib-vote:v2:judges:<id>          SET of voters who judged that contribution
+//   contrib-vote:v2:judges-backfilled    set once the judge sets were rebuilt from the log
 //   contrib-vote:v2:issued:<matchupId>   JSON {a, b, voter}, expires after an hour
 //   contrib-vote:v2:voter:<id>:pairs     SET of pair keys this voter has judged
+//   contrib-vote:v2:voter:<id>:pick-times ZSET pair key -> time of the pick (ms)
 //   contrib-vote:v2:voter:<id>:skipped   SET of pair keys this voter skipped
 //   contrib-vote:v2:voter:<id>:day:<d>   picks this voter made on UTC day d
 //   contrib-vote:v2:voter:<id>:skips:<d> skips this voter used on UTC day d
@@ -24,6 +27,7 @@
 import { Redis } from '@upstash/redis'
 import crypto from 'crypto'
 import {
+  ENTRY_CAP_WINDOW_MS,
   MAX_SKIPS_PER_DAY,
   MAX_VOTES_PER_DAY,
   pairKey,
@@ -61,6 +65,8 @@ const pairsKey = (voter: string) => `contrib-vote:v2:voter:${voter}:pairs`
 const pickTimesKey = (voter: string) => `contrib-vote:v2:voter:${voter}:pick-times`
 const skippedKey = (voter: string) => `contrib-vote:v2:voter:${voter}:skipped`
 const flaggersKey = (id: string) => `contrib-vote:v2:flaggers:${id}`
+const judgesKey = (id: string) => `contrib-vote:v2:judges:${id}`
+const JUDGES_BACKFILLED_KEY = 'contrib-vote:v2:judges-backfilled'
 const dayKey = (voter: string, now = new Date()) =>
   `contrib-vote:v2:voter:${voter}:day:${now.toISOString().slice(0, 10)}`
 const skipsKey = (voter: string, now = new Date()) =>
@@ -124,6 +130,54 @@ export async function getMatchupStats(redis: Redis): Promise<MatchupStats> {
   }
 }
 
+type LoggedPick = { voter: string; winner: string | null; loser?: string; losers?: string[] }
+
+// The judge sets started with this code; picks made before it are only in the
+// log. Rebuild the sets from the log once (SADD is idempotent, so picks saved
+// meanwhile are safe). A crashed run releases its claim after five minutes.
+let judgesBackfilled = false
+async function ensureJudgesBackfilled(redis: Redis) {
+  if (judgesBackfilled) return
+  if ((await redis.get(JUDGES_BACKFILLED_KEY)) === 'done') {
+    judgesBackfilled = true
+    return
+  }
+  const claimed = await redis.set(JUDGES_BACKFILLED_KEY, 'running', { nx: true, ex: 300 })
+  if (!claimed) return
+  const log = await redis.lrange<LoggedPick | string>(LOG_KEY, 0, -1)
+  const judges = new Map<string, Set<string>>()
+  for (const raw of log) {
+    const p: LoggedPick = typeof raw === 'string' ? JSON.parse(raw) : raw
+    if (!p?.voter) continue
+    const ids = p.winner ? [p.winner, p.loser] : p.losers || []
+    for (const id of ids) {
+      if (!id) continue
+      if (!judges.has(id)) judges.set(id, new Set())
+      judges.get(id)!.add(p.voter)
+    }
+  }
+  if (judges.size > 0) {
+    const pipeline = redis.pipeline()
+    judges.forEach((voters, id) => {
+      const [first, ...rest] = Array.from(voters)
+      pipeline.sadd(judgesKey(id), first, ...rest)
+    })
+    await pipeline.exec()
+  }
+  await redis.set(JUDGES_BACKFILLED_KEY, 'done')
+  judgesBackfilled = true
+}
+
+/** Distinct voters who judged each of `ids`. */
+export async function getVoterCounts(redis: Redis, ids: string[]): Promise<Record<string, number>> {
+  await ensureJudgesBackfilled(redis)
+  if (ids.length === 0) return {}
+  const pipeline = redis.pipeline()
+  for (const id of ids) pipeline.scard(judgesKey(id))
+  const counts = await pipeline.exec<number[]>()
+  return Object.fromEntries(ids.map((id, i) => [id, Number(counts[i]) || 0]))
+}
+
 export async function getVoterState(
   redis: Redis,
   voter: string,
@@ -138,13 +192,18 @@ export async function getVoterState(
   picksSince: number
   votesToday: number
   skipsToday: number
+  /** Pair keys of the picks made in the last `ENTRY_CAP_WINDOW_MS`. */
+  recentPairs: string[]
 }> {
-  const [pairs, skipped, today, skips, since] = await Promise.all([
+  const [pairs, skipped, today, skips, since, recent] = await Promise.all([
     redis.smembers(pairsKey(voter)),
     redis.smembers(skippedKey(voter)),
     redis.get<number>(dayKey(voter)),
     redis.get<number>(skipsKey(voter)),
     sinceMs == null ? null : redis.zcount(pickTimesKey(voter), sinceMs, '+inf'),
+    redis.zrange<string[]>(pickTimesKey(voter), Date.now() - ENTRY_CAP_WINDOW_MS, '+inf', {
+      byScore: true,
+    }),
   ])
   return {
     judgedPairs: new Set([...(pairs as string[]), ...(skipped as string[])]),
@@ -152,6 +211,7 @@ export async function getVoterState(
     picksSince: since ?? pairs.length,
     votesToday: Number(today) || 0,
     skipsToday: Number(skips) || 0,
+    recentPairs: (recent as string[]).map(String),
   }
 }
 
@@ -240,6 +300,8 @@ export async function recordPick(
   pipeline.hincrby(MATCHUPS_KEY, issued.b, 1)
   pipeline.sadd(pairsKey(voter), pairKey(issued.a, issued.b))
   pipeline.zadd(pickTimesKey(voter), { score: Date.now(), member: pairKey(issued.a, issued.b) })
+  pipeline.sadd(judgesKey(issued.a), voter)
+  pipeline.sadd(judgesKey(issued.b), voter)
   if (choice === 'neither') {
     pipeline.lpush(
       LOG_KEY,
