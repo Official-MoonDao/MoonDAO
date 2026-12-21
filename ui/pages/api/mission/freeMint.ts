@@ -35,6 +35,19 @@ import {
   restoreInvite,
   setDiscountPaymentStatus,
 } from '@/lib/citizen/inviteTokens'
+import {
+  mintedTokenIdFromReceipt,
+  resolveTrialDays,
+  type TrialDays,
+} from '@/lib/citizen/trialInvite'
+import {
+  hasTrialApproval,
+  ownedCitizenTokenId,
+  recordPendingTrial,
+  releaseTrialApprovalGas,
+  reserveTrialApprovalGas,
+  settleTrial,
+} from '@/lib/citizen/trialSettlement'
 import { enforceRegionNotRestricted } from '@/lib/geo'
 import { createHSMWallet, getHSMAddress, sendEthFromHSM } from '@/lib/google/hsm-signer'
 import { addressBelongsToPrivyUser } from '@/lib/privy'
@@ -518,6 +531,55 @@ async function refundStrayDiscountPayment(
   }
 }
 
+/**
+ * A new wallet has no ETH to sign the trial approval. Top it up to the L2 gas
+ * budget once per invite. Failures are logged; the client then asks the user
+ * to add a little ETH.
+ */
+async function fundTrialApprovalGas(address: string, inviteToken: string): Promise<void> {
+  const balance = await getSponsorBalanceWei(address)
+  if (balance === null || balance >= L2_GAS_BUDGET_WEI) return
+  const reserved = await reserveTrialApprovalGas(inviteToken)
+  if (!reserved) return
+  try {
+    await sendEthFromHSM(address, L2_GAS_BUDGET_WEI - balance)
+  } catch (err) {
+    console.error('[freeMint] trial approval gas top-up failed:', err)
+    await releaseTrialApprovalGas(inviteToken)
+  }
+}
+
+/**
+ * A trial needs the recipient's setApprovalForAll for the relayer, signed
+ * before the mint, so the relayer can cancel the free year. Returns the
+ * response to send when it is missing, or null when the mint may proceed.
+ */
+async function trialApprovalBlocker(
+  address: string,
+  inviteToken: string
+): Promise<{ status: number; body: Record<string, unknown> } | null> {
+  let operator: string
+  try {
+    operator = await getHSMAddress()
+    if (await hasTrialApproval(address, operator)) return null
+  } catch (err) {
+    console.error('[freeMint] trial approval check failed:', err)
+    return {
+      status: 503,
+      body: { error: 'Unable to verify your trial approval right now. Please try again.' },
+    }
+  }
+  await fundTrialApprovalGas(address, inviteToken)
+  return {
+    status: 409,
+    body: {
+      error: 'Approve MoonDAO to set up your free trial, then try again.',
+      needsTrialApproval: true,
+      trialOperator: operator,
+    },
+  }
+}
+
 async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method === 'POST') {
     // GDPR: a sponsored citizen mint permanently writes the submitter's name
@@ -591,6 +653,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     // the recipient's share before the token is consumed. 100% and legacy
     // invites stay on the fully sponsored path.
     let consumedInvite: CitizenInvite | null = null
+    let trialDays: TrialDays | null = null
     let partialDiscount = false
     let discountPayment: { txHash: string; valueWei: bigint } | null = null
     if (inviteToken) {
@@ -615,10 +678,20 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
           console.error('peekInvite failed:', err)
         }
         const discountBps = invite ? resolveDiscountBps(invite.discountBps) : null
-        if (invite && !discountBps) {
+        const peekedTrialDays = invite ? resolveTrialDays(invite.trialDays) : null
+        if (
+          invite &&
+          (!discountBps ||
+            peekedTrialDays === 'invalid' ||
+            (peekedTrialDays && !isFullDiscount(discountBps)))
+        ) {
           return res
             .status(400)
             .json({ error: 'This invite link is invalid or has already been used.' })
+        }
+        if (peekedTrialDays && peekedTrialDays !== 'invalid') {
+          const blocker = await trialApprovalBlocker(address, inviteToken)
+          if (blocker) return res.status(blocker.status).json(blocker.body)
         }
         if (peekFailed && !invite) {
           return res.status(503).json({
@@ -650,6 +723,20 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
               .json({ error: 'This invite link is invalid or has already been used.' })
           }
           const consumedBps = resolveDiscountBps(consumed.discountBps)
+          const consumedTrialDays = resolveTrialDays(consumed.trialDays)
+          if (consumedTrialDays === 'invalid') {
+            return res
+              .status(400)
+              .json({ error: 'This invite link is invalid or has already been used.' })
+          }
+          if (consumedTrialDays && !peekedTrialDays) {
+            const blocker = await trialApprovalBlocker(address, inviteToken)
+            if (blocker) {
+              await restoreInvite(inviteToken, consumed)
+              return res.status(blocker.status).json(blocker.body)
+            }
+          }
+          trialDays = consumedTrialDays
           if (!consumedBps || !isFullDiscount(consumedBps)) {
             await restoreInvite(inviteToken, consumed)
             return res.status(400).json({
@@ -689,6 +776,9 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       const account = await createHSMWallet()
       hsmAccount = account
       const sponsorBalanceWei = await getSponsorBalanceWei(account.address)
+      if (trialDays && !discountListContract) {
+        throw new Error('DiscountList is not configured, so a free trial cannot be set up.')
+      }
 
       // For fully sponsored invite-token redeemers, add the recipient to
       // DiscountList before minting to reduce (or zero, when Citizen.discount
@@ -713,6 +803,13 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
           )
         } catch (err) {
           console.warn('[freeMint] DiscountList.isWhitelisted check failed:', err)
+        }
+
+        if (alreadyOnDiscountList && trialDays) {
+          // Listed for another reason, so removing them after the trial would
+          // take away a discount they already had. Mint the full year instead.
+          console.warn(`[freeMint] ${address} is already on DiscountList; skipping trial`)
+          trialDays = null
         }
 
         if (!alreadyOnDiscountList) {
@@ -767,6 +864,9 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
             addedToDiscountList = true
             console.log(`[freeMint] Added ${address} to DiscountList`)
           } catch (discountErr: any) {
+            // A trial's renewal is only free while listed, and paying a full
+            // year to the treasury just to cancel it is not worth it.
+            if (trialDays) throw discountErr
             console.warn(
               `[freeMint] Could not add ${address} to DiscountList (HSM may not own it yet): ${
                 discountErr?.message ?? discountErr
@@ -847,6 +947,33 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       })
       mintSucceeded = true
 
+      let trialSettled: boolean | null = null
+      if (trialDays) {
+        trialSettled = false
+        try {
+          const pending = {
+            address,
+            tokenId: (
+              mintedTokenIdFromReceipt(receipt as any, CITIZEN_ADDRESSES[chainSlug], address) ??
+              (await ownedCitizenTokenId(address))
+            ).toString(),
+            trialDays,
+            mintedAt: Math.floor(Date.now() / 1000),
+            attempts: 0,
+          }
+          await recordPendingTrial(pending)
+          const settled = await settleTrial(pending, account)
+          trialSettled = settled.settled
+          if (!settled.settled) {
+            console.error(`[freeMint] trial settlement for ${address} failed:`, settled.error)
+          }
+        } catch (trialErr) {
+          // The mint landed. If the pending record was not written either,
+          // this trial needs a manual fix, so log enough to find it.
+          console.error(`[freeMint] trial setup for ${address} failed after mint:`, trialErr)
+        }
+      }
+
       if (discountPayment) {
         try {
           await setDiscountPaymentStatus(discountPayment.txHash, 'spent')
@@ -877,6 +1004,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       res.status(200).json({
         ...JSON.parse(jsonReceipt),
         memberSettlement: discountPayment ? 'paid' : 'included',
+        ...(trialDays ? { trial: { days: trialDays, settled: trialSettled } } : {}),
       })
     } catch (err) {
       // Only restore the invite if the mint transaction itself failed. If the
@@ -1042,6 +1170,50 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       }
       if (balance !== BigInt(0)) {
         return res.status(400).json({ error: 'You are already a citizen!' })
+      }
+
+      const trialDays = resolveTrialDays(invite.trialDays)
+      if (trialDays === 'invalid' || (trialDays && !isFullDiscount(discountBps))) {
+        return res.status(400).json({
+          error: 'This invite link is invalid, expired, or has already been used.',
+        })
+      }
+      if (trialDays) {
+        // The POST ignores the invite for wallets that already mint free, and
+        // they get the full year, so only real trial recipients see the trial.
+        const listed = await isCitizenFreeMintListed(address as string)
+        let freeAlready = listed === true
+        if (!freeAlready) {
+          try {
+            freeAlready = (await getTotalPaid(address as string)) >= BigInt(FREE_MINT_THRESHOLD)
+          } catch (err) {
+            console.error('getTotalPaid failed during trial invite check:', err)
+          }
+        }
+        let trialOperator: string | undefined
+        if (!freeAlready) {
+          try {
+            trialOperator = await getHSMAddress()
+          } catch (err) {
+            console.error('[freeMint] HSM address unavailable:', err)
+            return res.status(503).json({
+              error: 'Unable to verify invite at this time. Please try again in a moment.',
+            })
+          }
+        }
+        return res.status(200).json({
+          success: true,
+          message: 'Invite is valid.',
+          data: {
+            totalPaid: '0',
+            whitelisted: listed === true,
+            invited: true,
+            eligible: true,
+            sponsored: true,
+            discountBps,
+            ...(trialOperator ? { trialDays, trialOperator } : {}),
+          },
+        })
       }
 
       // Fully sponsored links stay on the original eligibility payload so a

@@ -181,6 +181,9 @@ contract CitizenCheckoutV2Test is Test {
         citizen.setCitizenBalance(referrer, 1);
         vm.deal(buyer, 10 ether);
         vm.deal(sponsor, 10 ether);
+        // CI runs this suite against a fork where fixture addresses like
+        // 0xFEE and 0xDEAD already hold ETH, so balances start from zero.
+        vm.deal(referrer, 0);
     }
 
     function _profile(address to) internal pure returns (CitizenCheckoutV2.Profile memory) {
@@ -304,6 +307,7 @@ contract CitizenCheckoutV2Test is Test {
 
     function testNonCitizenReferrerEarnsNothing() public {
         address stranger = address(0xDEAD);
+        vm.deal(stranger, 0);
         vm.prank(buyer);
         checkout.mint{value: _total()}(_profile(buyer), 1, stranger);
         assertEq(stranger.balance, 0);

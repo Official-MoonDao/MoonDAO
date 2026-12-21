@@ -8,13 +8,13 @@
 //
 // Usage (from repo root or ui/):
 //   node ui/scripts/create-citizen-invite.mjs [--count 5] [--label "ETHDenver"] \
-//       [--ttl-days 30] [--discount 20|50|100] [--base-url https://moondao.com]
+//       [--ttl-days 30] [--discount 20|50|100] [--trial-days 30] [--base-url https://moondao.com]
 //
 // --discount is the percent taken off the first year. 100 (the default) is a
 // fully sponsored mint. 20 and 50 require the recipient to pay the remainder.
+// --trial-days 30 makes a fully sponsored one-month trial instead of a year.
 //
 // Reads UPSTASH_REDIS_URL and UPSTASH_REDIS_TOKEN from ui/.env.local (or env).
-
 import { randomBytes } from 'crypto'
 import { readFileSync } from 'fs'
 import { dirname, join } from 'path'
@@ -56,8 +56,21 @@ function discountToBps(discount) {
   throw new Error('--discount must be 20, 50, or 100')
 }
 
+function parseTrialDays(value) {
+  if (value === undefined) return undefined
+  if (Number(value) === 30) return 30
+  throw new Error('--trial-days must be 30')
+}
+
 function parseArgs(argv) {
-  const args = { count: 1, label: undefined, ttlDays: 30, baseUrl: undefined, discount: undefined }
+  const args = {
+    count: 1,
+    label: undefined,
+    ttlDays: 30,
+    baseUrl: undefined,
+    discount: undefined,
+    trialDays: undefined,
+  }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     if (a === '--count') args.count = parseInt(argv[++i], 10)
@@ -65,6 +78,7 @@ function parseArgs(argv) {
     else if (a === '--ttl-days') args.ttlDays = parseInt(argv[++i], 10)
     else if (a === '--base-url') args.baseUrl = argv[++i]
     else if (a === '--discount') args.discount = argv[++i]
+    else if (a === '--trial-days') args.trialDays = argv[++i]
   }
   if (!Number.isFinite(args.count) || args.count < 1) args.count = 1
   if (!Number.isFinite(args.ttlDays) || args.ttlDays < 1) args.ttlDays = 30
@@ -72,8 +86,17 @@ function parseArgs(argv) {
 }
 
 async function main() {
-  const { count, label, ttlDays, baseUrl, discount } = parseArgs(process.argv.slice(2))
+  const {
+    count,
+    label,
+    ttlDays,
+    baseUrl,
+    discount,
+    trialDays: rawTrialDays,
+  } = parseArgs(process.argv.slice(2))
   const discountBps = discountToBps(discount)
+  const trialDays = parseTrialDays(rawTrialDays)
+  if (trialDays && discountBps !== 1000) throw new Error('--trial-days requires --discount 100')
   const percentOff = discountBps / 10
 
   const env = loadEnvLocal()
@@ -86,10 +109,7 @@ async function main() {
     process.exit(1)
   }
   const linkBase =
-    baseUrl ||
-    process.env.NEXT_PUBLIC_BASE_URL ||
-    env.NEXT_PUBLIC_BASE_URL ||
-    'https://moondao.com'
+    baseUrl || process.env.NEXT_PUBLIC_BASE_URL || env.NEXT_PUBLIC_BASE_URL || 'https://moondao.com'
   const ttlSeconds = ttlDays * 24 * 60 * 60
 
   const { Redis } = await import('@upstash/redis')
@@ -103,6 +123,7 @@ async function main() {
       ...(label ? { label } : {}),
       createdBy: 'create-citizen-invite-script',
       discountBps,
+      ...(trialDays ? { trialDays } : {}),
     }
     await redis.set(`citizen:invite:${inviteToken}`, meta, { ex: ttlSeconds })
     links.push(`${linkBase.replace(/\/$/, '')}/citizen?invite=${inviteToken}`)
@@ -110,9 +131,9 @@ async function main() {
 
   console.log(
     `\nCreated ${count} citizen invite link${count > 1 ? 's' : ''}` +
-      ` (${percentOff}% off${label ? `, label: ${label}` : ''}), valid for ${ttlDays} day${
-        ttlDays > 1 ? 's' : ''
-      }:\n`
+      ` (${trialDays ? `${trialDays}-day free trial` : `${percentOff}% off`}${
+        label ? `, label: ${label}` : ''
+      }), valid for ${ttlDays} day${ttlDays > 1 ? 's' : ''}:\n`
   )
   for (const link of links) console.log(link)
   console.log('\nEach link can be redeemed exactly once.\n')
