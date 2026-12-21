@@ -4,6 +4,7 @@ import useSWR from 'swr'
 import { readContract } from 'thirdweb'
 import { arbitrum, ethereum, polygon, base } from '@/lib/rpc/chains'
 import { getChainSlug } from '@/lib/thirdweb/chain'
+import { getThirdwebSecretKey } from '@/lib/thirdweb/secretKey'
 import { vMooneyWeiAtTimestamp } from '../vMooneyAtTimestamp'
 import { votingEscrowContracts } from '../votingEscrowContracts'
 import { LockedBreakdown } from './useTotalLockedMooney'
@@ -209,7 +210,7 @@ export async function fetchTotalVMOONEYsAtBlocks(
           | number
           | undefined
 
-        if (!process.env.NEXT_PUBLIC_THIRDWEB_CLIENT_SECRET) {
+        if (!getThirdwebSecretKey()) {
           return addresses.map(() => 0)
         }
         if (!Number.isFinite(blockAtClose) || (blockAtClose ?? 0) <= 0) {
@@ -271,7 +272,7 @@ export async function fetchTotalVMOONEYs(addresses: string[], timestamp: number)
         const chainId = chain.id
         const tokenAddress = VMOONEY_ADDRESSES[chainSlug]
 
-        if (!process.env.NEXT_PUBLIC_THIRDWEB_CLIENT_SECRET) {
+        if (!getThirdwebSecretKey()) {
           return addresses.map(() => 0)
         }
 

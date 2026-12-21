@@ -10,6 +10,11 @@ import {
 import { getChainSlug } from '@/lib/thirdweb/chain'
 
 describe('teamDataService', () => {
+  before(() => {
+    // Engine is server only and refuses to run without a key. Requests are intercepted.
+    process.env.THIRDWEB_SECRET_KEY = 'test-secret-key'
+  })
+
   const chain = CYPRESS_CHAIN_V5
   const chainSlug = getChainSlug(chain)
 
