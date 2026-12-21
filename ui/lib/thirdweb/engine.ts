@@ -1,4 +1,5 @@
 import { ZERO_ADDRESS, THIRDWEB_ENGINE_URL } from 'const/config'
+import { getThirdwebSecretKey } from './secretKey'
 
 export type EngineReadParams = {
   contractAddress: string
@@ -16,20 +17,22 @@ export type EngineReadOptions = {
 /**
  * Execute multiple contract reads in a single Engine API call
  * This is more efficient than individual RPC calls
+ * Server only: it needs the secret key. In the browser use `readContracts`.
  */
 export async function engineMulticall<T = any>(
   params: EngineReadParams[],
   options: EngineReadOptions
 ): Promise<T[]> {
-  if (!process.env.NEXT_PUBLIC_THIRDWEB_CLIENT_SECRET) {
-    throw new Error('NEXT_PUBLIC_THIRDWEB_CLIENT_SECRET is not configured')
+  const secretKey = getThirdwebSecretKey()
+  if (!secretKey) {
+    throw new Error('THIRDWEB_SECRET_KEY is not configured')
   }
 
   const response = await fetch(THIRDWEB_ENGINE_URL, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'x-secret-key': process.env.NEXT_PUBLIC_THIRDWEB_CLIENT_SECRET,
+      'x-secret-key': secretKey,
     },
     body: JSON.stringify({
       readOptions: {

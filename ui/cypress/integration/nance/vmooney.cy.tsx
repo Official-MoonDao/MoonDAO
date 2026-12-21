@@ -2,10 +2,13 @@ import { fetchTotalVMOONEYs } from '@/lib/tokens/hooks/useTotalVMOONEY'
 
 describe('fetchTotalVMOONEYs', () => {
   it('returns vMOONEY balances for addresses at timestamp', () => {
-    if (!process.env.NEXT_PUBLIC_THIRDWEB_CLIENT_SECRET) {
-      cy.log('Skipping test: NEXT_PUBLIC_THIRDWEB_CLIENT_SECRET not set')
+    // The key is never inlined into browser bundles, so take it from the runner.
+    const secretKey = Cypress.env('THIRDWEB_SECRET_KEY')
+    if (!secretKey) {
+      cy.log('Skipping test: THIRDWEB_SECRET_KEY not set')
       return
     }
+    process.env.THIRDWEB_SECRET_KEY = secretKey
     const ADDRESSES = [
       '0x08B3e694caA2F1fcF8eF71095CED1326f3454B89',
       '0x80581C6e88Ce00095F85cdf24bB760f16d6eC0D6',

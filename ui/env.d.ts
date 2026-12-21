@@ -6,9 +6,6 @@ namespace NodeJS {
     DISCORD_BOT_TOKEN: string
     NEXT_PUBLIC_VMOONEY_REQUIRED_STAKE: number
     NEXT_PUBLIC_CHAIN: string
-    NEXT_PUBLIC_GOOGLE_SHEETS_EMAIL: string
-    NEXT_PUBLIC_GOOGLE_SHEETS_SECRET: string
-    NEXT_PUBLIC_GOOGLE_SPREADSHEET_ID: string
     NEXT_PUBLIC_INFURA_URL: string
     TWITTER_CLIENT_ID: string
     TWITTER_CLIENT_SECRET: string
@@ -30,6 +27,7 @@ namespace NodeJS {
     CONTRIBUTIONS_ARCHIVE_CLIENT_EMAIL: string
     CONTRIBUTIONS_ARCHIVE_PRIVATE_KEY: string
     CRON_SECRET: string
+    THIRDWEB_SECRET_KEY: string // server only — never NEXT_PUBLIC_
     // Moonbase / DePrize access gate. Both are server-side only — deliberately
     // NOT prefixed NEXT_PUBLIC_, so Next never inlines them into client code.
     // Set them in the deployment environment and in an untracked .env.local;

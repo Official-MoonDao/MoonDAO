@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import { useActiveAccount } from 'thirdweb/react'
 import ProposalsABI from 'const/abis/Proposals.json'
 import { SENATORS_LIST, Senator, DEFAULT_CHAIN_V5 } from 'const/config'
-import { engineMulticall, EngineReadParams } from '@/lib/thirdweb/engine'
 import { getChainSlug } from '@/lib/thirdweb/chain'
+import type { EngineReadParams } from '@/lib/thirdweb/engine'
+import { readContracts } from '@/lib/thirdweb/readContracts'
 
 export interface SenatorVoteStatus extends Senator {
   hasVoted: boolean
@@ -100,7 +101,7 @@ export default function useProposalData(proposalContract: any, mdp: any) {
       ])
 
       const params = [...baseParams, ...userParams, ...senatorVoteParams]
-      const results = await engineMulticall<{ result: any }>(params, { chainId })
+      const results = await readContracts(params, { chainId })
 
       const baseResultsCount = 4
       const userResultsCount = address ? 2 : 0
