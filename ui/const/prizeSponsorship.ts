@@ -57,8 +57,7 @@ export const SPONSORED_PRIZES: readonly SponsoredPrize[] = [
       },
       {
         title: `${PRIZE_FIGURES.touchdownDataHours} hours of data`,
-        detail:
-          'It keeps sending data from the surface for a full day, or for its whole planned mission if that is shorter.',
+        detail: `It keeps sending data from the surface for at least ${PRIZE_FIGURES.touchdownDataHours} continuous hours after touchdown.`,
       },
       {
         title: 'Confirmed by others',
