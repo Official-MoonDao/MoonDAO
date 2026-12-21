@@ -120,8 +120,8 @@ export default function PartnersMarquee() {
         <div className="flex flex-col items-center gap-3 text-center">
           <h2 className="text-2xl font-semibold text-white">Sponsor a lunar prize</h2>
           <p className="max-w-xl text-gray-300">
-            Help fund Night Shift, our prize for the first power system that can work through a full
-            lunar night.
+            Back a prize for landing, driving, finding water or making power on the Moon, or launch
+            your own with us.
           </p>
           <Link
             href="/partnerships"

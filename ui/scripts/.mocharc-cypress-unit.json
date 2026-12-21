@@ -52,7 +52,7 @@
     "cypress/integration/unit/executive-finance.cy.ts",
     "cypress/integration/unit/lunar-atlas-baseplan.cy.ts",
     "cypress/integration/unit/lunar-atlas-deprize.cy.ts",
-    "cypress/integration/unit/night-shift-sponsorship.cy.ts",
+    "cypress/integration/unit/prize-sponsorship.cy.ts",
     "cypress/integration/unit/lunar-atlas-geo.cy.ts",
     "cypress/integration/unit/lunar-atlas-horizon.cy.ts",
     "cypress/integration/unit/lunar-atlas-junctions.cy.ts",

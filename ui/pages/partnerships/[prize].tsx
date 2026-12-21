@@ -1,28 +1,47 @@
 import {
   MOONDAO_PROOF,
-  NIGHT_SHIFT_PROBLEM,
-  NIGHT_SHIFT_REQUIREMENTS,
-  NIGHT_SHIFT_SUMMARY,
+  NIGHT_SHIFT_OPERATIONS,
   OPERATIONS_COVERS,
   PARTNERSHIPS_EMAIL,
+  PRIZE_STATUS_NOTE,
+  SPONSORED_PRIZES,
   SPONSOR_CALL_URL,
   SPONSOR_PACKAGES,
   SPONSOR_TERMS,
   formatUSD,
-} from 'const/nightShiftSponsorship'
+  prizeSummary,
+} from 'const/prizeSponsorship'
+import type { GetStaticPaths, GetStaticProps } from 'next'
 import Image from 'next/image'
 import Link from 'next/link'
 import { trackSponsorCtaClick } from '@/lib/analytics/ga4'
 import WebsiteHead from '@/components/layout/Head'
 
+type Props = { slug: string }
+
+export const getStaticPaths: GetStaticPaths = () => ({
+  paths: SPONSORED_PRIZES.map(({ slug }) => ({ params: { prize: slug } })),
+  fallback: false,
+})
+
+export const getStaticProps: GetStaticProps<Props> = ({ params }) => ({
+  props: { slug: String(params?.prize) },
+})
+
 // One Letter or A4 page when printed. The site chrome around it comes from
 // Layout, so print hides everything except the sheet.
-export default function NightShiftBrief() {
+export default function PrizeBrief({ slug }: Props) {
+  const prize = SPONSORED_PRIZES.find((item) => item.slug === slug)
+  if (!prize) return null
+  const isNightShift = prize.slug === 'night-shift'
+
   return (
     <>
       <WebsiteHead
-        title="Night Shift sponsor brief"
-        description="One page on the Night Shift lunar power prize: the problem, the bar, the sponsorships and the terms."
+        title={`${prize.name} sponsor brief`}
+        description={`${prizeSummary(
+          prize
+        )} One page on how a team wins, the sponsorships and the terms.`}
       />
       <div className="mx-auto w-full max-w-[816px] py-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -36,7 +55,7 @@ export default function NightShiftBrief() {
             type="button"
             className="min-h-[44px] rounded-full bg-moon-gold px-5 py-2 font-semibold text-black hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-moon-gold"
             onClick={() => {
-              trackSponsorCtaClick({ action: 'print_brief', cta_location: 'brief' })
+              trackSponsorCtaClick({ action: 'print_brief', cta_location: `brief_${prize.slug}` })
               window.print()
             }}
           >
@@ -47,20 +66,20 @@ export default function NightShiftBrief() {
         <article className="brief">
           <header>
             <div>
-              <h1>Night Shift</h1>
+              <h1>{prize.name}</h1>
               <p className="sub">Sponsor brief</p>
             </div>
             <Image src="/Original_Black.png" alt="MoonDAO" width={150} height={42} priority />
           </header>
 
-          <p className="lead">{NIGHT_SHIFT_SUMMARY}</p>
+          <p className="lead">{prizeSummary(prize)}</p>
 
           <h2>The problem</h2>
-          <p>{NIGHT_SHIFT_PROBLEM.join(' ')}</p>
+          <p>{prize.problem.join(' ')}</p>
 
-          <h2>What a team has to do</h2>
+          <h2>How a team wins</h2>
           <dl className="grid2">
-            {NIGHT_SHIFT_REQUIREMENTS.map(({ title, detail }) => (
+            {prize.requirements.map(({ title, detail }) => (
               <div key={title}>
                 <dt>{title}</dt>
                 <dd>{detail}</dd>
@@ -102,14 +121,16 @@ export default function NightShiftBrief() {
               </tbody>
             </table>
           </div>
-          <p className="note">{OPERATIONS_COVERS}</p>
+          <p className="note">
+            {isNightShift ? `${OPERATIONS_COVERS} ${NIGHT_SHIFT_OPERATIONS}` : OPERATIONS_COVERS}
+          </p>
 
           <h2>Terms</h2>
           <dl className="grid2">
-            {SPONSOR_TERMS.map(({ question, answer }) => (
+            {SPONSOR_TERMS.map(({ question, answer, nightShiftNote }) => (
               <div key={question}>
                 <dt>{question}</dt>
-                <dd>{answer}</dd>
+                <dd>{isNightShift && nightShiftNote ? `${answer} ${nightShiftNote}` : answer}</dd>
               </div>
             ))}
           </dl>
@@ -126,7 +147,7 @@ export default function NightShiftBrief() {
               <a href={SPONSOR_CALL_URL}>{SPONSOR_CALL_URL.replace('https://', '')}</a>, or write to{' '}
               <a href={`mailto:${PARTNERSHIPS_EMAIL}`}>{PARTNERSHIPS_EMAIL}</a>.
             </p>
-            <p className="note">The prize is in preparation. Rules may change until it opens.</p>
+            <p className="note">{PRIZE_STATUS_NOTE[prize.status]}</p>
           </footer>
         </article>
       </div>
@@ -240,7 +261,7 @@ export default function NightShiftBrief() {
       <style jsx global>{`
         @media print {
           @page {
-            margin: 12mm;
+            margin: 10mm 12mm;
           }
           html,
           body {
@@ -271,7 +292,16 @@ export default function NightShiftBrief() {
             line-height: 1.4 !important;
           }
           .brief h2 {
-            margin-top: 14px !important;
+            margin-top: 11px !important;
+          }
+          .brief th,
+          .brief td {
+            padding-top: 5px !important;
+            padding-bottom: 5px !important;
+          }
+          .brief footer {
+            margin-top: 12px !important;
+            padding-top: 8px !important;
           }
         }
       `}</style>

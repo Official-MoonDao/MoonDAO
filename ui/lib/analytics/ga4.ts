@@ -233,7 +233,7 @@ function sendEvent(name: string, params: Record<string, unknown>, includeAttribu
   callGtag('event', name, body)
 }
 
-/** A sponsor lead acting on /partnerships or the printable prize brief. */
+/** A sponsor lead acting on /partnerships or a printable prize brief. */
 export function trackSponsorCtaClick(params: {
   action: 'book_call' | 'email' | 'open_brief' | 'print_brief'
   cta_location: string
