@@ -12,7 +12,7 @@ tags:
   - frank
   - moonbase
 featured: false
-draft: true
+draft: false
 ---
 
 MoonDAO turned five on November 29, 2026. The year around that birthday was the biggest we have had: more new Citizens than in any year before, nearly four times as many project proposals as 2025, a capsule secured for the man who named the Overview Effect, and three prizes open for the next steps on the Moon.
