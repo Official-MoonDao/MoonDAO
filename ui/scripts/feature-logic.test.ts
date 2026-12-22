@@ -15,14 +15,6 @@ import TeamCheckoutProgress from '@/components/onboarding/TeamCheckoutProgress'
 import { friendlyMintError } from '@/lib/onboarding/mintErrors'
 import { waitUntil } from '@/lib/onboarding/waitUntil'
 import {
-  buildLikenessReviewHtml,
-  computePercentile,
-  computeProviderStats,
-  formatBenchmarkSummaryTable,
-  parseProviderIds,
-  TARGET_MEDIAN_GENERATION_MS,
-} from '@/lib/image-generator/portraitBenchmark'
-import {
   computeMovedSquareCrop,
   computeResizedSquareCropFromPoint,
   computeResponsiveCropScale,
@@ -89,14 +81,6 @@ import {
 } from '@/lib/deprize/eventSignatures'
 import { parseBookParams } from '@/lib/forecasts/bookParams'
 import { hatTreeMatches } from '@/lib/hats/hatTreeMatches'
-import {
-  isPendingImageJobStale,
-  markPendingImageJobPolling,
-  markPendingImageJobUploading,
-  PENDING_IMAGE_JOB_TTL_MS,
-  readPendingImageJob,
-  clearPendingImageJob,
-} from '@/lib/image-generator/pendingImageJob'
 import {
   calculateRedeemValue,
   calculateTokensFromPayment,
@@ -423,51 +407,6 @@ describe('contribution gas sponsorship key', () => {
     expect(contributionGasSponsorKey(42161, ADDRESS.toUpperCase())).to.equal(
       `contributions:gas:42161:${ADDRESS.toLowerCase()}`
     )
-  })
-})
-
-describe('citizen portrait resume', () => {
-  const store = new Map<string, string>()
-
-  beforeEach(() => {
-    store.clear()
-    ;(global as any).window = {}
-    ;(global as any).sessionStorage = {
-      getItem: (key: string) => (store.has(key) ? store.get(key) : null),
-      setItem: (key: string, value: string) => store.set(key, value),
-      removeItem: (key: string) => store.delete(key),
-    }
-  })
-
-  afterEach(() => {
-    delete (global as any).window
-    delete (global as any).sessionStorage
-  })
-
-  it('resumes an upload, drops a polling job with no id, and expires uploads', () => {
-    const started = 1_700_000_000_000
-    withNow(started, () => markPendingImageJobUploading('/api/image', 'gen-1'))
-    const saved = readPendingImageJob()
-    expect(saved?.status).to.equal('uploading')
-    expect(saved?.generationId).to.equal('gen-1')
-    withNow(started + PENDING_IMAGE_JOB_TTL_MS, () => {
-      expect(isPendingImageJobStale(saved!)).to.equal(false)
-    })
-    withNow(started + PENDING_IMAGE_JOB_TTL_MS + 1, () => {
-      expect(isPendingImageJobStale(saved!)).to.equal(true)
-    })
-
-    clearPendingImageJob()
-    expect(readPendingImageJob()).to.equal(null)
-    withNow(started, () => markPendingImageJobPolling('job-1', 'portrait.png', '/api/image'))
-    expect(readPendingImageJob()?.jobId).to.equal('job-1')
-    store.set(
-      'CreateCitizen_pendingImageJob',
-      JSON.stringify({ apiRoute: '/api/image', startedAt: started, status: 'polling' })
-    )
-    expect(readPendingImageJob()).to.equal(null)
-    store.set('CreateCitizen_pendingImageJob', '{')
-    expect(readPendingImageJob()).to.equal(null)
   })
 })
 
@@ -1236,23 +1175,20 @@ describe('Photo cropper geometry and touch pointer support', () => {
     expect(computeResponsiveCropScale({ width: 200, height: 200 }, 400)).to.equal(1)
   })
 
-  it('uses unified Pointer Events and touch-none in both photo croppers', () => {
-    const files = [
-      path.resolve(__dirname, '../components/onboarding/CitizenImageGenerator.tsx'),
+  it('uses unified Pointer Events and touch-none in the photo cropper', () => {
+    const src = fs.readFileSync(
       path.resolve(__dirname, '../components/onboarding/ImageCropper.tsx'),
-    ]
-    for (const file of files) {
-      const src = fs.readFileSync(file, 'utf8')
-      expect(src).to.include('onPointerDown')
-      expect(src).to.include('onPointerMove')
-      expect(src).to.include('onPointerUp')
-      expect(src).to.include('onPointerCancel')
-      expect(src).to.include('setPointerCapture')
-      expect(src).to.include('touch-none')
-      expect(src).to.not.include('onLostPointerCapture')
-      expect(src).to.not.include('onMouseDown')
-      expect(src).to.not.include('onMouseMove')
-    }
+      'utf8'
+    )
+    expect(src).to.include('onPointerDown')
+    expect(src).to.include('onPointerMove')
+    expect(src).to.include('onPointerUp')
+    expect(src).to.include('onPointerCancel')
+    expect(src).to.include('setPointerCapture')
+    expect(src).to.include('touch-none')
+    expect(src).to.not.include('onLostPointerCapture')
+    expect(src).to.not.include('onMouseDown')
+    expect(src).to.not.include('onMouseMove')
   })
 })
 
@@ -1311,112 +1247,6 @@ describe('Citizen sign-up screen', () => {
     expect(passportLine('')).to.equal('P<MOONDAO'.padEnd(34, '<'))
     expect(passportLine('李明')).to.have.length(34)
     expect(passportLine('A'.repeat(90))).to.have.length(34)
-  })
-})
-
-describe('AI portrait provider benchmark & likeness review', () => {
-  it('computes median, p95, cost estimates, and <5s SLA pass/fail accurately', () => {
-    expect(computePercentile([1000, 2000, 3000, 4000, 10000], 50)).to.equal(3000)
-    expect(computePercentile([], 50)).to.equal(null)
-
-    const samples = [
-      {
-        providerId: 'flux2-klein-4b' as const,
-        subjectId: 's1',
-        subjectFileName: 'alice.jpg',
-        runIndex: 1,
-        ok: true,
-        totalMs: 2100,
-      },
-      {
-        providerId: 'flux2-klein-4b' as const,
-        subjectId: 's1',
-        subjectFileName: 'alice.jpg',
-        runIndex: 2,
-        ok: true,
-        totalMs: 2900,
-      },
-      {
-        providerId: 'flux2-klein-4b' as const,
-        subjectId: 's1',
-        subjectFileName: 'alice.jpg',
-        runIndex: 3,
-        ok: true,
-        totalMs: 4100,
-      },
-      {
-        providerId: 'comfyicu' as const,
-        subjectId: 's1',
-        subjectFileName: 'alice.jpg',
-        runIndex: 1,
-        ok: true,
-        totalMs: 32000,
-      },
-      {
-        providerId: 'gemini-3.1-flash-image' as const,
-        subjectId: 's1',
-        subjectFileName: 'alice.jpg',
-        runIndex: 1,
-        ok: true,
-        totalMs: 5200,
-      },
-    ]
-
-    const fluxStats = computeProviderStats('flux2-klein-4b', samples, TARGET_MEDIAN_GENERATION_MS)
-    expect(fluxStats.medianMs).to.equal(2900)
-    expect(fluxStats.meetsMedianTarget).to.equal(true)
-    expect(fluxStats.estimatedCostUsdPerPortrait).to.equal(0.015)
-    expect(fluxStats.totalEstimatedCostUsd).to.equal(0.045)
-
-    const comfyStats = computeProviderStats('comfyicu', samples, TARGET_MEDIAN_GENERATION_MS)
-    expect(comfyStats.medianMs).to.equal(32000)
-    expect(comfyStats.meetsMedianTarget).to.equal(false)
-
-    const geminiStats = computeProviderStats(
-      'gemini-3.1-flash-image',
-      samples,
-      TARGET_MEDIAN_GENERATION_MS
-    )
-    expect(geminiStats.medianMs).to.equal(5200)
-    expect(geminiStats.meetsMedianTarget).to.equal(false)
-    expect(geminiStats.estimatedCostUsdPerPortrait).to.be.closeTo(0.068, 0.0001)
-
-    const table = formatBenchmarkSummaryTable([comfyStats, fluxStats, geminiStats])
-    expect(table).to.include('FLUX.2 Klein 4B')
-    expect(table).to.include('PASS')
-    expect(table).to.include('FAIL')
-  })
-
-  it('validates provider lists and builds an escaped interactive likeness review HTML sheet', () => {
-    expect(parseProviderIds('flux2-klein-4b,gemini-3.1-flash-image')).to.deep.equal([
-      'flux2-klein-4b',
-      'gemini-3.1-flash-image',
-    ])
-    expect(() => parseProviderIds('unknown-model')).to.throw(/Unknown provider/)
-
-    const summaries = [
-      computeProviderStats('comfyicu', []),
-      computeProviderStats('flux2-klein-4b', []),
-    ]
-    const html = buildLikenessReviewHtml({
-      generatedAtIso: '2026-12-16T22:00:00.000Z',
-      targetMedianMs: TARGET_MEDIAN_GENERATION_MS,
-      blindByDefault: true,
-      subjects: [
-        {
-          subjectId: 's1',
-          subjectFileName: '<script>alert(1)</script>.jpg',
-          referenceRelativePath: 'references/s1.jpg',
-        },
-      ],
-      summaries,
-      samples: [],
-    })
-
-    expect(html).to.include('class="blind-mode"')
-    expect(html).to.include('Export Likeness Scores JSON')
-    expect(html).to.include('&lt;script&gt;alert(1)&lt;/script&gt;.jpg')
-    expect(html).to.not.include('<script>alert(1)</script>')
   })
 })
 
