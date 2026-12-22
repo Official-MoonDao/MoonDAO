@@ -12,12 +12,7 @@ import Image from 'next/image'
 import { useRouter } from 'next/router'
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import {
-  prepareContractCall,
-  readContract,
-  sendTransaction,
-  waitForReceipt,
-} from 'thirdweb'
+import { prepareContractCall, readContract, sendTransaction, waitForReceipt } from 'thirdweb'
 import { useActiveAccount } from 'thirdweb/react'
 import {
   classifyMintError,
@@ -65,6 +60,8 @@ import {
   validateTeamProfileInput,
   writeTeamProfileDraftToSession,
 } from '@/lib/onboarding/teamProfile'
+import { pendingCardAutoSwapIntent, readOnrampReturnIntent } from '@/lib/onramp/onrampReturn'
+import type { OnrampProvider } from '@/lib/onramp/providerSelection'
 import PrivyWalletContext from '@/lib/privy/privy-wallet-context'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
 import { useGasPrice } from '@/lib/rpc/useGasPrice'
@@ -200,11 +197,7 @@ export default function CreateTeam({
     isLoading: isLoadingTeamUsd,
     ethPrice: teamEthPrice,
   } = useETHPrice(teamPriceEth ?? 0, 'ETH_TO_USD')
-  const teamUsdPrice = displayedYearUsd(
-    liveUsdPrice,
-    priceUsdProp ?? null,
-    FALLBACK_TEAM_YEAR_USD
-  )
+  const teamUsdPrice = displayedYearUsd(liveUsdPrice, priceUsdProp ?? null, FALLBACK_TEAM_YEAR_USD)
 
   // ===== State: Form & Profile =====
   // Stage 1: Native Team Profile & sign-in; Stage 2: Review & Checkout.
@@ -234,8 +227,9 @@ export default function CreateTeam({
   const [estimatedGas, setEstimatedGas] = useState<bigint>(BigInt(0))
   const [checkoutSubstate, setCheckoutSubstate] = useState<TeamCheckoutSubstate | null>(null)
   const [activeTxHash, setActiveTxHash] = useState<string | undefined>()
-  const [unresolvedPayment, setUnresolvedPayment] =
-    useState<UnresolvedTeamCheckoutPayment | null>(null)
+  const [unresolvedPayment, setUnresolvedPayment] = useState<UnresolvedTeamCheckoutPayment | null>(
+    null
+  )
   const [mintComplete, setMintComplete] = useState<boolean>(false)
   const [mintedTokenId, setMintedTokenId] = useState<string | null>(null)
   const [completedMintAddress, setCompletedMintAddress] = useState<string | undefined>()
@@ -256,7 +250,10 @@ export default function CreateTeam({
 
   // ===== State: Onramp =====
   const [onrampModalOpen, setOnrampModalOpen] = useState(false)
+  const [onrampProvider, setOnrampProvider] = useState<OnrampProvider | undefined>()
   const [requiredEthAmount, setRequiredEthAmount] = useState(0)
+  const resumedCardCheckoutRef = useRef(false)
+  const mintInFlightRef = useRef(false)
 
   // ===== Refs =====
   const teamCheckoutTracked = useRef(false)
@@ -303,11 +300,7 @@ export default function CreateTeam({
     chain: teamChain,
   })
 
-  const {
-    nativeBalanceWei,
-    refetch: refetchNativeBalance,
-    fetchFreshBalance,
-  } = useNativeBalance()
+  const { nativeBalanceWei, refetch: refetchNativeBalance, fetchFreshBalance } = useNativeBalance()
 
   // ===== Internal Helper Functions =====
 
@@ -786,183 +779,122 @@ export default function CreateTeam({
       return
     }
 
-    setIsLoadingMint(true)
-    setCheckoutSubstate('checking_balance')
-    let mintReported = false
-    let submittedTxHash: string | undefined
-    let uploadedImageUri = ''
-
+    if (mintInFlightRef.current) {
+      return
+    }
+    mintInFlightRef.current = true
     try {
-      const [costRaw, freshBalance] = await Promise.all([
-        readContract({
-          contract: teamContract,
-          method: 'getRenewalPrice' as string,
-          params: [address, ONE_YEAR_SECONDS],
-        }),
-        fetchFreshBalance(),
-      ])
+      setIsLoadingMint(true)
+      setCheckoutSubstate('checking_balance')
+      let mintReported = false
+      let submittedTxHash: string | undefined
+      let uploadedImageUri = ''
 
-      if (freshBalance?.chain && freshBalance.chain.id !== teamChain.id) {
-        setCheckoutSubstate(null)
-        setIsLoadingMint(false)
-        toast.error(`Please switch your wallet to ${chainName} before continuing.`)
-        return
-      }
+      try {
+        const [costRaw, freshBalance] = await Promise.all([
+          readContract({
+            contract: teamContract,
+            method: 'getRenewalPrice' as string,
+            params: [address, ONE_YEAR_SECONDS],
+          }),
+          fetchFreshBalance(),
+        ])
 
-      const costWei = BigInt(costRaw as any)
-      const balanceWei = freshBalance?.wei ?? nativeBalanceWei ?? BigInt(0)
-      const balanceCheck = evaluateCheckoutBalance({
-        balanceWei,
-        freeMint: false,
-        payWei: costWei,
-        estimatedGas,
-        effectiveGasPrice: effectiveGasPrice ?? BigInt(0),
-      })
-
-      if (!balanceCheck.sufficient) {
-        const shortfallEth = Number(ethers.utils.formatEther(balanceCheck.shortfallWei))
-        const requiredAmount = Math.max(shortfallEth * 1.15, 0.001)
-        paidWithCardRef.current = true
-        setRequiredEthAmount(requiredAmount)
-        setOnrampModalOpen(true)
-        setCheckoutSubstate(null)
-        setIsLoadingMint(false)
-        return
-      }
-
-      setCheckoutSubstate('preparing_team')
-
-      const [adminHatCid, managerHatCid, memberHatCid] = await Promise.all([
-        pinHatMetadata(teamData.name, teamData.description, 'Admin'),
-        pinHatMetadata(teamData.name, teamData.description, 'Manager'),
-        pinHatMetadata(teamData.name, teamData.description, 'Member'),
-      ])
-
-      const imageToUse =
-        teamImage ?? (await loadDefaultImageFile(DEFAULT_TEAM_IMAGE_PATH, 'team-default.png'))
-      const renamedTeamImage = renameFile(imageToUse, `${teamData.name} Team Image`)
-      const { cid: newImageIpfsHash } = await pinBlobOrFile(renamedTeamImage)
-
-      if (!newImageIpfsHash) {
-        trackMintError({ plan: 'team', error_type: 'network', step: 'ipfs' })
-        setCheckoutSubstate(null)
-        setIsLoadingMint(false)
-        return toast.error('Image upload to IPFS failed. Please try again.')
-      }
-      uploadedImageUri = `ipfs://${newImageIpfsHash}`
-
-      // Add MoonDAO stewards as co-signers on the team Safe (the creator is
-      // added as the first owner by the contract). Filter the creator out to
-      // avoid a duplicate-owner revert if a steward is creating the team.
-      const defaultSigners = DEFAULT_TEAM_MULTISIG_SIGNERS.filter(
-        (signer) => signer.toLowerCase() !== address.toLowerCase()
-      )
-
-      const transaction = prepareContractCall({
-        contract: teamCreatorContract,
-        method: 'createMoonDAOTeam' as string,
-        params: [
-          {
-            adminHatURI: 'ipfs://' + adminHatCid,
-            managerHatURI: 'ipfs://' + managerHatCid,
-            memberHatURI: 'ipfs://' + memberHatCid,
-          },
-          {
-            // Escape single quotes so an apostrophe in any field can't produce
-            // malformed SQL that the Tableland validator silently rejects.
-            name: escapeSingleQuotes(teamData.name),
-            bio: escapeSingleQuotes(teamData.description),
-            image: uploadedImageUri,
-            twitter: escapeSingleQuotes(teamData.twitter),
-            communications: escapeSingleQuotes(teamData.communications),
-            website: escapeSingleQuotes(teamData.website),
-            _view: teamData.view,
-            formId: escapeSingleQuotes(teamData.formResponseId),
-          },
-          defaultSigners,
-        ],
-        value: costWei,
-      })
-
-      setCheckoutSubstate('confirming_payment')
-      const sent = await sendTransaction({
-        transaction,
-        account,
-      })
-
-      submittedTxHash = sent.transactionHash
-      setActiveTxHash(submittedTxHash)
-
-      // Persist immediately once a tx hash exists so a reload or tab close
-      // can never allow a double payment. Stay on `confirming_payment`
-      // (`safeToLeave: false`) until `waitForReceipt` confirms on-chain.
-      const pendingRecord: UnresolvedTeamCheckoutPayment = {
-        kind: 'tx_submitted_unverified',
-        address,
-        txHash: submittedTxHash,
-        chainId: teamChain.id,
-        chainName,
-        teamName: teamData.name,
-        imageUri: uploadedImageUri,
-        description: teamData.description,
-        submittedAt: Date.now(),
-      }
-      writeUnresolvedTeamCheckoutPayment(pendingRecord)
-      setUnresolvedPayment(pendingRecord)
-
-      const receipt: any = await waitForReceipt({
-        client,
-        chain: teamChain,
-        transactionHash: submittedTxHash as `0x${string}`,
-      })
-
-      if (receipt?.status === 'reverted') {
-        clearUnresolvedTeamCheckoutPayment(address)
-        setUnresolvedPayment(null)
-        setActiveTxHash(undefined)
-        setCheckoutSubstate(null)
-        setIsLoadingMint(false)
-        trackMintError({ plan: 'team', error_type: 'revert', step: 'confirm' })
-        return toast.error('Transaction reverted on-chain. Please try again.')
-      }
-
-      setCheckoutSubstate('payment_confirmed')
-
-      const tokenId = extractTokenIdFromReceipt(receipt)
-      if (!tokenId) {
-        trackMintError({ plan: 'team', error_type: 'unknown', step: 'confirm' })
-        const updated: UnresolvedTeamCheckoutPayment = {
-          ...pendingRecord,
-          errorMessage:
-            'Your transaction confirmed, but we could not read the Team ID yet. Click "Check team status" below.',
+        if (freshBalance?.chain && freshBalance.chain.id !== teamChain.id) {
+          setCheckoutSubstate(null)
+          setIsLoadingMint(false)
+          toast.error(`Please switch your wallet to ${chainName} before continuing.`)
+          return
         }
-        writeUnresolvedTeamCheckoutPayment(updated)
-        setUnresolvedPayment(updated)
-        setCheckoutSubstate('recovery_unverified_tx')
-        setIsLoadingMint(false)
-        return
-      }
 
-      mintReported = true
-      finalizeSuccessfulMint({
-        tokenId,
-        txHash: submittedTxHash,
-        teamName: teamData.name,
-        description: teamData.description,
-        imageUri: uploadedImageUri,
-        costWei,
-        receipt,
-      })
-    } catch (err: any) {
-      console.error(err)
-      if (!mintReported) {
-        trackMintError({ plan: 'team', error_type: classifyMintError(err), step: 'mint' })
-      }
+        const costWei = BigInt(costRaw as any)
+        const balanceWei = freshBalance?.wei ?? nativeBalanceWei ?? BigInt(0)
+        const balanceCheck = evaluateCheckoutBalance({
+          balanceWei,
+          freeMint: false,
+          payWei: costWei,
+          estimatedGas,
+          effectiveGasPrice: effectiveGasPrice ?? BigInt(0),
+        })
 
-      if (submittedTxHash) {
-        // Transaction was already submitted — keep repayment locked and guide
-        // the user through non-destructive status verification.
-        const recoveryRecord: UnresolvedTeamCheckoutPayment = {
+        if (!balanceCheck.sufficient) {
+          const shortfallEth = Number(ethers.utils.formatEther(balanceCheck.shortfallWei))
+          const requiredAmount = Math.max(shortfallEth * 1.15, 0.001)
+          paidWithCardRef.current = true
+          setRequiredEthAmount(requiredAmount)
+          setOnrampModalOpen(true)
+          setCheckoutSubstate(null)
+          setIsLoadingMint(false)
+          return
+        }
+
+        setCheckoutSubstate('preparing_team')
+
+        const [adminHatCid, managerHatCid, memberHatCid] = await Promise.all([
+          pinHatMetadata(teamData.name, teamData.description, 'Admin'),
+          pinHatMetadata(teamData.name, teamData.description, 'Manager'),
+          pinHatMetadata(teamData.name, teamData.description, 'Member'),
+        ])
+
+        const imageToUse =
+          teamImage ?? (await loadDefaultImageFile(DEFAULT_TEAM_IMAGE_PATH, 'team-default.png'))
+        const renamedTeamImage = renameFile(imageToUse, `${teamData.name} Team Image`)
+        const { cid: newImageIpfsHash } = await pinBlobOrFile(renamedTeamImage)
+
+        if (!newImageIpfsHash) {
+          trackMintError({ plan: 'team', error_type: 'network', step: 'ipfs' })
+          setCheckoutSubstate(null)
+          setIsLoadingMint(false)
+          return toast.error('Image upload to IPFS failed. Please try again.')
+        }
+        uploadedImageUri = `ipfs://${newImageIpfsHash}`
+
+        // Add MoonDAO stewards as co-signers on the team Safe (the creator is
+        // added as the first owner by the contract). Filter the creator out to
+        // avoid a duplicate-owner revert if a steward is creating the team.
+        const defaultSigners = DEFAULT_TEAM_MULTISIG_SIGNERS.filter(
+          (signer) => signer.toLowerCase() !== address.toLowerCase()
+        )
+
+        const transaction = prepareContractCall({
+          contract: teamCreatorContract,
+          method: 'createMoonDAOTeam' as string,
+          params: [
+            {
+              adminHatURI: 'ipfs://' + adminHatCid,
+              managerHatURI: 'ipfs://' + managerHatCid,
+              memberHatURI: 'ipfs://' + memberHatCid,
+            },
+            {
+              // Escape single quotes so an apostrophe in any field can't produce
+              // malformed SQL that the Tableland validator silently rejects.
+              name: escapeSingleQuotes(teamData.name),
+              bio: escapeSingleQuotes(teamData.description),
+              image: uploadedImageUri,
+              twitter: escapeSingleQuotes(teamData.twitter),
+              communications: escapeSingleQuotes(teamData.communications),
+              website: escapeSingleQuotes(teamData.website),
+              _view: teamData.view,
+              formId: escapeSingleQuotes(teamData.formResponseId),
+            },
+            defaultSigners,
+          ],
+          value: costWei,
+        })
+
+        setCheckoutSubstate('confirming_payment')
+        const sent = await sendTransaction({
+          transaction,
+          account,
+        })
+
+        submittedTxHash = sent.transactionHash
+        setActiveTxHash(submittedTxHash)
+
+        // Persist immediately once a tx hash exists so a reload or tab close
+        // can never allow a double payment. Stay on `confirming_payment`
+        // (`safeToLeave: false`) until `waitForReceipt` confirms on-chain.
+        const pendingRecord: UnresolvedTeamCheckoutPayment = {
           kind: 'tx_submitted_unverified',
           address,
           txHash: submittedTxHash,
@@ -971,22 +903,91 @@ export default function CreateTeam({
           teamName: teamData.name,
           imageUri: uploadedImageUri,
           description: teamData.description,
-          errorMessage: err?.message || 'Confirmation timed out while waiting on RPC.',
           submittedAt: Date.now(),
         }
-        writeUnresolvedTeamCheckoutPayment(recoveryRecord)
-        setUnresolvedPayment(recoveryRecord)
-        setCheckoutSubstate('recovery_unverified_tx')
-      } else {
-        setCheckoutSubstate(null)
-        const errorType = classifyMintError(err)
-        if (errorType === 'user_rejected') {
-          toast.error('Transaction cancelled in wallet.')
-        } else {
-          toast.error(err?.message || 'Could not create your Team. Please try again.')
+        writeUnresolvedTeamCheckoutPayment(pendingRecord)
+        setUnresolvedPayment(pendingRecord)
+
+        const receipt: any = await waitForReceipt({
+          client,
+          chain: teamChain,
+          transactionHash: submittedTxHash as `0x${string}`,
+        })
+
+        if (receipt?.status === 'reverted') {
+          clearUnresolvedTeamCheckoutPayment(address)
+          setUnresolvedPayment(null)
+          setActiveTxHash(undefined)
+          setCheckoutSubstate(null)
+          setIsLoadingMint(false)
+          trackMintError({ plan: 'team', error_type: 'revert', step: 'confirm' })
+          return toast.error('Transaction reverted on-chain. Please try again.')
         }
+
+        setCheckoutSubstate('payment_confirmed')
+
+        const tokenId = extractTokenIdFromReceipt(receipt)
+        if (!tokenId) {
+          trackMintError({ plan: 'team', error_type: 'unknown', step: 'confirm' })
+          const updated: UnresolvedTeamCheckoutPayment = {
+            ...pendingRecord,
+            errorMessage:
+              'Your transaction confirmed, but we could not read the Team ID yet. Click "Check team status" below.',
+          }
+          writeUnresolvedTeamCheckoutPayment(updated)
+          setUnresolvedPayment(updated)
+          setCheckoutSubstate('recovery_unverified_tx')
+          setIsLoadingMint(false)
+          return
+        }
+
+        mintReported = true
+        finalizeSuccessfulMint({
+          tokenId,
+          txHash: submittedTxHash,
+          teamName: teamData.name,
+          description: teamData.description,
+          imageUri: uploadedImageUri,
+          costWei,
+          receipt,
+        })
+      } catch (err: any) {
+        console.error(err)
+        if (!mintReported) {
+          trackMintError({ plan: 'team', error_type: classifyMintError(err), step: 'mint' })
+        }
+
+        if (submittedTxHash) {
+          // Transaction was already submitted — keep repayment locked and guide
+          // the user through non-destructive status verification.
+          const recoveryRecord: UnresolvedTeamCheckoutPayment = {
+            kind: 'tx_submitted_unverified',
+            address,
+            txHash: submittedTxHash,
+            chainId: teamChain.id,
+            chainName,
+            teamName: teamData.name,
+            imageUri: uploadedImageUri,
+            description: teamData.description,
+            errorMessage: err?.message || 'Confirmation timed out while waiting on RPC.',
+            submittedAt: Date.now(),
+          }
+          writeUnresolvedTeamCheckoutPayment(recoveryRecord)
+          setUnresolvedPayment(recoveryRecord)
+          setCheckoutSubstate('recovery_unverified_tx')
+        } else {
+          setCheckoutSubstate(null)
+          const errorType = classifyMintError(err)
+          if (errorType === 'user_rejected') {
+            toast.error('Transaction cancelled in wallet.')
+          } else {
+            toast.error(err?.message || 'Could not create your Team. Please try again.')
+          }
+        }
+        setIsLoadingMint(false)
       }
-      setIsLoadingMint(false)
+    } finally {
+      mintInFlightRef.current = false
     }
   }, [
     account,
@@ -1127,6 +1128,27 @@ export default function CreateTeam({
       performCache()
     }
   }, [agreedToCondition, stage, address, mintComplete, serializeCacheData, setCache])
+
+  // Card checkout converts USDC to ETH inside the funding modal. A 3-D Secure
+  // reload closes that modal, so reopen it and let the saved intent finish.
+  useEffect(() => {
+    if (resumedCardCheckoutRef.current || !address) return
+    // Minting needs the restored profile. Opening the modal first can swap and
+    // submit before the cached name and terms are back.
+    if (!teamData.name || !agreedToCondition) return
+    if (
+      !pendingCardAutoSwapIntent(readOnrampReturnIntent(), {
+        address,
+        chainSlug,
+        context: 'team',
+      })
+    ) {
+      return
+    }
+    resumedCardCheckoutRef.current = true
+    setOnrampProvider('card')
+    setOnrampModalOpen(true)
+  }, [address, chainSlug, teamData.name, agreedToCondition])
 
   useOnrampAutoTransaction({
     address,
@@ -1429,6 +1451,7 @@ export default function CreateTeam({
           ethAmount={requiredEthAmount}
           isWaitingForGasEstimate={isLoadingGasEstimate}
           context="team"
+          defaultProvider={onrampProvider}
           agreed={agreedToCondition}
           selectedWallet={selectedWallet}
           onExit={() => {

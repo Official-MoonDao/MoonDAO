@@ -187,3 +187,17 @@ export function matchesOnrampReturnIntent(
   if (intent.context !== expected.context) return false
   return true
 }
+
+/**
+ * Card checkout on an embedded wallet buys USDC and converts it to ETH in
+ * `PrivyCardOnramp`. That conversion only runs while the funding UI is mounted,
+ * so a 3-D Secure reload has to reopen the same checkout.
+ */
+export function pendingCardAutoSwapIntent(
+  intent: OnrampReturnIntent | null,
+  expected: { address: string; chainSlug: string; context?: string },
+  now = Date.now()
+): boolean {
+  if (!intent?.autoSwap || typeof intent.baselineUsdc !== 'number') return false
+  return matchesOnrampReturnIntent(intent, expected, now)
+}

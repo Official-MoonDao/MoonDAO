@@ -151,7 +151,9 @@ export function useOnrampAutoTransaction({
       '[useOnrampAutoTransaction] Balance still insufficient after polling; skipping auto-submit.'
     )
     clearJWT()
-    clearOnrampReturnIntent()
+    // A card checkout may still be converting USDC to ETH. Keep that intent so
+    // the funding UI can finish the swap after this ETH poll gives up.
+    if (!readOnrampReturnIntent()?.autoSwap) clearOnrampReturnIntent()
     clearExpectedAddress()
     clearRedirectParams()
     hasProcessedRef.current = false

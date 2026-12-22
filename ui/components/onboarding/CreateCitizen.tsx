@@ -119,6 +119,7 @@ import {
   rememberCitizenOnrampProvider,
   readCitizenOnrampProvider,
 } from '@/lib/onramp/citizenOnrampProvider'
+import { pendingCardAutoSwapIntent, readOnrampReturnIntent } from '@/lib/onramp/onrampReturn'
 import { OnrampProvider } from '@/lib/onramp/providerSelection'
 import PrivyWalletContext from '@/lib/privy/privy-wallet-context'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
@@ -526,6 +527,7 @@ export default function CreateCitizen({
 
   // ===== State: Loading State =====
   const [isLoadingMint, setIsLoadingMint] = useState<boolean>(false)
+  const mintInFlightRef = useRef(false)
   const [checkoutSubstate, setCheckoutSubstate] = useState<CheckoutProgressSubstate | null>(null)
   const [activeTxHash, setActiveTxHash] = useState<string | undefined>(undefined)
   const [activeTxChainId, setActiveTxChainId] = useState<number | undefined>(undefined)
@@ -578,7 +580,9 @@ export default function CreateCitizen({
 
   // ===== State: Onramp State =====
   const [onrampModalOpen, setOnrampModalOpen] = useState(false)
+  const [onrampProvider, setOnrampProvider] = useState<OnrampProvider | undefined>()
   const [requiredEthAmount, setRequiredEthAmount] = useState(0)
+  const resumedCardCheckoutRef = useRef(false)
   const [freeMint, setFreeMint] = useState(false)
   // Set for a free-trial invite. The trial mint needs a one-time approval for
   // `operator` (MoonDAO's relayer) so it can shorten the first year.
@@ -1818,509 +1822,518 @@ export default function CreateCitizen({
       return
     }
 
-    // Read persisted unresolved/saved payments synchronously so a fast click
-    // right after reload (before effects settle) can never bypass the lock.
-    const persistedUnresolved =
-      unresolvedPayment && unresolvedPayment.address.toLowerCase() === address.toLowerCase()
-        ? unresolvedPayment
-        : readUnresolvedCheckoutPayment(address)
-
-    const existingSavedPayment =
-      discountPaymentRef.current &&
-      discountPaymentRef.current.address.toLowerCase() === address.toLowerCase()
-        ? discountPaymentRef.current
-        : readDiscountPaymentFromSession(address)
-
-    const matchedFromSession = matchesSavedDiscountPayment(existingSavedPayment, {
-      token: inviteToken ?? persistedUnresolved?.token,
-      address,
-    })
-      ? existingSavedPayment
-      : null
-
-    const matchingSavedDiscountPayment: SavedDiscountPayment | null =
-      matchedFromSession ??
-      (persistedUnresolved?.kind === 'discount_activation_failed' &&
-      persistedUnresolved.txHash &&
-      persistedUnresolved.token === (inviteToken ?? persistedUnresolved.token)
-        ? {
-            token: persistedUnresolved.token,
-            txHash: persistedUnresolved.txHash,
-            dueWei: persistedUnresolved.dueWei ?? discountQuote?.dueWei ?? '0',
-            address: persistedUnresolved.address,
-          }
-        : null)
-
-    const isDiscountFlow = Boolean(discountQuote || matchingSavedDiscountPayment)
-
-    // Never allow a fresh payment while a prior on-chain payment is unresolved.
-    // Resuming an unresolved discount payment is only allowed when it reuses
-    // the exact confirmed saved payment without charging the wallet again.
-    if (persistedUnresolved && !matchingSavedDiscountPayment) {
-      setUnresolvedPayment(persistedUnresolved)
-      setActiveTxHash(persistedUnresolved.txHash)
-      setActiveTxChainId(persistedUnresolved.chainId)
-      setCheckoutSubstate(
-        persistedUnresolved.kind === 'discount_activation_failed'
-          ? 'recovery_discount_activation'
-          : 'recovery_unverified_tx'
-      )
+    if (mintInFlightRef.current) {
       return
     }
-
-    setIsLoadingMint(true)
-
-    // When resuming an already-confirmed discount payment, do not block on the
-    // GET invite check — POST /api/mission/freeMint authoritatively verifies
-    // the paymentTxHash (or refunds it if the quote changed).
-    if (invitePending && !matchingSavedDiscountPayment) {
-      setIsLoadingMint(false)
-      noteMintClick()
-      return toast.error('Still checking your invite. Please wait a moment.')
-    }
-
-    setCheckoutSubstate(
-      matchingSavedDiscountPayment
-        ? 'resuming_activation'
-        : freeMint
-        ? 'verifying_invite'
-        : 'checking_balance'
-    )
-    if (matchingSavedDiscountPayment) {
-      discountPaymentRef.current = matchingSavedDiscountPayment
-      setActiveTxHash(matchingSavedDiscountPayment.txHash)
-      setActiveTxChainId(DEFAULT_CHAIN_V5.id)
-    }
-
-    // Sponsored mints skip gas checks (the relayer pays everything).
-    // Discount invites pay a quoted share on the citizenship chain, so they
-    // skip the full mint gas estimate too. For paid mints, the user may have
-    // just signed in at this step, so the gas-estimation effect may not have
-    // run yet. Estimate inline and use the returned value rather than erroring
-    // out and forcing a retry.
-    let gasToUse = BigInt(0)
-    if (!freeMint && !isDiscountFlow) {
-      gasToUse = estimatedGas ?? BigInt(0)
-      if (!gasToUse || gasToUse === BigInt(0)) {
-        gasToUse = (await estimateMintGas()) ?? BigInt(0)
-      }
-
-      if (
-        !gasToUse ||
-        gasToUse === BigInt(0) ||
-        !effectiveGasPrice ||
-        effectiveGasPrice === BigInt(0)
-      ) {
-        setIsLoadingMint(false)
-        setCheckoutSubstate(null)
-        noteMintClick()
-        return toast.error('Gas estimation is still loading. Please wait a moment and try again.')
-      }
-    }
-
-    let mintReported = false
-    let confirmedTxHash: string | undefined = matchingSavedDiscountPayment?.txHash
-    let mintedImageUri = ''
-    let mintedImageFile: File | null = null
-    let confirmedTxChainId: number | undefined = matchingSavedDiscountPayment
-      ? DEFAULT_CHAIN_V5.id
-      : undefined
-    let confirmedTxChainName: string | undefined = matchingSavedDiscountPayment
-      ? DEFAULT_CHAIN_V5.name
-      : undefined
-
+    mintInFlightRef.current = true
     try {
-      let treasuryWei = BigInt(0)
-      let payWei = BigInt(0)
+      // Read persisted unresolved/saved payments synchronously so a fast click
+      // right after reload (before effects settle) can never bypass the lock.
+      const persistedUnresolved =
+        unresolvedPayment && unresolvedPayment.address.toLowerCase() === address.toLowerCase()
+          ? unresolvedPayment
+          : readUnresolvedCheckoutPayment(address)
 
-      // Refresh live balance before deciding whether the user needs to fund.
-      // Never ask for funds when a confirmed discount payment is already on-chain
-      // or when the mint is sponsored.
-      if (!freeMint && !matchingSavedDiscountPayment) {
-        const fresh = await fetchFreshBalance()
-        const currentBalanceWei = fresh?.wei ?? nativeBalanceWei ?? BigInt(0)
-        const currentWalletChain = fresh?.chain ?? walletChain
+      const existingSavedPayment =
+        discountPaymentRef.current &&
+        discountPaymentRef.current.address.toLowerCase() === address.toLowerCase()
+          ? discountPaymentRef.current
+          : readDiscountPaymentFromSession(address)
 
-        if (discountQuote) {
-          if (currentWalletChain && currentWalletChain.id !== DEFAULT_CHAIN_V5.id) {
-            setIsLoadingMint(false)
-            setCheckoutSubstate(null)
-            noteMintClick()
-            return toast.error(`Switch to ${DEFAULT_CHAIN_V5.name} to pay this discount.`)
-          }
-          const balanceCheck = evaluateCheckoutBalance({
-            balanceWei: currentBalanceWei,
-            freeMint: false,
-            discountQuote,
-            hasSavedDiscountPayment: false,
-            effectiveGasPrice: effectiveGasPrice ?? BigInt(0),
-          })
-          if (!balanceCheck.sufficient) {
-            trackSignupStep('needs_funds')
-            paidWithCardRef.current = true
-            paymentMethod = 'card'
-            noteMintClick()
-            const shortfallEth = Number(balanceCheck.shortfallWei) / 1e18
-            onrampShortfallEthRef.current = shortfallEth
-            setRequiredEthAmount(shortfallEth * 1.15)
-            setOnrampModalOpen(true)
-            setIsLoadingMint(false)
-            setCheckoutSubstate(null)
-            return
-          }
-        } else {
-          const cost: any = await readContractWithRetry({
-            contract: citizenContract,
-            method: 'getRenewalPrice' as string,
-            params: [address, 365 * 24 * 60 * 60],
-          })
-          treasuryWei = BigInt(String(cost))
-          payWei = await walletPaymentForTreasury(DEFAULT_CHAIN_V5, treasuryWei)
-
-          const balanceCheck = evaluateCheckoutBalance({
-            balanceWei: currentBalanceWei,
-            freeMint: false,
-            payWei,
-            estimatedGas: gasToUse,
-            effectiveGasPrice: effectiveGasPrice ?? BigInt(0),
-            isCrossChain,
-            layerZeroTransferCostWei: LAYER_ZERO_TRANSFER_COST,
-          })
-
-          if (!balanceCheck.sufficient) {
-            const shortfallEth = Number(balanceCheck.shortfallWei) / 1e18
-            const requiredAmount = shortfallEth * 1.15
-
-            trackSignupStep('needs_funds')
-            paidWithCardRef.current = true
-            paymentMethod = 'card'
-            noteMintClick()
-            onrampShortfallEthRef.current = shortfallEth
-            setRequiredEthAmount(requiredAmount)
-            setOnrampModalOpen(true)
-            setIsLoadingMint(false)
-            setCheckoutSubstate(null)
-            return
-          }
-        }
-      }
-
-      noteMintClick()
-      if (matchingSavedDiscountPayment) {
-        setCheckoutSubstate('payment_confirmed')
-      } else if (freeMint) {
-        setCheckoutSubstate('sponsored_verified')
-      } else {
-        setCheckoutSubstate('preparing_profile')
-      }
-
-      // Upload to IPFS before taking payment so an upload failure never charges the user.
-      const imageToUse =
-        selectedImage ??
-        (await loadDefaultImageFile(DEFAULT_CITIZEN_IMAGE_PATH, 'citizen-default.png'))
-      const renamedCitizenImage = renameFile(imageToUse, `${citizenData.name} Citizen Image`)
-      const { cid: newImageIpfsHash } = await pinBlobOrFile(renamedCitizenImage)
-
-      if (!newImageIpfsHash) {
-        trackMintError({
-          plan: 'citizen',
-          error_type: 'network',
-          step: 'ipfs',
-          mint_type: mintType,
-          payment_method: paymentMethod,
-        })
-        setIsLoadingMint(false)
-        if (matchingSavedDiscountPayment) {
-          const paused: UnresolvedCheckoutPayment = {
-            kind: 'discount_activation_failed',
-            mode: 'discount',
-            address,
-            txHash: matchingSavedDiscountPayment.txHash,
-            chainId: DEFAULT_CHAIN_V5.id,
-            chainName: DEFAULT_CHAIN_V5.name,
-            token: inviteToken ?? matchingSavedDiscountPayment.token,
-            dueWei: discountQuote?.dueWei ?? matchingSavedDiscountPayment.dueWei,
-            imageUri: persistedUnresolved?.imageUri,
-            errorMessage:
-              'Image upload failed while resuming activation. Click resume to try again.',
-            submittedAt: Date.now(),
-          }
-          writeUnresolvedCheckoutPayment(paused)
-          setUnresolvedPayment(paused)
-          setCheckoutSubstate('recovery_discount_activation')
-        } else {
-          setCheckoutSubstate(null)
-        }
-        return toast.error('Image upload to IPFS failed. Please try again.')
-      }
-
-      mintedImageUri = `ipfs://${newImageIpfsHash}`
-      mintedImageFile = imageToUse
-      lastMintedImageRef.current = {
+      const matchedFromSession = matchesSavedDiscountPayment(existingSavedPayment, {
+        token: inviteToken ?? persistedUnresolved?.token,
         address,
-        uri: mintedImageUri,
-        file: imageToUse,
+      })
+        ? existingSavedPayment
+        : null
+
+      const matchingSavedDiscountPayment: SavedDiscountPayment | null =
+        matchedFromSession ??
+        (persistedUnresolved?.kind === 'discount_activation_failed' &&
+        persistedUnresolved.txHash &&
+        persistedUnresolved.token === (inviteToken ?? persistedUnresolved.token)
+          ? {
+              token: persistedUnresolved.token,
+              txHash: persistedUnresolved.txHash,
+              dueWei: persistedUnresolved.dueWei ?? discountQuote?.dueWei ?? '0',
+              address: persistedUnresolved.address,
+            }
+          : null)
+
+      const isDiscountFlow = Boolean(discountQuote || matchingSavedDiscountPayment)
+
+      // Never allow a fresh payment while a prior on-chain payment is unresolved.
+      // Resuming an unresolved discount payment is only allowed when it reuses
+      // the exact confirmed saved payment without charging the wallet again.
+      if (persistedUnresolved && !matchingSavedDiscountPayment) {
+        setUnresolvedPayment(persistedUnresolved)
+        setActiveTxHash(persistedUnresolved.txHash)
+        setActiveTxChainId(persistedUnresolved.chainId)
+        setCheckoutSubstate(
+          persistedUnresolved.kind === 'discount_activation_failed'
+            ? 'recovery_discount_activation'
+            : 'recovery_unverified_tx'
+        )
+        return
       }
 
-      // Resolve the optional profile fields once (this geocodes the location via
-      // a network call) and reuse the result for both the mint and the local
-      // cache seed so they can never drift apart.
-      const profile = await buildCitizenProfileMintFields(citizenData)
+      setIsLoadingMint(true)
 
-      trackSignupStep('mint_submitted', { mint_type: mintType, payment_method: paymentMethod })
+      // When resuming an already-confirmed discount payment, do not block on the
+      // GET invite check — POST /api/mission/freeMint authoritatively verifies
+      // the paymentTxHash (or refunds it if the quote changed).
+      if (invitePending && !matchingSavedDiscountPayment) {
+        setIsLoadingMint(false)
+        noteMintClick()
+        return toast.error('Still checking your invite. Please wait a moment.')
+      }
 
-      // Execute mint based on type
-      let mint: { receipt: unknown; memberWei?: bigint }
+      setCheckoutSubstate(
+        matchingSavedDiscountPayment
+          ? 'resuming_activation'
+          : freeMint
+          ? 'verifying_invite'
+          : 'checking_balance'
+      )
       if (matchingSavedDiscountPayment) {
+        discountPaymentRef.current = matchingSavedDiscountPayment
         setActiveTxHash(matchingSavedDiscountPayment.txHash)
         setActiveTxChainId(DEFAULT_CHAIN_V5.id)
-        setCheckoutSubstate('resuming_activation')
-        mint = {
-          receipt: await executeFreeMint(
-            newImageIpfsHash,
-            profile,
-            matchingSavedDiscountPayment.txHash,
-            matchingSavedDiscountPayment.token
-          ),
+      }
+
+      // Sponsored mints skip gas checks (the relayer pays everything).
+      // Discount invites pay a quoted share on the citizenship chain, so they
+      // skip the full mint gas estimate too. For paid mints, the user may have
+      // just signed in at this step, so the gas-estimation effect may not have
+      // run yet. Estimate inline and use the returned value rather than erroring
+      // out and forcing a retry.
+      let gasToUse = BigInt(0)
+      if (!freeMint && !isDiscountFlow) {
+        gasToUse = estimatedGas ?? BigInt(0)
+        if (!gasToUse || gasToUse === BigInt(0)) {
+          gasToUse = (await estimateMintGas()) ?? BigInt(0)
         }
-      } else if (discountQuote) {
-        const due = BigInt(discountQuote.dueWei)
-        let paymentTxHash: string | undefined
-        if (due > BigInt(0)) {
-          if (!account) {
-            throw new Error('Please sign in to continue.')
+
+        if (
+          !gasToUse ||
+          gasToUse === BigInt(0) ||
+          !effectiveGasPrice ||
+          effectiveGasPrice === BigInt(0)
+        ) {
+          setIsLoadingMint(false)
+          setCheckoutSubstate(null)
+          noteMintClick()
+          return toast.error('Gas estimation is still loading. Please wait a moment and try again.')
+        }
+      }
+
+      let mintReported = false
+      let confirmedTxHash: string | undefined = matchingSavedDiscountPayment?.txHash
+      let mintedImageUri = ''
+      let mintedImageFile: File | null = null
+      let confirmedTxChainId: number | undefined = matchingSavedDiscountPayment
+        ? DEFAULT_CHAIN_V5.id
+        : undefined
+      let confirmedTxChainName: string | undefined = matchingSavedDiscountPayment
+        ? DEFAULT_CHAIN_V5.name
+        : undefined
+
+      try {
+        let treasuryWei = BigInt(0)
+        let payWei = BigInt(0)
+
+        // Refresh live balance before deciding whether the user needs to fund.
+        // Never ask for funds when a confirmed discount payment is already on-chain
+        // or when the mint is sponsored.
+        if (!freeMint && !matchingSavedDiscountPayment) {
+          const fresh = await fetchFreshBalance()
+          const currentBalanceWei = fresh?.wei ?? nativeBalanceWei ?? BigInt(0)
+          const currentWalletChain = fresh?.chain ?? walletChain
+
+          if (discountQuote) {
+            if (currentWalletChain && currentWalletChain.id !== DEFAULT_CHAIN_V5.id) {
+              setIsLoadingMint(false)
+              setCheckoutSubstate(null)
+              noteMintClick()
+              return toast.error(`Switch to ${DEFAULT_CHAIN_V5.name} to pay this discount.`)
+            }
+            const balanceCheck = evaluateCheckoutBalance({
+              balanceWei: currentBalanceWei,
+              freeMint: false,
+              discountQuote,
+              hasSavedDiscountPayment: false,
+              effectiveGasPrice: effectiveGasPrice ?? BigInt(0),
+            })
+            if (!balanceCheck.sufficient) {
+              trackSignupStep('needs_funds')
+              paidWithCardRef.current = true
+              paymentMethod = 'card'
+              noteMintClick()
+              const shortfallEth = Number(balanceCheck.shortfallWei) / 1e18
+              onrampShortfallEthRef.current = shortfallEth
+              setRequiredEthAmount(shortfallEth * 1.15)
+              setOnrampModalOpen(true)
+              setIsLoadingMint(false)
+              setCheckoutSubstate(null)
+              return
+            }
+          } else {
+            const cost: any = await readContractWithRetry({
+              contract: citizenContract,
+              method: 'getRenewalPrice' as string,
+              params: [address, 365 * 24 * 60 * 60],
+            })
+            treasuryWei = BigInt(String(cost))
+            payWei = await walletPaymentForTreasury(DEFAULT_CHAIN_V5, treasuryWei)
+
+            const balanceCheck = evaluateCheckoutBalance({
+              balanceWei: currentBalanceWei,
+              freeMint: false,
+              payWei,
+              estimatedGas: gasToUse,
+              effectiveGasPrice: effectiveGasPrice ?? BigInt(0),
+              isCrossChain,
+              layerZeroTransferCostWei: LAYER_ZERO_TRANSFER_COST,
+            })
+
+            if (!balanceCheck.sufficient) {
+              const shortfallEth = Number(balanceCheck.shortfallWei) / 1e18
+              const requiredAmount = shortfallEth * 1.15
+
+              trackSignupStep('needs_funds')
+              paidWithCardRef.current = true
+              paymentMethod = 'card'
+              noteMintClick()
+              onrampShortfallEthRef.current = shortfallEth
+              setRequiredEthAmount(requiredAmount)
+              setOnrampModalOpen(true)
+              setIsLoadingMint(false)
+              setCheckoutSubstate(null)
+              return
+            }
           }
-          setCheckoutSubstate('confirming_payment')
-          const payment = await sendAndConfirmTransaction({
-            transaction: prepareTransaction({
-              client,
-              chain: DEFAULT_CHAIN_V5,
-              to: discountQuote.payTo,
-              value: due,
-            }),
-            account,
-          })
-          paymentTxHash = payment.transactionHash
-          confirmedTxHash = paymentTxHash
-          confirmedTxChainId = DEFAULT_CHAIN_V5.id
-          confirmedTxChainName = DEFAULT_CHAIN_V5.name
-          const confirmedPayment: SavedDiscountPayment = {
-            token: inviteToken,
-            txHash: paymentTxHash,
-            dueWei: discountQuote.dueWei,
-            address,
-          }
-          discountPaymentRef.current = confirmedPayment
-          writeDiscountPaymentToSession(confirmedPayment)
-          const pendingDiscount: UnresolvedCheckoutPayment = {
-            kind: 'discount_activation_failed',
-            mode: 'discount',
-            address,
-            txHash: paymentTxHash,
-            chainId: DEFAULT_CHAIN_V5.id,
-            chainName: DEFAULT_CHAIN_V5.name,
-            token: inviteToken,
-            dueWei: discountQuote.dueWei,
-            imageUri: mintedImageUri || undefined,
-            submittedAt: Date.now(),
-          }
-          writeUnresolvedCheckoutPayment(pendingDiscount)
-          setUnresolvedPayment(pendingDiscount)
-          setActiveTxHash(paymentTxHash)
-          setActiveTxChainId(DEFAULT_CHAIN_V5.id)
+        }
+
+        noteMintClick()
+        if (matchingSavedDiscountPayment) {
           setCheckoutSubstate('payment_confirmed')
+        } else if (freeMint) {
+          setCheckoutSubstate('sponsored_verified')
+        } else {
+          setCheckoutSubstate('preparing_profile')
         }
-        setCheckoutSubstate('activating_sponsored')
-        mint = { receipt: await executeFreeMint(newImageIpfsHash, profile, paymentTxHash) }
-      } else if (freeMint) {
-        setCheckoutSubstate('activating_sponsored')
-        mint = { receipt: await executeFreeMint(newImageIpfsHash, profile) }
-      } else if (isCrossChain) {
-        setCheckoutSubstate('confirming_payment')
-        mint = await executeCrossChainMint(newImageIpfsHash, payWei, profile, (originTxHash) => {
-          confirmedTxHash = originTxHash
-          confirmedTxChainId = selectedChain.id
-          confirmedTxChainName = selectedChain.name
-          const pendingCrossChain: UnresolvedCheckoutPayment = {
-            kind: 'tx_submitted_unverified',
-            mode: 'cross_chain',
-            address,
-            txHash: originTxHash,
-            chainId: selectedChain.id,
-            chainName: selectedChain.name,
-            imageUri: mintedImageUri || undefined,
-            submittedAt: Date.now(),
-          }
-          writeUnresolvedCheckoutPayment(pendingCrossChain)
-          setUnresolvedPayment(pendingCrossChain)
-          setActiveTxHash(originTxHash)
-          setActiveTxChainId(selectedChain.id)
-          setCheckoutSubstate('activating_cross_chain')
-        })
-      } else {
-        setCheckoutSubstate('confirming_payment')
-        mint = await executeDirectMint(newImageIpfsHash, treasuryWei, profile, (txHash) => {
-          confirmedTxHash = txHash
-          confirmedTxChainId = selectedChain.id
-          confirmedTxChainName = selectedChain.name
-          const pendingDirect: UnresolvedCheckoutPayment = {
-            kind: 'tx_submitted_unverified',
-            mode: 'direct',
-            address,
-            txHash,
-            chainId: selectedChain.id,
-            chainName: selectedChain.name,
-            imageUri: mintedImageUri || undefined,
-            submittedAt: Date.now(),
-          }
-          writeUnresolvedCheckoutPayment(pendingDirect)
-          setUnresolvedPayment(pendingDirect)
-          setActiveTxHash(txHash)
-          setActiveTxChainId(selectedChain.id)
-          setCheckoutSubstate('activating_direct')
-        })
-      }
 
-      // Verify receipt and extract token ID
-      const mintedTokenId = extractTokenIdFromReceipt(mint.receipt)
+        // Upload to IPFS before taking payment so an upload failure never charges the user.
+        const imageToUse =
+          selectedImage ??
+          (await loadDefaultImageFile(DEFAULT_CITIZEN_IMAGE_PATH, 'citizen-default.png'))
+        const renamedCitizenImage = renameFile(imageToUse, `${citizenData.name} Citizen Image`)
+        const { cid: newImageIpfsHash } = await pinBlobOrFile(renamedCitizenImage)
 
-      if (!mintedTokenId) {
-        trackMintError({
-          plan: 'citizen',
-          error_type: 'unknown',
-          step: 'confirm',
-          mint_type: mintType,
-          payment_method: paymentMethod,
-        })
-        const receiptTxHash =
-          confirmedTxHash ??
-          (typeof (mint.receipt as any)?.transactionHash === 'string'
-            ? (mint.receipt as any).transactionHash
-            : undefined)
-        const unverified: UnresolvedCheckoutPayment = {
-          kind: isDiscountFlow ? 'discount_activation_failed' : 'tx_submitted_unverified',
-          mode: isDiscountFlow
-            ? 'discount'
-            : freeMint
-            ? 'free'
-            : isCrossChain
-            ? 'cross_chain'
-            : 'direct',
+        if (!newImageIpfsHash) {
+          trackMintError({
+            plan: 'citizen',
+            error_type: 'network',
+            step: 'ipfs',
+            mint_type: mintType,
+            payment_method: paymentMethod,
+          })
+          setIsLoadingMint(false)
+          if (matchingSavedDiscountPayment) {
+            const paused: UnresolvedCheckoutPayment = {
+              kind: 'discount_activation_failed',
+              mode: 'discount',
+              address,
+              txHash: matchingSavedDiscountPayment.txHash,
+              chainId: DEFAULT_CHAIN_V5.id,
+              chainName: DEFAULT_CHAIN_V5.name,
+              token: inviteToken ?? matchingSavedDiscountPayment.token,
+              dueWei: discountQuote?.dueWei ?? matchingSavedDiscountPayment.dueWei,
+              imageUri: persistedUnresolved?.imageUri,
+              errorMessage:
+                'Image upload failed while resuming activation. Click resume to try again.',
+              submittedAt: Date.now(),
+            }
+            writeUnresolvedCheckoutPayment(paused)
+            setUnresolvedPayment(paused)
+            setCheckoutSubstate('recovery_discount_activation')
+          } else {
+            setCheckoutSubstate(null)
+          }
+          return toast.error('Image upload to IPFS failed. Please try again.')
+        }
+
+        mintedImageUri = `ipfs://${newImageIpfsHash}`
+        mintedImageFile = imageToUse
+        lastMintedImageRef.current = {
           address,
-          txHash: receiptTxHash,
-          chainId: confirmedTxChainId ?? selectedChain.id,
-          chainName: confirmedTxChainName ?? selectedChain.name,
-          token: isDiscountFlow ? inviteToken ?? matchingSavedDiscountPayment?.token : undefined,
-          dueWei: discountQuote?.dueWei ?? matchingSavedDiscountPayment?.dueWei,
-          imageUri: mintedImageUri || undefined,
-          errorMessage:
-            'Your transaction was submitted, but we could not read the Citizen token ID yet. Check your membership status before trying anything else.',
-          submittedAt: Date.now(),
+          uri: mintedImageUri,
+          file: imageToUse,
         }
-        writeUnresolvedCheckoutPayment(unverified)
-        setUnresolvedPayment(unverified)
-        setActiveTxHash(receiptTxHash)
-        setActiveTxChainId(unverified.chainId)
-        setCheckoutSubstate(
-          isDiscountFlow ? 'recovery_discount_activation' : 'recovery_unverified_tx'
-        )
-        setIsLoadingMint(false)
-        return
-      }
 
-      if (mintedTokenId) {
-        trackMintSuccess({
-          plan: 'citizen',
-          ...mint,
-          payment_method: paymentMethod,
-          mint_type: mintType,
-        })
-        setIsCitizen(true)
-        mintReported = true
-        await handlePostMint(mintedTokenId, profile, `ipfs://${newImageIpfsHash}`, imageToUse)
-        setIsLoadingMint(false)
-      }
-    } catch (err: any) {
-      console.error(err)
-      // Once the mint has already been confirmed and reported, never overwrite
-      // completion state or re-enable payment.
-      if (mintReported) {
-        setIsLoadingMint(false)
-        return
-      }
-      noteMintClick()
-      trackMintError({
-        plan: 'citizen',
-        error_type: classifyMintError(err),
-        step: 'mint',
-        mint_type: mintType,
-        payment_method: paymentMethod,
-      })
+        // Resolve the optional profile fields once (this geocodes the location via
+        // a network call) and reuse the result for both the mint and the local
+        // cache seed so they can never drift apart.
+        const profile = await buildCitizenProfileMintFields(citizenData)
 
-      // A TypeError mentioning "buffer" is viem failing to decode an empty RPC
-      // response — a transient network issue, not a user-actionable error.
-      const isRpcDecodeError = err instanceof TypeError && String(err?.message).includes('buffer')
-      const friendlyError = isRpcDecodeError
-        ? 'Network hiccup while reading the mint price. Please try again.'
-        : err?.message || 'Something went wrong during minting.'
+        trackSignupStep('mint_submitted', { mint_type: mintType, payment_method: paymentMethod })
 
-      // If an on-chain payment was already confirmed and NOT refunded, first
-      // check whether the Citizen NFT actually landed on-chain (e.g. a network
-      // timeout after the server already minted). If it did, complete onboarding
-      // immediately instead of stranding the user on an error.
-      if (confirmedTxHash && !err?.refunded) {
-        const probe = await probeCitizen(DEFAULT_CHAIN_V5, address).catch(() => null)
-        if (probe?.status === 'citizen' && probe.tokenId) {
-          const fallbackProfile = await buildCitizenProfileMintFields(citizenData).catch(() => ({
-            bio: cleanData(citizenData.description),
-            location: '',
-            discord: cleanData(citizenData.discord),
-            twitter: cleanData(citizenData.twitter),
-            website: cleanData(citizenData.website),
-            view: citizenData.view || 'public',
-          }))
-          setIsCitizen(true)
-          mintReported = true
-          await handlePostMint(
-            probe.tokenId,
-            fallbackProfile,
-            mintedImageUri || '',
-            mintedImageFile
+        // Execute mint based on type
+        let mint: { receipt: unknown; memberWei?: bigint }
+        if (matchingSavedDiscountPayment) {
+          setActiveTxHash(matchingSavedDiscountPayment.txHash)
+          setActiveTxChainId(DEFAULT_CHAIN_V5.id)
+          setCheckoutSubstate('resuming_activation')
+          mint = {
+            receipt: await executeFreeMint(
+              newImageIpfsHash,
+              profile,
+              matchingSavedDiscountPayment.txHash,
+              matchingSavedDiscountPayment.token
+            ),
+          }
+        } else if (discountQuote) {
+          const due = BigInt(discountQuote.dueWei)
+          let paymentTxHash: string | undefined
+          if (due > BigInt(0)) {
+            if (!account) {
+              throw new Error('Please sign in to continue.')
+            }
+            setCheckoutSubstate('confirming_payment')
+            const payment = await sendAndConfirmTransaction({
+              transaction: prepareTransaction({
+                client,
+                chain: DEFAULT_CHAIN_V5,
+                to: discountQuote.payTo,
+                value: due,
+              }),
+              account,
+            })
+            paymentTxHash = payment.transactionHash
+            confirmedTxHash = paymentTxHash
+            confirmedTxChainId = DEFAULT_CHAIN_V5.id
+            confirmedTxChainName = DEFAULT_CHAIN_V5.name
+            const confirmedPayment: SavedDiscountPayment = {
+              token: inviteToken,
+              txHash: paymentTxHash,
+              dueWei: discountQuote.dueWei,
+              address,
+            }
+            discountPaymentRef.current = confirmedPayment
+            writeDiscountPaymentToSession(confirmedPayment)
+            const pendingDiscount: UnresolvedCheckoutPayment = {
+              kind: 'discount_activation_failed',
+              mode: 'discount',
+              address,
+              txHash: paymentTxHash,
+              chainId: DEFAULT_CHAIN_V5.id,
+              chainName: DEFAULT_CHAIN_V5.name,
+              token: inviteToken,
+              dueWei: discountQuote.dueWei,
+              imageUri: mintedImageUri || undefined,
+              submittedAt: Date.now(),
+            }
+            writeUnresolvedCheckoutPayment(pendingDiscount)
+            setUnresolvedPayment(pendingDiscount)
+            setActiveTxHash(paymentTxHash)
+            setActiveTxChainId(DEFAULT_CHAIN_V5.id)
+            setCheckoutSubstate('payment_confirmed')
+          }
+          setCheckoutSubstate('activating_sponsored')
+          mint = { receipt: await executeFreeMint(newImageIpfsHash, profile, paymentTxHash) }
+        } else if (freeMint) {
+          setCheckoutSubstate('activating_sponsored')
+          mint = { receipt: await executeFreeMint(newImageIpfsHash, profile) }
+        } else if (isCrossChain) {
+          setCheckoutSubstate('confirming_payment')
+          mint = await executeCrossChainMint(newImageIpfsHash, payWei, profile, (originTxHash) => {
+            confirmedTxHash = originTxHash
+            confirmedTxChainId = selectedChain.id
+            confirmedTxChainName = selectedChain.name
+            const pendingCrossChain: UnresolvedCheckoutPayment = {
+              kind: 'tx_submitted_unverified',
+              mode: 'cross_chain',
+              address,
+              txHash: originTxHash,
+              chainId: selectedChain.id,
+              chainName: selectedChain.name,
+              imageUri: mintedImageUri || undefined,
+              submittedAt: Date.now(),
+            }
+            writeUnresolvedCheckoutPayment(pendingCrossChain)
+            setUnresolvedPayment(pendingCrossChain)
+            setActiveTxHash(originTxHash)
+            setActiveTxChainId(selectedChain.id)
+            setCheckoutSubstate('activating_cross_chain')
+          })
+        } else {
+          setCheckoutSubstate('confirming_payment')
+          mint = await executeDirectMint(newImageIpfsHash, treasuryWei, profile, (txHash) => {
+            confirmedTxHash = txHash
+            confirmedTxChainId = selectedChain.id
+            confirmedTxChainName = selectedChain.name
+            const pendingDirect: UnresolvedCheckoutPayment = {
+              kind: 'tx_submitted_unverified',
+              mode: 'direct',
+              address,
+              txHash,
+              chainId: selectedChain.id,
+              chainName: selectedChain.name,
+              imageUri: mintedImageUri || undefined,
+              submittedAt: Date.now(),
+            }
+            writeUnresolvedCheckoutPayment(pendingDirect)
+            setUnresolvedPayment(pendingDirect)
+            setActiveTxHash(txHash)
+            setActiveTxChainId(selectedChain.id)
+            setCheckoutSubstate('activating_direct')
+          })
+        }
+
+        // Verify receipt and extract token ID
+        const mintedTokenId = extractTokenIdFromReceipt(mint.receipt)
+
+        if (!mintedTokenId) {
+          trackMintError({
+            plan: 'citizen',
+            error_type: 'unknown',
+            step: 'confirm',
+            mint_type: mintType,
+            payment_method: paymentMethod,
+          })
+          const receiptTxHash =
+            confirmedTxHash ??
+            (typeof (mint.receipt as any)?.transactionHash === 'string'
+              ? (mint.receipt as any).transactionHash
+              : undefined)
+          const unverified: UnresolvedCheckoutPayment = {
+            kind: isDiscountFlow ? 'discount_activation_failed' : 'tx_submitted_unverified',
+            mode: isDiscountFlow
+              ? 'discount'
+              : freeMint
+              ? 'free'
+              : isCrossChain
+              ? 'cross_chain'
+              : 'direct',
+            address,
+            txHash: receiptTxHash,
+            chainId: confirmedTxChainId ?? selectedChain.id,
+            chainName: confirmedTxChainName ?? selectedChain.name,
+            token: isDiscountFlow ? inviteToken ?? matchingSavedDiscountPayment?.token : undefined,
+            dueWei: discountQuote?.dueWei ?? matchingSavedDiscountPayment?.dueWei,
+            imageUri: mintedImageUri || undefined,
+            errorMessage:
+              'Your transaction was submitted, but we could not read the Citizen token ID yet. Check your membership status before trying anything else.',
+            submittedAt: Date.now(),
+          }
+          writeUnresolvedCheckoutPayment(unverified)
+          setUnresolvedPayment(unverified)
+          setActiveTxHash(receiptTxHash)
+          setActiveTxChainId(unverified.chainId)
+          setCheckoutSubstate(
+            isDiscountFlow ? 'recovery_discount_activation' : 'recovery_unverified_tx'
           )
           setIsLoadingMint(false)
           return
         }
 
-        const unresolved: UnresolvedCheckoutPayment = {
-          kind: isDiscountFlow ? 'discount_activation_failed' : 'tx_submitted_unverified',
-          mode: isDiscountFlow ? 'discount' : isCrossChain ? 'cross_chain' : 'direct',
-          address,
-          txHash: confirmedTxHash,
-          chainId: confirmedTxChainId ?? (isDiscountFlow ? DEFAULT_CHAIN_V5.id : selectedChain.id),
-          chainName:
-            confirmedTxChainName ?? (isDiscountFlow ? DEFAULT_CHAIN_V5.name : selectedChain.name),
-          token: isDiscountFlow ? inviteToken ?? matchingSavedDiscountPayment?.token : undefined,
-          dueWei: discountQuote?.dueWei ?? matchingSavedDiscountPayment?.dueWei,
-          imageUri: mintedImageUri || undefined,
-          errorMessage: friendlyError,
-          submittedAt: Date.now(),
+        if (mintedTokenId) {
+          trackMintSuccess({
+            plan: 'citizen',
+            ...mint,
+            payment_method: paymentMethod,
+            mint_type: mintType,
+          })
+          setIsCitizen(true)
+          mintReported = true
+          await handlePostMint(mintedTokenId, profile, `ipfs://${newImageIpfsHash}`, imageToUse)
+          setIsLoadingMint(false)
         }
-        writeUnresolvedCheckoutPayment(unresolved)
-        setUnresolvedPayment(unresolved)
-        setActiveTxHash(confirmedTxHash)
-        setActiveTxChainId(unresolved.chainId)
-        setCheckoutSubstate(
-          isDiscountFlow ? 'recovery_discount_activation' : 'recovery_unverified_tx'
-        )
-        setIsLoadingMint(false)
-        return
-      }
+      } catch (err: any) {
+        console.error(err)
+        // Once the mint has already been confirmed and reported, never overwrite
+        // completion state or re-enable payment.
+        if (mintReported) {
+          setIsLoadingMint(false)
+          return
+        }
+        noteMintClick()
+        trackMintError({
+          plan: 'citizen',
+          error_type: classifyMintError(err),
+          step: 'mint',
+          mint_type: mintType,
+          payment_method: paymentMethod,
+        })
 
-      toast.error(friendlyError)
-      setCheckoutSubstate(null)
-      setActiveTxHash(undefined)
-      setActiveTxChainId(undefined)
-      setIsLoadingMint(false)
+        // A TypeError mentioning "buffer" is viem failing to decode an empty RPC
+        // response — a transient network issue, not a user-actionable error.
+        const isRpcDecodeError = err instanceof TypeError && String(err?.message).includes('buffer')
+        const friendlyError = isRpcDecodeError
+          ? 'Network hiccup while reading the mint price. Please try again.'
+          : err?.message || 'Something went wrong during minting.'
+
+        // If an on-chain payment was already confirmed and NOT refunded, first
+        // check whether the Citizen NFT actually landed on-chain (e.g. a network
+        // timeout after the server already minted). If it did, complete onboarding
+        // immediately instead of stranding the user on an error.
+        if (confirmedTxHash && !err?.refunded) {
+          const probe = await probeCitizen(DEFAULT_CHAIN_V5, address).catch(() => null)
+          if (probe?.status === 'citizen' && probe.tokenId) {
+            const fallbackProfile = await buildCitizenProfileMintFields(citizenData).catch(() => ({
+              bio: cleanData(citizenData.description),
+              location: '',
+              discord: cleanData(citizenData.discord),
+              twitter: cleanData(citizenData.twitter),
+              website: cleanData(citizenData.website),
+              view: citizenData.view || 'public',
+            }))
+            setIsCitizen(true)
+            mintReported = true
+            await handlePostMint(
+              probe.tokenId,
+              fallbackProfile,
+              mintedImageUri || '',
+              mintedImageFile
+            )
+            setIsLoadingMint(false)
+            return
+          }
+
+          const unresolved: UnresolvedCheckoutPayment = {
+            kind: isDiscountFlow ? 'discount_activation_failed' : 'tx_submitted_unverified',
+            mode: isDiscountFlow ? 'discount' : isCrossChain ? 'cross_chain' : 'direct',
+            address,
+            txHash: confirmedTxHash,
+            chainId:
+              confirmedTxChainId ?? (isDiscountFlow ? DEFAULT_CHAIN_V5.id : selectedChain.id),
+            chainName:
+              confirmedTxChainName ?? (isDiscountFlow ? DEFAULT_CHAIN_V5.name : selectedChain.name),
+            token: isDiscountFlow ? inviteToken ?? matchingSavedDiscountPayment?.token : undefined,
+            dueWei: discountQuote?.dueWei ?? matchingSavedDiscountPayment?.dueWei,
+            imageUri: mintedImageUri || undefined,
+            errorMessage: friendlyError,
+            submittedAt: Date.now(),
+          }
+          writeUnresolvedCheckoutPayment(unresolved)
+          setUnresolvedPayment(unresolved)
+          setActiveTxHash(confirmedTxHash)
+          setActiveTxChainId(unresolved.chainId)
+          setCheckoutSubstate(
+            isDiscountFlow ? 'recovery_discount_activation' : 'recovery_unverified_tx'
+          )
+          setIsLoadingMint(false)
+          return
+        }
+
+        toast.error(friendlyError)
+        setCheckoutSubstate(null)
+        setActiveTxHash(undefined)
+        setActiveTxChainId(undefined)
+        setIsLoadingMint(false)
+      }
+    } finally {
+      mintInFlightRef.current = false
     }
   }, [
     trackSignupStep,
@@ -2866,6 +2879,27 @@ export default function CreateCitizen({
 
   const onrampChain = discountQuote ? DEFAULT_CHAIN_V5 : selectedChain
   const onrampChainSlug = discountQuote ? defaultChainSlug : selectedChainSlug
+
+  // Card checkout converts USDC to ETH inside the funding modal. A 3-D Secure
+  // reload closes that modal, so reopen it and let the saved intent finish.
+  useEffect(() => {
+    if (resumedCardCheckoutRef.current || !address) return
+    // Minting needs the restored profile. Opening the modal first can swap and
+    // submit before the cached name and terms are back.
+    if (!citizenData.name || !agreedToCondition) return
+    if (
+      !pendingCardAutoSwapIntent(readOnrampReturnIntent(), {
+        address,
+        chainSlug: onrampChainSlug,
+        context: 'citizen',
+      })
+    ) {
+      return
+    }
+    resumedCardCheckoutRef.current = true
+    setOnrampProvider('card')
+    setOnrampModalOpen(true)
+  }, [address, onrampChainSlug, citizenData.name, agreedToCondition])
 
   useOnrampAutoTransaction({
     address,
@@ -4116,6 +4150,7 @@ export default function CreateCitizen({
           ethAmount={requiredEthAmount}
           isWaitingForGasEstimate={isLoadingGasEstimate}
           context="citizen"
+          defaultProvider={onrampProvider}
           agreed={agreedToCondition}
           selectedWallet={selectedWallet}
           onExit={() => {
