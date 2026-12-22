@@ -203,15 +203,13 @@ export function PrivyCardOnramp({
     isPollInFlightRef.current = false
   }, [])
 
-  const mountedRef = useRef(true)
-  useEffect(() => {
-    mountedRef.current = true
-    return () => {
-      mountedRef.current = false
+  useEffect(
+    () => () => {
       stopPolling()
       swapAbortRef.current?.abort()
-    }
-  }, [stopPolling])
+    },
+    [stopPolling]
+  )
 
   const pollFinalBalance = useCallback(
     (delayMs: number) => {
@@ -421,26 +419,23 @@ export function PrivyCardOnramp({
     setFundingState('opening')
 
     try {
+      if (onBeforeOpen) {
+        await onBeforeOpen()
+      }
+
       if (shouldAutoSwap) {
         try {
           baselineUsdcRef.current = await readArbitrumUsdcBalance(address)
         } catch {
-          if (!mountedRef.current) return
           setFundingState('idle')
           setError(
             'Could not read your current USDC balance, so automatic conversion was not started. Your existing USDC was left untouched.'
           )
           return
         }
-        if (!mountedRef.current) return
         targetUsdcRef.current = estimatedUsd ?? 0
         swapIdempotencyRef.current = null
       }
-
-      if (onBeforeOpen) {
-        await onBeforeOpen()
-      }
-      if (!mountedRef.current) return
 
       const destinationAsset: OnrampAsset = shouldAutoSwap ? 'USDC' : asset
 
@@ -484,7 +479,6 @@ export function PrivyCardOnramp({
         onBalanceSufficientRef.current?.()
       }
     } catch (err: any) {
-      if (!mountedRef.current) return
       const message: string = err?.message ?? ''
       const userCancelled = /exit|close|cancel|dismiss|abort/i.test(message)
       clearOnrampReturn()
