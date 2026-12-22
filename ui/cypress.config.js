@@ -5,16 +5,6 @@ const FormData = require('form-data')
 const fs = require('fs')
 const axios = require('axios')
 const cypressSplit = require('cypress-split')
-const { nodeUnitSpecs } = require('./scripts/component-specs.cjs')
-
-// Mocha runs these in Node, where fs, crypto, and child_process exist. The
-// component runner bundles for Chrome, and those APIs are stubs there.
-const NODE_UNIT_SPECS = nodeUnitSpecs()
-
-function isNodeUnitSpec(spec) {
-  const value = String(spec).replace(/\\/g, '/')
-  return NODE_UNIT_SPECS.some((file) => value.endsWith(file))
-}
 
 // Set NEXT_PUBLIC_TEST_ENV=true BEFORE loading .env.local so that it takes
 // priority.  Next.js reads NEXT_PUBLIC_* from process.env when building its
@@ -175,6 +165,15 @@ module.exports = defineConfig({
       }
 
       const integrationPattern = 'cypress/integration/**/*.cy.{js,ts,jsx,tsx}'
+
+      // Mocha runs these in Node, where fs, crypto, and child_process exist. The
+      // component runner bundles for Chrome, and those APIs are stubs there.
+      // Required here because the E2E upload to BrowserStack leaves out scripts/.
+      const { nodeUnitSpecs } = require('./scripts/component-specs.cjs')
+      const nodeSpecs = nodeUnitSpecs()
+      const isNodeUnitSpec = (spec) =>
+        nodeSpecs.some((file) => String(spec).replace(/\\/g, '/').endsWith(file))
+      config.excludeSpecPattern = [].concat(config.excludeSpecPattern || [], nodeSpecs)
 
       // Ensure specPattern is set before cypress-split runs
       if (!config.specPattern) {
@@ -343,12 +342,7 @@ module.exports = defineConfig({
       },
     },
     supportFile: 'cypress/support/component.ts',
-    excludeSpecPattern: [
-      '**/node_modules/**',
-      '**/dist/**',
-      '**/*.hot-update.js',
-      ...NODE_UNIT_SPECS,
-    ],
+    excludeSpecPattern: ['**/node_modules/**', '**/dist/**', '**/*.hot-update.js'],
     video: false,
     // A renderer crash that fails the test is retried once on GitHub Actions.
     // A wedged browser never fails the test; CI pins Chrome 126 and stops the

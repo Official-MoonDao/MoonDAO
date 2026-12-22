@@ -62,6 +62,12 @@ describe('component spec selection', () => {
     expect(affectedSpecs([], [CARD_SPEC]).specs).to.deep.equal([CARD_SPEC])
   })
 
+  // browserstack.json leaves scripts/ out of the E2E upload.
+  it('is not loaded at the top of the Cypress config', () => {
+    const config = fs.readFileSync(path.join(UI_ROOT, 'cypress.config.js'), 'utf8')
+    expect(config).not.to.match(/^(const|import)\b.*\.\/scripts\//m)
+  })
+
   it('deals every spec into one shard', () => {
     const shards = toShards(browserSpecs())
     expect(shards).to.have.length(4)
