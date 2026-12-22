@@ -31,6 +31,7 @@ interface IMoonDAOCitizen {
 
 interface IWETH9 {
     function deposit() external payable;
+    function withdraw(uint256 amount) external;
     function approve(address spender, uint256 amount) external returns (bool);
 }
 
@@ -45,7 +46,19 @@ interface ISwapRouter {
         uint160 sqrtPriceLimitX96;
     }
 
+    struct ExactOutputSingleParams {
+        address tokenIn;
+        address tokenOut;
+        uint24 fee;
+        address recipient;
+        uint256 amountOut;
+        uint256 amountInMaximum;
+        uint160 sqrtPriceLimitX96;
+    }
+
     function exactInputSingle(ExactInputSingleParams calldata params) external payable returns (uint256 amountOut);
+
+    function exactOutputSingle(ExactOutputSingleParams calldata params) external payable returns (uint256 amountIn);
 }
 
 interface IVotingEscrow {
@@ -62,6 +75,10 @@ interface IVotingEscrow {
 ///         `referralBps` of the wallet total is paid to the referrer in ETH
 ///         first and only the rest of the quarter buys MOONEY. The treasury
 ///         share and the wallet price never change with a referral.
+///
+///         Payment is ETH, or any owner-listed stablecoin: a stable payment
+///         is swapped for exactly the ETH total up front (leftovers refunded
+///         to the payer) and then settles identically to an ETH payment.
 contract CitizenCheckoutV2 is Ownable, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
@@ -90,6 +107,10 @@ contract CitizenCheckoutV2 is Ownable, ReentrancyGuard {
     /// @notice Cumulative ETH paid to each referrer, for display.
     mapping(address => uint256) public referralEarnings;
 
+    /// @notice Fee tier of the token/WETH pool a payment token is swapped
+    ///         through. Zero means the token is not accepted.
+    mapping(address => uint24) public paymentTokenPoolFee;
+
     struct Profile {
         address to;
         string name;
@@ -108,12 +129,16 @@ contract CitizenCheckoutV2 is Ownable, ReentrancyGuard {
     event ReferralBpsUpdated(uint256 referralBps);
     event SponsorUpdated(address sponsor);
     event Paused(bool paused);
+    event PaymentTokenUpdated(address indexed token, uint24 poolFee);
+    event TokenPayment(address indexed payer, address indexed token, uint256 amountIn, uint256 ethOut);
 
     error PausedCheckout();
     error PaymentTooLow(uint256 required, uint256 sent);
     error NotSponsor();
     error Slippage();
     error ReferralBpsTooHigh();
+    error TokenNotAccepted(address token);
+    error UnexpectedEth();
 
     constructor(
         address owner_,
@@ -171,6 +196,25 @@ contract CitizenCheckoutV2 is Ownable, ReentrancyGuard {
         return _mintWithReferrer(profile, minMooneyOut, referrer);
     }
 
+    /// @notice Mint paid in an owner-listed stablecoin instead of ETH. Pulls
+    ///         up to `maxTokenIn` of `token` from the caller, swaps it for
+    ///         exactly the ETH total, refunds the unswapped remainder, and
+    ///         then settles identically to an ETH mint — including the
+    ///         referral reward, which is still paid to the referrer in ETH.
+    function mintWithToken(
+        Profile calldata profile,
+        uint256 minMooneyOut,
+        address referrer,
+        address token,
+        uint256 maxTokenIn
+    ) external nonReentrant returns (uint256 tokenId) {
+        if (paused) revert PausedCheckout();
+        (uint256 treasury, , uint256 total) = quote(profile.to, ONE_YEAR);
+        if (treasury == 0) return _mint(profile, 0);
+        _payInToken(token, maxTokenIn, total);
+        return _settleMint(profile, minMooneyOut, referrer, treasury, total, total);
+    }
+
     function _mintWithReferrer(Profile calldata profile, uint256 minMooneyOut, address referrer)
         internal
         returns (uint256 tokenId)
@@ -183,8 +227,21 @@ contract CitizenCheckoutV2 is Ownable, ReentrancyGuard {
             return tokenId;
         }
         if (msg.value < total) revert PaymentTooLow(total, msg.value);
+        return _settleMint(profile, minMooneyOut, referrer, treasury, total, msg.value);
+    }
+
+    /// @dev Settles a fully funded mint: `paidWei` of ETH is already in hand
+    ///      (`msg.value` for ETH payments, `total` for token payments).
+    function _settleMint(
+        Profile calldata profile,
+        uint256 minMooneyOut,
+        address referrer,
+        uint256 treasury,
+        uint256 total,
+        uint256 paidWei
+    ) internal returns (uint256 tokenId) {
         tokenId = _mint(profile, treasury);
-        uint256 stake = msg.value - treasury;
+        uint256 stake = paidWei - treasury;
         uint256 reward = referralRewardFor(referrer, profile.to, total);
         if (reward > 0) {
             // A referrer that cannot receive ETH forfeits the reward to the
@@ -211,6 +268,55 @@ contract CitizenCheckoutV2 is Ownable, ReentrancyGuard {
         if (msg.value < total) revert PaymentTooLow(total, msg.value);
         citizen.renewSubscription{value: treasury}(tokenId, duration);
         _buyAndDeliver(owner, msg.value - treasury, minMooneyOut);
+    }
+
+    /// @notice Renew paid in an owner-listed stablecoin. The stake still goes
+    ///         to the token owner, whoever pays.
+    function renewWithToken(
+        uint256 tokenId,
+        uint64 duration,
+        uint256 minMooneyOut,
+        address token,
+        uint256 maxTokenIn
+    ) external nonReentrant {
+        if (paused) revert PausedCheckout();
+        address owner = citizen.ownerOf(tokenId);
+        (uint256 treasury, , uint256 total) = quote(owner, duration);
+        if (treasury == 0) {
+            citizen.renewSubscription{value: 0}(tokenId, duration);
+            return;
+        }
+        _payInToken(token, maxTokenIn, total);
+        citizen.renewSubscription{value: treasury}(tokenId, duration);
+        _buyAndDeliver(owner, total - treasury, minMooneyOut);
+    }
+
+    /// @dev Pulls up to `maxTokenIn` of `token` from the caller and turns it
+    ///      into exactly `ethOut` wei held by this contract, refunding the
+    ///      remainder. Reverts if the token is not listed or `maxTokenIn`
+    ///      does not cover the swap.
+    function _payInToken(address token, uint256 maxTokenIn, uint256 ethOut) internal {
+        uint24 fee = paymentTokenPoolFee[token];
+        if (fee == 0) revert TokenNotAccepted(token);
+        IERC20(token).safeTransferFrom(msg.sender, address(this), maxTokenIn);
+        IERC20(token).forceApprove(address(swapRouter), maxTokenIn);
+        uint256 amountIn = swapRouter.exactOutputSingle(
+            ISwapRouter.ExactOutputSingleParams({
+                tokenIn: token,
+                tokenOut: address(weth),
+                fee: fee,
+                recipient: address(this),
+                amountOut: ethOut,
+                amountInMaximum: maxTokenIn,
+                sqrtPriceLimitX96: 0
+            })
+        );
+        IERC20(token).forceApprove(address(swapRouter), 0);
+        if (maxTokenIn > amountIn) {
+            IERC20(token).safeTransfer(msg.sender, maxTokenIn - amountIn);
+        }
+        weth.withdraw(ethOut);
+        emit TokenPayment(msg.sender, token, amountIn, ethOut);
     }
 
     /// @notice Sponsor path for free and partial invites. `stakeWei` is the
@@ -347,6 +453,19 @@ contract CitizenCheckoutV2 is Ownable, ReentrancyGuard {
         if (referralBps_ > MAX_REFERRAL_BPS) revert ReferralBpsTooHigh();
         referralBps = referralBps_;
         emit ReferralBpsUpdated(referralBps_);
+    }
+
+    /// @notice List a payment token with the fee tier of its WETH pool, or
+    ///         delist it with `poolFee = 0`.
+    function setPaymentToken(address token, uint24 poolFee_) external onlyOwner {
+        require(token != address(0), "address");
+        paymentTokenPoolFee[token] = poolFee_;
+        emit PaymentTokenUpdated(token, poolFee_);
+    }
+
+    /// @dev Accepts the ETH that WETH sends back in `_payInToken`.
+    receive() external payable {
+        if (msg.sender != address(weth)) revert UnexpectedEth();
     }
 
     function _refund(address to, uint256 amount) internal {
