@@ -96,8 +96,8 @@ export const COINBASE_GUEST_MAX_USD = 500
 /**
  * True when Coinbase guest checkout can show a QR code to scan with an iPhone:
  * US buyers on a computer whose browser has no Apple Pay sheet. It needs no
- * Coinbase account, and no SSN to start. An unknown amount counts as within the
- * limit, because Coinbase explains the limit if the order turns out too large.
+ * Coinbase account, and no SSN to start. A fixed purchase with an unknown price
+ * counts as over the limit. Set `openAmount` when the buyer types the amount.
  */
 export function canPayWithApplePayQr({
   isUS,
@@ -105,13 +105,15 @@ export function canPayWithApplePayQr({
   isMobile,
   isInAppBrowser,
   usdAmount,
+  openAmount = false,
 }: {
   isUS: boolean
   hasNativeApplePay: boolean
   isMobile: boolean
   isInAppBrowser: boolean
   usdAmount?: number
+  openAmount?: boolean
 }): boolean {
-  if (usdAmount !== undefined && usdAmount > COINBASE_GUEST_MAX_USD) return false
+  if (!openAmount && !(usdAmount !== undefined && usdAmount <= COINBASE_GUEST_MAX_USD)) return false
   return isUS && !hasNativeApplePay && !isMobile && !isInAppBrowser
 }

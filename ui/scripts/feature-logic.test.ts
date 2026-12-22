@@ -1819,6 +1819,7 @@ describe('Track A card onramp routing, currency, auto-swap, return intents & mar
       hasNativeApplePay: false,
       isMobile: false,
       isInAppBrowser: false,
+      usdAmount: 54,
     }
     expect(canPayWithApplePayQr(desktop)).to.equal(true)
     expect(canPayWithApplePayQr({ ...desktop, isUS: false })).to.equal(false)
@@ -1828,6 +1829,11 @@ describe('Track A card onramp routing, currency, auto-swap, return intents & mar
     // Coinbase guest checkout starts at $500 a week.
     expect(canPayWithApplePayQr({ ...desktop, usdAmount: 500 })).to.equal(true)
     expect(canPayWithApplePayQr({ ...desktop, usdAmount: 501 })).to.equal(false)
+    // Without a price, a fixed purchase could be over the limit.
+    expect(canPayWithApplePayQr({ ...desktop, usdAmount: undefined })).to.equal(false)
+    expect(
+      canPayWithApplePayQr({ ...desktop, usdAmount: undefined, openAmount: true })
+    ).to.equal(true)
   })
 
   it('defaults to the Apple Pay QR code ahead of Card and MoonPay when it is available', () => {

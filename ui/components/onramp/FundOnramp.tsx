@@ -71,15 +71,21 @@ interface OnrampRegion {
   isUS: boolean
   country: string | null
   state: string | null
-  ethPriceUsd: number | null
 }
 
-async function fetchJson(url: string): Promise<any> {
+/** A stalled price lookup must not leave the buyer without a default. */
+const ETH_PRICE_TIMEOUT_MS = 5000
+
+async function fetchJson(url: string, timeoutMs?: number): Promise<any> {
+  const controller = new AbortController()
+  const timer = timeoutMs ? setTimeout(() => controller.abort(), timeoutMs) : undefined
   try {
-    const res = await fetch(url)
+    const res = await fetch(url, { signal: controller.signal })
     return res.ok ? await res.json() : null
   } catch {
     return null
+  } finally {
+    clearTimeout(timer)
   }
 }
 
@@ -126,6 +132,8 @@ export function FundOnramp({
   const userSwitchedRef = useRef(false)
   const defaultChosenRef = useRef(false)
   const [region, setRegion] = useState<OnrampRegion | null>(null)
+  /** Undefined while loading, null when the price is unavailable. */
+  const [ethPriceUsd, setEthPriceUsd] = useState<number | null>()
   const [moonPayExpress, setMoonPayExpress] = useState(false)
   const [applePayQr, setApplePayQr] = useState(false)
   const [resumingCardSwap, setResumingCardSwap] = useState(false)
@@ -139,20 +147,27 @@ export function FundOnramp({
   useEffect(() => {
     let cancelled = false
     async function load() {
-      const [data, price] = await Promise.all([
-        fetchJson('/api/coinbase/region'),
-        needsEthPrice ? fetchJson('/api/coinbase/eth-price') : null,
-      ])
+      const data = await fetchJson('/api/coinbase/region')
       if (cancelled) return
       const resolvedIsUS = Boolean(data?.isUS)
       setRegion({
         isUS: resolvedIsUS,
         country: typeof data?.country === 'string' ? data.country : resolvedIsUS ? 'US' : null,
         state: typeof data?.state === 'string' ? data.state : null,
-        ethPriceUsd: Number(price?.price) > 0 ? Number(price.price) : null,
       })
     }
     void load()
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!needsEthPrice) return
+    let cancelled = false
+    void fetchJson('/api/coinbase/eth-price', ETH_PRICE_TIMEOUT_MS).then((data) => {
+      if (!cancelled) setEthPriceUsd(Number(data?.price) > 0 ? Number(data.price) : null)
+    })
     return () => {
       cancelled = true
     }
@@ -182,14 +197,13 @@ export function FundOnramp({
       state: region.state,
       asset,
       cryptoAmount: ethAmount,
-      ethPriceUsd: region.ethPriceUsd,
+      ethPriceUsd,
     })
+    const qrContext = { isUS: region.isUS, ...browserCaps }
     const qr = canPayWithApplePayQr({
-      isUS: region.isUS,
-      ...browserCaps,
-      usdAmount: allowAmountInput
-        ? undefined
-        : estimateOnrampFiatUsd(ethAmount, asset, region.ethPriceUsd ?? undefined),
+      ...qrContext,
+      usdAmount: estimateOnrampFiatUsd(ethAmount, asset, ethPriceUsd ?? undefined),
+      openAmount: allowAmountInput,
     })
     const choice = chooseDefaultOnrampProvider({
       isUS: region.isUS,
@@ -197,9 +211,10 @@ export function FundOnramp({
       applePayQr: qr,
       moonPayExpress: express,
     })
-    const amountPending = isWaitingForGasEstimate || ethAmount <= 0
+    const amountPending =
+      isWaitingForGasEstimate || ethAmount <= 0 || (needsEthPrice && ethPriceUsd === undefined)
     const amountDecides =
-      (qr && !allowAmountInput) ||
+      (!allowAmountInput && canPayWithApplePayQr({ ...qrContext, openAmount: true })) ||
       (moonPayWidgetAvailable && isMoonPayExpressCountry(region.country) && choice !== 'coinbase')
     if (amountDecides && amountPending) return
 
@@ -210,6 +225,8 @@ export function FundOnramp({
     setProviderReady(true)
   }, [
     region,
+    ethPriceUsd,
+    needsEthPrice,
     moonPayWidgetAvailable,
     allowAmountInput,
     asset,
