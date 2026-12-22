@@ -168,6 +168,28 @@ export type TrialSettleResult =
   | { settled: false; error: string }
 
 /**
+ * The mint receipt wait can throw after the citizen NFT is already minted.
+ * Look up the token, record the trial, and settle it so the recipient is not
+ * left with a free year on the DiscountList and no cron retry.
+ */
+export async function settleTrialAfterUnconfirmedMint(
+  address: string,
+  trialDays: TrialDays,
+  account: any
+): Promise<TrialSettleResult> {
+  const tokenId = await ownedCitizenTokenId(address)
+  const pending: PendingTrial = {
+    address,
+    tokenId: tokenId.toString(),
+    trialDays,
+    mintedAt: Math.floor(Date.now() / 1000),
+    attempts: 0,
+  }
+  await recordPendingTrial(pending)
+  return settleTrial(pending, account)
+}
+
+/**
  * Bring one trial to its final state: expiry at about `trialDays` from now and
  * the recipient off the DiscountList. Safe to call repeatedly.
  */
@@ -178,6 +200,7 @@ export async function settleTrial(trial: PendingTrial, account: any): Promise<Tr
       state: await readTrialState(trial, operator),
       mintedAtSeconds: trial.mintedAt,
       trialDays: trial.trialDays,
+      nowSeconds: Math.floor(Date.now() / 1000),
     })
     const citizen = citizenContract()
     const tokenId = BigInt(trial.tokenId)
@@ -222,6 +245,7 @@ export async function settleTrial(trial: PendingTrial, account: any): Promise<Tr
       state: await readTrialState(trial, operator),
       mintedAtSeconds: trial.mintedAt,
       trialDays: trial.trialDays,
+      nowSeconds: Math.floor(Date.now() / 1000),
     })
     if (!trialPlanIsDone(after)) {
       throw new Error('Trial state did not settle after sending every step')

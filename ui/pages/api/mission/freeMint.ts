@@ -67,6 +67,7 @@ import {
   releaseTrialApprovalGas,
   reserveTrialApprovalGas,
   settleTrial,
+  settleTrialAfterUnconfirmedMint,
 } from '@/lib/citizen/trialSettlement'
 import { enforceRegionNotRestricted } from '@/lib/geo'
 import { createHSMWallet, getHSMAddress, sendEthFromHSM } from '@/lib/google/hsm-signer'
@@ -82,6 +83,14 @@ import { escapeSingleQuotes } from '@/lib/tableland/cleanData'
 import queryTable from '@/lib/tableland/queryTable'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import { serverClient } from '@/lib/thirdweb/serverClient'
+
+// Pages Router reads the timeout from `config.maxDuration`. A trial mint waits
+// on the DiscountList add, the mint, cancel, renew, and delist. The ~10s
+// platform default can kill the function after the mint lands and before the
+// pending trial is recorded, which leaves a free year and free renewals.
+export const config = {
+  maxDuration: 300,
+}
 
 // Configuration constants
 const chain = DEFAULT_CHAIN_V5
@@ -1133,7 +1142,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       if (
         !mintSucceeded &&
         !(err instanceof InsufficientSponsorBalanceError) &&
-        (addedToDiscountList || (partialDiscount && discountPayment))
+        (addedToDiscountList || (partialDiscount && discountPayment) || Boolean(trialDays))
       ) {
         try {
           const balanceAfter: any = await readContract({
@@ -1152,6 +1161,25 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       if (!mintSucceeded && !mintedAnyway && !partialDiscount && inviteToken && consumedInvite) {
         if (referral) await releaseReferralTrial(referral.userId)
         else await restoreInvite(inviteToken, consumedInvite)
+      }
+      if (trialDays && mintedAnyway && hsmAccount) {
+        // The mint landed, so the catch must still shorten the free year and
+        // take the wallet off the DiscountList. Otherwise the recipient keeps
+        // a free year and anyone can renew it for free.
+        try {
+          const recovered = await settleTrialAfterUnconfirmedMint(address, trialDays, hsmAccount)
+          if (!recovered.settled) {
+            console.error(
+              `[freeMint] trial settlement for ${address} failed after an unconfirmed mint:`,
+              recovered.error
+            )
+          }
+        } catch (trialErr) {
+          console.error(
+            `[freeMint] trial setup for ${address} failed after an unconfirmed mint:`,
+            trialErr
+          )
+        }
       }
       if (
         !mintSucceeded &&

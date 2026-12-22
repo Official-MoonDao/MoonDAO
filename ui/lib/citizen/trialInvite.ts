@@ -58,8 +58,9 @@ export type TrialPlan = {
   renew: boolean
   removeFromDiscountList: boolean
   /**
-   * Set when the free year is left in place: the recipient paid to extend it,
-   * or revoked the relayer's approval so it cannot be cancelled.
+   * Set when the longer term is left in place: the recipient paid to extend it
+   * after leaving the DiscountList, or revoked the relayer's approval so it
+   * cannot be cancelled.
    */
   skippedReason?: 'expiry_changed' | 'approval_revoked'
 }
@@ -68,38 +69,48 @@ export type TrialPlan = {
  * Decide which trial steps still have to run. Idempotent, so a retry after a
  * partial failure only sends what is missing.
  *
- * Cancel only when the expiry is still the free year from the mint. If the
- * recipient has since paid to extend it, or revoked the approval the cancel
- * needs, leave the subscription alone and only clear the DiscountList entry,
- * so free renewals still end.
+ * While the recipient is still on the DiscountList, renewSubscription is free
+ * and has no caller check, so a longer expiry is not a paid extension. Reset
+ * that term to the trial when the relayer is still approved. Leave a longer
+ * term alone only after the wallet is already off the list, or when the
+ * approval the cancel needs is gone. Always clear a remaining DiscountList
+ * entry so free renewals still end.
  */
 export function planTrialSettlement(input: {
   state: TrialChainState
   mintedAtSeconds: number
   trialDays: TrialDays
+  nowSeconds?: number
 }): TrialPlan {
   const { state, mintedAtSeconds, trialDays } = input
+  const nowSeconds = input.nowSeconds ?? mintedAtSeconds
   const removeFromDiscountList = state.onDiscountList
   if (state.expiresAt === 0) {
     return { cancel: false, renew: true, removeFromDiscountList }
   }
-  const freeYearEnd = mintedAtSeconds + MINT_TERM_SECONDS
-  if (Math.abs(state.expiresAt - freeYearEnd) <= EXPIRY_SLACK_SECONDS) {
-    if (!state.operatorApproved) {
-      return {
-        cancel: false,
-        renew: false,
-        removeFromDiscountList,
-        skippedReason: 'approval_revoked',
-      }
-    }
-    return { cancel: true, renew: true, removeFromDiscountList }
-  }
-  const trialEnd = mintedAtSeconds + trialSeconds(trialDays)
+  // A retry renews the trial from its own send time, so a term that ends
+  // within one trial of now is already short enough. Cancelling it again
+  // would roll the trial forward on every retry while the delist keeps failing.
+  const trialEnd = Math.max(mintedAtSeconds, nowSeconds) + trialSeconds(trialDays)
   if (state.expiresAt <= trialEnd + EXPIRY_SLACK_SECONDS) {
     return { cancel: false, renew: false, removeFromDiscountList }
   }
-  return { cancel: false, renew: false, removeFromDiscountList, skippedReason: 'expiry_changed' }
+  const freeYearEnd = mintedAtSeconds + MINT_TERM_SECONDS
+  const stillFreeYear = Math.abs(state.expiresAt - freeYearEnd) <= EXPIRY_SLACK_SECONDS
+  // A paid renewal can only happen after the trial wallet is off the list.
+  // While listed, any longer expiry was free and must be shortened.
+  if (!stillFreeYear && !state.onDiscountList) {
+    return { cancel: false, renew: false, removeFromDiscountList, skippedReason: 'expiry_changed' }
+  }
+  if (!state.operatorApproved) {
+    return {
+      cancel: false,
+      renew: false,
+      removeFromDiscountList,
+      skippedReason: 'approval_revoked',
+    }
+  }
+  return { cancel: true, renew: true, removeFromDiscountList }
 }
 
 const TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef'

@@ -8,6 +8,7 @@ import path from 'path'
 import { BigNumber } from 'ethers'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import JoinHero from '@/components/join/JoinHero'
 import CitizenCheckoutProgress from '@/components/onboarding/CitizenCheckoutProgress'
 import TeamCheckoutProgress from '@/components/onboarding/TeamCheckoutProgress'
 import {
@@ -124,8 +125,11 @@ import {
   isStripeCryptoOnrampRegion,
 } from '@/lib/onramp/fiatCurrency'
 import { matchesOnrampReturnIntent } from '@/lib/onramp/onrampReturn'
+import { isMoonPayExpressEligible } from '@/lib/moonpay/express'
 import {
+  canPayWithApplePayQr,
   chooseDefaultOnrampProvider,
+  detectMobileDevice,
   orderedOnrampProviders,
 } from '@/lib/onramp/providerSelection'
 import formatPressDate, { pressYear } from '@/lib/press/formatPressDate'
@@ -1685,6 +1689,41 @@ describe('citizen checkout transaction reliability & progress states', () => {
   })
 })
 
+describe('Join hero first paint', () => {
+  it('server-renders the headline and CTA visible, without waiting for hydration', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(JoinHero, {
+        citizenCount: 1,
+        citizenPrice: '~$54 / Year',
+        includesMooney: true,
+        title: 'Who decides what we build on the Moon?',
+      })
+    )
+    const ctaEnd = html.indexOf('~$54 / Year')
+    expect(ctaEnd).to.be.greaterThan(-1)
+    const aboveCta = html.slice(0, ctaEnd)
+    expect(aboveCta).to.include('Who decides what we build on the Moon?')
+    expect(aboveCta).to.include('href="/citizen"')
+    expect(aboveCta).to.not.match(/opacity:\s*0[;"]/)
+  })
+
+  it('leads with achievements and one Citizen total, never expired memberships', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(JoinHero, {
+        citizenCount: 261,
+        citizenPrice: '~$54 / Year',
+        includesMooney: true,
+      })
+    )
+    const text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+    expect(text).to.include('261+ Citizens')
+    expect(text).to.include('100+ Projects funded')
+    expect(text).to.include('$8M+ Raised by our community')
+    expect(text).to.include('2 Astronauts sent to space')
+    expect(text).to.not.match(/expired|passports issued|listings/i)
+  })
+})
+
 describe('Track A card onramp routing, currency, auto-swap, return intents & marketplace gas', () => {
   it('maps visitor countries to regional fiat currencies and identifies Stripe Crypto Onramp regions', () => {
     expect(defaultFiatCurrencyForCountry('US')).to.equal('usd')
@@ -1718,7 +1757,7 @@ describe('Track A card onramp routing, currency, auto-swap, return intents & mar
       })
     ).to.equal('coinbase')
 
-    // US desktop Chrome/Windows -> Card (avoids iPhone-only QR code trap)
+    // US desktop Chrome/Windows, purchase too large for the Apple Pay QR code -> Card
     expect(
       chooseDefaultOnrampProvider({
         isUS: true,
@@ -1787,6 +1826,130 @@ describe('Track A card onramp routing, currency, auto-swap, return intents & mar
         isInAppBrowser: false,
       })
     ).to.deep.equal(['card', 'moonpay', 'coinbase'])
+  })
+
+  it('prefers MoonPay over Card only when the purchase qualifies for Express Checkout', () => {
+    const desktop = { hasNativeApplePay: false, isAndroid: false, isInAppBrowser: false }
+    const express = { ...desktop, moonPayExpress: true }
+    expect(chooseDefaultOnrampProvider({ isUS: true, ...express })).to.equal('moonpay')
+    expect(chooseDefaultOnrampProvider({ isUS: false, ...express })).to.equal('moonpay')
+    expect(chooseDefaultOnrampProvider({ isUS: true, ...desktop })).to.equal('card')
+    // Coinbase Apple Pay already skips the SSN for US Safari.
+    expect(
+      chooseDefaultOnrampProvider({ isUS: true, ...express, hasNativeApplePay: true })
+    ).to.equal('coinbase')
+    expect(orderedOnrampProviders({ isUS: true, ...express })).to.deep.equal([
+      'moonpay',
+      'card',
+      'coinbase',
+    ])
+    // Resuming a Card swap keeps Card recommended, even for eligible buyers.
+    expect(
+      orderedOnrampProviders({ isUS: true, ...express, defaultProvider: 'card' })[0]
+    ).to.equal('card')
+  })
+
+  it('offers the Apple Pay QR code only to US buyers on a computer without Apple Pay', () => {
+    const desktop = {
+      isUS: true,
+      hasNativeApplePay: false,
+      isMobile: false,
+      isInAppBrowser: false,
+      usdAmount: 54,
+    }
+    expect(canPayWithApplePayQr(desktop)).to.equal(true)
+    expect(canPayWithApplePayQr({ ...desktop, isUS: false })).to.equal(false)
+    expect(canPayWithApplePayQr({ ...desktop, hasNativeApplePay: true })).to.equal(false)
+    expect(canPayWithApplePayQr({ ...desktop, isMobile: true })).to.equal(false)
+    expect(canPayWithApplePayQr({ ...desktop, isInAppBrowser: true })).to.equal(false)
+    // Coinbase guest checkout starts at $500 a week.
+    expect(canPayWithApplePayQr({ ...desktop, usdAmount: 500 })).to.equal(true)
+    expect(canPayWithApplePayQr({ ...desktop, usdAmount: 501 })).to.equal(false)
+    // Without a price, a fixed purchase could be over the limit.
+    expect(canPayWithApplePayQr({ ...desktop, usdAmount: undefined })).to.equal(false)
+    expect(
+      canPayWithApplePayQr({ ...desktop, usdAmount: undefined, openAmount: true })
+    ).to.equal(true)
+  })
+
+  it('defaults to the Apple Pay QR code ahead of Card and MoonPay when it is available', () => {
+    const desktop = {
+      isUS: true,
+      hasNativeApplePay: false,
+      isAndroid: false,
+      isInAppBrowser: false,
+      applePayQr: true,
+    }
+    expect(chooseDefaultOnrampProvider(desktop)).to.equal('coinbase')
+    expect(chooseDefaultOnrampProvider({ ...desktop, moonPayExpress: true })).to.equal('coinbase')
+    expect(chooseDefaultOnrampProvider({ ...desktop, defaultProvider: 'card' })).to.equal('card')
+    expect(orderedOnrampProviders(desktop)).to.deep.equal(['coinbase', 'card', 'moonpay'])
+  })
+
+  it('treats desktop-class iPad and iPhone browsers as mobile devices', () => {
+    const macDesktopUa =
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15'
+    expect(
+      detectMobileDevice({ userAgent: macDesktopUa, platform: 'MacIntel', maxTouchPoints: 5 })
+    ).to.equal(true)
+    expect(
+      detectMobileDevice({
+        userAgent:
+          'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/120.0.0.0 Mobile/15E148 Safari/604.1',
+        platform: 'MacIntel',
+        maxTouchPoints: 5,
+      })
+    ).to.equal(true)
+    expect(
+      detectMobileDevice({ userAgent: macDesktopUa, platform: 'MacIntel', maxTouchPoints: 0 })
+    ).to.equal(false)
+    expect(
+      detectMobileDevice({
+        userAgent:
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        platform: 'Win32',
+        maxTouchPoints: 10,
+      })
+    ).to.equal(false)
+    expect(
+      detectMobileDevice({
+        userAgent:
+          'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
+        maxTouchPoints: 5,
+      })
+    ).to.equal(true)
+  })
+
+  it('limits MoonPay Express Checkout to the regions, assets and amounts MoonPay allows', () => {
+    const base = {
+      widgetAvailable: true,
+      country: 'US',
+      state: 'CA',
+      asset: 'ETH' as const,
+      cryptoAmount: 0.02,
+      ethPriceUsd: 3000,
+    }
+    expect(isMoonPayExpressEligible(base)).to.equal(true)
+    expect(isMoonPayExpressEligible({ ...base, asset: 'USDC', cryptoAmount: 100 })).to.equal(true)
+    expect(isMoonPayExpressEligible({ ...base, country: 'CA', state: null })).to.equal(true)
+
+    expect(isMoonPayExpressEligible({ ...base, widgetAvailable: false })).to.equal(false)
+    expect(isMoonPayExpressEligible({ ...base, state: 'NY' })).to.equal(false)
+    expect(isMoonPayExpressEligible({ ...base, state: null })).to.equal(false)
+    expect(isMoonPayExpressEligible({ ...base, country: 'GB', state: null })).to.equal(false)
+    expect(
+      isMoonPayExpressEligible({
+        ...base,
+        country: 'CA',
+        state: null,
+        asset: 'USDC',
+        cryptoAmount: 100,
+      })
+    ).to.equal(false)
+
+    expect(isMoonPayExpressEligible({ ...base, cryptoAmount: 1 })).to.equal(false)
+    expect(isMoonPayExpressEligible({ ...base, cryptoAmount: 0.001 })).to.equal(false)
+    expect(isMoonPayExpressEligible({ ...base, ethPriceUsd: null })).to.equal(false)
   })
 
   it('computes Arbitrum USDC->ETH auto-swap eligibility, amounts, and terminal statuses', () => {

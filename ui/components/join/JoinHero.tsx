@@ -9,22 +9,19 @@ import {
 import useTranslation from 'next-translate/useTranslation'
 import Image from 'next/image'
 import type { ReactNode } from 'react'
+import { resolveCitizenCount } from '@/lib/stats/publicFigures'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import useContract from '@/lib/thirdweb/hooks/useContract'
 import useRead from '@/lib/thirdweb/hooks/useRead'
+import CountUp from '@/components/home/landing/CountUp'
 import CtaButton from '@/components/home/landing/CtaButton'
 import Reveal from '@/components/home/landing/Reveal'
 import Starfield from '@/components/home/landing/Starfield'
 import FilmPlayer from '@/components/layout/FilmPlayer'
 
-export type MembershipCounts = {
+type JoinHeroProps = {
+  /** On-chain Citizen totalSupply. Null when the server could not read it. */
   citizenCount: number | null
-  teamCount: number | null
-  activeCitizenCount: number | null
-  activeTeamCount: number | null
-}
-
-type JoinHeroProps = MembershipCounts & {
   citizenPrice: string
   teamPrice?: string
   includesMooney: boolean
@@ -48,9 +45,6 @@ function supplyToNumber(supply: unknown): number | null {
 
 export default function JoinHero({
   citizenCount,
-  teamCount,
-  activeCitizenCount,
-  activeTeamCount,
   citizenPrice,
   teamPrice,
   includesMooney,
@@ -59,7 +53,7 @@ export default function JoinHero({
   subtitle,
 }: JoinHeroProps) {
   const { t } = useTranslation('common')
-  const hasServerSupply = citizenCount != null
+  const hasServerSupply = citizenCount != null && citizenCount > 0
   const chainSlug = getChainSlug(DEFAULT_CHAIN_V5)
   const citizenContract = useContract({
     chain: DEFAULT_CHAIN_V5,
@@ -67,7 +61,8 @@ export default function JoinHero({
     abi: CitizenABI,
   })
   // Only hit the chain in the browser when getStaticProps could not read
-  // totalSupply. A missing read must not fall back to the filtered directory.
+  // totalSupply. Until that read lands, resolveCitizenCount supplies the
+  // last-known ballpark so the first HTML is never a literal zero.
   const { data: supply } = useRead({
     contract: citizenContract,
     method: 'totalSupply',
@@ -75,10 +70,10 @@ export default function JoinHero({
   })
   const liveSupply = hasServerSupply ? citizenCount : supplyToNumber(supply)
   const stats = [
-    { value: liveSupply, label: 'Citizen passports issued' },
-    { value: activeCitizenCount, label: 'Unexpired Citizen listings' },
-    { value: teamCount, label: 'Team passports issued' },
-    { value: activeTeamCount, label: 'Unexpired Team listings' },
+    { value: resolveCitizenCount(liveSupply), suffix: '+', label: 'Citizens' },
+    { value: 100, suffix: '+', label: 'Projects funded' },
+    { value: 8, prefix: '$', suffix: 'M+', label: 'Raised by our community' },
+    { value: 2, label: 'Astronauts sent to space' },
   ]
 
   // With the film live, the hero splits: copy on the left, the film's frame on
@@ -119,51 +114,47 @@ export default function JoinHero({
                 {eyebrow}
               </div>
             )}
-            <Reveal>
-              <h1 className="font-heading font-semibold leading-[1.1] text-white text-3xl md:text-5xl drop-shadow-lg">
-                {title ?? 'Join the Space Acceleration Network'}
-              </h1>
-            </Reveal>
-            <Reveal delay={0.1}>
-              <p
-                className={`mx-auto mt-6 max-w-2xl text-base leading-relaxed text-white/85 md:text-xl drop-shadow-lg ${
-                  hasFilm ? 'lg:mx-0' : ''
-                }`}
-              >
-                {subtitle ?? (
-                  <>
-                    Meet space builders, pitch a project for funding, or bring your team to the
-                    network.
-                  </>
-                )}
-              </p>
-            </Reveal>
-            <Reveal delay={0.2}>
-              <div
-                className={`mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row ${
-                  hasFilm ? 'lg:justify-start' : ''
-                }`}
-              >
+            {/* Not wrapped in Reveal: it server-renders at opacity 0, which hides the
+                headline and CTA until hydration on slow phones. */}
+            <h1 className="font-heading font-semibold leading-[1.1] text-white text-3xl md:text-5xl drop-shadow-lg">
+              {title ?? 'Join the Space Acceleration Network'}
+            </h1>
+            <p
+              className={`mx-auto mt-6 max-w-2xl text-base leading-relaxed text-white/85 md:text-xl drop-shadow-lg ${
+                hasFilm ? 'lg:mx-0' : ''
+              }`}
+            >
+              {subtitle ?? (
+                <>
+                  Meet space builders, pitch a project for funding, or bring your team to the
+                  network.
+                </>
+              )}
+            </p>
+            <div
+              className={`mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row ${
+                hasFilm ? 'lg:justify-start' : ''
+              }`}
+            >
+              <div className="flex flex-col items-center gap-2">
+                <CtaButton href="/citizen" variant="primary">
+                  Become a Citizen
+                </CtaButton>
+                <span className="text-sm font-semibold text-white">{citizenPrice}</span>
+              </div>
+              {teamPrice && (
                 <div className="flex flex-col items-center gap-2">
-                  <CtaButton href="/citizen" variant="primary">
-                    Become a Citizen
+                  <CtaButton href="/team" variant="secondary">
+                    Create a Team
                   </CtaButton>
-                  <span className="text-sm font-semibold text-white">{citizenPrice}</span>
+                  <span className="text-sm font-semibold text-white">{teamPrice}</span>
                 </div>
-                {teamPrice && (
-                  <div className="flex flex-col items-center gap-2">
-                    <CtaButton href="/team" variant="secondary">
-                      Create a Team
-                    </CtaButton>
-                    <span className="text-sm font-semibold text-white">{teamPrice}</span>
-                  </div>
-                )}
-              </div>
-              <div className="mt-4 space-y-2 text-sm leading-relaxed text-white/80">
-                <p>{annualPaymentTerms}</p>
-                <p>{citizenVotingTerms(includesMooney)}</p>
-              </div>
-            </Reveal>
+              )}
+            </div>
+            <div className="mt-4 space-y-2 text-sm leading-relaxed text-white/80">
+              <p>{annualPaymentTerms}</p>
+              <p>{citizenVotingTerms(includesMooney)}</p>
+            </div>
           </div>
           {hasFilm && (
             <Reveal delay={0.25} className="w-full max-w-2xl lg:max-w-none">
@@ -200,19 +191,18 @@ export default function JoinHero({
                 i >= 2 ? 'border-t border-white/10 lg:border-t-0' : ''
               }`}
             >
-              <span className="font-heading font-semibold text-2xl text-white md:text-4xl">
-                {stat.value?.toLocaleString('en-US') ?? '—'}
-              </span>
+              <CountUp
+                to={stat.value}
+                prefix={stat.prefix}
+                suffix={stat.suffix}
+                className="font-heading font-semibold text-2xl text-white md:text-4xl"
+              />
               <span className="text-center font-RobotoMono text-[10px] uppercase tracking-[0.2em] text-white/70 md:text-xs">
                 {stat.label}
               </span>
             </Reveal>
           ))}
         </div>
-        <p className="px-6 pb-5 text-center text-sm text-white/70">
-          Issued totals include expired passports. Listings show only profiles with a verified,
-          unexpired passport at the last update. A dash means the count is unavailable.
-        </p>
       </div>
     </>
   )

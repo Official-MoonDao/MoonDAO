@@ -1,6 +1,6 @@
 type ExpiryResult = { success: boolean; returnData: string }
 
-/** Keep only confirmed memberships. A partial read is not an exact count. */
+/** Keep only confirmed memberships. Entries whose expiry read fails are left out. */
 export async function unexpiredDirectory<T extends { id: unknown }>(
   rows: T[],
   blocked: Set<number>,
@@ -18,7 +18,6 @@ export async function unexpiredDirectory<T extends { id: unknown }>(
 
   const ids = Array.from(entries.keys())
   const valid: T[] = []
-  let complete = true
   const chunkSize = 200
   for (let i = 0; i < ids.length; i += chunkSize) {
     const batch = ids.slice(i, i + chunkSize)
@@ -26,16 +25,12 @@ export async function unexpiredDirectory<T extends { id: unknown }>(
       const results = await readExpiries(batch)
       batch.forEach((id, index) => {
         const result = results[index]
-        if (!result?.success || !/^0x[0-9a-f]{64}$/i.test(result.returnData)) {
-          complete = false
-        } else if (BigInt(result.returnData) > BigInt(now)) {
-          valid.push(entries.get(id)!)
-        }
+        if (!result?.success || !/^0x[0-9a-f]{64}$/i.test(result.returnData)) return
+        if (BigInt(result.returnData) > BigInt(now)) valid.push(entries.get(id)!)
       })
     } catch (error) {
       console.error('Error validating membership expirations:', error)
-      complete = false
     }
   }
-  return { valid, count: complete ? valid.length : null }
+  return valid
 }

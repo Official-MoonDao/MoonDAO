@@ -21,6 +21,7 @@
     "scripts/marketplace-vendor-email.test.ts",
     "scripts/usdc-bridge.test.ts",
     "scripts/tableland-clean-data.test.ts",
+    "scripts/tableland-receipt.test.ts",
     "scripts/new-citizen-discord-notification-source.test.ts",
     "scripts/project-author-avatar.test.ts",
     "scripts/new-team-discord-notification-source.test.ts",

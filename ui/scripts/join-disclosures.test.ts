@@ -87,16 +87,11 @@ describe('unexpired directory', () => {
       assert.deepStrictEqual(ids, [0, 2, 3])
       return [expires(101), expires(100), expires(99)]
     })
-    assert.deepStrictEqual(result, { valid: [{ id: 0 }], count: 1 })
+    assert.deepStrictEqual(result, [{ id: 0 }])
   })
 
-  it('distinguishes no unexpired memberships from unavailable reads', async () => {
+  it('leaves out entries whose expiry read fails', async () => {
     const rows = [{ id: 1 }, { id: 2 }]
-    const empty = await unexpiredDirectory(rows, new Set(), 100, async () => [
-      expires(1),
-      expires(2),
-    ])
-    assert.deepStrictEqual(empty, { valid: [], count: 0 })
     for (const failure of [
       { success: false, returnData: '0x' },
       { success: true, returnData: '0x' },
@@ -105,7 +100,7 @@ describe('unexpired directory', () => {
         expires(101),
         failure,
       ])
-      assert.deepStrictEqual(partial, { valid: [{ id: 1 }], count: null })
+      assert.deepStrictEqual(partial, [{ id: 1 }])
     }
   })
 
@@ -115,6 +110,6 @@ describe('unexpired directory', () => {
       if (ids[0] === 0) throw new Error('simulated RPC outage')
       return [expires(101)]
     })
-    assert.deepStrictEqual(result, { valid: [{ id: 200 }], count: null })
+    assert.deepStrictEqual(result, [{ id: 200 }])
   })
 })

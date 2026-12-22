@@ -1,4 +1,7 @@
+/// <reference types="node" />
 import { expect } from 'chai'
+import fs from 'fs'
+import path from 'path'
 import {
   DAY_SECONDS,
   MINT_TERM_SECONDS,
@@ -100,7 +103,7 @@ describe('planTrialSettlement', () => {
     expect(plan.skippedReason).to.equal('approval_revoked')
   })
 
-  it('leaves a paid extension alone but still delists', () => {
+  it('shortens a free extension made while the wallet is still listed', () => {
     const plan = planTrialSettlement({
       state: {
         expiresAt: freeYear + MINT_TERM_SECONDS,
@@ -110,8 +113,67 @@ describe('planTrialSettlement', () => {
       mintedAtSeconds: MINTED_AT,
       trialDays: 30,
     })
+    expect(plan).to.deep.equal({ cancel: true, renew: true, removeFromDiscountList: true })
+  })
+
+  it('still delists a listed free extension when the approval was revoked', () => {
+    const plan = planTrialSettlement({
+      state: {
+        expiresAt: freeYear + MINT_TERM_SECONDS,
+        onDiscountList: true,
+        operatorApproved: false,
+      },
+      mintedAtSeconds: MINTED_AT,
+      trialDays: 30,
+    })
     expect(plan.cancel).to.equal(false)
+    expect(plan.renew).to.equal(false)
     expect(plan.removeFromDiscountList).to.equal(true)
+    expect(plan.skippedReason).to.equal('approval_revoked')
+  })
+
+  it('does not roll a retried trial forward while the delist keeps failing', () => {
+    const retryAt = MINTED_AT + 3 * DAY_SECONDS
+    const plan = planTrialSettlement({
+      state: {
+        expiresAt: retryAt - DAY_SECONDS + trialSeconds(30),
+        onDiscountList: true,
+        operatorApproved: true,
+      },
+      mintedAtSeconds: MINTED_AT,
+      trialDays: 30,
+      nowSeconds: retryAt,
+    })
+    expect(plan).to.deep.equal({ cancel: false, renew: false, removeFromDiscountList: true })
+  })
+
+  it('still shortens a listed free extension on a later retry', () => {
+    const plan = planTrialSettlement({
+      state: {
+        expiresAt: freeYear + MINT_TERM_SECONDS,
+        onDiscountList: true,
+        operatorApproved: true,
+      },
+      mintedAtSeconds: MINTED_AT,
+      trialDays: 30,
+      nowSeconds: MINTED_AT + 3 * DAY_SECONDS,
+    })
+    expect(plan).to.deep.equal({ cancel: true, renew: true, removeFromDiscountList: true })
+  })
+
+  it('leaves a paid extension alone once the wallet is off the list', () => {
+    const plan = planTrialSettlement({
+      state: {
+        expiresAt: freeYear + MINT_TERM_SECONDS,
+        onDiscountList: false,
+        operatorApproved: true,
+      },
+      mintedAtSeconds: MINTED_AT,
+      trialDays: 30,
+    })
+    expect(plan.cancel).to.equal(false)
+    expect(plan.renew).to.equal(false)
+    expect(plan.removeFromDiscountList).to.equal(false)
     expect(plan.skippedReason).to.equal('expiry_changed')
   })
 })
@@ -148,5 +210,25 @@ describe('mintedTokenIdFromReceipt', () => {
       ],
     }
     expect(mintedTokenIdFromReceipt(receipt, CITIZEN, RECIPIENT)).to.equal(null)
+  })
+})
+
+describe('trial mint recovery', () => {
+  const freeMint = fs.readFileSync(path.join(__dirname, '../pages/api/mission/freeMint.ts'), 'utf8')
+  const settlement = fs.readFileSync(
+    path.join(__dirname, '../lib/citizen/trialSettlement.ts'),
+    'utf8'
+  )
+
+  it('gives the mint route enough time to finish the trial follow-up calls', () => {
+    expect(freeMint).to.include('export const config')
+    expect(freeMint).to.include('maxDuration: 300')
+  })
+
+  it('settles a trial when the mint landed but the receipt wait threw', () => {
+    expect(freeMint).to.include('settleTrialAfterUnconfirmedMint')
+    expect(freeMint).to.include('trialDays && mintedAnyway && hsmAccount')
+    expect(settlement).to.include('export async function settleTrialAfterUnconfirmedMint')
+    expect(settlement).to.include('await recordPendingTrial(pending)')
   })
 })
