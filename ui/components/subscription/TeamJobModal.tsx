@@ -8,7 +8,7 @@ import {
 } from 'const/config'
 import { ReactNode, useContext, useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
-import { prepareContractCall, readContract, sendAndConfirmTransaction } from 'thirdweb'
+import { prepareContractCall, sendAndConfirmTransaction } from 'thirdweb'
 import { useActiveAccount } from 'thirdweb/react'
 import sendDiscordMessage from '@/lib/discord/sendDiscordMessage'
 import {
@@ -33,7 +33,7 @@ import { loadOwnerDisplayName } from '@/lib/project/loadOwnerDisplayName'
 import { isProjectOwnerId, parseOwnerId } from '@/lib/project/projectOwnerId'
 import { writeProjectTable } from '@/lib/project/projectTableWrite'
 import cleanData from '@/lib/tableland/cleanData'
-import { waitForRow } from '@/lib/tableland/waitForRow'
+import { waitForReceipt } from '@/lib/tableland/waitForReceipt'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import useContract from '@/lib/thirdweb/hooks/useContract'
@@ -512,21 +512,36 @@ export default function TeamJobModal({
     }
   }
 
-  async function waitForJobRow(jobId: string | undefined, writtenAt: number) {
-    try {
-      const tableName = await readContract({
-        contract: jobTableContract,
-        method: 'getTableName' as string,
-        params: [],
-      })
-      const id = jobId ?? String(job?.id)
-      await waitForRow({
-        statement: `SELECT * FROM ${tableName} WHERE id = ${id} AND timestamp = ${writtenAt}`,
-        cacheBusting: true,
-      })
-    } catch (error) {
-      console.error('Timed out waiting for the job row to appear:', error)
+  /**
+   * The transaction confirming doesn't mean the job was saved: Tableland can
+   * still reject the row. Announce and close only once it has been accepted.
+   */
+  async function finishSave(
+    chainId: number,
+    transactionHash: string,
+    jobId: string | undefined
+  ) {
+    const result = await waitForReceipt({ chainId, transactionHash })
+
+    if (result.status === 'rejected') {
+      console.error('Tableland rejected the job:', result.error)
+      throw new Error(
+        `Your transaction went through, but the job was not saved. Your details are still here, so you can try again. (${result.error})`
+      )
     }
+
+    if (result.status === 'saved') {
+      await announce(jobId, teamId)
+    } else {
+      toast(
+        'Your transaction went through, but the job is taking longer than usual to save. Check the jobs board in a few minutes before posting again.',
+        { duration: 15000 }
+      )
+    }
+
+    refreshJobs()
+    setIsLoading(false)
+    setEnabled(false)
   }
 
   return (
@@ -581,7 +596,7 @@ export default function TeamJobModal({
             const writtenAt = currTime
 
             if (isProjectOwnerId(teamId)) {
-              const { rowId } = await writeProjectTable({
+              const { rowId, transactionHash } = await writeProjectTable({
                 table: 'jobs',
                 action: edit ? 'update' : 'insert',
                 projectId: parseOwnerId(teamId).id,
@@ -596,11 +611,8 @@ export default function TeamJobModal({
                   contactInfo: formattedContactInfo,
                 },
               })
-              await announce(rowId, teamId)
-              await waitForJobRow(rowId, writtenAt)
-              refreshJobs()
-              setIsLoading(false)
-              setEnabled(false)
+              // The relay always writes on the app's default chain.
+              await finishSave(DEFAULT_CHAIN_V5.id, transactionHash, rowId)
               return
             }
 
@@ -638,15 +650,10 @@ export default function TeamJobModal({
             const receipt: any = await sendAndConfirmTransaction({ transaction, account })
 
             const jobId = edit ? String(job?.id) : readInsertedJobId(receipt)
-            await announce(jobId, teamId)
-            await waitForJobRow(jobId, writtenAt)
-
-            refreshJobs()
-            setIsLoading(false)
-            setEnabled(false)
+            await finishSave(jobTableContract.chain.id, receipt.transactionHash, jobId)
           } catch (err: any) {
             console.log(err)
-            toast.error(err?.message || 'Something went wrong saving this job.')
+            toast.error(err?.message || 'Something went wrong saving this job.', { duration: 15000 })
             setIsLoading(false)
           }
         }}
@@ -1023,7 +1030,7 @@ export default function TeamJobModal({
           }`}
         />
         {isLoading && (
-          <p className="opacity-60">{`This action may take up to 60 seconds. You can close this modal at any time.`}</p>
+          <p className="opacity-60">{`Saving can take up to 90 seconds. Keep this window open to see whether it worked.`}</p>
         )}
       </form>
     </Modal>
