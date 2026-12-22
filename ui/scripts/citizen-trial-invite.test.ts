@@ -100,7 +100,7 @@ describe('planTrialSettlement', () => {
     expect(plan.skippedReason).to.equal('approval_revoked')
   })
 
-  it('leaves a paid extension alone but still delists', () => {
+  it('shortens a free extension made while the wallet is still listed', () => {
     const plan = planTrialSettlement({
       state: {
         expiresAt: freeYear + MINT_TERM_SECONDS,
@@ -110,8 +110,38 @@ describe('planTrialSettlement', () => {
       mintedAtSeconds: MINTED_AT,
       trialDays: 30,
     })
+    expect(plan).to.deep.equal({ cancel: true, renew: true, removeFromDiscountList: true })
+  })
+
+  it('still delists a listed free extension when the approval was revoked', () => {
+    const plan = planTrialSettlement({
+      state: {
+        expiresAt: freeYear + MINT_TERM_SECONDS,
+        onDiscountList: true,
+        operatorApproved: false,
+      },
+      mintedAtSeconds: MINTED_AT,
+      trialDays: 30,
+    })
     expect(plan.cancel).to.equal(false)
+    expect(plan.renew).to.equal(false)
     expect(plan.removeFromDiscountList).to.equal(true)
+    expect(plan.skippedReason).to.equal('approval_revoked')
+  })
+
+  it('leaves a paid extension alone once the wallet is off the list', () => {
+    const plan = planTrialSettlement({
+      state: {
+        expiresAt: freeYear + MINT_TERM_SECONDS,
+        onDiscountList: false,
+        operatorApproved: true,
+      },
+      mintedAtSeconds: MINTED_AT,
+      trialDays: 30,
+    })
+    expect(plan.cancel).to.equal(false)
+    expect(plan.renew).to.equal(false)
+    expect(plan.removeFromDiscountList).to.equal(false)
     expect(plan.skippedReason).to.equal('expiry_changed')
   })
 })
