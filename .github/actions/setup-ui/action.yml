@@ -1,0 +1,32 @@
+name: Set up ui
+description: Install Node, ui/node_modules, and the Cypress binary. Run after checkout.
+
+runs:
+  using: composite
+  steps:
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: "20"
+
+    # Exact key only, with no restore-keys. Yarn classic does not prune
+    # node_modules built from another lockfile, and the leftover nested versions
+    # (@noble/hashes, @walletconnect/*) break `next build`. package.json is in
+    # the key so an out-of-date lockfile still fails the frozen install below.
+    - name: Restore node_modules
+      id: modules
+      uses: actions/cache@v4
+      with:
+        path: |
+          ui/node_modules
+          ~/.cache/Cypress
+        key: ui-modules-${{ runner.os }}-node20-${{ hashFiles('ui/yarn.lock', 'ui/package.json', 'ui/.yarnrc') }}
+
+    - name: Install dependencies
+      if: steps.modules.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: ui
+      run: |
+        rm -rf node_modules
+        yarn install --frozen-lockfile
+        npx cypress install

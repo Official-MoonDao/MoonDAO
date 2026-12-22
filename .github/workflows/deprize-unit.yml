@@ -6,12 +6,18 @@ on:
       - "docs/**"
       - "ui/**"
       - ".github/workflows/deprize-unit.yml"
+      - ".github/actions/setup-ui/**"
   push:
     branches: ["main"]
     paths:
       - "docs/**"
       - "ui/**"
       - ".github/workflows/deprize-unit.yml"
+      - ".github/actions/setup-ui/**"
+
+concurrency:
+  group: deprize-unit-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 
 jobs:
   deprize-unit:
@@ -22,16 +28,8 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-          cache: yarn
-          cache-dependency-path: ui/yarn.lock
-
-      - name: Install dependencies
-        working-directory: ui
-        run: yarn install --frozen-lockfile
+      - name: Set up ui
+        uses: ./.github/actions/setup-ui
 
       - name: yarn test:deprize
         working-directory: ui
