@@ -5,7 +5,10 @@ import toast from 'react-hot-toast'
 import { getContract, readContract } from 'thirdweb'
 import { ethers5Adapter } from 'thirdweb/adapters/ethers5'
 import { useActiveAccount } from 'thirdweb/react'
-import { citizenCheckoutAddress, citizenCheckoutIsLive } from '@/lib/subscription/citizenCheckout'
+import {
+  citizenCheckoutIsLive,
+  citizenCheckoutLogAddresses,
+} from '@/lib/subscription/citizenCheckout'
 import {
   claimableCitizenshipMooney,
   clearClaimCeiling,
@@ -83,14 +86,23 @@ export async function resolveCitizenshipMooneyClaim(wallet: string): Promise<Cla
   let chainAmount = BigInt(0)
   let chainOk = false
   let sawStake = false
-  const checkout = citizenCheckoutAddress(chainSlug)
+  // Both checkout generations emit the same Stake event, and a wallet can hold
+  // unlocked MOONEY from either, so V1 and V2 logs are merged.
+  const checkouts = citizenCheckoutLogAddresses(chainSlug)
   const ve = VMOONEY_ADDRESSES[chainSlug]
-  if (checkout && ve && (await citizenCheckoutIsLive(DEFAULT_CHAIN_V5))) {
+  if (checkouts.length > 0 && ve && (await citizenCheckoutIsLive(DEFAULT_CHAIN_V5))) {
     try {
-      const [stakeLogs, depositLogs] = await Promise.all([
-        logsFor(checkout, ethers.utils.id('Stake(address,uint256,bool)'), wallet),
+      // An undeployed V2 address simply has no logs; a failed read lands in the
+      // outer catch so a saved claim is never cleared on partial data.
+      const [stakeLogGroups, depositLogs] = await Promise.all([
+        Promise.all(
+          checkouts.map((checkout) =>
+            logsFor(checkout, ethers.utils.id('Stake(address,uint256,bool)'), wallet)
+          )
+        ),
         logsFor(ve, ethers.utils.id('Deposit(address,uint256,uint256,int128,uint256)'), wallet),
       ])
+      const stakeLogs = stakeLogGroups.flat()
       const stakes = stakeLogs
         .map((log) => decodeStakeLog(log))
         .filter((log): log is CitizenshipMooneyLog => log != null)

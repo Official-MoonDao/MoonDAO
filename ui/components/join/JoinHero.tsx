@@ -119,51 +119,47 @@ export default function JoinHero({
                 {eyebrow}
               </div>
             )}
-            <Reveal>
-              <h1 className="font-heading font-semibold leading-[1.1] text-white text-3xl md:text-5xl drop-shadow-lg">
-                {title ?? 'Join the Space Acceleration Network'}
-              </h1>
-            </Reveal>
-            <Reveal delay={0.1}>
-              <p
-                className={`mx-auto mt-6 max-w-2xl text-base leading-relaxed text-white/85 md:text-xl drop-shadow-lg ${
-                  hasFilm ? 'lg:mx-0' : ''
-                }`}
-              >
-                {subtitle ?? (
-                  <>
-                    Meet space builders, pitch a project for funding, or bring your team to the
-                    network.
-                  </>
-                )}
-              </p>
-            </Reveal>
-            <Reveal delay={0.2}>
-              <div
-                className={`mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row ${
-                  hasFilm ? 'lg:justify-start' : ''
-                }`}
-              >
+            {/* Not wrapped in Reveal: it server-renders at opacity 0, which hides the
+                headline and CTA until hydration on slow phones. */}
+            <h1 className="font-heading font-semibold leading-[1.1] text-white text-3xl md:text-5xl drop-shadow-lg">
+              {title ?? 'Join the Space Acceleration Network'}
+            </h1>
+            <p
+              className={`mx-auto mt-6 max-w-2xl text-base leading-relaxed text-white/85 md:text-xl drop-shadow-lg ${
+                hasFilm ? 'lg:mx-0' : ''
+              }`}
+            >
+              {subtitle ?? (
+                <>
+                  Meet space builders, pitch a project for funding, or bring your team to the
+                  network.
+                </>
+              )}
+            </p>
+            <div
+              className={`mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row ${
+                hasFilm ? 'lg:justify-start' : ''
+              }`}
+            >
+              <div className="flex flex-col items-center gap-2">
+                <CtaButton href="/citizen" variant="primary">
+                  Become a Citizen
+                </CtaButton>
+                <span className="text-sm font-semibold text-white">{citizenPrice}</span>
+              </div>
+              {teamPrice && (
                 <div className="flex flex-col items-center gap-2">
-                  <CtaButton href="/citizen" variant="primary">
-                    Become a Citizen
+                  <CtaButton href="/team" variant="secondary">
+                    Create a Team
                   </CtaButton>
-                  <span className="text-sm font-semibold text-white">{citizenPrice}</span>
+                  <span className="text-sm font-semibold text-white">{teamPrice}</span>
                 </div>
-                {teamPrice && (
-                  <div className="flex flex-col items-center gap-2">
-                    <CtaButton href="/team" variant="secondary">
-                      Create a Team
-                    </CtaButton>
-                    <span className="text-sm font-semibold text-white">{teamPrice}</span>
-                  </div>
-                )}
-              </div>
-              <div className="mt-4 space-y-2 text-sm leading-relaxed text-white/80">
-                <p>{annualPaymentTerms}</p>
-                <p>{citizenVotingTerms(includesMooney)}</p>
-              </div>
-            </Reveal>
+              )}
+            </div>
+            <div className="mt-4 space-y-2 text-sm leading-relaxed text-white/80">
+              <p>{annualPaymentTerms}</p>
+              <p>{citizenVotingTerms(includesMooney)}</p>
+            </div>
           </div>
           {hasFilm && (
             <Reveal delay={0.25} className="w-full max-w-2xl lg:max-w-none">

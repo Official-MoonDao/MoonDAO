@@ -15,7 +15,7 @@ const chainSlug = 'arbitrum'
 
 async function filterAddressesWithoutVMooneyOrMooney() {
   const client = createThirdwebClient({
-    secretKey: process.env.NEXT_PUBLIC_THIRDWEB_CLIENT_SECRET,
+    secretKey: process.env.THIRDWEB_SECRET_KEY,
   })
 
   const mooneyContract = getContract({

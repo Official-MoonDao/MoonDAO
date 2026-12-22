@@ -5,7 +5,8 @@ import { PROJECT_ACTIVE } from '@/lib/nance/types'
 import ProjectABI from 'const/abis/Project.json'
 import HatsABI from 'const/abis/Hats.json'
 import { fetchProposalJsonCached } from '@/lib/ipfs/fetchProposalJsonCached'
-import { engineMulticall, EngineReadParams } from '@/lib/thirdweb/engine'
+import type { EngineReadParams } from '@/lib/thirdweb/engine'
+import { readContracts } from '@/lib/thirdweb/readContracts'
 
 export type Project = {
   MDP: number
@@ -142,7 +143,7 @@ export default function useProjectData(
           )
         }
 
-        const results = await engineMulticall<{ result: any }>(params, { chainId })
+        const results = await readContracts(params, { chainId })
 
         // Set hat IDs
         setAdminHatId(results[0]?.result ?? null)
@@ -186,7 +187,7 @@ export default function useProjectData(
           },
         ]
 
-        const results = await engineMulticall<{ result: any }>(params, {
+        const results = await readContracts(params, {
           chainId: hatsContract.chain.id,
         })
 

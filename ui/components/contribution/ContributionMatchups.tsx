@@ -332,12 +332,24 @@ function Avatar({ author, size = 'w-9 h-9' }: { author: MatchupAuthor; size?: st
   )
 }
 
-function EntryStatus({ s, minMatchups }: { s: Standing; minMatchups: number }) {
+type Minimums = { matchups: number; voters: number }
+
+// What an unranked entry is still missing: matchups first, then voters.
+function needsLabel(s: Standing, min: Minimums): string {
+  const matchups = min.matchups - s.matchups
+  if (matchups > 0) return `Needs ${matchups} more`
+  const voters = Math.max(1, min.voters - s.voters)
+  return `Needs ${voters} more ${voters === 1 ? 'voter' : 'voters'}`
+}
+
+function minimumsOf(data: { minMatchups: number; minVoters?: number }): Minimums {
+  return { matchups: data.minMatchups, voters: data.minVoters ?? 3 }
+}
+
+function EntryStatus({ s, minimums }: { s: Standing; minimums: Minimums }) {
   if (s.status === 'needs-votes') {
     return (
-      <span className="text-amber-300/80 text-xs whitespace-nowrap">
-        Needs {minMatchups - s.matchups} more
-      </span>
+      <span className="text-amber-300/80 text-xs whitespace-nowrap">{needsLabel(s, minimums)}</span>
     )
   }
   return (
@@ -410,13 +422,13 @@ function ContributorItem({
   rank,
   row,
   entries,
-  minMatchups,
+  minimums,
   pool,
 }: {
   rank: number
   row: ContributorRow
   entries: Standing[]
-  minMatchups: number
+  minimums: Minimums
   pool: CommunityRewardPool | null
 }) {
   const [open, setOpen] = useState(false)
@@ -542,7 +554,7 @@ function ContributorItem({
                     {e.card.areas.slice(0, MAX_AREAS_SHOWN).join(' · ')}
                   </span>
                 </span>
-                <EntryStatus s={e} minMatchups={minMatchups} />
+                <EntryStatus s={e} minimums={minimums} />
               </li>
             ))}
           </ol>
@@ -578,7 +590,7 @@ function Contributors({ data }: { data: StandingsResponse | null }) {
           rank={i + 1}
           row={row}
           entries={row.entryIds.map((id) => byId.get(id)).filter((s): s is Standing => !!s)}
-          minMatchups={data.minMatchups}
+          minimums={minimumsOf(data)}
           pool={pool}
         />
       ))}
@@ -649,7 +661,7 @@ function Standings({ data }: { data: StandingsResponse | null }) {
                 {s.status === 'cut' && <span className="text-gray-500">Below cutoff</span>}
                 {s.status === 'needs-votes' && (
                   <span className="text-amber-300/80 text-xs">
-                    Needs {data.minMatchups - s.matchups} more
+                    {needsLabel(s, minimumsOf(data))}
                   </span>
                 )}
               </td>
@@ -1149,7 +1161,7 @@ export default function ContributionMatchups({
               ],
               [
                 'Least-compared first',
-                'Contributions with the fewest matchups show up first, so every one gets enough votes. You never see your own work, two contributions by the same person, or the same pair twice.',
+                'Contributions with the fewest matchups show up first, so every one gets enough votes. You never see your own work, two contributions by the same person, or the same pair twice, and you see any one contribution at most 3 times a day.',
               ],
               [
                 'Quality over quantity',
@@ -1157,9 +1169,9 @@ export default function ContributionMatchups({
               ],
               [
                 'Bottom quarter cut',
-                `Contributions need ${
-                  standings?.minMatchups ?? 5
-                } matchups to be ranked; the bottom 25% earn nothing. Flags go to the Senate and don’t change scores.`,
+                `Contributions need ${standings?.minMatchups ?? 5} matchups from at least ${
+                  standings?.minVoters ?? 3
+                } different evaluators to be ranked; the bottom 25% earn nothing. Flags go to the Senate and don’t change scores.`,
               ],
             ].map(([title, body]) => (
               <div key={title} className="bg-white/5 border border-white/10 rounded-xl px-4 py-3">

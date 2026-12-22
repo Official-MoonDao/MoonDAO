@@ -1,0 +1,152 @@
+import { expect } from 'chai'
+import {
+  DAY_SECONDS,
+  MINT_TERM_SECONDS,
+  mintedTokenIdFromReceipt,
+  planTrialSettlement,
+  resolveTrialDays,
+  trialOfferLabel,
+  trialPlanIsDone,
+  trialSeconds,
+} from '../lib/citizen/trialInvite'
+
+const MINTED_AT = 1_800_000_000
+const CITIZEN = '0x6E464F19e0fEF3DB0f3eF9FD3DA91A297DbFE002'
+const RECIPIENT = '0x00000000000000000000000000000000000000aa'
+const TRANSFER = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef'
+
+function topic(addressOrId: string | bigint): string {
+  const hex = typeof addressOrId === 'bigint' ? addressOrId.toString(16) : addressOrId.slice(2)
+  return `0x${hex.toLowerCase().padStart(64, '0')}`
+}
+
+describe('trial term parsing', () => {
+  it('treats a missing term as a regular year', () => {
+    expect(resolveTrialDays(undefined)).to.equal(null)
+    expect(resolveTrialDays(null)).to.equal(null)
+    expect(resolveTrialDays('')).to.equal(null)
+  })
+
+  it('accepts only the one-month preset', () => {
+    expect(resolveTrialDays(30)).to.equal(30)
+    expect(resolveTrialDays('30')).to.equal(30)
+    expect(resolveTrialDays(7)).to.equal('invalid')
+    expect(resolveTrialDays(365)).to.equal('invalid')
+    expect(resolveTrialDays('abc')).to.equal('invalid')
+  })
+
+  it('labels and sizes the month', () => {
+    expect(trialOfferLabel(30)).to.equal('1-month free trial')
+    expect(trialSeconds(30)).to.equal(30 * DAY_SECONDS)
+  })
+})
+
+describe('planTrialSettlement', () => {
+  const freeYear = MINTED_AT + MINT_TERM_SECONDS
+
+  it('cancels, renews and delists right after the mint', () => {
+    const plan = planTrialSettlement({
+      state: { expiresAt: freeYear, onDiscountList: true, operatorApproved: true },
+      mintedAtSeconds: MINTED_AT,
+      trialDays: 30,
+    })
+    expect(plan).to.deep.equal({ cancel: true, renew: true, removeFromDiscountList: true })
+  })
+
+  it('only renews and delists after a cancel already landed', () => {
+    const plan = planTrialSettlement({
+      state: { expiresAt: 0, onDiscountList: true, operatorApproved: true },
+      mintedAtSeconds: MINTED_AT,
+      trialDays: 30,
+    })
+    expect(plan).to.deep.equal({ cancel: false, renew: true, removeFromDiscountList: true })
+  })
+
+  it('only delists once the month is set', () => {
+    const plan = planTrialSettlement({
+      state: {
+        expiresAt: MINTED_AT + trialSeconds(30) + 120,
+        onDiscountList: true,
+        operatorApproved: true,
+      },
+      mintedAtSeconds: MINTED_AT,
+      trialDays: 30,
+    })
+    expect(plan).to.deep.equal({ cancel: false, renew: false, removeFromDiscountList: true })
+  })
+
+  it('is done when the month is set and the wallet is delisted', () => {
+    const plan = planTrialSettlement({
+      state: {
+        expiresAt: MINTED_AT + trialSeconds(30),
+        onDiscountList: false,
+        operatorApproved: true,
+      },
+      mintedAtSeconds: MINTED_AT,
+      trialDays: 30,
+    })
+    expect(trialPlanIsDone(plan)).to.equal(true)
+  })
+
+  it('still delists when the approval was revoked before the cancel', () => {
+    const plan = planTrialSettlement({
+      state: { expiresAt: freeYear, onDiscountList: true, operatorApproved: false },
+      mintedAtSeconds: MINTED_AT,
+      trialDays: 30,
+    })
+    expect(plan.cancel).to.equal(false)
+    expect(plan.renew).to.equal(false)
+    expect(plan.removeFromDiscountList).to.equal(true)
+    expect(plan.skippedReason).to.equal('approval_revoked')
+  })
+
+  it('leaves a paid extension alone but still delists', () => {
+    const plan = planTrialSettlement({
+      state: {
+        expiresAt: freeYear + MINT_TERM_SECONDS,
+        onDiscountList: true,
+        operatorApproved: true,
+      },
+      mintedAtSeconds: MINTED_AT,
+      trialDays: 30,
+    })
+    expect(plan.cancel).to.equal(false)
+    expect(plan.removeFromDiscountList).to.equal(true)
+    expect(plan.skippedReason).to.equal('expiry_changed')
+  })
+})
+
+describe('mintedTokenIdFromReceipt', () => {
+  it('reads the token id from the mint Transfer log', () => {
+    const receipt = {
+      logs: [
+        {
+          address: CITIZEN,
+          topics: [TRANSFER, topic(BigInt(0)), topic(RECIPIENT), topic(BigInt(842))],
+        },
+      ],
+    }
+    expect(mintedTokenIdFromReceipt(receipt, CITIZEN, RECIPIENT)).to.equal(BigInt(842))
+  })
+
+  it('ignores transfers from other contracts or to other wallets', () => {
+    const receipt = {
+      logs: [
+        {
+          address: '0x0000000000000000000000000000000000000bad',
+          topics: [TRANSFER, topic(BigInt(0)), topic(RECIPIENT), topic(BigInt(1))],
+        },
+        {
+          address: CITIZEN,
+          topics: [
+            TRANSFER,
+            topic(BigInt(0)),
+            topic('0x00000000000000000000000000000000000000bb'),
+            topic(BigInt(2)),
+          ],
+        },
+      ],
+    }
+    expect(mintedTokenIdFromReceipt(receipt, CITIZEN, RECIPIENT)).to.equal(null)
+  })
+})

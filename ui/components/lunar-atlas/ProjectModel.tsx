@@ -275,6 +275,36 @@ const PROJECT_SIZE_M: Record<string, number> = {
   // CIS_M. An excavator and a sorter, not a plant, so most of the span is
   // the rover's haul between the cut and the hopper.
   'cislune-lunar-isru': 7.9,
+  // Night Shift (shared-night-shift) — seven distinct lunar night-power
+  // hardware articles (radioisotope, chemical fuel-cell, and extreme-temp
+  // battery), none falling through to GenericStructure. Largest real
+  // dimension in meters (models below DISPLAY_FLOOR_M are scaled smoothly for
+  // street legibility while preserving true relative size order):
+  // Across the lander-deployable truss skid's splayed corner feet, carrying
+  // the finned Am-241/Sr-90 core tower beside the thermal-electric converter
+  // cabinet and flat zenith radiator canopy (see ZENO_M).
+  'zeno-harmonia': 2.6,
+  // Across the open tubular chassis from the twin insulated cryo/reactant
+  // tank cradle to the far foot of the fuel-cell stack bay (see NITE_M).
+  'astrobotic-nite': 2.8,
+  // End-to-end across the armored tubular sled's corner shock mounts wrapping
+  // the six gold-MLI thermal-insulated modular cell enclosures (see VENT_M).
+  'venturi-lunar-battery': 2.4,
+  // Baseplate to the top telemetry beacon on the circular metrology ring of
+  // the open four-pillar TVAC thermal-test mounting frame holding the
+  // cylindrical Am-241 RHU capsule (see ENDURE_M). Height is the max axis.
+  'perpetual-atomics-endure': 1.5,
+  // Opposite diagonal footpad tips beneath the octagonal Chang'e gold-MLI
+  // thermal shroud and 12-blade radial-finned Pu-238 core (see CNNC_M).
+  'cnnc-lunar-rtg': 1.8,
+  // Tip-to-tip wingspan across the four wide angled radiator wings sweeping
+  // out from the heavy industrial ILRS generator drum and twin-runner steel
+  // skid (see ROSA_M).
+  'rosatom-lunar-rtg': 3.1,
+  // Lunar-deck mounting plinth to the top telemetry beacon above the domed
+  // deflector hood and stacked concentric thermal-baffle cage (see ISRO_M).
+  // Height is the max axis.
+  'isro-barc-rhu': 1.6,
 }
 
 // Real-world largest dimension (meters) of the model a project renders —
@@ -381,6 +411,23 @@ const FOOTPRINT_FRACTION: Record<string, number> = {
   // (12.86 m, scripts/tmp-ilrs-check.ts) is well past the 0.5 default, though
   // not the whole figure the way MRE's single-origin plant is.
   ilrs: 0.587,
+  // Night Shift (shared-night-shift) true radial footprints from origin:
+  // Harmonia's rectangular skid corners reach ~1.46 m on the diagonal.
+  'zeno-harmonia': 0.57,
+  // NITE's twin-tank and fuel-cell chassis corners reach ~1.63 m diagonally.
+  'astrobotic-nite': 0.6,
+  // Venturi's wide 2x3 battery sled corners reach ~1.47 m diagonally.
+  'venturi-lunar-battery': 0.62,
+  // ENDURE's 1.5 m figure is frame height; the baseplate + cantilevered TEG
+  // test bench reach ~0.87 m radially from the capsule axis.
+  'perpetual-atomics-endure': 0.6,
+  // Chang'e RTG diagonal footpad outer edges sit at 0.90 m on a 1.8 m span.
+  'cnnc-lunar-rtg': 0.52,
+  // Rosatom's swept radiator wingtips reach 1.66 m diagonally from centre.
+  'rosatom-lunar-rtg': 0.55,
+  // BARC/LUPEX's 1.6 m figure is height; the circular plinth + side sensor
+  // box only reach 0.64 m radially from the canister axis.
+  'isro-barc-rhu': 0.42,
 }
 
 // Radius in meters of the ground a project occupies, for laying out plots that
@@ -19685,6 +19732,1379 @@ function BuriedHabitat({
   )
 }
 
+// ---------------------------------------------------------------------------
+// Night Shift (shared-night-shift) — seven lunar night-power competitors
+// ---------------------------------------------------------------------------
+//
+// None of these carry solar panels, which is the entire engineering argument
+// of the race: survive 354 hours of lunar night at <= 100 K with nothing
+// plugged in and no sunlight to charge from. Every entrant answers that
+// constraint with different hardware — commercial Am-241/Sr-90 skid, cryogenic
+// fuel cell, armored extreme-temperature battery sled, European TVAC RHU test
+// rig, Chang'e Pu-238 gold-shroud RTG, heavy ILRS swept-wing RTG, and a
+// caged BARC/LUPEX thermal-survival canister — so no two silhouettes read
+// alike at street or overview distance.
+
+// ---------------------------------------------------------------------------
+// 1. Zeno Power — Harmonia (commercial Am-241 / Sr-90 radioisotope skid)
+// ---------------------------------------------------------------------------
+
+// Across the splayed corner feet of the lander-deployable truss skid — see
+// PROJECT_SIZE_M['zeno-harmonia']. Harmonia pairs a tall 8-fin cylindrical
+// radioisotope core tower on one end of the pallet with a sleek white
+// thermal-electric power conversion cabinet and zenith-facing radiator canopy
+// on the other, bridged by a two-pipe thermal loop.
+const ZENO_M = UNIT_MAX_DIM / (PROJECT_SIZE_M['zeno-harmonia'] ?? 2.6)
+
+const ZENO_CORE = '#272c34' // dark graphite-charcoal radioisotope barrel
+const ZENO_FIN = '#3b4350' // gunmetal radial radiator fins
+const ZENO_FIN_EDGE = '#c6ccd4' // high-emissivity pale edge strips on fins
+const ZENO_MLI = '#c49430' // gold MLI pedestal collar wrap
+const ZENO_CAB = '#e4e8ee' // commercial aerospace-white PCU enclosure
+const ZENO_FRAME = '#525b68' // lander-mount tubular skid rails
+const ZENO_HOT = '#c8563c' // hot thermal supply pipe
+const ZENO_COLD = '#4b79a8' // cooled thermal return pipe
+
+function ZenoHarmonia({ accent }: { accent: string }) {
+  const coreX = -0.58
+  const pcuX = 0.54
+  const deckY = 0.29
+  const deckTop = 0.34
+  return (
+    <group scale={ZENO_M}>
+      {/* Four corner leveling feet bedded well below grade so the 2.6 m skid
+          never floats on sloped regolith. Outer pad edges land on +/-1.30 m. */}
+      {[
+        [-1, -1],
+        [-1, 1],
+        [1, -1],
+        [1, 1],
+      ].map(([sx, sz]) => (
+        <group key={`${sx}:${sz}`}>
+          <mesh position={[sx * 1.2, -0.02, sz * 0.6]}>
+            <cylinderGeometry args={[0.09, 0.1, 0.32, 12]} />
+            <meshStandardMaterial color={DARK} metalness={0.45} roughness={0.65} />
+          </mesh>
+          <Strut
+            from={[sx * 1.2, 0.08, sz * 0.6]}
+            to={[sx * 1.06, deckY, sz * 0.56]}
+            r={0.036}
+            color={ZENO_FRAME}
+          />
+          <Strut
+            from={[sx * 1.16, 0.12, sz * 0.58]}
+            to={[sx * 0.84, deckY, sz * 0.58]}
+            r={0.024}
+            color={ZENO_FRAME}
+          />
+        </group>
+      ))}
+
+      {/* Lander-deployable tubular truss pallet & deck plate */}
+      <mesh position={[0, deckY, 0]}>
+        <boxGeometry args={[2.32, 0.1, 1.28]} />
+        <meshStandardMaterial color={ZENO_FRAME} metalness={0.5} roughness={0.5} />
+      </mesh>
+      <mesh position={[0, deckTop + 0.006, 0]}>
+        <boxGeometry args={[2.22, 0.014, 1.18]} />
+        <meshStandardMaterial color={HULL_DARK} metalness={0.35} roughness={0.62} />
+      </mesh>
+      {[-0.64, 0.64].map((z) => (
+        <mesh key={z} position={[0, deckY, z]}>
+          <boxGeometry args={[2.36, 0.055, 0.045]} />
+          <meshStandardMaterial color={TERM_TRIM} metalness={0.55} roughness={0.45} />
+        </mesh>
+      ))}
+
+      {/* Finned cylindrical Am-241 / Sr-90 radioisotope core tower */}
+      <group position={[coreX, 0, 0]}>
+        {/* Gold-MLI thermal-isolation pedestal collar */}
+        <mesh position={[0, 0.43, 0]}>
+          <cylinderGeometry args={[0.31, 0.35, 0.18, 12]} />
+          <meshStandardMaterial
+            color={ZENO_MLI}
+            metalness={0.72}
+            roughness={0.36}
+            flatShading
+          />
+        </mesh>
+        {/* Main radioisotope containment cylinder */}
+        <mesh position={[0, 1.21, 0]}>
+          <cylinderGeometry args={[0.24, 0.24, 1.42, 20]} />
+          <meshStandardMaterial color={ZENO_CORE} metalness={0.45} roughness={0.48} />
+        </mesh>
+        {/* Circumferential structural clamp bands */}
+        {[0.68, 1.04, 1.4, 1.76].map((y) => (
+          <mesh key={y} position={[0, y, 0]}>
+            <cylinderGeometry args={[0.262, 0.262, 0.045, 20]} />
+            <meshStandardMaterial color={ZENO_FRAME} metalness={0.6} roughness={0.4} />
+          </mesh>
+        ))}
+        {/* Eight tall radial radiator fins, rooted inside the core wall */}
+        {Array.from({ length: 8 }, (_, i) => {
+          const a = (i / 8) * Math.PI * 2 + Math.PI / 8
+          return (
+            <group key={i} rotation={[0, -a, 0]}>
+              <mesh position={[0.375, 1.21, 0]}>
+                <boxGeometry args={[0.33, 1.3, 0.032]} />
+                <meshStandardMaterial color={ZENO_FIN} metalness={0.5} roughness={0.44} />
+              </mesh>
+              <mesh position={[0.545, 1.21, 0]}>
+                <boxGeometry args={[0.018, 1.26, 0.036]} />
+                <meshStandardMaterial
+                  color={ZENO_FIN_EDGE}
+                  metalness={0.35}
+                  roughness={0.38}
+                />
+              </mesh>
+            </group>
+          )
+        })}
+        {/* Warm recessed thermal vent ring and tapered deflector crown */}
+        <mesh position={[0, 1.9, 0]}>
+          <cylinderGeometry args={[0.25, 0.25, 0.04, 20]} />
+          <meshStandardMaterial
+            color="#e88a28"
+            emissive="#e88a28"
+            emissiveIntensity={0.65}
+            roughness={0.4}
+          />
+        </mesh>
+        <mesh position={[0, 2.0, 0]}>
+          <cylinderGeometry args={[0.18, 0.29, 0.16, 16]} />
+          <meshStandardMaterial color={ZENO_CAB} metalness={0.35} roughness={0.45} />
+        </mesh>
+        <mesh position={[0, 1.96, 0]}>
+          <cylinderGeometry args={[0.275, 0.275, 0.035, 16]} />
+          <meshStandardMaterial
+            color={accent}
+            emissive={accent}
+            emissiveIntensity={1.6}
+            toneMapped={false}
+          />
+        </mesh>
+        <mesh position={[0, 2.11, 0]}>
+          <sphereGeometry args={[0.045, 10, 10]} />
+          <meshStandardMaterial
+            color={accent}
+            emissive={accent}
+            emissiveIntensity={2.0}
+            toneMapped={false}
+          />
+        </mesh>
+      </group>
+
+      {/* Thermal-electric conversion & power conditioning cabinet */}
+      <group position={[pcuX, 0, 0]}>
+        <mesh position={[0, 0.78, 0]}>
+          <boxGeometry args={[0.96, 0.88, 0.86]} />
+          <meshStandardMaterial color={ZENO_CAB} metalness={0.28} roughness={0.46} />
+        </mesh>
+        {/* Operator accent stripe proud of the upper bezel */}
+        <mesh position={[0, 1.15, 0]}>
+          <boxGeometry args={[0.985, 0.055, 0.885]} />
+          <meshStandardMaterial color={accent} roughness={0.45} />
+        </mesh>
+        {/* Front bulkhead connector plate, umbilical ports, and status LED */}
+        <mesh position={[0, 0.72, 0.445]}>
+          <boxGeometry args={[0.64, 0.44, 0.03]} />
+          <meshStandardMaterial color={DARK} metalness={0.5} roughness={0.52} />
+        </mesh>
+        {[-0.2, -0.06, 0.08].map((dx) => (
+          <mesh
+            key={dx}
+            position={[dx, 0.72, 0.475]}
+            rotation={[Math.PI / 2, 0, 0]}
+          >
+            <cylinderGeometry args={[0.036, 0.036, 0.04, 10]} />
+            <meshStandardMaterial color={HULL} metalness={0.65} roughness={0.35} />
+          </mesh>
+        ))}
+        <group position={[0.24, 0.84, 0.47]}>
+          <LinkLed accent={accent} phase={0.2} r={0.024} />
+        </group>
+        {/* Side cooling louvers on the outboard (+X) face */}
+        {[-0.22, -0.08, 0.06, 0.2].map((dy) => (
+          <mesh key={dy} position={[0.495, 0.76 + dy, 0]}>
+            <boxGeometry args={[0.03, 0.04, 0.62]} />
+            <meshStandardMaterial color={ZENO_FRAME} metalness={0.45} roughness={0.5} />
+          </mesh>
+        ))}
+
+        {/* Flat zenith-facing secondary radiator canopy on four standoffs */}
+        {[
+          [-0.44, -0.38],
+          [-0.44, 0.38],
+          [0.44, -0.38],
+          [0.44, 0.38],
+        ].map(([dx, dz]) => (
+          <Strut
+            key={`${dx}:${dz}`}
+            from={[dx, 1.2, dz]}
+            to={[dx, 1.54, dz]}
+            r={0.024}
+            color={ZENO_FRAME}
+          />
+        ))}
+        <mesh position={[0, 1.56, 0]}>
+          <boxGeometry args={[1.18, 0.05, 1.12]} />
+          <meshStandardMaterial color={MPH_RAD} metalness={0.22} roughness={0.36} />
+        </mesh>
+        {[-0.4, -0.2, 0, 0.2, 0.4].map((dz) => (
+          <mesh key={dz} position={[0, 1.595, dz]}>
+            <boxGeometry args={[1.12, 0.022, 0.03]} />
+            <meshStandardMaterial color={ZENO_FRAME} metalness={0.5} roughness={0.48} />
+          </mesh>
+        ))}
+      </group>
+
+      {/* Dual thermal-loop pipes bridging isotope core to conversion unit */}
+      <Strut
+        from={[coreX + 0.22, 1.14, 0.16]}
+        to={[pcuX - 0.46, 1.02, 0.16]}
+        r={0.038}
+        color={ZENO_HOT}
+        glow={0.25}
+      />
+      <Strut
+        from={[coreX + 0.22, 0.72, -0.16]}
+        to={[pcuX - 0.46, 0.68, -0.16]}
+        r={0.036}
+        color={ZENO_COLD}
+      />
+    </group>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// 2. Astrobotic — NITE (non-nuclear chemical / fuel-cell night power system)
+// ---------------------------------------------------------------------------
+
+// End-to-end across the chassis footpads — see PROJECT_SIZE_M['astrobotic-nite'].
+// The only non-nuclear, non-battery chemical/fuel-cell article in Night Shift:
+// twin insulated cryogenic/reactant tanks with gold-MLI domes, an oxidizer pump
+// and condensate recovery sphere, a ribbed PEM/SOFC fuel-cell stack cabinet,
+// and a flat zenith radiator deck. Zero radial isotope fins anywhere.
+const NITE_M = UNIT_MAX_DIM / (PROJECT_SIZE_M['astrobotic-nite'] ?? 2.8)
+
+const NITE_TANK = '#e8ecf2' // white composite / insulated cryo tank shell
+const NITE_MLI = '#c49430' // gold MLI tank end-domes
+const NITE_STACK = '#323a46' // dark Astrobotic slate fuel-cell stack cabinet
+const NITE_RIB = '#cfd6df' // bare aluminium bipolar-plate cooling ribs
+const NITE_PIPE = '#9ba4b0' // stainless steel reactant manifold tubing
+
+function AstroboticNite({ accent }: { accent: string }) {
+  const deckY = 0.24
+  return (
+    <group scale={NITE_M}>
+      {/* Four corner feet bedded below grade; outer footpad edges span 2.80 m */}
+      {[
+        [-1, -1],
+        [-1, 1],
+        [1, -1],
+        [1, 1],
+      ].map(([sx, sz]) => (
+        <group key={`${sx}:${sz}`}>
+          <mesh position={[sx * 1.3, -0.02, sz * 0.74]}>
+            <cylinderGeometry args={[0.09, 0.1, 0.36, 12]} />
+            <meshStandardMaterial color={DARK} metalness={0.45} roughness={0.68} />
+          </mesh>
+          <Strut
+            from={[sx * 1.3, 0.08, sz * 0.74]}
+            to={[sx * 1.24, deckY, sz * 0.7]}
+            r={0.036}
+            color={TERM_TRIM}
+          />
+        </group>
+      ))}
+
+      {/* Open tubular aluminium chassis frame */}
+      {[-0.72, 0.72].map((z) => (
+        <mesh key={z} position={[0, deckY, z]}>
+          <boxGeometry args={[2.56, 0.075, 0.07]} />
+          <meshStandardMaterial color={HULL_DARK} metalness={0.55} roughness={0.42} />
+        </mesh>
+      ))}
+      {[-1.24, -0.56, 0.18, 0.62, 1.24].map((x) => (
+        <mesh key={x} position={[x, deckY, 0]}>
+          <boxGeometry args={[0.065, 0.07, 1.48]} />
+          <meshStandardMaterial color={HULL_DARK} metalness={0.55} roughness={0.42} />
+        </mesh>
+      ))}
+      {/* Equipment deck plate under the pump and fuel-cell stack */}
+      <mesh position={[0.68, deckY + 0.02, 0]}>
+        <boxGeometry args={[1.16, 0.04, 1.36]} />
+        <meshStandardMaterial color={TERM_TRIM} metalness={0.45} roughness={0.55} />
+      </mesh>
+
+      {/* Twin horizontal insulated cryogenic / reactant tanks */}
+      {[
+        { z: 0.38, band: '#3b82f6' }, // fuel tank
+        { z: -0.38, band: '#10b981' }, // oxidizer tank
+      ].map(({ z, band }) => (
+        <group key={z} position={[-0.56, 0.7, z]}>
+          {/* Main insulated pressure barrel */}
+          <mesh rotation={[0, 0, Math.PI / 2]}>
+            <cylinderGeometry args={[0.3, 0.3, 1.04, 22]} />
+            <meshStandardMaterial color={NITE_TANK} metalness={0.22} roughness={0.42} />
+          </mesh>
+          {/* Creased gold-MLI hemispherical end domes */}
+          {[-0.52, 0.52].map((dx) => (
+            <mesh key={dx} position={[dx, 0, 0]}>
+              <sphereGeometry args={[0.3, 14, 10]} />
+              <meshStandardMaterial
+                color={NITE_MLI}
+                metalness={0.72}
+                roughness={0.36}
+                flatShading
+              />
+            </mesh>
+          ))}
+          {/* Propellant colour-coding band */}
+          <mesh rotation={[0, 0, Math.PI / 2]}>
+            <cylinderGeometry args={[0.308, 0.308, 0.08, 22]} />
+            <meshStandardMaterial color={band} roughness={0.5} />
+          </mesh>
+          {/* Twin saddle straps & cradle supports down to the chassis */}
+          {[-0.32, 0.32].map((dx) => (
+            <group key={dx}>
+              <mesh position={[dx, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+                <cylinderGeometry args={[0.318, 0.318, 0.055, 22]} />
+                <meshStandardMaterial color={DARK} metalness={0.55} roughness={0.48} />
+              </mesh>
+              <mesh position={[dx, -0.34, 0]}>
+                <boxGeometry args={[0.07, 0.24, 0.44]} />
+                <meshStandardMaterial color={TERM_TRIM} metalness={0.5} roughness={0.5} />
+              </mesh>
+            </group>
+          ))}
+          {/* Top cryo pressure-relief boss */}
+          <mesh position={[-0.1, 0.32, 0]}>
+            <cylinderGeometry args={[0.045, 0.055, 0.08, 10]} />
+            <meshStandardMaterial color={NITE_PIPE} metalness={0.7} roughness={0.32} />
+          </mesh>
+        </group>
+      ))}
+
+      {/* Central oxidizer pump, regulator block & condensate recovery sphere */}
+      <group position={[0.26, 0, 0]}>
+        <mesh position={[0, 0.46, 0.16]} rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.11, 0.11, 0.32, 14]} />
+          <meshStandardMaterial color={TERM_TRIM} metalness={0.6} roughness={0.4} />
+        </mesh>
+        <mesh position={[0, 0.46, -0.18]}>
+          <boxGeometry args={[0.24, 0.24, 0.24]} />
+          <meshStandardMaterial color={DARK} metalness={0.5} roughness={0.5} />
+        </mesh>
+        {/* Product water / condensate tank — the visual tell of a fuel cell */}
+        <mesh position={[-0.02, 0.88, -0.34]}>
+          <sphereGeometry args={[0.16, 16, 12]} />
+          <meshStandardMaterial color={NITE_RIB} metalness={0.68} roughness={0.3} />
+        </mesh>
+        <Strut from={[-0.02, 0.26, -0.34]} to={[-0.02, 0.74, -0.34]} r={0.026} color={TERM_TRIM} />
+      </group>
+
+      {/* Reactant feed manifolds from tank end-domes through pump to stack */}
+      <Strut from={[0.22, 0.7, 0.38]} to={[0.26, 0.48, 0.2]} r={0.026} color={NITE_PIPE} />
+      <Strut from={[0.22, 0.7, -0.38]} to={[0.26, 0.48, -0.2]} r={0.026} color={NITE_PIPE} />
+      <Strut from={[0.38, 0.48, 0.16]} to={[0.56, 0.56, 0.18]} r={0.028} color={NITE_PIPE} />
+      <Strut from={[0.38, 0.48, -0.18]} to={[0.56, 0.56, -0.18]} r={0.028} color={NITE_PIPE} />
+      <Strut from={[0.56, 0.9, -0.34]} to={[0.36, 0.88, -0.34]} r={0.022} color={NITE_PIPE} />
+
+      {/* Fuel-cell stack cabinet with proud vertical bipolar-plate ribs */}
+      <group position={[0.88, 0, 0]}>
+        <mesh position={[0, 0.72, 0]}>
+          <boxGeometry args={[0.76, 0.88, 0.94]} />
+          <meshStandardMaterial color={NITE_STACK} metalness={0.45} roughness={0.48} />
+        </mesh>
+        {/* Ten bipolar-plate cooling ribs proud of both broadside faces */}
+        {Array.from({ length: 10 }, (_, i) => {
+          const dx = -0.315 + i * 0.07
+          return [-1, 1].map((sz) => (
+            <mesh key={`${i}:${sz}`} position={[dx, 0.72, sz * 0.485]}>
+              <boxGeometry args={[0.022, 0.76, 0.03]} />
+              <meshStandardMaterial color={NITE_RIB} metalness={0.65} roughness={0.34} />
+            </mesh>
+          ))
+        })}
+        {/* Astrobotic accent fascia band & blinking telemetry LED */}
+        <mesh position={[0.39, 0.96, 0]}>
+          <boxGeometry args={[0.025, 0.1, 0.84]} />
+          <meshStandardMaterial
+            color={accent}
+            emissive={accent}
+            emissiveIntensity={1.4}
+            toneMapped={false}
+          />
+        </mesh>
+        <group position={[0.395, 0.72, 0.24]}>
+          <LinkLed accent={accent} phase={0.55} r={0.026} />
+        </group>
+        <mesh position={[0.26, 1.22, 0]}>
+          <sphereGeometry args={[0.042, 10, 10]} />
+          <meshStandardMaterial
+            color={accent}
+            emissive={accent}
+            emissiveIntensity={1.9}
+            toneMapped={false}
+          />
+        </mesh>
+      </group>
+
+      {/* Zenith-facing white thermal-rejection radiator deck */}
+      {[
+        [-0.3, -0.5],
+        [-0.3, 0.5],
+        [1.14, -0.5],
+        [1.14, 0.5],
+      ].map(([x, z]) => (
+        <Strut
+          key={`${x}:${z}`}
+          from={[x, x > 0.4 ? 1.14 : deckY + 0.04, z]}
+          to={[x, 1.52, z]}
+          r={0.024}
+          color={HULL_DARK}
+        />
+      ))}
+      <mesh position={[0.42, 1.54, 0]}>
+        <boxGeometry args={[1.56, 0.045, 1.14]} />
+        <meshStandardMaterial color={MPH_RAD} metalness={0.22} roughness={0.35} />
+      </mesh>
+      {[-0.42, -0.25, -0.08, 0.08, 0.25, 0.42].map((z) => (
+        <mesh key={z} position={[0.42, 1.572, z]}>
+          <boxGeometry args={[1.48, 0.02, 0.026]} />
+          <meshStandardMaterial color={TERM_TRIM} metalness={0.5} roughness={0.45} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// 3. Venturi Space — Lunar-cycle battery (extreme-temperature battery sled)
+// ---------------------------------------------------------------------------
+
+// End-to-end across the armored sled's corner shock bumpers — see
+// PROJECT_SIZE_M['venturi-lunar-battery']. Built for -240 C to +130 C vacuum
+// cycling under the 98% sustained-output rule, which forces real pack volume:
+// six gold-MLI thermal-insulated modular cell enclosures in a 2x3 array on a
+// ruggedized carbon-titanium skid, bridged by exposed copper HV busbars into
+// a BMS head under a raised variable-emittance thermal-louver hood.
+const VENT_M = UNIT_MAX_DIM / (PROJECT_SIZE_M['venturi-lunar-battery'] ?? 2.4)
+
+const VENT_SKID = '#23272e' // ruggedized carbon-titanium sled frame
+const VENT_MLI = '#c99732' // gold MLI thermal blankets wrapping cell packs
+const VENT_GUARD = '#2f353f' // matte titanium module corner guards
+const VENT_COPPER = '#c87533' // heavy exposed HV copper busbars
+const VENT_LOUVER = '#dde2ea' // reflective thermal-control louver slats
+const VENT_CHARGE = '#3ee07a' // fixed charge-green state-of-charge indicator
+
+function VenturiLunarBattery({ accent }: { accent: string }) {
+  const cellCols = [-0.66, 0, 0.66]
+  const cellRows = [-0.36, 0.36]
+  return (
+    <group scale={VENT_M}>
+      {/* Four armored corner shock-mount bumper feet, bedded below grade.
+          Outer edges span exactly X = +/-1.20 m (2.40 m), Z = +/-0.84 m. */}
+      {[
+        [-1, -1],
+        [-1, 1],
+        [1, -1],
+        [1, 1],
+      ].map(([sx, sz]) => (
+        <group key={`${sx}:${sz}`}>
+          <mesh position={[sx * 1.1, 0.06, sz * 0.74]}>
+            <boxGeometry args={[0.2, 0.48, 0.2]} />
+            <meshStandardMaterial color={VENT_SKID} metalness={0.45} roughness={0.62} />
+          </mesh>
+          <mesh position={[sx * 1.1, 0.31, sz * 0.74]}>
+            <boxGeometry args={[0.22, 0.04, 0.22]} />
+            <meshStandardMaterial color={accent} roughness={0.48} />
+          </mesh>
+        </group>
+      ))}
+
+      {/* Heavy perimeter sled frame and insulated deck plate */}
+      <mesh position={[0, 0.21, 0]}>
+        <boxGeometry args={[2.22, 0.14, 1.52]} />
+        <meshStandardMaterial color={VENT_SKID} metalness={0.5} roughness={0.52} />
+      </mesh>
+      <mesh position={[0, 0.285, 0]}>
+        <boxGeometry args={[2.12, 0.02, 1.42]} />
+        <meshStandardMaterial color={DARK} metalness={0.4} roughness={0.6} />
+      </mesh>
+
+      {/* Six modular thermal-insulated battery cell enclosures (2x3 array) */}
+      {cellCols.map((cx) =>
+        cellRows.map((cz) => (
+          <group key={`${cx}:${cz}`} position={[cx - 0.12, 0.61, cz]}>
+            {/* Creased gold-MLI thermal blanket enclosure */}
+            <mesh>
+              <boxGeometry args={[0.54, 0.62, 0.58]} />
+              <meshStandardMaterial
+                color={VENT_MLI}
+                metalness={0.72}
+                roughness={0.36}
+                flatShading
+              />
+            </mesh>
+            {/* Armored titanium top and bottom guard collars (proud by 2 cm) */}
+            {[-0.29, 0.29].map((dy) => (
+              <mesh key={dy} position={[0, dy, 0]}>
+                <boxGeometry args={[0.57, 0.05, 0.61]} />
+                <meshStandardMaterial
+                  color={VENT_GUARD}
+                  metalness={0.55}
+                  roughness={0.48}
+                />
+              </mesh>
+            ))}
+            {/* Corner vertical bumper channels */}
+            {[
+              [-0.275, -0.295],
+              [-0.275, 0.295],
+              [0.275, -0.295],
+              [0.275, 0.295],
+            ].map(([dx, dz]) => (
+              <mesh key={`${dx}:${dz}`} position={[dx, 0, dz]}>
+                <boxGeometry args={[0.04, 0.64, 0.04]} />
+                <meshStandardMaterial
+                  color={VENT_GUARD}
+                  metalness={0.55}
+                  roughness={0.48}
+                />
+              </mesh>
+            ))}
+            {/* Cell terminal studs rising to the HV busbars */}
+            <mesh position={[0, 0.34, -Math.sign(cz) * 0.2]}>
+              <cylinderGeometry args={[0.035, 0.04, 0.08, 10]} />
+              <meshStandardMaterial
+                color={VENT_COPPER}
+                metalness={0.78}
+                roughness={0.28}
+              />
+            </mesh>
+          </group>
+        ))
+      )}
+
+      {/* Twin heavy exposed copper HV busbars linking all six cell bays into the BMS */}
+      {[-0.16, 0.16].map((z) => (
+        <mesh key={z} position={[0.04, 0.97, z]}>
+          <boxGeometry args={[1.76, 0.045, 0.065]} />
+          <meshStandardMaterial
+            color={VENT_COPPER}
+            metalness={0.78}
+            roughness={0.28}
+          />
+        </mesh>
+      ))}
+
+      {/* Front BMS & HV power-bus head */}
+      <group position={[0.98, 0, 0]}>
+        <mesh position={[0, 0.63, 0]}>
+          <boxGeometry args={[0.3, 0.7, 1.18]} />
+          <meshStandardMaterial color={VENT_GUARD} metalness={0.5} roughness={0.46} />
+        </mesh>
+        {/* Venturi crimson accent strips framing the BMS face */}
+        {[-0.56, 0.56].map((z) => (
+          <mesh key={z} position={[0.01, 0.63, z]}>
+            <boxGeometry args={[0.31, 0.71, 0.05]} />
+            <meshStandardMaterial color={accent} roughness={0.45} />
+          </mesh>
+        ))}
+        {/* Five-segment fixed charge-green state-of-charge LED bar */}
+        {[-0.24, -0.12, 0, 0.12, 0.24].map((dz) => (
+          <mesh key={dz} position={[0.162, 0.82, dz]}>
+            <boxGeometry args={[0.018, 0.045, 0.075]} />
+            <meshStandardMaterial
+              color={VENT_CHARGE}
+              emissive={VENT_CHARGE}
+              emissiveIntensity={1.6}
+              toneMapped={false}
+            />
+          </mesh>
+        ))}
+        {/* Heavy HV discharge bulkhead receptacles */}
+        {[-0.26, 0.26].map((dz) => (
+          <mesh
+            key={dz}
+            position={[0.17, 0.54, dz]}
+            rotation={[0, 0, Math.PI / 2]}
+          >
+            <cylinderGeometry args={[0.055, 0.055, 0.05, 12]} />
+            <meshStandardMaterial color={HULL} metalness={0.68} roughness={0.34} />
+          </mesh>
+        ))}
+        {/* Operator accent telemetry beacon */}
+        <mesh position={[0, 1.04, 0]}>
+          <sphereGeometry args={[0.042, 10, 10]} />
+          <meshStandardMaterial
+            color={accent}
+            emissive={accent}
+            emissiveIntensity={2.0}
+            toneMapped={false}
+          />
+        </mesh>
+      </group>
+
+      {/* Raised variable-emittance thermal-louver / radiator hood frame */}
+      {[
+        [-1.04, -0.6],
+        [-1.04, 0.6],
+        [-0.12, -0.6],
+        [-0.12, 0.6],
+        [0.8, -0.6],
+        [0.8, 0.6],
+      ].map(([x, z]) => (
+        <Strut
+          key={`${x}:${z}`}
+          from={[x, 0.28, z]}
+          to={[x, 1.24, z]}
+          r={0.025}
+          color={VENT_SKID}
+        />
+      ))}
+      {[-0.6, 0.6].map((z) => (
+        <mesh key={z} position={[-0.12, 1.24, z]}>
+          <boxGeometry args={[1.9, 0.05, 0.05]} />
+          <meshStandardMaterial color={VENT_SKID} metalness={0.5} roughness={0.48} />
+        </mesh>
+      ))}
+      {[-1.04, 0.8].map((x) => (
+        <mesh key={x} position={[x, 1.24, 0]}>
+          <boxGeometry args={[0.05, 0.05, 1.24]} />
+          <meshStandardMaterial color={VENT_SKID} metalness={0.5} roughness={0.48} />
+        </mesh>
+      ))}
+      {/* Seven angled reflective thermal-control louver slats */}
+      {Array.from({ length: 7 }, (_, i) => (
+        <mesh
+          key={i}
+          position={[-0.87 + i * 0.25, 1.25, 0]}
+          rotation={[0, 0, 0.22]}
+        >
+          <boxGeometry args={[0.2, 0.022, 1.14]} />
+          <meshStandardMaterial
+            color={VENT_LOUVER}
+            metalness={0.42}
+            roughness={0.32}
+          />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// 4. Perpetual Atomics — ENDURE Am-241 RHU (European TVAC thermal-test rig)
+// ---------------------------------------------------------------------------
+
+// Baseplate to the top telemetry beacon above the metrology ring — see
+// PROJECT_SIZE_M['perpetual-atomics-endure']. An RHU produces heat first and
+// relies on a separate convertor for watts electric, so this lot shows the
+// compact European Am-241 containment capsule and finned shroud suspended on
+// low-conductivity spider struts inside an open four-pillar aluminum TVAC
+// thermal-test frame, ringed by thermocouple probes and coupled by a copper
+// heat bridge to a compact side thermoelectric conversion bench.
+const ENDURE_M =
+  UNIT_MAX_DIM / (PROJECT_SIZE_M['perpetual-atomics-endure'] ?? 1.5)
+
+const ENDURE_ALLOY = '#d0d7e0' // brushed European aluminum test frame
+const ENDURE_BASE = '#aeb6c2' // machined TVAC baseplate
+const ENDURE_CAPSULE = '#242830' // dark graphite Am-241 aeroshell
+const ENDURE_SHROUD = '#dce2ea' // pale metallic open thermal shroud
+const ENDURE_COPPER = '#c27438' // copper end-cap seals and heat bridge
+
+function PerpetualAtomicsEndure({ accent }: { accent: string }) {
+  const post = 0.52
+  const baseY = 0.18
+  const topY = 1.32
+  return (
+    <group scale={ENDURE_M}>
+      {/* Four corner leveling feet bedded below grade */}
+      {[
+        [-1, -1],
+        [-1, 1],
+        [1, -1],
+        [1, 1],
+      ].map(([sx, sz]) => (
+        <mesh
+          key={`${sx}:${sz}`}
+          position={[sx * 0.56, 0.01, sz * 0.56]}
+        >
+          <cylinderGeometry args={[0.07, 0.08, 0.34, 12]} />
+          <meshStandardMaterial color={DARK} metalness={0.45} roughness={0.65} />
+        </mesh>
+      ))}
+
+      {/* Machined aluminum TVAC mounting baseplate */}
+      <mesh position={[0, baseY, 0]}>
+        <boxGeometry args={[1.18, 0.08, 1.18]} />
+        <meshStandardMaterial color={ENDURE_BASE} metalness={0.55} roughness={0.42} />
+      </mesh>
+      <mesh position={[0, baseY + 0.045, 0]}>
+        <cylinderGeometry args={[0.42, 0.44, 0.016, 20]} />
+        <meshStandardMaterial color={DARK} metalness={0.4} roughness={0.55} />
+      </mesh>
+
+      {/* Open four-pillar square aluminum thermal-test mounting frame */}
+      {[
+        [-post, -post],
+        [-post, post],
+        [post, -post],
+        [post, post],
+      ].map(([x, z]) => (
+        <mesh key={`${x}:${z}`} position={[x, (baseY + topY) / 2, z]}>
+          <cylinderGeometry args={[0.032, 0.032, topY - baseY + 0.04, 10]} />
+          <meshStandardMaterial color={ENDURE_ALLOY} metalness={0.62} roughness={0.36} />
+        </mesh>
+      ))}
+      {/* Top square frame rails */}
+      {[-post, post].map((z) => (
+        <mesh key={`x:${z}`} position={[0, topY, z]}>
+          <boxGeometry args={[post * 2 + 0.06, 0.045, 0.045]} />
+          <meshStandardMaterial color={ENDURE_ALLOY} metalness={0.62} roughness={0.36} />
+        </mesh>
+      ))}
+      {[-post, post].map((x) => (
+        <mesh key={`z:${x}`} position={[x, topY, 0]}>
+          <boxGeometry args={[0.045, 0.045, post * 2 + 0.06]} />
+          <meshStandardMaterial color={ENDURE_ALLOY} metalness={0.62} roughness={0.36} />
+        </mesh>
+      ))}
+      {/* Diagonal tension braces on front and rear frame bays */}
+      {[-post, post].map((z) => (
+        <group key={z}>
+          <Strut from={[-post, 0.24, z]} to={[post, 1.28, z]} r={0.013} color={TERM_TRIM} />
+          <Strut from={[post, 0.24, z]} to={[-post, 1.28, z]} r={0.013} color={TERM_TRIM} />
+        </group>
+      ))}
+
+      {/* Circular upper thermal-metrology instrumentation ring & thermocouple probes */}
+      <mesh position={[0, 1.36, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.44, 0.024, 10, 32]} />
+        <meshStandardMaterial
+          color={accent}
+          emissive={accent}
+          emissiveIntensity={1.1}
+          toneMapped={false}
+        />
+      </mesh>
+      {[0, 1, 2, 3].map((i) => {
+        const a = (i / 4) * Math.PI * 2 + Math.PI / 4
+        return (
+          <Strut
+            key={i}
+            from={[Math.cos(a) * 0.44, 1.36, Math.sin(a) * 0.44]}
+            to={[Math.cos(a) * 0.22, 1.12, Math.sin(a) * 0.22]}
+            r={0.012}
+            color={ENDURE_ALLOY}
+          />
+        )
+      })}
+      {/* Top telemetry mast & beacon landing on exactly y = 1.50 m */}
+      <Strut from={[0, 1.32, -post]} to={[0, 1.46, -post]} r={0.018} color={ENDURE_ALLOY} />
+      <mesh position={[0, 1.465, -post]}>
+        <sphereGeometry args={[0.035, 10, 10]} />
+        <meshStandardMaterial
+          color={accent}
+          emissive={accent}
+          emissiveIntensity={2.0}
+          toneMapped={false}
+        />
+      </mesh>
+
+      {/* Low-conductivity titanium spider struts suspending the RHU capsule */}
+      {[0, 1, 2, 3].map((i) => {
+        const a = (i / 4) * Math.PI * 2 + Math.PI / 4
+        return (
+          <Strut
+            key={i}
+            from={[Math.cos(a) * 0.52, 0.24, Math.sin(a) * 0.52]}
+            to={[Math.cos(a) * 0.22, 0.5, Math.sin(a) * 0.22]}
+            r={0.015}
+            color={METAL}
+          />
+        )
+      })}
+
+      {/* Central Am-241 isotope containment capsule & open finned thermal shroud */}
+      <group position={[0, 0.8, 0]}>
+        {/* Graphite aeroshell capsule */}
+        <mesh>
+          <cylinderGeometry args={[0.135, 0.135, 0.62, 20]} />
+          <meshStandardMaterial
+            color={ENDURE_CAPSULE}
+            metalness={0.42}
+            roughness={0.5}
+          />
+        </mesh>
+        {/* Six machined circumferential heat-dissipation ribs */}
+        {[-0.22, -0.13, -0.04, 0.05, 0.14, 0.23].map((dy) => (
+          <mesh key={dy} position={[0, dy, 0]}>
+            <cylinderGeometry args={[0.162, 0.162, 0.024, 20]} />
+            <meshStandardMaterial color={TERM_TRIM} metalness={0.6} roughness={0.38} />
+          </mesh>
+        ))}
+        {/* Copper thermal end-cap seals */}
+        {[-0.32, 0.32].map((dy) => (
+          <mesh key={dy} position={[0, dy, 0]}>
+            <cylinderGeometry args={[0.12, 0.12, 0.04, 18]} />
+            <meshStandardMaterial
+              color={ENDURE_COPPER}
+              metalness={0.74}
+              roughness={0.3}
+            />
+          </mesh>
+        ))}
+        {/* Open cylindrical thermal shroud (double-sided so interior reads) */}
+        <mesh>
+          <cylinderGeometry args={[0.24, 0.24, 0.66, 20, 1, true]} />
+          <meshStandardMaterial
+            color={ENDURE_SHROUD}
+            metalness={0.48}
+            roughness={0.36}
+            side={THREE.DoubleSide}
+          />
+        </mesh>
+        {/* Six vertical radial cooling fins outside the shroud */}
+        {Array.from({ length: 6 }, (_, i) => {
+          const a = (i / 6) * Math.PI * 2
+          return (
+            <mesh
+              key={i}
+              position={[Math.cos(a) * 0.285, 0, Math.sin(a) * 0.285]}
+              rotation={[0, -a, 0]}
+            >
+              <boxGeometry args={[0.11, 0.62, 0.022]} />
+              <meshStandardMaterial
+                color={ENDURE_SHROUD}
+                metalness={0.5}
+                roughness={0.38}
+              />
+            </mesh>
+          )
+        })}
+      </group>
+
+      {/* Side thermoelectric conversion test bench coupled via copper heat bridge */}
+      <group position={[0.58, 0, 0]}>
+        <mesh position={[0, 0.39, 0]}>
+          <boxGeometry args={[0.26, 0.34, 0.44]} />
+          <meshStandardMaterial color="#2d3540" metalness={0.45} roughness={0.48} />
+        </mesh>
+        <mesh position={[0, 0.58, 0]}>
+          <boxGeometry args={[0.3, 0.04, 0.48]} />
+          <meshStandardMaterial color={MPH_RAD} metalness={0.3} roughness={0.36} />
+        </mesh>
+        <group position={[0.14, 0.44, 0.12]}>
+          <LinkLed accent={accent} phase={0.9} r={0.022} />
+        </group>
+      </group>
+      {/* Copper thermal-conduction strap linking RHU shroud to TEG test block */}
+      <mesh position={[0.35, 0.54, 0]}>
+        <boxGeometry args={[0.26, 0.05, 0.14]} />
+        <meshStandardMaterial
+          color={ENDURE_COPPER}
+          metalness={0.76}
+          roughness={0.28}
+        />
+      </mesh>
+    </group>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// 5. CNNC / CIAE — Chang'e lunar RTG (flight-heritage Pu-238 RTG)
+// ---------------------------------------------------------------------------
+
+// Opposite diagonal footpad outer edges — see PROJECT_SIZE_M['cnnc-lunar-rtg'].
+// Reuses ILRS_GOLD / ILRS_GOLD_DARK so China's lunar night-power hardware
+// belongs visually to the same CNSA family as ChangE7 and ILRSBase: an
+// octagonal creased-gold MLI lunar surface thermal shroud cradling a compact
+// 12-blade radial-finned Pu-238 cylindrical generator core and top baffle cap.
+const CNNC_M = UNIT_MAX_DIM / (PROJECT_SIZE_M['cnnc-lunar-rtg'] ?? 1.8)
+
+const CNNC_CORE = '#2d3138' // dark titanium-graphite Pu-238 core barrel
+const CNNC_FIN = '#cfd5dd' // ceramic-coated pale aluminium radial fins
+const CNNC_CAP = '#dfe4ea' // circular upper thermal baffle disc
+
+function CnncLunarRtg({ accent }: { accent: string }) {
+  return (
+    <group scale={CNNC_M}>
+      {/* Four splayed lander-deck mounting legs on the 45 deg diagonals.
+          Footpad centre at r = 0.80, radius 0.10 -> outer tips span 1.80 m. */}
+      {[0, 1, 2, 3].map((i) => {
+        const a = (i / 4) * Math.PI * 2 + Math.PI / 4
+        const px = Math.cos(a) * 0.8
+        const pz = Math.sin(a) * 0.8
+        return (
+          <group key={i}>
+            <mesh position={[px, -0.02, pz]}>
+              <cylinderGeometry args={[0.09, 0.1, 0.32, 12]} />
+              <meshStandardMaterial color={DARK} metalness={0.45} roughness={0.68} />
+            </mesh>
+            <Strut
+              from={[px, 0.08, pz]}
+              to={[Math.cos(a) * 0.54, 0.34, Math.sin(a) * 0.54]}
+              r={0.036}
+              color={ILRS_GOLD_DARK}
+            />
+            <Strut
+              from={[Math.cos(a) * 0.72, 0.14, Math.sin(a) * 0.72]}
+              to={[Math.cos(a) * 0.42, 0.56, Math.sin(a) * 0.42]}
+              r={0.022}
+              color={TERM_TRIM}
+            />
+          </group>
+        )
+      })}
+
+      {/* Octagonal Chang'e creased-gold MLI lunar surface thermal shroud */}
+      <mesh position={[0, 0.54, 0]}>
+        <cylinderGeometry args={[0.56, 0.68, 0.56, 8]} />
+        <meshStandardMaterial
+          color={ILRS_GOLD}
+          metalness={0.72}
+          roughness={0.36}
+          flatShading
+        />
+      </mesh>
+      {/* Vertical dark-gold seam ribs along the eight octagonal corners */}
+      {Array.from({ length: 8 }, (_, i) => {
+        const a = (i / 8) * Math.PI * 2 + Math.PI / 8
+        return (
+          <Strut
+            key={i}
+            from={[Math.cos(a) * 0.675, 0.27, Math.sin(a) * 0.675]}
+            to={[Math.cos(a) * 0.558, 0.81, Math.sin(a) * 0.558]}
+            r={0.018}
+            color={ILRS_GOLD_DARK}
+          />
+        )
+      })}
+      {/* CNNC crimson accent collar ring around the shroud shoulder */}
+      <mesh position={[0, 0.81, 0]}>
+        <cylinderGeometry args={[0.575, 0.575, 0.045, 8]} />
+        <meshStandardMaterial color={accent} roughness={0.45} />
+      </mesh>
+
+      {/* Flight-heritage Pu-238 cylindrical RTG core with 12 radial cooling fins */}
+      <mesh position={[0, 1.21, 0]}>
+        <cylinderGeometry args={[0.2, 0.21, 0.86, 20]} />
+        <meshStandardMaterial color={CNNC_CORE} metalness={0.48} roughness={0.46} />
+      </mesh>
+      {[0.98, 1.21, 1.44].map((y) => (
+        <mesh key={y} position={[0, y, 0]}>
+          <cylinderGeometry args={[0.222, 0.222, 0.032, 20]} />
+          <meshStandardMaterial color={TERM_TRIM} metalness={0.6} roughness={0.4} />
+        </mesh>
+      ))}
+      {Array.from({ length: 12 }, (_, i) => {
+        const a = (i / 12) * Math.PI * 2
+        return (
+          <mesh
+            key={i}
+            position={[Math.cos(a) * 0.32, 1.2, Math.sin(a) * 0.32]}
+            rotation={[0, -a, 0]}
+          >
+            <boxGeometry args={[0.28, 0.68, 0.022]} />
+            <meshStandardMaterial color={CNNC_FIN} metalness={0.42} roughness={0.38} />
+          </mesh>
+        )
+      })}
+
+      {/* Upper circular thermal baffle cap & glowing status crown (top at 1.80 m) */}
+      <mesh position={[0, 1.65, 0]}>
+        <cylinderGeometry args={[0.35, 0.37, 0.055, 22]} />
+        <meshStandardMaterial color={CNNC_CAP} metalness={0.35} roughness={0.4} />
+      </mesh>
+      <mesh position={[0, 1.705, 0]}>
+        <cylinderGeometry args={[0.14, 0.17, 0.06, 16]} />
+        <meshStandardMaterial color={CNNC_CORE} metalness={0.5} roughness={0.45} />
+      </mesh>
+      <mesh position={[0, 1.71, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.25, 0.018, 8, 24]} />
+        <meshStandardMaterial
+          color={accent}
+          emissive={accent}
+          emissiveIntensity={1.6}
+          toneMapped={false}
+        />
+      </mesh>
+      <mesh position={[0, 1.762, 0]}>
+        <sphereGeometry args={[0.038, 10, 10]} />
+        <meshStandardMaterial
+          color={accent}
+          emissive={accent}
+          emissiveIntensity={2.0}
+          toneMapped={false}
+        />
+      </mesh>
+
+      {/* Twin gold-wrapped thermal-bus conduits to side telemetry/HX interface box */}
+      <group position={[0.66, 0, 0]}>
+        <mesh position={[0, 0.36, 0]}>
+          <boxGeometry args={[0.24, 0.28, 0.34]} />
+          <meshStandardMaterial color={TERM_SHELTER} metalness={0.3} roughness={0.48} />
+        </mesh>
+        <mesh position={[0, 0.04, 0]}>
+          <boxGeometry args={[0.22, 0.38, 0.3]} />
+          <meshStandardMaterial color={DARK} metalness={0.45} roughness={0.65} />
+        </mesh>
+        <group position={[0.13, 0.4, 0.08]}>
+          <LinkLed accent={accent} phase={1.25} r={0.022} />
+        </group>
+      </group>
+      {[-0.08, 0.08].map((dz) => (
+        <Strut
+          key={dz}
+          from={[0.5, 0.62, dz]}
+          to={[0.64, 0.48, dz]}
+          r={0.024}
+          color={ILRS_GOLD}
+        />
+      ))}
+    </group>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// 6. Rosatom — Rosatom lunar RTG (heavy-duty ILRS swept-wing RTG module)
+// ---------------------------------------------------------------------------
+
+// Tip-to-tip span across the wide angled radiator wings — see
+// PROJECT_SIZE_M['rosatom-lunar-rtg']. The broadest, most industrial machine
+// in Night Shift: a heavy horizontal ribbed cylindrical generator drum in
+// Russian aerospace sage-slate on a twin-runner steel support skid, with four
+// wide swept radiator wings projecting out along +/-X so the X-wing silhouette
+// reads broadside from the home camera.
+const ROSA_M = UNIT_MAX_DIM / (PROJECT_SIZE_M['rosatom-lunar-rtg'] ?? 3.1)
+
+const ROSA_DRUM = '#3e4a43' // muted Russian aerospace olive-slate generator drum
+const ROSA_RIB = '#262b30' // dark gunmetal stiffening / cooling rings
+const ROSA_STEEL = '#4b525a' // heavy twin-runner sled and cast saddle frames
+const ROSA_WING = '#c4cbd4' // heavy metallic-grey radiator wing panels
+const ROSA_CAP = '#8d959e' // bare bolted steel domed end-caps
+
+function RosatomLunarRtg({ accent }: { accent: string }) {
+  const drumY = 0.84
+  return (
+    <group scale={ROSA_M}>
+      {/* Heavy twin-runner steel support skid, bedded below grade */}
+      {[-0.56, 0.56].map((x) => (
+        <group key={x}>
+          <mesh position={[x, 0, 0]}>
+            <boxGeometry args={[0.14, 0.36, 1.88]} />
+            <meshStandardMaterial color={ROSA_STEEL} metalness={0.55} roughness={0.52} />
+          </mesh>
+          {/* Upturned sled ski tips fore and aft (negative X rotation lifts +Z) */}
+          {[-1, 1].map((sz) => (
+            <mesh
+              key={sz}
+              position={[x, 0.14, sz * 0.99]}
+              rotation={[-sz * 0.5, 0, 0]}
+            >
+              <boxGeometry args={[0.14, 0.1, 0.2]} />
+              <meshStandardMaterial color={ROSA_STEEL} metalness={0.55} roughness={0.52} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+      {/* Four cross-transoms and bolted central baseplate */}
+      {[-0.78, -0.26, 0.26, 0.78].map((z) => (
+        <mesh key={z} position={[0, 0.14, z]}>
+          <boxGeometry args={[1.28, 0.08, 0.11]} />
+          <meshStandardMaterial color={DARK} metalness={0.55} roughness={0.55} />
+        </mesh>
+      ))}
+      <mesh position={[0, 0.2, 0]}>
+        <boxGeometry args={[1.22, 0.07, 1.62]} />
+        <meshStandardMaterial color={ROSA_STEEL} metalness={0.5} roughness={0.54} />
+      </mesh>
+
+      {/* Two heavy cast-steel saddle bulkheads cradling the horizontal barrel */}
+      {[-0.46, 0.46].map((z) => (
+        <mesh key={z} position={[0, 0.48, z]}>
+          <boxGeometry args={[0.88, 0.52, 0.14]} />
+          <meshStandardMaterial color={ROSA_RIB} metalness={0.55} roughness={0.5} />
+        </mesh>
+      ))}
+
+      {/* Heavy horizontal ribbed cylindrical generator drum (aligned along Z) */}
+      <mesh position={[0, drumY, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.36, 0.36, 1.48, 22]} />
+        <meshStandardMaterial color={ROSA_DRUM} metalness={0.45} roughness={0.52} />
+      </mesh>
+      {/* Nine thick circumferential cooling / stiffening rings */}
+      {Array.from({ length: 9 }, (_, i) => (
+        <mesh
+          key={i}
+          position={[0, drumY, -0.64 + i * 0.16]}
+          rotation={[Math.PI / 2, 0, 0]}
+        >
+          <cylinderGeometry args={[0.415, 0.415, 0.045, 22]} />
+          <meshStandardMaterial color={ROSA_RIB} metalness={0.58} roughness={0.45} />
+        </mesh>
+      ))}
+      {/* Bolted domed steel end-caps and front electrical junction drum */}
+      {[-0.74, 0.74].map((z) => (
+        <mesh key={z} position={[0, drumY, z]}>
+          <sphereGeometry args={[0.34, 16, 12]} />
+          <meshStandardMaterial color={ROSA_CAP} metalness={0.62} roughness={0.38} />
+        </mesh>
+      ))}
+      <mesh position={[0, drumY, 0.94]} rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.17, 0.19, 0.24, 16]} />
+        <meshStandardMaterial color={ROSA_RIB} metalness={0.55} roughness={0.46} />
+      </mesh>
+      <Strut from={[0, drumY - 0.15, 0.94]} to={[0, 0.24, 0.74]} r={0.032} color={DARK} />
+
+      {/* Rosatom green accent band & status dome light atop the drum */}
+      <mesh position={[0, drumY, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.39, 0.39, 0.1, 22]} />
+        <meshStandardMaterial color={accent} roughness={0.45} />
+      </mesh>
+      <mesh position={[0, drumY + 0.44, 0]}>
+        <cylinderGeometry args={[0.06, 0.08, 0.1, 12]} />
+        <meshStandardMaterial color={ROSA_RIB} metalness={0.55} roughness={0.45} />
+      </mesh>
+      <mesh position={[0, drumY + 0.51, 0]}>
+        <sphereGeometry args={[0.052, 10, 10]} />
+        <meshStandardMaterial
+          color={accent}
+          emissive={accent}
+          emissiveIntensity={2.0}
+          toneMapped={false}
+        />
+      </mesh>
+      <group position={[0, drumY, 1.07]}>
+        <LinkLed accent={accent} phase={0.35} r={0.028} />
+      </group>
+
+      {/* Four wide angled radiator wings sweeping outward along +/-X.
+          Upper wings: root at x = +/-0.30, length 1.356 m at +/-0.42 rad ->
+          outer wingtips land on X = +/-1.55 m (exact 3.10 m wingspan). */}
+      {[-1, 1].map((s) => (
+        <group key={s}>
+          {/* Upper primary radiator wing */}
+          <group position={[s * 0.3, 0.98, 0]} rotation={[0, 0, s * 0.42]}>
+            <mesh position={[s * 0.678, 0, 0]}>
+              <boxGeometry args={[1.356, 0.045, 1.16]} />
+              <meshStandardMaterial color={ROSA_WING} metalness={0.38} roughness={0.38} />
+            </mesh>
+            {[-0.44, -0.22, 0, 0.22, 0.44].map((dz) => (
+              <mesh key={dz} position={[s * 0.678, 0.03, dz]}>
+                <boxGeometry args={[1.31, 0.024, 0.035]} />
+                <meshStandardMaterial color={ROSA_RIB} metalness={0.55} roughness={0.46} />
+              </mesh>
+            ))}
+            {/* Accent tip stripe on each primary radiator wing */}
+            <mesh position={[s * 1.318, 0.005, 0]}>
+              <boxGeometry args={[0.06, 0.052, 1.17]} />
+              <meshStandardMaterial color={accent} roughness={0.45} />
+            </mesh>
+          </group>
+          {/* Twin tubular diagonal wing-support braces down to the sled runner */}
+          {[-0.44, 0.44].map((dz) => (
+            <Strut
+              key={dz}
+              from={[s * 0.56, 0.22, dz]}
+              to={[s * 0.98, 1.24, dz]}
+              r={0.026}
+              color={ROSA_STEEL}
+            />
+          ))}
+          {/* Lower secondary stabilizer radiator wing (clears ground at y ~ 0.55) */}
+          <group position={[s * 0.3, 0.72, 0]} rotation={[0, 0, -s * 0.2]}>
+            <mesh position={[s * 0.43, 0, 0]}>
+              <boxGeometry args={[0.86, 0.038, 0.92]} />
+              <meshStandardMaterial color={ROSA_WING} metalness={0.38} roughness={0.42} />
+            </mesh>
+            {[-0.3, 0, 0.3].map((dz) => (
+              <mesh key={dz} position={[s * 0.43, -0.025, dz]}>
+                <boxGeometry args={[0.82, 0.02, 0.03]} />
+                <meshStandardMaterial color={ROSA_RIB} metalness={0.55} roughness={0.48} />
+              </mesh>
+            ))}
+          </group>
+        </group>
+      ))}
+    </group>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// 7. ISRO / BARC — BARC / LUPEX night survival (caged RHU survival module)
+// ---------------------------------------------------------------------------
+
+// Plinth to top telemetry beacon above the domed deflector hood — see
+// PROJECT_SIZE_M['isro-barc-rhu']. Chandrayaan-3 RHU heritage aimed at LUPEX
+// thermal survival: a stepped lunar-deck mounting plinth carrying a bronze
+// cylindrical isotope canister inside a distinctive lantern-like stack of
+// seven concentric thermal-baffle louver rings and six protective cage bars,
+// capped by an ISRO saffron-orange hood and side LUPEX conduction sensor box.
+const ISRO_M = UNIT_MAX_DIM / (PROJECT_SIZE_M['isro-barc-rhu'] ?? 1.6)
+
+const ISRO_PLINTH = '#b8c0ca' // titanium-grey lower mounting skirt
+const ISRO_DECK = '#e6eaf0' // clean aerospace-white stepped plinth & hood
+const ISRO_CANISTER = '#b3743b' // machined bronze-copper Am-241 canister
+const ISRO_BAFFLE = '#dfe5ed' // reflective silver concentric thermal-baffle rings
+const ISRO_CAGE = '#343b46' // dark titanium vertical protective cage bars
+const ISRO_MLI = '#c99732' // gold thermal apron inside the plinth well
+
+function IsroBarcRhu({ accent }: { accent: string }) {
+  return (
+    <group scale={ISRO_M}>
+      {/* Compact stepped lunar-deck mounting plinth, bedded well below grade */}
+      <mesh position={[0, -0.01, 0]}>
+        <cylinderGeometry args={[0.56, 0.62, 0.34, 12]} />
+        <meshStandardMaterial color={ISRO_PLINTH} metalness={0.45} roughness={0.55} />
+      </mesh>
+      <mesh position={[0, 0.22, 0]}>
+        <cylinderGeometry args={[0.48, 0.52, 0.12, 20]} />
+        <meshStandardMaterial color={ISRO_DECK} metalness={0.28} roughness={0.44} />
+      </mesh>
+      {/* Eight hold-down bolt lugs round the deck flange */}
+      {Array.from({ length: 8 }, (_, i) => {
+        const a = (i / 8) * Math.PI * 2
+        return (
+          <mesh
+            key={i}
+            position={[Math.cos(a) * 0.44, 0.295, Math.sin(a) * 0.44]}
+          >
+            <cylinderGeometry args={[0.025, 0.028, 0.035, 8]} />
+            <meshStandardMaterial color={ISRO_CAGE} metalness={0.6} roughness={0.4} />
+          </mesh>
+        )
+      })}
+      {/* Gold-MLI thermal blanket apron around the canister well */}
+      <mesh position={[0, 0.285, 0]}>
+        <cylinderGeometry args={[0.34, 0.36, 0.02, 12]} />
+        <meshStandardMaterial
+          color={ISRO_MLI}
+          metalness={0.72}
+          roughness={0.36}
+          flatShading
+        />
+      </mesh>
+
+      {/* Central cylindrical Am-241 isotope canister */}
+      <mesh position={[0, 0.77, 0]}>
+        <cylinderGeometry args={[0.17, 0.17, 1.0, 20]} />
+        <meshStandardMaterial
+          color={ISRO_CANISTER}
+          metalness={0.68}
+          roughness={0.34}
+        />
+      </mesh>
+      {[0.34, 0.77, 1.2].map((y) => (
+        <mesh key={y} position={[0, y, 0]}>
+          <cylinderGeometry args={[0.192, 0.192, 0.036, 20]} />
+          <meshStandardMaterial color={ISRO_CAGE} metalness={0.55} roughness={0.46} />
+        </mesh>
+      ))}
+      {/* Subtle warm thermal-glow seam rings indicating active RHU heat */}
+      {[0.55, 0.98].map((y) => (
+        <mesh key={y} position={[0, y, 0]}>
+          <cylinderGeometry args={[0.178, 0.178, 0.026, 20]} />
+          <meshStandardMaterial
+            color="#e67e22"
+            emissive="#e67e22"
+            emissiveIntensity={0.65}
+            roughness={0.4}
+          />
+        </mesh>
+      ))}
+
+      {/* Seven stacked concentric horizontal thermal-baffle louver rings */}
+      {[0.4, 0.53, 0.66, 0.79, 0.92, 1.05, 1.18].map((y) => (
+        <group key={y} position={[0, y, 0]}>
+          <mesh rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.315, 0.022, 8, 24]} />
+            <meshStandardMaterial
+              color={ISRO_BAFFLE}
+              metalness={0.48}
+              roughness={0.32}
+            />
+          </mesh>
+          <mesh>
+            <cylinderGeometry args={[0.295, 0.295, 0.018, 20, 1, true]} />
+            <meshStandardMaterial
+              color={DARK}
+              metalness={0.4}
+              roughness={0.55}
+              side={THREE.DoubleSide}
+            />
+          </mesh>
+        </group>
+      ))}
+
+      {/* Six vertical protective thermal-cage bars & upper crown ring */}
+      {Array.from({ length: 6 }, (_, i) => {
+        const a = (i / 6) * Math.PI * 2 + Math.PI / 6
+        return (
+          <mesh
+            key={i}
+            position={[Math.cos(a) * 0.375, 0.79, Math.sin(a) * 0.375]}
+          >
+            <cylinderGeometry args={[0.018, 0.018, 1.1, 8]} />
+            <meshStandardMaterial color={ISRO_CAGE} metalness={0.6} roughness={0.42} />
+          </mesh>
+        )
+      })}
+      <mesh position={[0, 1.33, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.375, 0.022, 8, 24]} />
+        <meshStandardMaterial color={ISRO_CAGE} metalness={0.6} roughness={0.42} />
+      </mesh>
+
+      {/* Domed thermal-deflector hood, ISRO saffron-orange crown & top beacon (y = 1.60 m) */}
+      <mesh position={[0, 1.405, 0]}>
+        <cylinderGeometry args={[0.2, 0.41, 0.15, 20]} />
+        <meshStandardMaterial color={ISRO_DECK} metalness={0.3} roughness={0.4} />
+      </mesh>
+      <mesh position={[0, 1.505, 0]}>
+        <cylinderGeometry args={[0.21, 0.21, 0.055, 20]} />
+        <meshStandardMaterial color={accent} roughness={0.45} />
+      </mesh>
+      <mesh position={[0, 1.555, 0]}>
+        <sphereGeometry args={[0.045, 10, 10]} />
+        <meshStandardMaterial
+          color={accent}
+          emissive={accent}
+          emissiveIntensity={2.0}
+          toneMapped={false}
+        />
+      </mesh>
+
+      {/* Side-mounted LUPEX thermal-conduction strap & sensor box */}
+      <group position={[0.51, 0, 0]}>
+        <mesh position={[0, 0.46, 0]}>
+          <boxGeometry args={[0.22, 0.34, 0.28]} />
+          <meshStandardMaterial color={ISRO_DECK} metalness={0.32} roughness={0.46} />
+        </mesh>
+        <mesh position={[0, 0.2, 0]}>
+          <boxGeometry args={[0.18, 0.22, 0.24]} />
+          <meshStandardMaterial color={ISRO_PLINTH} metalness={0.45} roughness={0.55} />
+        </mesh>
+        <group position={[0.12, 0.52, 0.07]}>
+          <LinkLed accent={accent} phase={0.75} r={0.022} />
+        </group>
+      </group>
+      {/* Flat copper conduction heat-strap from the isotope canister to the sensor box */}
+      <mesh position={[0.3, 0.52, 0]}>
+        <boxGeometry args={[0.26, 0.045, 0.12]} />
+        <meshStandardMaterial
+          color={ISRO_CANISTER}
+          metalness={0.72}
+          roughness={0.3}
+        />
+      </mesh>
+    </group>
+  )
+}
+
 // Company-specific builds, keyed by project. A named competitor's hardware
 // should look like theirs; the per-type model below is the stand-in for
 // everyone else in that category.
@@ -19803,6 +21223,16 @@ const PROJECT_MODEL: Record<string, ComponentType<{ accent: string }>> = {
   'astroport-lunatron': AstroportBrickworks,
   'ai-spacefactory-react': AiSpaceFactoryLina,
   'astrobotic-additive-construction': AstroboticBinderPad,
+  // Night Shift (shared-night-shift): all seven lunar night-power competitors,
+  // replacing GenericStructure so every competitor across all 12 districts
+  // renders its own hardware.
+  'zeno-harmonia': ZenoHarmonia,
+  'astrobotic-nite': AstroboticNite,
+  'venturi-lunar-battery': VenturiLunarBattery,
+  'perpetual-atomics-endure': PerpetualAtomicsEndure,
+  'cnnc-lunar-rtg': CnncLunarRtg,
+  'rosatom-lunar-rtg': RosatomLunarRtg,
+  'isro-barc-rhu': IsroBarcRhu,
 }
 
 // Whether anything was ever authored for this project specifically — a

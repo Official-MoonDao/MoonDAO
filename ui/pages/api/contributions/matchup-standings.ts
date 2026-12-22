@@ -3,7 +3,7 @@ import withMiddleware from 'middleware/withMiddleware'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { getPoolAuthors, type MatchupAuthor } from '@/lib/contributions/matchupAuthors'
 import { getMatchupPool } from '@/lib/contributions/matchupPool'
-import { getMatchupRedis, getMatchupStats } from '@/lib/contributions/matchupStore'
+import { getMatchupRedis, getMatchupStats, getVoterCounts } from '@/lib/contributions/matchupStore'
 import {
   authorKeys,
   computeContributorStandings,
@@ -11,6 +11,7 @@ import {
   eligibleCards,
   MATCHUP_WINDOW_DAYS,
   MIN_MATCHUPS_FOR_PAYOUT,
+  MIN_VOTERS_FOR_PAYOUT,
   PAYOUT_CUTOFF_FRACTION,
   type MatchupStats,
   type Standing,
@@ -36,6 +37,8 @@ export type StandingsResponse = {
   /** Matchups and standings cover contributions this recent, across cycles. */
   windowDays: number
   minMatchups: number
+  /** Distinct voters an entry needs before it is ranked. */
+  minVoters: number
   cutoffFraction: number
   storage: boolean
 }
@@ -51,7 +54,14 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     getMatchupPool(),
     redis ? getMatchupStats(redis) : emptyStats,
   ])
-  const standings = computeStandings(eligibleCards(pool), stats)
+  const cards = eligibleCards(pool)
+  const voters = redis
+    ? await getVoterCounts(
+        redis,
+        cards.map((c) => c.id)
+      )
+    : {}
+  const standings = computeStandings(cards, { ...stats, voters })
   const authors = await getPoolAuthors(pool)
   const contributors: ContributorRow[] = computeContributorStandings(
     standings,
@@ -72,6 +82,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     totalPicks,
     windowDays: MATCHUP_WINDOW_DAYS,
     minMatchups: MIN_MATCHUPS_FOR_PAYOUT,
+    minVoters: MIN_VOTERS_FOR_PAYOUT,
     cutoffFraction: PAYOUT_CUTOFF_FRACTION,
     storage: !!redis,
   }

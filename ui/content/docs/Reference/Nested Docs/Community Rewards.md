@@ -38,6 +38,7 @@ Evaluation is done by Citizens, two contributions at a time.
 - **You never see your own work**, two contributions by the same person, or the same pair twice.
 - **Contributions with the fewest matchups come first**, so every entry gets enough evaluations.
 - There is a daily limit on picks and skips, so no single evaluator dominates the result.
+- Each evaluator sees any one contribution at most three times in 24 hours, so a new contribution is judged by several people rather than whoever is online when it arrives.
 
 ### How standings are calculated
 
@@ -46,7 +47,7 @@ Standings cover contributions submitted in the last 90 days. Older work drops of
 - **Win rate:** a contribution's score starts from the share of its matchups it won.
 - **Quality over quantity:** a contribution is worth its win rate squared, so a strong entry counts for much more than an average one.
 - **Diminishing returns per person:** your best contribution counts in full, your second at half, your third at a third, and so on. One strong contribution beats many weak ones.
-- **Minimum matchups:** a contribution needs at least five matchups before it is ranked.
+- **Minimum matchups:** a contribution needs at least five matchups, from at least three different evaluators, before it is ranked.
 - **Bottom quarter cut:** the lowest-ranked 25% of contributions earn nothing.
 
 The standings are an input to the Senate, which decides the final split.

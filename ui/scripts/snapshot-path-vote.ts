@@ -25,7 +25,7 @@ async function main() {
 
   if (results.totalVoters === 0) {
     console.warn(
-      '[snapshot-path-vote] WARNING: tally returned 0 voters. Refusing to overwrite the snapshot with empty data. Check env (TABLELAND_PRIVATE_KEY, NEXT_PUBLIC_THIRDWEB_CLIENT_SECRET) and try again.'
+      '[snapshot-path-vote] WARNING: tally returned 0 voters. Refusing to overwrite the snapshot with empty data. Check env (TABLELAND_PRIVATE_KEY, THIRDWEB_SECRET_KEY) and try again.'
     )
     process.exit(1)
   }
