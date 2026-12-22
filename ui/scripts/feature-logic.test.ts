@@ -1721,7 +1721,7 @@ describe('Track A card onramp routing, currency, auto-swap, return intents & mar
       })
     ).to.equal('coinbase')
 
-    // US desktop Chrome/Windows -> Card (avoids iPhone-only QR code trap)
+    // US desktop Chrome/Windows, purchase too large for the Apple Pay QR code -> Card
     expect(
       chooseDefaultOnrampProvider({
         isUS: true,
@@ -1825,6 +1825,23 @@ describe('Track A card onramp routing, currency, auto-swap, return intents & mar
     expect(canPayWithApplePayQr({ ...desktop, hasNativeApplePay: true })).to.equal(false)
     expect(canPayWithApplePayQr({ ...desktop, isMobile: true })).to.equal(false)
     expect(canPayWithApplePayQr({ ...desktop, isInAppBrowser: true })).to.equal(false)
+    // Coinbase guest checkout starts at $500 a week.
+    expect(canPayWithApplePayQr({ ...desktop, usdAmount: 500 })).to.equal(true)
+    expect(canPayWithApplePayQr({ ...desktop, usdAmount: 501 })).to.equal(false)
+  })
+
+  it('defaults to the Apple Pay QR code ahead of Card and MoonPay when it is available', () => {
+    const desktop = {
+      isUS: true,
+      hasNativeApplePay: false,
+      isAndroid: false,
+      isInAppBrowser: false,
+      applePayQr: true,
+    }
+    expect(chooseDefaultOnrampProvider(desktop)).to.equal('coinbase')
+    expect(chooseDefaultOnrampProvider({ ...desktop, moonPayExpress: true })).to.equal('coinbase')
+    expect(chooseDefaultOnrampProvider({ ...desktop, defaultProvider: 'card' })).to.equal('card')
+    expect(orderedOnrampProviders(desktop)).to.deep.equal(['coinbase', 'card', 'moonpay'])
   })
 
   it('treats desktop-class iPad and iPhone browsers as mobile devices', () => {

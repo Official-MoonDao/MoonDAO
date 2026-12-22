@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { isMoonPayExpressCountry, isMoonPayExpressEligible } from '@/lib/moonpay/express'
 import { canUseMoonPayWidget } from '@/lib/moonpay/widget'
-import { OnrampAsset } from '@/lib/onramp/assets'
+import { estimateOnrampFiatUsd, OnrampAsset } from '@/lib/onramp/assets'
 import { matchesOnrampReturnIntent, readOnrampReturnIntent } from '@/lib/onramp/onrampReturn'
 import {
   canPayWithApplePayQr,
@@ -127,13 +127,14 @@ export function FundOnramp({
   const defaultChosenRef = useRef(false)
   const [region, setRegion] = useState<OnrampRegion | null>(null)
   const [moonPayExpress, setMoonPayExpress] = useState(false)
+  const [applePayQr, setApplePayQr] = useState(false)
   const [resumingCardSwap, setResumingCardSwap] = useState(false)
   const isUS = region ? region.isUS : null
   const country = region?.country ?? null
 
   // MoonPay's widget needs a fixed amount, so open-ended top-ups can't use it.
   const moonPayWidgetAvailable = !allowAmountInput && canUseMoonPayWidget(selectedChain?.id, asset)
-  const needsEthPrice = moonPayWidgetAvailable && asset === 'ETH'
+  const needsEthPrice = !allowAmountInput && asset === 'ETH'
 
   useEffect(() => {
     let cancelled = false
@@ -183,23 +184,34 @@ export function FundOnramp({
       cryptoAmount: ethAmount,
       ethPriceUsd: region.ethPriceUsd,
     })
+    const qr = canPayWithApplePayQr({
+      isUS: region.isUS,
+      ...browserCaps,
+      usdAmount: allowAmountInput
+        ? undefined
+        : estimateOnrampFiatUsd(ethAmount, asset, region.ethPriceUsd ?? undefined),
+    })
     const choice = chooseDefaultOnrampProvider({
       isUS: region.isUS,
       ...browserCaps,
+      applePayQr: qr,
       moonPayExpress: express,
     })
     const amountPending = isWaitingForGasEstimate || ethAmount <= 0
     const amountDecides =
-      moonPayWidgetAvailable && isMoonPayExpressCountry(region.country) && choice !== 'coinbase'
+      (qr && !allowAmountInput) ||
+      (moonPayWidgetAvailable && isMoonPayExpressCountry(region.country) && choice !== 'coinbase')
     if (amountDecides && amountPending) return
 
     defaultChosenRef.current = true
+    setApplePayQr(qr)
     setMoonPayExpress(express)
     if (!defaultProvider && !userSwitchedRef.current) setProvider(choice)
     setProviderReady(true)
   }, [
     region,
     moonPayWidgetAvailable,
+    allowAmountInput,
     asset,
     ethAmount,
     isWaitingForGasEstimate,
@@ -234,12 +246,12 @@ export function FundOnramp({
         defaultProvider: resumingCardSwap ? 'card' : undefined,
         isUS: Boolean(isUS),
         ...browserCaps,
+        applePayQr,
         moonPayExpress,
       }),
-    [isUS, browserCaps, moonPayExpress, resumingCardSwap]
+    [isUS, browserCaps, applePayQr, moonPayExpress, resumingCardSwap]
   )
   const recommendedProvider = orderedProviders[0]
-  const applePayQr = canPayWithApplePayQr({ isUS: Boolean(isUS), ...browserCaps })
 
   const renderProviderButton = (p: OnrampProvider) => {
     const isRecommended = p === recommendedProvider
