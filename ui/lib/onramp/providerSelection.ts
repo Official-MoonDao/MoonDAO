@@ -50,9 +50,7 @@ export function chooseDefaultOnrampProvider({
  * Order provider tabs with the recommended option first so every user —
  * including US desktop and Android visitors — can switch with one click.
  */
-export function orderedOnrampProviders(
-  ctx: Omit<OnrampRoutingContext, 'defaultProvider'>
-): OnrampProvider[] {
+export function orderedOnrampProviders(ctx: OnrampRoutingContext): OnrampProvider[] {
   const preferred = chooseDefaultOnrampProvider(ctx)
   const base: OnrampProvider[] =
     ctx.cardOnrampEnabled === false ? ['moonpay', 'coinbase'] : ['card', 'moonpay', 'coinbase']

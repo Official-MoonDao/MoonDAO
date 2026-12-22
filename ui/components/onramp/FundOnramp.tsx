@@ -125,6 +125,7 @@ export function FundOnramp({
   const defaultChosenRef = useRef(false)
   const [region, setRegion] = useState<OnrampRegion | null>(null)
   const [moonPayExpress, setMoonPayExpress] = useState(false)
+  const [resumingCardSwap, setResumingCardSwap] = useState(false)
   const isUS = region ? region.isUS : null
   const country = region?.country ?? null
 
@@ -163,6 +164,7 @@ export function FundOnramp({
     const chainSlug = getChainSlug(selectedChain)
     if (!matchesOnrampReturnIntent(intent, { address, chainSlug, context })) return
     userSwitchedRef.current = true
+    setResumingCardSwap(true)
     setProvider('card')
     setProviderReady(true)
   }, [address, selectedChain, context])
@@ -226,11 +228,12 @@ export function FundOnramp({
   const orderedProviders = useMemo(
     () =>
       orderedOnrampProviders({
+        defaultProvider: resumingCardSwap ? 'card' : undefined,
         isUS: Boolean(isUS),
         ...browserCaps,
         moonPayExpress,
       }),
-    [isUS, browserCaps, moonPayExpress]
+    [isUS, browserCaps, moonPayExpress, resumingCardSwap]
   )
   const recommendedProvider = orderedProviders[0]
 

@@ -1805,6 +1805,10 @@ describe('Track A card onramp routing, currency, auto-swap, return intents & mar
       'card',
       'coinbase',
     ])
+    // Resuming a Card swap keeps Card recommended, even for eligible buyers.
+    expect(
+      orderedOnrampProviders({ isUS: true, ...express, defaultProvider: 'card' })[0]
+    ).to.equal('card')
   })
 
   it('limits MoonPay Express Checkout to the regions, assets and amounts MoonPay allows', () => {
