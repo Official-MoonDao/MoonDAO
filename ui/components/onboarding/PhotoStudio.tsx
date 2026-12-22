@@ -181,7 +181,6 @@ export default function PhotoStudio({
     setIsAdjusting(false)
     setStudio(EMPTY_STUDIO)
     emit(undefined)
-    frameRef.current?.focus()
   }
 
   const showView = (view: View) => {
@@ -332,7 +331,8 @@ export default function PhotoStudio({
   )
 
   const canSwitchViews = Boolean(studio.photo && studio.portrait) && !isGenerating
-  const canAdjust = Boolean(studio.source) && studio.view === 'photo' && !isGenerating
+  // Offered in both views, so the toggle does not move as it is used.
+  const canAdjust = Boolean(studio.source) && !isGenerating
   const hasControls = isGenerating || canMakePortrait || canSwitchViews || canAdjust || errorMessage
 
   const controls = hasControls ? (
@@ -428,6 +428,7 @@ export default function PhotoStudio({
         <PhotoAdjustSheet
           photo={studio.source}
           initialCrop={studio.crop}
+          fallbackFocusRef={frameRef}
           onDone={applyCrop}
           onRemove={removePhoto}
           onClose={() => setIsAdjusting(false)}

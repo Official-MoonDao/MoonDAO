@@ -21,6 +21,15 @@ function friendlyError(httpStatus?: number): string {
   return 'That did not work this time. Your photo is unchanged.'
 }
 
+/** The server decides who is signed in: it also accepts a session cookie. */
+async function readAccessToken(): Promise<string | null> {
+  try {
+    return await getAccessToken()
+  } catch {
+    return null
+  }
+}
+
 export function useAstronautPortrait({ enabled = true }: { enabled?: boolean } = {}) {
   const { data } = useSWR<{ available: boolean }>(enabled ? PORTRAIT_API_ROUTE : null, fetcher, {
     revalidateOnFocus: false,
@@ -74,8 +83,7 @@ export function useAstronautPortrait({ enabled = true }: { enabled?: boolean } =
     }, REQUEST_TIMEOUT_MS)
 
     try {
-      // The server decides who is signed in: it also accepts a session cookie.
-      const token = await getAccessToken().catch(() => null)
+      const token = await readAccessToken()
       if (isStale()) return null
 
       const response = await fetch(PORTRAIT_API_ROUTE, {
