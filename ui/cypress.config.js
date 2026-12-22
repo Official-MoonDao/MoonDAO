@@ -5,25 +5,11 @@ const FormData = require('form-data')
 const fs = require('fs')
 const axios = require('axios')
 const cypressSplit = require('cypress-split')
+const { nodeUnitSpecs } = require('./scripts/component-specs.cjs')
 
-// Node unit specs. `yarn test:deprize` runs these under mocha, where fs, crypto,
-// and child_process exist. The component runner bundles the same files for
-// Chrome, and those APIs are stubs there, so the specs fail before any assertion.
-// verify-interaction needs WebCrypto Ed25519 (Chrome 137+). CI Chrome is 126;
-// Node 20 verifies it in test:deprize.
-const NODE_UNIT_SPECS = [
-  'cypress/integration/lib/deprize/compliance-scan-boundary.cy.ts',
-  'cypress/integration/lib/deprize/docsHygiene.cy.ts',
-  'cypress/integration/lib/deprize/ladder.cy.ts',
-  'cypress/integration/lib/deprize/payload-purse.cy.ts',
-  'cypress/integration/lib/forecasts/brier.cy.ts',
-  'cypress/integration/lib/forecasts/isolation.cy.ts',
-  'cypress/integration/lib/forecasts/panel-visibility.cy.ts',
-  'cypress/integration/lib/discord/discord-hygiene.cy.ts',
-  'cypress/integration/lib/discord/interactions-route.cy.ts',
-  'cypress/integration/lib/discord/post-channel-message.cy.ts',
-  'cypress/integration/lib/discord/verify-interaction.cy.ts',
-]
+// Mocha runs these in Node, where fs, crypto, and child_process exist. The
+// component runner bundles for Chrome, and those APIs are stubs there.
+const NODE_UNIT_SPECS = nodeUnitSpecs()
 
 function isNodeUnitSpec(spec) {
   const value = String(spec).replace(/\\/g, '/')
@@ -36,6 +22,14 @@ function isNodeUnitSpec(spec) {
 process.env.NEXT_PUBLIC_TEST_ENV = 'true'
 
 dotenv.config({ path: path.resolve(__dirname, '.env.local') })
+
+// Every spec reloads the whole bundle, so inline maps for ~22,000 modules cost
+// seconds per spec. Local runs keep them for readable stack traces.
+class DisableSourceMaps {
+  apply(compiler) {
+    compiler.options.devtool = false
+  }
+}
 
 module.exports = defineConfig({
   e2e: {
@@ -215,10 +209,7 @@ module.exports = defineConfig({
           `[Cypress Config] ✓ cypress-split env vars detected: SPLIT=${splitTotal}, SPLIT_INDEX=${splitIndex}`
         )
       } else {
-        console.warn(
-          '[Cypress Config] ⚠️ cypress-split env vars NOT detected - all containers will run ALL tests!'
-        )
-        console.warn('[Cypress Config] This means tests will be duplicated across all containers.')
+        console.log('[Cypress Config] No SPLIT set; running every spec Cypress was given.')
       }
 
       // Apply cypress-split for test parallelization
@@ -339,53 +330,16 @@ module.exports = defineConfig({
     devServer: {
       framework: 'next',
       bundler: 'webpack',
-      webpackConfig: (webpackConfig) => {
-        const port =
-          process.env.CYPRESS_WEBPACK_DEV_SERVER_PORT || process.env.PORT
-            ? parseInt(process.env.CYPRESS_WEBPACK_DEV_SERVER_PORT || process.env.PORT)
-            : 8080
-
-        // Disable code splitting to prevent ChunkLoadError in Cypress component tests
-        // This is a known issue where webpack chunks aren't served correctly by Cypress
-        if (!webpackConfig) {
-          console.error('[Cypress Config] ERROR: webpackConfig is null/undefined!')
-          return {
-            mode: 'development',
-            optimization: {},
-            devServer: {
-              port: port,
-            },
-          }
+      // Cypress 12 calls this with no arguments and merges the result into the
+      // Next.js webpack config. It then forces `devtool: 'inline-source-map'`,
+      // which only a plugin can undo.
+      webpackConfig: () => {
+        // test-parallel.sh gives each local worker its own port.
+        const port = Number(process.env.CYPRESS_WEBPACK_DEV_SERVER_PORT || process.env.PORT)
+        return {
+          plugins: process.env.CI ? [new DisableSourceMaps()] : [],
+          devServer: port ? { port } : {},
         }
-
-        // Set port in webpack devServer config
-        if (!webpackConfig.devServer) {
-          webpackConfig.devServer = {}
-        }
-        webpackConfig.devServer.port = port
-
-        webpackConfig.optimization = webpackConfig.optimization || {}
-
-        delete webpackConfig.optimization.splitChunks
-
-        webpackConfig.optimization.runtimeChunk = false
-        webpackConfig.devServer.port = 3001
-
-        if (webpackConfig.output) {
-          delete webpackConfig.output.chunkFilename
-        } else {
-          webpackConfig.output = {}
-        }
-
-        // Suppress webpack cache restoration warnings
-        if (!webpackConfig.infrastructureLogging) {
-          webpackConfig.infrastructureLogging = {}
-        }
-        webpackConfig.infrastructureLogging.level = 'error'
-
-        webpackConfig.cache = false
-
-        return webpackConfig
       },
     },
     supportFile: 'cypress/support/component.ts',

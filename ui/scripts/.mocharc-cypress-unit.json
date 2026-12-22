@@ -4,6 +4,7 @@
   "spec": [
     "scripts/citizen-onboarding-image.test.ts",
     "scripts/attribution.test.ts",
+    "scripts/component-specs.test.ts",
     "lib/analytics/ga4.test.ts",
     "lib/analytics/metaPixel.test.ts",
     "lib/oracle/hsmBalance.test.ts",
