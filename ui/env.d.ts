@@ -16,7 +16,9 @@ namespace NodeJS {
     FIREBASE_PROJECT_ID: string
     FIREBASE_MSG_SENDER_ID: string
     FIREBASE_APP_ID: string
-    COMFYICU_API_KEY: string
+    // Astronaut portraits. On Vercel the request's OIDC token is used when no key is set.
+    AI_GATEWAY_API_KEY?: string
+    VERCEL_OIDC_TOKEN?: string
     S3_UPLOAD_KEY: string
     S3_UPLOAD_SECRET: string
     S3_UPLOAD_BUCKET: string

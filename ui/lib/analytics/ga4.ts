@@ -382,53 +382,15 @@ export function trackCitizenInAppAction(params: { action: string; app: string; o
   )
 }
 
-/** A new citizen portrait job was submitted. Resuming a job does not call this. */
+/** The user asked for an astronaut portrait. */
 export function trackCitizenPhotoAiStarted() {
   sendEvent('citizen_signup_photo_ai_started', { plan: 'citizen', ...gaDebugParam() }, false)
-}
-
-/**
- * True only when the provider error text says the face check failed.
- * Undefined when the failure is generic, so callers omit the parameter.
- */
-export function faceCheckFailedFromText(text: string | null | undefined): boolean | undefined {
-  if (!text) return undefined
-  const lower = text.toLowerCase()
-  if (
-    /\b(no face|face not found|face detection|insightface|failed to detect a face|no face detected|face check)\b/.test(
-      lower
-    )
-  ) {
-    return true
-  }
-  return undefined
-}
-
-export function faceCheckFailedFromJob(job: unknown, err?: unknown): boolean | undefined {
-  const parts: string[] = []
-  if (job && typeof job === 'object') {
-    const record = job as Record<string, unknown>
-    for (const key of ['error', 'message', 'detail', 'details', 'reason', 'status']) {
-      const value = record[key]
-      if (typeof value === 'string') parts.push(value)
-    }
-  }
-  if (typeof err === 'string') parts.push(err)
-  else if (
-    err &&
-    typeof err === 'object' &&
-    typeof (err as { message?: unknown }).message === 'string'
-  ) {
-    parts.push((err as { message: string }).message)
-  }
-  return faceCheckFailedFromText(parts.join(' '))
 }
 
 export function trackCitizenPhotoAiResult(params: {
   status: PhotoAiStatus
   used_original: boolean
   photo_method: 'ai' | 'original'
-  face_check_failed?: boolean
 }) {
   if (params.status !== 'success' && params.status !== 'fail' && params.status !== 'timeout') return
   if (params.photo_method !== 'ai' && params.photo_method !== 'original') return
@@ -439,9 +401,6 @@ export function trackCitizenPhotoAiResult(params: {
       status: params.status,
       used_original: params.used_original === true,
       photo_method: params.photo_method,
-      ...(params.face_check_failed === undefined
-        ? {}
-        : { face_check_failed: params.face_check_failed === true }),
       ...gaDebugParam(),
     },
     false
