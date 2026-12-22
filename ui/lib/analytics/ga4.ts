@@ -233,6 +233,15 @@ function sendEvent(name: string, params: Record<string, unknown>, includeAttribu
   callGtag('event', name, body)
 }
 
+/** A sponsor lead acting on /partnerships or a printable prize brief. */
+export function trackSponsorCtaClick(params: {
+  action: 'book_call' | 'email' | 'open_brief' | 'print_brief'
+  cta_location: string
+}) {
+  if (!params.cta_location) return
+  sendEvent('sponsor_cta_click', { action: params.action, cta_location: params.cta_location }, true)
+}
+
 export function trackJoinCtaClick(params: {
   cta_location: string
   plan: AnalyticsPlan

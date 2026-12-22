@@ -118,10 +118,10 @@ export default function PartnersMarquee() {
         </Reveal>
         <MarqueeRow logos={partners} />
         <div className="flex flex-col items-center gap-3 text-center">
-          <h2 className="text-2xl font-semibold text-white">Bring a challenge to MoonDAO</h2>
+          <h2 className="text-2xl font-semibold text-white">Sponsor a lunar prize</h2>
           <p className="max-w-xl text-gray-300">
-            Explore a lunar research workshop, training scholarship or prize sponsorship for your
-            organization.
+            Back a prize for landing, driving, finding water or making power on the Moon, or launch
+            your own with us.
           </p>
           <Link
             href="/partnerships"

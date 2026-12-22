@@ -66,6 +66,7 @@ import {
   trackProposalVote,
   reportAnalyticsConsent,
   trackSignUp,
+  trackSponsorCtaClick,
   gaDebugEnabled,
   isMoonbasePath,
   normalizePathname,
@@ -252,6 +253,15 @@ describe('ga4 events', () => {
   afterEach(() => {
     resetAnalyticsState()
     delete (global as { window?: unknown }).window
+  })
+
+  it('sends sponsor clicks with only the action and location', () => {
+    const calls = installGtag()
+    trackSponsorCtaClick({ action: 'book_call', cta_location: 'hero' })
+    trackSponsorCtaClick({ action: 'email', cta_location: '' })
+    assert.deepStrictEqual(calls, [
+      ['event', 'sponsor_cta_click', { action: 'book_call', cta_location: 'hero' }],
+    ])
   })
 
   it('does not throw when gtag is missing and flushes once it exists', () => {
