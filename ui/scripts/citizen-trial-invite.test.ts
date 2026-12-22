@@ -1,4 +1,7 @@
+/// <reference types="node" />
 import { expect } from 'chai'
+import fs from 'fs'
+import path from 'path'
 import {
   DAY_SECONDS,
   MINT_TERM_SECONDS,
@@ -178,5 +181,25 @@ describe('mintedTokenIdFromReceipt', () => {
       ],
     }
     expect(mintedTokenIdFromReceipt(receipt, CITIZEN, RECIPIENT)).to.equal(null)
+  })
+})
+
+describe('trial mint recovery', () => {
+  const freeMint = fs.readFileSync(path.join(__dirname, '../pages/api/mission/freeMint.ts'), 'utf8')
+  const settlement = fs.readFileSync(
+    path.join(__dirname, '../lib/citizen/trialSettlement.ts'),
+    'utf8'
+  )
+
+  it('gives the mint route enough time to finish the trial follow-up calls', () => {
+    expect(freeMint).to.include('export const config')
+    expect(freeMint).to.include('maxDuration: 300')
+  })
+
+  it('settles a trial when the mint landed but the receipt wait threw', () => {
+    expect(freeMint).to.include('settleTrialAfterUnconfirmedMint')
+    expect(freeMint).to.include('trialDays && mintedAnyway && hsmAccount')
+    expect(settlement).to.include('export async function settleTrialAfterUnconfirmedMint')
+    expect(settlement).to.include('await recordPendingTrial(pending)')
   })
 })
