@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { isMoonPayExpressCountry, isMoonPayExpressEligible } from '@/lib/moonpay/express'
+import { canUseMoonPayWidget } from '@/lib/moonpay/widget'
 import { OnrampAsset } from '@/lib/onramp/assets'
 import {
   chooseDefaultOnrampProvider,
@@ -61,6 +63,22 @@ interface FundOnrampProps {
   onProviderChange?: (provider: OnrampProvider) => void
 }
 
+interface OnrampRegion {
+  isUS: boolean
+  country: string | null
+  state: string | null
+  ethPriceUsd: number | null
+}
+
+async function fetchJson(url: string): Promise<any> {
+  try {
+    const res = await fetch(url)
+    return res.ok ? await res.json() : null
+  } catch {
+    return null
+  }
+}
+
 /**
  * Combined fiat onramp across Privy Card (Stripe US/EU + Meld global), MoonPay,
  * and Coinbase (Apple Pay / Coinbase account). Defaults by region and browser
@@ -102,40 +120,73 @@ export function FundOnramp({
   const [provider, setProvider] = useState<OnrampProvider>(defaultProvider ?? 'card')
   const [providerReady, setProviderReady] = useState(Boolean(defaultProvider))
   const userSwitchedRef = useRef(false)
-  const [isUS, setIsUS] = useState<boolean | null>(null)
-  const [country, setCountry] = useState<string | null>(null)
+  const defaultChosenRef = useRef(false)
+  const [region, setRegion] = useState<OnrampRegion | null>(null)
+  const [moonPayExpress, setMoonPayExpress] = useState(false)
+  const isUS = region ? region.isUS : null
+  const country = region?.country ?? null
+
+  // MoonPay's widget needs a fixed amount, so open-ended top-ups can't use it.
+  const moonPayWidgetAvailable = !allowAmountInput && canUseMoonPayWidget(selectedChain?.id, asset)
+  const needsEthPrice = moonPayWidgetAvailable && asset === 'ETH'
 
   useEffect(() => {
     let cancelled = false
-    fetch('/api/coinbase/region')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (cancelled) return
-        const resolvedIsUS = data ? !!data.isUS : false
-        const resolvedCountry: string | null =
-          typeof data?.country === 'string' ? data.country : resolvedIsUS ? 'US' : null
-        setIsUS(resolvedIsUS)
-        setCountry(resolvedCountry)
-
-        if (!defaultProvider && !userSwitchedRef.current) {
-          setProvider(
-            chooseDefaultOnrampProvider({
-              isUS: resolvedIsUS,
-              ...browserCaps,
-            })
-          )
-        }
+    async function load() {
+      const [data, price] = await Promise.all([
+        fetchJson('/api/coinbase/region'),
+        needsEthPrice ? fetchJson('/api/coinbase/eth-price') : null,
+      ])
+      if (cancelled) return
+      const resolvedIsUS = Boolean(data?.isUS)
+      setRegion({
+        isUS: resolvedIsUS,
+        country: typeof data?.country === 'string' ? data.country : resolvedIsUS ? 'US' : null,
+        state: typeof data?.state === 'string' ? data.state : null,
+        ethPriceUsd: Number(price?.price) > 0 ? Number(price.price) : null,
       })
-      .catch(() => {
-        if (!cancelled) setIsUS(false)
-      })
-      .finally(() => {
-        if (!cancelled) setProviderReady(true)
-      })
+    }
+    void load()
     return () => {
       cancelled = true
     }
-  }, [defaultProvider, browserCaps])
+  }, [needsEthPrice])
+
+  // Choose once. The amount shrinks as funds arrive, and switching provider
+  // then would unmount the one that is waiting for them.
+  useEffect(() => {
+    if (!region || defaultChosenRef.current) return
+    const express = isMoonPayExpressEligible({
+      widgetAvailable: moonPayWidgetAvailable,
+      country: region.country,
+      state: region.state,
+      asset,
+      cryptoAmount: ethAmount,
+      ethPriceUsd: region.ethPriceUsd,
+    })
+    const choice = chooseDefaultOnrampProvider({
+      isUS: region.isUS,
+      ...browserCaps,
+      moonPayExpress: express,
+    })
+    const amountPending = isWaitingForGasEstimate || ethAmount <= 0
+    const amountDecides =
+      moonPayWidgetAvailable && isMoonPayExpressCountry(region.country) && choice !== 'coinbase'
+    if (amountDecides && amountPending) return
+
+    defaultChosenRef.current = true
+    setMoonPayExpress(express)
+    if (!defaultProvider && !userSwitchedRef.current) setProvider(choice)
+    setProviderReady(true)
+  }, [
+    region,
+    moonPayWidgetAvailable,
+    asset,
+    ethAmount,
+    isWaitingForGasEstimate,
+    browserCaps,
+    defaultProvider,
+  ])
 
   useEffect(() => {
     if (!providerReady) return
@@ -145,6 +196,14 @@ export function FundOnramp({
   const handleSetProvider = (p: OnrampProvider) => {
     userSwitchedRef.current = true
     setProvider(p)
+    setProviderReady(true)
+  }
+
+  // Opening a payment window commits to that provider, even if the region or
+  // amount is still loading.
+  const handleBeforeOpen = async () => {
+    userSwitchedRef.current = true
+    await onMoonPayBeforeOpen?.()
   }
 
   const shellWidthClass = fullWidth ? 'w-full' : 'w-full max-w-md mx-auto'
@@ -154,8 +213,9 @@ export function FundOnramp({
       orderedOnrampProviders({
         isUS: Boolean(isUS),
         ...browserCaps,
+        moonPayExpress,
       }),
-    [isUS, browserCaps]
+    [isUS, browserCaps, moonPayExpress]
   )
   const recommendedProvider = orderedProviders[0]
 
@@ -273,6 +333,12 @@ export function FundOnramp({
             needs none.
           </p>
         )
+      ) : moonPayExpress ? (
+        <p className="text-gray-300/80 text-xs leading-relaxed">
+          Use a debit card, Apple Pay, or Google Pay. MoonPay usually needs only your name, date of
+          birth, address, and nationality, with no SSN or ID upload. Credit cards need more
+          verification.
+        </p>
       ) : (
         <p className="text-gray-300/80 text-xs leading-relaxed">
           Pay with a debit/credit card, Apple Pay, Google Pay, or bank transfer — no Coinbase
@@ -301,7 +367,7 @@ export function FundOnramp({
           isWaitingForGasEstimate={isWaitingForGasEstimate}
           onExit={onExit}
           returnPath={moonPayReturnPath}
-          onBeforeOpen={onMoonPayBeforeOpen}
+          onBeforeOpen={handleBeforeOpen}
           onPurchaseSubmitted={onMoonPayPurchaseSubmitted}
           checkBalanceSufficient={checkBalanceSufficient}
           onBalanceSufficient={onBalanceSufficient}
@@ -324,7 +390,7 @@ export function FundOnramp({
           isWaitingForGasEstimate={isWaitingForGasEstimate}
           onExit={onExit}
           returnPath={moonPayReturnPath}
-          onBeforeOpen={onMoonPayBeforeOpen}
+          onBeforeOpen={handleBeforeOpen}
           onPurchaseSubmitted={onMoonPayPurchaseSubmitted}
           checkBalanceSufficient={checkBalanceSufficient}
           onBalanceSufficient={onBalanceSufficient}

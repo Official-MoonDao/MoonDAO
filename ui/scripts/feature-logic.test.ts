@@ -124,6 +124,7 @@ import {
   isStripeCryptoOnrampRegion,
 } from '@/lib/onramp/fiatCurrency'
 import { matchesOnrampReturnIntent } from '@/lib/onramp/onrampReturn'
+import { isMoonPayExpressEligible } from '@/lib/moonpay/express'
 import {
   chooseDefaultOnrampProvider,
   orderedOnrampProviders,
@@ -1787,6 +1788,55 @@ describe('Track A card onramp routing, currency, auto-swap, return intents & mar
         isInAppBrowser: false,
       })
     ).to.deep.equal(['card', 'moonpay', 'coinbase'])
+  })
+
+  it('prefers MoonPay over Card only when the purchase qualifies for Express Checkout', () => {
+    const desktop = { hasNativeApplePay: false, isAndroid: false, isInAppBrowser: false }
+    const express = { ...desktop, moonPayExpress: true }
+    expect(chooseDefaultOnrampProvider({ isUS: true, ...express })).to.equal('moonpay')
+    expect(chooseDefaultOnrampProvider({ isUS: false, ...express })).to.equal('moonpay')
+    expect(chooseDefaultOnrampProvider({ isUS: true, ...desktop })).to.equal('card')
+    // Coinbase Apple Pay already skips the SSN for US Safari.
+    expect(
+      chooseDefaultOnrampProvider({ isUS: true, ...express, hasNativeApplePay: true })
+    ).to.equal('coinbase')
+    expect(orderedOnrampProviders({ isUS: true, ...express })).to.deep.equal([
+      'moonpay',
+      'card',
+      'coinbase',
+    ])
+  })
+
+  it('limits MoonPay Express Checkout to the regions, assets and amounts MoonPay allows', () => {
+    const base = {
+      widgetAvailable: true,
+      country: 'US',
+      state: 'CA',
+      asset: 'ETH' as const,
+      cryptoAmount: 0.02,
+      ethPriceUsd: 3000,
+    }
+    expect(isMoonPayExpressEligible(base)).to.equal(true)
+    expect(isMoonPayExpressEligible({ ...base, asset: 'USDC', cryptoAmount: 100 })).to.equal(true)
+    expect(isMoonPayExpressEligible({ ...base, country: 'CA', state: null })).to.equal(true)
+
+    expect(isMoonPayExpressEligible({ ...base, widgetAvailable: false })).to.equal(false)
+    expect(isMoonPayExpressEligible({ ...base, state: 'NY' })).to.equal(false)
+    expect(isMoonPayExpressEligible({ ...base, state: null })).to.equal(false)
+    expect(isMoonPayExpressEligible({ ...base, country: 'GB', state: null })).to.equal(false)
+    expect(
+      isMoonPayExpressEligible({
+        ...base,
+        country: 'CA',
+        state: null,
+        asset: 'USDC',
+        cryptoAmount: 100,
+      })
+    ).to.equal(false)
+
+    expect(isMoonPayExpressEligible({ ...base, cryptoAmount: 1 })).to.equal(false)
+    expect(isMoonPayExpressEligible({ ...base, cryptoAmount: 0.001 })).to.equal(false)
+    expect(isMoonPayExpressEligible({ ...base, ethPriceUsd: null })).to.equal(false)
   })
 
   it('computes Arbitrum USDC->ETH auto-swap eligibility, amounts, and terminal statuses', () => {

@@ -8,6 +8,8 @@ export interface OnrampRoutingContext {
   isInAppBrowser: boolean
   /** True when the Privy Card onramp (Stripe US/EU + Meld global) is available. */
   cardOnrampEnabled?: boolean
+  /** True when this purchase qualifies for MoonPay Express Checkout (no SSN or ID upload). */
+  moonPayExpress?: boolean
 }
 
 /**
@@ -16,7 +18,10 @@ export interface OnrampRoutingContext {
  *
  * - Explicit caller override always wins (e.g. DePrize pins MoonPay).
  * - US + native Apple Pay (iOS/macOS Safari) -> Coinbase Headless Apple Pay
- *   when not inside a social in-app browser.
+ *   when not inside a social in-app browser. Guest checkout there needs no SSN
+ *   to start, and iCloud Private Relay breaks MoonPay's IP matching in Safari.
+ * - Purchases that qualify for MoonPay Express Checkout -> MoonPay, because the
+ *   Privy Card onramp can ask the same buyer for an SSN and ID.
  * - Everyone else (US desktop Chrome/Firefox/Windows, US Android web, US
  *   in-app browsers, EU, UK, Canada, Rest of World) -> Privy Card onramp
  *   (Stripe in US/EU, Meld globally) when enabled, otherwise MoonPay.
@@ -31,11 +36,13 @@ export function chooseDefaultOnrampProvider({
   isAndroid,
   isInAppBrowser,
   cardOnrampEnabled = true,
+  moonPayExpress = false,
 }: OnrampRoutingContext): OnrampProvider {
   if (defaultProvider) return defaultProvider
   if (isUS && hasNativeApplePay && !isAndroid && !isInAppBrowser) {
     return 'coinbase'
   }
+  if (moonPayExpress) return 'moonpay'
   return cardOnrampEnabled ? 'card' : 'moonpay'
 }
 

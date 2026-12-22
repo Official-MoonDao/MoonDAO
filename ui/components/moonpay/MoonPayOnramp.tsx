@@ -514,8 +514,9 @@ export function MoonPayOnramp({
               </p>
               {canUseMoonPayWidget(selectedChain?.id, asset) && (
                 <p className="text-emerald-100/80 text-xs leading-relaxed mt-2">
-                  In the US (except New York) and Canada, a debit card needs only your name, date
-                  of birth and address. No SSN or ID upload.
+                  In the US (except New York){asset === 'USDC' ? '' : ' and Canada'}, a debit card,
+                  Apple Pay, or Google Pay usually needs only your name, date of birth, address, and
+                  nationality. No SSN or ID upload.
                 </p>
               )}
             </div>
