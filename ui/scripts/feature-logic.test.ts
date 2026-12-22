@@ -10,7 +10,10 @@ import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import JoinHero from '@/components/join/JoinHero'
 import CitizenCheckoutProgress from '@/components/onboarding/CitizenCheckoutProgress'
+import { passportLine } from '@/components/onboarding/CitizenPassport'
 import TeamCheckoutProgress from '@/components/onboarding/TeamCheckoutProgress'
+import { friendlyMintError } from '@/lib/onboarding/mintErrors'
+import { waitUntil } from '@/lib/onboarding/waitUntil'
 import {
   buildLikenessReviewHtml,
   computePercentile,
@@ -1253,21 +1256,61 @@ describe('Photo cropper geometry and touch pointer support', () => {
   })
 })
 
-describe('Welcome portrait flow & zero required checkout time', () => {
-  it('does not block Citizen checkout on AI image generation and moves portrait creation to the welcome modal', () => {
-    const createCitizenSrc = fs.readFileSync(
-      path.resolve(__dirname, '../components/onboarding/CreateCitizen.tsx'),
-      'utf8'
-    )
-    expect(createCitizenSrc).to.include('<CitizenWelcomePortraitModal')
-    expect(createCitizenSrc).to.not.include('Add your photo (optional)')
+describe('Citizen sign-up screen', () => {
+  const read = (file: string) => fs.readFileSync(path.resolve(__dirname, '..', file), 'utf8')
 
-    // Ensure actionDisabled block around #citizen-checkout-button does not include isImageGenerating
-    const checkoutBtnIndex = createCitizenSrc.indexOf('id="citizen-checkout-button"')
-    expect(checkoutBtnIndex).to.be.greaterThan(-1)
-    const checkoutBtnSlice = createCitizenSrc.slice(checkoutBtnIndex, checkoutBtnIndex + 2400)
-    expect(checkoutBtnSlice).to.include('actionDisabled={')
-    expect(checkoutBtnSlice).to.not.include('isImageGenerating')
+  it('never lets a photo or portrait hold up payment', () => {
+    const screen = read('components/onboarding/CreateCitizen.tsx')
+    const payment = read('lib/onboarding/useCitizenCheckout.ts')
+    expect(screen).to.include('buttonId="citizen-checkout-button"')
+    for (const src of [screen, payment]) {
+      expect(src).to.not.match(/isImageGenerating|onGeneratingChange/)
+    }
+  })
+
+  it('reports payment problems on the page, not in a toast that disappears', () => {
+    expect(read('lib/onboarding/useCitizenCheckout.ts')).to.not.include('react-hot-toast')
+    expect(read('components/onboarding/CreateCitizen.tsx')).to.not.include('react-hot-toast')
+  })
+
+  it('keeps a payment that was sent but not confirmed, so nobody pays twice', () => {
+    const src = read('lib/onboarding/useCitizenCheckout.ts')
+    expect(src).to.not.match(/sendAndConfirmTransaction/)
+    expect(src).to.include('confirmedTxHash ??= err.transactionHash')
+  })
+
+  it('turns wallet and network errors into plain sentences', () => {
+    expect(friendlyMintError({ code: 4001 })).to.equal(
+      'You cancelled the payment, so nothing was charged.'
+    )
+    expect(friendlyMintError(new Error('insufficient funds for gas * price + value'))).to.include(
+      'not quite enough'
+    )
+    expect(
+      friendlyMintError(new TypeError("Cannot read properties of undefined (reading 'buffer')"))
+    ).to.include('lost the connection')
+    expect(friendlyMintError(new Error('execution reverted: 0x08c379a0000000000000'))).to.equal(
+      'Something went wrong. Try again.'
+    )
+    expect(friendlyMintError(undefined)).to.equal('Something went wrong. Try again.')
+    expect(friendlyMintError(new Error('Switch your wallet to Arbitrum and try again.'))).to.equal(
+      'Switch your wallet to Arbitrum and try again.'
+    )
+  })
+
+  it('waits for a condition, then gives up', async () => {
+    let ready = false
+    setTimeout(() => (ready = true), 20)
+    expect(await waitUntil(() => ready, 500, 5)).to.equal(true)
+    expect(await waitUntil(() => false, 20, 5)).to.equal(false)
+  })
+
+  it('prints the passport line from any name', () => {
+    expect(passportLine('Ada Lovelace')).to.equal('P<MOONDAO<<ADA<LOVELACE<<<<<<<<<<<')
+    expect(passportLine('José Núñez')).to.include('<<JOSE<NUNEZ<')
+    expect(passportLine('')).to.equal('P<MOONDAO'.padEnd(34, '<'))
+    expect(passportLine('李明')).to.have.length(34)
+    expect(passportLine('A'.repeat(90))).to.have.length(34)
   })
 })
 
