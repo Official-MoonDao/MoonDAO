@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { isMoonPayExpressCountry, isMoonPayExpressEligible } from '@/lib/moonpay/express'
 import { canUseMoonPayWidget } from '@/lib/moonpay/widget'
 import { OnrampAsset } from '@/lib/onramp/assets'
+import { matchesOnrampReturnIntent, readOnrampReturnIntent } from '@/lib/onramp/onrampReturn'
 import {
   chooseDefaultOnrampProvider,
   detectAndroidDevice,
@@ -9,6 +10,7 @@ import {
   orderedOnrampProviders,
   type OnrampProvider,
 } from '@/lib/onramp/providerSelection'
+import { getChainSlug } from '@/lib/thirdweb/chain'
 import { detectInAppBrowser } from '@/lib/utils/inAppBrowser'
 import { CBOnramp } from '../coinbase/CBOnramp'
 import { MoonPayOnramp } from '../moonpay/MoonPayOnramp'
@@ -151,6 +153,19 @@ export function FundOnramp({
       cancelled = true
     }
   }, [needsEthPrice])
+
+  // A Card payment that left the page may still owe a USDC -> ETH swap, and only
+  // the Card flow can finish it.
+  useEffect(() => {
+    if (!address || !selectedChain) return
+    const intent = readOnrampReturnIntent()
+    if (!intent?.autoSwap) return
+    const chainSlug = getChainSlug(selectedChain)
+    if (!matchesOnrampReturnIntent(intent, { address, chainSlug, context })) return
+    userSwitchedRef.current = true
+    setProvider('card')
+    setProviderReady(true)
+  }, [address, selectedChain, context])
 
   // Choose once. The amount shrinks as funds arrive, and switching provider
   // then would unmount the one that is waiting for them.
