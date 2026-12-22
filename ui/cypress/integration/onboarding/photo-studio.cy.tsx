@@ -1,3 +1,6 @@
+// The waits below prove that something does not happen, so there is nothing to wait for.
+
+/* eslint-disable cypress/no-unnecessary-waiting */
 import { useState } from 'react'
 import { SWRConfig } from 'swr'
 import PhotoStudio, { type PhotoStudioProps } from '@/components/onboarding/PhotoStudio'
@@ -188,7 +191,8 @@ describe('<PhotoStudio />', () => {
     const onGeneratingChange = cy.stub().as('generating')
     cy.mount(<Harness onGeneratingChange={onGeneratingChange} />)
     pickColor('red')
-    button('Make me an astronaut').focus().click()
+    button('Make me an astronaut').focus()
+    button('Make me an astronaut').click()
 
     cy.get('[data-testid="photo-shimmer"]').should('exist')
     cy.contains('p', 'About 10 seconds. You can keep going.').should('be.visible')
@@ -219,7 +223,8 @@ describe('<PhotoStudio />', () => {
     cy.then(() => expect(latest()).to.equal(photos[1]))
 
     button('Adjust').click()
-    cy.get('[data-testid="crop-area"]').focus().type('--')
+    cy.get('[data-testid="crop-area"]').focus()
+    cy.get('[data-testid="crop-area"]').type('--')
     button('Done').click()
     button(/^Photo$/).should('have.attr', 'aria-pressed', 'true')
     cy.then(() => expect(latest()!.name).to.equal('photo.jpg'))
@@ -351,7 +356,8 @@ describe('<PhotoStudio />', () => {
       .should(($crop) => expect($crop[0].getBoundingClientRect().width).to.be.closeTo(140, 2))
       .then(($crop) => {
         const width = $crop[0].getBoundingClientRect().width
-        cy.wrap($crop).focus().type('---')
+        cy.wrap($crop).focus()
+        cy.wrap($crop).type('---')
         cy.wrap($crop).should(($next) =>
           expect($next[0].getBoundingClientRect().width).to.be.lessThan(width)
         )
@@ -365,7 +371,8 @@ describe('<PhotoStudio />', () => {
     cy.mount(<Harness />)
     pickColor('red')
     button('Adjust').click()
-    cy.get('[data-testid="crop-area"]').focus().type('{downArrow}{esc}')
+    cy.get('[data-testid="crop-area"]').focus()
+    cy.get('[data-testid="crop-area"]').type('{downArrow}{esc}')
     cy.get('[role="dialog"]').should('not.exist')
     cy.then(() => expect(photos).to.have.length(1))
 
