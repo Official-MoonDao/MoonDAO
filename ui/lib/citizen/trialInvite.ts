@@ -80,13 +80,18 @@ export function planTrialSettlement(input: {
   state: TrialChainState
   mintedAtSeconds: number
   trialDays: TrialDays
+  nowSeconds?: number
 }): TrialPlan {
   const { state, mintedAtSeconds, trialDays } = input
+  const nowSeconds = input.nowSeconds ?? mintedAtSeconds
   const removeFromDiscountList = state.onDiscountList
   if (state.expiresAt === 0) {
     return { cancel: false, renew: true, removeFromDiscountList }
   }
-  const trialEnd = mintedAtSeconds + trialSeconds(trialDays)
+  // A retry renews the trial from its own send time, so a term that ends
+  // within one trial of now is already short enough. Cancelling it again
+  // would roll the trial forward on every retry while the delist keeps failing.
+  const trialEnd = Math.max(mintedAtSeconds, nowSeconds) + trialSeconds(trialDays)
   if (state.expiresAt <= trialEnd + EXPIRY_SLACK_SECONDS) {
     return { cancel: false, renew: false, removeFromDiscountList }
   }

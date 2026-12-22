@@ -200,6 +200,7 @@ export async function settleTrial(trial: PendingTrial, account: any): Promise<Tr
       state: await readTrialState(trial, operator),
       mintedAtSeconds: trial.mintedAt,
       trialDays: trial.trialDays,
+      nowSeconds: Math.floor(Date.now() / 1000),
     })
     const citizen = citizenContract()
     const tokenId = BigInt(trial.tokenId)
@@ -244,6 +245,7 @@ export async function settleTrial(trial: PendingTrial, account: any): Promise<Tr
       state: await readTrialState(trial, operator),
       mintedAtSeconds: trial.mintedAt,
       trialDays: trial.trialDays,
+      nowSeconds: Math.floor(Date.now() / 1000),
     })
     if (!trialPlanIsDone(after)) {
       throw new Error('Trial state did not settle after sending every step')
