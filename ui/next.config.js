@@ -144,6 +144,13 @@ module.exports = withBundleAnalyzer(
           transform: '@heroicons/react/20/solid/{{member}}',
         },
       },
+      // GitHub Actions serves the build with `next start`, which never reads the
+      // traces. Collecting them takes over a minute. Vercel needs them.
+      outputFileTracing: process.env.GITHUB_ACTIONS !== 'true',
+      // `yarn lint` is a required check in ci.yml, so builds don't repeat it.
+      eslint: {
+        ignoreDuringBuilds: true,
+      },
       typescript: {
         tsconfigPath: './tsconfig.json',
         ignoreBuildErrors: true,
