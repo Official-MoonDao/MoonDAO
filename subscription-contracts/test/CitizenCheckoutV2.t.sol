@@ -37,6 +37,12 @@ contract MockWETH is MockERC20 {
     function deposit() external payable {
         balanceOf[msg.sender] += msg.value;
     }
+
+    function withdraw(uint256 amount) external {
+        balanceOf[msg.sender] -= amount;
+        (bool ok,) = msg.sender.call{value: amount}("");
+        require(ok, "send");
+    }
 }
 
 contract MockCitizen {
@@ -110,6 +116,16 @@ contract MockSwapRouter is ISwapRouter {
         require(amountOut >= params.amountOutMinimum, "slip");
         mooney.mint(params.recipient, amountOut);
     }
+
+    /// @dev Stable → WETH at a fixed rate: 1 token unit (6 decimals) buys
+    ///      1e10 wei, i.e. 1 ETH costs 100_000000 units.
+    function exactOutputSingle(ExactOutputSingleParams calldata params) external payable returns (uint256 amountIn) {
+        amountIn = (params.amountOut + 1e10 - 1) / 1e10;
+        require(amountIn <= params.amountInMaximum, "too much in");
+        MockERC20 tokenIn = MockERC20(params.tokenIn);
+        require(tokenIn.transferFrom(msg.sender, address(this), amountIn), "pull in");
+        weth.mint(params.recipient, params.amountOut);
+    }
 }
 
 contract MockVe is IVotingEscrow {
@@ -151,6 +167,7 @@ contract CitizenCheckoutV2Test is Test {
     MockCitizen citizen;
     MockWETH weth;
     MockERC20 mooney;
+    MockERC20 usdc;
     MockSwapRouter router;
     MockVe ve;
     CitizenCheckoutV2 checkout;
@@ -184,6 +201,16 @@ contract CitizenCheckoutV2Test is Test {
         // CI runs this suite against a fork where fixture addresses like
         // 0xFEE and 0xDEAD already hold ETH, so balances start from zero.
         vm.deal(referrer, 0);
+
+        usdc = new MockERC20();
+        checkout.setPaymentToken(address(usdc), 500);
+        // The mock WETH pays real ETH on withdraw.
+        vm.deal(address(weth), 100 ether);
+    }
+
+    /// @dev Mock rate: 1 ETH = 100_000000 token units (see MockSwapRouter).
+    function _tokenCost(uint256 weiAmount) internal pure returns (uint256) {
+        return (weiAmount + 1e10 - 1) / 1e10;
     }
 
     function _profile(address to) internal pure returns (CitizenCheckoutV2.Profile memory) {
@@ -379,6 +406,112 @@ contract CitizenCheckoutV2Test is Test {
         checkout.mint{value: _total()}(_profile(buyer), 1, referrer);
         assertEq(referrer.balance, 0);
         assertEq(router.pulled(), _total() - TREASURY);
+    }
+
+    // ----- Stablecoin payments -----
+
+    function testMintWithTokenPaysTreasuryAndStakesLikeEth() public {
+        uint256 total = _total();
+        uint256 needed = _tokenCost(total);
+        usdc.mint(buyer, needed + 5_000000);
+        vm.startPrank(buyer);
+        usdc.approve(address(checkout), needed + 5_000000);
+        uint256 tokenId = checkout.mintWithToken(_profile(buyer), 1, address(0), address(usdc), needed + 5_000000);
+        vm.stopPrank();
+
+        assertEq(tokenId, 7);
+        assertEq(citizen.lastValue(), TREASURY);
+        assertEq(router.pulled(), total - TREASURY);
+        assertEq(mooney.balanceOf(buyer), (total - TREASURY) * 1000);
+        // Unswapped stable refunded, nothing stranded on the checkout.
+        assertEq(usdc.balanceOf(buyer), 5_000000);
+        assertEq(usdc.balanceOf(address(checkout)), 0);
+        assertEq(address(checkout).balance, 0);
+        assertEq(buyer.balance, 10 ether); // no ETH spent
+    }
+
+    function testMintWithTokenPaysTheReferrerInEth() public {
+        uint256 total = _total();
+        uint256 reward = (total * 100) / 1000;
+        uint256 needed = _tokenCost(total);
+        usdc.mint(buyer, needed);
+        vm.startPrank(buyer);
+        usdc.approve(address(checkout), needed);
+        checkout.mintWithToken(_profile(buyer), 1, referrer, address(usdc), needed);
+        vm.stopPrank();
+
+        assertEq(citizen.lastValue(), TREASURY);
+        assertEq(referrer.balance, reward);
+        assertEq(checkout.referralEarnings(referrer), reward);
+        assertEq(router.pulled(), total - TREASURY - reward);
+    }
+
+    function testMintWithUnlistedTokenReverts() public {
+        MockERC20 other = new MockERC20();
+        other.mint(buyer, 100_000000);
+        vm.startPrank(buyer);
+        other.approve(address(checkout), 100_000000);
+        vm.expectRevert(abi.encodeWithSelector(CitizenCheckoutV2.TokenNotAccepted.selector, address(other)));
+        checkout.mintWithToken(_profile(buyer), 1, address(0), address(other), 100_000000);
+        vm.stopPrank();
+    }
+
+    function testMintWithTokenTooSmallMaxReverts() public {
+        uint256 needed = _tokenCost(_total());
+        usdc.mint(buyer, needed - 1);
+        vm.startPrank(buyer);
+        usdc.approve(address(checkout), needed - 1);
+        vm.expectRevert();
+        checkout.mintWithToken(_profile(buyer), 1, address(0), address(usdc), needed - 1);
+        vm.stopPrank();
+    }
+
+    function testFreeMintWithTokenPullsNothing() public {
+        citizen.setPrice(0);
+        usdc.mint(buyer, 100_000000);
+        vm.prank(buyer);
+        uint256 tokenId = checkout.mintWithToken(_profile(buyer), 1, referrer, address(usdc), 100_000000);
+        assertEq(tokenId, 7);
+        assertEq(usdc.balanceOf(buyer), 100_000000);
+        assertEq(router.pulled(), 0);
+    }
+
+    function testRenewWithTokenStakesForTheTokenOwner() public {
+        citizen.setTokenOwner(buyer);
+        uint256 total = _total();
+        uint256 needed = _tokenCost(total);
+        address payer = address(0xDAD);
+        vm.deal(payer, 0);
+        usdc.mint(payer, needed);
+        vm.startPrank(payer);
+        usdc.approve(address(checkout), needed);
+        checkout.renewWithToken(7, 365 days, 1, address(usdc), needed);
+        vm.stopPrank();
+
+        assertEq(citizen.lastValue(), TREASURY);
+        assertEq(mooney.balanceOf(buyer), (total - TREASURY) * 1000);
+        assertEq(usdc.balanceOf(payer), 0);
+        assertEq(address(checkout).balance, 0);
+    }
+
+    function testSetPaymentTokenIsOwnerOnly() public {
+        vm.prank(buyer);
+        vm.expectRevert();
+        checkout.setPaymentToken(address(usdc), 500);
+
+        checkout.setPaymentToken(address(usdc), 0); // delist
+        usdc.mint(buyer, 100_000000);
+        vm.startPrank(buyer);
+        usdc.approve(address(checkout), 100_000000);
+        vm.expectRevert(abi.encodeWithSelector(CitizenCheckoutV2.TokenNotAccepted.selector, address(usdc)));
+        checkout.mintWithToken(_profile(buyer), 1, address(0), address(usdc), 100_000000);
+        vm.stopPrank();
+    }
+
+    function testStrayEthIsRejected() public {
+        vm.prank(buyer);
+        (bool ok,) = address(checkout).call{value: 1 ether}("");
+        assertFalse(ok);
     }
 
     function testReferralRewardForQuote() public view {

@@ -42,6 +42,12 @@ contract PrintCheckoutV2SafeBatch is Script {
     address constant CROSS_CHAIN_MINTER = 0x613B64AE4A5f5354bA15c9e5c988A6A32c14b6da;
     uint24 constant POOL_FEE = 10000;
 
+    // Accepted stablecoins and the fee tier of their WETH pools (the deepest
+    // tier for each on Arbitrum as of Dec 2026).
+    address constant USDC = 0xaf88d065e77c8cC2239327C5EDb3A432268e5831;
+    address constant USDT = 0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9;
+    uint24 constant STABLE_POOL_FEE = 500;
+
     bytes32 constant CHECKOUT_SALT = keccak256("moonDAO.citizenCheckout.v2");
     bytes32 constant ALLOWLIST_SALT = keccak256("moonDAO.citizenCheckoutAllowlist.v2");
     bytes32 constant ADAPTER_SALT = keccak256("moonDAO.crossChainCheckoutAdapter.v2");
@@ -72,6 +78,8 @@ contract PrintCheckoutV2SafeBatch is Script {
         txs = _append(txs, n++, CREATE2, abi.encodePacked(CHECKOUT_SALT, checkoutInit));
         txs = _append(txs, n++, CREATE2, abi.encodePacked(ALLOWLIST_SALT, allowInit));
         txs = _append(txs, n++, CREATE2, abi.encodePacked(ADAPTER_SALT, adapterInit));
+        txs = _append(txs, n++, checkout, abi.encodeCall(CitizenCheckoutV2.setPaymentToken, (USDC, STABLE_POOL_FEE)));
+        txs = _append(txs, n++, checkout, abi.encodeCall(CitizenCheckoutV2.setPaymentToken, (USDT, STABLE_POOL_FEE)));
         txs = _append(txs, n++, CITIZEN, abi.encodeCall(ICitizenAdmin.setWhitelist, (allowlist)));
 
         string memory json = string.concat(
@@ -82,7 +90,7 @@ contract PrintCheckoutV2SafeBatch is Script {
             "\"description\":\"Deploy CitizenCheckoutV2 ", vm.toString(checkout),
             ", allowlist ", vm.toString(allowlist),
             ", cross-chain adapter ", vm.toString(adapter),
-            ". Referrers who hold a citizen NFT earn 10% of a referred mint in ETH, out of the MOONEY quarter. Treasury share and wallet price unchanged.\",",
+            ". Referrers who hold a citizen NFT earn 10% of a referred mint in ETH, out of the MOONEY quarter. Mints and renewals can also be paid in USDC or USDT, swapped to ETH at purchase. Treasury share and wallet price unchanged.\",",
             "\"txBuilderVersion\":\"1.16.5\",",
             "\"createdFromSafeAddress\":\"", vm.toString(SAFE), "\"},",
             "\"transactions\":[", txs, "]}"

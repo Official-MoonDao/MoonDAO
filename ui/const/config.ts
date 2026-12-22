@@ -138,7 +138,7 @@ export const CITIZEN_CHECKOUT_ADDRESSES: Index = {
 // before the Admin Safe executes the batch. The app probes it and keeps using
 // V1 until code exists here.
 export const CITIZEN_CHECKOUT_V2_ADDRESSES: Index = {
-  arbitrum: '0x1252a4a3BFE523DcCe19d691e4Dd54317597b714',
+  arbitrum: '0xf4C5B94d830A64fC05b314fEfD722d70d8C97DD2',
 }
 
 export const UNISWAP_V3_QUOTER_V2_ADDRESSES: Index = {
