@@ -95,6 +95,19 @@
     "cypress/integration/unit/contributions-backfill.cy.ts",
     "cypress/integration/unit/safe-transaction-actions.cy.tsx",
     "cypress/integration/unit/guest-checkout-phone.cy.ts",
-    "cypress/integration/unit/checkout-liveness-cache.cy.ts"
+    "cypress/integration/unit/checkout-liveness-cache.cy.ts",
+    "cypress/integration/lib/layout/styles.cy.tsx",
+    "cypress/integration/lib/mission/mission-config.cy.ts",
+    "cypress/integration/lib/mooney/contract-addresses.cy.ts",
+    "cypress/integration/lib/network/utils.cy.ts",
+    "cypress/integration/lib/search/advanced-search.cy.ts",
+    "cypress/integration/lib/townhall/utils.cy.ts",
+    "cypress/integration/lib/utils/forms.cy.tsx",
+    "cypress/integration/lib/utils/links.cy.tsx",
+    "cypress/integration/subscription/pretty-links.cy.tsx",
+    "cypress/integration/unit/access-gate.cy.ts",
+    "cypress/integration/unit/my-moonbase-race-order.cy.ts",
+    "cypress/integration/unit/proposal-author-authz.cy.tsx",
+    "cypress/integration/unit/safe-tx-service-proxy.cy.ts"
   ]
 }
