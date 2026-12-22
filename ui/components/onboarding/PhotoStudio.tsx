@@ -331,7 +331,8 @@ export default function PhotoStudio({
   )
 
   const canSwitchViews = Boolean(studio.photo && studio.portrait) && !isGenerating
-  const canAdjust = Boolean(studio.source) && studio.view === 'photo' && !isGenerating
+  // Offered in both views, so the toggle does not move as it is used.
+  const canAdjust = Boolean(studio.source) && !isGenerating
   const hasControls = isGenerating || canMakePortrait || canSwitchViews || canAdjust || errorMessage
 
   const controls = hasControls ? (
