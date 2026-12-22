@@ -16,6 +16,8 @@ import {
   formatYearlyUsd,
 } from '@/lib/subscription/publicYearPrice'
 import CitizenOfferCard from '@/components/citizenship/CitizenOfferCard'
+import SeatHero, { SEAT_TERMS_HREF } from '@/components/citizenship/SeatHero'
+import SeatStory from '@/components/citizenship/SeatStory'
 import StickyJoinBar from '@/components/citizenship/StickyJoinBar'
 import CtaButton from '@/components/home/landing/CtaButton'
 import Reveal from '@/components/home/landing/Reveal'
@@ -50,12 +52,14 @@ const InlineJoinCTA = dynamic(() => import('@/components/join/InlineJoinCTA'), {
  * Landing page for paid campaigns. One action: every button and card goes to
  * checkout, and there is no site navigation (see the chromeless list in
  * components/layout/Layout.tsx). Not indexed. Each ad angle is its own static
- * page (/citizenship, /citizenship/decide, /citizenship/people) so the hero
- * repeats the ad's hook with no flash or hidden headline.
+ * page (/citizenship, /citizenship/decide, /citizenship/people,
+ * /citizenship/seat) so the hero repeats the ad's hook with no flash or hidden
+ * headline. The seat angle also reorders the page around the open seat beside
+ * Frank White: proof, the offer and the steps come first.
  */
 const JOIN_HREF = '/citizen'
 
-const HEADLINES: Record<string, { title: string; sub: string }> = {
+const HEADLINES: Record<string, { title: string; sub: string; eyebrow?: string }> = {
   default: {
     title: "Help decide what's next in space",
     sub: 'Join astronauts, scientists, and space builders as a MoonDAO Citizen. Pitch your space project for funding, compete to fly with Frank White, and access training and spaceflight opportunities.',
@@ -68,7 +72,15 @@ const HEADLINES: Record<string, { title: string; sub: string }> = {
     title: "Space isn't a spectator sport",
     sub: 'Join astronauts, scientists, and space builders as a MoonDAO Citizen. Pitch your space project for funding, compete to fly with Frank White, and access training and spaceflight opportunities.',
   },
+  // Lands the Instagram "open seat" video ad. Copy pending approval.
+  seat: {
+    eyebrow: 'We sent 2 people to space.',
+    title: 'The next seat is open.',
+    sub: 'There is a seat to the stratosphere beside Frank White, author of The Overview Effect. It goes to a Citizen, chosen by the community.',
+  },
 }
+
+const SEAT_ANGLE = 'seat'
 
 const PILLARS: WhyJoinPillar[] = [
   {
@@ -112,6 +124,13 @@ const PILLARS: WhyJoinPillar[] = [
     paragraph:
       'Connect with astronauts, scientists, founders, and teams across the space industry.',
   },
+]
+
+const FRANK_PILLAR_HEADER = 'Compete to fly with Frank'
+// Same pillars with the Fly with Frank one first.
+const SEAT_PILLARS: WhyJoinPillar[] = [
+  ...PILLARS.filter((pillar) => pillar.header === FRANK_PILLAR_HEADER),
+  ...PILLARS.filter((pillar) => pillar.header !== FRANK_PILLAR_HEADER),
 ]
 
 const OFFER_BENEFITS = [
@@ -174,6 +193,41 @@ const FAQ = [
   },
 ]
 
+const FRANK_BENEFIT = 'Enter the competition to fly with Frank'
+const SEAT_OFFER_BENEFITS = [
+  FRANK_BENEFIT,
+  ...OFFER_BENEFITS.filter((benefit) => benefit !== FRANK_BENEFIT),
+]
+
+// Answers come from the Overview Effect Flight update and terms, and from the
+// questions above. The flight provider is not named on this page.
+const SEAT_FAQ = [
+  {
+    question: 'Does joining get me the seat?',
+    answer:
+      'No. Citizenship does not include a flight. It lets you enter the selection, and the community decides who flies. The flight goes to the stratosphere, below the usual boundary of space.',
+  },
+  {
+    question: 'Who can enter the selection?',
+    answer:
+      "Any MoonDAO Citizen who is 18 or older, has not been to space, holds a valid passport and can travel to the launch site, and can pass the flight provider's health requirements at flight time. Candidates who reach Round 2 complete an identity check. Frank White and members of MoonDAO's Executive Branch cannot enter.",
+  },
+  {
+    question: 'How is the person chosen?',
+    answer:
+      "In four rounds, set out in the Overview Effect Flight Terms. In Round 1, people who have funded the mission back a candidate on the leaderboard, and the 25 with the most support advance. In Round 2, candidates write an essay and the top 10 advance. In Round 3, a committee of astronauts reviews each candidate's video and the top 5 advance. In Round 4, the MoonDAO community votes to choose who flies beside Frank. That vote requires locked MOONEY. No round is decided by chance.",
+  },
+  {
+    question: 'What does being a Citizen include?',
+    answer:
+      'Twelve months of Citizenship. You can enter the selection for the seat beside Frank, pitch projects, see application details for open roles, and apply for available training and spaceflight opportunities. Voting requires locked MOONEY.',
+  },
+  // The seat-specific answers above replace these two.
+  ...FAQ.filter(
+    (faq) => !['Will I go to space?', 'What do I get this year?'].includes(faq.question)
+  ),
+]
+
 type CitizenshipProps = MembershipCounts & {
   angle: string
   citizenYearUsd: number
@@ -194,6 +248,7 @@ export default function Citizenship({
   testimonials = testimonialsContent,
 }: CitizenshipProps) {
   const headline = HEADLINES[angle] || HEADLINES.default
+  const isSeat = angle === SEAT_ANGLE
   const frank = featuredCitizens.find((citizen) => /overview effect/i.test(citizen.role))
 
   const citizenPriceEth = usePublicYearEth('citizen')
@@ -213,6 +268,16 @@ export default function Citizenship({
     trackCitizenshipLandingView(angle)
   }, [angle])
 
+  const offerCard = (
+    <CitizenOfferCard
+      ref={offerRef}
+      price={price}
+      cardCheckoutLive={cardCheckoutLive}
+      href={JOIN_HREF}
+      benefits={isSeat ? SEAT_OFFER_BENEFITS : OFFER_BENEFITS}
+    />
+  )
+
   return (
     <section
       id="citizenship-container"
@@ -224,90 +289,111 @@ export default function Citizenship({
         description="Join astronauts, scientists, and space builders. Pitch projects and explore training and spaceflight opportunities."
         robots="noindex, nofollow"
       >
-        <link rel="preload" as="image" href="/assets/NetworkHero.webp" />
+        {!isSeat && <link rel="preload" as="image" href="/assets/NetworkHero.webp" />}
       </Head>
 
       <div ref={heroRef} className="relative">
-        <JoinHero
-          citizenCount={citizenCount}
-          teamCount={teamCount}
-          activeCitizenCount={activeCitizenCount}
-          activeTeamCount={activeTeamCount}
-          citizenPrice={price}
-          eyebrow={
-            <Image
-              src="/Original_White.png"
-              alt="MoonDAO"
-              width={1232}
-              height={345}
-              priority
-              className="h-auto w-32 md:w-36"
-            />
-          }
-          title={headline.title}
-          subtitle={headline.sub}
-          includesMooney={cardCheckoutLive}
-        />
+        {isSeat ? (
+          <SeatHero
+            eyebrow={headline.eyebrow ?? ''}
+            title={headline.title}
+            subtitle={headline.sub}
+            price={price}
+            href={JOIN_HREF}
+          />
+        ) : (
+          <JoinHero
+            citizenCount={citizenCount}
+            teamCount={teamCount}
+            activeCitizenCount={activeCitizenCount}
+            activeTeamCount={activeTeamCount}
+            citizenPrice={price}
+            eyebrow={
+              <Image
+                src="/Original_White.png"
+                alt="MoonDAO"
+                width={1232}
+                height={345}
+                priority
+                className="h-auto w-32 md:w-36"
+              />
+            }
+            title={headline.title}
+            subtitle={headline.sub}
+            includesMooney={cardCheckoutLive}
+          />
+        )}
       </div>
 
-      <FeaturedCitizensMarquee
-        citizens={featuredCitizens}
-        cardHref={JOIN_HREF}
-        ctaLocation="paid_landing_citizens"
-      />
+      {isSeat && (
+        <>
+          <SeatStory href={JOIN_HREF} frank={frank} />
+          {offerCard}
+        </>
+      )}
 
-      <FeaturedTeamsMarquee
-        teams={featuredTeams}
-        cardHref={JOIN_HREF}
-        ctaLocation="paid_landing_teams"
-      />
+      {!isSeat && (
+        <>
+          <FeaturedCitizensMarquee
+            citizens={featuredCitizens}
+            cardHref={JOIN_HREF}
+            ctaLocation="paid_landing_citizens"
+          />
 
-      <section
-        data-cta-location="paid_landing_frank"
-        className="relative overflow-hidden bg-[#010208] py-20 md:py-28"
-      >
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_50%,rgba(249,185,92,0.12),transparent_60%)]" />
-        <div className="relative z-10 mx-auto flex w-full max-w-5xl flex-col items-center gap-10 px-6 text-center md:flex-row md:text-left">
-          {frank?.image && (
-            <Reveal className="shrink-0">
-              <div className="rounded-full bg-gradient-to-br from-[#F9B95C] to-[#743F72] p-[3px]">
-                <AdaptiveImage
-                  src={frank.image}
-                  alt={frank.name}
-                  width={320}
-                  height={320}
-                  className="h-40 w-40 rounded-full object-cover md:h-52 md:w-52"
-                />
+          <FeaturedTeamsMarquee
+            teams={featuredTeams}
+            cardHref={JOIN_HREF}
+            ctaLocation="paid_landing_teams"
+          />
+
+          <section
+            data-cta-location="paid_landing_frank"
+            className="relative overflow-hidden bg-[#010208] py-20 md:py-28"
+          >
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_50%,rgba(249,185,92,0.12),transparent_60%)]" />
+            <div className="relative z-10 mx-auto flex w-full max-w-5xl flex-col items-center gap-10 px-6 text-center md:flex-row md:text-left">
+              {frank?.image && (
+                <Reveal className="shrink-0">
+                  <div className="rounded-full bg-gradient-to-br from-[#F9B95C] to-[#743F72] p-[3px]">
+                    <AdaptiveImage
+                      src={frank.image}
+                      alt={frank.name}
+                      width={320}
+                      height={320}
+                      className="h-40 w-40 rounded-full object-cover md:h-52 md:w-52"
+                    />
+                  </div>
+                </Reveal>
+              )}
+              <div className="flex flex-col items-center gap-5 md:items-start">
+                <Reveal>
+                  <span className="inline-flex items-center gap-3 font-RobotoMono text-[11px] uppercase tracking-[0.28em] text-moon-gold">
+                    <span className="h-px w-6 bg-moon-gold/70" />
+                    Fly with Frank
+                  </span>
+                </Reveal>
+                <Reveal delay={0.1}>
+                  <h2 className="font-heading text-2xl font-semibold leading-[1.15] text-white md:text-4xl">
+                    Compete for the seat beside Frank White
+                  </h2>
+                </Reveal>
+                <Reveal delay={0.15}>
+                  <p className="max-w-xl text-base leading-relaxed text-white/70 md:text-lg">
+                    Frank White, author of <em>The Overview Effect</em>, is flying with MoonDAO, and
+                    the community is working to send a Citizen with him. Citizenship is required to
+                    enter the competition for that seat.
+                  </p>
+                </Reveal>
+                <Reveal delay={0.2}>
+                  <CtaButton href={JOIN_HREF} variant="primary">
+                    Become a Citizen
+                  </CtaButton>
+                </Reveal>
               </div>
-            </Reveal>
-          )}
-          <div className="flex flex-col items-center gap-5 md:items-start">
-            <Reveal>
-              <span className="inline-flex items-center gap-3 font-RobotoMono text-[11px] uppercase tracking-[0.28em] text-moon-gold">
-                <span className="h-px w-6 bg-moon-gold/70" />
-                Fly with Frank
-              </span>
-            </Reveal>
-            <Reveal delay={0.1}>
-              <h2 className="font-heading text-2xl font-semibold leading-[1.15] text-white md:text-4xl">
-                Compete for the seat beside Frank White
-              </h2>
-            </Reveal>
-            <Reveal delay={0.15}>
-              <p className="max-w-xl text-base leading-relaxed text-white/70 md:text-lg">
-                Frank White, author of <em>The Overview Effect</em>, is flying with MoonDAO, and the
-                community is working to send a Citizen with him. Citizenship is required to enter
-                the competition for that seat.
-              </p>
-            </Reveal>
-            <Reveal delay={0.2}>
-              <CtaButton href={JOIN_HREF} variant="primary">
-                Become a Citizen
-              </CtaButton>
-            </Reveal>
-          </div>
-        </div>
-      </section>
+            </div>
+          </section>
+        </>
+      )}
 
       <WhyJoinSection
         eyebrow="What you get"
@@ -320,45 +406,45 @@ export default function Citizenship({
           </>
         }
         description="Citizenship puts you inside the network of people and teams building humanity's future in space."
-        pillars={PILLARS}
+        pillars={isSeat ? SEAT_PILLARS : PILLARS}
       />
 
       <TestimonialsCarousel testimonials={testimonials} />
 
-      <section className="relative bg-[#010208] py-20 md:py-28">
-        <div className="mx-auto w-full max-w-[1100px] px-5 md:px-10">
-          <SectionHeading eyebrow="How it works" title="Three steps to Citizenship" />
-          <ol className="mt-12 grid grid-cols-1 gap-5 md:grid-cols-3 md:gap-6">
-            {STEPS.map((step, i) => (
-              <Reveal key={step.title} delay={0.08 * i} className="h-full">
-                <li className="flex h-full flex-col gap-3 rounded-3xl border border-white/10 bg-white/[0.04] p-7 backdrop-blur-md md:p-8">
-                  <span className="font-RobotoMono text-xs uppercase tracking-[0.28em] text-moon-gold">
-                    Step {i + 1}
-                  </span>
-                  <h3 className="font-heading text-lg font-semibold text-white md:text-xl">
-                    {step.title}
-                  </h3>
-                  <p className="text-sm leading-relaxed text-white/65 md:text-base">{step.body}</p>
-                </li>
-              </Reveal>
-            ))}
-          </ol>
-        </div>
-      </section>
+      {!isSeat && (
+        <>
+          <section className="relative bg-[#010208] py-20 md:py-28">
+            <div className="mx-auto w-full max-w-[1100px] px-5 md:px-10">
+              <SectionHeading eyebrow="How it works" title="Three steps to Citizenship" />
+              <ol className="mt-12 grid grid-cols-1 gap-5 md:grid-cols-3 md:gap-6">
+                {STEPS.map((step, i) => (
+                  <Reveal key={step.title} delay={0.08 * i} className="h-full">
+                    <li className="flex h-full flex-col gap-3 rounded-3xl border border-white/10 bg-white/[0.04] p-7 backdrop-blur-md md:p-8">
+                      <span className="font-RobotoMono text-xs uppercase tracking-[0.28em] text-moon-gold">
+                        Step {i + 1}
+                      </span>
+                      <h3 className="font-heading text-lg font-semibold text-white md:text-xl">
+                        {step.title}
+                      </h3>
+                      <p className="text-sm leading-relaxed text-white/65 md:text-base">
+                        {step.body}
+                      </p>
+                    </li>
+                  </Reveal>
+                ))}
+              </ol>
+            </div>
+          </section>
 
-      <CitizenOfferCard
-        ref={offerRef}
-        price={price}
-        cardCheckoutLive={cardCheckoutLive}
-        href={JOIN_HREF}
-        benefits={OFFER_BENEFITS}
-      />
+          {offerCard}
+        </>
+      )}
 
       <section className="bg-[#010208] py-20 md:py-28">
         <div className="mx-auto w-full max-w-3xl px-5 text-white md:px-10">
           <SectionHeading eyebrow="Questions" title="Before you join" />
           <div className="mt-6">
-            <FAQs faqs={FAQ} />
+            <FAQs faqs={isSeat ? SEAT_FAQ : FAQ} />
           </div>
         </div>
       </section>
@@ -376,6 +462,11 @@ export default function Citizenship({
         <Link href="/terms-of-service" className="hover:text-white">
           Terms of Service
         </Link>
+        {isSeat && (
+          <Link href={SEAT_TERMS_HREF} className="hover:text-white">
+            Overview Effect Flight Terms
+          </Link>
+        )}
         <Link href="/privacy-choices" className="hover:text-white">
           Do Not Sell or Share My Personal Information
         </Link>
