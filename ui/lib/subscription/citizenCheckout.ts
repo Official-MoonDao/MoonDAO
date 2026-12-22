@@ -441,6 +441,27 @@ export function checkoutProfileTuple(profile: CitizenCheckoutProfile) {
   ]
 }
 
+/**
+ * The `mint` call for a checkout contract. V2 overloads `mint`, and thirdweb
+ * resolves a method name to the first ABI entry that has it, whatever the
+ * argument count. The entry has to be picked here by its number of inputs.
+ */
+export function citizenCheckoutMintCall(
+  checkout: { isV2: boolean },
+  profile: ReturnType<typeof checkoutProfileTuple>,
+  minMooneyOut: bigint,
+  referrer?: string
+) {
+  const params =
+    checkout.isV2 && referrer ? [profile, minMooneyOut, referrer] : [profile, minMooneyOut]
+  const abi = (checkout.isV2 ? CitizenCheckoutV2ABI : CitizenCheckoutABI) as any[]
+  const method = abi.find(
+    (item) =>
+      item.type === 'function' && item.name === 'mint' && item.inputs.length === params.length
+  )
+  return { method, params }
+}
+
 const STAKE_TOPIC = ethers.utils.id('Stake(address,uint256,bool)')
 
 /** MOONEY amount from a checkout receipt that still needs a wallet lock. */
