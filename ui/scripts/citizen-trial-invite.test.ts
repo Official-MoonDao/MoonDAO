@@ -132,6 +132,35 @@ describe('planTrialSettlement', () => {
     expect(plan.skippedReason).to.equal('approval_revoked')
   })
 
+  it('does not roll a retried trial forward while the delist keeps failing', () => {
+    const retryAt = MINTED_AT + 3 * DAY_SECONDS
+    const plan = planTrialSettlement({
+      state: {
+        expiresAt: retryAt - DAY_SECONDS + trialSeconds(30),
+        onDiscountList: true,
+        operatorApproved: true,
+      },
+      mintedAtSeconds: MINTED_AT,
+      trialDays: 30,
+      nowSeconds: retryAt,
+    })
+    expect(plan).to.deep.equal({ cancel: false, renew: false, removeFromDiscountList: true })
+  })
+
+  it('still shortens a listed free extension on a later retry', () => {
+    const plan = planTrialSettlement({
+      state: {
+        expiresAt: freeYear + MINT_TERM_SECONDS,
+        onDiscountList: true,
+        operatorApproved: true,
+      },
+      mintedAtSeconds: MINTED_AT,
+      trialDays: 30,
+      nowSeconds: MINTED_AT + 3 * DAY_SECONDS,
+    })
+    expect(plan).to.deep.equal({ cancel: true, renew: true, removeFromDiscountList: true })
+  })
+
   it('leaves a paid extension alone once the wallet is off the list', () => {
     const plan = planTrialSettlement({
       state: {
