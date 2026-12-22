@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { RefObject, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { SquareCropArea } from '@/lib/onboarding/cropGeometry'
 import { useObjectUrl } from '@/lib/onboarding/useObjectUrl'
@@ -12,6 +12,8 @@ const BUTTON =
 interface PhotoAdjustSheetProps {
   photo: File
   initialCrop?: SquareCropArea
+  /** Takes focus on close if the control that opened the sheet is gone. */
+  fallbackFocusRef: RefObject<HTMLElement>
   onDone: (crop?: SquareCropArea) => void
   onRemove: () => void
   onClose: () => void
@@ -20,6 +22,7 @@ interface PhotoAdjustSheetProps {
 export default function PhotoAdjustSheet({
   photo,
   initialCrop,
+  fallbackFocusRef,
   onDone,
   onRemove,
   onClose,
@@ -35,9 +38,10 @@ export default function PhotoAdjustSheet({
     dialogRef.current?.focus()
     return () => {
       document.body.style.overflow = previousOverflow
-      opener?.focus()
+      const target = opener?.isConnected ? opener : fallbackFocusRef.current
+      target?.focus()
     }
-  }, [])
+  }, [fallbackFocusRef])
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     // React events cross portals, so without this Enter and Esc would also
