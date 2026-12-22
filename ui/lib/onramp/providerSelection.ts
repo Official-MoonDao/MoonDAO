@@ -67,11 +67,22 @@ export function detectAndroidDevice(): boolean {
   return typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent || '')
 }
 
+export interface MobileDeviceNavigator {
+  userAgent?: string
+  platform?: string
+  maxTouchPoints?: number
+}
+
 /** True for phones and tablets, which can't scan a QR code on their own screen. */
-export function detectMobileDevice(): boolean {
-  return (
-    typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')
-  )
+export function detectMobileDevice(nav?: MobileDeviceNavigator): boolean {
+  const target = nav ?? (typeof navigator !== 'undefined' ? navigator : undefined)
+  if (!target) return false
+  const ua = target.userAgent || ''
+  const platform = target.platform || ''
+  if (/Android|iPhone|iPad|iPod|CriOS|FxiOS|EdgiOS/i.test(ua)) return true
+  if (/iPhone|iPad|iPod/i.test(platform)) return true
+  const isDesktopClassApple = /Macintosh/i.test(ua) || platform === 'MacIntel'
+  return isDesktopClassApple && (target.maxTouchPoints ?? 0) > 1
 }
 
 /**

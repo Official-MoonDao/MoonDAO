@@ -128,6 +128,7 @@ import { isMoonPayExpressEligible } from '@/lib/moonpay/express'
 import {
   canPayWithApplePayQr,
   chooseDefaultOnrampProvider,
+  detectMobileDevice,
   orderedOnrampProviders,
 } from '@/lib/onramp/providerSelection'
 import formatPressDate, { pressYear } from '@/lib/press/formatPressDate'
@@ -1824,6 +1825,40 @@ describe('Track A card onramp routing, currency, auto-swap, return intents & mar
     expect(canPayWithApplePayQr({ ...desktop, hasNativeApplePay: true })).to.equal(false)
     expect(canPayWithApplePayQr({ ...desktop, isMobile: true })).to.equal(false)
     expect(canPayWithApplePayQr({ ...desktop, isInAppBrowser: true })).to.equal(false)
+  })
+
+  it('treats desktop-class iPad and iPhone browsers as mobile devices', () => {
+    const macDesktopUa =
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15'
+    expect(
+      detectMobileDevice({ userAgent: macDesktopUa, platform: 'MacIntel', maxTouchPoints: 5 })
+    ).to.equal(true)
+    expect(
+      detectMobileDevice({
+        userAgent:
+          'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/120.0.0.0 Mobile/15E148 Safari/604.1',
+        platform: 'MacIntel',
+        maxTouchPoints: 5,
+      })
+    ).to.equal(true)
+    expect(
+      detectMobileDevice({ userAgent: macDesktopUa, platform: 'MacIntel', maxTouchPoints: 0 })
+    ).to.equal(false)
+    expect(
+      detectMobileDevice({
+        userAgent:
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        platform: 'Win32',
+        maxTouchPoints: 10,
+      })
+    ).to.equal(false)
+    expect(
+      detectMobileDevice({
+        userAgent:
+          'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
+        maxTouchPoints: 5,
+      })
+    ).to.equal(true)
   })
 
   it('limits MoonPay Express Checkout to the regions, assets and amounts MoonPay allows', () => {
