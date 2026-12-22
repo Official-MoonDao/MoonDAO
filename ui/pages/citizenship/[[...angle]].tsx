@@ -8,7 +8,7 @@ import { useEffect, useRef } from 'react'
 import { trackCitizenshipLandingView } from '@/lib/analytics/ga4'
 import { pixelViewContent } from '@/lib/analytics/metaPixel'
 import useETHPrice from '@/lib/etherscan/useETHPrice'
-import { loadJoinSocialProof, readIssuedCounts } from '@/lib/join/socialProof'
+import { loadJoinSocialProof, readCitizenCount } from '@/lib/join/socialProof'
 import { useCitizenCheckoutLive, usePublicYearEth } from '@/lib/subscription/citizenCheckout'
 import {
   displayedYearUsd,
@@ -24,7 +24,7 @@ import Reveal from '@/components/home/landing/Reveal'
 import SectionHeading from '@/components/home/landing/SectionHeading'
 import type { FeaturedCitizen } from '@/components/join/FeaturedCitizensMarquee'
 import type { FeaturedTeam } from '@/components/join/FeaturedTeamsMarquee'
-import JoinHero, { type MembershipCounts } from '@/components/join/JoinHero'
+import JoinHero from '@/components/join/JoinHero'
 import AdaptiveImage from '@/components/layout/AdaptiveImage'
 import FAQs from '@/components/layout/FAQs'
 import Head from '@/components/layout/Head'
@@ -228,8 +228,9 @@ const SEAT_FAQ = [
   ),
 ]
 
-type CitizenshipProps = MembershipCounts & {
+type CitizenshipProps = {
   angle: string
+  citizenCount: number | null
   citizenYearUsd: number
   featuredCitizens?: FeaturedCitizen[]
   featuredTeams?: FeaturedTeam[]
@@ -239,9 +240,6 @@ type CitizenshipProps = MembershipCounts & {
 export default function Citizenship({
   angle = 'default',
   citizenCount = null,
-  teamCount = null,
-  activeCitizenCount = null,
-  activeTeamCount = null,
   citizenYearUsd = FALLBACK_CITIZEN_YEAR_USD,
   featuredCitizens = [],
   featuredTeams = [],
@@ -304,9 +302,6 @@ export default function Citizenship({
         ) : (
           <JoinHero
             citizenCount={citizenCount}
-            teamCount={teamCount}
-            activeCitizenCount={activeCitizenCount}
-            activeTeamCount={activeTeamCount}
             citizenPrice={price}
             eyebrow={
               <Image
@@ -489,17 +484,15 @@ export async function getStaticPaths() {
 export async function getStaticProps({ params }: { params: { angle?: string[] } }) {
   const angle = params?.angle?.[0] || 'default'
   const { readPublicYearlyUsd } = await import('@/lib/subscription/readPublicYearUsd')
-  const [issuedCounts, yearlyUsd, socialProof] = await Promise.all([
-    readIssuedCounts(DEFAULT_CHAIN_V5),
+  const [citizenCount, yearlyUsd, socialProof] = await Promise.all([
+    readCitizenCount(DEFAULT_CHAIN_V5),
     readPublicYearlyUsd(),
     loadJoinSocialProof(DEFAULT_CHAIN_V5),
   ])
   return {
     props: {
       angle,
-      ...issuedCounts,
-      activeCitizenCount: socialProof.activeCitizenCount,
-      activeTeamCount: socialProof.activeTeamCount,
+      citizenCount,
       citizenYearUsd: yearlyUsd.citizenYearUsd,
       featuredCitizens: socialProof.featuredCitizens,
       featuredTeams: socialProof.featuredTeams,

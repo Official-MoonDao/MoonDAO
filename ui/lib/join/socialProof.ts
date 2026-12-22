@@ -25,30 +25,23 @@ import { getChainSlug } from '@/lib/thirdweb/chain'
 import { serverClient } from '@/lib/thirdweb/serverClient'
 import { unexpiredDirectory } from './unexpired'
 
-// totalSupply includes expired passports. Never substitute a directory length.
-export async function readIssuedCounts(chain: any) {
-  const slug = getChainSlug(chain)
-  async function supply(address: string) {
-    if (!address) return null
-    try {
-      const count = Number(
-        await readContract({
-          contract: getContract({ client: serverClient, address, chain }),
-          method: 'function totalSupply() view returns (uint256)',
-          params: [],
-        })
-      )
-      return Number.isSafeInteger(count) && count >= 0 ? count : null
-    } catch (error) {
-      console.error('Error reading passport supply:', error)
-      return null
-    }
+// The public Citizen stat is on-chain totalSupply. Never substitute a directory length.
+export async function readCitizenCount(chain: any): Promise<number | null> {
+  const address = CITIZEN_ADDRESSES[getChainSlug(chain)]
+  if (!address) return null
+  try {
+    const count = Number(
+      await readContract({
+        contract: getContract({ client: serverClient, address, chain }),
+        method: 'function totalSupply() view returns (uint256)',
+        params: [],
+      })
+    )
+    return Number.isSafeInteger(count) && count >= 0 ? count : null
+  } catch (error) {
+    console.error('Error reading Citizen totalSupply:', error)
+    return null
   }
-  const [citizenCount, teamCount] = await Promise.all([
-    supply(CITIZEN_ADDRESSES[slug]),
-    supply(TEAM_ADDRESSES[slug]),
-  ])
-  return { citizenCount, teamCount }
 }
 
 // Validate NFT expirations server-side via Multicall3: one eth_call per ~200
@@ -66,7 +59,7 @@ export async function filterUnexpiredNFTs(
   const slug = getChainSlug(chain)
   const target = kind === 'team' ? TEAM_ADDRESSES[slug] : CITIZEN_ADDRESSES[slug]
   const blocked = kind === 'team' ? BLOCKED_TEAMS : BLOCKED_CITIZENS
-  if (!target || !Array.isArray(nfts)) return { valid: [], count: null }
+  if (!target || !Array.isArray(nfts)) return []
   const { ethers } = await import('ethers')
   const iface = new ethers.utils.Interface([
     'function expiresAt(uint256 tokenId) view returns (uint256)',
@@ -165,14 +158,11 @@ export function matchCitizenPhotoByName(name: string, citizens: any[]): string |
 export type JoinSocialProof = {
   featuredCitizens: ReturnType<typeof toFeaturedCitizen>[]
   featuredTeams: ReturnType<typeof toFeaturedTeam>[]
-  activeCitizenCount: number | null
-  activeTeamCount: number | null
   testimonials: TestimonialWithPhoto[]
 }
 
 /**
- * Loads the featured Citizens and Teams (only unexpired members), the active
- * Team count, and matches
+ * Loads the featured Citizens and Teams (only unexpired members) and matches
  * testimonial photos. Never throws: on any failure it returns the testimonials
  * without photos and empty featured lists, which the marquees hide.
  */
@@ -189,12 +179,10 @@ export async function loadJoinSocialProof(chain: any): Promise<JoinSocialProof> 
 
     const citizens: NFT[] = (citizenRows || []).map((row: any) => citizenRowToNFT(row))
     const teams: NFT[] = (teamRows || []).map((row: any) => teamRowToNFT(row))
-    const [citizenDirectory, teamDirectory] = await Promise.all([
+    const [validCitizens, validTeams] = await Promise.all([
       filterUnexpiredNFTs(citizens, 'citizen', chain, now),
       filterUnexpiredNFTs(teams, 'team', chain, now),
     ])
-    const validCitizens = citizenDirectory.valid
-    const validTeams = teamDirectory.valid
 
     const byId = (list: any[], id: number) =>
       list.find((nft: any) => Number(nft.id ?? nft.metadata?.id) === Number(id))
@@ -206,8 +194,6 @@ export async function loadJoinSocialProof(chain: any): Promise<JoinSocialProof> 
       featuredTeams: FEATURED_TEAMS.map((id: number) => byId(validTeams, id))
         .filter(Boolean)
         .map(toFeaturedTeam),
-      activeCitizenCount: citizenTable && citizenRows ? citizenDirectory.count : null,
-      activeTeamCount: teamTable && teamRows ? teamDirectory.count : null,
       testimonials: testimonialsContent.map((testimonial) => ({
         ...testimonial,
         image: matchCitizenPhotoByName(testimonial.name, validCitizens),
@@ -218,8 +204,6 @@ export async function loadJoinSocialProof(chain: any): Promise<JoinSocialProof> 
     return {
       featuredCitizens: [],
       featuredTeams: [],
-      activeCitizenCount: null,
-      activeTeamCount: null,
       testimonials: testimonialsContent.map((t) => ({ ...t, image: null })),
     }
   }

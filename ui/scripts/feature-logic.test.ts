@@ -1694,9 +1694,6 @@ describe('Join hero first paint', () => {
     const html = renderToStaticMarkup(
       React.createElement(JoinHero, {
         citizenCount: 1,
-        teamCount: 1,
-        activeCitizenCount: 1,
-        activeTeamCount: 1,
         citizenPrice: '~$54 / Year',
         includesMooney: true,
         title: 'Who decides what we build on the Moon?',
@@ -1708,6 +1705,22 @@ describe('Join hero first paint', () => {
     expect(aboveCta).to.include('Who decides what we build on the Moon?')
     expect(aboveCta).to.include('href="/citizen"')
     expect(aboveCta).to.not.match(/opacity:\s*0[;"]/)
+  })
+
+  it('leads with achievements and one Citizen total, never expired memberships', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(JoinHero, {
+        citizenCount: 261,
+        citizenPrice: '~$54 / Year',
+        includesMooney: true,
+      })
+    )
+    const text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+    expect(text).to.include('261+ Citizens')
+    expect(text).to.include('100+ Projects funded')
+    expect(text).to.include('$8M+ Raised by our community')
+    expect(text).to.include('2 Astronauts sent to space')
+    expect(text).to.not.match(/expired|passports issued|listings/i)
   })
 })
 
