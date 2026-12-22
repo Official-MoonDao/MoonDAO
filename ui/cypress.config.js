@@ -344,6 +344,9 @@ module.exports = defineConfig({
     supportFile: 'cypress/support/component.ts',
     excludeSpecPattern: ['**/node_modules/**', '**/dist/**', '**/*.hot-update.js'],
     video: false,
+    // On GitHub's runners the first mount of a run can stay blank for over 4s,
+    // Cypress's default limit. Waiting longer only delays tests that would fail.
+    defaultCommandTimeout: process.env.GITHUB_ACTIONS === 'true' ? 20000 : 4000,
     // A renderer crash that fails the test is retried once on GitHub Actions.
     // A wedged browser never fails the test; CI pins Chrome 126 and stops the
     // run if it is still going after 25 minutes.
