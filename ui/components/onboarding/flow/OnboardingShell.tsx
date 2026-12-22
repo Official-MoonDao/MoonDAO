@@ -34,7 +34,7 @@ export default function OnboardingShell({
           aria-label="MoonDAO home"
           className="rounded-lg p-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
         >
-          <Image src="/Original_White.png" alt="" width={32} height={32} priority />
+          <Image src="/Original_White.png" alt="" width={107} height={30} priority />
         </Link>
         <div className="flex min-w-0 items-center gap-1">
           {account}

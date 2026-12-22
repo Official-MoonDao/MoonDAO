@@ -52,10 +52,10 @@ export default function CitizenPriceDetails({
               {formatEthAmount(price.fullEth)} ETH
             </span>
           )}
-          {formatEthAmount(membershipEth)} ETH
+          {membershipEth > 0 ? `${formatEthAmount(membershipEth)} ETH` : 'Checking'}
         </Row>
         <Row label="Network fee, about">
-          {feesEth > 0 ? `${formatEthAmount(feesEth)} ETH` : 'Shown when you sign in'}
+          {feesEth > 0 ? `${formatEthAmount(feesEth)} ETH` : 'Checking'}
         </Row>
       </dl>
       {chains.length > 1 && price.discountPercent === null && (

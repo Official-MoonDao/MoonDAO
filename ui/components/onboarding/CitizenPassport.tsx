@@ -63,12 +63,12 @@ export default function CitizenPassport({
       className="relative overflow-hidden rounded-2xl border border-white/15 bg-gradient-to-br from-[#1b2450] via-[#141a38] to-[#0d1022] shadow-[0_20px_60px_-20px_rgba(66,94,235,0.45)]"
     >
       <Image
-        src="/Original_White.png"
+        src="/assets/MoonDAO-Logo-White.svg"
         alt=""
         width={220}
-        height={220}
+        height={231}
         aria-hidden
-        className="pointer-events-none absolute -right-14 -top-14 select-none opacity-[0.05]"
+        className="pointer-events-none absolute -right-14 -top-14 select-none opacity-[0.04]"
       />
       <div className="relative flex items-center justify-between px-4 pt-4">
         <p className="text-sm font-semibold text-white">MoonDAO passport</p>

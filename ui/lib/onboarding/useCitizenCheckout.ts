@@ -153,6 +153,15 @@ type CachedForm = {
   selectedChainSlug: string
 }
 
+/** Privy's own record of a session, readable before Privy itself has loaded. */
+function hasPrivySession(): boolean {
+  try {
+    return Boolean(localStorage.getItem('privy:token')) || document.cookie.includes('privy-session')
+  } catch {
+    return false
+  }
+}
+
 export type CitizenMembership = 'checking' | CitizenProbe['status']
 
 /** Sent, but not seen on the network yet. It may still go through. */
@@ -320,7 +329,7 @@ export function useCitizenCheckout({
   const { seedCitizen } = useContext(CitizenContext)
   const { wallets, ready: walletsReady } = useWallets()
   const { connectWallet } = useConnectWallet()
-  const { authenticated, user: privyUser, logout } = usePrivyAccount()
+  const { authenticated, ready: privyReady, user: privyUser, logout } = usePrivyAccount()
   const isClientHydrated = useClientHydrated()
 
   const defaultChainSlug = getChainSlug(DEFAULT_CHAIN_V5)
@@ -343,7 +352,7 @@ export function useCitizenCheckout({
   }, [selectedChainSlug])
 
   // Cypress has no wallet, so its specs provide an address on the window.
-  const mockAddress = typeof window !== 'undefined' && (window as any).__CYPRESS_MOCK_ADDRESS__
+  const mockAddress = isClientHydrated && (window as any).__CYPRESS_MOCK_ADDRESS__
   const address: string | undefined = account?.address || mockAddress || undefined
   /** Signed in and looking at the passport and price. */
   const active = Boolean(address && (authenticated || mockAddress))
@@ -2577,8 +2586,21 @@ export function useCitizenCheckout({
     const timer = setTimeout(() => setRecogniseExpired(true), RECOGNISE_TIMEOUT_MS)
     return () => clearTimeout(timer)
   }, [signedIn])
+  // Privy needs a moment to load. Someone it already knows waits for that
+  // instead of being shown the sign-in buttons first.
+  const [resuming, setResuming] = useState(false)
+  useEffect(() => {
+    if (privyReady || !hasPrivySession()) {
+      setResuming(false)
+      return
+    }
+    setResuming(true)
+    const timer = setTimeout(() => setResuming(false), 6_000)
+    return () => clearTimeout(timer)
+  }, [privyReady])
   const recognising =
-    signedIn && membership === 'checking' && !isNewAccount && !recogniseExpired && !walletMissing
+    (!signedIn && resuming) ||
+    (signedIn && membership === 'checking' && !isNewAccount && !recogniseExpired && !walletMissing)
 
   const canPayFromWallet =
     !freeMint &&

@@ -12,7 +12,7 @@ const VARIANTS = {
   primary:
     'min-h-[48px] w-full rounded-xl bg-white px-5 text-[15px] font-semibold text-black hover:bg-slate-200',
   secondary:
-    'min-h-[48px] w-full rounded-xl border border-white/15 bg-white/[0.04] px-5 text-[15px] font-medium text-white hover:border-white/30 hover:bg-white/[0.08]',
+    'min-h-[48px] w-full rounded-xl bg-white/[0.12] px-5 text-[15px] font-semibold text-white hover:bg-white/[0.18]',
   quiet: 'min-h-[44px] rounded-lg px-3 text-sm font-medium text-slate-300 hover:text-white',
 }
 

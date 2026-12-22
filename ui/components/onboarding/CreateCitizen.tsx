@@ -5,7 +5,11 @@ import { ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { trackCitizenInAppAction, trackCitizenInAppBrowser } from '@/lib/analytics/ga4'
 import { isValidEmail } from '@/lib/marketplace/vendorEmail'
 import { celebrate } from '@/lib/onboarding/celebrate'
-import { formatEthAmount, useCitizenCheckout } from '@/lib/onboarding/useCitizenCheckout'
+import {
+  formatEthAmount,
+  useCitizenCheckout,
+  type CitizenCheckout,
+} from '@/lib/onboarding/useCitizenCheckout'
 import CitizenCheckoutProgress from './CitizenCheckoutProgress'
 import CitizenPassport from './CitizenPassport'
 import CitizenPriceDetails from './CitizenPriceDetails'
@@ -83,23 +87,37 @@ function CopyInviteButton({ address }: { address?: string }) {
   )
 }
 
+/** The live flow. `CitizenSignUp` is everything on screen. */
+export default function CreateCitizen({
+  selectedChain,
+  freeMintProp = false,
+  inviteToken,
+  holdPayment = false,
+  ...view
+}: CreateCitizenProps) {
+  const checkout = useCitizenCheckout({ selectedChain, freeMintProp, inviteToken, holdPayment })
+  return <CitizenSignUp checkout={checkout} hasInvite={Boolean(inviteToken)} {...view} />
+}
+
+type CitizenSignUpProps = Pick<CreateCitizenProps, 'onClose' | 'priceEth' | 'priceUsd'> & {
+  checkout: CitizenCheckout
+  hasInvite?: boolean
+}
+
 /**
  * Becoming a citizen: sign in, check the passport, pay. The passport stays put
  * from the moment someone signs in until they are a citizen, and only what sits
- * under it changes. Payment itself lives in `useCitizenCheckout`.
+ * under it changes.
  */
-export default function CreateCitizen({
-  selectedChain,
+export function CitizenSignUp({
+  checkout,
   onClose,
-  freeMintProp = false,
-  inviteToken,
+  hasInvite = false,
   priceEth = null,
   priceUsd,
-  holdPayment = false,
-}: CreateCitizenProps) {
+}: CitizenSignUpProps) {
   const router = useRouter()
   const reduceMotion = useReducedMotion()
-  const checkout = useCitizenCheckout({ selectedChain, freeMintProp, inviteToken, holdPayment })
   const {
     address,
     signedIn,
@@ -195,15 +213,16 @@ export default function CreateCitizen({
 
   const locked = payPending || Boolean(progress) || isDone
   const isMember = membership === 'citizen' || membership === 'expired'
-  const screen = !signedIn
-    ? 'sign-in'
-    : isDone || progress
-    ? 'passport'
-    : recognising
-    ? 'recognising'
-    : isMember
-    ? 'member'
-    : 'passport'
+  const screen =
+    signedIn && (isDone || progress)
+      ? 'passport'
+      : recognising
+      ? 'recognising'
+      : !signedIn
+      ? 'sign-in'
+      : isMember
+      ? 'member'
+      : 'passport'
   const section = isDone ? 'done' : progress ? 'progress' : 'pay'
 
   return (
@@ -233,7 +252,7 @@ export default function CreateCitizen({
           <SignInStep
             title="Become a citizen of MoonDAO"
             subtitle={
-              inviteToken ? 'Sign in to use your invite.' : 'Help build a settlement on the Moon.'
+              hasInvite ? 'Sign in to use your invite.' : 'Help build a settlement on the Moon.'
             }
             onMethodChosen={() => trackSignupStep('signin_prompt')}
           />
@@ -384,7 +403,7 @@ export default function CreateCitizen({
                           ? undefined
                           : price.discountPercent !== null
                           ? `${price.discountPercent}% off, ${formatEthAmount(dueEth)} ETH`
-                          : dueUsd
+                          : dueUsd && dueEth
                           ? `${formatEthAmount(dueEth)} ETH`
                           : undefined
                       }
