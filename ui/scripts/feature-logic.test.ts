@@ -3,9 +3,11 @@
  * No network. Each describe is one feature.
  */
 import { expect } from 'chai'
+import CitizenCheckoutV2ABI from 'const/abis/CitizenCheckoutV2.json'
+import { createThirdwebClient, encode, getContract, prepareContractCall } from 'thirdweb'
 import fs from 'fs'
 import path from 'path'
-import { BigNumber } from 'ethers'
+import { BigNumber, ethers } from 'ethers'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import JoinHero from '@/components/join/JoinHero'
@@ -94,6 +96,7 @@ import {
   marketplaceGasSponsorKey,
   MIN_USDC_FOR_GAS_SPONSORSHIP_UNITS,
 } from '@/lib/marketplace/marketplaceGas'
+import { checkoutProfileTuple, citizenCheckoutMintCall } from '@/lib/subscription/citizenCheckout'
 import {
   renewalOnrampContext,
   renewalResumeMatches,
@@ -2226,5 +2229,52 @@ describe('Team onboarding improvements: open access, native profile, checkout pr
     expect(welcomeSrc).to.include("method: 'updateTableDynamic'")
     expect(welcomeSrc).to.include("['image']")
     expect(welcomeSrc).to.include('switchChain(teamChain.id)')
+  })
+})
+
+describe('Citizen checkout mint call', () => {
+  const address = '0x000000000000000000000000000000000000dEaD'
+  const profile = checkoutProfileTuple({
+    to: address,
+    name: 'Ada',
+    bio: '',
+    image: 'ipfs://image',
+    location: '',
+    discord: '',
+    twitter: '',
+    website: '',
+    viewData: 'public',
+    formId: '0000',
+  })
+  const contract = getContract({
+    client: createThirdwebClient({ clientId: 'test' }),
+    address,
+    chain: arbitrum,
+    abi: CitizenCheckoutV2ABI as any,
+  })
+
+  for (const [label, referrer] of [
+    ['without a referral', undefined],
+    ['with a referral', address],
+  ] as const) {
+    it(`encodes the V2 mint ${label}`, async () => {
+      const data = await encode(
+        prepareContractCall({
+          contract,
+          ...citizenCheckoutMintCall({ isV2: true }, profile, BigInt(1), referrer),
+        } as any)
+      )
+      const iface = new ethers.utils.Interface(CitizenCheckoutV2ABI as any)
+      const call = iface.parseTransaction({ data })
+      expect(call.name).to.equal('mint')
+      expect(call.args.length).to.equal(referrer ? 3 : 2)
+      expect(call.args[0].name).to.equal('Ada')
+    })
+  }
+
+  it('passes only two arguments to V1, which has no referrals', () => {
+    const { method, params } = citizenCheckoutMintCall({ isV2: false }, profile, BigInt(1), address)
+    expect(params).to.have.length(2)
+    expect(method.inputs).to.have.length(2)
   })
 })
