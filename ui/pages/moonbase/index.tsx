@@ -387,10 +387,12 @@ export default function MoonBaseZeroIndex() {
             // odds it promises cannot disagree.
             onLadder: isLadderGoal(tree.goal?.id),
             tradable: findDePrizeIdForGoal(chainSlug, tree.goal?.id) !== undefined,
-            // Night Shift only. Every other row here either has a district or
-            // is waiting on one; this row is neither, and the legend has to
-            // say which.
-            venueChip: earthSideVenue(tree.goal?.id)?.chip,
+            // Only mark an Earth-side venue in the legend when the race has no
+            // district on the surface; once it stands on the outlier row, the
+            // legend row matches every other sited race.
+            venueChip: layout.districts.has(tree.raceId)
+              ? undefined
+              : earthSideVenue(tree.goal?.id)?.chip,
           }
         })
         .sort((a, b) => {
@@ -405,20 +407,22 @@ export default function MoonBaseZeroIndex() {
           }
           return b.count - a.count
         }),
-    [surfaceTrees, dataset, chainSlug]
+    [surfaceTrees, dataset, chainSlug, layout]
   )
 
   // What the GLOBE is told is open, which is not always what the panel has
   // open. Opening a race dims every district except its own, and that reads as
-  // "look here" — but Night Shift is settled in a chamber on Earth, so there
-  // is no "here" and the whole settlement went to DIM_FACTOR to point at
-  // nothing. Worse, dimming implies the answer is somewhere on this map.
-  //
-  // So a race with no lunar venue is simply not a selection as far as the
-  // globe is concerned. The base stays at full strength, the panel opens and
-  // says where the race actually happens, and the two no longer contradict
-  // each other.
-  const globeRaceId = earthSideVenue(selectedRaceId) ? null : selectedRaceId
+  // "look here" — so an Earth-side race with no district on the map should not
+  // dim the whole settlement to point at nothing. Once an Earth-side race DOES
+  // stand on a district (like Night Shift's outlier row once every entrant has
+  // its own model), pass it through so its beacon highlights and the rest of
+  // the base dims normally.
+  const globeRaceId =
+    selectedRaceId &&
+    earthSideVenue(selectedRaceId) &&
+    !layout.districts.has(selectedRaceId)
+      ? null
+      : selectedRaceId
 
   const legendOrgs = useMemo(
     () => dataset.organizations.filter((org) => org.id !== 'unassigned'),
