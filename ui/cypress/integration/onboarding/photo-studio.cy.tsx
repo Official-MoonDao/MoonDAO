@@ -198,7 +198,8 @@ describe('<PhotoStudio />', () => {
     cy.contains('p', 'About 10 seconds. You can keep going.').should('be.visible')
     button('Cancel').should('be.visible').and('have.focus')
     cy.get('@generating').should('have.been.calledOnceWith', true)
-    cy.get('[aria-label="Name"]').type('Buzz').should('have.value', 'Buzz')
+    cy.get('[aria-label="Name"]').type('Buzz')
+    cy.get('[aria-label="Name"]').should('have.value', 'Buzz')
 
     cy.wait('@portrait').then(({ request }) => {
       expect(request.headers['content-type']).to.equal('image/jpeg')
