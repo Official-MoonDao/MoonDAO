@@ -9,22 +9,19 @@ import {
 import useTranslation from 'next-translate/useTranslation'
 import Image from 'next/image'
 import type { ReactNode } from 'react'
+import { resolveCitizenCount } from '@/lib/stats/publicFigures'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import useContract from '@/lib/thirdweb/hooks/useContract'
 import useRead from '@/lib/thirdweb/hooks/useRead'
+import CountUp from '@/components/home/landing/CountUp'
 import CtaButton from '@/components/home/landing/CtaButton'
 import Reveal from '@/components/home/landing/Reveal'
 import Starfield from '@/components/home/landing/Starfield'
 import FilmPlayer from '@/components/layout/FilmPlayer'
 
-export type MembershipCounts = {
+type JoinHeroProps = {
+  /** On-chain Citizen totalSupply. Null when the server could not read it. */
   citizenCount: number | null
-  teamCount: number | null
-  activeCitizenCount: number | null
-  activeTeamCount: number | null
-}
-
-type JoinHeroProps = MembershipCounts & {
   citizenPrice: string
   teamPrice?: string
   includesMooney: boolean
@@ -48,9 +45,6 @@ function supplyToNumber(supply: unknown): number | null {
 
 export default function JoinHero({
   citizenCount,
-  teamCount,
-  activeCitizenCount,
-  activeTeamCount,
   citizenPrice,
   teamPrice,
   includesMooney,
@@ -59,7 +53,7 @@ export default function JoinHero({
   subtitle,
 }: JoinHeroProps) {
   const { t } = useTranslation('common')
-  const hasServerSupply = citizenCount != null
+  const hasServerSupply = citizenCount != null && citizenCount > 0
   const chainSlug = getChainSlug(DEFAULT_CHAIN_V5)
   const citizenContract = useContract({
     chain: DEFAULT_CHAIN_V5,
@@ -67,7 +61,8 @@ export default function JoinHero({
     abi: CitizenABI,
   })
   // Only hit the chain in the browser when getStaticProps could not read
-  // totalSupply. A missing read must not fall back to the filtered directory.
+  // totalSupply. Until that read lands, resolveCitizenCount supplies the
+  // last-known ballpark so the first HTML is never a literal zero.
   const { data: supply } = useRead({
     contract: citizenContract,
     method: 'totalSupply',
@@ -75,10 +70,10 @@ export default function JoinHero({
   })
   const liveSupply = hasServerSupply ? citizenCount : supplyToNumber(supply)
   const stats = [
-    { value: liveSupply, label: 'Citizen passports issued' },
-    { value: activeCitizenCount, label: 'Unexpired Citizen listings' },
-    { value: teamCount, label: 'Team passports issued' },
-    { value: activeTeamCount, label: 'Unexpired Team listings' },
+    { value: resolveCitizenCount(liveSupply), suffix: '+', label: 'Citizens' },
+    { value: 100, suffix: '+', label: 'Projects funded' },
+    { value: 8, prefix: '$', suffix: 'M+', label: 'Raised by our community' },
+    { value: 2, label: 'Astronauts sent to space' },
   ]
 
   // With the film live, the hero splits: copy on the left, the film's frame on
@@ -196,19 +191,18 @@ export default function JoinHero({
                 i >= 2 ? 'border-t border-white/10 lg:border-t-0' : ''
               }`}
             >
-              <span className="font-heading font-semibold text-2xl text-white md:text-4xl">
-                {stat.value?.toLocaleString('en-US') ?? '—'}
-              </span>
+              <CountUp
+                to={stat.value}
+                prefix={stat.prefix}
+                suffix={stat.suffix}
+                className="font-heading font-semibold text-2xl text-white md:text-4xl"
+              />
               <span className="text-center font-RobotoMono text-[10px] uppercase tracking-[0.2em] text-white/70 md:text-xs">
                 {stat.label}
               </span>
             </Reveal>
           ))}
         </div>
-        <p className="px-6 pb-5 text-center text-sm text-white/70">
-          Issued totals include expired passports. Listings show only profiles with a verified,
-          unexpired passport at the last update. A dash means the count is unavailable.
-        </p>
       </div>
     </>
   )

@@ -56,7 +56,7 @@ import { getAttribute } from '@/lib/utils/nft'
 import {
   filterUnexpiredNFTs,
   matchCitizenPhotoByName,
-  readIssuedCounts,
+  readCitizenCount,
   toFeaturedCitizen,
   toFeaturedTeam,
 } from '@/lib/join/socialProof'
@@ -68,7 +68,7 @@ import Head from '../components/layout/Head'
 import JobCitizenUpsell from '@/components/jobs/JobCitizenUpsell'
 import type { FeaturedCitizen } from '@/components/join/FeaturedCitizensMarquee'
 import type { FeaturedTeam } from '@/components/join/FeaturedTeamsMarquee'
-import JoinHero, { type MembershipCounts } from '@/components/join/JoinHero'
+import JoinHero from '@/components/join/JoinHero'
 import CardGridContainer from '@/components/layout/CardGridContainer'
 import { NoticeFooter } from '@/components/layout/NoticeFooter'
 import PaginationButtons from '@/components/layout/PaginationButtons'
@@ -102,7 +102,8 @@ const InlineJoinCTA = dynamic(() => import('@/components/join/InlineJoinCTA'), {
   loading: () => <SectionSkeleton minHeight="min-h-[200px]" />,
 })
 
-type JoinProps = MembershipCounts & {
+type JoinProps = {
+  citizenCount: number | null
   filteredTeams: any[]
   filteredCitizens: any[]
   jobs: JobType[]
@@ -124,9 +125,6 @@ export default function Join({
   featuredTeams = [],
   testimonials = [],
   citizenCount = null,
-  teamCount = null,
-  activeCitizenCount = null,
-  activeTeamCount = null,
   citizenYearUsd = FALLBACK_CITIZEN_YEAR_USD,
   teamYearUsd = FALLBACK_TEAM_YEAR_USD,
 }: JoinProps) {
@@ -288,9 +286,6 @@ export default function Join({
       </Head>
       <JoinHero
         citizenCount={citizenCount}
-        teamCount={teamCount}
-        activeCitizenCount={activeCitizenCount}
-        activeTeamCount={activeTeamCount}
         citizenPrice={citizenPrice}
         teamPrice={teamPrice}
         includesMooney={citizenStakeIncluded}
@@ -446,7 +441,7 @@ export default function Join({
             Explore the Network
           </h2>
           <p className="sub-header text-white/80 text-center mb-8 max-w-3xl mx-auto">
-            The Citizen and Team lists show profiles with unexpired passports at the last update.
+            Discover and connect with citizens and teams building the future of space exploration
           </p>
         </div>
 
@@ -759,7 +754,7 @@ export async function getStaticProps() {
   const { readPublicYearlyUsd } = await import('@/lib/subscription/readPublicYearUsd')
   // Overlap the price and supply reads with the directory queries below.
   const yearlyUsdPromise = readPublicYearlyUsd()
-  const issuedCountsPromise = readIssuedCounts(chain)
+  const citizenCountPromise = readCitizenCount(chain)
 
   try {
     const now = Math.floor(Date.now() / 1000)
@@ -813,9 +808,7 @@ export async function getStaticProps() {
       teams.push(teamRowToNFT(row))
     }
 
-    const { valid: filteredValidTeams, count: activeTeamCount } = await filterUnexpiredNFTs(
-      teams, 'team', chain, now
-    )
+    const filteredValidTeams = await filterUnexpiredNFTs(teams, 'team', chain, now)
 
     const sortedValidTeams = filteredValidTeams.reverse().sort((a: any, b: any) => {
       const aIsFeatured = FEATURED_TEAMS.includes(Number(a.metadata.id))
@@ -864,9 +857,7 @@ export async function getStaticProps() {
       citizens.push(citizenRowToNFT(row))
     }
 
-    const { valid: filteredValidCitizens, count: activeCitizenCount } = await filterUnexpiredNFTs(
-      citizens, 'citizen', chain, now
-    )
+    const filteredValidCitizens = await filterUnexpiredNFTs(citizens, 'citizen', chain, now)
 
     // Use the optimized centralized service for location data
     const { fetchCitizensWithLocation } = await import('@/lib/citizen/citizenDataService')
@@ -891,7 +882,7 @@ export async function getStaticProps() {
       .filter(Boolean)
       .map(toFeaturedTeam)
 
-    const [issuedCounts, yearlyUsd] = await Promise.all([issuedCountsPromise, yearlyUsdPromise])
+    const [citizenCount, yearlyUsd] = await Promise.all([citizenCountPromise, yearlyUsdPromise])
 
     return {
       props: {
@@ -904,9 +895,7 @@ export async function getStaticProps() {
         featuredCitizens,
         featuredTeams,
         testimonials: testimonialsWithPhotos,
-        ...issuedCounts,
-        activeCitizenCount: citizenTableName ? activeCitizenCount : null,
-        activeTeamCount: teamTableName ? activeTeamCount : null,
+        citizenCount,
         citizenYearUsd: yearlyUsd.citizenYearUsd,
         teamYearUsd: yearlyUsd.teamYearUsd,
       },
@@ -914,7 +903,7 @@ export async function getStaticProps() {
     }
   } catch (error) {
     console.error(error)
-    const [issuedCounts, yearlyUsd] = await Promise.all([issuedCountsPromise, yearlyUsdPromise])
+    const [citizenCount, yearlyUsd] = await Promise.all([citizenCountPromise, yearlyUsdPromise])
     return {
       props: {
         filteredTeams: [],
@@ -924,9 +913,7 @@ export async function getStaticProps() {
         featuredCitizens: [],
         featuredTeams: [],
         testimonials: testimonialsContent,
-        ...issuedCounts,
-        activeCitizenCount: null,
-        activeTeamCount: null,
+        citizenCount,
         citizenYearUsd: yearlyUsd.citizenYearUsd,
         teamYearUsd: yearlyUsd.teamYearUsd,
       },
