@@ -175,7 +175,9 @@ export type TrialSettleResult =
 export async function settleTrialAfterUnconfirmedMint(
   address: string,
   trialDays: TrialDays,
-  account: any
+  account: any,
+  /** Runs once the token is known, before the trial is settled. Must not throw. */
+  onRecorded?: (pending: PendingTrial) => Promise<void>
 ): Promise<TrialSettleResult> {
   const tokenId = await ownedCitizenTokenId(address)
   const pending: PendingTrial = {
@@ -186,6 +188,7 @@ export async function settleTrialAfterUnconfirmedMint(
     attempts: 0,
   }
   await recordPendingTrial(pending)
+  await onRecorded?.(pending)
   return settleTrial(pending, account)
 }
 

@@ -14,6 +14,8 @@ const EMAIL_PREFIX = 'citizen:referral:email:'
 const DAY_PREFIX = 'citizen:referral:day:'
 /** Wallets whose referral still needs the settlement job. */
 const OPEN_KEY = 'citizen:referral:open'
+/** Held rewards the hourly job has not reported yet. */
+const HELD_KEY = 'citizen:referral:held'
 
 const RECORD_TTL_SECONDS = 3 * 365 * 24 * 60 * 60
 /**
@@ -123,6 +125,24 @@ export async function listOpenReferrals(): Promise<string[]> {
   const client = getRedis()
   if (!client) return []
   return (await client.smembers(OPEN_KEY)) ?? []
+}
+
+/** Queue a held reward for the next alert. Never throws: the email covers it too. */
+export async function markReferralHeld(address: string): Promise<void> {
+  try {
+    await getRedis()?.sadd(HELD_KEY, address.toLowerCase())
+  } catch (err) {
+    console.error(`[citizen-referral] could not queue the alert for ${address}:`, err)
+  }
+}
+
+/** Held rewards that have not been reported, removed as they are read. */
+export async function takeHeldReferrals(): Promise<string[]> {
+  const client = getRedis()
+  if (!client) return []
+  const addresses = (await client.smembers(HELD_KEY)) ?? []
+  for (const address of addresses) await client.srem(HELD_KEY, address)
+  return addresses
 }
 
 /**

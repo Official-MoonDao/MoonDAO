@@ -165,6 +165,27 @@ describe('referral settlement', () => {
     expect((await S.settleReferral(A)).status).to.equal('review')
     expect(sent).to.have.length(0)
   })
+  it('reports a held reward to the hourly job once', async () => {
+    chainState.expiresAt += BigInt(365 * DAY)
+    expect((await S.settleReferral(A)).status).to.equal('review')
+    const first = await S.settleOpenReferrals(Date.now() + 5000)
+    expect(first.problems.map((p: any) => p.address)).to.deep.equal([A])
+    expect((await S.settleOpenReferrals(Date.now() + 5000)).problems).to.have.length(0)
+  })
+  it('credits a minted trial once, and never replaces the first credit', async () => {
+    const B = '0x00000000000000000000000000000000000000cc'
+    const minted = { address: B, tokenId: '10', mintedAt: now() }
+    await S.creditReferral(minted, { referrer: R, userId: 'u2' })
+    await S.creditReferral(minted, { referrer: A, userId: 'u3' })
+    expect((await st.readReferral(B)).referrer).to.equal(R)
+    expect(await st.listOpenReferrals()).to.include(B)
+    expect(await st.hasClaimedReferralTrial('u2')).to.equal(true)
+  })
+  it('credits the referrer when the mint landed but its confirmation failed', () => {
+    const route = require('fs').readFileSync('pages/api/mission/freeMint.ts', 'utf8')
+    const recovery = route.slice(route.indexOf('const recovered = await'))
+    expect(recovery.slice(0, 400)).to.include('creditReferral(minted, credit)')
+  })
   it('one trial per account', async () => {
     expect(await st.claimReferralTrial('p', A)).to.equal(true)
     expect(await st.claimReferralTrial('p', R)).to.equal(false)

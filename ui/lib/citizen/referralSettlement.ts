@@ -11,13 +11,18 @@ import { ethers5Adapter } from 'thirdweb/adapters/ethers5'
 import { sendReferralNeedsReviewEmail, sendReferralPaidEmail } from '@/lib/citizen/referralEmail'
 import {
   claimReferralPayout,
+  keepReferralClaim,
   listOpenReferrals,
+  markReferralHeld,
   readReferral,
   readReferrerEmail,
+  recordReferral,
   takeDailySlot,
+  takeHeldReferrals,
   writeReferral,
 } from '@/lib/citizen/referralStore'
 import {
+  buildReferralRecord,
   decideReferral,
   MAX_REFERRAL_PAYOUTS_PER_DAY,
   type ReferralRecord,
@@ -123,6 +128,7 @@ export async function settleReferral(address: string): Promise<SettleOutcome> {
     }
     await writeReferral(record, decision.next === 'review')
     if (decision.next === 'review') {
+      await markReferralHeld(record.address)
       await sendReferralNeedsReviewEmail({
         status: 'review',
         reason: decision.reason,
@@ -166,6 +172,7 @@ async function payReferral(record: ReferralRecord, rewardWei: bigint): Promise<S
     const reason = String(err?.message ?? err).slice(0, 200)
     console.error(`[citizen-referral] payout for ${record.address} failed:`, err)
     await writeReferral({ ...record, status: 'failed', reason, updatedAt: stamp() }, true)
+    await markReferralHeld(record.address)
     await sendReferralNeedsReviewEmail({
       status: 'failed',
       reason,
@@ -192,6 +199,43 @@ async function payReferral(record: ReferralRecord, rewardWei: bigint): Promise<S
   return { status: 'paid' }
 }
 
+/**
+ * Credit a freshly minted trial to the citizen whose link was used. Never
+ * throws: the friend already has their membership, whatever happens here.
+ */
+export async function creditReferral(
+  minted: { address: string; tokenId: string; mintedAt: number },
+  referral: { referrer: string; userId: string }
+): Promise<void> {
+  await keepReferralClaim(referral.userId, minted.address).catch((err) =>
+    console.error(`[citizen-referral] could not keep the claim for ${minted.address}:`, err)
+  )
+  try {
+    // The first credit stands. A second request for the same wallet must not
+    // replace it or reopen one that was already paid.
+    if (await readReferral(minted.address)) return
+    await recordReferral(buildReferralRecord({ ...minted, ...referral }))
+  } catch (err) {
+    // Without this record the referrer is never paid, so log enough to add it
+    // by hand.
+    console.error(
+      `[citizen-referral] record failed: referrer=${referral.referrer} ` +
+        `citizen=${minted.address} token=${minted.tokenId}`,
+      err
+    )
+  }
+}
+
+/**
+ * See a settled trial at its intended length, which a reward depends on. The
+ * hourly job does it if this read fails.
+ */
+export async function confirmReferral(address: string): Promise<void> {
+  await settleReferral(address).catch((err) =>
+    console.warn(`[citizen-referral] could not confirm the referral for ${address}:`, err)
+  )
+}
+
 export type SettleReport = {
   checked: number
   paid: number
@@ -201,6 +245,11 @@ export type SettleReport = {
 /** Check every open referral. Stops early when `deadlineMs` is near. */
 export async function settleOpenReferrals(deadlineMs: number): Promise<SettleReport> {
   const report: SettleReport = { checked: 0, paid: 0, problems: [] }
+  // Rewards held since the last run, whichever request held them. They are
+  // reported once, which posts them to Discord.
+  for (const address of await takeHeldReferrals()) {
+    report.problems.push({ address, problem: 'reward_held_see_email_to_info@moondao.com' })
+  }
   const addresses = await listOpenReferrals()
   // The set has no order, so start somewhere new each run. A run that hits its
   // deadline then cannot starve the same people every time.

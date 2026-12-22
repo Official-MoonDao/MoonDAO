@@ -2,7 +2,8 @@ name: Citizen Referral Settle
 
 # Pays citizens whose referral bought a year, via /api/cron/citizen-referral-settle.
 # The site also pays right after the purchase; this catches what that misses.
-# Alerts DISCORD_WEBHOOK_URL when a reward is owed but could not be sent.
+# Alerts DISCORD_WEBHOOK_URL when a reward could not be sent or is being held
+# for a person to check.
 on:
   schedule:
     - cron: "37 * * * *" # hourly
@@ -45,7 +46,8 @@ jobs:
             {
               echo "**Citizen referral payouts need attention**"
               echo "- \`$BASE/api/cron/citizen-referral-settle\` returned HTTP ${http_code}."
-              echo "- A referrer is owed ETH that was not sent. The server wallet may need funds."
+              echo "- \`payout_wallet_needs_funds\`: top up the server wallet and it pays by itself."
+              echo "- \`reward_held\`: nothing more happens until a person checks the email sent to info@moondao.com."
               echo "- Response: \`$(head -c 1500 "$body_file")\`"
               echo "Logs: <${RUN_URL}>"
             } > "$ALERT_FILE"

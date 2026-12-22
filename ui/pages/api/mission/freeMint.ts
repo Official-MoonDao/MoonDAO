@@ -37,18 +37,15 @@ import {
 } from '@/lib/citizen/inviteTokens'
 import { probeCitizen } from '@/lib/citizen/probeCitizen'
 import { referralCallerFromToken } from '@/lib/citizen/referralCaller'
+import { confirmReferral, creditReferral } from '@/lib/citizen/referralSettlement'
 import {
   claimReferralTrial,
   hasClaimedReferralTrial,
-  keepReferralClaim,
-  recordReferral,
   referralStorageAvailable,
   releaseReferralTrial,
   takeDailySlot,
 } from '@/lib/citizen/referralStore'
-import { settleReferral } from '@/lib/citizen/referralSettlement'
 import {
-  buildReferralRecord,
   MAX_REFERRAL_GAS_TOPUPS_PER_DAY,
   MAX_REFERRAL_TRIALS_PER_DAY,
   REFERRAL_TRIAL_DAYS,
@@ -1043,12 +1040,6 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         account,
       })
       mintSucceeded = true
-      if (referral) {
-        await keepReferralClaim(referral.userId, address).catch((err) =>
-          console.error(`[freeMint] could not keep the referral claim for ${address}:`, err)
-        )
-      }
-
       let trialSettled: boolean | null = null
       if (trialDays) {
         trialSettled = false
@@ -1064,29 +1055,13 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
             attempts: 0,
           }
           await recordPendingTrial(pending)
-          if (referral) {
-            try {
-              await recordReferral(buildReferralRecord({ ...pending, ...referral }))
-            } catch (err) {
-              // Without this record the referrer is never paid, so log enough
-              // to add it by hand.
-              console.error(
-                `[freeMint] referral record failed: referrer=${referral.referrer} ` +
-                  `citizen=${address} token=${pending.tokenId}`,
-                err
-              )
-            }
-          }
+          if (referral) await creditReferral(pending, referral)
           const settled = await settleTrial(pending, account)
           trialSettled = settled.settled
           if (!settled.settled) {
             console.error(`[freeMint] trial settlement for ${address} failed:`, settled.error)
           } else if (referral) {
-            // Confirms the trial is 30 days and off the DiscountList, which a
-            // reward depends on. The hourly job does it if this read fails.
-            await settleReferral(address).catch((err) =>
-              console.warn(`[freeMint] could not confirm the referral for ${address}:`, err)
-            )
+            await confirmReferral(address)
           }
         } catch (trialErr) {
           // The mint landed. If the pending record was not written either,
@@ -1167,7 +1142,15 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         // take the wallet off the DiscountList. Otherwise the recipient keeps
         // a free year and anyone can renew it for free.
         try {
-          const recovered = await settleTrialAfterUnconfirmedMint(address, trialDays, hsmAccount)
+          // The referrer still gets credit when only the confirmation failed.
+          const credit = referral
+          const recovered = await settleTrialAfterUnconfirmedMint(
+            address,
+            trialDays,
+            hsmAccount,
+            credit ? (minted) => creditReferral(minted, credit) : undefined
+          )
+          if (recovered.settled && credit) await confirmReferral(address)
           if (!recovered.settled) {
             console.error(
               `[freeMint] trial settlement for ${address} failed after an unconfirmed mint:`,

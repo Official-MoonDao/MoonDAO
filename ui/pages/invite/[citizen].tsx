@@ -211,9 +211,9 @@ let cachedProof: { at: number; proof: Promise<SocialProof> } | null = null
 function readSocialProof(): Promise<SocialProof> {
   if (cachedProof && Date.now() - cachedProof.at < SOCIAL_PROOF_TTL_MS) return cachedProof.proof
   const proof = import('@/lib/join/socialProof').then(
-    async ({ loadJoinSocialProof, readIssuedCounts }) => {
-      const [{ citizenCount }, social] = await Promise.all([
-        readIssuedCounts(DEFAULT_CHAIN_V5),
+    async ({ loadJoinSocialProof, readCitizenCount }) => {
+      const [citizenCount, social] = await Promise.all([
+        readCitizenCount(DEFAULT_CHAIN_V5),
         loadJoinSocialProof(DEFAULT_CHAIN_V5),
       ])
       return {
