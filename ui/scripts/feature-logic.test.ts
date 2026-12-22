@@ -1615,7 +1615,7 @@ describe('citizen checkout transaction reliability & progress states', () => {
     expect(CHECKOUT_PROGRESS_STEPS.map((s) => s.label)).to.deep.equal([
       'Checking payment',
       'Payment received',
-      'Activating membership',
+      'Creating your citizenship',
       "You're a Citizen",
     ])
 
@@ -1677,7 +1677,7 @@ describe('citizen checkout transaction reliability & progress states', () => {
     )
     expect(html).to.include('Checking payment')
     expect(html).to.include('Payment received')
-    expect(html).to.include('Activating membership')
+    expect(html).to.include('Creating your citizenship')
     expect(html).to.include("You&#x27;re a Citizen")
     expect(html).to.include('Safe to leave')
     expect(html).to.include('you will not be charged again')

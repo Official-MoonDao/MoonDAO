@@ -39,7 +39,9 @@ const FlowField = forwardRef<HTMLInputElement, FlowFieldProps>(function FlowFiel
         <p
           id={describedBy}
           role={error ? 'alert' : undefined}
-          className={`mt-1.5 text-[13px] leading-snug ${error ? 'text-rose-300' : 'text-slate-400'}`}
+          className={`mt-1.5 text-[13px] leading-snug ${
+            error ? 'text-rose-300' : 'text-slate-400'
+          }`}
         >
           {error || hint}
         </p>
