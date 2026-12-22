@@ -8,6 +8,7 @@ import path from 'path'
 import { BigNumber } from 'ethers'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import JoinHero from '@/components/join/JoinHero'
 import CitizenCheckoutProgress from '@/components/onboarding/CitizenCheckoutProgress'
 import TeamCheckoutProgress from '@/components/onboarding/TeamCheckoutProgress'
 import {
@@ -1682,6 +1683,28 @@ describe('citizen checkout transaction reliability & progress states', () => {
     expect(html).to.include('Retry invite check')
     expect(html).to.include('https://arbiscan.io/tx/0x1234567890abcdef')
     expect(html).to.not.include('Become a Citizen')
+  })
+})
+
+describe('Join hero first paint', () => {
+  it('server-renders the headline and CTA visible, without waiting for hydration', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(JoinHero, {
+        citizenCount: 1,
+        teamCount: 1,
+        activeCitizenCount: 1,
+        activeTeamCount: 1,
+        citizenPrice: '~$54 / Year',
+        includesMooney: true,
+        title: 'Who decides what we build on the Moon?',
+      })
+    )
+    const ctaEnd = html.indexOf('~$54 / Year')
+    expect(ctaEnd).to.be.greaterThan(-1)
+    const aboveCta = html.slice(0, ctaEnd)
+    expect(aboveCta).to.include('Who decides what we build on the Moon?')
+    expect(aboveCta).to.include('href="/citizen"')
+    expect(aboveCta).to.not.match(/opacity:\s*0[;"]/)
   })
 })
 
