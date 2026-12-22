@@ -46,6 +46,7 @@ export type CheckoutProgressSubstate =
   | 'activating_direct'
   | 'activating_cross_chain'
   | 'activating_sponsored'
+  | 'approving_trial'
   | 'resuming_activation'
   | 'checking_status'
   | 'recovery_discount_activation'
@@ -354,6 +355,22 @@ export function buildCheckoutProgressView({
         userMustAct: false,
         safeToLeave: true,
         safeToLeaveDetail: 'Come back any time to see your citizenship.',
+        blocksRepayment: true,
+        txHash,
+        explorerUrl,
+      }
+
+    case 'approving_trial':
+      return {
+        step: 'activating_membership',
+        substate,
+        isRecovery: false,
+        headline: 'Approve your free trial',
+        whatIsHappening: 'This lets MoonDAO set the length of your trial. It is free.',
+        actionRequired: 'Approve the request in your wallet.',
+        userMustAct: true,
+        safeToLeave: false,
+        safeToLeaveDetail: 'We are waiting for your approval.',
         blocksRepayment: true,
         txHash,
         explorerUrl,
