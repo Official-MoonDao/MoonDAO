@@ -304,6 +304,8 @@ module.exports = defineConfig({
         return launchOptions
       })
 
+      let firstMountPending = process.env.GITHUB_ACTIONS === 'true'
+
       on('task', {
         log(message) {
           console.log(message)
@@ -320,6 +322,11 @@ module.exports = defineConfig({
               return acc
             }, {}),
           }
+        },
+        consumeFirstMountTimeout() {
+          const pending = firstMountPending
+          firstMountPending = false
+          return pending
         },
       })
 
@@ -344,9 +351,10 @@ module.exports = defineConfig({
     supportFile: 'cypress/support/component.ts',
     excludeSpecPattern: ['**/node_modules/**', '**/dist/**', '**/*.hot-update.js'],
     video: false,
-    // On GitHub's runners the first mount of a run can stay blank for over 4s,
-    // Cypress's default limit. Waiting longer only delays tests that would fail.
-    defaultCommandTimeout: process.env.GITHUB_ACTIONS === 'true' ? 20000 : 4000,
+    // Keep Cypress's 4s default so a shared render failure finishes well inside
+    // the 25-minute shard limit. Only the first mount of a CI run gets 20s (see
+    // cypress/support/component.ts).
+    defaultCommandTimeout: 4000,
     // A renderer crash that fails the test is retried once on GitHub Actions.
     // A wedged browser never fails the test; CI pins Chrome 126 and stops the
     // run if it is still going after 25 minutes.
