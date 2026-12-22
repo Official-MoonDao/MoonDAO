@@ -1,12 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { OnrampAsset } from '@/lib/onramp/assets'
+import { isMoonPayExpressCountry, isMoonPayExpressEligible } from '@/lib/moonpay/express'
+import { canUseMoonPayWidget } from '@/lib/moonpay/widget'
+import { estimateOnrampFiatUsd, OnrampAsset } from '@/lib/onramp/assets'
+import { matchesOnrampReturnIntent, readOnrampReturnIntent } from '@/lib/onramp/onrampReturn'
 import {
+  canPayWithApplePayQr,
   chooseDefaultOnrampProvider,
   detectAndroidDevice,
+  detectMobileDevice,
   detectNativeApplePay,
   orderedOnrampProviders,
   type OnrampProvider,
 } from '@/lib/onramp/providerSelection'
+import { getChainSlug } from '@/lib/thirdweb/chain'
 import { detectInAppBrowser } from '@/lib/utils/inAppBrowser'
 import { CBOnramp } from '../coinbase/CBOnramp'
 import { MoonPayOnramp } from '../moonpay/MoonPayOnramp'
@@ -61,6 +67,28 @@ interface FundOnrampProps {
   onProviderChange?: (provider: OnrampProvider) => void
 }
 
+interface OnrampRegion {
+  isUS: boolean
+  country: string | null
+  state: string | null
+}
+
+/** A stalled price lookup must not leave the buyer without a default. */
+const ETH_PRICE_TIMEOUT_MS = 5000
+
+async function fetchJson(url: string, timeoutMs?: number): Promise<any> {
+  const controller = new AbortController()
+  const timer = timeoutMs ? setTimeout(() => controller.abort(), timeoutMs) : undefined
+  try {
+    const res = await fetch(url, { signal: controller.signal })
+    return res.ok ? await res.json() : null
+  } catch {
+    return null
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 /**
  * Combined fiat onramp across Privy Card (Stripe US/EU + Meld global), MoonPay,
  * and Coinbase (Apple Pay / Coinbase account). Defaults by region and browser
@@ -96,46 +124,117 @@ export function FundOnramp({
     const isAndroid = detectAndroidDevice()
     const isInAppBrowser =
       typeof navigator !== 'undefined' && Boolean(detectInAppBrowser(navigator.userAgent))
-    return { hasNativeApplePay, isAndroid, isInAppBrowser }
+    return { hasNativeApplePay, isAndroid, isInAppBrowser, isMobile: detectMobileDevice() }
   }, [])
 
   const [provider, setProvider] = useState<OnrampProvider>(defaultProvider ?? 'card')
   const [providerReady, setProviderReady] = useState(Boolean(defaultProvider))
   const userSwitchedRef = useRef(false)
-  const [isUS, setIsUS] = useState<boolean | null>(null)
-  const [country, setCountry] = useState<string | null>(null)
+  const defaultChosenRef = useRef(false)
+  const [region, setRegion] = useState<OnrampRegion | null>(null)
+  /** Undefined while loading, null when the price is unavailable. */
+  const [ethPriceUsd, setEthPriceUsd] = useState<number | null>()
+  const [moonPayExpress, setMoonPayExpress] = useState(false)
+  const [applePayQr, setApplePayQr] = useState(false)
+  const [resumingCardSwap, setResumingCardSwap] = useState(false)
+  const isUS = region ? region.isUS : null
+  const country = region?.country ?? null
+
+  // MoonPay's widget needs a fixed amount, so open-ended top-ups can't use it.
+  const moonPayWidgetAvailable = !allowAmountInput && canUseMoonPayWidget(selectedChain?.id, asset)
+  const needsEthPrice = !allowAmountInput && asset === 'ETH'
 
   useEffect(() => {
     let cancelled = false
-    fetch('/api/coinbase/region')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (cancelled) return
-        const resolvedIsUS = data ? !!data.isUS : false
-        const resolvedCountry: string | null =
-          typeof data?.country === 'string' ? data.country : resolvedIsUS ? 'US' : null
-        setIsUS(resolvedIsUS)
-        setCountry(resolvedCountry)
-
-        if (!defaultProvider && !userSwitchedRef.current) {
-          setProvider(
-            chooseDefaultOnrampProvider({
-              isUS: resolvedIsUS,
-              ...browserCaps,
-            })
-          )
-        }
+    async function load() {
+      const data = await fetchJson('/api/coinbase/region')
+      if (cancelled) return
+      const resolvedIsUS = Boolean(data?.isUS)
+      setRegion({
+        isUS: resolvedIsUS,
+        country: typeof data?.country === 'string' ? data.country : resolvedIsUS ? 'US' : null,
+        state: typeof data?.state === 'string' ? data.state : null,
       })
-      .catch(() => {
-        if (!cancelled) setIsUS(false)
-      })
-      .finally(() => {
-        if (!cancelled) setProviderReady(true)
-      })
+    }
+    void load()
     return () => {
       cancelled = true
     }
-  }, [defaultProvider, browserCaps])
+  }, [])
+
+  useEffect(() => {
+    if (!needsEthPrice) return
+    let cancelled = false
+    void fetchJson('/api/coinbase/eth-price', ETH_PRICE_TIMEOUT_MS).then((data) => {
+      if (!cancelled) setEthPriceUsd(Number(data?.price) > 0 ? Number(data.price) : null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [needsEthPrice])
+
+  // A Card payment that left the page may still owe a USDC -> ETH swap, and only
+  // the Card flow can finish it.
+  useEffect(() => {
+    if (!address || !selectedChain) return
+    const intent = readOnrampReturnIntent()
+    if (!intent?.autoSwap) return
+    const chainSlug = getChainSlug(selectedChain)
+    if (!matchesOnrampReturnIntent(intent, { address, chainSlug, context })) return
+    userSwitchedRef.current = true
+    setResumingCardSwap(true)
+    setProvider('card')
+    setProviderReady(true)
+  }, [address, selectedChain, context])
+
+  // Choose once. The amount shrinks as funds arrive, and switching provider
+  // then would unmount the one that is waiting for them.
+  useEffect(() => {
+    if (!region || defaultChosenRef.current) return
+    const express = isMoonPayExpressEligible({
+      widgetAvailable: moonPayWidgetAvailable,
+      country: region.country,
+      state: region.state,
+      asset,
+      cryptoAmount: ethAmount,
+      ethPriceUsd,
+    })
+    const qrContext = { isUS: region.isUS, ...browserCaps }
+    const qr = canPayWithApplePayQr({
+      ...qrContext,
+      usdAmount: estimateOnrampFiatUsd(ethAmount, asset, ethPriceUsd ?? undefined),
+      openAmount: allowAmountInput,
+    })
+    const choice = chooseDefaultOnrampProvider({
+      isUS: region.isUS,
+      ...browserCaps,
+      applePayQr: qr,
+      moonPayExpress: express,
+    })
+    const amountPending =
+      isWaitingForGasEstimate || ethAmount <= 0 || (needsEthPrice && ethPriceUsd === undefined)
+    const amountDecides =
+      (!allowAmountInput && canPayWithApplePayQr({ ...qrContext, openAmount: true })) ||
+      (moonPayWidgetAvailable && isMoonPayExpressCountry(region.country) && choice !== 'coinbase')
+    if (amountDecides && amountPending) return
+
+    defaultChosenRef.current = true
+    setApplePayQr(qr)
+    setMoonPayExpress(express)
+    if (!defaultProvider && !userSwitchedRef.current) setProvider(choice)
+    setProviderReady(true)
+  }, [
+    region,
+    ethPriceUsd,
+    needsEthPrice,
+    moonPayWidgetAvailable,
+    allowAmountInput,
+    asset,
+    ethAmount,
+    isWaitingForGasEstimate,
+    browserCaps,
+    defaultProvider,
+  ])
 
   useEffect(() => {
     if (!providerReady) return
@@ -145,6 +244,15 @@ export function FundOnramp({
   const handleSetProvider = (p: OnrampProvider) => {
     userSwitchedRef.current = true
     setProvider(p)
+    setProviderReady(true)
+  }
+
+  // Opening a payment window commits to that provider, even if the region or
+  // amount is still loading. Commit before the callback runs: if opening fails,
+  // a late default would replace the provider and hide its error.
+  const handleBeforeOpen = async () => {
+    userSwitchedRef.current = true
+    await onMoonPayBeforeOpen?.()
   }
 
   const shellWidthClass = fullWidth ? 'w-full' : 'w-full max-w-md mx-auto'
@@ -152,10 +260,13 @@ export function FundOnramp({
   const orderedProviders = useMemo(
     () =>
       orderedOnrampProviders({
+        defaultProvider: resumingCardSwap ? 'card' : undefined,
         isUS: Boolean(isUS),
         ...browserCaps,
+        applePayQr,
+        moonPayExpress,
       }),
-    [isUS, browserCaps]
+    [isUS, browserCaps, applePayQr, moonPayExpress, resumingCardSwap]
   )
   const recommendedProvider = orderedProviders[0]
 
@@ -222,7 +333,7 @@ export function FundOnramp({
       >
         <span className="text-sm font-semibold text-white">Coinbase</span>
         <span className="text-[10px] font-semibold uppercase tracking-wide text-emerald-300">
-          {isUS && browserCaps.hasNativeApplePay ? 'Apple Pay' : 'Account'}
+          {applePayQr || (isUS && browserCaps.hasNativeApplePay) ? 'Apple Pay' : 'Account'}
         </span>
       </button>
     )
@@ -238,6 +349,21 @@ export function FundOnramp({
       {provider === 'card' ? (
         <p className="text-gray-300/80 text-xs leading-relaxed">
           Pay with credit or debit card, Apple Pay, or Google Pay — no exchange account needed.
+          {applePayQr && (
+            <>
+              {' '}
+              You may be asked for an SSN and ID. Have an iPhone?{' '}
+              <button
+                type="button"
+                data-testid="onramp-apple-pay-qr"
+                onClick={() => handleSetProvider('coinbase')}
+                className="underline font-semibold text-emerald-300 hover:text-emerald-200"
+              >
+                Scan a code to use Apple Pay
+              </button>{' '}
+              with no SSN to start, for up to $500 a week.
+            </>
+          )}
         </p>
       ) : provider === 'coinbase' ? (
         isUS && browserCaps.hasNativeApplePay && !browserCaps.isInAppBrowser ? (
@@ -254,7 +380,9 @@ export function FundOnramp({
           </p>
         ) : (
           <p className="text-gray-300/80 text-xs leading-relaxed">
-            Best if you already have a Coinbase account. No account?{' '}
+            {applePayQr
+              ? 'Scan a code with your iPhone to use Apple Pay. No Coinbase account needed and no SSN to start, for up to $500 a week. No iPhone?'
+              : 'Best if you already have a Coinbase account. No account?'}{' '}
             <button
               type="button"
               onClick={() => handleSetProvider('card')}
@@ -270,9 +398,15 @@ export function FundOnramp({
             >
               MoonPay
             </button>{' '}
-            needs none.
+            {applePayQr ? 'also takes cards.' : 'needs none.'}
           </p>
         )
+      ) : moonPayExpress ? (
+        <p className="text-gray-300/80 text-xs leading-relaxed">
+          Use a debit card, Apple Pay, or Google Pay. MoonPay usually needs only your name, date of
+          birth, address, and nationality, with no SSN or ID upload. Credit cards need more
+          verification.
+        </p>
       ) : (
         <p className="text-gray-300/80 text-xs leading-relaxed">
           Pay with a debit/credit card, Apple Pay, Google Pay, or bank transfer — no Coinbase
@@ -301,7 +435,7 @@ export function FundOnramp({
           isWaitingForGasEstimate={isWaitingForGasEstimate}
           onExit={onExit}
           returnPath={moonPayReturnPath}
-          onBeforeOpen={onMoonPayBeforeOpen}
+          onBeforeOpen={handleBeforeOpen}
           onPurchaseSubmitted={onMoonPayPurchaseSubmitted}
           checkBalanceSufficient={checkBalanceSufficient}
           onBalanceSufficient={onBalanceSufficient}
@@ -324,7 +458,7 @@ export function FundOnramp({
           isWaitingForGasEstimate={isWaitingForGasEstimate}
           onExit={onExit}
           returnPath={moonPayReturnPath}
-          onBeforeOpen={onMoonPayBeforeOpen}
+          onBeforeOpen={handleBeforeOpen}
           onPurchaseSubmitted={onMoonPayPurchaseSubmitted}
           checkBalanceSufficient={checkBalanceSufficient}
           onBalanceSufficient={onBalanceSufficient}
