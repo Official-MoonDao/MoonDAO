@@ -32,6 +32,7 @@ module.exports = {
         marquee: 'marquee 45s linear infinite',
         'marquee-reverse': 'marquee-reverse 55s linear infinite',
         float: 'float 8s ease-in-out infinite',
+        shimmer: 'shimmer 1.8s ease-in-out infinite',
       },
       colors: {
         'title-light': '#172554',
@@ -122,6 +123,10 @@ module.exports = {
         float: {
           '0%, 100%': { transform: 'translateY(0)' },
           '50%': { transform: 'translateY(-14px)' },
+        },
+        shimmer: {
+          '0%': { transform: 'translateX(-100%)' },
+          '100%': { transform: 'translateX(100%)' },
         },
       },
     },
