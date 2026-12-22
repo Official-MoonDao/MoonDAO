@@ -32,6 +32,7 @@ module.exports = {
         marquee: 'marquee 45s linear infinite',
         'marquee-reverse': 'marquee-reverse 55s linear infinite',
         float: 'float 8s ease-in-out infinite',
+        flowShake: 'flowShake 0.32s ease-in-out',
       },
       colors: {
         'title-light': '#172554',
@@ -72,6 +73,11 @@ module.exports = {
         'moon-orange': '#D7594F',
       },
       keyframes: {
+        flowShake: {
+          '0%, 100%': { transform: 'translateX(0)' },
+          '20%, 60%': { transform: 'translateX(-5px)' },
+          '40%, 80%': { transform: 'translateX(5px)' },
+        },
         notification: {
           '0%': {
             left: '350px',

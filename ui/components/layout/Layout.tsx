@@ -82,7 +82,10 @@ export default function Layout({ children, lightMode, setLightMode }: Layout) {
     router.pathname === '/starship' ||
     router.pathname === '/rover' ||
     // Paid-traffic landing page: one action, no site navigation.
-    router.pathname === '/citizenship/[[...angle]]'
+    router.pathname === '/citizenship/[[...angle]]' ||
+    // Signing up: one card, nothing else to click.
+    router.pathname === '/citizen' ||
+    router.pathname === '/team'
 
   return (
     <div

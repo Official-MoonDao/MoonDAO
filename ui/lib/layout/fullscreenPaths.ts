@@ -19,6 +19,8 @@ export const FULLSCREEN_PATHS: string[] = [
   '/network',
   '/join',
   '/citizenship/[[...angle]]',
+  '/citizen',
+  '/team',
   '/dude-perfect',
   '/mooney',
   '/governance',
