@@ -3,6 +3,8 @@ import CtaButton from '@/components/home/landing/CtaButton'
 
 type StickyJoinBarProps = {
   price: string
+  note?: string
+  cta?: string
   href: string
   /** Show the bar once this element has scrolled out of view (the hero CTA). */
   showAfter: RefObject<HTMLElement>
@@ -14,7 +16,14 @@ type StickyJoinBarProps = {
  * Mobile-only bottom bar that keeps "Become a Citizen" in reach after the
  * hero button scrolls away. Hidden on larger screens and over the offer card.
  */
-export default function StickyJoinBar({ price, href, showAfter, hideWhile }: StickyJoinBarProps) {
+export default function StickyJoinBar({
+  price,
+  note = '12-month Citizenship',
+  cta = 'Become a Citizen',
+  href,
+  showAfter,
+  hideWhile,
+}: StickyJoinBarProps) {
   const [pastHero, setPastHero] = useState(false)
   const [offerVisible, setOfferVisible] = useState(false)
 
@@ -49,10 +58,10 @@ export default function StickyJoinBar({ price, href, showAfter, hideWhile }: Sti
       <div className="mx-auto flex max-w-md items-center justify-between gap-3">
         <div className="text-sm leading-tight text-white/80">
           <div className="font-semibold text-white">{price}</div>
-          <div className="text-xs text-white/55">12-month Citizenship</div>
+          <div className="text-xs text-white/55">{note}</div>
         </div>
         <CtaButton href={href} variant="primary" className="!px-5 !py-3 !text-sm">
-          Become a Citizen
+          {cta}
         </CtaButton>
       </div>
     </div>

@@ -57,6 +57,7 @@ import {
 import CitizenContext from '@/lib/citizen/citizen-context'
 import { probeCitizen } from '@/lib/citizen/probeCitizen'
 import { peekCitizenReferral, takeCitizenReferral } from '@/lib/citizen/referral'
+import { referrerFromToken } from '@/lib/citizen/referralTrial'
 import { useOnrampAutoTransaction } from '@/lib/coinbase/useOnrampAutoTransaction'
 import { useOnrampInitialStage } from '@/lib/coinbase/useOnrampInitialStage'
 import useOnrampJWT from '@/lib/coinbase/useOnrampJWT'
@@ -171,6 +172,7 @@ import {
 } from './CitizenImageGenerationProgress'
 import { ImageGenerator } from './CitizenImageGenerator'
 import CitizenProfileStep from './CitizenProfileStep'
+import InvitedBy from '@/components/referral/InvitedBy'
 import { CitizenWelcomePortraitModal } from './CitizenWelcomePortraitModal'
 import { DataOverview } from './DataOverview'
 import InAppBrowserNotice from './InAppBrowserNotice'
@@ -579,6 +581,7 @@ export default function CreateCitizen({
   // ===== State: Onramp State =====
   const [onrampModalOpen, setOnrampModalOpen] = useState(false)
   const [requiredEthAmount, setRequiredEthAmount] = useState(0)
+  const inviterWallet = referrerFromToken(inviteToken)
   const [freeMint, setFreeMint] = useState(false)
   // Set for a free-trial invite. The trial mint needs a one-time approval for
   // `operator` (MoonDAO's relayer) so it can shorten the first year.
@@ -1336,7 +1339,9 @@ export default function CreateCitizen({
 
       // Run non-critical post-mint side effects in the background without ever
       // throwing out of handlePostMint.
-      const referredBy = takeCitizenReferral(address)
+      // The checkout already paid any referrer. Forget them, so a second mint in
+      // this tab is not credited too.
+      takeCitizenReferral(address)
       void (async () => {
         const accessToken = await getAccessToken().catch(() => null)
         const summary = await runPostMintNonCriticalTasks([
@@ -1345,30 +1350,6 @@ export default function CreateCitizen({
                 {
                   name: 'convertkit-tag',
                   run: () => tagToNetworkSignup(citizenData.email),
-                },
-              ]
-            : []),
-          ...(accessToken && referredBy && ethers.utils.isAddress(referredBy)
-            ? [
-                {
-                  name: 'citizen-referral',
-                  run: async () => {
-                    const referralResponse = await fetch('/api/xp/citizen-referred', {
-                      method: 'POST',
-                      headers: {
-                        'Content-Type': 'application/json',
-                        Authorization: `Bearer ${accessToken}`,
-                      },
-                      body: JSON.stringify({
-                        referrerAddress: referredBy,
-                        accessToken,
-                      }),
-                    })
-                    if (referralResponse.ok) {
-                      toast.success('Referral recorded successfully!')
-                    }
-                    return referralResponse
-                  },
                 },
               ]
             : []),
@@ -3240,15 +3221,6 @@ export default function CreateCitizen({
 
   // Copy the new citizen's referral link so they can invite someone right from
   // the welcome screen.
-  const copyInviteLink = useCallback(async () => {
-    try {
-      await navigator.clipboard.writeText(`https://moondao.com/citizen/?referredBy=${address}`)
-      toast.success('Invite link copied')
-    } catch {
-      toast.error('Could not copy. Try again.')
-    }
-  }, [address])
-
   const handleWelcomePortraitSaved = useCallback(
     (savedFile: File, ipfsUri: string) => {
       setMintedImageFile(savedFile)
@@ -3587,6 +3559,7 @@ export default function CreateCitizen({
                     Use Testing Data
                   </button>
                 )}
+                {inviterWallet && <InvitedBy wallet={inviterWallet} />}
                 <CitizenProfileStep
                   key={profileResetKey}
                   initialName={citizenData.name}
@@ -3599,6 +3572,7 @@ export default function CreateCitizen({
                   priceEth={priceEth}
                   priceUsd={priceUsd}
                   hasInvite={Boolean(inviteToken) || Boolean(freeMintProp) || freeMint}
+                  isReferral={inviterWallet !== null}
                   onClearSaveError={() => setProfileSaveError(null)}
                   onCompleteAuthenticated={finalizeNativeProfile}
                   onOpenExternalLogin={handleExternalLogin}
@@ -4153,7 +4127,6 @@ export default function CreateCitizen({
           initialImageUrl={welcomeImageUrl}
           stakeToClaim={stakeToClaim}
           onGoToDashboard={goToDashboard}
-          onCopyInviteLink={copyInviteLink}
           onPortraitSaved={handleWelcomePortraitSaved}
         />
       )}

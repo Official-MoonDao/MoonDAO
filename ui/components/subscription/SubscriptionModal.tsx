@@ -33,6 +33,7 @@ import {
   renewalDurationSeconds,
   toRenewalValue,
 } from '@/lib/subscription/renewSubscription'
+import { settleReferralSoon } from '@/lib/citizen/referralClient'
 import {
   clearRenewalResume,
   isRenewalResumePending,
@@ -324,6 +325,9 @@ export function SubscriptionModal({
           receipt,
           memberWei: useCheckout ? total : treasury,
         })
+        // Pays whoever referred this citizen. Bounded, since the page reloads
+        // next, and the hourly run catches anything this misses.
+        await settleReferralSoon()
       }
       try {
         window.sessionStorage.removeItem(yearsStorageKey)

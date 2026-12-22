@@ -23,6 +23,7 @@ type CitizenProfileStepProps = {
   priceEth?: number | null
   priceUsd?: number
   hasInvite?: boolean
+  isReferral?: boolean
   onClearSaveError?: () => void
   onCompleteAuthenticated: (profile: { name: string; email: string }) => Promise<void> | void
   onOpenExternalLogin: (draft: { name: string; email: string; pendingSubmit: boolean }) => void
@@ -57,6 +58,7 @@ export default function CitizenProfileStep({
   priceEth,
   priceUsd,
   hasInvite = false,
+  isReferral = false,
   onClearSaveError,
   onCompleteAuthenticated,
   onOpenExternalLogin,
@@ -296,7 +298,11 @@ export default function CitizenProfileStep({
 
         <div className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-white">
           <span className="text-moon-gold font-semibold">
-            {hasInvite ? 'Invite applied at checkout' : formattedUsd}
+            {isReferral
+              ? 'First month free'
+              : hasInvite
+              ? 'Invite applied at checkout'
+              : formattedUsd}
           </span>
           {!hasInvite && formattedEth && (
             <span className="text-slate-400">({formattedEth})</span>
@@ -523,8 +529,17 @@ export default function CitizenProfileStep({
                 2
               </span>
               <span>
-                <strong className="font-medium text-slate-200">12-month membership</strong> — fund
-                with card or ETH on Arbitrum. Renew manually; never auto-charged.
+                {isReferral ? (
+                  <>
+                    <strong className="font-medium text-slate-200">30-day membership</strong> — free, with
+                    no payment. Pay for a year only if you want to stay.
+                  </>
+                ) : (
+                  <>
+                    <strong className="font-medium text-slate-200">12-month membership</strong> — fund
+                    with card or ETH on Arbitrum. Renew manually; never auto-charged.
+                  </>
+                )}
               </span>
             </li>
             <li className="flex gap-3">

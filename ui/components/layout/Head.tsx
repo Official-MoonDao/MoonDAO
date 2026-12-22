@@ -32,6 +32,8 @@ type WebsiteHeadProps = {
   /** Pixel size of `image` when it is a generated 1200×630 preview card. */
   imageWidth?: number
   imageHeight?: number
+  /** MIME type of `image`, sent with its size. */
+  imageType?: string
   children?: any
 }
 
@@ -47,6 +49,7 @@ export default function WebsiteHead({
   ogType = 'website',
   imageWidth,
   imageHeight,
+  imageType = 'image/png',
   children,
 }: WebsiteHeadProps) {
   const router = useRouter()
@@ -102,7 +105,7 @@ export default function WebsiteHead({
         <meta property="og:image:height" content={String(imageHeight)} key="meta-ogimageheight" />
       ) : null}
       {imageWidth && imageHeight ? (
-        <meta property="og:image:type" content="image/png" key="meta-ogimagetype" />
+        <meta property="og:image:type" content={imageType} key="meta-ogimagetype" />
       ) : null}
       <meta property="og:type" content={ogType} key="meta-ogweb" />
       <meta property="og:url" content={canonicalUrl || 'https://moondao.com/'} key="meta-ogurl" />

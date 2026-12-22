@@ -1,4 +1,4 @@
-// XP referral, not campaign attribution. Keep it only in this document while
+// Citizen referral, not campaign attribution. Keep it only in this document while
 // moving from a citizenship landing page to the citizen checkout.
 export const REFERRAL_PATH = /^\/(?:citizenship(?:\/[a-z0-9-]+)?|citizen)\/?$/
 export const REFERRAL_ADDRESS = /^0x(?!0{40}$)[a-fA-F0-9]{40}$/
@@ -29,8 +29,7 @@ export function updateCitizenReferral(route: string) {
 
 /**
  * Read the captured referrer without consuming it. The checkout mint needs the
- * address at transaction time, while the XP record (takeCitizenReferral) still
- * consumes it after the mint.
+ * address at transaction time; takeCitizenReferral clears it after the mint.
  */
 export function peekCitizenReferral(member: string | undefined): string | undefined {
   if (typeof window === 'undefined') return

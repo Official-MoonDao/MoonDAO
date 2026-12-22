@@ -14,29 +14,10 @@ import {
   HAS_VOTING_POWER_VERIFIER_ADDRESSES,
   HAS_SUBMITTED_PR_VERIFIER_ADDRESSES,
   HAS_SUBMITTED_ISSUE_VERIFIER_ADDRESSES,
-  CITIZEN_REFERRAL_VERIFIER_ADDRESSES,
 } from 'const/config'
-import { useContext, useMemo } from 'react'
-import toast from 'react-hot-toast'
-import CitizenReferral from '@/components/subscription/CitizenReferral'
-import CitizenContext from '../citizen/citizen-context'
-import toastStyle from '../marketplace/marketplace-utils/toastConfig'
 
 // Static verifiers array for server-side use
 export const XP_VERIFIERS = [
-  {
-    verifierId: 7,
-    verifierAddress: CITIZEN_REFERRAL_VERIFIER_ADDRESSES[DEFAULT_CHAIN_V5_SLUG],
-    route: '/api/xp/citizen-referrals',
-    type: 'staged',
-    metricKey: 'referralCount',
-    title: 'Citizen Referrals',
-    description: 'Refer your friends to the Space Acceleration Network.',
-    icon: UserGroupIcon,
-    actionText: '📋 Copy Referral Link',
-    modalButton: CitizenReferral,
-    metricFormatting: (n: number) => `${n} referral${n === 1 ? '' : 's'}`,
-  },
   {
     verifierId: 0,
     verifierAddress: HAS_VOTING_POWER_VERIFIER_ADDRESSES[DEFAULT_CHAIN_V5_SLUG],
@@ -144,29 +125,5 @@ export const XP_VERIFIERS = [
 ]
 
 export function useXPVerifiers() {
-  const { citizen } = useContext(CitizenContext)
-
-  const xpVerifiers = useMemo(() => {
-    return XP_VERIFIERS.map((verifier) => {
-      if (
-        verifier.verifierAddress ===
-        CITIZEN_REFERRAL_VERIFIER_ADDRESSES[DEFAULT_CHAIN_V5_SLUG]
-      ) {
-        return {
-          ...verifier,
-          action: () => {
-            navigator.clipboard.writeText(
-              `${window.location.origin}/citizen/?referredBy=${citizen.owner}`
-            )
-            toast.success('Referral link copied — share it to earn MOONEY!', {
-              style: toastStyle,
-            })
-          },
-        }
-      }
-      return verifier
-    })
-  }, [citizen])
-
-  return xpVerifiers
+  return XP_VERIFIERS
 }

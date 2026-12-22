@@ -28,6 +28,8 @@
     "scripts/owner-display-name.test.ts",
     "scripts/table-nft.test.ts",
     "scripts/citizen-trial-invite.test.ts",
+    "scripts/citizen-referral-trial.test.ts",
+    "scripts/citizen-referral-settlement.test.ts",
     "cypress/integration/unit/job-metadata.cy.ts",
     "cypress/integration/unit/google-docs-title.cy.ts",
     "cypress/integration/unit/google-docs-html.cy.ts",

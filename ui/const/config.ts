@@ -756,11 +756,6 @@ export const HAS_SUBMITTED_PR_VERIFIER_ADDRESSES: Index = {
   sepolia: '0x9Cba0A6619b398Cb6682b8e5D8eca766670164AA',
 }
 
-export const CITIZEN_REFERRAL_VERIFIER_ADDRESSES: Index = {
-  arbitrum: '0x0BD91f6eAc316A8177F1a9F559D13765417d6C66',
-  sepolia: '0x7F97014bc3BE2256e7128e38EfC638775b001787',
-}
-
 export const DISCORD_GUILD_ID = '914720248140279868'
 export const GENERAL_CHANNEL_ID = '914720248140279871'
 // Community contribution announcements, kept out of #general.
