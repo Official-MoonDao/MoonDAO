@@ -126,6 +126,7 @@ import {
 import { matchesOnrampReturnIntent } from '@/lib/onramp/onrampReturn'
 import { isMoonPayExpressEligible } from '@/lib/moonpay/express'
 import {
+  canPayWithApplePayQr,
   chooseDefaultOnrampProvider,
   orderedOnrampProviders,
 } from '@/lib/onramp/providerSelection'
@@ -1809,6 +1810,20 @@ describe('Track A card onramp routing, currency, auto-swap, return intents & mar
     expect(
       orderedOnrampProviders({ isUS: true, ...express, defaultProvider: 'card' })[0]
     ).to.equal('card')
+  })
+
+  it('offers the Apple Pay QR code only to US buyers on a computer without Apple Pay', () => {
+    const desktop = {
+      isUS: true,
+      hasNativeApplePay: false,
+      isMobile: false,
+      isInAppBrowser: false,
+    }
+    expect(canPayWithApplePayQr(desktop)).to.equal(true)
+    expect(canPayWithApplePayQr({ ...desktop, isUS: false })).to.equal(false)
+    expect(canPayWithApplePayQr({ ...desktop, hasNativeApplePay: true })).to.equal(false)
+    expect(canPayWithApplePayQr({ ...desktop, isMobile: true })).to.equal(false)
+    expect(canPayWithApplePayQr({ ...desktop, isInAppBrowser: true })).to.equal(false)
   })
 
   it('limits MoonPay Express Checkout to the regions, assets and amounts MoonPay allows', () => {

@@ -66,3 +66,29 @@ export function detectNativeApplePay(): boolean {
 export function detectAndroidDevice(): boolean {
   return typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent || '')
 }
+
+/** True for phones and tablets, which can't scan a QR code on their own screen. */
+export function detectMobileDevice(): boolean {
+  return (
+    typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')
+  )
+}
+
+/**
+ * True when Coinbase guest checkout shows a QR code to scan with an iPhone:
+ * US buyers on a computer whose browser has no Apple Pay sheet. It needs no
+ * Coinbase account, and no SSN to start.
+ */
+export function canPayWithApplePayQr({
+  isUS,
+  hasNativeApplePay,
+  isMobile,
+  isInAppBrowser,
+}: {
+  isUS: boolean
+  hasNativeApplePay: boolean
+  isMobile: boolean
+  isInAppBrowser: boolean
+}): boolean {
+  return isUS && !hasNativeApplePay && !isMobile && !isInAppBrowser
+}

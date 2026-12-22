@@ -4,8 +4,10 @@ import { canUseMoonPayWidget } from '@/lib/moonpay/widget'
 import { OnrampAsset } from '@/lib/onramp/assets'
 import { matchesOnrampReturnIntent, readOnrampReturnIntent } from '@/lib/onramp/onrampReturn'
 import {
+  canPayWithApplePayQr,
   chooseDefaultOnrampProvider,
   detectAndroidDevice,
+  detectMobileDevice,
   detectNativeApplePay,
   orderedOnrampProviders,
   type OnrampProvider,
@@ -116,7 +118,7 @@ export function FundOnramp({
     const isAndroid = detectAndroidDevice()
     const isInAppBrowser =
       typeof navigator !== 'undefined' && Boolean(detectInAppBrowser(navigator.userAgent))
-    return { hasNativeApplePay, isAndroid, isInAppBrowser }
+    return { hasNativeApplePay, isAndroid, isInAppBrowser, isMobile: detectMobileDevice() }
   }, [])
 
   const [provider, setProvider] = useState<OnrampProvider>(defaultProvider ?? 'card')
@@ -237,6 +239,7 @@ export function FundOnramp({
     [isUS, browserCaps, moonPayExpress, resumingCardSwap]
   )
   const recommendedProvider = orderedProviders[0]
+  const applePayQr = canPayWithApplePayQr({ isUS: Boolean(isUS), ...browserCaps })
 
   const renderProviderButton = (p: OnrampProvider) => {
     const isRecommended = p === recommendedProvider
@@ -301,7 +304,7 @@ export function FundOnramp({
       >
         <span className="text-sm font-semibold text-white">Coinbase</span>
         <span className="text-[10px] font-semibold uppercase tracking-wide text-emerald-300">
-          {isUS && browserCaps.hasNativeApplePay ? 'Apple Pay' : 'Account'}
+          {applePayQr || (isUS && browserCaps.hasNativeApplePay) ? 'Apple Pay' : 'Account'}
         </span>
       </button>
     )
@@ -317,6 +320,21 @@ export function FundOnramp({
       {provider === 'card' ? (
         <p className="text-gray-300/80 text-xs leading-relaxed">
           Pay with credit or debit card, Apple Pay, or Google Pay — no exchange account needed.
+          {applePayQr && (
+            <>
+              {' '}
+              You may be asked for an SSN and ID. Have an iPhone?{' '}
+              <button
+                type="button"
+                data-testid="onramp-apple-pay-qr"
+                onClick={() => handleSetProvider('coinbase')}
+                className="underline font-semibold text-emerald-300 hover:text-emerald-200"
+              >
+                Scan a code to use Apple Pay
+              </button>{' '}
+              with no SSN to start, for up to $500 a week.
+            </>
+          )}
         </p>
       ) : provider === 'coinbase' ? (
         isUS && browserCaps.hasNativeApplePay && !browserCaps.isInAppBrowser ? (
@@ -333,7 +351,9 @@ export function FundOnramp({
           </p>
         ) : (
           <p className="text-gray-300/80 text-xs leading-relaxed">
-            Best if you already have a Coinbase account. No account?{' '}
+            {applePayQr
+              ? 'Scan a code with your iPhone to use Apple Pay. No Coinbase account needed and no SSN to start, for up to $500 a week. No iPhone?'
+              : 'Best if you already have a Coinbase account. No account?'}{' '}
             <button
               type="button"
               onClick={() => handleSetProvider('card')}
@@ -349,7 +369,7 @@ export function FundOnramp({
             >
               MoonPay
             </button>{' '}
-            needs none.
+            {applePayQr ? 'also takes cards.' : 'needs none.'}
           </p>
         )
       ) : moonPayExpress ? (
