@@ -123,6 +123,8 @@ export function FundOnramp({
   const [providerReady, setProviderReady] = useState(Boolean(defaultProvider))
   const userSwitchedRef = useRef(false)
   const defaultChosenRef = useRef(false)
+  const openingCheckoutRef = useRef(false)
+  const [openingCheckout, setOpeningCheckout] = useState(false)
   const [region, setRegion] = useState<OnrampRegion | null>(null)
   const [moonPayExpress, setMoonPayExpress] = useState(false)
   const [resumingCardSwap, setResumingCardSwap] = useState(false)
@@ -172,7 +174,9 @@ export function FundOnramp({
   // Choose once. The amount shrinks as funds arrive, and switching provider
   // then would unmount the one that is waiting for them.
   useEffect(() => {
-    if (!region || defaultChosenRef.current) return
+    if (!region || defaultChosenRef.current || openingCheckout || openingCheckoutRef.current) {
+      return
+    }
     const express = isMoonPayExpressEligible({
       widgetAvailable: moonPayWidgetAvailable,
       country: region.country,
@@ -203,6 +207,7 @@ export function FundOnramp({
     isWaitingForGasEstimate,
     browserCaps,
     defaultProvider,
+    openingCheckout,
   ])
 
   useEffect(() => {
@@ -219,8 +224,15 @@ export function FundOnramp({
   // Opening a payment window commits to that provider, even if the region or
   // amount is still loading.
   const handleBeforeOpen = async () => {
-    userSwitchedRef.current = true
-    await onMoonPayBeforeOpen?.()
+    openingCheckoutRef.current = true
+    if (!defaultChosenRef.current) setOpeningCheckout(true)
+    try {
+      await onMoonPayBeforeOpen?.()
+      userSwitchedRef.current = true
+    } finally {
+      openingCheckoutRef.current = false
+      setOpeningCheckout(false)
+    }
   }
 
   const shellWidthClass = fullWidth ? 'w-full' : 'w-full max-w-md mx-auto'
