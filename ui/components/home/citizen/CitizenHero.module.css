@@ -14,7 +14,6 @@
   inset: 0 0 auto;
   height: 100svh;
   min-height: 34rem;
-  transform-origin: 50% 60%;
   pointer-events: none;
   -webkit-mask-image: linear-gradient(to bottom, #000 80%, transparent);
   mask-image: linear-gradient(to bottom, #000 80%, transparent);
@@ -86,15 +85,6 @@
   max-width: 14ch;
 }
 
-.credit {
-  position: absolute;
-  right: var(--gutter);
-  bottom: 1rem;
-  z-index: 2;
-  font-size: 0.75rem;
-  color: rgb(238 235 229 / 0.5);
-}
-
 @media (min-width: 768px) and (min-aspect-ratio: 4/5) {
   .sceneImg {
     object-position: 50% 12%;
@@ -127,7 +117,7 @@
 }
 
 :global(html.ch-pin) .track {
-  height: 230svh;
+  height: 200svh;
 }
 
 :global(html.ch-pin) .stage {

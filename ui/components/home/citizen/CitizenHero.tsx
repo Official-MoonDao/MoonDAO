@@ -51,12 +51,11 @@ export default function CitizenHero({ offer }: { offer: CitizenOffer }) {
   // The words leave, the base appears on the empty plain, then the mission lands.
   // Ranges span 0 to 1 because native scroll timelines drift back to the starting
   // value after a last keyframe that stops short of the end.
-  const heroOpacity = useTransform(p, [0, 0.04, 0.24, 1], [1, 1, 0, 0])
-  const heroY = useTransform(p, [0, 0.04, 0.24, 1], [0, 0, -40, -40])
-  const baseOpacity = useTransform(p, [0, 0.2, 0.55, 1], [0, 0, 1, 1])
-  const missionOpacity = useTransform(p, [0, 0.42, 0.6, 1], [0, 0, 1, 1])
-  const missionY = useTransform(p, [0, 0.42, 0.6, 1], [28, 28, 0, 0])
-  const sceneScale = useTransform(p, [0, 1], [1, 1.07])
+  const heroOpacity = useTransform(p, [0, 0.05, 0.32, 1], [1, 1, 0, 0])
+  const heroY = useTransform(p, [0, 0.05, 0.32, 1], [0, 0, -40, -40])
+  const baseOpacity = useTransform(p, [0, 0.24, 0.7, 1], [0, 0, 1, 1])
+  const missionOpacity = useTransform(p, [0, 0.52, 0.76, 1], [0, 0, 1, 1])
+  const missionY = useTransform(p, [0, 0.52, 0.76, 1], [28, 28, 0, 0])
   const heroVisibility = useTransform(heroOpacity, visibleWhen)
   const missionVisibility = useTransform(missionOpacity, visibleWhen)
 
@@ -85,7 +84,7 @@ export default function CitizenHero({ offer }: { offer: CitizenOffer }) {
         />
       </Head>
       <div className={hero.stage}>
-        <motion.div className={hero.scene} style={pinned ? { scale: sceneScale } : undefined}>
+        <div className={hero.scene}>
           <div className={`${hero.layer} ${styles.enterPicture}`}>
             <ScenePicture
               scene={HERO_SCENES.arrival}
@@ -101,7 +100,7 @@ export default function CitizenHero({ offer }: { offer: CitizenOffer }) {
               <ScenePicture scene={HERO_SCENES.base} alt="" />
             </motion.div>
           )}
-        </motion.div>
+        </div>
 
         <motion.div
           className={`${styles.wrap} ${hero.heroWords}`}
@@ -172,8 +171,6 @@ export default function CitizenHero({ offer }: { offer: CitizenOffer }) {
             </p>
           </div>
         </motion.div>
-
-        <p className={hero.credit}>Artist&apos;s concept</p>
       </div>
 
       <FilmModal open={filmOpen} onClose={() => setFilmOpen(false)} />
