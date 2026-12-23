@@ -10,7 +10,8 @@ export type DashboardTourSource = 'mint' | 'header'
 
 type DashboardTourModalProps = {
   source: DashboardTourSource
-  profileEditHref: string
+  /** The citizen has not told other members about themselves yet. */
+  introducing: boolean
   onClose: () => void
 }
 
@@ -29,7 +30,7 @@ function sendEvent(name: string, params: Record<string, unknown> = {}) {
  */
 export default function DashboardTourModal({
   source,
-  profileEditHref,
+  introducing,
   onClose,
 }: DashboardTourModalProps) {
   const [ended, setEnded] = useState(false)
@@ -154,8 +155,8 @@ export default function DashboardTourModal({
                 You're all set. See you in Discord.
               </p>
               <div className="flex flex-col items-center gap-3 sm:flex-row sm:gap-4">
-                <CtaButton href={profileEditHref} variant="primary">
-                  Complete your profile
+                <CtaButton href="/citizen/edit" variant="primary">
+                  {introducing ? 'Introduce yourself' : 'Edit your profile'}
                 </CtaButton>
                 <CtaButton href="https://moondao.com/discord" target="_blank" variant="secondary">
                   Join Discord

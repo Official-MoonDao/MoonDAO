@@ -1,5 +1,6 @@
 //Citizen Profile
 import {
+  Cog6ToothIcon,
   GlobeAltIcon,
   LockClosedIcon,
   LockOpenIcon,
@@ -27,7 +28,6 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { useContext, useEffect, useState } from 'react'
-import toast from 'react-hot-toast'
 import { getContract, readContract } from 'thirdweb'
 import { useActiveAccount } from 'thirdweb/react'
 import { trackJoinCtaClick } from '@/lib/analytics/ga4'
@@ -68,7 +68,6 @@ import Action from '@/components/subscription/Action'
 import Card from '@/components/subscription/Card'
 import CitizenActions from '@/components/subscription/CitizenActions'
 import CitizenContributions from '@/components/subscription/CitizenContributions'
-import CitizenMetadataModal from '@/components/subscription/CitizenMetadataModal'
 import CitizenProjects from '@/components/subscription/CitizenProjects'
 import GuestActions from '@/components/subscription/GuestActions'
 import LatestJobs from '@/components/subscription/LatestJobs'
@@ -90,7 +89,6 @@ function CitizenDetailPageContent({ nft, tokenId, hats, proposals }: any) {
   const chainSlug = getChainSlug(selectedChain)
 
   const [subModalEnabled, setSubModalEnabled] = useState(false)
-  const [citizenMetadataModalEnabled, setCitizenMetadataModalEnabled] = useState(false)
 
   const isGuest = tokenId === 'guest'
 
@@ -131,10 +129,11 @@ function CitizenDetailPageContent({ nft, tokenId, hats, proposals }: any) {
 
   const isOwner = address?.toLowerCase() === nft?.owner?.toLowerCase()
 
+  // The editor used to open here, so older links still ask for it this way.
   useEffect(() => {
-    if (router.query.edit === '1' && isOwner) {
-      setCitizenMetadataModalEnabled(true)
-    }
+    if (router.query.edit === '1' && isOwner) void router.replace('/citizen/edit?from=profile')
+    // `router` changes identity on every navigation.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router.query.edit, isOwner])
 
   useReopenRenewalAfterOnramp(
@@ -312,15 +311,24 @@ function CitizenDetailPageContent({ nft, tokenId, hats, proposals }: any) {
       <div id="citizen-name-container" className="flex flex-col gap-4 w-full min-w-0">
         <div id="team-name-container" className="relative flex flex-col w-full min-w-0">
           {subIsValid && isOwner && (
-            <button
-              className="absolute top-0 right-0 p-2 bg-slate-600/50 hover:bg-slate-500/50 rounded-xl transition-colors"
-              onClick={() => {
-                if (isOwner) setCitizenMetadataModalEnabled(true)
-                else return toast.error('Sign in as the profile owner to edit.')
-              }}
-            >
-              <PencilIcon width={24} height={24} className="text-white" />
-            </button>
+            <div className="absolute top-0 right-0 flex gap-2">
+              <Link
+                href="/citizen/edit?from=profile"
+                aria-label="Edit profile"
+                title="Edit profile"
+                className="p-2 bg-slate-600/50 hover:bg-slate-500/50 rounded-xl transition-colors"
+              >
+                <PencilIcon width={24} height={24} className="text-white" />
+              </Link>
+              <Link
+                href="/citizen/settings?from=profile"
+                aria-label="Settings"
+                title="Settings"
+                className="p-2 bg-slate-600/50 hover:bg-slate-500/50 rounded-xl transition-colors"
+              >
+                <Cog6ToothIcon width={24} height={24} className="text-white" />
+              </Link>
+            </div>
           )}
           {nft ? (
             <h1 className="font-heading text-white text-xl sm:text-2xl font-bold mb-2 w-full max-w-full break-words [overflow-wrap:anywhere]">
@@ -450,13 +458,6 @@ function CitizenDetailPageContent({ nft, tokenId, hats, proposals }: any) {
           description={nft?.metadata?.description}
           image={nft?.metadata?.image}
         />
-        {citizenMetadataModalEnabled && (
-          <CitizenMetadataModal
-            nft={nft}
-            selectedChain={selectedChain}
-            setEnabled={setCitizenMetadataModalEnabled}
-          />
-        )}
         {subModalEnabled && (
           <SubscriptionModal
             selectedChain={selectedChain}
@@ -492,7 +493,6 @@ function CitizenDetailPageContent({ nft, tokenId, hats, proposals }: any) {
                 isTeamMember={hats?.length > 0}
                 mooneyBalance={MOONEYBalance}
                 vmooneyBalance={VMOONEYBalance}
-                setCitizenMetadataModalEnabled={setCitizenMetadataModalEnabled}
               />
             )}
             {(citizen || isOwner) && (
@@ -670,11 +670,21 @@ function CitizenDetailPageContent({ nft, tokenId, hats, proposals }: any) {
               </h3>
               <p className="text-slate-300">
                 {isDeleted
-                  ? `This profile has been deleted. Please sign in as the owner to submit new data.`
+                  ? isOwner
+                    ? `You deleted your profile data. You’re still a citizen, and you can fill it in again any time.`
+                    : `This profile has been deleted. Please sign in as the owner to submit new data.`
                   : isOwner
                   ? `Your citizenship has expired. Extend it to restore your profile and the rest of your citizen benefits.`
                   : `The profile has expired. Please sign in as the owner to extend it.`}
               </p>
+              {isDeleted && isOwner && (
+                <Link
+                  href="/citizen/edit?from=profile"
+                  className="mt-5 inline-block gradient-2 rounded-full py-3 px-8 text-white font-medium"
+                >
+                  Fill in your profile
+                </Link>
+              )}
               {!isDeleted && isOwner && (
                 <button
                   className="mt-5 gradient-2 rounded-full py-3 px-8 text-white font-medium"

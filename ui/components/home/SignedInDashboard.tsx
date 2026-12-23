@@ -21,8 +21,6 @@ import {
   FireIcon,
   UserCircleIcon,
   PencilSquareIcon,
-  ExclamationTriangleIcon,
-  XMarkIcon,
   ChatBubbleLeftRightIcon,
   PlayCircleIcon,
 } from '@heroicons/react/24/outline'
@@ -65,6 +63,7 @@ import React, { useCallback, useContext, useEffect, useRef, useState } from 'rea
 import { toast } from 'react-hot-toast'
 import { useActiveAccount } from 'thirdweb/react'
 import CitizenContext from '@/lib/citizen/citizen-context'
+import { isProfileComplete, locationName } from '@/lib/citizen/profile'
 import useMissionData from '@/lib/mission/useMissionData'
 import useMissionRaisedProgress from '@/lib/mission/useMissionRaisedProgress'
 import { PROJECT_ACTIVE, PROJECT_PENDING } from '@/lib/nance/types'
@@ -78,6 +77,7 @@ import { useTotalLockedMooney } from '@/lib/tokens/hooks/useTotalLockedMooney'
 import { useTotalMooneyBalance } from '@/lib/tokens/hooks/useTotalMooneyBalance'
 import { useTotalVMOONEY } from '@/lib/tokens/hooks/useTotalVMOONEY'
 import { useTotalVP } from '@/lib/tokens/hooks/useTotalVP'
+import { getAttribute } from '@/lib/utils/nft'
 import { truncateTokenValue } from '@/lib/utils/numbers'
 import { networkCard } from '@/lib/layout/styles'
 import ClaimRewardsSection from '@/components/home/ClaimRewardsSection'
@@ -92,7 +92,6 @@ import Tooltip from '@/components/layout/Tooltip'
 import { NewsletterSubModal } from '@/components/newsletter/NewsletterSubModal'
 import { SendModal } from '@/components/privy/PrivyConnectWallet'
 import { useWalletTokens } from '@/components/privy/PrivyConnectWallet'
-import CitizenMetadataModal from '@/components/subscription/CitizenMetadataModal'
 import type { DashboardTourSource } from '@/components/home/DashboardTourModal'
 import CitizenRenewalStatus from '@/components/subscription/CitizenRenewalStatus'
 import ClaimCitizenshipMooney from '@/components/subscription/ClaimCitizenshipMooney'
@@ -110,21 +109,12 @@ import { useClaimableQuestsCount } from '@/lib/xp/useClaimableQuestsCount'
 import { useTopBuilders } from '@/lib/contributions/useTopBuilders'
 import LazyEarth from '@/components/globe/LazyEarth'
 
-// Parse citizen location from Tableland (can be JSON or plain string)
 function getCitizenLocation(citizen: any): string | null {
-  const loc = citizen?.location ?? citizen?.metadata?.attributes?.find((a: any) => a.trait_type === 'location')?.value
-  if (!loc || typeof loc !== 'string') return null
-  const trimmed = loc.trim()
-  if (!trimmed || trimmed.startsWith('[object')) return null
-  try {
-    if (trimmed.startsWith('{')) {
-      const parsed = JSON.parse(trimmed)
-      return parsed?.name || null
-    }
-    return trimmed
-  } catch {
-    return trimmed
-  }
+  return (
+    locationName(
+      citizen?.location ?? getAttribute(citizen?.metadata?.attributes, 'location')?.value
+    ) || null
+  )
 }
 
 // Loaded on demand so a normal dashboard visit ships no tour code or iframe.
@@ -144,39 +134,6 @@ function getCitizenMetadata(citizen: any): string | null {
   const discord = citizen?.discord ?? citizen?.metadata?.attributes?.find((a: any) => a.trait_type === 'discord')?.value
   if (discord) return discord.length > 25 ? discord.slice(0, 22) + '…' : discord
   return null
-}
-
-// Determine which key profile fields a citizen is still missing.
-// Mirrors the on-chain HAS_COMPLETED_CITIZEN_PROFILE verifier (see
-// ui/lib/xp/config.ts + has-completed-citizen-profile-proof.ts): a profile is
-// considered complete with a description (bio) + at least one of
-// location / discord / twitter / website.
-function getMissingProfileFields(citizen: any): string[] {
-  if (!citizen) return []
-
-  const getAttr = (trait: string) =>
-    citizen?.[trait] ??
-    citizen?.metadata?.attributes?.find((a: any) => a.trait_type === trait)?.value
-
-  const hasValue = (val: any) =>
-    typeof val === 'string' ? val.trim().length > 0 : !!val
-
-  const missing: string[] = []
-
-  // Bio (description) — required by the verifier
-  if (!hasValue(citizen?.metadata?.description ?? citizen?.description)) {
-    missing.push('Bio')
-  }
-
-  // At least one of location / discord / twitter / website — required by the verifier
-  const hasContact =
-    !!getCitizenLocation(citizen) ||
-    ['discord', 'twitter', 'website'].some((trait) => hasValue(getAttr(trait)))
-  if (!hasContact) {
-    missing.push('Location or a social/website link')
-  }
-
-  return missing
 }
 
 // Get team metadata for card (description preview, communications, or website)
@@ -402,30 +359,9 @@ export default function SignedInDashboard({
   const { builders: topBuilders, ranked: buildersRanked } = useTopBuilders(8, builderRefresh)
   const onMatchupPickSaved = useCallback(() => setBuilderRefresh((n) => n + 1), [])
 
-  // Citizen metadata modal state
-  const [citizenMetadataModalEnabled, setCitizenMetadataModalEnabled] = useState(false)
-
-  // Incomplete profile notice state — persisted per citizen so dismiss survives remounts
   const citizenId = citizen?.metadata?.id ?? citizen?.id
-  const storageKey = citizenId ? `profileNoticeDismissed:${citizenId}` : null
-  const [profileNoticeDismissed, setProfileNoticeDismissed] = useState(() => {
-    if (typeof window === 'undefined' || !storageKey) return false
-    return localStorage.getItem(storageKey) === '1'
-  })
-  const dismissProfileNotice = () => {
-    setProfileNoticeDismissed(true)
-    if (storageKey) localStorage.setItem(storageKey, '1')
-  }
-  const missingProfileFields = getMissingProfileFields(citizen)
-  const showProfileNotice =
-    !!citizen && missingProfileFields.length > 0 && !profileNoticeDismissed
-  const profileEditHref =
-    citizen?.metadata?.name && (citizen?.metadata?.id ?? citizen?.id)
-      ? `/citizen/${generatePrettyLinkWithId(
-          citizen.metadata.name,
-          citizen.metadata?.id ?? citizen.id
-        )}?edit=1`
-      : '/join'
+  // A bio and a place to find them is what other members look for first.
+  const introducing = !!citizen && !isProfileComplete(citizen)
 
   // Dashboard tour. Auto-opens once per citizen per device on the first
   // dashboard visit after minting (the mint flow sets ?tour=1 and a
@@ -634,17 +570,7 @@ export default function SignedInDashboard({
             <p className="text-white font-semibold truncate">
               {citizen?.metadata?.name || 'Welcome back'}
             </p>
-            {showProfileNotice ? (
-              <Link
-                href={profileEditHref}
-                className="inline-flex items-center gap-1 text-amber-300 hover:text-amber-200 text-xs transition-colors"
-              >
-                <ExclamationTriangleIcon className="w-3 h-3 flex-shrink-0" />
-                Profile incomplete — complete it
-              </Link>
-            ) : (
-              <p className="text-white/50 text-xs">MoonDAO Citizen</p>
-            )}
+            <p className="text-white/50 text-xs">MoonDAO Citizen</p>
           </div>
           {/* Edit profile link */}
           <div className="flex items-center gap-2 flex-shrink-0 ml-[60px] sm:ml-0">
@@ -672,17 +598,15 @@ export default function SignedInDashboard({
               View
             </Link>
             <Link
-              href={
-                citizen?.metadata?.name && (citizen?.metadata?.id ?? citizen?.id)
-                  ? `/citizen/${generatePrettyLinkWithId(
-                      citizen.metadata.name,
-                      citizen.metadata?.id ?? citizen.id
-                    )}?edit=1`
-                  : '/join'
-              }
-              className="text-xs text-blue-300 hover:text-blue-200 transition-colors px-2.5 py-1.5 bg-blue-500/10 rounded-lg border border-blue-500/20"
+              href={citizen ? '/citizen/edit' : '/join'}
+              data-testid="edit-profile-link-mobile"
+              className={`text-xs transition-colors px-2.5 py-1.5 rounded-lg border ${
+                introducing
+                  ? 'font-semibold text-black bg-white hover:bg-slate-200 border-white'
+                  : 'text-blue-300 hover:text-blue-200 bg-blue-500/10 border-blue-500/20'
+              }`}
             >
-              Edit
+              {introducing ? 'Introduce yourself' : 'Edit'}
             </Link>
             <CitizenRenewalStatus />
           </div>
@@ -727,7 +651,7 @@ export default function SignedInDashboard({
                 )}
                 <div className="min-w-0">
                   <p className="text-white/40 text-xs font-semibold uppercase tracking-widest mb-1">
-                    Welcome back
+                    {introducing ? 'Welcome' : 'Welcome back'}
                   </p>
                   <h2 className="text-white text-2xl xl:text-3xl font-bold truncate leading-tight">
                     {citizen?.metadata?.name || 'Explorer'}
@@ -748,25 +672,6 @@ export default function SignedInDashboard({
               {/* View / Edit Profile buttons */}
               {citizen && (
                 <div className="flex items-center gap-2 flex-shrink-0">
-                  {showProfileNotice && (
-                    <div className="inline-flex items-center border border-amber-400/25 rounded-xl overflow-hidden">
-                      <Link
-                        href={profileEditHref}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 hover:text-amber-200 text-sm font-medium transition-all"
-                      >
-                        <ExclamationTriangleIcon className="w-4 h-4 flex-shrink-0" />
-                        Your profile is incomplete
-                      </Link>
-                      <button
-                        type="button"
-                        onClick={dismissProfileNotice}
-                        aria-label="Dismiss"
-                        className="self-stretch px-2.5 bg-amber-500/10 hover:bg-amber-500/30 text-amber-300/60 hover:text-amber-200 border-l border-amber-400/25 transition-all flex items-center"
-                      >
-                        <XMarkIcon className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  )}
                   {claimableQuestsCount !== null && claimableQuestsCount > 0 && (
                     <Link
                       href="/quests"
@@ -800,11 +705,16 @@ export default function SignedInDashboard({
                     View Profile
                   </Link>
                   <Link
-                    href={profileEditHref}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 rounded-xl text-blue-300 hover:text-blue-200 text-sm font-medium transition-all"
+                    href="/citizen/edit"
+                    data-testid="edit-profile-link"
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-sm transition-all ${
+                      introducing
+                        ? 'font-semibold text-black bg-white hover:bg-slate-200 border-white'
+                        : 'font-medium text-blue-300 hover:text-blue-200 bg-blue-500/10 hover:bg-blue-500/20 border-blue-500/20'
+                    }`}
                   >
                     <PencilSquareIcon className="w-4 h-4" />
-                    Edit Profile
+                    {introducing ? 'Introduce yourself' : 'Edit Profile'}
                   </Link>
                   <CitizenRenewalStatus />
                 </div>
@@ -1618,20 +1528,11 @@ export default function SignedInDashboard({
         />
       )}
 
-      {/* Citizen Metadata Modal */}
-      {citizenMetadataModalEnabled && citizen && (
-        <CitizenMetadataModal
-          nft={citizen}
-          selectedChain={selectedChain}
-          setEnabled={setCitizenMetadataModalEnabled}
-        />
-      )}
-
       {/* Dashboard Tour Modal */}
       {tourOpen && citizen && (
         <DashboardTourModal
           source={tourSource}
-          profileEditHref={profileEditHref}
+          introducing={introducing}
           onClose={closeTour}
         />
       )}
