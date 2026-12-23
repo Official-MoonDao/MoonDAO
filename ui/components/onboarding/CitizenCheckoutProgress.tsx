@@ -1,6 +1,7 @@
 import {
   CHECKOUT_PROGRESS_STEPS,
   CheckoutProgressView,
+  FREE_CHECKOUT_PROGRESS_STEPS,
   getCheckoutStepIndex,
 } from '@/lib/onboarding/citizenCheckoutState'
 import CheckoutProgressCard from './flow/CheckoutProgressCard'
@@ -28,7 +29,7 @@ export function CitizenCheckoutProgress({
       testId="citizen-checkout-progress"
       listLabel="Citizenship checkout progress"
       view={view}
-      steps={CHECKOUT_PROGRESS_STEPS}
+      steps={view.free ? FREE_CHECKOUT_PROGRESS_STEPS : CHECKOUT_PROGRESS_STEPS}
       activeIndex={getCheckoutStepIndex(view.step)}
       actions={
         view.isRecovery ? (

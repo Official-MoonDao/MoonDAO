@@ -1546,9 +1546,34 @@ describe('citizen checkout transaction reliability & progress states', () => {
     expect(restoredCheckoutSubstate({ ...payment, kind: 'discount_activation_failed' })).to.equal(
       'recovery_discount_activation'
     )
+    expect(restoredCheckoutSubstate({ ...payment, mode: 'free', txHash: undefined })).to.equal(
+      'activating_sponsored'
+    )
     const view = buildCheckoutProgressView({ substate: 'awaiting_payment' })
     expect(view?.blocksRepayment).to.equal(true)
     expect(view?.userMustAct).to.equal(false)
+  })
+
+  it('never mentions a payment to someone whose citizenship is free', () => {
+    const freeSubstates: CheckoutProgressSubstate[] = [
+      'verifying_invite',
+      'preparing_profile',
+      'sponsored_verified',
+      'approving_trial',
+      'activating_sponsored',
+      'checking_status',
+      'recovery_unverified_tx',
+      'complete',
+    ]
+    for (const substate of freeSubstates) {
+      const html = renderToStaticMarkup(
+        React.createElement(CitizenCheckoutProgress, {
+          view: buildCheckoutProgressView({ substate, free: true }),
+          onCheckStatus: () => {},
+        })
+      )
+      expect(html, substate).to.not.match(/\bpay(ment|ing)?\b|\bpaid\b|charged/i)
+    }
   })
 
   it('defines all four checkout progress stages and renders clear action + safe-to-leave guidance for active and recovery states', () => {

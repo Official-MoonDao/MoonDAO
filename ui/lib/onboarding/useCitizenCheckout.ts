@@ -1769,12 +1769,15 @@ export function useCitizenCheckout({
               : 'direct',
             address,
             txHash: receiptTxHash,
-            chainId: confirmedTxChainId ?? selectedChain.id,
-            chainName: confirmedTxChainName ?? selectedChain.name,
+            chainId: confirmedTxChainId ?? (freeMint ? DEFAULT_CHAIN_V5.id : selectedChain.id),
+            chainName:
+              confirmedTxChainName ?? (freeMint ? DEFAULT_CHAIN_V5.name : selectedChain.name),
             token: isDiscountFlow ? inviteToken ?? matchingSavedDiscountPayment?.token : undefined,
             dueWei: discountQuote?.dueWei ?? matchingSavedDiscountPayment?.dueWei,
             imageUri: mintedImageUri || undefined,
-            errorMessage: 'Your payment was sent, but we could not read the result yet.',
+            errorMessage: freeMint
+              ? undefined
+              : 'Your payment was sent, but we could not read the result yet.',
             submittedAt: Date.now(),
           }
           writeUnresolvedCheckoutPayment(unverified)
@@ -1782,7 +1785,11 @@ export function useCitizenCheckout({
           setActiveTxHash(receiptTxHash)
           setActiveTxChainId(unverified.chainId)
           setCheckoutSubstate(
-            isDiscountFlow ? 'recovery_discount_activation' : 'recovery_unverified_tx'
+            isDiscountFlow
+              ? 'recovery_discount_activation'
+              : freeMint
+              ? 'activating_sponsored'
+              : 'recovery_unverified_tx'
           )
           setIsLoadingMint(false)
           return
@@ -1824,7 +1831,7 @@ export function useCitizenCheckout({
         // check whether the Citizen NFT actually landed on-chain (e.g. a network
         // timeout after the server already minted). If it did, complete onboarding
         // immediately instead of stranding the user on an error.
-        if (confirmedTxHash && !err?.refunded) {
+        if ((confirmedTxHash || freeMint) && !err?.refunded) {
           const probe = await probeCitizen(DEFAULT_CHAIN_V5, address).catch(() => null)
           if (probe?.status === 'citizen' && probe.tokenId) {
             const fallbackProfile = await buildCitizenProfileMintFields(citizenData).catch(() => ({
@@ -1846,7 +1853,9 @@ export function useCitizenCheckout({
             setIsLoadingMint(false)
             return
           }
+        }
 
+        if (confirmedTxHash && !err?.refunded) {
           const unresolved: UnresolvedCheckoutPayment = {
             kind: isDiscountFlow ? 'discount_activation_failed' : 'tx_submitted_unverified',
             mode: isDiscountFlow ? 'discount' : isCrossChain ? 'cross_chain' : 'direct',
@@ -2328,8 +2337,10 @@ export function useCitizenCheckout({
       txHash: activeTxHash ?? effectiveUnresolvedPayment?.txHash,
       chainId: activeTxChainId ?? effectiveUnresolvedPayment?.chainId,
       errorMessage: effectiveUnresolvedPayment?.errorMessage,
+      free: effectiveUnresolvedPayment ? effectiveUnresolvedPayment.mode === 'free' : freeMint,
     })
   }, [
+    freeMint,
     checkoutSubstate,
     mintComplete,
     effectiveUnresolvedPayment,
@@ -2502,7 +2513,8 @@ export function useCitizenCheckout({
   const pendingSince = effectiveUnresolvedPayment?.submittedAt ?? 0
   const pendingMode = effectiveUnresolvedPayment?.mode
   useEffect(() => {
-    if (!active || !address || !pendingTxHash || !pendingChainId) return
+    const isFree = pendingMode === 'free'
+    if (!active || !address || !pendingChainId || !(pendingTxHash || isFree)) return
     if (isLoadingMint || mintComplete) return
     let cancelled = false
     let timer: ReturnType<typeof setTimeout>
@@ -2523,9 +2535,13 @@ export function useCitizenCheckout({
     const check = async () => {
       try {
         const params = [pendingTxHash]
-        const receipt = await rpc({ method: 'eth_getTransactionReceipt', params })
+        const receipt = pendingTxHash
+          ? await rpc({ method: 'eth_getTransactionReceipt', params })
+          : null
         const known =
-          Boolean(receipt) || Boolean(await rpc({ method: 'eth_getTransactionByHash', params }))
+          Boolean(receipt) ||
+          (Boolean(pendingTxHash) &&
+            Boolean(await rpc({ method: 'eth_getTransactionByHash', params })))
         if (cancelled) return
         const outcome = pendingPaymentOutcome({
           receiptStatus: receipt?.status ?? null,
@@ -2533,18 +2549,28 @@ export function useCitizenCheckout({
           ageMs: Date.now() - pendingSince,
         })
         if (outcome === 'failed') {
-          return release('The network turned the payment down, so you did not pay. Try again.')
+          return release(
+            isFree
+              ? 'Your citizenship was not created. It is still free, so try again.'
+              : 'The network turned the payment down, so you did not pay. Try again.'
+          )
         }
         if (outcome === 'lost') {
-          return release('Your last payment never went through, so you did not pay. Try again.')
+          return release(
+            isFree
+              ? 'Your citizenship was not created. It is still free, so try again.'
+              : 'Your last payment never went through, so you did not pay. Try again.'
+          )
         }
         // A discounted citizenship is created by the server once someone resumes it.
-        if (outcome === 'landed' && pendingMode !== 'discount') {
+        if (isFree || (outcome === 'landed' && pendingMode !== 'discount')) {
           setCheckoutSubstate((prev) =>
             prev !== 'awaiting_payment'
               ? prev
               : pendingMode === 'cross_chain'
               ? 'activating_cross_chain'
+              : isFree
+              ? 'activating_sponsored'
               : 'activating_direct'
           )
           const probe = await probeCitizen(DEFAULT_CHAIN_V5, address)
@@ -2787,7 +2813,7 @@ export function useCitizenCheckout({
       inviteCheckError,
       retryInviteCheck,
       freeMint,
-      trialDays: trialInvite?.days ?? null,
+      trialDays: freeMint ? trialInvite?.days ?? null : null,
       discountPercent: discountQuote ? discountQuote.discountBps / 10 : null,
       fullEth: discountQuote
         ? Number(ethers.utils.formatEther(discountQuote.fullPriceWei))

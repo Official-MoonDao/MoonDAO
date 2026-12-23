@@ -65,6 +65,8 @@ export type CheckoutProgressView = {
   safeToLeave: boolean
   safeToLeaveDetail: string
   blocksRepayment: boolean
+  /** Nobody paid, so the screen must not talk about a payment. */
+  free?: boolean
   txHash?: string
   explorerUrl?: string
   errorMessage?: string
@@ -79,6 +81,29 @@ export const CHECKOUT_PROGRESS_STEPS: ReadonlyArray<{
   { id: 'activating_membership', label: 'Creating your citizenship' },
   { id: 'complete', label: "You're a Citizen" },
 ]
+
+export const FREE_CHECKOUT_PROGRESS_STEPS: typeof CHECKOUT_PROGRESS_STEPS = [
+  { id: 'checking_payment', label: 'Checking your invite' },
+  { id: 'payment_received', label: 'Invite confirmed' },
+  { id: 'activating_membership', label: 'Creating your citizenship' },
+  { id: 'complete', label: "You're a Citizen" },
+]
+
+const FREE_CHECKOUT_COPY: Partial<
+  Record<CheckoutProgressSubstate, Partial<Omit<CheckoutProgressView, 'step' | 'substate'>>>
+> = {
+  preparing_profile: {
+    whatIsHappening: 'We are saving your name and photo.',
+    safeToLeaveDetail: 'This takes a few more seconds.',
+  },
+  checking_status: { safeToLeaveDetail: 'Your citizenship will finish on its own.' },
+  recovery_unverified_tx: {
+    headline: 'Your citizenship is on its way',
+    whatIsHappening:
+      'It is taking longer than usual to show up. It is still free, and this page keeps checking.',
+    safeToLeaveDetail: 'Your citizenship will finish on its own.',
+  },
+}
 
 export const DISCOUNT_TRANSFER_GAS_UNITS = BigInt(50000)
 
@@ -220,16 +245,25 @@ export type BuildCheckoutProgressViewInput = {
   txHash?: string
   chainId?: number
   errorMessage?: string
+  free?: boolean
 }
 
 export function buildCheckoutProgressView({
+  free,
+  ...input
+}: BuildCheckoutProgressViewInput): CheckoutProgressView {
+  const view = buildPaidCheckoutProgressView(input)
+  return free ? { ...view, ...FREE_CHECKOUT_COPY[view.substate], free } : view
+}
+
+function buildPaidCheckoutProgressView({
   substate,
   chainName = 'Arbitrum',
   destinationChainName = 'Arbitrum',
   txHash,
   chainId,
   errorMessage,
-}: BuildCheckoutProgressViewInput): CheckoutProgressView {
+}: Omit<BuildCheckoutProgressViewInput, 'free'>): CheckoutProgressView {
   const explorerUrl = getExplorerTxUrl(chainId, txHash)
 
   switch (substate) {
@@ -384,7 +418,7 @@ export function buildCheckoutProgressView({
         isRecovery: false,
         headline: 'Approve your free trial',
         whatIsHappening: 'This lets MoonDAO set the length of your trial. It is free.',
-        actionRequired: 'Approve the request in your wallet.',
+        actionRequired: 'If your wallet asks, approve the request.',
         userMustAct: true,
         safeToLeave: false,
         safeToLeaveDetail: 'We are waiting for your approval.',
@@ -669,5 +703,6 @@ export function restoredCheckoutSubstate(
 ): CheckoutProgressSubstate {
   if (payment.kind === 'discount_activation_failed') return 'recovery_discount_activation'
   // An error message means someone was already told it is taking long.
+  if (payment.mode === 'free' && !payment.errorMessage) return 'activating_sponsored'
   return payment.txHash && !payment.errorMessage ? 'awaiting_payment' : 'recovery_unverified_tx'
 }
