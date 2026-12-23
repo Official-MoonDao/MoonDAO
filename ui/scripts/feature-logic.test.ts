@@ -16,6 +16,7 @@ import { passportLine } from '@/components/onboarding/CitizenPassport'
 import TeamCheckoutProgress from '@/components/onboarding/TeamCheckoutProgress'
 import { friendlyMintError } from '@/lib/onboarding/mintErrors'
 import { waitUntil } from '@/lib/onboarding/waitUntil'
+import { needsEmbeddedWallet } from '@/lib/privy/embeddedWallet'
 import {
   computeMovedSquareCrop,
   computeResizedSquareCropFromPoint,
@@ -1237,6 +1238,19 @@ describe('Citizen sign-up screen', () => {
     expect(friendlyMintError(new Error('Switch your wallet to Arbitrum and try again.'))).to.equal(
       'Switch your wallet to Arbitrum and try again.'
     )
+  })
+
+  it('gives a wallet to Google and email sign-ins, and to nobody who has one', () => {
+    const google = { type: 'google_oauth' }
+    const wallet = { type: 'wallet', chainType: 'ethereum' }
+    expect(needsEmbeddedWallet({ linkedAccounts: [google] })).to.equal(true)
+    expect(needsEmbeddedWallet({ linkedAccounts: [{ type: 'email' }] })).to.equal(true)
+    expect(needsEmbeddedWallet({ linkedAccounts: [google, wallet] })).to.equal(false)
+    expect(needsEmbeddedWallet({ linkedAccounts: [wallet] })).to.equal(false)
+    expect(needsEmbeddedWallet({ isGuest: true, linkedAccounts: [] })).to.equal(false)
+    expect(needsEmbeddedWallet(null)).to.equal(false)
+    // Privy only creates wallets in its own window, so the app must do it.
+    expect(read('pages/_app.tsx')).to.include('<EmbeddedWalletWatcher />')
   })
 
   it('waits for a condition, then gives up', async () => {

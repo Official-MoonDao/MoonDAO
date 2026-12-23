@@ -165,8 +165,10 @@ export function CitizenSignUp({
     void pay()
   }
 
-  const checkingInvite = price.invitePending && !price.inviteCheckError
-  const inviteUnknown = price.invitePending && Boolean(price.inviteCheckError)
+  // The invite is checked against a wallet, so a missing one has to be connected first.
+  const checkingInvite =
+    price.invitePending && !price.inviteCheckError && !checkout.connectWallet
+  const inviteUnknown = price.invitePending && !checkingInvite
   const usdPerEth = priceEth && priceUsd ? priceUsd / priceEth : price.ethUsd
   const dueEth = price.dueEth || priceEth || 0
   const dueUsd =
@@ -446,7 +448,10 @@ export function CitizenSignUp({
                       pending={payPending || checkingInvite}
                       disabled={checkout.repaymentBlocked}
                       pendingLabel={checkingInvite ? 'Checking your invite' : 'One moment'}
-                      error={checkout.payError ?? price.inviteCheckError}
+                      error={
+                        checkout.payError ??
+                        (checkout.connectWallet ? null : price.inviteCheckError)
+                      }
                       onPay={action.run}
                     />
                   </div>

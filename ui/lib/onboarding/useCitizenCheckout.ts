@@ -2483,6 +2483,20 @@ export function useCitizenCheckout({
     }
   }, [address, inviteToken, inviteCheckNonce])
 
+  // The check above needs a wallet. If none turns up, say so instead of showing
+  // "Checking your invite" forever. The check clears this once it can run.
+  useEffect(() => {
+    if (!authenticated || address || !inviteToken) return
+    const timer = setTimeout(
+      () =>
+        setInviteCheckError(
+          'We could not finish setting up your account. Refresh the page and try again.'
+        ),
+      INVITE_CHECK_TIMEOUT_MS
+    )
+    return () => clearTimeout(timer)
+  }, [authenticated, address, inviteToken, inviteCheckNonce])
+
   // Someone who already has a citizenship must never reach the pay button. If a
   // payment was still unresolved, finding the citizenship also settles it.
   const settleRef = useRef(handleCheckMembershipStatus)
