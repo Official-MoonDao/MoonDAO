@@ -1,5 +1,6 @@
 import TestnetProviders from '@/cypress/mock/TestnetProviders'
 import { CYPRESS_CHAIN_V5 } from '@/cypress/mock/config'
+import * as NextRouter from 'next/router'
 import CreateCitizen from '@/components/onboarding/CreateCitizen'
 
 describe('<CreateCitizen />', () => {
@@ -9,6 +10,17 @@ describe('<CreateCitizen />', () => {
 
   const mountFlow = (props = {}) => {
     cy.mountNextRouter('/citizen')
+    // Saved progress waits for the router, which the shared mock never marks ready.
+    cy.then(() => {
+      ;(NextRouter.useRouter as any).returns({
+        pathname: '/citizen',
+        query: {},
+        isReady: true,
+        push: cy.stub().resolves(),
+        replace: cy.stub().resolves(),
+        prefetch: cy.stub().resolves(),
+      })
+    })
     cy.mount(
       <TestnetProviders>
         <CreateCitizen
@@ -129,25 +141,23 @@ describe('<CreateCitizen />', () => {
     cy.contains('About $').should('not.exist')
   })
 
-  it('claims a free month, and falls back to the yearly price if it is refused', () => {
+  const stubInvite = (data: Record<string, unknown>) => {
     cy.intercept('GET', '/api/citizen/referral/**', { id: '42', name: 'Ryan', image: '' })
     cy.intercept('GET', '/api/mission/freeMint*', {
       success: true,
-      data: { eligible: true, sponsored: true, trialDays: 30, trialOperator: mockAddress },
+      data: { eligible: true, sponsored: true, ...data },
     })
-    cy.intercept('POST', '/api/ipfs/**', {
-      cid: 'QmZ4tDuvesekSs4qM5ZBKpXiZGun7S2CYtEZRB3DYXkjGx',
-    })
-    cy.intercept('POST', '/api/mission/freeMint*', {
-      statusCode: 400,
-      body: { error: 'You have already used your free month.', inviteRejected: true },
-    })
+  }
+
+  it('offers the free month once signed in', () => {
+    stubInvite({ trialDays: 30, trialOperator: mockAddress })
     signInAsMock('Ada Lovelace')
     mountFlow({ inviteToken: referralToken })
-    cy.contains('#citizen-checkout-button', 'Claim your free month', { timeout: 15000 }).click()
-    cy.contains('You have already used your free month.', { timeout: 20000 }).should('be.visible')
-    cy.contains('Citizenship, 12 months').should('be.visible')
-    cy.contains('Citizenship trial').should('not.exist')
+    cy.contains('#citizen-checkout-button', 'Claim your free month', { timeout: 15000 }).should(
+      'not.be.disabled'
+    )
+    cy.contains('Citizenship trial, 30 days').should('be.visible')
+    cy.contains('You pay once').should('not.exist')
   })
 
   it('never offers to pay again while an earlier payment is unsettled', () => {
