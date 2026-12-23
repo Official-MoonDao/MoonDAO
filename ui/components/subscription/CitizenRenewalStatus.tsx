@@ -36,7 +36,7 @@ export function CitizenRenewalStatusView({
     <div
       data-testid="citizen-renewal-status"
       data-urgent={urgent ? 'true' : 'false'}
-      className={`inline-flex flex-shrink-0 items-center gap-2 rounded-xl border pl-3 pr-1.5 py-1 ${
+      className={`inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border pl-3 pr-1.5 py-1 ${
         urgent ? 'border-red-400/50 bg-red-500/15' : 'border-white/10 bg-white/5'
       } ${className ?? ''}`}
     >
@@ -46,7 +46,7 @@ export function CitizenRenewalStatusView({
         )}
         <span
           data-testid="citizen-renewal-date"
-          className={`min-w-0 truncate text-sm ${
+          className={`min-w-0 text-sm leading-tight ${
             urgent ? 'font-medium text-red-100' : 'text-white/70'
           }`}
         >

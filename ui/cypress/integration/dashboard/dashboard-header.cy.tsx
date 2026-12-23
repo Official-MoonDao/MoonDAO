@@ -93,7 +93,8 @@ describe('<DashboardHeader />', () => {
   })
 
   it('fits a phone with every item showing', () => {
-    cy.viewport(360, 640)
+    // A 360px phone less the page's own margins.
+    cy.viewport(296, 640)
     mountHeader({ citizen: newProfile, daysLeft: 12 })
 
     cy.get('[data-testid="citizen-renewal-status"]').should('be.visible')

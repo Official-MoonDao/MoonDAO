@@ -68,19 +68,19 @@ export default function DashboardHeader({ citizen, onOpenTour }: DashboardHeader
   return (
     <div
       data-testid="dashboard-header"
-      className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 mb-4 lg:mb-6 bg-gradient-to-br from-indigo-900/40 via-blue-900/30 to-purple-900/40 border border-white/10 rounded-2xl p-4"
+      className="flex flex-wrap items-center justify-between gap-x-3 sm:gap-x-6 gap-y-3 mb-4 lg:mb-6 bg-gradient-to-br from-indigo-900/40 via-blue-900/30 to-purple-900/40 border border-white/10 rounded-2xl p-4"
     >
       {profileHref ? (
         <Link
           href={profileHref}
           data-testid="dashboard-profile-link"
           aria-label={`${name}, view your profile`}
-          className="group flex items-center gap-4 min-w-0 max-w-full rounded-xl"
+          className="group flex items-center gap-3 sm:gap-4 min-w-0 max-w-full rounded-xl"
         >
           {identity}
         </Link>
       ) : (
-        <div className="flex items-center gap-4 min-w-0 max-w-full">{identity}</div>
+        <div className="flex items-center gap-3 sm:gap-4 min-w-0 max-w-full">{identity}</div>
       )}
 
       <div className="flex flex-wrap items-center gap-2">
@@ -114,7 +114,9 @@ export default function DashboardHeader({ citizen, onOpenTour }: DashboardHeader
             className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-white/70 hover:text-white text-sm font-medium transition-colors"
           >
             <PlayCircleIcon className="w-4 h-4" />
-            Tour Dashboard
+            <span>
+              Tour<span className="hidden sm:inline"> Dashboard</span>
+            </span>
           </button>
         )}
       </div>

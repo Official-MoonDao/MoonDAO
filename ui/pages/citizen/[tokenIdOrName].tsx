@@ -428,7 +428,7 @@ function CitizenDetailPageContent({ nft, tokenId, hats, proposals }: any) {
             <CitizenRenewalStatusView
               expiresAt={Number(expiresAt)}
               onRenew={() => setSubModalEnabled(true)}
-              className="min-h-[52px] max-w-full"
+              className="min-h-[52px]"
             />
           )}
         </div>
