@@ -114,7 +114,12 @@ export default function Home({ citizenYearUsd }: HomeProps) {
         <OfferSection offer={offer} />
         <HomeFaq />
         <CloseSection offer={offer} />
-        <ExpandedFooter hasCallToAction={false} darkBackground={true} isFullwidth={true} />
+        <ExpandedFooter
+          hasCallToAction={false}
+          darkBackground={true}
+          isFullwidth={true}
+          showHorizon={false}
+        />
       </div>
     </>
   )

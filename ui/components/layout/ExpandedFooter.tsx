@@ -81,7 +81,6 @@ function Arrow({ className }: { className?: string }) {
 }
 
 type ExpandedFooterProps = {
-  callToActionImage?: string
   callToActionBody?: string
   callToActionTitle?: string
   callToActionButtonText?: string
@@ -90,10 +89,11 @@ type ExpandedFooterProps = {
   darkBackground?: boolean
   isFullwidth?: boolean
   disclaimerOnly?: boolean
+  /** The Moon rising along the bottom edge. Off where the page already ends on the Moon. */
+  showHorizon?: boolean
 }
 
 export function ExpandedFooter({
-  callToActionImage = '',
   callToActionBody,
   callToActionTitle = 'Join the Network',
   callToActionButtonText = 'Learn More',
@@ -101,6 +101,7 @@ export function ExpandedFooter({
   hasCallToAction = true,
   isFullwidth = true,
   disclaimerOnly = false,
+  showHorizon = true,
 }: ExpandedFooterProps) {
   const { selectedChain } = useContext(ChainContextV5)
   const isCitizen = useCitizen(selectedChain)
@@ -124,17 +125,8 @@ export function ExpandedFooter({
               </span>
             </Link>
             {hasCallToAction ? (
-              <>
-                {callToActionImage && (
-                  <Image
-                    src={callToActionImage}
-                    alt=""
-                    width={160}
-                    height={40}
-                    className={styles.ctaImage}
-                  />
-                )}
-                <p className={styles.ctaTitle}>{callToActionTitle}</p>
+              <div className={styles.signoff}>
+                <p className={styles.statement}>{callToActionTitle}</p>
                 {callToActionBody && <p className={styles.tagline}>{callToActionBody}</p>}
                 <div className={styles.actions}>
                   <Link href={callToActionButtonLink || '/join'} className={styles.button}>
@@ -142,11 +134,12 @@ export function ExpandedFooter({
                     <Arrow className={styles.buttonArrow} />
                   </Link>
                 </div>
-              </>
+              </div>
             ) : (
-              <>
+              <div className={styles.signoff}>
+                <p className={styles.statement}>The Internet&apos;s Space Program.</p>
                 <p className={styles.tagline}>
-                  The Internet&apos;s Space Program, building a permanent home on the Moon.
+                  People in 38 countries building a permanent home on the Moon.
                 </p>
                 <div className={styles.actions}>
                   {!isCitizen && (
@@ -164,7 +157,7 @@ export function ExpandedFooter({
                     Read the newsletter
                   </Link>
                 </div>
-              </>
+              </div>
             )}
           </div>
 
@@ -174,7 +167,7 @@ export function ExpandedFooter({
               the bar short without making those pages unreachable. */}
           <nav className={styles.columns} aria-label="Site">
             {NAV_GROUPS.map((group) => (
-              <div key={group.name}>
+              <div key={group.name} className={styles.column}>
                 <h3 className={styles.columnTitle}>
                   {group.href ? <Link href={group.href}>{group.name}</Link> : group.name}
                 </h3>
@@ -204,6 +197,7 @@ export function ExpandedFooter({
                     rel="noopener noreferrer"
                     className={styles.socialLink}
                     aria-label={link.label}
+                    title={link.label}
                   >
                     {link.icon}
                   </Link>
@@ -222,7 +216,7 @@ export function ExpandedFooter({
                 {link.text}
               </Link>
             ))}
-            <ReportBugButton />
+            <ReportBugButton className={styles.bugButton} />
           </div>
         </div>
 
@@ -240,6 +234,19 @@ export function ExpandedFooter({
           </div>
         </div>
       </div>
+
+      {showHorizon && (
+        <div className={styles.horizon} aria-hidden>
+          <div className={styles.horizonMoon}>
+            <Image
+              src="/assets/home-moon/moon-full.webp"
+              alt=""
+              fill
+              sizes="(min-width: 1368px) 2600px, (min-width: 768px) 190vw, 760px"
+            />
+          </div>
+        </div>
+      )}
     </footer>
   )
 }

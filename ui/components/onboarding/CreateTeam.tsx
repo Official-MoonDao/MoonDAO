@@ -1203,7 +1203,6 @@ export default function CreateTeam({
           preFooter={
             <>
               <ExpandedFooter
-                callToActionImage="/assets/MoonDAO-Logo-White.svg"
                 callToActionTitle="Join the Network"
                 callToActionButtonText="Learn More"
                 callToActionButtonLink="/join"

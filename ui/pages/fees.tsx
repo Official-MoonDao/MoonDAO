@@ -740,7 +740,6 @@ export default function Fees() {
             description="Earn a share of MoonDAO's weekly trading-fee reward pool by checking in."
             preFooter={
               <NoticeFooter
-                defaultImage="../assets/MoonDAO-Logo-White.svg"
                 defaultTitle="Need Help?"
                 defaultDescription="Submit a ticket in the support channel on MoonDAO's Discord!"
                 defaultButtonText="Submit a Ticket"
