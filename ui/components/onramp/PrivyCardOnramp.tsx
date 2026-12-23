@@ -1,8 +1,6 @@
-import { XMarkIcon } from '@heroicons/react/24/outline'
 import { getAccessToken, usePrivy, useWallets } from '@privy-io/react-auth'
-import Image from 'next/image'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { estimateOnrampFiatUsd, OnrampAsset, onrampAssetIcon } from '@/lib/onramp/assets'
+import { estimateOnrampFiatUsd, OnrampAsset } from '@/lib/onramp/assets'
 import {
   canAutoSwapUsdcToEth,
   computeUsdcAmountToSwap,
@@ -12,6 +10,7 @@ import {
   readArbitrumUsdcBalance,
 } from '@/lib/onramp/autoSwapUsdcToEth'
 import { isStripeCryptoOnrampRegion } from '@/lib/onramp/fiatCurrency'
+import { formatUsd } from '@/lib/onramp/formatFiat'
 import {
   clearOnrampReturn,
   clearOnrampReturnIntent,
@@ -22,8 +21,21 @@ import {
 } from '@/lib/onramp/onrampReturn'
 import { useCardDeposit } from '@/lib/privy/hooks/useCardDeposit'
 import { getChainSlug } from '@/lib/thirdweb/chain'
-import { LoadingSpinner } from '../layout/LoadingSpinner'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
+import {
+  OnrampAlert,
+  OnrampBody,
+  type OnrampPhase,
+  OnrampShell,
+  OnrampStatus,
+  PayAmount,
+  PayFinePrint,
+  PendingLabel,
+  primaryButtonClass,
+  PurchaseDetails,
+  secondaryButtonClass,
+  UsdAmountInput,
+} from './OnrampLayout'
 
 type CardFundingState =
   | 'idle'
@@ -32,6 +44,22 @@ type CardFundingState =
   | 'swapping'
   | 'waiting_funds'
   | 'sufficient'
+
+/**
+ * - `start`: nothing was paid, so the buyer can press the button again.
+ * - `late`: a payment may still arrive, so check again before paying twice.
+ * - `convert`: the payment arrived and only the conversion needs repeating.
+ */
+interface CardError {
+  kind: 'start' | 'late' | 'convert'
+  message: string
+}
+
+const START_FAILED = 'We couldn’t open the card payment. You haven’t been charged. Try again.'
+const LATE_MESSAGE =
+  'It can still come through. Look for a receipt in your email before you pay again.'
+const CONVERT_FAILED =
+  'Your payment arrived, but the last step didn’t finish. Your money is safe in your account.'
 
 interface PrivyCardOnrampProps {
   address: string
@@ -43,6 +71,8 @@ interface PrivyCardOnrampProps {
   ethAmount: number
   asset?: OnrampAsset
   country?: string | null
+  /** ETH price already loaded by a parent, so the amount shows at once. */
+  ethPriceUsd?: number
   context?: string
   allowAmountInput?: boolean
   onExit?: () => void
@@ -57,8 +87,7 @@ interface PrivyCardOnrampProps {
   pollIntervalMs?: number
   pollMaxMinutes?: number
   isWaitingForGasEstimate?: boolean
-  headerSlot?: React.ReactNode
-  onSwitchProvider?: (provider: 'moonpay' | 'coinbase') => void
+  onPhaseChange?: (phase: OnrampPhase) => void
 }
 
 const POLL_INTERVAL_DEFAULT = 4_000
@@ -70,6 +99,7 @@ export function PrivyCardOnramp({
   ethAmount,
   asset = 'ETH',
   country,
+  ethPriceUsd,
   context,
   allowAmountInput = false,
   onExit,
@@ -84,19 +114,8 @@ export function PrivyCardOnramp({
   pollIntervalMs = POLL_INTERVAL_DEFAULT,
   pollMaxMinutes = POLL_MAX_MINUTES_DEFAULT,
   isWaitingForGasEstimate = false,
-  headerSlot,
-  onSwitchProvider,
+  onPhaseChange,
 }: PrivyCardOnrampProps) {
-  const shellWidthClass = fullWidth ? 'w-full' : 'w-full max-w-md mx-auto'
-  const shellChrome = (accent: 'blue' | 'red') =>
-    embedded
-      ? 'w-full text-white'
-      : `${shellWidthClass} bg-gradient-to-br from-gray-900 ${
-          accent === 'red' ? 'via-red-900/30' : 'via-blue-900/30'
-        } to-purple-900/20 backdrop-blur-xl border ${
-          accent === 'red' ? 'border-red-500/20' : 'border-white/10'
-        } rounded-2xl shadow-2xl text-white overflow-hidden`
-
   const depositCard = useCardDeposit()
   const { user } = usePrivy()
   const { wallets } = useWallets()
@@ -107,8 +126,7 @@ export function PrivyCardOnramp({
         address &&
           (wallets?.some(
             (w: any) =>
-              w?.walletClientType === 'privy' &&
-              w?.address?.toLowerCase() === address.toLowerCase()
+              w?.walletClientType === 'privy' && w?.address?.toLowerCase() === address.toLowerCase()
           ) ||
             user?.linkedAccounts?.some(
               (a: any) =>
@@ -123,24 +141,17 @@ export function PrivyCardOnramp({
   // Embedded Privy wallets on Arbitrum buy USDC via Stripe/Meld and auto-swap
   // to ETH so US/EU credit & debit cards work without Coinbase's Apple Pay trap.
   const shouldAutoSwap = useMemo(
-    () =>
-      asset === 'ETH' &&
-      canAutoSwapUsdcToEth({ chainId: selectedChain?.id, isPrivyEmbedded }),
+    () => asset === 'ETH' && canAutoSwapUsdcToEth({ chainId: selectedChain?.id, isPrivyEmbedded }),
     [asset, selectedChain?.id, isPrivyEmbedded]
   )
 
   const [fundingState, setFundingState] = useState<CardFundingState>('idle')
-  const [error, setError] = useState<string | null>(null)
-  const [canRetrySwap, setCanRetrySwap] = useState(false)
-  const [pollCount, setPollCount] = useState(0)
+  const [error, setError] = useState<CardError | null>(null)
+  /** True once a payment is known to have gone through, not just been attempted. */
+  const [paymentReceived, setPaymentReceived] = useState(false)
   const [usdInputString, setUsdInputString] = useState('')
-  const [ethPrice, setEthPrice] = useState<number | null>(null)
-
-  const assetSymbol = useMemo(
-    () => (asset === 'USDC' ? 'USDC' : selectedChain?.nativeCurrency?.symbol ?? 'ETH'),
-    [asset, selectedChain]
-  )
-  const assetIcon = onrampAssetIcon(asset)
+  const [ethPrice, setEthPrice] = useState<number | null>(ethPriceUsd ?? null)
+  const [ethPriceSettled, setEthPriceSettled] = useState(asset === 'USDC' || !!ethPriceUsd)
 
   useEffect(() => {
     if (asset === 'USDC') return
@@ -151,19 +162,13 @@ export function PrivyCardOnramp({
         if (!cancelled && d?.price > 0) setEthPrice(d.price)
       })
       .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setEthPriceSettled(true)
+      })
     return () => {
       cancelled = true
     }
   }, [asset])
-
-  const effectiveEthAmount = useMemo(() => {
-    if (!allowAmountInput) return ethAmount
-    const usd = parseFloat(usdInputString) || 0
-    if (usd <= 0) return 0
-    if (asset === 'USDC') return usd
-    if (!ethPrice || ethPrice <= 0) return 0
-    return usd / ethPrice
-  }, [allowAmountInput, ethAmount, usdInputString, ethPrice, asset])
 
   const estimatedUsd = useMemo(() => {
     if (allowAmountInput) {
@@ -218,7 +223,6 @@ export function PrivyCardOnramp({
         isPollInFlightRef.current = true
         const elapsed = Date.now() - (pollStartRef.current ?? Date.now())
         const maxMs = pollMaxMinutes * 60 * 1000
-        setPollCount((c) => c + 1)
 
         try {
           await refetchBalanceRef.current?.()
@@ -236,9 +240,7 @@ export function PrivyCardOnramp({
         isPollInFlightRef.current = false
         if (elapsed >= maxMs) {
           stopPolling()
-          setError(
-            `Funds haven't arrived after ${pollMaxMinutes} minutes. Check your card receipt email and try again.`
-          )
+          setError({ kind: 'late', message: LATE_MESSAGE })
           return
         }
         pollFinalBalance(pollIntervalMs)
@@ -255,7 +257,6 @@ export function PrivyCardOnramp({
     }
     stopPolling()
     pollStartRef.current = Date.now()
-    setPollCount(0)
     pollFinalBalance(1_500)
   }, [pollFinalBalance, stopPolling])
 
@@ -268,20 +269,26 @@ export function PrivyCardOnramp({
       })
 
       if (!amountToSwap) {
-        setError('USDC arrived, but the amount was too small to convert to ETH automatically.')
-        setCanRetrySwap(true)
+        setError({
+          kind: 'convert',
+          message:
+            'Your payment arrived, but it was too small to finish. Your money is safe in your account.',
+        })
         return
       }
 
       setFundingState('swapping')
+      setPaymentReceived(true)
       setError(null)
       clearOnrampReturnIntent()
-      setCanRetrySwap(false)
 
       const accessToken = await getAccessToken()
       if (!accessToken) {
-        setError('Your session expired before converting USDC to ETH. Click retry once signed in.')
-        setCanRetrySwap(true)
+        setError({
+          kind: 'convert',
+          message:
+            'Your payment arrived, but you’ve been signed out. Sign in again, then try again. Your money is safe.',
+        })
         return
       }
 
@@ -311,11 +318,8 @@ export function PrivyCardOnramp({
         if (controller.signal.aborted) return
         // Keep the idempotency key so a retry hits the same swap instead of
         // submitting a second conversion of the same USDC.
-        setCanRetrySwap(true)
-        setError(
-          err?.message ||
-            'Automatic USDC to ETH conversion failed. Your USDC is safe in your wallet.'
-        )
+        console.error('[PrivyCardOnramp] conversion failed:', err)
+        setError({ kind: 'convert', message: CONVERT_FAILED })
       }
     },
     [address, startFinalBalancePolling]
@@ -328,7 +332,6 @@ export function PrivyCardOnramp({
         isPollInFlightRef.current = true
         const elapsed = Date.now() - (pollStartRef.current ?? Date.now())
         const maxMs = pollMaxMinutes * 60 * 1000
-        setPollCount((c) => c + 1)
 
         try {
           const currentUsdc = await readArbitrumUsdcBalance(address)
@@ -354,9 +357,7 @@ export function PrivyCardOnramp({
         isPollInFlightRef.current = false
         if (elapsed >= maxMs) {
           stopPolling()
-          setError(
-            `Card funds haven't arrived after ${pollMaxMinutes} minutes. Check your email receipt and try again.`
-          )
+          setError({ kind: 'late', message: LATE_MESSAGE })
           return
         }
         pollUsdcArrivalThenSwap(pollIntervalMs)
@@ -382,16 +383,8 @@ export function PrivyCardOnramp({
     setFundingState('waiting_usdc')
     stopPolling()
     pollStartRef.current = Date.now()
-    setPollCount(0)
     pollUsdcArrivalThenSwap(500)
-  }, [
-    address,
-    context,
-    pollUsdcArrivalThenSwap,
-    selectedChain,
-    shouldAutoSwap,
-    stopPolling,
-  ])
+  }, [address, context, pollUsdcArrivalThenSwap, selectedChain, shouldAutoSwap, stopPolling])
 
   const handleRetrySwap = useCallback(async () => {
     setError(null)
@@ -399,23 +392,23 @@ export function PrivyCardOnramp({
       const currentUsdc = await readArbitrumUsdcBalance(address)
       await runUsdcToEthSwap(currentUsdc)
     } catch (err: any) {
-      setCanRetrySwap(true)
-      setError(err?.message || 'Could not read your USDC balance. Please try again.')
+      console.error('[PrivyCardOnramp] could not read the balance to convert:', err)
+      setError({ kind: 'convert', message: CONVERT_FAILED })
     }
   }, [address, runUsdcToEthSwap])
 
   const handleFund = useCallback(async () => {
     if (!address) {
-      setError('Wallet address required')
+      setError({ kind: 'start', message: 'Sign in again, then try again.' })
       return
     }
     if (allowAmountInput && (!estimatedUsd || estimatedUsd <= 0)) {
-      setError('Enter an amount to continue.')
+      setError({ kind: 'start', message: 'Enter an amount to continue.' })
       return
     }
 
     setError(null)
-    setCanRetrySwap(false)
+    setPaymentReceived(false)
     setFundingState('opening')
 
     try {
@@ -428,9 +421,7 @@ export function PrivyCardOnramp({
           baselineUsdcRef.current = await readArbitrumUsdcBalance(address)
         } catch {
           setFundingState('idle')
-          setError(
-            'Could not read your current USDC balance, so automatic conversion was not started. Your existing USDC was left untouched.'
-          )
+          setError({ kind: 'start', message: START_FAILED })
           return
         }
         targetUsdcRef.current = estimatedUsd ?? 0
@@ -460,13 +451,13 @@ export function PrivyCardOnramp({
 
       clearOnrampReturn()
       clearOnrampReturnIntent()
+      setPaymentReceived(result?.status === 'confirmed')
       onPurchaseSubmitted?.()
 
       if (shouldAutoSwap) {
         setFundingState('waiting_usdc')
         stopPolling()
         pollStartRef.current = Date.now()
-        setPollCount(0)
         pollUsdcArrivalThenSwap(1_500)
         return
       }
@@ -485,7 +476,8 @@ export function PrivyCardOnramp({
       clearOnrampReturnIntent()
       setFundingState('idle')
       if (!userCancelled) {
-        setError('Could not open card checkout: ' + (message || 'Unknown error'))
+        console.error('[PrivyCardOnramp] checkout failed:', err)
+        setError({ kind: 'start', message: START_FAILED })
       }
     }
   }, [
@@ -515,275 +507,166 @@ export function PrivyCardOnramp({
     onExit?.()
   }, [stopPolling, onExit])
 
-  const isStripeRegion = isStripeCryptoOnrampRegion(country)
+  // The payment may still land, so resume the check that timed out.
+  const handleCheckAgain = useCallback(() => {
+    setError(null)
+    if (fundingState === 'waiting_usdc') {
+      stopPolling()
+      pollStartRef.current = Date.now()
+      pollUsdcArrivalThenSwap(500)
+      return
+    }
+    startFinalBalancePolling()
+  }, [fundingState, pollUsdcArrivalThenSwap, startFinalBalancePolling, stopPolling])
 
-  if (error) {
-    return (
-      <div className={shellChrome('red')}>
-        <div className="flex items-center justify-between p-6 border-b border-red-500/20">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-full bg-red-500/20 flex items-center justify-center">
-              <svg
-                className="w-6 h-6 text-red-400"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"
-                />
-              </svg>
-            </div>
-            <h3 className="text-lg font-semibold text-red-400">Error</h3>
-          </div>
-          <button
-            onClick={() => {
-              setError(null)
-              setFundingState('idle')
-              onExit?.()
-            }}
-            className="p-2 hover:bg-white/10 rounded-full transition-colors duration-200"
-          >
-            <XMarkIcon className="h-5 w-5 text-gray-300 hover:text-white" />
-          </button>
-        </div>
-        <div className="p-6 space-y-3">
-          <p className="text-gray-300 text-sm text-center">{error}</p>
-          {canRetrySwap ? (
-            <button
-              type="button"
-              onClick={handleRetrySwap}
-              className="w-full px-4 py-2.5 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white rounded-lg font-medium transition-all duration-200"
-            >
-              Retry USDC to ETH Conversion
+  const phase: OnrampPhase =
+    fundingState === 'waiting_usdc' || fundingState === 'swapping'
+      ? 'pending-keep-open'
+      : fundingState === 'waiting_funds' || fundingState === 'sufficient'
+      ? 'pending'
+      : 'choosing'
+  useEffect(() => {
+    onPhaseChange?.(phase)
+  }, [phase, onPhaseChange])
+
+  const renderContent = () => {
+    if (error?.kind === 'convert') {
+      return (
+        <OnrampStatus
+          key="convert"
+          tone="problem"
+          title="One step left"
+          actions={
+            <button type="button" onClick={handleRetrySwap} className={primaryButtonClass}>
+              Try again
             </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                setError(null)
-                setFundingState('idle')
-              }}
-              className="w-full px-4 py-2.5 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white rounded-lg font-medium transition-all duration-200"
-            >
-              Try Again
-            </button>
-          )}
-          {onSwitchProvider && (
-            <button
-              type="button"
-              onClick={() => {
-                setError(null)
-                setFundingState('idle')
-                onSwitchProvider('moonpay')
-              }}
-              className="w-full px-4 py-2 text-xs font-medium text-indigo-300 hover:text-indigo-200 underline"
-            >
-              Try MoonPay instead
-            </button>
-          )}
-        </div>
-      </div>
-    )
-  }
-
-  if (
-    fundingState === 'waiting_usdc' ||
-    fundingState === 'swapping' ||
-    fundingState === 'waiting_funds'
-  ) {
-    const title =
-      fundingState === 'swapping'
-        ? 'Converting to ETH'
-        : fundingState === 'waiting_usdc'
-        ? 'Waiting for Card Deposit'
-        : 'Confirming Balance'
-    const description =
-      fundingState === 'swapping'
-        ? 'Your card payment arrived. Automatically converting USDC to ETH on Arbitrum so your transaction can complete…'
-        : fundingState === 'waiting_usdc'
-        ? 'Waiting for your card deposit to land on Arbitrum. Once it arrives, we will convert it to ETH and continue automatically.'
-        : `Waiting for ${assetSymbol} to appear in your wallet. Your transaction will proceed automatically.`
-
-    return (
-      <div className={shellChrome('blue')}>
-        <div className="flex items-center justify-between p-6 border-b border-white/10">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 flex items-center justify-center">
-              <Image src={assetIcon} alt={assetSymbol} width={20} height={20} className="w-6 h-6" />
-            </div>
-            <div>
-              <h2 className="text-lg font-semibold text-white">{title}</h2>
-              <p className="text-gray-400 text-xs">
-                {shouldAutoSwap ? 'Step 2 of 2 — automatic' : `Waiting for ${assetSymbol}`}
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={handleExit}
-            className="p-2 hover:bg-white/10 rounded-full transition-colors duration-200"
-          >
-            <XMarkIcon className="h-5 w-5 text-gray-300 hover:text-white" />
-          </button>
-        </div>
-
-        <div className="p-6 space-y-4">
-          <div className="bg-blue-500/10 border border-blue-400/30 rounded-lg p-4">
-            <div className="flex items-start gap-3">
-              <div className="flex-shrink-0 mt-0.5">
-                <LoadingSpinner />
-              </div>
-              <div className="flex-1">
-                <p className="text-blue-200 font-semibold text-sm mb-1">{title}</p>
-                <p className="text-blue-100/80 text-xs leading-relaxed">{description}</p>
-                {fundingState !== 'swapping' && (
-                  <p className="text-blue-100/60 text-xs mt-2">
-                    Checking balance{pollCount > 0 ? ` (check ${pollCount})` : ''}…
-                  </p>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {!checkBalanceSufficient && fundingState !== 'swapping' && (
-            <button
-              type="button"
-              onClick={handleExit}
-              className="w-full px-4 py-3 bg-white/5 hover:bg-white/10 border border-white/10 text-white rounded-lg font-medium transition-all duration-200 text-sm"
-            >
-              Done
-            </button>
-          )}
-        </div>
-      </div>
-    )
-  }
-
-  return (
-    <div data-testid="card-onramp-content" className={shellChrome('blue')}>
-      <div className="flex items-center justify-between p-6 border-b border-white/10">
-        <div className="flex items-center space-x-3">
-          <div className="w-10 h-10 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 flex items-center justify-center">
-            <Image src={assetIcon} alt={assetSymbol} width={20} height={20} className="w-6 h-6" />
-          </div>
-          <div>
-            <h2 className="text-lg font-semibold text-white">Add Funds</h2>
-          </div>
-        </div>
-        <button
-          onClick={handleExit}
-          className="p-2 hover:bg-white/10 rounded-full transition-colors duration-200"
+          }
         >
-          <XMarkIcon className="h-5 w-5 text-gray-300 hover:text-white" />
-        </button>
-      </div>
+          <p>{error.message}</p>
+        </OnrampStatus>
+      )
+    }
 
-      {headerSlot}
+    if (error?.kind === 'late') {
+      return (
+        <OnrampStatus
+          key="late"
+          tone="problem"
+          title="Your payment hasn’t arrived yet"
+          actions={
+            <>
+              <button type="button" onClick={handleCheckAgain} className={primaryButtonClass}>
+                Check again
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setError(null)
+                  setFundingState('idle')
+                }}
+                className={secondaryButtonClass}
+              >
+                Back to payment
+              </button>
+            </>
+          }
+        >
+          <p>{error.message}</p>
+        </OnrampStatus>
+      )
+    }
 
-      <div className="p-6 space-y-5">
-        {allowAmountInput && (
-          <div className="space-y-2">
-            <label className="text-gray-300 text-sm font-medium">Amount (USD)</label>
-            <div className="relative">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">$</span>
-              <input
-                type="number"
-                inputMode="decimal"
-                min="5"
-                step="1"
-                value={usdInputString}
-                onChange={(e) => setUsdInputString(e.target.value)}
-                placeholder="50"
-                className="w-full bg-black/30 border border-white/15 rounded-lg py-3 pl-7 pr-3 text-white placeholder-gray-500 focus:border-blue-400 focus:ring-1 focus:ring-blue-400/50 outline-none"
-              />
-            </div>
-            {effectiveEthAmount > 0 && (
-              <p className="text-gray-400 text-xs">
-                ≈{' '}
-                {asset === 'USDC'
-                  ? effectiveEthAmount.toFixed(2)
-                  : effectiveEthAmount.toFixed(4)}{' '}
-                {assetSymbol}
-              </p>
-            )}
-          </div>
+    if (fundingState === 'sufficient') {
+      return (
+        <OnrampStatus
+          key="done"
+          tone="done"
+          title="Payment received"
+          actions={
+            onExit && (
+              <button type="button" onClick={handleExit} className={primaryButtonClass}>
+                Done
+              </button>
+            )
+          }
+        />
+      )
+    }
+
+    if (phase !== 'choosing') {
+      return (
+        <OnrampStatus
+          key="waiting"
+          tone="progress"
+          title={
+            paymentReceived
+              ? 'Payment received. Finishing up.'
+              : 'Waiting for your payment to arrive'
+          }
+          actions={
+            !checkBalanceSufficient &&
+            phase === 'pending' &&
+            onExit && (
+              <button type="button" onClick={handleExit} className={secondaryButtonClass}>
+                Done
+              </button>
+            )
+          }
+        >
+          {phase === 'pending-keep-open' ? (
+            <p>This usually takes a few minutes. Please keep this page open until it’s done.</p>
+          ) : (
+            <p>
+              This usually takes a few minutes. You can close this page and finish later. Your money
+              will still arrive.
+            </p>
+          )}
+        </OnrampStatus>
+      )
+    }
+
+    const amount = estimatedUsd ? formatUsd(Math.ceil(estimatedUsd), { country }) : null
+    const amountLoading = isWaitingForGasEstimate || (ethAmount > 0 && !ethPriceSettled)
+
+    return (
+      <OnrampBody>
+        {allowAmountInput ? (
+          <UsdAmountInput
+            id="card-onramp-amount-input"
+            min="5"
+            value={usdInputString}
+            onChange={setUsdInputString}
+          />
+        ) : (
+          <PayAmount
+            amount={amount}
+            loading={amountLoading}
+            note={
+              amount || amountLoading
+                ? 'This is an estimate. You’ll see the final total, with fees, before you pay.'
+                : undefined
+            }
+          />
         )}
 
-        <div className="bg-black/20 rounded-lg p-4 border border-white/5 space-y-3">
-          {isWaitingForGasEstimate ? (
-            <div className="flex items-center justify-center">
-              <LoadingSpinner />
-              <span className="ml-2 text-gray-400 text-sm">Estimating amount…</span>
-            </div>
-          ) : (
-            <>
-              <div className="flex items-center justify-between">
-                <span className="text-gray-400 text-sm">Network:</span>
-                <span className="text-white font-medium">{selectedChain?.name || 'Arbitrum'}</span>
-              </div>
-              {!allowAmountInput && ethAmount > 0 && (
-                <div className="flex items-center justify-between">
-                  <span className="text-gray-400 text-sm">Amount needed:</span>
-                  <span className="text-white font-medium">
-                    {asset === 'USDC' ? ethAmount.toFixed(2) : ethAmount.toFixed(4)} {assetSymbol}
-                  </span>
-                </div>
-              )}
-              {estimatedUsd != null && estimatedUsd > 0 && (
-                <div className="flex items-center justify-between">
-                  <span className="text-gray-400 text-sm">Estimated card total:</span>
-                  <span className="text-white font-medium">~${Math.ceil(estimatedUsd)}</span>
-                </div>
-              )}
-            </>
-          )}
-        </div>
-
-        <div className="bg-emerald-500/10 border border-emerald-400/30 rounded-lg p-4">
-          <div className="flex items-start gap-3">
-            <div className="flex-shrink-0 w-6 h-6 bg-emerald-500/20 rounded-full flex items-center justify-center mt-0.5">
-              <svg
-                className="w-3.5 h-3.5 text-emerald-300"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2.5}
-                  d="M5 13l4 4L19 7"
-                />
-              </svg>
-            </div>
-            <div className="flex-1">
-              <p className="text-emerald-200 font-semibold text-sm mb-1">
-                Credit card, debit card, Apple Pay &amp; Google Pay
-              </p>
-              <p className="text-emerald-100/80 text-xs leading-relaxed">
-                {shouldAutoSwap
-                  ? 'Pay directly with your card in one flow — no exchange account needed. Your deposit is automatically converted to ETH on Arbitrum.'
-                  : 'Pay directly with your credit or debit card, Apple Pay, or Google Pay — no exchange account needed.'}
-              </p>
-            </div>
-          </div>
-        </div>
+        {error && <OnrampAlert>{error.message}</OnrampAlert>}
 
         <PrivyWeb3Button
+          noGradient
           dataTestId="card-onramp-submit-button"
           label={
-            fundingState === 'opening'
-              ? 'Opening checkout…'
-              : estimatedUsd && estimatedUsd > 0
-              ? `Pay ~$${Math.ceil(estimatedUsd)} with Card`
-              : `Buy ${assetSymbol} with Card`
+            fundingState === 'opening' ? (
+              <PendingLabel>Opening payment…</PendingLabel>
+            ) : error ? (
+              'Try again'
+            ) : (
+              'Pay with card'
+            )
           }
+          loadingLabel="Opening payment…"
           showSignInLabel={false}
           action={handleFund}
-          className="w-full bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white py-4 px-6 rounded-lg font-semibold transition-all duration-200 transform hover:scale-105 shadow-lg disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
+          className={primaryButtonClass}
           skipNetworkCheck={true}
           isDisabled={
             fundingState === 'opening' ||
@@ -792,31 +675,35 @@ export function PrivyCardOnramp({
           }
         />
 
-        {fundingState === 'opening' && (
-          <div className="flex items-center justify-center space-x-2 text-gray-400">
-            <LoadingSpinner />
-            <span className="text-sm">Opening secure card checkout…</span>
-          </div>
-        )}
-
-        <div className="bg-black/10 rounded-lg p-4 border border-white/5">
-          <div className="flex items-center justify-center space-x-2 text-gray-400 mb-1">
-            <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-              <path
-                fillRule="evenodd"
-                d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z"
-                clipRule="evenodd"
-              />
-            </svg>
-            <span className="text-xs font-medium uppercase tracking-wide">
-              {isStripeRegion ? 'Secured by Stripe & Privy' : 'Secured by Privy'}
-            </span>
-          </div>
-          <p className="text-gray-300 text-xs text-center leading-relaxed">
-            Funds go straight into your wallet. MoonDAO never sees your card details.
+        <PayFinePrint>
+          <p>
+            {isStripeCryptoOnrampRegion(country)
+              ? 'Payment is handled by Stripe or another Privy partner.'
+              : 'Payment is handled by one of Privy’s partners.'}{' '}
+            {country === 'US'
+              ? 'You may be asked for your Social Security number and ID.'
+              : 'You may be asked for ID.'}
           </p>
-        </div>
-      </div>
-    </div>
+        </PayFinePrint>
+
+        <PurchaseDetails
+          cryptoAmount={allowAmountInput ? 0 : ethAmount}
+          asset={asset}
+          chainName={selectedChain?.name}
+          convertedFrom={shouldAutoSwap ? 'USDC' : undefined}
+        />
+      </OnrampBody>
+    )
+  }
+
+  return (
+    <OnrampShell
+      embedded={embedded}
+      fullWidth={fullWidth}
+      testId="card-onramp-content"
+      onClose={handleExit}
+    >
+      {renderContent()}
+    </OnrampShell>
   )
 }

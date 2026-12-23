@@ -1,31 +1,20 @@
-import { XMarkIcon } from '@heroicons/react/24/outline'
-import { getAccessToken } from '@privy-io/react-auth'
 import { useEffect, useRef, useState } from 'react'
-import type { OnrampAsset } from '@/lib/onramp/assets'
 import { LoadingSpinner } from '../layout/LoadingSpinner'
+import { OnrampDialog } from '../onramp/OnrampDialog'
+import { CloseButton } from '../onramp/OnrampLayout'
 
 interface MoonPayWidgetModalProps {
-  address: string
-  chainId: number
-  asset: OnrampAsset
-  /** Crypto amount to buy, in `asset` units. */
-  cryptoAmount: number
-  baseCurrencyCode?: string
+  /** Signed checkout link, usually requested before this opened. */
+  url: Promise<string>
   onClose: () => void
   /** MoonPay can't serve this purchase (not configured, network, auth); use another provider. */
   onUnavailable: (message: string) => void
 }
 
-export function MoonPayWidgetModal({
-  address,
-  chainId,
-  asset,
-  cryptoAmount,
-  baseCurrencyCode,
-  onClose,
-  onUnavailable,
-}: MoonPayWidgetModalProps) {
-  const [url, setUrl] = useState<string | null>(null)
+export function MoonPayWidgetModal({ url, onClose, onUnavailable }: MoonPayWidgetModalProps) {
+  const [open, setOpen] = useState(true)
+  const [src, setSrc] = useState<string | null>(null)
+  const [loaded, setLoaded] = useState(false)
   const onUnavailableRef = useRef(onUnavailable)
   useEffect(() => {
     onUnavailableRef.current = onUnavailable
@@ -33,64 +22,52 @@ export function MoonPayWidgetModal({
 
   useEffect(() => {
     let cancelled = false
-    async function load() {
-      const accessToken = await getAccessToken()
-      const res = await fetch('/api/moonpay/widget-url', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-        },
-        body: JSON.stringify({
-          walletAddress: address,
-          chainId,
-          asset,
-          amount: cryptoAmount,
-          ...(baseCurrencyCode ? { baseCurrencyCode } : {}),
-        }),
-      })
-      const body = await res.json().catch(() => ({}))
-      if (cancelled) return
-      if (!res.ok || typeof body.url !== 'string') {
-        return onUnavailableRef.current(body.error || 'MoonPay is unavailable right now.')
+    url.then(
+      (value) => {
+        if (!cancelled) setSrc(value)
+      },
+      (error: Error) => {
+        if (!cancelled) onUnavailableRef.current(error?.message)
       }
-      setUrl(body.url)
-    }
-    load().catch(() => {
-      if (!cancelled) onUnavailableRef.current('MoonPay is unavailable right now.')
-    })
+    )
     return () => {
       cancelled = true
     }
-  }, [address, chainId, asset, cryptoAmount, baseCurrencyCode])
+  }, [url])
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-      <div className="relative w-full max-w-md h-[min(720px,92vh)] flex flex-col rounded-2xl border border-white/10 bg-gray-950 shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-3 border-b border-white/10">
-          <h2 className="text-base font-semibold text-white">Pay with MoonPay</h2>
-          <button
-            onClick={onClose}
-            aria-label="Close"
-            className="p-2 hover:bg-white/10 rounded-full transition-colors"
+    <OnrampDialog
+      open={open}
+      label="Pay with MoonPay"
+      onRequestClose={() => setOpen(false)}
+      closeOnOutsideClick={false}
+      onExited={onClose}
+      className="flex h-[92vh] flex-col supports-[height:100dvh]:h-[92dvh] sm:!h-[min(720px,90vh)]"
+    >
+      <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-5 py-2">
+        <h2 className="text-base font-semibold text-white">Pay with MoonPay</h2>
+        <CloseButton onClick={() => setOpen(false)} testId="moonpay-widget-close" />
+      </div>
+      <div className="relative min-h-0 flex-1">
+        {!loaded && (
+          <div
+            role="status"
+            className="absolute inset-0 flex items-center justify-center gap-2 text-sm text-neutral-400"
           >
-            <XMarkIcon className="h-5 w-5 text-gray-300" />
-          </button>
-        </div>
-        {url ? (
-          <iframe
-            src={url}
-            title="MoonPay"
-            allow="accelerometer; autoplay; camera; gyroscope; payment; clipboard-write"
-            className="flex-1 w-full border-0"
-          />
-        ) : (
-          <div className="flex-1 flex items-center justify-center gap-2 text-gray-400 text-sm">
-            <LoadingSpinner />
-            Opening MoonPay…
+            <LoadingSpinner width="w-4" height="h-4" />
+            Opening payment…
           </div>
         )}
+        {src && (
+          <iframe
+            src={src}
+            title="MoonPay"
+            allow="accelerometer; autoplay; camera; gyroscope; payment; clipboard-write"
+            onLoad={() => setLoaded(true)}
+            className="relative h-full w-full border-0"
+          />
+        )}
       </div>
-    </div>
+    </OnrampDialog>
   )
 }

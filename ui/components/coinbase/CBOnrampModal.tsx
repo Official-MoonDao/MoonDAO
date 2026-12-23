@@ -108,7 +108,7 @@ export const CBOnrampModal: React.FC<CBOnrampModalProps> = ({
     <Modal
       id="cbonramp-modal"
       setEnabled={setEnabled}
-      className="fixed top-0 left-0 w-screen h-screen bg-[#00000080] backdrop-blur-sm flex justify-center items-center z-[9999] overflow-auto bg-gradient-to-t from-[#3F3FA690] via-[#00000080] to-transparent animate-fadeIn"
+      className="fixed top-0 left-0 w-screen h-screen bg-black/75 flex justify-center items-center z-[9999] overflow-auto p-4"
       showCloseButton={false}
     >
       <CBOnramp

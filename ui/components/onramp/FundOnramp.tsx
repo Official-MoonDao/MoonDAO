@@ -1,8 +1,23 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  forwardRef,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { isMoonPayExpressCountry, isMoonPayExpressEligible } from '@/lib/moonpay/express'
 import { canUseMoonPayWidget } from '@/lib/moonpay/widget'
 import { estimateOnrampFiatUsd, OnrampAsset } from '@/lib/onramp/assets'
-import { matchesOnrampReturnIntent, readOnrampReturnIntent } from '@/lib/onramp/onrampReturn'
+import {
+  clearOnrampReturn,
+  clearOnrampReturnIntent,
+  matchesOnrampReturnIntent,
+  readOnrampReturnIntent,
+} from '@/lib/onramp/onrampReturn'
+import { paymentOptions, type PaymentOption } from '@/lib/onramp/paymentOptions'
 import {
   canPayWithApplePayQr,
   chooseDefaultOnrampProvider,
@@ -16,9 +31,23 @@ import { getChainSlug } from '@/lib/thirdweb/chain'
 import { detectInAppBrowser } from '@/lib/utils/inAppBrowser'
 import { CBOnramp } from '../coinbase/CBOnramp'
 import { MoonPayOnramp } from '../moonpay/MoonPayOnramp'
+import {
+  OnrampAlert,
+  OnrampHeader,
+  type OnrampPhase,
+  OnrampSkeleton,
+  primaryButtonClass,
+  secondaryButtonClass,
+} from './OnrampLayout'
+import { OtherWaysToPay } from './OtherWaysToPay'
 import { PrivyCardOnramp } from './PrivyCardOnramp'
 
 export type { OnrampProvider, OnrampAsset }
+
+export interface FundOnrampHandle {
+  /** Close as the X does: warns first if a payment still needs this screen. */
+  requestClose: () => void
+}
 
 interface FundOnrampProps {
   address: string
@@ -65,6 +94,12 @@ interface FundOnrampProps {
   allowAmountInput?: boolean
   /** Fires once the region default is known, and again if the visitor switches. */
   onProviderChange?: (provider: OnrampProvider) => void
+  /** Heading. Defaults to "Complete your payment", or "Add funds" for top-ups. */
+  title?: string
+  /** What the buyer is paying for, for example "Citizenship, 1 year". */
+  summary?: ReactNode
+  /** False inside a dialog that draws its own border and background. */
+  framed?: boolean
 }
 
 interface OnrampRegion {
@@ -75,6 +110,8 @@ interface OnrampRegion {
 
 /** A stalled price lookup must not leave the buyer without a default. */
 const ETH_PRICE_TIMEOUT_MS = 5000
+/** How long the placeholder may stay before showing card payment regardless. */
+const PLACEHOLDER_MAX_MS = 8000
 
 async function fetchJson(url: string, timeoutMs?: number): Promise<any> {
   const controller = new AbortController()
@@ -91,34 +128,40 @@ async function fetchJson(url: string, timeoutMs?: number): Promise<any> {
 
 /**
  * Combined fiat onramp across Privy Card (Stripe US/EU + Meld global), MoonPay,
- * and Coinbase (Apple Pay / Coinbase account). Defaults by region and browser
- * capabilities while always letting the visitor switch with one click.
+ * and Coinbase (Apple Pay / Coinbase account). Shows one recommended way to pay,
+ * chosen by region and browser, with the others one disclosure away.
  */
-export function FundOnramp({
-  address,
-  selectedChain,
-  ethAmount,
-  asset = 'ETH',
-  fullWidth = false,
-  isWaitingForGasEstimate = false,
-  onExit,
-  defaultProvider,
-  context,
-  moonPayReturnPath,
-  onMoonPayBeforeOpen,
-  onMoonPayPurchaseSubmitted,
-  checkBalanceSufficient,
-  onBalanceSufficient,
-  refetchBalance,
-  pollIntervalMs,
-  pollMaxMinutes,
-  coinbaseRedirectUrl,
-  onCoinbaseBeforeNavigate,
-  onCoinbaseSuccessInApp,
-  onCoinbaseQuoteCalculated,
-  allowAmountInput = false,
-  onProviderChange,
-}: FundOnrampProps) {
+export const FundOnramp = forwardRef<FundOnrampHandle, FundOnrampProps>(function FundOnramp(
+  {
+    address,
+    selectedChain,
+    ethAmount,
+    asset = 'ETH',
+    fullWidth = false,
+    isWaitingForGasEstimate = false,
+    onExit,
+    defaultProvider,
+    context,
+    moonPayReturnPath,
+    onMoonPayBeforeOpen,
+    onMoonPayPurchaseSubmitted,
+    checkBalanceSufficient,
+    onBalanceSufficient,
+    refetchBalance,
+    pollIntervalMs,
+    pollMaxMinutes,
+    coinbaseRedirectUrl,
+    onCoinbaseBeforeNavigate,
+    onCoinbaseSuccessInApp,
+    onCoinbaseQuoteCalculated,
+    allowAmountInput = false,
+    onProviderChange,
+    title,
+    summary,
+    framed = true,
+  },
+  ref
+) {
   const browserCaps = useMemo(() => {
     const hasNativeApplePay = detectNativeApplePay()
     const isAndroid = detectAndroidDevice()
@@ -137,6 +180,13 @@ export function FundOnramp({
   const [moonPayExpress, setMoonPayExpress] = useState(false)
   const [applePayQr, setApplePayQr] = useState(false)
   const [resumingCardSwap, setResumingCardSwap] = useState(false)
+  /** The buyer chose to sign in to Coinbase instead of using Apple Pay. */
+  const [coinbaseAccount, setCoinbaseAccount] = useState(false)
+  const [placeholderExpired, setPlaceholderExpired] = useState(false)
+  const [phase, setPhase] = useState<OnrampPhase>('choosing')
+  const [confirmingClose, setConfirmingClose] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
+  const providerPanelRef = useRef<HTMLDivElement>(null)
   const isUS = region ? region.isUS : null
   const country = region?.country ?? null
 
@@ -241,11 +291,54 @@ export function FundOnramp({
     onProviderChange?.(provider)
   }, [provider, providerReady, onProviderChange])
 
-  const handleSetProvider = (p: OnrampProvider) => {
-    userSwitchedRef.current = true
-    setProvider(p)
-    setProviderReady(true)
+  useEffect(() => {
+    if (providerReady) return
+    const timer = setTimeout(() => setPlaceholderExpired(true), PLACEHOLDER_MAX_MS)
+    return () => clearTimeout(timer)
+  }, [providerReady])
+
+  // Shown early because the default is slow: once the buyer touches it, a late
+  // default must not swap the screen under them.
+  const commitToProvider = () => {
+    if (placeholderExpired) userSwitchedRef.current = true
   }
+
+  const handleSelectOption = (option: Pick<PaymentOption, 'id' | 'provider'>) => {
+    userSwitchedRef.current = true
+    setNotice(null)
+    setPhase('choosing')
+    setCoinbaseAccount(option.id === 'coinbase-account')
+    setProvider(option.provider)
+    setProviderReady(true)
+    // The row that was pressed is gone, so move on to what it opened.
+    providerPanelRef.current?.focus({ preventScroll: true })
+    providerPanelRef.current?.scrollIntoView?.({ block: 'nearest' })
+  }
+
+  const handleApplePayUnsupported = (reason?: 'unavailable') => {
+    handleSelectOption({ id: 'card', provider: 'card' })
+    if (reason === 'unavailable') {
+      setNotice('Apple Pay isn’t set up on this device, so here’s card payment instead.')
+    }
+  }
+
+  const handleRequestClose = useCallback(() => {
+    if (phase === 'pending-keep-open') {
+      setConfirmingClose(true)
+      return
+    }
+    if (provider !== 'coinbase') {
+      clearOnrampReturn()
+      clearOnrampReturnIntent()
+    }
+    onExit?.()
+  }, [phase, provider, onExit])
+  useImperativeHandle(ref, () => ({ requestClose: handleRequestClose }), [handleRequestClose])
+
+  // The payment finished while the warning was up, so there is nothing to warn about.
+  useEffect(() => {
+    if (phase !== 'pending-keep-open') setConfirmingClose(false)
+  }, [phase])
 
   // Opening a payment window commits to that provider, even if the region or
   // amount is still loading. Commit before the callback runs: if opening fails,
@@ -254,8 +347,6 @@ export function FundOnramp({
     userSwitchedRef.current = true
     await onMoonPayBeforeOpen?.()
   }
-
-  const shellWidthClass = fullWidth ? 'w-full' : 'w-full max-w-md mx-auto'
 
   const orderedProviders = useMemo(
     () =>
@@ -268,224 +359,164 @@ export function FundOnramp({
       }),
     [isUS, browserCaps, applePayQr, moonPayExpress, resumingCardSwap]
   )
-  const recommendedProvider = orderedProviders[0]
-
-  const renderProviderButton = (p: OnrampProvider) => {
-    const isRecommended = p === recommendedProvider
-    const selected = provider === p
-
-    if (p === 'card') {
-      return (
-        <button
-          key="card"
-          type="button"
-          data-testid="onramp-select-card"
-          onClick={() => handleSetProvider('card')}
-          aria-pressed={selected}
-          className={`relative flex flex-col items-start gap-1 rounded-xl border p-2.5 text-left transition-all duration-200 ${
-            selected
-              ? 'border-blue-400/60 bg-blue-500/15 ring-2 ring-blue-500/40'
-              : 'border-white/10 bg-white/5 hover:bg-white/10'
-          }`}
-        >
-          <span className="text-sm font-semibold text-white">Card / Pay</span>
-          <span className="text-[10px] font-semibold uppercase tracking-wide text-emerald-300">
-            {isRecommended ? 'Recommended' : 'Credit / Debit'}
-          </span>
-        </button>
-      )
-    }
-
-    if (p === 'moonpay') {
-      return (
-        <button
-          key="moonpay"
-          type="button"
-          data-testid="onramp-select-moonpay"
-          onClick={() => handleSetProvider('moonpay')}
-          aria-pressed={selected}
-          className={`relative flex flex-col items-start gap-1 rounded-xl border p-2.5 text-left transition-all duration-200 ${
-            selected
-              ? 'border-indigo-400/60 bg-indigo-500/15 ring-2 ring-indigo-500/40'
-              : 'border-white/10 bg-white/5 hover:bg-white/10'
-          }`}
-        >
-          <span className="text-sm font-semibold text-white">MoonPay</span>
-          <span className="text-[10px] font-semibold uppercase tracking-wide text-indigo-200">
-            {isRecommended ? 'Recommended' : 'Card / Bank'}
-          </span>
-        </button>
-      )
-    }
-
-    return (
-      <button
-        key="coinbase"
-        type="button"
-        data-testid="onramp-select-coinbase"
-        onClick={() => handleSetProvider('coinbase')}
-        aria-pressed={selected}
-        className={`relative flex flex-col items-start gap-1 rounded-xl border p-2.5 text-left transition-all duration-200 ${
-          selected
-            ? 'border-blue-400/60 bg-blue-500/15 ring-2 ring-blue-500/40'
-            : 'border-white/10 bg-white/5 hover:bg-white/10'
-        }`}
-      >
-        <span className="text-sm font-semibold text-white">Coinbase</span>
-        <span className="text-[10px] font-semibold uppercase tracking-wide text-emerald-300">
-          {applePayQr || (isUS && browserCaps.hasNativeApplePay) ? 'Apple Pay' : 'Account'}
-        </span>
-      </button>
-    )
-  }
-
-  const providerSelector = (
-    <div data-testid="onramp-provider-select" className="p-4 space-y-3 border-b border-white/10">
-      <p className="text-gray-400 font-semibold text-xs uppercase tracking-wider">
-        Choose how to pay
-      </p>
-      <div className="grid grid-cols-3 gap-2">{orderedProviders.map(renderProviderButton)}</div>
-
-      {provider === 'card' ? (
-        <p className="text-gray-300/80 text-xs leading-relaxed">
-          Pay with credit or debit card, Apple Pay, or Google Pay — no exchange account needed.
-          {applePayQr && (
-            <>
-              {' '}
-              You may be asked for an SSN and ID. Have an iPhone?{' '}
-              <button
-                type="button"
-                data-testid="onramp-apple-pay-qr"
-                onClick={() => handleSetProvider('coinbase')}
-                className="underline font-semibold text-emerald-300 hover:text-emerald-200"
-              >
-                Scan a code to use Apple Pay
-              </button>{' '}
-              with no SSN to start, for up to $500 a week.
-            </>
-          )}
-        </p>
-      ) : provider === 'coinbase' ? (
-        isUS && browserCaps.hasNativeApplePay && !browserCaps.isInAppBrowser ? (
-          <p className="text-gray-300/80 text-xs leading-relaxed">
-            Pay with Apple Pay — no Coinbase account needed. Want to use a card directly? Switch to{' '}
-            <button
-              type="button"
-              onClick={() => handleSetProvider('card')}
-              className="underline font-semibold text-emerald-300 hover:text-emerald-200"
-            >
-              Card / Pay
-            </button>{' '}
-            above.
-          </p>
-        ) : (
-          <p className="text-gray-300/80 text-xs leading-relaxed">
-            {applePayQr
-              ? 'Scan a code with your iPhone to use Apple Pay. No Coinbase account needed and no SSN to start, for up to $500 a week. No iPhone?'
-              : 'Best if you already have a Coinbase account. No account?'}{' '}
-            <button
-              type="button"
-              onClick={() => handleSetProvider('card')}
-              className="underline font-semibold text-emerald-300 hover:text-emerald-200"
-            >
-              Card / Pay
-            </button>{' '}
-            or{' '}
-            <button
-              type="button"
-              onClick={() => handleSetProvider('moonpay')}
-              className="underline font-semibold text-indigo-300 hover:text-indigo-200"
-            >
-              MoonPay
-            </button>{' '}
-            {applePayQr ? 'also takes cards.' : 'needs none.'}
-          </p>
-        )
-      ) : moonPayExpress ? (
-        <p className="text-gray-300/80 text-xs leading-relaxed">
-          Use a debit card, Apple Pay, or Google Pay. MoonPay usually needs only your name, date of
-          birth, address, and nationality, with no SSN or ID upload. Credit cards need more
-          verification.
-        </p>
-      ) : (
-        <p className="text-gray-300/80 text-xs leading-relaxed">
-          Pay with a debit/credit card, Apple Pay, Google Pay, or bank transfer — no Coinbase
-          account needed.
-        </p>
-      )}
-    </div>
+  const options = useMemo(
+    () =>
+      paymentOptions({
+        order: orderedProviders,
+        isUS: Boolean(isUS),
+        ...browserCaps,
+        moonPayExpress,
+      }),
+    [orderedProviders, isUS, browserCaps, moonPayExpress]
   )
+  // Without an Apple Pay row, Coinbase is only its account sign-in.
+  const accountOnly =
+    coinbaseAccount || (isUS !== null && !options.some((option) => option.id === 'coinbase'))
+  const currentOption = provider === 'coinbase' && accountOnly ? 'coinbase-account' : provider
+  const showProvider = providerReady || placeholderExpired
+
+  const shared = {
+    embedded: true,
+    fullWidth: true,
+    address,
+    selectedChain,
+    ethAmount,
+    asset,
+    country,
+    isWaitingForGasEstimate,
+    onExit,
+    onPhaseChange: setPhase,
+  }
+  const inApp = {
+    context,
+    returnPath: moonPayReturnPath,
+    onBeforeOpen: handleBeforeOpen,
+    onPurchaseSubmitted: onMoonPayPurchaseSubmitted,
+    checkBalanceSufficient,
+    onBalanceSufficient,
+    refetchBalance,
+    pollIntervalMs,
+    pollMaxMinutes,
+  }
 
   return (
     <div
-      className={`${shellWidthClass} bg-gray-900 bg-gradient-to-br from-gray-900 via-blue-900/30 to-purple-900/20 border border-white/10 rounded-2xl shadow-2xl text-white overflow-hidden`}
+      data-testid="fund-onramp"
+      className={`${fullWidth || !framed ? 'w-full' : 'mx-auto w-full max-w-md'} text-white ${
+        framed ? 'overflow-hidden rounded-2xl border border-white/10 bg-neutral-950' : ''
+      }`}
     >
-      {provider === 'card' ? (
-        <PrivyCardOnramp
-          embedded
-          fullWidth
-          headerSlot={providerSelector}
-          address={address}
-          selectedChain={selectedChain}
-          ethAmount={ethAmount}
-          asset={asset}
-          country={country}
-          context={context}
-          allowAmountInput={allowAmountInput}
-          isWaitingForGasEstimate={isWaitingForGasEstimate}
-          onExit={onExit}
-          returnPath={moonPayReturnPath}
-          onBeforeOpen={handleBeforeOpen}
-          onPurchaseSubmitted={onMoonPayPurchaseSubmitted}
-          checkBalanceSufficient={checkBalanceSufficient}
-          onBalanceSufficient={onBalanceSufficient}
-          refetchBalance={refetchBalance}
-          pollIntervalMs={pollIntervalMs}
-          pollMaxMinutes={pollMaxMinutes}
-          onSwitchProvider={(next) => handleSetProvider(next)}
-        />
-      ) : provider === 'moonpay' ? (
-        <MoonPayOnramp
-          embedded
-          fullWidth
-          headerSlot={providerSelector}
-          address={address}
-          selectedChain={selectedChain}
-          ethAmount={ethAmount}
-          asset={asset}
-          country={country}
-          context={context}
-          isWaitingForGasEstimate={isWaitingForGasEstimate}
-          onExit={onExit}
-          returnPath={moonPayReturnPath}
-          onBeforeOpen={handleBeforeOpen}
-          onPurchaseSubmitted={onMoonPayPurchaseSubmitted}
-          checkBalanceSufficient={checkBalanceSufficient}
-          onBalanceSufficient={onBalanceSufficient}
-          refetchBalance={refetchBalance}
-          pollIntervalMs={pollIntervalMs}
-          pollMaxMinutes={pollMaxMinutes}
-        />
-      ) : (
-        <CBOnramp
-          embedded
-          fullWidth
-          headerSlot={providerSelector}
-          initialIsUS={isUS}
-          address={address}
-          selectedChain={selectedChain}
-          ethAmount={ethAmount}
-          asset={asset}
-          isWaitingForGasEstimate={isWaitingForGasEstimate}
-          onExit={onExit}
-          allowAmountInput={allowAmountInput}
-          onQuoteCalculated={onCoinbaseQuoteCalculated}
-          onBeforeNavigate={onCoinbaseBeforeNavigate}
-          onHeadlessSuccessInApp={onCoinbaseSuccessInApp}
-          redirectUrl={coinbaseRedirectUrl}
-          onUnsupported={() => handleSetProvider('card')}
+      <OnrampHeader
+        title={title ?? (allowAmountInput ? 'Add funds' : 'Complete your payment')}
+        summary={summary}
+        onClose={onExit && handleRequestClose}
+        closeTestId="fund-onramp-close"
+      />
+
+      {confirmingClose && (
+        <CloseWarning
+          onStay={() => setConfirmingClose(false)}
+          onClose={() => {
+            setConfirmingClose(false)
+            onExit?.()
+          }}
         />
       )}
+
+      {/* Stays mounted behind the warning: it is what finishes the payment. */}
+      <div hidden={confirmingClose}>
+        <div
+          ref={providerPanelRef}
+          tabIndex={-1}
+          onPointerDownCapture={commitToProvider}
+          onKeyDownCapture={commitToProvider}
+          className="outline-none"
+        >
+          {notice && phase === 'choosing' && (
+            <div className="px-5 pt-5">
+              <OnrampAlert tone="info">{notice}</OnrampAlert>
+            </div>
+          )}
+          {!showProvider ? (
+            <OnrampSkeleton />
+          ) : provider === 'card' ? (
+            <PrivyCardOnramp
+              {...shared}
+              {...inApp}
+              ethPriceUsd={ethPriceUsd ?? undefined}
+              allowAmountInput={allowAmountInput}
+            />
+          ) : provider === 'moonpay' ? (
+            <MoonPayOnramp
+              {...shared}
+              {...inApp}
+              ethPriceUsd={ethPriceUsd}
+              express={moonPayExpress}
+            />
+          ) : (
+            <CBOnramp
+              {...shared}
+              key={accountOnly ? 'account' : 'apple-pay'}
+              initialIsUS={isUS}
+              accountOnly={accountOnly}
+              ethPriceUsd={ethPriceUsd}
+              allowAmountInput={allowAmountInput}
+              onQuoteCalculated={onCoinbaseQuoteCalculated}
+              onBeforeNavigate={onCoinbaseBeforeNavigate}
+              onHeadlessSuccessInApp={onCoinbaseSuccessInApp}
+              redirectUrl={coinbaseRedirectUrl}
+              onUnsupported={handleApplePayUnsupported}
+            />
+          )}
+        </div>
+        {/* Holds the row's place while loading, so nothing below moves. */}
+        {showProvider ? (
+          phase === 'choosing' && (
+            <OtherWaysToPay
+              options={options}
+              current={currentOption}
+              onSelect={handleSelectOption}
+            />
+          )
+        ) : (
+          <div aria-hidden className="h-[49px] border-t border-white/10" />
+        )}
+      </div>
+    </div>
+  )
+})
+
+function CloseWarning({ onStay, onClose }: { onStay: () => void; onClose: () => void }) {
+  const stayRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    stayRef.current?.focus({ preventScroll: true })
+  }, [])
+
+  return (
+    <div
+      role="alertdialog"
+      aria-labelledby="onramp-close-title"
+      aria-describedby="onramp-close-description"
+      data-testid="onramp-close-warning"
+      className="space-y-5 px-5 pb-5 pt-6"
+    >
+      <div>
+        <p id="onramp-close-title" className="text-lg font-semibold text-white">
+          Your payment isn’t finished
+        </p>
+        <p id="onramp-close-description" className="mt-2 text-sm leading-5 text-neutral-300">
+          Your money is safe either way. If you close now, the last step won’t happen by itself and
+          you may need to email info@moondao.com to finish.
+        </p>
+      </div>
+      <div className="space-y-2">
+        <button ref={stayRef} type="button" onClick={onStay} className={primaryButtonClass}>
+          Keep waiting
+        </button>
+        <button type="button" onClick={onClose} className={secondaryButtonClass}>
+          Close anyway
+        </button>
+      </div>
     </div>
   )
 }
