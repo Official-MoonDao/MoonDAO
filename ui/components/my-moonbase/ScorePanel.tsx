@@ -17,6 +17,7 @@ import {
   rivalLine,
 } from '@/lib/my-moonbase/standing'
 import type { BaseScoreStatus, ScoreReply } from '@/lib/my-moonbase/useBaseScore'
+import { HUD_LINK, HUD_PANEL, HUD_PRIMARY, HUD_QUIET, HUD_SECONDARY } from '@/components/lunar-atlas/hud'
 import ScoreBoard, { type BoardName } from './ScoreBoard'
 
 function Part({
@@ -33,18 +34,18 @@ function Part({
   return (
     <li>
       <div className="flex items-baseline justify-between gap-2">
-        <span className="text-xs font-medium text-white">{label}</span>
-        <span className="text-[11px] tabular-nums text-white/60">
-          {points} <span className="text-white/35">/ {max}</span>
+        <span className="text-sm font-medium text-white">{label}</span>
+        <span className="text-[13px] tabular-nums text-white/60">
+          {points} of {max}
         </span>
       </div>
-      <div className="mt-1 h-1 overflow-hidden rounded-full bg-white/10">
+      <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/10">
         <div
-          className="h-full rounded-full bg-cyan-300"
+          className="h-full rounded-full bg-white"
           style={{ width: `${Math.min(100, (points / max) * 100)}%` }}
         />
       </div>
-      <p className="mt-1 text-[11px] leading-snug text-white/45">{note}</p>
+      <p className="mt-1 text-[13px] leading-snug text-white/45">{note}</p>
     </li>
   )
 }
@@ -103,24 +104,24 @@ export default function ScorePanel({
   }
 
   return (
-    <div className="pointer-events-auto flex min-h-0 flex-col rounded-2xl border border-white/10 bg-black/50 backdrop-blur-md">
+    <div className={`${HUD_PANEL} flex min-h-0 overflow-hidden flex-col`}>
       {onToggle && (
         <button
           type="button"
           onClick={onToggle}
           aria-expanded={!collapsed}
-          className="flex w-full shrink-0 items-center justify-between gap-2 px-4 py-2.5 text-left"
+          className="flex w-full shrink-0 items-center justify-between gap-2 rounded-xl px-5 py-4 text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white"
         >
           <span className="min-w-0">
-            <span className="block text-[10px] font-semibold uppercase tracking-wide text-white/40">
+            <span className="block text-sm font-medium text-white/60">
               Base Score
             </span>
-            <span className="flex items-baseline gap-2">
-              <span className="text-2xl font-bold leading-none text-white">
+            <span className="mt-1 flex items-baseline gap-2">
+              <span className="text-2xl font-semibold leading-none tabular-nums text-white">
                 {data ? formatScore(data.score.total) : '—'}
               </span>
               {data && (
-                <span className="truncate text-xs font-semibold text-amber-300">
+                <span className="truncate text-[13px] text-white/60">
                   {rankHeadline(data.rank.all, data.listed)}
                 </span>
               )}
@@ -135,49 +136,49 @@ export default function ScorePanel({
       )}
       {!(onToggle && collapsed) && (
       <div
-        className={`min-h-0 flex-1 space-y-3 overflow-y-auto px-4 ${
-          onToggle ? 'border-t border-white/10 py-3' : 'py-3'
+        className={`min-h-0 flex-1 space-y-5 overflow-y-auto px-5 ${
+          onToggle ? 'pb-5 pt-1' : 'py-4'
         }`}
       >
         {!onToggle && (
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-white/40">
+          <p className="mb-1 text-sm font-medium text-white/60">
             Base Score
           </p>
           {data ? (
-            <p className="text-3xl font-bold leading-none text-white">
+            <p className="text-3xl font-semibold leading-none tabular-nums text-white">
               {formatScore(data.score.total)}
-              <span className="ml-1 text-sm font-medium text-white/35">
-                / {formatScore(SCORE_MAX)}
+              <span className="ml-1 text-sm font-medium text-white/45">
+                of {formatScore(SCORE_MAX)}
               </span>
             </p>
           ) : (
-            <p className="text-3xl font-bold leading-none text-white/30">—</p>
+            <p className="text-3xl font-semibold leading-none tabular-nums text-white/30">—</p>
           )}
         </div>
         )}
 
         {status === 'unsaved' && (
           <div>
-            <p className="text-[11px] leading-relaxed text-white/60">
+            <p className="text-[13px] leading-relaxed text-white/60">
               A base is scored once it is saved to an account. Predict a race or sign in, and your
               score appears here.
             </p>
             <button
               type="button"
               onClick={onSignIn}
-              className="mt-2 w-full rounded-lg bg-gradient-to-r from-blue-600 to-purple-600 px-3 py-2 text-xs font-semibold text-white transition hover:from-blue-500 hover:to-purple-500"
+              className={`${HUD_PRIMARY} mt-3 h-9 w-full px-3 text-sm`}
             >
               Sign in
             </button>
           </div>
         )}
-        {status === 'loading' && <p className="text-[11px] text-white/55">Scoring your base…</p>}
+        {status === 'loading' && <p className="text-[13px] text-white/55">Scoring your base…</p>}
         {status === 'unavailable' && (
-          <p className="text-[11px] text-white/55">Scores are not available on this server.</p>
+          <p className="text-[13px] text-white/55">Scores are not available on this server.</p>
         )}
         {error && (
-          <p className="text-[11px] text-amber-200/90">
+          <p className="text-[13px] text-amber-200">
             {error}{' '}
             <button type="button" onClick={onRetry} className="font-semibold underline">
               Try again
@@ -187,7 +188,7 @@ export default function ScorePanel({
 
         {data && (
           <>
-            <ul className="space-y-2.5">
+            <ul className="space-y-4">
               <Part
                 label="Operations"
                 points={data.score.operations}
@@ -207,25 +208,25 @@ export default function ScorePanel({
                 note={`A pick grows to its full worth over ${FULL_TENURE_DAYS} days, and changing it starts again. A pick few others share is worth more.`}
               />
             </ul>
-            <p className="text-[11px] text-white/35">Updates a moment after your base saves.</p>
+            <p className="text-[13px] text-white/45">Updates a moment after your base saves.</p>
 
-            <div className="rounded-lg border border-white/10 bg-black/30 p-2.5">
-              <p className="text-xs font-medium text-white">
-                <span className="text-cyan-300">{rankHeadline(data.rank.all, data.listed)}</span>
+            <div className="rounded-lg bg-white/[0.05] p-4">
+              <p className="text-sm font-medium text-white">
+                <span>{rankHeadline(data.rank.all, data.listed)}</span>
                 {WEEKLY_BOARD_SHOWN && (
                   <span className="text-white/50">
-                    {' · '}
+                    {', '}
                     this week{' '}
                     {placeLabel(data.rank.week, data.listed)}
                   </span>
                 )}
               </p>
               {rivalLine(data.rank.all, data.score.total) && (
-                <p className="mt-0.5 text-[11px] text-white/60">
+                <p className="mt-0.5 text-[13px] text-white/60">
                   {rivalLine(data.rank.all, data.score.total)}.
                 </p>
               )}
-              <p className="mt-1 text-[11px] leading-snug text-white/50">
+              <p className="mt-1 text-[13px] leading-snug text-white/50">
                 {unnamed
                   ? data.listed
                     ? 'Your base is on the leaderboard without a name of its own. Give it one so people can tell it from the rest.'
@@ -250,10 +251,10 @@ export default function ScorePanel({
                     aria-label="Name your base for the leaderboard"
                     spellCheck={false}
                     autoComplete="off"
-                    className="w-full rounded-lg border border-white/15 bg-black/40 px-2.5 py-1.5 text-xs font-medium text-white outline-none transition placeholder:text-white/30 focus:border-cyan-300/60"
+                    className="w-full rounded-lg bg-white/[0.08] px-3 py-2 text-sm text-white outline-none transition-colors placeholder:text-white/40 focus:bg-white/[0.12] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
                   />
                   {nameValue.trim().length >= 2 && !nameToUse && (
-                    <p className="mt-1 text-[11px] text-amber-200/90">
+                    <p className="mt-1 text-[13px] text-amber-200">
                       Please choose a different name.
                     </p>
                   )}
@@ -263,11 +264,9 @@ export default function ScorePanel({
                 type="button"
                 onClick={() => void toggleListed()}
                 disabled={changing || (unnamed && !nameToUse)}
-                className={`mt-2 w-full rounded-lg px-3 py-1.5 text-xs font-semibold transition disabled:opacity-50 ${
-                  data.listed && !unnamed
-                    ? 'border border-white/15 text-white/70 hover:border-white/30 hover:text-white'
-                    : 'bg-cyan-300 text-black hover:bg-cyan-200'
-                }`}
+                className={`${
+                  data.listed && !unnamed ? HUD_SECONDARY : HUD_PRIMARY
+                } mt-3 h-9 w-full px-3 text-sm`}
               >
                 {unnamed
                   ? data.listed
@@ -286,7 +285,7 @@ export default function ScorePanel({
                     void onSetListed(false).then(() => setChanging(false))
                   }}
                   disabled={changing}
-                  className="mt-1.5 w-full text-center text-[11px] font-semibold text-white/50 transition hover:text-white disabled:opacity-50"
+                  className={`${HUD_QUIET} mt-1.5 h-9 w-full px-3 text-[13px]`}
                 >
                   Leave the leaderboard
                 </button>
@@ -304,7 +303,7 @@ export default function ScorePanel({
           href="/moonbase/leaderboard"
           target="_blank"
           rel="noopener noreferrer"
-          className="block text-center text-[11px] font-semibold text-cyan-300 hover:text-cyan-200"
+          className={`inline-block text-sm text-white/70 ${HUD_LINK}`}
         >
           Open the full leaderboard
         </a>
