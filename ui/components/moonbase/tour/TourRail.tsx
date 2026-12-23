@@ -32,8 +32,8 @@ export default function TourRail({ active }: TourRailProps) {
             <li key={id} className="flex flex-col items-end">
               {startsAct && (
                 <span
-                  className={`mb-2 font-RobotoMono text-[9px] uppercase tracking-[0.24em] transition-colors duration-300 ${
-                    inActiveAct ? 'text-[#22d3ee]' : 'text-white/30'
+                  className={`mb-2 text-xs transition-colors duration-300 ${
+                    inActiveAct ? 'text-white/80' : 'text-white/45'
                   } ${i === 0 ? '' : 'mt-3'}`}
                 >
                   {TOUR_ACT_LABELS[act]}
@@ -46,17 +46,17 @@ export default function TourRail({ active }: TourRailProps) {
                 className="group flex items-center gap-3"
               >
                 <span
-                  className={`font-RobotoMono text-[10px] uppercase tracking-[0.2em] transition-all duration-300 ${
+                  className={`text-[13px] transition-opacity duration-200 ${
                     isActive
                       ? 'text-white opacity-100'
-                      : 'text-white/50 opacity-0 group-hover:opacity-100'
+                      : 'text-white/70 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100'
                   }`}
                 >
                   {TOUR_STOPS[id].label}
                 </span>
                 <span
-                  className={`block rounded-full transition-all duration-300 ${
-                    isActive ? 'h-2.5 w-2.5 bg-[#22d3ee]' : 'h-1.5 w-1.5 bg-white/40 group-hover:bg-white/80'
+                  className={`block h-2 w-2 rounded-full transition-[transform,background-color] duration-200 motion-reduce:transition-none ${
+                    isActive ? 'bg-white' : 'scale-75 bg-white/40 group-hover:bg-white/80'
                   }`}
                 />
               </button>
