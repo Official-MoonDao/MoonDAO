@@ -76,13 +76,10 @@ import {
 } from '@/lib/citizen/contactStore'
 import { generateInviteToken } from '@/lib/citizen/inviteTokens'
 import {
-  clearProfileDraftSession,
   extractPrivyUserEmail,
   normalizeOtpCode,
-  readProfileDraftFromSession,
   validateCitizenProfileInput,
   waitForPrivyAccessToken,
-  writeProfileDraftToSession,
 } from '@/lib/onboarding/citizenProfile'
 import { isValidContributorEmail } from '@/lib/contribution/validateContributorEmail'
 import { contributionGasSponsorKey } from '@/lib/contributions/contributionGas'
@@ -993,18 +990,6 @@ describe('native citizen onboarding profile & contact store', () => {
       })
     ).to.equal('oauth@moondao.com')
     expect(extractPrivyUserEmail({ linkedAccounts: [{ type: 'wallet', address: '0xabc' }] })).to.equal('')
-  })
-
-  it('persists and clears profile draft across Privy remounts', () => {
-    expect(readProfileDraftFromSession()).to.equal(null)
-    writeProfileDraftToSession({ name: 'Nova', email: 'nova@example.com', pendingSubmit: true })
-    expect(readProfileDraftFromSession()).to.deep.equal({
-      name: 'Nova',
-      email: 'nova@example.com',
-      pendingSubmit: true,
-    })
-    clearProfileDraftSession()
-    expect(readProfileDraftFromSession()).to.equal(null)
   })
 
   it('stores, reads, and deletes native citizen contacts with Tableland-safe nat_ IDs', async () => {

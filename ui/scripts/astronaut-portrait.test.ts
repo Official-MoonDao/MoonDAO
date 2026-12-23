@@ -1,3 +1,5 @@
+/// <reference types="node" />
+/// <reference types="mocha" />
 import { expect } from 'chai'
 import {
   ASTRONAUT_PORTRAIT_PROMPT,
