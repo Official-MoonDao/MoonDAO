@@ -79,14 +79,19 @@ export function setCachedCitizenExpiry(
  * Reads `expiresAt` for a citizen token. Returns `null` when the read fails so
  * callers can fail open — an RPC blip must never lock a paid-up citizen out of
  * the app (same reasoning as CitizenProvider's Tableland error handling).
+ *
+ * The cache answers "is this citizen active" quickly. Pass `fresh` when the date
+ * itself matters: it can move earlier, because a free month is minted as a full
+ * year and shortened a few seconds later.
  */
 export async function fetchCitizenExpiresAt(
   tokenId: string,
-  chain: { id: number; name?: string } = DEFAULT_CHAIN_V5
+  chain: { id: number; name?: string } = DEFAULT_CHAIN_V5,
+  { fresh = false }: { fresh?: boolean } = {}
 ): Promise<number | null> {
   if (!tokenId) return null
 
-  const cached = getCachedCitizenExpiry(tokenId, chain.id)
+  const cached = fresh ? undefined : getCachedCitizenExpiry(tokenId, chain.id)
   if (cached !== undefined) return cached
 
   try {
