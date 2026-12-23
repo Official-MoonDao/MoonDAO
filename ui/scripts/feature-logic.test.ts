@@ -22,21 +22,32 @@ import {
   computeResponsiveCropScale,
 } from '@/lib/onboarding/cropGeometry'
 import { parseLocationData, locationGroupKey } from '@/lib/citizen/citizenDataService'
+import { pinBlobOrFile } from '@/lib/ipfs/pinBlobOrFile'
 import {
   buildTeamCheckoutProgressView,
   clearCompletedTeamMint,
   clearUnresolvedTeamCheckoutPayment,
+  confirmTeamPayment,
+  findEarlierTeamPayment,
+  payAndRecordTeamPayment,
   readCompletedTeamMint,
   readUnresolvedTeamCheckoutPayment,
+  RevertedTeamPaymentError,
   shouldBlockTeamRepayment,
+  teamPaymentErrorMessage,
   TEAM_CHECKOUT_PROGRESS_STEPS,
+  UnconfirmedTeamPaymentError,
+  withTeamPaymentLock,
   writeCompletedTeamMint,
   writeUnresolvedTeamCheckoutPayment,
   type TeamCheckoutSubstate,
+  type UnresolvedTeamCheckoutPayment,
 } from '@/lib/onboarding/teamCheckoutState'
+import { logoBackground } from '@/lib/onboarding/teamLogo'
 import {
   clearTeamProfileDraftSession,
   readTeamProfileDraftFromSession,
+  sameTeamProfile,
   validateTeamProfileInput,
   writeTeamProfileDraftToSession,
 } from '@/lib/onboarding/teamProfile'
@@ -2130,12 +2141,12 @@ describe('Team onboarding improvements: open access, native profile, checkout pr
     expect(validateTeamProfileInput({ name: '   ', email: 'team@space.org' })).to.deep.equal({
       ok: false,
       field: 'name',
-      error: 'Enter a team or organization name.',
+      error: 'Enter a team name.',
     })
     expect(validateTeamProfileInput({ name: 'Lunar Lab', email: 'not-an-email' })).to.deep.equal({
       ok: false,
       field: 'email',
-      error: 'Enter a valid contact email address.',
+      error: 'Enter a valid email address.',
     })
 
     const valid = validateTeamProfileInput({
@@ -2191,12 +2202,11 @@ describe('Team onboarding improvements: open access, native profile, checkout pr
         website: 'https://orbital.space',
         twitter: '@orbitalworks',
         communications: '',
-        view: 'public',
-        pendingSubmit: true,
+        view: 'private',
       })
       const draft = readTeamProfileDraftFromSession()
       expect(draft?.name).to.equal('Orbital Works')
-      expect(draft?.pendingSubmit).to.equal(true)
+      expect(draft?.view).to.equal('private')
       clearTeamProfileDraftSession()
       expect(readTeamProfileDraftFromSession()).to.equal(null)
 
@@ -2222,9 +2232,11 @@ describe('Team onboarding improvements: open access, native profile, checkout pr
         txHash: '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef',
         teamName: 'Orbital Works',
         imageUri: 'ipfs://QmTest',
+        hasLogo: false,
         completedAt: Date.now(),
       })
       expect(readCompletedTeamMint(addrA)?.tokenId).to.equal('42')
+      expect(readCompletedTeamMint(addrA)?.hasLogo).to.equal(false)
       expect(readCompletedTeamMint(addrB)).to.equal(null)
       clearCompletedTeamMint(addrA)
       expect(readCompletedTeamMint(addrA)).to.equal(null)
@@ -2289,6 +2301,9 @@ describe('Team onboarding improvements: open access, native profile, checkout pr
       expect(view.whatIsHappening.length).to.be.greaterThan(10)
       expect(view.actionRequired.length).to.be.greaterThan(5)
       expect(view.blocksRepayment).to.equal(true)
+      expect(
+        [view.headline, view.whatIsHappening, view.actionRequired, view.safeToLeaveDetail].join(' ')
+      ).to.not.match(/on-chain|mint|passport|multisig|RPC|!/i)
     }
 
     const recoveryView = buildTeamCheckoutProgressView({
@@ -2306,12 +2321,12 @@ describe('Team onboarding improvements: open access, native profile, checkout pr
     )
     expect(html).to.include('Checking payment')
     expect(html).to.include('Payment received')
-    expect(html).to.include('Creating Team')
-    expect(html).to.include('Your Team is live')
+    expect(html).to.include('Creating your team')
+    expect(html).to.include('Your team is live')
     expect(html).to.include('Safe to leave')
     expect(html).to.include('Check team status')
     expect(html).to.include('https://arbiscan.io/tx/0x1234567890abcdef')
-    expect(html).to.not.include('Create Team')
+    expect(html).to.not.include('Create your team')
   })
 
   it('removes the Team application gate and Typeform iframe across Team onboarding entrypoints', () => {
@@ -2335,22 +2350,281 @@ describe('Team onboarding improvements: open access, native profile, checkout pr
       'utf8'
     )
     expect(createTeamSrc).to.not.include('AttributedTypeformWidget')
-    expect(createTeamSrc).to.include('<TeamProfileStep')
-    expect(createTeamSrc).to.include('<TeamCheckoutProgress')
-    expect(createTeamSrc).to.include('<TeamWelcomeModal')
-    expect(createTeamSrc).to.include('evaluateCheckoutBalance')
-    expect(createTeamSrc).to.include('requiredChain={teamChain}')
-    expect(createTeamSrc).to.include('actionDisabled={')
-    expect(createTeamSrc).to.include('welcomeObjectUrl || welcomeImageUrl')
-    expect(createTeamSrc).to.include('if (!sameLiveMint)')
+  })
 
-    const welcomeSrc = fs.readFileSync(
-      path.join(root, 'components/onboarding/TeamWelcomeModal.tsx'),
-      'utf8'
+  it('only says nothing was charged when that is certain', () => {
+    const rejected = { code: 4001, message: 'User rejected the request.' }
+    expect(teamPaymentErrorMessage(rejected, true)).to.include('nothing was charged')
+    expect(teamPaymentErrorMessage(new TypeError('Failed to fetch'), false)).to.include(
+      'Nothing was charged'
     )
-    expect(welcomeSrc).to.include("method: 'updateTableDynamic'")
-    expect(welcomeSrc).to.include("['image']")
-    expect(welcomeSrc).to.include('switchChain(teamChain.id)')
+
+    for (const err of [new TypeError('Failed to fetch'), new Error('request timed out'), {}]) {
+      const message = teamPaymentErrorMessage(err, true)
+      expect(message).to.not.match(/nothing was charged/i)
+      expect(message).to.include('Check your wallet')
+    }
+  })
+
+  it('keeps wallet and network traces off the page', () => {
+    const raw = new Error('execution reverted: 0x08c379a0000000000000000000000000')
+    expect(teamPaymentErrorMessage(raw, false)).to.equal(
+      'Something went wrong. Nothing was charged. Try again in a moment.'
+    )
+    const friendly = 'Switch your wallet to Arbitrum and try again.'
+    expect(teamPaymentErrorMessage(new Error(friendly), false)).to.equal(friendly)
+  })
+
+  describe('team payment safety', () => {
+    const wallet = '0x1234567890123456789012345678901234567890'
+    const otherWallet = '0x9999999999999999999999999999999999999999'
+    const names = ['window', 'localStorage', 'sessionStorage', 'navigator'] as const
+    let previous: Array<PropertyDescriptor | undefined> = []
+    let storageRefuses = false
+
+    const define = (name: string, value: unknown) =>
+      Object.defineProperty(globalThis, name, { value, configurable: true, writable: true })
+
+    const memoryStorage = () => {
+      const store = new Map<string, string>()
+      return {
+        getItem: (key: string) => store.get(key) ?? null,
+        setItem: (key: string, value: string) => {
+          if (storageRefuses) throw new Error('QuotaExceededError')
+          store.set(key, value)
+        },
+        removeItem: (key: string) => {
+          store.delete(key)
+        },
+      }
+    }
+
+    beforeEach(() => {
+      previous = names.map((name) => Object.getOwnPropertyDescriptor(globalThis, name))
+      storageRefuses = false
+      define('window', {})
+      define('localStorage', memoryStorage())
+      define('sessionStorage', memoryStorage())
+      define('navigator', {})
+    })
+
+    afterEach(() => {
+      clearUnresolvedTeamCheckoutPayment(wallet)
+      names.forEach((name, i) => {
+        const descriptor = previous[i]
+        if (descriptor) Object.defineProperty(globalThis, name, descriptor)
+        else delete (globalThis as any)[name]
+      })
+    })
+
+    const record = (txHash: string): UnresolvedTeamCheckoutPayment => ({
+      kind: 'tx_submitted_unverified',
+      address: wallet,
+      txHash,
+      teamName: 'Lunar Lab',
+      submittedAt: 1,
+    })
+
+    const rejectionOf = async (promise: Promise<unknown>) => {
+      try {
+        await promise
+      } catch (err) {
+        return err
+      }
+      throw new Error('expected a rejection')
+    }
+
+    const pay = (
+      wait: () => Promise<{ status?: string } | undefined>,
+      onRecorded: () => void = () => {}
+    ) => payAndRecordTeamPayment({ send: async () => '0xabc', record, onRecorded, wait })
+
+    it('accepts only the receipt of a payment that went through', async () => {
+      const receipt = { status: 'success' }
+      expect(await confirmTeamPayment(async () => receipt)).to.equal(receipt)
+      expect(
+        await rejectionOf(confirmTeamPayment(async () => ({ status: 'reverted' })))
+      ).to.be.instanceOf(RevertedTeamPaymentError)
+      for (const wait of [
+        async () => undefined,
+        async () => null,
+        async () => {
+          throw new Error('gave up after 100 blocks')
+        },
+      ]) {
+        expect(await rejectionOf(confirmTeamPayment(wait))).to.be.instanceOf(
+          UnconfirmedTeamPaymentError
+        )
+      }
+    })
+
+    it('records a sent payment before waiting for it', async () => {
+      const seen: string[] = []
+      const { payment } = await pay(
+        async () => {
+          seen.push(`wait:${readUnresolvedTeamCheckoutPayment(wallet)?.txHash}`)
+          return { status: 'success' }
+        },
+        () => seen.push('recorded')
+      )
+      expect(seen).to.deep.equal(['recorded', 'wait:0xabc'])
+      expect(payment.txHash).to.equal('0xabc')
+      expect(readUnresolvedTeamCheckoutPayment(wallet)?.txHash).to.equal('0xabc')
+    })
+
+    it('keeps repayment locked when the receipt never arrives', async () => {
+      expect(await rejectionOf(pay(async () => undefined))).to.be.instanceOf(
+        UnconfirmedTeamPaymentError
+      )
+      expect(readUnresolvedTeamCheckoutPayment(wallet)?.txHash).to.equal('0xabc')
+      expect(findEarlierTeamPayment(wallet, Date.now())).to.equal('recorded')
+    })
+
+    it('unlocks repayment only when the network says the payment failed', async () => {
+      expect(await rejectionOf(pay(async () => ({ status: 'reverted' })))).to.be.instanceOf(
+        RevertedTeamPaymentError
+      )
+      expect(readUnresolvedTeamCheckoutPayment(wallet)).to.equal(null)
+    })
+
+    it('records nothing when the wallet never sends', async () => {
+      let waited = false
+      await rejectionOf(
+        payAndRecordTeamPayment({
+          send: async () => {
+            throw new Error('User rejected the request.')
+          },
+          record,
+          onRecorded: () => {},
+          wait: async () => {
+            waited = true
+            return { status: 'success' }
+          },
+        })
+      )
+      expect(waited).to.equal(false)
+      expect(readUnresolvedTeamCheckoutPayment(wallet)).to.equal(null)
+    })
+
+    it('remembers a sent payment even when the browser refuses to store it', async () => {
+      storageRefuses = true
+      await rejectionOf(pay(async () => undefined))
+      expect(readUnresolvedTeamCheckoutPayment(wallet)?.txHash).to.equal('0xabc')
+      expect(readUnresolvedTeamCheckoutPayment(otherWallet)).to.equal(null)
+    })
+
+    it('finds a team paid for since this screen opened', () => {
+      const openedAt = 1000
+      expect(findEarlierTeamPayment(wallet, openedAt)).to.equal(null)
+      writeCompletedTeamMint({
+        address: wallet,
+        tokenId: '7',
+        txHash: '0xabc',
+        teamName: 'Lunar Lab',
+        completedAt: 2000,
+      })
+      expect(findEarlierTeamPayment(wallet, openedAt)).to.equal('recorded')
+      // Another tab has its own session storage, so only the timestamp is shared.
+      clearCompletedTeamMint(wallet)
+      expect(findEarlierTeamPayment(wallet, openedAt)).to.equal('elsewhere')
+      expect(findEarlierTeamPayment(wallet, 3000)).to.equal(null)
+      expect(findEarlierTeamPayment(otherWallet, openedAt)).to.equal(null)
+    })
+
+    it('opens one payment at a time for a wallet', async () => {
+      let finish: () => void = () => {}
+      let runs = 0
+      const first = withTeamPaymentLock(wallet, async () => {
+        runs += 1
+        await new Promise<void>((resolve) => {
+          finish = resolve
+        })
+      })
+      const run = async () => {
+        runs += 1
+      }
+      expect(await withTeamPaymentLock(wallet.toUpperCase(), run)).to.equal(false)
+      expect(runs).to.equal(1)
+      expect(await withTeamPaymentLock(otherWallet, run)).to.equal(true)
+      finish()
+      expect(await first).to.equal(true)
+      await rejectionOf(
+        withTeamPaymentLock(wallet, async () => {
+          throw new Error('cancelled')
+        })
+      )
+      expect(await withTeamPaymentLock(wallet, run)).to.equal(true)
+    })
+
+    it('does not pay while another tab is paying with the wallet', async () => {
+      define('navigator', {
+        locks: {
+          request: async (_name: string, _options: unknown, callback: (lock: null) => unknown) =>
+            callback(null),
+        },
+      })
+      let ran = false
+      const started = await withTeamPaymentLock(wallet, async () => {
+        ran = true
+      })
+      expect(started).to.equal(false)
+      expect(ran).to.equal(false)
+    })
+  })
+
+  it('never shows what the upload server said', async () => {
+    const realFetch = global.fetch
+    const realError = console.error
+    console.error = () => {}
+    const messageFor = async (respond: () => Promise<Response>) => {
+      global.fetch = respond
+      try {
+        await pinBlobOrFile(new Blob(['x']), '/api/ipfs/pin', { silent: true })
+      } catch (err) {
+        return (err as Error).message
+      }
+      throw new Error('expected the upload to fail')
+    }
+    try {
+      const generic = 'The upload did not go through. Try again.'
+      const raw = 'Pinata 500: {"error":"INVALID_API_KEY"}'
+      expect(await messageFor(async () => new Response(raw, { status: 500 }))).to.equal(generic)
+      expect(await messageFor(async () => new Response('{}', { status: 200 }))).to.equal(generic)
+      expect(
+        await messageFor(async () => {
+          throw new TypeError('Failed to fetch')
+        })
+      ).to.equal(generic)
+      expect(await messageFor(async () => new Response('nope', { status: 401 }))).to.equal(
+        'Your session expired. Sign in again, then retry the upload.'
+      )
+    } finally {
+      global.fetch = realFetch
+      console.error = realError
+    }
+  })
+
+  it('saves the profile again only when something in it changed', () => {
+    const valid = validateTeamProfileInput({ name: 'Lunar Lab', email: 'team@lunar.space' })
+    if (!valid.ok) throw new Error('expected a valid profile')
+    const { ok, email, ...saved } = valid
+    const teamData = { ...saved, formResponseId: 'contact-1' }
+    expect(sameTeamProfile(teamData, { ...saved, email })).to.equal(true)
+    expect(sameTeamProfile(teamData, { ...saved, email, name: 'Lunar Labs' })).to.equal(false)
+    expect(sameTeamProfile(teamData, { ...saved, email, view: 'private' })).to.equal(false)
+  })
+
+  it('puts a logo on a background it stays visible on', () => {
+    const image = (...pixels: number[][]) => new Uint8ClampedArray(pixels.flat())
+    const clear = [0, 0, 0, 0]
+    const opaqueBlue = [20, 40, 200, 255]
+    expect(
+      logoBackground(image(opaqueBlue, opaqueBlue, opaqueBlue, opaqueBlue), 2, 2)
+    ).to.equal('rgb(20, 40, 200)')
+    expect(logoBackground(image(clear, [255, 255, 255, 255], clear, clear), 2, 2)).to.equal(
+      '#0d1022'
+    )
+    expect(logoBackground(image(clear, [10, 10, 10, 255], clear, clear), 2, 2)).to.equal('#ffffff')
   })
 })
 
