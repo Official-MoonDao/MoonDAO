@@ -30,6 +30,8 @@
     "scripts/contribution-discord-notification.test.ts",
     "scripts/owner-display-name.test.ts",
     "scripts/table-nft.test.ts",
+    "scripts/citizen-profile.test.ts",
+    "scripts/citizen-contact-api.test.ts",
     "scripts/citizen-trial-invite.test.ts",
     "scripts/citizen-referral-trial.test.ts",
     "scripts/citizen-referral-settlement.test.ts",
