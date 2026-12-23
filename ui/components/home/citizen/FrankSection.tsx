@@ -12,10 +12,10 @@ export default function FrankSection() {
           <div className="relative">
             <div className={s.frankFrame}>
               <Image
-                src="/assets/updates/frank-zephalto/hero.jpg"
-                alt="A pressurized capsule hangs beneath a stratospheric balloon high above the curve of the Earth"
+                src="/assets/home-frank-balloon.webp"
+                alt="Illustration of a white passenger capsule hanging from a clear balloon at sunrise, high above the curve of the Earth"
                 fill
-                sizes="(min-width: 1440px) 1300px, 100vw"
+                sizes="(min-width: 1440px) 1300px, (min-width: 900px) 100vw, 200vw"
                 className={s.frankImg}
               />
             </div>
@@ -40,10 +40,6 @@ export default function FrankSection() {
             </div>
           </div>
         </Reveal>
-        <p className={s.frankCaption}>
-          Illustration of a Zephalto flight. Open to Citizens 18 and over who have not been to
-          space.
-        </p>
       </div>
     </section>
   )

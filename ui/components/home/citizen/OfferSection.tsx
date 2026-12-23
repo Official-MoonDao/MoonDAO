@@ -70,9 +70,6 @@ export default function OfferSection({ offer }: { offer: CitizenOffer }) {
               ${offer.yearUsd}
               <span className={s.passPer}>a year</span>
             </p>
-            <p className="mt-1 text-[0.9375rem]" style={{ color: 'var(--faint)' }}>
-              About ${offer.perMonthUsd} a month, paid once
-            </p>
             <ul className={s.included}>
               {INCLUDED.map((item) => (
                 <li key={item} className={s.includedItem}>

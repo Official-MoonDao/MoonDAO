@@ -8,24 +8,24 @@
   position: relative;
   overflow: hidden;
   border-radius: 16px;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 4 / 5;
   background: #03040a;
   box-shadow: 0 0 0 1px rgb(238 235 229 / 0.08);
 }
 
 .frankImg {
   object-fit: cover;
-  object-position: 70% 50%;
+  object-position: 82% 50%;
 }
 
 .frankCopy {
   margin-top: 2rem;
 }
 
-.frankCaption {
-  margin-top: 0.75rem;
-  font-size: 0.75rem;
-  color: rgb(238 235 229 / 0.4);
+@media (min-width: 600px) {
+  .frankFrame {
+    aspect-ratio: 16 / 9;
+  }
 }
 
 @media (min-width: 900px) {
