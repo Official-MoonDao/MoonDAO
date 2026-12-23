@@ -114,9 +114,11 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  :global(html.ch-pin) .line:hover {
-    color: var(--ink);
-    transition-duration: 160ms;
+  /* No color change: the pointer often rests here while the page scrolls. */
+  .line:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 0.05em;
+    text-underline-offset: 0.12em;
   }
 }
 
