@@ -62,7 +62,7 @@ export const BASE_BEATS: BaseBeat[] = [
     year: '2024',
     piece: 'Rovers',
     title:
-      'A Zero-G flight with three astronauts. Dr. Eiman Jahangir becomes our second Citizen in space.',
+      'A Zero-G flight with three astronauts. Dr. Eiman Jahangir becomes the second person MoonDAO sends to space.',
     image: '/moonbase-tour/rover.webp',
     imageAlt: 'Moon Base Zero: rovers on the roads between base modules',
     link: { label: 'Read the story', href: 'https://news.moondao.com/posts/we-did-it-moondao' },
@@ -148,7 +148,7 @@ export const PERKS: Perk[] = [
 export const PROOF_QUOTE = {
   text: 'I dreamed of becoming an astronaut for many decades and finally found my path to space through MoonDAO.',
   name: 'Dr. Eiman Jahangir',
-  role: 'Citizen astronaut, Blue Origin',
+  role: "MoonDAO's second astronaut",
 }
 
 export const FUNDING_QUOTE = {
@@ -166,7 +166,7 @@ export const HOME_FAQ = [
   {
     question: 'Will I go to space?',
     answer:
-      'Citizenship does not include a flight. It lets you enter selections when seats open, like the open seat beside Frank White. Two Citizens have flown to space so far.',
+      'Citizenship does not include a flight. It lets you enter selections when seats open, like the open seat beside Frank White. MoonDAO has sent two people to space so far.',
   },
   {
     question: 'Do I need crypto?',

@@ -1,0 +1,149 @@
+/* Include with menu.js for groups of direct links. */
+nav > .ts-routes:not([popover]) { display: contents; }
+nav[data-ts-menu] { box-sizing: border-box; max-inline-size: 100%; }
+nav[data-ts-menu] :where(a) {
+  color: inherit;
+  text-decoration: none;
+  text-underline-offset: .21em;
+}
+nav[data-ts-menu] :where(a:is(:hover, :focus-visible, [aria-current=page])) {
+  text-decoration: underline;
+}
+@media (pointer:coarse) {
+  nav[data-ts-menu] > :is(a,span), nav > .ts-routes:not([popover]) > :is(a,span) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+:where(nav[data-ts-menu]) > :is([data-ts-home],[rel~=home]) {
+  text-wrap: balance;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  font-size: clamp(1.375rem, 1rem + 1vw, 2.5rem);
+  font-weight: 680;
+  line-height: 1.06;
+}
+@media (width > 760px) {
+  :where(.ts-portrait, .ts-horizon, .ts-spectrum) > nav[data-ts-menu] > :is([data-ts-home],[rel~=home]) {
+    margin-inline-end: auto;
+  }
+}
+:where(.ts-showcase, .ts-window, .ts-instrument, .ts-feature) > nav[data-ts-menu] > :is([data-ts-home],[rel~=home]) {
+  margin-inline-end: auto;
+}
+@media (width <= 760px) {
+  .ts-portrait:has(> nav > :is([rel~=home],[data-ts-home])) {
+    grid-template-columns: minmax(0,1fr);
+    grid-template-areas: "menu" "work" "title" "context" "action";
+    grid-template-rows: auto 1fr auto auto auto;
+  }
+  .ts-portrait > nav.menu:has(> :is([rel~=home],[data-ts-home])) {
+    max-inline-size: 100%;
+    justify-self: stretch;
+    justify-content: space-between;
+    align-items: center;
+    flex-direction: row;
+  }
+  .ts-portrait:has(> nav > :is([rel~=home],[data-ts-home])) > .work {
+    margin-top: 0;
+  }
+}
+nav > button.ts-fold {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  font: inherit;
+  color: inherit;
+  letter-spacing: normal;
+  cursor: pointer;
+  background: none;
+  border: none;
+  padding: 0;
+  max-width: 100%;
+  min-width: min(100%,44px);
+  min-height: 44px;
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+nav > .ts-fold[hidden], nav > .ts-fold > [hidden] { display: none; }
+.ts-fold > span { margin-inline-end: .67em; }
+.ts-fold::before, .ts-fold::after {
+  content: "";
+  order: 1;
+  box-sizing: border-box;
+  flex: none;
+  width: 21px;
+  border-top: 2px solid;
+  transform: translateY(-3.5px);
+}
+.ts-fold::after {
+  margin-inline-start: -21px;
+  transform: translateY(3.5px);
+}
+.ts-fold:has(+ :popover-open)::before { transform: rotate(45deg); }
+.ts-fold:has(+ :popover-open)::after { transform: rotate(-45deg); }
+nav > .ts-routes[popover] {
+  --sheet: min(19rem,var(--room));
+  box-sizing: border-box;
+  position: fixed;
+  inset: auto;
+  width: var(--sheet);
+  margin: 0;
+  padding: .5em;
+  border: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding: .5em;
+  color: var(--paper,Canvas);
+  background: var(--ink,CanvasText);
+  text-align: start;
+  font: inherit;
+  font-size: clamp(1.125rem,5vw,1.375rem);
+  line-height: 1.25;
+  box-shadow: 0 6px 25px #0002;
+}
+nav > .ts-routes[popover] > :is(a,span) {
+  display: block;
+  line-height: inherit;
+  color: inherit;
+  padding: .7em;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+nav > .ts-routes[data-up] { translate: 0 -100%; }
+nav > .ts-routes[data-rail] {
+  --sheet: var(--reach);
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  box-shadow: none;
+  font: inherit;
+}
+nav > .ts-routes[data-rail=right] { text-align: right; }
+nav > .ts-routes[popover][data-rail] > :is(a,span) {
+  display: grid;
+  box-sizing: border-box;
+  min-height: max(44px,2.65em);
+  align-items: center;
+  padding: 0 6px;
+  outline-offset: -2px;
+}
+nav > .ts-routes[popover] > a:is(:hover,:focus-visible,[aria-current=page]) {
+  text-decoration: underline;
+  text-underline-offset: .21em;
+}
+nav > button.ts-fold:focus-visible, nav[data-ts-menu] > a:focus-visible, nav > .ts-routes > a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .ts-fold::before, .ts-fold::after { transition: transform 170ms ease-out; }
+  nav > .ts-routes:popover-open {
+    --edge: inset(0 0 100% 0);
+    animation: ts-unfold 230ms cubic-bezier(.18,.7,.21,1);
+  }
+  nav > .ts-routes[data-up] { --edge: inset(100% 0 0); }
+  @keyframes ts-unfold { from { clip-path: var(--edge); } to { clip-path: inset(0); } }
+}

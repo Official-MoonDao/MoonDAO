@@ -1,0 +1,254 @@
+/* Keep the whole object visible, including its shadow. */
+.ts-showcase {
+  box-sizing: border-box;
+  display: grid;
+  isolation: isolate;
+  --space: clamp(min(1.25rem, 6vw), 3.8vw, 6rem);
+  min-block-size: min(96svh, 78vw);
+  padding: var(--space);
+  gap: clamp(.85rem, 1.65vw, 2rem);
+  align-items: center;
+  grid-template-columns: 1fr 1.7fr .8fr;
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas:
+    "menu menu menu"
+    "title work ."
+    "context work action";
+}
+.ts-showcase > * {
+  margin: 0;
+  min-inline-size: 0;
+}
+:where(.ts-showcase :is(img, video, svg, canvas)) {
+  display: block;
+  max-inline-size: 100%;
+  block-size: auto;
+  object-fit: contain;
+}
+.ts-showcase > .menu {
+  grid-area: menu;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .55rem 1.35rem;
+  font-size: clamp(1rem, .8rem + .36vw, 1.325rem);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  justify-content: space-between;
+  align-self: start;
+}
+.ts-showcase > .title {
+  grid-area: title;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  font-size: clamp(1.9rem, 5.7vw, 8rem);
+  font-weight: 415;
+  letter-spacing: -0.013em;
+  line-height: 1.05;
+  align-self: end;
+}
+.ts-showcase > .context {
+  grid-area: context;
+  font-size: clamp(1.125rem, 1.56vw, 2rem);
+  max-inline-size: 41ch;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  align-self: start;
+}
+.ts-showcase > .work {
+  grid-area: work;
+  align-self: center;
+}
+.ts-showcase > .action {
+  grid-area: action;
+  justify-self: start;
+  min-inline-size: min-content;
+  overflow-wrap: break-word;
+  align-self: end;
+  justify-self: end;
+  text-align: end;
+}
+.ts-showcase > .work img {
+  inline-size: auto;
+  block-size: auto;
+  max-block-size: 78svh;
+  margin-inline: auto;
+}
+@media not all and (max-width: 760px) {
+  .ts-showcase > :is(.menu,.context) { min-inline-size: auto; overflow-wrap: break-word; }
+  .ts-showcase > .title { min-inline-size: auto; max-inline-size: min(6em,68vw); overflow-wrap: break-word; }
+}
+@media (max-width: 760px) {
+  .ts-showcase {
+    grid-template-columns: minmax(min-content,1fr) .75fr 1fr;
+    grid-template-rows: auto 1fr auto auto auto;
+    grid-template-areas:
+      "menu menu menu"
+      "work work work"
+      "title title title"
+      "context context context"
+      "action action action";
+    min-block-size: auto;
+    min-block-size: 87svh;
+  }
+  .ts-showcase > .title {
+    font-size: clamp(1.65rem, 12.2vw, 16rem);
+  }
+  .ts-showcase > .action {
+    box-sizing: border-box;
+    min-inline-size: auto;
+    max-inline-size: 100%;
+    justify-self: end;
+    text-align: end;
+    align-self: end;
+  }
+  .ts-showcase > .work img {
+    inline-size: auto;
+    block-size: auto;
+    max-block-size: 57svh;
+    margin-inline: auto;
+  }
+}
+.ts-showcase {
+  font-family: "Instrument Sans", system-ui, sans-serif;
+}
+.ts-showcase > .title {
+  font-family: "Bricolage Grotesque", system-ui, sans-serif;
+  font-weight: 575;
+  letter-spacing: -0.03em;
+  line-height: 1.02;
+}
+.ts-showcase > .menu {
+  font-weight: 470;
+  letter-spacing: normal;
+}
+.ts-showcase > .menu > :is([rel~=home],[data-ts-home]) {
+  font-size: clamp(1.375rem, 1rem + 1vw, 2.5rem);
+  font-family: "Bricolage Grotesque", system-ui, sans-serif;
+  font-weight: 575;
+  letter-spacing: -0.03em;
+  line-height: 1.02;
+}
+.ts-showcase :where(button, input, select, textarea) {
+  font: inherit;
+}
+.ts-showcase [hidden]:not([hidden="until-found"]) {
+  display: none;
+}
+.ts-showcase > .action > .ts-button {
+  --ts-fill: var(--button-color, var(--mark, var(--ink, #18191c)));
+  --ts-label: var(--button-text, var(--paper, #fff));
+  display: inline-block;
+  align-content: center;
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  min-inline-size: 2.75rem;
+  min-block-size: 3.125em;
+  padding: .78em min(1.42em, 24px);
+  appearance: none;
+  border: 0;
+  border-radius: .65em;
+  color: var(--ts-label);
+  background: transparent;
+  text-decoration: none;
+  font: inherit;
+  font-size: clamp(1rem, 1.2vw, 1.25rem);
+  font-weight: 590;
+  line-height: 1.28;
+  letter-spacing: normal;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: break-word;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.ts-showcase > .action > .ts-button::before {
+  content: "";
+  position: absolute;
+  box-sizing: border-box;
+  pointer-events: none;
+  z-index: -1;
+  inset: 0;
+  background: var(--ts-fill);
+  border-radius: inherit;
+  box-shadow: inset 0 .11em .08em -.04em rgb(255 255 255 / .38), inset 0 -.16em .1em -.04em rgb(0 0 0 / .24), 0 .13em .24em rgb(0 0 0 / .15);
+}
+.ts-showcase > .action > .ts-button:focus-visible {
+  outline: 2px solid #131416;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px white;
+}
+.ts-showcase > .action > .ts-button:is(:disabled, [aria-disabled="true"]) {
+  cursor: not-allowed;
+  opacity: .65;
+  filter: grayscale(1);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ts-showcase > .action > .ts-button::before {
+    transition: transform 230ms cubic-bezier(.23,1,.32,1), box-shadow 180ms ease-out;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .ts-showcase > .action > .ts-button:not(:disabled, [aria-disabled="true"]):hover::before {
+    transform: translateY(-1px);
+    box-shadow: inset 0 .12em .12em -.03em rgb(255 255 255 / .4), inset 0 -.18em .1em -.04em rgb(0 0 0 / .25), 0 .22em .28em rgb(0 0 0 / .18);
+  }
+}
+.ts-showcase > .action > .ts-button:not(:disabled, [aria-disabled="true"]):active::before {
+  transition-duration: 90ms;
+  transform: translateY(1px);
+  box-shadow: inset 0 .14em .2em -.04em rgb(0 0 0 / .25), inset 0 -.09em .08em -.04em rgb(255 255 255 / .3);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ts-showcase > .action > .ts-button::before {
+    transition: none !important;
+  }
+}
+@media print {
+  .ts-showcase > .action > .ts-button {
+    color: black;
+    background: none;
+    border: 1px solid;
+  }
+  .ts-showcase > .action > .ts-button::before {
+    display: none;
+  }
+}
+@media (forced-colors: active) {
+  .ts-showcase > .action > .ts-button {
+    color: ButtonText;
+    border: 1px solid;
+    background: ButtonFace;
+    padding-inline: 1em;
+  }
+  .ts-showcase > .action > .ts-button::before {
+    display: none;
+  }
+  .ts-showcase > .action > .ts-button:focus-visible {
+    outline-color: Highlight;
+  }
+  .ts-showcase > .action > .ts-button:is(:disabled, [aria-disabled="true"]) {
+    color: GrayText;
+    opacity: 1;
+  }
+}
+
+.ts-showcase > .action:has(> .ts-button:only-child) {
+  container: ts-action / inline-size;
+  contain-intrinsic-inline-size: min(11rem, 244px);
+  justify-self: stretch;
+  box-sizing: border-box;
+}
+.ts-showcase > .action > .ts-button {
+  font-size: clamp(1rem, min(.95rem + .27vw, 7.15cqi), 1.375rem);
+  font-weight: 550;
+  text-wrap: balance;
+}
+@container ts-action (width < 14rem) {
+  .ts-showcase > .action > .ts-button {
+    --ts-side: clamp(.29em, 12cqi - .8rem, .72em);
+    font-size: 1rem; padding-inline: var(--ts-side);
+  }
+}

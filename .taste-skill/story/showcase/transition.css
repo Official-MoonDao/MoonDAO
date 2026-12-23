@@ -1,0 +1,41 @@
+[data-taste-shift="reveal"] {
+  /* Use the actual image width divided by its height. */
+  --shift-ratio: 1.5;
+  container-type: inline-size;
+  --shift-origin: 63% 22%;
+}
+[data-taste-shift="reveal"] .ts-scene {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  inline-size: min(100%, 82svh * var(--shift-ratio));
+  aspect-ratio: var(--shift-ratio);
+  margin-inline: auto;
+}
+[data-taste-shift="reveal"] .ts-scene > * {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  transform-origin: var(--shift-origin);
+}
+[data-taste-shift="reveal"] .ts-scene :is(img, video, svg) {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+}
+[data-taste-shift="reveal"][data-running]::after {
+  content: "";
+  display: block;
+  block-size: clamp(16svh, 100cqi / var(--shift-ratio), 52svh);
+}
+[data-taste-shift="reveal"][data-running] .ts-scene {
+  position: sticky;
+  inset-block-start: calc((100svh - min(100cqi / var(--shift-ratio), 82svh)) / 2);
+}
+[data-taste-shift="reveal"] .ts-top {
+  overflow: clip;
+  transform: var(--shift-top, none);
+  clip-path: var(--shift-mask, none);
+}

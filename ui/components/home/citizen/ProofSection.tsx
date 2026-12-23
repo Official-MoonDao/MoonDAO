@@ -10,8 +10,12 @@ export default function ProofSection() {
       <div className={styles.wrap}>
         <Reveal>
           <h2 id="proof-title" className={styles.heading} style={{ maxWidth: '13ch' }}>
-            Two Citizens have already been to space.
+            MoonDAO has already sent two people to space.
           </h2>
+          <p className={`${styles.body} mt-5 md:mt-6 md:text-lg`}>
+            Both seats were bought with money the community raised: one flyer picked by vote, the
+            other in a public sweepstakes. Many more Citizens are astronauts in their own right.
+          </p>
         </Reveal>
 
         <div className={s.proofGrid}>
@@ -59,7 +63,7 @@ export default function ProofSection() {
               />
               <figcaption className={s.caption}>
                 <span className={s.captionName}>Dr. Eiman Jahangir</span>
-                Flew with Blue Origin in 2024 as our second Citizen astronaut.
+                Flew with Blue Origin in 2024, the second person MoonDAO sent to space.
               </figcaption>
             </figure>
           </Reveal>
