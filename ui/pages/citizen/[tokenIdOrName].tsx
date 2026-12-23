@@ -70,6 +70,7 @@ import CitizenActions from '@/components/subscription/CitizenActions'
 import CitizenContributions from '@/components/subscription/CitizenContributions'
 import CitizenMetadataModal from '@/components/subscription/CitizenMetadataModal'
 import CitizenProjects from '@/components/subscription/CitizenProjects'
+import { CitizenRenewalStatusView } from '@/components/subscription/CitizenRenewalStatus'
 import GuestActions from '@/components/subscription/GuestActions'
 import LatestJobs from '@/components/subscription/LatestJobs'
 import OpenVotes from '@/components/subscription/OpenVotes'
@@ -421,6 +422,14 @@ function CitizenDetailPageContent({ nft, tokenId, hats, proposals }: any) {
                 {location.startsWith('[object') ? '' : location}
               </Link>
             </div>
+          )}
+
+          {isOwner && subIsValid && !isDeleted && expiresAt !== undefined && (
+            <CitizenRenewalStatusView
+              expiresAt={Number(expiresAt)}
+              onRenew={() => setSubModalEnabled(true)}
+              className="min-h-[52px] max-w-full"
+            />
           )}
         </div>
       </div>

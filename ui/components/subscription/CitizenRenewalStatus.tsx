@@ -20,8 +20,8 @@ type CitizenRenewalStatusViewProps = {
 }
 
 /**
- * Expiration date plus a Renew button. Always visible for an active citizen.
- * Within 30 days the button turns into a red alert.
+ * Expiration date plus a Renew button. Within 30 days the button turns into a
+ * red alert. The owner's profile page always shows it.
  */
 export function CitizenRenewalStatusView({
   expiresAt,
@@ -70,8 +70,8 @@ export function CitizenRenewalStatusView({
 }
 
 /**
- * Dashboard control for renewing citizenship before it lapses. Opens the same
- * extend-subscription dialog the expired flow uses.
+ * Dashboard control for renewing citizenship before it lapses. Hidden until the
+ * last 30 days. Opens the same extend-subscription dialog the expired flow uses.
  */
 export default function CitizenRenewalStatus({ className }: { className?: string }) {
   const { citizen, subscriptionExpiresAt } = useContext(CitizenContext)
@@ -94,11 +94,13 @@ export default function CitizenRenewalStatus({ className }: { className?: string
 
   return (
     <>
-      <CitizenRenewalStatusView
-        expiresAt={subscriptionExpiresAt}
-        onRenew={() => setOpen(true)}
-        className={className}
-      />
+      {isCitizenshipRenewalUrgent(subscriptionExpiresAt) && (
+        <CitizenRenewalStatusView
+          expiresAt={subscriptionExpiresAt}
+          onRenew={() => setOpen(true)}
+          className={className}
+        />
+      )}
       {open && (
         <SubscriptionModal
           selectedChain={DEFAULT_CHAIN_V5}
