@@ -37,7 +37,32 @@ declare global {
   }
 }
 
-Cypress.Commands.add('mount', mount)
+let checkedFirstMount = false
+let previousCommandTimeout: number | null = null
+
+afterEach(() => {
+  if (previousCommandTimeout !== null) {
+    Cypress.config('defaultCommandTimeout', previousCommandTimeout)
+    previousCommandTimeout = null
+  }
+})
+
+// On GitHub's runners the first mount of a run can stay blank for over 4s,
+// Cypress's default limit. Scope the 20s timeout to that first mounted test so
+// a shared render failure cannot exhaust the 25-minute shard limit.
+Cypress.Commands.add('mount', (...args: Parameters<typeof mount>) => {
+  if (!checkedFirstMount && String(Cypress.env('GITHUB_ACTIONS')) === 'true') {
+    checkedFirstMount = true
+    return cy.task<boolean>('consumeFirstMountTimeout', null, { log: false }).then((isFirst) => {
+      if (isFirst) {
+        previousCommandTimeout = Cypress.config('defaultCommandTimeout')
+        Cypress.config('defaultCommandTimeout', Math.max(previousCommandTimeout, 20000))
+      }
+      return mount(...args)
+    })
+  }
+  return mount(...args)
+})
 // Example use:
 // cy.mount(<MyComponent />)
 
