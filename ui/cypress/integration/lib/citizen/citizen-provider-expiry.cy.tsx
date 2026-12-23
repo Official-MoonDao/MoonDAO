@@ -77,7 +77,7 @@ describe('CitizenProvider expiration date', () => {
 
   it('keeps the cached date when the chain cannot be read', () => {
     CitizenSubscription.setCachedCitizenExpiry(TOKEN_ID, freeMonth, DEFAULT_CHAIN_V5.id)
-    const read = cy.stub().resolves(null).as('read')
+    const read = cy.stub().as('read').resolves(null)
     chain.read = read
 
     mountProvider()
