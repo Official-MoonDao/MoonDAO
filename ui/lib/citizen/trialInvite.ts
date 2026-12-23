@@ -40,6 +40,20 @@ export function trialSeconds(days: TrialDays): number {
   return days * DAY_SECONDS
 }
 
+/** Redis hash of token id to the unix second its free month ends. Kept for good. */
+export const TRIAL_ENDS_KEY = 'citizen:trial:ends'
+
+/** A retried setup can end a little later than recorded. Far below a paid year. */
+const FREE_MONTH_SLACK_SECONDS = 3 * DAY_SECONDS
+
+/**
+ * Whether the current term is still the free month. Paying for a year moves
+ * the expiry well past the recorded end, so the member counts as paid again.
+ */
+export function isFreeMonthTerm(expiresAt: number, trialEndsAt: number | undefined): boolean {
+  return Boolean(trialEndsAt) && expiresAt <= Number(trialEndsAt) + FREE_MONTH_SLACK_SECONDS
+}
+
 export function trialOfferLabel(days: number): string {
   return days === 30 ? '1-month free trial' : `${days}-day free trial`
 }

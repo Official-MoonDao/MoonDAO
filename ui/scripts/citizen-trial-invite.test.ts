@@ -4,6 +4,7 @@ import fs from 'fs'
 import path from 'path'
 import {
   DAY_SECONDS,
+  isFreeMonthTerm,
   MINT_TERM_SECONDS,
   mintedTokenIdFromReceipt,
   planTrialSettlement,
@@ -230,5 +231,21 @@ describe('trial mint recovery', () => {
     expect(freeMint).to.include('trialDays && mintedAnyway && hsmAccount')
     expect(settlement).to.include('export async function settleTrialAfterUnconfirmedMint')
     expect(settlement).to.include('await recordPendingTrial(pending)')
+  })
+})
+
+describe('telling a free month from a paid year', () => {
+  const start = 1_800_000_000
+  const end = start + trialSeconds(30)
+
+  it('matches the free month, including one set up a little late', () => {
+    expect(isFreeMonthTerm(end, end)).to.equal(true)
+    expect(isFreeMonthTerm(end + DAY_SECONDS, end)).to.equal(true)
+  })
+
+  it('counts a member who paid for a year, or was never on one, as paid', () => {
+    expect(isFreeMonthTerm(end + 365 * DAY_SECONDS, end)).to.equal(false)
+    expect(isFreeMonthTerm(end, undefined)).to.equal(false)
+    expect(isFreeMonthTerm(end, NaN)).to.equal(false)
   })
 })
