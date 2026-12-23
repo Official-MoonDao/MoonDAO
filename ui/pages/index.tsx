@@ -8,7 +8,7 @@ import useCitizenOffer from '@/lib/citizen/useCitizenOffer'
 import { FALLBACK_CITIZEN_YEAR_USD } from '@/lib/subscription/publicYearPrice'
 import { readPublicYearlyUsd } from '@/lib/subscription/readPublicYearUsd'
 import { serializeJsonLd } from '@/lib/utils/jsonLd'
-import BaseTimeline from '../components/home/citizen/BaseTimeline'
+import Achievements from '../components/home/citizen/Achievements'
 import Benefits from '../components/home/citizen/Benefits'
 import CitizenHero from '../components/home/citizen/CitizenHero'
 import styles from '../components/home/citizen/CitizenHome.module.css'
@@ -105,7 +105,7 @@ export default function Home({ citizenYearUsd }: HomeProps) {
       />
       <div className={styles.root}>
         <CitizenHero offer={offer} />
-        <BaseTimeline ctaHref={offer.ctaHref} />
+        <Achievements ctaHref={offer.ctaHref} />
         <Benefits yearUsd={offer.yearUsd} />
         <FrankSection />
         <MoonBaseGame />

@@ -49,39 +49,31 @@ test.describe('citizen homepage', () => {
 
   test('every join action leads to the citizen checkout', async ({ page }) => {
     await openHome(page)
-    for (const id of ['hero-cta', 'offer-cta', 'close-cta']) {
+    for (const id of ['hero-cta', 'achievements-cta', 'offer-cta', 'close-cta']) {
       await expect(page.getByTestId(id)).toHaveAttribute('href', '/citizen')
     }
-    // Held back from the accessibility tree until the last beat of the base timeline.
-    await expect(page.locator('a', { hasText: 'Add the next piece' }).first()).toHaveAttribute(
-      'href',
-      '/citizen'
-    )
   })
 
   test('sections carry analytics locations for join clicks', async ({ page }) => {
     await openHome(page)
-    for (const location of ['hero', 'base', 'benefits', 'frank', 'offer', 'close']) {
+    for (const location of ['hero', 'achievements', 'benefits', 'frank', 'offer', 'close']) {
       await expect(page.locator(`[data-cta-location="${location}"]`)).toHaveCount(1)
     }
   })
 
-  test('the base timeline advances through the years as you scroll', async ({ page }) => {
+  test('each achievement lights up with its photo as you scroll', async ({ page }) => {
     await openHome(page)
-    const track = '[data-cta-location="base"] > div:last-child'
-    await scrollToElement(page, track, 10)
-    await expect(page.locator('[data-active="true"]', { hasText: /^2021$/ })).toBeVisible()
-
-    const trackHeight = await page.evaluate(
-      (sel) => document.querySelector(sel)?.getBoundingClientRect().height ?? 0,
-      track
+    const section = '[data-cta-location="achievements"]'
+    const travel = await page.evaluate(
+      (sel) => (document.querySelector(sel)?.clientHeight ?? 0) - window.innerHeight,
+      section
     )
-    await scrollToElement(page, track, trackHeight * 0.5)
-    await expect(page.locator('[data-active="true"]', { hasText: /^202[3-5]$/ })).toBeVisible()
-
-    await scrollToElement(page, track, trackHeight - DESKTOP.height - 10)
-    await expect(page.locator('[data-active="true"]', { hasText: /^Next$/ })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Add the next piece' })).toBeVisible()
+    const lines = ['raised $8 million', 'sent two people', 'put our constitution', 'funded 100+']
+    for (const [i, line] of lines.entries()) {
+      await scrollToElement(page, section, (travel * (i + 0.5)) / lines.length)
+      await expect(page.locator(`${section} a[data-active="true"]`)).toContainText(line)
+      await expect(page.locator(`${section} [data-shown="true"]`)).toHaveCount(i + 1)
+    }
   })
 
   test('the film opens in a dialog and closes with Escape', async ({ page }) => {
@@ -182,7 +174,7 @@ test.describe('citizen homepage', () => {
 test.describe('citizen homepage, reduced motion', () => {
   test.use(DESKTOP_DEVICE)
 
-  test('shows every milestone as a plain list and the mission without pinning', async ({
+  test('shows every achievement as a plain list and the mission without pinning', async ({
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -191,10 +183,12 @@ test.describe('citizen homepage, reduced motion', () => {
     await expect(
       page.getByRole('heading', { name: "We're going back to the Moon. This time, to stay." })
     ).toBeVisible()
-    for (const year of ['2021', '2022', '2023', '2024', '2025', '2026', 'Next']) {
-      const item = page.locator('[data-cta-location="base"] li', { hasText: year }).first()
+    const items = page.locator('[data-cta-location="achievements"] li')
+    await expect(items).toHaveCount(4)
+    for (const item of await items.all()) {
       await item.scrollIntoViewIfNeeded()
-      await expect(item).toBeVisible()
+      await expect(item.getByRole('img')).toBeVisible()
+      await expect(item.getByRole('link')).toBeVisible()
     }
   })
 })
