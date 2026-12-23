@@ -124,13 +124,17 @@ import {
   defaultFiatCurrencyForCountry,
   isStripeCryptoOnrampRegion,
 } from '@/lib/onramp/fiatCurrency'
+import { coinbaseEventErrorMessage, coinbaseOrderErrorMessage } from '@/lib/coinbase/onrampErrors'
+import { formatUsd } from '@/lib/onramp/formatFiat'
 import { matchesOnrampReturnIntent, pendingCardAutoSwapIntent } from '@/lib/onramp/onrampReturn'
+import { paymentOptions } from '@/lib/onramp/paymentOptions'
 import { isMoonPayExpressEligible } from '@/lib/moonpay/express'
 import {
   canPayWithApplePayQr,
   chooseDefaultOnrampProvider,
   detectMobileDevice,
   orderedOnrampProviders,
+  type OnrampProvider,
 } from '@/lib/onramp/providerSelection'
 import formatPressDate, { pressYear } from '@/lib/press/formatPressDate'
 import { getLinkedEvmAddresses } from '@/lib/privy/linkedEvmAddresses'
@@ -1721,6 +1725,60 @@ describe('Join hero first paint', () => {
     expect(text).to.include('$8M+ Raised by our community')
     expect(text).to.include('2 Astronauts sent to space')
     expect(text).to.not.match(/expired|passports issued|listings/i)
+  })
+})
+
+describe('payment screen labels', () => {
+  const desktop = {
+    order: ['card', 'moonpay', 'coinbase'] as OnrampProvider[],
+    isUS: true,
+    hasNativeApplePay: false,
+    isAndroid: false,
+    isMobile: false,
+    isInAppBrowser: false,
+    moonPayExpress: false,
+  }
+  const ids = (ctx: typeof desktop) => paymentOptions(ctx).map((option) => option.id)
+
+  it('names what the buyer recognises, in the order the providers were ranked', () => {
+    expect(ids(desktop)).to.deep.equal(['card', 'moonpay', 'coinbase', 'coinbase-account'])
+    expect(ids({ ...desktop, order: ['coinbase', 'card', 'moonpay'] })[0]).to.equal('coinbase')
+    expect(paymentOptions(desktop).map((option) => option.label)).to.deep.equal([
+      'Card',
+      'Bank transfer or debit card',
+      'Apple Pay',
+      'Coinbase account',
+    ])
+    expect(paymentOptions({ ...desktop, isMobile: true, isAndroid: true })[0].label).to.equal(
+      'Google Pay or card'
+    )
+  })
+
+  it('offers Apple Pay only where Coinbase can take it', () => {
+    const withoutApplePay = ['card', 'moonpay', 'coinbase-account']
+    expect(ids({ ...desktop, isUS: false })).to.deep.equal(withoutApplePay)
+    expect(ids({ ...desktop, isMobile: true, isAndroid: true })).to.deep.equal(withoutApplePay)
+    expect(ids({ ...desktop, isMobile: true })).to.deep.equal(withoutApplePay)
+    expect(
+      ids({ ...desktop, isMobile: true, hasNativeApplePay: true, isInAppBrowser: true })
+    ).to.deep.equal(withoutApplePay)
+    expect(ids({ ...desktop, isMobile: true, hasNativeApplePay: true })).to.include('coinbase')
+  })
+
+  it('spells out US dollars for buyers elsewhere', () => {
+    expect(formatUsd(1234, { country: 'US' })).to.equal('$1,234')
+    expect(formatUsd(73, { country: 'FR' })).to.equal('US$73')
+    expect(formatUsd(63.1, { cents: true })).to.equal('$63.10')
+  })
+
+  it('never shows an unknown Coinbase error code to the buyer', () => {
+    expect(coinbaseEventErrorMessage('ERROR_CODE_GUEST_CARD_PREPAID_DECLINED')).to.include(
+      'Prepaid cards'
+    )
+    expect(coinbaseEventErrorMessage('ERROR_CODE_NEW')).to.not.include('ERROR_CODE')
+    expect(coinbaseEventErrorMessage(undefined, 'Fallback')).to.equal('Fallback')
+    expect(coinbaseOrderErrorMessage('guest_transaction_limit')).to.include('weekly')
+    expect(coinbaseOrderErrorMessage('brand_new_type')).to.include('You haven’t been charged')
   })
 })
 
