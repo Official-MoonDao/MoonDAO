@@ -86,6 +86,12 @@ module.exports = withBundleAnalyzer(
             './public/metadata-image.png',
             './public/assets/MoonDAO-OG.png',
           ],
+          '/api/og/invite': [
+            './lib/og/fonts/Lato-Regular.ttf',
+            './public/metadata-image.png',
+            './public/assets/MoonDAO-OG.png',
+            './public/assets/NetworkHero.webp',
+          ],
           '/api/og/touchdown': [
             './lib/og/fonts/Lato-Regular.ttf',
             './public/metadata-image.png',
@@ -532,7 +538,7 @@ module.exports = withBundleAnalyzer(
           },
         ]
       },
-      webpack: (config, { isServer, webpack }) => {
+      webpack: (config, { dev, isServer, webpack }) => {
         // Webpack keeps an infinite in-memory cache in production. On the
         // 8 GB Vercel builder that cache stays live while the static-page
         // worker is also running. Disk cache only, on Vercel.
@@ -587,7 +593,10 @@ module.exports = withBundleAnalyzer(
         // module, so hoisting React/Next into a shared `framework` chunk emits
         // CommonJS that dies on first request with "exports is not defined",
         // taking every middleware-matched route with it.
-        if (!isServer) {
+        //
+        // Production only. The dev server's manifest lists just the page file, so
+        // a page that needs a new shared chunk never opens from a link.
+        if (!isServer && !dev) {
           config.optimization = {
             ...config.optimization,
             splitChunks: {

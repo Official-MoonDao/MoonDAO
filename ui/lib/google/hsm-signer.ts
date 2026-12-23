@@ -12,7 +12,7 @@
  */
 import { KeyManagementServiceClient } from '@google-cloud/kms'
 import { BigNumber, providers, utils } from 'ethers'
-import { resolveEip1559FeesFromProvider } from '@/lib/rpc/eip1559Fees'
+import { feesFromProviderSnapshot, serverPriorityFee } from '@/lib/rpc/eip1559Fees'
 import { arrayify, hexlify, keccak256, toUtf8Bytes, joinSignature } from 'ethers/lib/utils'
 import { arbitrum, arbitrumSepolia, sepolia } from '../rpc/chains'
 
@@ -313,7 +313,7 @@ export async function sendTransaction(cfg: HSMConfig, tx: any, chainId?: number)
   const nonce = await provider.getTransactionCount(from)
   const fee = await provider.getFeeData()
   const network = await provider.getNetwork()
-  const eip1559 = await resolveHsmEip1559Fees(provider, tx, fee)
+  const eip1559 = await resolveHsmEip1559Fees(provider, tx, fee, network.chainId)
 
   // Estimate gas if not provided
   let gasLimit = tx.gasLimit
@@ -402,10 +402,15 @@ function toFeeBigNumber(value: bigint): BigNumber {
 async function resolveHsmEip1559Fees(
   provider: providers.Provider,
   tx: { maxFeePerGas?: unknown; maxPriorityFeePerGas?: unknown },
-  fee: providers.FeeData
+  fee: providers.FeeData,
+  chainId: number
 ): Promise<{ maxFeePerGas: BigNumber; maxPriorityFeePerGas?: BigNumber }> {
   try {
-    const resolved = await resolveEip1559FeesFromProvider(provider)
+    const suggestedTip = BigInt(fee.maxPriorityFeePerGas?.toString() ?? '0')
+    const resolved = feesFromProviderSnapshot(
+      { ...fee, maxPriorityFeePerGas: serverPriorityFee(chainId, suggestedTip) },
+      await provider.getBlock('latest')
+    )
     if (resolved.maxFeePerGas > 0n) {
       return {
         maxFeePerGas: toFeeBigNumber(resolved.maxFeePerGas),
@@ -471,7 +476,7 @@ export async function sendTransactionBatch(
   const from = (await getPublicKey(cfg)).address
   const fee = await provider.getFeeData()
   const network = await provider.getNetwork()
-  const eip1559 = await resolveHsmEip1559Fees(provider, {}, fee)
+  const eip1559 = await resolveHsmEip1559Fees(provider, {}, fee, network.chainId)
   let nonce = await provider.getTransactionCount(from, 'pending')
 
   const hashes: string[] = []

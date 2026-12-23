@@ -27,6 +27,7 @@ const priceDetails = (price: Record<string, unknown> = {}) =>
       chain: undefined as any,
       selectChain: () => {},
       listedEth: null,
+      yearUsd: 55,
       locked: false,
     })
   )
@@ -49,6 +50,7 @@ describe('annual signup disclosures', () => {
 
   it('says a free invite buys no MOONEY, and that a discount is for the first year', () => {
     assert.match(priceDetails({ freeMint: true }), /free invite does not buy MOONEY/)
+    assert.match(priceDetails({ freeMint: true, trialDays: 30 }), /costs about \$55 a year/)
     const html = priceDetails({ discountPercent: 50, dueEth: 0.018 })
     assert.match(html, /50% off the first year. Later years are full price/)
   })

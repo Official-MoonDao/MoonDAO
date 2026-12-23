@@ -746,6 +746,11 @@ export function useCitizenCheckout({
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({ error: 'Mint failed' }))
         console.error(errorData)
+        if (errorData?.inviteRejected && inviteToken) {
+          setFreeMint(false)
+          setResolvedInviteToken(inviteToken)
+          throw new Error(`${errorData.error} You can still join at the regular price.`)
+        }
         if (errorData?.refunded) {
           discountPaymentRef.current = null
           clearDiscountPaymentSession(address)
@@ -1018,7 +1023,9 @@ export function useCitizenCheckout({
 
       // Run non-critical post-mint side effects in the background without ever
       // throwing out of handlePostMint.
-      const referredBy = takeCitizenReferral(address)
+      // The checkout already paid any referrer. Forget them, so a second mint in
+      // this tab is not credited too.
+      takeCitizenReferral(address)
       void (async () => {
         const accessToken = await getAccessToken().catch(() => null)
         const summary = await runPostMintNonCriticalTasks([
@@ -1027,26 +1034,6 @@ export function useCitizenCheckout({
                 {
                   name: 'convertkit-tag',
                   run: () => tagToNetworkSignup(citizenData.email),
-                },
-              ]
-            : []),
-          ...(accessToken && referredBy && ethers.utils.isAddress(referredBy)
-            ? [
-                {
-                  name: 'citizen-referral',
-                  run: async () => {
-                    return fetch('/api/xp/citizen-referred', {
-                      method: 'POST',
-                      headers: {
-                        'Content-Type': 'application/json',
-                        Authorization: `Bearer ${accessToken}`,
-                      },
-                      body: JSON.stringify({
-                        referrerAddress: referredBy,
-                        accessToken,
-                      }),
-                    })
-                  },
                 },
               ]
             : []),

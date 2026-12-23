@@ -17,6 +17,7 @@ type CitizenPriceDetailsProps = Pick<
 > & {
   /** Used until the wallet's own price has loaded. */
   listedEth: number | null
+  yearUsd: number
   locked: boolean
 }
 
@@ -26,6 +27,7 @@ export default function CitizenPriceDetails({
   chain,
   selectChain,
   listedEth,
+  yearUsd,
   locked,
 }: CitizenPriceDetailsProps) {
   const membershipEth = price.dueEth || listedEth || 0
@@ -39,6 +41,7 @@ export default function CitizenPriceDetails({
           : 'Your invite covers the membership and the network fee. '}
         {price.checkoutLive ? 'A free invite does not buy MOONEY. ' : ''}
         Nothing renews by itself.
+        {price.trialDays ? ` Staying after that costs about $${Math.round(yearUsd)} a year.` : ''}
       </p>
     )
   }

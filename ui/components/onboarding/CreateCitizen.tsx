@@ -3,6 +3,7 @@ import dynamic from 'next/dynamic'
 import { useRouter } from 'next/router'
 import { ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { trackCitizenInAppAction, trackCitizenInAppBrowser } from '@/lib/analytics/ga4'
+import { referrerFromToken, REFERRAL_TRIAL_DAYS } from '@/lib/citizen/referralTrial'
 import { isValidEmail } from '@/lib/marketplace/vendorEmail'
 import { nameFromEmail } from '@/lib/onboarding/accountPrefill'
 import { celebrate } from '@/lib/onboarding/celebrate'
@@ -11,6 +12,8 @@ import {
   useCitizenCheckout,
   type CitizenCheckout,
 } from '@/lib/onboarding/useCitizenCheckout'
+import InvitedBy from '@/components/referral/InvitedBy'
+import WelcomeReferral from '@/components/referral/WelcomeReferral'
 import CitizenCheckoutProgress from './CitizenCheckoutProgress'
 import CitizenPassport from './CitizenPassport'
 import CitizenPriceDetails from './CitizenPriceDetails'
@@ -56,38 +59,6 @@ function Heading({ title, children }: { title: string; children?: ReactNode }) {
   )
 }
 
-function CopyInviteButton({ address }: { address?: string }) {
-  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle')
-  const link = `https://moondao.com/citizen/?referredBy=${address}`
-  useEffect(() => {
-    if (state !== 'copied') return
-    const timer = setTimeout(() => setState('idle'), 2000)
-    return () => clearTimeout(timer)
-  }, [state])
-  return (
-    <>
-      <FlowButton
-        variant="secondary"
-        onClick={async () => {
-          try {
-            await navigator.clipboard.writeText(link)
-            setState('copied')
-          } catch {
-            setState('failed')
-          }
-        }}
-      >
-        <span aria-live="polite">
-          {state === 'copied' ? 'Link copied' : 'Copy your invite link'}
-        </span>
-      </FlowButton>
-      {state === 'failed' && (
-        <p className="select-all break-all text-center text-[13px] text-slate-300">{link}</p>
-      )}
-    </>
-  )
-}
-
 /** The live flow. `CitizenSignUp` is everything on screen. */
 export default function CreateCitizen({
   selectedChain,
@@ -97,12 +68,21 @@ export default function CreateCitizen({
   ...view
 }: CreateCitizenProps) {
   const checkout = useCitizenCheckout({ selectedChain, freeMintProp, inviteToken, holdPayment })
-  return <CitizenSignUp checkout={checkout} hasInvite={Boolean(inviteToken)} {...view} />
+  return (
+    <CitizenSignUp
+      checkout={checkout}
+      hasInvite={Boolean(inviteToken)}
+      inviterWallet={referrerFromToken(inviteToken)}
+      {...view}
+    />
+  )
 }
 
 type CitizenSignUpProps = Pick<CreateCitizenProps, 'onClose' | 'priceEth' | 'priceUsd'> & {
   checkout: CitizenCheckout
   hasInvite?: boolean
+  /** Set when a citizen's own link brought this person, which gives them a free month. */
+  inviterWallet?: string | null
 }
 
 /**
@@ -114,6 +94,7 @@ export function CitizenSignUp({
   checkout,
   onClose,
   hasInvite = false,
+  inviterWallet = null,
   priceEth = null,
   priceUsd,
 }: CitizenSignUpProps) {
@@ -160,12 +141,15 @@ export function CitizenSignUp({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isDone])
 
+  const expectedTrialDays =
+    price.trialDays ??
+    (inviterWallet && (!signedIn || price.invitePending) ? REFERRAL_TRIAL_DAYS : 0)
   const validUntil = useMemo(() => {
     const date = new Date()
-    if (price.trialDays) date.setDate(date.getDate() + price.trialDays)
+    if (expectedTrialDays) date.setDate(date.getDate() + expectedTrialDays)
     else date.setFullYear(date.getFullYear() + 1)
     return date
-  }, [price.trialDays])
+  }, [expectedTrialDays])
 
   const submit = () => {
     if (payPending) return
@@ -196,7 +180,15 @@ export function CitizenSignUp({
     : price.invitePending && price.inviteCheckError
     ? { label: 'Try again', run: price.retryInviteCheck }
     : price.freeMint
-    ? { label: price.trialDays ? 'Start your free trial' : 'Claim your citizenship', run: submit }
+    ? {
+        label:
+          price.trialDays === REFERRAL_TRIAL_DAYS
+            ? 'Claim your free month'
+            : price.trialDays
+            ? 'Start your free trial'
+            : 'Claim your citizenship',
+        run: submit,
+      }
     : checkout.canPayFromWallet
     ? { label: `Pay ${formatEthAmount(dueEth)} ETH`, run: submit }
     : { label: 'Continue to payment', run: submit }
@@ -242,10 +234,19 @@ export function CitizenSignUp({
           <SignInStep
             title="Become a citizen of MoonDAO"
             subtitle={
-              hasInvite ? 'Sign in to use your invite.' : 'Help build a settlement on the Moon.'
+              inviterWallet
+                ? 'Free for 30 days. No payment, and it never renews by itself.'
+                : hasInvite
+                ? 'Sign in to use your invite.'
+                : 'Help build a settlement on the Moon.'
             }
             hero={
               <>
+                {inviterWallet && (
+                  <div className="pb-4">
+                    <InvitedBy wallet={inviterWallet} />
+                  </div>
+                )}
                 <CitizenPassport
                   name={previewName}
                   validUntil={validUntil}
@@ -361,7 +362,9 @@ export function CitizenSignUp({
                     >
                       Go to your dashboard
                     </FlowButton>
-                    <CopyInviteButton address={address} />
+                    {result?.tokenId && (
+                      <WelcomeReferral citizenId={result.tokenId} name={result.name} />
+                    )}
                   </div>
                 ) : progress ? (
                   <CitizenCheckoutProgress view={progress} {...checkout.progressActions} />
@@ -433,6 +436,7 @@ export function CitizenSignUp({
                             chain={checkout.chain}
                             selectChain={checkout.selectChain}
                             listedEth={priceEth}
+                            yearUsd={priceUsd}
                             locked={locked}
                           />
                         )

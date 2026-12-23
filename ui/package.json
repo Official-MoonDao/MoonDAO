@@ -126,6 +126,7 @@
     "nodemailer": "^6.9.8",
     "parse5": "^7.0.0",
     "postprocessing": "^6.39.2",
+    "qrcode": "1.5.3",
     "rc-progress": "^3.5.1",
     "react": "^18.2.0",
     "react-chartjs-2": "^5.2.0",

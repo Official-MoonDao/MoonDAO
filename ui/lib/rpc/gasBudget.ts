@@ -9,3 +9,13 @@
 export const L2_GAS_BUDGET_WEI = 25n * 10n ** 13n // 0.00025 ETH
 
 export const L2_GAS_BUDGET_ETH = Number(L2_GAS_BUDGET_WEI) / 1e18
+
+/**
+ * Starter ETH for a wallet that may already have some. Zero while at least half
+ * the budget is left, which still covers a wallet's up-front gas lock. Zero too
+ * when the balance could not be read.
+ */
+export function starterGasWei(balanceWei: bigint | null): bigint {
+  if (balanceWei === null || balanceWei >= L2_GAS_BUDGET_WEI / 2n) return 0n
+  return L2_GAS_BUDGET_WEI - balanceWei
+}
