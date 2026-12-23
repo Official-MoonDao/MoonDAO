@@ -1,4 +1,4 @@
-import { CITIZEN_COUNT_LABEL, MOON_IMAGES } from 'const/citizenHomeContent'
+import { CITIZEN_COUNT_LABEL, MOON_CREDIT, MOON_IMAGES } from 'const/citizenHomeContent'
 import Image from 'next/image'
 import type { CitizenOffer } from '@/lib/citizen/useCitizenOffer'
 import CitizenButton from './CitizenButton'
@@ -33,6 +33,7 @@ export default function CloseSection({ offer }: { offer: CitizenOffer }) {
           </div>
         </Reveal>
       </div>
+      <p className={s.closeCredit}>{MOON_CREDIT}</p>
     </section>
   )
 }

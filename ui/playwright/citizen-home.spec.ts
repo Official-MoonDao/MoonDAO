@@ -26,12 +26,25 @@ async function scrollToElement(page: Page, selector: string, offset = 0) {
 test.describe('citizen homepage', () => {
   test.use(DESKTOP_DEVICE)
 
-  test('hero sells citizenship with one clear action and a live price', async ({ page }) => {
+  test('hero sells citizenship with one clear action and no price', async ({ page }) => {
     await openHome(page)
     const cta = page.getByTestId('hero-cta')
     await expect(cta).toHaveText(/Become a Citizen/)
     await expect(cta).toHaveAttribute('href', '/citizen')
-    await expect(page.getByText(/About \$\d+ a year\. No auto-renew\./)).toBeVisible()
+    await expect(page.locator('[data-cta-location="hero"]')).not.toContainText(/\$\d|auto-renew/)
+  })
+
+  test('the base appears with the mission as you scroll the hero', async ({ page }) => {
+    await openHome(page)
+    const mission = page.getByRole('heading', { name: /This time, to stay/ })
+    await expect(mission).toBeHidden()
+    await page.evaluate(() => window.scrollTo(0, window.innerHeight))
+    await expect(mission).toBeVisible()
+    const block = page.getByTestId('hero-mission')
+    await expect(block).toHaveCSS('opacity', '1')
+    await page.evaluate(() => window.scrollTo(0, window.innerHeight * 1.25))
+    await expect(block).toHaveCSS('opacity', '1')
+    await expect(page.getByTestId('hero-base')).toHaveCSS('opacity', '1')
   })
 
   test('every join action leads to the citizen checkout', async ({ page }) => {

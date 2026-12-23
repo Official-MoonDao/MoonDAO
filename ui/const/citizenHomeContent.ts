@@ -3,19 +3,19 @@
 // White seat update, the contribution reviews and the /citizenship FAQ.
 
 export const MOON_IMAGES = {
-  crescent: {
-    src: '/assets/home-moon/moon-crescent.webp',
-    sm: '/assets/home-moon/moon-crescent-sm.webp',
-  },
-  quarter: {
-    src: '/assets/home-moon/moon-quarter.webp',
-    sm: '/assets/home-moon/moon-quarter-sm.webp',
-  },
-  gibbous: {
-    src: '/assets/home-moon/moon-gibbous.webp',
-    sm: '/assets/home-moon/moon-gibbous-sm.webp',
-  },
+  gibbous: { sm: '/assets/home-moon/moon-gibbous-sm.webp' },
   full: { src: '/assets/home-moon/moon-full.webp', sm: '/assets/home-moon/moon-full-sm.webp' },
+}
+
+const heroScene = (name: string) => ({
+  tall: `/assets/home-hero/${name}-tall-1080.webp`,
+  landSrcSet: `/assets/home-hero/${name}-land-1440.webp 1440w, /assets/home-hero/${name}-land-2304.webp 2304w`,
+})
+
+/** The same shot twice, aligned so the base can fade in on the empty plain. */
+export const HERO_SCENES = {
+  arrival: heroScene('arrival'),
+  base: heroScene('base'),
 }
 
 export const MOON_CREDIT = 'Moon: NASA Scientific Visualization Studio, from LRO data'

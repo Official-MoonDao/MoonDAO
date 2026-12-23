@@ -551,6 +551,15 @@
   padding-top: 72vw;
 }
 
+.closeCredit {
+  position: absolute;
+  right: var(--gutter);
+  bottom: 1rem;
+  z-index: 1;
+  font-size: 0.75rem;
+  color: rgb(238 235 229 / 0.5);
+}
+
 .closeHeading {
   font-size: clamp(3rem, 9vw, 7.5rem);
   max-width: 8ch;

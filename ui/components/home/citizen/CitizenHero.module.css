@@ -3,59 +3,87 @@
 }
 
 .stage {
-  --u: min(1vw, 0.55svh);
   position: relative;
   overflow: hidden;
-  min-height: min(100svh, 920px);
-  display: flex;
-  flex-direction: column;
+  background: #000;
 }
 
-.moon {
+/* The scene fills the first screen; the words sit in its open sky. */
+.scene {
   position: absolute;
+  inset: 0 0 auto;
+  height: 100svh;
+  min-height: 34rem;
+  transform-origin: 50% 60%;
   pointer-events: none;
-  aspect-ratio: 1;
-  width: calc(var(--u) * 122);
-  left: calc(50% - var(--u) * 72);
-  top: calc(var(--u) * -12);
-  -webkit-mask-image: linear-gradient(to bottom, #000 50%, transparent 86%);
-  mask-image: linear-gradient(to bottom, #000 50%, transparent 86%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 80%, transparent);
+  mask-image: linear-gradient(to bottom, #000 80%, transparent);
 }
 
-.moonImg {
+.layer {
+  position: absolute;
+  inset: 0;
+}
+
+.sceneImg {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
+  object-position: 42% 0%;
 }
 
 .heroWords {
   position: relative;
   z-index: 2;
-  margin-top: auto;
-  padding-top: calc(var(--u) * 78);
-  padding-bottom: max(3.75rem, calc(var(--u) * 18));
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  /* The site nav takes the first 4rem of the opening screen. */
+  height: calc(100svh - 4rem);
+  min-height: 30rem;
+  padding-block: clamp(2rem, 6svh, 4rem) max(1.5rem, 3.5svh);
 }
 
 .h1 {
-  font-size: clamp(3rem, calc(var(--u) * 12.5), 6.5rem);
+  font-size: clamp(2.75rem, min(13.5vw, 7.4svh), 6rem);
   max-width: 7.2em;
+}
+
+.sub {
+  margin-top: 1.25rem;
+  max-width: 30ch;
+  color: rgb(238 235 229 / 0.78);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
 }
 
 .mission {
   position: relative;
   z-index: 2;
-  padding-block: clamp(3.5rem, 10vw, 6rem);
+}
+
+.missionPicture {
+  position: relative;
+  height: 100svh;
+  min-height: 34rem;
+}
+
+.missionWords {
+  position: absolute;
+  inset: 0 0 auto;
+  padding-top: 4.75rem;
 }
 
 .missionHeading {
-  max-width: 13ch;
-}
-
-.priceNote {
-  color: var(--faint);
-  font-size: 0.9375rem;
+  font-size: clamp(2.125rem, min(9.6vw, 5.4svh), 5rem);
+  max-width: 14ch;
 }
 
 .credit {
@@ -64,58 +92,57 @@
   bottom: 1rem;
   z-index: 2;
   font-size: 0.75rem;
-  color: rgb(238 235 229 / 0.36);
+  color: rgb(238 235 229 / 0.5);
 }
 
 @media (min-width: 768px) and (min-aspect-ratio: 4/5) {
-  .moon {
-    width: min(132svh, 100vw);
-    left: 57%;
-    top: 52%;
-    translate: -50% -50%;
-    -webkit-mask-image: none;
-    mask-image: none;
+  .sceneImg {
+    object-position: 50% 12%;
   }
 
   .heroWords {
-    padding-top: 0;
-    margin-block: auto;
-    padding-block: 7rem 4rem;
+    justify-content: flex-start;
+    gap: clamp(1.5rem, 3.6svh, 2.5rem);
+    padding-top: clamp(2rem, 7svh, 6.5rem);
   }
 
   .h1 {
-    font-size: clamp(3.5rem, 7.4vw, 9.5rem);
+    font-size: clamp(3.25rem, min(7vw, 11svh), 10rem);
+    max-width: 8em;
+  }
+
+  .sub {
+    margin-top: clamp(1rem, 2.4svh, 1.75rem);
+    max-width: none;
+  }
+
+  .missionWords {
+    padding-top: clamp(5.5rem, 12svh, 9rem);
+  }
+
+  .missionHeading {
+    font-size: clamp(2.5rem, min(5.2vw, 8.4svh), 7.5rem);
+    max-width: 17ch;
   }
 }
 
-@media (min-width: 768px) {
-  :global(html.ch-pin) .track {
-    height: 250svh;
-  }
-
-  :global(html.ch-pin) .stage {
-    position: sticky;
-    top: 0;
-    height: 100svh;
-    min-height: 0;
-    -webkit-mask-image: linear-gradient(to bottom, #000 74%, transparent);
-    mask-image: linear-gradient(to bottom, #000 74%, transparent);
-  }
-
-  :global(html.ch-pin) .mission {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    padding-block: 6rem 4rem;
-    opacity: 0;
-    visibility: hidden;
-  }
+:global(html.ch-pin) .track {
+  height: 230svh;
 }
 
-@media (min-width: 1600px) {
-  .moon {
-    left: 60%;
-  }
+:global(html.ch-pin) .stage {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+}
+
+:global(html.ch-pin) .mission {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  visibility: hidden;
+}
+
+:global(html.ch-pin) .missionPicture {
+  display: none;
 }
