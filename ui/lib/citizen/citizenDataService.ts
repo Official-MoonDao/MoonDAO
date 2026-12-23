@@ -9,6 +9,7 @@ import CitizenTableABI from 'const/abis/CitizenTable.json'
 import { CITIZEN_ADDRESSES, CITIZEN_TABLE_NAMES, CITIZEN_TABLE_ADDRESSES } from 'const/config'
 import { BLOCKED_CITIZENS } from 'const/whitelist'
 import { Chain, getContract, NFT, readContract } from 'thirdweb'
+import { mergePrivateProfiles } from '@/lib/citizen/privateProfile/read'
 import { CitizenLocationData, GroupedLocationData } from '@/lib/network/types'
 import { CitizenRow, citizenRowToNFT } from '@/lib/tableland/convertRow'
 import queryTable from '@/lib/tableland/queryTable'
@@ -392,9 +393,11 @@ export async function fetchCitizenById(
     }
 
     const citizenStatement = `SELECT * FROM ${citizenTableName} WHERE id = ${citizenId}`
-    const citizenRows: any = await queryTable(chain, citizenStatement)
+    const citizenRows: any = await mergePrivateProfiles(
+      (await queryTable(chain, citizenStatement)) ?? []
+    )
 
-    if (!citizenRows || citizenRows.length === 0 || BLOCKED_CITIZENS.has(Number(citizenId))) {
+    if (citizenRows.length === 0 || BLOCKED_CITIZENS.has(Number(citizenId))) {
       return null
     }
 
@@ -459,7 +462,9 @@ export async function fetchCitizensWithLocation(
     // Convert rows to NFTs and filter blocked citizens
     const citizens: NFT[] = []
     for (const row of citizenRows) {
-      if (!BLOCKED_CITIZENS.has(row.id)) {
+      // Private profiles stay off the map: placing them would mean sending
+      // their location to a geocoder.
+      if (!BLOCKED_CITIZENS.has(row.id) && !row.offchain) {
         try {
           citizens.push(citizenRowToNFT(row as CitizenRow))
         } catch (error) {

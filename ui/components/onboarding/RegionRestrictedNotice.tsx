@@ -48,7 +48,7 @@ export default function RegionRestrictedNotice({
                 <p className="text-base leading-relaxed text-slate-200">
                   {`Creating a ${profile} permanently writes profile data on
                   chain. To stay compliant with data protection regulations
-                  (GDPR) in the EU and EEA, we don't offer on-chain profile
+                  (GDPR) in the EU, EEA, and UK, we don't offer on-chain profile
                   creation in your region yet.`}
                 </p>
                 <p className="text-base leading-relaxed text-slate-300">

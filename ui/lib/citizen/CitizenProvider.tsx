@@ -7,6 +7,7 @@ import { useTablelandQuery } from '../swr/useTablelandQuery'
 import { citizenRowToNFT } from '../tableland/convertRow'
 import { getChainSlug } from '../thirdweb/chain'
 import CitizenContext from './citizen-context'
+import { isOffchainCitizen, useOwnPrivateProfile, withOwnProfile } from './privateProfile/client'
 import {
   fetchCitizenExpiresAt,
   getCachedCitizenExpiry,
@@ -184,7 +185,13 @@ export const clearAllCitizenCache = () => {
 }
 
 export default function CitizenProvider({ selectedChain, children, mock = false }: any) {
-  const [citizen, setCitizen] = useState<any>()
+  const [tableCitizen, setCitizen] = useState<any>()
+  // Citizens with a private profile see their own details, hidden or not.
+  const ownProfile = useOwnPrivateProfile(!mock && isOffchainCitizen(tableCitizen))
+  const citizen = useMemo(
+    () => withOwnProfile(tableCitizen, ownProfile),
+    [tableCitizen, ownProfile]
+  )
   const [isLoading, setIsLoading] = useState<boolean>(false)
   // While true, a freshly-minted citizen is being trusted optimistically and we
   // poll Tableland until the real record shows up (see OPTIMISTIC_WINDOW_MS).

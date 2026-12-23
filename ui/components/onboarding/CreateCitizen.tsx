@@ -55,6 +55,16 @@ import {
   transactionIdFromReceipt,
 } from '@/lib/analytics/ga4'
 import CitizenContext from '@/lib/citizen/citizen-context'
+import {
+  refreshOwnProfile,
+  rememberPrivateSignup,
+  saveSignup,
+  waitForLinkedProfile,
+} from '@/lib/citizen/privateProfile/client'
+import {
+  PLACEHOLDER_IMAGE_FILENAME,
+  placeholderMintFields,
+} from '@/lib/citizen/privateProfile/shared'
 import { probeCitizen } from '@/lib/citizen/probeCitizen'
 import { peekCitizenReferral, takeCitizenReferral } from '@/lib/citizen/referral'
 import { referrerFromToken } from '@/lib/citizen/referralTrial'
@@ -137,7 +147,7 @@ import {
   walletPaymentForTreasury,
 } from '@/lib/subscription/citizenCheckout'
 import { rememberUnlockedCitizenshipMooney } from '@/lib/subscription/citizenshipMooneyClaim'
-import { generatePrettyLinkWithId } from '@/lib/subscription/pretty-links'
+import { generatePrettyLinkWithId, keepNameOutOfLinks } from '@/lib/subscription/pretty-links'
 import cleanData, { escapeSingleQuotes } from '@/lib/tableland/cleanData'
 import { getChainSlug, v4SlugToV5Chain } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
@@ -155,6 +165,7 @@ import {
 import { useClientHydrated } from '@/lib/utils/hooks/useClientHydrated'
 import { useFormCache } from '@/lib/utils/hooks/useFormCache'
 import { compressImageForStorage } from '@/lib/utils/images'
+import InvitedBy from '@/components/referral/InvitedBy'
 import NetworkSelector from '@/components/thirdweb/NetworkSelector'
 import CitizenABI from '../../const/abis/Citizen.json'
 import CrossChainMinterABI from '../../const/abis/CrossChainMinter.json'
@@ -173,10 +184,10 @@ import {
 } from './CitizenImageGenerationProgress'
 import { ImageGenerator } from './CitizenImageGenerator'
 import CitizenProfileStep from './CitizenProfileStep'
-import InvitedBy from '@/components/referral/InvitedBy'
 import { CitizenWelcomePortraitModal } from './CitizenWelcomePortraitModal'
 import { DataOverview } from './DataOverview'
 import InAppBrowserNotice from './InAppBrowserNotice'
+import { PrivateSignupChoices, PrivateSignupNotice } from './PrivateSignupChoices'
 import { TermsCheckbox } from './TermsCheckbox'
 
 /**
@@ -430,6 +441,9 @@ function restoreWizardStageFromSession(): number {
   return 1
 }
 
+type PrivateChoices = { isPublic: boolean; newsletter: boolean }
+const NO_CHOICES: PrivateChoices = { isPublic: false, newsletter: false }
+
 // lzReceive runs CitizenCheckout.mint (citizen mint + MOONEY swap): ~510k gas on Arbitrum.
 const LZ_RECEIVE_GAS_LIMIT = 900000
 
@@ -441,6 +455,11 @@ export default function CreateCitizen({
   priceEth,
   priceUsd,
   priceDisclosure,
+  // Europe: the profile goes to private storage and the NFT gets a placeholder.
+  isPrivate = false,
+  statedCountry = null,
+  // An invite link was opened, but free and discounted signup isn't offered here.
+  inviteUnavailable = false,
 }: any) {
   // ===== Context & Constants =====
   const router = useRouter()
@@ -481,6 +500,7 @@ export default function CreateCitizen({
     croppedInputImage: SerializedFile | null
     agreedToCondition: boolean
     selectedChainSlug: string
+    privateChoices?: PrivateChoices
   }>('CreateCitizenCacheV1', address)
 
   // Import JWT utilities to get original address
@@ -521,6 +541,18 @@ export default function CreateCitizen({
     twitter: '',
     formResponseId: '',
   })
+  const [privateChoices, setPrivateChoices] = useState<PrivateChoices>(NO_CHOICES)
+  // This wallet would mint free elsewhere. Say so rather than charge it quietly.
+  const [freeMintUnavailable, setFreeMintUnavailable] = useState(false)
+  // Everything that reaches a contract or an RPC provider uses these, never
+  // `citizenData` directly.
+  const mintName = isPrivate ? placeholderMintFields().name : citizenData.name
+  const mintFormId = isPrivate ? placeholderMintFields().formId : citizenData.formResponseId
+  const resolveMintFields = useCallback(
+    async (): Promise<CitizenProfileMintFields> =>
+      isPrivate ? placeholderMintFields() : buildCitizenProfileMintFields(citizenData),
+    [isPrivate, citizenData]
+  )
   const [agreedToCondition, setAgreedToConditionRaw] = useState<boolean>(false)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const setAgreedToCondition = useCallback((value: boolean) => {
@@ -680,50 +712,55 @@ export default function CreateCitizen({
     setImageGenProgress(snapshot)
   }, [])
 
-  const runImageJobPolling = useCallback((sourceImage: File | undefined) => {
-    setIsImageGenerating(true)
-    setHasPendingImageJob(true)
-    const start = Date.now()
-    const elapsedTimer = setInterval(() => {
-      setImageGenProgress((prev) => {
-        const phase = prev?.phase ?? 'queued'
-        const elapsed = Date.now() - start
-        return {
-          phase,
-          elapsedMs: elapsed,
-          progressPct: computeProgressPct(phase, elapsed),
-          phaseLabel: PHASE_LABELS[phase] ?? 'Creating your AI image…',
-          tipIndex: prev?.tipIndex ?? 0,
-        }
-      })
-    }, 250)
-
-    return resumePendingComfyJob(
-      {
-        setPhase: (phase) => {
+  const runImageJobPolling = useCallback(
+    (sourceImage: File | undefined) => {
+      if (isPrivate) return Promise.resolve()
+      setIsImageGenerating(true)
+      setHasPendingImageJob(true)
+      const start = Date.now()
+      const elapsedTimer = setInterval(() => {
+        setImageGenProgress((prev) => {
+          const phase = prev?.phase ?? 'queued'
           const elapsed = Date.now() - start
-          setImageGenProgress({
+          return {
             phase,
             elapsedMs: elapsed,
             progressPct: computeProgressPct(phase, elapsed),
             phaseLabel: PHASE_LABELS[phase] ?? 'Creating your AI image…',
-            tipIndex: 0,
-          })
+            tipIndex: prev?.tipIndex ?? 0,
+          }
+        })
+      }, 250)
+
+      return resumePendingComfyJob(
+        {
+          setPhase: (phase) => {
+            const elapsed = Date.now() - start
+            setImageGenProgress({
+              phase,
+              elapsedMs: elapsed,
+              progressPct: computeProgressPct(phase, elapsed),
+              phaseLabel: PHASE_LABELS[phase] ?? 'Creating your AI image…',
+              tipIndex: 0,
+            })
+          },
+          setImage: (file) => setCitizenImage(file),
+          setError: (msg) => console.warn('[CreateCitizen] image resume:', msg),
         },
-        setImage: (file) => setCitizenImage(file),
-        setError: (msg) => console.warn('[CreateCitizen] image resume:', msg),
-      },
-      sourceImage
-    ).finally(() => {
-      clearInterval(elapsedTimer)
-      setIsImageGenerating(false)
-      setHasPendingImageJob(false)
-      setImageGenProgress(null)
-    })
-  }, [])
+        sourceImage
+      ).finally(() => {
+        clearInterval(elapsedTimer)
+        setIsImageGenerating(false)
+        setHasPendingImageJob(false)
+        setImageGenProgress(null)
+      })
+    },
+    [isPrivate]
+  )
 
   const restartImageGeneration = useCallback(
     async (sourceImage: File) => {
+      if (isPrivate) return
       clearAiPortraitReady()
       setCitizenImage(undefined)
       setIsImageGenerating(true)
@@ -735,7 +772,7 @@ export default function CreateCitizen({
         setHasPendingImageJob(false)
       }
     },
-    [regenerateAIImage]
+    [regenerateAIImage, isPrivate]
   )
 
   // Progress for Review: Design-step generator (hidden mount) or Review regeneration hook.
@@ -924,8 +961,10 @@ export default function CreateCitizen({
       croppedInputImage: serializedCroppedInputImage,
       agreedToCondition,
       selectedChainSlug: discountQuote ? defaultChainSlug : selectedChainSlug,
+      privateChoices,
     }
   }, [
+    privateChoices,
     stage,
     citizenData,
     citizenImage,
@@ -986,6 +1025,8 @@ export default function CreateCitizen({
       paymentTxHash?: string,
       inviteTokenOverride?: string
     ) => {
+      if (isPrivate)
+        throw new Error('Free and discounted signup is not available in your region yet.')
       // Invite-sponsored mints must prove the signed-in Privy user owns this
       // wallet, so the one-time token can only be redeemed by its recipient.
       const tokenToSend = inviteToken ?? inviteTokenOverride
@@ -999,7 +1040,7 @@ export default function CreateCitizen({
           },
           body: JSON.stringify({
             address: address,
-            name: citizenData.name,
+            name: mintName,
             image: `ipfs://${imageIpfsHash}`,
             bio: profile.bio,
             location: profile.location,
@@ -1007,7 +1048,7 @@ export default function CreateCitizen({
             twitter: profile.twitter,
             website: profile.website,
             privacy: profile.view,
-            formId: citizenData.formResponseId,
+            formId: mintFormId,
             ...(tokenToSend ? { inviteToken: tokenToSend, accessToken } : {}),
             ...(paymentTxHash ? { paymentTxHash } : {}),
           }),
@@ -1078,7 +1119,7 @@ export default function CreateCitizen({
       }
       return await res.json()
     },
-    [account, address, citizenContract, citizenData.name, citizenData.formResponseId, inviteToken]
+    [account, address, citizenContract, mintName, mintFormId, inviteToken, isPrivate]
   )
 
   const executeCrossChainMint = useCallback(
@@ -1110,7 +1151,7 @@ export default function CreateCitizen({
           // malformed SQL the Tableland validator silently rejects. `location` is
           // already escaped upstream (resolveLocationField -> cleanData) and
           // `view` is a fixed enum, so neither needs re-escaping here.
-          escapeSingleQuotes(citizenData.name),
+          escapeSingleQuotes(mintName),
           escapeSingleQuotes(profile.bio),
           `ipfs://${imageIpfsHash}`,
           profile.location,
@@ -1118,7 +1159,7 @@ export default function CreateCitizen({
           escapeSingleQuotes(profile.twitter),
           escapeSingleQuotes(profile.website),
           profile.view,
-          escapeSingleQuotes(citizenData.formResponseId),
+          escapeSingleQuotes(mintFormId),
         ],
         value: MSG_VALUE + LAYER_ZERO_TRANSFER_COST,
       })
@@ -1151,8 +1192,8 @@ export default function CreateCitizen({
       crossChainMintContract,
       selectedChainSlug,
       address,
-      citizenData.name,
-      citizenData.formResponseId,
+      mintName,
+      mintFormId,
       LAYER_ZERO_TRANSFER_COST,
       isTestnet,
       destinationChain,
@@ -1180,7 +1221,7 @@ export default function CreateCitizen({
         // malformed SQL the Tableland validator silently rejects. `location` is
         // already escaped upstream (resolveLocationField -> cleanData) and
         // `view` is a fixed enum, so neither needs re-escaping here.
-        name: escapeSingleQuotes(citizenData.name),
+        name: escapeSingleQuotes(mintName),
         bio: escapeSingleQuotes(profile.bio),
         image: `ipfs://${imageIpfsHash}`,
         location: profile.location,
@@ -1188,7 +1229,7 @@ export default function CreateCitizen({
         twitter: escapeSingleQuotes(profile.twitter),
         website: escapeSingleQuotes(profile.website),
         viewData: profile.view,
-        formId: escapeSingleQuotes(citizenData.formResponseId),
+        formId: escapeSingleQuotes(mintFormId),
       })
       // A referral link pays the referrer from the MOONEY quarter, so the
       // slippage floor is quoted on the smaller swap. If the contract rejects
@@ -1235,7 +1276,7 @@ export default function CreateCitizen({
       }
       return { receipt, memberWei: pay }
     },
-    [account, citizenContract, address, citizenData.name, citizenData.formResponseId, selectedChain]
+    [account, citizenContract, address, mintName, mintFormId, selectedChain]
   )
 
   const handlePostMint = useCallback(
@@ -1246,6 +1287,7 @@ export default function CreateCitizen({
       mintedImage?: File | null
     ) => {
       const citizenName = citizenData.name
+      if (isPrivate && !privateChoices.isPublic) keepNameOutOfLinks(mintedTokenId)
       const citizenPrettyLink = generatePrettyLinkWithId(citizenName, mintedTokenId)
 
       // Clear unresolved payment state immediately once the on-chain mint is
@@ -1274,25 +1316,37 @@ export default function CreateCitizen({
       // `{lat,lng,name}` JSON string and `imageURI` is the `ipfs://` URI that
       // was written on-chain. None of this depends on Tableland indexing.
       const numericTokenId = Number(mintedTokenId)
+      const city = citizenData.location?.trim()
+      const seeded = isPrivate
+        ? {
+            bio: citizenData.description || '',
+            location: city ? JSON.stringify({ name: city }) : '',
+            website: '',
+            discord: '',
+            twitter: '',
+            view: privateChoices.isPublic ? 'public' : 'private',
+          }
+        : profile
       const normalizedCitizen = {
         id: numericTokenId,
         metadata: {
           id: numericTokenId,
           uri: '',
           name: citizenName,
-          description: profile.bio,
+          description: seeded.bio,
           image: imageURI,
           animation_url: '',
           external_url: '',
           attributes: [
-            { trait_type: 'location', value: profile.location },
-            { trait_type: 'website', value: profile.website },
-            { trait_type: 'discord', value: profile.discord },
-            { trait_type: 'twitter', value: profile.twitter },
+            { trait_type: 'location', value: seeded.location },
+            { trait_type: 'website', value: seeded.website },
+            { trait_type: 'discord', value: seeded.discord },
+            { trait_type: 'twitter', value: seeded.twitter },
             { trait_type: 'instagram', value: '' },
             { trait_type: 'linkedin', value: '' },
-            { trait_type: 'view', value: profile.view },
-            { trait_type: 'formId', value: citizenData.formResponseId || '' },
+            { trait_type: 'view', value: seeded.view },
+            { trait_type: 'formId', value: mintFormId || '' },
+            ...(isPrivate ? [{ trait_type: 'offchain', value: 'true' }] : []),
           ],
         },
         owner: address || '',
@@ -1340,6 +1394,15 @@ export default function CreateCitizen({
       // The checkout already paid any referrer. Forget them, so a second mint in
       // this tab is not credited too.
       takeCitizenReferral(address)
+      if (isPrivate) {
+        // No announcement and no mailing-list tag. The server moves the saved
+        // profile onto the new token; if that lags, the next visit finishes it.
+        void waitForLinkedProfile().then((linked) => {
+          if (linked) return refreshOwnProfile(address)
+          toast('Your citizenship is active. Your profile may take a few minutes to appear.')
+        })
+        return
+      }
       void (async () => {
         const accessToken = await getAccessToken().catch(() => null)
         const summary = await runPostMintNonCriticalTasks([
@@ -1379,7 +1442,11 @@ export default function CreateCitizen({
       tagToNetworkSignup,
       citizenData.email,
       citizenData.name,
-      citizenData.formResponseId,
+      citizenData.description,
+      citizenData.location,
+      mintFormId,
+      isPrivate,
+      privateChoices.isPublic,
       address,
       clearCache,
       seedCitizen,
@@ -1425,7 +1492,7 @@ export default function CreateCitizen({
             LAYERZERO_SOURCE_CHAIN_TO_DESTINATION_EID[selectedChainSlug].toString(),
             _options.toHex(),
             address,
-            citizenData.name,
+            mintName,
             '',
             'ipfs://placeholder',
             '',
@@ -1433,7 +1500,7 @@ export default function CreateCitizen({
             '',
             '',
             'public',
-            citizenData.formResponseId || '0000',
+            mintFormId || '0000',
           ],
           value: MSG_VALUE + LAYER_ZERO_TRANSFER_COST,
         })
@@ -1467,7 +1534,7 @@ export default function CreateCitizen({
                 checkout!,
                 checkoutProfileTuple({
                   to: address,
-                  name: citizenData.name,
+                  name: mintName,
                   bio: '',
                   image: 'ipfs://placeholder',
                   location: '',
@@ -1475,7 +1542,7 @@ export default function CreateCitizen({
                   twitter: '',
                   website: '',
                   viewData: 'public',
-                  formId: citizenData.formResponseId || '0000',
+                  formId: mintFormId || '0000',
                 }),
                 BigInt(1)
               ),
@@ -1486,7 +1553,7 @@ export default function CreateCitizen({
               method: 'mintTo' as string,
               params: [
                 address,
-                citizenData.name,
+                mintName,
                 '',
                 'ipfs://placeholder',
                 '',
@@ -1494,7 +1561,7 @@ export default function CreateCitizen({
                 '',
                 '',
                 'public',
-                citizenData.formResponseId || '0000',
+                mintFormId || '0000',
               ],
               value: cost,
             })
@@ -1538,7 +1605,8 @@ export default function CreateCitizen({
     account,
     address,
     citizenData.name,
-    citizenData.formResponseId,
+    mintName,
+    mintFormId,
     citizenContract,
     crossChainMintContract,
     selectedChain,
@@ -1651,6 +1719,7 @@ export default function CreateCitizen({
     setHasPendingImageJob(false)
     setImageGenProgress(null)
     setProfileSaveError(null)
+    setPrivateChoices(NO_CHOICES)
     setProfileResetKey((prev) => prev + 1)
     setStage(1)
   }, [clearCache, setAgreedToCondition])
@@ -1686,6 +1755,7 @@ export default function CreateCitizen({
       if (hasProfile) {
         setCitizenData(formData.citizenData)
       }
+      if (formData.privateChoices) setPrivateChoices(formData.privateChoices)
 
       const croppedInputImageRestored = restoreImageFromCache(
         formData.croppedInputImage,
@@ -1912,6 +1982,27 @@ export default function CreateCitizen({
       let treasuryWei = BigInt(0)
       let payWei = BigInt(0)
 
+      if (isPrivate) {
+        // Before the balance check, so nobody buys ETH for a signup we can't store.
+        await saveSignup({
+          wallet: address,
+          statedCountry,
+          photo: selectedImage ?? null,
+          profile: {
+            name: citizenData.name,
+            email: citizenData.email,
+            bio: citizenData.description ?? '',
+            city: citizenData.location ?? '',
+            discord: citizenData.discord ?? '',
+            twitter: citizenData.twitter ?? '',
+            website: citizenData.website ?? '',
+            instagram: '',
+            linkedin: '',
+            ...privateChoices,
+          },
+        })
+      }
+
       // Refresh live balance before deciding whether the user needs to fund.
       // Never ask for funds when a confirmed discount payment is already on-chain
       // or when the mint is sponsored.
@@ -1997,8 +2088,11 @@ export default function CreateCitizen({
       const imageToUse =
         selectedImage ??
         (await loadDefaultImageFile(DEFAULT_CITIZEN_IMAGE_PATH, 'citizen-default.png'))
-      const renamedCitizenImage = renameFile(imageToUse, `${citizenData.name} Citizen Image`)
-      const { cid: newImageIpfsHash } = await pinBlobOrFile(renamedCitizenImage)
+      // IPFS files are permanent, so a private signup only ever pins the badge.
+      const imageToPin = isPrivate
+        ? await loadDefaultImageFile(DEFAULT_CITIZEN_IMAGE_PATH, PLACEHOLDER_IMAGE_FILENAME)
+        : renameFile(imageToUse, `${citizenData.name} Citizen Image`)
+      const { cid: newImageIpfsHash } = await pinBlobOrFile(imageToPin)
 
       if (!newImageIpfsHash) {
         trackMintError({
@@ -2044,7 +2138,7 @@ export default function CreateCitizen({
       // Resolve the optional profile fields once (this geocodes the location via
       // a network call) and reuse the result for both the mint and the local
       // cache seed so they can never drift apart.
-      const profile = await buildCitizenProfileMintFields(citizenData)
+      const profile = await resolveMintFields()
 
       trackSignupStep('mint_submitted', { mint_type: mintType, payment_method: paymentMethod })
 
@@ -2250,7 +2344,7 @@ export default function CreateCitizen({
       if (confirmedTxHash && !err?.refunded) {
         const probe = await probeCitizen(DEFAULT_CHAIN_V5, address).catch(() => null)
         if (probe?.status === 'citizen' && probe.tokenId) {
-          const fallbackProfile = await buildCitizenProfileMintFields(citizenData).catch(() => ({
+          const fallbackProfile = await resolveMintFields().catch(() => ({
             bio: cleanData(citizenData.description),
             location: '',
             discord: cleanData(citizenData.discord),
@@ -2323,6 +2417,10 @@ export default function CreateCitizen({
     fetchFreshBalance,
     selectedChain,
     citizenData,
+    isPrivate,
+    statedCountry,
+    privateChoices,
+    resolveMintFields,
     account,
     inviteToken,
     executeFreeMint,
@@ -2338,7 +2436,7 @@ export default function CreateCitizen({
     try {
       const probe = await probeCitizen(DEFAULT_CHAIN_V5, address)
       if (probe.status === 'citizen' && probe.tokenId) {
-        const profile = await buildCitizenProfileMintFields(citizenData).catch(() => ({
+        const profile = await resolveMintFields().catch(() => ({
           bio: cleanData(citizenData.description),
           location: '',
           discord: cleanData(citizenData.discord),
@@ -2393,6 +2491,7 @@ export default function CreateCitizen({
     address,
     isCheckingMembershipStatus,
     citizenData,
+    resolveMintFields,
     hasAiPortrait,
     citizenImage,
     croppedInputImage,
@@ -2481,6 +2580,17 @@ export default function CreateCitizen({
       setProfileSaveError(null)
       setIsSavingProfile(true)
       try {
+        if (isPrivate) {
+          // Kept in this browser until checkout, then saved to private storage.
+          const checked = validateCitizenProfileInput(profile)
+          if (!checked.ok) throw new Error(checked.error)
+          rememberPrivateSignup()
+          clearPendingProfileSession()
+          setCitizenData((prev) => ({ ...prev, name: checked.name, email: checked.email }))
+          trackCitizenProfileSubmitted({ signed_in: authenticated })
+          setStage(2)
+          return
+        }
         const saved = await submitNativeCitizenProfile(profile)
 
         // Subscribe to ConvertKit in background — don't block the flow.
@@ -2507,7 +2617,7 @@ export default function CreateCitizen({
         setIsSavingProfile(false)
       }
     },
-    [subscribeToNetworkSignup, authenticated]
+    [subscribeToNetworkSignup, authenticated, isPrivate]
   )
 
   const handleExternalLogin = useCallback(
@@ -3380,6 +3490,10 @@ export default function CreateCitizen({
         }
         if (cancelled) return
         if (inviteToken) setResolvedInviteToken(inviteToken)
+        if (isPrivate) {
+          setFreeMintUnavailable(Boolean(data.eligible))
+          return
+        }
         if (data.sponsored === false && data.dueWei && data.payTo) {
           setFreeMint(false)
           setDiscountQuote({
@@ -3410,7 +3524,7 @@ export default function CreateCitizen({
       clearTimeout(timeout)
       controller.abort()
     }
-  }, [address, inviteToken, inviteCheckNonce])
+  }, [address, inviteToken, inviteCheckNonce, isPrivate])
 
   // ===== JSX Render =====
   return (
@@ -3498,9 +3612,9 @@ export default function CreateCitizen({
                       Your Photo <span className="text-slate-500 text-base">(optional)</span>
                     </h2>
                     <p className="text-slate-400 text-sm leading-relaxed">
-                      Upload a photo of yourself or an avatar and position the crop. You can also
-                      turn it into an AI passport portrait, or skip this and use the default image.
-                      You can change your photo anytime from your profile.
+                      {isPrivate
+                        ? 'Upload a photo of yourself or an avatar and position the crop, or skip this and use the default image. You can change or remove your photo anytime.'
+                        : 'Upload a photo of yourself or an avatar and position the crop. You can also turn it into an AI passport portrait, or skip this and use the default image. You can change your photo anytime from your profile.'}
                     </p>
                   </div>
                 )}
@@ -3519,6 +3633,7 @@ export default function CreateCitizen({
                   onGenerationProgress={handleImageGenProgress}
                   onCrop={handleCrop}
                   hadExistingProfile={Boolean(citizenData.name)}
+                  photoOnly={isPrivate}
                 />
                 {stage === 0 && !inputImage && (
                   <button
@@ -3571,6 +3686,7 @@ export default function CreateCitizen({
                   priceUsd={priceUsd}
                   hasInvite={Boolean(inviteToken) || Boolean(freeMintProp) || freeMint}
                   isReferral={inviterWallet !== null}
+                  isPrivate={isPrivate}
                   onClearSaveError={() => setProfileSaveError(null)}
                   onCompleteAuthenticated={finalizeNativeProfile}
                   onOpenExternalLogin={handleExternalLogin}
@@ -3623,66 +3739,68 @@ export default function CreateCitizen({
                   {!hasAiPortrait && !croppedInputImage && !isAwaitingAiPortrait && (
                     <div className="flex flex-col items-center gap-1.5 max-w-[400px]">
                       <p className="text-slate-400 text-xs text-center leading-relaxed">
-                        You&apos;ll start with the default Citizen badge so checkout is instant.
-                        Upload a photo or create your AI astronaut portrait right on your welcome
-                        screen after becoming a Citizen.
+                        {isPrivate
+                          ? "You'll start with the default Citizen badge. You can add a photo on your welcome screen after becoming a Citizen."
+                          : "You'll start with the default Citizen badge so checkout is instant. Upload a photo or create your AI astronaut portrait right on your welcome screen after becoming a Citizen."}
                       </p>
                     </div>
                   )}
                   {(hasAiPortrait || croppedInputImage) && (
                     <div className="flex flex-col items-center gap-3 w-full max-w-[400px]">
-                      <div className="flex flex-col sm:flex-row gap-3 w-full">
-                        <button
-                          onClick={handleRegenerateFromReview}
-                          disabled={isImageGenerating || !croppedInputImage}
-                          className="flex-1 py-2.5 px-5 bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.1] hover:border-white/[0.2] transition-all duration-200 rounded-2xl font-semibold text-white text-sm flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                          <svg
-                            className="w-4 h-4"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                          >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth="2"
-                              d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-                            />
-                          </svg>
-                          {hasAiPortrait ? 'Regenerate' : 'Make AI portrait (optional)'}
-                        </button>
-                        {croppedInputImage && hasAiPortrait && (
+                      {!isPrivate && (
+                        <div className="flex flex-col sm:flex-row gap-3 w-full">
                           <button
-                            onClick={() => {
-                              // Preserve the AI portrait so the user can
-                              // restore it without regenerating.
-                              setSavedAiImage(citizenImage)
-                              clearAiPortraitReady()
-                              setCitizenImage(croppedInputImage)
-                              setIsImageGenerating(false)
-                              setHasPendingImageJob(false)
-                              clearPendingImageJob()
-                              setImageGenProgress(null)
-                            }}
-                            className="flex-1 py-2.5 px-5 bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.1] hover:border-white/[0.2] transition-all duration-200 rounded-2xl font-semibold text-white text-sm"
+                            onClick={handleRegenerateFromReview}
+                            disabled={isImageGenerating || !croppedInputImage}
+                            className="flex-1 py-2.5 px-5 bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.1] hover:border-white/[0.2] transition-all duration-200 rounded-2xl font-semibold text-white text-sm flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                           >
-                            Use my photo instead
+                            <svg
+                              className="w-4 h-4"
+                              fill="none"
+                              stroke="currentColor"
+                              viewBox="0 0 24 24"
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth="2"
+                                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                              />
+                            </svg>
+                            {hasAiPortrait ? 'Regenerate' : 'Make AI portrait (optional)'}
                           </button>
-                        )}
-                        {savedAiImage && !hasAiPortrait && (
-                          <button
-                            onClick={() => {
-                              setCitizenImage(savedAiImage)
-                              markAiPortraitReady()
-                              setSavedAiImage(undefined)
-                            }}
-                            className="flex-1 py-2.5 px-5 bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.1] hover:border-white/[0.2] transition-all duration-200 rounded-2xl font-semibold text-white text-sm"
-                          >
-                            Use AI photo
-                          </button>
-                        )}
-                      </div>
+                          {croppedInputImage && hasAiPortrait && (
+                            <button
+                              onClick={() => {
+                                // Preserve the AI portrait so the user can
+                                // restore it without regenerating.
+                                setSavedAiImage(citizenImage)
+                                clearAiPortraitReady()
+                                setCitizenImage(croppedInputImage)
+                                setIsImageGenerating(false)
+                                setHasPendingImageJob(false)
+                                clearPendingImageJob()
+                                setImageGenProgress(null)
+                              }}
+                              className="flex-1 py-2.5 px-5 bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.1] hover:border-white/[0.2] transition-all duration-200 rounded-2xl font-semibold text-white text-sm"
+                            >
+                              Use my photo instead
+                            </button>
+                          )}
+                          {savedAiImage && !hasAiPortrait && (
+                            <button
+                              onClick={() => {
+                                setCitizenImage(savedAiImage)
+                                markAiPortraitReady()
+                                setSavedAiImage(undefined)
+                              }}
+                              className="flex-1 py-2.5 px-5 bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.1] hover:border-white/[0.2] transition-all duration-200 rounded-2xl font-semibold text-white text-sm"
+                            >
+                              Use AI photo
+                            </button>
+                          )}
+                        </div>
+                      )}
                       <button
                         onClick={() => {
                           setCitizenImage(undefined)
@@ -3831,6 +3949,30 @@ export default function CreateCitizen({
                     </div>
                   </div>
                 </details>
+
+                {isPrivate && (
+                  <PrivateSignupChoices
+                    isPublic={privateChoices.isPublic}
+                    onPublicChange={(isPublic) =>
+                      setPrivateChoices((prev) => ({ ...prev, isPublic }))
+                    }
+                    newsletter={privateChoices.newsletter}
+                    onNewsletterChange={(newsletter) =>
+                      setPrivateChoices((prev) => ({ ...prev, newsletter }))
+                    }
+                  />
+                )}
+                {isPrivate && (inviteUnavailable || freeMintUnavailable) && (
+                  <p
+                    id="free-signup-unavailable"
+                    role="status"
+                    className="rounded-2xl border border-amber-400/25 bg-amber-500/10 px-4 py-3 text-sm leading-relaxed text-amber-200"
+                  >
+                    {inviteUnavailable
+                      ? 'Invite links aren’t available in your region yet. If you continue, you pay the regular price.'
+                      : 'Your wallet qualifies for free citizenship, but that isn’t available in your region yet. If you continue, you pay the regular price.'}
+                  </p>
+                )}
 
                 {/* Cost breakdown */}
                 <div className="bg-slate-800/30 border border-white/[0.06] rounded-2xl p-5">
@@ -3994,6 +4136,7 @@ export default function CreateCitizen({
                       }}
                     />
                     <NetworkSelector chains={chains} />
+                    {isPrivate && <PrivateSignupNotice />}
                     <PrivyWeb3Button
                       id="citizen-checkout-button"
                       skipNetworkCheck={!discountQuote}
@@ -4126,6 +4269,7 @@ export default function CreateCitizen({
           stakeToClaim={stakeToClaim}
           onGoToDashboard={goToDashboard}
           onPortraitSaved={handleWelcomePortraitSaved}
+          isPrivate={isPrivate}
         />
       )}
     </Container>

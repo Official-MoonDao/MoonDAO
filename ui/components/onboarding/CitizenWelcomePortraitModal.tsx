@@ -6,6 +6,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { prepareContractCall, sendAndConfirmTransaction } from 'thirdweb'
 import { useActiveAccount } from 'thirdweb/react'
+import {
+  refreshOwnProfile,
+  saveOwnPhoto,
+  waitForLinkedProfile,
+} from '@/lib/citizen/privateProfile/client'
 import { ensureWalletOnChain } from '@/lib/contributions/walletChain'
 import { pinBlobOrFile } from '@/lib/ipfs/pinBlobOrFile'
 import { DEFAULT_CITIZEN_IMAGE_PATH } from '@/lib/onboarding/shared-utils'
@@ -24,7 +29,9 @@ interface CitizenWelcomePortraitModalProps {
   initialImageUrl: string | null
   stakeToClaim: boolean
   onGoToDashboard: () => void
-  onPortraitSaved: (file: File, ipfsUri: string) => void
+  onPortraitSaved: (file: File, imageUri: string) => void
+  /** The photo goes to private storage instead of IPFS and the NFT. */
+  isPrivate?: boolean
 }
 
 function isInsufficientFundsError(err: unknown): boolean {
@@ -45,6 +52,7 @@ export function CitizenWelcomePortraitModal({
   stakeToClaim,
   onGoToDashboard,
   onPortraitSaved,
+  isPrivate = false,
 }: CitizenWelcomePortraitModalProps) {
   const account = useActiveAccount()
   const { wallets } = useWallets()
@@ -103,7 +111,31 @@ export function CitizenWelcomePortraitModal({
 
   const handleSavePortrait = useCallback(async () => {
     if (!portraitFile) {
-      toast.error('Please choose or generate a portrait first.')
+      toast.error(
+        isPrivate ? 'Please choose a photo first.' : 'Please choose or generate a portrait first.'
+      )
+      return
+    }
+    if (isPrivate) {
+      setIsSavingPortrait(true)
+      setSaveError(null)
+      try {
+        // Right after paying, the profile may still be moving to the new token.
+        await waitForLinkedProfile()
+        const { image } = await saveOwnPhoto(portraitFile)
+        await refreshOwnProfile(address)
+        setSavedPortraitFile(portraitFile)
+        onPortraitSaved(portraitFile, image)
+        toast.success('Photo saved!')
+        setMode('welcome')
+      } catch (err: any) {
+        setSaveError(
+          err?.message ||
+            'Could not save your photo. Please try again, or add it from your profile.'
+        )
+      } finally {
+        setIsSavingPortrait(false)
+      }
       return
     }
     if (!mintedTokenId || !citizenTableContract || !account) {
@@ -181,6 +213,8 @@ export function CitizenWelcomePortraitModal({
     citizenTableChain,
     citizenName,
     onPortraitSaved,
+    isPrivate,
+    address,
   ])
 
   return (
@@ -230,12 +264,20 @@ export function CitizenWelcomePortraitModal({
                 <div>
                   <p className="text-sm font-semibold text-white">
                     {savedPortraitFile
-                      ? 'Citizen portrait updated'
+                      ? isPrivate
+                        ? 'Photo saved'
+                        : 'Citizen portrait updated'
+                      : isPrivate
+                      ? 'Add your photo (optional)'
                       : 'Create your Citizen portrait (optional)'}
                   </p>
                   <p className="mt-1 text-xs text-slate-300 leading-relaxed">
                     {savedPortraitFile
-                      ? 'Your new portrait is live on your Citizen NFT. You can swap it again anytime.'
+                      ? isPrivate
+                        ? 'It’s stored privately with your profile. You can change or remove it anytime.'
+                        : 'Your new portrait is live on your Citizen NFT. You can swap it again anytime.'
+                      : isPrivate
+                      ? 'Upload and crop a photo now, or do it later from your profile.'
                       : 'Upload a photo, crop it, and optionally generate a MoonDAO AI astronaut portrait — no rush, you can also do this later.'}
                   </p>
                 </div>
@@ -257,7 +299,13 @@ export function CitizenWelcomePortraitModal({
                     d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
                   />
                 </svg>
-                {savedPortraitFile ? 'Change your portrait' : 'Create your AI Citizen portrait'}
+                {isPrivate
+                  ? savedPortraitFile
+                    ? 'Change your photo'
+                    : 'Add a photo'
+                  : savedPortraitFile
+                  ? 'Change your portrait'
+                  : 'Create your AI Citizen portrait'}
               </button>
             </div>
 
@@ -291,11 +339,12 @@ export function CitizenWelcomePortraitModal({
                   id="citizen-welcome-heading"
                   className="font-heading font-semibold text-xl sm:text-2xl text-white"
                 >
-                  Create your Citizen portrait
+                  {isPrivate ? 'Add your photo' : 'Create your Citizen portrait'}
                 </h2>
                 <p className="mt-1 text-xs sm:text-sm text-slate-400">
-                  You&apos;re already a Citizen. Crop your photo or generate an AI astronaut
-                  portrait, then save it to your NFT whenever you&apos;re ready.
+                  {isPrivate
+                    ? 'You’re already a Citizen. Add a photo whenever you’re ready. It’s stored privately, and you can remove it anytime.'
+                    : 'You’re already a Citizen. Crop your photo or generate an AI astronaut portrait, then save it to your NFT whenever you’re ready.'}
                 </p>
               </div>
               <button
@@ -315,6 +364,7 @@ export function CitizenWelcomePortraitModal({
               setInputImage={setInputImage}
               generateInBG={false}
               onGenerationStateChange={setIsGenerating}
+              photoOnly={isPrivate}
             />
 
             {saveError && (
@@ -326,7 +376,7 @@ export function CitizenWelcomePortraitModal({
                     onClick={handleDownloadPortrait}
                     className="mt-2 font-semibold text-amber-300 hover:text-amber-200 underline underline-offset-4"
                   >
-                    Download your portrait
+                    {isPrivate ? 'Download your photo' : 'Download your portrait'}
                   </button>
                 )}
               </div>
@@ -344,8 +394,10 @@ export function CitizenWelcomePortraitModal({
                   {isSavingPortrait ? (
                     <>
                       <span className="h-4 w-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
-                      Saving to Citizen NFT…
+                      {isPrivate ? 'Saving…' : 'Saving to Citizen NFT…'}
                     </>
+                  ) : isPrivate ? (
+                    'Save photo'
                   ) : (
                     'Save portrait to Citizen NFT'
                   )}

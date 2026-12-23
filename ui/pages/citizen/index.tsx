@@ -1,8 +1,8 @@
 import type { GetStaticProps } from 'next'
 import { useRouter } from 'next/router'
-import { useCallback, useContext } from 'react'
+import { useCallback, useContext, useState } from 'react'
 import useETHPrice from '@/lib/etherscan/useETHPrice'
-import useRegionRestriction from '@/lib/geo/useRegionRestriction'
+import useCitizenSignupMode from '@/lib/geo/useCitizenSignupMode'
 import { useCitizenCheckoutLive, usePublicYearEth } from '@/lib/subscription/citizenCheckout'
 import {
   displayedYearUsd,
@@ -12,6 +12,7 @@ import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import { useChainDefault } from '@/lib/thirdweb/hooks/useChainDefault'
 import Head from '@/components/layout/Head'
 import { referrerFromToken } from '@/lib/citizen/referralTrial'
+import CountryStep from '@/components/onboarding/CountryStep'
 import CreateCitizen from '@/components/onboarding/CreateCitizen'
 import RegionRestrictedNotice from '@/components/onboarding/RegionRestrictedNotice'
 import SignupPrice from '@/components/onboarding/SignupPrice'
@@ -50,7 +51,12 @@ export default function Join({
   // mint/image-generation time regardless of this client-side check, so
   // actual EU/EEA visitors are never able to complete the flow even if their
   // geo lookup happens to error out here.
-  const { isRestricted, isLoading: isResolvingRegion } = useRegionRestriction()
+  //
+  // With NEXT_PUBLIC_EUROPE_SIGNUP on, EU/EEA/UK visitors get the same flow with
+  // their profile kept off-chain, and an unknown country is asked for instead.
+  const [statedCountry, setStatedCountry] = useState<string | null>(null)
+  const signupMode = useCitizenSignupMode(statedCountry)
+  const isPrivate = signupMode === 'private'
 
   useChainDefault()
 
@@ -86,14 +92,19 @@ export default function Join({
       />
       {/* Wait until geo resolves so we never flash the creation flow to a
           restricted visitor. */}
-      {isResolvingRegion ? null : isRestricted ? (
+      {signupMode === null ? null : signupMode === 'restricted' ? (
         <RegionRestrictedNotice type="citizen" />
+      ) : signupMode === 'ask' ? (
+        <CountryStep onSelect={setStatedCountry} />
       ) : (
         <CreateCitizen
           selectedChain={selectedChain}
           setSelectedTier={handleExitFlow}
-          freeMintProp={freeMint}
-          inviteToken={inviteToken}
+          isPrivate={isPrivate}
+          statedCountry={statedCountry}
+          inviteUnavailable={isPrivate && hasInvite}
+          freeMintProp={freeMint && !isPrivate}
+          inviteToken={isPrivate ? undefined : inviteToken}
           priceEth={displayedPriceEth}
           priceUsd={displayedPriceUsd}
           priceDisclosure={
@@ -102,8 +113,8 @@ export default function Join({
               priceEth={displayedPriceEth}
               priceUsd={displayedPriceUsd}
               includesMooney={includesMooney}
-              hasInvite={hasInvite}
-              isReferral={isReferral}
+              hasInvite={hasInvite && !isPrivate}
+              isReferral={isReferral && !isPrivate}
             />
           }
         />

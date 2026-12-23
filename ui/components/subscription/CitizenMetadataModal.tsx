@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import { prepareContractCall, sendAndConfirmTransaction } from 'thirdweb'
 import { useActiveAccount } from 'thirdweb/react'
+import { isOffchainCitizen } from '@/lib/citizen/privateProfile/client'
 import { pinBlobOrFile } from '@/lib/ipfs/pinBlobOrFile'
 import { unpinCitizenImage } from '@/lib/ipfs/unpin'
 import {
@@ -29,6 +30,7 @@ import Modal from '../layout/Modal'
 import { ImageGenerator } from '../onboarding/CitizenImageGenerator'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
 import DeleteProfileData from './DeleteProfileData'
+import PrivateProfileModal from './PrivateProfileModal'
 
 function CitizenMetadataForm({ citizenData, setCitizenData }: any) {
   return (
@@ -122,7 +124,16 @@ function CitizenMetadataForm({ citizenData, setCitizenData }: any) {
   )
 }
 
-export default function CitizenMetadataModal({ nft, selectedChain, setEnabled }: any) {
+export default function CitizenMetadataModal(props: any) {
+  // Editing one of these on-chain would publish what they chose to keep off it.
+  return isOffchainCitizen(props.nft) ? (
+    <PrivateProfileModal setEnabled={props.setEnabled} />
+  ) : (
+    <OnChainMetadataModal {...props} />
+  )
+}
+
+function OnChainMetadataModal({ nft, selectedChain, setEnabled }: any) {
   const account = useActiveAccount()
   const router = useRouter()
 

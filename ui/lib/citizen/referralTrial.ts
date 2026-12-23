@@ -12,6 +12,7 @@
  *
  * Nothing here touches Redis or a chain, so every rule can be unit tested.
  */
+import { isIdOnlyLink } from '@/lib/subscription/pretty-links'
 import { DAY_SECONDS, trialSeconds, type TrialDays } from '@/lib/citizen/trialInvite'
 
 export const REFERRAL_TRIAL_DAYS: TrialDays = 30
@@ -58,6 +59,7 @@ export function referrerFromToken(token: unknown): string | null {
 
 /** `ryan-42`. Only the id matters; the name is there for people to read. */
 export function inviteSlug(citizen: { id: string | number; name: string }): string {
+  if (isIdOnlyLink(citizen.id)) return String(citizen.id)
   const name = citizen.name
     .normalize('NFKD')
     .toLowerCase()

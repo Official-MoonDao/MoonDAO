@@ -497,7 +497,8 @@ export async function getStaticProps() {
         teamMintTsMap[t.tokenId] = Number(t.blockTimestamp)
       }
     }
-    newestCitizens = citizens
+    const { mergePrivateProfiles } = await import('@/lib/citizen/privateProfile/read')
+    newestCitizens = (await mergePrivateProfiles(citizens as any[]))
       .filter((c: any) => !BLOCKED_CITIZENS.has(c.id) && c.view !== '')
       .map((c: any) => ({ ...c, mintTimestamp: mintTsMap[String(c.id)] ?? null }))
     newestListings = listings

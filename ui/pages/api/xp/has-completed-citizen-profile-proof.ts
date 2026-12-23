@@ -4,6 +4,8 @@ import { authMiddleware } from 'middleware/authMiddleware'
 import withMiddleware from 'middleware/withMiddleware'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { Address } from 'thirdweb'
+import { privateProfileToRow } from '@/lib/citizen/privateProfile/shared'
+import { readProfile } from '@/lib/citizen/privateProfile/store'
 import { addressBelongsToPrivyUser } from '@/lib/privy'
 import queryTable from '@/lib/tableland/queryTable'
 import { getChainSlug } from '@/lib/thirdweb/chain'
@@ -33,7 +35,12 @@ async function hasCompletedCitizenProfile(user: Address): Promise<boolean> {
       return false
     }
 
-    const citizen: any = citizenRows?.[0]
+    let citizen: any = citizenRows?.[0]
+    if (citizen?.offchain) {
+      const record = await readProfile(Number(citizen.id))
+      if (record?.status !== 'active') return false
+      citizen = privateProfileToRow(citizen, record, '')
+    }
 
     const isProfileComplete =
       isProfileFieldComplete(citizen, 'description') &&

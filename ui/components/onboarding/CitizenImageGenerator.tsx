@@ -41,6 +41,7 @@ export function ImageGenerator({
   onGenerationProgress, // Phase / timer / progress for Review while mounted hidden
   onCrop, // Lifts the cropped upload to the parent (used for "Use my photo")
   hadExistingProfile,
+  photoOnly = false, // No AI: the photo never leaves for an image service
 }: any) {
   // In the onboarding flow we generate in the background and advance to the next
   // step immediately; the AI image (and Regenerate / Use-my-photo choices) then
@@ -730,7 +731,9 @@ export function ImageGenerator({
           />
           <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] px-4 py-3">
             <p className="text-xs font-semibold text-slate-300 mb-1.5">
-              For the best result (especially for an AI portrait):
+              {photoOnly
+                ? 'For the best result:'
+                : 'For the best result (especially for an AI portrait):'}
             </p>
             <ul className="text-xs text-slate-400 space-y-1 list-disc list-inside">
               <li>Use a photo cropped to just your head and shoulders.</li>
@@ -967,33 +970,37 @@ export function ImageGenerator({
           >
             Use this photo
           </button>
-          <button
-            className="w-full py-3 px-6 bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.1] hover:border-white/[0.2] transition-all duration-200 rounded-2xl font-semibold text-white text-sm flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-            onClick={handleGenerateImage}
-            disabled={isGenerating || generating}
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"
-              />
-            </svg>
-            Make an AI portrait (optional)
-          </button>
-          <p className="text-xs text-slate-500 px-1 text-center">
-            For an AI portrait, crop to just your head and shoulders.{' '}
-            {isBackgroundFlow
-              ? 'It generates in the background (~30–60s) while you finish checkout.'
-              : 'Generation usually takes 30–60 seconds.'}
-          </p>
+          {!photoOnly && (
+            <>
+              <button
+                className="w-full py-3 px-6 bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.1] hover:border-white/[0.2] transition-all duration-200 rounded-2xl font-semibold text-white text-sm flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                onClick={handleGenerateImage}
+                disabled={isGenerating || generating}
+              >
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                    d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"
+                  />
+                </svg>
+                Make an AI portrait (optional)
+              </button>
+              <p className="text-xs text-slate-500 px-1 text-center">
+                For an AI portrait, crop to just your head and shoulders.{' '}
+                {isBackgroundFlow
+                  ? 'It generates in the background (~30–60s) while you finish checkout.'
+                  : 'Generation usually takes 30–60 seconds.'}
+              </p>
+            </>
+          )}
         </div>
       )}
 
       {/* Post-generation choices (in-component for standalone / edit usage; the
           onboarding flow surfaces the same choices on the Review step). */}
-      {inputImage && (image || generating) && (
+      {!photoOnly && inputImage && (image || generating) && (
         <div className="flex flex-col gap-3">
           {generating ? (
             <button
