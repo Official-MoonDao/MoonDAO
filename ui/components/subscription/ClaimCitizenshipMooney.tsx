@@ -38,6 +38,7 @@ const BALANCE_ABI = [
 ] as const
 
 type ClaimView =
+  | { kind: 'loading' }
   | { kind: 'hidden' }
   | { kind: 'claim'; amount: bigint; pending: bigint; shortfall: boolean }
   | { kind: 'missing' }
@@ -149,7 +150,7 @@ export default function ClaimCitizenshipMooney({
   plain = false,
 }: ClaimCitizenshipMooneyProps) {
   const account = useActiveAccount()
-  const [view, setView] = useState<ClaimView>({ kind: 'hidden' })
+  const [view, setView] = useState<ClaimView>({ kind: 'loading' })
   const [refreshKey, setRefreshKey] = useState(0)
 
   useEffect(() => {
@@ -167,13 +168,23 @@ export default function ClaimCitizenshipMooney({
   }, [address, refreshKey])
 
   if (!address || view.kind === 'hidden') return null
+  if (view.kind === 'loading') {
+    // Right after a purchase the claim is expected, so its space is held and
+    // nothing below it moves under someone's finger.
+    return plain ? (
+      <div
+        aria-hidden
+        className="h-[176px] rounded-2xl border border-white/10 bg-white/[0.04] motion-safe:animate-pulse"
+      />
+    ) : null
+  }
 
   return (
     <div
       id="claim-citizenship-mooney"
       className={
         plain
-          ? 'mb-5 rounded-2xl border border-white/15 bg-white/[0.04] p-4'
+          ? 'rounded-2xl border border-white/15 bg-white/[0.04] p-4'
           : 'mb-6 rounded-2xl border border-indigo-400/30 bg-gradient-to-br from-indigo-900/50 via-blue-900/30 to-purple-900/40 p-5'
       }
     >

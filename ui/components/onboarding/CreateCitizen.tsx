@@ -33,7 +33,7 @@ const loadFundOnrampModal = () =>
 const FundOnrampModal = dynamic(loadFundOnrampModal, { ssr: false })
 const ClaimCitizenshipMooney = dynamic(
   () => import('@/components/subscription/ClaimCitizenshipMooney'),
-  { ssr: false }
+  { ssr: false, loading: () => <div className="h-[176px]" /> }
 )
 
 const DEFAULT_PHOTO = '/assets/citizen-default.webp'
@@ -355,13 +355,13 @@ export function CitizenSignUp({
               <StepTransition stepKey={section}>
                 {section === 'done' ? (
                   <div data-testid="citizen-welcome" className="space-y-3">
-                    {result?.stakeToClaim && <ClaimCitizenshipMooney address={address} plain />}
                     <FlowButton
                       id="citizen-dashboard-button"
                       onClick={() => void router.push(DASHBOARD_TOUR)}
                     >
                       Go to your dashboard
                     </FlowButton>
+                    {result?.stakeToClaim && <ClaimCitizenshipMooney address={address} plain />}
                     {result?.tokenId && (
                       <WelcomeReferral citizenId={result.tokenId} name={result.name} />
                     )}
