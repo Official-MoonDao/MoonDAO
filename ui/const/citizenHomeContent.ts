@@ -148,7 +148,7 @@ export const PERKS: Perk[] = [
 export const PROOF_QUOTE = {
   text: 'I dreamed of becoming an astronaut for many decades and finally found my path to space through MoonDAO.',
   name: 'Dr. Eiman Jahangir',
-  role: "MoonDAO's second astronaut",
+  role: 'flew to space on a seat MoonDAO paid for',
 }
 
 export const FUNDING_QUOTE = {
@@ -166,7 +166,7 @@ export const HOME_FAQ = [
   {
     question: 'Will I go to space?',
     answer:
-      'Citizenship does not include a flight. It lets you enter selections when seats open, like the open seat beside Frank White. MoonDAO has sent two people to space so far.',
+      'Citizenship does not include a flight. It lets you enter selections when seats open, like the open seat beside Frank White. So far MoonDAO has paid for two first-time flyers.',
   },
   {
     question: 'Do I need crypto?',

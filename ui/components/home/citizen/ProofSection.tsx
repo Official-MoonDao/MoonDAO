@@ -9,12 +9,13 @@ export default function ProofSection() {
     <section className={s.section} aria-labelledby="proof-title">
       <div className={styles.wrap}>
         <Reveal>
-          <h2 id="proof-title" className={styles.heading} style={{ maxWidth: '13ch' }}>
-            MoonDAO has already sent two people to space.
+          <h2 id="proof-title" className={styles.heading} style={{ maxWidth: '14ch' }}>
+            Together, we&apos;ve already bought two seats to space.
           </h2>
-          <p className={`${styles.body} mt-5 md:mt-6 md:text-lg`}>
-            Both seats were bought with money the community raised: one flyer picked by vote, the
-            other in a public sweepstakes. Many more Citizens are astronauts in their own right.
+          <p className={`${styles.body} mt-6 md:mt-8 md:text-lg`}>
+            MoonDAO raised the money and flew two people who had never been: one picked by
+            community vote, the other in a public sweepstakes. They joined the astronauts who were
+            already part of the network.
           </p>
         </Reveal>
 
