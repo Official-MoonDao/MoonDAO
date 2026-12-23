@@ -403,6 +403,9 @@ export function useCitizenCheckout({
     [setCitizenData]
   )
 
+  /** The email that came with the sign-in. Empty for a wallet. */
+  const accountEmail = useMemo(() => prefillFromPrivyUser(privyUser).email, [privyUser])
+
   // ===== Checkout =====
   const [isLoadingMint, setIsLoadingMint] = useState(false)
   const mintInFlightRef = useRef(false)
@@ -2392,6 +2395,7 @@ export function useCitizenCheckout({
         let data: any
         try {
           ;({ data } = await res.json())
+          if (!data) throw new Error('Eligibility response had no data')
         } catch (err) {
           console.error('Eligibility response could not be read:', err)
           if (inviteToken) {
@@ -2659,7 +2663,7 @@ export function useCitizenCheckout({
     selectChain: setSelectedChain,
     membership,
     trackSignupStep,
-    form: { citizenData, photo, setName, setEmail, setPhoto },
+    form: { citizenData, accountEmail, photo, setName, setEmail, setPhoto },
     price: {
       invitePending,
       inviteCheckError,

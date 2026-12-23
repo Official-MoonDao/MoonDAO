@@ -4,6 +4,7 @@ import { useRouter } from 'next/router'
 import { ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { trackCitizenInAppAction, trackCitizenInAppBrowser } from '@/lib/analytics/ga4'
 import { isValidEmail } from '@/lib/marketplace/vendorEmail'
+import { nameFromEmail } from '@/lib/onboarding/accountPrefill'
 import { celebrate } from '@/lib/onboarding/celebrate'
 import {
   formatEthAmount,
@@ -133,27 +134,16 @@ export function CitizenSignUp({
     fundingModal,
   } = checkout
   const { citizenData, photo } = form
+  const asksForEmail = !form.accountEmail
 
   const [nameError, setNameError] = useState<string | null>(null)
   const [emailError, setEmailError] = useState<string | null>(null)
-  // Decided once per visit, so the field does not vanish while it is typed in.
-  const [asksForEmail, setAsksForEmail] = useState(false)
+  const [previewName, setPreviewName] = useState('')
   const emailRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (router.isReady) trackSignupStep('profile_step')
   }, [router.isReady, trackSignupStep])
-
-  useEffect(() => {
-    if (!signedIn) {
-      setAsksForEmail(false)
-      return
-    }
-    if (recognising) return
-    setAsksForEmail((asks) => asks || !citizenData.email)
-    // Only when the passport first appears.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signedIn, recognising])
 
   // Fetched while the passport is being read, so the payment sheet opens at once.
   useEffect(() => {
@@ -184,7 +174,6 @@ export function CitizenSignUp({
       return
     }
     if (!isValidEmail(citizenData.email.trim())) {
-      setAsksForEmail(true)
       setEmailError('Enter a valid email address.')
       requestAnimationFrame(() => emailRef.current?.focus())
       return
@@ -193,6 +182,7 @@ export function CitizenSignUp({
   }
 
   const checkingInvite = price.invitePending && !price.inviteCheckError
+  const inviteUnknown = price.invitePending && Boolean(price.inviteCheckError)
   const usdPerEth = priceEth && priceUsd ? priceUsd / priceEth : price.ethUsd
   const dueEth = price.dueEth || priceEth || 0
   const dueUsd =
@@ -254,6 +244,27 @@ export function CitizenSignUp({
             subtitle={
               hasInvite ? 'Sign in to use your invite.' : 'Help build a settlement on the Moon.'
             }
+            hero={
+              <>
+                <CitizenPassport
+                  name={previewName}
+                  validUntil={validUntil}
+                  photo={
+                    <img
+                      src={DEFAULT_PHOTO}
+                      alt=""
+                      className="aspect-square w-full rounded-xl object-cover ring-1 ring-white/15"
+                    />
+                  }
+                />
+                {!hasInvite && (
+                  <p className="pt-3 text-center text-[13px] text-slate-400">
+                    About ${Math.round(priceUsd)} for 12 months. It never renews by itself.
+                  </p>
+                )}
+              </>
+            }
+            onEmailChange={(email) => setPreviewName(nameFromEmail(email))}
             onMethodChosen={() => trackSignupStep('signin_prompt')}
           />
         ) : screen === 'recognising' ? (
@@ -343,7 +354,7 @@ export function CitizenSignUp({
               <StepTransition stepKey={section}>
                 {section === 'done' ? (
                   <div data-testid="citizen-welcome" className="space-y-3">
-                    {result?.stakeToClaim && <ClaimCitizenshipMooney address={address} />}
+                    {result?.stakeToClaim && <ClaimCitizenshipMooney address={address} plain />}
                     <FlowButton
                       id="citizen-dashboard-button"
                       onClick={() => void router.push(DASHBOARD_TOUR)}
@@ -390,6 +401,8 @@ export function CitizenSignUp({
                       price={
                         checkingInvite ? (
                           <span className="inline-block h-6 w-20 animate-pulse rounded bg-white/10 align-middle motion-reduce:animate-none" />
+                        ) : inviteUnknown ? (
+                          'Not checked yet'
                         ) : price.freeMint ? (
                           'Free'
                         ) : dueUsd ? (
@@ -399,7 +412,7 @@ export function CitizenSignUp({
                         )
                       }
                       priceNote={
-                        checkingInvite || price.freeMint
+                        price.invitePending || price.freeMint
                           ? undefined
                           : price.discountPercent !== null
                           ? `${price.discountPercent}% off, ${formatEthAmount(dueEth)} ETH`
@@ -407,9 +420,13 @@ export function CitizenSignUp({
                           ? `${formatEthAmount(dueEth)} ETH`
                           : undefined
                       }
-                      note={price.freeMint ? undefined : 'You pay once. It never renews by itself.'}
+                      note={
+                        price.freeMint || price.invitePending
+                          ? undefined
+                          : 'You pay once. It never renews by itself.'
+                      }
                       details={
-                        checkingInvite ? undefined : (
+                        price.invitePending ? undefined : (
                           <CitizenPriceDetails
                             price={price}
                             chains={checkout.chains}

@@ -53,6 +53,15 @@ export default function CitizenPassport({
     )
   }, [validTime])
 
+  // With a mouse, the only empty field is ready to type in. On a phone this
+  // would throw the keyboard over the passport.
+  const editable = Boolean(onNameChange)
+  useEffect(() => {
+    const input = inputRef.current
+    if (!editable || !input || input.value) return
+    if (window.matchMedia?.('(pointer: fine)').matches) input.focus({ preventScroll: true })
+  }, [editable])
+
   useEffect(() => {
     if (nameError) inputRef.current?.focus()
   }, [nameError])
@@ -107,8 +116,12 @@ export default function CitizenPassport({
                     e.currentTarget.blur()
                     onNameSubmit?.()
                   }}
-                  className={`h-11 w-full rounded-lg border bg-black/25 pl-3 pr-9 text-base font-medium text-white placeholder:font-normal placeholder:text-slate-500 transition-colors duration-150 focus:outline-none focus:ring-2 ${
-                    nameError
+                  className={`h-11 w-full rounded-lg border pr-9 text-base font-medium text-white placeholder:font-normal placeholder:text-slate-500 transition-all duration-200 focus:outline-none focus:ring-2 ${
+                    locked ? 'bg-transparent pl-0' : 'bg-black/25 pl-3'
+                  } ${
+                    locked
+                      ? 'border-transparent focus:ring-transparent'
+                      : nameError
                       ? 'border-rose-400/70 focus:ring-rose-400/30'
                       : 'border-white/15 hover:border-white/30 focus:border-indigo-400 focus:ring-indigo-400/30'
                   }`}
@@ -131,7 +144,13 @@ export default function CitizenPassport({
               )}
             </div>
           ) : (
-            <p className="break-words text-xl font-semibold leading-snug text-white">{name}</p>
+            <p
+              className={`break-words text-xl font-semibold leading-snug ${
+                name ? 'text-white' : 'text-white/40'
+              }`}
+            >
+              {name || 'Your name'}
+            </p>
           )}
           <div className="text-[13px] leading-snug text-slate-300">
             <p className="font-medium text-white">Citizen</p>

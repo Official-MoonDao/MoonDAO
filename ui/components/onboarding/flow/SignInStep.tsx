@@ -21,6 +21,9 @@ export type SignInMethod = 'google' | 'email' | 'wallet'
 type SignInStepProps = {
   title: string
   subtitle?: ReactNode
+  /** Shown between the heading and the ways to sign in. */
+  hero?: ReactNode
+  onEmailChange?: (email: string) => void
   /** Runs once per attempt, when the visitor picks how to sign in. */
   onMethodChosen?: (method: SignInMethod) => void
 }
@@ -58,7 +61,13 @@ function returningFromOAuth(): boolean {
  * are entered here too. Only an existing wallet, or a guest account being
  * upgraded, opens Privy's own window.
  */
-export default function SignInStep({ title, subtitle, onMethodChosen }: SignInStepProps) {
+export default function SignInStep({
+  title,
+  subtitle,
+  hero,
+  onEmailChange,
+  onMethodChosen,
+}: SignInStepProps) {
   const { ready, isGuest, login } = usePrivyAccount()
   const [phase, setPhase] = useState<'choose' | 'code'>('choose')
   const [email, setEmail] = useState('')
@@ -308,7 +317,8 @@ export default function SignInStep({ title, subtitle, onMethodChosen }: SignInSt
           {subtitle && (
             <div className="mt-2 text-[15px] leading-relaxed text-slate-400">{subtitle}</div>
           )}
-          <div className="mt-7 space-y-3">
+          {hero && <div className="pt-6 text-left">{hero}</div>}
+          <div className={`space-y-3 ${hero ? 'mt-5' : 'mt-7'}`}>
             {!inApp && (
               <>
                 <FlowButton
@@ -354,13 +364,17 @@ export default function SignInStep({ title, subtitle, onMethodChosen }: SignInSt
                 error={emailError}
                 onChange={(e) => {
                   setEmail(e.target.value)
+                  onEmailChange?.(e.target.value)
                   if (emailError) setEmailError(null)
                 }}
               />
               {suggestion && !emailError && (
                 <button
                   type="button"
-                  onClick={() => setEmail(suggestion)}
+                  onClick={() => {
+                    setEmail(suggestion)
+                    onEmailChange?.(suggestion)
+                  }}
                   className="block min-h-[32px] text-left text-[13px] text-slate-400"
                 >
                   Did you mean{' '}

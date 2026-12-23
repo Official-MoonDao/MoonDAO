@@ -316,7 +316,7 @@ export default function PhotoStudio({
           </span>
         )}
 
-        {hasImage ? (
+        {disabled ? null : hasImage ? (
           <span className="absolute bottom-1.5 right-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-white">
             <CameraIcon className="h-4 w-4" aria-hidden />
           </span>

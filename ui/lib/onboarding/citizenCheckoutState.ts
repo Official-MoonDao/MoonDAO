@@ -286,7 +286,7 @@ export function buildCheckoutProgressView({
         substate,
         isRecovery: false,
         headline: 'Confirming your payment',
-        whatIsHappening: `Sending your payment on ${chainName}. This usually takes a few seconds.`,
+        whatIsHappening: 'This usually takes a few seconds.',
         actionRequired: 'If your wallet asks, approve the payment.',
         userMustAct: true,
         safeToLeave: false,
