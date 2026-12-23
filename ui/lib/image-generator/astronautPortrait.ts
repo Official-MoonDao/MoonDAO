@@ -3,39 +3,31 @@ const GATEWAY_BASE_URL = 'https://ai-gateway.vercel.sh/v1'
 export const PORTRAIT_UPSTREAM_TIMEOUT_MS = 30_000
 /** Leaves room inside the route's 60 s `maxDuration` for auth and the response. */
 export const PORTRAIT_TOTAL_BUDGET_MS = 48_000
-/** A second model is not worth starting with less time than this. */
-export const PORTRAIT_MIN_FALLBACK_MS = 10_000
+/** A second attempt is not worth starting with less time than this. */
+export const PORTRAIT_MIN_RETRY_MS = 10_000
 
 export const MAX_PORTRAIT_INPUT_BYTES = 2 * 1024 * 1024
 /** Vercel refuses a function response above 4.5 MB. */
 export const MAX_PORTRAIT_OUTPUT_BYTES = 4_400_000
 
-export type PortraitModel = {
-  id: string
-  /** `edits` is the Images API. `chat` is how multimodal Gemini models return images. */
-  transport: 'edits' | 'chat'
-}
+/**
+ * Must be an image model that accepts a source photo on `/images/edits`. The
+ * gateway answers 400 there for multimodal language models such as Gemini.
+ * Chosen by comparing likeness on real photos. A failure retries this model:
+ * FLUX Kontext and Seedream changed the face or hair, and no portrait is better
+ * than one of somebody else.
+ */
+export const PORTRAIT_MODEL = 'spacexai/grok-imagine-image'
 
-export const PORTRAIT_MODEL: PortraitModel = {
-  id: 'google/gemini-3.1-flash-image',
-  transport: 'edits',
-}
-
-export const PORTRAIT_FALLBACK_MODEL: PortraitModel = {
-  id: 'bfl/flux-kontext-pro',
-  transport: 'edits',
-}
-
+/** Worded as an edit, because asking for a new portrait in a painted style changes the face. */
 export const ASTRONAUT_PORTRAIT_PROMPT = [
-  'Create a 1:1 head-and-shoulders astronaut portrait of the exact person in the reference photo,',
-  'preserving their true facial identity, facial proportions, eye color, skin tone, and exact hairstyle length and texture.',
-  'Tightly cropped at the upper chest so the face and shoulders fill the frame (no lower torso, only one person).',
-  'Warm, friendly, natural relaxed expression with evenly well-lit face and flattering soft cinematic key lighting.',
-  'Dress the person in a sleek white astronaut spacesuit with a high collar and detailed fabric covering the chest and shoulders,',
-  'with no helmet, no visor, no headgear, and no sunglasses.',
-  "Render in the painterly style of Jodorowsky's Dune with a surreal watercolor psychedelic cosmic background:",
-  'vibrant swirling nebulae in deep purples, blues, pinks, and greens, glowing stars, and ringed planets blending softly around the portrait edges.',
-  'No text, no watermarks, no signatures, no logos.',
+  'Edit this photo. Keep the person exactly as they are and change only their clothing and the background.',
+  'The face must stay a photographic match to the original: same face shape, eyes, nose, mouth, teeth, skin tone, skin texture, wrinkles, freckles, facial hair, age and expression, at the same head angle.',
+  'Keep the same hairstyle, hair length, hair colour and hairline. If they wear glasses, a head covering or jewellery, keep it unchanged.',
+  'Do not beautify, slim, smooth, age, de-age or restyle the face, and do not paint over it.',
+  'Clothing: a sleek white astronaut spacesuit with a low open collar ring below the chin. No helmet and no visor. The whole head stays uncovered and visible.',
+  'Background: a surreal watercolor cosmos of swirling purple, blue, pink and green nebulae, with stars and ringed planets. Apply the painted style to the background only.',
+  'Square head-and-shoulders framing with one person. No text, logos or watermarks.',
 ].join(' ')
 
 type Env = Record<string, string | undefined>
@@ -110,39 +102,20 @@ export async function readBodyWithLimit(
 }
 
 export function buildPortraitRequest(
-  model: PortraitModel,
+  model: string,
   photo: Buffer,
   token: string
 ): { url: string; init: RequestInit } {
-  const dataUrl = `data:image/jpeg;base64,${photo.toString('base64')}`
-  const body =
-    model.transport === 'chat'
-      ? {
-          model: model.id,
-          messages: [
-            {
-              role: 'user',
-              content: [
-                { type: 'text', text: ASTRONAUT_PORTRAIT_PROMPT },
-                { type: 'image_url', image_url: { url: dataUrl } },
-              ],
-            },
-          ],
-          modalities: ['text', 'image'],
-          stream: false,
-        }
-      : {
-          model: model.id,
-          prompt: ASTRONAUT_PORTRAIT_PROMPT,
-          images: [{ image_url: dataUrl }],
-        }
-
   return {
-    url: `${GATEWAY_BASE_URL}/${model.transport === 'chat' ? 'chat/completions' : 'images/edits'}`,
+    url: `${GATEWAY_BASE_URL}/images/edits`,
     init: {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
+      body: JSON.stringify({
+        model,
+        prompt: ASTRONAUT_PORTRAIT_PROMPT,
+        images: [{ image_url: `data:image/jpeg;base64,${photo.toString('base64')}` }],
+      }),
     },
   }
 }
@@ -150,14 +123,8 @@ export function buildPortraitRequest(
 export type PortraitImage = { bytes: Buffer; contentType: string }
 
 /** Accepts only inline image bytes. A URL in the response is never fetched. */
-export function parsePortraitResponse(
-  transport: PortraitModel['transport'],
-  payload: any
-): PortraitImage | null {
-  const encoded =
-    transport === 'chat'
-      ? payload?.choices?.[0]?.message?.images?.[0]?.image_url?.url
-      : payload?.data?.[0]?.b64_json
+export function parsePortraitResponse(payload: any): PortraitImage | null {
+  const encoded = payload?.data?.[0]?.b64_json
   if (typeof encoded !== 'string' || /^https?:/i.test(encoded)) return null
 
   const bytes = Buffer.from(encoded.replace(/^data:[^,]*,/, ''), 'base64')
@@ -180,7 +147,7 @@ export type PortraitResult =
 const GATEWAY_WIDE_FAILURES = new Set<PortraitAttempt['outcome']>(['http-401', 'http-402'])
 
 async function attemptPortrait(
-  model: PortraitModel,
+  model: string,
   photo: Buffer,
   token: string,
   timeoutMs: number,
@@ -204,7 +171,7 @@ async function attemptPortrait(
     try {
       const response = await fetchImpl(url, { ...init, signal: controller.signal })
       if (!response.ok) return { outcome: `http-${response.status}` as const }
-      const image = parsePortraitResponse(model.transport, await response.json())
+      const image = parsePortraitResponse(await response.json())
       return image ? { outcome: 'ok' as const, image } : { outcome: 'no-image' as const }
     } catch {
       return { outcome: 'network' as const }
@@ -223,28 +190,28 @@ async function attemptPortrait(
 export async function generatePortrait({
   photo,
   token,
-  models = [PORTRAIT_MODEL, PORTRAIT_FALLBACK_MODEL],
+  models = [PORTRAIT_MODEL, PORTRAIT_MODEL],
   fetchImpl = fetch,
   signal,
   timeoutMs = PORTRAIT_UPSTREAM_TIMEOUT_MS,
   budgetMs = PORTRAIT_TOTAL_BUDGET_MS,
-  minFallbackMs = PORTRAIT_MIN_FALLBACK_MS,
+  minRetryMs = PORTRAIT_MIN_RETRY_MS,
 }: {
   photo: Buffer
   token: string
-  models?: PortraitModel[]
+  models?: string[]
   fetchImpl?: typeof fetch
   signal?: AbortSignal
   timeoutMs?: number
   budgetMs?: number
-  minFallbackMs?: number
+  minRetryMs?: number
 }): Promise<PortraitResult> {
   const startedAt = Date.now()
   const attempts: PortraitAttempt[] = []
 
   for (const model of models) {
     const remainingMs = budgetMs - (Date.now() - startedAt)
-    if (attempts.length > 0 && remainingMs < minFallbackMs) break
+    if (attempts.length > 0 && remainingMs < minRetryMs) break
 
     const attemptStartedAt = Date.now()
     const { outcome, image } = await attemptPortrait(
@@ -255,7 +222,7 @@ export async function generatePortrait({
       fetchImpl,
       signal
     )
-    attempts.push({ model: model.id, ms: Date.now() - attemptStartedAt, outcome })
+    attempts.push({ model, ms: Date.now() - attemptStartedAt, outcome })
 
     if (image) return { ok: true, image, attempts }
     if (outcome === 'cancelled') break

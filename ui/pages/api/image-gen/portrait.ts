@@ -15,7 +15,6 @@ import {
   validatePortraitPhoto,
   type PortraitErrorCode,
 } from '@/lib/image-generator/astronautPortrait'
-import { previewModelOverride } from '@/lib/image-generator/portraitModelOverride'
 
 export const config = {
   api: { bodyParser: false, responseLimit: false },
@@ -61,7 +60,6 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
   const result = await generatePortrait({
     photo,
     token,
-    models: previewModelOverride(req.query.model, process.env.VERCEL_ENV),
     signal: disconnected.signal,
   })
   res.setHeader('Server-Timing', portraitServerTiming(result.attempts))
@@ -71,6 +69,10 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       console.error('[portrait] generation failed:', portraitServerTiming(result.attempts))
     }
     return fail(result.error)
+  }
+
+  if (result.attempts.length > 1) {
+    console.warn('[portrait] needed a retry:', portraitServerTiming(result.attempts))
   }
 
   res.setHeader('Content-Type', result.image.contentType)
