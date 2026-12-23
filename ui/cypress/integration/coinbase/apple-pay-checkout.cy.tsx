@@ -92,10 +92,8 @@ describe('Coinbase Apple Pay checkout', () => {
     pendingDetails = { hasEmail: false, isReady: false }
     mountHeadless()
     cy.contains('Phone confirmed: +15551234567').should('be.visible')
-    cy.get('[data-testid="onramp-email-input"]')
-      .should('be.visible')
-      .type('guest@example.com')
-      .should('have.value', 'guest@example.com')
+    cy.get('[data-testid="onramp-email-input"]').should('be.visible').type('guest@example.com')
+    cy.get('[data-testid="onramp-email-input"]').should('have.value', 'guest@example.com')
     submit().should('not.exist')
   })
 

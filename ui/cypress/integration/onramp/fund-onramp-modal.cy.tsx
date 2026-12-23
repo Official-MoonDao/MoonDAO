@@ -81,6 +81,25 @@ describe('<FundOnrampModal />', () => {
     cy.get('@onExit').should('have.been.calledTwice')
   })
 
+  it('keeps what resumes a card payment on a dismissal, and forgets it on the button', () => {
+    const key = 'moondao.onrampReturnIntent'
+    const stored = () => window.localStorage.getItem(key)
+    cy.mount(<Harness onExit={cy.stub()} />)
+    cy.get('[data-testid="opener"]').click()
+    cy.get('[data-testid="card-onramp-submit-button"]').should('be.visible')
+    cy.then(() => window.localStorage.setItem(key, '{}'))
+
+    dialog().trigger('keydown', { key: 'Escape', force: true })
+    cy.get('#fund-onramp-modal').should('not.exist')
+    cy.then(() => expect(stored()).to.equal('{}'))
+
+    cy.get('[data-testid="opener"]').click()
+    cy.get('[data-testid="card-onramp-submit-button"]').should('be.visible')
+    cy.get('[data-testid="fund-onramp-close"]').click()
+    cy.get('#fund-onramp-modal').should('not.exist')
+    cy.then(() => expect(stored()).to.equal(null))
+  })
+
   it('keeps keyboard focus inside', () => {
     cy.mount(<Harness />)
     cy.get('[data-testid="opener"]').click()

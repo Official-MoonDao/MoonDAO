@@ -45,8 +45,8 @@ import { PrivyCardOnramp } from './PrivyCardOnramp'
 export type { OnrampProvider, OnrampAsset }
 
 export interface FundOnrampHandle {
-  /** Close as the X does: warns first if a payment still needs this screen. */
-  requestClose: () => void
+  /** Esc or a click outside: warns first if a payment still needs this screen. */
+  dismiss: () => void
 }
 
 interface FundOnrampProps {
@@ -322,18 +322,26 @@ export const FundOnramp = forwardRef<FundOnrampHandle, FundOnrampProps>(function
     }
   }
 
-  const handleRequestClose = useCallback(() => {
-    if (phase === 'pending-keep-open') {
-      setConfirmingClose(true)
-      return
-    }
-    if (provider !== 'coinbase') {
-      clearOnrampReturn()
-      clearOnrampReturnIntent()
-    }
-    onExit?.()
-  }, [phase, provider, onExit])
-  useImperativeHandle(ref, () => ({ requestClose: handleRequestClose }), [handleRequestClose])
+  // A dismissal keeps the record that resumes a card payment after a reload.
+  // Closing with a button forgets it, so nobody is held on a payment they abandoned.
+  const forgetCheckout = useCallback(() => {
+    if (provider === 'coinbase') return
+    clearOnrampReturn()
+    clearOnrampReturnIntent()
+  }, [provider])
+
+  const handleClose = useCallback(
+    (how: 'button' | 'dismiss') => {
+      if (phase === 'pending-keep-open') {
+        setConfirmingClose(true)
+        return
+      }
+      if (how === 'button' && phase !== 'stalled') forgetCheckout()
+      onExit?.()
+    },
+    [phase, forgetCheckout, onExit]
+  )
+  useImperativeHandle(ref, () => ({ dismiss: () => handleClose('dismiss') }), [handleClose])
 
   // The payment finished while the warning was up, so there is nothing to warn about.
   useEffect(() => {
@@ -409,7 +417,7 @@ export const FundOnramp = forwardRef<FundOnrampHandle, FundOnrampProps>(function
       <OnrampHeader
         title={title ?? (allowAmountInput ? 'Add funds' : 'Complete your payment')}
         summary={summary}
-        onClose={onExit && handleRequestClose}
+        onClose={onExit && (() => handleClose('button'))}
         closeTestId="fund-onramp-close"
       />
 
@@ -418,6 +426,7 @@ export const FundOnramp = forwardRef<FundOnrampHandle, FundOnrampProps>(function
           onStay={() => setConfirmingClose(false)}
           onClose={() => {
             setConfirmingClose(false)
+            forgetCheckout()
             onExit?.()
           }}
         />

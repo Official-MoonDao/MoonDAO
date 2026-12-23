@@ -520,7 +520,9 @@ export function PrivyCardOnramp({
   }, [fundingState, pollUsdcArrivalThenSwap, startFinalBalancePolling, stopPolling])
 
   const phase: OnrampPhase =
-    fundingState === 'waiting_usdc' || fundingState === 'swapping'
+    error?.kind === 'late'
+      ? 'stalled'
+      : fundingState === 'waiting_usdc' || fundingState === 'swapping'
       ? 'pending-keep-open'
       : fundingState === 'waiting_funds' || fundingState === 'sufficient'
       ? 'pending'

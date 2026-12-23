@@ -10,8 +10,10 @@ import { LoadingSpinner } from '../layout/LoadingSpinner'
  * - `choosing`: nothing has been paid.
  * - `pending`: a payment may be on its way. Closing is safe.
  * - `pending-keep-open`: this screen has to finish the payment itself.
+ * - `stalled`: this screen stopped checking, but the payment may still arrive, so
+ *   closing keeps the record that resumes it.
  */
-export type OnrampPhase = 'choosing' | 'pending' | 'pending-keep-open'
+export type OnrampPhase = 'choosing' | 'pending' | 'pending-keep-open' | 'stalled'
 
 const SUPPORT_EMAIL = 'info@moondao.com'
 const SLOW_AFTER_MS = 90_000

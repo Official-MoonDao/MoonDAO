@@ -165,7 +165,7 @@ export const FundOnrampModal: React.FC<FundOnrampModalProps> = ({
       id="fund-onramp-modal"
       open={enabled}
       label={title ?? (allowAmountInput ? 'Add funds' : 'Complete your payment')}
-      onRequestClose={() => fundOnrampRef.current?.requestClose()}
+      onRequestClose={() => fundOnrampRef.current?.dismiss()}
       onExited={() => setPresent(false)}
       returnFocusRef={returnFocusRef}
     >

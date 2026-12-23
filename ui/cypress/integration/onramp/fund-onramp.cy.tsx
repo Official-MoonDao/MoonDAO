@@ -279,6 +279,41 @@ describe('<FundOnramp />', () => {
       cy.get('@onExit').should('have.been.calledOnce')
     })
 
+    const storedIntent = () => window.localStorage.getItem('moondao.onrampReturnIntent')
+
+    it('forgets the checkout when the buyer chooses to close anyway', () => {
+      mountFundOnramp({
+        onExit: cy.stub().as('onExit'),
+        checkBalanceSufficient: () => Promise.resolve(false),
+      })
+
+      pay()
+      cy.get('[data-testid="onramp-status"]').should('contain', 'keep this page open')
+      cy.then(() => window.localStorage.setItem('moondao.onrampReturnIntent', '{}'))
+      cy.get('[data-testid="fund-onramp-close"]').click()
+      cy.then(() => expect(storedIntent()).to.equal('{}'))
+      cy.contains('button', 'Close anyway').click()
+      cy.then(() => expect(storedIntent()).to.equal(null))
+    })
+
+    it('keeps what resumes a late payment when its screen is closed', () => {
+      const onExit = cy.stub().as('onExit')
+      mountFundOnramp({
+        onExit,
+        checkBalanceSufficient: () => Promise.resolve(false),
+        pollMaxMinutes: 0,
+      })
+
+      pay()
+      cy.contains('Your payment hasn’t arrived yet').should('be.visible')
+      cy.get('[data-testid="onramp-other-ways"]').should('not.exist')
+      cy.then(() => window.localStorage.setItem('moondao.onrampReturnIntent', '{}'))
+      cy.get('[data-testid="fund-onramp-close"]').click()
+      cy.get('[data-testid="onramp-close-warning"]').should('not.exist')
+      cy.get('@onExit').should('have.been.calledOnce')
+      cy.then(() => expect(storedIntent()).to.equal('{}'))
+    })
+
     it('says it is safe to close when nothing is left for the page to do', () => {
       card.autoSwap = false
       const onExit = cy.stub().as('onExit')
