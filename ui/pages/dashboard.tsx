@@ -20,6 +20,7 @@ import dynamic from 'next/dynamic'
 import { useRouter } from 'next/router'
 import { useContext, useEffect } from 'react'
 import { getContract, readContract } from 'thirdweb'
+import { LISTED_CITIZENS_SQL } from '@/lib/citizen/visibility'
 import CitizenContext from '@/lib/citizen/citizen-context'
 import { getAUMHistory, getMooneyPrice } from '@/lib/coinstats'
 import { getIPFSGateway } from '@/lib/ipfs/gateway'
@@ -330,7 +331,7 @@ export async function getStaticProps() {
           citizenTableName
             ? queryTable(
                 chain,
-                `SELECT * FROM ${citizenTableName}${citizenWhereClause} ORDER BY id DESC LIMIT 8`
+                `SELECT * FROM ${citizenTableName}${citizenWhereClause} AND ${LISTED_CITIZENS_SQL} ORDER BY id DESC LIMIT 8`
               ).catch((error) => {
                 console.error('Error querying citizen table:', error)
                 return []
