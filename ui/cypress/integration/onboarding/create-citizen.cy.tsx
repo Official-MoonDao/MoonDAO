@@ -4,6 +4,7 @@ import CreateCitizen from '@/components/onboarding/CreateCitizen'
 
 describe('<CreateCitizen />', () => {
   const mockAddress = '0x1234567890123456789012345678901234567890'
+  const referralToken = `ref-0x${'ab'.repeat(20)}`
   const cacheKey = `CreateCitizenCacheV1_${mockAddress.toLowerCase()}`
 
   const mountFlow = (props = {}) => {
@@ -58,7 +59,8 @@ describe('<CreateCitizen />', () => {
     cy.get('#onboarding-email-input').type('ada@gmial.com')
     cy.contains('button', 'ada@gmail.com').click()
     cy.get('#onboarding-email-input').should('have.value', 'ada@gmail.com')
-    cy.get('#onboarding-email-input').clear().type('not-an-email')
+    cy.get('#onboarding-email-input').clear()
+    cy.get('#onboarding-email-input').type('not-an-email')
     cy.contains('button', 'Continue with email').click()
     cy.contains('Enter a valid email address.').should('be.visible')
   })
@@ -82,7 +84,8 @@ describe('<CreateCitizen />', () => {
     mountFlow()
     cy.get('#citizen-checkout-button', { timeout: 15000 }).click()
     cy.contains('Add your name to continue.').should('be.visible')
-    cy.get('#citizen-name-input').should('be.focused').type('Ada Lovelace')
+    cy.get('#citizen-name-input').should('be.focused')
+    cy.get('#citizen-name-input').type('Ada Lovelace')
     cy.contains('Add your name to continue.').should('not.exist')
     cy.contains('P<MOONDAO<<ADA<LOVELACE').should('exist')
 
@@ -115,5 +118,57 @@ describe('<CreateCitizen />', () => {
     cy.contains('Checking your invite', { timeout: 15000 }).should('be.visible')
     cy.get('#citizen-checkout-button').should('be.disabled')
     cy.contains('$126').should('not.exist')
+  })
+
+  it('names the free month and who gave it before asking anyone to sign in', () => {
+    cy.intercept('GET', '/api/citizen/referral/**', { id: '42', name: 'Ryan', image: '' })
+    mountFlow({ inviteToken: referralToken })
+    cy.contains('Free for 30 days').should('be.visible')
+    cy.contains('Ryan is giving you a free month').should('be.visible')
+    cy.get('#onboarding-google-button').should('be.visible')
+    cy.contains('About $').should('not.exist')
+  })
+
+  it('claims a free month, and falls back to the yearly price if it is refused', () => {
+    cy.intercept('GET', '/api/citizen/referral/**', { id: '42', name: 'Ryan', image: '' })
+    cy.intercept('GET', '/api/mission/freeMint*', {
+      success: true,
+      data: { eligible: true, sponsored: true, trialDays: 30, trialOperator: mockAddress },
+    })
+    cy.intercept('POST', '/api/ipfs/**', {
+      cid: 'QmZ4tDuvesekSs4qM5ZBKpXiZGun7S2CYtEZRB3DYXkjGx',
+    })
+    cy.intercept('POST', '/api/mission/freeMint*', {
+      statusCode: 400,
+      body: { error: 'You have already used your free month.', inviteRejected: true },
+    })
+    signInAsMock('Ada Lovelace')
+    mountFlow({ inviteToken: referralToken })
+    cy.contains('#citizen-checkout-button', 'Claim your free month', { timeout: 15000 }).click()
+    cy.contains('You have already used your free month.', { timeout: 20000 }).should('be.visible')
+    cy.contains('Citizenship, 12 months').should('be.visible')
+    cy.contains('Citizenship trial').should('not.exist')
+  })
+
+  it('never offers to pay again while an earlier payment is unsettled', () => {
+    signInAsMock('Ada Lovelace')
+    cy.window().then((win) => {
+      win.localStorage.setItem(
+        'CreateCitizen_unresolvedCheckoutPayment',
+        JSON.stringify({
+          kind: 'tx_submitted_unverified',
+          mode: 'direct',
+          address: mockAddress,
+          txHash: `0x${'12'.repeat(32)}`,
+          chainId: CYPRESS_CHAIN_V5.id,
+          chainName: 'Sepolia',
+          submittedAt: Date.now(),
+        })
+      )
+    })
+    mountFlow()
+    cy.contains('Confirming your payment', { timeout: 15000 }).should('be.visible')
+    cy.contains('You already paid.').should('be.visible')
+    cy.get('#citizen-checkout-button').should('not.exist')
   })
 })

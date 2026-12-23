@@ -457,7 +457,16 @@ export function CitizenSignUp({
         )}
       </StepTransition>
       {address && fundingModal.enabled && (
-        <FundOnrampModal {...fundingModal} context="citizen" address={address} />
+        <FundOnrampModal
+          {...fundingModal}
+          context="citizen"
+          address={address}
+          summary={
+            dueUsd
+              ? `About $${dueUsd} for your citizenship, plus a little extra in case prices move. What’s left stays in your wallet.`
+              : undefined
+          }
+        />
       )}
     </OnboardingShell>
   )
