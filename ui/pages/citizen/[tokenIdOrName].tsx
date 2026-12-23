@@ -26,12 +26,17 @@ import dynamic from 'next/dynamic'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
-import { useContext, useEffect, useState } from 'react'
+import { useContext, useEffect, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 import { getContract, readContract } from 'thirdweb'
 import { useActiveAccount } from 'thirdweb/react'
 import { trackJoinCtaClick } from '@/lib/analytics/ga4'
 import CitizenContext from '@/lib/citizen/citizen-context'
+import {
+  isOffchainCitizen,
+  useOwnPrivateProfile,
+  withOwnProfile,
+} from '@/lib/citizen/privateProfile/client'
 import { useCitizenData } from '@/lib/citizen/useCitizenData'
 import hatsSubgraphClient from '@/lib/hats/hatsSubgraphClient'
 import { useTeamWearer } from '@/lib/hats/useTeamWearer'
@@ -80,12 +85,17 @@ import HatsABI from '../../const/abis/Hats.json'
 import JobsABI from '../../const/abis/JobBoardTable.json'
 import MarketplaceABI from '../../const/abis/MarketplaceTable.json'
 
-function CitizenDetailPageContent({ nft, tokenId, hats, proposals }: any) {
+function CitizenDetailPageContent({ nft: publicNft, tokenId, hats, proposals }: any) {
   const router = useRouter()
   const account = useActiveAccount()
   const address = account?.address
 
   const { citizen } = useContext(CitizenContext)
+  // Owners see their real profile here even while it is hidden from others.
+  const ownProfile = useOwnPrivateProfile(
+    isOffchainCitizen(publicNft) && address?.toLowerCase() === publicNft?.owner?.toLowerCase()
+  )
+  const nft = useMemo(() => withOwnProfile(publicNft, ownProfile), [publicNft, ownProfile])
   const { selectedChain } = useContext(ChainContextV5)
   const chainSlug = getChainSlug(selectedChain)
 
@@ -841,7 +851,8 @@ export const getServerSideProps: GetServerSideProps = async ({ params }) => {
     const statement = `SELECT * FROM ${CITIZEN_TABLE_NAMES[chainSlug]} WHERE id = ${Number(
       tokenId
     )} LIMIT 1`
-    const rows = (await queryTable(chain, statement)) as any
+    const { mergePrivateProfiles } = await import('@/lib/citizen/privateProfile/read')
+    const rows = await mergePrivateProfiles(((await queryTable(chain, statement)) ?? []) as any[])
     const citizen = rows?.[0]
 
     if (!citizen) {
@@ -855,6 +866,11 @@ export const getServerSideProps: GetServerSideProps = async ({ params }) => {
     if (Number.isNaN(Number(tokenIdOrName))) {
       const expectedSlug = generatePrettyLinkWithId(citizen.name, citizen.id)
       if (expectedSlug !== String(tokenIdOrName).toLowerCase()) {
+        // A private profile's name can be hidden or changed at any time, so an
+        // old link leads to the plain page instead of breaking.
+        if (citizen.offchain) {
+          return { redirect: { destination: `/citizen/${citizen.id}`, permanent: false } }
+        }
         return {
           notFound: true,
         }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useActiveAccount } from 'thirdweb/react'
 import fetchEmail from '../typeform/fetchEmail'
+import { isOffchainCitizen, readOwnProfile } from './privateProfile/client'
 import { getAttribute } from '../utils/nft'
 
 export default function useCitizenEmail(nft: any) {
@@ -13,6 +14,10 @@ export default function useCitizenEmail(nft: any) {
     async function getCitizenEmail() {
       if (nft.owner.toLowerCase() !== address?.toLowerCase())
         return setEmail('')
+      if (isOffchainCitizen(nft)) {
+        const own = await readOwnProfile().catch(() => null)
+        return setEmail(own?.state === 'active' ? own.profile.email : '')
+      }
       const formResponseId = getAttribute(
         nft?.metadata?.attributes,
         'formId'

@@ -341,6 +341,7 @@ export const getStaticProps: GetStaticProps = async () => {
     const TeamTableABI = (await import('const/abis/TeamTable.json')).default
     const CitizenTableABI = (await import('const/abis/CitizenTable.json')).default
     const queryTable = (await import('@/lib/tableland/queryTable')).default
+    const { mergePrivateProfiles } = await import('@/lib/citizen/privateProfile/read')
     const { getCitizensLocationData } = await import('@/lib/map')
 
     const chain = DEFAULT_CHAIN_V5
@@ -401,7 +402,7 @@ export const getStaticProps: GetStaticProps = async () => {
     return {
       props: {
         initialTeams: teamRows || [],
-        initialCitizens: citizenRows || [],
+        initialCitizens: await mergePrivateProfiles(citizenRows || []),
         citizensLocationData: citizensLocationData || [],
       },
       revalidate: 60,

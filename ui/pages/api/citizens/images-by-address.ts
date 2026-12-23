@@ -1,6 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { CITIZEN_TABLE_NAMES } from 'const/config'
 import { arbitrum, sepolia } from '@/lib/rpc/chains'
+import { mergePrivateProfiles } from '@/lib/citizen/privateProfile/read'
 import queryTable from '@/lib/tableland/queryTable'
 
 /**
@@ -29,19 +30,21 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!tableName) return res.status(500).json({ error: 'no citizen table configured' })
 
   const inClause = addresses.map((a) => `'${a}'`).join(',')
-  const sql = `SELECT owner, image FROM ${tableName} WHERE owner IN (${inClause})`
+  const sql = `SELECT id, owner, image FROM ${tableName} WHERE owner IN (${inClause})`
 
   try {
-    const rows: { owner: string; image: string }[] = await queryTable(chain, sql)
+    const rows: { id: number; owner: string; image: string }[] = await mergePrivateProfiles(
+      (await queryTable(chain, sql)) ?? []
+    )
 
     const result: Record<string, string> = {}
-    for (const row of rows ?? []) {
+    for (const row of rows) {
       if (row.owner && row.image) {
         result[row.owner.toLowerCase()] = row.image
       }
     }
 
-    res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600')
+    res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=120')
     return res.status(200).json(result)
   } catch (err: any) {
     console.error('[citizens/images-by-address]', err)

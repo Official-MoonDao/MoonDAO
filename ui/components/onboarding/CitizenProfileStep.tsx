@@ -24,6 +24,8 @@ type CitizenProfileStepProps = {
   priceUsd?: number
   hasInvite?: boolean
   isReferral?: boolean
+  /** The profile stays hidden unless they choose to show it at checkout. */
+  isPrivate?: boolean
   onClearSaveError?: () => void
   onCompleteAuthenticated: (profile: { name: string; email: string }) => Promise<void> | void
   onOpenExternalLogin: (draft: { name: string; email: string; pendingSubmit: boolean }) => void
@@ -59,6 +61,7 @@ export default function CitizenProfileStep({
   priceUsd,
   hasInvite = false,
   isReferral = false,
+  isPrivate = false,
   onClearSaveError,
   onCompleteAuthenticated,
   onOpenExternalLogin,
@@ -292,6 +295,8 @@ export default function CitizenProfileStep({
           <p className="mt-1 text-slate-400 text-sm">
             {otpStep
               ? 'Enter the 6-digit code to finish signing in and continue to checkout.'
+              : isPrivate
+              ? 'Enter your name and email. Your profile stays hidden unless you choose to show it.'
               : 'Enter your public display name and private email. You can create your portrait right after becoming a Citizen.'}
           </p>
         </div>
@@ -420,7 +425,9 @@ export default function CitizenProfileStep({
               </p>
             ) : (
               <p id="citizen-name-hint" className="mt-1 text-xs text-slate-400">
-                Public on your Citizen profile. Pseudonyms welcome.
+                {isPrivate
+                  ? 'Hidden unless you choose to show your profile. Pseudonyms welcome.'
+                  : 'Public on your Citizen profile. Pseudonyms welcome.'}
               </p>
             )}
           </div>
@@ -547,9 +554,13 @@ export default function CitizenProfileStep({
                 3
               </span>
               <span>
-                <strong className="font-medium text-slate-200">Welcome portrait studio</strong> —
-                once you&apos;re a Citizen, upload a photo or generate an AI astronaut portrait right
-                from your welcome screen.
+                <strong className="font-medium text-slate-200">
+                  {isPrivate ? 'Your photo' : 'Welcome portrait studio'}
+                </strong>{' '}
+                —{' '}
+                {isPrivate
+                  ? "once you're a Citizen, you can add a photo from your welcome screen."
+                  : "once you're a Citizen, upload a photo or generate an AI astronaut portrait right from your welcome screen."}
               </span>
             </li>
           </ol>

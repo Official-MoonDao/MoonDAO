@@ -14,7 +14,9 @@ import {
 } from 'const/config'
 import { useEffect, useState, useMemo, useRef } from 'react'
 import { useContext } from 'react'
+import useSWR from 'swr'
 import { getContract, readContract } from 'thirdweb'
+import fetcher from '@/lib/swr/fetcher'
 import { useTablelandQuery } from '@/lib/swr/useTablelandQuery'
 import { citizenRowToNFT, teamRowToNFT } from '@/lib/tableland/convertRow'
 import { getChainSlug } from '@/lib/thirdweb/chain'
@@ -111,12 +113,23 @@ export function useTeamsCount(
   return { count: Number(count), isLoading }
 }
 
+/** Ids of public off-chain profiles that match the search. */
+function usePrivateSearchIds(search: string, enabled: boolean): number[] {
+  const query = search.trim()
+  const { data } = useSWR<{ ids: number[] }>(
+    enabled && query.length >= 3 ? `/api/citizens/private-search?q=${encodeURIComponent(query)}` : null,
+    fetcher,
+    { revalidateOnFocus: false }
+  )
+  return data?.ids ?? []
+}
+
 export function useCitizensCount(
   search: string = '',
   enabled: boolean = true
 ): { count: number; isLoading: boolean } {
   const { citizenTableName } = useTableNames()
-  const searchClause = buildCitizenSearchClause(search)
+  const searchClause = buildCitizenSearchClause(search, usePrivateSearchIds(search, enabled))
   const excludeCondition = buildExcludeIdsCondition(BLOCKED_CITIZENS)
   const whereClause = appendToWhereClause(
     appendToWhereClause(searchClause, excludeCondition),
@@ -196,7 +209,7 @@ export function useCitizens(options: UseNetworkDataOptions = {}): NetworkDataRes
   const { citizenTableName } = useTableNames()
   const { count, isLoading: countLoading } = useCitizensCount(search, enabled)
 
-  const searchClause = buildCitizenSearchClause(search)
+  const searchClause = buildCitizenSearchClause(search, usePrivateSearchIds(search, enabled))
   const excludeCondition = buildExcludeIdsCondition(BLOCKED_CITIZENS)
   const whereClause = appendToWhereClause(
     appendToWhereClause(searchClause, excludeCondition),

@@ -2,6 +2,8 @@
   "require": ["tsconfig-paths/register", "ts-node/register", "scripts/mocha-cypress-setup.cjs"],
   "extensions": ["ts", "tsx"],
   "spec": [
+    "lib/citizen/privateProfile/privateProfile.test.ts",
+    "scripts/private-profile-api.test.ts",
     "scripts/citizen-onboarding-image.test.ts",
     "scripts/attribution.test.ts",
     "scripts/component-specs.test.ts",

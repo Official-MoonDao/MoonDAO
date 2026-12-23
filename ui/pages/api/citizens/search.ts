@@ -6,6 +6,7 @@ import {
 import { rateLimit } from 'middleware/rateLimit'
 import withMiddleware from 'middleware/withMiddleware'
 import { NextApiRequest, NextApiResponse } from 'next'
+import { mergePrivateProfiles, searchPublicProfileIds } from '@/lib/citizen/privateProfile/read'
 import { sanitizeSearchQuery } from '@/lib/overview-delegate/leaderboard'
 import { arbitrum } from '@/lib/rpc/chains'
 import queryTable from '@/lib/tableland/queryTable'
@@ -56,6 +57,10 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       searchClause = textMatch
     }
 
+    // Off-chain profiles are not in the table's text, so look them up by id.
+    const privateIds = await searchPublicProfileIds(query, 20).catch(() => [])
+    if (privateIds.length > 0) searchClause += ` OR id IN (${privateIds.join(',')})`
+
     const statement = `SELECT id, name, owner, image FROM ${tableName} WHERE (${searchClause}) AND ${excludeIds} ORDER BY name ASC LIMIT 20`
 
     const results = await queryTable(chain, statement)
@@ -64,7 +69,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       return res.status(500).json({ message: 'Error querying citizen table' })
     }
 
-    const citizens = results.map((citizen: any) => ({
+    const citizens = (await mergePrivateProfiles(results as any[])).map((citizen: any) => ({
       id: citizen.id,
       name: citizen.name,
       owner: citizen.owner,
