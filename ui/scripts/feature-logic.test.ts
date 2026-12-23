@@ -47,7 +47,9 @@ import {
   DISCOUNT_TRANSFER_GAS_UNITS,
   evaluateCheckoutBalance,
   matchesSavedDiscountPayment,
+  pendingPaymentOutcome,
   readUnresolvedCheckoutPayment,
+  restoredCheckoutSubstate,
   runPostMintNonCriticalTasks,
   shouldBlockRepayment,
   writeUnresolvedCheckoutPayment,
@@ -1485,6 +1487,68 @@ describe('citizen checkout transaction reliability & progress states', () => {
 
     clearUnresolvedCheckoutPayment(unresolved.address)
     expect(readUnresolvedCheckoutPayment(unresolved.address)).to.equal(null)
+  })
+
+  it('remembers a sent payment after the tab is closed', () => {
+    const local = new Map<string, string>()
+    const had = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (key: string) => local.get(key) ?? null,
+        setItem: (key: string, value: string) => local.set(key, value),
+        removeItem: (key: string) => local.delete(key),
+      },
+    })
+    try {
+      const payment = {
+        kind: 'tx_submitted_unverified' as const,
+        mode: 'direct' as const,
+        address: '0x0000000000000000000000000000000000000003',
+        txHash: '0xcc',
+        submittedAt: 1,
+      }
+      writeUnresolvedCheckoutPayment(payment)
+      sessionStorage.clear()
+      expect(readUnresolvedCheckoutPayment(payment.address)?.txHash).to.equal('0xcc')
+      clearUnresolvedCheckoutPayment(payment.address)
+      expect(readUnresolvedCheckoutPayment(payment.address)).to.equal(null)
+      expect(local.size).to.equal(0)
+    } finally {
+      if (had) Object.defineProperty(globalThis, 'localStorage', had)
+      else delete (globalThis as any).localStorage
+    }
+  })
+
+  it('only offers to pay again once a sent payment is known to have failed', () => {
+    const minute = 60_000
+    const outcome = (receiptStatus: string | null, known: boolean, ageMs: number) =>
+      pendingPaymentOutcome({ receiptStatus, known, ageMs })
+    expect(outcome('0x1', true, 0)).to.equal('landed')
+    expect(outcome('0x0', true, 0)).to.equal('failed')
+    expect(outcome(null, true, 60 * minute)).to.equal('waiting')
+    expect(outcome(null, false, minute)).to.equal('waiting')
+    expect(outcome(null, false, 11 * minute)).to.equal('lost')
+  })
+
+  it('shows a restored payment as in progress, and never as something to pay', () => {
+    const payment = {
+      kind: 'tx_submitted_unverified' as const,
+      mode: 'direct' as const,
+      address: '0x0000000000000000000000000000000000000003',
+      txHash: '0xcc',
+      submittedAt: 1,
+    }
+    expect(restoredCheckoutSubstate(payment)).to.equal('awaiting_payment')
+    expect(restoredCheckoutSubstate({ ...payment, errorMessage: 'slow' })).to.equal(
+      'recovery_unverified_tx'
+    )
+    expect(restoredCheckoutSubstate({ ...payment, kind: 'discount_activation_failed' })).to.equal(
+      'recovery_discount_activation'
+    )
+    const view = buildCheckoutProgressView({ substate: 'awaiting_payment' })
+    expect(view?.blocksRepayment).to.equal(true)
+    expect(view?.userMustAct).to.equal(false)
   })
 
   it('defines all four checkout progress stages and renders clear action + safe-to-leave guidance for active and recovery states', () => {

@@ -14,6 +14,7 @@ import { ethers } from 'ethers'
 import { useRouter } from 'next/router'
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  defineChain,
   prepareContractCall,
   prepareTransaction,
   readContract,
@@ -21,6 +22,7 @@ import {
   waitForReceipt,
 } from 'thirdweb'
 import { useActiveAccount } from 'thirdweb/react'
+import { getRpcClient } from 'thirdweb/rpc'
 import {
   classifyMintError,
   classifyProfileError,
@@ -55,7 +57,9 @@ import {
   clearUnresolvedCheckoutPayment,
   evaluateCheckoutBalance,
   matchesSavedDiscountPayment,
+  pendingPaymentOutcome,
   readUnresolvedCheckoutPayment,
+  restoredCheckoutSubstate,
   runPostMintNonCriticalTasks,
   shouldBlockRepayment,
   writeUnresolvedCheckoutPayment,
@@ -177,8 +181,12 @@ class UnconfirmedPaymentError extends Error {
  * Arbitrum. Giving up early would unlock the pay button while a payment is
  * still on its way.
  */
-async function sendAndWait(options: Parameters<typeof sendTransaction>[0]) {
+async function sendAndWait(
+  options: Parameters<typeof sendTransaction>[0],
+  onSent?: (txHash: string) => void
+) {
   const sent = await sendTransaction(options)
+  onSent?.(sent.transactionHash)
   const quickBlocks = sent.chain.id === arbitrum.id || sent.chain.id === arbitrumSepolia.id
   const receipt = await waitForReceipt({
     ...sent,
@@ -191,6 +199,9 @@ async function sendAndWait(options: Parameters<typeof sendTransaction>[0]) {
   }
   return receipt
 }
+
+// How long to wait on a payment before offering to look it up by hand.
+const PENDING_PATIENCE_MS = 4 * 60_000
 
 const ONE_YEAR_SECONDS = 365 * 24 * 60 * 60
 // How long the invite eligibility check may run before offering a retry.
@@ -772,7 +783,8 @@ export function useCitizenCheckout({
       imageIpfsHash: string,
       cost: bigint,
       profile: CitizenProfileMintFields,
-      onOriginConfirmed?: (txHash: string) => void
+      onOriginConfirmed?: (txHash: string) => void,
+      onSent?: (txHash: string) => void
     ) => {
       if (!account) {
         throw new Error(WALLET_NOT_READY)
@@ -808,10 +820,7 @@ export function useCitizenCheckout({
         ],
         value: MSG_VALUE + LAYER_ZERO_TRANSFER_COST,
       })
-      const originReceipt: any = await sendAndWait({
-        transaction,
-        account,
-      })
+      const originReceipt: any = await sendAndWait({ transaction, account }, onSent)
       if (originReceipt?.transactionHash) {
         onOriginConfirmed?.(originReceipt.transactionHash)
       }
@@ -850,7 +859,8 @@ export function useCitizenCheckout({
       imageIpfsHash: string,
       cost: bigint,
       profile: CitizenProfileMintFields,
-      onPaymentConfirmed?: (txHash: string) => void
+      onPaymentConfirmed?: (txHash: string) => void,
+      onSent?: (txHash: string) => void
     ) => {
       if (!account) {
         throw new Error(WALLET_NOT_READY)
@@ -907,10 +917,7 @@ export function useCitizenCheckout({
             value: treasury,
           })
 
-      const receipt = await sendAndWait({
-        transaction,
-        account,
-      })
+      const receipt = await sendAndWait({ transaction, account }, onSent)
       if (receipt?.transactionHash) {
         onPaymentConfirmed?.(receipt.transactionHash)
       }
@@ -1446,6 +1453,7 @@ export function useCitizenCheckout({
       let mintReported = false
       let confirmedTxHash: string | undefined = matchingSavedDiscountPayment?.txHash
       let mintedImageUri = ''
+      let sentPaymentRecorded = false
       let mintedImageFile: File | null = null
       let confirmedTxChainId: number | undefined = matchingSavedDiscountPayment
         ? DEFAULT_CHAIN_V5.id
@@ -1462,7 +1470,15 @@ export function useCitizenCheckout({
         // Never ask for funds when a confirmed discount payment is already on-chain
         // or when the mint is sponsored.
         if (!freeMint && !matchingSavedDiscountPayment) {
-          const fresh = await fetchFreshBalance()
+          const [fresh, membership] = await Promise.all([
+            fetchFreshBalance(),
+            probeCitizen(DEFAULT_CHAIN_V5, address).catch(() => null),
+          ])
+          // Paid in another tab or on another device.
+          if (membership?.status === 'citizen') {
+            setIsLoadingMint(false)
+            return void settleRef.current()
+          }
           const currentBalanceWei = fresh?.wei ?? nativeBalanceWei ?? BigInt(0)
           const currentWalletChain = fresh?.chain ?? walletChain
 
@@ -1593,6 +1609,25 @@ export function useCitizenCheckout({
 
         trackSignupStep('mint_submitted', { mint_type: mintType, payment_method: paymentMethod })
 
+        // Saved the moment it is sent, so a reload before it confirms can never
+        // bring the pay button back.
+        const recordSent = (txHash: string, mode: 'discount' | 'cross_chain' | 'direct') => {
+          const isDiscount = mode === 'discount'
+          sentPaymentRecorded = true
+          writeUnresolvedCheckoutPayment({
+            kind: isDiscount ? 'discount_activation_failed' : 'tx_submitted_unverified',
+            mode,
+            address,
+            txHash,
+            chainId: isDiscount ? DEFAULT_CHAIN_V5.id : selectedChain.id,
+            chainName: isDiscount ? DEFAULT_CHAIN_V5.name : selectedChain.name,
+            token: isDiscount ? inviteToken : undefined,
+            dueWei: isDiscount ? discountQuote?.dueWei : undefined,
+            imageUri: mintedImageUri || undefined,
+            submittedAt: Date.now(),
+          })
+        }
+
         // Execute mint based on type
         let mint: { receipt: unknown; memberWei?: bigint }
         if (matchingSavedDiscountPayment) {
@@ -1615,15 +1650,18 @@ export function useCitizenCheckout({
               throw new Error(WALLET_NOT_READY)
             }
             setCheckoutSubstate('confirming_payment')
-            const payment = await sendAndWait({
-              transaction: prepareTransaction({
-                client,
-                chain: DEFAULT_CHAIN_V5,
-                to: discountQuote.payTo,
-                value: due,
-              }),
-              account,
-            })
+            const payment = await sendAndWait(
+              {
+                transaction: prepareTransaction({
+                  client,
+                  chain: DEFAULT_CHAIN_V5,
+                  to: discountQuote.payTo,
+                  value: due,
+                }),
+                account,
+              },
+              (txHash) => recordSent(txHash, 'discount')
+            )
             paymentTxHash = payment.transactionHash
             confirmedTxHash = paymentTxHash
             confirmedTxChainId = DEFAULT_CHAIN_V5.id
@@ -1661,48 +1699,60 @@ export function useCitizenCheckout({
           mint = { receipt: await executeFreeMint(newImageIpfsHash, profile) }
         } else if (isCrossChain) {
           setCheckoutSubstate('confirming_payment')
-          mint = await executeCrossChainMint(newImageIpfsHash, payWei, profile, (originTxHash) => {
-            confirmedTxHash = originTxHash
-            confirmedTxChainId = selectedChain.id
-            confirmedTxChainName = selectedChain.name
-            const pendingCrossChain: UnresolvedCheckoutPayment = {
-              kind: 'tx_submitted_unverified',
-              mode: 'cross_chain',
-              address,
-              txHash: originTxHash,
-              chainId: selectedChain.id,
-              chainName: selectedChain.name,
-              imageUri: mintedImageUri || undefined,
-              submittedAt: Date.now(),
-            }
-            writeUnresolvedCheckoutPayment(pendingCrossChain)
-            setUnresolvedPayment(pendingCrossChain)
-            setActiveTxHash(originTxHash)
-            setActiveTxChainId(selectedChain.id)
-            setCheckoutSubstate('activating_cross_chain')
-          })
+          mint = await executeCrossChainMint(
+            newImageIpfsHash,
+            payWei,
+            profile,
+            (originTxHash) => {
+              confirmedTxHash = originTxHash
+              confirmedTxChainId = selectedChain.id
+              confirmedTxChainName = selectedChain.name
+              const pendingCrossChain: UnresolvedCheckoutPayment = {
+                kind: 'tx_submitted_unverified',
+                mode: 'cross_chain',
+                address,
+                txHash: originTxHash,
+                chainId: selectedChain.id,
+                chainName: selectedChain.name,
+                imageUri: mintedImageUri || undefined,
+                submittedAt: Date.now(),
+              }
+              writeUnresolvedCheckoutPayment(pendingCrossChain)
+              setUnresolvedPayment(pendingCrossChain)
+              setActiveTxHash(originTxHash)
+              setActiveTxChainId(selectedChain.id)
+              setCheckoutSubstate('activating_cross_chain')
+            },
+            (txHash) => recordSent(txHash, 'cross_chain')
+          )
         } else {
           setCheckoutSubstate('confirming_payment')
-          mint = await executeDirectMint(newImageIpfsHash, treasuryWei, profile, (txHash) => {
-            confirmedTxHash = txHash
-            confirmedTxChainId = selectedChain.id
-            confirmedTxChainName = selectedChain.name
-            const pendingDirect: UnresolvedCheckoutPayment = {
-              kind: 'tx_submitted_unverified',
-              mode: 'direct',
-              address,
-              txHash,
-              chainId: selectedChain.id,
-              chainName: selectedChain.name,
-              imageUri: mintedImageUri || undefined,
-              submittedAt: Date.now(),
-            }
-            writeUnresolvedCheckoutPayment(pendingDirect)
-            setUnresolvedPayment(pendingDirect)
-            setActiveTxHash(txHash)
-            setActiveTxChainId(selectedChain.id)
-            setCheckoutSubstate('activating_direct')
-          })
+          mint = await executeDirectMint(
+            newImageIpfsHash,
+            treasuryWei,
+            profile,
+            (txHash) => {
+              confirmedTxHash = txHash
+              confirmedTxChainId = selectedChain.id
+              confirmedTxChainName = selectedChain.name
+              const pendingDirect: UnresolvedCheckoutPayment = {
+                kind: 'tx_submitted_unverified',
+                mode: 'direct',
+                address,
+                txHash,
+                chainId: selectedChain.id,
+                chainName: selectedChain.name,
+                imageUri: mintedImageUri || undefined,
+                submittedAt: Date.now(),
+              }
+              writeUnresolvedCheckoutPayment(pendingDirect)
+              setUnresolvedPayment(pendingDirect)
+              setActiveTxHash(txHash)
+              setActiveTxChainId(selectedChain.id)
+              setCheckoutSubstate('activating_direct')
+            },
+            (txHash) => recordSent(txHash, 'direct')
+          )
         }
 
         // Verify receipt and extract token ID
@@ -1836,6 +1886,8 @@ export function useCitizenCheckout({
           return
         }
 
+        // Turned down by the network, so there is no payment left to protect.
+        if (sentPaymentRecorded) clearUnresolvedCheckoutPayment(address)
         setPayError(friendlyError)
         setCheckoutSubstate(null)
         setActiveTxHash(undefined)
@@ -2169,9 +2221,7 @@ export function useCitizenCheckout({
       setCheckoutSubstate((prev) =>
         prev && unresolvedPayment?.address.toLowerCase() === address.toLowerCase()
           ? prev
-          : storedUnresolved.kind === 'discount_activation_failed'
-          ? 'recovery_discount_activation'
-          : 'recovery_unverified_tx'
+          : restoredCheckoutSubstate(storedUnresolved)
       )
       return
     }
@@ -2274,10 +2324,8 @@ export function useCitizenCheckout({
       checkoutSubstate ??
       (mintComplete
         ? 'complete'
-        : effectiveUnresolvedPayment?.kind === 'discount_activation_failed'
-        ? 'recovery_discount_activation'
-        : effectiveUnresolvedPayment?.kind === 'tx_submitted_unverified'
-        ? 'recovery_unverified_tx'
+        : effectiveUnresolvedPayment
+        ? restoredCheckoutSubstate(effectiveUnresolvedPayment)
         : isLoadingMint
         ? 'checking_balance'
         : null)
@@ -2459,6 +2507,89 @@ export function useCitizenCheckout({
       cancelled = true
     }
   }, [active, address, mintComplete])
+
+  // Follow a payment that was sent before this page loaded, or that outlasted
+  // the wait after paying, until the network settles it one way or the other.
+  const pendingTxHash = effectiveUnresolvedPayment?.txHash
+  const pendingChainId = effectiveUnresolvedPayment?.chainId
+  const pendingSince = effectiveUnresolvedPayment?.submittedAt ?? 0
+  const pendingMode = effectiveUnresolvedPayment?.mode
+  useEffect(() => {
+    if (!active || !address || !pendingTxHash || !pendingChainId) return
+    if (isLoadingMint || mintComplete) return
+    let cancelled = false
+    let timer: ReturnType<typeof setTimeout>
+    const startedAt = Date.now()
+    const release = (message: string) => {
+      clearUnresolvedCheckoutPayment(address)
+      if (pendingMode === 'discount') {
+        clearDiscountPaymentSession(address)
+        discountPaymentRef.current = null
+      }
+      setUnresolvedPayment(null)
+      setActiveTxHash(undefined)
+      setActiveTxChainId(undefined)
+      setCheckoutSubstate(null)
+      setPayError(message)
+    }
+    const rpc = getRpcClient({ client, chain: defineChain(pendingChainId) }) as any
+    const check = async () => {
+      try {
+        const params = [pendingTxHash]
+        const receipt = await rpc({ method: 'eth_getTransactionReceipt', params })
+        const known =
+          Boolean(receipt) || Boolean(await rpc({ method: 'eth_getTransactionByHash', params }))
+        if (cancelled) return
+        const outcome = pendingPaymentOutcome({
+          receiptStatus: receipt?.status ?? null,
+          known,
+          ageMs: Date.now() - pendingSince,
+        })
+        if (outcome === 'failed') {
+          return release('The network turned the payment down, so you did not pay. Try again.')
+        }
+        if (outcome === 'lost') {
+          return release('Your last payment never went through, so you did not pay. Try again.')
+        }
+        // A discounted citizenship is created by the server once someone resumes it.
+        if (outcome === 'landed' && pendingMode !== 'discount') {
+          setCheckoutSubstate((prev) =>
+            prev !== 'awaiting_payment'
+              ? prev
+              : pendingMode === 'cross_chain'
+              ? 'activating_cross_chain'
+              : 'activating_direct'
+          )
+          const probe = await probeCitizen(DEFAULT_CHAIN_V5, address)
+          if (cancelled) return
+          if (probe.status === 'citizen') return void settleRef.current()
+        }
+      } catch (err) {
+        console.warn('Could not look up the last payment:', err)
+      }
+      if (cancelled) return
+      if (Date.now() - startedAt > PENDING_PATIENCE_MS && pendingMode !== 'discount') {
+        setCheckoutSubstate((prev) =>
+          prev === 'checking_status' ? prev : 'recovery_unverified_tx'
+        )
+      }
+      timer = setTimeout(check, Date.now() - startedAt < 60_000 ? 3_000 : 10_000)
+    }
+    void check()
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [
+    active,
+    address,
+    isLoadingMint,
+    mintComplete,
+    pendingTxHash,
+    pendingChainId,
+    pendingMode,
+    pendingSince,
+  ])
 
   // ===== The pay button =====
 

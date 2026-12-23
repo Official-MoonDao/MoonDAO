@@ -41,6 +41,7 @@ export type CheckoutProgressSubstate =
   | 'verifying_invite'
   | 'preparing_profile'
   | 'confirming_payment'
+  | 'awaiting_payment'
   | 'payment_confirmed'
   | 'sponsored_verified'
   | 'activating_direct'
@@ -291,6 +292,22 @@ export function buildCheckoutProgressView({
         userMustAct: true,
         safeToLeave: false,
         safeToLeaveDetail: 'Your payment is still being confirmed.',
+        blocksRepayment: true,
+        txHash,
+        explorerUrl,
+      }
+
+    case 'awaiting_payment':
+      return {
+        step: 'checking_payment',
+        substate,
+        isRecovery: false,
+        headline: 'Confirming your payment',
+        whatIsHappening: 'You already paid. We are waiting for the network to confirm it.',
+        actionRequired: 'Nothing to do.',
+        userMustAct: false,
+        safeToLeave: true,
+        safeToLeaveDetail: 'Leaving does not cancel your payment.',
         blocksRepayment: true,
         txHash,
         explorerUrl,
@@ -572,49 +589,85 @@ function parseUnresolvedCheckoutPayment(
   }
 }
 
+/** A closed tab loses sessionStorage, and a payment can outlive its tab. */
+function checkoutStorages(): Storage[] {
+  const storages: Storage[] = []
+  for (const name of ['sessionStorage', 'localStorage'] as const) {
+    try {
+      const storage = globalThis[name]
+      if (storage) storages.push(storage)
+    } catch {
+      /* storage is turned off */
+    }
+  }
+  return storages
+}
+
 export function readUnresolvedCheckoutPayment(address?: string): UnresolvedCheckoutPayment | null {
   if (typeof window === 'undefined' || !address) return null
-  try {
-    const scopedRaw = sessionStorage.getItem(getUnresolvedCheckoutStorageKey(address))
-    const scoped = parseUnresolvedCheckoutPayment(scopedRaw, address)
-    if (scoped) return scoped
-
-    // Backwards-compatible fallback if an entry was written under the legacy unscoped key.
-    const legacyRaw = sessionStorage.getItem(UNRESOLVED_CHECKOUT_PAYMENT_SESSION_KEY)
-    return parseUnresolvedCheckoutPayment(legacyRaw, address)
-  } catch {
-    return null
+  for (const storage of checkoutStorages()) {
+    // The unscoped key is from an older version.
+    for (const key of [
+      getUnresolvedCheckoutStorageKey(address),
+      UNRESOLVED_CHECKOUT_PAYMENT_SESSION_KEY,
+    ]) {
+      try {
+        const payment = parseUnresolvedCheckoutPayment(storage.getItem(key), address)
+        if (payment) return payment
+      } catch {
+        /* not readable */
+      }
+    }
   }
+  return null
 }
 
 export function writeUnresolvedCheckoutPayment(payment: UnresolvedCheckoutPayment) {
   if (typeof window === 'undefined' || !payment.address) return
-  try {
-    sessionStorage.setItem(
-      getUnresolvedCheckoutStorageKey(payment.address),
-      JSON.stringify(payment)
-    )
-  } catch {
-    /* ignore */
+  for (const storage of checkoutStorages()) {
+    try {
+      storage.setItem(getUnresolvedCheckoutStorageKey(payment.address), JSON.stringify(payment))
+    } catch {
+      /* full or turned off */
+    }
   }
 }
 
 export function clearUnresolvedCheckoutPayment(address?: string) {
   if (typeof window === 'undefined') return
-  try {
-    if (address) {
-      sessionStorage.removeItem(getUnresolvedCheckoutStorageKey(address))
-      const legacy = parseUnresolvedCheckoutPayment(
-        sessionStorage.getItem(UNRESOLVED_CHECKOUT_PAYMENT_SESSION_KEY),
-        address
-      )
-      if (legacy) {
-        sessionStorage.removeItem(UNRESOLVED_CHECKOUT_PAYMENT_SESSION_KEY)
+  for (const storage of checkoutStorages()) {
+    try {
+      if (address) storage.removeItem(getUnresolvedCheckoutStorageKey(address))
+      const legacy = storage.getItem(UNRESOLVED_CHECKOUT_PAYMENT_SESSION_KEY)
+      if (!address || parseUnresolvedCheckoutPayment(legacy, address)) {
+        storage.removeItem(UNRESOLVED_CHECKOUT_PAYMENT_SESSION_KEY)
       }
-      return
+    } catch {
+      /* not readable */
     }
-    sessionStorage.removeItem(UNRESOLVED_CHECKOUT_PAYMENT_SESSION_KEY)
-  } catch {
-    /* ignore */
   }
+}
+
+// Long enough for a node to have heard of any payment that was really sent.
+const LOST_PAYMENT_MS = 10 * 60 * 1000
+
+/** What to do about a payment that was sent before this page loaded. */
+export function pendingPaymentOutcome(input: {
+  /** `0x1` or `0x0` from the receipt. Null while there is none. */
+  receiptStatus: string | null
+  /** Whether the network has the payment at all, confirmed or waiting. */
+  known: boolean
+  ageMs: number
+}): 'waiting' | 'landed' | 'failed' | 'lost' {
+  if (input.receiptStatus) return Number(input.receiptStatus) === 1 ? 'landed' : 'failed'
+  return !input.known && input.ageMs > LOST_PAYMENT_MS ? 'lost' : 'waiting'
+}
+
+/** The screen for a payment found in storage when the page loads. */
+export function restoredCheckoutSubstate(
+  payment: UnresolvedCheckoutPayment
+): CheckoutProgressSubstate {
+  if (payment.kind === 'discount_activation_failed') return 'recovery_discount_activation'
+  // An error message means someone was already told it is taking long.
+  return payment.txHash && !payment.errorMessage ? 'awaiting_payment' : 'recovery_unverified_tx'
 }
