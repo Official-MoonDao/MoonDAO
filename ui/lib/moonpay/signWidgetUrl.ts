@@ -3,6 +3,13 @@ import crypto from 'crypto'
 const MOONPAY_BUY_HOST = 'https://buy.moonpay.com'
 const MOONPAY_BUY_SANDBOX_HOST = 'https://buy-sandbox.moonpay.com'
 
+const isSandboxKey = (secretKey: string) => secretKey.startsWith('sk_test_')
+
+/** Sandbox keys open a fake checkout, so the live site must never use them. */
+export function canServeMoonPayWidget(secretKey: string, vercelEnv: string | undefined): boolean {
+  return !(vercelEnv === 'production' && isSandboxKey(secretKey))
+}
+
 function hmacBase64(secretKey: string, message: string): string {
   return crypto.createHmac('sha256', secretKey).update(message).digest('base64')
 }
@@ -54,7 +61,7 @@ export function buildSignedMoonPayUrl({
   customerIp: string | null
   params: Record<string, string | undefined>
 }): string {
-  const host = secretKey.startsWith('sk_test_') ? MOONPAY_BUY_SANDBOX_HOST : MOONPAY_BUY_HOST
+  const host = isSandboxKey(secretKey) ? MOONPAY_BUY_SANDBOX_HOST : MOONPAY_BUY_HOST
   const query = new URLSearchParams({ apiKey: publishableKey })
   for (const [key, value] of Object.entries(params)) {
     if (value) query.set(key, value)

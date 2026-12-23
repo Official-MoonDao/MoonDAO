@@ -1,15 +1,8 @@
 import { getAccessToken } from '@privy-io/react-auth'
 import { isValidEmail } from '@/lib/marketplace/vendorEmail'
 
-export const PROFILE_DRAFT_SESSION_KEY = 'CreateCitizen_profileDraft'
 const MAX_NAME_LENGTH = 120
 const MAX_EMAIL_LENGTH = 320
-
-export type CitizenProfileDraft = {
-  name: string
-  email: string
-  pendingSubmit?: boolean
-}
 
 export type CitizenProfileValidation =
   | { ok: true; name: string; email: string }
@@ -61,41 +54,6 @@ export function extractPrivyUserEmail(user: any): string {
     }
   }
   return ''
-}
-
-export function readProfileDraftFromSession(): CitizenProfileDraft | null {
-  if (typeof window === 'undefined') return null
-  try {
-    const raw = sessionStorage.getItem(PROFILE_DRAFT_SESSION_KEY)
-    if (!raw) return null
-    const parsed = JSON.parse(raw)
-    if (!parsed || typeof parsed !== 'object') return null
-    const name = typeof parsed.name === 'string' ? parsed.name : ''
-    const email = typeof parsed.email === 'string' ? parsed.email : ''
-    const pendingSubmit = Boolean(parsed.pendingSubmit)
-    if (!name && !email && !pendingSubmit) return null
-    return { name, email, pendingSubmit }
-  } catch {
-    return null
-  }
-}
-
-export function writeProfileDraftToSession(draft: CitizenProfileDraft) {
-  if (typeof window === 'undefined') return
-  try {
-    sessionStorage.setItem(PROFILE_DRAFT_SESSION_KEY, JSON.stringify(draft))
-  } catch {
-    /* ignore quota/private-mode errors */
-  }
-}
-
-export function clearProfileDraftSession() {
-  if (typeof window === 'undefined') return
-  try {
-    sessionStorage.removeItem(PROFILE_DRAFT_SESSION_KEY)
-  } catch {
-    /* ignore */
-  }
 }
 
 async function sleep(ms: number): Promise<void> {
@@ -152,7 +110,10 @@ export async function submitNativeCitizenProfile(input: {
   let res = await postContact(accessToken)
   if (res.status === 401) {
     await sleep(300)
-    const refreshed = await waitForPrivyAccessToken(getAccessToken, { maxAttempts: 3, delayMs: 250 })
+    const refreshed = await waitForPrivyAccessToken(getAccessToken, {
+      maxAttempts: 3,
+      delayMs: 250,
+    })
     if (refreshed) {
       res = await postContact(refreshed)
     }
