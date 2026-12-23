@@ -1,11 +1,12 @@
 import { DEPLOYED_ORIGIN } from 'const/config'
 import { useRouter } from 'next/router'
-import React, { useCallback, useMemo } from 'react'
+import React, { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Toaster } from 'react-hot-toast'
 import useOnrampJWT from '@/lib/coinbase/useOnrampJWT'
 import { OnrampAsset } from '@/lib/onramp/assets'
 import { getChainSlug } from '@/lib/thirdweb/chain'
-import Modal from '../layout/Modal'
-import { FundOnramp, type OnrampProvider } from './FundOnramp'
+import { FundOnramp, type FundOnrampHandle, type OnrampProvider } from './FundOnramp'
+import { OnrampDialog, useLastUsedControl } from './OnrampDialog'
 
 interface FundOnrampModalProps {
   enabled: boolean
@@ -42,6 +43,10 @@ interface FundOnrampModalProps {
   pollIntervalMs?: number
   pollMaxMinutes?: number
   onProviderChange?: (provider: OnrampProvider) => void
+  /** Heading. Defaults to "Complete your payment", or "Add funds" for top-ups. */
+  title?: string
+  /** What the buyer is paying for, for example "Citizenship, 1 year". */
+  summary?: ReactNode
 }
 
 export const FundOnrampModal: React.FC<FundOnrampModalProps> = ({
@@ -69,6 +74,8 @@ export const FundOnrampModal: React.FC<FundOnrampModalProps> = ({
   pollIntervalMs,
   pollMaxMinutes,
   onProviderChange,
+  title,
+  summary,
 }) => {
   const router = useRouter()
   const { generateJWT } = useOnrampJWT()
@@ -100,10 +107,35 @@ export const FundOnrampModal: React.FC<FundOnrampModalProps> = ({
 
   const finalRedirectUrl = useMemo(() => generateRedirectUrl(), [generateRedirectUrl])
 
+  const fundOnrampRef = useRef<FundOnrampHandle>(null)
+  const returnFocusRef = useLastUsedControl(!enabled)
+  // Outlives `enabled` so the dialog can animate out.
+  const [present, setPresent] = useState(enabled)
+  // Each opening starts afresh, even one that interrupts the closing animation.
+  const [opening, setOpening] = useState(0)
+  const closedRef = useRef(false)
+  useEffect(() => {
+    if (!enabled) {
+      closedRef.current = true
+      return
+    }
+    setPresent(true)
+    if (!closedRef.current) return
+    closedRef.current = false
+    setOpening((count) => count + 1)
+  }, [enabled])
+
   const handleExit = useCallback(() => {
     onExit?.()
     setEnabled(false)
   }, [onExit, setEnabled])
+
+  const enabledRef = useRef(enabled)
+  enabledRef.current = enabled
+  const handleBalanceSufficient = useCallback(() => {
+    // A balance check already under way can finish while the dialog animates out.
+    if (enabledRef.current) onBalanceSufficient?.()
+  }, [onBalanceSufficient])
 
   // Generate JWT before navigating to the Coinbase onramp so the
   // post-redirect auto-transaction flow can resume on return.
@@ -124,41 +156,47 @@ export const FundOnrampModal: React.FC<FundOnrampModalProps> = ({
     }
   }, [address, chainSlug, agreed, context, selectedWallet, generateJWT, onBeforeNavigate])
 
-  if (!enabled) {
+  if (!present) {
     return null
   }
 
   return (
-    <Modal
+    <OnrampDialog
       id="fund-onramp-modal"
-      setEnabled={setEnabled}
-      className="fixed top-0 left-0 w-screen h-screen bg-[#00000080] backdrop-blur-sm flex flex-col justify-start items-center z-[9999] overflow-y-auto bg-gradient-to-t from-[#3F3FA690] via-[#00000080] to-transparent animate-fadeIn py-6 px-4"
-      showCloseButton={false}
+      open={enabled}
+      label={title ?? (allowAmountInput ? 'Add funds' : 'Complete your payment')}
+      onRequestClose={() => fundOnrampRef.current?.dismiss()}
+      onExited={() => setPresent(false)}
+      returnFocusRef={returnFocusRef}
     >
-      <div className="my-auto w-full max-w-md">
-        <FundOnramp
-          address={address}
-          selectedChain={selectedChain}
-          ethAmount={ethAmount}
-          asset={asset}
-          context={context}
-          isWaitingForGasEstimate={isWaitingForGasEstimate}
-          onExit={handleExit}
-          defaultProvider={defaultProvider}
-          allowAmountInput={allowAmountInput}
-          coinbaseRedirectUrl={finalRedirectUrl}
-          onCoinbaseBeforeNavigate={handleCoinbaseBeforeNavigate}
-          onCoinbaseQuoteCalculated={onQuoteCalculated}
-          onMoonPayBeforeOpen={onMoonPayBeforeOpen}
-          onMoonPayPurchaseSubmitted={onMoonPayPurchaseSubmitted}
-          checkBalanceSufficient={checkBalanceSufficient}
-          onBalanceSufficient={onBalanceSufficient}
-          refetchBalance={refetchBalance}
-          pollIntervalMs={pollIntervalMs}
-          pollMaxMinutes={pollMaxMinutes}
-          onProviderChange={onProviderChange}
-        />
-      </div>
-    </Modal>
+      <Toaster />
+      <FundOnramp
+        key={opening}
+        ref={fundOnrampRef}
+        framed={false}
+        title={title}
+        summary={summary}
+        address={address}
+        selectedChain={selectedChain}
+        ethAmount={ethAmount}
+        asset={asset}
+        context={context}
+        isWaitingForGasEstimate={isWaitingForGasEstimate}
+        onExit={handleExit}
+        defaultProvider={defaultProvider}
+        allowAmountInput={allowAmountInput}
+        coinbaseRedirectUrl={finalRedirectUrl}
+        onCoinbaseBeforeNavigate={handleCoinbaseBeforeNavigate}
+        onCoinbaseQuoteCalculated={onQuoteCalculated}
+        onMoonPayBeforeOpen={onMoonPayBeforeOpen}
+        onMoonPayPurchaseSubmitted={onMoonPayPurchaseSubmitted}
+        checkBalanceSufficient={checkBalanceSufficient}
+        onBalanceSufficient={onBalanceSufficient && handleBalanceSufficient}
+        refetchBalance={refetchBalance}
+        pollIntervalMs={pollIntervalMs}
+        pollMaxMinutes={pollMaxMinutes}
+        onProviderChange={onProviderChange}
+      />
+    </OnrampDialog>
   )
 }

@@ -1,12 +1,26 @@
 import { generateOnRampURL } from '@coinbase/cbpay-js'
-import { XMarkIcon } from '@heroicons/react/24/outline'
 import { DEPLOYED_ORIGIN } from 'const/config'
-import Image from 'next/image'
-import { useEffect, useState, useMemo, useCallback } from 'react'
-import { OnrampAsset, onrampAssetIcon } from '@/lib/onramp/assets'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { estimateOnrampFiatUsd, OnrampAsset } from '@/lib/onramp/assets'
+import { formatUsd } from '@/lib/onramp/formatFiat'
 import { mergeOnrampReloadUrl } from '@/lib/onramp/onrampReturn'
 import { arbitrum } from '@/lib/rpc/chains'
-import { LoadingSpinner } from '../layout/LoadingSpinner'
+import {
+  inputClass,
+  OnrampAlert,
+  OnrampBody,
+  type OnrampPhase,
+  OnrampShell,
+  OnrampSkeleton,
+  OnrampStatus,
+  PayAmount,
+  PayFinePrint,
+  PendingLabel,
+  primaryButtonClass,
+  PurchaseDetails,
+  secondaryButtonClass,
+  textButtonClass,
+} from '../onramp/OnrampLayout'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
 import { CBHeadlessOnramp } from './CBHeadlessOnramp'
 import { CoinbaseQuoteUnavailableGuide } from './CoinbaseQuoteUnavailableGuide'
@@ -40,13 +54,11 @@ interface CBOnrampProps {
   fullWidth?: boolean
   /** When true, drops the outer card chrome so it can be nested inside another card */
   embedded?: boolean
-  /** Optional content rendered just beneath the "Fund" header */
-  headerSlot?: React.ReactNode
   /** Called when the device doesn't support Apple/Google Pay, or the user
    *  manually says they don't have it set up, so the parent can fall back to
    *  MoonPay (Coinbase's guest/debit-card checkout was deprecated, leaving
    *  MoonPay as the only no-account card option). */
-  onUnsupported?: () => void
+  onUnsupported?: (reason?: 'unavailable') => void
   /** Region already resolved by a parent (e.g. FundOnramp). When provided,
    *  skips the duplicate /api/coinbase/region request. */
   initialIsUS?: boolean | null
@@ -55,9 +67,30 @@ interface CBOnrampProps {
    *  single screen. The parent is expected to poll for the funds and reveal its
    *  own action (e.g. a Contribute button) once they arrive. */
   onHeadlessSuccessInApp?: () => void
+  /** Skip Apple Pay and go straight to signing in to a Coinbase account. */
+  accountOnly?: boolean
+  country?: string | null
+  /** ETH price for the displayed estimate. Undefined while loading, null if unavailable. */
+  ethPriceUsd?: number | null
+  onPhaseChange?: (phase: OnrampPhase) => void
 }
 
 const MOCK_ONRAMP = process.env.NEXT_PUBLIC_MOCK_ONRAMP === 'true'
+
+/** Coinbase session tokens work once and expire after five minutes. */
+const SESSION_TOKEN_MAX_AGE_MS = 4 * 60 * 1000
+
+/**
+ * - `quote`: there is no price yet, so there is nothing to pay.
+ * - `open`: Coinbase didn't open, so the buyer can press the button again.
+ */
+interface CoinbaseError {
+  kind: 'quote' | 'open'
+  message: string
+}
+
+const QUOTE_FAILED = 'Coinbase didn’t respond with a price. You haven’t been charged.'
+const OPEN_FAILED = 'We couldn’t open Coinbase. You haven’t been charged. Try again.'
 
 export const CBOnramp: React.FC<CBOnrampProps> = ({
   address,
@@ -72,14 +105,14 @@ export const CBOnramp: React.FC<CBOnrampProps> = ({
   onQuoteCalculated,
   fullWidth = false,
   embedded = false,
-  headerSlot,
   onUnsupported,
   initialIsUS,
   onHeadlessSuccessInApp,
+  accountOnly = false,
+  country,
+  ethPriceUsd,
+  onPhaseChange,
 }) => {
-  const shellWidthClass = fullWidth ? 'w-full' : 'w-full max-w-md mx-auto'
-  const assetIcon = onrampAssetIcon(asset)
-
   // US users get the Headless (Apple Pay) onramp; everyone else keeps the
   // hosted Coinbase redirect. `null` = still detecting region. When a parent
   // already resolved the region, use it and skip the duplicate request.
@@ -124,8 +157,9 @@ export const CBOnramp: React.FC<CBOnrampProps> = ({
   }, [onBeforeNavigate, onHeadlessSuccessInApp, redirectUrl])
 
   const [isLoading, setIsLoading] = useState(false)
-  const [isLoadingQuote, setIsLoadingQuote] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [isLoadingQuote, setIsLoadingQuote] = useState(!allowAmountInput)
+  const [quoteAttempt, setQuoteAttempt] = useState(0)
+  const [error, setError] = useState<CoinbaseError | null>(null)
   const [showExchangeFundingGuide, setShowExchangeFundingGuide] = useState(false)
   const [quoteData, setQuoteData] = useState<{
     ethAmount: number
@@ -226,7 +260,9 @@ export const CBOnramp: React.FC<CBOnrampProps> = ({
         // Step 2: Request initial quote with FULL amount + buffer
         // Coinbase's actual rate includes spread (~3-5% above spot)
         // Add 4% buffer to account for spread and get closer on first attempt
-        const { channelId } = await generateSessionToken()
+        const session = await generateSessionToken()
+        const { channelId } = session
+        spareSessionRef.current = { token: session.token, at: Date.now() }
         const initialEstimateUSD = debouncedEthAmount * spotPrice * 1.05
 
         let currentResponse = await fetch('/api/coinbase/buy-quote', {
@@ -254,7 +290,7 @@ export const CBOnramp: React.FC<CBOnrampProps> = ({
           if (currentResponse.status === 400) {
             setShowExchangeFundingGuide(true)
           } else {
-            setError(`Unable to get quote from Coinbase. Please try again.`)
+            setError({ kind: 'quote', message: QUOTE_FAILED })
           }
           setIsLoadingQuote(false)
           onQuoteCalculated?.(0, 0, 0, 0)
@@ -265,7 +301,7 @@ export const CBOnramp: React.FC<CBOnrampProps> = ({
         let currentQuote = currentData.quote
 
         if (!currentQuote || typeof currentQuote !== 'object') {
-          setError('Invalid quote response from Coinbase')
+          setError({ kind: 'quote', message: QUOTE_FAILED })
           setIsLoadingQuote(false)
           return
         }
@@ -352,13 +388,13 @@ export const CBOnramp: React.FC<CBOnrampProps> = ({
           setIsLoadingQuote(false)
         } else {
           onQuoteCalculated?.(0, 0, 0, 0)
-          setError('Invalid final quote data from Coinbase')
+          setError({ kind: 'quote', message: QUOTE_FAILED })
           setIsLoadingQuote(false)
         }
       } catch (error) {
         console.error('Error fetching quote:', error)
         onQuoteCalculated?.(0, 0, 0, 0)
-        setError('Failed to fetch quote from Coinbase. Please try again.')
+        setError({ kind: 'quote', message: QUOTE_FAILED })
         setIsLoadingQuote(false)
       }
     }
@@ -374,6 +410,7 @@ export const CBOnramp: React.FC<CBOnrampProps> = ({
     isWaitingForGasEstimate,
     onQuoteCalculated,
     isUS,
+    quoteAttempt,
   ])
 
   // Map chain to network name for Coinbase QUOTE API
@@ -451,6 +488,20 @@ export const CBOnramp: React.FC<CBOnrampProps> = ({
     }
   }
 
+  // The token made for the quote is never opened, so the click can use it
+  // instead of waiting for another one.
+  const spareSessionRef = useRef<{ token: string; at: number } | null>(null)
+  useEffect(() => {
+    spareSessionRef.current = null
+  }, [address, selectedChain?.id, asset])
+
+  const takeSessionToken = async (): Promise<string> => {
+    const spare = spareSessionRef.current
+    spareSessionRef.current = null
+    if (spare && Date.now() - spare.at < SESSION_TOKEN_MAX_AGE_MS) return spare.token
+    return (await generateSessionToken()).token
+  }
+
   // Generate session token for secure init mode
   const generateSessionToken = useCallback(async () => {
     try {
@@ -494,10 +545,7 @@ export const CBOnramp: React.FC<CBOnrampProps> = ({
     if (!address) return
 
     const projectId = process.env.NEXT_PUBLIC_CB_PROJECT_ID
-    if (!projectId) {
-      console.error('[CBOnramp] hosted fallback missing project ID')
-      return
-    }
+    if (!projectId) throw new Error('Missing Coinbase project ID')
 
     // Mock mode: simulate onramp return instead of redirecting.
     if (MOCK_ONRAMP) {
@@ -526,24 +574,30 @@ export const CBOnramp: React.FC<CBOnrampProps> = ({
       await new Promise((resolve) => setTimeout(resolve, 100))
     }
     window.location.href = url
-  }, [address, asset, ethAmount, redirectUrl, onBeforeNavigate, generateSessionToken, selectedChain])
+  }, [
+    address,
+    asset,
+    ethAmount,
+    redirectUrl,
+    onBeforeNavigate,
+    generateSessionToken,
+    selectedChain,
+  ])
 
   const handleOpenOnramp = async () => {
     if (!address) {
-      setError('Wallet address required')
+      setError({ kind: 'open', message: 'Sign in again, then try again.' })
       return
     }
 
     const projectId = process.env.NEXT_PUBLIC_CB_PROJECT_ID
     if (!projectId) {
-      setError('Configuration error: Missing project ID')
+      console.error('[CBOnramp] Missing Coinbase project ID')
+      setError({ kind: 'open', message: OPEN_FAILED })
       return
     }
 
-    if (!quoteData?.purchaseAmount) {
-      setError('Please wait for quote to load')
-      return
-    }
+    if (!quoteData?.purchaseAmount) return
 
     try {
       setIsLoading(true)
@@ -562,7 +616,7 @@ export const CBOnramp: React.FC<CBOnrampProps> = ({
       }
 
       // Production mode: actual Coinbase redirect
-      const { token } = await generateSessionToken()
+      const token = await takeSessionToken()
 
       const widgetParams: any = {
         appId: projectId,
@@ -594,42 +648,57 @@ export const CBOnramp: React.FC<CBOnrampProps> = ({
       window.location.href = url
     } catch (error: any) {
       console.error('[CBOnramp] Failed to open onramp:', error)
-      setError('Failed to initialize payment system: ' + error.message)
+      setError({ kind: 'open', message: OPEN_FAILED })
       setIsLoading(false)
     }
   }
 
-  // While detecting region, show a light loading shell to avoid flashing the
-  // hosted flow before we know whether to use the Headless onramp.
+  const handleOpenAccount = async () => {
+    setIsLoading(true)
+    setError(null)
+    try {
+      await handleHostedFallback()
+    } catch (err) {
+      console.error('[CBOnramp] Failed to open the Coinbase account flow:', err)
+      setError({ kind: 'open', message: OPEN_FAILED })
+      setIsLoading(false)
+    }
+  }
+
+  // Coming back with the browser's Back button restores this page as it was
+  // left, with the button still pending.
+  useEffect(() => {
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) setIsLoading(false)
+    }
+    window.addEventListener('pageshow', handlePageShow)
+    return () => window.removeEventListener('pageshow', handlePageShow)
+  }, [])
+
+  const shell = { embedded, fullWidth, testId: 'cbonramp-modal-content' }
+
   if (isUS === null) {
     return (
-      <div
-        data-testid="cbonramp-modal-content"
-        className={
-          embedded
-            ? 'w-full text-white'
-            : `${shellWidthClass} bg-gradient-to-br from-gray-900 via-blue-900/30 to-purple-900/20 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl text-white overflow-hidden`
-        }
+      <OnrampShell
+        {...shell}
+        onClose={onExit && (() => onExit())}
+        closeTestId="cbonramp-close-button"
       >
-        {headerSlot}
-        <div className="flex items-center justify-center p-10">
-          <LoadingSpinner />
-        </div>
-      </div>
+        <OnrampSkeleton />
+      </OnrampShell>
     )
   }
 
-  // US users: Headless (Apple Pay / Google Pay) in-app checkout.
-  if (isUS) {
+  if (isUS && !accountOnly) {
     return (
       <CBHeadlessOnramp
         embedded={embedded}
         fullWidth={fullWidth}
-        headerSlot={headerSlot}
         address={address}
         selectedChain={selectedChain}
         ethAmount={ethAmount}
         asset={asset}
+        ethPriceUsd={ethPriceUsd}
         allowAmountInput={allowAmountInput}
         onExit={onExit}
         isWaitingForGasEstimate={isWaitingForGasEstimate}
@@ -638,156 +707,128 @@ export const CBOnramp: React.FC<CBOnrampProps> = ({
         onUnsupported={onUnsupported}
         onUseAccountFlow={handleHostedFallback}
         waitForFundsInApp={!!onHeadlessSuccessInApp}
+        onPhaseChange={onPhaseChange}
       />
     )
   }
 
-  // Error state (or Coinbase quote unavailable → exchange funding guide)
-  if (error || showExchangeFundingGuide) {
-    const isGuide = showExchangeFundingGuide
+  if (showExchangeFundingGuide || error?.kind === 'quote') {
+    const dismiss = () => {
+      setError(null)
+      setShowExchangeFundingGuide(false)
+    }
     return (
-      <div
-        data-testid="cbonramp-modal-content"
-        className={
-          embedded
-            ? 'w-full text-white'
-            : `${shellWidthClass} bg-gradient-to-br from-gray-900 ${
-                isGuide ? 'via-amber-950/40' : 'via-red-900/30'
-              } to-purple-900/20 backdrop-blur-xl border ${
-                isGuide ? 'border-amber-500/25' : 'border-red-500/20'
-              } rounded-2xl shadow-2xl text-white overflow-hidden`
+      <OnrampShell
+        {...shell}
+        onClose={
+          onExit &&
+          (() => {
+            dismiss()
+            onExit()
+          })
         }
+        closeTestId="cbonramp-error-close-button"
       >
-        {/* Header with close button */}
-        <div
-          className={`flex items-center justify-between p-6 border-b ${
-            isGuide ? 'border-amber-500/20' : 'border-red-500/20'
-          }`}
-        >
-          <div className="flex items-center space-x-3">
-            <div
-              className={`w-10 h-10 rounded-full flex items-center justify-center ${
-                isGuide ? 'bg-amber-500/20' : 'bg-red-500/20'
-              }`}
-            >
-              {isGuide ? (
-                <svg
-                  className="w-6 h-6 text-amber-300"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
+        <OnrampStatus
+          key={showExchangeFundingGuide ? 'guide' : 'quote'}
+          tone="problem"
+          title={
+            showExchangeFundingGuide
+              ? 'Coinbase can’t take this amount'
+              : 'We couldn’t get a price from Coinbase'
+          }
+          actions={
+            <>
+              {showExchangeFundingGuide && onUnsupported && (
+                <button
+                  type="button"
+                  onClick={() => onUnsupported()}
+                  className={primaryButtonClass}
                 >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                  />
-                </svg>
-              ) : (
-                <svg
-                  className="w-6 h-6 text-red-400"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"
-                  />
-                </svg>
+                  Pay with a card
+                </button>
               )}
-            </div>
-            <h3
-              className={`text-lg font-semibold ${isGuide ? 'text-amber-200' : 'text-red-400'}`}
-            >
-              {isGuide ? 'Fund another way' : 'Error'}
-            </h3>
+              {(!showExchangeFundingGuide || allowAmountInput) && (
+                <button
+                  type="button"
+                  data-testid="cbonramp-error-try-again-button"
+                  onClick={() => {
+                    dismiss()
+                    if (!showExchangeFundingGuide) setQuoteAttempt((attempt) => attempt + 1)
+                  }}
+                  className={
+                    showExchangeFundingGuide && onUnsupported
+                      ? secondaryButtonClass
+                      : primaryButtonClass
+                  }
+                >
+                  {showExchangeFundingGuide ? 'Change the amount' : 'Try again'}
+                </button>
+              )}
+              {!showExchangeFundingGuide && onUnsupported && (
+                <button
+                  type="button"
+                  onClick={() => onUnsupported()}
+                  className={secondaryButtonClass}
+                >
+                  Pay with a card
+                </button>
+              )}
+            </>
+          }
+        >
+          <p>
+            {showExchangeFundingGuide
+              ? 'You haven’t been charged. Pay another way to finish now.'
+              : error?.message}
+          </p>
+        </OnrampStatus>
+        {showExchangeFundingGuide && (
+          <div className="px-5 pb-5">
+            <CoinbaseQuoteUnavailableGuide
+              walletAddress={address}
+              networkName={selectedChain?.name}
+            />
           </div>
-          <button
-            data-testid="cbonramp-error-close-button"
-            onClick={() => {
-              setError(null)
-              setShowExchangeFundingGuide(false)
-              onExit?.()
-            }}
-            className="p-2 hover:bg-white/10 rounded-full transition-colors duration-200"
-          >
-            <XMarkIcon className="h-5 w-5 text-gray-300 hover:text-white" />
-          </button>
-        </div>
-        <div className="p-6">
-          <div className="flex flex-col items-stretch justify-center space-y-4 min-h-[150px]">
-            {isGuide ? (
-              <CoinbaseQuoteUnavailableGuide
-                walletAddress={address}
-                networkName={selectedChain?.name}
-              />
-            ) : (
-              <p className="text-gray-300 text-sm text-center">{error}</p>
-            )}
-            {allowAmountInput && (
-              <button
-                data-testid="cbonramp-error-try-again-button"
-                onClick={() => {
-                  setError(null)
-                  setShowExchangeFundingGuide(false)
-                  setInputAmount(0)
-                }}
-                className="mt-4 px-4 py-2 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white rounded-lg font-medium transition-all duration-200 transform hover:scale-105"
-              >
-                Try Again
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
+        )}
+      </OnrampShell>
     )
   }
 
-  // Ready state - no loading spinner on component mount
+  // US buyers get the account screen without a quote, so estimate from the spot price.
+  const accountUsd =
+    ethAmount > 0 && (asset === 'USDC' || ethPriceUsd)
+      ? estimateOnrampFiatUsd(ethAmount, asset, ethPriceUsd ?? undefined)
+      : undefined
+  const amount = isUS
+    ? accountUsd && formatUsd(Math.ceil(accountUsd), { country: 'US' })
+    : quoteData?.purchaseAmount && formatUsd(quoteData.purchaseAmount, { country, cents: true })
+  const amountLoading = isUS
+    ? isWaitingForGasEstimate || (ethAmount > 0 && asset !== 'USDC' && ethPriceUsd === undefined)
+    : isLoadingQuote
+  const showCryptoInput = allowAmountInput && !isUS
+  const canOpen = isUS || (!isLoadingQuote && Boolean(quoteData?.purchaseAmount))
+
   return (
-    <div
-      data-testid="cbonramp-modal-content"
-      className={
-        embedded
-          ? 'w-full text-white'
-          : `${shellWidthClass} bg-gradient-to-br from-gray-900 via-blue-900/30 to-purple-900/20 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl text-white overflow-hidden`
-      }
+    <OnrampShell
+      {...shell}
+      onClose={onExit && (() => onExit())}
+      closeTestId="cbonramp-close-button"
     >
-      {/* Header */}
-      <div className="flex items-center justify-between p-6 border-b border-white/10">
-        <div className="flex items-center space-x-3">
-          <div className="w-10 h-10 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 flex items-center justify-center">
-            <Image src={assetIcon} alt={asset} width={20} height={20} className="w-6 h-6" />
-          </div>
+      <OnrampBody>
+        {showCryptoInput && (
           <div>
-            <h2 className="text-lg font-semibold text-white">Fund</h2>
-          </div>
-        </div>
-        <button
-          data-testid="cbonramp-close-button"
-          onClick={() => onExit?.()}
-          className="p-2 hover:bg-white/10 rounded-full transition-colors duration-200"
-        >
-          <XMarkIcon className="h-5 w-5 text-gray-300 hover:text-white" />
-        </button>
-      </div>
-
-      {headerSlot}
-
-      <div className="p-6 space-y-6">
-        {/* Amount Input (when allowAmountInput is true) */}
-        {allowAmountInput && (
-          <div className="space-y-2">
-            <label className="text-gray-300 text-sm font-medium">
-              Amount ({asset})
+            <label
+              htmlFor="cbonramp-amount-input"
+              className="mb-2 block text-sm font-medium text-neutral-300"
+            >
+              Amount in {asset}
             </label>
             <input
+              id="cbonramp-amount-input"
               data-testid="cbonramp-amount-input"
               type="text"
+              inputMode="decimal"
               value={inputAmountString}
               onChange={(e) => {
                 const value = e.target.value
@@ -816,193 +857,77 @@ export const CBOnramp: React.FC<CBOnrampProps> = ({
                 }
               }}
               placeholder="0.0"
-              className="w-full bg-black/20 border border-white/10 rounded-lg p-3 text-white placeholder-gray-400 hover:bg-black/30 hover:border-white/20 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50"
+              className={inputClass}
             />
           </div>
         )}
 
-        {/* Purchase details */}
-        <div>
-          <div className="bg-black/20 rounded-lg p-4 border border-white/5 space-y-3">
-            {isLoadingQuote ? (
-              <div className="flex items-center justify-center">
-                <LoadingSpinner />
-                <span className="ml-2 text-gray-400 text-sm">Getting quote...</span>
-              </div>
-            ) : quoteData?.purchaseAmount ? (
-              <>
-                {isArbitrum && (
-                  <div className="text-xs text-gray-500 italic">
-                    * Fees estimated using Ethereum rates. Actual fees may vary slightly.
-                  </div>
-                )}
-                <div className="flex items-center justify-between">
-                  <span className="text-gray-400 text-sm">Network:</span>
-                  <span className="text-white font-medium">
-                    {selectedChain?.name || 'Ethereum'}
-                  </span>
-                </div>
-                {!allowAmountInput && (
-                  <div
-                    className="flex items-center justify-between"
-                    data-testid="cbonramp-predetermined-amount"
-                  >
-                    <span className="text-gray-400 text-sm">Amount:</span>
-                    <span className="text-white font-medium">
-                      {asset === 'USDC'
-                        ? ethAmount.toFixed(2)
-                        : ethAmount.toFixed(4)}{' '}
-                      {asset}
-                    </span>
-                  </div>
-                )}
-              </>
-            ) : (
-              <>
-                <div className="flex items-center justify-between">
-                  <span className="text-gray-400 text-sm">Network:</span>
-                  <span className="text-white font-medium">
-                    {selectedChain?.name || 'Ethereum'}
-                  </span>
-                </div>
-                {!allowAmountInput && (
-                  <div
-                    className="flex items-center justify-between"
-                    data-testid="cbonramp-predetermined-amount"
-                  >
-                    <span className="text-gray-400 text-sm">Amount:</span>
-                    <span className="text-white font-medium">
-                      {asset === 'USDC'
-                        ? ethAmount.toFixed(2)
-                        : ethAmount.toFixed(4)}{' '}
-                      {asset}
-                    </span>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-        </div>
-
-        {/* Coinbase deprecated Guest Checkout on this hosted widget (June 30,
-            2026) — it's now account-login only, at any amount, not just above
-            the old $500 guest limit. */}
-        <div className="bg-orange-500/10 border border-orange-500/30 rounded-lg p-4">
-          <div className="flex items-start gap-3">
-            <div className="flex-shrink-0 w-6 h-6 bg-orange-500/20 rounded-full flex items-center justify-center mt-0.5">
-              <span className="text-orange-400 text-sm">⚠️</span>
-            </div>
-            <div className="flex-1">
-              <p className="text-orange-300 font-semibold text-sm mb-1">
-                Coinbase account required
-              </p>
-              <p className="text-orange-200/90 text-xs leading-relaxed">
-                You&apos;ll need to sign in with a Coinbase account to complete this purchase.
-                {onUnsupported && (
-                  <>
-                    {' '}
-                    No account?{' '}
-                    <button
-                      type="button"
-                      onClick={onUnsupported}
-                      className="underline font-semibold text-orange-100 hover:text-white"
-                    >
-                      Use MoonPay instead
-                    </button>
-                    .
-                  </>
-                )}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {quoteData?.purchaseAmount &&
-          quoteData.purchaseAmount > LARGE_ONRAMP_FIAT_THRESHOLD_USD && (
-            <LargeAmountExchangeOnrampNotice walletAddress={address} />
-          )}
-
-        {/* Payment-method recommendation — shown right before the Buy button so
-            users see it at the moment they're about to choose how to pay. */}
-        <div
-          data-testid="cbonramp-debit-card-tip"
-          className="bg-emerald-500/10 border border-emerald-400/30 rounded-lg p-4"
-        >
-          <div className="flex items-start gap-3">
-            <div className="flex-shrink-0 w-6 h-6 bg-emerald-500/20 rounded-full flex items-center justify-center mt-0.5">
-              <svg
-                className="w-3.5 h-3.5 text-emerald-300"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2.5}
-                  d="M5 13l4 4L19 7"
-                />
-              </svg>
-            </div>
-            <div className="flex-1">
-              <p className="text-emerald-200 font-semibold text-sm mb-1">
-                Tip: Use a debit card for the best results
-              </p>
-              <p className="text-emerald-100/80 text-xs leading-relaxed">
-                In our experience, bank-issued debit cards have the highest success rate.
-                Credit cards, prepaid cards, and virtual cards are not supported by Coinbase.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Purchase button */}
-        <PrivyWeb3Button
-          label={
-            isLoading
-              ? 'Launching Coinbase...'
-              : isLoadingQuote
-              ? 'Getting quote...'
-              : quoteData?.purchaseAmount
-              ? `Buy ${
-                  asset === 'USDC'
-                    ? quoteData.ethAmount.toFixed(2)
-                    : quoteData.ethAmount.toFixed(4)
-                } ${asset} with Coinbase`
-              : `Buy ${asset} with Coinbase`
-          }
-          showSignInLabel={false}
-          action={handleOpenOnramp}
-          className="w-full bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white py-4 px-6 rounded-lg font-semibold transition-all duration-200 transform hover:scale-105 shadow-lg disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
-          skipNetworkCheck={true}
-          isDisabled={isLoading || isLoadingQuote || !quoteData?.purchaseAmount}
-        />
-
-        {/* Loading indicator */}
-        {isLoading && (
-          <div className="flex items-center justify-center space-x-2 text-gray-400">
-            <LoadingSpinner />
-            <span className="text-sm">Getting quote and launching Coinbase...</span>
-          </div>
+        {(!showCryptoInput || amount || amountLoading) && (
+          <PayAmount
+            amount={amount || null}
+            loading={amountLoading}
+            note={
+              amount || amountLoading
+                ? 'This is an estimate. You’ll see the final total, with fees, before you pay.'
+                : undefined
+            }
+          />
         )}
 
-        {/* Additional info */}
-        <div className="bg-black/10 rounded-lg p-4 border border-white/5">
-          <div className="flex items-center justify-center space-x-2 text-gray-400 mb-2">
-            <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-              <path
-                fillRule="evenodd"
-                d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 6 16 0z"
-                clipRule="evenodd"
-              />
-            </svg>
-            <span className="text-xs font-medium uppercase tracking-wide">Secured by Coinbase</span>
-          </div>
-          <p className="text-gray-300 text-xs text-center leading-relaxed">
-            You'll be redirected to Coinbase to complete your purchase securely.
+        {error && <OnrampAlert>{error.message}</OnrampAlert>}
+
+        <PrivyWeb3Button
+          noGradient
+          dataTestId="cbonramp-submit-button"
+          label={
+            isLoading ? (
+              <PendingLabel>Opening Coinbase…</PendingLabel>
+            ) : error ? (
+              'Try again'
+            ) : (
+              'Continue to Coinbase'
+            )
+          }
+          loadingLabel="Opening Coinbase…"
+          showSignInLabel={false}
+          action={isUS ? handleOpenAccount : handleOpenOnramp}
+          className={primaryButtonClass}
+          skipNetworkCheck={true}
+          isDisabled={isLoading || isWaitingForGasEstimate || !canOpen}
+        />
+
+        <PayFinePrint>
+          <p>
+            Payment is handled by Coinbase. You’ll sign in to your Coinbase account.{' '}
+            <span data-testid="cbonramp-debit-card-tip">
+              Debit cards work best. Credit and prepaid cards aren’t accepted.
+            </span>
           </p>
-        </div>
-      </div>
-    </div>
+          {onUnsupported && (
+            <p>
+              No Coinbase account?{' '}
+              <button type="button" onClick={() => onUnsupported()} className={textButtonClass}>
+                Pay with a card
+              </button>
+            </p>
+          )}
+        </PayFinePrint>
+
+        {!isUS &&
+          quoteData?.purchaseAmount &&
+          quoteData.purchaseAmount > LARGE_ONRAMP_FIAT_THRESHOLD_USD && (
+            <LargeAmountExchangeOnrampNotice
+              walletAddress={address}
+              networkName={selectedChain?.name}
+            />
+          )}
+
+        <PurchaseDetails
+          cryptoAmount={allowAmountInput ? 0 : ethAmount}
+          asset={asset}
+          chainName={selectedChain?.name}
+        />
+      </OnrampBody>
+    </OnrampShell>
   )
 }
