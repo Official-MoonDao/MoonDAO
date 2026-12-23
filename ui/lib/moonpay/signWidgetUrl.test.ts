@@ -2,7 +2,7 @@
 /// <reference types="mocha" />
 import assert from 'assert'
 import crypto from 'crypto'
-import { buildSignedMoonPayUrl, canonicalizeIp } from './signWidgetUrl'
+import { buildSignedMoonPayUrl, canonicalizeIp, canServeMoonPayWidget } from './signWidgetUrl'
 
 const hmac = (key: string, msg: string) =>
   crypto.createHmac('sha256', key).update(msg).digest('base64')
@@ -27,6 +27,15 @@ describe('canonicalizeIp', () => {
     assert.strictEqual(canonicalizeIp(''), null)
     assert.strictEqual(canonicalizeIp('999.1.1.1'), null)
     assert.strictEqual(canonicalizeIp('not-an-ip'), null)
+  })
+})
+
+describe('canServeMoonPayWidget', () => {
+  it('refuses sandbox keys in production only', () => {
+    assert.strictEqual(canServeMoonPayWidget('sk_test_secret', 'production'), false)
+    assert.strictEqual(canServeMoonPayWidget('sk_live_secret', 'production'), true)
+    assert.strictEqual(canServeMoonPayWidget('sk_test_secret', 'preview'), true)
+    assert.strictEqual(canServeMoonPayWidget('sk_test_secret', undefined), true)
   })
 })
 
