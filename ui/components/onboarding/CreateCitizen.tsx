@@ -126,6 +126,7 @@ import { arbitrum, base, ethereum, sepolia, arbitrumSepolia } from '@/lib/rpc/ch
 import { useGasPrice } from '@/lib/rpc/useGasPrice'
 import {
   checkoutProfileTuple,
+  citizenCheckoutMintCall,
   resolveCitizenCheckout,
   useCitizenCheckoutLive,
   useCrossChainCheckoutLive,
@@ -1207,10 +1208,7 @@ export default function CreateCitizen({
       const transaction = useCheckout
         ? await prepareContractCall({
             contract: checkout!.contract,
-            method: 'mint' as string,
-            params: referrer
-              ? [profileTuple, minMooneyOut, referrer]
-              : [profileTuple, minMooneyOut],
+            ...citizenCheckoutMintCall(checkout!, profileTuple, minMooneyOut, referrer),
             value: pay,
           })
         : await prepareContractCall({
@@ -1484,8 +1482,8 @@ export default function CreateCitizen({
         const transaction = useCheckout
           ? await prepareContractCall({
               contract: checkout!.contract,
-              method: 'mint' as string,
-              params: [
+              ...citizenCheckoutMintCall(
+                checkout!,
                 checkoutProfileTuple({
                   to: address,
                   name: citizenData.name,
@@ -1498,8 +1496,8 @@ export default function CreateCitizen({
                   viewData: 'public',
                   formId: citizenData.formResponseId || '0000',
                 }),
-                BigInt(1),
-              ],
+                BigInt(1)
+              ),
               value: payWei,
             })
           : await prepareContractCall({
