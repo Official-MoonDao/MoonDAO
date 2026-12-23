@@ -1,0 +1,73 @@
+name: Citizen Referral Settle
+
+# Pays citizens whose referral bought a year, via /api/cron/citizen-referral-settle.
+# The site also pays right after the purchase; this catches what that misses.
+# Alerts DISCORD_WEBHOOK_URL when a reward could not be sent or is being held
+# for a person to check.
+on:
+  schedule:
+    - cron: "37 * * * *" # hourly
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  settle:
+    runs-on: ubuntu-latest
+    env:
+      ALERT_FILE: ${{ github.workspace }}/citizen-referral-alert.txt
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Pay referral rewards
+        env:
+          SITE_URL: ${{ secrets.MOONDAO_SITE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          # Apex moondao.com 307s to www, and curl would drop Authorization on a
+          # cross-host redirect, so post straight to www.
+          BASE="${SITE_URL:-https://www.moondao.com}"
+          BASE="${BASE%/}"
+          case "$BASE" in
+            http://moondao.com|https://moondao.com)
+              BASE="https://www.moondao.com"
+              ;;
+          esac
+
+          body_file="$(mktemp)"
+          trap 'rm -f "$body_file"' EXIT
+          http_code="$(curl -sS -o "$body_file" -w "%{http_code}" -X POST \
+            "$BASE/api/cron/citizen-referral-settle" \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -H "Accept: application/json" || true)"
+          cat "$body_file"
+
+          if [ "$http_code" -lt 200 ] || [ "$http_code" -ge 300 ]; then
+            {
+              echo "**Citizen referral payouts need attention**"
+              echo "- \`$BASE/api/cron/citizen-referral-settle\` returned HTTP ${http_code}."
+              echo "- \`payout_wallet_needs_funds\`: top up the server wallet and it pays by itself."
+              echo "- \`reward_held\`: nothing more happens until a person checks the email sent to info@moondao.com."
+              echo "- Response: \`$(head -c 1500 "$body_file")\`"
+              echo "Logs: <${RUN_URL}>"
+            } > "$ALERT_FILE"
+            exit 1
+          fi
+
+      - name: Alert Discord on failure
+        if: failure()
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          if [ -z "$DISCORD_WEBHOOK_URL" ]; then
+            echo "No DISCORD_WEBHOOK_URL configured; skipping Discord alert."
+            exit 0
+          fi
+          if [ ! -s "$ALERT_FILE" ]; then
+            printf 'Citizen referral settlement failed before it could report a reason.\nLogs: %s\n' "$RUN_URL" > "$ALERT_FILE"
+          fi
+          MESSAGE="$(cat "$ALERT_FILE")"
+          jq -n --arg content "$MESSAGE" '{content: $content, allowed_mentions: {parse: []}}' \
+            | curl -sS --fail-with-body -X POST "$DISCORD_WEBHOOK_URL" \
+                -H 'Content-Type: application/json' --data-binary @- \
+            || echo "Discord alert failed to send."

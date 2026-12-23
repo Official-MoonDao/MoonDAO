@@ -1,4 +1,4 @@
-import { CheckBadgeIcon, ClipboardDocumentIcon } from '@heroicons/react/24/outline'
+import { CheckBadgeIcon } from '@heroicons/react/24/outline'
 import { getAccessToken, usePrivy } from '@privy-io/react-auth'
 import ERC20ABI from 'const/abis/ERC20.json'
 import StagedXPVerifierABI from 'const/abis/StagedXPVerifier.json'
@@ -1166,23 +1166,9 @@ export default function Quest({
             {/* Error-driven action (e.g. link GitHub) */}
             {getErrorButton(error || '')}
 
-            {/* Secondary: copy referral link */}
-            {quest.action &&
-              quest.actionText?.includes('Copy Referral Link') &&
-              citizen?.owner && (
-                <button
-                  onClick={quest.action}
-                  className={`${getSecondaryButtonClasses()} gap-2`}
-                >
-                  <ClipboardDocumentIcon className="w-4 h-4 flex-shrink-0" />
-                  Copy Referral Link
-                </button>
-              )}
-
             {/* Secondary: generic action */}
             {quest.action &&
               quest.actionText &&
-              !quest.actionText.includes('Copy Referral Link') &&
               !needsGitHubLink && (
                 <button
                   onClick={quest.action}

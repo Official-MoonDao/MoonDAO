@@ -11,6 +11,7 @@ import {
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import { useChainDefault } from '@/lib/thirdweb/hooks/useChainDefault'
 import Head from '@/components/layout/Head'
+import { referrerFromToken } from '@/lib/citizen/referralTrial'
 import CreateCitizen from '@/components/onboarding/CreateCitizen'
 import RegionRestrictedNotice from '@/components/onboarding/RegionRestrictedNotice'
 import SignupPrice from '@/components/onboarding/SignupPrice'
@@ -72,6 +73,7 @@ export default function Join({
   const inviteToken = typeof router.query.invite === 'string' ? router.query.invite : undefined
   const freeMint = router.query.freeMint === 'true'
   const hasInvite = !!inviteToken || freeMint
+  const isReferral = referrerFromToken(inviteToken) !== null
 
   return (
     <>
@@ -101,6 +103,7 @@ export default function Join({
               priceUsd={displayedPriceUsd}
               includesMooney={includesMooney}
               hasInvite={hasInvite}
+              isReferral={isReferral}
             />
           }
         />

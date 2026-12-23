@@ -81,6 +81,7 @@ import { useTotalVP } from '@/lib/tokens/hooks/useTotalVP'
 import { truncateTokenValue } from '@/lib/utils/numbers'
 import { networkCard } from '@/lib/layout/styles'
 import ClaimRewardsSection from '@/components/home/ClaimRewardsSection'
+import ReferralCard from '@/components/home/ReferralCard'
 import WalletInfoCard from '@/components/home/WalletInfoCard'
 import Container from '@/components/layout/Container'
 import { ExpandedFooter } from '@/components/layout/ExpandedFooter'
@@ -1059,6 +1060,13 @@ export default function SignedInDashboard({
 
           {/* RIGHT — Wallet + Rewards (3 cols, same height as activity) */}
           <div className="lg:col-span-3 flex flex-col gap-6 order-1 lg:order-3 min-w-0">
+            {citizen?.id != null && (
+              <ReferralCard
+                citizenId={String(citizen.id)}
+                name={String(citizen.metadata?.name ?? '')}
+              />
+            )}
+
             {/* Retroactive Rewards (above wallet) */}
             {address && <ClaimRewardsSection />}
 

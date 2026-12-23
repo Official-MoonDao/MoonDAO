@@ -35,6 +35,23 @@ import {
   restoreInvite,
   setDiscountPaymentStatus,
 } from '@/lib/citizen/inviteTokens'
+import { probeCitizen } from '@/lib/citizen/probeCitizen'
+import { referralCallerFromToken } from '@/lib/citizen/referralCaller'
+import { confirmReferral, creditReferral } from '@/lib/citizen/referralSettlement'
+import {
+  claimReferralTrial,
+  hasClaimedReferralTrial,
+  referralStorageAvailable,
+  releaseReferralTrial,
+  takeDailySlot,
+} from '@/lib/citizen/referralStore'
+import {
+  MAX_REFERRAL_GAS_TOPUPS_PER_DAY,
+  MAX_REFERRAL_TRIALS_PER_DAY,
+  REFERRAL_TRIAL_DAYS,
+  referrerFromToken,
+  canRefer,
+} from '@/lib/citizen/referralTrial'
 import {
   mintedTokenIdFromReceipt,
   resolveTrialDays,
@@ -52,7 +69,7 @@ import {
 import { enforceRegionNotRestricted } from '@/lib/geo'
 import { createHSMWallet, getHSMAddress, sendEthFromHSM } from '@/lib/google/hsm-signer'
 import { addressBelongsToPrivyUser } from '@/lib/privy'
-import { L2_GAS_BUDGET_WEI } from '@/lib/rpc/gasBudget'
+import { L2_GAS_BUDGET_WEI, starterGasWei } from '@/lib/rpc/gasBudget'
 import {
   checkoutProfileTuple,
   resolveCitizenCheckout,
@@ -545,11 +562,19 @@ async function refundStrayDiscountPayment(
  * budget once per invite. Failures are logged; the client then asks the user
  * to add a little ETH.
  */
-async function fundTrialApprovalGas(address: string, inviteToken: string): Promise<void> {
+async function fundTrialApprovalGas(
+  address: string,
+  inviteToken: string,
+  isReferral: boolean
+): Promise<void> {
   const balance = await getSponsorBalanceWei(address)
   if (balance === null || balance >= L2_GAS_BUDGET_WEI) return
   const reserved = await reserveTrialApprovalGas(inviteToken)
   if (!reserved) return
+  if (isReferral && !(await takeDailySlot('gas', MAX_REFERRAL_GAS_TOPUPS_PER_DAY))) {
+    await releaseTrialApprovalGas(inviteToken)
+    return
+  }
   try {
     await sendEthFromHSM(address, L2_GAS_BUDGET_WEI - balance)
   } catch (err) {
@@ -565,7 +590,8 @@ async function fundTrialApprovalGas(address: string, inviteToken: string): Promi
  */
 async function trialApprovalBlocker(
   address: string,
-  inviteToken: string
+  inviteToken: string,
+  isReferral = false
 ): Promise<{ status: number; body: Record<string, unknown> } | null> {
   let operator: string
   try {
@@ -578,7 +604,7 @@ async function trialApprovalBlocker(
       body: { error: 'Unable to verify your trial approval right now. Please try again.' },
     }
   }
-  await fundTrialApprovalGas(address, inviteToken)
+  await fundTrialApprovalGas(address, inviteToken, isReferral)
   return {
     status: 409,
     body: {
@@ -587,6 +613,24 @@ async function trialApprovalBlocker(
       trialOperator: operator,
     },
   }
+}
+
+/**
+ * A citizen's evergreen link is an invite that is never used up. Anyone who
+ * has held a citizenship can refer, including lapsed and trial members: a new
+ * paying member is worth it whoever brought them. Throws when the referrer
+ * cannot be read, so callers report a retry instead of a dead link.
+ */
+async function peekReferralInvite(referrer: string): Promise<CitizenInvite | null> {
+  if (!referralStorageAvailable()) throw new Error('Referral storage is not configured')
+  const { status } = await probeCitizen(chain, referrer)
+  if (status === 'error') throw new Error('Could not verify the referring citizen')
+  if (!canRefer(status)) return null
+  return { createdAt: 0, discountBps: 1000, trialDays: REFERRAL_TRIAL_DAYS }
+}
+
+const REFERRAL_TRIAL_USED = {
+  error: 'You have already used your free month. Each person gets one.',
 }
 
 async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -662,6 +706,9 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     // the recipient's share before the token is consumed. 100% and legacy
     // invites stay on the fully sponsored path.
     let consumedInvite: CitizenInvite | null = null
+    // Set once this account's one referral trial has been claimed.
+    let referral: { referrer: string; userId: string } | null = null
+    const referrer = referrerFromToken(inviteToken)
     let trialDays: TrialDays | null = null
     let partialDiscount = false
     let discountPayment: { txHash: string; valueWei: bigint } | null = null
@@ -678,84 +725,122 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
             .status(401)
             .json({ error: 'You must be signed in with this wallet to redeem an invite.' })
         }
-        let invite: CitizenInvite | null = null
-        let peekFailed = false
-        try {
-          invite = await peekInvite(inviteToken)
-        } catch (err) {
-          peekFailed = true
-          console.error('peekInvite failed:', err)
-        }
-        const discountBps = invite ? resolveDiscountBps(invite.discountBps) : null
-        const peekedTrialDays = invite ? resolveTrialDays(invite.trialDays) : null
-        if (
-          invite &&
-          (!discountBps ||
-            peekedTrialDays === 'invalid' ||
-            (peekedTrialDays && !isFullDiscount(discountBps)))
-        ) {
-          return res
-            .status(400)
-            .json({ error: 'This invite link is invalid or has already been used.' })
-        }
-        if (peekedTrialDays && peekedTrialDays !== 'invalid') {
-          const blocker = await trialApprovalBlocker(address, inviteToken)
-          if (blocker) return res.status(blocker.status).json(blocker.body)
-        }
-        if (peekFailed && !invite) {
-          return res.status(503).json({
-            error: 'Unable to verify invite at this time. Please try again in a moment.',
-          })
-        }
-        if (invite && discountBps && !isFullDiscount(discountBps)) {
-          const settled = await settlePartialDiscountPayment({
-            inviteToken,
-            invite,
-            discountBps,
-            address,
-            paymentTxHash: req.body.paymentTxHash,
-          })
-          if (!settled.ok) {
-            return res.status(settled.status).json(settled.body)
-          }
-          partialDiscount = true
-          consumedInvite = settled.invite
-          discountPayment = settled.payment
-        } else {
-          // Fully sponsored, or a peek that missed while the key still exists.
-          // consumeInvite returns the stored record, so a partial invite that
-          // peek missed is restored instead of being minted for free.
-          const consumed = await consumeInvite(inviteToken, address)
-          if (!consumed) {
-            return res
-              .status(400)
-              .json({ error: 'This invite link is invalid or has already been used.' })
-          }
-          const consumedBps = resolveDiscountBps(consumed.discountBps)
-          const consumedTrialDays = resolveTrialDays(consumed.trialDays)
-          if (consumedTrialDays === 'invalid') {
-            return res
-              .status(400)
-              .json({ error: 'This invite link is invalid or has already been used.' })
-          }
-          if (consumedTrialDays && !peekedTrialDays) {
-            const blocker = await trialApprovalBlocker(address, inviteToken)
-            if (blocker) {
-              await restoreInvite(inviteToken, consumed)
-              return res.status(blocker.status).json(blocker.body)
+        if (referrer) {
+          let caller: Awaited<ReturnType<typeof referralCallerFromToken>> = null
+          let referralInvite: CitizenInvite | null = null
+          try {
+            caller = await referralCallerFromToken(accessToken)
+            if (!caller) return res.status(401).json({ error: 'Please sign in again.' })
+            if (caller.wallets.includes(referrer)) {
+              return res.status(400).json({ error: 'You cannot use your own invite link.' })
             }
-          }
-          trialDays = consumedTrialDays
-          if (!consumedBps || !isFullDiscount(consumedBps)) {
-            await restoreInvite(inviteToken, consumed)
-            return res.status(400).json({
-              error:
-                consumedBps && !isFullDiscount(consumedBps)
-                  ? 'Send the discounted citizenship price before minting.'
-                  : 'This invite link is invalid or has already been used.',
+            if (await hasClaimedReferralTrial(caller.userId)) {
+              return res.status(400).json(REFERRAL_TRIAL_USED)
+            }
+            referralInvite = await peekReferralInvite(referrer)
+          } catch (err) {
+            console.error('[freeMint] referral check failed:', err)
+            return res.status(503).json({
+              error: 'Unable to verify invite at this time. Please try again in a moment.',
             })
           }
-          consumedInvite = consumed
+          if (!referralInvite) {
+            return res.status(400).json({ error: 'This invite link is no longer valid.' })
+          }
+          // Keyed by account, so one link can fund a new wallet for each person.
+          const blocker = await trialApprovalBlocker(address, `ref-user:${caller.userId}`, true)
+          if (blocker) return res.status(blocker.status).json(blocker.body)
+          if (!(await takeDailySlot('trials', MAX_REFERRAL_TRIALS_PER_DAY))) {
+            return res.status(503).json({
+              error: 'All of today\u2019s free months are taken. Please try again tomorrow.',
+            })
+          }
+          if (!(await claimReferralTrial(caller.userId, address))) {
+            return res.status(400).json(REFERRAL_TRIAL_USED)
+          }
+          referral = { referrer, userId: caller.userId }
+          consumedInvite = referralInvite
+          trialDays = REFERRAL_TRIAL_DAYS
+        } else {
+          let invite: CitizenInvite | null = null
+          let peekFailed = false
+          try {
+            invite = await peekInvite(inviteToken)
+          } catch (err) {
+            peekFailed = true
+            console.error('peekInvite failed:', err)
+          }
+          const discountBps = invite ? resolveDiscountBps(invite.discountBps) : null
+          const peekedTrialDays = invite ? resolveTrialDays(invite.trialDays) : null
+          if (
+            invite &&
+            (!discountBps ||
+              peekedTrialDays === 'invalid' ||
+              (peekedTrialDays && !isFullDiscount(discountBps)))
+          ) {
+            return res
+              .status(400)
+              .json({ error: 'This invite link is invalid or has already been used.' })
+          }
+          if (peekedTrialDays && peekedTrialDays !== 'invalid') {
+            const blocker = await trialApprovalBlocker(address, inviteToken)
+            if (blocker) return res.status(blocker.status).json(blocker.body)
+          }
+          if (peekFailed && !invite) {
+            return res.status(503).json({
+              error: 'Unable to verify invite at this time. Please try again in a moment.',
+            })
+          }
+          if (invite && discountBps && !isFullDiscount(discountBps)) {
+            const settled = await settlePartialDiscountPayment({
+              inviteToken,
+              invite,
+              discountBps,
+              address,
+              paymentTxHash: req.body.paymentTxHash,
+            })
+            if (!settled.ok) {
+              return res.status(settled.status).json(settled.body)
+            }
+            partialDiscount = true
+            consumedInvite = settled.invite
+            discountPayment = settled.payment
+          } else {
+            // Fully sponsored, or a peek that missed while the key still exists.
+            // consumeInvite returns the stored record, so a partial invite that
+            // peek missed is restored instead of being minted for free.
+            const consumed = await consumeInvite(inviteToken, address)
+            if (!consumed) {
+              return res
+                .status(400)
+                .json({ error: 'This invite link is invalid or has already been used.' })
+            }
+            const consumedBps = resolveDiscountBps(consumed.discountBps)
+            const consumedTrialDays = resolveTrialDays(consumed.trialDays)
+            if (consumedTrialDays === 'invalid') {
+              return res
+                .status(400)
+                .json({ error: 'This invite link is invalid or has already been used.' })
+            }
+            if (consumedTrialDays && !peekedTrialDays) {
+              const blocker = await trialApprovalBlocker(address, inviteToken)
+              if (blocker) {
+                await restoreInvite(inviteToken, consumed)
+                return res.status(blocker.status).json(blocker.body)
+              }
+            }
+            trialDays = consumedTrialDays
+            if (!consumedBps || !isFullDiscount(consumedBps)) {
+              await restoreInvite(inviteToken, consumed)
+              return res.status(400).json({
+                error:
+                  consumedBps && !isFullDiscount(consumedBps)
+                    ? 'Send the discounted citizenship price before minting.'
+                    : 'This invite link is invalid or has already been used.',
+              })
+            }
+            consumedInvite = consumed
+          }
         }
       }
     } else {
@@ -955,7 +1040,6 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         account,
       })
       mintSucceeded = true
-
       let trialSettled: boolean | null = null
       if (trialDays) {
         trialSettled = false
@@ -971,10 +1055,13 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
             attempts: 0,
           }
           await recordPendingTrial(pending)
+          if (referral) await creditReferral(pending, referral)
           const settled = await settleTrial(pending, account)
           trialSettled = settled.settled
           if (!settled.settled) {
             console.error(`[freeMint] trial settlement for ${address} failed:`, settled.error)
+          } else if (referral) {
+            await confirmReferral(address)
           }
         } catch (trialErr) {
           // The mint landed. If the pending record was not written either,
@@ -997,9 +1084,16 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         // Send enough ETH to cover a conservative wallet gas lock
         // (`gasLimit * maxFeePerGas`), not just the expected L2 execution cost.
         // 0.00002 ETH was below observed Arbitrum locks (~0.00012 ETH).
-        sendEthFromHSM(address, L2_GAS_BUDGET_WEI).catch((err) =>
-          console.error('Gas stipend transfer failed (non-critical):', err)
-        )
+        // A trial wallet was already topped up to sign its approval, so it only
+        // gets more if it has run low.
+        const stipend = trialDays
+          ? starterGasWei(await getSponsorBalanceWei(address))
+          : L2_GAS_BUDGET_WEI
+        if (stipend > BigInt(0)) {
+          sendEthFromHSM(address, stipend).catch((err) =>
+            console.error('Gas stipend transfer failed (non-critical):', err)
+          )
+        }
       }
 
       const jsonReceipt = JSON.stringify(receipt, (key, value) => {
@@ -1040,14 +1134,23 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         }
       }
       if (!mintSucceeded && !mintedAnyway && !partialDiscount && inviteToken && consumedInvite) {
-        await restoreInvite(inviteToken, consumedInvite)
+        if (referral) await releaseReferralTrial(referral.userId)
+        else await restoreInvite(inviteToken, consumedInvite)
       }
       if (trialDays && mintedAnyway && hsmAccount) {
         // The mint landed, so the catch must still shorten the free year and
         // take the wallet off the DiscountList. Otherwise the recipient keeps
         // a free year and anyone can renew it for free.
         try {
-          const recovered = await settleTrialAfterUnconfirmedMint(address, trialDays, hsmAccount)
+          // The referrer still gets credit when only the confirmation failed.
+          const credit = referral
+          const recovered = await settleTrialAfterUnconfirmedMint(
+            address,
+            trialDays,
+            hsmAccount,
+            credit ? (minted) => creditReferral(minted, credit) : undefined
+          )
+          if (recovered.settled && credit) await confirmReferral(address)
           if (!recovered.settled) {
             console.error(
               `[freeMint] trial settlement for ${address} failed after an unconfirmed mint:`,
@@ -1149,8 +1252,9 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     // here — the token is consumed at mint time (POST).
     if (inviteToken) {
       let invite: CitizenInvite | null
+      const referrer = referrerFromToken(inviteToken)
       try {
-        invite = await peekInvite(inviteToken)
+        invite = referrer ? await peekReferralInvite(referrer) : await peekInvite(inviteToken)
       } catch (err) {
         // Redis error or other infrastructure failure. Return 503 so the client
         // knows this is a transient failure, not a definitive "invite is invalid."

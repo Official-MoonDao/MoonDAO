@@ -44,6 +44,7 @@ import Container from '../components/layout/Container'
 import WebsiteHead from '../components/layout/Head'
 import { LoadingSpinner } from '../components/layout/LoadingSpinner'
 import DashboardSignInPrompt from '@/components/dashboard/DashboardSignInPrompt'
+import ReferralCard from '@/components/home/ReferralCard'
 import CitizenExpiredPanel from '@/components/subscription/CitizenExpiredPanel'
 
 // Dynamic import for SignedInDashboard (client-side only)
@@ -121,6 +122,13 @@ export default function Dashboard({
         />
         <Container>
           <CitizenExpiredPanel feature="Your citizen dashboard" />
+          {/* Lapsed members can still refer and earn. */}
+          <div className="mx-auto mb-16 w-full max-w-2xl">
+            <ReferralCard
+              citizenId={String(expiredCitizen.metadata?.id ?? expiredCitizen.id)}
+              name={String(expiredCitizen.metadata?.name ?? '')}
+            />
+          </div>
         </Container>
       </>
     ) : null

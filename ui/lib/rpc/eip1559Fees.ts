@@ -8,13 +8,8 @@
 
 export const MAX_FEE_BASE_MULTIPLIER_BPS = 240n
 
-export function computeMaxFeePerGas(
-  baseFeePerGas: bigint,
-  maxPriorityFeePerGas: bigint
-): bigint {
-  return (
-    (baseFeePerGas * MAX_FEE_BASE_MULTIPLIER_BPS) / 100n + maxPriorityFeePerGas
-  )
+export function computeMaxFeePerGas(baseFeePerGas: bigint, maxPriorityFeePerGas: bigint): bigint {
+  return (baseFeePerGas * MAX_FEE_BASE_MULTIPLIER_BPS) / 100n + maxPriorityFeePerGas
 }
 
 export type Eip1559FeeOverrides = {
@@ -56,10 +51,7 @@ export function feesFromBaseAndPriority(
   }
 }
 
-export function feesFromProviderSnapshot(
-  fee: FeeDataLike,
-  block: BlockLike
-): Eip1559FeeOverrides {
+export function feesFromProviderSnapshot(fee: FeeDataLike, block: BlockLike): Eip1559FeeOverrides {
   const priority = toBigInt(fee.maxPriorityFeePerGas)
   const baseFee = toBigInt(block?.baseFeePerGas)
   const fallback = toBigInt(fee.maxFeePerGas) || toBigInt(fee.gasPrice)
@@ -70,11 +62,19 @@ export async function resolveEip1559FeesFromProvider(provider: {
   getFeeData: () => Promise<FeeDataLike>
   getBlock: (tag: string) => Promise<BlockLike>
 }): Promise<Eip1559FeeOverrides> {
-  const [fee, block] = await Promise.all([
-    provider.getFeeData(),
-    provider.getBlock('latest'),
-  ])
+  const [fee, block] = await Promise.all([provider.getFeeData(), provider.getBlock('latest')])
   return feesFromProviderSnapshot(fee, block)
+}
+
+const NO_TIP_CHAIN_IDS = [42161, 421614]
+
+/**
+ * Tip for a transaction our own server sends. Arbitrum takes transactions in
+ * the order they arrive, so a tip buys nothing there but is still charged.
+ * ethers v5 always suggests 1.5 gwei, about 75 times the Arbitrum base fee.
+ */
+export function serverPriorityFee(chainId: number, suggested: bigint): bigint {
+  return NO_TIP_CHAIN_IDS.includes(chainId) ? 0n : suggested
 }
 
 export function parseOptionalHexBigInt(value: unknown): bigint | undefined {

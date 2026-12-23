@@ -12,6 +12,7 @@ import { DEFAULT_CITIZEN_IMAGE_PATH } from '@/lib/onboarding/shared-utils'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import useContract from '@/lib/thirdweb/hooks/useContract'
 import { renameFile } from '@/lib/utils/files'
+import WelcomeReferral from '@/components/referral/WelcomeReferral'
 import ClaimCitizenshipMooney from '../subscription/ClaimCitizenshipMooney'
 import { ImageGenerator } from './CitizenImageGenerator'
 
@@ -23,7 +24,6 @@ interface CitizenWelcomePortraitModalProps {
   initialImageUrl: string | null
   stakeToClaim: boolean
   onGoToDashboard: () => void
-  onCopyInviteLink: () => void
   onPortraitSaved: (file: File, ipfsUri: string) => void
 }
 
@@ -44,7 +44,6 @@ export function CitizenWelcomePortraitModal({
   initialImageUrl,
   stakeToClaim,
   onGoToDashboard,
-  onCopyInviteLink,
   onPortraitSaved,
 }: CitizenWelcomePortraitModalProps) {
   const account = useActiveAccount()
@@ -279,20 +278,7 @@ export function CitizenWelcomePortraitModal({
               </svg>
             </button>
 
-            {address && (
-              <div className="mt-5">
-                <button
-                  type="button"
-                  onClick={onCopyInviteLink}
-                  className="text-sm font-medium text-slate-300 hover:text-white transition-colors underline underline-offset-4"
-                >
-                  Copy your invite link
-                </button>
-                <p className="mt-1 text-xs text-slate-500">
-                  Know someone who belongs here? Send them your link.
-                </p>
-              </div>
-            )}
+            {mintedTokenId && <WelcomeReferral citizenId={mintedTokenId} name={citizenName} />}
           </div>
         ) : (
           <div className="flex flex-col gap-5">
