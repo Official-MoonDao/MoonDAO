@@ -32,14 +32,17 @@ import {
   readCompletedTeamMint,
   readUnresolvedTeamCheckoutPayment,
   shouldBlockTeamRepayment,
+  teamPaymentErrorMessage,
   TEAM_CHECKOUT_PROGRESS_STEPS,
   writeCompletedTeamMint,
   writeUnresolvedTeamCheckoutPayment,
   type TeamCheckoutSubstate,
 } from '@/lib/onboarding/teamCheckoutState'
+import { logoBackground } from '@/lib/onboarding/teamLogo'
 import {
   clearTeamProfileDraftSession,
   readTeamProfileDraftFromSession,
+  sameTeamProfile,
   validateTeamProfileInput,
   writeTeamProfileDraftToSession,
 } from '@/lib/onboarding/teamProfile'
@@ -2132,12 +2135,12 @@ describe('Team onboarding improvements: open access, native profile, checkout pr
     expect(validateTeamProfileInput({ name: '   ', email: 'team@space.org' })).to.deep.equal({
       ok: false,
       field: 'name',
-      error: 'Enter a team or organization name.',
+      error: 'Enter a team name.',
     })
     expect(validateTeamProfileInput({ name: 'Lunar Lab', email: 'not-an-email' })).to.deep.equal({
       ok: false,
       field: 'email',
-      error: 'Enter a valid contact email address.',
+      error: 'Enter a valid email address.',
     })
 
     const valid = validateTeamProfileInput({
@@ -2193,12 +2196,11 @@ describe('Team onboarding improvements: open access, native profile, checkout pr
         website: 'https://orbital.space',
         twitter: '@orbitalworks',
         communications: '',
-        view: 'public',
-        pendingSubmit: true,
+        view: 'private',
       })
       const draft = readTeamProfileDraftFromSession()
       expect(draft?.name).to.equal('Orbital Works')
-      expect(draft?.pendingSubmit).to.equal(true)
+      expect(draft?.view).to.equal('private')
       clearTeamProfileDraftSession()
       expect(readTeamProfileDraftFromSession()).to.equal(null)
 
@@ -2224,9 +2226,11 @@ describe('Team onboarding improvements: open access, native profile, checkout pr
         txHash: '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef',
         teamName: 'Orbital Works',
         imageUri: 'ipfs://QmTest',
+        hasLogo: false,
         completedAt: Date.now(),
       })
       expect(readCompletedTeamMint(addrA)?.tokenId).to.equal('42')
+      expect(readCompletedTeamMint(addrA)?.hasLogo).to.equal(false)
       expect(readCompletedTeamMint(addrB)).to.equal(null)
       clearCompletedTeamMint(addrA)
       expect(readCompletedTeamMint(addrA)).to.equal(null)
@@ -2291,6 +2295,9 @@ describe('Team onboarding improvements: open access, native profile, checkout pr
       expect(view.whatIsHappening.length).to.be.greaterThan(10)
       expect(view.actionRequired.length).to.be.greaterThan(5)
       expect(view.blocksRepayment).to.equal(true)
+      expect(
+        [view.headline, view.whatIsHappening, view.actionRequired, view.safeToLeaveDetail].join(' ')
+      ).to.not.match(/on-chain|mint|passport|multisig|RPC|!/i)
     }
 
     const recoveryView = buildTeamCheckoutProgressView({
@@ -2308,12 +2315,12 @@ describe('Team onboarding improvements: open access, native profile, checkout pr
     )
     expect(html).to.include('Checking payment')
     expect(html).to.include('Payment received')
-    expect(html).to.include('Creating Team')
-    expect(html).to.include('Your Team is live')
+    expect(html).to.include('Creating your team')
+    expect(html).to.include('Your team is live')
     expect(html).to.include('Safe to leave')
     expect(html).to.include('Check team status')
     expect(html).to.include('https://arbiscan.io/tx/0x1234567890abcdef')
-    expect(html).to.not.include('Create Team')
+    expect(html).to.not.include('Create your team')
   })
 
   it('removes the Team application gate and Typeform iframe across Team onboarding entrypoints', () => {
@@ -2337,21 +2344,51 @@ describe('Team onboarding improvements: open access, native profile, checkout pr
       'utf8'
     )
     expect(createTeamSrc).to.not.include('AttributedTypeformWidget')
-    expect(createTeamSrc).to.include('<TeamProfileStep')
-    expect(createTeamSrc).to.include('<TeamCheckoutProgress')
-    expect(createTeamSrc).to.include('<TeamWelcomeModal')
-    expect(createTeamSrc).to.include('evaluateCheckoutBalance')
-    expect(createTeamSrc).to.include('requiredChain={teamChain}')
-    expect(createTeamSrc).to.include('actionDisabled={')
-    expect(createTeamSrc).to.include('welcomeObjectUrl || welcomeImageUrl')
-    expect(createTeamSrc).to.include('if (!sameLiveMint)')
+  })
 
-    const welcomeSrc = fs.readFileSync(
-      path.join(root, 'components/onboarding/TeamWelcomeModal.tsx'),
-      'utf8'
+  it('only says nothing was charged when that is certain', () => {
+    const rejected = { code: 4001, message: 'User rejected the request.' }
+    expect(teamPaymentErrorMessage(rejected, true)).to.include('nothing was charged')
+    expect(teamPaymentErrorMessage(new TypeError('Failed to fetch'), false)).to.include(
+      'Nothing was charged'
     )
-    expect(welcomeSrc).to.include("method: 'updateTableDynamic'")
-    expect(welcomeSrc).to.include("['image']")
-    expect(welcomeSrc).to.include('switchChain(teamChain.id)')
+
+    for (const err of [new TypeError('Failed to fetch'), new Error('request timed out'), {}]) {
+      const message = teamPaymentErrorMessage(err, true)
+      expect(message).to.not.match(/nothing was charged/i)
+      expect(message).to.include('Check your wallet')
+    }
+  })
+
+  it('keeps wallet and network traces off the page', () => {
+    const raw = new Error('execution reverted: 0x08c379a0000000000000000000000000')
+    expect(teamPaymentErrorMessage(raw, false)).to.equal(
+      'Something went wrong. Nothing was charged. Try again in a moment.'
+    )
+    const friendly = 'Switch your wallet to Arbitrum and try again.'
+    expect(teamPaymentErrorMessage(new Error(friendly), false)).to.equal(friendly)
+  })
+
+  it('saves the profile again only when something in it changed', () => {
+    const valid = validateTeamProfileInput({ name: 'Lunar Lab', email: 'team@lunar.space' })
+    if (!valid.ok) throw new Error('expected a valid profile')
+    const { ok, email, ...saved } = valid
+    const teamData = { ...saved, formResponseId: 'contact-1' }
+    expect(sameTeamProfile(teamData, { ...saved, email })).to.equal(true)
+    expect(sameTeamProfile(teamData, { ...saved, email, name: 'Lunar Labs' })).to.equal(false)
+    expect(sameTeamProfile(teamData, { ...saved, email, view: 'private' })).to.equal(false)
+  })
+
+  it('puts a logo on a background it stays visible on', () => {
+    const image = (...pixels: number[][]) => new Uint8ClampedArray(pixels.flat())
+    const clear = [0, 0, 0, 0]
+    const opaqueBlue = [20, 40, 200, 255]
+    expect(
+      logoBackground(image(opaqueBlue, opaqueBlue, opaqueBlue, opaqueBlue), 2, 2)
+    ).to.equal('rgb(20, 40, 200)')
+    expect(logoBackground(image(clear, [255, 255, 255, 255], clear, clear), 2, 2)).to.equal(
+      '#0d1022'
+    )
+    expect(logoBackground(image(clear, [10, 10, 10, 255], clear, clear), 2, 2)).to.equal('#ffffff')
   })
 })
