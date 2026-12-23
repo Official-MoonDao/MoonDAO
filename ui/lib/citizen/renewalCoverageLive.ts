@@ -15,6 +15,8 @@ import {
   renewalStageDedupeKey,
   renewalTermMarkerKey,
   RENEWAL_SUPPRESSION_SET,
+  TRIAL_ENDING_DAY,
+  TRIAL_ENDING_TAG,
   windowPosition,
   type CoverageInput,
   type RenewalStage,
@@ -30,6 +32,7 @@ export const RENEWAL_TAG_KEYS = [
   'catchupMinus7',
   'catchupExpiry',
   'catchupPlus14',
+  'trialEnding',
   'renewed',
 ] as const
 
@@ -40,6 +43,7 @@ export const DEFAULT_RENEWAL_TAG_NAMES: Record<RenewalTagKey, string> = {
   catchupMinus7: 'Renewal-Catchup-minus7',
   catchupExpiry: 'Renewal-Catchup-expiry',
   catchupPlus14: 'Renewal-Catchup-plus14',
+  trialEnding: TRIAL_ENDING_TAG,
   renewed: RENEWED_TAG,
 }
 
@@ -48,6 +52,7 @@ const TAG_NAME_ENV: Record<RenewalTagKey, string> = {
   catchupMinus7: 'RENEWAL_CATCHUP_MINUS7_TAG_NAME',
   catchupExpiry: 'RENEWAL_CATCHUP_EXPIRY_TAG_NAME',
   catchupPlus14: 'RENEWAL_CATCHUP_PLUS14_TAG_NAME',
+  trialEnding: 'TRIAL_ENDING_TAG_NAME',
   renewed: 'RENEWED_TAG_NAME',
 }
 
@@ -56,6 +61,7 @@ const TAG_ID_ENV: Record<RenewalTagKey, string> = {
   catchupMinus7: 'RENEWAL_CATCHUP_MINUS7_TAG_ID',
   catchupExpiry: 'RENEWAL_CATCHUP_EXPIRY_TAG_ID',
   catchupPlus14: 'RENEWAL_CATCHUP_PLUS14_TAG_ID',
+  trialEnding: 'TRIAL_ENDING_TAG_ID',
   renewed: 'RENEWED_TAG_ID',
 }
 
@@ -69,6 +75,7 @@ export const DEFAULT_RENEWAL_TAG_IDS: Record<RenewalTagKey, string> = {
   catchupMinus7: '24636918',
   catchupExpiry: '24636919',
   catchupPlus14: '24636923',
+  trialEnding: '27764949',
   renewed: '24636927',
 }
 
@@ -117,6 +124,7 @@ export const WRITE_BUCKETS = [
   'catchupMinus7',
   'catchupExpiry',
   'catchupPlus14',
+  'trialEnding',
   'renewed',
   'typeformOnly',
 ] as const
@@ -128,6 +136,7 @@ const STAGE_BUCKET: Record<RenewalStage, Exclude<WriteBucket, 'typeformOnly'> | 
   minus7: 'catchupMinus7',
   expiry: 'catchupExpiry',
   plus14: 'catchupPlus14',
+  trialEnding: 'trialEnding',
   renewed: 'renewed',
 }
 
@@ -136,13 +145,14 @@ const STAGE_TAG: Record<Exclude<RenewalStage, 'renewed'>, RenewalTagKey> = {
   minus7: 'catchupMinus7',
   expiry: 'catchupExpiry',
   plus14: 'catchupPlus14',
+  trialEnding: 'trialEnding',
 }
 
 /**
  * Reminder and catch-up stages that occupy the one slot for a term.
  * `renewed` is not a slot. A stored `minus14` key is read as `minus7`.
  */
-export const TERM_SLOT_STAGES = ['minus30', 'minus7', 'expiry', 'plus14'] as const
+export const TERM_SLOT_STAGES = ['minus30', 'minus7', 'expiry', 'plus14', 'trialEnding'] as const
 
 export type TermSlotStage = (typeof TERM_SLOT_STAGES)[number]
 
@@ -202,6 +212,8 @@ export type RenewalSkipCounts = {
   kitNotActive: number
   noSubscriberId: number
   typeformOnly: number
+  /** Free months with more than a week left. They get no reminder yet. */
+  freeMonth: number
 }
 
 /** A term that already has its one reminder or catch-up stage. */
@@ -224,6 +236,7 @@ export type RenewalWriteBuckets = {
   catchupMinus7: { planned: number; executed: number }
   catchupExpiry: { planned: number; executed: number }
   catchupPlus14: { planned: number; executed: number }
+  trialEnding: { planned: number; executed: number }
   renewed: { planned: number; executed: number }
   typeformOnly: { planned: number; executed: number; reported: number }
 }
@@ -406,7 +419,8 @@ export function renewalSequenceIds(env: NodeJS.ProcessEnv): string[] {
 }
 
 export function parseRenewalStageKey(value: string): OpenRecord | null {
-  const match = /^renewal:(\d+):(\d+):(minus30|minus14|minus7|expiry|plus14|renewed)$/.exec(value)
+  const match =
+    /^renewal:(\d+):(\d+):(minus30|minus14|minus7|expiry|plus14|trialEnding|renewed)$/.exec(value)
   if (!match) return null
   const rawStage = match[3]
   const stage = (rawStage === 'minus14' ? 'minus7' : rawStage) as RenewalStage
@@ -463,14 +477,23 @@ export function selectForwardRenewals(
  * That choice is the one stage for the term. Later days do not advance it.
  * A future win-back stage would be selected here and listed in WIN_BACK_STAGES
  * so the term marker does not block it. Win-back is not selected today.
+ *
+ * A free month starts with 30 days left, so it skips the entry above and gets
+ * its own tag in the last week. One first seen after it ended gets the same
+ * catch-up as anyone else.
  */
-export function stageForReminder(expiresAtSec: number, nowMs: number): RenewalStage | null {
+export function stageForReminder(
+  expiresAtSec: number,
+  nowMs: number,
+  freeMonth = false
+): RenewalStage | null {
   const expiresAt = Math.trunc(expiresAtSec)
   const position = windowPosition(expiresAt, nowMs)
   if (!position || position === 'outOfWindow') return null
-  if (position === 'enterToday') return 'minus30'
   const days = daysUntilRenewal(expiresAt, nowMs)
   if (days == null) return null
+  if (freeMonth && days > 0) return days <= TRIAL_ENDING_DAY ? 'trialEnding' : null
+  if (position === 'enterToday') return 'minus30'
   const next = expectedSequencePosition(days).nextEmail
   if (next === 'minus7' || next === 'expiry' || next === 'plus14') return next
   return null
@@ -487,6 +510,7 @@ function emptySkips(): RenewalSkipCounts {
     kitNotActive: 0,
     noSubscriberId: 0,
     typeformOnly: 0,
+    freeMonth: 0,
   }
 }
 
@@ -582,6 +606,7 @@ function renewedOps(): PlannedRenewalWrite['ops'] {
     { op: 'remove', tagKey: 'catchupMinus7' },
     { op: 'remove', tagKey: 'catchupExpiry' },
     { op: 'remove', tagKey: 'catchupPlus14' },
+    { op: 'remove', tagKey: 'trialEnding' },
   ]
 }
 
@@ -600,7 +625,8 @@ export function planRenewalWrites(args: {
   const writtenSlots = indexWrittenTermSlots(args.writtenKeys)
 
   for (const row of args.rows) {
-    const stage = stageForReminder(row.expiresAt, args.nowMs)
+    const stage = stageForReminder(row.expiresAt, args.nowMs, row.freeMonth)
+    if (!stage && row.freeMonth) skipped.freeMonth += 1
     if (!stage || stage === 'renewed') continue
     const reason = skipReason(row, stage)
     if (reason) {
@@ -758,6 +784,7 @@ export function toPublicRenewalWrites(args: {
     catchupMinus7: { planned: 0, executed: 0 },
     catchupExpiry: { planned: 0, executed: 0 },
     catchupPlus14: { planned: 0, executed: 0 },
+    trialEnding: { planned: 0, executed: 0 },
     renewed: { planned: 0, executed: 0 },
     typeformOnly: {
       planned: 0,

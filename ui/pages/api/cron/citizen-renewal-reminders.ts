@@ -161,7 +161,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       outOfWindow: positions.outOfWindow,
     })
 
-    const exclusionsReady = exclusions.suppressionChecked && exclusions.firstRunRedisChecked
+    const exclusionsReady =
+      exclusions.suppressionChecked &&
+      exclusions.firstRunRedisChecked &&
+      exclusions.trialEndsChecked
     const writes = await runRenewalWritePass({
       env: process.env,
       liveParam: first(req.query.live),

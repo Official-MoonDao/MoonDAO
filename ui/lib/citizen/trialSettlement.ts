@@ -6,6 +6,7 @@ import { getContract, prepareContractCall, readContract, sendAndConfirmTransacti
 import {
   planTrialSettlement,
   resolveTrialDays,
+  TRIAL_ENDS_KEY,
   trialPlanIsDone,
   trialSeconds,
   type TrialChainState,
@@ -87,10 +88,25 @@ export async function ownedCitizenTokenId(address: string): Promise<bigint> {
   return BigInt(tokenId)
 }
 
+/**
+ * Remember when a free month ends, so the renewal job does not treat it as a
+ * paid year that is running out. Never throws: the trial matters more.
+ */
+async function rememberTrialEnd(trial: PendingTrial, startedAt: number): Promise<void> {
+  try {
+    await getRedis()?.hset(TRIAL_ENDS_KEY, {
+      [trial.tokenId]: startedAt + trialSeconds(trial.trialDays),
+    })
+  } catch (err) {
+    console.error(`[citizen-trial] could not store the end of trial ${trial.tokenId}:`, err)
+  }
+}
+
 export async function recordPendingTrial(trial: PendingTrial): Promise<void> {
   const client = getRedis()
   if (!client) throw new Error('Trial storage is not configured')
   await client.hset(PENDING_KEY, { [trial.address.toLowerCase()]: trial })
+  await rememberTrialEnd(trial, trial.mintedAt)
 }
 
 async function clearPendingTrial(address: string): Promise<void> {
@@ -230,6 +246,8 @@ export async function settleTrial(trial: PendingTrial, account: any): Promise<Tr
         }),
         account,
       })
+      // A retry can run days after the mint, and the month counts from here.
+      await rememberTrialEnd(trial, Math.floor(Date.now() / 1000))
     }
     if (plan.removeFromDiscountList) {
       const list = discountListContract()

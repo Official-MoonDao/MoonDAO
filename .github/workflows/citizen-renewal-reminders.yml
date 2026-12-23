@@ -81,6 +81,7 @@ jobs:
                     catchupMinus7: ($buckets.catchupMinus7 | stage),
                     catchupExpiry: ($buckets.catchupExpiry | stage),
                     catchupPlus14: ($buckets.catchupPlus14 | stage),
+                    trialEnding: ($buckets.trialEnding | stage),
                     renewed: ($buckets.renewed | stage),
                     typeformOnly: ($buckets.typeformOnly | stage)
                   }
@@ -91,6 +92,7 @@ jobs:
                   (.writes.buckets.catchupMinus7.executed | n),
                   (.writes.buckets.catchupExpiry.executed | n),
                   (.writes.buckets.catchupPlus14.executed | n),
+                  (.writes.buckets.trialEnding.executed | n),
                   (.writes.buckets.renewed.executed | n),
                   (.writes.buckets.typeformOnly.executed | n)
                 ] | add

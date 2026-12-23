@@ -29,6 +29,15 @@ export const RENEWAL_SUPPRESSION_SET = 'renewal:suppress'
  */
 export const RENEWAL_REMINDER_TAG = 'Renewal-Reminder'
 
+/**
+ * Live mode adds this in the last week of a free month. It starts a separate
+ * Kit sequence, because the yearly one opens with "expires in 30 days".
+ */
+export const TRIAL_ENDING_TAG = 'Trial-Ending'
+
+/** Days left at which a free month gets its first reminder. */
+export const TRIAL_ENDING_DAY = 7
+
 /** Live mode adds this when expiresAt leaves the window, and removes Renewal-Reminder. */
 export const RENEWED_TAG = 'Renewed'
 
@@ -114,7 +123,14 @@ export function isInReminderWindow(expiresAtSec: number, nowMs: number): boolean
   return position != null && position !== 'outOfWindow'
 }
 
-export const RENEWAL_STAGES = ['minus30', 'minus7', 'expiry', 'plus14', 'renewed'] as const
+export const RENEWAL_STAGES = [
+  'minus30',
+  'minus7',
+  'expiry',
+  'plus14',
+  'trialEnding',
+  'renewed',
+] as const
 export type RenewalStage = (typeof RENEWAL_STAGES)[number]
 
 /** One reminder entry per citizen per expiry term. */
@@ -147,7 +163,7 @@ export function renewalStageDedupeKey(
 /**
  * One reminder or catch-up stage occupies a term.
  * Set after that tag succeeds. Value is the stage id (`minus30`, `minus7`,
- * `expiry`, or `plus14`). A new expiresAt is a different key.
+ * `expiry`, `plus14`, or `trialEnding`). A new expiresAt is a different key.
  */
 export function renewalTermMarkerKey(tokenId: string, expiresAtSec: number): string {
   const base = renewalDedupeKey(tokenId, expiresAtSec)
@@ -348,6 +364,8 @@ export type CoverageInput = {
   firstRunRedis: boolean
   /** True when this subscriber still has the Renewed tag from an earlier term. */
   hasRenewedTag?: boolean
+  /** True when this term is a free month, not a paid year. */
+  freeMonth?: boolean
 }
 
 export type CoverageRow = {
