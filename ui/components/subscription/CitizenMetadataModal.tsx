@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import { prepareContractCall, sendAndConfirmTransaction } from 'thirdweb'
 import { useActiveAccount } from 'thirdweb/react'
+import { getIPFSGateway } from '@/lib/ipfs/gateway'
 import { pinBlobOrFile } from '@/lib/ipfs/pinBlobOrFile'
 import { unpinCitizenImage } from '@/lib/ipfs/unpin'
 import {
@@ -26,7 +27,7 @@ import { addHttpsIfMissing, bytesOfString } from '@/lib/utils/strings'
 import ConditionCheckbox from '../layout/ConditionCheckbox'
 import Input from '../layout/Input'
 import Modal from '../layout/Modal'
-import { ImageGenerator } from '../onboarding/CitizenImageGenerator'
+import PhotoStudio from '../onboarding/PhotoStudio'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
 import DeleteProfileData from './DeleteProfileData'
 
@@ -126,18 +127,15 @@ export default function CitizenMetadataModal({ nft, selectedChain, setEnabled }:
   const account = useActiveAccount()
   const router = useRouter()
 
-  const [inputImage, setInputImage] = useState<File>()
-  const [newCitizenImage, setNewCitizenImage] = useState<File>()
-  // The user's cropped upload, lifted from the image generator. Used as the
-  // saved image when the user uploads a photo but never generates an AI
-  // portrait, so they don't have to click "Use my photo" first.
-  const [croppedInputImage, setCroppedInputImage] = useState<File>()
+  const [newPhoto, setNewPhoto] = useState<File>()
   const [citizenData, setCitizenData] = useState<any>()
   const [formResponseId, setFormResponseId] = useState<string>(
     getAttribute(nft?.metadata?.attributes, 'formId')?.value ?? '',
   )
   const [agreedToOnChainData, setAgreedToOnChainData] = useState(false)
   const [showEmailUpdate, setShowEmailUpdate] = useState(false)
+
+  const currentImage: string = nft?.metadata?.image || ''
 
   const citizenTableContract = useContract({
     chain: selectedChain,
@@ -214,12 +212,12 @@ export default function CitizenMetadataModal({ nft, selectedChain, setEnabled }:
         {/* Profile Picture */}
         <div className="w-full">
           <h2 className="text-lg font-semibold text-white mb-4">Profile Picture</h2>
-          <ImageGenerator
-            image={newCitizenImage}
-            setImage={setNewCitizenImage}
-            inputImage={inputImage}
-            setInputImage={setInputImage}
-            onCrop={setCroppedInputImage}
+          <PhotoStudio
+            photo={newPhoto}
+            onPhotoChange={setNewPhoto}
+            fallbackUrl={getIPFSGateway(currentImage) || '/assets/citizen-default.webp'}
+            emptyLabel={currentImage ? 'Change photo' : 'Add photo'}
+            hadExistingProfile
           />
         </div>
 
@@ -288,20 +286,13 @@ export default function CitizenMetadataModal({ nft, selectedChain, setEnabled }:
             }
 
             try {
-              let imageIpfsLink
-              const currCitizenImage = nft.metadata.image || ''
-              // Prefer a generated AI portrait, otherwise fall back to the
-              // user's cropped upload so an uploaded photo is saved even when
-              // no AI image was generated.
-              const chosenImage = newCitizenImage || croppedInputImage
+              // Without a new photo the current one stays. A profile that never
+              // had one can still be saved.
+              let imageIpfsLink = currentImage
 
-              if (!chosenImage && currCitizenImage && currCitizenImage !== '') {
-                imageIpfsLink = currCitizenImage
-              } else {
-                if (!chosenImage) return console.error('No new image')
-
+              if (newPhoto) {
                 const renamedCitizenImage = renameFile(
-                  chosenImage,
+                  newPhoto,
                   `${citizenData?.name} Citizen Image`,
                 )
 

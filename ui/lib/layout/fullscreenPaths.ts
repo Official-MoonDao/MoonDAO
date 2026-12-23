@@ -19,6 +19,8 @@ export const FULLSCREEN_PATHS: string[] = [
   '/network',
   '/join',
   '/citizenship/[[...angle]]',
+  '/citizen',
+  '/team',
   '/invite/[citizen]',
   '/dude-perfect',
   '/mooney',
@@ -37,7 +39,7 @@ export const FULLSCREEN_PATHS: string[] = [
   '/touchdown',
   '/starship',
   '/rover',
-  ]
+]
 
 export function isLayoutPadded(pathname: string): boolean {
   if (pathname === '/' || pathname === '/moonbase/tour') return false

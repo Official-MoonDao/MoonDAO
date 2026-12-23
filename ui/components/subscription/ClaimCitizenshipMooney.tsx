@@ -38,6 +38,7 @@ const BALANCE_ABI = [
 ] as const
 
 type ClaimView =
+  | { kind: 'loading' }
   | { kind: 'hidden' }
   | { kind: 'claim'; amount: bigint; pending: bigint; shortfall: boolean }
   | { kind: 'missing' }
@@ -138,9 +139,18 @@ export async function resolveCitizenshipMooneyClaim(wallet: string): Promise<Cla
   }
 }
 
-export default function ClaimCitizenshipMooney({ address }: { address?: string }) {
+type ClaimCitizenshipMooneyProps = {
+  address?: string
+  /** Matches the sign-up screens instead of the dashboard. */
+  plain?: boolean
+}
+
+export default function ClaimCitizenshipMooney({
+  address,
+  plain = false,
+}: ClaimCitizenshipMooneyProps) {
   const account = useActiveAccount()
-  const [view, setView] = useState<ClaimView>({ kind: 'hidden' })
+  const [view, setView] = useState<ClaimView>({ kind: 'loading' })
   const [refreshKey, setRefreshKey] = useState(0)
 
   useEffect(() => {
@@ -158,13 +168,33 @@ export default function ClaimCitizenshipMooney({ address }: { address?: string }
   }, [address, refreshKey])
 
   if (!address || view.kind === 'hidden') return null
+  if (view.kind === 'loading') {
+    // Right after a purchase the claim is expected, so its space is held and
+    // nothing below it moves under someone's finger.
+    return plain ? (
+      <div
+        aria-hidden
+        className="h-[176px] rounded-2xl border border-white/10 bg-white/[0.04] motion-safe:animate-pulse"
+      />
+    ) : null
+  }
 
   return (
     <div
       id="claim-citizenship-mooney"
-      className="mb-6 rounded-2xl border border-indigo-400/30 bg-gradient-to-br from-indigo-900/50 via-blue-900/30 to-purple-900/40 p-5"
+      className={
+        plain
+          ? 'rounded-2xl border border-white/15 bg-white/[0.04] p-4'
+          : 'mb-6 rounded-2xl border border-indigo-400/30 bg-gradient-to-br from-indigo-900/50 via-blue-900/30 to-purple-900/40 p-5'
+      }
     >
-      <h3 className="font-heading font-semibold text-white text-lg mb-2">
+      <h3
+        className={
+          plain
+            ? 'mb-1 text-base font-semibold text-white'
+            : 'font-heading font-semibold text-white text-lg mb-2'
+        }
+      >
         Claim your voting power
       </h3>
       {view.kind === 'missing' ? (
@@ -188,7 +218,11 @@ export default function ClaimCitizenshipMooney({ address }: { address?: string }
             label="Lock MOONEY"
             loadingLabel="Locking..."
             requiredChain={DEFAULT_CHAIN_V5}
-            className="rounded-xl text-sm"
+            className={
+              plain
+                ? 'w-full rounded-xl !bg-white/[0.12] !bg-none !text-[15px] font-semibold'
+                : 'rounded-xl text-sm'
+            }
             action={async () => {
               if (!account || view.kind !== 'claim')
                 throw new Error('Connect a wallet to lock MOONEY')

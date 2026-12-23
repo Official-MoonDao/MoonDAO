@@ -2,7 +2,11 @@ import { getTrustedClientIp, ipRateLimit, rateLimit } from 'middleware/rateLimit
 import withMiddleware from 'middleware/withMiddleware'
 import { NextApiRequest, NextApiResponse } from 'next'
 import { getCountryFromHeaders } from '@/lib/geo'
-import { buildSignedMoonPayUrl, canonicalizeIp } from '@/lib/moonpay/signWidgetUrl'
+import {
+  buildSignedMoonPayUrl,
+  canonicalizeIp,
+  canServeMoonPayWidget,
+} from '@/lib/moonpay/signWidgetUrl'
 import { moonPayCurrencyCode } from '@/lib/moonpay/widget'
 import type { OnrampAsset } from '@/lib/onramp/assets'
 import { defaultFiatCurrencyForCountry } from '@/lib/onramp/fiatCurrency'
@@ -42,6 +46,11 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
   const publishableKey = process.env.MOONPAY_PUBLISHABLE_KEY
   const secretKey = process.env.MOONPAY_SECRET_KEY
   if (!publishableKey || !secretKey) {
+    return res.status(503).json({ error: 'MoonPay checkout is not configured.' })
+  }
+  // The buyer then gets Privy's MoonPay checkout, which is always live.
+  if (!canServeMoonPayWidget(secretKey, process.env.VERCEL_ENV)) {
+    console.error('[moonpay] sandbox keys are set in production; using the Privy checkout')
     return res.status(503).json({ error: 'MoonPay checkout is not configured.' })
   }
 

@@ -12,9 +12,7 @@ export type SavedDiscountPayment = {
   address: string
 }
 
-export type UnresolvedCheckoutPaymentKind =
-  | 'discount_activation_failed'
-  | 'tx_submitted_unverified'
+export type UnresolvedCheckoutPaymentKind = 'discount_activation_failed' | 'tx_submitted_unverified'
 
 export type UnresolvedCheckoutPaymentMode = 'discount' | 'direct' | 'cross_chain' | 'free'
 
@@ -43,11 +41,13 @@ export type CheckoutProgressSubstate =
   | 'verifying_invite'
   | 'preparing_profile'
   | 'confirming_payment'
+  | 'awaiting_payment'
   | 'payment_confirmed'
   | 'sponsored_verified'
   | 'activating_direct'
   | 'activating_cross_chain'
   | 'activating_sponsored'
+  | 'approving_trial'
   | 'resuming_activation'
   | 'checking_status'
   | 'recovery_discount_activation'
@@ -65,6 +65,8 @@ export type CheckoutProgressView = {
   safeToLeave: boolean
   safeToLeaveDetail: string
   blocksRepayment: boolean
+  /** Nobody paid, so the screen must not talk about a payment. */
+  free?: boolean
   txHash?: string
   explorerUrl?: string
   errorMessage?: string
@@ -76,9 +78,32 @@ export const CHECKOUT_PROGRESS_STEPS: ReadonlyArray<{
 }> = [
   { id: 'checking_payment', label: 'Checking payment' },
   { id: 'payment_received', label: 'Payment received' },
-  { id: 'activating_membership', label: 'Activating membership' },
+  { id: 'activating_membership', label: 'Creating your citizenship' },
   { id: 'complete', label: "You're a Citizen" },
 ]
+
+export const FREE_CHECKOUT_PROGRESS_STEPS: typeof CHECKOUT_PROGRESS_STEPS = [
+  { id: 'checking_payment', label: 'Checking your invite' },
+  { id: 'payment_received', label: 'Invite confirmed' },
+  { id: 'activating_membership', label: 'Creating your citizenship' },
+  { id: 'complete', label: "You're a Citizen" },
+]
+
+const FREE_CHECKOUT_COPY: Partial<
+  Record<CheckoutProgressSubstate, Partial<Omit<CheckoutProgressView, 'step' | 'substate'>>>
+> = {
+  preparing_profile: {
+    whatIsHappening: 'We are saving your name and photo.',
+    safeToLeaveDetail: 'This takes a few more seconds.',
+  },
+  checking_status: { safeToLeaveDetail: 'Your citizenship will finish on its own.' },
+  recovery_unverified_tx: {
+    headline: 'Your citizenship is on its way',
+    whatIsHappening:
+      'It is taking longer than usual to show up. It is still free, and this page keeps checking.',
+    safeToLeaveDetail: 'Your citizenship will finish on its own.',
+  },
+}
 
 export const DISCOUNT_TRANSFER_GAS_UNITS = BigInt(50000)
 
@@ -92,7 +117,10 @@ const EXPLORER_TX_BASE_BY_CHAIN_ID: Record<number, string> = {
   421614: 'https://sepolia.arbiscan.io/tx/',
 }
 
-export function getExplorerTxUrl(chainId: number | undefined, txHash: string | undefined): string | undefined {
+export function getExplorerTxUrl(
+  chainId: number | undefined,
+  txHash: string | undefined
+): string | undefined {
   if (!chainId || !txHash) return undefined
   const base = EXPLORER_TX_BASE_BY_CHAIN_ID[chainId]
   return base ? `${base}${txHash}` : undefined
@@ -112,8 +140,7 @@ export function matchesSavedDiscountPayment(
 ): saved is SavedDiscountPayment {
   if (!saved || !params.address || !saved.txHash) return false
   return (
-    saved.token === params.token &&
-    saved.address.toLowerCase() === params.address.toLowerCase()
+    saved.token === params.token && saved.address.toLowerCase() === params.address.toLowerCase()
   )
 }
 
@@ -172,9 +199,7 @@ export function evaluateCheckoutBalance({
   if (discountQuote) {
     const dueWei = BigInt(discountQuote.dueWei)
     const transferGasWei =
-      effectiveGasPrice > BigInt(0)
-        ? effectiveGasPrice * DISCOUNT_TRANSFER_GAS_UNITS
-        : BigInt(0)
+      effectiveGasPrice > BigInt(0) ? effectiveGasPrice * DISCOUNT_TRANSFER_GAS_UNITS : BigInt(0)
     requiredWei = dueWei + transferGasWei
   } else {
     const mintGasWei =
@@ -220,16 +245,25 @@ export type BuildCheckoutProgressViewInput = {
   txHash?: string
   chainId?: number
   errorMessage?: string
+  free?: boolean
 }
 
 export function buildCheckoutProgressView({
+  free,
+  ...input
+}: BuildCheckoutProgressViewInput): CheckoutProgressView {
+  const view = buildPaidCheckoutProgressView(input)
+  return free ? { ...view, ...FREE_CHECKOUT_COPY[view.substate], free } : view
+}
+
+function buildPaidCheckoutProgressView({
   substate,
   chainName = 'Arbitrum',
   destinationChainName = 'Arbitrum',
   txHash,
   chainId,
   errorMessage,
-}: BuildCheckoutProgressViewInput): CheckoutProgressView {
+}: Omit<BuildCheckoutProgressViewInput, 'free'>): CheckoutProgressView {
   const explorerUrl = getExplorerTxUrl(chainId, txHash)
 
   switch (substate) {
@@ -238,12 +272,12 @@ export function buildCheckoutProgressView({
         step: 'checking_payment',
         substate,
         isRecovery: false,
-        headline: 'Checking payment details',
-        whatIsHappening: `Verifying your ${chainName} balance and current membership quote before sending anything.`,
-        actionRequired: 'No action needed — this usually takes a few seconds.',
+        headline: 'Checking your payment',
+        whatIsHappening: 'This takes a few seconds.',
+        actionRequired: 'Nothing to do yet.',
         userMustAct: false,
         safeToLeave: false,
-        safeToLeaveDetail: 'Stay on this page while we verify your payment readiness.',
+        safeToLeaveDetail: 'Nothing has been charged yet.',
         blocksRepayment: true,
         txHash,
         explorerUrl,
@@ -254,12 +288,12 @@ export function buildCheckoutProgressView({
         step: 'checking_payment',
         substate,
         isRecovery: false,
-        headline: 'Verifying your sponsored invite',
-        whatIsHappening: 'Confirming your invite eligibility so your membership activates at no cost.',
-        actionRequired: 'No action needed.',
+        headline: 'Checking your invite',
+        whatIsHappening: 'This takes a few seconds.',
+        actionRequired: 'Nothing to do yet.',
         userMustAct: false,
         safeToLeave: false,
-        safeToLeaveDetail: 'Stay on this page while we start your activation.',
+        safeToLeaveDetail: 'We are about to create your citizenship.',
         blocksRepayment: true,
         txHash,
         explorerUrl,
@@ -270,13 +304,12 @@ export function buildCheckoutProgressView({
         step: 'checking_payment',
         substate,
         isRecovery: false,
-        headline: 'Preparing your Citizen record',
-        whatIsHappening:
-          'Uploading your Citizen portrait and profile details before requesting payment so you are not charged if upload fails.',
-        actionRequired: 'No action needed right now.',
+        headline: 'Preparing your passport',
+        whatIsHappening: 'We save your name and photo first, so you only pay once they are safe.',
+        actionRequired: 'Nothing to do yet.',
         userMustAct: false,
         safeToLeave: false,
-        safeToLeaveDetail: 'Keep this page open until your payment is submitted.',
+        safeToLeaveDetail: 'Nothing has been charged yet.',
         blocksRepayment: true,
         txHash,
         explorerUrl,
@@ -287,12 +320,28 @@ export function buildCheckoutProgressView({
         step: 'checking_payment',
         substate,
         isRecovery: false,
-        headline: 'Confirming payment on-chain',
-        whatIsHappening: `Submitting your membership payment on ${chainName} and waiting for on-chain confirmation.`,
-        actionRequired: 'Approve the transaction if your wallet prompts you. Otherwise, no action needed.',
+        headline: 'Confirming your payment',
+        whatIsHappening: 'This usually takes a few seconds.',
+        actionRequired: 'If your wallet asks, approve the payment.',
         userMustAct: true,
         safeToLeave: false,
-        safeToLeaveDetail: 'Keep this page open until your payment confirms on-chain.',
+        safeToLeaveDetail: 'Your payment is still being confirmed.',
+        blocksRepayment: true,
+        txHash,
+        explorerUrl,
+      }
+
+    case 'awaiting_payment':
+      return {
+        step: 'checking_payment',
+        substate,
+        isRecovery: false,
+        headline: 'Confirming your payment',
+        whatIsHappening: 'You already paid. We are waiting for the network to confirm it.',
+        actionRequired: 'Nothing to do.',
+        userMustAct: false,
+        safeToLeave: true,
+        safeToLeaveDetail: 'Leaving does not cancel your payment.',
         blocksRepayment: true,
         txHash,
         explorerUrl,
@@ -303,14 +352,12 @@ export function buildCheckoutProgressView({
         step: 'payment_received',
         substate,
         isRecovery: false,
-        headline: 'Payment received on-chain',
-        whatIsHappening:
-          'Your payment has been confirmed and recorded. You will not be charged again while we activate your membership.',
-        actionRequired: 'No action needed — moving straight into activation.',
+        headline: 'Payment received',
+        whatIsHappening: 'Your payment is confirmed. We are creating your citizenship now.',
+        actionRequired: 'Nothing to do.',
         userMustAct: false,
         safeToLeave: true,
-        safeToLeaveDetail:
-          'Safe to leave — your payment is already recorded on-chain, though staying opens your welcome screen automatically.',
+        safeToLeaveDetail: 'Your citizenship will finish on its own.',
         blocksRepayment: true,
         txHash,
         explorerUrl,
@@ -321,12 +368,12 @@ export function buildCheckoutProgressView({
         step: 'payment_received',
         substate,
         isRecovery: false,
-        headline: 'Sponsored invite confirmed',
-        whatIsHappening: 'Your sponsored citizenship pass is verified at no cost to your wallet.',
-        actionRequired: 'No action needed — activating your membership now.',
+        headline: 'Invite confirmed',
+        whatIsHappening: 'Your citizenship is free. We are creating it now.',
+        actionRequired: 'Nothing to do.',
         userMustAct: false,
         safeToLeave: false,
-        safeToLeaveDetail: 'Keep this page open for a few seconds while we mint your pass.',
+        safeToLeaveDetail: 'This takes a few more seconds.',
         blocksRepayment: true,
         txHash,
         explorerUrl,
@@ -337,13 +384,12 @@ export function buildCheckoutProgressView({
         step: 'activating_membership',
         substate,
         isRecovery: false,
-        headline: 'Activating your Citizen membership',
-        whatIsHappening: `Finalizing your Citizen NFT on ${destinationChainName} and setting up your dashboard access.`,
-        actionRequired: 'No action needed.',
+        headline: 'Creating your citizenship',
+        whatIsHappening: 'Your payment is confirmed. This is the last step.',
+        actionRequired: 'Nothing to do.',
         userMustAct: false,
         safeToLeave: true,
-        safeToLeaveDetail:
-          'Safe to leave — your payment is confirmed on-chain and your membership will finish activating.',
+        safeToLeaveDetail: 'Your citizenship will finish on its own.',
         blocksRepayment: true,
         txHash,
         explorerUrl,
@@ -354,13 +400,28 @@ export function buildCheckoutProgressView({
         step: 'activating_membership',
         substate,
         isRecovery: false,
-        headline: 'Activating your membership across chains',
-        whatIsHappening: `Your payment on ${chainName} is confirmed. Relaying your Citizen pass to ${destinationChainName} — this usually takes 1 to 3 minutes.`,
-        actionRequired: 'No action needed.',
+        headline: 'Creating your citizenship',
+        whatIsHappening: `Your payment on ${chainName} is confirmed. It takes 1 to 3 minutes to reach ${destinationChainName}.`,
+        actionRequired: 'Nothing to do.',
         userMustAct: false,
         safeToLeave: true,
-        safeToLeaveDetail:
-          'Safe to leave — your payment is already confirmed on-chain. You can come back anytime to check your status.',
+        safeToLeaveDetail: 'Come back any time to see your citizenship.',
+        blocksRepayment: true,
+        txHash,
+        explorerUrl,
+      }
+
+    case 'approving_trial':
+      return {
+        step: 'activating_membership',
+        substate,
+        isRecovery: false,
+        headline: 'Approve your free trial',
+        whatIsHappening: 'This lets MoonDAO set the length of your trial. It is free.',
+        actionRequired: 'If your wallet asks, approve the request.',
+        userMustAct: true,
+        safeToLeave: false,
+        safeToLeaveDetail: 'We are waiting for your approval.',
         blocksRepayment: true,
         txHash,
         explorerUrl,
@@ -371,13 +432,12 @@ export function buildCheckoutProgressView({
         step: 'activating_membership',
         substate,
         isRecovery: false,
-        headline: 'Activating your Citizen membership',
-        whatIsHappening: `Minting your Citizen NFT on ${destinationChainName} using your verified payment or invite.`,
-        actionRequired: 'No action needed.',
+        headline: 'Creating your citizenship',
+        whatIsHappening: 'This is the last step.',
+        actionRequired: 'Nothing to do.',
         userMustAct: false,
         safeToLeave: true,
-        safeToLeaveDetail:
-          'Safe to leave — your payment is recorded and will be reused automatically if you refresh.',
+        safeToLeaveDetail: 'If you leave, open this page again to finish.',
         blocksRepayment: true,
         txHash,
         explorerUrl,
@@ -388,14 +448,13 @@ export function buildCheckoutProgressView({
         step: 'activating_membership',
         substate,
         isRecovery: false,
-        headline: 'Resuming activation with your previous payment',
+        headline: 'Finishing your citizenship',
         whatIsHappening:
-          'Reusing your confirmed on-chain payment to finish minting your Citizen pass. You are not being charged again.',
-        actionRequired: 'No action needed.',
+          'We are using the payment you already made. You are not being charged again.',
+        actionRequired: 'Nothing to do.',
         userMustAct: false,
         safeToLeave: true,
-        safeToLeaveDetail:
-          'Safe to leave — your payment remains recorded on-chain while activation completes.',
+        safeToLeaveDetail: 'Your payment stays recorded.',
         blocksRepayment: true,
         txHash,
         explorerUrl,
@@ -406,12 +465,12 @@ export function buildCheckoutProgressView({
         step: 'activating_membership',
         substate,
         isRecovery: false,
-        headline: 'Checking your on-chain membership status',
-        whatIsHappening: `Checking ${destinationChainName} to see if your Citizen pass is already active.`,
-        actionRequired: 'No action needed — this takes a few seconds.',
+        headline: 'Looking for your citizenship',
+        whatIsHappening: `Checking ${destinationChainName}. This takes a few seconds.`,
+        actionRequired: 'Nothing to do.',
         userMustAct: false,
         safeToLeave: true,
-        safeToLeaveDetail: 'Safe to leave — your payment is already on-chain.',
+        safeToLeaveDetail: 'Your payment stays recorded.',
         blocksRepayment: true,
         txHash,
         explorerUrl,
@@ -422,15 +481,13 @@ export function buildCheckoutProgressView({
         step: 'activating_membership',
         substate,
         isRecovery: true,
-        headline: 'Payment received — activation paused',
+        headline: 'We have your payment',
         whatIsHappening:
-          'Your discounted payment was already confirmed on-chain, so we locked the payment button to make sure you are never charged twice. Activation just needs to finish.',
-        actionRequired:
-          'Click "Resume activation (no extra charge)" to complete your membership using your confirmed payment, or check if it is already live.',
+          'Your citizenship did not finish, so we need one more try. The pay button is off so you cannot be charged twice.',
+        actionRequired: 'Choose "Resume activation" to finish with the payment you already made.',
         userMustAct: true,
         safeToLeave: true,
-        safeToLeaveDetail:
-          'Safe to leave — your payment is recorded on-chain and saved in this session so you can resume without paying again.',
+        safeToLeaveDetail: 'You can come back in this tab and finish later.',
         blocksRepayment: true,
         txHash,
         explorerUrl,
@@ -442,15 +499,13 @@ export function buildCheckoutProgressView({
         step: 'activating_membership',
         substate,
         isRecovery: true,
-        headline: 'Payment submitted — waiting on confirmation',
+        headline: 'Your payment is still processing',
         whatIsHappening:
-          'Your payment transaction was already confirmed on-chain, so we have locked the payment button so you will not be charged again while confirmation catches up.',
-        actionRequired:
-          'Click "Check membership status" to verify whether your Citizen pass is live on-chain.',
+          'We sent your payment but have not seen the result yet. The pay button is off so you cannot be charged twice.',
+        actionRequired: 'Wait a moment, then choose "Check membership status".',
         userMustAct: true,
         safeToLeave: true,
-        safeToLeaveDetail:
-          'Safe to leave — leaving this page will not cancel your on-chain transaction. You can return anytime to check your status.',
+        safeToLeaveDetail: 'Leaving does not cancel your payment.',
         blocksRepayment: true,
         txHash,
         explorerUrl,
@@ -462,12 +517,12 @@ export function buildCheckoutProgressView({
         step: 'complete',
         substate,
         isRecovery: false,
-        headline: "You're a Citizen!",
-        whatIsHappening: 'Your Citizen membership is active on-chain and your dashboard is ready.',
-        actionRequired: 'Continue to your Citizen dashboard whenever you are ready.',
+        headline: "You're a Citizen",
+        whatIsHappening: 'Your citizenship is active.',
+        actionRequired: 'Go to your dashboard.',
         userMustAct: false,
         safeToLeave: true,
-        safeToLeaveDetail: 'Safe to leave — your membership is live.',
+        safeToLeaveDetail: 'Your citizenship is active.',
         blocksRepayment: true,
         txHash,
         explorerUrl,
@@ -538,8 +593,7 @@ function parseUnresolvedCheckoutPayment(
   if (
     !parsed ||
     typeof parsed !== 'object' ||
-    (parsed.kind !== 'discount_activation_failed' &&
-      parsed.kind !== 'tx_submitted_unverified') ||
+    (parsed.kind !== 'discount_activation_failed' && parsed.kind !== 'tx_submitted_unverified') ||
     typeof parsed.address !== 'string' ||
     typeof parsed.submittedAt !== 'number'
   ) {
@@ -569,51 +623,86 @@ function parseUnresolvedCheckoutPayment(
   }
 }
 
-export function readUnresolvedCheckoutPayment(
-  address?: string
-): UnresolvedCheckoutPayment | null {
-  if (typeof window === 'undefined' || !address) return null
-  try {
-    const scopedRaw = sessionStorage.getItem(getUnresolvedCheckoutStorageKey(address))
-    const scoped = parseUnresolvedCheckoutPayment(scopedRaw, address)
-    if (scoped) return scoped
-
-    // Backwards-compatible fallback if an entry was written under the legacy unscoped key.
-    const legacyRaw = sessionStorage.getItem(UNRESOLVED_CHECKOUT_PAYMENT_SESSION_KEY)
-    return parseUnresolvedCheckoutPayment(legacyRaw, address)
-  } catch {
-    return null
+/** A closed tab loses sessionStorage, and a payment can outlive its tab. */
+function checkoutStorages(): Storage[] {
+  const storages: Storage[] = []
+  for (const name of ['sessionStorage', 'localStorage'] as const) {
+    try {
+      const storage = globalThis[name]
+      if (storage) storages.push(storage)
+    } catch {
+      /* storage is turned off */
+    }
   }
+  return storages
+}
+
+export function readUnresolvedCheckoutPayment(address?: string): UnresolvedCheckoutPayment | null {
+  if (typeof window === 'undefined' || !address) return null
+  for (const storage of checkoutStorages()) {
+    // The unscoped key is from an older version.
+    for (const key of [
+      getUnresolvedCheckoutStorageKey(address),
+      UNRESOLVED_CHECKOUT_PAYMENT_SESSION_KEY,
+    ]) {
+      try {
+        const payment = parseUnresolvedCheckoutPayment(storage.getItem(key), address)
+        if (payment) return payment
+      } catch {
+        /* not readable */
+      }
+    }
+  }
+  return null
 }
 
 export function writeUnresolvedCheckoutPayment(payment: UnresolvedCheckoutPayment) {
   if (typeof window === 'undefined' || !payment.address) return
-  try {
-    sessionStorage.setItem(
-      getUnresolvedCheckoutStorageKey(payment.address),
-      JSON.stringify(payment)
-    )
-  } catch {
-    /* ignore */
+  for (const storage of checkoutStorages()) {
+    try {
+      storage.setItem(getUnresolvedCheckoutStorageKey(payment.address), JSON.stringify(payment))
+    } catch {
+      /* full or turned off */
+    }
   }
 }
 
 export function clearUnresolvedCheckoutPayment(address?: string) {
   if (typeof window === 'undefined') return
-  try {
-    if (address) {
-      sessionStorage.removeItem(getUnresolvedCheckoutStorageKey(address))
-      const legacy = parseUnresolvedCheckoutPayment(
-        sessionStorage.getItem(UNRESOLVED_CHECKOUT_PAYMENT_SESSION_KEY),
-        address
-      )
-      if (legacy) {
-        sessionStorage.removeItem(UNRESOLVED_CHECKOUT_PAYMENT_SESSION_KEY)
+  for (const storage of checkoutStorages()) {
+    try {
+      if (address) storage.removeItem(getUnresolvedCheckoutStorageKey(address))
+      const legacy = storage.getItem(UNRESOLVED_CHECKOUT_PAYMENT_SESSION_KEY)
+      if (!address || parseUnresolvedCheckoutPayment(legacy, address)) {
+        storage.removeItem(UNRESOLVED_CHECKOUT_PAYMENT_SESSION_KEY)
       }
-      return
+    } catch {
+      /* not readable */
     }
-    sessionStorage.removeItem(UNRESOLVED_CHECKOUT_PAYMENT_SESSION_KEY)
-  } catch {
-    /* ignore */
   }
+}
+
+// Long enough for a node to have heard of any payment that was really sent.
+const LOST_PAYMENT_MS = 10 * 60 * 1000
+
+/** What to do about a payment that was sent before this page loaded. */
+export function pendingPaymentOutcome(input: {
+  /** `0x1` or `0x0` from the receipt. Null while there is none. */
+  receiptStatus: string | null
+  /** Whether the network has the payment at all, confirmed or waiting. */
+  known: boolean
+  ageMs: number
+}): 'waiting' | 'landed' | 'failed' | 'lost' {
+  if (input.receiptStatus) return Number(input.receiptStatus) === 1 ? 'landed' : 'failed'
+  return !input.known && input.ageMs > LOST_PAYMENT_MS ? 'lost' : 'waiting'
+}
+
+/** The screen for a payment found in storage when the page loads. */
+export function restoredCheckoutSubstate(
+  payment: UnresolvedCheckoutPayment
+): CheckoutProgressSubstate {
+  if (payment.kind === 'discount_activation_failed') return 'recovery_discount_activation'
+  // An error message means someone was already told it is taking long.
+  if (payment.mode === 'free' && !payment.errorMessage) return 'activating_sponsored'
+  return payment.txHash && !payment.errorMessage ? 'awaiting_payment' : 'recovery_unverified_tx'
 }

@@ -47,8 +47,15 @@ describe('<CitizenMetadataModal /> ', () => {
     cy.contains('Danger Zone').should('be.visible')
   })
 
-  it('Does not display any existing citizen image', () => {
-    cy.get('img[src*="ipfs"]').should('not.exist')
+  it('Shows the current image until a new photo replaces it', () => {
+    cy.get('[data-testid="photo-frame"]').should('have.attr', 'aria-label', 'Change photo')
+    cy.get('[data-testid="photo-frame"] img').should('have.attr', 'src', nft.metadata.image)
+
+    cy.get('[data-testid="photo-input"]').selectFile('cypress/fixtures/images/Original.png', {
+      force: true,
+    })
+    cy.get('[data-testid="photo-frame"] img[src^="blob:"]').should('have.css', 'opacity', '1')
+    cy.contains('button', 'Adjust').should('be.visible')
   })
 
   it('Does not render a Continue button', () => {
