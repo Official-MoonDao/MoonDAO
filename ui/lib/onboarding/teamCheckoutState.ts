@@ -80,6 +80,110 @@ export function shouldBlockTeamRepayment(params: {
   return params.isLoadingMint || params.mintComplete || params.unresolvedPayment !== null
 }
 
+/** Sent, but not seen on the network yet. It may still go through. */
+export class UnconfirmedTeamPaymentError extends Error {
+  constructor(readonly cause?: unknown) {
+    super('The network has not confirmed your payment yet.')
+    this.name = 'UnconfirmedTeamPaymentError'
+  }
+}
+
+export class RevertedTeamPaymentError extends Error {
+  constructor() {
+    super('Your payment did not go through, so it was not taken. You can try again.')
+    this.name = 'RevertedTeamPaymentError'
+  }
+}
+
+/** Resolves only with the receipt of a payment that went through. */
+export async function confirmTeamPayment<T extends { status?: string }>(
+  wait: () => Promise<T | null | undefined>
+): Promise<T> {
+  let receipt: T | null | undefined
+  try {
+    receipt = await wait()
+  } catch (err) {
+    throw new UnconfirmedTeamPaymentError(err)
+  }
+  if (!receipt) throw new UnconfirmedTeamPaymentError()
+  if (receipt.status === 'reverted') throw new RevertedTeamPaymentError()
+  return receipt
+}
+
+/**
+ * A payment this render may not know about yet: `recorded` when storage holds it,
+ * `elsewhere` when the wallet created a team in another tab since `openedAt`.
+ */
+export function findEarlierTeamPayment(
+  address: string,
+  openedAt: number
+): 'recorded' | 'elsewhere' | null {
+  if (readUnresolvedTeamCheckoutPayment(address) || readCompletedTeamMint(address)) {
+    return 'recorded'
+  }
+  return readLastTeamCreatedAt(address) > openedAt ? 'elsewhere' : null
+}
+
+/**
+ * Sends the payment and waits for it. The record is stored as soon as there is a
+ * hash and removed only when the network says the payment failed, so anything
+ * else that goes wrong afterwards leaves repayment locked.
+ */
+export async function payAndRecordTeamPayment<T extends { status?: string }>({
+  send,
+  record,
+  onRecorded,
+  wait,
+}: {
+  send: () => Promise<string>
+  record: (txHash: string) => UnresolvedTeamCheckoutPayment
+  onRecorded: (payment: UnresolvedTeamCheckoutPayment) => void
+  wait: (txHash: string) => Promise<T | null | undefined>
+}): Promise<{ receipt: T; payment: UnresolvedTeamCheckoutPayment }> {
+  const payment = record(await send())
+  writeUnresolvedTeamCheckoutPayment(payment)
+  onRecorded(payment)
+  try {
+    const receipt = await confirmTeamPayment(() => wait(payment.txHash))
+    return { receipt, payment }
+  } catch (err) {
+    if (err instanceof RevertedTeamPaymentError) {
+      clearUnresolvedTeamCheckoutPayment(payment.address)
+    }
+    throw err
+  }
+}
+
+const paymentsInProgress = new Set<string>()
+
+/**
+ * Runs `pay` unless this wallet already has a payment being made, on this page,
+ * on an earlier visit to it that is still waiting for the wallet, or in another
+ * tab. Resolves false without running it in that case.
+ */
+export async function withTeamPaymentLock(
+  address: string,
+  pay: () => Promise<void>
+): Promise<boolean> {
+  const name = `CreateTeam_payment_${address.toLowerCase()}`
+  if (paymentsInProgress.has(name)) return false
+  paymentsInProgress.add(name)
+  try {
+    const locks = typeof navigator === 'undefined' ? undefined : navigator.locks
+    if (!locks) {
+      await pay()
+      return true
+    }
+    return await locks.request(name, { ifAvailable: true }, async (lock) => {
+      if (!lock) return false
+      await pay()
+      return true
+    })
+  } finally {
+    paymentsInProgress.delete(name)
+  }
+}
+
 /** Wallets and networks answer in stack traces. Those are for the console, not the buyer. */
 function looksTechnical(message: string): boolean {
   return (
@@ -277,6 +381,9 @@ export function getCompletedTeamMintStorageKey(address: string): string {
   return `${COMPLETED_TEAM_MINT_SESSION_KEY}_${address.toLowerCase()}`
 }
 
+// A record that neither storage would take still has to block a second payment.
+const unstoredPayments = new Map<string, UnresolvedTeamCheckoutPayment>()
+
 function getPersistentStorage(): Storage | null {
   if (typeof window === 'undefined') return null
   try {
@@ -349,28 +456,35 @@ export function readUnresolvedTeamCheckoutPayment(
   } catch {
     /* ignore */
   }
-  return null
+  return unstoredPayments.get(key) ?? null
 }
 
 export function writeUnresolvedTeamCheckoutPayment(payment: UnresolvedTeamCheckoutPayment) {
   if (typeof window === 'undefined' || !payment.address) return
   const key = getUnresolvedTeamCheckoutStorageKey(payment.address)
   const serialized = JSON.stringify(payment)
+  let stored = false
   try {
-    getPersistentStorage()?.setItem(key, serialized)
+    const persistent = getPersistentStorage()
+    persistent?.setItem(key, serialized)
+    stored = Boolean(persistent)
   } catch {
     /* ignore */
   }
   try {
     sessionStorage.setItem(key, serialized)
+    stored = true
   } catch {
     /* ignore */
   }
+  if (stored) unstoredPayments.delete(key)
+  else unstoredPayments.set(key, payment)
 }
 
 export function clearUnresolvedTeamCheckoutPayment(address?: string) {
   if (typeof window === 'undefined' || !address) return
   const key = getUnresolvedTeamCheckoutStorageKey(address)
+  unstoredPayments.delete(key)
   try {
     getPersistentStorage()?.removeItem(key)
   } catch {
@@ -416,8 +530,25 @@ export function readCompletedTeamMint(address?: string): CompletedTeamMintRecord
   }
 }
 
+const lastTeamCreatedKey = (address: string) => `CreateTeam_lastCreatedAt_${address.toLowerCase()}`
+
+/** When this wallet last created a team in this browser, in any tab. */
+export function readLastTeamCreatedAt(address?: string): number {
+  if (typeof window === 'undefined' || !address) return 0
+  try {
+    return Number(localStorage.getItem(lastTeamCreatedKey(address))) || 0
+  } catch {
+    return 0
+  }
+}
+
 export function writeCompletedTeamMint(record: CompletedTeamMintRecord) {
   if (typeof window === 'undefined' || !record.address) return
+  try {
+    localStorage.setItem(lastTeamCreatedKey(record.address), String(record.completedAt))
+  } catch {
+    /* ignore */
+  }
   try {
     sessionStorage.setItem(getCompletedTeamMintStorageKey(record.address), JSON.stringify(record))
   } catch {

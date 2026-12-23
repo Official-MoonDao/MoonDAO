@@ -25,18 +25,26 @@ import {
   computeResponsiveCropScale,
 } from '@/lib/onboarding/cropGeometry'
 import { parseLocationData, locationGroupKey } from '@/lib/citizen/citizenDataService'
+import { pinBlobOrFile } from '@/lib/ipfs/pinBlobOrFile'
 import {
   buildTeamCheckoutProgressView,
   clearCompletedTeamMint,
   clearUnresolvedTeamCheckoutPayment,
+  confirmTeamPayment,
+  findEarlierTeamPayment,
+  payAndRecordTeamPayment,
   readCompletedTeamMint,
   readUnresolvedTeamCheckoutPayment,
+  RevertedTeamPaymentError,
   shouldBlockTeamRepayment,
   teamPaymentErrorMessage,
   TEAM_CHECKOUT_PROGRESS_STEPS,
+  UnconfirmedTeamPaymentError,
+  withTeamPaymentLock,
   writeCompletedTeamMint,
   writeUnresolvedTeamCheckoutPayment,
   type TeamCheckoutSubstate,
+  type UnresolvedTeamCheckoutPayment,
 } from '@/lib/onboarding/teamCheckoutState'
 import { logoBackground } from '@/lib/onboarding/teamLogo'
 import {
@@ -2367,6 +2375,235 @@ describe('Team onboarding improvements: open access, native profile, checkout pr
     )
     const friendly = 'Switch your wallet to Arbitrum and try again.'
     expect(teamPaymentErrorMessage(new Error(friendly), false)).to.equal(friendly)
+  })
+
+  describe('team payment safety', () => {
+    const wallet = '0x1234567890123456789012345678901234567890'
+    const otherWallet = '0x9999999999999999999999999999999999999999'
+    const names = ['window', 'localStorage', 'sessionStorage', 'navigator'] as const
+    let previous: Array<PropertyDescriptor | undefined> = []
+    let storageRefuses = false
+
+    const define = (name: string, value: unknown) =>
+      Object.defineProperty(globalThis, name, { value, configurable: true, writable: true })
+
+    const memoryStorage = () => {
+      const store = new Map<string, string>()
+      return {
+        getItem: (key: string) => store.get(key) ?? null,
+        setItem: (key: string, value: string) => {
+          if (storageRefuses) throw new Error('QuotaExceededError')
+          store.set(key, value)
+        },
+        removeItem: (key: string) => {
+          store.delete(key)
+        },
+      }
+    }
+
+    beforeEach(() => {
+      previous = names.map((name) => Object.getOwnPropertyDescriptor(globalThis, name))
+      storageRefuses = false
+      define('window', {})
+      define('localStorage', memoryStorage())
+      define('sessionStorage', memoryStorage())
+      define('navigator', {})
+    })
+
+    afterEach(() => {
+      clearUnresolvedTeamCheckoutPayment(wallet)
+      names.forEach((name, i) => {
+        const descriptor = previous[i]
+        if (descriptor) Object.defineProperty(globalThis, name, descriptor)
+        else delete (globalThis as any)[name]
+      })
+    })
+
+    const record = (txHash: string): UnresolvedTeamCheckoutPayment => ({
+      kind: 'tx_submitted_unverified',
+      address: wallet,
+      txHash,
+      teamName: 'Lunar Lab',
+      submittedAt: 1,
+    })
+
+    const rejectionOf = async (promise: Promise<unknown>) => {
+      try {
+        await promise
+      } catch (err) {
+        return err
+      }
+      throw new Error('expected a rejection')
+    }
+
+    const pay = (
+      wait: () => Promise<{ status?: string } | undefined>,
+      onRecorded: () => void = () => {}
+    ) => payAndRecordTeamPayment({ send: async () => '0xabc', record, onRecorded, wait })
+
+    it('accepts only the receipt of a payment that went through', async () => {
+      const receipt = { status: 'success' }
+      expect(await confirmTeamPayment(async () => receipt)).to.equal(receipt)
+      expect(
+        await rejectionOf(confirmTeamPayment(async () => ({ status: 'reverted' })))
+      ).to.be.instanceOf(RevertedTeamPaymentError)
+      for (const wait of [
+        async () => undefined,
+        async () => null,
+        async () => {
+          throw new Error('gave up after 100 blocks')
+        },
+      ]) {
+        expect(await rejectionOf(confirmTeamPayment(wait))).to.be.instanceOf(
+          UnconfirmedTeamPaymentError
+        )
+      }
+    })
+
+    it('records a sent payment before waiting for it', async () => {
+      const seen: string[] = []
+      const { payment } = await pay(
+        async () => {
+          seen.push(`wait:${readUnresolvedTeamCheckoutPayment(wallet)?.txHash}`)
+          return { status: 'success' }
+        },
+        () => seen.push('recorded')
+      )
+      expect(seen).to.deep.equal(['recorded', 'wait:0xabc'])
+      expect(payment.txHash).to.equal('0xabc')
+      expect(readUnresolvedTeamCheckoutPayment(wallet)?.txHash).to.equal('0xabc')
+    })
+
+    it('keeps repayment locked when the receipt never arrives', async () => {
+      expect(await rejectionOf(pay(async () => undefined))).to.be.instanceOf(
+        UnconfirmedTeamPaymentError
+      )
+      expect(readUnresolvedTeamCheckoutPayment(wallet)?.txHash).to.equal('0xabc')
+      expect(findEarlierTeamPayment(wallet, Date.now())).to.equal('recorded')
+    })
+
+    it('unlocks repayment only when the network says the payment failed', async () => {
+      expect(await rejectionOf(pay(async () => ({ status: 'reverted' })))).to.be.instanceOf(
+        RevertedTeamPaymentError
+      )
+      expect(readUnresolvedTeamCheckoutPayment(wallet)).to.equal(null)
+    })
+
+    it('records nothing when the wallet never sends', async () => {
+      let waited = false
+      await rejectionOf(
+        payAndRecordTeamPayment({
+          send: async () => {
+            throw new Error('User rejected the request.')
+          },
+          record,
+          onRecorded: () => {},
+          wait: async () => {
+            waited = true
+            return { status: 'success' }
+          },
+        })
+      )
+      expect(waited).to.equal(false)
+      expect(readUnresolvedTeamCheckoutPayment(wallet)).to.equal(null)
+    })
+
+    it('remembers a sent payment even when the browser refuses to store it', async () => {
+      storageRefuses = true
+      await rejectionOf(pay(async () => undefined))
+      expect(readUnresolvedTeamCheckoutPayment(wallet)?.txHash).to.equal('0xabc')
+      expect(readUnresolvedTeamCheckoutPayment(otherWallet)).to.equal(null)
+    })
+
+    it('finds a team paid for since this screen opened', () => {
+      const openedAt = 1000
+      expect(findEarlierTeamPayment(wallet, openedAt)).to.equal(null)
+      writeCompletedTeamMint({
+        address: wallet,
+        tokenId: '7',
+        txHash: '0xabc',
+        teamName: 'Lunar Lab',
+        completedAt: 2000,
+      })
+      expect(findEarlierTeamPayment(wallet, openedAt)).to.equal('recorded')
+      // Another tab has its own session storage, so only the timestamp is shared.
+      clearCompletedTeamMint(wallet)
+      expect(findEarlierTeamPayment(wallet, openedAt)).to.equal('elsewhere')
+      expect(findEarlierTeamPayment(wallet, 3000)).to.equal(null)
+      expect(findEarlierTeamPayment(otherWallet, openedAt)).to.equal(null)
+    })
+
+    it('opens one payment at a time for a wallet', async () => {
+      let finish: () => void = () => {}
+      let runs = 0
+      const first = withTeamPaymentLock(wallet, async () => {
+        runs += 1
+        await new Promise<void>((resolve) => {
+          finish = resolve
+        })
+      })
+      const run = async () => {
+        runs += 1
+      }
+      expect(await withTeamPaymentLock(wallet.toUpperCase(), run)).to.equal(false)
+      expect(runs).to.equal(1)
+      expect(await withTeamPaymentLock(otherWallet, run)).to.equal(true)
+      finish()
+      expect(await first).to.equal(true)
+      await rejectionOf(
+        withTeamPaymentLock(wallet, async () => {
+          throw new Error('cancelled')
+        })
+      )
+      expect(await withTeamPaymentLock(wallet, run)).to.equal(true)
+    })
+
+    it('does not pay while another tab is paying with the wallet', async () => {
+      define('navigator', {
+        locks: {
+          request: async (_name: string, _options: unknown, callback: (lock: null) => unknown) =>
+            callback(null),
+        },
+      })
+      let ran = false
+      const started = await withTeamPaymentLock(wallet, async () => {
+        ran = true
+      })
+      expect(started).to.equal(false)
+      expect(ran).to.equal(false)
+    })
+  })
+
+  it('never shows what the upload server said', async () => {
+    const realFetch = global.fetch
+    const realError = console.error
+    console.error = () => {}
+    const messageFor = async (respond: () => Promise<Response>) => {
+      global.fetch = respond
+      try {
+        await pinBlobOrFile(new Blob(['x']), '/api/ipfs/pin', { silent: true })
+      } catch (err) {
+        return (err as Error).message
+      }
+      throw new Error('expected the upload to fail')
+    }
+    try {
+      const generic = 'The upload did not go through. Try again.'
+      const raw = 'Pinata 500: {"error":"INVALID_API_KEY"}'
+      expect(await messageFor(async () => new Response(raw, { status: 500 }))).to.equal(generic)
+      expect(await messageFor(async () => new Response('{}', { status: 200 }))).to.equal(generic)
+      expect(
+        await messageFor(async () => {
+          throw new TypeError('Failed to fetch')
+        })
+      ).to.equal(generic)
+      expect(await messageFor(async () => new Response('nope', { status: 401 }))).to.equal(
+        'Your session expired. Sign in again, then retry the upload.'
+      )
+    } finally {
+      global.fetch = realFetch
+      console.error = realError
+    }
   })
 
   it('saves the profile again only when something in it changed', () => {
