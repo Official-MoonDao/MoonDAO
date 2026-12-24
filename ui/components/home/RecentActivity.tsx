@@ -132,8 +132,8 @@ interface RecentActivityProps {
   extraItems?: ActivityItem[]
   // Unix ms of the previous visit: newer rows are marked New.
   newSince?: number
-  // Told how many rows are newer than `newSince`, once the feed has loaded.
-  onNewCount?: (count: number) => void
+  // Given the rows newer than `newSince`, newest first, once the feed has loaded.
+  onNewItems?: (items: ActivityItem[]) => void
   // Cap on the merged feed. Omit to keep every item.
   maxItems?: number
   // When set, render this many rows and reveal the next page each time the
@@ -151,7 +151,7 @@ export default function RecentActivity({
   showContributions = true,
   extraItems,
   newSince,
-  onNewCount,
+  onNewItems,
   maxItems,
   pageSize,
 }: RecentActivityProps) {
@@ -366,11 +366,17 @@ export default function RecentActivity({
 
 
   const isLoading = newslettersLoading || contribLoading
-  const newCount =
-    newSince == null ? 0 : items.filter((x) => x.timestamp != null && x.timestamp > newSince).length
+  const newItems = useMemo(
+    () =>
+      newSince == null ? [] : items.filter((x) => x.timestamp != null && x.timestamp > newSince),
+    [items, newSince]
+  )
+  // Keyed on the ids so an unchanged list does not notify again.
+  const newKey = newItems.map((x) => x.id).join('|')
   useEffect(() => {
-    if (onNewCount && newSince != null && !isLoading) onNewCount(newCount)
-  }, [onNewCount, newSince, isLoading, newCount])
+    if (onNewItems && newSince != null && !isLoading) onNewItems(newItems)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onNewItems, newSince, isLoading, newKey])
 
   const paged = pageSize != null
   const visible = paged ? items.slice(0, shownCount) : items
@@ -425,7 +431,7 @@ export default function RecentActivity({
 
 // ─── Row ─────────────────────────────────────────────────────────────────────
 
-function ActivityRow({ item, isNew = false }: { item: ActivityItem; isNew?: boolean }) {
+export function ActivityRow({ item, isNew = false }: { item: ActivityItem; isNew?: boolean }) {
   const inner = (
     <div className="flex items-center gap-3 group">
       {/* Avatar / icon */}

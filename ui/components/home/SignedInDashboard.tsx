@@ -557,7 +557,7 @@ export default function SignedInDashboard({
 
   // Since your last visit: this wallet's ranks now, against what was saved.
   const { previous: lastVisit, record: recordVisit } = useLastVisit(address)
-  const [newFeedCount, setNewFeedCount] = useState<number | null>(null)
+  const [newFeedItems, setNewFeedItems] = useState<any[] | null>(null)
   const myKey = address?.toLowerCase()
   const builderRank = useMemo(() => {
     if (!allBuilders || !myKey) return undefined
@@ -916,7 +916,7 @@ export default function SignedInDashboard({
         <SinceLastVisit
           previous={lastVisit}
           record={recordVisit}
-          newFeedCount={newFeedCount}
+          newItems={newFeedItems}
           builderRank={builderRank}
           frankRank={frankRank}
           races={raceSnapshots}
@@ -984,7 +984,7 @@ export default function SignedInDashboard({
                   newestListings={(newestListings ?? []).slice(0, 5)}
                   showContributions={false}
                   newSince={lastVisit?.at}
-                  onNewCount={setNewFeedCount}
+                  onNewItems={setNewFeedItems}
                   extraItems={predictionItems}
                   newestTeams={filteredTeams}
                   proposals={proposals}
