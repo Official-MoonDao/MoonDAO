@@ -2,9 +2,9 @@ import { getAccessToken, useWallets } from '@privy-io/react-auth'
 import CitizenTableABI from 'const/abis/CitizenTable.json'
 import { CITIZEN_TABLE_ADDRESSES, CITIZEN_TABLE_NAMES, DEFAULT_CHAIN_V5 } from 'const/config'
 import { useCallback, useContext, useRef } from 'react'
-import { prepareContractCall, sendAndConfirmTransaction } from 'thirdweb'
+import { prepareContractCall, sendTransaction, waitForReceipt } from 'thirdweb'
 import { useActiveAccount } from 'thirdweb/react'
-import { ensureWalletOnChain } from '@/lib/contributions/walletChain'
+import { ensureWalletOnChain, RECEIPT_WAIT_BLOCKS } from '@/lib/contributions/walletChain'
 import { pinBlobOrFile } from '@/lib/ipfs/pinBlobOrFile'
 import { waitForRow } from '@/lib/tableland/waitForRow'
 import { getChainSlug } from '@/lib/thirdweb/chain'
@@ -35,8 +35,14 @@ async function geocode(place: string) {
   return { lat: 0, lng: 0, name: place }
 }
 
-/** What to tell someone when a save fails. Nothing is written in any of these cases. */
+/** The transaction was sent and may still go through, so it is not safe to undo or repeat. */
+export class UnconfirmedUpdateError extends Error {}
+
+/** What to tell someone when a save fails. */
 export function updateErrorMessage(err: unknown): string {
+  if (err instanceof UnconfirmedUpdateError) {
+    return 'This is taking longer than usual and may still go through. Check back in a few minutes.'
+  }
   const { message = '', code } = (err ?? {}) as { message?: string; code?: number }
   if (code === 4001 || /reject|denied|cancell?ed/i.test(message)) {
     return 'You closed the request, so nothing was saved.'
@@ -64,6 +70,8 @@ export function useUpdateCitizen() {
   /**
    * Resolves once the change is confirmed. `indexed` is false when the table
    * was still catching up, so other pages may show the old values for a while.
+   * The receipt and the table are watched together, because either can be slow
+   * to answer and the new row alone proves the change went through.
    */
   const updateColumns = useCallback(
     async (
@@ -75,7 +83,7 @@ export function useUpdateCitizen() {
       }
       await ensureWalletOnChain(wallets, account.address, DEFAULT_CHAIN_V5)
       const [names, values] = toTableArgs(columns)
-      await sendAndConfirmTransaction({
+      const sent = await sendTransaction({
         account,
         transaction: prepareContractCall({
           contract,
@@ -83,12 +91,31 @@ export function useUpdateCitizen() {
           params: [tokenId, names, values],
         }),
       })
-      onConfirmed?.()
-      const { success, data } = await waitForRow({
-        statement: `SELECT * FROM ${CITIZEN_TABLE_NAMES[chainSlug]} WHERE id = ${tokenId}`,
-        checkCondition: (rows) => rowHasColumns(rows?.[0], columns),
-        cacheBusting: true,
+      let confirmed = false
+      const confirm = () => {
+        if (confirmed) return
+        confirmed = true
+        onConfirmed?.()
+      }
+      const reverted = new Promise<never>((_, reject) => {
+        waitForReceipt({ ...sent, maxBlocksWaitTime: RECEIPT_WAIT_BLOCKS }).then(
+          ({ status }) =>
+            status === 'reverted'
+              ? reject(new Error('The profile update was reverted'))
+              : confirm(),
+          (err) => console.warn('Could not read the receipt of a profile update:', err)
+        )
       })
+      const { success, data } = await Promise.race([
+        waitForRow({
+          statement: `SELECT * FROM ${CITIZEN_TABLE_NAMES[chainSlug]} WHERE id = ${tokenId}`,
+          checkCondition: (rows) => rowHasColumns(rows?.[0], columns),
+          cacheBusting: true,
+        }),
+        reverted,
+      ])
+      if (success) confirm()
+      if (!confirmed) throw new UnconfirmedUpdateError()
       if (success && data?.[0]) updateCitizen(data[0])
       return { indexed: success }
     },

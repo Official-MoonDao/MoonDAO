@@ -17,7 +17,7 @@ const call =
 let row = citizenRow()
 const actual = require('@/lib/citizen/useUpdateCitizen')
 mockModule(require.resolve('@/lib/citizen/useUpdateCitizen'), {
-  updateErrorMessage: actual.updateErrorMessage,
+  ...actual,
   useUpdateCitizen: () => {
     const { updateCitizen } = useContext(CitizenContext)
     return {
@@ -122,6 +122,14 @@ describe('<CitizenSettings />', () => {
       .should('equal', 'nat_87654321')
     cy.contains('button', 'Cancel').click()
     cy.contains('ada@example.com').should('be.visible')
+  })
+
+  it('keeps the new contact when the transaction may still go through', () => {
+    ;(fakes.write as any).rejects(new actual.UnconfirmedUpdateError())
+    mountSettings({ formId: 'typeform-response' })
+    changeEmail('new@example.com')
+    cy.contains('may still go through').should('be.visible')
+    cy.get('@deleteResponse').should('not.have.been.called')
   })
 
   it('checks the address before saving', () => {

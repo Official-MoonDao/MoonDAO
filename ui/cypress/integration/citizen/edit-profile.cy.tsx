@@ -8,7 +8,7 @@ import '../../../styles/globals.css'
 const update = { save: async (..._args: unknown[]): Promise<unknown> => ({ indexed: true }) }
 const actual = require('@/lib/citizen/useUpdateCitizen')
 mockModule(require.resolve('@/lib/citizen/useUpdateCitizen'), {
-  updateErrorMessage: actual.updateErrorMessage,
+  ...actual,
   useUpdateCitizen: () => ({
     ready: true,
     saveProfile: (...args: unknown[]) => update.save(...args),

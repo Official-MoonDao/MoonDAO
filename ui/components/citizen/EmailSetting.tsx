@@ -1,7 +1,11 @@
 import { FormEvent, useContext, useEffect, useRef, useState } from 'react'
 import CitizenContext from '@/lib/citizen/citizen-context'
 import { isNativeContactId } from '@/lib/citizen/contactId'
-import { updateErrorMessage, useUpdateCitizen } from '@/lib/citizen/useUpdateCitizen'
+import {
+  UnconfirmedUpdateError,
+  updateErrorMessage,
+  useUpdateCitizen,
+} from '@/lib/citizen/useUpdateCitizen'
 import { isValidEmail } from '@/lib/marketplace/vendorEmail'
 import {
   submitNativeCitizenProfile,
@@ -89,7 +93,9 @@ export default function EmailSetting() {
     try {
       await updateColumns({ formId: contact.contactId })
     } catch (err) {
-      void deleteResponse(LEGACY_FORM_ID, contact.contactId)
+      if (!(err instanceof UnconfirmedUpdateError)) {
+        void deleteResponse(LEGACY_FORM_ID, contact.contactId)
+      }
       throw err
     }
     if (contactId) void deleteResponse(LEGACY_FORM_ID, contactId)
