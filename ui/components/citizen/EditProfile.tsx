@@ -149,7 +149,6 @@ export default function EditProfile({ onUnsavedChange }: EditProfileProps) {
         emptyLabel={image ? 'Change photo' : 'Add photo'}
         size="card"
         disabled={locked}
-        allowPortrait={false}
         hadExistingProfile
       >
         {({ frame, controls }) => (

@@ -2,11 +2,9 @@
 
 /* eslint-disable cypress/no-unnecessary-waiting */
 import { useState } from 'react'
-import { SWRConfig } from 'swr'
 import PhotoStudio, { type PhotoStudioProps } from '@/components/onboarding/PhotoStudio'
 import 'styles/globals.css'
 
-const PORTRAIT_API = '/api/image-gen/portrait'
 const FALLBACK = '/assets/citizen-default.webp'
 
 type Draw = (context: CanvasRenderingContext2D, width: number, height: number) => void
@@ -79,21 +77,19 @@ const latest = () => photos[photos.length - 1]
 function Harness(props: Partial<PhotoStudioProps>) {
   const [photo, setPhoto] = useState<File | undefined>(props.photo)
   return (
-    <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
-      <div className="min-h-screen bg-dark-cool p-6">
-        <button onClick={() => setPhoto(undefined)}>Reset from outside</button>
-        <input aria-label="Name" />
-        <PhotoStudio
-          fallbackUrl={FALLBACK}
-          {...props}
-          photo={photo}
-          onPhotoChange={(next) => {
-            photos.push(next)
-            setPhoto(next)
-          }}
-        />
-      </div>
-    </SWRConfig>
+    <div className="min-h-screen bg-dark-cool p-6">
+      <button onClick={() => setPhoto(undefined)}>Reset from outside</button>
+      <input aria-label="Name" />
+      <PhotoStudio
+        fallbackUrl={FALLBACK}
+        {...props}
+        photo={photo}
+        onPhotoChange={(next) => {
+          photos.push(next)
+          setPhoto(next)
+        }}
+      />
+    </div>
   )
 }
 
@@ -104,12 +100,6 @@ describe('<PhotoStudio />', () => {
   beforeEach(() => {
     photos = []
     cy.viewport(500, 800)
-    cy.intercept('GET', PORTRAIT_API, { available: true }).as('availability')
-    cy.intercept('POST', PORTRAIT_API, {
-      delay: 1200,
-      fixture: 'images/Original.png,null',
-      headers: { 'content-type': 'image/png' },
-    }).as('portrait')
   })
 
   it('invites a photo, then crops it to a square JPEG with no extra step', () => {
@@ -126,7 +116,6 @@ describe('<PhotoStudio />', () => {
     })
     frame().should('have.attr', 'aria-label', 'Change photo')
     frame().find('img[src^="blob:"]').should('have.css', 'opacity', '1')
-    button('Make me an astronaut').should('be.visible')
     button('Adjust').should('be.visible')
   })
 
@@ -179,7 +168,7 @@ describe('<PhotoStudio />', () => {
     frame().should('have.attr', 'aria-label', 'Add photo')
 
     pickColor('red')
-    button('Make me an astronaut').should('be.visible')
+    button('Adjust').should('be.visible')
     cy.contains('We could not open that file').should('not.exist')
     pickPhoto(new Uint8Array([1, 2, 3, 4]))
     cy.contains('p', 'We could not open that file').should('be.visible')
@@ -187,117 +176,19 @@ describe('<PhotoStudio />', () => {
     cy.then(() => expect(photos).to.have.length(1))
   })
 
-  it('makes a portrait without blocking, then switches between the two', () => {
-    const onGeneratingChange = cy.stub().as('generating')
-    cy.mount(<Harness onGeneratingChange={onGeneratingChange} />)
-    pickColor('red')
-    button('Make me an astronaut').focus()
-    button('Make me an astronaut').click()
-
-    cy.get('[data-testid="photo-shimmer"]').should('exist')
-    cy.contains('p', 'About 10 seconds. You can keep going.').should('be.visible')
-    button('Cancel').should('be.visible').and('have.focus')
-    cy.get('@generating').should('have.been.calledOnceWith', true)
-    cy.get('[aria-label="Name"]').type('Buzz')
-    cy.get('[aria-label="Name"]').should('have.value', 'Buzz')
-
-    cy.wait('@portrait').then(({ request }) => {
-      expect(request.headers['content-type']).to.equal('image/jpeg')
-      expect(new Uint8Array(request.body as ArrayBuffer)[0]).to.equal(0xff)
+  it('keeps the newest photo when two are picked in quick succession', () => {
+    cy.mount(<Harness />)
+    drawPhoto(4000, 6000, fill('red')).then((large) => {
+      drawPhoto(300, 300, fill('blue')).then((small) => {
+        pickPhoto(large)
+        pickPhoto(small)
+      })
     })
-    button('Astronaut').should('have.attr', 'aria-pressed', 'true')
-    cy.get('[data-testid="photo-shimmer"]').should('not.exist')
-    cy.get('[role="status"]').should('have.text', 'Your astronaut portrait is ready.')
-    cy.get('@generating').should('have.been.calledWith', false)
-    cy.then(() => {
-      expect(photos).to.have.length(2)
-      expect(latest()!.name).to.equal('astronaut-portrait.jpg')
-      expect(latest()!.type).to.equal('image/jpeg')
-    })
-    button('Try again').should('be.visible')
     button('Adjust').should('be.visible')
-
-    button(/^Photo$/).click()
-    cy.then(() => expect(latest()).to.equal(photos[0]))
-    button('Adjust').should('be.visible')
-    button('Astronaut').click()
-    cy.then(() => expect(latest()).to.equal(photos[1]))
-
-    button('Adjust').click()
-    cy.get('[data-testid="crop-area"]').focus()
-    cy.get('[data-testid="crop-area"]').type('--')
-    button('Done').click()
-    button(/^Photo$/).should('have.attr', 'aria-pressed', 'true')
-    cy.then(() => expect(latest()!.name).to.equal('photo.jpg'))
-    button('Astronaut').click()
-    cy.then(() => expect(latest()).to.equal(photos[1]))
-  })
-
-  it('drops a portrait that belongs to a photo the user has replaced', () => {
-    cy.mount(<Harness />)
-    pickColor('red')
-    button('Make me an astronaut').click()
-    cy.get('[data-testid="photo-shimmer"]').should('exist')
-    pickColor('blue')
-    button('Make me an astronaut').should('be.visible')
-    cy.wait(1800)
-    button('Astronaut').should('not.exist')
-    cy.then(() => {
-      expect(photos.map((file) => file?.name)).to.deep.equal(['photo.jpg', 'photo.jpg'])
-      return readPixels(latest()!, [[0.5, 0.5]])
-    }).then(({ colors }) => expect(colors).to.deep.equal(['blue']))
-  })
-
-  it('cancels, but not from a double tap', () => {
-    cy.mount(<Harness />)
-    pickColor('red')
-    button('Make me an astronaut').dblclick()
-    button('Cancel').should('be.visible')
-    cy.wait(700)
-    button('Cancel').click()
-    button('Make me an astronaut').should('be.visible')
-    cy.wait(1200)
-    cy.then(() => expect(photos).to.have.length(1))
-  })
-
-  it('stays quiet and friendly when a portrait fails, then recovers', () => {
-    cy.intercept('POST', PORTRAIT_API, { statusCode: 502, body: { error: 'failed' } })
-    cy.mount(<Harness />)
-    pickColor('red')
-    button('Make me an astronaut').click()
-    cy.contains('p', 'Your photo is unchanged.').should('be.visible')
-    cy.then(() => expect(photos).to.have.length(1))
-
-    cy.intercept('POST', PORTRAIT_API, { statusCode: 401, body: '"Unauthorized"' })
-    button('Try again').click()
-    cy.contains('p', 'Sign in to make your portrait.').should('be.visible')
-
-    cy.intercept('POST', PORTRAIT_API, { statusCode: 429, body: {} })
-    button('Try again').click()
-    cy.contains('p', 'Try again later.').should('be.visible')
-
-    cy.intercept('POST', PORTRAIT_API, {
-      fixture: 'images/Original.png,null',
-      headers: { 'content-type': 'image/png' },
-    })
-    button('Try again').click()
-    button('Astronaut').should('have.attr', 'aria-pressed', 'true')
-    cy.contains('Your photo is unchanged.').should('not.exist')
-  })
-
-  it('shows no portrait control when portraits are unavailable or not allowed', () => {
-    cy.intercept('GET', PORTRAIT_API, { available: false }).as('unavailable')
-    cy.mount(<Harness />)
-    cy.wait('@unavailable')
-    pickColor('red')
-    button('Adjust').should('be.visible')
-    button('Make me an astronaut').should('not.exist')
-
-    cy.mount(<Harness key="off" allowPortrait={false} />)
-    pickColor('red')
-    button('Adjust').should('be.visible')
-    button('Make me an astronaut').should('not.exist')
-    cy.get('@availability.all').should('have.length', 0)
+    cy.wait(1500)
+    cy.then(() => readPixels(latest()!, [[0.5, 0.5]])).then(({ colors }) =>
+      expect(colors).to.deep.equal(['blue'])
+    )
   })
 
   it('adjusts the crop by touch and by keyboard in its own dialog', () => {
@@ -409,20 +300,20 @@ describe('<PhotoStudio />', () => {
     })
   })
 
-  it('follows its parent: resets from outside and restores a finished portrait', () => {
+  it('follows its parent: resets from outside and restores a saved photo', () => {
     cy.mount(<Harness />)
     pickColor('red')
-    button('Make me an astronaut').click()
+    button('Adjust').should('be.visible')
     button('Reset from outside').click()
     frame().should('have.attr', 'aria-label', 'Add photo')
-    cy.wait(1800)
     cy.then(() => expect(photos).to.have.length(1))
 
     drawPhoto(300, 300, fill('red')).then((bytes) => {
+      // Sessions saved before AI portraits were removed can hold one of these.
       const saved = new File([bytes], 'astronaut-portrait.jpg', { type: 'image/jpeg' })
       cy.mount(<Harness key="saved" photo={saved} />)
       frame().should('have.attr', 'aria-label', 'Change photo')
-      cy.get('[data-testid="photo-controls"]').should('not.exist')
+      button('Adjust').should('be.visible')
     })
   })
 
@@ -446,7 +337,7 @@ describe('<PhotoStudio />', () => {
       expect($frame[0].scrollWidth).to.be.at.most(120)
     })
     pickColor('red')
-    cy.get('[data-testid="below"]').contains('button', 'Make me an astronaut').should('be.visible')
+    cy.get('[data-testid="below"]').contains('button', 'Adjust').should('be.visible')
     cy.get('[data-testid="card"]').contains('Adjust').should('not.exist')
     cy.get('[data-testid="below"] button').each(($button) =>
       expect($button[0].getBoundingClientRect().height).to.be.at.least(44)
