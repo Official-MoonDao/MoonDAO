@@ -3,7 +3,7 @@ import { ChevronRightIcon } from '@heroicons/react/20/solid'
 import { useContext } from 'react'
 import { useActiveAccount } from 'thirdweb/react'
 import CitizenContext from '@/lib/citizen/citizen-context'
-import { ACCOUNT_ACTIONS } from '@/lib/navigation/nav-config'
+import { ACCOUNT_ACTIONS, CITIZEN_ACTIONS } from '@/lib/navigation/nav-config'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
 import { generatePrettyLinkWithId } from '@/lib/subscription/pretty-links'
 import { NavLink } from '../NavLink'
@@ -52,13 +52,26 @@ export default function MobileAccountSection({ onNavigate }: { onNavigate?: () =
       </p>
 
       {/* See `AccountMenu`: an expired citizen needs renewal, not the mint flow. */}
-      <NavLink
-        href={profileHref ?? (isExpired ? '/dashboard' : '/citizen')}
-        onClick={onNavigate}
-        className={ITEM_CLASS}
-      >
-        {profileHref ? 'Your Profile' : isExpired ? 'Extend Citizenship' : 'Become a Citizen'}
-      </NavLink>
+      {(profileHref || !citizen) && (
+        <NavLink
+          href={profileHref ?? (isExpired ? '/dashboard' : '/citizen')}
+          onClick={onNavigate}
+          className={ITEM_CLASS}
+        >
+          {profileHref ? 'Your Profile' : isExpired ? 'Extend Citizenship' : 'Become a Citizen'}
+        </NavLink>
+      )}
+      {citizen &&
+        CITIZEN_ACTIONS.map((action) => (
+          <NavLink
+            key={action.href}
+            href={action.href}
+            onClick={onNavigate}
+            className={ITEM_CLASS}
+          >
+            {action.name}
+          </NavLink>
+        ))}
 
       <AccountDisclosure label="Your Teams">
         <UserTeamsList variant="mobile" onNavigate={onNavigate} />

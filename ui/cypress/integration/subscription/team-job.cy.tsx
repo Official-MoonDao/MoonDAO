@@ -24,6 +24,7 @@ function JobProviders({
           isExpired: false,
           setCitizen: () => {},
           seedCitizen: () => {},
+          updateCitizen: () => {},
           isLoading: false,
           isRenewalModalOpen: false,
           openRenewalModal: () => {},

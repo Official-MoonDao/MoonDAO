@@ -4,7 +4,7 @@ import { useRouter } from 'next/router'
 import React, { useContext, useEffect, useRef, useState } from 'react'
 import { useActiveAccount } from 'thirdweb/react'
 import CitizenContext from '@/lib/citizen/citizen-context'
-import { citizenProfileHref } from '@/lib/citizen/profileCompleteness'
+import { isProfileComplete } from '@/lib/citizen/profile'
 import { useTopBuilders } from '@/lib/contributions/useTopBuilders'
 import type { DashboardProps } from '@/lib/dashboard/types'
 import { useQuestProgress } from '@/lib/xp/useQuestProgress'
@@ -55,8 +55,8 @@ export default function SignedInDashboard({
 
   const citizenId = citizen?.metadata?.id ?? citizen?.id
   const name = citizen?.metadata?.name || 'Citizen'
-  const profileHref = citizenProfileHref(citizen)
-  const profileEditHref = profileHref ? `${profileHref}?edit=1` : '/join'
+  // A bio and a place to find them is what other members look for first.
+  const introducing = !!citizen && !isProfileComplete(citizen)
 
   // Dashboard tour. Auto-opens once per citizen per device on the first
   // dashboard visit after minting (the mint flow sets ?tour=1 and a
@@ -162,11 +162,7 @@ export default function SignedInDashboard({
       </div>
 
       {tourOpen && citizen && (
-        <DashboardTourModal
-          source={tourSource}
-          profileEditHref={profileEditHref}
-          onClose={closeTour}
-        />
+        <DashboardTourModal source={tourSource} introducing={introducing} onClose={closeTour} />
       )}
 
       <ExpandedFooter hasCallToAction={false} darkBackground={true} isFullwidth={true} />

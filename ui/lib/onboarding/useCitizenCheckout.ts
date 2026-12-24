@@ -1943,7 +1943,7 @@ export function useCitizenCheckout({
             : readUnresolvedCheckoutPayment(address)
         const recoveredImageUri = mintedForAddress?.uri || activeUnresolved?.imageUri || ''
         // Use the exact minted IPFS URI when persisted across reloads so a later
-        // local/AI image can never replace the portrait written on-chain, and
+        // local image can never replace the one written on-chain, and
         // never fall back to raw uncropped `inputImage`.
         const recoveredImageFile =
           mintedForAddress?.file ?? (recoveredImageUri ? null : photoRef.current)

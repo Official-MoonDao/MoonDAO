@@ -9,6 +9,7 @@ import CitizenTableABI from 'const/abis/CitizenTable.json'
 import { CITIZEN_ADDRESSES, CITIZEN_TABLE_NAMES, CITIZEN_TABLE_ADDRESSES } from 'const/config'
 import { BLOCKED_CITIZENS } from 'const/whitelist'
 import { Chain, getContract, NFT, readContract } from 'thirdweb'
+import { LISTED_CITIZENS_SQL } from '@/lib/citizen/visibility'
 import { CitizenLocationData, GroupedLocationData } from '@/lib/network/types'
 import { CitizenRow, citizenRowToNFT } from '@/lib/tableland/convertRow'
 import queryTable from '@/lib/tableland/queryTable'
@@ -446,8 +447,8 @@ export async function fetchCitizensWithLocation(
     onProgress?.('Querying citizen table', 1, 5)
 
     // Fetch all citizens from tableland, excluding deleted/blank profiles:
-    // view='' means profile was deleted; name='' or image='' means incomplete/broken profile
-    const citizenStatement = `SELECT * FROM ${citizenTableName} WHERE view != '' AND name != '' AND image != ''`
+    // view='' means profile was deleted, 'private' that its owner opted out; name='' or image='' means incomplete/broken profile
+    const citizenStatement = `SELECT * FROM ${citizenTableName} WHERE ${LISTED_CITIZENS_SQL} AND name != '' AND image != ''`
     const citizenRows: any = await queryTable(chain, citizenStatement)
 
     if (!citizenRows || citizenRows.length === 0) {

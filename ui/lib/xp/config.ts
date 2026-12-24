@@ -65,7 +65,7 @@ export const XP_VERIFIERS = [
     description:
       'Complete your citizen profile: description + location or discord or twitter or website.',
     icon: UserGroupIcon,
-    link: 'citizenProfile',
+    link: '/citizen/edit',
     linkText: 'Complete Profile',
   },
   {

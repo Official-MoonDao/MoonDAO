@@ -1201,7 +1201,7 @@ describe('Photo cropper geometry and touch pointer support', () => {
 describe('Citizen sign-up screen', () => {
   const read = (file: string) => fs.readFileSync(path.resolve(__dirname, '..', file), 'utf8')
 
-  it('never lets a photo or portrait hold up payment', () => {
+  it('never lets a photo hold up payment', () => {
     const screen = read('components/onboarding/CreateCitizen.tsx')
     const payment = read('lib/onboarding/useCitizenCheckout.ts')
     expect(screen).to.include('buttonId="citizen-checkout-button"')

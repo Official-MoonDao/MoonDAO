@@ -308,6 +308,17 @@ export default function CitizenProvider({ selectedChain, children, mock = false 
     [address, mutate]
   )
 
+  const updateCitizen = useCallback(
+    (row: any) => {
+      const nft = citizenRowToNFT(row)
+      setCitizen(nft)
+      if (address) setCachedCitizen(address, DEFAULT_CHAIN_V5.id, nft)
+      // Refetching here could bring back the old row from the CDN.
+      void mutate([row], { revalidate: false })
+    },
+    [address, mutate]
+  )
+
   // Update citizen state when data changes
   useEffect(() => {
     if (mock) return
@@ -540,6 +551,7 @@ export default function CitizenProvider({ selectedChain, children, mock = false 
       subscriptionExpiresAt: typeof expiresAt === 'number' ? expiresAt : undefined,
       setCitizen,
       seedCitizen,
+      updateCitizen,
       isLoading: isLoading || isExpirationPending,
       lookupFailed: Boolean(citizenQueryError),
       retryLookup: async () => {
@@ -554,6 +566,7 @@ export default function CitizenProvider({ selectedChain, children, mock = false 
       isExpired,
       expiresAt,
       seedCitizen,
+      updateCitizen,
       isLoading,
       citizenQueryError,
       mutate,

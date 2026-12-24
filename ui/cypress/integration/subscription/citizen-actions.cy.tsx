@@ -14,7 +14,6 @@ describe('<CitizenActions />', () => {
     props = {
       address: '0x0724d0eb7b6d32AEDE6F9e492a5B1436b537262b',
       nft,
-      setCitizenMetadataModalEnabled: cy.stub(),
     }
 
     cy.mountNextRouter('/')
@@ -32,9 +31,9 @@ describe('<CitizenActions />', () => {
     cy.contains('Share on X').should('exist')
   })
 
-  it('Displays complete profile action if incomplete profile', () => {
+  it('Invites a citizen with an empty profile to introduce themselves', () => {
     cy.mount(<CitizenActions {...props} incompleteProfile />)
-    cy.contains('Complete Profile').should('exist')
+    cy.contains('Introduce Yourself').should('exist')
   })
 
   it('Displays lock action if user has mooney but no vmooney', () => {

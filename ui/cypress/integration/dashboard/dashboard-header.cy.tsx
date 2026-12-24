@@ -74,20 +74,16 @@ describe('<DashboardHeader />', () => {
       .and('contain', 'Ada Lovelace')
   })
 
-  it('asks a new citizen to complete their profile until they dismiss it', () => {
+  it('asks a new citizen to introduce themselves until they dismiss it', () => {
     mountHeader({ citizen: newProfile })
 
-    cy.get('[data-testid="dashboard-complete-profile"] a').should(
-      'have.attr',
-      'href',
-      '/citizen/ada-lovelace-270?edit=1'
-    )
+    cy.get('[data-testid="dashboard-introduce"] a').should('have.attr', 'href', '/citizen/edit')
     cy.get('[aria-label="Dismiss"]').click()
-    cy.get('[data-testid="dashboard-complete-profile"]').should('not.exist')
+    cy.get('[data-testid="dashboard-introduce"]').should('not.exist')
 
     mountHeader({ citizen: newProfile })
     cy.get('[data-testid="dashboard-profile-link"]').should('be.visible')
-    cy.get('[data-testid="dashboard-complete-profile"]').should('not.exist')
+    cy.get('[data-testid="dashboard-introduce"]').should('not.exist')
   })
 
   it('holds the alert on a free month until its last 7 days', () => {

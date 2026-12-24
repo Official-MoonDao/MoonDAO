@@ -1,13 +1,23 @@
 import { authMiddleware } from 'middleware/authMiddleware'
 import withMiddleware from 'middleware/withMiddleware'
 import type { NextApiRequest, NextApiResponse } from 'next'
-import { saveCitizenContact, validateCitizenContactInput } from '@/lib/citizen/contactStore'
+import {
+  isNativeContactId,
+  mayAccessNativeContact,
+  readCitizenContact,
+  saveCitizenContact,
+  updateCitizenContactEmail,
+  validateCitizenContactInput,
+} from '@/lib/citizen/contactStore'
 import { getPrivyUserData } from '@/lib/privy'
+import { hasAccessToResponse } from '@/lib/typeform/hasAccessToResponse'
+
+/** POST saves a new contact. PUT changes the email of one the caller owns. */
 
 async function handler(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader('Cache-Control', 'private, no-cache, no-store, must-revalidate')
 
-  if (req.method !== 'POST') {
+  if (req.method !== 'POST' && req.method !== 'PUT') {
     return res.status(405).json({ message: 'Method Not Allowed' })
   }
 
@@ -31,6 +41,11 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     return res.status(400).json({ message: validated.error })
   }
 
+  const contactId = body.contactId
+  if (req.method === 'PUT' && !isNativeContactId(contactId)) {
+    return res.status(400).json({ message: 'Invalid contact' })
+  }
+
   const header = req.headers.authorization
   const accessToken =
     typeof header === 'string' && header.startsWith('Bearer ') ? header.slice(7).trim() : ''
@@ -40,12 +55,36 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
   }
 
   try {
-    const { contactId } = await saveCitizenContact({
+    if (req.method === 'PUT' && isNativeContactId(contactId)) {
+      const [access, contact] = await Promise.all([
+        hasAccessToResponse(privyUser.walletAddresses, contactId.trim()),
+        readCitizenContact(contactId),
+      ])
+      if (
+        !mayAccessNativeContact({
+          indexedOnChain: access.indexed === true,
+          onChainAccess: access.hasAccess,
+          ownerPrivyUserId: contact?.ownerPrivyUserId,
+          callerPrivyUserId: privyUser.userId,
+        })
+      ) {
+        return res.status(403).json({ message: 'We could not confirm this is your profile. Please try again.' })
+      }
+      const { email } = await updateCitizenContactEmail({
+        contactId,
+        name: validated.name,
+        email: validated.email,
+        ownerPrivyUserId: privyUser.userId,
+      })
+      return res.status(200).json({ contactId, email })
+    }
+
+    const { contactId: savedId } = await saveCitizenContact({
       name: validated.name,
       email: validated.email,
       ownerPrivyUserId: privyUser.userId,
     })
-    return res.status(200).json({ contactId })
+    return res.status(200).json({ contactId: savedId })
   } catch (error) {
     console.error(
       '[citizen-contact] Failed to store contact record:',

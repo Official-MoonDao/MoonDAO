@@ -18,6 +18,7 @@ import { useRouter } from 'next/router'
 import { useContext, useEffect } from 'react'
 import { getContract, readContract } from 'thirdweb'
 import CitizenContext from '@/lib/citizen/citizen-context'
+import { LISTED_CITIZENS_SQL } from '@/lib/citizen/visibility'
 import { countCitizens, countCountries } from '@/lib/dashboard/communityCounts'
 import type { DashboardProps, DashboardProposal } from '@/lib/dashboard/types'
 import { getCitizensLocationData } from '@/lib/map'
@@ -252,7 +253,7 @@ export async function getStaticProps() {
         citizenTableName
           ? queryTable(
               chain,
-              `SELECT * FROM ${citizenTableName}${citizenWhereClause} ORDER BY id DESC LIMIT 8`
+              `SELECT * FROM ${citizenTableName}${citizenWhereClause} AND ${LISTED_CITIZENS_SQL} ORDER BY id DESC LIMIT 8`
             ).catch((error) => {
               console.error('Error querying citizen table:', error)
               return []
@@ -374,7 +375,7 @@ export async function getStaticProps() {
     }
     citizensCount = contractResult.value.citizensCount
     newestCitizens = citizens
-      .filter((c: any) => !BLOCKED_CITIZENS.has(c.id) && c.view !== '')
+      .filter((c: any) => !BLOCKED_CITIZENS.has(c.id) && c.view !== '' && c.view !== 'private')
       .map((c: any) => ({
         id: c.id,
         name: c.name,
