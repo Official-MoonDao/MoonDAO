@@ -218,6 +218,14 @@ export async function peekInvite(token: string): Promise<CitizenInvite | null> {
   return invite ?? null
 }
 
+/** The audit record written when an invite is redeemed. Null if it was never redeemed. */
+export async function readRedeemedInvite(token: string): Promise<RedeemedInvite | null> {
+  const client = getRedis()
+  if (!client || !token) return null
+  const redeemed = await client.get<RedeemedInvite>(redeemedKey(token))
+  return redeemed ?? null
+}
+
 /**
  * Atomically redeem an invite for `address`. Uses GETDEL so the token can only
  * be consumed once even under concurrent requests. Returns the consumed invite

@@ -23,6 +23,7 @@ import {
   isPaymentTxHash,
   resolveDiscountBps,
   shouldAddInviteToDiscountList,
+  shouldRefundStrayCitizenPayment,
   validateDiscountPayment,
   type DiscountBps,
 } from '@/lib/citizen/discountInvite'
@@ -31,6 +32,7 @@ import {
   claimDiscountPayment,
   consumeInvite,
   peekInvite,
+  readRedeemedInvite,
   releaseDiscountPaymentLock,
   restoreInvite,
   setDiscountPaymentStatus,
@@ -672,6 +674,24 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       params: [address],
     })
     if (balance !== BigInt(0)) {
+      // Another tab can pay a discount invite after this wallet is already a
+      // citizen. That second transfer is not the payment that redeemed the
+      // invite, so send it back. The original payment stays spent.
+      if (typeof inviteToken === 'string' && inviteToken) {
+        try {
+          const redeemed = await readRedeemedInvite(inviteToken)
+          if (
+            shouldRefundStrayCitizenPayment(
+              String(req.body.paymentTxHash ?? ''),
+              redeemed?.paymentTx
+            )
+          ) {
+            await refundStrayDiscountPayment(address, inviteToken, req.body.paymentTxHash)
+          }
+        } catch (err) {
+          console.error('[freeMint] stray discount refund after citizenship failed:', err)
+        }
+      }
       return res.status(400).json({ error: 'You are already a citizen!' })
     }
 

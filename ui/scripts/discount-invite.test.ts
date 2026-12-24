@@ -1,4 +1,7 @@
+/// <reference types="node" />
 import { expect } from 'chai'
+import fs from 'fs'
+import path from 'path'
 import {
   FULL_DISCOUNT_BPS,
   buildInviteQuote,
@@ -10,6 +13,7 @@ import {
   percentOffToBps,
   resolveDiscountBps,
   shouldAddInviteToDiscountList,
+  shouldRefundStrayCitizenPayment,
   validateDiscountPayment,
 } from '../lib/citizen/discountInvite'
 
@@ -174,5 +178,30 @@ describe('validateDiscountPayment', () => {
     expect(isPaymentTxHash('0x' + 'ab'.repeat(32))).to.equal(true)
     expect(isPaymentTxHash('0xabc')).to.equal(false)
     expect(isPaymentTxHash('not-a-hash')).to.equal(false)
+  })
+})
+
+describe('stray discount payment after citizenship', () => {
+  const redeemed = '0x' + 'ab'.repeat(32)
+  const second = '0x' + 'cd'.repeat(32)
+
+  it('refunds a second transfer and keeps the payment that redeemed the invite', () => {
+    expect(shouldRefundStrayCitizenPayment(second, redeemed)).to.equal(true)
+    expect(shouldRefundStrayCitizenPayment(redeemed, redeemed)).to.equal(false)
+    expect(shouldRefundStrayCitizenPayment(redeemed.toUpperCase(), redeemed)).to.equal(false)
+  })
+
+  it('does not refund when the redeemed payment is unknown', () => {
+    expect(shouldRefundStrayCitizenPayment(second, null)).to.equal(false)
+    expect(shouldRefundStrayCitizenPayment(second, '')).to.equal(false)
+    expect(shouldRefundStrayCitizenPayment('0xabc', redeemed)).to.equal(false)
+  })
+
+  it('asks the mint route to refund that second transfer once the wallet is a citizen', () => {
+    const freeMint = fs.readFileSync(path.join(__dirname, '../pages/api/mission/freeMint.ts'), 'utf8')
+    const alreadyCitizen = freeMint.indexOf('You are already a citizen!')
+    const refund = freeMint.indexOf('shouldRefundStrayCitizenPayment')
+    expect(refund).to.be.greaterThan(-1)
+    expect(refund).to.be.lessThan(alreadyCitizen)
   })
 })
