@@ -251,7 +251,7 @@ export default function PhotoStudio({
             onClick={() => setIsAdjusting(true)}
             className={QUIET_BUTTON}
           >
-            Adjust
+            Adjust photo
           </button>
         )}
       </div>
