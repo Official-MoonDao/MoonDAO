@@ -14,17 +14,11 @@ import {
   PlusIcon,
   ArrowUpRightIcon,
   ArrowRightIcon,
-  SparklesIcon,
   BoltIcon,
   ChartBarIcon,
   DocumentTextIcon,
   FireIcon,
-  UserCircleIcon,
-  PencilSquareIcon,
-  ExclamationTriangleIcon,
-  XMarkIcon,
   ChatBubbleLeftRightIcon,
-  PlayCircleIcon,
 } from '@heroicons/react/24/outline'
 import { useFundWallet } from '@privy-io/react-auth'
 import HatsABI from 'const/abis/Hats.json'
@@ -65,6 +59,7 @@ import React, { useCallback, useContext, useEffect, useRef, useState } from 'rea
 import { toast } from 'react-hot-toast'
 import { useActiveAccount } from 'thirdweb/react'
 import CitizenContext from '@/lib/citizen/citizen-context'
+import { isProfileComplete, locationName } from '@/lib/citizen/profile'
 import useMissionData from '@/lib/mission/useMissionData'
 import useMissionRaisedProgress from '@/lib/mission/useMissionRaisedProgress'
 import { PROJECT_ACTIVE, PROJECT_PENDING } from '@/lib/nance/types'
@@ -78,9 +73,11 @@ import { useTotalLockedMooney } from '@/lib/tokens/hooks/useTotalLockedMooney'
 import { useTotalMooneyBalance } from '@/lib/tokens/hooks/useTotalMooneyBalance'
 import { useTotalVMOONEY } from '@/lib/tokens/hooks/useTotalVMOONEY'
 import { useTotalVP } from '@/lib/tokens/hooks/useTotalVP'
+import { getAttribute } from '@/lib/utils/nft'
 import { truncateTokenValue } from '@/lib/utils/numbers'
 import { networkCard } from '@/lib/layout/styles'
 import ClaimRewardsSection from '@/components/home/ClaimRewardsSection'
+import DashboardHeader from '@/components/home/DashboardHeader'
 import ReferralCard from '@/components/home/ReferralCard'
 import WalletInfoCard from '@/components/home/WalletInfoCard'
 import Container from '@/components/layout/Container'
@@ -92,9 +89,7 @@ import Tooltip from '@/components/layout/Tooltip'
 import { NewsletterSubModal } from '@/components/newsletter/NewsletterSubModal'
 import { SendModal } from '@/components/privy/PrivyConnectWallet'
 import { useWalletTokens } from '@/components/privy/PrivyConnectWallet'
-import CitizenMetadataModal from '@/components/subscription/CitizenMetadataModal'
 import type { DashboardTourSource } from '@/components/home/DashboardTourModal'
-import CitizenRenewalStatus from '@/components/subscription/CitizenRenewalStatus'
 import ClaimCitizenshipMooney from '@/components/subscription/ClaimCitizenshipMooney'
 import WeeklyRewardPool from '@/components/tokens/WeeklyRewardPool'
 import IPFSRenderer from '../layout/IPFSRenderer'
@@ -106,25 +101,15 @@ import DashboardMatchupPreview from './DashboardMatchupPreview'
 import DashboardQuests from './DashboardQuests'
 import DiscordAnnouncements from './DiscordAnnouncements'
 import RecentActivity from './RecentActivity'
-import { useClaimableQuestsCount } from '@/lib/xp/useClaimableQuestsCount'
 import { useTopBuilders } from '@/lib/contributions/useTopBuilders'
 import LazyEarth from '@/components/globe/LazyEarth'
 
-// Parse citizen location from Tableland (can be JSON or plain string)
 function getCitizenLocation(citizen: any): string | null {
-  const loc = citizen?.location ?? citizen?.metadata?.attributes?.find((a: any) => a.trait_type === 'location')?.value
-  if (!loc || typeof loc !== 'string') return null
-  const trimmed = loc.trim()
-  if (!trimmed || trimmed.startsWith('[object')) return null
-  try {
-    if (trimmed.startsWith('{')) {
-      const parsed = JSON.parse(trimmed)
-      return parsed?.name || null
-    }
-    return trimmed
-  } catch {
-    return trimmed
-  }
+  return (
+    locationName(
+      citizen?.location ?? getAttribute(citizen?.metadata?.attributes, 'location')?.value
+    ) || null
+  )
 }
 
 // Loaded on demand so a normal dashboard visit ships no tour code or iframe.
@@ -144,39 +129,6 @@ function getCitizenMetadata(citizen: any): string | null {
   const discord = citizen?.discord ?? citizen?.metadata?.attributes?.find((a: any) => a.trait_type === 'discord')?.value
   if (discord) return discord.length > 25 ? discord.slice(0, 22) + '…' : discord
   return null
-}
-
-// Determine which key profile fields a citizen is still missing.
-// Mirrors the on-chain HAS_COMPLETED_CITIZEN_PROFILE verifier (see
-// ui/lib/xp/config.ts + has-completed-citizen-profile-proof.ts): a profile is
-// considered complete with a description (bio) + at least one of
-// location / discord / twitter / website.
-function getMissingProfileFields(citizen: any): string[] {
-  if (!citizen) return []
-
-  const getAttr = (trait: string) =>
-    citizen?.[trait] ??
-    citizen?.metadata?.attributes?.find((a: any) => a.trait_type === trait)?.value
-
-  const hasValue = (val: any) =>
-    typeof val === 'string' ? val.trim().length > 0 : !!val
-
-  const missing: string[] = []
-
-  // Bio (description) — required by the verifier
-  if (!hasValue(citizen?.metadata?.description ?? citizen?.description)) {
-    missing.push('Bio')
-  }
-
-  // At least one of location / discord / twitter / website — required by the verifier
-  const hasContact =
-    !!getCitizenLocation(citizen) ||
-    ['discord', 'twitter', 'website'].some((trait) => hasValue(getAttr(trait)))
-  if (!hasContact) {
-    missing.push('Location or a social/website link')
-  }
-
-  return missing
 }
 
 // Get team metadata for card (description preview, communications, or website)
@@ -402,30 +354,9 @@ export default function SignedInDashboard({
   const { builders: topBuilders, ranked: buildersRanked } = useTopBuilders(8, builderRefresh)
   const onMatchupPickSaved = useCallback(() => setBuilderRefresh((n) => n + 1), [])
 
-  // Citizen metadata modal state
-  const [citizenMetadataModalEnabled, setCitizenMetadataModalEnabled] = useState(false)
-
-  // Incomplete profile notice state — persisted per citizen so dismiss survives remounts
   const citizenId = citizen?.metadata?.id ?? citizen?.id
-  const storageKey = citizenId ? `profileNoticeDismissed:${citizenId}` : null
-  const [profileNoticeDismissed, setProfileNoticeDismissed] = useState(() => {
-    if (typeof window === 'undefined' || !storageKey) return false
-    return localStorage.getItem(storageKey) === '1'
-  })
-  const dismissProfileNotice = () => {
-    setProfileNoticeDismissed(true)
-    if (storageKey) localStorage.setItem(storageKey, '1')
-  }
-  const missingProfileFields = getMissingProfileFields(citizen)
-  const showProfileNotice =
-    !!citizen && missingProfileFields.length > 0 && !profileNoticeDismissed
-  const profileEditHref =
-    citizen?.metadata?.name && (citizen?.metadata?.id ?? citizen?.id)
-      ? `/citizen/${generatePrettyLinkWithId(
-          citizen.metadata.name,
-          citizen.metadata?.id ?? citizen.id
-        )}?edit=1`
-      : '/join'
+  // A bio and a place to find them is what other members look for first.
+  const introducing = !!citizen && !isProfileComplete(citizen)
 
   // Dashboard tour. Auto-opens once per citizen per device on the first
   // dashboard visit after minting (the mint flow sets ?tour=1 and a
@@ -487,7 +418,6 @@ export default function SignedInDashboard({
   const account = useActiveAccount()
   const address = account?.address
 
-  const claimableQuestsCount = useClaimableQuestsCount(address)
   const { nativeBalance } = useNativeBalance()
   const { tokens: walletTokens } = useWalletTokens(address, chainSlug)
 
@@ -611,208 +541,10 @@ export default function SignedInDashboard({
     <Container>
       <div className="max-w-7xl mx-auto px-4 py-4">
 
-        {/* ── Mobile-only hero bar ─────────────────────────── */}
-        <div className="lg:hidden flex flex-wrap items-center gap-3 mb-4 bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl p-4">
-          {/* Avatar */}
-          <div className="w-12 h-12 rounded-xl overflow-hidden flex-shrink-0">
-            {citizen?.metadata?.image ? (
-              <IPFSRenderer
-                src={citizen.metadata.image}
-                alt={citizen?.metadata?.name || 'Citizen'}
-                className="w-full h-full object-cover"
-                width={48}
-                height={48}
-              />
-            ) : (
-              <div className="w-full h-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-white font-bold text-lg">
-                {citizen?.metadata?.name?.[0] || address?.[2] || 'M'}
-              </div>
-            )}
-          </div>
-          {/* Name + greeting */}
-          <div className="flex-1 min-w-[140px]">
-            <p className="text-white font-semibold truncate">
-              {citizen?.metadata?.name || 'Welcome back'}
-            </p>
-            {showProfileNotice ? (
-              <Link
-                href={profileEditHref}
-                className="inline-flex items-center gap-1 text-amber-300 hover:text-amber-200 text-xs transition-colors"
-              >
-                <ExclamationTriangleIcon className="w-3 h-3 flex-shrink-0" />
-                Profile incomplete — complete it
-              </Link>
-            ) : (
-              <p className="text-white/50 text-xs">MoonDAO Citizen</p>
-            )}
-          </div>
-          {/* Edit profile link */}
-          <div className="flex items-center gap-2 flex-shrink-0 ml-[60px] sm:ml-0">
-            {citizen && DASHBOARD_TOUR_VIMEO_URL && (
-              <button
-                type="button"
-                onClick={openTour}
-                className="inline-flex items-center gap-1 text-xs text-white/60 hover:text-white transition-colors px-2.5 py-1.5 bg-white/5 rounded-lg border border-white/10"
-              >
-                <PlayCircleIcon className="w-3.5 h-3.5" />
-                Tour
-              </button>
-            )}
-            <Link
-              href={
-                citizen?.metadata?.name && (citizen?.metadata?.id ?? citizen?.id)
-                  ? `/citizen/${generatePrettyLinkWithId(
-                      citizen.metadata.name,
-                      citizen.metadata?.id ?? citizen.id
-                    )}`
-                  : '/join'
-              }
-              className="text-xs text-white/60 hover:text-white transition-colors px-2.5 py-1.5 bg-white/5 rounded-lg border border-white/10"
-            >
-              View
-            </Link>
-            <Link
-              href={
-                citizen?.metadata?.name && (citizen?.metadata?.id ?? citizen?.id)
-                  ? `/citizen/${generatePrettyLinkWithId(
-                      citizen.metadata.name,
-                      citizen.metadata?.id ?? citizen.id
-                    )}?edit=1`
-                  : '/join'
-              }
-              className="text-xs text-blue-300 hover:text-blue-200 transition-colors px-2.5 py-1.5 bg-blue-500/10 rounded-lg border border-blue-500/20"
-            >
-              Edit
-            </Link>
-            <CitizenRenewalStatus />
-          </div>
-        </div>
-
-        {/* ──────────────── PREMIUM HERO: Greeting + KPIs ──────────────── */}
-        <div className="hidden lg:block mb-6">
-          {/* Welcome banner */}
-          <div className="relative overflow-hidden bg-gradient-to-br from-indigo-900/40 via-blue-900/30 to-purple-900/40 backdrop-blur-xl border border-white/10 rounded-2xl p-4 mb-4">
-            {/* decorative gradient blobs */}
-            <div className="absolute -top-24 -right-24 w-72 h-72 bg-blue-500/15 rounded-full blur-3xl pointer-events-none" />
-            <div className="absolute -bottom-24 -left-24 w-72 h-72 bg-purple-500/15 rounded-full blur-3xl pointer-events-none" />
-
-            <div className="relative flex items-center justify-between gap-6">
-              {/* Avatar + Greeting */}
-              <div className="flex items-center gap-4 min-w-0">
-                {citizen?.metadata?.image ? (
-                  <Link
-                    href={
-                      citizen?.metadata?.name && (citizen?.metadata?.id ?? citizen?.id)
-                        ? `/citizen/${generatePrettyLinkWithId(citizen.metadata.name, citizen.metadata?.id ?? citizen.id)}`
-                        : '/join'
-                    }
-                    className="flex-shrink-0"
-                  >
-                    <div className="w-12 h-12 rounded-xl overflow-hidden ring-2 ring-white/20 shadow-lg shadow-blue-500/20 hover:ring-blue-400/40 transition-all">
-                      <IPFSRenderer
-                        src={citizen.metadata.image}
-                        alt={citizen.metadata.name}
-                        className="w-full h-full object-cover"
-                        width={48}
-                        height={48}
-                      />
-                    </div>
-                  </Link>
-                ) : (
-                  <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center flex-shrink-0 ring-2 ring-white/20 shadow-lg shadow-blue-500/20">
-                    <span className="text-white font-bold text-xl">
-                      {citizen?.metadata?.name?.[0] || address?.[2]?.toUpperCase() || 'M'}
-                    </span>
-                  </div>
-                )}
-                <div className="min-w-0">
-                  <p className="text-white/40 text-xs font-semibold uppercase tracking-widest mb-1">
-                    Welcome back
-                  </p>
-                  <h2 className="text-white text-2xl xl:text-3xl font-bold truncate leading-tight">
-                    {citizen?.metadata?.name || 'Explorer'}
-                  </h2>
-                  {!citizen && (
-                    <Link
-                      href="/join"
-                      data-cta-location="dashboard"
-                      className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 bg-purple-500/15 border border-purple-400/30 rounded-md text-purple-300 text-xs font-medium hover:bg-purple-500/25 transition-colors"
-                    >
-                      <SparklesIcon className="w-3.5 h-3.5" />
-                      Become a Citizen →
-                    </Link>
-                  )}
-                </div>
-              </div>
-
-              {/* View / Edit Profile buttons */}
-              {citizen && (
-                <div className="flex items-center gap-2 flex-shrink-0">
-                  {showProfileNotice && (
-                    <div className="inline-flex items-center border border-amber-400/25 rounded-xl overflow-hidden">
-                      <Link
-                        href={profileEditHref}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 hover:text-amber-200 text-sm font-medium transition-all"
-                      >
-                        <ExclamationTriangleIcon className="w-4 h-4 flex-shrink-0" />
-                        Your profile is incomplete
-                      </Link>
-                      <button
-                        type="button"
-                        onClick={dismissProfileNotice}
-                        aria-label="Dismiss"
-                        className="self-stretch px-2.5 bg-amber-500/10 hover:bg-amber-500/30 text-amber-300/60 hover:text-amber-200 border-l border-amber-400/25 transition-all flex items-center"
-                      >
-                        <XMarkIcon className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  )}
-                  {claimableQuestsCount !== null && claimableQuestsCount > 0 && (
-                    <Link
-                      href="/quests"
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-purple-500/10 hover:bg-purple-500/20 border border-purple-400/25 rounded-xl text-purple-300 hover:text-purple-200 text-sm font-medium transition-all"
-                    >
-                      <TrophyIcon className="w-4 h-4 flex-shrink-0" />
-                      {claimableQuestsCount} quest{claimableQuestsCount !== 1 ? 's' : ''} to claim
-                    </Link>
-                  )}
-                  {DASHBOARD_TOUR_VIMEO_URL && (
-                    <button
-                      type="button"
-                      onClick={openTour}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-white/70 hover:text-white text-sm font-medium transition-all"
-                    >
-                      <PlayCircleIcon className="w-4 h-4" />
-                      {/* Short label below xl, where this row can carry up to six items. */}
-                      <span className="xl:hidden">Tour</span>
-                      <span className="hidden xl:inline">Tour Dashboard</span>
-                    </button>
-                  )}
-                  <Link
-                    href={
-                      citizen?.metadata?.name && (citizen?.metadata?.id ?? citizen?.id)
-                        ? `/citizen/${generatePrettyLinkWithId(citizen.metadata.name, citizen.metadata?.id ?? citizen.id)}`
-                        : '/citizens'
-                    }
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-white/70 hover:text-white text-sm font-medium transition-all"
-                  >
-                    <UserCircleIcon className="w-4 h-4" />
-                    View Profile
-                  </Link>
-                  <Link
-                    href={profileEditHref}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 rounded-xl text-blue-300 hover:text-blue-200 text-sm font-medium transition-all"
-                  >
-                    <PencilSquareIcon className="w-4 h-4" />
-                    Edit Profile
-                  </Link>
-                  <CitizenRenewalStatus />
-                </div>
-              )}
-            </div>
-          </div>
-
-        </div>
+        <DashboardHeader
+          citizen={citizen}
+          onOpenTour={DASHBOARD_TOUR_VIMEO_URL ? openTour : undefined}
+        />
 
         <ClaimCitizenshipMooney address={address} />
 
@@ -1618,20 +1350,11 @@ export default function SignedInDashboard({
         />
       )}
 
-      {/* Citizen Metadata Modal */}
-      {citizenMetadataModalEnabled && citizen && (
-        <CitizenMetadataModal
-          nft={citizen}
-          selectedChain={selectedChain}
-          setEnabled={setCitizenMetadataModalEnabled}
-        />
-      )}
-
       {/* Dashboard Tour Modal */}
       {tourOpen && citizen && (
         <DashboardTourModal
           source={tourSource}
-          profileEditHref={profileEditHref}
+          introducing={introducing}
           onClose={closeTour}
         />
       )}

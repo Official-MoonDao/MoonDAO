@@ -1,6 +1,9 @@
 import { Redis } from '@upstash/redis'
 import { randomUUID } from 'crypto'
 import { isValidEmail } from '@/lib/marketplace/vendorEmail'
+import { isNativeContactId, NATIVE_CONTACT_PREFIX } from './contactId'
+
+export { isNativeContactId, NATIVE_CONTACT_PREFIX }
 
 /**
  * Private off-chain contact store for native Citizen onboarding.
@@ -12,8 +15,6 @@ import { isValidEmail } from '@/lib/marketplace/vendorEmail'
  * legacy Typeform responses.
  */
 
-export const NATIVE_CONTACT_PREFIX = 'nat_'
-const NATIVE_CONTACT_ID_RE = /^nat_[a-zA-Z0-9_-]{8,64}$/
 const MAX_NAME_LENGTH = 120
 const MAX_EMAIL_LENGTH = 320
 const READ_TIMEOUT_MS = 4000
@@ -52,10 +53,6 @@ export function mayAccessNativeContact(input: NativeContactAccessInput): boolean
 export type CitizenContactValidation =
   | { ok: true; name: string; email: string }
   | { ok: false; error: string }
-
-export function isNativeContactId(value: unknown): value is string {
-  return typeof value === 'string' && NATIVE_CONTACT_ID_RE.test(value.trim())
-}
 
 export function validateCitizenContactInput(input: {
   name?: unknown
@@ -154,10 +151,40 @@ export async function saveCitizenContact(input: {
     ownerPrivyUserId,
   }
 
+  await writeContact(contactId, record)
+  return { contactId, record }
+}
+
+/**
+ * Changes the email behind an existing contact id, so the citizen's on-chain
+ * `formId` stays as it is and there is no transaction to pay for. The caller
+ * must have checked access first.
+ */
+export async function updateCitizenContactEmail(input: {
+  contactId: string
+  name: string
+  email: string
+  ownerPrivyUserId: string
+}): Promise<CitizenContactRecord> {
+  if (!isNativeContactId(input.contactId)) throw new Error('Unknown contact id.')
+  const validated = validateCitizenContactInput(input)
+  if (!validated.ok) throw new Error(validated.error)
+  const existing = await readCitizenContact(input.contactId)
+  const record: CitizenContactRecord = {
+    name: validated.name,
+    email: validated.email,
+    createdAt: existing?.createdAt || Date.now(),
+    ownerPrivyUserId: existing?.ownerPrivyUserId ?? input.ownerPrivyUserId,
+  }
+  await writeContact(input.contactId.trim(), record)
+  return record
+}
+
+async function writeContact(contactId: string, record: CitizenContactRecord): Promise<void> {
   const client = getRedis()
   if (client) {
     await client.set(contactKey(contactId), record)
-    return { contactId, record }
+    return
   }
 
   if (isProductionRuntime()) {
@@ -171,7 +198,6 @@ export async function saveCitizenContact(input: {
     )
   }
   devFallbackStore.set(contactId, record)
-  return { contactId, record }
 }
 
 export async function readCitizenContact(contactId: string): Promise<CitizenContactRecord | null> {

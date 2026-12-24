@@ -9,6 +9,7 @@ import {
 import { getPrivyUserData } from '@/lib/privy'
 import { hasAccessToResponse, fetchResponseFromFormIds } from '@/lib/typeform/hasAccessToResponse'
 import { parseTypeformApiRequestBody } from '@/lib/typeform/parseApiRequestBody'
+import { isContactFormId, isResponseId } from '@/lib/typeform/requestIds'
 import { cacheTypeformAnswers, readCachedTypeformAnswers } from '@/lib/typeform/responseCache'
 
 //https://github.com/mathio/nextjs-embed-demo/blob/main/pages/api/response.js
@@ -87,6 +88,9 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
   try {
     if (!responseId) {
       return res.status(400).json({ message: 'Missing formId or responseId' })
+    }
+    if (!isResponseId(responseId) || (formId && !isContactFormId(formId))) {
+      return res.status(400).json({ message: 'Invalid formId or responseId' })
     }
 
     if (isNativeContactId(responseId)) {

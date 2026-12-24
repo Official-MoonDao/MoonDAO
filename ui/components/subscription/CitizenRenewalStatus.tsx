@@ -7,6 +7,7 @@ import {
   citizenshipRenewalLabel,
   isCitizenshipRenewalUrgent,
 } from '@/lib/citizen/citizenSubscription'
+import { useRenewalAlertDays } from '@/lib/citizen/useRenewalAlertDays'
 import { useReopenRenewalAfterOnramp } from '@/lib/subscription/renewalOnrampResume'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import useContract from '@/lib/thirdweb/hooks/useContract'
@@ -17,26 +18,28 @@ type CitizenRenewalStatusViewProps = {
   onRenew: () => void
   className?: string
   nowMs?: number
+  alertDays?: number
 }
 
 /**
- * Expiration date plus a Renew button. Always visible for an active citizen.
- * Within 30 days the button turns into a red alert.
+ * Expiration date plus a Renew button. Within `alertDays` the button turns into
+ * a red alert. The owner's profile page always shows it.
  */
 export function CitizenRenewalStatusView({
   expiresAt,
   onRenew,
   className,
   nowMs,
+  alertDays,
 }: CitizenRenewalStatusViewProps) {
-  const urgent = isCitizenshipRenewalUrgent(expiresAt, nowMs)
-  const label = citizenshipRenewalLabel(expiresAt, nowMs)
+  const urgent = isCitizenshipRenewalUrgent(expiresAt, nowMs, alertDays)
+  const label = citizenshipRenewalLabel(expiresAt, nowMs, alertDays)
 
   return (
     <div
       data-testid="citizen-renewal-status"
       data-urgent={urgent ? 'true' : 'false'}
-      className={`inline-flex flex-shrink-0 items-center gap-2 rounded-xl border pl-3 pr-1.5 py-1 ${
+      className={`inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border pl-3 pr-1.5 py-1 ${
         urgent ? 'border-red-400/50 bg-red-500/15' : 'border-white/10 bg-white/5'
       } ${className ?? ''}`}
     >
@@ -46,7 +49,7 @@ export function CitizenRenewalStatusView({
         )}
         <span
           data-testid="citizen-renewal-date"
-          className={`min-w-0 truncate text-sm ${
+          className={`min-w-0 text-sm leading-tight ${
             urgent ? 'font-medium text-red-100' : 'text-white/70'
           }`}
         >
@@ -70,7 +73,8 @@ export function CitizenRenewalStatusView({
 }
 
 /**
- * Dashboard control for renewing citizenship before it lapses. Opens the same
+ * Dashboard control for renewing citizenship before it lapses. Hidden until the
+ * last 30 days, or the last 7 of a free month. Opens the same
  * extend-subscription dialog the expired flow uses.
  */
 export default function CitizenRenewalStatus({ className }: { className?: string }) {
@@ -89,16 +93,21 @@ export default function CitizenRenewalStatus({ className }: { className?: string
     { type: 'citizen', tokenId, enabled: typeof subscriptionExpiresAt === 'number' },
     () => setOpen(true)
   )
+  const alertDays = useRenewalAlertDays(tokenId, subscriptionExpiresAt)
   if (typeof subscriptionExpiresAt !== 'number') return null
   if (tokenId === undefined || tokenId === null || tokenId === '') return null
 
   return (
     <>
-      <CitizenRenewalStatusView
-        expiresAt={subscriptionExpiresAt}
-        onRenew={() => setOpen(true)}
-        className={className}
-      />
+      {alertDays !== undefined &&
+        isCitizenshipRenewalUrgent(subscriptionExpiresAt, undefined, alertDays) && (
+          <CitizenRenewalStatusView
+            expiresAt={subscriptionExpiresAt}
+            alertDays={alertDays}
+            onRenew={() => setOpen(true)}
+            className={className}
+          />
+        )}
       {open && (
         <SubscriptionModal
           selectedChain={DEFAULT_CHAIN_V5}

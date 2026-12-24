@@ -14,6 +14,9 @@ const CitizenContext = createContext<{
   // successful mint) so the app routes to the dashboard immediately instead of
   // waiting on Tableland indexing. The real record replaces it once indexed.
   seedCitizen: (citizen: any) => void
+  // Take a freshly read table row as the truth after the citizen edits it, so
+  // no page shows the cached version.
+  updateCitizen: (row: any) => void
   isLoading: boolean
   lookupFailed?: boolean
   retryLookup?: () => Promise<void>
@@ -27,6 +30,7 @@ const CitizenContext = createContext<{
   subscriptionExpiresAt: undefined,
   setCitizen: (citizen: any) => {},
   seedCitizen: (citizen: any) => {},
+  updateCitizen: (row: any) => {},
   isLoading: false,
   isRenewalModalOpen: false,
   openRenewalModal: () => {},

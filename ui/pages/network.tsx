@@ -12,6 +12,7 @@ import dynamic from 'next/dynamic'
 import { useRouter } from 'next/router'
 import React, { useState, useEffect, useCallback } from 'react'
 import { useDebounce } from 'react-use'
+import { LISTED_CITIZENS_SQL } from '@/lib/citizen/visibility'
 import { networkCard } from '@/lib/layout/styles'
 import { NetworkTab } from '@/lib/network/types'
 import { useMapData } from '@/lib/network/useMapData'
@@ -390,7 +391,7 @@ export const getStaticProps: GetStaticProps = async () => {
       citizenTableName
         ? queryTable(
             chain,
-            `SELECT * FROM ${citizenTableName} ORDER BY id DESC LIMIT ${PRE_RENDER_LIMIT}`
+            `SELECT * FROM ${citizenTableName} WHERE ${LISTED_CITIZENS_SQL} ORDER BY id DESC LIMIT ${PRE_RENDER_LIMIT}`
           )
         : Promise.resolve([]),
       getCitizensLocationData(),

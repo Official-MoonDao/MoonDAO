@@ -176,6 +176,12 @@ export const NAV_GROUPS: NavGroup[] = [
   },
 ]
 
+/** What a citizen can change about their own membership. */
+export const CITIZEN_ACTIONS: NavItem[] = [
+  { name: 'Edit Profile', href: '/citizen/edit' },
+  { name: 'Settings', href: '/citizen/settings' },
+]
+
 /**
  * Actions that belong to the signed-in user rather than to the site, shown in
  * the account menu behind the avatar alongside their teams and projects.

@@ -19,15 +19,17 @@ export async function unpin(hash: string): Promise<void> {
   }
 }
 
-export async function unpinCitizenImage(citizenId: string) {
+/** Removes `image` from storage while it is still this citizen's photo and nobody else's. */
+export async function unpinCitizenImage(citizenId: string | number, image: string) {
   try {
     const accessToken = await getAccessToken()
     const res = await fetch('/api/ipfs/unpinCitizenImage', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        Authorization: `Bearer ${accessToken}`,
       },
-      body: JSON.stringify({ citizenId, accessToken }),
+      body: JSON.stringify({ citizenId, accessToken, image }),
     })
     const data = await res.json()
     return data
