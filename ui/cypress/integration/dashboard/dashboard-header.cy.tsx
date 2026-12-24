@@ -1,3 +1,4 @@
+import { SWRConfig } from 'swr'
 import { ThirdwebProvider } from 'thirdweb/react'
 import CitizenContext from '@/lib/citizen/citizen-context'
 import DashboardHeader from '@/components/home/DashboardHeader'
@@ -20,30 +21,37 @@ const newProfile = {
   metadata: { ...completeProfile.metadata, description: '', attributes: [] },
 }
 
+function stubTrialEnd(response: any) {
+  cy.intercept('GET', '/api/citizen/trial-end*', response).as('trialEnd')
+}
+
 function mountHeader({
   citizen = completeProfile,
   daysLeft = 200,
   onOpenTour = () => {},
 }: any = {}) {
   cy.mount(
-    <ThirdwebProvider>
-      <CitizenContext.Provider
-        value={
-          {
-            citizen,
-            subscriptionExpiresAt: Math.floor(Date.now() / 1000) + daysLeft * DAY,
-          } as any
-        }
-      >
-        <DashboardHeader citizen={citizen} onOpenTour={onOpenTour} />
-      </CitizenContext.Provider>
-    </ThirdwebProvider>
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <ThirdwebProvider>
+        <CitizenContext.Provider
+          value={
+            {
+              citizen,
+              subscriptionExpiresAt: Math.floor(Date.now() / 1000) + daysLeft * DAY,
+            } as any
+          }
+        >
+          <DashboardHeader citizen={citizen} onOpenTour={onOpenTour} />
+        </CitizenContext.Provider>
+      </ThirdwebProvider>
+    </SWRConfig>
   )
 }
 
 describe('<DashboardHeader />', () => {
   beforeEach(() => {
     window.localStorage.clear()
+    stubTrialEnd({ body: { trialEndsAt: null } })
     cy.mountNextRouter('/dashboard')
   })
 
@@ -80,6 +88,27 @@ describe('<DashboardHeader />', () => {
     mountHeader({ citizen: newProfile })
     cy.get('[data-testid="dashboard-profile-link"]').should('be.visible')
     cy.get('[data-testid="dashboard-complete-profile"]').should('not.exist')
+  })
+
+  it('holds the alert on a free month until its last 7 days', () => {
+    const endsIn = (days: number) => Math.floor(Date.now() / 1000) + days * DAY
+
+    stubTrialEnd({ body: { trialEndsAt: endsIn(30) } })
+    mountHeader({ daysLeft: 30 })
+    cy.wait('@trialEnd').its('request.url').should('contain', 'tokenId=270')
+    cy.get('[data-testid="dashboard-profile-link"]').should('be.visible')
+    cy.get('[data-testid="citizen-renewal-status"]').should('not.exist')
+
+    mountHeader({ daysLeft: 7 })
+    cy.get('[data-testid="citizen-renewal-date"]').should('contain', '7 days left')
+  })
+
+  it('still alerts at 30 days when the free month cannot be looked up', () => {
+    stubTrialEnd({ statusCode: 503, body: {} })
+    mountHeader({ daysLeft: 12 })
+
+    cy.wait('@trialEnd')
+    cy.get('[data-testid="citizen-renewal-date"]').should('contain', '12 days left')
   })
 
   it('offers to extend citizenship only in the last 30 days', () => {
