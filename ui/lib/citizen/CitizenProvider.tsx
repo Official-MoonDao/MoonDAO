@@ -480,6 +480,7 @@ export default function CitizenProvider({ selectedChain, children, mock = false 
   const [expiresAt, setExpiresAt] = useState<number | null | undefined>(undefined)
   const [, setExpirationTick] = useState(0)
   const citizenTokenId = citizen?.metadata?.id != null ? String(citizen.metadata.id) : ''
+  const expiryTokenRef = useRef('')
 
   useEffect(() => {
     if (mock) {
@@ -488,32 +489,37 @@ export default function CitizenProvider({ selectedChain, children, mock = false 
     }
 
     if (!citizenTokenId) {
+      expiryTokenRef.current = ''
       setExpiresAt(undefined)
       return
     }
 
     // Read the cache synchronously so a returning citizen doesn't flash
     // through a "loading" state on every mount.
-    const cached = getCachedCitizenExpiry(citizenTokenId)
-    if (cached !== undefined) {
-      setExpiresAt(cached)
-      return
+    if (expiryTokenRef.current !== citizenTokenId) {
+      expiryTokenRef.current = citizenTokenId
+      setExpiresAt(getCachedCitizenExpiry(citizenTokenId))
     }
 
+    // Then always confirm it on chain. A date read while a free month was still
+    // being set up is a full year out. `optimisticActive` is a dependency so a
+    // new citizen's date is read again once the mint has settled.
     let cancelled = false
-    setExpiresAt(undefined)
-    fetchCitizenExpiresAt(citizenTokenId)
+    const keepKnown = () => setExpiresAt((known) => (known === undefined ? null : known))
+    fetchCitizenExpiresAt(citizenTokenId, DEFAULT_CHAIN_V5, { fresh: true })
       .then((value) => {
-        if (!cancelled) setExpiresAt(value)
+        if (cancelled) return
+        if (value === null) keepKnown()
+        else setExpiresAt(value)
       })
       .catch(() => {
-        if (!cancelled) setExpiresAt(null)
+        if (!cancelled) keepKnown()
       })
 
     return () => {
       cancelled = true
     }
-  }, [citizenTokenId, mock])
+  }, [citizenTokenId, mock, optimisticActive])
 
   // Re-render the moment a subscription lapses mid-session.
   useEffect(() => {

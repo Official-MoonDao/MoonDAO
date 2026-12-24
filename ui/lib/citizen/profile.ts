@@ -1,3 +1,4 @@
+import { generatePrettyLinkWithId } from '../subscription/pretty-links'
 import { formatCitizenLocationForTable, sanitizeTablelandField } from '../tableland/cleanData'
 import { getAttribute } from '../utils/nft'
 import { addHttpsIfMissing, bytesOfString } from '../utils/strings'
@@ -211,4 +212,12 @@ export function isProfileComplete(nft: any): boolean {
     Boolean(locationName(getAttribute(nft.metadata.attributes, 'location')?.value)) ||
     ['discord', 'twitter', 'website'].some((trait) => Boolean(attribute(nft, trait)))
   )
+}
+
+/** Profile page for a citizen, or null while its name or id is unknown. */
+export function citizenProfileHref(citizen: any): string | null {
+  const name = citizen?.metadata?.name
+  const id = citizen?.metadata?.id ?? citizen?.id
+  if (!name || id === undefined || id === null || id === '') return null
+  return `/citizen/${generatePrettyLinkWithId(name, id)}`
 }

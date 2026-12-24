@@ -6,6 +6,7 @@ import {
   getCachedCitizenExpiry,
   isCitizenshipRenewalUrgent,
   isSubscriptionExpired,
+  renewalAlertDays,
   setCachedCitizenExpiry,
 } from '@/lib/citizen/citizenSubscription'
 
@@ -181,6 +182,17 @@ describe('citizen subscription expiration', () => {
       expect(daysUntilCitizenshipExpiry(undefined, now)).to.equal(null)
       expect(daysUntilCitizenshipExpiry(null, now)).to.equal(null)
       expect(isCitizenshipRenewalUrgent(undefined, now)).to.equal(false)
+    })
+
+    it('starts at 7 days for a free month and 30 for a paid year', () => {
+      const monthEnds = now / 1000 + 30 * day
+      expect(renewalAlertDays(monthEnds, monthEnds)).to.equal(7)
+      expect(renewalAlertDays(monthEnds, null)).to.equal(30)
+      // Paid for a year after the free month.
+      expect(renewalAlertDays(monthEnds + 365 * day, monthEnds)).to.equal(30)
+
+      expect(isCitizenshipRenewalUrgent(monthEnds, now, 7)).to.equal(false)
+      expect(isCitizenshipRenewalUrgent(now / 1000 + 7 * day, now, 7)).to.equal(true)
     })
 
     it('includes the date, and days left only inside the alert window', () => {

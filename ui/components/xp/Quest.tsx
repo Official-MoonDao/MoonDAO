@@ -212,9 +212,7 @@ export default function Quest({
   // Returns both the raw metric (for progress display) and the server's
   // authoritative `eligible` flag. The proof routes apply the per-verifier
   // threshold server-side, so `eligible` — not a client-side `metric >= 1`
-  // heuristic — must decide whether a Claim button is shown. This is also the
-  // exact field `useClaimableQuestsCount` uses for the dashboard badge, so the
-  // badge and the quest cards can never disagree.
+  // heuristic — must decide whether a Claim button is shown.
   const fetchUserMetric = useCallback(async (): Promise<{
     metric: number
     eligible: boolean | null

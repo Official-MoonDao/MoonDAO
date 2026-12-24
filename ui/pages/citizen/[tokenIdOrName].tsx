@@ -33,6 +33,7 @@ import { useActiveAccount } from 'thirdweb/react'
 import { trackJoinCtaClick } from '@/lib/analytics/ga4'
 import CitizenContext from '@/lib/citizen/citizen-context'
 import { useCitizenData } from '@/lib/citizen/useCitizenData'
+import { useRenewalAlertDays } from '@/lib/citizen/useRenewalAlertDays'
 import hatsSubgraphClient from '@/lib/hats/hatsSubgraphClient'
 import { useTeamWearer } from '@/lib/hats/useTeamWearer'
 import { PROJECT_PENDING } from '@/lib/nance/types'
@@ -69,6 +70,7 @@ import Card from '@/components/subscription/Card'
 import CitizenActions from '@/components/subscription/CitizenActions'
 import CitizenContributions from '@/components/subscription/CitizenContributions'
 import CitizenProjects from '@/components/subscription/CitizenProjects'
+import { CitizenRenewalStatusView } from '@/components/subscription/CitizenRenewalStatus'
 import GuestActions from '@/components/subscription/GuestActions'
 import LatestJobs from '@/components/subscription/LatestJobs'
 import OpenVotes from '@/components/subscription/OpenVotes'
@@ -188,6 +190,11 @@ function CitizenDetailPageContent({ nft, tokenId, hats, proposals }: any) {
     }
     if (citizenContract && nft?.metadata?.id && !isGuest) checkExpiration()
   }, [citizenContract, nft?.metadata?.id, isGuest])
+
+  const renewalAlertDays = useRenewalAlertDays(
+    isOwner ? nft?.metadata?.id : undefined,
+    expiresAt === undefined ? undefined : Number(expiresAt)
+  )
 
   const hatsContract = useContract({
     chain: selectedChain,
@@ -429,6 +436,16 @@ function CitizenDetailPageContent({ nft, tokenId, hats, proposals }: any) {
                 {location.startsWith('[object') ? '' : location}
               </Link>
             </div>
+          )}
+
+          {isOwner && subIsValid && !isDeleted && expiresAt !== undefined && (
+            <CitizenRenewalStatusView
+              expiresAt={Number(expiresAt)}
+              // Stay calm until the lookup says otherwise.
+              alertDays={renewalAlertDays ?? 0}
+              onRenew={() => setSubModalEnabled(true)}
+              className="min-h-[52px]"
+            />
           )}
         </div>
       </div>
