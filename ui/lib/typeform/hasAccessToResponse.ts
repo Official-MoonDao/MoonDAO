@@ -13,6 +13,7 @@ import { getContract, readContract } from 'thirdweb'
 import queryTable from '@/lib/tableland/queryTable'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import { serverClient } from '@/lib/thirdweb/serverClient'
+import { isResponseId } from '@/lib/typeform/requestIds'
 
 const chainSlug = getChainSlug(DEFAULT_CHAIN_V5)
 
@@ -137,80 +138,60 @@ export async function hasAccessToResponse(
       return { hasAccess: false, error: 'No wallet addresses found' }
     }
 
+    if (!isResponseId(responseId)) {
+      return { hasAccess: false, error: 'Invalid response id' }
+    }
+
     // Get table names (cached — these never change for a deployment)
     const { teamTableName, citizenTableName } = await getCachedTableNames()
 
-    // Check if response belongs to a team
-    let team: any
-    try {
-      team = await queryTable(
-        DEFAULT_CHAIN_V5,
-        `SELECT * FROM ${teamTableName} WHERE formId = '${responseId}'`
+    // A failed lookup falls to the outer catch. It is not the same as no row.
+    const [team, citizen]: any[][] = await Promise.all(
+      [teamTableName, citizenTableName].map((table) =>
+        queryTable(DEFAULT_CHAIN_V5, `SELECT * FROM ${table} WHERE formId = '${responseId}'`)
       )
-    } catch (error) {
-      team = []
-    }
+    )
 
-    // Check if response belongs to a citizen
-    let citizen: any
-    try {
-      citizen = await queryTable(
-        DEFAULT_CHAIN_V5,
-        `SELECT * FROM ${citizenTableName} WHERE formId = '${responseId}'`
-      )
-    } catch (error) {
-      citizen = []
-    }
-
-    // Check if the user has any wallets that are managers of the team
-    let responseBelongsToTeamAndUserIsManager = false
-    if (team.length > 0) {
-      for (const wallet of walletAddresses) {
-        const isManager = await readContract({
-          contract: teamContract,
-          method: 'isManager' as string,
-          params: [team[0].id, wallet],
-        })
-
-        if (isManager) {
-          responseBelongsToTeamAndUserIsManager = true
-          break
-        }
-      }
-    }
-
-    // Check if any of the user's wallets owns the citizen nft
-    let responseBelongsToCitizenAndUserOwnsCitizen = false
-    if (citizen.length > 0) {
+    const someWallet = async (check: (wallet: string) => Promise<boolean>) => {
       for (const wallet of walletAddresses) {
         try {
-          const ownedToken = await readContract({
-            contract: citizenContract,
-            method: 'getOwnedToken' as string,
-            params: [wallet],
-          })
-
-          if (+ownedToken.toString() === +citizen[0].id) {
-            responseBelongsToCitizenAndUserOwnsCitizen = true
-            break
-          }
-        } catch (error) {
-          // Continue checking other wallets
+          if (await check(wallet)) return true
+        } catch {
+          // This wallet has no token, or could not be checked. Try the next.
         }
+      }
+      return false
+    }
+
+    // Every row that names this response has to be the caller's.
+    for (const { id } of team) {
+      const isManager = await someWallet(
+        async (wallet) =>
+          (await readContract({
+            contract: teamContract,
+            method: 'isManager' as string,
+            params: [id, wallet],
+          })) as unknown as boolean
+      )
+      if (!isManager) {
+        return { hasAccess: false, error: 'User is not a manager of the team', indexed: true }
+      }
+    }
+    for (const { id } of citizen) {
+      const isOwner = await someWallet(async (wallet) => {
+        const owned = await readContract({
+          contract: citizenContract,
+          method: 'getOwnedToken' as string,
+          params: [wallet],
+        })
+        return Number(owned) === Number(id)
+      })
+      if (!isOwner) {
+        return { hasAccess: false, error: 'User does not own the citizen nft', indexed: true }
       }
     }
 
     const indexed = team.length > 0 || citizen.length > 0
-
-    // Check access permissions
-    if (team.length > 0 && !responseBelongsToTeamAndUserIsManager) {
-      return { hasAccess: false, error: 'User is not a manager of the team', indexed: true }
-    }
-
-    if (citizen.length > 0 && !responseBelongsToCitizenAndUserOwnsCitizen) {
-      return { hasAccess: false, error: 'User does not own the citizen nft', indexed: true }
-    }
-
     const type = team.length > 0 ? 'team' : 'citizen'
     const formIds = await getFormIdsByType(type)
     // No matching row still returns hasAccess for legacy Typeform polling.
