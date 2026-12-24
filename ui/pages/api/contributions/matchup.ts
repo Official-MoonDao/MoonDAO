@@ -1,9 +1,11 @@
 import { rateLimit } from 'middleware/rateLimit'
 import withMiddleware from 'middleware/withMiddleware'
 import type { NextApiRequest, NextApiResponse } from 'next'
+import { evaluationsSinceMs } from '@/lib/contributions/evaluateFirst'
 import { getMatchupAuthors, type MatchupAuthor } from '@/lib/contributions/matchupAuthors'
 import { getMatchupPool } from '@/lib/contributions/matchupPool'
 import {
+  countPicksSince,
   getMatchupRedis,
   getMatchupStats,
   getVoterState,
@@ -34,6 +36,8 @@ export type MatchupResponse = {
   picksTotal: number
   /** Picks that count toward the submission gate: those made since it went live. */
   gateEvaluations: number
+  /** Picks since this voter's latest submission. */
+  sinceSubmission: number
   maxVotesPerDay: number
   skipsToday: number
   maxSkipsPerDay: number
@@ -71,8 +75,12 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     // A voter never sees their own submissions.
     const cards = eligibleCards(pool, { excludeWallet: voter })
 
-    const [stats, voterState] = redis
-      ? await Promise.all([getMatchupStats(redis), getVoterState(redis, voter, gateStartMs())])
+    const [stats, voterState, sinceSubmission] = redis
+      ? await Promise.all([
+          getMatchupStats(redis),
+          getVoterState(redis, voter, gateStartMs()),
+          countPicksSince(redis, voter, evaluationsSinceMs(pool, voter, Date.now())),
+        ])
       : [
           { wins: {}, matchups: {} },
           {
@@ -83,6 +91,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
             skipsToday: 0,
             recentPairs: [] as string[],
           },
+          0,
         ]
 
     const pair = selectMatchupPair(
@@ -105,6 +114,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       votesToday: voterState.votesToday,
       picksTotal: voterState.picksTotal,
       gateEvaluations: voterState.picksSince,
+      sinceSubmission,
       maxVotesPerDay: MAX_VOTES_PER_DAY,
       skipsToday: voterState.skipsToday,
       maxSkipsPerDay: MAX_SKIPS_PER_DAY,

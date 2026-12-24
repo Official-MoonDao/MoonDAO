@@ -6,12 +6,17 @@ export type TopBuilders = {
   builders: ContributorRow[] | null
   /** False until at least one contributor has enough votes to be ranked. */
   ranked: boolean
+  /** The open contribution cycle, for the reward pool; null until known. */
+  cycleId: number | null
 }
 
 // The top of the contributor standings from /contributions, for the dashboard.
-// Bump `refreshKey` to reload after a pick; a failed reload keeps the last list.
-export function useTopBuilders(count: number, refreshKey = 0): TopBuilders {
-  const [state, setState] = useState<TopBuilders>({ builders: null, ranked: false })
+export function useTopBuilders(count: number): TopBuilders {
+  const [state, setState] = useState<TopBuilders>({
+    builders: null,
+    ranked: false,
+    cycleId: null,
+  })
 
   useEffect(() => {
     let cancelled = false
@@ -22,15 +27,16 @@ export function useTopBuilders(count: number, refreshKey = 0): TopBuilders {
         setState({
           builders: data.contributors.slice(0, count),
           ranked: data.contributors.some((c) => c.share !== null),
+          cycleId: data.cycleId,
         })
       })
       .catch(() => {
-        if (!cancelled) setState((s) => (s.builders ? s : { builders: [], ranked: false }))
+        if (!cancelled) setState({ builders: [], ranked: false, cycleId: null })
       })
     return () => {
       cancelled = true
     }
-  }, [count, refreshKey])
+  }, [count])
 
   return state
 }
