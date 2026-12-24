@@ -573,7 +573,7 @@ export default function SignedInDashboard({
             <p className="text-white/50 text-xs">MoonDAO Citizen</p>
           </div>
           {/* Edit profile link */}
-          <div className="flex items-center gap-2 flex-shrink-0 ml-[60px] sm:ml-0">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             {citizen && DASHBOARD_TOUR_VIMEO_URL && (
               <button
                 type="button"
@@ -600,10 +600,10 @@ export default function SignedInDashboard({
             <Link
               href={citizen ? '/citizen/edit' : '/join'}
               data-testid="edit-profile-link-mobile"
-              className={`text-xs transition-colors px-2.5 py-1.5 rounded-lg border ${
+              className={`transition-colors rounded-lg border ${
                 introducing
-                  ? 'font-semibold text-black bg-white hover:bg-slate-200 border-white'
-                  : 'text-blue-300 hover:text-blue-200 bg-blue-500/10 border-blue-500/20'
+                  ? 'order-first w-full py-3 text-center text-sm font-semibold text-black bg-white hover:bg-slate-200 border-white sm:order-none sm:w-auto sm:px-4 sm:py-1.5'
+                  : 'text-xs px-2.5 py-1.5 text-blue-300 hover:text-blue-200 bg-blue-500/10 border-blue-500/20'
               }`}
             >
               {introducing ? 'Introduce yourself' : 'Edit'}
