@@ -29,6 +29,7 @@ describe('<CBOnramp />', () => {
           <CBOnramp
             address={mockAddress}
             selectedChain={mockChain}
+            initialIsUS={false}
             ethAmount={0.1}
             onExit={mockOnExit}
           />
@@ -49,6 +50,7 @@ describe('<CBOnramp />', () => {
           <CBOnramp
             address={mockAddress}
             selectedChain={mockChain}
+            initialIsUS={false}
             ethAmount={0}
             allowAmountInput={true}
           />
@@ -64,6 +66,7 @@ describe('<CBOnramp />', () => {
           <CBOnramp
             address={mockAddress}
             selectedChain={mockChain}
+            initialIsUS={false}
             ethAmount={0.1}
             allowAmountInput={false}
           />
@@ -79,6 +82,7 @@ describe('<CBOnramp />', () => {
           <CBOnramp
             address={mockAddress}
             selectedChain={mockChain}
+            initialIsUS={false}
             ethAmount={0.1234}
             allowAmountInput={false}
           />
@@ -95,6 +99,7 @@ describe('<CBOnramp />', () => {
           <CBOnramp
             address={mockAddress}
             selectedChain={mockChain}
+            initialIsUS={false}
             ethAmount={0}
             allowAmountInput={true}
           />
@@ -111,6 +116,7 @@ describe('<CBOnramp />', () => {
           <CBOnramp
             address={mockAddress}
             selectedChain={mockChain}
+            initialIsUS={false}
             ethAmount={0}
             allowAmountInput={true}
           />
@@ -127,6 +133,7 @@ describe('<CBOnramp />', () => {
           <CBOnramp
             address={mockAddress}
             selectedChain={mockChain}
+            initialIsUS={false}
             ethAmount={0}
             allowAmountInput={true}
           />
@@ -145,6 +152,7 @@ describe('<CBOnramp />', () => {
           <CBOnramp
             address={mockAddress}
             selectedChain={mockChain}
+            initialIsUS={false}
             ethAmount={0}
             allowAmountInput={true}
           />
@@ -163,6 +171,7 @@ describe('<CBOnramp />', () => {
           <CBOnramp
             address={mockAddress}
             selectedChain={mockChain}
+            initialIsUS={false}
             ethAmount={0}
             allowAmountInput={true}
           />
@@ -182,6 +191,7 @@ describe('<CBOnramp />', () => {
           <CBOnramp
             address={mockAddress}
             selectedChain={mockChain}
+            initialIsUS={false}
             ethAmount={0}
             allowAmountInput={true}
           />
