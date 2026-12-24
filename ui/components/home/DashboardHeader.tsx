@@ -1,7 +1,7 @@
 import { PlayCircleIcon, UserCircleIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import Link from 'next/link'
 import React, { useEffect, useState } from 'react'
-import { citizenProfileHref, isCitizenProfileComplete } from '@/lib/citizen/profileCompleteness'
+import { citizenProfileHref, isProfileComplete } from '@/lib/citizen/profile'
 import IPFSRenderer from '@/components/layout/IPFSRenderer'
 import CitizenRenewalStatus from '@/components/subscription/CitizenRenewalStatus'
 
@@ -12,7 +12,7 @@ type DashboardHeaderProps = {
 }
 
 /**
- * Who you are, plus at most: finish your profile, extend a citizenship that is
+ * Who you are, plus at most: introduce yourself, extend a citizenship that is
  * about to lapse, and the tour. Everything else about the citizen lives on
  * their profile, which the avatar and name open.
  */
@@ -37,7 +37,8 @@ export default function DashboardHeader({ citizen, onOpenTour }: DashboardHeader
 
   const name = citizen?.metadata?.name
   const profileHref = citizenProfileHref(citizen)
-  const showProfilePrompt = !!profileHref && !promptDismissed && !isCitizenProfileComplete(citizen)
+  const introducing = !!citizen && !isProfileComplete(citizen)
+  const showProfilePrompt = introducing && !promptDismissed
 
   const identity = (
     <>
@@ -57,7 +58,9 @@ export default function DashboardHeader({ citizen, onOpenTour }: DashboardHeader
         )}
       </div>
       <div className="min-w-0">
-        <p className="text-white/50 text-xs font-medium">Welcome back</p>
+        <p className="text-white/50 text-xs font-medium">
+          {introducing ? 'Welcome' : 'Welcome back'}
+        </p>
         <h2 className="text-white text-xl lg:text-2xl font-bold truncate leading-tight group-hover:text-blue-200 transition-colors">
           {name || 'Explorer'}
         </h2>
@@ -86,15 +89,15 @@ export default function DashboardHeader({ citizen, onOpenTour }: DashboardHeader
       <div className="flex flex-wrap items-center gap-2">
         {showProfilePrompt && (
           <div
-            data-testid="dashboard-complete-profile"
+            data-testid="dashboard-introduce"
             className="inline-flex items-stretch rounded-xl overflow-hidden bg-blue-600 text-white text-sm font-semibold"
           >
             <Link
-              href={`${profileHref}?edit=1`}
+              href="/citizen/edit"
               className="inline-flex items-center gap-1.5 pl-3.5 pr-3 py-2 hover:bg-blue-500 transition-colors"
             >
               <UserCircleIcon className="w-4 h-4 flex-shrink-0" />
-              Complete your profile
+              Introduce yourself
             </Link>
             <button
               type="button"

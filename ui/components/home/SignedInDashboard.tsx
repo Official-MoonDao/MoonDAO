@@ -59,11 +59,7 @@ import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } 
 import { toast } from 'react-hot-toast'
 import { useActiveAccount } from 'thirdweb/react'
 import CitizenContext from '@/lib/citizen/citizen-context'
-import {
-  citizenProfileHref,
-  getCitizenLocation,
-  isCitizenProfileComplete,
-} from '@/lib/citizen/profileCompleteness'
+import { isProfileComplete, locationName } from '@/lib/citizen/profile'
 import useMissionData from '@/lib/mission/useMissionData'
 import useMissionRaisedProgress from '@/lib/mission/useMissionRaisedProgress'
 import { PROJECT_ACTIVE, PROJECT_PENDING } from '@/lib/nance/types'
@@ -77,6 +73,7 @@ import { useTotalLockedMooney } from '@/lib/tokens/hooks/useTotalLockedMooney'
 import { useTotalMooneyBalance } from '@/lib/tokens/hooks/useTotalMooneyBalance'
 import { useTotalVMOONEY } from '@/lib/tokens/hooks/useTotalVMOONEY'
 import { useTotalVP } from '@/lib/tokens/hooks/useTotalVP'
+import { getAttribute } from '@/lib/utils/nft'
 import { truncateTokenValue } from '@/lib/utils/numbers'
 import ClaimRewardsSection from '@/components/home/ClaimRewardsSection'
 import DashboardHeader from '@/components/home/DashboardHeader'
@@ -91,7 +88,6 @@ import Tooltip from '@/components/layout/Tooltip'
 import { NewsletterSubModal } from '@/components/newsletter/NewsletterSubModal'
 import { SendModal } from '@/components/privy/PrivyConnectWallet'
 import { useWalletTokens } from '@/components/privy/PrivyConnectWallet'
-import CitizenMetadataModal from '@/components/subscription/CitizenMetadataModal'
 import type { DashboardTourSource } from '@/components/home/DashboardTourModal'
 import ClaimCitizenshipMooney from '@/components/subscription/ClaimCitizenshipMooney'
 import WeeklyRewardPool from '@/components/tokens/WeeklyRewardPool'
@@ -146,6 +142,14 @@ function countUniqueCountries(locations: any[]): number {
     console.error('Error counting countries:', error)
     return 25
   }
+}
+
+function getCitizenLocation(citizen: any): string | null {
+  return (
+    locationName(
+      citizen?.location ?? getAttribute(citizen?.metadata?.attributes, 'location')?.value
+    ) || null
+  )
 }
 
 // Loaded on demand so a normal dashboard visit ships no tour code or iframe.
@@ -417,12 +421,10 @@ export default function SignedInDashboard({
   }, [])
   const onMatchupPickSaved = useCallback(() => setBuilderRefresh((n) => n + 1), [])
 
-  // Citizen metadata modal state
-  const [citizenMetadataModalEnabled, setCitizenMetadataModalEnabled] = useState(false)
-
   const citizenId = citizen?.metadata?.id ?? citizen?.id
-  const profileHref = citizenProfileHref(citizen)
-  const profileEditHref = profileHref ? `${profileHref}?edit=1` : '/join'
+  // A bio and a place to find them is what other members look for first.
+  const introducing = !!citizen && !isProfileComplete(citizen)
+  const profileEditHref = citizen ? '/citizen/edit' : '/join'
 
   // Dashboard tour. Auto-opens once per citizen per device on the first
   // dashboard visit after minting (the mint flow sets ?tour=1 and a
@@ -650,7 +652,7 @@ export default function SignedInDashboard({
         {citizen && (
           <WelcomeChecklist
             address={address}
-            profileComplete={isCitizenProfileComplete(citizen)}
+            profileComplete={!introducing}
             profileEditHref={profileEditHref}
             lockedMooney={isLoadingLockedMooney ? null : Number(lockedMooneyAmount ?? 0)}
             questStatuses={questStatuses}
@@ -1355,20 +1357,11 @@ export default function SignedInDashboard({
         />
       )}
 
-      {/* Citizen Metadata Modal */}
-      {citizenMetadataModalEnabled && citizen && (
-        <CitizenMetadataModal
-          nft={citizen}
-          selectedChain={selectedChain}
-          setEnabled={setCitizenMetadataModalEnabled}
-        />
-      )}
-
       {/* Dashboard Tour Modal */}
       {tourOpen && citizen && (
         <DashboardTourModal
           source={tourSource}
-          profileEditHref={profileEditHref}
+          introducing={introducing}
           onClose={closeTour}
         />
       )}
