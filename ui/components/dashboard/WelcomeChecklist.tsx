@@ -35,14 +35,14 @@ function collapsedKey(address: string): string {
  */
 export default function WelcomeChecklist({
   address,
-  missingProfileFields,
+  profileComplete,
   profileEditHref,
   lockedMooney,
   questStatuses,
   matchup,
 }: {
   address?: string
-  missingProfileFields: string[]
+  profileComplete: boolean
   profileEditHref: string
   /** Total MOONEY locked; null while loading. */
   lockedMooney: number | null
@@ -84,7 +84,7 @@ export default function WelcomeChecklist({
       why: 'A bio and a location or link, so other Citizens can find you.',
       cta: 'Edit profile',
       href: profileEditHref,
-      done: missingProfileFields.length === 0,
+      done: profileComplete,
     },
     {
       key: 'lock',

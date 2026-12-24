@@ -5,10 +5,23 @@ import { useEffect, useState } from 'react'
 import { readContract, getContract } from 'thirdweb'
 import client from '@/lib/thirdweb/client'
 import { getChainById } from '@/lib/thirdweb/chain'
-import { buildQuestEligibilityRequest } from './questEligibilityRequest'
 import { XP_VERIFIERS } from './config'
 
-export { buildQuestEligibilityRequest }
+// Checking a quest MUST be a GET: on every XP proof route a GET only reports
+// eligibility, while a POST signs the proof and relays an on-chain claim. This
+// runs on every dashboard visit, so a POST would claim quests nobody clicked.
+function buildQuestEligibilityRequest(
+  route: string,
+  user: string,
+  accessToken: string
+): { url: string; init: RequestInit } {
+  return {
+    url: `${route}?user=${encodeURIComponent(user)}&accessToken=${encodeURIComponent(
+      accessToken
+    )}`,
+    init: { method: 'GET', headers: { 'Content-Type': 'application/json' } },
+  }
+}
 
 /** `claimable`: eligible and not yet claimed. `open`: still to do. */
 export type QuestStatus = 'claimed' | 'claimable' | 'open'

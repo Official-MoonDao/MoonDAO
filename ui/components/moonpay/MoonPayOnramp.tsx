@@ -1,13 +1,9 @@
-import { XMarkIcon } from '@heroicons/react/24/outline'
-import Image from 'next/image'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  estimateOnrampFiatUsd,
-  OnrampAsset,
-  onrampAssetIcon,
-} from '@/lib/onramp/assets'
+import { type MoonPayWidgetRequest, requestMoonPayWidgetUrl } from '@/lib/moonpay/requestWidgetUrl'
 import { canUseMoonPayWidget } from '@/lib/moonpay/widget'
+import { estimateOnrampFiatUsd, OnrampAsset } from '@/lib/onramp/assets'
 import { defaultFiatCurrencyForCountry } from '@/lib/onramp/fiatCurrency'
+import { formatUsd } from '@/lib/onramp/formatFiat'
 import {
   clearOnrampReturn,
   clearOnrampReturnIntent,
@@ -16,11 +12,34 @@ import {
 } from '@/lib/onramp/onrampReturn'
 import { useMoonPay } from '@/lib/privy/hooks/useMoonPay'
 import { getChainSlug } from '@/lib/thirdweb/chain'
-import { LoadingSpinner } from '../layout/LoadingSpinner'
+import {
+  OnrampAlert,
+  OnrampBody,
+  type OnrampPhase,
+  OnrampShell,
+  OnrampStatus,
+  PayAmount,
+  PayFinePrint,
+  PendingLabel,
+  primaryButtonClass,
+  PurchaseDetails,
+  secondaryButtonClass,
+} from '../onramp/OnrampLayout'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
 import { MoonPayWidgetModal } from './MoonPayWidgetModal'
 
 type FundingState = 'idle' | 'opening' | 'waiting' | 'sufficient'
+
+/** `late`: a payment may still arrive, so check again before paying twice. */
+interface MoonPayError {
+  kind: 'start' | 'late'
+  message: string
+}
+
+const START_FAILED = 'We couldn’t open the payment window. You haven’t been charged. Try again.'
+
+/** A signed link is reused this long, so hovering again doesn't request another. */
+const WIDGET_URL_MAX_AGE_MS = 5 * 60 * 1000
 
 interface MoonPayOnrampProps {
   address: string
@@ -33,6 +52,10 @@ interface MoonPayOnrampProps {
   /** Crypto to purchase. Defaults to ETH (native). */
   asset?: OnrampAsset
   country?: string | null
+  /** ETH price for the displayed estimate. Undefined while loading, null if unavailable. */
+  ethPriceUsd?: number | null
+  /** The buyer's region and amount qualify for MoonPay's shorter identity check. */
+  express?: boolean
   context?: string
   onExit?: () => void
   returnPath?: string
@@ -54,8 +77,7 @@ interface MoonPayOnrampProps {
   /** How long (minutes) to keep polling. Default: 30 */
   pollMaxMinutes?: number
   isWaitingForGasEstimate?: boolean
-  /** Optional content rendered just beneath the "Add Funds" header */
-  headerSlot?: React.ReactNode
+  onPhaseChange?: (phase: OnrampPhase) => void
 }
 
 const POLL_INTERVAL_DEFAULT = 15_000
@@ -67,6 +89,8 @@ export function MoonPayOnramp({
   ethAmount,
   asset = 'ETH',
   country,
+  ethPriceUsd,
+  express = false,
   context,
   onExit,
   returnPath,
@@ -80,37 +104,20 @@ export function MoonPayOnramp({
   pollIntervalMs = POLL_INTERVAL_DEFAULT,
   pollMaxMinutes = POLL_MAX_MINUTES_DEFAULT,
   isWaitingForGasEstimate = false,
-  headerSlot,
+  onPhaseChange,
 }: MoonPayOnrampProps) {
-  const shellWidthClass = fullWidth ? 'w-full' : 'w-full max-w-md mx-auto'
-  // When embedded, render transparent so we blend into the parent card.
-  const shellChrome = (accent: 'blue' | 'red') =>
-    embedded
-      ? 'w-full text-white'
-      : `${shellWidthClass} bg-gradient-to-br from-gray-900 ${
-          accent === 'red' ? 'via-red-900/30' : 'via-blue-900/30'
-        } to-purple-900/20 backdrop-blur-xl border ${
-          accent === 'red' ? 'border-red-500/20' : 'border-white/10'
-        } rounded-2xl shadow-2xl text-white overflow-hidden`
   const fund = useMoonPay()
 
   const [fundingState, setFundingState] = useState<FundingState>('idle')
-  const [error, setError] = useState<string | null>(null)
-  const [pollCount, setPollCount] = useState(0)
-  const [widgetOpen, setWidgetOpen] = useState(false)
+  const [error, setError] = useState<MoonPayError | null>(null)
+  // Set once per opening: the amount shrinks as funds arrive, and a new link
+  // would reload the checkout under the buyer.
+  const [widgetUrl, setWidgetUrl] = useState<Promise<string> | null>(null)
   // Once MoonPay's widget can't serve this user, stay on Privy's pop-up.
   const [widgetUnavailable, setWidgetUnavailable] = useState(false)
 
-  // Symbol shown in copy / icons. USDC purchases use the stablecoin; otherwise
-  // fall back to the chain's native token (ETH on all supported onramp chains).
-  const assetSymbol: string = useMemo(
-    () =>
-      asset === 'USDC'
-        ? 'USDC'
-        : selectedChain?.nativeCurrency?.symbol ?? 'ETH',
-    [asset, selectedChain]
-  )
-  const assetIcon = onrampAssetIcon(asset)
+  const canUseWidget =
+    !widgetUnavailable && ethAmount > 0 && canUseMoonPayWidget(selectedChain?.id, asset)
 
   const pollTimeoutRef = useRef<NodeJS.Timeout | null>(null)
   const pollStartRef = useRef<number | null>(null)
@@ -149,8 +156,6 @@ export function MoonPayOnramp({
         const elapsed = Date.now() - (pollStartRef.current ?? Date.now())
         const maxMs = pollMaxMinutes * 60 * 1000
 
-        setPollCount((c) => c + 1)
-
         try {
           // Refetch on-chain balance first so newly arrived funds are seen
           await refetchBalanceRef.current?.()
@@ -169,9 +174,11 @@ export function MoonPayOnramp({
 
         if (elapsed >= maxMs) {
           stopPolling()
-          setError(
-            `Funds haven't arrived after ${pollMaxMinutes} minutes. Please check your MoonPay email for status and try again.`
-          )
+          setError({
+            kind: 'late',
+            message:
+              'It can still come through. MoonPay’s emails show where it is. Look there before you pay again.',
+          })
           return
         }
 
@@ -186,7 +193,6 @@ export function MoonPayOnramp({
     if (!checkBalanceSufficientRef.current) return
     stopPolling()
     pollStartRef.current = Date.now()
-    setPollCount(0)
     schedulePoll(pollIntervalMs)
   }, [pollIntervalMs, schedulePoll, stopPolling])
 
@@ -257,7 +263,8 @@ export function MoonPayOnramp({
       clearOnrampReturnIntent()
       setFundingState('idle')
       if (!userCancelled) {
-        setError('Failed to open the funding flow: ' + (message || 'Unknown error'))
+        console.error('[MoonPayOnramp] checkout failed:', err)
+        setError({ kind: 'start', message: START_FAILED })
       }
     }
   }, [
@@ -268,53 +275,79 @@ export function MoonPayOnramp({
     context,
     selectedChain,
     returnPath,
-    onBeforeOpen,
     onPurchaseSubmitted,
     fund,
     checkBalanceSufficient,
     startPolling,
   ])
 
+  const widgetRequest = useMemo<MoonPayWidgetRequest | null>(
+    () =>
+      address && canUseWidget
+        ? {
+            address,
+            chainId: selectedChain.id,
+            asset,
+            cryptoAmount: ethAmount,
+            baseCurrencyCode: defaultFiatCurrencyForCountry(country),
+          }
+        : null,
+    [address, canUseWidget, selectedChain?.id, asset, ethAmount, country]
+  )
+  const preparedUrlRef = useRef<{ key: string; at: number; url: Promise<string> } | null>(null)
+
+  // Started when the buyer reaches for the button rather than on mount, because
+  // the endpoint is rate limited per visitor.
+  const prepareWidgetUrl = useCallback((): Promise<string> | null => {
+    if (!widgetRequest) return null
+    const key = JSON.stringify(widgetRequest)
+    const prepared = preparedUrlRef.current
+    if (prepared?.key === key && Date.now() - prepared.at < WIDGET_URL_MAX_AGE_MS) {
+      return prepared.url
+    }
+    const url = requestMoonPayWidgetUrl(widgetRequest)
+    const entry = { key, at: Date.now(), url }
+    preparedUrlRef.current = entry
+    url.catch(() => {
+      if (preparedUrlRef.current === entry) preparedUrlRef.current = null
+    })
+    return url
+  }, [widgetRequest])
+
   const handleFund = useCallback(async () => {
     if (!address) {
-      setError('Wallet address required')
+      setError({ kind: 'start', message: 'Sign in again, then try again.' })
       return
     }
 
     setError(null)
     setFundingState('opening')
+    const url = prepareWidgetUrl()
     try {
       if (onBeforeOpen) {
         await onBeforeOpen()
       }
     } catch (err: any) {
+      console.error('[MoonPayOnramp] could not prepare checkout:', err)
       setFundingState('idle')
-      setError('Failed to open the funding flow: ' + (err?.message || 'Unknown error'))
+      setError({ kind: 'start', message: START_FAILED })
       return
     }
 
-    if (!widgetUnavailable && ethAmount > 0 && canUseMoonPayWidget(selectedChain?.id, asset)) {
-      setWidgetOpen(true)
+    if (url) {
+      setWidgetUrl(url)
       // The embedded widget doesn't report purchases, so watch the balance
       // while it's open and continue as soon as the funds land.
       if (checkBalanceSufficient) startPolling()
       return
     }
     await fundWithPrivy()
-  }, [
-    address,
-    onBeforeOpen,
-    widgetUnavailable,
-    ethAmount,
-    selectedChain,
-    asset,
-    checkBalanceSufficient,
-    startPolling,
-    fundWithPrivy,
-  ])
+  }, [address, onBeforeOpen, prepareWidgetUrl, checkBalanceSufficient, startPolling, fundWithPrivy])
 
   const handleWidgetClose = useCallback(() => {
-    setWidgetOpen(false)
+    setWidgetUrl(null)
+    // The link names one purchase, so the next opening needs a new one.
+    preparedUrlRef.current = null
     // A purchase may still be settling after the widget closes, so keep
     // watching the balance; the waiting screen lets the user stop.
     setFundingState(checkBalanceSufficient ? 'waiting' : 'idle')
@@ -324,7 +357,7 @@ export function MoonPayOnramp({
     (reason: string) => {
       console.warn('[MoonPayOnramp] MoonPay widget unavailable, using Privy:', reason)
       stopPolling()
-      setWidgetOpen(false)
+      setWidgetUrl(null)
       setWidgetUnavailable(true)
       void fundWithPrivy()
     },
@@ -339,228 +372,163 @@ export function MoonPayOnramp({
     onExit?.()
   }, [stopPolling, onExit])
 
-  if (error) {
-    return (
-      <div className={shellChrome('red')}>
-        <div className="flex items-center justify-between p-6 border-b border-red-500/20">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-full bg-red-500/20 flex items-center justify-center">
-              <svg className="w-6 h-6 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
-              </svg>
-            </div>
-            <h3 className="text-lg font-semibold text-red-400">Error</h3>
-          </div>
-          <button
-            onClick={() => { setError(null); setFundingState('idle'); onExit?.() }}
-            className="p-2 hover:bg-white/10 rounded-full transition-colors duration-200"
-          >
-            <XMarkIcon className="h-5 w-5 text-gray-300 hover:text-white" />
-          </button>
-        </div>
-        <div className="p-6">
-          <p className="text-gray-300 text-sm text-center">{error}</p>
-          <button
-            onClick={() => { setError(null); setFundingState('idle') }}
-            className="mt-4 w-full px-4 py-2 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white rounded-lg font-medium transition-all duration-200"
-          >
-            Try Again
-          </button>
-        </div>
-      </div>
-    )
+  const phase: OnrampPhase =
+    fundingState === 'waiting' || fundingState === 'sufficient' ? 'pending' : 'choosing'
+  useEffect(() => {
+    onPhaseChange?.(phase)
+  }, [phase, onPhaseChange])
+
+  const handleNotPaid = () => {
+    stopPolling()
+    setError(null)
+    setFundingState('idle')
   }
 
-  if (fundingState === 'waiting') {
+  const renderContent = () => {
+    if (error?.kind === 'late') {
+      return (
+        <OnrampStatus
+          key="late"
+          tone="problem"
+          title="Your payment hasn’t arrived yet"
+          actions={
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setError(null)
+                  startPolling()
+                }}
+                className={primaryButtonClass}
+              >
+                Check again
+              </button>
+              <button type="button" onClick={handleNotPaid} className={secondaryButtonClass}>
+                Back to payment
+              </button>
+            </>
+          }
+        >
+          <p>{error.message}</p>
+        </OnrampStatus>
+      )
+    }
+
+    if (fundingState === 'sufficient') {
+      return (
+        <OnrampStatus
+          key="done"
+          tone="done"
+          title="Payment received"
+          actions={
+            onExit && (
+              <button type="button" onClick={handleExit} className={primaryButtonClass}>
+                Done
+              </button>
+            )
+          }
+        />
+      )
+    }
+
+    if (fundingState === 'waiting') {
+      return (
+        <OnrampStatus
+          key="waiting"
+          tone="progress"
+          title="Waiting for your payment to arrive"
+          actions={
+            <>
+              {!checkBalanceSufficient && onExit && (
+                <button type="button" onClick={handleExit} className={secondaryButtonClass}>
+                  Done
+                </button>
+              )}
+              <button type="button" onClick={handleNotPaid} className={secondaryButtonClass}>
+                I haven’t paid yet
+              </button>
+            </>
+          }
+        >
+          <p>
+            If you’ve paid, it usually takes 5 to 30 minutes, and MoonPay will email you. You can
+            close this page and finish later. Your money will still arrive.
+          </p>
+        </OnrampStatus>
+      )
+    }
+
+    const estimatedUsd =
+      ethAmount > 0 && (asset === 'USDC' || ethPriceUsd)
+        ? estimateOnrampFiatUsd(ethAmount, asset, ethPriceUsd ?? undefined)
+        : undefined
+    const amountLoading =
+      isWaitingForGasEstimate || (ethAmount > 0 && asset !== 'USDC' && ethPriceUsd === undefined)
+    const hasAmount = Boolean(estimatedUsd) || amountLoading
+
     return (
-      <div className={shellChrome('blue')}>
-        <div className="flex items-center justify-between p-6 border-b border-white/10">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 flex items-center justify-center">
-              <Image src={assetIcon} alt={assetSymbol} width={20} height={20} className="w-6 h-6" />
-            </div>
-            <div>
-              <h2 className="text-lg font-semibold text-white">MoonPay Processing</h2>
-              <p className="text-gray-400 text-xs">Waiting for {assetSymbol} to arrive</p>
-            </div>
-          </div>
-          <button onClick={handleExit} className="p-2 hover:bg-white/10 rounded-full transition-colors duration-200">
-            <XMarkIcon className="h-5 w-5 text-gray-300 hover:text-white" />
-          </button>
+      <OnrampBody>
+        <PayAmount
+          amount={estimatedUsd ? formatUsd(Math.ceil(estimatedUsd), { country }) : null}
+          loading={amountLoading}
+          note={
+            hasAmount
+              ? 'This is an estimate. You’ll see the final total, with fees, before you pay.'
+              : undefined
+          }
+        />
+
+        {error && <OnrampAlert>{error.message}</OnrampAlert>}
+
+        <div
+          onPointerEnter={prepareWidgetUrl}
+          onFocus={prepareWidgetUrl}
+          onTouchStart={prepareWidgetUrl}
+        >
+          <PrivyWeb3Button
+            noGradient
+            dataTestId="moonpay-onramp-submit-button"
+            label={
+              fundingState === 'opening' ? (
+                <PendingLabel>Opening payment…</PendingLabel>
+              ) : error ? (
+                'Try again'
+              ) : (
+                'Continue to payment'
+              )
+            }
+            loadingLabel="Opening payment…"
+            showSignInLabel={false}
+            action={handleFund}
+            className={primaryButtonClass}
+            skipNetworkCheck={true}
+            isDisabled={fundingState === 'opening' || isWaitingForGasEstimate}
+          />
         </div>
 
-        <div className="p-6 space-y-5">
-          <div className="bg-blue-500/10 border border-blue-400/30 rounded-lg p-4">
-            <div className="flex items-start gap-3">
-              <div className="flex-shrink-0 mt-0.5">
-                <LoadingSpinner />
-              </div>
-              <div className="flex-1">
-                <p className="text-blue-200 font-semibold text-sm mb-1">
-                  Your purchase is being processed
-                </p>
-                <p className="text-blue-100/80 text-xs leading-relaxed">
-                  MoonPay typically delivers {assetSymbol} within <strong>5–30 minutes</strong>. Once your funds arrive, your transaction will proceed automatically.
-                </p>
-                {checkBalanceSufficient && (
-                  <p className="text-blue-100/60 text-xs mt-2">
-                    Checking balance{pollCount > 0 ? ` (check ${pollCount})` : ''}…
-                  </p>
-                )}
-              </div>
-            </div>
-          </div>
+        <PayFinePrint>
+          <p>
+            {express
+              ? 'Payment is handled by MoonPay. With a debit card, Apple Pay or Google Pay you give your name, date of birth, address and nationality. No SSN or ID upload. Credit cards need more checks.'
+              : 'Payment is handled by MoonPay. Pay by card, Apple Pay, Google Pay or bank transfer. You may be asked for ID.'}
+          </p>
+        </PayFinePrint>
 
-          <div className="bg-emerald-500/10 border border-emerald-400/30 rounded-lg p-4">
-            <div className="flex items-start gap-3">
-              <svg className="w-4 h-4 text-emerald-300 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              <p className="text-emerald-100/80 text-xs leading-relaxed">
-                You'll receive an email from MoonPay with your purchase status. You can safely leave this page and return once funds have arrived.
-              </p>
-            </div>
-          </div>
-
-          {!checkBalanceSufficient && (
-            <button
-              onClick={handleExit}
-              className="w-full px-4 py-3 bg-white/5 hover:bg-white/10 border border-white/10 text-white rounded-lg font-medium transition-all duration-200 text-sm"
-            >
-              Done
-            </button>
-          )}
-        </div>
-      </div>
+        <PurchaseDetails cryptoAmount={ethAmount} asset={asset} chainName={selectedChain?.name} />
+      </OnrampBody>
     )
   }
 
   return (
-    <div className={shellChrome('blue')}>
-      {widgetOpen && fundingState !== 'sufficient' && selectedChain?.id && (
+    <OnrampShell embedded={embedded} fullWidth={fullWidth} onClose={handleExit}>
+      {widgetUrl && fundingState !== 'sufficient' && (
         <MoonPayWidgetModal
-          address={address}
-          chainId={selectedChain.id}
-          asset={asset}
-          cryptoAmount={ethAmount}
-          baseCurrencyCode={defaultFiatCurrencyForCountry(country)}
+          url={widgetUrl}
           onClose={handleWidgetClose}
           onUnavailable={handleWidgetUnavailable}
         />
       )}
-      {/* Header */}
-      <div className="flex items-center justify-between p-6 border-b border-white/10">
-        <div className="flex items-center space-x-3">
-          <div className="w-10 h-10 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 flex items-center justify-center">
-            <Image src={assetIcon} alt={assetSymbol} width={20} height={20} className="w-6 h-6" />
-          </div>
-          <div>
-            <h2 className="text-lg font-semibold text-white">Add Funds</h2>
-          </div>
-        </div>
-        <button
-          onClick={handleExit}
-          className="p-2 hover:bg-white/10 rounded-full transition-colors duration-200"
-        >
-          <XMarkIcon className="h-5 w-5 text-gray-300 hover:text-white" />
-        </button>
-      </div>
-
-      {headerSlot}
-
-      <div className="p-6 space-y-6">
-        {/* Amount summary */}
-        <div className="bg-black/20 rounded-lg p-4 border border-white/5 space-y-3">
-          {isWaitingForGasEstimate ? (
-            <div className="flex items-center justify-center">
-              <LoadingSpinner />
-              <span className="ml-2 text-gray-400 text-sm">Estimating amount…</span>
-            </div>
-          ) : (
-            <>
-              <div className="flex items-center justify-between">
-                <span className="text-gray-400 text-sm">Network:</span>
-                <span className="text-white font-medium">{selectedChain?.name || 'Arbitrum'}</span>
-              </div>
-              {ethAmount > 0 && (
-                <div className="flex items-center justify-between">
-                  <span className="text-gray-400 text-sm">Amount needed:</span>
-                  <span className="text-white font-medium">
-                    {asset === 'USDC'
-                      ? ethAmount.toFixed(2)
-                      : ethAmount.toFixed(4)}{' '}
-                    {assetSymbol}
-                  </span>
-                </div>
-              )}
-            </>
-          )}
-        </div>
-
-        {/* MoonPay tip */}
-        <div className="bg-emerald-500/10 border border-emerald-400/30 rounded-lg p-4">
-          <div className="flex items-start gap-3">
-            <div className="flex-shrink-0 w-6 h-6 bg-emerald-500/20 rounded-full flex items-center justify-center mt-0.5">
-              <svg className="w-3.5 h-3.5 text-emerald-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
-              </svg>
-            </div>
-            <div className="flex-1">
-              <p className="text-emerald-200 font-semibold text-sm mb-1">
-                Pay by card or bank transfer
-              </p>
-              <p className="text-emerald-100/80 text-xs leading-relaxed">
-                MoonPay supports debit &amp; credit cards, Apple Pay, Google Pay, and bank transfers. Funds typically arrive within 5–30 minutes.
-              </p>
-              {canUseMoonPayWidget(selectedChain?.id, asset) && (
-                <p className="text-emerald-100/80 text-xs leading-relaxed mt-2">
-                  In the US (except New York){asset === 'USDC' ? '' : ' and Canada'}, a debit card,
-                  Apple Pay, or Google Pay usually needs only your name, date of birth, address, and
-                  nationality. No SSN or ID upload.
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Buy button */}
-        <PrivyWeb3Button
-          label={
-            fundingState === 'opening'
-              ? 'Opening MoonPay…'
-              : ethAmount > 0
-              ? `Buy ${
-                  asset === 'USDC' ? ethAmount.toFixed(2) : ethAmount.toFixed(4)
-                } ${assetSymbol} with MoonPay`
-              : `Buy ${assetSymbol} with MoonPay`
-          }
-          showSignInLabel={false}
-          action={handleFund}
-          className="w-full bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white py-4 px-6 rounded-lg font-semibold transition-all duration-200 transform hover:scale-105 shadow-lg disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
-          skipNetworkCheck={true}
-          isDisabled={fundingState === 'opening' || isWaitingForGasEstimate}
-        />
-
-        {fundingState === 'opening' && (
-          <div className="flex items-center justify-center space-x-2 text-gray-400">
-            <LoadingSpinner />
-            <span className="text-sm">Opening MoonPay widget…</span>
-          </div>
-        )}
-
-        {/* Secured by MoonPay */}
-        <div className="bg-black/10 rounded-lg p-4 border border-white/5">
-          <div className="flex items-center justify-center space-x-2 text-gray-400 mb-2">
-            <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-              <path fillRule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd" />
-            </svg>
-            <span className="text-xs font-medium uppercase tracking-wide">Powered by MoonPay</span>
-          </div>
-          <p className="text-gray-300 text-xs text-center leading-relaxed">
-            MoonPay is a trusted payment provider used by millions worldwide.
-          </p>
-        </div>
-      </div>
-    </div>
+      {renderContent()}
+    </OnrampShell>
   )
 }

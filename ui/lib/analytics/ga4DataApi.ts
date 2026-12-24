@@ -28,23 +28,23 @@ export const TRACKED_EVENTS: { name: string; label: string; description: string 
   },
   {
     name: 'citizen_signup_profile_step',
-    label: 'Citizen profile step',
-    description: 'Finished the photo step and reached the profile form',
+    label: 'Citizen sign-up opened',
+    description: 'Opened the citizen sign-up page, signed in or not',
   },
   {
     name: 'citizen_signup_signin_prompt',
-    label: 'Asked to sign in',
-    description: 'Submitted the profile while signed out and got the sign-in prompt',
+    label: 'Sign-in started',
+    description: 'Picked a way to sign in on the citizen sign-up page',
   },
   {
     name: 'citizen_signup_review_step',
-    label: 'Citizen review step',
-    description: 'Reached the review and pay step',
+    label: 'Passport and price seen',
+    description: 'Signed in and reached the passport with the pay button',
   },
   {
     name: 'citizen_signup_mint_clicked',
     label: 'Mint clicked',
-    description: 'Pressed the mint button on the review step',
+    description: 'Pressed the pay button under the passport',
   },
   {
     name: 'citizen_signup_needs_funds',

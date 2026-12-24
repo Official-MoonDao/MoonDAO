@@ -44,7 +44,6 @@ import {
   trackCitizenSignupStep,
   trackCitizenshipLandingView,
   classifyProfileError,
-  faceCheckFailedFromText,
   trackExtendCitizenshipError,
   trackExtendCitizenshipOpen,
   trackExtendCitizenshipSubmit,
@@ -619,7 +618,6 @@ describe('citizen checkout steps', () => {
       status: 'fail',
       used_original: true,
       photo_method: 'original',
-      face_check_failed: true,
     })
     trackCitizenPhotoAiResult({ status: 'success', used_original: false, photo_method: 'ai' })
     trackCitizenProfileSubmitted({ signed_in: true })
@@ -647,9 +645,8 @@ describe('citizen checkout steps', () => {
       status: 'fail',
       used_original: true,
       photo_method: 'original',
-      face_check_failed: true,
     })
-    assert.equal(Object.prototype.hasOwnProperty.call(calls[3][2], 'face_check_failed'), false)
+    includes(calls[3][2], { status: 'success', used_original: false, photo_method: 'ai' })
     includes(calls[4][2], { signed_in: true })
     includes(calls[6][2], { onramp_provider: 'moonpay', shortfall_eth: 0.02, chain: 'arbitrum' })
     const returns = calls.filter((call) => call[1] === 'citizen_signup_onramp_returned')
@@ -662,8 +659,6 @@ describe('citizen checkout steps', () => {
       classifyProfileError(new Error('Failed to load Typeform response (last status: 0)')),
       'network'
     )
-    assert.strictEqual(faceCheckFailedFromText('no face detected'), true)
-    assert.strictEqual(faceCheckFailedFromText('Unable to generate an image'), undefined)
   })
 
   it('records the in-app browser notice and ignores unknown values', () => {

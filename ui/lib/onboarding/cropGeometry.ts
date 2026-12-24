@@ -23,6 +23,31 @@ export function clampCropValue(value: number, min: number, max: number): number 
   return Math.max(min, Math.min(max, value))
 }
 
+/** Faces usually sit above the middle of a portrait photo. */
+const AUTO_CROP_VERTICAL_BIAS = 0.35
+
+/** CSS that frames an uncropped image exactly as `computeAutoSquareCrop` will crop it. */
+export const AUTO_CROP_OBJECT_POSITION = `50% ${AUTO_CROP_VERTICAL_BIAS * 100}%`
+
+export function computeAutoSquareCrop({ width, height }: ImageDimensions): SquareCropArea {
+  const size = Math.min(width, height)
+  return { x: (width - size) / 2, y: (height - size) * AUTO_CROP_VERTICAL_BIAS, size }
+}
+
+/** Grow or shrink a square crop around its own centre, inside the image bounds. */
+export function computeScaledSquareCrop(
+  crop: SquareCropArea,
+  factor: number,
+  imageSize: ImageDimensions,
+  minSize: number = 50
+): SquareCropArea {
+  if (imageSize.width <= 0 || imageSize.height <= 0) return crop
+  const maxSize = Math.min(imageSize.width, imageSize.height)
+  const size = clampCropValue(crop.size * factor, Math.min(minSize, maxSize), maxSize)
+  const shift = (crop.size - size) / 2
+  return computeMovedSquareCrop({ ...crop, size }, shift, shift, imageSize)
+}
+
 /**
  * Translate a square crop area by a natural-pixel delta while keeping it inside
  * the image bounds.

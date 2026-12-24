@@ -36,11 +36,7 @@ export default function LadderCard({ pinned, onBuildChange }: LadderCardProps) {
 
   return (
     <div className="max-w-xl">
-      <p className="flex items-center gap-2.5 font-RobotoMono text-[11px] uppercase tracking-[0.24em] text-white/70">
-        <span className="relative inline-flex h-2 w-2 rounded-full bg-[#22d3ee]" />
-        Capability ladder
-      </p>
-      <h2 className="mt-4 font-heading font-semibold text-[clamp(1.9rem,4vw,3.25rem)] leading-[1.05] text-white [text-shadow:0_2px_24px_rgba(1,2,8,0.6)]">
+      <h2 className="font-heading font-semibold text-[clamp(1.9rem,4vw,3.25rem)] leading-[1.05] text-white [text-shadow:0_2px_24px_rgba(1,2,8,0.6)]">
         One race at a time.
       </h2>
       <p className="mt-3 max-w-lg text-base text-white/70 md:text-lg [text-shadow:0_1px_12px_rgba(1,2,8,0.7)]">
@@ -57,10 +53,7 @@ export default function LadderCard({ pinned, onBuildChange }: LadderCardProps) {
             exit={{ opacity: 0, y: -12 }}
             transition={{ duration: 0.3 }}
           >
-            <span className="font-RobotoMono text-sm uppercase tracking-[0.2em] text-moon-gold">
-              {index < LAST ? `Rung ${index}` : 'The goal'}
-            </span>
-            <h3 className="mt-2 font-heading text-xl font-semibold text-white md:text-2xl">
+            <h3 className="font-heading text-xl font-semibold text-white md:text-2xl">
               {rung.label}
             </h3>
             <p className="mt-2 max-w-md text-sm leading-relaxed text-white/70 md:text-base [text-shadow:0_1px_12px_rgba(1,2,8,0.7)]">
@@ -75,7 +68,7 @@ export default function LadderCard({ pinned, onBuildChange }: LadderCardProps) {
           <span
             key={r.key}
             className={`h-1 flex-1 rounded-full transition-colors duration-300 ${
-              i <= index ? 'bg-moon-gold/90' : 'bg-white/10'
+              i <= index ? 'bg-white' : 'bg-white/20'
             }`}
           />
         ))}

@@ -83,6 +83,9 @@ export default function Layout({ children, lightMode, setLightMode }: Layout) {
     router.pathname === '/rover' ||
     // Paid-traffic landing page: one action, no site navigation.
     router.pathname === '/citizenship/[[...angle]]' ||
+    // Signing up: one card, nothing else to click.
+    router.pathname === '/citizen' ||
+    router.pathname === '/team' ||
     // A friend's invite: same idea.
     router.pathname === '/invite/[citizen]'
 
@@ -97,10 +100,7 @@ export default function Layout({ children, lightMode, setLightMode }: Layout) {
         {!isChromeless && (
           <>
             <div className="xl:hidden">
-              <MobileMenuTop
-                setSidebarOpen={setSidebarOpen}
-                citizenContract={citizenContract}
-              />
+              <MobileMenuTop setSidebarOpen={setSidebarOpen} citizenContract={citizenContract} />
             </div>
 
             <MobileSidebar

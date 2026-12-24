@@ -14,6 +14,7 @@ import CtaButton from '@/components/home/landing/CtaButton'
 import Container from '@/components/layout/Container'
 import { ExpandedFooter } from '@/components/layout/ExpandedFooter'
 import WebsiteHead from '@/components/layout/Head'
+import { HUD_SECONDARY } from '@/components/lunar-atlas/hud'
 import LadderCard from './LadderCard'
 import TourCard from './TourCard'
 import TourChapter from './TourChapter'
@@ -104,17 +105,16 @@ export default function MoonbaseTour() {
       <div className="relative bg-[#010208]">
         <TourScene stop={stop} build={build} visible={activeId !== null} mode={mode} />
         <TourRail active={activeId} />
-        {/* On phones the first card already ends in the same prompt as a
-            button, right where this would sit. */}
+        {/* The first card already ends in the same prompt as a button. */}
         <div
           aria-hidden
           className={`pointer-events-none fixed inset-x-0 bottom-2 z-20 flex justify-center transition-opacity duration-500 md:bottom-6 ${
-            activeId === 'arrival' ? 'max-md:hidden' : ''
-          } ${showHint && activeId !== null ? 'opacity-100' : 'opacity-0'}`}
+            showHint && activeId !== null && activeId !== 'arrival' ? 'opacity-100' : 'opacity-0'
+          }`}
         >
-          <span className="inline-flex items-center gap-2 rounded-full border border-[#22d3ee]/50 bg-[#010208]/70 px-4 py-2 font-RobotoMono text-[10px] uppercase tracking-[0.2em] text-white backdrop-blur-sm md:text-[11px]">
+          <span className="inline-flex items-center gap-2 rounded-lg bg-[#101113]/80 px-4 py-2 text-sm text-white">
             Scroll down to take the tour
-            <ChevronDownIcon className="h-4 w-4 animate-bounce text-[#22d3ee]" />
+            <ChevronDownIcon className="h-4 w-4 text-white/60" />
           </span>
         </div>
 
@@ -122,7 +122,6 @@ export default function MoonbaseTour() {
           <TourChapter id="arrival" heightSvh={150} fadeIn={false}>
             <TourCard
               as="h1"
-              location="Moon Base Zero · Lunar south pole"
               title="How Moon Base Zero works"
               actions={
                 <>
@@ -144,15 +143,15 @@ export default function MoonbaseTour() {
             <button
               type="button"
               onClick={() => scrollToStop('power')}
-              className="mt-8 inline-flex items-center gap-3 rounded-full border border-[#22d3ee]/50 bg-[#22d3ee]/10 px-5 py-2.5 font-RobotoMono text-xs uppercase tracking-[0.2em] text-white transition hover:border-[#22d3ee] hover:bg-[#22d3ee]/20"
+              className={`${HUD_SECONDARY} mt-8 h-11 px-5 text-sm`}
             >
               Scroll down to take the tour
-              <ChevronDownIcon className="h-4 w-4 animate-bounce text-[#22d3ee]" />
+              <ChevronDownIcon className="h-4 w-4 text-white/60" />
             </button>
           </TourChapter>
 
           <TourChapter id="power">
-            <TourCard location={TOUR_STOPS.power.label} title="Every district is a race.">
+            <TourCard title="Every district is a race.">
               The base is laid out along one road, a district for each thing the Moon needs. Each
               district holds the teams racing to deliver it. Out here at the east end is power. On
               this ridge the sun never climbs more than a couple of degrees above the horizon, and
@@ -162,7 +161,7 @@ export default function MoonbaseTour() {
           </TourChapter>
 
           <TourChapter id="comms">
-            <TourCard location={TOUR_STOPS.comms.label} title="A line home.">
+            <TourCard title="A line home.">
               Relays and beacons that keep the base talking to Earth and let everything on the
               surface know where it is. Like every machine on this map, each one is a real mission
               from a real team.
@@ -170,7 +169,7 @@ export default function MoonbaseTour() {
           </TourChapter>
 
           <TourChapter id="habitat">
-            <TourCard location={TOUR_STOPS.habitat.label} title="Where people will live.">
+            <TourCard title="Where people will live.">
               The heart of the base. Pressurized modules, from single habitats up to flagship
               programs like NASA&apos;s Moon Base and ILRS, stand here side by side, racing to keep
               people living on the Moon.
@@ -178,7 +177,7 @@ export default function MoonbaseTour() {
           </TourChapter>
 
           <TourChapter id="rover">
-            <TourCard location={TOUR_STOPS.rover.label} title="First Tracks.">
+            <TourCard title="First Tracks.">
               The rovers driving the base road are racing for First Tracks: the first commercial
               rover to roll off its lander and drive. Every race like this one can have a DePrize,
               where anyone can predict or bet on who gets there first. Just past the rovers is where
@@ -188,7 +187,6 @@ export default function MoonbaseTour() {
 
           <TourChapter id="race">
             <TourCard
-              location={TOUR_STOPS.race.label}
               title="Follow one race: Touchdown."
               actions={
                 <CtaButton href="/deprize" variant="primary">
@@ -205,7 +203,6 @@ export default function MoonbaseTour() {
 
           <TourChapter id="market">
             <TourCard
-              location={TOUR_STOPS.market.label}
               title="The race becomes a market."
               visual={<OddsRaceScene variant="tour" active={activeId === 'market'} />}
             >
@@ -216,7 +213,6 @@ export default function MoonbaseTour() {
 
           <TourChapter id="predict">
             <TourCard
-              location={TOUR_STOPS.predict.label}
               title="Predict for free."
               visual={<PredictScene variant="tour" active={activeId === 'predict'} />}
             >
@@ -228,7 +224,6 @@ export default function MoonbaseTour() {
 
           <TourChapter id="bet">
             <TourCard
-              location={TOUR_STOPS.bet.label}
               title="Or add ETH to your prediction."
               visual={<BetScene variant="tour" active={activeId === 'bet'} />}
             >
@@ -241,7 +236,6 @@ export default function MoonbaseTour() {
 
           <TourChapter id="resolve">
             <TourCard
-              location={TOUR_STOPS.resolve.label}
               title="A winner is decided in the open."
               visual={<ResolveScene variant="tour" active={activeId === 'resolve'} />}
             >
@@ -251,7 +245,6 @@ export default function MoonbaseTour() {
 
           <TourChapter id="prize">
             <TourCard
-              location={TOUR_STOPS.prize.label}
               title="The prize builds the base."
               visual={<PrizeScene variant="tour" active={activeId === 'prize'} />}
             >
@@ -266,7 +259,6 @@ export default function MoonbaseTour() {
 
           <TourChapter id="explore">
             <TourCard
-              location={TOUR_STOPS.explore.label}
               title="See it for yourself."
               actions={
                 <>

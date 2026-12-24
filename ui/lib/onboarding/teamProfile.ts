@@ -30,8 +30,9 @@ export type TeamProfileDraft = {
   twitter: string
   communications: string
   view: TeamVisibility
-  pendingSubmit?: boolean
 }
+
+export type TeamProfileField = Exclude<keyof TeamProfileDraft, 'view'>
 
 export type TeamProfileValidation =
   | {
@@ -46,7 +47,7 @@ export type TeamProfileValidation =
     }
   | {
       ok: false
-      field: 'name' | 'email' | 'description' | 'website' | 'twitter' | 'communications'
+      field: TeamProfileField
       error: string
     }
 
@@ -68,7 +69,7 @@ function normalizeTwitterUrl(raw: string | undefined): string {
 export function validateTeamProfileInput(input: TeamProfileInput): TeamProfileValidation {
   const name = (input.name || '').trim()
   if (!name) {
-    return { ok: false, field: 'name', error: 'Enter a team or organization name.' }
+    return { ok: false, field: 'name', error: 'Enter a team name.' }
   }
   if (name.length > MAX_TEAM_NAME_LENGTH) {
     return {
@@ -80,7 +81,7 @@ export function validateTeamProfileInput(input: TeamProfileInput): TeamProfileVa
 
   const email = (input.email || '').trim().toLowerCase()
   if (!email || email.length > MAX_TEAM_EMAIL_LENGTH || !isValidEmail(email)) {
-    return { ok: false, field: 'email', error: 'Enter a valid contact email address.' }
+    return { ok: false, field: 'email', error: 'Enter a valid email address.' }
   }
 
   const description = (input.description || '').trim()
@@ -147,8 +148,7 @@ export function readTeamProfileDraftFromSession(): TeamProfileDraft | null {
     const twitter = typeof parsed.twitter === 'string' ? parsed.twitter : ''
     const communications = typeof parsed.communications === 'string' ? parsed.communications : ''
     const view: TeamVisibility = parsed.view === 'private' ? 'private' : 'public'
-    const pendingSubmit = Boolean(parsed.pendingSubmit)
-    if (!name && !email && !description && !website && !twitter && !communications && !pendingSubmit) {
+    if (!name && !email && !description && !website && !twitter && !communications) {
       return null
     }
     return {
@@ -159,7 +159,6 @@ export function readTeamProfileDraftFromSession(): TeamProfileDraft | null {
       twitter,
       communications,
       view,
-      pendingSubmit,
     }
   } catch {
     return null
@@ -182,6 +181,18 @@ export function clearTeamProfileDraftSession() {
   } catch {
     /* ignore */
   }
+}
+
+/** True when a profile that is already saved still says what the form says. */
+export function sameTeamProfile(saved: TeamData, profile: Required<TeamProfileInput>): boolean {
+  return (
+    saved.name === profile.name &&
+    saved.description === profile.description &&
+    saved.website === profile.website &&
+    saved.twitter === profile.twitter &&
+    saved.communications === profile.communications &&
+    saved.view === profile.view
+  )
 }
 
 async function sleep(ms: number): Promise<void> {
@@ -211,13 +222,16 @@ export async function submitNativeTeamProfile(
 
   const accessToken = await waitForPrivyAccessToken()
   if (!accessToken) {
-    throw new Error('Your sign-in session is not ready yet. Please try again.')
+    throw new Error('You are still being signed in. Nothing was charged. Try again.')
   }
 
   let res = await postContact(accessToken)
   if (res.status === 401) {
     await sleep(300)
-    const refreshed = await waitForPrivyAccessToken(getAccessToken, { maxAttempts: 3, delayMs: 250 })
+    const refreshed = await waitForPrivyAccessToken(getAccessToken, {
+      maxAttempts: 3,
+      delayMs: 250,
+    })
     if (refreshed) {
       res = await postContact(refreshed)
     }
@@ -228,7 +242,7 @@ export async function submitNativeTeamProfile(
     const message =
       typeof data?.message === 'string' && data.message
         ? data.message
-        : `Failed to save your team profile (HTTP ${res.status}).`
+        : 'We could not save your team. Nothing was charged. Try again in a moment.'
     const err = new Error(message) as Error & { status?: number }
     err.status = res.status
     throw err

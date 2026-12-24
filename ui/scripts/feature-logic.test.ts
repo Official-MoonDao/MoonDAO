@@ -12,36 +12,43 @@ import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import JoinHero from '@/components/join/JoinHero'
 import CitizenCheckoutProgress from '@/components/onboarding/CitizenCheckoutProgress'
+import { passportLine } from '@/components/onboarding/CitizenPassport'
 import TeamCheckoutProgress from '@/components/onboarding/TeamCheckoutProgress'
-import {
-  buildLikenessReviewHtml,
-  computePercentile,
-  computeProviderStats,
-  formatBenchmarkSummaryTable,
-  parseProviderIds,
-  TARGET_MEDIAN_GENERATION_MS,
-} from '@/lib/image-generator/portraitBenchmark'
+import { friendlyMintError } from '@/lib/onboarding/mintErrors'
+import { waitUntil } from '@/lib/onboarding/waitUntil'
+import { needsEmbeddedWallet } from '@/lib/privy/embeddedWallet'
 import {
   computeMovedSquareCrop,
   computeResizedSquareCropFromPoint,
   computeResponsiveCropScale,
 } from '@/lib/onboarding/cropGeometry'
 import { parseLocationData, locationGroupKey } from '@/lib/citizen/citizenDataService'
+import { pinBlobOrFile } from '@/lib/ipfs/pinBlobOrFile'
 import {
   buildTeamCheckoutProgressView,
   clearCompletedTeamMint,
   clearUnresolvedTeamCheckoutPayment,
+  confirmTeamPayment,
+  findEarlierTeamPayment,
+  payAndRecordTeamPayment,
   readCompletedTeamMint,
   readUnresolvedTeamCheckoutPayment,
+  RevertedTeamPaymentError,
   shouldBlockTeamRepayment,
+  teamPaymentErrorMessage,
   TEAM_CHECKOUT_PROGRESS_STEPS,
+  UnconfirmedTeamPaymentError,
+  withTeamPaymentLock,
   writeCompletedTeamMint,
   writeUnresolvedTeamCheckoutPayment,
   type TeamCheckoutSubstate,
+  type UnresolvedTeamCheckoutPayment,
 } from '@/lib/onboarding/teamCheckoutState'
+import { logoBackground } from '@/lib/onboarding/teamLogo'
 import {
   clearTeamProfileDraftSession,
   readTeamProfileDraftFromSession,
+  sameTeamProfile,
   validateTeamProfileInput,
   writeTeamProfileDraftToSession,
 } from '@/lib/onboarding/teamProfile'
@@ -52,7 +59,9 @@ import {
   DISCOUNT_TRANSFER_GAS_UNITS,
   evaluateCheckoutBalance,
   matchesSavedDiscountPayment,
+  pendingPaymentOutcome,
   readUnresolvedCheckoutPayment,
+  restoredCheckoutSubstate,
   runPostMintNonCriticalTasks,
   shouldBlockRepayment,
   writeUnresolvedCheckoutPayment,
@@ -68,13 +77,10 @@ import {
 } from '@/lib/citizen/contactStore'
 import { generateInviteToken } from '@/lib/citizen/inviteTokens'
 import {
-  clearProfileDraftSession,
   extractPrivyUserEmail,
   normalizeOtpCode,
-  readProfileDraftFromSession,
   validateCitizenProfileInput,
   waitForPrivyAccessToken,
-  writeProfileDraftToSession,
 } from '@/lib/onboarding/citizenProfile'
 import { isValidContributorEmail } from '@/lib/contribution/validateContributorEmail'
 import { contributionGasSponsorKey } from '@/lib/contributions/contributionGas'
@@ -88,14 +94,6 @@ import {
 } from '@/lib/deprize/eventSignatures'
 import { parseBookParams } from '@/lib/forecasts/bookParams'
 import { hatTreeMatches } from '@/lib/hats/hatTreeMatches'
-import {
-  isPendingImageJobStale,
-  markPendingImageJobPolling,
-  markPendingImageJobUploading,
-  PENDING_IMAGE_JOB_TTL_MS,
-  readPendingImageJob,
-  clearPendingImageJob,
-} from '@/lib/image-generator/pendingImageJob'
 import {
   calculateRedeemValue,
   calculateTokensFromPayment,
@@ -127,13 +125,17 @@ import {
   defaultFiatCurrencyForCountry,
   isStripeCryptoOnrampRegion,
 } from '@/lib/onramp/fiatCurrency'
-import { matchesOnrampReturnIntent } from '@/lib/onramp/onrampReturn'
+import { coinbaseEventErrorMessage, coinbaseOrderErrorMessage } from '@/lib/coinbase/onrampErrors'
+import { formatUsd } from '@/lib/onramp/formatFiat'
+import { matchesOnrampReturnIntent, pendingCardAutoSwapIntent } from '@/lib/onramp/onrampReturn'
+import { paymentOptions } from '@/lib/onramp/paymentOptions'
 import { isMoonPayExpressEligible } from '@/lib/moonpay/express'
 import {
   canPayWithApplePayQr,
   chooseDefaultOnrampProvider,
   detectMobileDevice,
   orderedOnrampProviders,
+  type OnrampProvider,
 } from '@/lib/onramp/providerSelection'
 import formatPressDate, { pressYear } from '@/lib/press/formatPressDate'
 import { getLinkedEvmAddresses } from '@/lib/privy/linkedEvmAddresses'
@@ -423,51 +425,6 @@ describe('contribution gas sponsorship key', () => {
     expect(contributionGasSponsorKey(42161, ADDRESS.toUpperCase())).to.equal(
       `contributions:gas:42161:${ADDRESS.toLowerCase()}`
     )
-  })
-})
-
-describe('citizen portrait resume', () => {
-  const store = new Map<string, string>()
-
-  beforeEach(() => {
-    store.clear()
-    ;(global as any).window = {}
-    ;(global as any).sessionStorage = {
-      getItem: (key: string) => (store.has(key) ? store.get(key) : null),
-      setItem: (key: string, value: string) => store.set(key, value),
-      removeItem: (key: string) => store.delete(key),
-    }
-  })
-
-  afterEach(() => {
-    delete (global as any).window
-    delete (global as any).sessionStorage
-  })
-
-  it('resumes an upload, drops a polling job with no id, and expires uploads', () => {
-    const started = 1_700_000_000_000
-    withNow(started, () => markPendingImageJobUploading('/api/image', 'gen-1'))
-    const saved = readPendingImageJob()
-    expect(saved?.status).to.equal('uploading')
-    expect(saved?.generationId).to.equal('gen-1')
-    withNow(started + PENDING_IMAGE_JOB_TTL_MS, () => {
-      expect(isPendingImageJobStale(saved!)).to.equal(false)
-    })
-    withNow(started + PENDING_IMAGE_JOB_TTL_MS + 1, () => {
-      expect(isPendingImageJobStale(saved!)).to.equal(true)
-    })
-
-    clearPendingImageJob()
-    expect(readPendingImageJob()).to.equal(null)
-    withNow(started, () => markPendingImageJobPolling('job-1', 'portrait.png', '/api/image'))
-    expect(readPendingImageJob()?.jobId).to.equal('job-1')
-    store.set(
-      'CreateCitizen_pendingImageJob',
-      JSON.stringify({ apiRoute: '/api/image', startedAt: started, status: 'polling' })
-    )
-    expect(readPendingImageJob()).to.equal(null)
-    store.set('CreateCitizen_pendingImageJob', '{')
-    expect(readPendingImageJob()).to.equal(null)
   })
 })
 
@@ -1036,18 +993,6 @@ describe('native citizen onboarding profile & contact store', () => {
     expect(extractPrivyUserEmail({ linkedAccounts: [{ type: 'wallet', address: '0xabc' }] })).to.equal('')
   })
 
-  it('persists and clears profile draft across Privy remounts', () => {
-    expect(readProfileDraftFromSession()).to.equal(null)
-    writeProfileDraftToSession({ name: 'Nova', email: 'nova@example.com', pendingSubmit: true })
-    expect(readProfileDraftFromSession()).to.deep.equal({
-      name: 'Nova',
-      email: 'nova@example.com',
-      pendingSubmit: true,
-    })
-    clearProfileDraftSession()
-    expect(readProfileDraftFromSession()).to.equal(null)
-  })
-
   it('stores, reads, and deletes native citizen contacts with Tableland-safe nat_ IDs', async () => {
     expect(isNativeContactId('nat_12345678')).to.equal(true)
     expect(isNativeContactId('0000')).to.equal(false)
@@ -1236,147 +1181,91 @@ describe('Photo cropper geometry and touch pointer support', () => {
     expect(computeResponsiveCropScale({ width: 200, height: 200 }, 400)).to.equal(1)
   })
 
-  it('uses unified Pointer Events and touch-none in both photo croppers', () => {
-    const files = [
-      path.resolve(__dirname, '../components/onboarding/CitizenImageGenerator.tsx'),
+  it('uses unified Pointer Events and touch-none in the photo cropper', () => {
+    const src = fs.readFileSync(
       path.resolve(__dirname, '../components/onboarding/ImageCropper.tsx'),
-    ]
-    for (const file of files) {
-      const src = fs.readFileSync(file, 'utf8')
-      expect(src).to.include('onPointerDown')
-      expect(src).to.include('onPointerMove')
-      expect(src).to.include('onPointerUp')
-      expect(src).to.include('onPointerCancel')
-      expect(src).to.include('setPointerCapture')
-      expect(src).to.include('touch-none')
-      expect(src).to.not.include('onLostPointerCapture')
-      expect(src).to.not.include('onMouseDown')
-      expect(src).to.not.include('onMouseMove')
-    }
-  })
-})
-
-describe('Welcome portrait flow & zero required checkout time', () => {
-  it('does not block Citizen checkout on AI image generation and moves portrait creation to the welcome modal', () => {
-    const createCitizenSrc = fs.readFileSync(
-      path.resolve(__dirname, '../components/onboarding/CreateCitizen.tsx'),
       'utf8'
     )
-    expect(createCitizenSrc).to.include('<CitizenWelcomePortraitModal')
-    expect(createCitizenSrc).to.not.include('Add your photo (optional)')
-
-    // Ensure actionDisabled block around #citizen-checkout-button does not include isImageGenerating
-    const checkoutBtnIndex = createCitizenSrc.indexOf('id="citizen-checkout-button"')
-    expect(checkoutBtnIndex).to.be.greaterThan(-1)
-    const checkoutBtnSlice = createCitizenSrc.slice(checkoutBtnIndex, checkoutBtnIndex + 2400)
-    expect(checkoutBtnSlice).to.include('actionDisabled={')
-    expect(checkoutBtnSlice).to.not.include('isImageGenerating')
+    expect(src).to.include('onPointerDown')
+    expect(src).to.include('onPointerMove')
+    expect(src).to.include('onPointerUp')
+    expect(src).to.include('onPointerCancel')
+    expect(src).to.include('setPointerCapture')
+    expect(src).to.include('touch-none')
+    expect(src).to.not.include('onLostPointerCapture')
+    expect(src).to.not.include('onMouseDown')
+    expect(src).to.not.include('onMouseMove')
   })
 })
 
-describe('AI portrait provider benchmark & likeness review', () => {
-  it('computes median, p95, cost estimates, and <5s SLA pass/fail accurately', () => {
-    expect(computePercentile([1000, 2000, 3000, 4000, 10000], 50)).to.equal(3000)
-    expect(computePercentile([], 50)).to.equal(null)
+describe('Citizen sign-up screen', () => {
+  const read = (file: string) => fs.readFileSync(path.resolve(__dirname, '..', file), 'utf8')
 
-    const samples = [
-      {
-        providerId: 'flux2-klein-4b' as const,
-        subjectId: 's1',
-        subjectFileName: 'alice.jpg',
-        runIndex: 1,
-        ok: true,
-        totalMs: 2100,
-      },
-      {
-        providerId: 'flux2-klein-4b' as const,
-        subjectId: 's1',
-        subjectFileName: 'alice.jpg',
-        runIndex: 2,
-        ok: true,
-        totalMs: 2900,
-      },
-      {
-        providerId: 'flux2-klein-4b' as const,
-        subjectId: 's1',
-        subjectFileName: 'alice.jpg',
-        runIndex: 3,
-        ok: true,
-        totalMs: 4100,
-      },
-      {
-        providerId: 'comfyicu' as const,
-        subjectId: 's1',
-        subjectFileName: 'alice.jpg',
-        runIndex: 1,
-        ok: true,
-        totalMs: 32000,
-      },
-      {
-        providerId: 'gemini-3.1-flash-image' as const,
-        subjectId: 's1',
-        subjectFileName: 'alice.jpg',
-        runIndex: 1,
-        ok: true,
-        totalMs: 5200,
-      },
-    ]
-
-    const fluxStats = computeProviderStats('flux2-klein-4b', samples, TARGET_MEDIAN_GENERATION_MS)
-    expect(fluxStats.medianMs).to.equal(2900)
-    expect(fluxStats.meetsMedianTarget).to.equal(true)
-    expect(fluxStats.estimatedCostUsdPerPortrait).to.equal(0.015)
-    expect(fluxStats.totalEstimatedCostUsd).to.equal(0.045)
-
-    const comfyStats = computeProviderStats('comfyicu', samples, TARGET_MEDIAN_GENERATION_MS)
-    expect(comfyStats.medianMs).to.equal(32000)
-    expect(comfyStats.meetsMedianTarget).to.equal(false)
-
-    const geminiStats = computeProviderStats(
-      'gemini-3.1-flash-image',
-      samples,
-      TARGET_MEDIAN_GENERATION_MS
-    )
-    expect(geminiStats.medianMs).to.equal(5200)
-    expect(geminiStats.meetsMedianTarget).to.equal(false)
-    expect(geminiStats.estimatedCostUsdPerPortrait).to.be.closeTo(0.068, 0.0001)
-
-    const table = formatBenchmarkSummaryTable([comfyStats, fluxStats, geminiStats])
-    expect(table).to.include('FLUX.2 Klein 4B')
-    expect(table).to.include('PASS')
-    expect(table).to.include('FAIL')
+  it('never lets a photo or portrait hold up payment', () => {
+    const screen = read('components/onboarding/CreateCitizen.tsx')
+    const payment = read('lib/onboarding/useCitizenCheckout.ts')
+    expect(screen).to.include('buttonId="citizen-checkout-button"')
+    for (const src of [screen, payment]) {
+      expect(src).to.not.match(/isImageGenerating|onGeneratingChange/)
+    }
   })
 
-  it('validates provider lists and builds an escaped interactive likeness review HTML sheet', () => {
-    expect(parseProviderIds('flux2-klein-4b,gemini-3.1-flash-image')).to.deep.equal([
-      'flux2-klein-4b',
-      'gemini-3.1-flash-image',
-    ])
-    expect(() => parseProviderIds('unknown-model')).to.throw(/Unknown provider/)
+  it('reports payment problems on the page, not in a toast that disappears', () => {
+    expect(read('lib/onboarding/useCitizenCheckout.ts')).to.not.include('react-hot-toast')
+    expect(read('components/onboarding/CreateCitizen.tsx')).to.not.include('react-hot-toast')
+  })
 
-    const summaries = [
-      computeProviderStats('comfyicu', []),
-      computeProviderStats('flux2-klein-4b', []),
-    ]
-    const html = buildLikenessReviewHtml({
-      generatedAtIso: '2026-12-16T22:00:00.000Z',
-      targetMedianMs: TARGET_MEDIAN_GENERATION_MS,
-      blindByDefault: true,
-      subjects: [
-        {
-          subjectId: 's1',
-          subjectFileName: '<script>alert(1)</script>.jpg',
-          referenceRelativePath: 'references/s1.jpg',
-        },
-      ],
-      summaries,
-      samples: [],
-    })
+  it('keeps a payment that was sent but not confirmed, so nobody pays twice', () => {
+    const src = read('lib/onboarding/useCitizenCheckout.ts')
+    expect(src).to.not.match(/sendAndConfirmTransaction/)
+    expect(src).to.include('confirmedTxHash ??= err.transactionHash')
+  })
 
-    expect(html).to.include('class="blind-mode"')
-    expect(html).to.include('Export Likeness Scores JSON')
-    expect(html).to.include('&lt;script&gt;alert(1)&lt;/script&gt;.jpg')
-    expect(html).to.not.include('<script>alert(1)</script>')
+  it('turns wallet and network errors into plain sentences', () => {
+    expect(friendlyMintError({ code: 4001 })).to.equal(
+      'You cancelled the payment, so nothing was charged.'
+    )
+    expect(friendlyMintError(new Error('insufficient funds for gas * price + value'))).to.include(
+      'not quite enough'
+    )
+    expect(
+      friendlyMintError(new TypeError("Cannot read properties of undefined (reading 'buffer')"))
+    ).to.include('lost the connection')
+    expect(friendlyMintError(new Error('execution reverted: 0x08c379a0000000000000'))).to.equal(
+      'Something went wrong. Try again.'
+    )
+    expect(friendlyMintError(undefined)).to.equal('Something went wrong. Try again.')
+    expect(friendlyMintError(new Error('Switch your wallet to Arbitrum and try again.'))).to.equal(
+      'Switch your wallet to Arbitrum and try again.'
+    )
+  })
+
+  it('gives a wallet to Google and email sign-ins, and to nobody who has one', () => {
+    const google = { type: 'google_oauth' }
+    const wallet = { type: 'wallet', chainType: 'ethereum' }
+    expect(needsEmbeddedWallet({ linkedAccounts: [google] })).to.equal(true)
+    expect(needsEmbeddedWallet({ linkedAccounts: [{ type: 'email' }] })).to.equal(true)
+    expect(needsEmbeddedWallet({ linkedAccounts: [google, wallet] })).to.equal(false)
+    expect(needsEmbeddedWallet({ linkedAccounts: [wallet] })).to.equal(false)
+    expect(needsEmbeddedWallet({ isGuest: true, linkedAccounts: [] })).to.equal(false)
+    expect(needsEmbeddedWallet(null)).to.equal(false)
+    // Privy only creates wallets in its own window, so the app must do it.
+    expect(read('pages/_app.tsx')).to.include('<EmbeddedWalletWatcher />')
+  })
+
+  it('waits for a condition, then gives up', async () => {
+    let ready = false
+    setTimeout(() => (ready = true), 20)
+    expect(await waitUntil(() => ready, 500, 5)).to.equal(true)
+    expect(await waitUntil(() => false, 20, 5)).to.equal(false)
+  })
+
+  it('prints the passport line from any name', () => {
+    expect(passportLine('Ada Lovelace')).to.equal('P<MOONDAO<<ADA<LOVELACE<<<<<<<<<<<')
+    expect(passportLine('José Núñez')).to.include('<<JOSE<NUNEZ<')
+    expect(passportLine('')).to.equal('P<MOONDAO'.padEnd(34, '<'))
+    expect(passportLine('李明')).to.have.length(34)
+    expect(passportLine('A'.repeat(90))).to.have.length(34)
   })
 })
 
@@ -1614,11 +1503,98 @@ describe('citizen checkout transaction reliability & progress states', () => {
     expect(readUnresolvedCheckoutPayment(unresolved.address)).to.equal(null)
   })
 
+  it('remembers a sent payment after the tab is closed', () => {
+    const local = new Map<string, string>()
+    const had = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (key: string) => local.get(key) ?? null,
+        setItem: (key: string, value: string) => local.set(key, value),
+        removeItem: (key: string) => local.delete(key),
+      },
+    })
+    try {
+      const payment = {
+        kind: 'tx_submitted_unverified' as const,
+        mode: 'direct' as const,
+        address: '0x0000000000000000000000000000000000000003',
+        txHash: '0xcc',
+        submittedAt: 1,
+      }
+      writeUnresolvedCheckoutPayment(payment)
+      sessionStorage.clear()
+      expect(readUnresolvedCheckoutPayment(payment.address)?.txHash).to.equal('0xcc')
+      clearUnresolvedCheckoutPayment(payment.address)
+      expect(readUnresolvedCheckoutPayment(payment.address)).to.equal(null)
+      expect(local.size).to.equal(0)
+    } finally {
+      if (had) Object.defineProperty(globalThis, 'localStorage', had)
+      else delete (globalThis as any).localStorage
+    }
+  })
+
+  it('only offers to pay again once a sent payment is known to have failed', () => {
+    const minute = 60_000
+    const outcome = (receiptStatus: string | null, known: boolean, ageMs: number) =>
+      pendingPaymentOutcome({ receiptStatus, known, ageMs })
+    expect(outcome('0x1', true, 0)).to.equal('landed')
+    expect(outcome('0x0', true, 0)).to.equal('failed')
+    expect(outcome(null, true, 60 * minute)).to.equal('waiting')
+    expect(outcome(null, false, minute)).to.equal('waiting')
+    expect(outcome(null, false, 11 * minute)).to.equal('lost')
+  })
+
+  it('shows a restored payment as in progress, and never as something to pay', () => {
+    const payment = {
+      kind: 'tx_submitted_unverified' as const,
+      mode: 'direct' as const,
+      address: '0x0000000000000000000000000000000000000003',
+      txHash: '0xcc',
+      submittedAt: 1,
+    }
+    expect(restoredCheckoutSubstate(payment)).to.equal('awaiting_payment')
+    expect(restoredCheckoutSubstate({ ...payment, errorMessage: 'slow' })).to.equal(
+      'recovery_unverified_tx'
+    )
+    expect(restoredCheckoutSubstate({ ...payment, kind: 'discount_activation_failed' })).to.equal(
+      'recovery_discount_activation'
+    )
+    expect(restoredCheckoutSubstate({ ...payment, mode: 'free', txHash: undefined })).to.equal(
+      'activating_sponsored'
+    )
+    const view = buildCheckoutProgressView({ substate: 'awaiting_payment' })
+    expect(view?.blocksRepayment).to.equal(true)
+    expect(view?.userMustAct).to.equal(false)
+  })
+
+  it('never mentions a payment to someone whose citizenship is free', () => {
+    const freeSubstates: CheckoutProgressSubstate[] = [
+      'verifying_invite',
+      'preparing_profile',
+      'sponsored_verified',
+      'approving_trial',
+      'activating_sponsored',
+      'checking_status',
+      'recovery_unverified_tx',
+      'complete',
+    ]
+    for (const substate of freeSubstates) {
+      const html = renderToStaticMarkup(
+        React.createElement(CitizenCheckoutProgress, {
+          view: buildCheckoutProgressView({ substate, free: true }),
+          onCheckStatus: () => {},
+        })
+      )
+      expect(html, substate).to.not.match(/\bpay(ment|ing)?\b|\bpaid\b|charged/i)
+    }
+  })
+
   it('defines all four checkout progress stages and renders clear action + safe-to-leave guidance for active and recovery states', () => {
     expect(CHECKOUT_PROGRESS_STEPS.map((s) => s.label)).to.deep.equal([
       'Checking payment',
       'Payment received',
-      'Activating membership',
+      'Creating your citizenship',
       "You're a Citizen",
     ])
 
@@ -1680,7 +1656,7 @@ describe('citizen checkout transaction reliability & progress states', () => {
     )
     expect(html).to.include('Checking payment')
     expect(html).to.include('Payment received')
-    expect(html).to.include('Activating membership')
+    expect(html).to.include('Creating your citizenship')
     expect(html).to.include("You&#x27;re a Citizen")
     expect(html).to.include('Safe to leave')
     expect(html).to.include('you will not be charged again')
@@ -1724,6 +1700,60 @@ describe('Join hero first paint', () => {
     expect(text).to.include('$8M+ Raised by our community')
     expect(text).to.include('2 Astronauts sent to space')
     expect(text).to.not.match(/expired|passports issued|listings/i)
+  })
+})
+
+describe('payment screen labels', () => {
+  const desktop = {
+    order: ['card', 'moonpay', 'coinbase'] as OnrampProvider[],
+    isUS: true,
+    hasNativeApplePay: false,
+    isAndroid: false,
+    isMobile: false,
+    isInAppBrowser: false,
+    moonPayExpress: false,
+  }
+  const ids = (ctx: typeof desktop) => paymentOptions(ctx).map((option) => option.id)
+
+  it('names what the buyer recognises, in the order the providers were ranked', () => {
+    expect(ids(desktop)).to.deep.equal(['card', 'moonpay', 'coinbase', 'coinbase-account'])
+    expect(ids({ ...desktop, order: ['coinbase', 'card', 'moonpay'] })[0]).to.equal('coinbase')
+    expect(paymentOptions(desktop).map((option) => option.label)).to.deep.equal([
+      'Card',
+      'Bank transfer or debit card',
+      'Apple Pay',
+      'Coinbase account',
+    ])
+    expect(paymentOptions({ ...desktop, isMobile: true, isAndroid: true })[0].label).to.equal(
+      'Google Pay or card'
+    )
+  })
+
+  it('offers Apple Pay only where Coinbase can take it', () => {
+    const withoutApplePay = ['card', 'moonpay', 'coinbase-account']
+    expect(ids({ ...desktop, isUS: false })).to.deep.equal(withoutApplePay)
+    expect(ids({ ...desktop, isMobile: true, isAndroid: true })).to.deep.equal(withoutApplePay)
+    expect(ids({ ...desktop, isMobile: true })).to.deep.equal(withoutApplePay)
+    expect(
+      ids({ ...desktop, isMobile: true, hasNativeApplePay: true, isInAppBrowser: true })
+    ).to.deep.equal(withoutApplePay)
+    expect(ids({ ...desktop, isMobile: true, hasNativeApplePay: true })).to.include('coinbase')
+  })
+
+  it('spells out US dollars for buyers elsewhere', () => {
+    expect(formatUsd(1234, { country: 'US' })).to.equal('$1,234')
+    expect(formatUsd(73, { country: 'FR' })).to.equal('US$73')
+    expect(formatUsd(63.1, { cents: true })).to.equal('$63.10')
+  })
+
+  it('never shows an unknown Coinbase error code to the buyer', () => {
+    expect(coinbaseEventErrorMessage('ERROR_CODE_GUEST_CARD_PREPAID_DECLINED')).to.include(
+      'Prepaid cards'
+    )
+    expect(coinbaseEventErrorMessage('ERROR_CODE_NEW')).to.not.include('ERROR_CODE')
+    expect(coinbaseEventErrorMessage(undefined, 'Fallback')).to.equal('Fallback')
+    expect(coinbaseOrderErrorMessage('guest_transaction_limit')).to.include('weekly')
+    expect(coinbaseOrderErrorMessage('brand_new_type')).to.include('You haven’t been charged')
   })
 })
 
@@ -2065,6 +2095,31 @@ describe('Track A card onramp routing, currency, auto-swap, return intents & mar
     ).to.equal(false)
   })
 
+  it('reopens card checkout only for a matching USDC auto-swap intent', () => {
+    const now = 1_700_000_000_000
+    const intent = {
+      address: '0xAbCdEf0123456789012345678901234567890123',
+      chainSlug: 'arbitrum',
+      context: 'citizen',
+      provider: 'card' as const,
+      autoSwap: true,
+      baselineUsdc: 12.5,
+      ts: now - 60_000,
+    }
+    const expected = {
+      address: intent.address,
+      chainSlug: 'arbitrum',
+      context: 'citizen',
+    }
+
+    expect(pendingCardAutoSwapIntent(intent, expected, now)).to.equal(true)
+    expect(pendingCardAutoSwapIntent({ ...intent, autoSwap: false }, expected, now)).to.equal(false)
+    expect(
+      pendingCardAutoSwapIntent({ ...intent, baselineUsdc: undefined }, expected, now)
+    ).to.equal(false)
+    expect(pendingCardAutoSwapIntent(intent, { ...expected, context: 'team' }, now)).to.equal(false)
+  })
+
   it('ties marketplace gas sponsorship to an active USDC listing the wallet can pay for', () => {
     const now = 1_700_000_000
     const listing = { currency: 'USDC', price: '1,250.5', startTime: 0, endTime: 0 }
@@ -2110,12 +2165,12 @@ describe('Team onboarding improvements: open access, native profile, checkout pr
     expect(validateTeamProfileInput({ name: '   ', email: 'team@space.org' })).to.deep.equal({
       ok: false,
       field: 'name',
-      error: 'Enter a team or organization name.',
+      error: 'Enter a team name.',
     })
     expect(validateTeamProfileInput({ name: 'Lunar Lab', email: 'not-an-email' })).to.deep.equal({
       ok: false,
       field: 'email',
-      error: 'Enter a valid contact email address.',
+      error: 'Enter a valid email address.',
     })
 
     const valid = validateTeamProfileInput({
@@ -2171,12 +2226,11 @@ describe('Team onboarding improvements: open access, native profile, checkout pr
         website: 'https://orbital.space',
         twitter: '@orbitalworks',
         communications: '',
-        view: 'public',
-        pendingSubmit: true,
+        view: 'private',
       })
       const draft = readTeamProfileDraftFromSession()
       expect(draft?.name).to.equal('Orbital Works')
-      expect(draft?.pendingSubmit).to.equal(true)
+      expect(draft?.view).to.equal('private')
       clearTeamProfileDraftSession()
       expect(readTeamProfileDraftFromSession()).to.equal(null)
 
@@ -2202,9 +2256,11 @@ describe('Team onboarding improvements: open access, native profile, checkout pr
         txHash: '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef',
         teamName: 'Orbital Works',
         imageUri: 'ipfs://QmTest',
+        hasLogo: false,
         completedAt: Date.now(),
       })
       expect(readCompletedTeamMint(addrA)?.tokenId).to.equal('42')
+      expect(readCompletedTeamMint(addrA)?.hasLogo).to.equal(false)
       expect(readCompletedTeamMint(addrB)).to.equal(null)
       clearCompletedTeamMint(addrA)
       expect(readCompletedTeamMint(addrA)).to.equal(null)
@@ -2269,6 +2325,9 @@ describe('Team onboarding improvements: open access, native profile, checkout pr
       expect(view.whatIsHappening.length).to.be.greaterThan(10)
       expect(view.actionRequired.length).to.be.greaterThan(5)
       expect(view.blocksRepayment).to.equal(true)
+      expect(
+        [view.headline, view.whatIsHappening, view.actionRequired, view.safeToLeaveDetail].join(' ')
+      ).to.not.match(/on-chain|mint|passport|multisig|RPC|!/i)
     }
 
     const recoveryView = buildTeamCheckoutProgressView({
@@ -2286,12 +2345,12 @@ describe('Team onboarding improvements: open access, native profile, checkout pr
     )
     expect(html).to.include('Checking payment')
     expect(html).to.include('Payment received')
-    expect(html).to.include('Creating Team')
-    expect(html).to.include('Your Team is live')
+    expect(html).to.include('Creating your team')
+    expect(html).to.include('Your team is live')
     expect(html).to.include('Safe to leave')
     expect(html).to.include('Check team status')
     expect(html).to.include('https://arbiscan.io/tx/0x1234567890abcdef')
-    expect(html).to.not.include('Create Team')
+    expect(html).to.not.include('Create your team')
   })
 
   it('removes the Team application gate and Typeform iframe across Team onboarding entrypoints', () => {
@@ -2315,22 +2374,281 @@ describe('Team onboarding improvements: open access, native profile, checkout pr
       'utf8'
     )
     expect(createTeamSrc).to.not.include('AttributedTypeformWidget')
-    expect(createTeamSrc).to.include('<TeamProfileStep')
-    expect(createTeamSrc).to.include('<TeamCheckoutProgress')
-    expect(createTeamSrc).to.include('<TeamWelcomeModal')
-    expect(createTeamSrc).to.include('evaluateCheckoutBalance')
-    expect(createTeamSrc).to.include('requiredChain={teamChain}')
-    expect(createTeamSrc).to.include('actionDisabled={')
-    expect(createTeamSrc).to.include('welcomeObjectUrl || welcomeImageUrl')
-    expect(createTeamSrc).to.include('if (!sameLiveMint)')
+  })
 
-    const welcomeSrc = fs.readFileSync(
-      path.join(root, 'components/onboarding/TeamWelcomeModal.tsx'),
-      'utf8'
+  it('only says nothing was charged when that is certain', () => {
+    const rejected = { code: 4001, message: 'User rejected the request.' }
+    expect(teamPaymentErrorMessage(rejected, true)).to.include('nothing was charged')
+    expect(teamPaymentErrorMessage(new TypeError('Failed to fetch'), false)).to.include(
+      'Nothing was charged'
     )
-    expect(welcomeSrc).to.include("method: 'updateTableDynamic'")
-    expect(welcomeSrc).to.include("['image']")
-    expect(welcomeSrc).to.include('switchChain(teamChain.id)')
+
+    for (const err of [new TypeError('Failed to fetch'), new Error('request timed out'), {}]) {
+      const message = teamPaymentErrorMessage(err, true)
+      expect(message).to.not.match(/nothing was charged/i)
+      expect(message).to.include('Check your wallet')
+    }
+  })
+
+  it('keeps wallet and network traces off the page', () => {
+    const raw = new Error('execution reverted: 0x08c379a0000000000000000000000000')
+    expect(teamPaymentErrorMessage(raw, false)).to.equal(
+      'Something went wrong. Nothing was charged. Try again in a moment.'
+    )
+    const friendly = 'Switch your wallet to Arbitrum and try again.'
+    expect(teamPaymentErrorMessage(new Error(friendly), false)).to.equal(friendly)
+  })
+
+  describe('team payment safety', () => {
+    const wallet = '0x1234567890123456789012345678901234567890'
+    const otherWallet = '0x9999999999999999999999999999999999999999'
+    const names = ['window', 'localStorage', 'sessionStorage', 'navigator'] as const
+    let previous: Array<PropertyDescriptor | undefined> = []
+    let storageRefuses = false
+
+    const define = (name: string, value: unknown) =>
+      Object.defineProperty(globalThis, name, { value, configurable: true, writable: true })
+
+    const memoryStorage = () => {
+      const store = new Map<string, string>()
+      return {
+        getItem: (key: string) => store.get(key) ?? null,
+        setItem: (key: string, value: string) => {
+          if (storageRefuses) throw new Error('QuotaExceededError')
+          store.set(key, value)
+        },
+        removeItem: (key: string) => {
+          store.delete(key)
+        },
+      }
+    }
+
+    beforeEach(() => {
+      previous = names.map((name) => Object.getOwnPropertyDescriptor(globalThis, name))
+      storageRefuses = false
+      define('window', {})
+      define('localStorage', memoryStorage())
+      define('sessionStorage', memoryStorage())
+      define('navigator', {})
+    })
+
+    afterEach(() => {
+      clearUnresolvedTeamCheckoutPayment(wallet)
+      names.forEach((name, i) => {
+        const descriptor = previous[i]
+        if (descriptor) Object.defineProperty(globalThis, name, descriptor)
+        else delete (globalThis as any)[name]
+      })
+    })
+
+    const record = (txHash: string): UnresolvedTeamCheckoutPayment => ({
+      kind: 'tx_submitted_unverified',
+      address: wallet,
+      txHash,
+      teamName: 'Lunar Lab',
+      submittedAt: 1,
+    })
+
+    const rejectionOf = async (promise: Promise<unknown>) => {
+      try {
+        await promise
+      } catch (err) {
+        return err
+      }
+      throw new Error('expected a rejection')
+    }
+
+    const pay = (
+      wait: () => Promise<{ status?: string } | undefined>,
+      onRecorded: () => void = () => {}
+    ) => payAndRecordTeamPayment({ send: async () => '0xabc', record, onRecorded, wait })
+
+    it('accepts only the receipt of a payment that went through', async () => {
+      const receipt = { status: 'success' }
+      expect(await confirmTeamPayment(async () => receipt)).to.equal(receipt)
+      expect(
+        await rejectionOf(confirmTeamPayment(async () => ({ status: 'reverted' })))
+      ).to.be.instanceOf(RevertedTeamPaymentError)
+      for (const wait of [
+        async () => undefined,
+        async () => null,
+        async () => {
+          throw new Error('gave up after 100 blocks')
+        },
+      ]) {
+        expect(await rejectionOf(confirmTeamPayment(wait))).to.be.instanceOf(
+          UnconfirmedTeamPaymentError
+        )
+      }
+    })
+
+    it('records a sent payment before waiting for it', async () => {
+      const seen: string[] = []
+      const { payment } = await pay(
+        async () => {
+          seen.push(`wait:${readUnresolvedTeamCheckoutPayment(wallet)?.txHash}`)
+          return { status: 'success' }
+        },
+        () => seen.push('recorded')
+      )
+      expect(seen).to.deep.equal(['recorded', 'wait:0xabc'])
+      expect(payment.txHash).to.equal('0xabc')
+      expect(readUnresolvedTeamCheckoutPayment(wallet)?.txHash).to.equal('0xabc')
+    })
+
+    it('keeps repayment locked when the receipt never arrives', async () => {
+      expect(await rejectionOf(pay(async () => undefined))).to.be.instanceOf(
+        UnconfirmedTeamPaymentError
+      )
+      expect(readUnresolvedTeamCheckoutPayment(wallet)?.txHash).to.equal('0xabc')
+      expect(findEarlierTeamPayment(wallet, Date.now())).to.equal('recorded')
+    })
+
+    it('unlocks repayment only when the network says the payment failed', async () => {
+      expect(await rejectionOf(pay(async () => ({ status: 'reverted' })))).to.be.instanceOf(
+        RevertedTeamPaymentError
+      )
+      expect(readUnresolvedTeamCheckoutPayment(wallet)).to.equal(null)
+    })
+
+    it('records nothing when the wallet never sends', async () => {
+      let waited = false
+      await rejectionOf(
+        payAndRecordTeamPayment({
+          send: async () => {
+            throw new Error('User rejected the request.')
+          },
+          record,
+          onRecorded: () => {},
+          wait: async () => {
+            waited = true
+            return { status: 'success' }
+          },
+        })
+      )
+      expect(waited).to.equal(false)
+      expect(readUnresolvedTeamCheckoutPayment(wallet)).to.equal(null)
+    })
+
+    it('remembers a sent payment even when the browser refuses to store it', async () => {
+      storageRefuses = true
+      await rejectionOf(pay(async () => undefined))
+      expect(readUnresolvedTeamCheckoutPayment(wallet)?.txHash).to.equal('0xabc')
+      expect(readUnresolvedTeamCheckoutPayment(otherWallet)).to.equal(null)
+    })
+
+    it('finds a team paid for since this screen opened', () => {
+      const openedAt = 1000
+      expect(findEarlierTeamPayment(wallet, openedAt)).to.equal(null)
+      writeCompletedTeamMint({
+        address: wallet,
+        tokenId: '7',
+        txHash: '0xabc',
+        teamName: 'Lunar Lab',
+        completedAt: 2000,
+      })
+      expect(findEarlierTeamPayment(wallet, openedAt)).to.equal('recorded')
+      // Another tab has its own session storage, so only the timestamp is shared.
+      clearCompletedTeamMint(wallet)
+      expect(findEarlierTeamPayment(wallet, openedAt)).to.equal('elsewhere')
+      expect(findEarlierTeamPayment(wallet, 3000)).to.equal(null)
+      expect(findEarlierTeamPayment(otherWallet, openedAt)).to.equal(null)
+    })
+
+    it('opens one payment at a time for a wallet', async () => {
+      let finish: () => void = () => {}
+      let runs = 0
+      const first = withTeamPaymentLock(wallet, async () => {
+        runs += 1
+        await new Promise<void>((resolve) => {
+          finish = resolve
+        })
+      })
+      const run = async () => {
+        runs += 1
+      }
+      expect(await withTeamPaymentLock(wallet.toUpperCase(), run)).to.equal(false)
+      expect(runs).to.equal(1)
+      expect(await withTeamPaymentLock(otherWallet, run)).to.equal(true)
+      finish()
+      expect(await first).to.equal(true)
+      await rejectionOf(
+        withTeamPaymentLock(wallet, async () => {
+          throw new Error('cancelled')
+        })
+      )
+      expect(await withTeamPaymentLock(wallet, run)).to.equal(true)
+    })
+
+    it('does not pay while another tab is paying with the wallet', async () => {
+      define('navigator', {
+        locks: {
+          request: async (_name: string, _options: unknown, callback: (lock: null) => unknown) =>
+            callback(null),
+        },
+      })
+      let ran = false
+      const started = await withTeamPaymentLock(wallet, async () => {
+        ran = true
+      })
+      expect(started).to.equal(false)
+      expect(ran).to.equal(false)
+    })
+  })
+
+  it('never shows what the upload server said', async () => {
+    const realFetch = global.fetch
+    const realError = console.error
+    console.error = () => {}
+    const messageFor = async (respond: () => Promise<Response>) => {
+      global.fetch = respond
+      try {
+        await pinBlobOrFile(new Blob(['x']), '/api/ipfs/pin', { silent: true })
+      } catch (err) {
+        return (err as Error).message
+      }
+      throw new Error('expected the upload to fail')
+    }
+    try {
+      const generic = 'The upload did not go through. Try again.'
+      const raw = 'Pinata 500: {"error":"INVALID_API_KEY"}'
+      expect(await messageFor(async () => new Response(raw, { status: 500 }))).to.equal(generic)
+      expect(await messageFor(async () => new Response('{}', { status: 200 }))).to.equal(generic)
+      expect(
+        await messageFor(async () => {
+          throw new TypeError('Failed to fetch')
+        })
+      ).to.equal(generic)
+      expect(await messageFor(async () => new Response('nope', { status: 401 }))).to.equal(
+        'Your session expired. Sign in again, then retry the upload.'
+      )
+    } finally {
+      global.fetch = realFetch
+      console.error = realError
+    }
+  })
+
+  it('saves the profile again only when something in it changed', () => {
+    const valid = validateTeamProfileInput({ name: 'Lunar Lab', email: 'team@lunar.space' })
+    if (!valid.ok) throw new Error('expected a valid profile')
+    const { ok, email, ...saved } = valid
+    const teamData = { ...saved, formResponseId: 'contact-1' }
+    expect(sameTeamProfile(teamData, { ...saved, email })).to.equal(true)
+    expect(sameTeamProfile(teamData, { ...saved, email, name: 'Lunar Labs' })).to.equal(false)
+    expect(sameTeamProfile(teamData, { ...saved, email, view: 'private' })).to.equal(false)
+  })
+
+  it('puts a logo on a background it stays visible on', () => {
+    const image = (...pixels: number[][]) => new Uint8ClampedArray(pixels.flat())
+    const clear = [0, 0, 0, 0]
+    const opaqueBlue = [20, 40, 200, 255]
+    expect(
+      logoBackground(image(opaqueBlue, opaqueBlue, opaqueBlue, opaqueBlue), 2, 2)
+    ).to.equal('rgb(20, 40, 200)')
+    expect(logoBackground(image(clear, [255, 255, 255, 255], clear, clear), 2, 2)).to.equal(
+      '#0d1022'
+    )
+    expect(logoBackground(image(clear, [10, 10, 10, 255], clear, clear), 2, 2)).to.equal('#ffffff')
   })
 })
 

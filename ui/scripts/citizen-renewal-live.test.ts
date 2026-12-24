@@ -125,6 +125,7 @@ const LIVE_ENV = {
   RENEWAL_CATCHUP_EXPIRY_TAG_ID: '13',
   RENEWAL_CATCHUP_PLUS14_TAG_ID: '14',
   RENEWED_TAG_ID: '15',
+  TRIAL_ENDING_TAG_ID: '16',
 }
 
 const TAG_IDS = {
@@ -133,6 +134,7 @@ const TAG_IDS = {
   catchupExpiry: '13',
   catchupPlus14: '14',
   renewed: '15',
+  trialEnding: '16',
 }
 
 function passArgs(
@@ -295,6 +297,7 @@ describe('renewed swap', () => {
       'catchupMinus7',
       'catchupExpiry',
       'catchupPlus14',
+      'trialEnding',
     ])
     expect(plan.writes[0].ops.filter((op) => op.op === 'add').map((op) => op.tagKey)).to.deep.equal(
       ['renewed']
@@ -319,6 +322,7 @@ describe('renewed swap', () => {
       'DELETE https://api.kit.com/v4/tags/12/subscribers/900009',
       'DELETE https://api.kit.com/v4/tags/13/subscribers/900009',
       'DELETE https://api.kit.com/v4/tags/14/subscribers/900009',
+      'DELETE https://api.kit.com/v4/tags/16/subscribers/900009',
     ])
     expect(store.keys[plan.writes[0].dedupeKey]).to.equal('1')
     expect([...(store.sets.get('renewal:open') || [])]).to.deep.equal([])
@@ -422,6 +426,7 @@ describe('sequence removal', () => {
       'https://api.kit.com/v4/tags/12/subscribers/900009',
       'https://api.kit.com/v4/tags/13/subscribers/900009',
       'https://api.kit.com/v4/tags/14/subscribers/900009',
+      'https://api.kit.com/v4/tags/16/subscribers/900009',
     ])
     for (const call of calls) {
       expect(call.url).to.not.include('/unsubscribe')
@@ -663,6 +668,46 @@ describe('one stage per term', () => {
       expect(posts(run.calls)).to.deep.equal([])
       expect(JSON.stringify(run.result)).to.not.include('term-person@example.com')
     }
+  })
+
+  it('leaves a free month alone until its last week, then tags it once', async () => {
+    const expiresAt = expiresIn(30)
+    const row = { ...rowAt('5', expiresAt), freeMonth: true }
+    const store = memoryRedis()
+    // 27 days is where a skipped entry would otherwise fall into the catch-up.
+    for (const daysLeft of [30, 28, 27, 14, 8]) {
+      const run = await runDay({ store, row, daysLeft, live: true })
+      expect(run.result.actions, `${daysLeft} days left`).to.deep.equal([])
+      expect(run.result.skipped.freeMonth).to.equal(1)
+      expect(posts(run.calls)).to.deep.equal([])
+    }
+    const last = await runDay({ store, row, daysLeft: 7, live: true })
+    expect(last.calls.map((call) => `${call.method} ${call.url}`)).to.deep.equal([
+      'POST https://api.kit.com/v4/tags/16/subscribers/900005',
+    ])
+    expect(store.keys[renewalTermMarkerKey('5', expiresAt)]).to.equal('trialEnding')
+    for (const daysLeft of [6, 0, -3]) {
+      const run = await runDay({ store, row, daysLeft, live: true })
+      expect(posts(run.calls), `${daysLeft} days left`).to.deep.equal([])
+    }
+
+    // Paying for the year ends the free-month emails.
+    const open = [...(store.sets.get('renewal:open') || [])].map(
+      (key) => parseRenewalStageKey(key)!
+    )
+    expect(open.map((record) => record.stage)).to.deep.equal(['trialEnding'])
+    const paid = selectForwardRenewals(open, new Map([['5', expiresAt + 365 * DAY]]), NOW)
+    expect(paid.map((renewal) => renewal.tokenId)).to.deep.equal(['5'])
+  })
+
+  it('gives a free month first seen after it ended the usual expired catch-up', () => {
+    const plan = planRenewalWrites({
+      rows: [activeRow('6', -2, { freeMonth: true })],
+      renewals: [],
+      nowMs: NOW,
+      writtenKeys: new Set(),
+    })
+    expect(plan.writes.map((write) => write.stage)).to.deep.equal(['plus14'])
   })
 
   it('gives a person first seen at 20 days only the minus7 catch-up', async () => {
@@ -1361,6 +1406,7 @@ describe('renewal live workflow and write guards', () => {
           catchupMinus7: { planned: 1, executed: 0 },
           catchupExpiry: { planned: 0, executed: 0 },
           catchupPlus14: { planned: 0, executed: 0 },
+          trialEnding: { planned: 2, executed: 2 },
           renewed: { planned: 1, executed: 1 },
           typeformOnly: { planned: 0, executed: 0, reported: 4 },
         },
@@ -1385,10 +1431,11 @@ describe('renewal live workflow and write guards', () => {
         catchupMinus7: { planned: 1, executed: 0 },
         catchupExpiry: { planned: 0, executed: 0 },
         catchupPlus14: { planned: 0, executed: 0 },
+        trialEnding: { planned: 2, executed: 2 },
         renewed: { planned: 1, executed: 1 },
         typeformOnly: { planned: 0, executed: 0, reported: 4 },
       },
-      executed: 3,
+      executed: 5,
       failures: 0,
     })
 

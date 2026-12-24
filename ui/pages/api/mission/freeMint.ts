@@ -631,6 +631,8 @@ async function peekReferralInvite(referrer: string): Promise<CitizenInvite | nul
 
 const REFERRAL_TRIAL_USED = {
   error: 'You have already used your free month. Each person gets one.',
+  // The page then offers the regular price instead of the same free button.
+  inviteRejected: true,
 }
 
 async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -732,7 +734,9 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
             caller = await referralCallerFromToken(accessToken)
             if (!caller) return res.status(401).json({ error: 'Please sign in again.' })
             if (caller.wallets.includes(referrer)) {
-              return res.status(400).json({ error: 'You cannot use your own invite link.' })
+              return res
+                .status(400)
+                .json({ error: 'You cannot use your own invite link.', inviteRejected: true })
             }
             if (await hasClaimedReferralTrial(caller.userId)) {
               return res.status(400).json(REFERRAL_TRIAL_USED)
@@ -745,7 +749,9 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
             })
           }
           if (!referralInvite) {
-            return res.status(400).json({ error: 'This invite link is no longer valid.' })
+            return res
+              .status(400)
+              .json({ error: 'This invite link is no longer valid.', inviteRejected: true })
           }
           // Keyed by account, so one link can fund a new wallet for each person.
           const blocker = await trialApprovalBlocker(address, `ref-user:${caller.userId}`, true)
