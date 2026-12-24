@@ -32,7 +32,7 @@ const citizenTableContract = getContract({
 
 async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method === 'POST') {
-    const { citizenId, accessToken } = req.body
+    const { citizenId, accessToken, image } = req.body
 
     try {
       const privyUserData = await getPrivyUserData(accessToken)
@@ -49,16 +49,18 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
 
       let ownedTokens: any[] = []
       for (const walletAddress of walletAddresses) {
-        console.log(walletAddress)
+        try {
+          const ownedToken: any = await readContract({
+            contract: citizenContract,
+            method: 'getOwnedToken' as string,
+            params: [walletAddress],
+          })
 
-        const ownedToken: any = await readContract({
-          contract: citizenContract,
-          method: 'getOwnedToken' as string,
-          params: [walletAddress],
-        })
-
-        if (+ownedToken.toString() === +citizenId) {
-          ownedTokens.push(+ownedToken.toString())
+          if (+ownedToken.toString() === +citizenId) {
+            ownedTokens.push(+ownedToken.toString())
+          }
+        } catch {
+          // The call reverts for a wallet without a citizenship. Check the rest.
         }
       }
 
@@ -73,23 +75,34 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         params: [],
       })
 
-      const citizen: any = await queryTable(
+      const rows: any = await queryTable(
         DEFAULT_CHAIN_V5,
-        `SELECT * FROM ${citizenTableName} WHERE id = ${citizenId}`
+        `SELECT image FROM ${citizenTableName} WHERE id = ${citizenIdNum}`
       )
-      const unpinRes = await fetch(
-        `https://api.pinata.cloud/pinning/unpin/${
-          citizen?.image?.split('ipfs://')[1]
-        }`,
-        {
-          method: 'DELETE',
-          headers: {
-            Authorization: `Bearer ${process.env.PINATA_JWT_KEY}`,
-          },
-        }
+      const currentImage: string = rows?.[0]?.image ?? ''
+      const cid = currentImage.startsWith('ipfs://') ? currentImage.slice('ipfs://'.length) : ''
+      // The caller names the photo it means to remove, so a row that has
+      // already moved on never loses its new one.
+      if (!cid || !/^[A-Za-z0-9]+$/.test(cid) || currentImage !== image) {
+        return res.status(200).json({ unpinned: false })
+      }
+
+      // Citizens who never added a photo all share one default file.
+      const users: any = await queryTable(
+        DEFAULT_CHAIN_V5,
+        `SELECT id FROM ${citizenTableName} WHERE image = '${currentImage}' LIMIT 2`
       )
-      const data = await unpinRes.json()
-      return res.status(200).json(data)
+      if (!Array.isArray(users) || users.length !== 1) {
+        return res.status(200).json({ unpinned: false })
+      }
+
+      const unpinRes = await fetch(`https://api.pinata.cloud/pinning/unpin/${cid}`, {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${process.env.PINATA_JWT_KEY}`,
+        },
+      })
+      return res.status(200).json({ unpinned: unpinRes.ok })
     } catch (error) {
       console.error('Error processing request:', error)
       return res.status(500).json('Error processing request')

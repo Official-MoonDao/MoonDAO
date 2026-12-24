@@ -1,7 +1,7 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/router'
-import { ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { trackCitizenInAppAction, trackCitizenInAppBrowser } from '@/lib/analytics/ga4'
 import { referrerFromToken, REFERRAL_TRIAL_DAYS } from '@/lib/citizen/referralTrial'
 import { isValidEmail } from '@/lib/marketplace/vendorEmail'
@@ -21,6 +21,7 @@ import InAppBrowserNotice from './InAppBrowserNotice'
 import PhotoStudio from './PhotoStudio'
 import FlowButton from './flow/FlowButton'
 import FlowField from './flow/FlowField'
+import FlowHeading from './flow/FlowHeading'
 import OnboardingShell from './flow/OnboardingShell'
 import PaySection from './flow/PaySection'
 import SignInStep from './flow/SignInStep'
@@ -48,15 +49,6 @@ type CreateCitizenProps = {
   priceUsd: number
   /** The region check is still running. The screen shows, but nothing is charged. */
   holdPayment?: boolean
-}
-
-function Heading({ title, children }: { title: string; children?: ReactNode }) {
-  return (
-    <div className="pb-6 text-center">
-      <h1 className="text-2xl font-semibold tracking-tight text-white sm:text-[28px]">{title}</h1>
-      {children && <p className="mt-2 text-[15px] leading-relaxed text-slate-400">{children}</p>}
-    </div>
-  )
 }
 
 /** The live flow. `CitizenSignUp` is everything on screen. */
@@ -277,13 +269,13 @@ export function CitizenSignUp({
           </div>
         ) : screen === 'member' ? (
           <div data-testid="onboarding-member-step" className="text-center">
-            <Heading
+            <FlowHeading
               title={membership === 'expired' ? 'Welcome back' : 'You are already a citizen'}
             >
               {membership === 'expired'
                 ? 'Your citizenship has ended. Renew it to get everything back.'
                 : 'Everything is waiting on your dashboard.'}
-            </Heading>
+            </FlowHeading>
             <FlowButton onClick={() => void router.push('/dashboard')}>
               {membership === 'expired' ? 'Renew your citizenship' : 'Go to your dashboard'}
             </FlowButton>
@@ -301,15 +293,15 @@ export function CitizenSignUp({
                   className="overflow-hidden"
                 >
                   {result ? (
-                    <Heading title={`Welcome, ${result.name.split(' ')[0]}`}>
+                    <FlowHeading title={`Welcome, ${result.name.split(' ')[0]}`}>
                       You are now a citizen of MoonDAO.
-                    </Heading>
+                    </FlowHeading>
                   ) : (
-                    <Heading title="Your passport">
+                    <FlowHeading title="Your passport">
                       {citizenData.name
                         ? 'Check your name. A photo is optional.'
                         : 'Add your name. A photo is optional.'}
-                    </Heading>
+                    </FlowHeading>
                   )}
                 </motion.div>
               )}
