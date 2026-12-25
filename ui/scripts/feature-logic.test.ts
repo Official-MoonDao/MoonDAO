@@ -125,7 +125,11 @@ import {
   defaultFiatCurrencyForCountry,
   isStripeCryptoOnrampRegion,
 } from '@/lib/onramp/fiatCurrency'
-import { coinbaseEventErrorMessage, coinbaseOrderErrorMessage } from '@/lib/coinbase/onrampErrors'
+import {
+  coinbaseEventErrorMessage,
+  coinbaseOrderErrorMessage,
+  privyOtpErrorMessage,
+} from '@/lib/coinbase/onrampErrors'
 import { formatUsd } from '@/lib/onramp/formatFiat'
 import { matchesOnrampReturnIntent, pendingCardAutoSwapIntent } from '@/lib/onramp/onrampReturn'
 import { paymentOptions } from '@/lib/onramp/paymentOptions'
@@ -1754,6 +1758,45 @@ describe('payment screen labels', () => {
     expect(coinbaseEventErrorMessage(undefined, 'Fallback')).to.equal('Fallback')
     expect(coinbaseOrderErrorMessage('guest_transaction_limit')).to.include('weekly')
     expect(coinbaseOrderErrorMessage('brand_new_type')).to.include('You haven’t been charged')
+  })
+
+  it('explains Privy OTP link conflicts instead of blaming the code', () => {
+    const linkedPhoneError = Object.assign(new Error('Already linked to another user'), {
+      privyErrorCode: 'linked_to_another_user',
+    })
+    expect(privyOtpErrorMessage(linkedPhoneError, 'phone', 'Fallback')).to.include(
+      'already linked to another MoonDAO account'
+    )
+    expect(privyOtpErrorMessage(linkedPhoneError, 'phone', 'Fallback')).to.include('US number')
+
+    const transferError = { privyErrorCode: 'account_transfer_required', message: 'Transfer' }
+    expect(privyOtpErrorMessage(transferError, 'phone', 'Fallback')).to.include(
+      'already linked to another MoonDAO account'
+    )
+    expect(privyOtpErrorMessage(transferError, 'email', 'Fallback')).to.include('different email')
+
+    const rateLimited = { data: { code: 'too_many_requests' } }
+    expect(privyOtpErrorMessage(rateLimited, 'phone', 'Fallback')).to.include('Too many attempts')
+
+    expect(
+      privyOtpErrorMessage(new Error('OTP code has expired'), 'phone', 'Fallback')
+    ).to.include('expired')
+    expect(
+      privyOtpErrorMessage({ privyErrorCode: 'invalid_credentials' }, 'phone', 'Fallback')
+    ).to.include('didn’t match')
+    expect(
+      privyOtpErrorMessage(
+        { privyErrorCode: 'cannot_link_more_of_type' },
+        'phone',
+        'Fallback'
+      )
+    ).to.include('already has a phone number linked')
+    expect(
+      privyOtpErrorMessage(new Error('User must be authenticated'), 'phone', 'Fallback')
+    ).to.equal('Sign in first, then verify your details here.')
+
+    const unknown = new Error('raw_privy_internal_500')
+    expect(privyOtpErrorMessage(unknown, 'phone', 'Fallback')).to.equal('Fallback')
   })
 })
 

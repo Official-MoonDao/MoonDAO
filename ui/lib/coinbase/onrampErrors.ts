@@ -62,3 +62,108 @@ export function coinbaseOrderErrorMessage(errorType?: string): string {
     'We couldn’t start Apple Pay. You haven’t been charged. Try again, or pay another way.'
   )
 }
+
+export type OnrampOtpKind = 'phone' | 'email'
+
+function extractPrivyErrorCode(error: unknown): string {
+  if (typeof error === 'string') return error.toLowerCase()
+  if (!error || typeof error !== 'object') return ''
+  const record = error as {
+    privyErrorCode?: unknown
+    code?: unknown
+    data?: { code?: unknown }
+  }
+  const code = record.privyErrorCode ?? record.code ?? record.data?.code
+  return typeof code === 'string' ? code.toLowerCase() : ''
+}
+
+function extractPrivyErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message
+  if (typeof error === 'string') return error
+  if (error && typeof error === 'object') {
+    const record = error as {
+      message?: unknown
+      data?: { message?: unknown; error?: unknown }
+    }
+    const message = record.message ?? record.data?.message ?? record.data?.error
+    if (typeof message === 'string') return message
+  }
+  return ''
+}
+
+/**
+ * Plain-language text for Privy OTP send/link errors during Coinbase verification.
+ * Maps known Privy error codes and messages so non-OTP failures (such as a phone
+ * number already linked to another account) are not misreported as a bad code.
+ */
+export function privyOtpErrorMessage(
+  error: unknown,
+  kind: OnrampOtpKind,
+  fallback: string
+): string {
+  const code = extractPrivyErrorCode(error)
+  const message = extractPrivyErrorMessage(error)
+  const lower = message.toLowerCase()
+
+  if (code === 'must_be_authenticated' || /must be authenticated/.test(lower)) {
+    return 'Sign in first, then verify your details here.'
+  }
+
+  if (
+    code === 'linked_to_another_user' ||
+    code === 'account_transfer_required' ||
+    /already.*(linked|associated|in use|taken).*another|linked_to_another_user|account_transfer_required/.test(
+      lower
+    )
+  ) {
+    return kind === 'phone'
+      ? 'That phone number is already linked to another MoonDAO account. Sign in with that account, use a different US number, or pay another way.'
+      : 'That email is already linked to another MoonDAO account. Sign in with that account, use a different email, or pay another way.'
+  }
+
+  if (
+    code === 'cannot_link_more_of_type' ||
+    /already has (a phone|an email)|cannot_link_more_of_type/.test(lower)
+  ) {
+    return kind === 'phone'
+      ? 'Your account already has a phone number linked. Reload this page and confirm that number instead.'
+      : 'Your account already has an email linked. Reload this page and try again.'
+  }
+
+  if (code === 'too_many_requests' || /too many|rate limit|\b429\b/.test(lower)) {
+    return 'Too many attempts. Wait a minute, then send a new code.'
+  }
+
+  if (/expired/.test(lower)) {
+    return 'That code expired. Send a new one.'
+  }
+
+  if (
+    code === 'invalid_credentials' ||
+    /invalid.*code|code.*invalid|incorrect.*code|wrong.*code/.test(lower)
+  ) {
+    return 'That code didn’t match. Check it, or send a new one.'
+  }
+
+  if (
+    code === 'invalid_captcha' ||
+    code === 'captcha_failure' ||
+    code === 'captcha_timeout' ||
+    /captcha/.test(lower)
+  ) {
+    return 'Verification check timed out. Try again.'
+  }
+
+  if (code === 'disallowed_plus_email') {
+    return 'Emails with a "+" aren’t supported here. Try another email address.'
+  }
+
+  if (
+    code === 'client_request_timeout' ||
+    /network|failed to fetch|timeout|timed out/.test(lower)
+  ) {
+    return 'We couldn’t reach our verification service. Check your connection and try again.'
+  }
+
+  return fallback
+}
