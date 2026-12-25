@@ -125,7 +125,9 @@ interface ICitizenNft {
 contract CrossChainCheckoutAdapterForkTest is LzDelivery {
     address constant MINTER = 0x613B64AE4A5f5354bA15c9e5c988A6A32c14b6da;
     address constant BASE_MINTER = 0xe5709Bc44427DCEF81fF2F718DFc6A032fD23bbF;
-    address constant CHECKOUT = 0xdCad6AD8B576FbD113e17dDB50C924453DE1D04D;
+    // V1 is no longer a citizen minter. Live checkout is V2, which keeps the
+    // same quote/mint/citizen/mooney calls the adapter uses.
+    address constant CHECKOUT = 0xf4C5B94d830A64fC05b314fEfD722d70d8C97DD2;
     address constant CITIZEN = 0x6E464F19e0fEF3DB0f3eF9FD3DA91A297DbFE002;
     address constant ENDPOINT = 0x1a44076050125825900e736c501f859c50fE728c;
 
