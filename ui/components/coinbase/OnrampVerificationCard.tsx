@@ -2,7 +2,7 @@ import { CheckIcon } from '@heroicons/react/24/outline'
 import { useLinkEmail, useLinkPhone, useLoginWithSms } from '@privy-io/react-auth'
 import { FormEvent, useEffect, useId, useRef, useState } from 'react'
 import { sameGuestCheckoutPhone, toGuestCheckoutPhone } from '@/lib/coinbase/guestCheckoutPhone'
-import { OnrampOtpKind, privyOtpErrorMessage } from '@/lib/coinbase/onrampErrors'
+import { OnrampOtpKind, OnrampOtpStep, privyOtpErrorMessage } from '@/lib/coinbase/onrampErrors'
 import { OnrampVerification } from '@/lib/coinbase/useOnrampVerification'
 import { inputClass, primaryButtonClass } from '../onramp/OnrampLayout'
 
@@ -11,10 +11,15 @@ const CODE_LENGTH = 6
 /** A message written for the buyer, unlike the ones Privy throws. */
 class FormMessage extends Error {}
 
-function friendlyOtpError(error: unknown, kind: OnrampOtpKind, fallback: string): string {
+function friendlyOtpError(
+  error: unknown,
+  kind: OnrampOtpKind,
+  step: OnrampOtpStep,
+  fallback: string
+): string {
   if (error instanceof FormMessage) return error.message
   console.error('[OnrampVerificationCard]', error)
-  return privyOtpErrorMessage(error, kind, fallback)
+  return privyOtpErrorMessage(error, kind, fallback, step)
 }
 
 function OtpFields({
@@ -69,7 +74,12 @@ function OtpFields({
       setStep('code')
     } catch (err) {
       setError(
-        friendlyOtpError(err, kind, 'We couldn’t send a code. Check it’s right and try again.')
+        friendlyOtpError(
+          err,
+          kind,
+          'send',
+          'We couldn’t send a code. Check it’s right and try again.'
+        )
       )
     } finally {
       submittingRef.current = false
@@ -89,7 +99,9 @@ function OtpFields({
     try {
       await onVerify(entered)
     } catch (err) {
-      setError(friendlyOtpError(err, kind, 'That code didn’t work. Check it, or send a new one.'))
+      setError(
+        friendlyOtpError(err, kind, 'verify', 'That code didn’t work. Check it, or send a new one.')
+      )
     } finally {
       submittingRef.current = false
       setSubmitting(false)

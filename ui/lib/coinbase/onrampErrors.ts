@@ -64,6 +64,7 @@ export function coinbaseOrderErrorMessage(errorType?: string): string {
 }
 
 export type OnrampOtpKind = 'phone' | 'email'
+export type OnrampOtpStep = 'send' | 'verify'
 
 function extractPrivyErrorCode(error: unknown): string {
   if (typeof error === 'string') return error.toLowerCase()
@@ -99,7 +100,8 @@ function extractPrivyErrorMessage(error: unknown): string {
 export function privyOtpErrorMessage(
   error: unknown,
   kind: OnrampOtpKind,
-  fallback: string
+  fallback: string,
+  step: OnrampOtpStep = 'verify'
 ): string {
   const code = extractPrivyErrorCode(error)
   const message = extractPrivyErrorMessage(error)
@@ -131,18 +133,9 @@ export function privyOtpErrorMessage(
   }
 
   if (code === 'too_many_requests' || /too many|rate limit|\b429\b/.test(lower)) {
-    return 'Too many attempts. Wait a minute, then send a new code.'
-  }
-
-  if (/expired/.test(lower)) {
-    return 'That code expired. Send a new one.'
-  }
-
-  if (
-    code === 'invalid_credentials' ||
-    /invalid.*code|code.*invalid|incorrect.*code|wrong.*code/.test(lower)
-  ) {
-    return 'That code didn’t match. Check it, or send a new one.'
+    return step === 'send'
+      ? 'Too many attempts. Wait a minute, then try again.'
+      : 'Too many attempts. Wait a minute, then send a new code.'
   }
 
   if (
@@ -156,6 +149,19 @@ export function privyOtpErrorMessage(
 
   if (code === 'disallowed_plus_email') {
     return 'Emails with a "+" aren’t supported here. Try another email address.'
+  }
+
+  if (step === 'verify') {
+    if (/expired/.test(lower)) {
+      return 'That code expired. Send a new one.'
+    }
+
+    if (
+      code === 'invalid_credentials' ||
+      /invalid.*code|code.*invalid|incorrect.*code|wrong.*code/.test(lower)
+    ) {
+      return 'That code didn’t match. Check it, or send a new one.'
+    }
   }
 
   if (
