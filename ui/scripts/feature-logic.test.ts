@@ -1804,6 +1804,33 @@ describe('payment screen labels', () => {
     expect(
       privyOtpErrorMessage(new Error('Captcha token expired'), 'phone', 'Send fallback', 'send')
     ).to.equal('Verification check timed out. Try again.')
+    expect(
+      privyOtpErrorMessage(new Error('Captcha token expired'), 'phone', 'Verify fallback', 'verify')
+    ).to.equal('Verification check timed out. Try again.')
+    expect(
+      privyOtpErrorMessage(
+        { code: 'request_expired', message: 'Request expired' },
+        'phone',
+        'Verify fallback',
+        'verify'
+      )
+    ).to.equal('Verify fallback')
+    expect(
+      privyOtpErrorMessage(
+        new Error('Country code is invalid'),
+        'phone',
+        'Verify fallback',
+        'verify'
+      )
+    ).to.equal('Verify fallback')
+    expect(
+      privyOtpErrorMessage(
+        new Error('Invalid email and code combination'),
+        'email',
+        'Verify fallback',
+        'verify'
+      )
+    ).to.include('didn’t match')
 
     const unknown = new Error('raw_privy_internal_500')
     expect(privyOtpErrorMessage(unknown, 'phone', 'Fallback')).to.equal('Fallback')

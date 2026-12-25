@@ -66,6 +66,12 @@ export function coinbaseOrderErrorMessage(errorType?: string): string {
 export type OnrampOtpKind = 'phone' | 'email'
 export type OnrampOtpStep = 'send' | 'verify'
 
+const EXPIRED_OTP_RE =
+  /\b(?:otp|passcode)\b.*\bexpired\b|\bexpired\b.*\b(?:otp|passcode)\b|(?:(?:^|[:.,;!?-]\s*)|\b(?:the|your|this|that|entered|submitted|provided|verification|login|one-time|sms|email|security|confirmation)\s+)code\s+(?:has\s+|is\s+|was\s+)?expired\b|\bexpired\s+(?:(?:verification|login|one-time|otp|sms|email|security|confirmation)\s+)?code\b/
+
+const INVALID_OTP_RE =
+  /\b(?:invalid|incorrect|wrong)\s+(?:(?:verification|login|one-time|otp|sms|email|security|confirmation)\s+)?(?:code|otp|passcode)\b|\binvalid\s+(?:email|phone)\s+and\s+code\b|\b(?:otp|passcode)\s+(?:is\s+)?(?:invalid|incorrect|wrong)\b|(?:(?:^|[:.,;!?-]\s*)|\b(?:the|your|this|that|entered|submitted|provided|verification|login|one-time|sms|email|security|confirmation)\s+)code\s+(?:is\s+)?(?:invalid|incorrect|wrong)\b/
+
 function extractPrivyErrorCode(error: unknown): string {
   if (typeof error === 'string') return error.toLowerCase()
   if (!error || typeof error !== 'object') return ''
@@ -151,24 +157,27 @@ export function privyOtpErrorMessage(
     return 'Emails with a "+" aren’t supported here. Try another email address.'
   }
 
-  if (step === 'verify') {
-    if (/expired/.test(lower)) {
-      return 'That code expired. Send a new one.'
-    }
-
-    if (
-      code === 'invalid_credentials' ||
-      /invalid.*code|code.*invalid|incorrect.*code|wrong.*code/.test(lower)
-    ) {
-      return 'That code didn’t match. Check it, or send a new one.'
-    }
-  }
-
   if (
     code === 'client_request_timeout' ||
     /network|failed to fetch|timeout|timed out/.test(lower)
   ) {
     return 'We couldn’t reach our verification service. Check your connection and try again.'
+  }
+
+  if (step === 'verify') {
+    if (
+      code === 'expired_code' ||
+      code === 'code_expired' ||
+      code === 'otp_expired' ||
+      code === 'expired_otp' ||
+      EXPIRED_OTP_RE.test(lower)
+    ) {
+      return 'That code expired. Send a new one.'
+    }
+
+    if (code === 'invalid_credentials' || INVALID_OTP_RE.test(lower)) {
+      return 'That code didn’t match. Check it, or send a new one.'
+    }
   }
 
   return fallback
