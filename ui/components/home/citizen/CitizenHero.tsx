@@ -88,7 +88,7 @@ export default function CitizenHero({ offer }: { offer: CitizenOffer }) {
           <div className={`${hero.layer} ${styles.enterPicture}`}>
             <ScenePicture
               scene={HERO_SCENES.arrival}
-              alt="An astronaut on the Moon looks out over an empty plain, with Earth in the black sky"
+              alt="An astronaut on the Moon looks out over an empty plain, with Earth above the horizon in a blue and orange dusk sky"
             />
           </div>
           {pinned && (

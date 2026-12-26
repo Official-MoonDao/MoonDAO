@@ -7,7 +7,10 @@ import s from './Sections.module.css'
 
 export default function PerksIndex() {
   return (
-    <section className={s.section} style={{ paddingTop: 0 }} aria-labelledby="perks-title">
+    <section
+      className={`${s.section} ${s.perksGround} ${styles.print}`}
+      aria-labelledby="perks-title"
+    >
       <div className={styles.wrap}>
         <Reveal>
           <h2

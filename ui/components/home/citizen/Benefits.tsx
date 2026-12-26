@@ -153,7 +153,7 @@ function EarnBackBlock({ yearUsd }: { yearUsd: number }) {
 export default function Benefits({ yearUsd }: { yearUsd: number }) {
   return (
     <section
-      className={`${styles.dayGround} ${b.chapter}`}
+      className={`${styles.dayGround} ${styles.print} ${b.chapter}`}
       data-cta-location="benefits"
       aria-labelledby="benefits-title"
     >

@@ -15,17 +15,20 @@
 }
 
 .root {
-  --night: #050507;
-  --night-2: #0b0b0e;
-  --ink: #eeebe5;
-  --muted: rgb(238 235 229 / 0.66);
-  --faint: rgb(238 235 229 / 0.42);
-  --rule: rgb(238 235 229 / 0.12);
-  --day: #e6e3dc;
-  --day-ink: #121214;
-  --day-muted: rgb(18 18 20 / 0.66);
-  --day-rule: rgb(18 18 20 / 0.12);
-  --sun: #f9b95c;
+  --night: #070b34;
+  --night-2: #0a1160;
+  --ultra: #1a2db4;
+  --signal: #ff2f45;
+  --print: #f7f4ff;
+  --ink: #ffffff;
+  --muted: rgb(255 255 255 / 0.84);
+  --faint: rgb(255 255 255 / 0.74);
+  --rule: rgb(255 255 255 / 0.24);
+  --day: #f5eee0;
+  --day-ink: #101457;
+  --day-muted: rgb(16 20 87 / 0.8);
+  --day-rule: rgb(16 20 87 / 0.2);
+  --sun: #ffce5c;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-ui: cubic-bezier(0.23, 1, 0.32, 1);
   --gutter: clamp(1.25rem, 4.2vw, 5rem);
@@ -118,7 +121,7 @@
   min-height: 3.25rem;
   padding: 0.85em 1.4em;
   border-radius: 0.7em;
-  color: #0c0c0e;
+  color: #0a0e45;
   font-weight: 600;
   font-size: 1.0625rem;
   line-height: 1.2;
@@ -178,7 +181,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .dayGround .button:hover::before {
-    background: #000;
+    background: #1f35c4;
   }
 }
 
@@ -193,7 +196,8 @@
   color: var(--ink);
   font-weight: 550;
   text-decoration: none;
-  box-shadow: inset 0 0 0 1px rgb(238 235 229 / 0.28);
+  background: rgb(7 11 52 / 0.62);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.55);
   transition: background-color 200ms ease, box-shadow 200ms ease, transform 160ms var(--ease-ui);
 }
 
@@ -203,8 +207,8 @@
 
 @media (hover: hover) and (pointer: fine) {
   .ghost:hover {
-    background: rgb(238 235 229 / 0.08);
-    box-shadow: inset 0 0 0 1px rgb(238 235 229 / 0.5);
+    background: rgb(7 11 52 / 0.85);
+    box-shadow: inset 0 0 0 1px #ffffff;
   }
 }
 
@@ -245,6 +249,33 @@
   .link:hover .linkArrow {
     transform: translateX(4px);
   }
+}
+
+.print {
+  position: relative;
+  isolation: isolate;
+}
+
+/* Tiled print grain: above a section's artwork, below its content. */
+.print::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url('/assets/home-print/grain.png') 0 0 / 180px 180px;
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.backdrop img {
+  object-fit: cover;
 }
 
 .dayGround {

@@ -21,9 +21,9 @@
 
 /* Funding cycle */
 .cycle {
-  border-radius: 16px;
-  background: #f3f1ec;
-  box-shadow: 0 0 0 1px rgb(18 18 20 / 0.08), 0 24px 60px -30px rgb(18 18 20 / 0.35);
+  border-top: 5px solid var(--signal);
+  background: #fffdf8;
+  box-shadow: 0 0 0 1px rgb(16 20 87 / 0.08), 0 24px 60px -30px rgb(16 20 87 / 0.35);
   padding: clamp(1.5rem, 3vw, 2.5rem);
 }
 
@@ -50,7 +50,7 @@
 .step {
   position: relative;
   padding-top: 1.1rem;
-  border-top: 1px solid rgb(18 18 20 / 0.16);
+  border-top: 1px solid rgb(16 20 87 / 0.16);
 }
 
 .step[data-now='true'] {
@@ -75,14 +75,14 @@
   margin-top: 0.6rem;
   font-size: 0.8125rem;
   font-weight: 600;
-  color: #8a5a12;
+  color: #b3122a;
 }
 
 .nowDot {
   width: 0.45rem;
   height: 0.45rem;
   border-radius: 999px;
-  background: #d68a1c;
+  background: var(--signal);
 }
 
 @media (min-width: 640px) {
@@ -94,7 +94,7 @@
 .quote {
   margin-top: 2rem;
   padding-left: 1rem;
-  border-left: 2px solid rgb(18 18 20 / 0.2);
+  border-left: 3px solid var(--signal);
 }
 
 .quoteText {
@@ -139,20 +139,20 @@
 .barTrack {
   height: 14px;
   border-radius: 999px;
-  background: rgb(18 18 20 / 0.08);
+  background: rgb(16 20 87 / 0.08);
   overflow: hidden;
 }
 
 .barFill {
   height: 100%;
   border-radius: inherit;
-  background: var(--day-ink);
+  background: linear-gradient(90deg, #1f35c4, #7a3fc0 55%, #ff5a4f);
   transform-origin: left;
   transform: scaleX(var(--w));
 }
 
 .barFillMuted {
-  background: rgb(18 18 20 / 0.32);
+  background: #8d92c4;
 }
 
 :global(html.ch-motion) .barFill {

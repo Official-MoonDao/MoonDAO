@@ -1,7 +1,8 @@
 /* Plain stack by default. The held stage applies only under html.ch-pin. */
 .track {
+  --frame: clamp(6px, 0.8vw, 12px);
   position: relative;
-  background: var(--night);
+  background: linear-gradient(var(--night), #14238f);
 }
 
 .copy {
@@ -31,7 +32,8 @@
   overflow: hidden;
   aspect-ratio: 4 / 3;
   margin-bottom: 1.25rem;
-  background: #121214;
+  border: var(--frame) solid var(--print);
+  background: var(--night);
 }
 
 .photoImg {
@@ -91,8 +93,8 @@
 /* Photos share one frame; each new one wipes up over the last. */
 :global(html.ch-pin) .photo {
   position: absolute;
-  inset: 0 0 auto;
-  height: var(--photo-h);
+  inset: 0.75rem 0.75rem auto;
+  height: calc(var(--photo-h) - 0.75rem);
   aspect-ratio: auto;
   margin: 0;
   clip-path: inset(100% 0 0 0);
@@ -104,7 +106,7 @@
 }
 
 :global(html.ch-pin) .line {
-  color: rgb(238 235 229 / 0.34);
+  color: rgb(255 255 255 / 0.6);
   transition: color 420ms ease;
 }
 
@@ -165,7 +167,7 @@
   }
 
   :global(html.ch-pin) .photo {
-    inset: 0 0 0 50%;
+    inset: 5.25rem var(--gutter) 2.5rem 50%;
     height: auto;
   }
 }

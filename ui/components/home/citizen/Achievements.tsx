@@ -25,7 +25,7 @@ export default function Achievements({ ctaHref }: { ctaHref: string }) {
   return (
     <section
       ref={trackRef}
-      className={a.track}
+      className={`${a.track} ${styles.print}`}
       data-cta-location="achievements"
       aria-labelledby="achievements-title"
     >

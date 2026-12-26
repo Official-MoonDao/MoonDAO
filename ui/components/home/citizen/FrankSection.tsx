@@ -6,7 +6,11 @@ import s from './Sections.module.css'
 
 export default function FrankSection() {
   return (
-    <section className={s.section} data-cta-location="frank" aria-labelledby="frank-title">
+    <section
+      className={`${s.section} ${s.frankGround} ${styles.print}`}
+      data-cta-location="frank"
+      aria-labelledby="frank-title"
+    >
       <div className={styles.wrap}>
         <Reveal picture>
           <div className="relative">

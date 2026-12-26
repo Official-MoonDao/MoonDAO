@@ -1,6 +1,7 @@
 import { CITIZEN_COUNT_LABEL, MOON_CREDIT, MOON_IMAGES } from 'const/citizenHomeContent'
 import Image from 'next/image'
 import type { CitizenOffer } from '@/lib/citizen/useCitizenOffer'
+import Backdrop from './Backdrop'
 import CitizenButton from './CitizenButton'
 import Reveal from './Reveal'
 import styles from './CitizenHome.module.css'
@@ -8,7 +9,14 @@ import s from './Sections.module.css'
 
 export default function CloseSection({ offer }: { offer: CitizenOffer }) {
   return (
-    <section className={s.close} data-cta-location="close" aria-labelledby="close-title">
+    <section
+      className={`${s.close} ${styles.print}`}
+      data-cta-location="close"
+      aria-labelledby="close-title"
+    >
+      <Backdrop src="/assets/home-print/close-dusk.webp" focus="50% 100%">
+        <div className={s.closeShade} />
+      </Backdrop>
       <Reveal picture className={s.closeMoon}>
         <Image
           src={MOON_IMAGES.full.src}
@@ -29,7 +37,7 @@ export default function CloseSection({ offer }: { offer: CitizenOffer }) {
             <CitizenButton href={offer.ctaHref} testId="close-cta">
               {offer.ctaLabel}
             </CitizenButton>
-            <span style={{ color: 'var(--faint)' }}>About ${offer.yearUsd} a year</span>
+            <span style={{ color: 'var(--ink)' }}>About ${offer.yearUsd} a year</span>
           </div>
         </Reveal>
       </div>

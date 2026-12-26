@@ -1,6 +1,7 @@
 import { MOON_IMAGES } from 'const/citizenHomeContent'
 import Image from 'next/image'
 import type { CitizenOffer } from '@/lib/citizen/useCitizenOffer'
+import Backdrop from './Backdrop'
 import CitizenButton from './CitizenButton'
 import Reveal from './Reveal'
 import styles from './CitizenHome.module.css'
@@ -33,10 +34,13 @@ export default function OfferSection({ offer }: { offer: CitizenOffer }) {
   return (
     <section
       id="become-a-citizen"
-      className={s.section}
+      className={`${s.section} ${styles.print}`}
       data-cta-location="offer"
       aria-labelledby="offer-title"
     >
+      <Backdrop src="/assets/home-print/rainbow.webp" focus="70% 50%">
+        <div className={s.offerShade} />
+      </Backdrop>
       <div className={`${styles.wrap} ${s.offer}`}>
         <Reveal>
           <h2 id="offer-title" className={styles.heading} style={{ maxWidth: '12ch' }}>

@@ -1,5 +1,6 @@
 import Image from 'next/image'
 import Link from 'next/link'
+import Backdrop from './Backdrop'
 import { Arrow } from './CitizenButton'
 import CitizenButton from './CitizenButton'
 import Reveal from './Reveal'
@@ -18,7 +19,14 @@ const RACES = [
 
 export default function MoonBaseGame() {
   return (
-    <section className={s.section} data-cta-location="moonbase" aria-labelledby="game-title">
+    <section
+      className={`${s.section} ${styles.print}`}
+      data-cta-location="moonbase"
+      aria-labelledby="game-title"
+    >
+      <Backdrop src="/assets/home-print/contours.webp">
+        <div className={s.contourShade} />
+      </Backdrop>
       <div className={`${styles.wrap} ${s.split}`}>
         <Reveal picture>
           <Link
@@ -27,8 +35,8 @@ export default function MoonBaseGame() {
             aria-label="Explore Moon Base Zero"
           >
             <Image
-              src="/touchdown/og-base.jpg"
-              alt="A lander rests on the lunar surface with Earth in the black sky above"
+              src="/assets/home-print/lander.webp"
+              alt="A lander rests on the lunar surface with Earth in a blue and orange dusk sky"
               fill
               sizes="(min-width: 1024px) 56vw, 100vw"
               className={s.gameImg}

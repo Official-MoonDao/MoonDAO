@@ -3,14 +3,58 @@
   padding-block: clamp(4rem, 8vw, 7rem);
 }
 
+/* Grounds: the page runs from dusk to deep night and back. */
+.frankGround {
+  background: linear-gradient(var(--ultra), var(--night-2));
+}
+
+.perksGround {
+  padding-top: 0;
+  background: var(--night);
+}
+
+.proofGround {
+  background: linear-gradient(var(--night), var(--ultra) 45%, #4a35b0 88%, #3a2f9e);
+}
+
+.contourShade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(var(--night-2), transparent 25%, transparent 75%, var(--night)),
+    rgb(10 17 96 / 0.35);
+}
+
+.offerShade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#3a2f9e, transparent 22%, transparent 70%, var(--night)),
+    linear-gradient(100deg, rgb(7 11 52 / 0.78), rgb(7 11 52 / 0.58) 60%, transparent);
+}
+
+.closeShade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(var(--night), transparent 18%),
+    linear-gradient(100deg, rgb(7 11 52 / 0.6), transparent 60%);
+}
+
+.faqGround {
+  background: var(--night);
+}
+
+/* Photos and scenes sit on the page like mounted prints. */
+.frankFrame,
+.gameFrame {
+  border: clamp(6px, 0.8vw, 12px) solid var(--print);
+  box-shadow: 0 30px 70px -30px rgb(2 4 30 / 0.9);
+}
+
 /* Fly with Frank */
 .frankFrame {
   position: relative;
   overflow: hidden;
-  border-radius: 16px;
   aspect-ratio: 4 / 5;
-  background: #03040a;
-  box-shadow: 0 0 0 1px rgb(238 235 229 / 0.08);
+  background: var(--night);
 }
 
 .frankImg {
@@ -29,6 +73,13 @@
 }
 
 @media (min-width: 900px) {
+  .frankFrame::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, rgb(7 11 52 / 0.4), transparent 55%);
+  }
+
   .frankCopy {
     position: absolute;
     left: clamp(1.5rem, 4vw, 3.5rem);
@@ -53,11 +104,10 @@
 
 .fact {
   padding: 0.35rem 0.75rem;
-  border-radius: 999px;
   font-size: 0.875rem;
   color: var(--ink);
-  background: rgb(238 235 229 / 0.08);
-  box-shadow: inset 0 0 0 1px rgb(238 235 229 / 0.14);
+  background: var(--night);
+  border-left: 3px solid var(--signal);
 }
 
 /* Moon base game */
@@ -76,9 +126,7 @@
 .gameFrame {
   position: relative;
   overflow: hidden;
-  border-radius: 16px;
   aspect-ratio: 1200 / 630;
-  box-shadow: 0 0 0 1px rgb(238 235 229 / 0.08);
 }
 
 .gameImg {
@@ -252,11 +300,19 @@
 }
 
 .photo {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  margin: 0;
+  padding: clamp(6px, 0.8vw, 12px) clamp(6px, 0.8vw, 12px) 0;
+  background: var(--print);
+  box-shadow: 0 30px 70px -30px rgb(2 4 30 / 0.9);
+}
+
+.photoBox {
   position: relative;
   overflow: hidden;
-  border-radius: 14px;
-  background: #121214;
-  margin: 0;
+  flex: 1;
 }
 
 .photoWide {
@@ -270,8 +326,6 @@
 @media (min-width: 900px) {
   .photoPortrait {
     aspect-ratio: auto;
-    height: 100%;
-    min-height: 100%;
   }
 }
 
@@ -280,13 +334,8 @@
 }
 
 .caption {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 3.5rem 1.1rem 1rem;
-  background: linear-gradient(to top, rgb(0 0 0 / 0.72), transparent);
-  color: #f4f2ee;
+  padding: 0.9rem 0.5rem 1.1rem;
+  color: rgb(16 20 87 / 0.85);
   font-size: 0.9375rem;
   line-height: 1.35;
 }
@@ -295,6 +344,7 @@
   display: block;
   font-weight: 600;
   font-size: 1.0625rem;
+  color: var(--day-ink);
 }
 
 .proofQuote {
@@ -333,11 +383,11 @@
 .pass {
   position: relative;
   overflow: hidden;
-  border-radius: 20px;
+  border: 2px solid var(--print);
   padding: clamp(1.75rem, 3.5vw, 2.75rem);
-  background: radial-gradient(120% 90% at 100% 0%, rgb(238 235 229 / 0.07), transparent 60%),
-    #0e0e11;
-  box-shadow: 0 0 0 1px rgb(238 235 229 / 0.12), 0 40px 90px -40px rgb(0 0 0 / 0.9);
+  background: radial-gradient(120% 90% at 100% 0%, rgb(74 72 204 / 0.55), transparent 60%),
+    var(--night);
+  box-shadow: 0 40px 90px -40px rgb(2 4 30 / 0.9);
 }
 
 .passMoon {
@@ -410,7 +460,7 @@
 .fineNote {
   margin-top: 1.25rem;
   font-size: 0.875rem;
-  color: var(--faint);
+  color: var(--muted);
   max-width: 46ch;
 }
 
@@ -531,7 +581,8 @@
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  padding-block: 0 clamp(3rem, 8vw, 6rem);
+  /* Keeps the words in the sky, above the city lights. */
+  padding-block: 0 13.5rem;
 }
 
 .closeMoon {
@@ -553,11 +604,13 @@
 
 .closeCredit {
   position: absolute;
+  left: var(--gutter);
   right: var(--gutter);
   bottom: 1rem;
+  text-align: right;
   z-index: 1;
   font-size: 0.75rem;
-  color: rgb(238 235 229 / 0.5);
+  color: rgb(255 255 255 / 0.78);
 }
 
 .closeHeading {
@@ -565,10 +618,16 @@
   max-width: 8ch;
 }
 
+@media (min-width: 600px) and (max-width: 899px) {
+  .close {
+    padding-bottom: 24rem;
+  }
+}
+
 @media (min-width: 900px) {
   .close {
     justify-content: center;
-    padding-block: clamp(5rem, 10vw, 8rem);
+    padding-block: 5rem 14rem;
   }
 
   .closeMoon {
@@ -577,8 +636,8 @@
     right: -12vw;
     top: 50%;
     translate: 0 -50%;
-    -webkit-mask-image: linear-gradient(to bottom, #000 62%, transparent 96%);
-    mask-image: linear-gradient(to bottom, #000 62%, transparent 96%);
+    -webkit-mask-image: linear-gradient(to bottom, #000 42%, transparent 82%);
+    mask-image: linear-gradient(to bottom, #000 42%, transparent 82%);
   }
 
   .closeWords {

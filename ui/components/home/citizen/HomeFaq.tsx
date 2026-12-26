@@ -9,7 +9,7 @@ export default function HomeFaq() {
   const baseId = useId()
 
   return (
-    <section className={s.section} style={{ paddingTop: 0 }} aria-labelledby="faq-title">
+    <section className={`${s.section} ${s.faqGround} ${styles.print}`} aria-labelledby="faq-title">
       <div className={`${styles.wrap} ${s.faq}`}>
         <Reveal>
           <h2
