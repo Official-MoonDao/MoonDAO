@@ -19,6 +19,9 @@ describe('EventController Tests', () => {
         
         // Mock fs.readdirSync
         fs.readdirSync.mockReturnValue(['test1.json', 'test2.json', 'notjson.txt']);
+
+        // getAllFiles() stats each entry to decide whether to recurse
+        fs.statSync.mockReturnValue({ isDirectory: () => false });
         
         // Mock fs.readFileSync
         fs.readFileSync.mockImplementation((filePath) => {
