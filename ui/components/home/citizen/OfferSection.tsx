@@ -44,9 +44,15 @@ export default function OfferSection({ offer }: { offer: CitizenOffer }) {
       <div className={`${styles.wrap} ${s.offer}`}>
         <Reveal>
           <h2 id="offer-title" className={styles.heading} style={{ maxWidth: '12ch' }}>
-            A year as a Citizen costs about ${offer.yearUsd}.
+            {offer.quotedUsd
+              ? `A year as a Citizen is about $${offer.quotedUsd} today.`
+              : 'One payment. A year as a Citizen.'}
           </h2>
           <p className={`${styles.body} mt-6 md:text-lg`}>
+            The price is set in ETH{offer.yearEthLabel ? ` (${offer.yearEthLabel})` : ''}, so the
+            dollar amount moves with the market. Checkout shows the current price before you pay.
+          </p>
+          <p className={`${styles.body} mt-4 md:text-lg`}>
             Pay once with a card where supported, or with ETH. Citizenship lasts 12 months and does
             not renew on its own.
           </p>
@@ -70,10 +76,26 @@ export default function OfferSection({ offer }: { offer: CitizenOffer }) {
               <p className={s.passTitle}>MoonDAO Citizen</p>
             </div>
             <p className={s.passTerm}>12 months</p>
-            <p className={`${styles.figure} ${s.passPrice}`}>
-              ${offer.yearUsd}
-              <span className={s.passPer}>a year</span>
-            </p>
+            {offer.quotedUsd ? (
+              <>
+                <p className={`${styles.figure} ${s.passPrice}`}>
+                  <span className={s.passAbout}>About </span>${offer.quotedUsd}
+                </p>
+                <p className={s.passRate}>
+                  a year, at today&apos;s ETH price
+                  {offer.yearEthLabel && <span>Set at {offer.yearEthLabel}</span>}
+                </p>
+              </>
+            ) : (
+              <>
+                <p className={`${styles.figure} ${s.passPriceEth}`}>
+                  {offer.yearEthLabel ?? 'Priced in ETH'}
+                </p>
+                <p className={s.passRate}>
+                  {offer.yearEthLabel ? 'a year. ' : ''}Checkout shows today&apos;s dollar price.
+                </p>
+              </>
+            )}
             <ul className={s.included}>
               {INCLUDED.map((item) => (
                 <li key={item} className={s.includedItem}>

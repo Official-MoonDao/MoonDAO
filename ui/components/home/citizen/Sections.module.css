@@ -426,13 +426,28 @@
   font-size: clamp(4rem, 8vw, 6rem);
 }
 
-.passPer {
+.passPriceEth {
+  position: relative;
+  margin-top: 1.75rem;
+  font-size: clamp(2.5rem, 5vw, 3.5rem);
+}
+
+.passAbout {
+  margin-right: 0.5rem;
   font-family: 'Instrument Sans', system-ui, sans-serif;
   font-size: 1.125rem;
-  letter-spacing: 0;
   font-weight: 500;
+  letter-spacing: 0;
+}
+
+.passRate {
+  position: relative;
+  margin-top: 0.6rem;
   color: var(--muted);
-  margin-left: 0.35rem;
+}
+
+.passRate span {
+  display: block;
 }
 
 .included {
@@ -600,17 +615,6 @@
   position: relative;
   z-index: 1;
   padding-top: 72vw;
-}
-
-.closeCredit {
-  position: absolute;
-  left: var(--gutter);
-  right: var(--gutter);
-  bottom: 1rem;
-  text-align: right;
-  z-index: 1;
-  font-size: 0.75rem;
-  color: rgb(255 255 255 / 0.78);
 }
 
 .closeHeading {

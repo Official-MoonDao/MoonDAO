@@ -289,17 +289,6 @@
   font-weight: 650;
 }
 
-.credit {
-  margin-top: 1.5rem;
-  font-size: 0.8125rem;
-  color: var(--faint);
-}
-
-.credit a {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-
 @media (min-width: 900px) {
   .section {
     --scene-w: 100vw;

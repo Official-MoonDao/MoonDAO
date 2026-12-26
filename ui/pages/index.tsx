@@ -4,8 +4,8 @@ import Head from 'next/head'
 import { useRouter } from 'next/router'
 import { useContext, useEffect } from 'react'
 import CitizenContext from '@/lib/citizen/citizen-context'
-import useCitizenOffer from '@/lib/citizen/useCitizenOffer'
-import { FALLBACK_CITIZEN_YEAR_USD } from '@/lib/subscription/publicYearPrice'
+import useCitizenOffer, { type CitizenYearQuote } from '@/lib/citizen/useCitizenOffer'
+import { FALLBACK_CITIZEN_YEAR_USD, quotedYearUsd } from '@/lib/subscription/publicYearPrice'
 import { readPublicYearlyUsd } from '@/lib/subscription/readPublicYearUsd'
 import { serializeJsonLd } from '@/lib/utils/jsonLd'
 import Benefits from '../components/home/citizen/Benefits'
@@ -36,12 +36,13 @@ function applyMotionFlag() {
 
 type HomeProps = {
   citizenYearUsd: number
+  citizenQuote: CitizenYearQuote
 }
 
-export default function Home({ citizenYearUsd }: HomeProps) {
+export default function Home({ citizenYearUsd, citizenQuote }: HomeProps) {
   const router = useRouter()
   const { citizen, isLoading } = useContext(CitizenContext)
-  const offer = useCitizenOffer(citizenYearUsd)
+  const offer = useCitizenOffer(citizenYearUsd, citizenQuote)
 
   useEffect(() => {
     if (!isLoading && citizen) {
@@ -102,7 +103,7 @@ export default function Home({ citizenYearUsd }: HomeProps) {
         <CitizenHero offer={offer} />
         <MoonBase />
         <FlightRecord ctaHref={offer.ctaHref} />
-        <Benefits yearUsd={offer.yearUsd} />
+        <Benefits offer={offer} />
         <FrankSection />
         <MoonBaseGame />
         <PerksIndex />
@@ -123,14 +124,20 @@ export default function Home({ citizenYearUsd }: HomeProps) {
 
 export async function getStaticProps() {
   let citizenYearUsd = FALLBACK_CITIZEN_YEAR_USD
+  let citizenQuote: CitizenYearQuote = { yearEth: null, yearUsd: null }
   try {
-    citizenYearUsd = (await readPublicYearlyUsd()).citizenYearUsd
+    const yearly = await readPublicYearlyUsd()
+    citizenYearUsd = yearly.citizenYearUsd
+    citizenQuote = {
+      yearEth: yearly.citizenYearEth,
+      yearUsd: quotedYearUsd(yearly.citizenYearEth, yearly.ethUsd),
+    }
   } catch (error) {
     console.error('Homepage citizen price unavailable', error)
   }
 
   return {
-    props: { citizenYearUsd },
+    props: { citizenYearUsd, citizenQuote },
     revalidate: 300,
   }
 }

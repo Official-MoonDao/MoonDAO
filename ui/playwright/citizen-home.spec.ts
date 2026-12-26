@@ -165,7 +165,7 @@ test.describe('citizen homepage', () => {
     await expect(page.getByTestId('funding-cycle')).toContainText(/\$[\d,]+/)
     await expect(page.getByTestId('funding-cycle')).toContainText('Members vote')
     await expect(page.getByTestId('earn-back')).toContainText('$117')
-    await expect(page.getByTestId('earn-back')).toContainText('A year of citizenship')
+    await expect(page.getByTestId('earn-back')).toContainText('Citizenship is priced in ETH')
   })
 
   test('keyboard users can reach the main action', async ({ page }) => {

@@ -74,6 +74,27 @@ export function displayedYearUsd(
   return fallback
 }
 
+/** USD from a real contract price and a real ETH quote, or null. Never a placeholder. */
+export function quotedYearUsd(
+  yearEth: number | null | undefined,
+  ethUsd: number | null | undefined
+): number | null {
+  const usd = Math.round((yearEth ?? 0) * (ethUsd ?? 0))
+  return Number.isFinite(usd) && usd > 0 ? usd : null
+}
+
+/** How much of a citizen year an amount covers. Null when it is too little to be worth saying. */
+export function yearsCovered(amountUsd: number, yearUsd: number): string | null {
+  const ratio = amountUsd / yearUsd
+  if (!Number.isFinite(ratio)) return null
+  if (ratio >= 2) return 'more than two years of citizenship'
+  if (ratio >= 1) return 'more than a year of citizenship'
+  if (ratio >= 0.85) return 'close to a year of citizenship'
+  if (ratio >= 0.6) return 'most of a year of citizenship'
+  if (ratio >= 0.45) return 'about half a year of citizenship'
+  return null
+}
+
 export function formatYearlyUsd(usd: number, fallback = FALLBACK_CITIZEN_YEAR_USD): string {
   const rounded = Math.round(usd)
   const safe = Number.isFinite(rounded) && rounded > 0 ? rounded : fallback

@@ -33,7 +33,7 @@ export const MOON_BASE_PHASES: MoonBasePhase[] = [
     figure: '25',
     unit: 'missions',
     detail:
-      'Up to 21 of them land. Rovers, drones and relay satellites test what works at the South Pole.',
+      'NASA plans for up to 21 of them to land. Rovers, drones and relay satellites test what works at the South Pole.',
     callouts: [
       { label: 'Crew rover', x: 30, y: 68 },
       { label: 'Landers', x: 62.5, y: 29 },
@@ -45,7 +45,7 @@ export const MOON_BASE_PHASES: MoonBasePhase[] = [
     figure: '60',
     unit: 'tons of cargo',
     detail:
-      'Up to 24 landings bring solar and early nuclear power, better rovers and the first habitation.',
+      'NASA plans up to 24 landings to bring solar and early nuclear power, better rovers and the first habitation.',
     callouts: [
       { label: 'Pressurized rover', x: 42.5, y: 59 },
       { label: 'Solar arrays', x: 90.5, y: 41 },
@@ -57,7 +57,7 @@ export const MOON_BASE_PHASES: MoonBasePhase[] = [
     figure: '38',
     unit: 'tons of cargo a year',
     detail:
-      'Crews rotate through habitats powered by a fission reactor that runs through the lunar night.',
+      "In NASA's plan, crews rotate through habitats powered by a fission reactor that runs through the lunar night.",
     callouts: [
       { label: 'Habitats', x: 14, y: 54 },
       { label: 'Habitats', x: 70, y: 54.5 },
@@ -65,8 +65,7 @@ export const MOON_BASE_PHASES: MoonBasePhase[] = [
   },
 ]
 
-export const MOON_CREDIT =
-  'Moon: NASA Scientific Visualization Studio, from LRO data. Moon Base renderings: NASA. Night launch: NASA/Frank Michaux'
+// Image sources, not shown on the page: Moon: NASA Scientific Visualization Studio, from LRO data. Moon Base renderings: NASA. Night launch: NASA/Frank Michaux.
 
 export const CITIZEN_COUNT_LABEL = '260+ Citizens in 38 countries'
 

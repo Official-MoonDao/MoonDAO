@@ -160,13 +160,6 @@ export default function MoonBase() {
             </div>
           ))}
         </div>
-        <p className={m.credit}>
-          Plan and renderings:{' '}
-          <a href="https://www.nasa.gov/moonbase/" target="_blank" rel="noopener noreferrer">
-            NASA Moon Base
-          </a>
-          . Color treatment by MoonDAO.
-        </p>
       </div>
     </section>
   )

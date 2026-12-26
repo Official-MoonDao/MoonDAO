@@ -1,4 +1,4 @@
-import { CITIZEN_COUNT_LABEL, MOON_CREDIT, MOON_IMAGES } from 'const/citizenHomeContent'
+import { CITIZEN_COUNT_LABEL, MOON_IMAGES } from 'const/citizenHomeContent'
 import Image from 'next/image'
 import type { CitizenOffer } from '@/lib/citizen/useCitizenOffer'
 import Backdrop from './Backdrop'
@@ -37,11 +37,14 @@ export default function CloseSection({ offer }: { offer: CitizenOffer }) {
             <CitizenButton href={offer.ctaHref} testId="close-cta">
               {offer.ctaLabel}
             </CitizenButton>
-            <span style={{ color: 'var(--ink)' }}>About ${offer.yearUsd} a year</span>
+            {offer.quotedUsd && (
+              <span style={{ color: 'var(--ink)' }}>
+                About ${offer.quotedUsd} a year at today&apos;s ETH price
+              </span>
+            )}
           </div>
         </Reveal>
       </div>
-      <p className={s.closeCredit}>{MOON_CREDIT}</p>
     </section>
   )
 }

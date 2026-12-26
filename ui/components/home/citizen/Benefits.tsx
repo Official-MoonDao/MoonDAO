@@ -4,6 +4,8 @@ import {
   PROJECTS_FUNDED_LABEL,
 } from 'const/citizenHomeContent'
 import { MAX_BUDGET_USD, PROJECT_CYCLE } from 'const/config'
+import type { CitizenOffer } from '@/lib/citizen/useCitizenOffer'
+import { yearsCovered } from '@/lib/subscription/publicYearPrice'
 import Backdrop from './Backdrop'
 import CitizenButton from './CitizenButton'
 import Reveal from './Reveal'
@@ -82,17 +84,12 @@ function FundingBlock() {
   )
 }
 
-function earnBackLine(averageUsd: number, yearUsd: number) {
-  const ratio = averageUsd / yearUsd
-  if (ratio >= 2) return 'more than two years of citizenship'
-  if (ratio >= 1) return 'more than a year of citizenship'
-  return 'most of a year of citizenship'
-}
-
-function EarnBackBlock({ yearUsd }: { yearUsd: number }) {
+function EarnBackBlock({ offer }: { offer: CitizenOffer }) {
   const round = LAST_CONTRIBUTION_ROUND
   const average = round.usdc / round.contributors
-  const top = Math.max(average, yearUsd)
+  const yearUsd = offer.quotedUsd
+  const top = Math.max(average, yearUsd ?? 0)
+  const covers = yearUsd ? yearsCovered(average, yearUsd) : null
   const averageMooney = Math.round(round.mooney / round.contributors / 1000) * 1000
 
   return (
@@ -102,8 +99,8 @@ function EarnBackBlock({ yearUsd }: { yearUsd: number }) {
         <p className={`${styles.body} mt-4`}>
           Hosted a meetup, wrote a post, built a tool? Submit it each quarter and Citizens review
           it. In {round.label}, {round.contributors} contributors split {usd(round.usdc)} plus{' '}
-          {round.mooney.toLocaleString('en-US')} MOONEY. That&apos;s about {usd(average)} each,{' '}
-          {earnBackLine(average, yearUsd)}.
+          {round.mooney.toLocaleString('en-US')} MOONEY. That&apos;s about {usd(average)} each
+          {covers ? `, ${covers} at today's price` : ''}.
         </p>
         <div className="mt-6">
           <CitizenButton href={round.href} variant="link">
@@ -129,29 +126,36 @@ function EarnBackBlock({ yearUsd }: { yearUsd: number }) {
               Plus about {averageMooney.toLocaleString('en-US')} MOONEY
             </p>
           </div>
-          <div className={b.bar}>
-            <div className={b.barHead}>
-              <span className={b.barLabel}>A year of citizenship</span>
-              <span className={`${styles.figure} ${b.barValue}`}>{usd(yearUsd)}</span>
+          {(yearUsd || offer.yearEthLabel) && (
+            <div className={b.bar}>
+              <div className={b.barHead}>
+                <span className={b.barLabel}>A year of citizenship{yearUsd ? ', today' : ''}</span>
+                <span className={`${styles.figure} ${b.barValue}`}>
+                  {yearUsd ? usd(yearUsd) : offer.yearEthLabel}
+                </span>
+              </div>
+              {yearUsd && (
+                <div className={b.barTrack}>
+                  <div
+                    className={`${b.barFill} ${b.barFillMuted}`}
+                    style={{ ['--w' as string]: String(yearUsd / top), ['--d' as string]: '240ms' }}
+                  />
+                </div>
+              )}
             </div>
-            <div className={b.barTrack}>
-              <div
-                className={`${b.barFill} ${b.barFillMuted}`}
-                style={{ ['--w' as string]: String(yearUsd / top), ['--d' as string]: '240ms' }}
-              />
-            </div>
-          </div>
+          )}
         </div>
         <p className={b.fine}>
           Rewards are set by community review each quarter, so they vary. Citizenship is priced in
-          ETH; the dollar figure follows the market.
+          ETH{offer.yearEthLabel ? ` (${offer.yearEthLabel})` : ''}, so its dollar price moves with
+          the market.
         </p>
       </Reveal>
     </div>
   )
 }
 
-export default function Benefits({ yearUsd }: { yearUsd: number }) {
+export default function Benefits({ offer }: { offer: CitizenOffer }) {
   return (
     <section
       className={`${styles.print} ${b.chapter}`}
@@ -168,7 +172,7 @@ export default function Benefits({ yearUsd }: { yearUsd: number }) {
           </h2>
         </Reveal>
         <FundingBlock />
-        <EarnBackBlock yearUsd={yearUsd} />
+        <EarnBackBlock offer={offer} />
       </div>
     </section>
   )
