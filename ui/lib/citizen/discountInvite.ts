@@ -125,6 +125,21 @@ export function isPaymentTxHash(value: string): boolean {
   return /^0x[0-9a-fA-F]{64}$/.test(value)
 }
 
+/**
+ * A wallet that already holds a citizenship can still have sent a second
+ * discount transfer from another tab. Refund that transfer. Keep the payment
+ * that redeemed the invite, including when marking it spent failed.
+ * A missing redeemed hash fails closed so the original payment is not sent back.
+ */
+export function shouldRefundStrayCitizenPayment(
+  paymentTxHash: string,
+  redeemedPaymentTx?: string | null
+): boolean {
+  if (!isPaymentTxHash(paymentTxHash)) return false
+  if (!redeemedPaymentTx || !isPaymentTxHash(redeemedPaymentTx)) return false
+  return redeemedPaymentTx.toLowerCase() !== paymentTxHash.toLowerCase()
+}
+
 export type DiscountPaymentCode =
   | 'not_found'
   | 'failed'

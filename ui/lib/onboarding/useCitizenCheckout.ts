@@ -58,6 +58,7 @@ import {
   evaluateCheckoutBalance,
   matchesSavedDiscountPayment,
   pendingPaymentOutcome,
+  acquireCitizenPaymentLock,
   readUnresolvedCheckoutPayment,
   restoredCheckoutSubstate,
   runPostMintNonCriticalTasks,
@@ -1336,7 +1337,16 @@ export function useCitizenCheckout({
       return
     }
     mintInFlightRef.current = true
+    let releasePaymentLock: (() => void) | null = null
     try {
+      // Another tab can pass the same checks and send a second discount
+      // transfer. One payment at a time for this wallet, including across tabs.
+      releasePaymentLock = await acquireCitizenPaymentLock(address)
+      if (!releasePaymentLock) {
+        setPayError('This wallet is already paying in another tab. Wait for that payment to finish.')
+        return
+      }
+
       // Read persisted unresolved/saved payments synchronously so a fast click
       // right after reload (before effects settle) can never bypass the lock.
       const persistedUnresolved =
@@ -1384,6 +1394,28 @@ export function useCitizenCheckout({
             ? 'recovery_discount_activation'
             : 'recovery_unverified_tx'
         )
+        return
+      }
+
+      // The other tab may have finished while this one was waiting to pay.
+      // A saved discount payment still has to reach the server, which refunds
+      // a transfer that arrived after the citizenship.
+      const owned = await probeCitizen(DEFAULT_CHAIN_V5, address).catch(() => null)
+      if (owned?.status === 'citizen' && owned.tokenId && !matchingSavedDiscountPayment) {
+        const fallbackProfile = await buildCitizenProfileMintFields(citizenData).catch(() => ({
+          bio: cleanData(citizenData.description),
+          location: '',
+          discord: cleanData(citizenData.discord),
+          twitter: cleanData(citizenData.twitter),
+          website: cleanData(citizenData.website),
+          view: citizenData.view || 'public',
+        }))
+        setIsCitizen(true)
+        await handlePostMint(owned.tokenId, fallbackProfile, '', null)
+        return
+      }
+      if (owned?.status === 'expired') {
+        setPayError('This wallet already has a citizenship.')
         return
       }
 
@@ -1891,6 +1923,7 @@ export function useCitizenCheckout({
         setIsLoadingMint(false)
       }
     } finally {
+      releasePaymentLock?.()
       mintInFlightRef.current = false
     }
   }, [

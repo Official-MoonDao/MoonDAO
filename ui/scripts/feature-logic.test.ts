@@ -53,6 +53,7 @@ import {
   writeTeamProfileDraftToSession,
 } from '@/lib/onboarding/teamProfile'
 import {
+  acquireCitizenPaymentLock,
   buildCheckoutProgressView,
   CHECKOUT_PROGRESS_STEPS,
   clearUnresolvedCheckoutPayment,
@@ -1669,6 +1670,41 @@ describe('citizen checkout transaction reliability & progress states', () => {
     expect(html).to.include('Retry invite check')
     expect(html).to.include('https://arbiscan.io/tx/0x1234567890abcdef')
     expect(html).to.not.include('Become a Citizen')
+  })
+
+  it('lets one citizen payment run at a time for a wallet', async () => {
+    const wallet = '0x00000000000000000000000000000000000000aa'
+    const release = await acquireCitizenPaymentLock(wallet)
+    expect(release).to.be.a('function')
+    expect(await acquireCitizenPaymentLock(wallet.toUpperCase())).to.equal(null)
+    const other = await acquireCitizenPaymentLock('0x00000000000000000000000000000000000000bb')
+    expect(other).to.be.a('function')
+    other?.()
+    release?.()
+    const again = await acquireCitizenPaymentLock(wallet)
+    expect(again).to.be.a('function')
+    again?.()
+  })
+
+  it('does not start a citizen payment while another tab holds the wallet', async () => {
+    const had = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+    Object.defineProperty(globalThis, 'navigator', {
+      configurable: true,
+      value: {
+        locks: {
+          request: async (_name: string, _options: unknown, callback: (lock: null) => unknown) =>
+            callback(null),
+        },
+      },
+    })
+    try {
+      expect(await acquireCitizenPaymentLock('0x00000000000000000000000000000000000000aa')).to.equal(
+        null
+      )
+    } finally {
+      if (had) Object.defineProperty(globalThis, 'navigator', had)
+      else delete (globalThis as any).navigator
+    }
   })
 })
 

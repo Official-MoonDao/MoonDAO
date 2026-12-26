@@ -667,6 +667,55 @@ export function writeUnresolvedCheckoutPayment(payment: UnresolvedCheckoutPaymen
   }
 }
 
+const citizenPaymentsInProgress = new Set<string>()
+
+/**
+ * Holds this wallet's citizen payment until the returned function runs.
+ * Resolves null when this page, or another tab, is already paying.
+ */
+export async function acquireCitizenPaymentLock(address: string): Promise<(() => void) | null> {
+  const name = `CreateCitizen_payment_${address.toLowerCase()}`
+  if (citizenPaymentsInProgress.has(name)) return null
+  citizenPaymentsInProgress.add(name)
+
+  const releaseMemory = () => {
+    citizenPaymentsInProgress.delete(name)
+  }
+
+  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks
+  if (!locks) return releaseMemory
+
+  let releaseHold: () => void = () => {}
+  const hold = new Promise<void>((resolve) => {
+    releaseHold = resolve
+  })
+  let settleAcquired: (ok: boolean) => void = () => {}
+  const acquired = new Promise<boolean>((resolve) => {
+    settleAcquired = resolve
+  })
+
+  void locks
+    .request(name, { ifAvailable: true }, async (lock) => {
+      if (!lock) {
+        settleAcquired(false)
+        return
+      }
+      settleAcquired(true)
+      await hold
+    })
+    .catch(() => settleAcquired(false))
+
+  const ok = await acquired
+  if (!ok) {
+    releaseMemory()
+    return null
+  }
+  return () => {
+    releaseHold()
+    releaseMemory()
+  }
+}
+
 export function clearUnresolvedCheckoutPayment(address?: string) {
   if (typeof window === 'undefined') return
   for (const storage of checkoutStorages()) {
