@@ -1,10 +1,9 @@
 import type { GetStaticProps } from 'next'
 import { useRouter } from 'next/router'
 import { useContext } from 'react'
-import useETHPrice from '@/lib/etherscan/useETHPrice'
 import useRegionRestriction from '@/lib/geo/useRegionRestriction'
-import { usePublicYearEth } from '@/lib/subscription/citizenCheckout'
-import { displayedYearUsd, FALLBACK_CITIZEN_YEAR_USD } from '@/lib/subscription/publicYearPrice'
+import { yearQuote, type YearQuote } from '@/lib/subscription/publicYearPrice'
+import useYearQuote from '@/lib/subscription/useYearQuote'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import { useChainDefault } from '@/lib/thirdweb/hooks/useChainDefault'
 import Head from '@/components/layout/Head'
@@ -12,25 +11,13 @@ import CreateCitizen from '@/components/onboarding/CreateCitizen'
 import RegionRestrictedNotice from '@/components/onboarding/RegionRestrictedNotice'
 
 type CitizenPageProps = {
-  citizenYearUsd?: number
-  citizenYearEth?: number | null
+  serverQuote?: YearQuote
 }
 
-export default function Join({
-  citizenYearUsd = FALLBACK_CITIZEN_YEAR_USD,
-  citizenYearEth = null,
-}: CitizenPageProps) {
+export default function Join({ serverQuote }: CitizenPageProps) {
   const { selectedChain } = useContext(ChainContextV5)
   const router = useRouter()
-  const livePriceEth = usePublicYearEth('citizen')
-  const { data: livePriceUsd } = useETHPrice(livePriceEth ?? 0)
-
-  const displayedPriceEth = livePriceEth ?? citizenYearEth ?? null
-  const displayedPriceUsd = displayedYearUsd(
-    livePriceUsd,
-    citizenYearUsd,
-    FALLBACK_CITIZEN_YEAR_USD
-  )
+  const quote = useYearQuote('citizen', serverQuote)
 
   // EU/EEA visitors may browse the site but cannot permanently store personal
   // data on chain (GDPR). Only a *confirmed* restricted country is turned away
@@ -65,8 +52,8 @@ export default function Join({
           onClose={() => router.push('/')}
           freeMintProp={freeMint}
           inviteToken={inviteToken}
-          priceEth={displayedPriceEth}
-          priceUsd={displayedPriceUsd}
+          priceEth={quote.yearEth}
+          priceUsd={quote.yearUsd}
           holdPayment={isResolvingRegion}
         />
       )}
@@ -79,8 +66,7 @@ export const getStaticProps: GetStaticProps<CitizenPageProps> = async () => {
   const yearly = await readPublicYearlyUsd()
   return {
     props: {
-      citizenYearUsd: yearly.citizenYearUsd,
-      citizenYearEth: yearly.citizenYearEth,
+      serverQuote: yearQuote(yearly.citizenYearEth, yearly.ethUsd),
     },
     revalidate: 60,
   }

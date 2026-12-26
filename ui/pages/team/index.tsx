@@ -1,28 +1,19 @@
 import type { GetStaticProps } from 'next'
 import { useContext } from 'react'
-import useETHPrice from '@/lib/etherscan/useETHPrice'
-import { usePublicYearEth } from '@/lib/subscription/citizenCheckout'
-import { displayedYearUsd, FALLBACK_TEAM_YEAR_USD } from '@/lib/subscription/publicYearPrice'
+import { yearQuote, type YearQuote } from '@/lib/subscription/publicYearPrice'
+import useYearQuote from '@/lib/subscription/useYearQuote'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import { useChainDefault } from '@/lib/thirdweb/hooks/useChainDefault'
 import Head from '@/components/layout/Head'
 import CreateTeam from '@/components/onboarding/CreateTeam'
 
 type TeamPageProps = {
-  teamYearUsd?: number
-  teamYearEth?: number | null
+  serverQuote?: YearQuote
 }
 
-export default function TeamJoin({
-  teamYearUsd = FALLBACK_TEAM_YEAR_USD,
-  teamYearEth = null,
-}: TeamPageProps) {
+export default function TeamJoin({ serverQuote }: TeamPageProps) {
   const { selectedChain } = useContext(ChainContextV5)
-  const livePriceEth = usePublicYearEth('team')
-  const { data: livePriceUsd } = useETHPrice(livePriceEth ?? 0, 'ETH_TO_USD')
-
-  const displayedPriceEth = livePriceEth ?? teamYearEth ?? null
-  const displayedPriceUsd = displayedYearUsd(livePriceUsd, teamYearUsd, FALLBACK_TEAM_YEAR_USD)
+  const quote = useYearQuote('team', serverQuote)
 
   useChainDefault()
 
@@ -36,11 +27,7 @@ export default function TeamJoin({
         }
         image="https://ipfs.io/ipfs/QmX7FHDoRhsQ4Ube179qjCnvcVQqwJhVRRASUGLEeqwdh2"
       />
-      <CreateTeam
-        selectedChain={selectedChain}
-        priceEth={displayedPriceEth}
-        priceUsd={displayedPriceUsd}
-      />
+      <CreateTeam selectedChain={selectedChain} priceEth={quote.yearEth} priceUsd={quote.yearUsd} />
     </>
   )
 }
@@ -50,8 +37,7 @@ export const getStaticProps: GetStaticProps<TeamPageProps> = async () => {
   const yearly = await readPublicYearlyUsd()
   return {
     props: {
-      teamYearUsd: yearly.teamYearUsd,
-      teamYearEth: yearly.teamYearEth,
+      serverQuote: yearQuote(yearly.teamYearEth, yearly.ethUsd),
     },
     revalidate: 60,
   }

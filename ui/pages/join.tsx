@@ -30,20 +30,12 @@ import { useRouter } from 'next/router'
 import React, { useState, useEffect, useCallback, useContext, useMemo } from 'react'
 import { getContract, NFT, readContract } from 'thirdweb'
 import CitizenContext from '@/lib/citizen/citizen-context'
-import useETHPrice from '@/lib/etherscan/useETHPrice'
 import { networkCard } from '@/lib/layout/styles'
 import { ownerDisplayName } from '@/lib/project/projectOwnerId'
-import {
-  useCitizenCheckoutLive,
-  usePublicYearEth,
-} from '@/lib/subscription/citizenCheckout'
+import { useCitizenCheckoutLive } from '@/lib/subscription/citizenCheckout'
 import { generatePrettyLink, generatePrettyLinkWithId } from '@/lib/subscription/pretty-links'
-import {
-  displayedYearUsd,
-  FALLBACK_CITIZEN_YEAR_USD,
-  FALLBACK_TEAM_YEAR_USD,
-  formatYearlyUsd,
-} from '@/lib/subscription/publicYearPrice'
+import { yearQuote, type YearQuote } from '@/lib/subscription/publicYearPrice'
+import useYearQuote from '@/lib/subscription/useYearQuote'
 import { citizenRowToNFT, teamRowToNFT } from '@/lib/tableland/convertRow'
 import queryTable from '@/lib/tableland/queryTable'
 import { getChainSlug } from '@/lib/thirdweb/chain'
@@ -111,9 +103,9 @@ type JoinProps = {
   featuredCitizens?: FeaturedCitizen[]
   featuredTeams?: FeaturedTeam[]
   testimonials?: TestimonialWithPhoto[]
-  // Public yearly dues in USD, resolved at build time. Always positive.
-  citizenYearUsd?: number
-  teamYearUsd?: number
+  // Public yearly dues, read at build time. Null where a read failed.
+  citizenQuote?: YearQuote
+  teamQuote?: YearQuote
 }
 
 export default function Join({
@@ -125,8 +117,8 @@ export default function Join({
   featuredTeams = [],
   testimonials = [],
   citizenCount = null,
-  citizenYearUsd = FALLBACK_CITIZEN_YEAR_USD,
-  teamYearUsd = FALLBACK_TEAM_YEAR_USD,
+  citizenQuote,
+  teamQuote,
 }: JoinProps) {
   const { t } = useTranslation('common')
   const { selectedChain } = useContext(ChainContextV5)
@@ -134,21 +126,9 @@ export default function Join({
   const shallowQueryRoute = useShallowQueryRoute()
   const { citizen } = useContext(CitizenContext)
 
-  const citizenPriceEth = usePublicYearEth('citizen')
-  const teamPriceEth = usePublicYearEth('team')
   const citizenStakeIncluded = useCitizenCheckoutLive()
-  const { data: citizenUsdLive } = useETHPrice(
-    citizenPriceEth != null && citizenPriceEth > 0 ? citizenPriceEth : 0,
-    'ETH_TO_USD'
-  )
-  const { data: teamUsdLive } = useETHPrice(
-    teamPriceEth != null && teamPriceEth > 0 ? teamPriceEth : 0,
-    'ETH_TO_USD'
-  )
-  const citizenUsd = displayedYearUsd(citizenUsdLive, citizenYearUsd, FALLBACK_CITIZEN_YEAR_USD)
-  const teamUsd = displayedYearUsd(teamUsdLive, teamYearUsd, FALLBACK_TEAM_YEAR_USD)
-  const citizenPrice = formatYearlyUsd(citizenUsd, FALLBACK_CITIZEN_YEAR_USD)
-  const teamPrice = formatYearlyUsd(teamUsd, FALLBACK_TEAM_YEAR_USD)
+  const { label: citizenPrice } = useYearQuote('citizen', citizenQuote)
+  const { label: teamPrice } = useYearQuote('team', teamQuote)
 
   const teamNamesById = useMemo(() => {
     const m = new Map<number, string>()
@@ -605,7 +585,7 @@ export default function Join({
               <div className="mb-6">
                 <JobCitizenUpsell
                   variant="banner"
-                  body={`Browse for free. Citizens can see application details for open roles. Teams make hiring decisions. ${citizenPrice}.`}
+                  body={`Browse for free. Citizens can see application details for open roles. Teams make hiring decisions. Citizenship: ${citizenPrice}.`}
                 />
               </div>
             )}
@@ -753,7 +733,7 @@ export async function getStaticProps() {
   const chainSlug = getChainSlug(chain)
   const { readPublicYearlyUsd } = await import('@/lib/subscription/readPublicYearUsd')
   // Overlap the price and supply reads with the directory queries below.
-  const yearlyUsdPromise = readPublicYearlyUsd()
+  const yearlyPromise = readPublicYearlyUsd()
   const citizenCountPromise = readCitizenCount(chain)
 
   try {
@@ -882,7 +862,7 @@ export async function getStaticProps() {
       .filter(Boolean)
       .map(toFeaturedTeam)
 
-    const [citizenCount, yearlyUsd] = await Promise.all([citizenCountPromise, yearlyUsdPromise])
+    const [citizenCount, yearly] = await Promise.all([citizenCountPromise, yearlyPromise])
 
     return {
       props: {
@@ -896,14 +876,14 @@ export async function getStaticProps() {
         featuredTeams,
         testimonials: testimonialsWithPhotos,
         citizenCount,
-        citizenYearUsd: yearlyUsd.citizenYearUsd,
-        teamYearUsd: yearlyUsd.teamYearUsd,
+        citizenQuote: yearQuote(yearly.citizenYearEth, yearly.ethUsd),
+        teamQuote: yearQuote(yearly.teamYearEth, yearly.ethUsd),
       },
       revalidate: 60,
     }
   } catch (error) {
     console.error(error)
-    const [citizenCount, yearlyUsd] = await Promise.all([citizenCountPromise, yearlyUsdPromise])
+    const [citizenCount, yearly] = await Promise.all([citizenCountPromise, yearlyPromise])
     return {
       props: {
         filteredTeams: [],
@@ -914,8 +894,8 @@ export async function getStaticProps() {
         featuredTeams: [],
         testimonials: testimonialsContent,
         citizenCount,
-        citizenYearUsd: yearlyUsd.citizenYearUsd,
-        teamYearUsd: yearlyUsd.teamYearUsd,
+        citizenQuote: yearQuote(yearly.citizenYearEth, yearly.ethUsd),
+        teamQuote: yearQuote(yearly.teamYearEth, yearly.ethUsd),
       },
       revalidate: 60,
     }

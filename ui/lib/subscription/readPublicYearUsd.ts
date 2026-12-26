@@ -51,6 +51,8 @@ export type PublicYearlyUsd = {
   teamYearUsd: number
   citizenYearEth: number | null
   teamYearEth: number | null
+  /** Null when no live quote was available, in which case the USD figures are placeholders. */
+  ethUsd: number | null
 }
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
@@ -167,6 +169,7 @@ async function readPublicYearlyUsdInner(): Promise<PublicYearlyUsd> {
     }),
     citizenYearEth: citizenEth,
     teamYearEth: teamEth,
+    ethUsd,
   }
 }
 
@@ -181,6 +184,7 @@ export async function readPublicYearlyUsd(): Promise<PublicYearlyUsd> {
       teamYearUsd: FALLBACK_TEAM_YEAR_USD,
       citizenYearEth: null,
       teamYearEth: null,
+      ethUsd: null,
     }
   }
 }

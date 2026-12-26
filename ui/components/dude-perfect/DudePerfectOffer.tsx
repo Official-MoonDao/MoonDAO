@@ -130,7 +130,7 @@ export function OfferSection({ offer }: { offer: CitizenOffer }) {
                       {offer.yearLabel}
                     </p>
                     <p className="mt-2 text-sm text-white/60">
-                      About ${offer.perMonthUsd} a month. 12-month passport.
+                      {offer.perMonthUsd ? `About $${offer.perMonthUsd} a month. ` : ''}12-month passport.
                     </p>
                   </div>
                   {offer.cardCheckoutLive && (

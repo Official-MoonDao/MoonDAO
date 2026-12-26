@@ -10,7 +10,7 @@ const FundOnrampModal = dynamic(
 type CreateTeamProps = {
   selectedChain: any
   priceEth?: number | null
-  priceUsd?: number
+  priceUsd?: number | null
 }
 
 export default function CreateTeam(props: CreateTeamProps) {

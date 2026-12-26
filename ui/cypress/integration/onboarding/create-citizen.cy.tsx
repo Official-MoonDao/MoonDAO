@@ -91,6 +91,14 @@ describe('<CreateCitizen />', () => {
     cy.contains('Renew manually').should('be.visible')
   })
 
+  it('shows the ETH price, and no dollar figure, without a live quote', () => {
+    cy.intercept('GET', '**/eth-price', { statusCode: 503, body: {} })
+    signInAsMock()
+    mountFlow({ priceUsd: null })
+    cy.contains('0.036 ETH').should('be.visible')
+    cy.contains(/\$\d|null|NaN/).should('not.exist')
+  })
+
   it('says what is missing instead of disabling the button', () => {
     signInAsMock()
     mountFlow()
