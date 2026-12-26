@@ -186,22 +186,20 @@ These provide progressive rewards based on achievement levels:
 - **Context Format**: `abi.encode(uint256 prCount, uint256 xpAmount, uint256 validAfter, uint256 validBefore, bytes signature)`
 - **Admin Functions**: Configurable stages, bulk stage updates, user resets
 
-#### HasTokenBalanceStaged
-- **Purpose**: Progressive rewards for holding ERC20 tokens (cross-chain verification)
-- **Stages** (assuming 18 decimals):
-  - Stage 1: 1,000 tokens → 25 XP
-  - Stage 2: 20,000 tokens → 50 XP (Total: 75 XP)
-  - Stage 3: 50,000 tokens → 100 XP (Total: 175 XP)
-  - Stage 4: 100,000 tokens → 250 XP (Total: 425 XP)
-  - Stage 5: 500,000 tokens → 500 XP (Total: 925 XP)
-  - Stage 6: 1,000,000 tokens → 1,000 XP (Total: 1,925 XP)
-- **Verification**: Oracle confirms token balance across different chains
-- **Context Format**: `abi.encode(uint256 balance, uint256 xpAmount, uint256 validAfter, uint256 validBefore, bytes signature)`
-- **Admin Functions**: Configurable stages, bulk stage updates, user resets
-
 ### 4. On-Chain Staged Verifiers
 
-*No on-chain staged verifiers currently implemented*
+These provide progressive rewards based on data stored on-chain, without an oracle proof:
+
+#### CitizenReferralsStaged
+- **Purpose**: Progressive rewards for referring new citizens
+- **Stages**:
+  - Stage 1: 1 referral → 1,000 XP
+  - Stage 2: 3 referrals → 3,000 XP (Total: 4,000 XP)
+  - Stage 3: 5 referrals → 5,000 XP (Total: 9,000 XP)
+  - Stage 4: 10 referrals → 10,000 XP (Total: 19,000 XP)
+  - Stage 5: 25 referrals → 25,000 XP (Total: 44,000 XP)
+- **Verification**: Direct check of the on-chain referral count, which an authorized signer records with `referred()`
+- **Admin Functions**: Bulk stage updates, authorized signer updates
 
 ### 5. Simple Oracle Verifiers (Non-Staged)
 
@@ -330,10 +328,10 @@ struct Proof {
 - **HasContributedStaged**: 875 XP total (across 5 stages)
 - **HasBoughtAMarketplaceListingStaged**: 625 XP total (across 5 stages)
 - **HasSubmittedPRStaged**: 1,675 XP total (across 6 stages)
-- **HasTokenBalanceStaged**: 1,925 XP total (across 6 stages)
+- **CitizenReferralsStaged**: 44,000 XP total (across 5 stages)
 
 ### Theoretical Maximum XP
-**Staged Verifiers Total**: 5,870 XP
+**Staged Verifiers Total**: 47,945 XP
 **Plus One-Time Verifiers**: Additional XP based on configuration
 
 ## Administrative Features

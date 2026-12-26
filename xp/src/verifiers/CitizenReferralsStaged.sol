@@ -6,7 +6,7 @@ import "@openzeppelin/contracts/access/Ownable.sol";
 
 /// @title CitizenReferralsStaged
 /// @notice Verifier that awards XP based on the number of referrals a user has made
-/// @dev Stages are based on referral thresholds (e.g., 1 referral = stage 0, 5 referrals = stage 1, etc.)
+/// @dev Stages are based on referral thresholds (e.g., 1 referral = stage 0, 3 referrals = stage 1, etc.)
 contract CitizenReferralsStaged is StagedXPVerifier, Ownable {
     // Mapping from referred citizen address to the citizen who referred them
     mapping(address => address) public referredBy;
@@ -32,10 +32,10 @@ contract CitizenReferralsStaged is StagedXPVerifier, Ownable {
         authorizedSigner = _authorizedSigner;
         
         _addStage(1, 1000);  // 1 referral = 1000 XP (total: 1000 XP)
-        _addStage(3, 3000);  // 5 referrals = 3000 XP (total: 4000 XP)
-        _addStage(5, 5000);  // 10 referrals = 5000 XP (total: 9000 XP)
-        _addStage(10, 10000);  // 25 referrals = 10000 XP (total: 19000 XP)
-        _addStage(25, 25000);  // 50 referrals = 25000 XP (total: 39000 XP)
+        _addStage(3, 3000);  // 3 referrals = 3000 XP (total: 4000 XP)
+        _addStage(5, 5000);  // 5 referrals = 5000 XP (total: 9000 XP)
+        _addStage(10, 10000);  // 10 referrals = 10000 XP (total: 19000 XP)
+        _addStage(25, 25000);  // 25 referrals = 25000 XP (total: 44000 XP)
     }
     
     /**
