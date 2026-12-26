@@ -82,12 +82,10 @@ export default function UpdatePage({ update, prev, next }: UpdatePageProps) {
       </section>
       <NoticeFooter
         defaultTitle="Follow the mission"
-        defaultImage="../assets/MoonDAO-Logo-White.svg"
         defaultDescription="Get weekly updates from MoonDAO — missions, governance, and what we're building next."
         defaultButtonText="Read the newsletter"
         defaultButtonLink="/news"
         citizenTitle="Follow the mission"
-        citizenImage="../assets/MoonDAO-Logo-White.svg"
         citizenDescription="Get weekly updates from MoonDAO — missions, governance, and what we're building next."
         citizenButtonText="Read the newsletter"
         citizenButtonLink="/news"
