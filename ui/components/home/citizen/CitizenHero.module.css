@@ -1,7 +1,3 @@
-.track {
-  position: relative;
-}
-
 .stage {
   position: relative;
   overflow: hidden;
@@ -17,11 +13,6 @@
   pointer-events: none;
   -webkit-mask-image: linear-gradient(to bottom, #000 80%, transparent);
   mask-image: linear-gradient(to bottom, #000 80%, transparent);
-}
-
-.layer {
-  position: absolute;
-  inset: 0;
 }
 
 .sceneImg {
@@ -45,6 +36,16 @@
   padding-block: clamp(2rem, 6svh, 4rem) max(1.5rem, 3.5svh);
 }
 
+.slogan {
+  margin-bottom: 0.9rem;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: clamp(1.1875rem, 1.7vw, 1.625rem);
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  line-height: 1.2;
+  color: var(--sun);
+}
+
 .h1 {
   font-size: clamp(2.75rem, min(13.5vw, 7.4svh), 6rem);
   max-width: 7.2em;
@@ -61,28 +62,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem 1rem;
-}
-
-.mission {
-  position: relative;
-  z-index: 2;
-}
-
-.missionPicture {
-  position: relative;
-  height: 100svh;
-  min-height: 34rem;
-}
-
-.missionWords {
-  position: absolute;
-  inset: 0 0 auto;
-  padding-top: 4.75rem;
-}
-
-.missionHeading {
-  font-size: clamp(2.125rem, min(9.6vw, 5.4svh), 5rem);
-  max-width: 14ch;
 }
 
 @media (min-width: 768px) and (min-aspect-ratio: 4/5) {
@@ -105,34 +84,4 @@
     margin-top: clamp(1rem, 2.4svh, 1.75rem);
     max-width: none;
   }
-
-  .missionWords {
-    padding-top: clamp(5.5rem, 12svh, 9rem);
-  }
-
-  .missionHeading {
-    font-size: clamp(2.5rem, min(5.2vw, 8.4svh), 7.5rem);
-    max-width: 17ch;
-  }
-}
-
-:global(html.ch-pin) .track {
-  height: 200svh;
-}
-
-:global(html.ch-pin) .stage {
-  position: sticky;
-  top: 0;
-  height: 100svh;
-}
-
-:global(html.ch-pin) .mission {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  visibility: hidden;
-}
-
-:global(html.ch-pin) .missionPicture {
-  display: none;
 }

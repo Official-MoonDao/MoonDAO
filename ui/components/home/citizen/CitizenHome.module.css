@@ -24,10 +24,7 @@
   --muted: rgb(255 255 255 / 0.84);
   --faint: rgb(255 255 255 / 0.74);
   --rule: rgb(255 255 255 / 0.24);
-  --day: #f5eee0;
-  --day-ink: #101457;
-  --day-muted: rgb(16 20 87 / 0.8);
-  --day-rule: rgb(16 20 87 / 0.2);
+  --print-ink: #101457;
   --sun: #ffce5c;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-ui: cubic-bezier(0.23, 1, 0.32, 1);
@@ -169,22 +166,6 @@
   }
 }
 
-.dayGround .button::before {
-  background: var(--day-ink);
-  box-shadow: inset 0 0.11em 0.08em -0.04em rgb(255 255 255 / 0.18),
-    inset 0 -0.16em 0.1em -0.04em rgb(0 0 0 / 0.4), 0 0.13em 0.24em rgb(0 0 0 / 0.18);
-}
-
-.dayGround .button {
-  color: var(--day);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .dayGround .button:hover::before {
-    background: #1f35c4;
-  }
-}
-
 /* Secondary action: an outlined key that fills on hover. */
 .ghost {
   display: inline-flex;
@@ -276,13 +257,6 @@
 
 .backdrop img {
   object-fit: cover;
-}
-
-.dayGround {
-  background: var(--day);
-  color: var(--day-ink);
-  --muted: var(--day-muted);
-  --rule: var(--day-rule);
 }
 
 /* Scroll reveals: hidden only once JS confirms motion is allowed. */

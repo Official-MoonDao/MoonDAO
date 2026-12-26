@@ -1,5 +1,24 @@
 .chapter {
-  padding-block: clamp(5rem, 11vw, 9rem) clamp(4rem, 9vw, 7rem);
+  --art-h: max(70rem, 65vw);
+  padding-block: calc(var(--art-h) * 0.3) clamp(4rem, 9vw, 7rem);
+  background: #05061a;
+}
+
+/* The descent above ends here: dusk, then a lit runway under the section. */
+.runway {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -2;
+  height: var(--art-h);
+}
+
+.runway::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(#8a3f86, transparent 12%),
+    linear-gradient(transparent 26%, rgb(5 6 26 / 0.5) 34%, rgb(5 6 26 / 0.78) 60%, #05061a);
 }
 
 .block {
@@ -21,19 +40,20 @@
 
 /* Funding cycle */
 .cycle {
-  border-top: 5px solid var(--signal);
-  background: #fffdf8;
-  box-shadow: 0 0 0 1px rgb(16 20 87 / 0.08), 0 24px 60px -30px rgb(16 20 87 / 0.35);
+  border: 2px solid var(--print);
+  border-top: 6px solid var(--signal);
+  background: var(--night);
+  box-shadow: 0 30px 70px -30px rgb(2 4 30 / 0.9);
   padding: clamp(1.5rem, 3vw, 2.5rem);
 }
 
 .pot {
   font-size: clamp(3.5rem, 8vw, 6.5rem);
-  color: var(--day-ink);
+  color: var(--sun);
 }
 
 .potLabel {
-  color: var(--day-muted);
+  color: var(--muted);
   margin-top: 0.5rem;
 }
 
@@ -50,11 +70,11 @@
 .step {
   position: relative;
   padding-top: 1.1rem;
-  border-top: 1px solid rgb(16 20 87 / 0.16);
+  border-top: 1px solid rgb(255 255 255 / 0.16);
 }
 
 .step[data-now='true'] {
-  border-top-color: var(--day-ink);
+  border-top-color: var(--signal);
 }
 
 .stepName {
@@ -65,7 +85,7 @@
 .stepWhen {
   margin-top: 0.25rem;
   font-size: 0.9375rem;
-  color: var(--day-muted);
+  color: var(--muted);
 }
 
 .now {
@@ -75,7 +95,7 @@
   margin-top: 0.6rem;
   font-size: 0.8125rem;
   font-weight: 600;
-  color: #b3122a;
+  color: var(--sun);
 }
 
 .nowDot {
@@ -100,14 +120,14 @@
 .quoteText {
   font-size: 1.0625rem;
   line-height: 1.45;
-  color: var(--day-ink);
+  color: var(--ink);
   text-wrap: pretty;
 }
 
 .quoteWho {
   margin-top: 0.5rem;
   font-size: 0.875rem;
-  color: var(--day-muted);
+  color: var(--muted);
 }
 
 /* Earn it back */
@@ -139,20 +159,20 @@
 .barTrack {
   height: 14px;
   border-radius: 999px;
-  background: rgb(16 20 87 / 0.08);
+  background: rgb(255 255 255 / 0.18);
   overflow: hidden;
 }
 
 .barFill {
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #1f35c4, #7a3fc0 55%, #ff5a4f);
+  background: linear-gradient(90deg, #4a6bff, #c054c8 55%, #ff8a5a);
   transform-origin: left;
   transform: scaleX(var(--w));
 }
 
 .barFillMuted {
-  background: #8d92c4;
+  background: rgb(255 255 255 / 0.5);
 }
 
 :global(html.ch-motion) .barFill {
@@ -167,11 +187,11 @@
 
 .mooneyNote {
   font-size: 0.9375rem;
-  color: var(--day-muted);
+  color: var(--muted);
 }
 
 .fine {
   margin-top: 1.25rem;
   font-size: 0.875rem;
-  color: var(--day-muted);
+  color: var(--muted);
 }

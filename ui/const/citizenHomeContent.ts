@@ -12,60 +12,130 @@ const heroScene = (name: string) => ({
   landSrcSet: `/assets/home-hero/${name}-land-1440.webp 1440w, /assets/home-hero/${name}-land-2304.webp 2304w`,
 })
 
-/** The same shot twice, aligned so the base can fade in on the empty plain. */
-export const HERO_SCENES = {
-  arrival: heroScene('arrival'),
-  base: heroScene('base'),
+export const HERO_SCENE = heroScene('arrival')
+
+export type MoonBasePhase = {
+  name: string
+  dates: string
+  /** NASA gives each of these as a ceiling, so the page says "up to". */
+  figure: string
+  unit: string
+  detail: string
+  /** Label positions, as percentages of the rendering. */
+  callouts: { label: string; x: number; y: number }[]
 }
 
+// From NASA's March 2026 Moon Base plan (nasa.gov, "building-the-moon-base").
+export const MOON_BASE_PHASES: MoonBasePhase[] = [
+  {
+    name: 'Land and learn',
+    dates: 'To 2029',
+    figure: '25',
+    unit: 'missions',
+    detail:
+      'Up to 21 of them land. Rovers, drones and relay satellites test what works at the South Pole.',
+    callouts: [
+      { label: 'Crew rover', x: 30, y: 68 },
+      { label: 'Landers', x: 62.5, y: 29 },
+    ],
+  },
+  {
+    name: 'Build the power',
+    dates: '2029 to 2032',
+    figure: '60',
+    unit: 'tons of cargo',
+    detail:
+      'Up to 24 landings bring solar and early nuclear power, better rovers and the first habitation.',
+    callouts: [
+      { label: 'Pressurized rover', x: 42.5, y: 59 },
+      { label: 'Solar arrays', x: 90.5, y: 41 },
+    ],
+  },
+  {
+    name: 'People stay',
+    dates: 'From 2032',
+    figure: '38',
+    unit: 'tons of cargo a year',
+    detail:
+      'Crews rotate through habitats powered by a fission reactor that runs through the lunar night.',
+    callouts: [
+      { label: 'Habitats', x: 14, y: 54 },
+      { label: 'Habitats', x: 70, y: 54.5 },
+    ],
+  },
+]
+
 export const MOON_CREDIT =
-  'Moon: NASA Scientific Visualization Studio, from LRO data. Night launch: NASA/Frank Michaux'
+  'Moon: NASA Scientific Visualization Studio, from LRO data. Moon Base renderings: NASA. Night launch: NASA/Frank Michaux'
 
 export const CITIZEN_COUNT_LABEL = '260+ Citizens in 38 countries'
 
-export type Achievement = {
-  /** Finishes the sentence "So far, we've". */
-  line: string
+export type FlightStop = {
+  altitudeKm: number
+  title: string
+  detail: string
   href: string
-  image: string
-  imageAlt: string
-  /** object-position that keeps the subject in both the wide and tall crops. */
-  focus: string
+  linkLabel: string
+  photo?: {
+    src: string
+    alt: string
+    /** object-position that keeps the subject in both the wide and tall crops. */
+    focus: string
+  }
+  /** Still to come. Drawn in outline so it never reads as done. */
+  upNext?: boolean
 }
 
-// Real photos of each event, never renders.
-export const ACHIEVEMENTS: Achievement[] = [
+// Highest first. 384,400 km is the Moon's average distance. New Shepard apogees:
+// NS-22 107 km, NS-26 105 km above sea level. Real photos of each event, never
+// renders.
+export const FLIGHT_RECORD: FlightStop[] = [
   {
-    line: 'raised $8 million in a month.',
-    href: '/about',
-    image: '/assets/home-proof/new-shepard-launch.webp',
-    imageAlt:
-      "A crowd watches Blue Origin's New Shepard lift off with a passenger whose seat MoonDAO's raise paid for",
-    focus: '32% 50%',
-  },
-  {
-    line: 'sent two people to space.',
-    href: 'https://news.moondao.com/posts/we-did-it-moondao',
-    image: '/assets/home-proof/eiman-landing.webp',
-    imageAlt: 'Dr. Eiman Jahangir leaps in the air in front of his Blue Origin capsule',
-    focus: '50% 62%',
-  },
-  {
-    line: 'put our constitution on the Moon.',
+    altitudeKm: 384_400,
+    title: 'Our constitution is on the Moon.',
+    detail:
+      "A digital copy landed in Mare Crisium on March 2, 2025, in LifeShip's golden pyramid aboard Firefly's Blue Ghost.",
     href: '/constitution',
-    image: '/assets/home-proof/blue-ghost-launch.webp',
-    imageAlt:
-      "The Falcon 9 carrying Firefly's Blue Ghost lander, with MoonDAO's constitution aboard, streaks into the night sky",
-    focus: '74% 100%',
+    linkLabel: 'Read the constitution',
+    photo: {
+      src: '/assets/home-proof/blue-ghost-launch.webp',
+      alt: "The Falcon 9 carrying Firefly's Blue Ghost lander, with MoonDAO's constitution aboard, streaks into the night sky",
+      focus: '74% 100%',
+    },
   },
   {
-    line: 'funded 100+ space projects.',
-    href: '/projects',
-    image: '/assets/home-proof/art-rocket.webp',
-    imageAlt:
-      "A Soyuz rocket wrapped in children's artwork, including pieces from MoonDAO's Art Rocket Project in Brazil",
-    focus: '42% 50%',
+    altitudeKm: 107,
+    title: 'We sent two people to space.',
+    detail:
+      'Coby Cotton reached 107 km in August 2022. Dr. Eiman Jahangir reached 105 km in August 2024. Neither had been before.',
+    href: '/updates/we-did-it-moondao',
+    linkLabel: 'Read the flight story',
+    photo: {
+      src: '/assets/home-proof/eiman-landing.webp',
+      alt: 'Dr. Eiman Jahangir leaps in the air in front of his Blue Origin capsule',
+      focus: '50% 62%',
+    },
   },
+  {
+    altitudeKm: 25,
+    title: 'A capsule is booked for Frank White.',
+    detail:
+      'The community raised $170K+ to fly the man who named the Overview Effect. The seat beside him is still open.',
+    href: '/frank',
+    linkLabel: 'See the open seat',
+    upNext: true,
+  },
+]
+
+export type GroundFigure = { value: number; prefix?: string; suffix?: string; label: string }
+
+export const GROUND_RECORD: GroundFigure[] = [
+  { value: 8, prefix: '$', suffix: 'M', label: 'raised in a month to buy our first seats' },
+  { value: 750, prefix: '$', suffix: 'K+', label: 'in funding for space projects' },
+  { value: 100, suffix: '+', label: 'projects funded' },
+  { value: 260, suffix: '+', label: 'Citizens in 38 countries' },
+  { value: 75, label: 'project proposals in 2026, up from 20 in 2025' },
+  { value: 49, label: 'live Town Halls in 2026' },
 ]
 
 // Q3 2026 contribution review: the most recent published round.

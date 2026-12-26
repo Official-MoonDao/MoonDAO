@@ -4,6 +4,7 @@ import {
   PROJECTS_FUNDED_LABEL,
 } from 'const/citizenHomeContent'
 import { MAX_BUDGET_USD, PROJECT_CYCLE } from 'const/config'
+import Backdrop from './Backdrop'
 import CitizenButton from './CitizenButton'
 import Reveal from './Reveal'
 import b from './Benefits.module.css'
@@ -153,10 +154,13 @@ function EarnBackBlock({ yearUsd }: { yearUsd: number }) {
 export default function Benefits({ yearUsd }: { yearUsd: number }) {
   return (
     <section
-      className={`${styles.dayGround} ${styles.print} ${b.chapter}`}
+      className={`${styles.print} ${b.chapter}`}
       data-cta-location="benefits"
       aria-labelledby="benefits-title"
     >
+      <div className={b.runway}>
+        <Backdrop src="/assets/home-print/runway.webp" focus="50% 0%" />
+      </div>
       <div className={styles.wrap}>
         <Reveal>
           <h2 id="benefits-title" className={styles.heading} style={{ maxWidth: '12ch' }}>

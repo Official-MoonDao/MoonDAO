@@ -344,7 +344,7 @@
   display: block;
   font-weight: 600;
   font-size: 1.0625rem;
-  color: var(--day-ink);
+  color: var(--print-ink);
 }
 
 .proofQuote {

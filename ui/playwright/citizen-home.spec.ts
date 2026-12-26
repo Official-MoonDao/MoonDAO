@@ -34,17 +34,32 @@ test.describe('citizen homepage', () => {
     await expect(page.locator('[data-cta-location="hero"]')).not.toContainText(/\$\d|auto-renew/)
   })
 
-  test('the base appears with the mission as you scroll the hero', async ({ page }) => {
+  test('the slogan leads the hero', async ({ page }) => {
     await openHome(page)
-    const mission = page.getByRole('heading', { name: /This time, to stay/ })
-    await expect(mission).toBeHidden()
-    await page.evaluate(() => window.scrollTo(0, window.innerHeight))
-    await expect(mission).toBeVisible()
-    const block = page.getByTestId('hero-mission')
-    await expect(block).toHaveCSS('opacity', '1')
-    await page.evaluate(() => window.scrollTo(0, window.innerHeight * 1.25))
-    await expect(block).toHaveCSS('opacity', '1')
-    await expect(page.getByTestId('hero-base')).toHaveCSS('opacity', '1')
+    await expect(
+      page.locator('[data-cta-location="hero"]').getByText("The Internet's Space Program")
+    ).toBeVisible()
+  })
+
+  test('the Moon base builds itself through all three phases once in view', async ({ page }) => {
+    await openHome(page)
+    const base = page.getByTestId('moon-base')
+    await expect(base).toHaveAttribute('data-phase', '1')
+    await scrollToElement(page, '[data-testid="moon-base"]')
+    await expect(page.getByRole('heading', { name: /This time, to stay/ })).toBeVisible()
+    await expect(base).toHaveAttribute('data-phase', '3', { timeout: 40000 })
+    await expect(page.getByRole('heading', { name: 'People stay' })).toBeVisible()
+  })
+
+  test('choosing a phase takes over from the animation', async ({ page }) => {
+    await openHome(page)
+    await scrollToElement(page, '[data-testid="moon-base"]')
+    const first = page.getByRole('button', { name: /Phase 1/ })
+    await page.getByRole('button', { name: /Phase 3/ }).click()
+    await first.click()
+    await expect(first).toHaveAttribute('aria-pressed', 'true')
+    await page.waitForTimeout(3000)
+    await expect(page.getByTestId('moon-base')).toHaveAttribute('data-phase', '1')
   })
 
   test('every join action leads to the citizen checkout', async ({ page }) => {
@@ -56,23 +71,31 @@ test.describe('citizen homepage', () => {
 
   test('sections carry analytics locations for join clicks', async ({ page }) => {
     await openHome(page)
-    for (const location of ['hero', 'achievements', 'benefits', 'frank', 'offer', 'close']) {
+    for (const location of [
+      'hero',
+      'moon-base',
+      'achievements',
+      'benefits',
+      'frank',
+      'offer',
+      'close',
+    ]) {
       await expect(page.locator(`[data-cta-location="${location}"]`)).toHaveCount(1)
     }
   })
 
-  test('each achievement lights up with its photo as you scroll', async ({ page }) => {
+  test('the track record runs from the Moon down to the ground', async ({ page }) => {
     await openHome(page)
-    const section = '[data-cta-location="achievements"]'
-    const travel = await page.evaluate(
-      (sel) => (document.querySelector(sel)?.clientHeight ?? 0) - window.innerHeight,
-      section
-    )
-    const lines = ['raised $8 million', 'sent two people', 'put our constitution', 'funded 100+']
-    for (const [i, line] of lines.entries()) {
-      await scrollToElement(page, section, (travel * (i + 0.5)) / lines.length)
-      await expect(page.locator(`${section} a[data-active="true"]`)).toContainText(line)
-      await expect(page.locator(`${section} [data-shown="true"]`)).toHaveCount(i + 1)
+    const stops = page.getByTestId('record-stop')
+    await expect(stops).toHaveCount(3)
+    for (const [i, altitude] of ['384,400', '107', '25'].entries()) {
+      await stops.nth(i).scrollIntoViewIfNeeded()
+      await expect(stops.nth(i)).toContainText(altitude)
+    }
+    const ground = page.getByTestId('ground-record')
+    await ground.scrollIntoViewIfNeeded()
+    for (const figure of ['$8M', '$750K+', '100+', '260+', '75', '49']) {
+      await expect(ground).toContainText(figure)
     }
   })
 
@@ -174,22 +197,18 @@ test.describe('citizen homepage', () => {
 test.describe('citizen homepage, reduced motion', () => {
   test.use(DESKTOP_DEVICE)
 
-  test('shows every achievement as a plain list and the mission without pinning', async ({
-    page,
-  }) => {
+  test('holds the Moon base still and shows the whole track record', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await openHome(page)
-    await expect(page.locator('html')).not.toHaveClass(/ch-pin/)
-    await expect(
-      page.getByRole('heading', { name: "We're going back to the Moon. This time, to stay." })
-    ).toBeVisible()
-    const items = page.locator('[data-cta-location="achievements"] li')
-    await expect(items).toHaveCount(4)
-    for (const item of await items.all()) {
-      await item.scrollIntoViewIfNeeded()
-      await expect(item.getByRole('img')).toBeVisible()
-      await expect(item.getByRole('link')).toBeVisible()
+    await expect(page.locator('html')).not.toHaveClass(/ch-motion/)
+    const base = page.getByTestId('moon-base')
+    await base.scrollIntoViewIfNeeded()
+    await expect(base).toHaveAttribute('data-phase', '3')
+    for (const stop of await page.getByTestId('record-stop').all()) {
+      await stop.scrollIntoViewIfNeeded()
+      await expect(stop.getByRole('link')).toBeVisible()
     }
+    await expect(page.getByTestId('ground-record')).toBeVisible()
   })
 })
 

@@ -1,0 +1,227 @@
+/* The page's background is the air itself: black sky at the Moon, dusk at the ground. */
+.sky {
+  --frame: clamp(6px, 0.8vw, 12px);
+  overflow: hidden;
+  padding-block: clamp(4.5rem, 9vw, 8rem) clamp(5rem, 10vw, 9rem);
+  background: linear-gradient(
+    #03041a,
+    var(--night) 16%,
+    #14238f 46%,
+    #2b35b8 64%,
+    #5a40b4 80%,
+    #7d3f98 91%,
+    #8a3f86
+  );
+}
+
+.moon {
+  position: absolute;
+  z-index: -1;
+  top: -14vw;
+  right: -38vw;
+  width: 105vw;
+  aspect-ratio: 1;
+  opacity: 0.62;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(250deg, #000 30%, transparent 78%);
+  mask-image: linear-gradient(250deg, #000 30%, transparent 78%);
+}
+
+.intro {
+  position: relative;
+}
+
+.title {
+  max-width: 9em;
+  font-size: clamp(2.75rem, 6.2vw, 6rem);
+}
+
+.descent {
+  position: relative;
+  margin: clamp(3.5rem, 8vw, 7rem) 0 0;
+  padding: 0 0 0 1.75rem;
+  list-style: none;
+}
+
+/* The altimeter: a ruled line running from the Moon to the ground. */
+.descent::before {
+  content: '';
+  position: absolute;
+  inset: 0.5rem auto 0 0;
+  width: 9px;
+  background: repeating-linear-gradient(rgb(255 255 255 / 0.5) 0 1px, transparent 1px 14px),
+    linear-gradient(rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.75)) 0 0 / 1px 100% no-repeat;
+}
+
+/* A lit needle comes down the scale with the reader, where the browser can do it off the main thread. */
+@supports (animation-timeline: view()) {
+  :global(html.ch-motion) .descent::after {
+    content: '';
+    position: absolute;
+    inset: 0.5rem auto 0 -5px;
+    width: 11px;
+    background: radial-gradient(circle, #ffffff 0 2.5px, var(--signal) 3px 5px, transparent 5.5px) 0
+      0 / 11px 11px no-repeat;
+    animation: descend linear both;
+    animation-timeline: view(block 45% 55%);
+    animation-range: contain;
+  }
+}
+
+@keyframes descend {
+  from {
+    transform: translateY(0);
+  }
+
+  to {
+    transform: translateY(100%);
+  }
+}
+
+.stop {
+  position: relative;
+  display: grid;
+  gap: 1.75rem;
+  padding-bottom: clamp(4.5rem, 10vw, 9rem);
+}
+
+.stop::before {
+  content: '';
+  position: absolute;
+  top: calc(0.5rem + 0.42em);
+  left: -1.75rem;
+  width: 1.15rem;
+  height: 2px;
+  background: var(--sun);
+}
+
+.altitude {
+  font-size: clamp(3.25rem, 7.4vw, 7rem);
+  color: var(--sun);
+}
+
+.unit {
+  font-family: 'Instrument Sans', system-ui, sans-serif;
+  font-size: 1.125rem;
+  font-weight: 550;
+  letter-spacing: 0;
+  color: var(--ink);
+  -webkit-text-stroke: 0;
+}
+
+.stopTitle {
+  margin-top: 1.1rem;
+  font-size: clamp(1.75rem, 3vw, 2.875rem);
+}
+
+.upNext {
+  display: inline-block;
+  margin-top: 1rem;
+  padding: 0.25rem 0.7rem;
+  border-left: 3px solid var(--signal);
+  background: var(--night);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.print {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  border: var(--frame) solid var(--print);
+  background: var(--night);
+  box-shadow: 0 30px 70px -30px rgb(2 4 30 / 0.9);
+}
+
+.stop[data-next='true'] .altitude {
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--sun);
+}
+
+.ground {
+  padding-top: 0.5rem;
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  margin: 1.75rem 0 0;
+  border: 2px solid var(--print);
+  background: rgb(255 255 255 / 0.3);
+}
+
+.cell {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 0.7rem;
+  padding: 1.4rem 1.1rem 1.5rem;
+  background: var(--night);
+}
+
+.value {
+  margin: 0;
+  font-size: clamp(2.375rem, 5vw, 4.75rem);
+}
+
+.label {
+  color: var(--muted);
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
+.close {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.75rem;
+  margin-top: 2.25rem;
+}
+
+.source {
+  padding-block: 0.5rem;
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 0.5);
+  text-underline-offset: 0.25em;
+}
+
+.source:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 3px;
+}
+
+@media (min-width: 900px) {
+  .moon {
+    top: -16vw;
+    right: -14vw;
+    width: 62vw;
+    opacity: 0.8;
+  }
+
+  .descent {
+    padding-left: 4rem;
+  }
+
+  .stop {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    gap: clamp(2.5rem, 5vw, 5rem);
+    align-items: center;
+  }
+
+  .stop::before {
+    top: 50%;
+    left: -4rem;
+    width: 2.5rem;
+  }
+
+  .figures {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .cell {
+    padding: 2rem 1.75rem;
+  }
+}
