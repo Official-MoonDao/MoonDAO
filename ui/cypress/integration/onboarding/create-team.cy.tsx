@@ -161,6 +161,12 @@ describe('<CreateTeam />', () => {
     cy.screenshot('team-pay-390', { capture: 'viewport' })
   })
 
+  it('shows the ETH price, and no dollar figure, without a live quote', () => {
+    mountScreen({ priceUsd: null })
+    cy.contains('0.36 ETH').should('be.visible')
+    cy.contains('$').should('not.exist')
+  })
+
   it('names the amount on the button when the wallet can cover it', () => {
     mountScreen({ canPayFromWallet: true })
     cy.get(PAY).should('contain', 'Pay 0.36 ETH').click()

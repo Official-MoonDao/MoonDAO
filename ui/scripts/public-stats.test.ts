@@ -10,9 +10,12 @@ import {
   FALLBACK_TEAM_YEAR_USD,
   formatYearlyUsd,
   publicYearWei,
+  quotedYearUsd,
   SECONDS_PER_YEAR,
   withMooneyQuarter,
   yearlyUsd,
+  yearPriceLabel,
+  yearQuote,
 } from '../lib/subscription/publicYearPrice'
 
 const uiRoot = path.join(__dirname, '..')
@@ -121,6 +124,20 @@ describe('public yearly USD', () => {
     assert.ok(!formatYearlyUsd(1260, FALLBACK_TEAM_YEAR_USD).includes('ETH'))
   })
 
+  it('quotes dollars only from a real contract price and ETH quote', () => {
+    assert.strictEqual(quotedYearUsd(0.036, 3500), 126)
+    assert.strictEqual(quotedYearUsd(0.036, 7000), 252)
+    assert.strictEqual(quotedYearUsd(null, 3500), null)
+    assert.strictEqual(quotedYearUsd(0.036, null), null)
+  })
+
+  it('labels a year in dollars, then ETH, and never with a made-up figure', () => {
+    assert.strictEqual(yearPriceLabel(yearQuote(0.36, 3500)), '~$1,260 / Year')
+    assert.strictEqual(yearPriceLabel(yearQuote(0.036, null)), '0.036 ETH / Year')
+    assert.strictEqual(yearPriceLabel(yearQuote(null, 3500)), 'Priced in ETH')
+    assert.strictEqual(yearPriceLabel(yearQuote(null, null)), 'Priced in ETH')
+  })
+
   it('prefers a live USD quote, then the server quote, and ignores zeros', () => {
     assert.strictEqual(displayedYearUsd(0, 140, 126), 140)
     assert.strictEqual(displayedYearUsd(undefined, undefined, 126), 126)
@@ -141,7 +158,22 @@ describe('server HTML does not start public stats at zero', () => {
     assert.ok(!source.includes('citizenUsdPrice || 0'))
     assert.ok(!source.includes('teamUsdPrice || 0'))
     assert.ok(!source.includes('Arbitrum ETH'))
-    assert.ok(source.includes('formatYearlyUsd'))
+    assert.ok(source.includes('useYearQuote'))
     assert.ok(source.includes('readPublicYearlyUsd'))
+  })
+
+  it('no page or checkout shows a placeholder price', () => {
+    for (const file of [
+      'pages/join.tsx',
+      'pages/citizen/index.tsx',
+      'pages/team/index.tsx',
+      'pages/citizenship/[[...angle]].tsx',
+      'components/onboarding/CitizenTier.tsx',
+      'components/onboarding/TeamTier.tsx',
+      'lib/onboarding/useTeamCheckout.ts',
+    ]) {
+      const source = fs.readFileSync(path.join(uiRoot, file), 'utf8')
+      assert.ok(!source.includes('FALLBACK_'), file)
+    }
   })
 })

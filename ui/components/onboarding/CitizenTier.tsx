@@ -5,10 +5,9 @@ import { useContext } from 'react'
 import toast from 'react-hot-toast'
 import { getContract, readContract } from 'thirdweb'
 import { useActiveAccount } from 'thirdweb/react'
-import useETHPrice from '@/lib/etherscan/useETHPrice'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
-import { useCitizenCheckoutLive, usePublicYearEth } from '@/lib/subscription/citizenCheckout'
-import { displayedYearUsd, FALLBACK_CITIZEN_YEAR_USD } from '@/lib/subscription/publicYearPrice'
+import { useCitizenCheckoutLive } from '@/lib/subscription/citizenCheckout'
+import useYearQuote from '@/lib/subscription/useYearQuote'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import client from '@/lib/thirdweb/client'
@@ -21,9 +20,8 @@ type CitizenTierProps = {
 
 const CitizenTier = ({ setSelectedTier, compact = false }: CitizenTierProps) => {
   const { selectedChain } = useContext(ChainContextV5)
-  const priceEth = usePublicYearEth('citizen')
+  const quote = useYearQuote('citizen')
   const stakeIncluded = useCitizenCheckoutLive()
-  const { data: usdPrice } = useETHPrice(priceEth ?? 0, 'ETH_TO_USD')
   const chainSlug = getChainSlug(selectedChain)
   const account = useActiveAccount()
   const address = account?.address
@@ -66,8 +64,8 @@ const CitizenTier = ({ setSelectedTier, compact = false }: CitizenTierProps) => 
   return (
     <div id="citizen-tier-container">
       <Tier
-        price={priceEth == null ? 0 : Number(priceEth.toFixed(4))}
-        usdPrice={displayedYearUsd(usdPrice, null, FALLBACK_CITIZEN_YEAR_USD)}
+        price={quote.yearEth}
+        usdPrice={quote.yearUsd}
         label="Become a Citizen"
         description="Citizens are the trailblazers supporting the creation of off-world settlements. Whether you're already part of a team or seeking to join one, everyone has a crucial role to play in this mission."
         points={[

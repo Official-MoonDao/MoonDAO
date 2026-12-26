@@ -9,7 +9,10 @@ import { unexpiredDirectory } from '../lib/join/unexpired'
 import { Steps } from '../components/layout/Steps'
 import CitizenPriceDetails from '../components/onboarding/CitizenPriceDetails'
 
-const priceDetails = (price: Record<string, unknown> = {}) =>
+const priceDetails = (
+  price: Record<string, unknown> = {},
+  quote: { yearUsd: number | null; listedEth: number | null } = { yearUsd: 55, listedEth: null }
+) =>
   renderToStaticMarkup(
     createElement(CitizenPriceDetails, {
       price: {
@@ -26,8 +29,7 @@ const priceDetails = (price: Record<string, unknown> = {}) =>
       chains: [],
       chain: undefined as any,
       selectChain: () => {},
-      listedEth: null,
-      yearUsd: 55,
+      ...quote,
       locked: false,
     })
   )
@@ -48,6 +50,18 @@ describe('annual signup disclosures', () => {
     assert.match(html, /Renew manually/)
   })
 
+  it('gives the ETH price after a trial when there is no dollar quote, and never a null', () => {
+    const trial = { freeMint: true, trialDays: 30 }
+    assert.match(
+      priceDetails(trial, { yearUsd: null, listedEth: 0.036 }),
+      /costs 0\.036 ETH a year/
+    )
+    assert.doesNotMatch(
+      priceDetails(trial, { yearUsd: null, listedEth: null }),
+      /\$|null|NaN|Staying after/
+    )
+  })
+
   it('says a free invite buys no MOONEY, and that a discount is for the first year', () => {
     assert.match(priceDetails({ freeMint: true }), /free invite does not buy MOONEY/)
     assert.match(priceDetails({ freeMint: true, trialDays: 30 }), /costs about \$55 a year/)
@@ -62,7 +76,8 @@ describe('annual signup disclosures', () => {
     )
     assert.match(citizenPage, /getStaticProps/)
     assert.match(citizenPage, /readPublicYearlyUsd/)
-    assert.match(citizenPage, /displayedYearUsd/)
+    assert.match(citizenPage, /yearQuote\(/)
+    assert.doesNotMatch(citizenPage, /FALLBACK_/)
   })
 
   it('keeps short step labels visible on mobile viewports', () => {

@@ -17,7 +17,7 @@ type CitizenPriceDetailsProps = Pick<
 > & {
   /** Used until the wallet's own price has loaded. */
   listedEth: number | null
-  yearUsd: number
+  yearUsd: number | null
   locked: boolean
 }
 
@@ -41,7 +41,11 @@ export default function CitizenPriceDetails({
           : 'Your invite covers the membership and the network fee. '}
         {price.checkoutLive ? 'A free invite does not buy MOONEY. ' : ''}
         Nothing renews by itself.
-        {price.trialDays ? ` Staying after that costs about $${Math.round(yearUsd)} a year.` : ''}
+        {price.trialDays && yearUsd
+          ? ` Staying after that costs about $${Math.round(yearUsd)} a year.`
+          : price.trialDays && listedEth
+          ? ` Staying after that costs ${formatEthAmount(listedEth)} ETH a year.`
+          : ''}
       </p>
     )
   }

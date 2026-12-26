@@ -1,36 +1,36 @@
 import { useContext } from 'react'
 import CitizenContext from '@/lib/citizen/citizen-context'
-import useETHPrice from '@/lib/etherscan/useETHPrice'
-import { useCitizenCheckoutLive, usePublicYearEth } from '@/lib/subscription/citizenCheckout'
+import { useCitizenCheckoutLive } from '@/lib/subscription/citizenCheckout'
 import {
   displayedYearUsd,
   FALLBACK_CITIZEN_YEAR_USD,
-  formatYearlyUsd,
+  type YearQuote,
 } from '@/lib/subscription/publicYearPrice'
+import useYearQuote from '@/lib/subscription/useYearQuote'
 
 /**
  * Everything the page's CTAs need: one yearly price (server quote first, live
  * quote once it lands) and a destination that sends existing citizens to their
  * dashboard instead of the checkout.
  */
-export default function useCitizenOffer(serverYearUsd: number) {
+export default function useCitizenOffer(serverYearUsd: number, serverQuote?: YearQuote) {
   const { citizen } = useContext(CitizenContext)
-  const priceEth = usePublicYearEth('citizen')
+  const quote = useYearQuote('citizen', serverQuote)
   const cardCheckoutLive = useCitizenCheckoutLive()
-  const { data: liveUsd } = useETHPrice(
-    priceEth != null && priceEth > 0 ? priceEth : 0,
-    'ETH_TO_USD'
-  )
-  const yearUsd = displayedYearUsd(liveUsd, serverYearUsd, FALLBACK_CITIZEN_YEAR_USD)
   const isCitizen = !!citizen
 
   return {
     isCitizen,
     ctaHref: isCitizen ? '/dashboard' : '/citizen',
     ctaLabel: isCitizen ? 'Go to Your Dashboard' : 'Become a Citizen',
-    yearUsd,
-    yearLabel: formatYearlyUsd(yearUsd, FALLBACK_CITIZEN_YEAR_USD),
-    perMonthUsd: Math.max(1, Math.round(yearUsd / 12)),
+    /** Can be a placeholder when nothing was quoted. Show `quotedUsd` instead. */
+    yearUsd: displayedYearUsd(quote.yearUsd, serverYearUsd, FALLBACK_CITIZEN_YEAR_USD),
+    /** Citizenship is priced in ETH, so this is the fixed figure. */
+    yearEthLabel: quote.yearEth ? `${Number(quote.yearEth.toFixed(4))} ETH` : null,
+    /** Today's dollar value, or null when nothing real is available to quote. */
+    quotedUsd: quote.yearUsd,
+    yearLabel: quote.label,
+    perMonthUsd: quote.yearUsd ? Math.max(1, Math.round(quote.yearUsd / 12)) : null,
     cardCheckoutLive,
   }
 }

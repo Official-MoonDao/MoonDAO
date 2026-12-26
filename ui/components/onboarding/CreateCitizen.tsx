@@ -46,7 +46,8 @@ type CreateCitizenProps = {
   freeMintProp?: boolean
   inviteToken?: string
   priceEth?: number | null
-  priceUsd: number
+  /** Null when there is no live quote. */
+  priceUsd: number | null
   /** The region check is still running. The screen shows, but nothing is charged. */
   holdPayment?: boolean
 }
@@ -163,12 +164,7 @@ export function CitizenSignUp({
   const inviteUnknown = price.invitePending && !checkingInvite
   const usdPerEth = priceEth && priceUsd ? priceUsd / priceEth : price.ethUsd
   const dueEth = price.dueEth || priceEth || 0
-  const dueUsd =
-    price.discountPercent !== null || price.dueEth
-      ? usdPerEth
-        ? Math.round(dueEth * usdPerEth)
-        : null
-      : Math.round(priceUsd)
+  const dueUsd = usdPerEth && dueEth ? Math.round(dueEth * usdPerEth) : priceUsd
   const action = checkout.connectWallet
     ? { label: 'Connect your wallet', run: checkout.connectWallet }
     : price.invitePending && price.inviteCheckError
@@ -254,7 +250,12 @@ export function CitizenSignUp({
                 />
                 {!hasInvite && (
                   <p className="pt-3 text-center text-[13px] text-slate-400">
-                    About ${Math.round(priceUsd)} for 12 months. It never renews by itself.
+                    {priceUsd
+                      ? `About $${priceUsd.toLocaleString('en-US')}`
+                      : priceEth
+                      ? `${formatEthAmount(priceEth)} ETH`
+                      : 'One payment'}{' '}
+                    for 12 months. It never renews by itself.
                   </p>
                 )}
               </>
@@ -404,8 +405,10 @@ export function CitizenSignUp({
                           'Free'
                         ) : dueUsd ? (
                           `~$${dueUsd.toLocaleString('en-US')}`
-                        ) : (
+                        ) : dueEth ? (
                           `${formatEthAmount(dueEth)} ETH`
+                        ) : (
+                          'Checking'
                         )
                       }
                       priceNote={

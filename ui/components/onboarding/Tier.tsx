@@ -1,13 +1,15 @@
 import { usePrivy } from '@privy-io/react-auth'
 import Image from 'next/image'
 import { useActiveAccount } from 'thirdweb/react'
+import { yearPriceLabel } from '@/lib/subscription/publicYearPrice'
 
 type TierProps = {
   label: string
   description: string
   points: any[]
-  price: number
-  usdPrice: number
+  /** ETH for a year, shown when there is no dollar quote. */
+  price: number | null
+  usdPrice: number | null
   onClick: () => void
   hasCitizen?: boolean
   buttoncta: string
@@ -27,6 +29,7 @@ export default function Tier({
   tierDescription,
   points,
   buttoncta,
+  price,
   usdPrice,
   onClick,
   type,
@@ -86,7 +89,7 @@ export default function Tier({
                         <div className="flex flex-col items-start">
                           <div className="flex flex-col lg:flex-row lg:items-center gap-2">
                             <p className="text-xl md:text-2xl font-semibold text-white">
-                              {`~$${Math.round(usdPrice)} / Year`}
+                              {yearPriceLabel({ yearEth: price, yearUsd: usdPrice })}
                             </p>
                           </div>
                         </div>

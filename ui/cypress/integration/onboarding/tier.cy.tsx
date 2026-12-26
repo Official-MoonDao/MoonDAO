@@ -40,8 +40,18 @@ describe('<Tier />', () => {
   })
 
   it('Displays price correctly', () => {
-    cy.get('p').contains(`~$${props.usdPrice} / Year`)
+    cy.get('p').contains('~$1,000 / Year')
     cy.contains('Arbitrum ETH').should('not.exist')
+  })
+
+  it('Shows the ETH price instead of a made-up dollar price without a quote', () => {
+    cy.mount(
+      <TestnetProviders>
+        <Tier {...props} usdPrice={null} />
+      </TestnetProviders>
+    )
+    cy.get('p').contains('1.5 ETH / Year')
+    cy.contains('$').should('not.exist')
   })
 
   it('Renders compact view correctly', () => {

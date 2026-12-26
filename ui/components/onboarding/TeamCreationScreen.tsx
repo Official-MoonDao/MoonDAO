@@ -219,9 +219,17 @@ export default function TeamCreationScreen({
                     />
                     <PaySection
                       item="Team, 12 months"
-                      price={`~$${checkout.priceUsd.toLocaleString('en-US')}`}
+                      price={
+                        checkout.priceUsd
+                          ? `~$${checkout.priceUsd.toLocaleString('en-US')}`
+                          : checkout.priceEth
+                          ? `${formatEth(checkout.priceEth)} ETH`
+                          : 'Checking'
+                      }
                       priceNote={
-                        checkout.priceEth ? `${formatEth(checkout.priceEth)} ETH` : undefined
+                        checkout.priceUsd && checkout.priceEth
+                          ? `${formatEth(checkout.priceEth)} ETH`
+                          : undefined
                       }
                       note="Two MoonDAO stewards start as co-signers of your team’s treasury. Renew yourself each year. No automatic charges."
                       details={

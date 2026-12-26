@@ -7,14 +7,10 @@ import Link from 'next/link'
 import { useEffect, useRef } from 'react'
 import { trackCitizenshipLandingView } from '@/lib/analytics/ga4'
 import { pixelViewContent } from '@/lib/analytics/metaPixel'
-import useETHPrice from '@/lib/etherscan/useETHPrice'
 import { loadJoinSocialProof, readCitizenCount } from '@/lib/join/socialProof'
-import { useCitizenCheckoutLive, usePublicYearEth } from '@/lib/subscription/citizenCheckout'
-import {
-  displayedYearUsd,
-  FALLBACK_CITIZEN_YEAR_USD,
-  formatYearlyUsd,
-} from '@/lib/subscription/publicYearPrice'
+import { useCitizenCheckoutLive } from '@/lib/subscription/citizenCheckout'
+import { yearQuote, type YearQuote } from '@/lib/subscription/publicYearPrice'
+import useYearQuote from '@/lib/subscription/useYearQuote'
 import CitizenOfferCard from '@/components/citizenship/CitizenOfferCard'
 import SeatHero, { SEAT_TERMS_HREF } from '@/components/citizenship/SeatHero'
 import SeatStory from '@/components/citizenship/SeatStory'
@@ -231,7 +227,7 @@ const SEAT_FAQ = [
 type CitizenshipProps = {
   angle: string
   citizenCount: number | null
-  citizenYearUsd: number
+  citizenQuote?: YearQuote
   featuredCitizens?: FeaturedCitizen[]
   featuredTeams?: FeaturedTeam[]
   testimonials?: TestimonialWithPhoto[]
@@ -240,7 +236,7 @@ type CitizenshipProps = {
 export default function Citizenship({
   angle = 'default',
   citizenCount = null,
-  citizenYearUsd = FALLBACK_CITIZEN_YEAR_USD,
+  citizenQuote,
   featuredCitizens = [],
   featuredTeams = [],
   testimonials = testimonialsContent,
@@ -249,14 +245,8 @@ export default function Citizenship({
   const isSeat = angle === SEAT_ANGLE
   const frank = featuredCitizens.find((citizen) => /overview effect/i.test(citizen.role))
 
-  const citizenPriceEth = usePublicYearEth('citizen')
   const cardCheckoutLive = useCitizenCheckoutLive()
-  const { data: citizenUsdLive } = useETHPrice(
-    citizenPriceEth != null && citizenPriceEth > 0 ? citizenPriceEth : 0,
-    'ETH_TO_USD'
-  )
-  const citizenUsd = displayedYearUsd(citizenUsdLive, citizenYearUsd, FALLBACK_CITIZEN_YEAR_USD)
-  const price = formatYearlyUsd(citizenUsd, FALLBACK_CITIZEN_YEAR_USD)
+  const { label: price } = useYearQuote('citizen', citizenQuote)
 
   const heroRef = useRef<HTMLDivElement>(null)
   const offerRef = useRef<HTMLElement>(null)
@@ -484,7 +474,7 @@ export async function getStaticPaths() {
 export async function getStaticProps({ params }: { params: { angle?: string[] } }) {
   const angle = params?.angle?.[0] || 'default'
   const { readPublicYearlyUsd } = await import('@/lib/subscription/readPublicYearUsd')
-  const [citizenCount, yearlyUsd, socialProof] = await Promise.all([
+  const [citizenCount, yearly, socialProof] = await Promise.all([
     readCitizenCount(DEFAULT_CHAIN_V5),
     readPublicYearlyUsd(),
     loadJoinSocialProof(DEFAULT_CHAIN_V5),
@@ -493,7 +483,7 @@ export async function getStaticProps({ params }: { params: { angle?: string[] } 
     props: {
       angle,
       citizenCount,
-      citizenYearUsd: yearlyUsd.citizenYearUsd,
+      citizenQuote: yearQuote(yearly.citizenYearEth, yearly.ethUsd),
       featuredCitizens: socialProof.featuredCitizens,
       featuredTeams: socialProof.featuredTeams,
       testimonials: socialProof.testimonials,
