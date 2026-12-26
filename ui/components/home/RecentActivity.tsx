@@ -28,6 +28,7 @@ export type ActivityItemType =
   | 'donation'
   | 'proposal'
   | 'vote'
+  | 'prediction'
 
 export interface ActivityItem {
   id: string
@@ -64,6 +65,7 @@ function typeLabel(type: ActivityItemType): string {
     case 'donation': return 'Mission Donation'
     case 'proposal': return 'New Proposal'
     case 'vote': return 'Vote Open'
+    case 'prediction': return 'Prediction'
   }
 }
 
@@ -79,6 +81,7 @@ function TypeIcon({ type, className }: { type: ActivityItemType; className?: str
     case 'donation': return <RocketLaunchIcon className={cls} />
     case 'proposal': return <DocumentTextIcon className={cls} />
     case 'vote': return <DocumentTextIcon className={cls} />
+    case 'prediction': return <RocketLaunchIcon className={cls} />
   }
 }
 
@@ -110,6 +113,7 @@ function typeBg(type: ActivityItemType, title?: string): string {
     case 'donation': return 'from-indigo-500 to-blue-600'
     case 'proposal': return 'from-purple-500 to-indigo-600'
     case 'vote': return 'from-green-500 to-emerald-600'
+    case 'prediction': return 'from-cyan-500 to-sky-600'
   }
 }
 
@@ -122,6 +126,14 @@ interface RecentActivityProps {
   newestTeams?: any[]
   missions?: any[]
   proposals?: any[]
+  // Off where contributions already have their own panel beside the feed.
+  showContributions?: boolean
+  // Rows from sources this component does not fetch itself.
+  extraItems?: ActivityItem[]
+  // Unix ms of the previous visit: newer rows are marked New.
+  newSince?: number
+  // Given the rows newer than `newSince`, newest first, once the feed has loaded.
+  onNewItems?: (items: ActivityItem[]) => void
   // Cap on the merged feed. Omit to keep every item.
   maxItems?: number
   // When set, render this many rows and reveal the next page each time the
@@ -136,6 +148,10 @@ export default function RecentActivity({
   newestTeams = [],
   missions = [],
   proposals = [],
+  showContributions = true,
+  extraItems,
+  newSince,
+  onNewItems,
   maxItems,
   pageSize,
 }: RecentActivityProps) {
@@ -143,12 +159,13 @@ export default function RecentActivity({
   const sentinelRef = useRef<HTMLDivElement>(null)
   const { newsletters, isLoading: newslettersLoading } = useNewsletters()
   const [contributions, setContributions] = useState<any[]>([])
-  const [contribLoading, setContribLoading] = useState(true)
+  const [contribLoading, setContribLoading] = useState(showContributions)
   const [donations, setDonations] = useState<any[]>([])
   const [missionImages, setMissionImages] = useState<Record<string, string>>({})
   const [contribCitizenImages, setContribCitizenImages] = useState<Record<string, string>>({})
 
   useEffect(() => {
+    if (!showContributions) return
     fetch('/api/contributions/feed')
       .then((r) => r.ok ? r.json() : { contributions: [] })
       .then((data) => {
@@ -169,7 +186,7 @@ export default function RecentActivity({
       })
       .catch(() => setContributions([]))
       .finally(() => setContribLoading(false))
-  }, [])
+  }, [showContributions])
 
   useEffect(() => {
     fetch('/api/mission/recent-donations')
@@ -337,16 +354,30 @@ export default function RecentActivity({
       })
     }
 
+    if (extraItems) list.push(...extraItems)
+
     // Sort everything: timestamped items newest-first, then untimstamped
     const withTs = list.filter((x) => x.timestamp != null).sort((a, b) => b.timestamp! - a.timestamp!)
     const withoutTs = list.filter((x) => x.timestamp == null)
 
     const sorted = [...withTs, ...withoutTs]
     return maxItems != null ? sorted.slice(0, maxItems) : sorted
-  }, [newsletters, contributions, contribCitizenImages, donations, missionImages, missions, proposals, newestCitizens, newestTeams, newestJobs, newestListings, maxItems])
+  }, [newsletters, contributions, contribCitizenImages, donations, missionImages, missions, proposals, newestCitizens, newestTeams, newestJobs, newestListings, extraItems, maxItems])
 
 
   const isLoading = newslettersLoading || contribLoading
+  const newItems = useMemo(
+    () =>
+      newSince == null ? [] : items.filter((x) => x.timestamp != null && x.timestamp > newSince),
+    [items, newSince]
+  )
+  // Keyed on the ids so an unchanged list does not notify again.
+  const newKey = newItems.map((x) => x.id).join('|')
+  useEffect(() => {
+    if (onNewItems && newSince != null && !isLoading) onNewItems(newItems)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onNewItems, newSince, isLoading, newKey])
+
   const paged = pageSize != null
   const visible = paged ? items.slice(0, shownCount) : items
   const hasMore = paged && visible.length < items.length
@@ -377,7 +408,13 @@ export default function RecentActivity({
       ) : items.length === 0 ? (
         <div className="text-center py-10 text-white/50 text-sm">No recent activity yet.</div>
       ) : (
-        visible.map((item) => <ActivityRow key={item.id} item={item} />)
+        visible.map((item) => (
+          <ActivityRow
+            key={item.id}
+            item={item}
+            isNew={newSince != null && item.timestamp != null && item.timestamp > newSince}
+          />
+        ))
       )}
       {hasMore && <div ref={sentinelRef} aria-hidden="true" className="h-px" />}
       {paged && !hasMore && !isLoading && items.length > 0 && (
@@ -394,7 +431,7 @@ export default function RecentActivity({
 
 // ─── Row ─────────────────────────────────────────────────────────────────────
 
-function ActivityRow({ item }: { item: ActivityItem }) {
+export function ActivityRow({ item, isNew = false }: { item: ActivityItem; isNew?: boolean }) {
   const inner = (
     <div className="flex items-center gap-3 group">
       {/* Avatar / icon */}
@@ -421,6 +458,11 @@ function ActivityRow({ item }: { item: ActivityItem }) {
           <span className="text-[10px] font-semibold uppercase tracking-wider text-white/40">
             {typeLabel(item.type)}
           </span>
+          {isNew && (
+            <span className="text-[9px] font-bold uppercase tracking-wider text-sky-200 bg-sky-500/20 border border-sky-400/30 rounded px-1 leading-4">
+              New
+            </span>
+          )}
         </div>
         <p className="text-white text-sm font-medium truncate leading-tight">{item.title}</p>
         {item.subtitle && (

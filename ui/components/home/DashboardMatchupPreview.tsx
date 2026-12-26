@@ -80,7 +80,23 @@ function PreviewCard({
 // /contributions, without the standings, flags or keyboard shortcuts. Renders
 // nothing when there is no pair to show (not a Citizen, pool too small, error).
 // `onPickSaved` fires after a counted pick so the page can refresh rankings.
-export default function DashboardMatchupPreview({ onPickSaved }: { onPickSaved?: () => void }) {
+export type MatchupStatus = {
+  /** Whether there is a pair on screen to judge. */
+  hasPair: boolean
+  votesToday: number
+  maxVotesPerDay: number
+  /** Every pick this Citizen has made, all time. */
+  picksTotal: number
+}
+
+export default function DashboardMatchupPreview({
+  onPickSaved,
+  onStatus,
+}: {
+  onPickSaved?: () => void
+  /** Fires once a matchup has loaded and on each change; null when the card is hidden. */
+  onStatus?: (status: MatchupStatus | null) => void
+}) {
   const { authenticated } = usePrivy()
   const account = useActiveAccount()
   const voter = authenticated && account?.address ? account.address.toLowerCase() : null
@@ -125,6 +141,18 @@ export default function DashboardMatchupPreview({ onPickSaved }: { onPickSaved?:
     },
     [voter]
   )
+
+  useEffect(() => {
+    if (!onStatus) return
+    if (hidden) onStatus(null)
+    else if (matchup)
+      onStatus({
+        hasPair: !!matchup.cards,
+        votesToday: matchup.votesToday,
+        maxVotesPerDay: matchup.maxVotesPerDay,
+        picksTotal: Math.max(matchup.picksTotal, matchup.votesToday),
+      })
+  }, [matchup, hidden, onStatus])
 
   useEffect(() => {
     setMatchup(null)

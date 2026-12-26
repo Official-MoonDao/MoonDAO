@@ -9,6 +9,8 @@ type NewMarketplaceListingsProps = {
   teamContract: any
   marketplaceTableContract: any
   initialListings?: any[]
+  title?: string
+  subtitle?: string
 }
 
 export default function NewMarketplaceListings({
@@ -16,6 +18,8 @@ export default function NewMarketplaceListings({
   teamContract,
   marketplaceTableContract,
   initialListings = [],
+  title = 'Newest Listings',
+  subtitle = 'Discover and trade exclusive items from space missions',
 }: NewMarketplaceListingsProps) {
   const router = useRouter()
   const [newListings, setNewListings] = useState<TeamListingType[]>(initialListings)
@@ -26,10 +30,10 @@ export default function NewMarketplaceListings({
         <div>
           <h3 className="text-xl font-bold text-white flex items-center gap-2 mb-1">
             <ShoppingBagIcon className="w-6 h-6 text-purple-400" />
-            Newest Listings
+            {title}
           </h3>
           <p className="text-white/40 text-sm">
-            Discover and trade exclusive items from space missions
+            {subtitle}
           </p>
         </div>
 

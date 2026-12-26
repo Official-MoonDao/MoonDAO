@@ -55,7 +55,7 @@ import dynamic from 'next/dynamic'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
-import React, { useCallback, useContext, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'react-hot-toast'
 import { useActiveAccount } from 'thirdweb/react'
 import CitizenContext from '@/lib/citizen/citizen-context'
@@ -75,7 +75,6 @@ import { useTotalVMOONEY } from '@/lib/tokens/hooks/useTotalVMOONEY'
 import { useTotalVP } from '@/lib/tokens/hooks/useTotalVP'
 import { getAttribute } from '@/lib/utils/nft'
 import { truncateTokenValue } from '@/lib/utils/numbers'
-import { networkCard } from '@/lib/layout/styles'
 import ClaimRewardsSection from '@/components/home/ClaimRewardsSection'
 import DashboardHeader from '@/components/home/DashboardHeader'
 import ReferralCard from '@/components/home/ReferralCard'
@@ -97,12 +96,53 @@ import ProposalList from '../nance/ProposalList'
 import NewMarketplaceListings from '../subscription/NewMarketplaceListings'
 import DashboardActiveProjects from '../project/DashboardActiveProjects'
 import ActivitySummaryCard from './ActivitySummaryCard'
-import DashboardMatchupPreview from './DashboardMatchupPreview'
+import DashboardMatchupPreview, { type MatchupStatus } from './DashboardMatchupPreview'
 import DashboardQuests from './DashboardQuests'
-import DiscordAnnouncements from './DiscordAnnouncements'
 import RecentActivity from './RecentActivity'
+import { countClaimable, useQuestStatuses } from '@/lib/xp/useClaimableQuestsCount'
 import { useTopBuilders } from '@/lib/contributions/useTopBuilders'
+import { useLastVisit } from '@/lib/dashboard/useLastVisit'
+import { useRaceSnapshots } from '@/lib/dashboard/useRaceSnapshots'
+import { readStoredShareId } from '@/lib/my-moonbase/useMoonbaseSync'
+import { useLivePhase } from '@/lib/operator/useLivePhase'
 import LazyEarth from '@/components/globe/LazyEarth'
+import { networkCard } from '@/lib/layout/styles'
+import CitizensNearYou from '@/components/dashboard/CitizensNearYou'
+import FlyWithFrank from '@/components/dashboard/FlyWithFrank'
+import ForYou, { type CheckInStatus } from '@/components/dashboard/ForYou'
+import PredictAndPlay from '@/components/dashboard/PredictAndPlay'
+import SinceLastVisit from '@/components/dashboard/SinceLastVisit'
+import UpcomingEvents from '@/components/dashboard/UpcomingEvents'
+import WelcomeChecklist from '@/components/dashboard/WelcomeChecklist'
+
+// Count citizens from location data (sum of citizens in each group)
+function countCitizensFromLocationData(locations: any[]): number {
+  if (!locations || locations.length === 0) return 0
+  try {
+    return locations.reduce((sum, g) => sum + (g.citizens?.length || 0), 0)
+  } catch {
+    return 0
+  }
+}
+
+// Function to count unique countries from location data
+function countUniqueCountries(locations: any[]): number {
+  if (!locations || locations.length === 0) return 25
+
+  try {
+    const countries = new Set(
+      locations
+        .map((loc) => loc.country || loc.formattedAddress?.split(',').pop()?.trim() || 'Unknown')
+        .filter((country) => country && country !== 'Unknown' && country !== '')
+    )
+
+    // Return fallback of 25 if no valid countries found
+    return countries.size > 0 ? countries.size : 25
+  } catch (error) {
+    console.error('Error counting countries:', error)
+    return 25
+  }
+}
 
 function getCitizenLocation(citizen: any): string | null {
   return (
@@ -149,33 +189,14 @@ function getTeamMetadata(team: any): string | null {
   return null
 }
 
-// Count citizens from location data (sum of citizens in each group)
-function countCitizensFromLocationData(locations: any[]): number {
-  if (!locations || locations.length === 0) return 0
-  try {
-    return locations.reduce((sum, g) => sum + (g.citizens?.length || 0), 0)
-  } catch {
-    return 0
+// A new order on every call (Fisher-Yates), leaving the input untouched.
+function shuffled<T>(list: T[]): T[] {
+  const out = [...list]
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[out[i], out[j]] = [out[j], out[i]]
   }
-}
-
-// Function to count unique countries from location data
-function countUniqueCountries(locations: any[]): number {
-  if (!locations || locations.length === 0) return 25
-
-  try {
-    const countries = new Set(
-      locations
-        .map((loc) => loc.country || loc.formattedAddress?.split(',').pop()?.trim() || 'Unknown')
-        .filter((country) => country && country !== 'Unknown' && country !== '')
-    )
-
-    // Return fallback of 25 if no valid countries found
-    return countries.size > 0 ? countries.size : 25
-  } catch (error) {
-    console.error('Error counting countries:', error)
-    return 25
-  }
+  return out
 }
 
 // ── Premium UI primitives ──────────────────────────────────────────────────
@@ -308,11 +329,13 @@ export default function SignedInDashboard({
   featuredProposals = [],
   missions,
   featuredMissionData,
+  upcomingEvents = [],
+  frankCampaign,
   citizensLocationData = [],
   citizensCount = 0,
 }: any) {
   const proposals = []
-  const currentProjects = []
+  const currentProjects: any[] = []
   const governanceProjectIds = new Set(
     (nonProjectProjectIds as Array<number | string>).map((id) => Number(id))
   )
@@ -329,12 +352,19 @@ export default function SignedInDashboard({
       }
     }
   }
-  currentProjects.sort((a, b) => {
-    if (a.eligible === b.eligible) {
-      return 0
-    }
-    return a.eligible ? 1 : -1
-  })
+  // Projects and listings change rarely, so the same few would sit here for
+  // weeks. Show a different handful on each visit instead.
+  const featuredProjects = useMemo(
+    () => shuffled(currentProjects),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [projects, nonProjectProjectIds]
+  )
+  // Whole rows only: three jobs, or six when there are that many.
+  const featuredJobs = useMemo(() => {
+    const jobs = shuffled<any>(newestJobs ?? [])
+    return jobs.slice(0, jobs.length < 3 ? jobs.length : jobs.length >= 6 ? 6 : 3)
+  }, [newestJobs])
+  const featuredListings = useMemo(() => shuffled(newestListings ?? []).slice(0, 5), [newestListings])
   const selectedChain = DEFAULT_CHAIN_V5
   const chainSlug = getChainSlug(selectedChain)
 
@@ -351,12 +381,50 @@ export default function SignedInDashboard({
 
   // Top of the contribution standings; reloads when a dashboard pick is saved.
   const [builderRefresh, setBuilderRefresh] = useState(0)
-  const { builders: topBuilders, ranked: buildersRanked } = useTopBuilders(8, builderRefresh)
+  const {
+    builders: topBuilders,
+    all: allBuilders,
+    ranked: buildersRanked,
+  } = useTopBuilders(8, builderRefresh)
+
+  // Proposals only earn a panel while a vote is live.
+  const { isSenateVote, isMemberVote } = useLivePhase()
+  const voteIsLive = isSenateVote || isMemberVote
+
+  // Citizens' race predictions, as rows for the activity feed.
+  const { calls: raceCalls, races: raceSnapshots } = useRaceSnapshots()
+  const predictionItems = useMemo(
+    () =>
+      raceCalls.slice(0, 30).map((call) => ({
+        id: `prediction-${call.id}`,
+        type: 'prediction' as const,
+        title: call.name,
+        subtitle: `Called ${call.pick} in ${call.raceTitle}`,
+        image: call.image,
+        link: call.href,
+        timestamp: call.updatedAt,
+      })),
+    [raceCalls]
+  )
+
+  // Reported by the matchup card: how many pairs this Citizen has judged today.
+  // Undefined while it loads; null when there is no matchup to show.
+  const [matchupStatus, setMatchupStatus] = useState<MatchupStatus | null | undefined>(undefined)
+
+  // Reported by the weekly pool once it has read the chain.
+  const [checkIn, setCheckIn] = useState<CheckInStatus | null>(null)
+
+  // The base last saved from this browser; undefined until read on mount.
+  const [moonbaseShareId, setMoonbaseShareId] = useState<string | null | undefined>(undefined)
+  useEffect(() => {
+    setMoonbaseShareId(readStoredShareId())
+  }, [])
   const onMatchupPickSaved = useCallback(() => setBuilderRefresh((n) => n + 1), [])
 
   const citizenId = citizen?.metadata?.id ?? citizen?.id
   // A bio and a place to find them is what other members look for first.
   const introducing = !!citizen && !isProfileComplete(citizen)
+  const profileEditHref = citizen ? '/citizen/edit' : '/join'
 
   // Dashboard tour. Auto-opens once per citizen per device on the first
   // dashboard visit after minting (the mint flow sets ?tour=1 and a
@@ -418,6 +486,28 @@ export default function SignedInDashboard({
   const account = useActiveAccount()
   const address = account?.address
 
+  const questStatuses = useQuestStatuses(address)
+
+  // Since your last visit: this wallet's ranks now, against what was saved.
+  const { previous: lastVisit, record: recordVisit } = useLastVisit(address)
+  const [newFeedItems, setNewFeedItems] = useState<any[] | null>(null)
+  const myKey = address?.toLowerCase()
+  const builderRank = useMemo(() => {
+    if (!allBuilders || !myKey) return undefined
+    const index = allBuilders.findIndex((row) => row.key === myKey)
+    return index >= 0 ? index + 1 : null
+  }, [allBuilders, myKey])
+  const frankRank = useMemo(() => {
+    const board: any[] | undefined = frankCampaign?.leaderboard
+    if (!board || !myKey) return undefined
+    const index = board.findIndex(
+      (entry) =>
+        entry.delegateeAddress?.toLowerCase() === myKey ||
+        (citizenId != null && String(entry.citizenId) === String(citizenId))
+    )
+    return index >= 0 ? index + 1 : null
+  }, [frankCampaign, myKey, citizenId])
+  const claimableQuestsCount = countClaimable(questStatuses)
   const { nativeBalance } = useNativeBalance()
   const { tokens: walletTokens } = useWalletTokens(address, chainSlug)
 
@@ -548,7 +638,42 @@ export default function SignedInDashboard({
 
         <ClaimCitizenshipMooney address={address} />
 
-        {/* ──────────────── ROW 1: Activity + Citizens/Teams + Wallet/Rewards ──────────────── */}
+        {/* ──────────────── SINCE YOUR LAST VISIT: what moved while they were away ──────────────── */}
+        <SinceLastVisit
+          previous={lastVisit}
+          record={recordVisit}
+          newItems={newFeedItems}
+          builderRank={builderRank}
+          frankRank={frankRank}
+          races={raceSnapshots}
+        />
+
+        {/* ──────────────── GET STARTED: the things to do at least once ──────────────── */}
+        {citizen && (
+          <WelcomeChecklist
+            address={address}
+            profileComplete={!introducing}
+            profileEditHref={profileEditHref}
+            lockedMooney={isLoadingLockedMooney ? null : Number(lockedMooneyAmount ?? 0)}
+            questStatuses={questStatuses}
+            matchup={matchupStatus}
+          />
+        )}
+
+        {/* ──────────────── FOR YOU: personal, time-bound actions ──────────────── */}
+        <ForYou
+          address={address}
+          claimableQuests={claimableQuestsCount}
+          checkIn={checkIn}
+          contributors={allBuilders}
+          nextEvent={upcomingEvents[0] ?? null}
+          hasMoonbase={moonbaseShareId === undefined ? null : !!moonbaseShareId}
+          matchup={matchupStatus}
+          frankLeaderboard={frankCampaign?.leaderboard ?? []}
+          citizenId={citizenId}
+        />
+
+        {/* ──────────────── THIS WEEK: builders + events, activity, wallet ──────────────── */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-6 items-stretch">
           {/* MIDDLE — Recent Activity (6 cols). On desktop the column's content
               is taken out of flow (absolute) so the side columns alone set the
@@ -557,23 +682,11 @@ export default function SignedInDashboard({
               the side columns' flex-1 boxes into empty space. */}
           <div className="lg:col-span-6 order-2 lg:order-2 relative lg:min-h-[640px]">
           <div className="flex flex-col gap-4 lg:absolute lg:inset-0">
-            {/* Contribution CTA */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4 bg-white/[0.04] border border-white/10 rounded-2xl px-5 py-3.5">
-              <div>
-                <p className="text-white text-sm font-semibold">What did you get done this week?</p>
-                <p className="text-white/40 text-xs mt-0.5">Earn financial rewards and voting power each quarter.</p>
-              </div>
-              <Link
-                href="/contributions"
-                className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-400 hover:to-purple-400 text-white text-sm font-bold rounded-xl shadow-lg shadow-blue-500/30 transition-all whitespace-nowrap flex-shrink-0 sm:self-auto"
-              >
-                <TrophyIcon className="w-4 h-4" />
-                Submit Contribution
-              </Link>
-            </div>
             {/* One live contribution matchup; hides itself when there is none */}
-            <DashboardMatchupPreview onPickSaved={onMatchupPickSaved} />
-            <div className="bg-white/[0.03] backdrop-blur-xl border border-white/10 rounded-2xl p-5 sm:p-6 flex-1 flex flex-col lg:min-h-0">
+            <div id="evaluate" className="scroll-mt-24 empty:hidden">
+              <DashboardMatchupPreview onPickSaved={onMatchupPickSaved} onStatus={setMatchupStatus} />
+            </div>
+            <div id="activity" className="scroll-mt-24 bg-white/[0.03] backdrop-blur-xl border border-white/10 rounded-2xl p-5 sm:p-6 flex-1 flex flex-col lg:min-h-0">
               <SectionHeader
                 title="Recent Activity"
                 subtitle="Latest happenings across the network"
@@ -594,7 +707,11 @@ export default function SignedInDashboard({
                 <RecentActivity
                   newestCitizens={newestCitizens}
                   newestJobs={newestJobs}
-                  newestListings={newestListings}
+                  newestListings={(newestListings ?? []).slice(0, 5)}
+                  showContributions={false}
+                  newSince={lastVisit?.at}
+                  onNewItems={setNewFeedItems}
+                  extraItems={predictionItems}
                   newestTeams={filteredTeams}
                   proposals={proposals}
                   missions={missions}
@@ -605,7 +722,7 @@ export default function SignedInDashboard({
           </div>
           </div>
 
-          {/* LEFT — Top Builders + Featured Teams (3 cols) */}
+          {/* LEFT — Top Builders + Upcoming events (3 cols) */}
           <div className="lg:col-span-3 flex flex-col gap-6 order-3 lg:order-1 min-w-0">
             {topBuilders === null ? (
               // Holds the panel's place while the standings load.
@@ -724,73 +841,17 @@ export default function SignedInDashboard({
               </div>
             )}
 
-            {filteredTeams && filteredTeams.length > 0 && (
-              <div className="bg-white/[0.03] backdrop-blur-xl border border-white/10 rounded-2xl p-4 flex-1">
-                <SectionHeader
-                  small
-                  title="Featured Teams"
-                  icon={<UserGroupIcon className="w-5 h-5 text-purple-400" />}
-                  actions={<SubtleButton color="purple" link="/teams">All →</SubtleButton>}
-                />
-                <div className="flex flex-col gap-2 mt-2">
-                  {(() => {
-                    // Mirror the server-side team pretty-link resolver, which
-                    // de-duplicates by appending `-<id>` only on name
-                    // collisions (ordered by id asc). Building the canonical
-                    // map here avoids misrouting when team names collide.
-                    const { idToPrettyLink } = generatePrettyLinks(
-                      [...filteredTeams]
-                        .filter((t: any) => (t.name || t.metadata?.name) && t.id != null)
-                        .sort((a: any, b: any) => Number(a.id) - Number(b.id))
-                        .map((t: any) => ({ name: t.name || t.metadata?.name, id: t.id }))
-                    )
-                    return filteredTeams.slice(0, 8).map((t: any) => {
-                    const name = t.name || t.metadata?.name || `Team #${t.id}`
-                    const image = t.image || t.metadata?.image
-                    const description = (t.description || t.metadata?.description || '')
-                      .replace(/<[^>]*>/g, '').trim()
-                    const prettyLink = idToPrettyLink[t.id]
-                    const href = prettyLink ? `/team/${prettyLink}` : `/team/${t.id}`
-                    return (
-                      <Link
-                        key={t.id}
-                        href={href}
-                        className="group flex items-center gap-2 p-2 rounded-xl bg-white/[0.02] hover:bg-white/[0.06] border border-white/5 hover:border-white/15 transition-all"
-                      >
-                        <div className="w-9 h-9 rounded-lg overflow-hidden flex-shrink-0 ring-2 ring-white/10 group-hover:ring-purple-400/30 transition-all">
-                          {image ? (
-                            <IPFSRenderer
-                              src={image}
-                              alt={name}
-                              width={36}
-                              height={36}
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <div className="w-full h-full bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center">
-                              <UserGroupIcon className="w-4 h-4 text-white/70" />
-                            </div>
-                          )}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-white text-xs font-semibold truncate">{name}</p>
-                          {description && (
-                            <p className="text-white/50 text-[10px] truncate">
-                              {description.length > 40 ? description.slice(0, 37) + '…' : description}
-                            </p>
-                          )}
-                        </div>
-                        <ArrowRightIcon className="w-3.5 h-3.5 text-white/20 group-hover:text-white/50 flex-shrink-0 transition-colors" />
-                      </Link>
-                    )
-                    })
-                  })()}
-                </div>
-              </div>
-            )}
+            <UpcomingEvents events={upcomingEvents} />
+
+            <CitizensNearYou
+              locations={citizensLocationData}
+              citizenId={citizenId}
+              profileEditHref={profileEditHref}
+            />
           </div>
 
-          {/* RIGHT — Wallet + Rewards (3 cols, same height as activity) */}
+          {/* RIGHT — Invite, weekly check-in, rewards, wallet (3 cols). First on
+              phones, so the invite link and the check-in lead there. */}
           <div className="lg:col-span-3 flex flex-col gap-6 order-1 lg:order-3 min-w-0">
             {citizen?.id != null && (
               <ReferralCard
@@ -799,8 +860,13 @@ export default function SignedInDashboard({
               />
             )}
 
-            {/* Retroactive Rewards (above wallet) */}
-            {address && <ClaimRewardsSection />}
+            {/* Weekly check-in: the habit to build. */}
+            <div id="weekly-rewards" className="scroll-mt-24">
+              <WeeklyRewardPool onStatus={setCheckIn} />
+            </div>
+
+            {/* Quarterly rewards: renders nothing until there is something to claim */}
+            {address && <ClaimRewardsSection hideWhenEmpty />}
 
             {/* Wallet */}
             {address && (
@@ -817,98 +883,44 @@ export default function SignedInDashboard({
               />
             )}
 
-            {/* Weekly Reward Pool — flex-1 so it fills remaining height */}
-            <div className="flex-1 min-h-0">
-              <WeeklyRewardPool />
-            </div>
           </div>
         </div>
 
-        {/* ──────────────── ROW 2: Proposals + Events ──────────────── */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-6 items-stretch">
-          {/* Latest Proposals (8 cols) */}
-          <div className="lg:col-span-8 order-2 lg:order-1 flex flex-col">
-            <div className="bg-white/[0.03] backdrop-blur-xl border border-white/10 rounded-2xl p-5 sm:p-6 flex-1">
-              <SectionHeader
-                title="Latest Proposals"
-                subtitle="Vote on the future of MoonDAO"
-                icon={<DocumentTextIcon className="w-6 h-6 text-purple-400" />}
-                actions={<SubtleButton color="white" link="/projects">View All →</SubtleButton>}
-              />
-              <ProposalList
-                noPagination
-                compact
-                feedCardStyle
-                projects={featuredProposals}
-              />
-            </div>
-          </div>
+        {/* ──────────────── FLY WITH FRANK: the campaign and the contest ──────────────── */}
+        <FlyWithFrank
+          leaderboard={frankCampaign?.leaderboard ?? []}
+          projectId={frankCampaign?.projectId ?? undefined}
+          address={address}
+          citizenId={citizenId}
+        />
 
-          {/* Upcoming Events (4 cols) */}
-          <div className="lg:col-span-4 order-1 lg:order-2 min-w-0 flex flex-col">
-            <div className="bg-white/[0.03] backdrop-blur-xl border border-white/10 rounded-2xl p-5 sm:p-6 flex-1">
-              <SectionHeader
-                small
-                title="Upcoming Events"
-                icon={<CalendarDaysIcon className="w-5 h-5 text-indigo-400" />}
-                actions={
-                  <SubtleButton color="indigo" link="https://lu.ma/moondao">
-                    All →
-                  </SubtleButton>
-                }
-              />
-              <Link
-                href="https://lu.ma/moondao"
-                target="_blank"
-                rel="noreferrer"
-                className="sm:hidden flex items-center gap-3 bg-black/20 hover:bg-black/40 border border-white/10 rounded-xl p-4 transition-all"
-              >
-                <CalendarDaysIcon className="w-6 h-6 text-indigo-400" />
-                <span className="text-white text-sm font-medium">Open Community Calendar</span>
-                <ArrowUpRightIcon className="w-4 h-4 text-white/40 ml-auto" />
-              </Link>
-              <div className="relative h-[460px] hidden sm:block">
-                <div
-                  id="luma-loading-side"
-                  className="absolute inset-0 bg-gray-800/20 rounded-lg flex items-center justify-center z-10"
-                >
-                  <div className="text-white text-center">
-                    <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white mx-auto mb-2" />
-                    <p className="text-xs">Loading events…</p>
-                  </div>
-                </div>
-                <iframe
-                  src="https://lu.ma/embed/calendar/cal-7mKdy93TZVlA0Xh/events?lt=dark"
-                  className="rounded-lg absolute inset-0 w-full h-full"
-                  style={{ border: '1px solid #ffffff20' }}
-                  loading="lazy"
-                  referrerPolicy="no-referrer-when-downgrade"
-                  allowFullScreen
-                  title="MoonDAO Events Calendar"
-                  onLoad={() => {
-                    const el = document.getElementById('luma-loading-side')
-                    if (el) el.style.display = 'none'
-                  }}
-                />
-              </div>
-            </div>
-          </div>
-        </div>
+        {/* ──────────────── PREDICT AND PLAY: races, My Moonbase, daily games ──────────────── */}
+        <PredictAndPlay address={address} moonbaseShareId={moonbaseShareId ?? null} />
 
-        {/* Live from Discord — surfaces the community's active conversation */}
-        <div className="bg-white/[0.03] backdrop-blur-xl border border-white/10 rounded-2xl p-5 sm:p-6 mt-6">
+        {/* Quests Section */}
+        <div className="bg-white/[0.03] backdrop-blur-xl border border-white/10 rounded-2xl p-5 sm:p-6 mt-8 mb-8">
           <SectionHeader
-            title="Live from Discord"
-            subtitle="Recent announcements from the MoonDAO community"
-            icon={<ChatBubbleLeftRightIcon className="w-6 h-6 text-indigo-400" />}
-            actions={
-              <SubtleButton color="indigo" link="https://moondao.com/discord">
-                Join the conversation
-              </SubtleButton>
-            }
+            title="Quests"
+            subtitle="Your next quests: ready to claim first, then what is left to do"
+            icon={<TrophyIcon className="w-6 h-6 text-yellow-400" />}
+            actions={<SubtleButton color="white" link="/quests">View All →</SubtleButton>}
           />
-          <DiscordAnnouncements maxItems={5} />
+          <DashboardQuests selectedChain={selectedChain} statuses={questStatuses} />
         </div>
+
+        {/* Proposals: only while a Senate or member vote is live. Between
+            votes the list does not change, and For You carries the deadline. */}
+        {voteIsLive && featuredProposals.length > 0 && (
+          <div className="bg-white/[0.03] backdrop-blur-xl border border-white/10 rounded-2xl p-5 sm:p-6 mt-8">
+            <SectionHeader
+              title={isMemberVote ? 'Member vote is open' : 'With the Senate now'}
+              subtitle="Vote on the future of MoonDAO"
+              icon={<DocumentTextIcon className="w-6 h-6 text-purple-400" />}
+              actions={<SubtleButton color="white" link="/projects">View All →</SubtleButton>}
+            />
+            <ProposalList noPagination compact feedCardStyle projects={featuredProposals} />
+          </div>
+        )}
 
         {/* Launchpad Feature - Featured Mission */}
         {FEATURED_MISSION && (
@@ -1147,36 +1159,8 @@ export default function SignedInDashboard({
         </div>
         )}
 
-        {/* Quests Section */}
-        <div className="bg-white/[0.03] backdrop-blur-xl border border-white/10 rounded-2xl p-5 sm:p-6 mt-8 mb-8">
-          <SectionHeader
-            title="Quests"
-            subtitle="Complete quests to earn XP and level up"
-            icon={<TrophyIcon className="w-6 h-6 text-yellow-400" />}
-            actions={<SubtleButton color="white" link="/quests">View All →</SubtleButton>}
-          />
-          <DashboardQuests selectedChain={selectedChain} />
-        </div>
-
-        {/* Active Projects Section - Full Width */}
-        <DashboardActiveProjects
-          currentProjects={currentProjects}
-          usdBudget={USD_BUDGET}
-          showBudget={ANNOUNCE_PROJECT_BUDGET}
-          maxProjects={6}
-        />
-
-        {/* Marketplace Section - Full Width */}
-        <div className="mt-8 mb-8">
-          <NewMarketplaceListings
-            selectedChain={selectedChain}
-            teamContract={teamContract}
-            marketplaceTableContract={marketplaceTableContract}
-            initialListings={newestListings}
-          />
-        </div>
-
-        {/* Open Jobs Section - Full Width */}
+        {/* Open Jobs Section - Full Width. Hidden when nothing is open. */}
+        {newestJobs && newestJobs.length > 0 && (
         <div className="mt-8 mb-8">
           <div className="bg-white/[0.03] backdrop-blur-xl border border-white/10 rounded-2xl p-5 sm:p-6">
             <SectionHeader
@@ -1187,7 +1171,7 @@ export default function SignedInDashboard({
             />
             {newestJobs && newestJobs.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {newestJobs.slice(0, 6).map((job: any) => (
+                {featuredJobs.map((job: any) => (
                   <Link
                     key={job.id}
                     href={job?.id !== undefined ? `/jobs/${job.id}` : '/jobs'}
@@ -1215,6 +1199,27 @@ export default function SignedInDashboard({
               </div>
             )}
           </div>
+        </div>
+        )}
+
+        {/* Active Projects Section - Full Width */}
+        <DashboardActiveProjects
+          currentProjects={featuredProjects}
+          usdBudget={USD_BUDGET}
+          showBudget={ANNOUNCE_PROJECT_BUDGET}
+          maxProjects={6}
+        />
+
+        {/* Marketplace Section - Full Width */}
+        <div className="mt-8 mb-8">
+          <NewMarketplaceListings
+            selectedChain={selectedChain}
+            teamContract={teamContract}
+            marketplaceTableContract={marketplaceTableContract}
+            initialListings={featuredListings}
+            title="From the marketplace"
+            subtitle="A different pick of what Teams are offering, each visit"
+          />
         </div>
 
         {/* Global Community Map - Enhanced */}
@@ -1325,6 +1330,8 @@ export default function SignedInDashboard({
             </div>
           </div>{/* /desktop globe */}
         </div>
+
+
       </div>
 
       {/* Newsletter Modal */}
