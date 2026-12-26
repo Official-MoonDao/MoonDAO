@@ -7,6 +7,10 @@ import {SQLHelpers} from "@evm-tableland/contracts/utils/SQLHelpers.sol";
 import {ERC721Holder} from "@openzeppelin/contracts/token/ERC721/utils/ERC721Holder.sol";
 import {NFTURITemplateGenerator} from "./NFTURITemplateGenerator.sol";
 
+interface ICitizenOwner {
+    function ownerOf(uint256 tokenId) external view returns (address);
+}
+
 contract MoonDAOCitizenTable is ERC721Holder, Ownable {
     uint256 private _tableId;
     string private _TABLE_PREFIX;
@@ -119,7 +123,18 @@ contract MoonDAOCitizenTable is ERC721Holder, Ownable {
         );
     }
 
+    // Tableland sees this contract as the writer, so ownership is checked here.
+    function _requireCitizenOwner(uint256 id) internal view {
+        if (msg.sender == owner()) return;
+        require(_citizenAddress != address(0), "Citizen contract not set");
+        require(
+            ICitizenOwner(_citizenAddress).ownerOf(id) == msg.sender,
+            "Only the citizen can update"
+        );
+    }
+
     function updateTableDynamic(uint256 id, string[] memory columns, string[] memory values) external {
+        _requireCitizenOwner(id);
         require(columns.length == values.length, "Columns and values length mismatch");
 
         // Manually create key-value pairs for setters
@@ -144,6 +159,7 @@ contract MoonDAOCitizenTable is ERC721Holder, Ownable {
 
     // Delete a row from the table by ID 
     function deleteFromTable(uint256 id) external {
+        _requireCitizenOwner(id);
         // Specify filters for which row to delete
         string memory filters = string.concat(
             "id=",
