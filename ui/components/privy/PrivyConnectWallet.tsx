@@ -12,6 +12,7 @@ import { useLogin, useWallets } from '@privy-io/react-auth'
 import { OVERVIEW_TOKEN_ADDRESS } from 'const/config'
 import { COIN_ICONS } from 'const/icons'
 import { ethers } from 'ethers'
+import dynamic from 'next/dynamic'
 import Image from 'next/image'
 import { useRouter } from 'next/router'
 import { useContext, useEffect, useMemo, useState, useCallback } from 'react'
@@ -40,11 +41,16 @@ import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import client from '@/lib/thirdweb/client'
 import useWatchTokenBalance from '@/lib/tokens/hooks/useWatchTokenBalance'
 import Modal from '../layout/Modal'
-import SwapModal from '../swap/SwapModal'
-import { FundOnrampModal } from '../onramp/FundOnrampModal'
 import CitizenProfileLink from '../subscription/CitizenProfileLink'
 import { LinkAccounts } from './LinkAccounts'
 import WalletAction from './WalletAction'
+
+// This button is on every page. The modals load when the wallet menu opens.
+const SwapModal = dynamic(() => import('../swap/SwapModal'), { ssr: false })
+const FundOnrampModal = dynamic(
+  () => import('../onramp/FundOnrampModal').then((mod) => mod.FundOnrampModal),
+  { ssr: false }
+)
 
 // Custom hook to fetch wallet tokens from our API
 export function useWalletTokens(address: string | undefined, chain: string) {

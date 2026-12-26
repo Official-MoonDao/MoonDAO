@@ -1,5 +1,9 @@
-import DePrizeAdminPanel from '@/components/deprize/DePrizeAdminPanel'
+import dynamic from 'next/dynamic'
 import type { DePrizeState } from '@/lib/deprize/constants'
+
+const DePrizeAdminPanel = dynamic(() => import('@/components/deprize/DePrizeAdminPanel'), {
+  ssr: false,
+})
 
 export default function AdminSection(props: {
   deprizeId: number
