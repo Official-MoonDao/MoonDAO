@@ -1,5 +1,6 @@
 import dynamic from 'next/dynamic'
 import { useEffect, useState, useRef } from 'react'
+import GlobeErrorBoundary from './GlobeErrorBoundary'
 
 const Moon = dynamic(() => import('./Moon'), {
   ssr: false,
@@ -45,8 +46,11 @@ export default function LazyMoon() {
 
   return (
     <div ref={containerRef} className="w-full h-full">
-      {hasMounted && <Moon />}
+      {hasMounted && (
+        <GlobeErrorBoundary>
+          <Moon />
+        </GlobeErrorBoundary>
+      )}
     </div>
   )
 }
-

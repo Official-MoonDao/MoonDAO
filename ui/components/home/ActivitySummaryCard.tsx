@@ -237,7 +237,11 @@ function SectionRow({ section }: { section: ActivitySummarySection }) {
           section.links.length > 0 && (
             <div className="flex flex-wrap gap-2 mt-3">
               {section.links.map((link) => (
-                <LinkChip key={link.href} link={link} gradient={style.gradient} />
+                <LinkChip
+                  key={`${link.href}-${link.label}`}
+                  link={link}
+                  gradient={style.gradient}
+                />
               ))}
             </div>
           )
@@ -247,12 +251,7 @@ function SectionRow({ section }: { section: ActivitySummarySection }) {
   )
 }
 
-/**
- * Compact AI summary of the past week, shown at the top of the dashboard's
- * Recent Activity panel: just the sections, since the panel's own header
- * already says what this is. Renders nothing when the summary can't be
- * loaded, so the activity feed below simply moves up.
- */
+/** AI summary of the past week, section by section. The body of /this-week. */
 export default function ActivitySummaryCard() {
   const { data, error, isLoading } = useSWR(
     `/api/activity-summary?v=${ACTIVITY_SUMMARY_VERSION}`,
@@ -260,21 +259,28 @@ export default function ActivitySummaryCard() {
     { revalidateOnFocus: false, shouldRetryOnError: false }
   )
 
-  if (error || (!isLoading && !data)) return null
+  if (error || (!isLoading && !data)) {
+    return (
+      <p className="py-6 text-sm text-white/60">
+        This week&apos;s summary isn&apos;t ready yet. Check back soon, or read the{' '}
+        <Link href="/news" className="text-blue-300 underline underline-offset-4">
+          latest news
+        </Link>
+        .
+      </p>
+    )
+  }
 
-  // Every section is shown: the panel scrolls, so the summary reads as the
-  // top news and the activity feed continues below it.
   return (
-    <div className="mb-5 pb-2 border-b border-white/[0.06]">
+    <div>
       {!data ? (
         <SummarySkeleton />
       ) : (
         <>
           <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mb-2 text-xs text-white/40">
             <SparklesIcon className="w-3.5 h-3.5 text-purple-300/70" />
-            <span className="font-medium text-white/60">This week</span>
             <span>
-              · {formatDay(data.periodStart)} – {formatDay(data.periodEnd)}
+              {formatDay(data.periodStart)} – {formatDay(data.periodEnd)}
             </span>
             <span className="ml-auto text-[10px] text-white/25">
               AI summary · may contain mistakes

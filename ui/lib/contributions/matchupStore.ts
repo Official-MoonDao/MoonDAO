@@ -178,6 +178,15 @@ export async function getVoterCounts(redis: Redis, ids: string[]): Promise<Recor
   return Object.fromEntries(ids.map((id, i) => [id, Number(counts[i]) || 0]))
 }
 
+/** Picks this voter has made since `sinceMs`. */
+export async function countPicksSince(
+  redis: Redis,
+  voter: string,
+  sinceMs: number
+): Promise<number> {
+  return Number(await redis.zcount(pickTimesKey(voter), sinceMs, '+inf')) || 0
+}
+
 export async function getVoterState(
   redis: Redis,
   voter: string,

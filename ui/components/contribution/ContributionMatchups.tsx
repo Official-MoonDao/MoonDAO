@@ -1,12 +1,16 @@
-import { getAccessToken, usePrivy } from '@privy-io/react-auth'
+import { usePrivy } from '@privy-io/react-auth'
 import { PROJECT_CYCLE } from 'const/config'
 import Link from 'next/link'
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { useActiveAccount } from 'thirdweb/react'
+import { authFetch } from '@/lib/contributions/authFetch'
 import type { MatchupAuthor } from '@/lib/contributions/matchupAuthors'
 import {
   FLAG_REASONS,
+  MATCHUP_WINDOW_DAYS,
   MAX_AREAS_SHOWN,
+  MIN_MATCHUPS_FOR_PAYOUT,
+  MIN_VOTERS_FOR_PAYOUT,
   type FlagReason,
   type MatchupCard,
   type Standing,
@@ -27,18 +31,6 @@ type LastPick = {
 }
 
 type Gate = 'sign-in' | 'not-citizen'
-
-// Requests carry the Privy session so the server can check who is voting.
-export async function authFetch(url: string, init: RequestInit = {}): Promise<Response> {
-  const accessToken = await getAccessToken().catch(() => null)
-  return fetch(url, {
-    ...init,
-    headers: {
-      ...(init.headers || {}),
-      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-    },
-  })
-}
 
 class GateError extends Error {
   constructor(message: string, readonly gate: Gate) {
@@ -674,24 +666,17 @@ function Standings({ data }: { data: StandingsResponse | null }) {
 }
 
 export type MatchupProgress = {
-  /** This voter's evaluations since the submission gate went live; null until known. */
-  evaluations: number | null
-  /** Every evaluation this voter has made, all time; null until known. */
-  picksTotal: number | null
-  /** The open cycle, for the reward pool; null until standings load. */
-  cycleId: number | null
+  /** Picks since this voter's latest submission; null until known. */
+  sinceSubmission: number | null
 }
 
-// The evaluation half of /contributions: a head-to-head matchup, then the
-// standings those picks produce. `onProgress` reports the voter's evaluation
-// count so the page can gate submissions on it. `submissions` is the full list
-// of submissions, shown in place of the standings from its own tab.
+// The evaluation half of contributions: head-to-head matchups, on
+// /contributions/evaluate. `onProgress` reports the voter's count so the page
+// can show how far they are from their own submission.
 export default function ContributionMatchups({
   onProgress,
-  submissions,
 }: {
   onProgress?: (progress: MatchupProgress) => void
-  submissions?: ReactNode
 }) {
   const { ready, authenticated, login } = usePrivy()
   const account = useActiveAccount()
@@ -706,20 +691,9 @@ export default function ContributionMatchups({
   const [flagged, setFlagged] = useState<Record<string, boolean>>({})
   // Local-testing escape hatch for the daily limit; ignored by a deployed build.
   const [ignoreLimit, setIgnoreLimit] = useState(false)
-  const [standings, setStandings] = useState<StandingsResponse | null>(null)
-  const [view, setView] = useState<'people' | 'entries' | 'submissions'>('people')
   // The pair after the one on screen, fetched while the voter reads, so a
   // pick can move on without waiting for the network.
   const upcoming = useRef<{ after: string; promise: Promise<MatchupResponse> } | null>(null)
-
-  const loadStandings = useCallback(async () => {
-    try {
-      const res = await fetch('/api/contributions/matchup-standings')
-      if (res.ok) setStandings(await res.json())
-    } catch {
-      // standings are secondary; keep the last good copy
-    }
-  }, [])
 
   const fetchMatchup = useCallback(
     async (exclude: string[] = []): Promise<MatchupResponse> => {
@@ -771,6 +745,8 @@ export default function ContributionMatchups({
           // A pick still being saved counts here as it does in the total.
           gateEvaluations:
             body.gateEvaluations + Math.max(0, (options.minPicks ?? 0) - body.picksTotal),
+          sinceSubmission:
+            body.sinceSubmission + Math.max(0, (options.minPicks ?? 0) - body.picksTotal),
           skipsToday: Math.max(body.skipsToday, options.minSkips ?? 0),
         }
         setMatchup(next)
@@ -801,10 +777,6 @@ export default function ContributionMatchups({
       setLoading(false)
     }
   }, [voter, ready, loadMatchup])
-
-  useEffect(() => {
-    loadStandings()
-  }, [loadStandings])
 
   // Tell the server once per visit who showed up (signed out, a Citizen, or
   // not), so we can tell "nobody came" from "people were turned away".
@@ -862,13 +834,12 @@ export default function ContributionMatchups({
         setSessionPicks((n) => n + 1)
         setMatchup((m) => (m ? { ...m, votesToday: Math.max(m.votesToday, pick.votesToday) } : m))
         setLastPick((p) => (p?.id === matchupId ? { ...p, authors: pick.authors } : p))
-        loadStandings()
       } catch (err) {
         if (next) dropRecap()
         setError(err instanceof Error ? err.message : 'Could not save your pick')
       }
     },
-    [voter, ignoreLimit, loadStandings]
+    [voter, ignoreLimit]
   )
 
   // `next` is a contribution id, 'neither', or null to skip. The next pair
@@ -907,13 +878,12 @@ export default function ContributionMatchups({
           const body = await res.json().catch(() => ({}))
           throw new Error(body?.message || 'Could not save your flag')
         }
-        loadStandings()
       } catch (err) {
         setFlagged((f) => ({ ...f, [contributionId]: false }))
         setError(err instanceof Error ? err.message : 'Could not save your flag')
       }
     },
-    [voter, loadStandings]
+    [voter]
   )
 
   // ← / → to pick, N for neither, S to skip.
@@ -934,12 +904,11 @@ export default function ContributionMatchups({
     return () => window.removeEventListener('keydown', onKey)
   }, [matchup, loading, atLimit, submit])
 
-  const evaluations = matchup && voter ? matchup.gateEvaluations : null
-  const picksTotal = matchup && voter ? matchup.picksTotal : null
-  const cycleId = standings?.cycleId ?? null
+  // Preview mode saves nothing, so there is no count to report.
+  const sinceSubmission = matchup?.storage && voter ? matchup.sinceSubmission : null
   useEffect(() => {
-    onProgress?.({ evaluations, picksTotal, cycleId })
-  }, [onProgress, evaluations, picksTotal, cycleId])
+    onProgress?.({ sinceSubmission })
+  }, [onProgress, sinceSubmission])
 
   const cards = matchup?.cards
   const busy = loading
@@ -960,287 +929,296 @@ export default function ContributionMatchups({
     )
   }
 
-  const windowDays = standings?.windowDays ?? 90
+  const windowDays = MATCHUP_WINDOW_DAYS
 
   return (
-    <>
-      <section id="evaluate" className="flex flex-col gap-5 scroll-mt-24">
-        <div>
-          <p className="text-blue-400 font-heading font-semibold text-xs mb-1">
-            EVALUATE YOUR PEERS
+    <section id="evaluate" className="flex flex-col gap-5">
+      {matchup && !matchup.storage && (
+        <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-amber-200 text-sm">
+          Preview mode: vote storage isn&apos;t configured on this deployment, so picks aren&apos;t
+          saved.
+        </div>
+      )}
+
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <h2 className="text-white font-bold text-lg md:text-2xl">{QUESTION}</h2>
+        {matchup?.storage && (
+          <p
+            className={`text-xs tabular-nums whitespace-nowrap ${
+              matchup.votesToday > matchup.maxVotesPerDay ? 'text-amber-300/80' : 'text-gray-400'
+            }`}
+          >
+            {matchup.votesToday} / {matchup.maxVotesPerDay} picks today
+          </p>
+        )}
+      </div>
+
+      {lastPick && <LastPickRecap pick={lastPick} />}
+
+      {error && (
+        <div className="flex items-center justify-between gap-4 rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3">
+          <p className="text-red-200 text-sm">{error}</p>
+          <button
+            type="button"
+            onClick={() => loadMatchup()}
+            className="text-red-100 text-sm underline whitespace-nowrap"
+          >
+            Try again
+          </button>
+        </div>
+      )}
+
+      {ready && !voter ? (
+        <div className="rounded-2xl border border-white/10 bg-white/5 px-6 py-10 text-center">
+          <p className="text-white font-semibold mb-1">Sign in to vote</p>
+          <p className="text-gray-400 text-sm">
+            Matchups are open to MoonDAO Citizens. Anyone can see the standings.
+          </p>
+          <button
+            type="button"
+            onClick={() => login()}
+            className="mt-4 px-5 py-2 rounded-xl bg-white text-black font-semibold text-sm hover:bg-gray-200"
+          >
+            Sign in
+          </button>
+        </div>
+      ) : gate === 'sign-in' ? (
+        // Signed in here, but the server could not confirm the session.
+        <div className="rounded-2xl border border-white/10 bg-white/5 px-6 py-10 text-center">
+          <p className="text-white font-semibold mb-1">We couldn’t confirm your sign-in</p>
+          <p className="text-gray-400 text-sm">
+            Your session may have expired. Try again, or sign out and back in.
+          </p>
+          <button
+            type="button"
+            onClick={() => loadMatchup()}
+            className="mt-4 px-5 py-2 rounded-xl bg-white text-black font-semibold text-sm hover:bg-gray-200"
+          >
+            Try again
+          </button>
+        </div>
+      ) : gate === 'not-citizen' ? (
+        <div className="rounded-2xl border border-white/10 bg-white/5 px-6 py-10 text-center">
+          <p className="text-white font-semibold mb-1">Voting is for Citizens</p>
+          <p className="text-gray-400 text-sm">
+            This wallet doesn’t hold an active MoonDAO Citizen. Anyone can see the standings.
+          </p>
+          <Link
+            href="/join"
+            className="inline-block mt-4 text-blue-400 hover:text-blue-300 text-sm underline"
+          >
+            Become a Citizen
+          </Link>
+        </div>
+      ) : atLimit ? (
+        <div className="rounded-2xl border border-white/10 bg-white/5 px-6 py-10 text-center">
+          <p className="text-white font-semibold mb-1">
+            {matchup?.votesToday} / {matchup?.maxVotesPerDay} picks today. Thank you!
           </p>
           <p className="text-gray-400 text-sm">
-            Read two contributions from the last {windowDays} days and pick the one that had more
-            impact. Authors are hidden until you pick, so the work is judged on its own.
+            Come back tomorrow for more matchups. Standings update as picks come in, and new
+            contributions join the pool as they’re submitted.
           </p>
-        </div>
-
-        {matchup && !matchup.storage && (
-          <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-amber-200 text-sm">
-            Preview mode: vote storage isn&apos;t configured on this deployment, so picks
-            aren&apos;t saved.
-          </div>
-        )}
-
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-          <h2 className="text-white font-bold text-lg md:text-2xl">{QUESTION}</h2>
-          {matchup?.storage && (
-            <p
-              className={`text-xs tabular-nums whitespace-nowrap ${
-                matchup.votesToday > matchup.maxVotesPerDay ? 'text-amber-300/80' : 'text-gray-400'
-              }`}
+          {process.env.NODE_ENV === 'development' && (
+            <button
+              type="button"
+              onClick={() => {
+                setIgnoreLimit(true)
+                loadMatchup()
+              }}
+              className="mt-4 text-blue-400 hover:text-blue-300 text-sm underline"
             >
-              {matchup.votesToday} / {matchup.maxVotesPerDay} picks today
-            </p>
+              Continue anyway (local testing only)
+            </button>
           )}
         </div>
-
-        {lastPick && <LastPickRecap pick={lastPick} />}
-
-        {error && (
-          <div className="flex items-center justify-between gap-4 rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3">
-            <p className="text-red-200 text-sm">{error}</p>
-            <button
-              type="button"
-              onClick={() => loadMatchup()}
-              className="text-red-100 text-sm underline whitespace-nowrap"
-            >
-              Try again
-            </button>
-          </div>
-        )}
-
-        {ready && !voter ? (
-          <div className="rounded-2xl border border-white/10 bg-white/5 px-6 py-10 text-center">
-            <p className="text-white font-semibold mb-1">Sign in to vote</p>
-            <p className="text-gray-400 text-sm">
-              Matchups are open to MoonDAO Citizens. Anyone can see the standings below.
-            </p>
-            <button
-              type="button"
-              onClick={() => login()}
-              className="mt-4 px-5 py-2 rounded-xl bg-white text-black font-semibold text-sm hover:bg-gray-200"
-            >
-              Sign in
-            </button>
-          </div>
-        ) : gate === 'sign-in' ? (
-          // Signed in here, but the server could not confirm the session.
-          <div className="rounded-2xl border border-white/10 bg-white/5 px-6 py-10 text-center">
-            <p className="text-white font-semibold mb-1">We couldn’t confirm your sign-in</p>
-            <p className="text-gray-400 text-sm">
-              Your session may have expired. Try again, or sign out and back in.
-            </p>
-            <button
-              type="button"
-              onClick={() => loadMatchup()}
-              className="mt-4 px-5 py-2 rounded-xl bg-white text-black font-semibold text-sm hover:bg-gray-200"
-            >
-              Try again
-            </button>
-          </div>
-        ) : gate === 'not-citizen' ? (
-          <div className="rounded-2xl border border-white/10 bg-white/5 px-6 py-10 text-center">
-            <p className="text-white font-semibold mb-1">Voting is for Citizens</p>
-            <p className="text-gray-400 text-sm">
-              This wallet doesn’t hold an active MoonDAO Citizen. Anyone can see the standings
-              below.
-            </p>
-            <Link
-              href="/join"
-              className="inline-block mt-4 text-blue-400 hover:text-blue-300 text-sm underline"
-            >
-              Become a Citizen
-            </Link>
-          </div>
-        ) : atLimit ? (
-          <div className="rounded-2xl border border-white/10 bg-white/5 px-6 py-10 text-center">
-            <p className="text-white font-semibold mb-1">
-              {matchup?.votesToday} / {matchup?.maxVotesPerDay} picks today. Thank you!
-            </p>
-            <p className="text-gray-400 text-sm">
-              Come back tomorrow for more matchups. Standings update as picks come in, and new
-              contributions join the pool as they’re submitted.
-            </p>
-            {process.env.NODE_ENV === 'development' && (
-              <button
-                type="button"
-                onClick={() => {
-                  setIgnoreLimit(true)
-                  loadMatchup()
-                }}
-                className="mt-4 text-blue-400 hover:text-blue-300 text-sm underline"
-              >
-                Continue anyway (local testing only)
-              </button>
+      ) : !cards && !loading && !error ? (
+        <div className="rounded-2xl border border-white/10 bg-white/5 px-6 py-10 text-center">
+          <p className="text-white font-semibold mb-1">Not enough contributions to compare</p>
+          <p className="text-gray-400 text-sm">
+            Matchups need at least two contributions from the last {windowDays} days
+            {matchup ? ` (found ${matchup.poolSize}).` : '.'}
+          </p>
+        </div>
+      ) : (
+        <div className="relative">
+          <div
+            className={`grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] gap-4 md:gap-5 items-stretch transition-opacity ${
+              loading && !cards ? 'opacity-0' : loading ? 'opacity-50' : 'opacity-100'
+            }`}
+          >
+            {cards ? (
+              <>
+                {renderCard(0)}
+                <div className="flex md:flex-col items-center justify-center gap-3">
+                  <span className="font-bold text-gray-500 text-sm">VS</span>
+                </div>
+                {renderCard(1)}
+              </>
+            ) : (
+              <div className="h-64" />
             )}
           </div>
-        ) : !cards && !loading && !error ? (
-          <div className="rounded-2xl border border-white/10 bg-white/5 px-6 py-10 text-center">
-            <p className="text-white font-semibold mb-1">Not enough contributions to compare</p>
-            <p className="text-gray-400 text-sm">
-              Matchups need at least two contributions from the last {windowDays} days
-              {matchup ? ` (found ${matchup.poolSize}).` : '.'}
-            </p>
-          </div>
-        ) : (
-          <div className="relative">
-            <div
-              className={`grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] gap-4 md:gap-5 items-stretch transition-opacity ${
-                loading && !cards ? 'opacity-0' : loading ? 'opacity-50' : 'opacity-100'
-              }`}
-            >
-              {cards ? (
-                <>
-                  {renderCard(0)}
-                  <div className="flex md:flex-col items-center justify-center gap-3">
-                    <span className="font-bold text-gray-500 text-sm">VS</span>
-                  </div>
-                  {renderCard(1)}
-                </>
-              ) : (
-                <div className="h-64" />
-              )}
+          {loading && !cards && (
+            <div className="absolute inset-0 flex items-center justify-center">
+              <span className="w-6 h-6 rounded-full border-2 border-white/20 border-t-white animate-spin" />
             </div>
-            {loading && !cards && (
-              <div className="absolute inset-0 flex items-center justify-center">
-                <span className="w-6 h-6 rounded-full border-2 border-white/20 border-t-white animate-spin" />
-              </div>
-            )}
-          </div>
-        )}
-
-        {cards && !atLimit && (
-          <div className="flex flex-wrap items-center justify-center gap-3">
-            <>
-              <button
-                type="button"
-                onClick={() => submit('neither')}
-                disabled={busy}
-                className="px-5 py-2 rounded-xl border border-white/15 text-gray-300 hover:bg-white/5 text-sm disabled:opacity-50"
-                title="Neither is something the community should reward: it counts against both"
-              >
-                Neither deserves a reward
-              </button>
-              <button
-                type="button"
-                onClick={() => submit(null)}
-                disabled={busy || skipsLeft <= 0}
-                className="px-5 py-2 rounded-xl border border-white/15 text-gray-300 hover:bg-white/5 text-sm disabled:opacity-50"
-                title={
-                  skipsLeft > 0
-                    ? "Can't decide: nothing is counted"
-                    : 'No skips left today. Pick one, or Neither.'
-                }
-              >
-                Skip ({skipsLeft} left)
-              </button>
-            </>
-          </div>
-        )}
-        {cards && !atLimit && (
-          <p className="text-gray-500 text-xs text-center -mt-2 hidden md:block">
-            Keyboard: ← / → to pick, N for neither, S to skip
-            {sessionPicks > 0 &&
-              ` · ${sessionPicks} pick${sessionPicks === 1 ? '' : 's'} this visit`}
-          </p>
-        )}
-
-        <details className="group rounded-xl border border-white/10 bg-white/[0.03]">
-          <summary className="cursor-pointer list-none px-4 py-3 text-sm text-gray-300 hover:text-white flex items-center gap-2">
-            <span className="text-gray-500 text-xs transition-transform group-open:rotate-90">
-              ▸
-            </span>
-            How evaluation and scoring work
-          </summary>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 px-4 pb-4">
-            {[
-              [
-                'Pick one, or neither',
-                'Choose the one you think had more impact, then see who did the work. If neither is something the community should reward, such as simply attending a meeting, pick “Neither”: it counts against both.',
-              ],
-              [
-                'Least-compared first',
-                'Contributions with the fewest matchups show up first, so every one gets enough votes. You never see your own work, two contributions by the same person, or the same pair twice, and you see any one contribution at most 3 times a day.',
-              ],
-              [
-                'Quality over quantity',
-                'A contribution is worth its win rate squared. A person’s best counts in full and each extra one counts for less, so one strong contribution beats many weak ones.',
-              ],
-              [
-                'Bottom quarter cut',
-                `Contributions need ${standings?.minMatchups ?? 5} matchups from at least ${
-                  standings?.minVoters ?? 3
-                } different evaluators to be ranked; the bottom 25% earn nothing. Flags go to the Senate and don’t change scores.`,
-              ],
-            ].map(([title, body]) => (
-              <div key={title} className="bg-white/5 border border-white/10 rounded-xl px-4 py-3">
-                <p className="text-white font-semibold text-sm mb-1">{title}</p>
-                <p className="text-gray-400 text-xs leading-relaxed">{body}</p>
-              </div>
-            ))}
-          </div>
-        </details>
-      </section>
-
-      <section id="standings" className="scroll-mt-24">
-        <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
-          <h2 className="text-white font-heading font-semibold text-xl">
-            {view === 'submissions' ? 'All submissions' : `Standings · last ${windowDays} days`}
-          </h2>
-          {standings && view !== 'submissions' && (
-            <p className="text-gray-500 text-xs">
-              Evaluations ·{' '}
-              {matchup && voter && (
-                <>
-                  You: <span className="text-gray-300">{matchup.picksTotal}</span> ·{' '}
-                </>
-              )}
-              Everyone: <span className="text-gray-300">{standings.totalPicks}</span>
-            </p>
           )}
         </div>
-        <p className="text-gray-500 text-xs -mt-2 mb-4">
-          {view === 'submissions'
-            ? 'Everything submitted, newest first, grouped by contributor.'
-            : `Ranks every contribution submitted in the last ${windowDays} days. Older work drops off as new work comes in.`}
-        </p>
-        <div className="flex flex-wrap gap-2 mb-3" role="tablist">
-          {(
-            [
-              ['people', 'Contributors'],
-              ['entries', 'Contributions'],
-              ...(submissions ? ([['submissions', 'All submissions']] as const) : []),
-            ] as const
-          ).map(([id, label]) => (
+      )}
+
+      {cards && !atLimit && (
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <>
             <button
-              key={id}
               type="button"
-              role="tab"
-              aria-selected={view === id}
-              onClick={() => setView(id)}
-              className={`px-3 py-1.5 rounded-lg text-sm ${
-                id === 'submissions' ? 'ml-auto border border-white/10 ' : ''
-              }${view === id ? 'bg-white/10 text-white' : 'text-gray-400 hover:text-gray-200'}`}
+              onClick={() => submit('neither')}
+              disabled={busy}
+              className="px-5 py-2 rounded-xl border border-white/15 text-gray-300 hover:bg-white/5 text-sm disabled:opacity-50"
+              title="Neither is something the community should reward: it counts against both"
             >
-              {label}
+              Neither deserves a reward
             </button>
+            <button
+              type="button"
+              onClick={() => submit(null)}
+              disabled={busy || skipsLeft <= 0}
+              className="px-5 py-2 rounded-xl border border-white/15 text-gray-300 hover:bg-white/5 text-sm disabled:opacity-50"
+              title={
+                skipsLeft > 0
+                  ? "Can't decide: nothing is counted"
+                  : 'No skips left today. Pick one, or Neither.'
+              }
+            >
+              Skip ({skipsLeft} left)
+            </button>
+          </>
+        </div>
+      )}
+      {cards && !atLimit && (
+        <p className="text-gray-500 text-xs text-center -mt-2 hidden md:block">
+          Keyboard: ← / → to pick, N for neither, S to skip
+          {sessionPicks > 0 && ` · ${sessionPicks} pick${sessionPicks === 1 ? '' : 's'} this visit`}
+        </p>
+      )}
+
+      <details className="group rounded-xl border border-white/10 bg-white/[0.03]">
+        <summary className="cursor-pointer list-none px-4 py-3 text-sm text-gray-300 hover:text-white flex items-center gap-2">
+          <span className="text-gray-500 text-xs transition-transform group-open:rotate-90">▸</span>
+          How evaluation and scoring work
+        </summary>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 px-4 pb-4">
+          {[
+            [
+              'Pick one, or neither',
+              'Choose the one you think had more impact, then see who did the work. If neither is something the community should reward, such as simply attending a meeting, pick “Neither”: it counts against both.',
+            ],
+            [
+              'Least-compared first',
+              'Contributions with the fewest matchups show up first, so every one gets enough votes. You never see your own work, two contributions by the same person, or the same pair twice, and you see any one contribution at most 3 times a day.',
+            ],
+            [
+              'Quality over quantity',
+              'A contribution is worth its win rate squared. A person’s best counts in full and each extra one counts for less, so one strong contribution beats many weak ones.',
+            ],
+            [
+              'Bottom quarter cut',
+              `Contributions need ${MIN_MATCHUPS_FOR_PAYOUT} matchups from at least ${MIN_VOTERS_FOR_PAYOUT} different evaluators to be ranked; the bottom 25% earn nothing. Flags go to the Senate and don’t change scores.`,
+            ],
+          ].map(([title, body]) => (
+            <div key={title} className="bg-white/5 border border-white/10 rounded-xl px-4 py-3">
+              <p className="text-white font-semibold text-sm mb-1">{title}</p>
+              <p className="text-gray-400 text-xs leading-relaxed">{body}</p>
+            </div>
           ))}
         </div>
-        {/* Stays mounted so the list loads once and the page can count from it. */}
-        {submissions && <div className={view === 'submissions' ? '' : 'hidden'}>{submissions}</div>}
-        {view === 'submissions' ? null : view === 'people' ? (
-          <>
-            <p className="text-gray-500 text-xs mb-2">
-              A person’s best contribution counts in full, their second at half, their third at a
-              third, and so on. Open a row to see their contributions ranked.
-            </p>
-            <Contributors data={standings} />
-          </>
-        ) : (
-          <Standings data={standings} />
+      </details>
+    </section>
+  )
+}
+
+// What the picks add up to, on /contributions. `submissions` is the full list
+// of submissions, shown in place of the standings from its own tab. `onCycle`
+// reports the open cycle, for the reward pool.
+export function ContributionStandings({
+  submissions,
+  onCycle,
+}: {
+  submissions?: ReactNode
+  onCycle?: (cycleId: number | null) => void
+}) {
+  const [standings, setStandings] = useState<StandingsResponse | null>(null)
+  const [view, setView] = useState<'people' | 'entries' | 'submissions'>('people')
+
+  useEffect(() => {
+    let cancelled = false
+    fetch('/api/contributions/matchup-standings')
+      .then((res) => (res.ok ? (res.json() as Promise<StandingsResponse>) : null))
+      .then((data) => {
+        if (cancelled || !data) return
+        setStandings(data)
+        onCycle?.(data.cycleId)
+      })
+      .catch((err) => console.warn('[ContributionStandings] could not load standings', err))
+    return () => {
+      cancelled = true
+    }
+  }, [onCycle])
+
+  const windowDays = MATCHUP_WINDOW_DAYS
+
+  return (
+    <section id="standings" className="scroll-mt-24">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
+        <h2 className="text-white font-heading font-semibold text-xl">
+          {view === 'submissions' ? 'All submissions' : `Standings · last ${windowDays} days`}
+        </h2>
+        {standings && view !== 'submissions' && (
+          <p className="text-gray-500 text-xs">
+            <span className="text-gray-300">{standings.totalPicks}</span> evaluations so far
+          </p>
         )}
-      </section>
-    </>
+      </div>
+      <p className="text-gray-500 text-xs -mt-2 mb-4">
+        {view === 'submissions'
+          ? 'Everything submitted, newest first, grouped by contributor.'
+          : `Ranks every contribution submitted in the last ${windowDays} days. Older work drops off as new work comes in.`}
+      </p>
+      <div className="flex flex-wrap gap-2 mb-3" role="tablist">
+        {(
+          [
+            ['people', 'Contributors'],
+            ['entries', 'Contributions'],
+            ...(submissions ? ([['submissions', 'All submissions']] as const) : []),
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={view === id}
+            onClick={() => setView(id)}
+            className={`px-3 py-1.5 rounded-lg text-sm ${
+              id === 'submissions' ? 'ml-auto border border-white/10 ' : ''
+            }${view === id ? 'bg-white/10 text-white' : 'text-gray-400 hover:text-gray-200'}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {/* Stays mounted so the list loads once and the page can count from it. */}
+      {submissions && <div className={view === 'submissions' ? '' : 'hidden'}>{submissions}</div>}
+      {view === 'submissions' ? null : view === 'people' ? (
+        <>
+          <p className="text-gray-500 text-xs mb-2">
+            A person’s best contribution counts in full, their second at half, their third at a
+            third, and so on. Open a row to see their contributions ranked.
+          </p>
+          <Contributors data={standings} />
+        </>
+      ) : (
+        <Standings data={standings} />
+      )}
+    </section>
   )
 }

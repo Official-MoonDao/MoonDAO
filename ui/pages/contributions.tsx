@@ -3,9 +3,14 @@ import { useOnchainContributionsEnabled } from 'const/flags'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useActiveAccount } from 'thirdweb/react'
 import { usePrizeChainCitizen } from '@/lib/citizen/usePrizeChainCitizen'
+import {
+  EVALUATE_PATH,
+  EVALUATE_THEN_SUBMIT_PATH,
+  shouldEvaluateFirst,
+} from '@/lib/contributions/evaluateFirst'
 import { contributionsTable, splitTextLinks } from '@/lib/contributions/onchain'
 import {
   SUBMISSION_GATE,
@@ -14,12 +19,10 @@ import {
   submissionGate,
   type SubmissionGate,
 } from '@/lib/contributions/submissionGate'
+import { useEvaluationProgress } from '@/lib/contributions/useEvaluationProgress'
 import { getIPFSGateway } from '@/lib/ipfs/gateway'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
-import ContributionMatchups, {
-  RewardPool,
-  type MatchupProgress,
-} from '../components/contribution/ContributionMatchups'
+import { ContributionStandings, RewardPool } from '../components/contribution/ContributionMatchups'
 import ContributionSubmitModal, {
   ContributionRemoveModal,
 } from '../components/contribution/ContributionSubmitModal'
@@ -181,12 +184,12 @@ function SubmissionLocked({ gate, evaluations }: { gate: SubmissionGate; evaluat
           {done} / {gate.required} evaluations
         </p>
       </div>
-      <a
-        href="#evaluate"
+      <Link
+        href={EVALUATE_PATH}
         className="flex-shrink-0 inline-flex items-center gap-2 px-6 py-3 font-semibold text-sm rounded-xl whitespace-nowrap bg-blue-500 hover:bg-blue-400 text-white"
       >
-        Evaluate now ↓
-      </a>
+        Evaluate now →
+      </Link>
     </div>
   )
 }
@@ -457,12 +460,12 @@ export default function ContributionsPage() {
   const account = useActiveAccount()
   const router = useRouter()
   const [feed, setFeed] = useState<Contribution[] | null>(null)
-  const [progress, setProgress] = useState<MatchupProgress>({
-    evaluations: null,
-    picksTotal: null,
-    cycleId: null,
-  })
-  const onProgress = useCallback((next: MatchupProgress) => setProgress(next), [])
+  const [cycleId, setCycleId] = useState<number | null>(null)
+  const { authenticated } = usePrivyAccount()
+  const progress = useEvaluationProgress(
+    authenticated && account?.address ? account.address.toLowerCase() : null
+  )
+  const evaluations = progress?.gateEvaluations ?? null
 
   // Evaluate-to-submit. Only submissions made since the rule went live count.
   // Counts stay null until both the feed and the voter's evaluation total have
@@ -488,7 +491,7 @@ export default function ContributionsPage() {
   // Someone who has both submitted and evaluated knows how this works, so the
   // 1-2-3 explainer steps aside. Remembered per wallet, so it doesn't flash in
   // on later visits while the counts load.
-  const knowsTheRopes = !!ownEntries?.length && (progress.picksTotal ?? 0) > 0
+  const knowsTheRopes = !!ownEntries?.length && (progress?.picksTotal ?? 0) > 0
   const [explainerHidden, setExplainerHidden] = useState(false)
   useEffect(() => {
     const key = wallet && `contributions:explainer-hidden:${wallet}`
@@ -500,14 +503,26 @@ export default function ContributionsPage() {
       setExplainerHidden(knowsTheRopes)
     }
   }, [wallet, knowsTheRopes])
-  const gate = submissionGate(
-    { submissions: ownSubmissions, evaluations: progress.evaluations },
-    gateConfig
-  )
-  const goEvaluate = () => {
-    setFormOpen(false)
-    document.getElementById('evaluate')?.scrollIntoView({ behavior: 'smooth' })
+  const gate = submissionGate({ submissions: ownSubmissions, evaluations }, gateConfig)
+  // Submitting starts with a look at other people's work. The evaluate page
+  // sends them back here with ?submit=1, which goes straight to the form.
+  const startSubmission = () => {
+    if (shouldEvaluateFirst(progress)) router.push(EVALUATE_THEN_SUBMIT_PATH)
+    else setFormOpen(true)
   }
+  const arrivedToSubmit = router.isReady && router.query.submit === '1'
+  useEffect(() => {
+    if (!arrivedToSubmit || !inApp) return
+    if (gate.allowed) setFormOpen(true)
+    router.replace('/contributions', undefined, { shallow: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [arrivedToSubmit, inApp])
+
+  // Matchups used to live here, and old links still point at the anchor.
+  useEffect(() => {
+    if (window.location.hash === '#evaluate') router.replace(EVALUATE_PATH)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   return (
     <>
@@ -582,15 +597,15 @@ export default function ContributionsPage() {
                 </div>
               )}
 
-              {progress.cycleId != null && (
+              {cycleId != null && (
                 <div className={explainerHidden ? '' : '-mt-4'}>
-                  <RewardPool cycleId={progress.cycleId} />
+                  <RewardPool cycleId={cycleId} />
                 </div>
               )}
 
               {/* Submit CTA */}
               {!gate.allowed ? (
-                <SubmissionLocked gate={gate} evaluations={progress.evaluations ?? 0} />
+                <SubmissionLocked gate={gate} evaluations={evaluations ?? 0} />
               ) : (
                 <div
                   id="submit"
@@ -607,13 +622,26 @@ export default function ContributionsPage() {
                         : 'The form takes about 5 minutes. Rewards are distributed after each quarter.'}
                     </p>
                   </div>
-                  <CitizenSubmitButton onOpenForm={inApp ? () => setFormOpen(true) : undefined} />
+                  <CitizenSubmitButton onOpenForm={inApp ? startSubmission : undefined} />
                 </div>
               )}
 
-              {/* Evaluate, then the standings, with every submission on its own tab */}
-              <ContributionMatchups
-                onProgress={onProgress}
+              <Link
+                href={EVALUATE_PATH}
+                className="group -mt-4 flex items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.03] px-6 py-4 transition-colors hover:border-white/20"
+              >
+                <span className="text-sm text-white/70">
+                  <span className="font-semibold text-white">Evaluate your peers.</span> Compare two
+                  contributions and pick the stronger one.
+                </span>
+                <span className="flex-shrink-0 text-sm font-semibold text-blue-300 group-hover:text-blue-200">
+                  Start →
+                </span>
+              </Link>
+
+              {/* The standings, with every submission on its own tab */}
+              <ContributionStandings
+                onCycle={setCycleId}
                 submissions={
                   <ContributionFeed
                     onLoaded={setFeed}
@@ -632,7 +660,7 @@ export default function ContributionsPage() {
       {formOpen && (
         <ContributionSubmitModal
           setEnabled={setFormOpen}
-          onEvaluate={goEvaluate}
+          onEvaluate={() => router.push(EVALUATE_PATH)}
           onSubmitted={(c) => setJustSubmitted((prev) => [c, ...prev])}
         />
       )}
