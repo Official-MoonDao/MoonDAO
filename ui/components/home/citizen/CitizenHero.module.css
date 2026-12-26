@@ -1,0 +1,87 @@
+.stage {
+  position: relative;
+  overflow: hidden;
+  background: var(--night);
+}
+
+/* The scene fills the first screen; the words sit in its open sky. */
+.scene {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 100svh;
+  min-height: 34rem;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, #000 80%, transparent);
+  mask-image: linear-gradient(to bottom, #000 80%, transparent);
+}
+
+.sceneImg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 42% 0%;
+}
+
+.heroWords {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  /* The site nav takes the first 4rem of the opening screen. */
+  height: calc(100svh - 4rem);
+  min-height: 30rem;
+  padding-block: clamp(2rem, 6svh, 4rem) max(1.5rem, 3.5svh);
+}
+
+.slogan {
+  margin-bottom: 0.9rem;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: clamp(1.1875rem, 1.7vw, 1.625rem);
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  line-height: 1.2;
+  color: var(--sun);
+}
+
+.h1 {
+  font-size: clamp(2.75rem, min(13.5vw, 7.4svh), 6rem);
+  max-width: 7.2em;
+}
+
+.sub {
+  margin-top: 1.25rem;
+  max-width: 30ch;
+  color: rgb(255 255 255 / 0.92);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+}
+
+@media (min-width: 768px) and (min-aspect-ratio: 4/5) {
+  .sceneImg {
+    object-position: 50% 12%;
+  }
+
+  .heroWords {
+    justify-content: flex-start;
+    gap: clamp(1.5rem, 3.6svh, 2.5rem);
+    padding-top: clamp(2rem, 7svh, 6.5rem);
+  }
+
+  .h1 {
+    font-size: clamp(3.25rem, min(7vw, 11svh), 10rem);
+    max-width: 8em;
+  }
+
+  .sub {
+    margin-top: clamp(1rem, 2.4svh, 1.75rem);
+    max-width: none;
+  }
+}

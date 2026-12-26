@@ -1,0 +1,89 @@
+import { HERO_SCENE } from 'const/citizenHomeContent'
+import { HOME_FILM_VIMEO_ID } from 'const/homePageContent'
+import Head from 'next/head'
+import { useState } from 'react'
+import type { CitizenOffer } from '@/lib/citizen/useCitizenOffer'
+import CitizenButton from './CitizenButton'
+import FilmModal from './FilmModal'
+import hero from './CitizenHero.module.css'
+import styles from './CitizenHome.module.css'
+
+// Matches the landscape layout in CitizenHero.module.css.
+const LANDSCAPE = '(min-width: 768px) and (min-aspect-ratio: 4/5)'
+const PORTRAIT = 'not all and (min-width: 768px) and (min-aspect-ratio: 4/5)'
+const LAND_SIZES = 'max(100vw, 134vh)'
+
+export default function CitizenHero({ offer }: { offer: CitizenOffer }) {
+  const [filmOpen, setFilmOpen] = useState(false)
+
+  return (
+    <section className={hero.stage} data-cta-location="hero" aria-labelledby="citizen-hero-title">
+      <Head>
+        <link
+          key="hero-land"
+          rel="preload"
+          as="image"
+          media={LANDSCAPE}
+          imageSrcSet={HERO_SCENE.landSrcSet}
+          imageSizes={LAND_SIZES}
+        />
+        <link key="hero-tall" rel="preload" as="image" media={PORTRAIT} href={HERO_SCENE.tall} />
+      </Head>
+      <div className={`${hero.scene} ${styles.enterPicture}`}>
+        <picture>
+          <source media={LANDSCAPE} srcSet={HERO_SCENE.landSrcSet} sizes={LAND_SIZES} />
+          {/* next/image cannot swap crops by aspect ratio; these files are pre-sized WebP. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={HERO_SCENE.tall}
+            alt="An astronaut on the Moon looks out over an empty plain, with Earth above the horizon in a blue and orange dusk sky"
+            decoding="async"
+            className={hero.sceneImg}
+          />
+        </picture>
+      </div>
+
+      <div className={`${styles.wrap} ${hero.heroWords}`}>
+        <div>
+          <p className={`${styles.enterText} ${hero.slogan}`}>The Internet&apos;s Space Program</p>
+          <h1
+            id="citizen-hero-title"
+            className={`${styles.display} ${styles.enterText} ${hero.h1}`}
+            style={{ ['--d' as string]: '80ms' }}
+          >
+            Your first step to the Moon.
+          </h1>
+          <p
+            className={`${styles.lead} ${styles.enterText} ${hero.sub}`}
+            style={{ ['--d' as string]: '180ms' }}
+          >
+            Join MoonDAO and help build a home there.
+          </p>
+        </div>
+        <div
+          className={`${styles.enterText} ${hero.actions}`}
+          style={{ ['--d' as string]: '260ms' }}
+        >
+          <CitizenButton href={offer.ctaHref} testId="hero-cta">
+            {offer.ctaLabel}
+          </CitizenButton>
+          {HOME_FILM_VIMEO_ID && (
+            <button
+              type="button"
+              className={styles.ghost}
+              onClick={() => setFilmOpen(true)}
+              data-testid="hero-film"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden>
+                <path d="M7 4.5v15l13-7.5z" fill="currentColor" />
+              </svg>
+              Watch the film
+            </button>
+          )}
+        </div>
+      </div>
+
+      <FilmModal open={filmOpen} onClose={() => setFilmOpen(false)} />
+    </section>
+  )
+}

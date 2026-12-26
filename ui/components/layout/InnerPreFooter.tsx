@@ -44,7 +44,6 @@ export default function InnerPreFooter() {
         <div id="footer-container" className="flex pt-5 flex-col max-w-[1200px]">
           <div id="footer" className="min-h-[150px] md:min-h-[0px]">
             <ExpandedFooter
-              callToActionImage="/assets/MoonDAO-Logo-White.svg"
               callToActionTitle="Join the Network"
               callToActionButtonText="Learn More"
               callToActionButtonLink="/join"

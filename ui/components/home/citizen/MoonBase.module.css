@@ -1,0 +1,348 @@
+.section {
+  --scene-w: 215vw;
+  overflow: hidden;
+  padding-bottom: clamp(3rem, 6vw, 5rem);
+  background: linear-gradient(var(--night) 70%, #03041a);
+}
+
+.words {
+  position: relative;
+  z-index: 2;
+  padding-top: 4.5rem;
+}
+
+.heading {
+  font-size: clamp(2.25rem, 9.8vw, 3.75rem);
+  max-width: 13ch;
+}
+
+.sub {
+  margin-top: 1.1rem;
+  color: rgb(255 255 255 / 0.92);
+}
+
+/* Sized from the width alone: the address bar collapsing must not resize it mid-scroll. */
+.scene {
+  position: relative;
+  height: calc(var(--scene-w) * 0.5625);
+  margin-top: -15vw;
+}
+
+/* Carries the section's grain across the artwork, so the top edge has no seam. */
+.scene::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url('/assets/home-print/grain.png') 0 0 / 180px 180px,
+    linear-gradient(var(--night), transparent 22%);
+  pointer-events: none;
+}
+
+.camera {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--scene-w);
+  height: 100%;
+  transform: translate3d(-8%, 0, 0);
+}
+
+:global(html.ch-motion) .camera {
+  transition: transform 3600ms cubic-bezier(0.65, 0, 0.2, 1);
+}
+
+/* Phones see under half the scene, so the camera travels to the newest hardware. */
+.scene[data-phase='2'] .camera {
+  transform: translate3d(-21%, 0, 0);
+}
+
+.scene[data-phase='3'] .camera {
+  transform: translate3d(-42%, 0, 0);
+}
+
+.img {
+  object-fit: cover;
+}
+
+.stage,
+.wipe,
+.unwipe {
+  position: absolute;
+  inset: 0;
+}
+
+/* A window slides in from the left while its picture slides back by the same
+   amount: a wipe made of transforms only. */
+.wipe {
+  overflow: hidden;
+  transform: translate3d(-101%, 0, 0);
+}
+
+.unwipe {
+  transform: translate3d(101%, 0, 0);
+}
+
+.stage[data-on='true'] .wipe,
+.stage[data-on='true'] .unwipe {
+  transform: none;
+}
+
+:global(html.ch-motion) .wipe,
+:global(html.ch-motion) .unwipe {
+  transition: transform 600ms linear;
+}
+
+:global(html.ch-motion) .stage[data-on='true'] .lines,
+:global(html.ch-motion) .stage[data-on='true'] .lines .unwipe {
+  transition: transform 1700ms cubic-bezier(0.45, 0, 0.35, 1);
+}
+
+:global(html.ch-motion) .stage[data-on='true'] .solid,
+:global(html.ch-motion) .stage[data-on='true'] .solid .unwipe {
+  transition: transform 2100ms cubic-bezier(0.5, 0, 0.25, 1) 1350ms;
+}
+
+.scan,
+.sunbeam {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  opacity: 0;
+}
+
+.scan {
+  width: 5vw;
+  background: linear-gradient(90deg, transparent, rgb(92 240 255 / 0.28)),
+    linear-gradient(#b8fbff, #b8fbff) 100% 0 / 2px 100% no-repeat;
+}
+
+.sunbeam {
+  width: 26vw;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgb(255 122 61 / 0.14) 45%,
+    rgb(255 176 92 / 0.5) 88%,
+    rgb(255 236 200 / 0.85) 98%,
+    #ffffff
+  );
+}
+
+:global(html.ch-motion) .stage[data-on='true'] .scan {
+  animation: beam 1700ms linear;
+}
+
+:global(html.ch-motion) .stage[data-on='true'] .sunbeam {
+  animation: beam 2100ms linear 1350ms;
+}
+
+@keyframes beam {
+  0%,
+  100% {
+    opacity: 0;
+  }
+
+  12%,
+  86% {
+    opacity: 1;
+  }
+}
+
+.callout {
+  position: absolute;
+  padding: 0.2rem 0.6rem;
+  border-left: 2px solid #5cf0ff;
+  background: rgb(7 11 52 / 0.88);
+  color: var(--ink);
+  font-size: 0.8125rem;
+  font-weight: 550;
+  line-height: 1.3;
+  white-space: nowrap;
+  opacity: 0;
+}
+
+/* The leader line down to the hardware. */
+.callout::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: -2px;
+  width: 2px;
+  height: 1.5rem;
+  background: linear-gradient(#5cf0ff, rgb(92 240 255 / 0.2));
+}
+
+.callout[data-on='true'] {
+  opacity: 1;
+}
+
+:global(html.ch-motion) .callout {
+  transition: opacity 250ms ease;
+}
+
+:global(html.ch-motion) .callout[data-on='true'] {
+  transition: opacity 600ms ease 3000ms;
+}
+
+:global(html.ch-motion) .scene[data-phase='1'] .callout[data-on='true'] {
+  transition-delay: 300ms;
+}
+
+.panel {
+  position: relative;
+  z-index: 2;
+  margin-top: -1.25rem;
+}
+
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 2px solid var(--print);
+  background: var(--night);
+}
+
+.tab {
+  padding: 0.8rem 0.75rem 0.85rem;
+  border: 0;
+  border-top: 4px solid transparent;
+  background: none;
+  color: var(--muted);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 200ms ease, border-color 200ms ease;
+}
+
+.tab + .tab {
+  border-left: 1px solid rgb(255 255 255 / 0.3);
+}
+
+.tab[aria-pressed='true'] {
+  border-top-color: var(--signal);
+  background: var(--ultra);
+  color: var(--ink);
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 3px;
+}
+
+.tabName,
+.tabDates {
+  display: block;
+}
+
+.tabName {
+  font-weight: 650;
+}
+
+.tabDates {
+  font-size: 0.8125rem;
+}
+
+/* Every phase shares one cell, so switching never changes the height below. */
+.details {
+  display: grid;
+  margin-top: 1.5rem;
+}
+
+.detail {
+  grid-area: 1 / 1;
+  display: grid;
+  gap: 0.9rem;
+  align-content: start;
+  visibility: hidden;
+  opacity: 0;
+}
+
+.detail[data-on='true'] {
+  visibility: visible;
+  opacity: 1;
+}
+
+:global(html.ch-motion) .detail[data-on='true'] {
+  transition: opacity 500ms ease 150ms;
+}
+
+.figure {
+  font-size: clamp(3.25rem, 7vw, 6rem);
+  color: var(--sun);
+}
+
+.upTo,
+.unit {
+  margin-inline: 0 0.5rem;
+  font-family: 'Instrument Sans', system-ui, sans-serif;
+  font-size: 1.0625rem;
+  font-weight: 550;
+  letter-spacing: 0;
+  color: var(--ink);
+}
+
+.unit {
+  margin-inline: 0.5rem 0;
+}
+
+.name {
+  font-size: 1.1875rem;
+  font-weight: 650;
+}
+
+@media (min-width: 900px) {
+  .section {
+    --scene-w: 100vw;
+  }
+
+  .words {
+    position: absolute;
+    inset: 0 0 auto;
+    padding-top: clamp(2.5rem, 3.4vw, 5rem);
+  }
+
+  .heading {
+    font-size: clamp(2.25rem, 3.9vw, 5.5rem);
+    max-width: 17ch;
+  }
+
+  .sub {
+    max-width: none;
+  }
+
+  .scene {
+    margin-top: 0;
+  }
+
+  /* The whole base is in frame here: a slow push in instead of a pan. */
+  .camera,
+  .scene[data-phase='1'] .camera {
+    transform: none;
+    transform-origin: 50% 62%;
+  }
+
+  .scene[data-phase='2'] .camera {
+    transform: scale(1.025);
+  }
+
+  .scene[data-phase='3'] .camera {
+    transform: scale(1.05);
+  }
+
+  .callout {
+    font-size: 0.875rem;
+  }
+
+  .panel {
+    margin-top: -4.5vw;
+  }
+
+  .tab {
+    padding: 1rem 1.5rem 1.1rem;
+  }
+
+  .detail {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: center;
+    gap: 3rem;
+  }
+}

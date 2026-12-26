@@ -1,0 +1,233 @@
+// Copy and facts for the citizen-first homepage (pages/index.tsx). Every figure
+// here has a public source on moondao.com: the 2026 Wrapped update, the Frank
+// White seat update, the contribution reviews and the /citizenship FAQ.
+
+export const MOON_IMAGES = {
+  gibbous: { sm: '/assets/home-moon/moon-gibbous-sm.webp' },
+  full: { src: '/assets/home-moon/moon-full.webp', sm: '/assets/home-moon/moon-full-sm.webp' },
+}
+
+const heroScene = (name: string) => ({
+  tall: `/assets/home-hero/${name}-tall-1080.webp`,
+  landSrcSet: `/assets/home-hero/${name}-land-1440.webp 1440w, /assets/home-hero/${name}-land-2304.webp 2304w`,
+})
+
+export const HERO_SCENE = heroScene('arrival')
+
+export type MoonBasePhase = {
+  name: string
+  dates: string
+  /** NASA gives each of these as a ceiling, so the page says "up to". */
+  figure: string
+  unit: string
+  detail: string
+  /** Label positions, as percentages of the rendering. */
+  callouts: { label: string; x: number; y: number }[]
+}
+
+// From NASA's March 2026 Moon Base plan (nasa.gov, "building-the-moon-base").
+export const MOON_BASE_PHASES: MoonBasePhase[] = [
+  {
+    name: 'Land and learn',
+    dates: 'To 2029',
+    figure: '25',
+    unit: 'missions',
+    detail:
+      'NASA plans for up to 21 of them to land. Rovers, drones and relay satellites test what works at the South Pole.',
+    callouts: [
+      { label: 'Crew rover', x: 30, y: 68 },
+      { label: 'Landers', x: 62.5, y: 29 },
+    ],
+  },
+  {
+    name: 'Build the power',
+    dates: '2029 to 2032',
+    figure: '60',
+    unit: 'tons of cargo',
+    detail:
+      'NASA plans up to 24 landings to bring solar and early nuclear power, better rovers and the first habitation.',
+    callouts: [
+      { label: 'Pressurized rover', x: 42.5, y: 59 },
+      { label: 'Solar arrays', x: 90.5, y: 41 },
+    ],
+  },
+  {
+    name: 'People stay',
+    dates: 'From 2032',
+    figure: '38',
+    unit: 'tons of cargo a year',
+    detail:
+      "In NASA's plan, crews rotate through habitats powered by a fission reactor that runs through the lunar night.",
+    callouts: [
+      { label: 'Habitats', x: 14, y: 54 },
+      { label: 'Habitats', x: 70, y: 54.5 },
+    ],
+  },
+]
+
+// Image sources, not shown on the page: Moon: NASA Scientific Visualization Studio, from LRO data. Moon Base renderings: NASA. Night launch: NASA/Frank Michaux.
+
+export const CITIZEN_COUNT_LABEL = '260+ Citizens in 38 countries'
+
+export type FlightStop = {
+  altitudeKm: number
+  title: string
+  detail: string
+  href: string
+  linkLabel: string
+  photo?: {
+    src: string
+    alt: string
+    /** object-position that keeps the subject in both the wide and tall crops. */
+    focus: string
+  }
+  /** Still to come. Drawn in outline so it never reads as done. */
+  upNext?: boolean
+}
+
+// Highest first. 384,400 km is the Moon's average distance. New Shepard apogees:
+// NS-22 107 km, NS-26 105 km above sea level. Real photos of each event, never
+// renders.
+export const FLIGHT_RECORD: FlightStop[] = [
+  {
+    altitudeKm: 384_400,
+    title: 'Our constitution is on the Moon.',
+    detail:
+      "A digital copy landed in Mare Crisium on March 2, 2025, in LifeShip's golden pyramid aboard Firefly's Blue Ghost.",
+    href: '/constitution',
+    linkLabel: 'Read the constitution',
+    photo: {
+      src: '/assets/home-proof/blue-ghost-launch.webp',
+      alt: "The Falcon 9 carrying Firefly's Blue Ghost lander, with MoonDAO's constitution aboard, streaks into the night sky",
+      focus: '74% 100%',
+    },
+  },
+  {
+    altitudeKm: 107,
+    title: 'We sent two people to space.',
+    detail:
+      'Coby Cotton reached 107 km in August 2022. Dr. Eiman Jahangir reached 105 km in August 2024. Neither had been before.',
+    href: '/updates/we-did-it-moondao',
+    linkLabel: 'Read the flight story',
+    photo: {
+      src: '/assets/home-proof/eiman-landing.webp',
+      alt: 'Dr. Eiman Jahangir leaps in the air in front of his Blue Origin capsule',
+      focus: '50% 62%',
+    },
+  },
+  {
+    altitudeKm: 25,
+    title: 'A capsule is booked for Frank White.',
+    detail:
+      'The community raised $170K+ to fly the man who named the Overview Effect. The seat beside him is still open.',
+    href: '/frank',
+    linkLabel: 'See the open seat',
+    upNext: true,
+  },
+]
+
+export type GroundFigure = { value: number; prefix?: string; suffix?: string; label: string }
+
+export const GROUND_RECORD: GroundFigure[] = [
+  { value: 8, prefix: '$', suffix: 'M', label: 'raised in a month to buy our first seats' },
+  { value: 750, prefix: '$', suffix: 'K+', label: 'in funding for space projects' },
+  { value: 100, suffix: '+', label: 'projects funded' },
+  { value: 260, suffix: '+', label: 'Citizens in 38 countries' },
+  { value: 75, label: 'project proposals in 2026, up from 20 in 2025' },
+  { value: 49, label: 'live Town Halls in 2026' },
+]
+
+// Q3 2026 contribution review: the most recent published round.
+export const LAST_CONTRIBUTION_ROUND = {
+  label: 'Q3 2026',
+  contributors: 20,
+  usdc: 2340,
+  mooney: 695_000,
+  href: '/contributions',
+}
+
+export const PROJECTS_FUNDED_LABEL = '$750,000+ to 100+ projects'
+
+export type Perk = {
+  title: string
+  detail: string
+  href: string
+  linkLabel: string
+}
+
+export const PERKS: Perk[] = [
+  {
+    title: 'Space jobs',
+    detail: 'See how to apply for roles posted by teams across the network.',
+    href: '/jobs',
+    linkLabel: 'Browse jobs',
+  },
+  {
+    title: 'Marketplace prices',
+    detail: 'Pay list price. Everyone else pays 10% more.',
+    href: '/marketplace',
+    linkLabel: 'Visit the Marketplace',
+  },
+  {
+    title: 'A say in what gets funded',
+    detail: 'Join the debate on every proposal. Lock MOONEY to vote.',
+    href: '/governance',
+    linkLabel: 'How voting works',
+  },
+  {
+    title: 'Town Hall, every Thursday',
+    detail: 'Talk with astronauts and space leaders. 49 livestreams in 2026.',
+    href: '/townhall',
+    linkLabel: 'Watch Town Hall',
+  },
+  {
+    title: 'A network that gets it',
+    detail: 'Founders, engineers, researchers and astronauts in 38 countries.',
+    href: '/network',
+    linkLabel: 'Meet the network',
+  },
+]
+
+export const PROOF_QUOTE = {
+  text: 'I dreamed of becoming an astronaut for many decades and finally found my path to space through MoonDAO.',
+  name: 'Dr. Eiman Jahangir',
+  role: 'flew to space on a seat MoonDAO paid for',
+}
+
+export const FUNDING_QUOTE = {
+  text: 'MoonDAO is a great way to secure funding for the early stages of a project.',
+  name: 'Anastasia',
+  role: 'MoonDAO Citizen',
+}
+
+export const HOME_FAQ = [
+  {
+    question: 'What is MoonDAO, in plain words?',
+    answer:
+      'A global community that pools money and skills to build a permanent base on the Moon. Members fund projects, vote on decisions and work on the mission together, in public.',
+  },
+  {
+    question: 'Will I go to space?',
+    answer:
+      'Citizenship does not include a flight. It lets you enter selections when seats open, like the open seat beside Frank White. So far MoonDAO has paid for two first-time flyers.',
+  },
+  {
+    question: 'Do I need crypto?',
+    answer:
+      'No. Sign in with email and a wallet is created for you. Pay by card where supported, or with ETH.',
+  },
+  {
+    question: 'Will my project get funded?',
+    answer:
+      'Citizens can pitch every quarter. The Senate reviews each pitch, then members vote. Membership does not guarantee a grant.',
+  },
+  {
+    question: 'Does it renew automatically?',
+    answer: 'No. Citizenship lasts 12 months. You choose whether to renew.',
+  },
+  {
+    question: 'Can I join from anywhere?',
+    answer:
+      'Citizens live in 38 countries. Citizenship is not yet available in the European Union or the United Kingdom.',
+  },
+]

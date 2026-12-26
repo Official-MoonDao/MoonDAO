@@ -1,7 +1,8 @@
 import { Bars3BottomLeftIcon } from '@heroicons/react/24/outline'
 import { useRouter } from 'next/router'
-import { useContext, useState, useEffect } from 'react'
+import { useContext, useState } from 'react'
 import CitizenContext from '@/lib/citizen/citizen-context'
+import useHideOnScrollDown from '@/lib/utils/hooks/useHideOnScrollDown'
 import { PrivyConnectWallet } from '../../privy/PrivyConnectWallet'
 import { NavLink } from '../NavLink'
 import NavSearch from '../NavSearch'
@@ -16,34 +17,7 @@ const MobileMenuTop = ({ setSidebarOpen, citizenContract }: MobileMenuTop) => {
   const router = useRouter()
   const { citizen, isExpired, isLoading, lookupFailed, retryLookup } = useContext(CitizenContext)
   const [retrying, setRetrying] = useState(false)
-  const [isVisible, setIsVisible] = useState(true)
-  const [lastScrollY, setLastScrollY] = useState(0)
-
-  // Handle scroll behavior - same as desktop navbar
-  useEffect(() => {
-    const handleScroll = () => {
-      const currentScrollY = window.scrollY
-
-      // Show navbar if at top of page
-      if (currentScrollY < 10) {
-        setIsVisible(true)
-      }
-      // Hide when scrolling down, show when scrolling up
-      else if (currentScrollY > lastScrollY && currentScrollY > 100) {
-        setIsVisible(false)
-      } else if (currentScrollY < lastScrollY) {
-        setIsVisible(true)
-      }
-
-      setLastScrollY(currentScrollY)
-    }
-
-    window.addEventListener('scroll', handleScroll, { passive: true })
-
-    return () => {
-      window.removeEventListener('scroll', handleScroll)
-    }
-  }, [lastScrollY])
+  const isVisible = useHideOnScrollDown()
 
   return (
     <nav

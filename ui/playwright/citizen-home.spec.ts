@@ -1,0 +1,228 @@
+import { expect, Page, test } from '@playwright/test'
+
+// The citizen-first homepage. Run against a dev server with:
+// PLAYWRIGHT_BASE_URL=http://127.0.0.1:3000 yarn playwright test playwright/citizen-home.spec.ts
+
+const DESKTOP = { width: 1440, height: 900 }
+const DESKTOP_DEVICE = { viewport: DESKTOP, isMobile: false, hasTouch: false, deviceScaleFactor: 1 }
+
+async function openHome(page: Page) {
+  await page.goto('/', { waitUntil: 'load' })
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Your first step to the Moon.' })
+  ).toBeVisible()
+}
+
+async function scrollToElement(page: Page, selector: string, offset = 0) {
+  await page.evaluate(
+    ({ selector, offset }) => {
+      const el = document.querySelector(selector)
+      if (el) window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY + offset)
+    },
+    { selector, offset }
+  )
+}
+
+test.describe('citizen homepage', () => {
+  test.use(DESKTOP_DEVICE)
+
+  test('hero sells citizenship with one clear action and no price', async ({ page }) => {
+    await openHome(page)
+    const cta = page.getByTestId('hero-cta')
+    await expect(cta).toHaveText(/Become a Citizen/)
+    await expect(cta).toHaveAttribute('href', '/citizen')
+    await expect(page.locator('[data-cta-location="hero"]')).not.toContainText(/\$\d|auto-renew/)
+  })
+
+  test('the slogan leads the hero', async ({ page }) => {
+    await openHome(page)
+    await expect(
+      page.locator('[data-cta-location="hero"]').getByText("The Internet's Space Program")
+    ).toBeVisible()
+  })
+
+  test('the Moon base builds itself through all three phases once in view', async ({ page }) => {
+    await openHome(page)
+    const base = page.getByTestId('moon-base')
+    await expect(base).toHaveAttribute('data-phase', '1')
+    await scrollToElement(page, '[data-testid="moon-base"]')
+    await expect(page.getByRole('heading', { name: /This time, to stay/ })).toBeVisible()
+    await expect(base).toHaveAttribute('data-phase', '3', { timeout: 40000 })
+    await expect(page.getByRole('heading', { name: 'People stay' })).toBeVisible()
+  })
+
+  test('choosing a phase takes over from the animation', async ({ page }) => {
+    await openHome(page)
+    await scrollToElement(page, '[data-testid="moon-base"]')
+    const first = page.getByRole('button', { name: /Phase 1/ })
+    await page.getByRole('button', { name: /Phase 3/ }).click()
+    await first.click()
+    await expect(first).toHaveAttribute('aria-pressed', 'true')
+    await page.waitForTimeout(3000)
+    await expect(page.getByTestId('moon-base')).toHaveAttribute('data-phase', '1')
+  })
+
+  test('every join action leads to the citizen checkout', async ({ page }) => {
+    await openHome(page)
+    for (const id of ['hero-cta', 'achievements-cta', 'offer-cta', 'close-cta']) {
+      await expect(page.getByTestId(id)).toHaveAttribute('href', '/citizen')
+    }
+  })
+
+  test('sections carry analytics locations for join clicks', async ({ page }) => {
+    await openHome(page)
+    for (const location of [
+      'hero',
+      'moon-base',
+      'achievements',
+      'benefits',
+      'frank',
+      'offer',
+      'close',
+    ]) {
+      await expect(page.locator(`[data-cta-location="${location}"]`)).toHaveCount(1)
+    }
+  })
+
+  test('the track record runs from the Moon down to the ground', async ({ page }) => {
+    await openHome(page)
+    const stops = page.getByTestId('record-stop')
+    await expect(stops).toHaveCount(3)
+    for (const [i, altitude] of ['384,400', '107', '25'].entries()) {
+      await stops.nth(i).scrollIntoViewIfNeeded()
+      await expect(stops.nth(i)).toContainText(altitude)
+    }
+    const ground = page.getByTestId('ground-record')
+    await ground.scrollIntoViewIfNeeded()
+    for (const figure of ['$8M', '$750K+', '100+', '260+', '75', '49']) {
+      await expect(ground).toContainText(figure)
+    }
+  })
+
+  test('the film opens in a dialog and closes with Escape', async ({ page }) => {
+    await openHome(page)
+    await page.getByTestId('hero-film').click()
+    const dialog = page.getByRole('dialog', { name: 'What is MoonDAO?' })
+    await expect(dialog).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+  })
+
+  test('FAQ answers open by click and by keyboard', async ({ page }) => {
+    await openHome(page)
+    const question = page.getByRole('button', { name: 'Will I go to space?' })
+    await question.scrollIntoViewIfNeeded()
+    await expect(question).toHaveAttribute('aria-expanded', 'false')
+    await question.click()
+    await expect(question).toHaveAttribute('aria-expanded', 'true')
+    await expect(
+      page
+        .getByRole('region', { name: 'Will I go to space?' })
+        .getByText(/does not include a flight/)
+    ).toBeVisible()
+
+    const renew = page.getByRole('button', { name: 'Does it renew automatically?' })
+    await renew.focus()
+    await page.keyboard.press('Enter')
+    await expect(renew).toHaveAttribute('aria-expanded', 'true')
+    await expect(question).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  test('benefit links point at the right places', async ({ page }) => {
+    await openHome(page)
+    await expect(page.getByRole('link', { name: 'See funded projects' })).toHaveAttribute(
+      'href',
+      '/projects'
+    )
+    await expect(page.getByRole('link', { name: 'How contributions work' })).toHaveAttribute(
+      'href',
+      '/contributions'
+    )
+    await expect(page.getByRole('link', { name: 'How the seat is chosen' })).toHaveAttribute(
+      'href',
+      '/frank'
+    )
+    await expect(page.getByRole('link', { name: /Touchdown/ })).toHaveAttribute(
+      'href',
+      '/deprize/arb/1'
+    )
+    await expect(page.getByRole('link', { name: /First Tracks/ })).toHaveAttribute(
+      'href',
+      '/deprize/arb/2'
+    )
+    await expect(page.getByRole('link', { name: /Water Ice/ })).toHaveAttribute(
+      'href',
+      '/deprize/arb/3'
+    )
+    await expect(page.getByRole('link', { name: /Marketplace prices/ })).toHaveAttribute(
+      'href',
+      '/marketplace'
+    )
+  })
+
+  test('the funding cycle and earn-back comparison show real figures', async ({ page }) => {
+    await openHome(page)
+    await expect(page.getByTestId('funding-cycle')).toContainText(/\$[\d,]+/)
+    await expect(page.getByTestId('funding-cycle')).toContainText('Members vote')
+    await expect(page.getByTestId('earn-back')).toContainText('$117')
+    await expect(page.getByTestId('earn-back')).toContainText('Citizenship is priced in ETH')
+  })
+
+  test('keyboard users can reach the main action', async ({ page }) => {
+    await openHome(page)
+    let reached = false
+    for (let i = 0; i < 40 && !reached; i++) {
+      await page.keyboard.press('Tab')
+      reached = await page.evaluate(
+        () => document.activeElement?.getAttribute('data-testid') === 'hero-cta'
+      )
+    }
+    expect(reached).toBe(true)
+  })
+
+  test('loads without page errors', async ({ page }) => {
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    await openHome(page)
+    await page.evaluate(async () => {
+      for (let y = 0; y < document.documentElement.scrollHeight; y += 600) {
+        window.scrollTo(0, y)
+        await new Promise((r) => setTimeout(r, 30))
+      }
+    })
+    expect(errors).toEqual([])
+  })
+})
+
+test.describe('citizen homepage, reduced motion', () => {
+  test.use(DESKTOP_DEVICE)
+
+  test('holds the Moon base still and shows the whole track record', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await openHome(page)
+    await expect(page.locator('html')).not.toHaveClass(/ch-motion/)
+    const base = page.getByTestId('moon-base')
+    await base.scrollIntoViewIfNeeded()
+    await expect(base).toHaveAttribute('data-phase', '3')
+    for (const stop of await page.getByTestId('record-stop').all()) {
+      await stop.scrollIntoViewIfNeeded()
+      await expect(stop.getByRole('link')).toBeVisible()
+    }
+    await expect(page.getByTestId('ground-record')).toBeVisible()
+  })
+})
+
+for (const viewport of [
+  { width: 375, height: 812 },
+  { width: 768, height: 1024 },
+  { width: 1440, height: 900 },
+]) {
+  test(`no horizontal overflow at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await openHome(page)
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth
+    )
+    expect(overflow).toBeLessThanOrEqual(0)
+  })
+}

@@ -1,0 +1,314 @@
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+  src: url('/fonts/citizen-home/BricolageGrotesque-Variable.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Instrument Sans';
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+  src: url('/fonts/citizen-home/InstrumentSans-Variable.woff2') format('woff2');
+}
+
+.root {
+  --night: #070b34;
+  --night-2: #0a1160;
+  --ultra: #1a2db4;
+  --signal: #ff2f45;
+  --print: #f7f4ff;
+  --ink: #ffffff;
+  --muted: rgb(255 255 255 / 0.84);
+  --faint: rgb(255 255 255 / 0.74);
+  --rule: rgb(255 255 255 / 0.24);
+  --print-ink: #101457;
+  --sun: #ffce5c;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-ui: cubic-bezier(0.23, 1, 0.32, 1);
+  --gutter: clamp(1.25rem, 4.2vw, 5rem);
+  --measure: 1440px;
+
+  overflow-x: clip;
+  background: var(--night);
+  color: var(--ink);
+  font-family: 'Instrument Sans', system-ui, sans-serif;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+@media (min-width: 1800px) {
+  .root {
+    --measure: 1680px;
+    font-size: 1.125rem;
+  }
+}
+
+:where(.root) :where(h1, h2, h3, h4, p) {
+  margin: 0;
+}
+
+.display {
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-weight: 575;
+  letter-spacing: -0.03em;
+  line-height: 0.98;
+  text-wrap: balance;
+}
+
+.heading {
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-weight: 560;
+  letter-spacing: -0.028em;
+  line-height: 1.02;
+  font-size: clamp(2.25rem, 4.6vw, 4.75rem);
+  text-wrap: balance;
+}
+
+.title {
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-weight: 560;
+  letter-spacing: -0.022em;
+  line-height: 1.08;
+  font-size: clamp(1.625rem, 2.5vw, 2.5rem);
+  text-wrap: balance;
+}
+
+.lead {
+  font-size: clamp(1.125rem, 1.35vw, 1.375rem);
+  line-height: 1.45;
+  color: var(--muted);
+  text-wrap: pretty;
+  max-width: 34ch;
+}
+
+.body {
+  color: var(--muted);
+  text-wrap: pretty;
+  max-width: 44ch;
+}
+
+.wrap {
+  width: 100%;
+  max-width: var(--measure);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.figure {
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+  line-height: 0.9;
+}
+
+/* Primary action: a lit, tactile key. */
+.button {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55em;
+  min-height: 3.25rem;
+  padding: 0.85em 1.4em;
+  border-radius: 0.7em;
+  color: #0a0e45;
+  font-weight: 600;
+  font-size: 1.0625rem;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 160ms var(--ease-ui);
+}
+
+.button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--ink);
+  box-shadow: inset 0 0.11em 0.08em -0.04em rgb(255 255 255 / 0.55),
+    inset 0 -0.16em 0.1em -0.04em rgb(0 0 0 / 0.22), 0 0.13em 0.24em rgb(0 0 0 / 0.28);
+  transition: background-color 200ms ease;
+}
+
+.button:active {
+  transform: scale(0.97);
+}
+
+.button:focus-visible,
+.link:focus-visible,
+.ghost:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 3px;
+}
+
+.buttonArrow {
+  transition: transform 200ms var(--ease-ui);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .button:hover::before {
+    background: #ffffff;
+  }
+
+  .button:hover .buttonArrow {
+    transform: translateX(3px);
+  }
+}
+
+/* Secondary action: an outlined key that fills on hover. */
+.ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55em;
+  min-height: 3.25rem;
+  padding: 0.85em 1.25em;
+  border-radius: 0.7em;
+  color: var(--ink);
+  font-weight: 550;
+  text-decoration: none;
+  background: rgb(7 11 52 / 0.62);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.55);
+  transition: background-color 200ms ease, box-shadow 200ms ease, transform 160ms var(--ease-ui);
+}
+
+.ghost:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ghost:hover {
+    background: rgb(7 11 52 / 0.85);
+    box-shadow: inset 0 0 0 1px #ffffff;
+  }
+}
+
+/* Text link that draws its underline on hover. */
+.link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  font-weight: 560;
+  color: inherit;
+  text-decoration: none;
+  padding-block: 0.35em;
+}
+
+.link::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 1.35em;
+  bottom: 0.15em;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.35;
+  transform-origin: left;
+  transition: opacity 200ms ease, transform 260ms var(--ease-ui);
+}
+
+.linkArrow {
+  transition: transform 200ms var(--ease-ui);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .link:hover::after {
+    opacity: 1;
+  }
+
+  .link:hover .linkArrow {
+    transform: translateX(4px);
+  }
+}
+
+.print {
+  position: relative;
+  isolation: isolate;
+}
+
+/* Tiled print grain: above a section's artwork, below its content. */
+.print::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url('/assets/home-print/grain.png') 0 0 / 180px 180px;
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.backdrop img {
+  object-fit: cover;
+}
+
+/* Scroll reveals: hidden only once JS confirms motion is allowed. */
+:global(html.ch-motion) .reveal {
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 800ms var(--ease-out), transform 800ms var(--ease-out);
+  transition-delay: var(--d, 0ms);
+}
+
+:global(html.ch-motion) .revealPicture {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 600ms var(--ease-out), transform 600ms var(--ease-out);
+  transition-delay: var(--d, 0ms);
+}
+
+:global(html.ch-motion) .reveal[data-shown='true'],
+:global(html.ch-motion) .revealPicture[data-shown='true'] {
+  opacity: 1;
+  transform: none;
+}
+
+/* Hero entrance: the Moon settles as it fades in, the words rise. */
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: scale(1.05);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(26px);
+  }
+}
+
+:global(html.ch-motion) .enterPicture {
+  animation: settle 1000ms var(--ease-out) both;
+}
+
+:global(html.ch-motion) .enterText {
+  animation: rise 900ms var(--ease-out) both;
+  animation-delay: var(--d, 120ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button,
+  .ghost,
+  .buttonArrow,
+  .linkArrow {
+    transition: none;
+  }
+}

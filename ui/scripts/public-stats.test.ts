@@ -12,7 +12,9 @@ import {
   publicYearWei,
   SECONDS_PER_YEAR,
   withMooneyQuarter,
+  quotedYearUsd,
   yearlyUsd,
+  yearsCovered,
 } from '../lib/subscription/publicYearPrice'
 
 const uiRoot = path.join(__dirname, '..')
@@ -119,6 +121,22 @@ describe('public yearly USD', () => {
     assert.strictEqual(formatYearlyUsd(1260, FALLBACK_TEAM_YEAR_USD), '~$1,260 / Year')
     assert.ok(!formatYearlyUsd(0).includes('~$0'))
     assert.ok(!formatYearlyUsd(1260, FALLBACK_TEAM_YEAR_USD).includes('ETH'))
+  })
+
+  it('quotes dollars only from a real contract price and ETH quote', () => {
+    assert.strictEqual(quotedYearUsd(0.036, 3500), 126)
+    assert.strictEqual(quotedYearUsd(0.036, 7000), 252)
+    assert.strictEqual(quotedYearUsd(null, 3500), null)
+    assert.strictEqual(quotedYearUsd(0.036, null), null)
+  })
+
+  it('describes what a reward covers truthfully as the ETH price moves', () => {
+    assert.strictEqual(yearsCovered(117, 50), 'more than two years of citizenship')
+    assert.strictEqual(yearsCovered(117, 100), 'more than a year of citizenship')
+    assert.strictEqual(yearsCovered(117, 126), 'close to a year of citizenship')
+    assert.strictEqual(yearsCovered(117, 180), 'most of a year of citizenship')
+    assert.strictEqual(yearsCovered(117, 234), 'about half a year of citizenship')
+    assert.strictEqual(yearsCovered(117, 500), null)
   })
 
   it('prefers a live USD quote, then the server quote, and ignores zeros', () => {
