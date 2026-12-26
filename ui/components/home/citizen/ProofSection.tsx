@@ -17,8 +17,7 @@ export default function ProofSection() {
           </h2>
           <p className={`${styles.body} mt-6 md:mt-8 md:text-lg`}>
             MoonDAO raised the money and flew two people who had never been: one picked by community
-            vote, the other in a public sweepstakes. They joined the astronauts who were already
-            part of the network.
+            vote, the other in a public sweepstakes.
           </p>
         </Reveal>
 

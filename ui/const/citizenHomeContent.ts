@@ -1,6 +1,7 @@
 // Copy and facts for the citizen-first homepage (pages/index.tsx). Every figure
 // here has a public source on moondao.com: the 2026 Wrapped update, the Frank
 // White seat update, the contribution reviews and the /citizenship FAQ.
+import type { HomeTotals } from '@/lib/home/homeTotals'
 
 export const MOON_IMAGES = {
   gibbous: { sm: '/assets/home-moon/moon-gibbous-sm.webp' },
@@ -17,7 +18,7 @@ export const HERO_SCENE = heroScene('arrival')
 export type MoonBasePhase = {
   name: string
   dates: string
-  /** NASA gives each of these as a ceiling, so the page says "up to". */
+  /** The plan gives each of these as a ceiling, so the page says "up to". */
   figure: string
   unit: string
   detail: string
@@ -33,7 +34,7 @@ export const MOON_BASE_PHASES: MoonBasePhase[] = [
     figure: '25',
     unit: 'missions',
     detail:
-      'NASA plans for up to 21 of them to land. Rovers, drones and relay satellites test what works at the South Pole.',
+      'The United States and its partners plan up to 21 landings. Rovers, drones and relay satellites test what works at the South Pole.',
     callouts: [
       { label: 'Crew rover', x: 30, y: 68 },
       { label: 'Landers', x: 62.5, y: 29 },
@@ -45,7 +46,7 @@ export const MOON_BASE_PHASES: MoonBasePhase[] = [
     figure: '60',
     unit: 'tons of cargo',
     detail:
-      'NASA plans up to 24 landings to bring solar and early nuclear power, better rovers and the first habitation.',
+      'The United States and its partners plan up to 24 landings with solar and early nuclear power, better rovers and the first habitation.',
     callouts: [
       { label: 'Pressurized rover', x: 42.5, y: 59 },
       { label: 'Solar arrays', x: 90.5, y: 41 },
@@ -57,7 +58,7 @@ export const MOON_BASE_PHASES: MoonBasePhase[] = [
     figure: '38',
     unit: 'tons of cargo a year',
     detail:
-      "In NASA's plan, crews rotate through habitats powered by a fission reactor that runs through the lunar night.",
+      'The United States and its partners plan for crews to rotate through habitats, powered by a reactor that runs through the lunar night.',
     callouts: [
       { label: 'Habitats', x: 14, y: 54 },
       { label: 'Habitats', x: 70, y: 54.5 },
@@ -67,7 +68,7 @@ export const MOON_BASE_PHASES: MoonBasePhase[] = [
 
 // Image sources, not shown on the page: Moon: NASA Scientific Visualization Studio, from LRO data. Moon Base renderings: NASA. Night launch: NASA/Frank Michaux.
 
-export const CITIZEN_COUNT_LABEL = '260+ Citizens in 38 countries'
+export const COUNTRY_COUNT = 38
 
 export type FlightStop = {
   altitudeKm: number
@@ -128,25 +129,45 @@ export const FLIGHT_RECORD: FlightStop[] = [
 
 export type GroundFigure = { value: number; prefix?: string; suffix?: string; label: string }
 
-export const GROUND_RECORD: GroundFigure[] = [
+// The Town Hall figure counts recordings, as of December 2026: 168 episodes in the
+// "MoonDAO Live" YouTube playlist plus 7 full streams that are only in the site's
+// Town Hall archive. That includes a few special shows, so it is rounded down.
+// Weekly Twitter Spaces from before the recordings are not counted.
+export const groundRecord = (totals: HomeTotals): GroundFigure[] => [
   { value: 8, prefix: '$', suffix: 'M', label: 'raised in a month to buy our first seats' },
   { value: 750, prefix: '$', suffix: 'K+', label: 'in funding for space projects' },
-  { value: 100, suffix: '+', label: 'projects funded' },
-  { value: 260, suffix: '+', label: 'Citizens in 38 countries' },
-  { value: 75, label: 'project proposals in 2026, up from 20 in 2025' },
-  { value: 49, label: 'live Town Halls in 2026' },
+  { value: totals.projects, label: 'projects funded' },
+  { value: totals.citizens, label: `Citizens in ${COUNTRY_COUNT} countries` },
+  { value: totals.proposals, label: 'proposals since 2022' },
+  { value: 170, suffix: '+', label: 'Town Halls and live shows recorded' },
 ]
+
+/** `id` is the prize id on Arbitrum. */
+export const HOME_RACES = [
+  { id: 1, name: 'Touchdown', question: 'Who makes the next landing on the Moon?' },
+  { id: 2, name: 'First Tracks', question: 'Which rover drives 10 meters first?' },
+  { id: 3, name: 'Water Ice', question: 'Who confirms water ice first?' },
+]
+
+// Views from Moon Base Zero itself.
+export const MOON_BASE_ZERO_VIEWS = [
+  '/assets/updates/my-moonbase/hero.jpg',
+  '/moonbase-tour/habitat.webp',
+  '/moonbase-tour/power.webp',
+  '/moonbase-tour/comms.webp',
+]
+
+// A free month needs a Citizen's invite link (lib/citizen/referralTrial.ts).
+// Discord is where someone without a Citizen friend can ask for one.
+export const FREE_MONTH_HREF = '#free-month'
+export const ASK_FOR_INVITE_HREF = 'https://moondao.com/discord'
 
 // Q3 2026 contribution review: the most recent published round.
 export const LAST_CONTRIBUTION_ROUND = {
   label: 'Q3 2026',
   contributors: 20,
   usdc: 2340,
-  mooney: 695_000,
-  href: '/contributions',
 }
-
-export const PROJECTS_FUNDED_LABEL = '$750,000+ to 100+ projects'
 
 export type Perk = {
   title: string
@@ -176,7 +197,7 @@ export const PERKS: Perk[] = [
   },
   {
     title: 'Town Hall, every Thursday',
-    detail: 'Talk with astronauts and space leaders. 49 livestreams in 2026.',
+    detail: 'Talk with astronauts and space leaders, live.',
     href: '/townhall',
     linkLabel: 'Watch Town Hall',
   },
@@ -197,10 +218,15 @@ export const PROOF_QUOTE = {
 export const FUNDING_QUOTE = {
   text: 'MoonDAO is a great way to secure funding for the early stages of a project.',
   name: 'Anastasia',
-  role: 'MoonDAO Citizen',
+  role: 'MoonDAO Executive Lead',
 }
 
 export const HOME_FAQ = [
+  {
+    question: 'Can I try it for free?',
+    answer:
+      'Yes. Any Citizen can send you an invite link for a free month. There is nothing to pay, and it never renews on its own.',
+  },
   {
     question: 'What is MoonDAO, in plain words?',
     answer:

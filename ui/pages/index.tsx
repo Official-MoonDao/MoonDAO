@@ -5,6 +5,9 @@ import { useRouter } from 'next/router'
 import { useContext, useEffect } from 'react'
 import CitizenContext from '@/lib/citizen/citizen-context'
 import useCitizenOffer, { type CitizenYearQuote } from '@/lib/citizen/useCitizenOffer'
+import { VERIFIED_TOTALS, type HomeTotals } from '@/lib/home/homeTotals'
+import { readHomeTotals } from '@/lib/home/readHomeTotals'
+import { readRaceStandings, type RaceStandings } from '@/lib/home/readRaceStandings'
 import { FALLBACK_CITIZEN_YEAR_USD, quotedYearUsd } from '@/lib/subscription/publicYearPrice'
 import { readPublicYearlyUsd } from '@/lib/subscription/readPublicYearUsd'
 import { serializeJsonLd } from '@/lib/utils/jsonLd'
@@ -37,9 +40,11 @@ function applyMotionFlag() {
 type HomeProps = {
   citizenYearUsd: number
   citizenQuote: CitizenYearQuote
+  totals: HomeTotals
+  standings: RaceStandings
 }
 
-export default function Home({ citizenYearUsd, citizenQuote }: HomeProps) {
+export default function Home({ citizenYearUsd, citizenQuote, totals, standings }: HomeProps) {
   const router = useRouter()
   const { citizen, isLoading } = useContext(CitizenContext)
   const offer = useCitizenOffer(citizenYearUsd, citizenQuote)
@@ -102,15 +107,15 @@ export default function Home({ citizenYearUsd, citizenQuote }: HomeProps) {
       <div className={styles.root}>
         <CitizenHero offer={offer} />
         <MoonBase />
-        <FlightRecord ctaHref={offer.ctaHref} />
-        <Benefits offer={offer} />
+        <FlightRecord ctaHref={offer.ctaHref} totals={totals} />
+        <Benefits />
         <FrankSection />
-        <MoonBaseGame />
+        <MoonBaseGame standings={standings} />
         <PerksIndex />
         <ProofSection />
         <OfferSection offer={offer} />
         <HomeFaq />
-        <CloseSection offer={offer} />
+        <CloseSection offer={offer} citizenCount={totals.citizens} />
         <ExpandedFooter
           hasCallToAction={false}
           darkBackground={true}
@@ -125,6 +130,8 @@ export default function Home({ citizenYearUsd, citizenQuote }: HomeProps) {
 export async function getStaticProps() {
   let citizenYearUsd = FALLBACK_CITIZEN_YEAR_USD
   let citizenQuote: CitizenYearQuote = { yearEth: null, yearUsd: null }
+  const totalsRead = readHomeTotals().catch(() => VERIFIED_TOTALS)
+  const standingsRead = readRaceStandings().catch((): RaceStandings => ({}))
   try {
     const yearly = await readPublicYearlyUsd()
     citizenYearUsd = yearly.citizenYearUsd
@@ -137,7 +144,12 @@ export async function getStaticProps() {
   }
 
   return {
-    props: { citizenYearUsd, citizenQuote },
+    props: {
+      citizenYearUsd,
+      citizenQuote,
+      totals: await totalsRead,
+      standings: await standingsRead,
+    },
     revalidate: 300,
   }
 }

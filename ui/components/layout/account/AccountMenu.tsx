@@ -63,7 +63,7 @@ export default function AccountMenu() {
     return (
       <NavLink
         href="/join"
-        className="whitespace-nowrap rounded-full bg-moon-gold px-4 py-1.5 text-[13px] font-semibold text-[#1c1408] transition duration-150 hover:brightness-105"
+        className="inline-flex h-9 items-center whitespace-nowrap rounded-full bg-moon-gold px-4 text-[13px] font-semibold text-[#1c1408] transition duration-150 hover:brightness-105"
       >
         Join
       </NavLink>

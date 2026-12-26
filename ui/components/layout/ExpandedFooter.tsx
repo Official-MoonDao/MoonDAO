@@ -42,23 +42,22 @@ const socialLinks: SocialLink[] = [
   },
 ]
 
-// Support has no top-nav group, so "Submit a Ticket" lives here as a utility link.
-const utilityLinks = [
-  { text: 'Documentation', href: '/docs', external: false },
-  { text: 'Newsletter', href: 'https://news.moondao.com', external: true },
-  {
-    text: 'Trade $MOONEY',
-    href: 'https://app.uniswap.org/#/swap?inputCurrency=ETH&outputCurrency=0x20d4DB1946859E2Adb0e5ACC2eac58047aD41395&chain=mainnet',
-    external: true,
-  },
-  { text: 'Submit a Ticket', href: 'https://moondao.com/discord', external: true },
-]
-
 const legalLinks = [
   { text: 'Privacy Policy', href: '/privacy-policy' },
   { text: 'Terms of Service', href: '/terms-of-service' },
-  { text: 'Do Not Sell or Share My Personal Information', href: '/privacy-choices' },
 ]
+
+/** The opt-out icon the California regulations pair with the "Your Privacy Choices" link. */
+function PrivacyChoicesIcon() {
+  return (
+    <svg width="28" height="13" viewBox="0 0 30 14" aria-hidden>
+      <rect x="0.5" y="0.5" width="29" height="13" rx="6.5" fill="#fff" stroke="#06f" />
+      <path d="M17.2 0.5h5.8a6.5 6.5 0 0 1 0 13h-9.2z" fill="#06f" />
+      <path d="m6 7.2 2.3 2.4 4-5.2" fill="none" stroke="#06f" strokeWidth="1.6" />
+      <path d="m19.8 4.6 4.8 4.8m0-4.8-4.8 4.8" stroke="#fff" strokeWidth="1.6" />
+    </svg>
+  )
+}
 
 function Arrow({ className }: { className?: string }) {
   return (
@@ -205,19 +204,6 @@ export function ExpandedFooter({
               ))}
             </ul>
           </div>
-          <div className={styles.utilities}>
-            {utilityLinks.map((link) => (
-              <Link
-                key={link.text}
-                href={link.href}
-                className={styles.utilityLink}
-                {...(link.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-              >
-                {link.text}
-              </Link>
-            ))}
-            <ReportBugButton className={styles.bugButton} />
-          </div>
         </div>
 
         <div className={styles.bottom}>
@@ -231,6 +217,14 @@ export function ExpandedFooter({
                 {link.text}
               </Link>
             ))}
+            <Link
+              href="/privacy-choices"
+              className={`${styles.legalLink} inline-flex items-center gap-2`}
+            >
+              Your Privacy Choices
+              <PrivacyChoicesIcon />
+            </Link>
+            <ReportBugButton className={styles.bugLink} />
           </div>
         </div>
       </div>

@@ -1,6 +1,6 @@
-import { FLIGHT_RECORD, GROUND_RECORD, MOON_IMAGES } from 'const/citizenHomeContent'
+import { FLIGHT_RECORD, groundRecord, MOON_IMAGES } from 'const/citizenHomeContent'
 import Image from 'next/image'
-import Link from 'next/link'
+import type { HomeTotals } from '@/lib/home/homeTotals'
 import CitizenButton from './CitizenButton'
 import CountUp from './CountUp'
 import Reveal from './Reveal'
@@ -8,7 +8,7 @@ import styles from './CitizenHome.module.css'
 import f from './FlightRecord.module.css'
 
 /** What MoonDAO has done, placed at the altitude it happened, from the Moon to the ground. */
-export default function FlightRecord({ ctaHref }: { ctaHref: string }) {
+export default function FlightRecord({ ctaHref, totals }: { ctaHref: string; totals: HomeTotals }) {
   return (
     <section
       className={`${f.sky} ${styles.print}`}
@@ -71,7 +71,7 @@ export default function FlightRecord({ ctaHref }: { ctaHref: string }) {
             <h3 className={`${styles.title} ${f.stopTitle}`}>And on the ground.</h3>
           </Reveal>
           <Reveal as="dl" className={f.figures} data-testid="ground-record">
-            {GROUND_RECORD.map((item) => (
+            {groundRecord(totals).map((item) => (
               <div key={item.label} className={f.cell}>
                 <dt className={f.label}>{item.label}</dt>
                 <dd className={`${styles.figure} ${f.value}`}>
@@ -84,9 +84,6 @@ export default function FlightRecord({ ctaHref }: { ctaHref: string }) {
             <CitizenButton href={ctaHref} testId="achievements-cta">
               Help us do more
             </CitizenButton>
-            <Link href="/updates/moondao-wrapped-2026" className={f.source}>
-              See the numbers in MoonDAO Wrapped 2026
-            </Link>
           </Reveal>
         </div>
       </div>

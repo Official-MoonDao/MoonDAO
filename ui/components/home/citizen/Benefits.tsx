@@ -1,11 +1,5 @@
-import {
-  FUNDING_QUOTE,
-  LAST_CONTRIBUTION_ROUND,
-  PROJECTS_FUNDED_LABEL,
-} from 'const/citizenHomeContent'
+import { FUNDING_QUOTE, LAST_CONTRIBUTION_ROUND } from 'const/citizenHomeContent'
 import { MAX_BUDGET_USD, PROJECT_CYCLE } from 'const/config'
-import type { CitizenOffer } from '@/lib/citizen/useCitizenOffer'
-import { yearsCovered } from '@/lib/subscription/publicYearPrice'
 import Backdrop from './Backdrop'
 import CitizenButton from './CitizenButton'
 import Reveal from './Reveal'
@@ -43,7 +37,7 @@ function FundingBlock() {
         <h3 className={styles.title}>Get your space project funded.</h3>
         <p className={`${styles.body} mt-4`}>
           Every quarter, Citizens pitch projects. The Senate reviews each one, then members vote on
-          what gets funded. So far: {PROJECTS_FUNDED_LABEL}.
+          what gets funded.
         </p>
         <div className="mt-6">
           <CitizenButton href="/projects" variant="link">
@@ -84,13 +78,8 @@ function FundingBlock() {
   )
 }
 
-function EarnBackBlock({ offer }: { offer: CitizenOffer }) {
-  const round = LAST_CONTRIBUTION_ROUND
-  const average = round.usdc / round.contributors
-  const yearUsd = offer.quotedUsd
-  const top = Math.max(average, yearUsd ?? 0)
-  const covers = yearUsd ? yearsCovered(average, yearUsd) : null
-  const averageMooney = Math.round(round.mooney / round.contributors / 1000) * 1000
+function RewardsBlock() {
+  const { label, usdc, contributors } = LAST_CONTRIBUTION_ROUND
 
   return (
     <div className={`${b.block} ${b.blockRule} mt-16 md:mt-24`}>
@@ -98,64 +87,26 @@ function EarnBackBlock({ offer }: { offer: CitizenOffer }) {
         <h3 className={styles.title}>Get paid for the work you already do.</h3>
         <p className={`${styles.body} mt-4`}>
           Hosted a meetup, wrote a post, built a tool? Submit it each quarter and Citizens review
-          it. In {round.label}, {round.contributors} contributors split {usd(round.usdc)} plus{' '}
-          {round.mooney.toLocaleString('en-US')} MOONEY. That&apos;s about {usd(average)} each
-          {covers ? `, ${covers} at today's price` : ''}.
+          it.
         </p>
         <div className="mt-6">
-          <CitizenButton href={round.href} variant="link">
+          <CitizenButton href="/contributions" variant="link">
             How contributions work
           </CitizenButton>
         </div>
       </Reveal>
 
-      <Reveal delay={80} data-testid="earn-back">
-        <div className={b.compare}>
-          <div className={b.bar}>
-            <div className={b.barHead}>
-              <span className={b.barLabel}>Average reward, {round.label}</span>
-              <span className={`${styles.figure} ${b.barValue}`}>{usd(average)}</span>
-            </div>
-            <div className={b.barTrack}>
-              <div
-                className={b.barFill}
-                style={{ ['--w' as string]: String(average / top), ['--d' as string]: '120ms' }}
-              />
-            </div>
-            <p className={b.mooneyNote}>
-              Plus about {averageMooney.toLocaleString('en-US')} MOONEY
-            </p>
-          </div>
-          {(yearUsd || offer.yearEthLabel) && (
-            <div className={b.bar}>
-              <div className={b.barHead}>
-                <span className={b.barLabel}>A year of citizenship{yearUsd ? ', today' : ''}</span>
-                <span className={`${styles.figure} ${b.barValue}`}>
-                  {yearUsd ? usd(yearUsd) : offer.yearEthLabel}
-                </span>
-              </div>
-              {yearUsd && (
-                <div className={b.barTrack}>
-                  <div
-                    className={`${b.barFill} ${b.barFillMuted}`}
-                    style={{ ['--w' as string]: String(yearUsd / top), ['--d' as string]: '240ms' }}
-                  />
-                </div>
-              )}
-            </div>
-          )}
+      <Reveal picture delay={80}>
+        <div className={b.cycle} data-testid="average-reward">
+          <p className={`${styles.figure} ${b.pot}`}>{usd(usdc / contributors)}</p>
+          <p className={b.potLabel}>average reward in {label}, plus MOONEY</p>
         </div>
-        <p className={b.fine}>
-          Rewards are set by community review each quarter, so they vary. Citizenship is priced in
-          ETH{offer.yearEthLabel ? ` (${offer.yearEthLabel})` : ''}, so its dollar price moves with
-          the market.
-        </p>
       </Reveal>
     </div>
   )
 }
 
-export default function Benefits({ offer }: { offer: CitizenOffer }) {
+export default function Benefits() {
   return (
     <section
       className={`${styles.print} ${b.chapter}`}
@@ -172,7 +123,7 @@ export default function Benefits({ offer }: { offer: CitizenOffer }) {
           </h2>
         </Reveal>
         <FundingBlock />
-        <EarnBackBlock offer={offer} />
+        <RewardsBlock />
       </div>
     </section>
   )

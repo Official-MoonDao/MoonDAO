@@ -173,24 +173,7 @@
 }
 
 .close {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 1rem 1.75rem;
   margin-top: 2.25rem;
-}
-
-.source {
-  padding-block: 0.5rem;
-  color: var(--ink);
-  text-decoration: underline;
-  text-decoration-color: rgb(255 255 255 / 0.5);
-  text-underline-offset: 0.25em;
-}
-
-.source:focus-visible {
-  outline: 2px solid var(--sun);
-  outline-offset: 3px;
 }
 
 @media (min-width: 900px) {

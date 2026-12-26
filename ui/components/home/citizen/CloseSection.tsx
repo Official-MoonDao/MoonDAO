@@ -1,4 +1,4 @@
-import { CITIZEN_COUNT_LABEL, MOON_IMAGES } from 'const/citizenHomeContent'
+import { COUNTRY_COUNT, FREE_MONTH_HREF, MOON_IMAGES } from 'const/citizenHomeContent'
 import Image from 'next/image'
 import type { CitizenOffer } from '@/lib/citizen/useCitizenOffer'
 import Backdrop from './Backdrop'
@@ -7,7 +7,13 @@ import Reveal from './Reveal'
 import styles from './CitizenHome.module.css'
 import s from './Sections.module.css'
 
-export default function CloseSection({ offer }: { offer: CitizenOffer }) {
+export default function CloseSection({
+  offer,
+  citizenCount,
+}: {
+  offer: CitizenOffer
+  citizenCount: number
+}) {
   return (
     <section
       className={`${s.close} ${styles.print}`}
@@ -31,17 +37,16 @@ export default function CloseSection({ offer }: { offer: CitizenOffer }) {
             The next piece is yours.
           </h2>
           <p className={`${styles.lead} mt-6`}>
-            Join {CITIZEN_COUNT_LABEL} building humanity&apos;s first permanent home on the Moon.
+            Join {citizenCount} Citizens in {COUNTRY_COUNT} countries building humanity&apos;s first
+            permanent home on the Moon.
           </p>
-          <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+          <div className={`${styles.actions} mt-8`}>
             <CitizenButton href={offer.ctaHref} testId="close-cta">
               {offer.ctaLabel}
             </CitizenButton>
-            {offer.quotedUsd && (
-              <span style={{ color: 'var(--ink)' }}>
-                About ${offer.quotedUsd} a year at today&apos;s ETH price
-              </span>
-            )}
+            <CitizenButton href={FREE_MONTH_HREF} variant="ghost">
+              Try a month free
+            </CitizenButton>
           </div>
         </Reveal>
       </div>

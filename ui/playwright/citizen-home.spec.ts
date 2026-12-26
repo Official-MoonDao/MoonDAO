@@ -94,7 +94,7 @@ test.describe('citizen homepage', () => {
     }
     const ground = page.getByTestId('ground-record')
     await ground.scrollIntoViewIfNeeded()
-    for (const figure of ['$8M', '$750K+', '100+', '260+', '75', '49']) {
+    for (const figure of ['$8M', '$750K+', '100', '272', '281', '170+']) {
       await expect(ground).toContainText(figure)
     }
   })
@@ -140,7 +140,11 @@ test.describe('citizen homepage', () => {
     )
     await expect(page.getByRole('link', { name: 'How the seat is chosen' })).toHaveAttribute(
       'href',
-      '/frank'
+      '/updates/frank-white-seat-to-near-space#how-the-community-picks-franks-seatmate'
+    )
+    await expect(page.getByRole('link', { name: 'Back the flight' })).toHaveAttribute(
+      'href',
+      '/mission/4'
     )
     await expect(page.getByRole('link', { name: /Touchdown/ })).toHaveAttribute(
       'href',
@@ -160,12 +164,34 @@ test.describe('citizen homepage', () => {
     )
   })
 
-  test('the funding cycle and earn-back comparison show real figures', async ({ page }) => {
+  test('the funding cycle and the average reward show real figures', async ({ page }) => {
     await openHome(page)
     await expect(page.getByTestId('funding-cycle')).toContainText(/\$[\d,]+/)
     await expect(page.getByTestId('funding-cycle')).toContainText('Members vote')
-    await expect(page.getByTestId('earn-back')).toContainText('$117')
-    await expect(page.getByTestId('earn-back')).toContainText('Citizenship is priced in ETH')
+    await expect(page.getByTestId('average-reward')).toContainText('$117')
+  })
+
+  test('the free month says it needs an invite and links to a place to get one', async ({
+    page,
+  }) => {
+    await openHome(page)
+    const free = page.getByTestId('free-month')
+    await expect(free).toContainText('month free')
+    await expect(free).toContainText('invite link')
+    await expect(free.getByRole('link')).toHaveAttribute('href', 'https://moondao.com/discord')
+    const jumps = page.locator('a[href$="#free-month"]')
+    await expect(jumps).toHaveCount(2)
+    for (const jump of await jumps.all()) {
+      await jump.click()
+      await expect(free).toBeInViewport({ ratio: 0.9 })
+    }
+  })
+
+  test('every race names real contenders', async ({ page }) => {
+    await openHome(page)
+    await expect(page.getByRole('link', { name: /Touchdown/ })).toContainText(
+      /Griffin|Nova-C|Blue Ghost|Blue Moon|Chang|ispace|Starship/
+    )
   })
 
   test('keyboard users can reach the main action', async ({ page }) => {
@@ -226,3 +252,18 @@ for (const viewport of [
     expect(overflow).toBeLessThanOrEqual(0)
   })
 }
+
+test('phone header and hero buttons line up, clear of the project banner', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openHome(page)
+  const signIn = await page.locator('#sign-in-button-mobile').boundingBox()
+  const join = await page.getByRole('link', { name: 'Join', exact: true }).boundingBox()
+  expect(signIn!.height).toBe(join!.height)
+  expect(signIn!.y).toBe(join!.y)
+
+  const cta = await page.getByTestId('hero-cta').boundingBox()
+  const film = await page.getByTestId('hero-film').boundingBox()
+  expect(film!.width).toBe(cta!.width)
+  expect(film!.height).toBeCloseTo(cta!.height, 0)
+  await expect(page.getByRole('button', { name: 'Close banner' })).toHaveCount(0)
+})

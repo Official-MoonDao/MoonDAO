@@ -40,6 +40,20 @@ test('footer shows one MoonDAO mark, every nav group, and the Moon horizon', asy
   await expect(footer.locator('img[src*="moon-full"]')).toHaveCount(1)
 })
 
+test('homepage footer links are not repeated and support has one entry', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const footer = await openFooter(page, '/')
+  for (const name of ['Submit a Ticket', 'Trade $MOONEY', 'Newsletter']) {
+    await expect(footer.getByRole('link', { name, exact: true })).toHaveCount(0)
+  }
+  await expect(footer.getByRole('link', { name: 'Documentation' })).toHaveCount(1)
+  await expect(footer.getByRole('link', { name: 'Report a bug on GitHub' })).toHaveCount(1)
+  await expect(footer.getByRole('link', { name: 'Your Privacy Choices' })).toHaveAttribute(
+    'href',
+    '/privacy-choices'
+  )
+})
+
 test('the homepage footer leaves the Moon to the closing section', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   const footer = await openFooter(page, '/')

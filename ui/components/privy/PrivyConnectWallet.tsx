@@ -1311,17 +1311,13 @@ export function PrivyConnectWallet({ citizenContract, type }: PrivyConnectWallet
             onClick={() => {
               void openLogin()
             }}
-            className="rounded-full border border-white/20 px-3.5 py-1.5 text-[13px] font-medium text-white/90 transition-colors duration-150 hover:border-white/40 hover:text-white"
+            className={`inline-flex items-center justify-center whitespace-nowrap rounded-full border border-white/25 text-white/90 transition-colors duration-150 hover:border-white/50 hover:text-white ${
+              type === 'mobile'
+                ? 'h-11 px-4 text-sm font-semibold'
+                : 'h-9 px-4 text-[13px] font-semibold'
+            }`}
           >
-            <div className="flex items-center justify-center">
-              <Image
-                src="/assets/icon-user.svg"
-                alt="Sign in"
-                width="20"
-                height="20"
-              ></Image>
-              <p className="pl-2">Sign in</p>
-            </div>
+            Sign in
           </button>
         </div>
       )}

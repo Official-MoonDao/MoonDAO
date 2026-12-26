@@ -28,16 +28,22 @@ export default function FrankSection() {
                 Win the seat beside Frank White.
               </h2>
               <p className={`${styles.body} mt-5`}>
-                Frank named the Overview Effect. MoonDAO secured a whole capsule to fly him to the
-                edge of space. The seat beside him goes to a Citizen, chosen by the community.
+                Frank named the Overview Effect. MoonDAO booked a whole capsule to fly him to the
+                edge of space. The community picks the Citizen who sits beside him.
               </p>
               <ul className={s.facts}>
                 <li className={s.fact}>About 25 km up</li>
                 <li className={s.fact}>3 hours at the top</li>
                 <li className={s.fact}>Citizens only</li>
               </ul>
-              <div className="mt-6">
-                <CitizenButton href="/frank" variant="link">
+              <div className={s.frankActions}>
+                <CitizenButton href="/mission/4" variant="ghost">
+                  Back the flight
+                </CitizenButton>
+                <CitizenButton
+                  href="/updates/frank-white-seat-to-near-space#how-the-community-picks-franks-seatmate"
+                  variant="link"
+                >
                   How the seat is chosen
                 </CitizenButton>
               </div>

@@ -1,4 +1,4 @@
-import { MOON_IMAGES } from 'const/citizenHomeContent'
+import { ASK_FOR_INVITE_HREF, MOON_IMAGES } from 'const/citizenHomeContent'
 import Image from 'next/image'
 import type { CitizenOffer } from '@/lib/citizen/useCitizenOffer'
 import Backdrop from './Backdrop'
@@ -48,23 +48,26 @@ export default function OfferSection({ offer }: { offer: CitizenOffer }) {
               ? `A year as a Citizen is about $${offer.quotedUsd} today.`
               : 'One payment. A year as a Citizen.'}
           </h2>
-          <p className={`${styles.body} mt-6 md:text-lg`}>
-            The price is set in ETH{offer.yearEthLabel ? ` (${offer.yearEthLabel})` : ''}, so the
-            dollar amount moves with the market. Checkout shows the current price before you pay.
-          </p>
-          <p className={`${styles.body} mt-4 md:text-lg`}>
-            Pay once with a card where supported, or with ETH. Citizenship lasts 12 months and does
-            not renew on its own.
-          </p>
+          {!offer.quotedUsd && offer.yearEthLabel && (
+            <p className={`${styles.lead} mt-6`}>{offer.yearEthLabel} for 12 months.</p>
+          )}
           <div className="mt-8">
             <CitizenButton href={offer.ctaHref} testId="offer-cta">
               {offer.ctaLabel}
             </CitizenButton>
           </div>
-          <p className={s.fineNote}>
-            Citizenship does not include a flight or guarantee a grant. Voting needs locked MOONEY.
-            Not yet available in the European Union or the United Kingdom.
-          </p>
+          <div id="free-month" className={s.freeMonth} data-testid="free-month">
+            <h3 className={s.freeTitle}>Or try a whole month free.</h3>
+            <p className={`${styles.body} mt-2`}>
+              Any Citizen can send you an invite link. Use the full platform for 30 days with
+              nothing to pay.
+            </p>
+            <div className="mt-3">
+              <CitizenButton href={ASK_FOR_INVITE_HREF} variant="link" external>
+                Ask for an invite on Discord
+              </CitizenButton>
+            </div>
+          </div>
         </Reveal>
 
         <Reveal picture delay={80}>
@@ -75,27 +78,7 @@ export default function OfferSection({ offer }: { offer: CitizenOffer }) {
             <div className={s.passHead}>
               <p className={s.passTitle}>MoonDAO Citizen</p>
             </div>
-            <p className={s.passTerm}>12 months</p>
-            {offer.quotedUsd ? (
-              <>
-                <p className={`${styles.figure} ${s.passPrice}`}>
-                  <span className={s.passAbout}>About </span>${offer.quotedUsd}
-                </p>
-                <p className={s.passRate}>
-                  a year, at today&apos;s ETH price
-                  {offer.yearEthLabel && <span>Set at {offer.yearEthLabel}</span>}
-                </p>
-              </>
-            ) : (
-              <>
-                <p className={`${styles.figure} ${s.passPriceEth}`}>
-                  {offer.yearEthLabel ?? 'Priced in ETH'}
-                </p>
-                <p className={s.passRate}>
-                  {offer.yearEthLabel ? 'a year. ' : ''}Checkout shows today&apos;s dollar price.
-                </p>
-              </>
-            )}
+            <p className={s.passRate}>12 months, one payment</p>
             <ul className={s.included}>
               {INCLUDED.map((item) => (
                 <li key={item} className={s.includedItem}>

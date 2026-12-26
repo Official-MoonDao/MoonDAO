@@ -128,7 +128,7 @@ export default function MoonBase() {
       </div>
 
       <div className={`${styles.wrap} ${m.panel}`}>
-        <div className={m.tabs} role="group" aria-label="NASA's Moon Base phases">
+        <div className={m.tabs} role="group" aria-label="Moon base phases">
           {MOON_BASE_PHASES.map((item, i) => (
             <button
               key={item.name}

@@ -7,7 +7,7 @@ const submissionCloseLabel = formatSubmissionWindowClose(submissionClose).label
 
 describe('<ProjectBanner />', () => {
   beforeEach(() => {
-    cy.mountNextRouter('/')
+    cy.mountNextRouter('/network')
   })
 
   const hideBanner =
@@ -74,6 +74,26 @@ describe('<ProjectBanner />', () => {
       cy.get('div').contains('Project Proposals Open').should('not.exist')
       cy.contains('Submit Proposal').should('not.exist')
     })
+  })
+
+  // The hero's buttons sit along the bottom edge, where this banner is fixed.
+  it('Waits on the homepage until the hero has scrolled away', () => {
+    const beforeDeadline = new Date(PROJECT_SYSTEM_CONFIG.submissionDeadline)
+    beforeDeadline.setDate(beforeDeadline.getDate() - 1)
+    cy.clock(beforeDeadline)
+
+    cy.mountNextRouter('/')
+    cy.mount(
+      <div style={{ height: '400vh' }}>
+        <ProjectBanner />
+      </div>
+    )
+    cy.contains('Submit Proposal').should('not.exist')
+
+    if (!hideBanner) {
+      cy.scrollTo('bottom')
+      cy.contains('Submit Proposal').should('exist')
+    }
   })
 
   it('Does not render on the /citizen signup funnel', () => {

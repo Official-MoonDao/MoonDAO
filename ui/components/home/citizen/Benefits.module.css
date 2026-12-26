@@ -53,6 +53,7 @@
 }
 
 .potLabel {
+  text-wrap: balance;
   color: var(--muted);
   margin-top: 0.5rem;
 }
@@ -126,72 +127,6 @@
 
 .quoteWho {
   margin-top: 0.5rem;
-  font-size: 0.875rem;
-  color: var(--muted);
-}
-
-/* Earn it back */
-.compare {
-  display: grid;
-  gap: 1.75rem;
-}
-
-.bar {
-  display: grid;
-  gap: 0.6rem;
-}
-
-.barHead {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.barLabel {
-  font-weight: 560;
-}
-
-.barValue {
-  font-size: clamp(2rem, 4vw, 3.25rem);
-}
-
-.barTrack {
-  height: 14px;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 0.18);
-  overflow: hidden;
-}
-
-.barFill {
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, #4a6bff, #c054c8 55%, #ff8a5a);
-  transform-origin: left;
-  transform: scaleX(var(--w));
-}
-
-.barFillMuted {
-  background: rgb(255 255 255 / 0.5);
-}
-
-:global(html.ch-motion) .barFill {
-  transform: scaleX(0);
-  transition: transform 1100ms var(--ease-out);
-  transition-delay: var(--d, 0ms);
-}
-
-:global(html.ch-motion) [data-shown='true'] .barFill {
-  transform: scaleX(var(--w));
-}
-
-.mooneyNote {
-  font-size: 0.9375rem;
-  color: var(--muted);
-}
-
-.fine {
-  margin-top: 1.25rem;
   font-size: 0.875rem;
   color: var(--muted);
 }
