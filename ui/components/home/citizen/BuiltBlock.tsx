@@ -1,4 +1,4 @@
-import { ALSO_FUNDED, BUILT_STORIES, CITIZEN_VOICES } from 'const/citizenHomeContent'
+import { BUILT_STORIES, CITIZEN_VOICES } from 'const/citizenHomeContent'
 import Image from 'next/image'
 import CitizenButton from './CitizenButton'
 import Reveal from './Reveal'
@@ -48,12 +48,9 @@ export default function BuiltBlock() {
         </div>
       </Reveal>
       <Reveal>
-        <p className={styles.body}>{ALSO_FUNDED}</p>
-        <div className="mt-4">
-          <CitizenButton href="/projects" variant="link">
-            See funded projects
-          </CitizenButton>
-        </div>
+        <CitizenButton href="/projects" variant="link">
+          See funded projects
+        </CitizenButton>
       </Reveal>
     </div>
   )

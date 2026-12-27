@@ -38,13 +38,9 @@ export default function FrankSection() {
                 Win the seat beside Frank White.
               </h2>
               <p className={`${styles.body} mt-5`}>
-                Frank named the Overview Effect: the shift astronauts describe after seeing the
-                whole Earth from space. He has interviewed 50+ of them, but has never been up
-                himself.
-              </p>
-              <p className={`${styles.body} mt-3`}>
-                Now the capsule is booked, and the community picks the Citizen who joins him. Any
-                eligible Citizen can enter for free.
+                Frank named the Overview Effect, the shift astronauts feel when they see Earth from
+                space. Now he gets to see it himself, and the community picks the Citizen who joins
+                him.
               </p>
               <ul className={s.facts}>
                 <li className={s.fact}>$170K+ raised</li>

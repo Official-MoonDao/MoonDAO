@@ -282,6 +282,7 @@
   inset: 0;
   z-index: -1;
   pointer-events: none;
+  opacity: 0.4;
   background: url('/assets/home-print/grain.png') 0 0 / 180px 180px;
 }
 

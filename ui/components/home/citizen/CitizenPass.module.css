@@ -30,7 +30,8 @@
 .scene {
   position: absolute;
   inset: 0;
-  background: url('/assets/home-hero/arrival-tall-1080.webp') 40% 57% / 108% auto no-repeat;
+  /* Earthrise: NASA, Apollo 8 (AS08-14-2383). */
+  background: url('/assets/home-print/earthrise.webp') 50% 62% / cover no-repeat;
   -webkit-mask-image: linear-gradient(#000 72%, transparent);
   mask-image: linear-gradient(#000 72%, transparent);
 }

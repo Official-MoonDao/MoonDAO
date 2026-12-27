@@ -251,17 +251,14 @@ test.describe('citizen homepage', () => {
     }
   })
 
-  test('a beam rises to the Moon from each country on the map', async ({ page }) => {
+  test('the rocket opens up to show what is inside', async ({ page }) => {
     await openHome(page)
-    const world = page.getByTestId('dao-world')
-    await world.scrollIntoViewIfNeeded()
-    await expect(world.getByRole('img', { name: /map of the world at night/ })).toBeVisible()
-    await expect(world.locator('svg').first().locator('path')).toHaveCount(35)
-    await expect(world.locator('svg').first().locator('path').last()).toHaveCSS(
-      'stroke-dashoffset',
-      '0px',
-      { timeout: 10000 }
-    )
+    const rocket = page.getByTestId('dao-rocket')
+    await rocket.scrollIntoViewIfNeeded()
+    await expect(rocket.getByRole('img', { name: /side cut away/ })).toBeVisible()
+    await expect(rocket.locator('div[aria-hidden]')).toHaveCSS('clip-path', /100%\)$/, {
+      timeout: 10000,
+    })
   })
 
   test('the Citizen pass tilts toward the mouse and settles back', async ({ page }) => {
@@ -400,4 +397,17 @@ test('phone header and hero buttons line up, clear of the project banner', async
   expect(film!.width).toBe(cta!.width)
   expect(film!.height).toBeCloseTo(cta!.height, 0)
   await expect(page.getByRole('button', { name: 'Close banner' })).toHaveCount(0)
+})
+
+test('the project banner leaves the last lines of the footer readable', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openHome(page)
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  await page.waitForTimeout(1500)
+  // The banner only runs while proposals are open, and some environments hide it.
+  test.skip((await page.getByTestId('project-banner-space').count()) === 0, 'No banner is showing')
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  const banner = await page.getByRole('button', { name: 'Close banner' }).boundingBox()
+  const footer = await page.locator('footer').boundingBox()
+  expect(footer!.y + footer!.height).toBeLessThanOrEqual(banner!.y)
 })

@@ -266,18 +266,16 @@ export type CitizenVoice = {
   name: string
   image: string
   role: string
-  bio?: string
   quote: string
 }
 
-// Excerpts of the testimonials in joinPageContent.ts, word for word. Portraits and bios
-// come from openlunar.org, ieee-aess.org, lifeboat.com and undavos.com.
+// Excerpts of the testimonials in joinPageContent.ts, word for word. Portraits come from
+// openlunar.org, ieee-aess.org, lifeboat.com and undavos.com.
 export const CITIZEN_VOICES: Record<'rachel' | 'giovanna' | 'titan' | 'lakshmi', CitizenVoice> = {
   rachel: {
     name: 'Rachel Williams',
     image: '/assets/home-voices/rachel-williams.webp',
     role: 'Executive Director, Open Lunar',
-    bio: 'Helped launch and run a space startup in Alaska. Now leads a nonprofit working for a peaceful Moon.',
     quote:
       "We've used MoonDAO's job board for every Open Lunar role we've posted, and the quality of applicants has been consistently outstanding.",
   },
@@ -285,7 +283,6 @@ export const CITIZEN_VOICES: Record<'rachel' | 'giovanna' | 'titan' | 'lakshmi',
     name: 'Giovanna Ramirez',
     image: '/assets/home-voices/giovanna-ramirez.webp',
     role: 'Engineer and pilot, Colombia',
-    bio: 'Trained on simulated Mars missions in Poland and Mexico. Brings space to students across Latin America.',
     quote:
       'Here, I realized my dreams are not strange... they are shared. I love being part of MoonDAO!',
   },
@@ -293,7 +290,6 @@ export const CITIZEN_VOICES: Record<'rachel' | 'giovanna' | 'titan' | 'lakshmi',
     name: "Andrew 'Titan' Parris",
     image: '/assets/home-voices/andrew-parris.webp',
     role: 'President, The Inspired 24',
-    bio: 'Worked for NASA for 13 years and holds three Technical Emmys. Now trains people for spaceflight in Houston.',
     quote:
       'Within weeks of listing our Spaceflight Training classes, we secured our first direct sale.',
   },
@@ -325,9 +321,6 @@ export const BUILT_STORIES = [
     focus: '60% 45%',
   },
 ]
-
-export const ALSO_FUNDED =
-  'Also funded: space balloon training in the Maldives, all-women student rocket teams in Colombia and analog mission scholarships in Brazil.'
 
 export const TEAM_BENEFITS = [
   {

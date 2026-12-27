@@ -95,8 +95,7 @@ function RewardsBlock({ offer }: { offer: CitizenOffer }) {
       <Reveal>
         <h3 className={styles.title}>Get paid for the work you already do.</h3>
         <p className={`${styles.body} mt-4`}>
-          Citizens share a pool of cash and voting power every quarter. No pitch, no permission
-          needed.
+          Citizens share a pool of cash and voting power every quarter, no pitch needed.
         </p>
         <div className="mt-6">
           <CitizenButton href="/contributions" variant="link">

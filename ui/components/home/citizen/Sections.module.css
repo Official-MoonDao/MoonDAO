@@ -427,15 +427,6 @@
   }
 }
 
-.voiceBio {
-  margin-top: auto;
-  padding-top: 1rem;
-  border-top: 1px solid rgb(16 20 87 / 0.18);
-  font-size: 0.9375rem;
-  line-height: 1.4;
-  color: rgb(16 20 87 / 0.85);
-}
-
 /* Press, right under the hero */
 .press {
   padding-block: 1.75rem;

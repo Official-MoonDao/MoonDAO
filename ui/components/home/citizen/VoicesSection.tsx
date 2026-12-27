@@ -31,7 +31,6 @@ export default function VoicesSection() {
                   </span>
                 </figcaption>
                 <blockquote className={s.voiceText}>&ldquo;{voice.quote}&rdquo;</blockquote>
-                {voice.bio && <p className={s.voiceBio}>{voice.bio}</p>}
               </figure>
             </Reveal>
           ))}

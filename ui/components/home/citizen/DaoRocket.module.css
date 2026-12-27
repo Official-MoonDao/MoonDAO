@@ -1,0 +1,41 @@
+.frame {
+  position: relative;
+  overflow: hidden;
+  border: clamp(6px, 0.8vw, 12px) solid var(--print);
+  background: #1a2db4;
+  box-shadow: 0 30px 70px -30px rgb(2 4 30 / 0.9);
+}
+
+.picture {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1100 / 1150;
+}
+
+@media (min-width: 768px) {
+  .picture {
+    aspect-ratio: 2.2;
+  }
+}
+
+/* The closed hull lies on top only while it is being opened. */
+.hull {
+  display: none;
+}
+
+:global(html.ch-motion) .hull {
+  display: block;
+  position: absolute;
+  inset: 0;
+  clip-path: inset(0);
+}
+
+:global(html.ch-motion) .hull[data-open='true'] {
+  animation: open 1900ms cubic-bezier(0.65, 0, 0.35, 1) 500ms forwards;
+}
+
+@keyframes open {
+  to {
+    clip-path: inset(0 0 0 100%);
+  }
+}

@@ -28,13 +28,12 @@
   margin-top: -15vw;
 }
 
-/* Carries the section's grain across the artwork, so the top edge has no seam. */
+/* Fades the artwork into the section above, so the top edge has no seam. */
 .scene::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: url('/assets/home-print/grain.png') 0 0 / 180px 180px,
-    linear-gradient(var(--night), transparent 22%);
+  background: linear-gradient(var(--night), transparent 22%);
   pointer-events: none;
 }
 
