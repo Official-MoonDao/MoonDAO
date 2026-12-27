@@ -85,7 +85,7 @@ function RewardsBlock({ offer }: { offer: CitizenOffer }) {
   const price = offer.quotedUsd ? usd(offer.quotedUsd) : offer.yearEthLabel
 
   return (
-    <div className={`${b.block} ${b.blockRule} mt-16 md:mt-24`}>
+    <div className={`${b.block} mt-10 md:mt-20`}>
       <Reveal>
         <h3 className={styles.title}>Get paid for the work you already do.</h3>
         <p className={`${styles.body} mt-4`}>

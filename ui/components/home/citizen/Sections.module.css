@@ -1,6 +1,6 @@
 .section {
   position: relative;
-  padding-block: clamp(4rem, 8vw, 7rem);
+  padding-block: clamp(6rem, 11vw, 10rem);
 }
 
 /* Grounds: the page runs from dusk to deep night and back. */
@@ -369,8 +369,8 @@
 /* Funded projects */
 .built {
   display: grid;
-  gap: clamp(2rem, 4vw, 3rem);
-  margin-top: clamp(4rem, 8vw, 7rem);
+  gap: clamp(3rem, 5vw, 4.5rem);
+  margin-top: clamp(7rem, 13vw, 12rem);
 }
 
 .builtGrid {
@@ -510,7 +510,7 @@
 
 /* Press: the hero's ground runs on into it, and it leads into the Moon base. */
 .press {
-  padding-block: clamp(2.5rem, 6vw, 4rem) clamp(1.5rem, 4vw, 2.5rem);
+  padding-block: clamp(4rem, 7vw, 6rem) clamp(3rem, 6vw, 5rem);
   background: var(--night);
 }
 
@@ -578,25 +578,6 @@
   .pressLogos > li,
   .pressLogos > li:nth-child(4) {
     grid-column: auto;
-  }
-}
-
-/* Newsletter */
-.newsletter {
-  padding-bottom: clamp(4rem, 8vw, 7rem);
-  background: var(--night);
-}
-
-.newsletterRow {
-  display: grid;
-  gap: 1.5rem;
-}
-
-@media (min-width: 900px) {
-  .newsletterRow {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-    gap: clamp(2rem, 5vw, 5rem);
-    align-items: center;
   }
 }
 
@@ -670,7 +651,7 @@
 }
 
 .network {
-  margin-top: clamp(2.5rem, 5vw, 4rem);
+  margin-top: clamp(5rem, 9vw, 8rem);
 }
 
 .networkTitle {
@@ -787,9 +768,7 @@
 .townStep {
   display: grid;
   gap: 1.25rem;
-  margin-top: clamp(2rem, 4vw, 3.5rem);
-  padding-top: clamp(1.5rem, 3vw, 2.25rem);
-  border-top: 1px solid var(--rule);
+  margin-top: clamp(5.5rem, 10vw, 9rem);
 }
 
 @media (min-width: 900px) {
@@ -868,7 +847,7 @@
 
 /* What to do first, under the offer */
 .next {
-  margin-top: clamp(3rem, 6vw, 5rem);
+  margin-top: clamp(6rem, 11vw, 10rem);
 }
 
 .nextSteps {

@@ -1,4 +1,10 @@
-import { CREW_FLIGHTS, EARLIER_STEPS, groundRecord, MOON_IMAGES } from 'const/citizenHomeContent'
+import {
+  CREW_FLIGHTS,
+  EARLIER_STEPS,
+  FLYER_QUOTE,
+  groundRecord,
+  MOON_IMAGES,
+} from 'const/citizenHomeContent'
 import Image from 'next/image'
 import type { CitizenOffer } from '@/lib/citizen/useCitizenOffer'
 import type { HomeTotals } from '@/lib/home/homeTotals'
@@ -30,7 +36,6 @@ export default function FlightRecord({
           <h2 id="record-title" className={`${styles.display} ${f.title}`}>
             The steps we&apos;ve taken so far.
           </h2>
-          <p className={`${styles.lead} mt-5`}>Everything here has already happened.</p>
         </Reveal>
 
         <article className={f.crew} data-testid="crew-flights">
@@ -41,17 +46,6 @@ export default function FlightRecord({
             </p>
             <h3 className={`${styles.title} ${f.stopTitle}`}>{CREW_FLIGHTS.title}</h3>
             <p className={`${styles.body} mt-3`}>{CREW_FLIGHTS.detail}</p>
-            <div className="mt-4">
-              <CitizenButton href={CREW_FLIGHTS.href} variant="link">
-                {CREW_FLIGHTS.linkLabel}
-              </CitizenButton>
-            </div>
-            <div className={f.reach} data-testid="flight-reach">
-              <p className={`${styles.figure} ${f.reachFigure}`}>
-                <CountUp value={CREW_FLIGHTS.reach.value} suffix={CREW_FLIGHTS.reach.suffix} />
-              </p>
-              <p className={`${styles.body} mt-2`}>{CREW_FLIGHTS.reach.label}</p>
-            </div>
           </Reveal>
           <Reveal picture delay={90} className={f.print}>
             {CREW_FLIGHTS.photos.map((photo) => (
@@ -68,6 +62,14 @@ export default function FlightRecord({
             ))}
           </Reveal>
         </article>
+
+        <Reveal as="figure" className={f.quote} data-testid="flyer-quote">
+          <blockquote className={f.quoteText}>&ldquo;{FLYER_QUOTE.text}&rdquo;</blockquote>
+          <figcaption className={f.quoteWho}>
+            <span className={f.quoteName}>{FLYER_QUOTE.name}</span>
+            {FLYER_QUOTE.role}
+          </figcaption>
+        </Reveal>
 
         <Reveal as="ul" picture className={f.steps} data-testid="earlier-steps">
           {EARLIER_STEPS.map((step) => (
@@ -91,24 +93,35 @@ export default function FlightRecord({
         </Reveal>
 
         <div className={f.ground}>
-          <Reveal>
-            <h3 className={`${styles.title} ${f.stopTitle}`}>And on the ground.</h3>
+          <Reveal picture className={f.crowd}>
+            <Image
+              src="/home/MoonDAO-New-Shepard.jpg"
+              alt="MoonDAO members hold a MoonDAO flag in front of Blue Origin's New Shepard booster in West Texas"
+              fill
+              sizes="(min-width: 900px) 56vw, 92vw"
+              className="object-cover"
+            />
           </Reveal>
-          <Reveal as="dl" className={f.figures} data-testid="ground-record">
-            {groundRecord(totals).map((item) => (
-              <div key={item.label} className={f.cell}>
-                <dt className={f.label}>{item.label}</dt>
-                <dd className={`${styles.figure} ${f.value}`}>
-                  <CountUp value={item.value} prefix={item.prefix} suffix={item.suffix} />
-                </dd>
-              </div>
-            ))}
-          </Reveal>
-          <Reveal className={f.close}>
-            <CitizenButton href={offer.ctaHref} testId="achievements-cta">
-              {offer.ctaLabel}
-            </CitizenButton>
-          </Reveal>
+          <div>
+            <Reveal>
+              <h3 className={`${styles.title} ${f.groundTitle}`}>And on the ground.</h3>
+            </Reveal>
+            <Reveal as="dl" className={f.figures} data-testid="ground-record">
+              {groundRecord(totals).map((item) => (
+                <div key={item.label} className={f.cell}>
+                  <dt className={f.label}>{item.label}</dt>
+                  <dd className={`${styles.figure} ${f.value}`}>
+                    <CountUp value={item.value} prefix={item.prefix} suffix={item.suffix} />
+                  </dd>
+                </div>
+              ))}
+            </Reveal>
+            <Reveal className={f.close}>
+              <CitizenButton href={offer.ctaHref} testId="achievements-cta">
+                {offer.ctaLabel}
+              </CitizenButton>
+            </Reveal>
+          </div>
         </div>
       </div>
     </section>

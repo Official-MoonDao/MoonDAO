@@ -2,7 +2,7 @@
 .sky {
   --frame: clamp(6px, 0.8vw, 12px);
   overflow: hidden;
-  padding-block: clamp(4.5rem, 9vw, 8rem) clamp(4rem, 8vw, 7rem);
+  padding-block: clamp(6.5rem, 12vw, 11rem) clamp(6rem, 11vw, 10rem);
   background: linear-gradient(#03041a, var(--night) 24%, #14238f 78%, var(--ultra));
 }
 
@@ -31,7 +31,7 @@
 .crew {
   display: grid;
   gap: 1.75rem;
-  margin-top: clamp(3rem, 6vw, 5rem);
+  margin-top: clamp(4rem, 8vw, 7rem);
 }
 
 .altitude {
@@ -69,21 +69,39 @@
   background: var(--night);
 }
 
-.reach {
-  margin-top: 1.75rem;
-  padding-left: 1.1rem;
-  border-left: 3px solid var(--signal);
+/* One voice, with a screen of sky to itself. */
+.quote {
+  margin: clamp(7rem, 15vw, 14rem) 0;
 }
 
-.reachFigure {
-  font-size: clamp(2.75rem, 5vw, 4.5rem);
+.quoteText {
+  max-width: 22em;
+  margin: 0;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: clamp(1.875rem, 4vw, 3.75rem);
+  font-weight: 520;
+  line-height: 1.14;
+  letter-spacing: -0.022em;
+  text-indent: -0.36em;
+  text-wrap: balance;
+}
+
+.quoteWho {
+  margin-top: 1.75rem;
+  color: var(--muted);
+}
+
+.quoteName {
+  display: block;
+  font-weight: 600;
+  color: var(--ink);
 }
 
 /* Two smaller cards under the crew flights */
 .steps {
   display: grid;
   gap: 1rem;
-  margin: clamp(2rem, 5vw, 4rem) 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -125,7 +143,21 @@
 }
 
 .ground {
-  padding-top: clamp(3rem, 7vw, 6rem);
+  display: grid;
+  gap: 2.5rem;
+  padding-top: clamp(7rem, 13vw, 12rem);
+}
+
+.groundTitle {
+  font-size: clamp(1.75rem, 3vw, 2.875rem);
+}
+
+.crowd {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 3 / 2;
+  border: var(--frame) solid var(--print);
+  box-shadow: 0 30px 70px -30px rgb(2 4 30 / 0.9);
 }
 
 .figures {
@@ -148,7 +180,7 @@
 
 .value {
   margin: 0;
-  font-size: clamp(2.375rem, 5vw, 4.75rem);
+  font-size: clamp(2.375rem, 3.6vw, 3.5rem);
 }
 
 .label {
@@ -160,13 +192,6 @@
 
 .close {
   margin-top: 2.25rem;
-}
-
-/* Three figures: the money takes the full first row on phones. */
-@media (max-width: 899px) {
-  .cell:first-child {
-    grid-column: 1 / -1;
-  }
 }
 
 @media (min-width: 900px) {
@@ -188,11 +213,13 @@
     gap: 1.5rem;
   }
 
-  .figures {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .ground {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: clamp(2.5rem, 5vw, 5rem);
+    align-items: center;
   }
 
   .cell {
-    padding: 2rem 1.75rem;
+    padding: 1.75rem 1.5rem;
   }
 }

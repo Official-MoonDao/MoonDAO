@@ -21,8 +21,8 @@ export default function WhyDao() {
           </h2>
           <div>
             <p className={styles.lead}>
-              A DAO is mission control with a seat for everyone. Citizens pitch projects, vote on
-              them and follow the money, all in the open.
+              A DAO is mission control with a seat for everyone. Citizens pitch projects, debate
+              every proposal and follow the money, all in the open.
             </p>
             <div className="mt-6">
               <CitizenButton href="/treasury" variant="link">

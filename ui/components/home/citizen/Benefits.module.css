@@ -1,6 +1,6 @@
 .chapter {
   --art-h: max(70rem, 65vw);
-  padding-block: calc(var(--art-h) * 0.3) clamp(4rem, 9vw, 7rem);
+  padding-block: calc(var(--art-h) * 0.3) clamp(6rem, 11vw, 10rem);
   background: #05061a;
 }
 
@@ -25,11 +25,7 @@
   display: grid;
   gap: clamp(2.5rem, 5vw, 5rem);
   align-items: start;
-  padding-top: clamp(3.5rem, 7vw, 6rem);
-}
-
-.blockRule {
-  border-top: 1px solid var(--rule);
+  padding-top: clamp(4.5rem, 8vw, 7rem);
 }
 
 @media (min-width: 1024px) {

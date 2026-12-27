@@ -105,7 +105,7 @@ test.describe('citizen homepage', () => {
     await expect(page.getByTestId('earlier-steps').getByRole('listitem')).toHaveCount(2)
     const ground = page.getByTestId('ground-record')
     await ground.scrollIntoViewIfNeeded()
-    for (const figure of ['$8M', '100+', '272']) {
+    for (const figure of ['$8M', '100+', '40M+', '272']) {
       await expect(ground).toContainText(figure)
     }
   })
@@ -192,11 +192,13 @@ test.describe('citizen homepage', () => {
     await expect(team.getByRole('img', { name: 'Intuitive Machines' })).toHaveCount(1)
   })
 
-  test('the first flight shows its reach', async ({ page }) => {
+  test('the second flyer speaks for himself, and the community is pictured', async ({ page }) => {
     await openHome(page)
-    const reach = page.getByTestId('flight-reach')
-    await reach.scrollIntoViewIfNeeded()
-    await expect(reach).toContainText('40M+')
+    const quote = page.getByTestId('flyer-quote')
+    await quote.scrollIntoViewIfNeeded()
+    await expect(quote).toContainText('found my path to space through MoonDAO')
+    await expect(quote).toContainText('Dr. Eiman Jahangir')
+    await expect(page.getByRole('img', { name: /hold a MoonDAO flag/ })).toHaveCount(1)
   })
 
   test('Frank is introduced by what he named and what was raised', async ({ page }) => {
@@ -302,7 +304,7 @@ test.describe('citizen homepage', () => {
 
   test('people who are not ready to join can take the newsletter', async ({ page }) => {
     await openHome(page)
-    const newsletter = page.getByTestId('newsletter')
+    const newsletter = page.getByTestId('town-hall-step')
     await expect(newsletter.getByRole('textbox', { name: 'Email address' })).toBeVisible()
     await newsletter.getByRole('button', { name: 'Subscribe' }).click()
     await expect(newsletter.getByRole('alert')).toContainText('valid email')

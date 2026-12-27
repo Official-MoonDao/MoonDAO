@@ -97,8 +97,6 @@ export const CREW_FLIGHTS = {
   title: 'We sent two people to space.',
   detail:
     'The community voted for Coby Cotton, who flew in 2022. Dr. Eiman Jahangir won a public sweepstakes and flew in 2024.',
-  href: '/updates/we-did-it-moondao',
-  linkLabel: 'Read the flight story',
   photos: [
     {
       src: '/assets/astronaut-coby.png',
@@ -111,13 +109,12 @@ export const CREW_FLIGHTS = {
       focus: '50% 62%',
     },
   ],
-  // The flight video on Dude Perfect's channel, listed at 44.0M views in December 2026.
-  reach: {
-    value: 40,
-    suffix: 'M+',
-    label: "views of Coby's flight on Dude Perfect's YouTube channel",
-    source: 'https://www.youtube.com/watch?v=YXXlSG-du7c',
-  },
+}
+
+export const FLYER_QUOTE = {
+  text: 'I dreamed of becoming an astronaut for many decades and finally found my path to space through MoonDAO.',
+  name: 'Dr. Eiman Jahangir',
+  role: 'Flew to space in 2024',
 }
 
 // Lander shadow: Firefly Aerospace, via NASA. The constitution rode in LifeShip's pyramid.
@@ -181,6 +178,9 @@ export const groundRecord = (totals: HomeTotals): GroundFigure[] => [
   { value: 8, prefix: '$', suffix: 'M', label: 'raised in a month to buy our first seats' },
   // The project table misses some funded in 2022 and 2023, so this is a floor.
   { value: Math.floor(totals.projects / 10) * 10, suffix: '+', label: 'projects funded' },
+  // Dude Perfect's video of the flight, listed at 44.0M views in December 2026:
+  // https://www.youtube.com/watch?v=YXXlSG-du7c
+  { value: 40, suffix: 'M+', label: "views of Coby's flight on Dude Perfect's channel" },
   { value: totals.citizens, label: `Citizens in ${COUNTRY_COUNT} countries` },
 ]
 

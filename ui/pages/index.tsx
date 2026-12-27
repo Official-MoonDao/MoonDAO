@@ -23,7 +23,6 @@ import HomeFaq from '../components/home/citizen/HomeFaq'
 import JoinBar from '../components/home/citizen/JoinBar'
 import MoonBase from '../components/home/citizen/MoonBase'
 import MoonBaseGame from '../components/home/citizen/MoonBaseGame'
-import NewsletterStrip from '../components/home/citizen/NewsletterStrip'
 import OfferSection from '../components/home/citizen/OfferSection'
 import PressStrip from '../components/home/citizen/PressStrip'
 import TeamSection from '../components/home/citizen/TeamSection'
@@ -134,7 +133,6 @@ export default function Home({
         <WhyDao />
         <TeamSection />
         <HomeFaq />
-        <NewsletterStrip />
         <CloseSection offer={offer} citizenCount={totals.citizens} />
         <ExpandedFooter
           hasCallToAction={false}
