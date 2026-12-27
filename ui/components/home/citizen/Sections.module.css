@@ -342,21 +342,47 @@
 /* Proof */
 .proofGrid {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
   margin-top: clamp(2.5rem, 5vw, 4rem);
 }
 
+.proofWide {
+  grid-column: span 2;
+}
+
 @media (min-width: 900px) {
   .proofGrid {
-    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* The Zero-G flight */
+.zeroG {
+  display: grid;
+  gap: clamp(1.5rem, 3vw, 2.5rem);
+  margin-top: clamp(4.5rem, 9vw, 8rem);
+}
+
+.zeroGPhoto {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 3 / 2;
+  margin-inline: calc(var(--gutter, 0px) * -1);
+}
+
+.zeroGFacts {
+  display: grid;
+  gap: 1rem 3rem;
+}
+
+@media (min-width: 900px) {
+  .zeroGPhoto {
+    aspect-ratio: 2 / 1;
   }
 
-  .proofWide {
-    grid-column: span 8;
-  }
-
-  .proofNarrow {
-    grid-column: span 4;
+  .zeroGFacts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -501,24 +527,6 @@
 
 .check {
   margin-top: 0.2rem;
-  color: var(--sun);
-}
-
-.freeMonth {
-  max-width: 30rem;
-  margin-top: 2.25rem;
-  padding: 1.25rem 1.4rem;
-  border-left: 4px solid var(--sun);
-  background: rgb(7 11 52 / 0.72);
-  scroll-margin-top: 6rem;
-}
-
-.freeTitle {
-  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
-  font-weight: 560;
-  letter-spacing: -0.02em;
-  font-size: 1.5rem;
-  line-height: 1.15;
   color: var(--sun);
 }
 

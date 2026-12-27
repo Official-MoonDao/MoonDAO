@@ -120,7 +120,7 @@ export default function Home({ citizenYearUsd, citizenQuote, totals, standings }
           hasCallToAction={false}
           darkBackground={true}
           isFullwidth={true}
-          showHorizon={false}
+          followsClosing
         />
       </div>
     </>

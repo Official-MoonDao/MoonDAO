@@ -112,6 +112,37 @@
   }
 }
 
+.how {
+  display: grid;
+  gap: 1.1rem 2rem;
+  margin: 2rem 0 0;
+  padding: 1.75rem 0 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.howStep {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.howNumber {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  background: var(--sun);
+  color: var(--night);
+  font-weight: 700;
+}
+
+@media (min-width: 640px) {
+  .how {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .quote {
   margin-top: 2rem;
   padding-left: 1rem;

@@ -15,7 +15,12 @@ type CountUpProps = {
  */
 export default function CountUp({ value, prefix = '', suffix = '' }: CountUpProps) {
   const ref = useRef<HTMLSpanElement>(null)
-  const format = (n: number) => `${prefix}${Math.round(n).toLocaleString('en-US')}${suffix}`
+  const digits = Number.isInteger(value) ? 0 : 1
+  const format = (n: number) =>
+    `${prefix}${n.toLocaleString('en-US', {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    })}${suffix}`
   const final = format(value)
 
   useEffect(() => {

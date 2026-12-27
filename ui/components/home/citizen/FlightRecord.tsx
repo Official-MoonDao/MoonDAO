@@ -60,6 +60,9 @@ export default function FlightRecord({ ctaHref, totals }: { ctaHref: string; tot
                     className="object-cover"
                     style={{ objectPosition: stop.photo.focus }}
                   />
+                  {stop.photo.credit && (
+                    <span className={f.credit}>Photo: {stop.photo.credit}</span>
+                  )}
                 </Reveal>
               )}
             </li>

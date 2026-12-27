@@ -1,7 +1,7 @@
 // Copy and facts for the citizen-first homepage (pages/index.tsx). Every figure
 // here has a public source on moondao.com: the 2026 Wrapped update, the Frank
 // White seat update, the contribution reviews and the /citizenship FAQ.
-import type { HomeTotals } from '@/lib/home/homeTotals'
+import { MEMBER_APPROVED_USD, type HomeTotals } from '@/lib/home/homeTotals'
 
 export const MOON_IMAGES = {
   gibbous: { sm: '/assets/home-moon/moon-gibbous-sm.webp' },
@@ -81,6 +81,7 @@ export type FlightStop = {
     alt: string
     /** object-position that keeps the subject in both the wide and tall crops. */
     focus: string
+    credit?: string
   }
   /** Still to come. Drawn in outline so it never reads as done. */
   upNext?: boolean
@@ -94,13 +95,14 @@ export const FLIGHT_RECORD: FlightStop[] = [
     altitudeKm: 384_400,
     title: 'Our constitution is on the Moon.',
     detail:
-      "A digital copy landed in Mare Crisium on March 2, 2025, in LifeShip's golden pyramid aboard Firefly's Blue Ghost.",
+      "A digital copy landed on March 2, 2025, in LifeShip's golden pyramid aboard Firefly's Blue Ghost. The lander took this photo of its own shadow, with Earth above.",
     href: '/constitution',
     linkLabel: 'Read the constitution',
     photo: {
-      src: '/assets/home-proof/blue-ghost-launch.webp',
-      alt: "The Falcon 9 carrying Firefly's Blue Ghost lander, with MoonDAO's constitution aboard, streaks into the night sky",
-      focus: '74% 100%',
+      src: '/assets/home-proof/blue-ghost-shadow.webp',
+      alt: "The shadow of Firefly's Blue Ghost lander on the gray surface of the Moon, with Earth a small bright disc in the black sky",
+      focus: '50% 60%',
+      credit: 'Firefly Aerospace',
     },
   },
   {
@@ -135,8 +137,14 @@ export type GroundFigure = { value: number; prefix?: string; suffix?: string; la
 // Weekly Twitter Spaces from before the recordings are not counted.
 export const groundRecord = (totals: HomeTotals): GroundFigure[] => [
   { value: 8, prefix: '$', suffix: 'M', label: 'raised in a month to buy our first seats' },
-  { value: 750, prefix: '$', suffix: 'K+', label: 'in funding for space projects' },
-  { value: totals.projects, label: 'projects funded' },
+  {
+    value: MEMBER_APPROVED_USD / 1_000_000,
+    prefix: '$',
+    suffix: 'M+',
+    label: 'approved for projects and contributors',
+  },
+  // The project table misses some funded in 2022 and 2023, so this is a floor.
+  { value: Math.floor(totals.projects / 10) * 10, suffix: '+', label: 'projects funded' },
   { value: totals.citizens, label: `Citizens in ${COUNTRY_COUNT} countries` },
   { value: totals.proposals, label: 'proposals since 2022' },
   { value: 170, suffix: '+', label: 'Town Halls and live shows recorded' },
@@ -157,16 +165,12 @@ export const MOON_BASE_ZERO_VIEWS = [
   '/moonbase-tour/comms.webp',
 ]
 
-// A free month needs a Citizen's invite link (lib/citizen/referralTrial.ts).
-// Discord is where someone without a Citizen friend can ask for one.
-export const FREE_MONTH_HREF = '#free-month'
-export const ASK_FOR_INVITE_HREF = 'https://moondao.com/discord'
-
 // Q3 2026 contribution review: the most recent published round.
 export const LAST_CONTRIBUTION_ROUND = {
   label: 'Q3 2026',
   contributors: 20,
   usdc: 2340,
+  mooney: 695_000,
 }
 
 export type Perk = {
@@ -184,8 +188,8 @@ export const PERKS: Perk[] = [
     linkLabel: 'Browse jobs',
   },
   {
-    title: 'Marketplace prices',
-    detail: 'Pay list price. Everyone else pays 10% more.',
+    title: '10% Marketplace discount',
+    detail: 'Citizens pay the list price. Everyone else pays 10% more.',
     href: '/marketplace',
     linkLabel: 'Visit the Marketplace',
   },
@@ -222,11 +226,6 @@ export const FUNDING_QUOTE = {
 }
 
 export const HOME_FAQ = [
-  {
-    question: 'Can I try it for free?',
-    answer:
-      'Yes. Any Citizen can send you an invite link for a free month. There is nothing to pay, and it never renews on its own.',
-  },
   {
     question: 'What is MoonDAO, in plain words?',
     answer:

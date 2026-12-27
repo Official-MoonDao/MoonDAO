@@ -78,16 +78,36 @@ function FundingBlock() {
   )
 }
 
+const REWARD_STEPS = [
+  {
+    name: 'Do something for space',
+    detail: 'Host a meetup, write a post, build a tool, publish research. Your own work counts.',
+  },
+  { name: 'Submit it', detail: 'Any time in the quarter, with a link that shows the result.' },
+  {
+    name: 'Citizens compare the work',
+    detail: 'Two entries at a time, names hidden. The best rise to the top.',
+  },
+  {
+    name: 'Get your share',
+    detail: 'Stronger work earns more. The Senate does a final check, then the pool pays out.',
+  },
+]
+
 function RewardsBlock() {
-  const { label, usdc, contributors } = LAST_CONTRIBUTION_ROUND
+  const { label, usdc, mooney, contributors } = LAST_CONTRIBUTION_ROUND
 
   return (
     <div className={`${b.block} ${b.blockRule} mt-16 md:mt-24`}>
       <Reveal>
         <h3 className={styles.title}>Get paid for the work you already do.</h3>
+        <p className={`${styles.lead} mt-4`}>
+          Every quarter, Citizens share a pool of cash and voting power for work that moves space
+          forward.
+        </p>
         <p className={`${styles.body} mt-4`}>
-          Hosted a meetup, wrote a post, built a tool? Submit it each quarter and Citizens review
-          it.
+          No pitch and no permission needed. If you already do things for space, this pays you back
+          for them.
         </p>
         <div className="mt-6">
           <CitizenButton href="/contributions" variant="link">
@@ -99,7 +119,23 @@ function RewardsBlock() {
       <Reveal picture delay={80}>
         <div className={b.cycle} data-testid="average-reward">
           <p className={`${styles.figure} ${b.pot}`}>{usd(usdc / contributors)}</p>
-          <p className={b.potLabel}>average reward in {label}, plus MOONEY</p>
+          <p className={b.potLabel}>
+            average cash reward in {label}. {contributors} people split {usd(usdc)}, plus{' '}
+            {mooney.toLocaleString('en-US')} MOONEY for voting.
+          </p>
+          <ol className={b.how}>
+            {REWARD_STEPS.map((step, i) => (
+              <li key={step.name} className={b.howStep}>
+                <span className={b.howNumber} aria-hidden>
+                  {i + 1}
+                </span>
+                <div>
+                  <p className={b.stepName}>{step.name}</p>
+                  <p className={b.stepWhen}>{step.detail}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
         </div>
       </Reveal>
     </div>

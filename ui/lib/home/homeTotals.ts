@@ -7,6 +7,9 @@ export type HomeTotals = { projects: number; citizens: number; proposals: number
  */
 export const VERIFIED_TOTALS: HomeTotals = { projects: 100, citizens: 272, proposals: 281 }
 
+/** Approved for projects and contributors since 2022. Worked out in fundingLedger.ts. */
+export const MEMBER_APPROVED_USD = 1_600_000
+
 // MDPs are numbered in order, so the latest number is how many there have been.
 // Rows from here up are test entries, not proposals.
 const FIRST_TEST_MDP = 900

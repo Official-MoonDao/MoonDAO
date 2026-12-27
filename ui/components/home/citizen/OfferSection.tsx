@@ -1,4 +1,4 @@
-import { ASK_FOR_INVITE_HREF, MOON_IMAGES } from 'const/citizenHomeContent'
+import { MOON_IMAGES } from 'const/citizenHomeContent'
 import Image from 'next/image'
 import type { CitizenOffer } from '@/lib/citizen/useCitizenOffer'
 import Backdrop from './Backdrop'
@@ -12,7 +12,7 @@ const INCLUDED = [
   'Submit your work for quarterly rewards',
   'Enter the selection to fly beside Frank White',
   'Application details for jobs across the network',
-  'Marketplace at list price',
+  '10% Marketplace discount',
   'Town Hall with astronauts, every Thursday',
 ]
 
@@ -55,18 +55,6 @@ export default function OfferSection({ offer }: { offer: CitizenOffer }) {
             <CitizenButton href={offer.ctaHref} testId="offer-cta">
               {offer.ctaLabel}
             </CitizenButton>
-          </div>
-          <div id="free-month" className={s.freeMonth} data-testid="free-month">
-            <h3 className={s.freeTitle}>Or try a whole month free.</h3>
-            <p className={`${styles.body} mt-2`}>
-              Any Citizen can send you an invite link. Use the full platform for 30 days with
-              nothing to pay.
-            </p>
-            <div className="mt-3">
-              <CitizenButton href={ASK_FOR_INVITE_HREF} variant="link" external>
-                Ask for an invite on Discord
-              </CitizenButton>
-            </div>
           </div>
         </Reveal>
 

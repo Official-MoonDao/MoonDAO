@@ -66,8 +66,11 @@ export default function FilmModal({ open, onClose }: FilmModalProps) {
             />
           </svg>
         </button>
-        {mounted && (
+        {/* `open` mounts the player inside the click itself, which browsers require
+            before they let it start with sound. */}
+        {(open || mounted) && (
           <FilmPlayer
+            startPlaying
             vimeoId={HOME_FILM_VIMEO_ID}
             film={homeFilm}
             playLabel={t('homeFilmPlay')}

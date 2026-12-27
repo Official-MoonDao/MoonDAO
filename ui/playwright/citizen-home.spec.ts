@@ -94,16 +94,19 @@ test.describe('citizen homepage', () => {
     }
     const ground = page.getByTestId('ground-record')
     await ground.scrollIntoViewIfNeeded()
-    for (const figure of ['$8M', '$750K+', '100', '272', '281', '170+']) {
+    for (const figure of ['$8M', '$1.6M+', '100+', '272', '281', '170+']) {
       await expect(ground).toContainText(figure)
     }
   })
 
-  test('the film opens in a dialog and closes with Escape', async ({ page }) => {
+  test('one click plays the film with sound, and Escape closes it', async ({ page }) => {
     await openHome(page)
     await page.getByTestId('hero-film').click()
     const dialog = page.getByRole('dialog', { name: 'What is MoonDAO?' })
     await expect(dialog).toBeVisible()
+    await expect(dialog.locator('iframe')).toHaveAttribute('src', /autoplay=1&muted=0/)
+    await expect(dialog.locator('video')).toHaveCount(0)
+    await expect(dialog.getByRole('button')).toHaveCount(1)
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
   })
@@ -158,10 +161,27 @@ test.describe('citizen homepage', () => {
       'href',
       '/deprize/arb/3'
     )
-    await expect(page.getByRole('link', { name: /Marketplace prices/ })).toHaveAttribute(
+    await expect(page.getByRole('link', { name: /Marketplace discount/ })).toHaveAttribute(
       'href',
       '/marketplace'
     )
+  })
+
+  test('rewards explain how to earn one', async ({ page }) => {
+    await openHome(page)
+    await expect(page.getByTestId('average-reward').getByRole('listitem')).toHaveCount(4)
+  })
+
+  test('the Zero-G flight has its own place', async ({ page }) => {
+    await openHome(page)
+    await expect(
+      page.getByTestId('zero-g').getByRole('heading', { name: /chartered a whole Zero-G flight/ })
+    ).toBeVisible()
+  })
+
+  test('no free month is offered', async ({ page }) => {
+    await openHome(page)
+    await expect(page.locator('main, body').first()).not.toContainText(/month free|free month/i)
   })
 
   test('the funding cycle and the average reward show real figures', async ({ page }) => {
@@ -169,22 +189,6 @@ test.describe('citizen homepage', () => {
     await expect(page.getByTestId('funding-cycle')).toContainText(/\$[\d,]+/)
     await expect(page.getByTestId('funding-cycle')).toContainText('Members vote')
     await expect(page.getByTestId('average-reward')).toContainText('$117')
-  })
-
-  test('the free month says it needs an invite and links to a place to get one', async ({
-    page,
-  }) => {
-    await openHome(page)
-    const free = page.getByTestId('free-month')
-    await expect(free).toContainText('month free')
-    await expect(free).toContainText('invite link')
-    await expect(free.getByRole('link')).toHaveAttribute('href', 'https://moondao.com/discord')
-    const jumps = page.locator('a[href$="#free-month"]')
-    await expect(jumps).toHaveCount(2)
-    for (const jump of await jumps.all()) {
-      await jump.click()
-      await expect(free).toBeInViewport({ ratio: 0.9 })
-    }
   })
 
   test('every race names real contenders', async ({ page }) => {

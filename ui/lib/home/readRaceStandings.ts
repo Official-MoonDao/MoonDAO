@@ -1,11 +1,9 @@
 /** Server-side only (getStaticProps). */
 import { HOME_RACES } from 'const/citizenHomeContent'
 import { getDePrizeRaceBinding } from '@/lib/deprize/competitions'
-import { DePrizeState, MarketStage } from '@/lib/deprize/constants'
-import { readServerMarket } from '@/lib/deprize/serverMarket'
-import { arbitrum } from '@/lib/rpc/chains'
 import { orNull } from './orNull'
 import { raceLeaders, type RaceLeader } from './raceLeaders'
+import { readRacePrices } from './readRacePrices'
 
 export type RaceStanding = {
   contenders: string[]
@@ -19,19 +17,13 @@ const outcomesOf = (deprizeId: number) =>
 
 async function readLeaders(deprizeId: number): Promise<RaceLeader[] | null> {
   const outcomes = outcomesOf(deprizeId)
-  const market = await readServerMarket({
-    chainSlug: 'arbitrum',
-    chainId: arbitrum.id,
-    deprizeId,
-    numOutcomes: outcomes.length,
-    registryState: DePrizeState.OPEN,
-  })
-  if (!market || market.resolved || market.stage !== MarketStage.Running) return null
+  const prices = await readRacePrices(deprizeId, outcomes.length)
+  if (!prices) return null
   return raceLeaders(
     outcomes.map((outcome) =>
       outcome.field ? 'Any other team' : outcome.vehicleLabel ?? outcome.projectId
     ),
-    market.marginalPrices
+    prices
   )
 }
 

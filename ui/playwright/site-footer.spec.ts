@@ -11,23 +11,30 @@ async function openFooter(page: Page, path: string) {
   return footer
 }
 
-for (const viewport of [
-  { width: 390, height: 844 },
-  { width: 1440, height: 900 },
-]) {
-  test(`"Follow MoonDAO" has room before the icons at ${viewport.width}px`, async ({ page }) => {
-    await page.setViewportSize(viewport)
-    const footer = await openFooter(page, '/governance')
-    const label = await footer.getByRole('heading', { name: 'Follow MoonDAO' }).boundingBox()
-    const firstIcon = await footer.getByRole('link', { name: 'X (Twitter)' }).boundingBox()
-    expect(label && firstIcon).toBeTruthy()
-    const stacked = firstIcon!.y >= label!.y + label!.height
-    const gap = stacked
-      ? firstIcon!.y - (label!.y + label!.height)
-      : firstIcon!.x - (label!.x + label!.width)
-    expect(gap).toBeGreaterThanOrEqual(12)
-  })
-}
+test('phones fold each link group behind its heading', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const footer = await openFooter(page, '/governance')
+  const toggle = footer.getByRole('button', { name: 'Projects' })
+  const link = footer.getByRole('link', { name: 'Explore Projects' })
+  await expect(link).toBeHidden()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await expect(link).toBeVisible()
+  const box = await footer.boundingBox()
+  expect(box!.height).toBeLessThan(1000)
+})
+
+test('every social account is one tap away', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const footer = await openFooter(page, '/governance')
+  const icons = footer.getByRole('list', { name: 'Follow MoonDAO' }).getByRole('link')
+  await expect(icons).toHaveCount(7)
+  for (const icon of await icons.all()) {
+    const box = await icon.boundingBox()
+    expect(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(40)
+  }
+})
 
 test('footer shows one MoonDAO mark, every nav group, and the Moon horizon', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })

@@ -1,4 +1,4 @@
-import { FREE_MONTH_HREF, HERO_SCENE } from 'const/citizenHomeContent'
+import { HERO_SCENE } from 'const/citizenHomeContent'
 import { HOME_FILM_VIMEO_ID } from 'const/homePageContent'
 import Head from 'next/head'
 import { useState } from 'react'
@@ -61,30 +61,25 @@ export default function CitizenHero({ offer }: { offer: CitizenOffer }) {
           </p>
         </div>
         <div
-          className={`${styles.enterText} ${hero.actions}`}
+          className={`${styles.enterText} ${styles.actions}`}
           style={{ ['--d' as string]: '260ms' }}
         >
-          <div className={styles.actions}>
-            <CitizenButton href={offer.ctaHref} testId="hero-cta">
-              {offer.ctaLabel}
-            </CitizenButton>
-            {HOME_FILM_VIMEO_ID && (
-              <button
-                type="button"
-                className={styles.ghost}
-                onClick={() => setFilmOpen(true)}
-                data-testid="hero-film"
-              >
-                Watch the film
-                <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden>
-                  <path d="M7 4.5v15l13-7.5z" fill="currentColor" />
-                </svg>
-              </button>
-            )}
-          </div>
-          <a href={FREE_MONTH_HREF} className={hero.free}>
-            Or try a whole month free with an invite
-          </a>
+          <CitizenButton href={offer.ctaHref} testId="hero-cta">
+            {offer.ctaLabel}
+          </CitizenButton>
+          {HOME_FILM_VIMEO_ID && (
+            <button
+              type="button"
+              className={styles.ghost}
+              onClick={() => setFilmOpen(true)}
+              data-testid="hero-film"
+            >
+              Watch the film
+              <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden>
+                <path d="M7 4.5v15l13-7.5z" fill="currentColor" />
+              </svg>
+            </button>
+          )}
         </div>
       </div>
 

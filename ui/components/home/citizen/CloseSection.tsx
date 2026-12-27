@@ -1,4 +1,4 @@
-import { COUNTRY_COUNT, FREE_MONTH_HREF, MOON_IMAGES } from 'const/citizenHomeContent'
+import { COUNTRY_COUNT, MOON_IMAGES } from 'const/citizenHomeContent'
 import Image from 'next/image'
 import type { CitizenOffer } from '@/lib/citizen/useCitizenOffer'
 import Backdrop from './Backdrop'
@@ -40,12 +40,9 @@ export default function CloseSection({
             Join {citizenCount} Citizens in {COUNTRY_COUNT} countries building humanity&apos;s first
             permanent home on the Moon.
           </p>
-          <div className={`${styles.actions} mt-8`}>
+          <div className="mt-8">
             <CitizenButton href={offer.ctaHref} testId="close-cta">
               {offer.ctaLabel}
-            </CitizenButton>
-            <CitizenButton href={FREE_MONTH_HREF} variant="ghost">
-              Try a month free
             </CitizenButton>
           </div>
         </Reveal>

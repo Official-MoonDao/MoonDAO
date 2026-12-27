@@ -29,7 +29,7 @@ export default function ProofSection() {
                   src="/home/MoonDAO-New-Shepard.jpg"
                   alt="MoonDAO members with a MoonDAO banner in front of Blue Origin's New Shepard booster"
                   fill
-                  sizes="(min-width: 900px) 66vw, 100vw"
+                  sizes="(min-width: 900px) 50vw, 100vw"
                   className={s.photoImg}
                   style={{ objectPosition: '50% 60%' }}
                 />
@@ -40,14 +40,14 @@ export default function ProofSection() {
               </figcaption>
             </figure>
           </Reveal>
-          <Reveal picture delay={70} className={s.proofNarrow}>
+          <Reveal picture delay={70}>
             <figure className={s.photo}>
               <div className={`${s.photoBox} ${s.photoPortrait}`}>
                 <Image
                   src="/assets/astronaut-coby.png"
                   alt="Coby Cotton in his Blue Origin flight suit"
                   fill
-                  sizes="(min-width: 900px) 33vw, 100vw"
+                  sizes="(min-width: 900px) 25vw, 50vw"
                   className={s.photoImg}
                   style={{ objectPosition: '50% 30%' }}
                 />
@@ -58,14 +58,14 @@ export default function ProofSection() {
               </figcaption>
             </figure>
           </Reveal>
-          <Reveal picture className={s.proofNarrow}>
+          <Reveal picture>
             <figure className={s.photo}>
               <div className={`${s.photoBox} ${s.photoPortrait}`}>
                 <Image
                   src="/assets/eiman-jahangir.png"
                   alt="Dr. Eiman Jahangir in a MoonDAO shirt"
                   fill
-                  sizes="(min-width: 900px) 33vw, 100vw"
+                  sizes="(min-width: 900px) 25vw, 50vw"
                   className={s.photoImg}
                   style={{ objectPosition: '50% 15%' }}
                 />
@@ -76,23 +76,33 @@ export default function ProofSection() {
               </figcaption>
             </figure>
           </Reveal>
-          <Reveal picture delay={70} className={s.proofWide}>
-            <figure className={s.photo}>
-              <div className={`${s.photoBox} ${s.photoWide}`}>
-                <Image
-                  src="/zero-g-image.jpg"
-                  alt="MoonDAO flyers in flight suits with a MoonDAO banner in front of a Zero-G aircraft"
-                  fill
-                  sizes="(min-width: 900px) 66vw, 100vw"
-                  className={s.photoImg}
-                  style={{ objectPosition: '50% 62%' }}
-                />
-              </div>
-              <figcaption className={s.caption}>
-                <span className={s.captionName}>Zero-G flight, 2024</span>
-                Citizens floated with three astronauts on board.
-              </figcaption>
-            </figure>
+        </div>
+
+        <div className={s.zeroG} data-testid="zero-g">
+          <Reveal>
+            <h3 className={styles.heading} style={{ maxWidth: '13ch' }}>
+              And we chartered a whole <span className="whitespace-nowrap">Zero-G</span> flight.
+            </h3>
+          </Reveal>
+          <Reveal picture delay={70} className={s.zeroGPhoto}>
+            <Image
+              src="/zero-g-image.jpg"
+              alt="Flyers in blue flight suits give a thumbs up with a MoonDAO banner in front of the Zero-G plane"
+              fill
+              sizes="(min-width: 1400px) 1320px, 100vw"
+              className={s.photoImg}
+              style={{ objectPosition: '50% 58%' }}
+            />
+          </Reveal>
+          <Reveal className={s.zeroGFacts}>
+            <p className={styles.lead}>
+              In February 2024 the community filled a plane over Florida&apos;s Space Coast and
+              floated.
+            </p>
+            <p className={styles.body}>
+              Three astronauts came along: Apollo 16 moonwalker Charlie Duke, Doug Hurley and Nicole
+              Stott. MoonDAO funded and organized the flight with Space for a Better World.
+            </p>
           </Reveal>
         </div>
 
