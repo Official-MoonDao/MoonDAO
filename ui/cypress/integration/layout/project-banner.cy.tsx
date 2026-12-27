@@ -16,6 +16,7 @@ function BannerFor({ citizen }: { citizen: unknown }) {
     isExpired: false,
     setCitizen: () => {},
     seedCitizen: () => {},
+    updateCitizen: () => {},
     isLoading: false,
     isRenewalModalOpen: false,
     openRenewalModal: () => {},

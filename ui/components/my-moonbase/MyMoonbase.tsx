@@ -1,9 +1,5 @@
 import {
-  ChevronDownIcon,
   ChevronLeftIcon,
-  ChevronUpIcon,
-  ShareIcon,
-  TrophyIcon,
 } from '@heroicons/react/24/outline'
 import { getAccessToken, useLogin } from '@privy-io/react-auth'
 import Link from 'next/link'
@@ -58,6 +54,7 @@ import { useMoonbaseSync } from '@/lib/my-moonbase/useMoonbaseSync'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import ForecastPredictModal from '@/components/deprize/ForecastPredictModal'
+import { HUD_LINK, HUD_PANEL, HUD_PRIMARY, HUD_SECONDARY } from '@/components/lunar-atlas/hud'
 import BuildBar, { type SelectedSummary } from './BuildBar'
 import GuideCard from './GuideCard'
 import type { FrameCapture } from './BuilderScene'
@@ -694,14 +691,14 @@ export default function MyMoonbase() {
   // A phone has no keyboard, no right button and no wheel, so it is not told
   // about any of them.
   const tap = touch ? 'Tap' : 'Click'
-  const keys = (text: string) => (touch ? '' : ` · ${text}`)
+  const keys = (text: string) => (touch ? '' : `. ${text}`)
   const hint =
     tool === 'place'
       ? pending?.moveId
-        ? `${tap} the plot to set it down${keys('R turns it · Esc cancels')}`
+        ? `${tap} the plot to set it down${keys('R turns it, Esc cancels')}`
         : pending?.kind === 'decor'
-        ? `${tap} the plot to place it, as many times as you like${keys('R turns it · Esc stops')}`
-        : `${tap} the plot to place it${keys('R turns it · Esc cancels')}`
+        ? `${tap} the plot to place it, as many times as you like${keys('R turns it, Esc stops')}`
+        : `${tap} the plot to place it${keys('R turns it, Esc cancels')}`
       : tool === 'road'
       ? roadStart
         ? `${tap} where the road ends${keys('Esc cancels')}`
@@ -711,8 +708,8 @@ export default function MyMoonbase() {
       : selectedItem
       ? 'Rotate, move or remove it'
       : touch
-      ? 'Drag to move around · two fingers to turn and zoom'
-      : 'Drag to move around · right-drag to turn · scroll to zoom'
+      ? 'Drag to move, two fingers to turn and zoom'
+      : 'Drag to move, right-drag to turn, scroll to zoom'
 
   // Advice for whatever is in hand: the stage's for hardware, its own for scenery and road.
   const carrying = useMemo(() => {
@@ -820,22 +817,21 @@ export default function MyMoonbase() {
 
       <div className="pointer-events-none absolute inset-0 flex flex-col">
         <div className="flex min-h-0 flex-1 flex-col p-3 sm:p-5">
-          <div className="flex min-h-0 w-full flex-col gap-3 sm:w-80">
-            <div className="pointer-events-auto shrink-0 rounded-2xl border border-white/10 bg-black/50 px-4 py-3 backdrop-blur-md">
+          <div className="flex min-h-0 w-full flex-col gap-3 overflow-y-auto overscroll-contain rounded-xl [scrollbar-width:none] sm:w-80">
+            <div className={`${HUD_PANEL} shrink-0 p-5`}>
               <div className="flex items-center justify-between gap-2">
                 <Link
                   href="/moonbase"
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-cyan-300 hover:text-cyan-200"
+                  className="-ml-1 inline-flex items-center gap-1 rounded-md text-[13px] text-white/60 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
                 >
-                  <ChevronLeftIcon className="h-3 w-3" />
+                  <ChevronLeftIcon className="h-3.5 w-3.5" />
                   Moon Base Zero
                 </Link>
                 <button
                   type="button"
                   onClick={openShare}
-                  className="inline-flex items-center gap-1 rounded-md bg-cyan-300 px-2 py-1 text-[11px] font-bold text-black transition hover:bg-cyan-200"
+                  className={`${HUD_PRIMARY} h-8 px-3 text-[13px]`}
                 >
-                  <ShareIcon className="h-3 w-3" />
                   Share
                 </button>
               </div>
@@ -846,23 +842,21 @@ export default function MyMoonbase() {
                 placeholder={DEFAULT_BASE_NAME}
                 aria-label="Name your base"
                 spellCheck={false}
-                className="mt-0.5 w-full truncate rounded-md border border-transparent bg-transparent px-1 py-0.5 text-lg font-semibold text-white outline-none transition placeholder:text-white/30 hover:border-white/15 focus:border-cyan-300/50 -ml-1"
+                className="-ml-2 mt-2 w-[calc(100%+1rem)] truncate rounded-md bg-transparent px-2 py-1 text-xl font-semibold tracking-[-0.01em] text-white outline-none transition-colors placeholder:text-white/40 hover:bg-white/[0.06] focus:bg-white/[0.08]"
               />
               <div className="flex items-center justify-between gap-2">
-                <p className="text-[11px] text-white/50">
-                  {assetCount} {assetCount === 1 ? 'asset' : 'assets'} · {sceneryCount} scenery ·{' '}
+                <p className="text-[13px] text-white/50">
+                  {assetCount} {assetCount === 1 ? 'machine' : 'machines'}, {sceneryCount} scenery,{' '}
                   {layout.roads.length} road
                 </p>
               </div>
-              <div className="mt-2 grid grid-cols-3 gap-1.5">
+              <div className="mt-4 grid grid-cols-3 gap-1.5">
                 <button
                   type="button"
                   onClick={() => togglePanel('operations')}
                   aria-expanded={panel === 'operations'}
-                  className={`flex items-center justify-between gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition ${
-                    panel === 'operations'
-                      ? 'border-cyan-300/50 bg-white/10 text-white'
-                      : 'border-white/10 text-white/70 hover:bg-white/10 hover:text-white'
+                  className={`${HUD_SECONDARY} h-9 px-2 text-[13px] ${
+                    panel === 'operations' ? 'bg-white/[0.18]' : ''
                   }`}
                 >
                   <span>
@@ -876,15 +870,13 @@ export default function MyMoonbase() {
                   type="button"
                   onClick={() => togglePanel('score')}
                   aria-expanded={scoreOpen}
-                  className={`flex items-center justify-between gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition ${
-                    scoreOpen
-                      ? 'border-cyan-300/50 bg-white/10 text-white'
-                      : 'border-white/10 text-white/70 hover:bg-white/10 hover:text-white'
+                  className={`${HUD_SECONDARY} h-9 px-2 text-[13px] ${
+                    scoreOpen ? 'bg-white/[0.18]' : ''
                   }`}
                 >
                   <span>
                     Score{' '}
-                    <span className="tabular-nums text-cyan-300">
+                    <span className="tabular-nums">
                       {baseScore.data ? formatScore(baseScore.data.score.total) : '—'}
                     </span>
                   </span>
@@ -893,23 +885,15 @@ export default function MyMoonbase() {
                   type="button"
                   onClick={() => togglePanel('hardware')}
                   aria-expanded={panel === 'hardware'}
-                  className={`flex items-center justify-between gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition ${
-                    panel === 'hardware'
-                      ? 'border-cyan-300/50 bg-white/10 text-white'
-                      : 'border-white/10 text-white/70 hover:bg-white/10 hover:text-white'
+                  className={`${HUD_SECONDARY} h-9 px-2 text-[13px] ${
+                    panel === 'hardware' ? 'bg-white/[0.18]' : ''
                   }`}
                 >
                   Hardware
-                  {panel === 'hardware' ? (
-                    <ChevronUpIcon className="h-3 w-3" />
-                  ) : (
-                    <ChevronDownIcon className="h-3 w-3" />
-                  )}
                 </button>
               </div>
               {standing && baseScore.data && (
-                <div className="mt-1.5 flex items-center gap-2 rounded-lg border border-amber-200/25 bg-amber-200/10 px-2 py-1.5">
-                  <TrophyIcon className="h-4 w-4 shrink-0 text-amber-300" />
+                <div className="mt-4 flex items-center gap-3">
                   <button
                     type="button"
                     onClick={() => {
@@ -918,10 +902,10 @@ export default function MyMoonbase() {
                     }}
                     className="min-w-0 flex-1 text-left"
                   >
-                    <span className="block truncate text-[11px] font-semibold text-white">
+                    <span className="block truncate text-sm font-medium text-white">
                       {rankHeadline(standing, listed)}
                     </span>
-                    <span className="block truncate text-[10px] text-white/55">
+                    <span className="block truncate text-[13px] text-white/50">
                       {listed
                         ? rivalLine(standing, baseScore.data.score.total) || 'On the leaderboard'
                         : 'Join the leaderboard to take the place'}
@@ -930,7 +914,7 @@ export default function MyMoonbase() {
                   <button
                     type="button"
                     onClick={openScore}
-                    className="shrink-0 text-[11px] font-semibold text-cyan-300 hover:text-cyan-200"
+                    className={`shrink-0 text-[13px] text-white/70 ${HUD_LINK}`}
                   >
                     Leaderboard
                   </button>
@@ -938,7 +922,7 @@ export default function MyMoonbase() {
               )}
               <p
                 role="status"
-                className={`mt-1 text-[11px] ${saveNote.warn ? 'text-amber-200/90' : 'text-white/35'}`}
+                className={`mt-3 text-[13px] leading-relaxed ${saveNote.warn ? 'text-amber-200' : 'text-white/45'}`}
               >
                 {saveNote.text}
                 {sync.status === 'error' && (
@@ -951,8 +935,8 @@ export default function MyMoonbase() {
                 )}
               </p>
               {sync.status === 'conflict' && (
-                <div className="mt-2 rounded-lg border border-amber-200/30 bg-amber-200/10 p-2">
-                  <p className="text-[11px] leading-relaxed text-amber-100">
+                <div className="mt-3 rounded-lg bg-amber-200/10 p-3">
+                  <p className="text-[13px] leading-relaxed text-amber-100">
                     Your account already holds a different base, saved from somewhere else. Which
                     one do you want to keep? The other is replaced.
                   </p>
@@ -960,7 +944,7 @@ export default function MyMoonbase() {
                     <button
                       type="button"
                       onClick={sync.keepMine}
-                      className="flex-1 rounded-md bg-white/10 px-2 py-1.5 text-[11px] font-semibold text-white transition hover:bg-white/20"
+                      className={`${HUD_SECONDARY} flex-1 px-2 py-1.5 text-[13px]`}
                     >
                       Keep this one
                     </button>
@@ -971,7 +955,7 @@ export default function MyMoonbase() {
                         setSelectedId(null)
                         sync.loadSaved()
                       }}
-                      className="flex-1 rounded-md bg-white/10 px-2 py-1.5 text-[11px] font-semibold text-white transition hover:bg-white/20"
+                      className={`${HUD_SECONDARY} flex-1 px-2 py-1.5 text-[13px]`}
                     >
                       Load the saved one
                     </button>
@@ -993,7 +977,7 @@ export default function MyMoonbase() {
             />
 
             {panel === 'operations' && (
-              <div className="flex max-h-[38vh] min-h-0 flex-col sm:max-h-none">
+              <div className="flex max-h-[38vh] min-h-0 flex-col sm:max-h-none sm:min-h-[16rem]">
                 <OperationsPanel
                   report={report}
                   rows={jobRows}
@@ -1010,13 +994,13 @@ export default function MyMoonbase() {
             )}
 
             {scoreInColumn && !wide && (
-              <div className="flex max-h-[38vh] min-h-0 flex-col sm:max-h-none">
+              <div className="flex max-h-[38vh] min-h-0 flex-col sm:max-h-none sm:min-h-[16rem]">
                 {scorePanel()}
               </div>
             )}
 
             {panel === 'hardware' && (
-              <div className="flex max-h-[38vh] min-h-0 flex-col sm:max-h-none">
+              <div className="flex max-h-[38vh] min-h-0 flex-col sm:max-h-none sm:min-h-[16rem]">
                 <InventoryPanel
                   races={races}
                   status={status}
@@ -1043,7 +1027,8 @@ export default function MyMoonbase() {
           </div>
         )}
 
-        <div className="px-3 pb-4 sm:pb-5">
+        {/* Wide enough and the controls clear the panels, which can then run the full height. */}
+        <div className="pointer-events-none px-3 pb-4 sm:pb-5 xl:absolute xl:inset-x-0 xl:bottom-0">
           <BuildBar
             tool={tool}
             pendingDecorId={pending?.kind === 'decor' && !pending.moveId ? pending.ref : null}

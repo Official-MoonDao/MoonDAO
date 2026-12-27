@@ -86,6 +86,9 @@ export default function Layout({ children, lightMode, setLightMode }: Layout) {
     // Signing up: one card, nothing else to click.
     router.pathname === '/citizen' ||
     router.pathname === '/team' ||
+    // Editing your own profile and settings look and work the same way.
+    router.pathname === '/citizen/edit' ||
+    router.pathname === '/citizen/settings' ||
     // A friend's invite: same idea.
     router.pathname === '/invite/[citizen]'
 

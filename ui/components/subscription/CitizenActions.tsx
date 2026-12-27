@@ -19,7 +19,6 @@ type CitizenActionsProps = {
   isTeamMember?: boolean
   mooneyBalance?: number
   vmooneyBalance?: number
-  setCitizenMetadataModalEnabled: Function
 }
 
 export default function CitizenActions({
@@ -29,7 +28,6 @@ export default function CitizenActions({
   isTeamMember,
   mooneyBalance,
   vmooneyBalance,
-  setCitizenMetadataModalEnabled,
 }: CitizenActionsProps) {
   const router = useRouter()
   const { getAccessToken, linkDiscord, user } = usePrivy()
@@ -209,16 +207,16 @@ export default function CitizenActions({
               {incompleteProfile && (
                 <div
                   className="bg-slate-600/20 rounded-xl p-4 hover:bg-slate-600/30 transition-colors cursor-pointer group h-full flex flex-col"
-                  onClick={() => setCitizenMetadataModalEnabled(true)}
+                  onClick={() => router.push('/citizen/edit?from=profile')}
                 >
                   <div className="flex items-center gap-3 mb-3">
                     <div className="p-2 bg-slate-700/50 rounded-lg group-hover:bg-slate-600/50 transition-colors">
                       <UserIcon height={24} width={24} className="text-white" />
                     </div>
-                    <h3 className="font-bold text-white text-sm">Complete Profile</h3>
+                    <h3 className="font-bold text-white text-sm">Introduce Yourself</h3>
                   </div>
                   <p className="text-xs text-slate-300 leading-relaxed">
-                    Complete your profile by adding a bio, social links, or your location.
+                    Add a line about you and where you’re based, so other members can find you.
                   </p>
                 </div>
               )}

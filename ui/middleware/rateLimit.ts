@@ -126,6 +126,3 @@ export function createIpRateLimit(name: string, limiter: Limiter) {
     return next()
   }
 }
-
-// Each portrait is a paid model run.
-export const imageJobRateLimit = ipRateLimit('imgjob', 5, '1 h')

@@ -7,16 +7,13 @@ import { DEFAULT_CHAIN_V5, MOONEY_ADDRESSES } from 'const/config'
 import React, {
   ComponentType,
   useCallback,
-  useContext,
   useEffect,
   useRef,
   useState,
 } from 'react'
 import toast from 'react-hot-toast'
 import { Chain, getContract, readContract } from 'thirdweb'
-import CitizenContext from '@/lib/citizen/citizen-context'
 import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
-import { generatePrettyLinkWithId } from '@/lib/subscription/pretty-links'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import client from '@/lib/thirdweb/client'
 import useContract from '@/lib/thirdweb/hooks/useContract'
@@ -61,7 +58,6 @@ export default function Quest({
   xpManagerContract,
   onClaimConfirmed,
 }: QuestProps) {
-  const { citizen } = useContext(CitizenContext)
   const { linkGithub } = usePrivy()
   const verifierContract = useContract({
     address: quest.verifier.verifierAddress,
@@ -216,9 +212,7 @@ export default function Quest({
   // Returns both the raw metric (for progress display) and the server's
   // authoritative `eligible` flag. The proof routes apply the per-verifier
   // threshold server-side, so `eligible` — not a client-side `metric >= 1`
-  // heuristic — must decide whether a Claim button is shown. This is also the
-  // exact field `useClaimableQuestsCount` uses for the dashboard badge, so the
-  // badge and the quest cards can never disagree.
+  // heuristic — must decide whether a Claim button is shown.
   const fetchUserMetric = useCallback(async (): Promise<{
     metric: number
     eligible: boolean | null
@@ -1182,20 +1176,8 @@ export default function Quest({
             {quest.link && quest.linkText && !needsGitHubLink && (
               <StandardButton
                 className={getSecondaryButtonClasses()}
-                link={
-                  quest.link === 'citizenProfile'
-                    ? `/citizen/${generatePrettyLinkWithId(
-                        citizen?.metadata?.name ?? citizen?.name,
-                        citizen?.id
-                      )}`
-                    : quest.link
-                }
-                target={
-                  quest.link.startsWith('/') ||
-                  quest.link === 'citizenProfile'
-                    ? '_self'
-                    : '_blank'
-                }
+                link={quest.link}
+                target={quest.link.startsWith('/') ? '_self' : '_blank'}
               >
                 {quest.linkText}
               </StandardButton>

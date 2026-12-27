@@ -36,8 +36,6 @@ import {
   trackCitizenInAppBrowser,
   trackCitizenOnrampOpened,
   trackCitizenOnrampReturned,
-  trackCitizenPhotoAiResult,
-  trackCitizenPhotoAiStarted,
   trackCitizenPhotoUploaded,
   trackCitizenProfileError,
   trackCitizenProfileSubmitted,
@@ -613,13 +611,6 @@ describe('citizen checkout steps', () => {
   it('records photo, profile, and onramp events, and does not dedupe the onramp return', () => {
     const calls = installGtag()
     trackCitizenPhotoUploaded({ photo_ready: 'crop', had_existing_profile: false })
-    trackCitizenPhotoAiStarted()
-    trackCitizenPhotoAiResult({
-      status: 'fail',
-      used_original: true,
-      photo_method: 'original',
-    })
-    trackCitizenPhotoAiResult({ status: 'success', used_original: false, photo_method: 'ai' })
     trackCitizenProfileSubmitted({ signed_in: true })
     trackCitizenProfileError({ error_type: 'timeout' })
     trackCitizenOnrampOpened({
@@ -632,23 +623,14 @@ describe('citizen checkout steps', () => {
     trackCitizenOnrampReturned({ success: true, onramp_provider: 'coinbase' })
     trackCitizenOnrampReturned({ success: false, onramp_provider: 'moonpay' })
     const names = calls.map((call) => call[1])
-    assert.deepStrictEqual(names.slice(0, 6), [
+    assert.deepStrictEqual(names.slice(0, 3), [
       'citizen_signup_photo_uploaded',
-      'citizen_signup_photo_ai_started',
-      'citizen_signup_photo_ai_result',
-      'citizen_signup_photo_ai_result',
       'citizen_signup_profile_submitted',
       'citizen_signup_profile_error',
     ])
     includes(calls[0][2], { photo_ready: 'crop', had_existing_profile: false, plan: 'citizen' })
-    includes(calls[2][2], {
-      status: 'fail',
-      used_original: true,
-      photo_method: 'original',
-    })
-    includes(calls[3][2], { status: 'success', used_original: false, photo_method: 'ai' })
-    includes(calls[4][2], { signed_in: true })
-    includes(calls[6][2], { onramp_provider: 'moonpay', shortfall_eth: 0.02, chain: 'arbitrum' })
+    includes(calls[1][2], { signed_in: true })
+    includes(calls[3][2], { onramp_provider: 'moonpay', shortfall_eth: 0.02, chain: 'arbitrum' })
     const returns = calls.filter((call) => call[1] === 'citizen_signup_onramp_returned')
     assert.strictEqual(returns.length, 2)
     includes(returns[0][2], { success: true, onramp_provider: 'coinbase' })

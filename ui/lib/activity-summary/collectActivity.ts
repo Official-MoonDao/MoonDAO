@@ -15,6 +15,7 @@ import {
 import { BLOCKED_CITIZENS, BLOCKED_TEAMS } from 'const/whitelist'
 import { getContract, readContract } from 'thirdweb'
 import { parseLocationData } from '@/lib/citizen/citizenDataService'
+import { LISTED_CITIZENS_SQL } from '@/lib/citizen/visibility'
 import { getMooneyPrice } from '@/lib/coinstats'
 import {
   getCitizensForAuthors,
@@ -376,7 +377,7 @@ async function collectSpotlights(params: {
     need.citizen
       ? query(
           'citizen',
-          `SELECT id, name, description, location, image FROM ${tables.citizenTable} WHERE view != '' AND description != ''`
+          `SELECT id, name, description, location, image FROM ${tables.citizenTable} WHERE ${LISTED_CITIZENS_SQL} AND description != ''`
         )
       : none,
     need.team
@@ -486,7 +487,7 @@ export async function collectActivity(now: Date = new Date()): Promise<ActivityS
       () =>
         queryTable(
           chain,
-          `SELECT id, name, description, location, image FROM ${citizenTable} ${citizenWhere} ORDER BY id DESC LIMIT 25`
+          `SELECT id, name, description, location, image FROM ${citizenTable} WHERE ${LISTED_CITIZENS_SQL} ORDER BY id DESC LIMIT 25`
         ),
       [] as any[]
     ),

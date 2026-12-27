@@ -1943,7 +1943,7 @@ export function useCitizenCheckout({
             : readUnresolvedCheckoutPayment(address)
         const recoveredImageUri = mintedForAddress?.uri || activeUnresolved?.imageUri || ''
         // Use the exact minted IPFS URI when persisted across reloads so a later
-        // local/AI image can never replace the portrait written on-chain, and
+        // local image can never replace the one written on-chain, and
         // never fall back to raw uncropped `inputImage`.
         const recoveredImageFile =
           mintedForAddress?.file ?? (recoveredImageUri ? null : photoRef.current)
@@ -2482,6 +2482,20 @@ export function useCitizenCheckout({
       controller.abort()
     }
   }, [address, inviteToken, inviteCheckNonce])
+
+  // The check above needs a wallet. If none turns up, say so instead of showing
+  // "Checking your invite" forever. The check clears this once it can run.
+  useEffect(() => {
+    if (!authenticated || address || !inviteToken) return
+    const timer = setTimeout(
+      () =>
+        setInviteCheckError(
+          'We could not finish setting up your account. Refresh the page and try again.'
+        ),
+      INVITE_CHECK_TIMEOUT_MS
+    )
+    return () => clearTimeout(timer)
+  }, [authenticated, address, inviteToken, inviteCheckNonce])
 
   // Someone who already has a citizenship must never reach the pay button. If a
   // payment was still unresolved, finding the citizenship also settles it.

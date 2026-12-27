@@ -1,4 +1,4 @@
-import { ArrowDownTrayIcon, LinkIcon, ShareIcon } from '@heroicons/react/24/outline'
+import { ArrowDownTrayIcon, LinkIcon } from '@heroicons/react/24/outline'
 import { useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { trackMyMoonbase } from '@/lib/analytics/ga4'
@@ -7,12 +7,12 @@ import { baseSharePath, baseShareText, baseShareUrl, racesLine } from '@/lib/my-
 import { canvasToBlob, composeBaseCard, shareBase } from '@/lib/my-moonbase/shareCard'
 import type { BaseSyncStatus } from '@/lib/my-moonbase/useMoonbaseSync'
 import Modal from '@/components/layout/Modal'
+import { HUD_LINK, HUD_PRIMARY, HUD_SECONDARY } from '@/components/lunar-atlas/hud'
 
 type Stage = 'preparing' | 'ready' | 'failed'
 
-const BUTTON =
-  'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50'
-const SECONDARY = `${BUTTON} flex-1 border border-white/10 bg-white/5 text-white hover:bg-white/10`
+const PRIMARY = `${HUD_PRIMARY} min-h-[44px] w-full px-4 text-[15px]`
+const SECONDARY = `${HUD_SECONDARY} min-h-[44px] flex-1 px-4 text-sm`
 
 function nextFrames(count: number): Promise<void> {
   return new Promise((resolve) => {
@@ -155,7 +155,7 @@ export default function ShareBaseModal({
                 onClose()
                 onSignIn()
               }}
-              className={`${BUTTON} w-full bg-gradient-to-r from-blue-600 to-purple-600 text-white hover:from-blue-500 hover:to-purple-500`}
+              className={PRIMARY}
             >
               Sign in
             </button>
@@ -173,14 +173,14 @@ export default function ShareBaseModal({
 
         {!blocked && (waiting || stage === 'preparing') && (
           <div className="flex items-center gap-3 py-6 text-white/60">
-            <div className="h-5 w-5 animate-spin rounded-full border-2 border-white/20 border-t-white/70" />
+            <div className="h-4 w-4 animate-spin rounded-full border-2 border-white/20 border-t-white/70" />
             Saving your base and taking its picture…
           </div>
         )}
 
         {!blocked && !waiting && stage === 'failed' && (
           <>
-            <p className="text-amber-200/90">
+            <p className="text-amber-200">
               Your base could not be saved to your account, so there is no link yet. Nothing is
               lost: it is still in this browser.
             </p>
@@ -197,7 +197,7 @@ export default function ShareBaseModal({
               <img
                 src={imageUrl}
                 alt={`A picture of the base ${name}`}
-                className="w-full rounded-xl border border-white/10"
+                className="w-full rounded-lg"
               />
             )}
             <p>
@@ -209,17 +209,12 @@ export default function ShareBaseModal({
               value={link}
               aria-label="Link to your base"
               onFocus={(e) => e.currentTarget.select()}
-              className="w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-xs text-white/80 outline-none focus:border-cyan-300/50"
+              className="w-full rounded-lg bg-white/[0.08] px-3 py-2.5 text-sm text-white/80 outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
             />
-            <button
-              type="button"
-              onClick={() => void share()}
-              className={`${BUTTON} w-full bg-gradient-to-r from-amber-300 via-orange-400 to-rose-400 text-base font-extrabold text-black hover:brightness-110`}
-            >
-              <ShareIcon className="h-5 w-5" />
+            <button type="button" onClick={() => void share()} className={PRIMARY}>
               Share your base
             </button>
-            {note && <p className="text-xs font-semibold text-emerald-300">{note}</p>}
+            {note && <p className="text-sm text-white/70">{note}</p>}
             <div className="flex gap-2">
               <button type="button" onClick={() => void copyLink()} className={SECONDARY}>
                 <LinkIcon className="h-4 w-4" />
@@ -236,7 +231,7 @@ export default function ShareBaseModal({
               href={baseSharePath(id)}
               target="_blank"
               rel="noopener noreferrer"
-              className="block text-center text-xs text-white/50 underline-offset-2 hover:text-white hover:underline"
+              className={`inline-block text-sm text-white/70 ${HUD_LINK}`}
             >
               See what visitors see
             </a>

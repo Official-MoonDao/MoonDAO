@@ -26,4 +26,24 @@ describe('CitizenRenewalStatus', () => {
     cy.get('[data-testid="citizen-renewal-date"]').should('contain', '12 days left')
     cy.get('[data-testid="citizen-renew-button"]').should('have.class', 'bg-red-600')
   })
+
+  it('waits for the last week when told the term is a free month', () => {
+    const mountAt = (daysLeft: number) =>
+      cy.mount(
+        <CitizenRenewalStatusView
+          expiresAt={now / 1000 + daysLeft * DAY}
+          nowMs={now}
+          alertDays={7}
+          onRenew={() => {}}
+        />
+      )
+
+    mountAt(30)
+    cy.get('[data-testid="citizen-renewal-status"]').should('have.attr', 'data-urgent', 'false')
+    cy.get('[data-testid="citizen-renewal-date"]').should('contain', 'Expires')
+
+    mountAt(7)
+    cy.get('[data-testid="citizen-renewal-status"]').should('have.attr', 'data-urgent', 'true')
+    cy.get('[data-testid="citizen-renewal-date"]').should('contain', '7 days left')
+  })
 })

@@ -1,7 +1,6 @@
 import { ReactNode } from 'react'
 
 type TourCardProps = {
-  location: string
   title: ReactNode
   children?: ReactNode
   stat?: { value: string; label: string }
@@ -13,7 +12,6 @@ type TourCardProps = {
 }
 
 export default function TourCard({
-  location,
   title,
   children,
   stat,
@@ -23,16 +21,9 @@ export default function TourCard({
 }: TourCardProps) {
   return (
     <div className="max-w-xl">
-      <p className="flex items-center gap-2.5 font-RobotoMono text-[11px] uppercase tracking-[0.24em] text-white/70">
-        <span className="relative flex h-2 w-2">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#22d3ee]/60" />
-          <span className="relative inline-flex h-2 w-2 rounded-full bg-[#22d3ee]" />
-        </span>
-        {location}
-      </p>
       <Heading
         className={`font-heading font-semibold leading-[1.05] text-white [text-shadow:0_2px_24px_rgba(1,2,8,0.6)] ${
-          visual ? 'mt-3 text-[clamp(1.6rem,3vw,2.5rem)]' : 'mt-4 text-[clamp(1.9rem,4vw,3.25rem)]'
+          visual ? 'text-[clamp(1.6rem,3vw,2.5rem)]' : 'text-[clamp(1.9rem,4vw,3.25rem)]'
         }`}
       >
         {title}
@@ -47,13 +38,11 @@ export default function TourCard({
         </div>
       )}
       {stat && (
-        <div className="mt-6 flex items-baseline gap-3 border-l-2 border-moon-gold/70 pl-4">
+        <div className="mt-6 flex items-baseline gap-3">
           <span className="font-heading text-2xl font-semibold text-white md:text-3xl">
             {stat.value}
           </span>
-          <span className="font-RobotoMono text-[11px] uppercase tracking-[0.18em] text-white/55">
-            {stat.label}
-          </span>
+          <span className="text-sm text-white/60">{stat.label}</span>
         </div>
       )}
       {visual && <div className="mt-5">{visual}</div>}

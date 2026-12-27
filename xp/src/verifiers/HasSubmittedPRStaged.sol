@@ -16,8 +16,8 @@ contract HasSubmittedPRStaged is XPOracleVerifier, StagedXPVerifier {
         _addStage(5, 50); // 5 PRs = 50 XP (total: 75 XP)
         _addStage(10, 100); // 10 PRs = 100 XP (total: 175 XP)
         _addStage(25, 200); // 25 PRs = 200 XP (total: 375 XP)
-        _addStage(50, 500); // 50 PRs = 500 XP (total: 775 XP)
-        _addStage(100, 800); // 100 PRs = 800 XP (total: 1575 XP)
+        _addStage(50, 500); // 50 PRs = 500 XP (total: 875 XP)
+        _addStage(100, 800); // 100 PRs = 800 XP (total: 1675 XP)
     }
 
     function name() external pure returns (string memory) {

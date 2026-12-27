@@ -63,7 +63,6 @@ export type PaymentMethod = 'crypto' | 'card'
  */
 export type MintType = 'paid' | 'sponsored' | 'discount'
 export type OnrampProviderName = 'card' | 'coinbase' | 'moonpay'
-export type PhotoAiStatus = 'success' | 'fail' | 'timeout'
 export type AttributionParams = Record<string, string | number>
 
 type GtagFn = (...args: any[]) => void
@@ -378,31 +377,6 @@ export function trackCitizenInAppAction(params: { action: string; app: string; o
   sendEvent(
     'citizen_signup_in_app_action',
     { plan: 'citizen', action: params.action, app: params.app, os: params.os, ...gaDebugParam() },
-    false
-  )
-}
-
-/** The user asked for an astronaut portrait. */
-export function trackCitizenPhotoAiStarted() {
-  sendEvent('citizen_signup_photo_ai_started', { plan: 'citizen', ...gaDebugParam() }, false)
-}
-
-export function trackCitizenPhotoAiResult(params: {
-  status: PhotoAiStatus
-  used_original: boolean
-  photo_method: 'ai' | 'original'
-}) {
-  if (params.status !== 'success' && params.status !== 'fail' && params.status !== 'timeout') return
-  if (params.photo_method !== 'ai' && params.photo_method !== 'original') return
-  sendEvent(
-    'citizen_signup_photo_ai_result',
-    {
-      plan: 'citizen',
-      status: params.status,
-      used_original: params.used_original === true,
-      photo_method: params.photo_method,
-      ...gaDebugParam(),
-    },
     false
   )
 }

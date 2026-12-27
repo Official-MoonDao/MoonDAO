@@ -3,7 +3,7 @@ import { useRouter } from 'next/router'
 import { useContext, useEffect, useRef, useState } from 'react'
 import { useActiveAccount } from 'thirdweb/react'
 import CitizenContext from '@/lib/citizen/citizen-context'
-import { ACCOUNT_ACTIONS } from '@/lib/navigation/nav-config'
+import { ACCOUNT_ACTIONS, CITIZEN_ACTIONS } from '@/lib/navigation/nav-config'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
 import { generatePrettyLinkWithId } from '@/lib/subscription/pretty-links'
 import IPFSRenderer from '../IPFSRenderer'
@@ -112,7 +112,7 @@ export default function AccountMenu() {
             <NavLink href={profileHref} className={ITEM_CLASS} onClick={() => setOpen(false)}>
               Your Profile
             </NavLink>
-          ) : (
+          ) : citizen ? null : (
             // A lapsed subscription leaves `citizen` unset, but sending that
             // wallet to the mint flow would be wrong — it already holds the
             // token and needs the renewal prompt that /dashboard raises.
@@ -124,6 +124,18 @@ export default function AccountMenu() {
               {isExpired ? 'Extend Citizenship' : 'Become a Citizen'}
             </NavLink>
           )}
+
+          {citizen &&
+            CITIZEN_ACTIONS.map((action) => (
+              <NavLink
+                key={action.href}
+                href={action.href}
+                className={ITEM_CLASS}
+                onClick={() => setOpen(false)}
+              >
+                {action.name}
+              </NavLink>
+            ))}
 
           <div className={SECTION_LABEL}>Your Teams</div>
           <UserTeamsList variant="desktop" onNavigate={() => setOpen(false)} />

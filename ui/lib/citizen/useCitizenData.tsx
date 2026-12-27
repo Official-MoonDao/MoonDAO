@@ -3,6 +3,7 @@ import { readContract } from 'thirdweb'
 import useDiscordUserSearch from '../nance/DiscordUserSearch'
 import { getAttribute } from '../utils/nft'
 import { addHttpsIfMissing } from '../utils/strings'
+import { isProfileComplete, locationName } from './profile'
 
 export function useCitizenData(nft: any, citizenContract: any) {
   const {
@@ -11,11 +12,6 @@ export function useCitizenData(nft: any, citizenContract: any) {
 
   const [isLoading, setIsLoading] = useState<boolean>(false)
   const [subIsValid, setSubIsValid] = useState<boolean>(true)
-
-  const isPublic = useMemo(() => {
-    const view = getAttribute(attributes, 'view')?.value
-    return view === 'public' ? true : false
-  }, [attributes])
 
   const isDeleted = useMemo(() => {
     const view = getAttribute(attributes, 'view')?.value
@@ -46,26 +42,12 @@ export function useCitizenData(nft: any, citizenContract: any) {
     }
   }, [attributes])
 
-  const location = useMemo(() => {
-    const loc = getAttribute(attributes, 'location')
-    if (loc.value.startsWith('{')) {
-      return JSON.parse(loc.value).name
-    } else return loc?.value
-  }, [attributes])
+  const location = useMemo(
+    () => locationName(getAttribute(attributes, 'location')?.value),
+    [attributes]
+  )
 
-  const incompleteProfile = useMemo(() => {
-    if (
-      nft.metadata.description !== '' ||
-      socials.twitter !== '' ||
-      socials.discord !== '' ||
-      socials.website !== '' ||
-      location !== ''
-    ) {
-      return false
-    } else {
-      return true
-    }
-  }, [socials, location, nft.metadata])
+  const incompleteProfile = useMemo(() => !isProfileComplete(nft), [nft])
 
   const discordUser = useDiscordUserSearch(socials?.discord, true)
 
@@ -94,7 +76,6 @@ export function useCitizenData(nft: any, citizenContract: any) {
     socials,
     location,
     discordLink: `https://discord.com/users/${discordUser?.data?.[0]?.user?.id}`,
-    isPublic,
     isDeleted,
     subIsValid,
     incompleteProfile,

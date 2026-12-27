@@ -1,9 +1,38 @@
+const fs = require('fs')
 const path = require('path')
 const nextTranslate = require('next-translate')
 const withTM = require('next-transpile-modules')(['thirdweb', 'ox'])
 const withBundleAnalyzer = require('@next/bundle-analyzer')({
   enabled: process.env.ANALYZE === 'true',
 })
+
+// Yarn 1 cannot hoist the viem version Privy pins, so each @privy-io package gets
+// its own identical copy and all of them ship on every page. Map a nested copy to
+// the one under react-auth, and only when the two versions match exactly.
+const PRIVY_DIR = path.join(__dirname, 'node_modules', '@privy-io')
+const PRIVY_SHARED_PACKAGES = ['viem', 'ox', 'abitype', '@noble/curves', '@scure/bip32', '@scure/bip39']
+
+function privyDuplicatePackages() {
+  const versionOf = (dir) => {
+    try {
+      return JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).version
+    } catch {
+      return undefined
+    }
+  }
+  const duplicates = []
+  for (const owner of ['are-addresses-equal', 'ethereum', 'js-sdk-core']) {
+    for (const name of PRIVY_SHARED_PACKAGES) {
+      const from = path.join(PRIVY_DIR, owner, 'node_modules', name)
+      const to = path.join(PRIVY_DIR, 'react-auth', 'node_modules', name)
+      const version = versionOf(from)
+      if (version && version === versionOf(to)) {
+        duplicates.push({ from: from + path.sep, to: to + path.sep })
+      }
+    }
+  }
+  return duplicates
+}
 
 const tablelandGateways = [
   process.env.NEXT_PUBLIC_TABLELAND_MAINNET_GATEWAY || 'https://tableland.moondao.com',
@@ -555,6 +584,21 @@ module.exports = withBundleAnalyzer(
           config.resolve.fallback.tls = false
           config.resolve.fallback.net = false
           config.resolve.fallback.child_process = false
+
+          const duplicates = privyDuplicatePackages()
+          config.plugins.push(
+            new webpack.NormalModuleReplacementPlugin(/[\\/]@privy-io[\\/]/, (result) => {
+              const data = result.createData
+              if (!data?.resource) return
+              const match = duplicates.find(({ from }) => data.resource.startsWith(from))
+              if (!match) return
+              const move = (value) => value.split(match.from).join(match.to)
+              data.resource = move(data.resource)
+              data.request = move(data.request)
+              data.userRequest = move(data.userRequest)
+              data.context = path.dirname(data.resource)
+            })
+          )
         }
 
         // @privy-io/react-auth v3 ships optional connectors for features we

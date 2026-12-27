@@ -15,6 +15,7 @@ import {
 import { useEffect, useState, useMemo, useRef } from 'react'
 import { useContext } from 'react'
 import { getContract, readContract } from 'thirdweb'
+import { LISTED_CITIZENS_SQL } from '@/lib/citizen/visibility'
 import { useTablelandQuery } from '@/lib/swr/useTablelandQuery'
 import { citizenRowToNFT, teamRowToNFT } from '@/lib/tableland/convertRow'
 import { getChainSlug } from '@/lib/thirdweb/chain'
@@ -120,7 +121,7 @@ export function useCitizensCount(
   const excludeCondition = buildExcludeIdsCondition(BLOCKED_CITIZENS)
   const whereClause = appendToWhereClause(
     appendToWhereClause(searchClause, excludeCondition),
-    "view != ''"
+    LISTED_CITIZENS_SQL
   )
   const statement = citizenTableName
     ? `SELECT COUNT(*) as count FROM ${citizenTableName} ${whereClause}`
@@ -200,7 +201,7 @@ export function useCitizens(options: UseNetworkDataOptions = {}): NetworkDataRes
   const excludeCondition = buildExcludeIdsCondition(BLOCKED_CITIZENS)
   const whereClause = appendToWhereClause(
     appendToWhereClause(searchClause, excludeCondition),
-    "view != ''"
+    LISTED_CITIZENS_SQL
   )
   const paginationClause = buildPaginationClause(page, pageSize)
   const statement = citizenTableName

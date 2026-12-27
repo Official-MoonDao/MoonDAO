@@ -53,6 +53,15 @@ function coinbaseEvent(eventName: string, data: Record<string, unknown> = {}) {
 
 const submit = () => cy.get('[data-testid="cbheadless-submit-button"]')
 
+// Coinbase's events are only heard once an effect has run, which can be after the
+// frame is in the page. The loading text leaves in a later render, and React runs
+// pending effects before it renders again.
+function openPaymentFrame() {
+  submit().click()
+  cy.get('iframe[title="Coinbase payment"]', { timeout: 10000 }).should('exist')
+  cy.contains('Loading Apple Pay').should('not.exist')
+}
+
 describe('Coinbase Apple Pay checkout', () => {
   beforeEach(() => {
     pendingDetails = {}
@@ -99,8 +108,7 @@ describe('Coinbase Apple Pay checkout', () => {
 
   it('shows a declined card in plain words and keeps the payment button', () => {
     mountHeadless()
-    submit().click()
-    cy.get('iframe[title="Coinbase payment"]').should('exist')
+    openPaymentFrame()
     coinbaseEvent('onramp_api.commit_error', {
       errorCode: 'ERROR_CODE_GUEST_CARD_SOFT_DECLINED',
       errorMessage: 'raw: do_not_honor',
@@ -114,8 +122,7 @@ describe('Coinbase Apple Pay checkout', () => {
   it('carries on by itself, once, after the payment goes through', () => {
     const onSuccess = cy.stub().as('onSuccess')
     mountHeadless({ onSuccess })
-    submit().click()
-    cy.get('iframe[title="Coinbase payment"]').should('exist')
+    openPaymentFrame()
     coinbaseEvent('onramp_api.commit_success')
     cy.get('[data-testid="onramp-status"]').should('contain', 'Finishing up')
     coinbaseEvent('onramp_api.polling_success')
@@ -130,8 +137,7 @@ describe('Coinbase Apple Pay checkout', () => {
   it('continues without a click', () => {
     const onSuccess = cy.stub().as('onSuccess')
     mountHeadless({ onSuccess })
-    submit().click()
-    cy.get('iframe[title="Coinbase payment"]').should('exist')
+    openPaymentFrame()
     coinbaseEvent('onramp_api.polling_success')
     cy.get('@onSuccess').should('have.been.calledOnce')
   })
@@ -154,8 +160,7 @@ describe('Coinbase Apple Pay checkout', () => {
 
   it('tells the parent when Apple Pay isn’t set up', () => {
     mountHeadless()
-    submit().click()
-    cy.get('iframe[title="Coinbase payment"]').should('exist')
+    openPaymentFrame()
     coinbaseEvent('onramp_api.load_error', { errorCode: 'ERROR_CODE_GUEST_APPLE_PAY_NOT_SETUP' })
     cy.get('@onUnsupported').should('have.been.calledWith', 'unavailable')
   })

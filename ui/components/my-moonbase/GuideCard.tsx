@@ -1,5 +1,6 @@
 import { ChevronDownIcon, ChevronUpIcon } from '@heroicons/react/24/outline'
 import { STAGES, type GuideStep } from '@/lib/my-moonbase/guide'
+import { HUD_PANEL, HUD_PRIMARY } from '@/components/lunar-atlas/hud'
 
 const ACTION: Record<Exclude<GuideStep['kind'], 'done'>, string> = {
   predict: 'Predict',
@@ -53,11 +54,12 @@ export default function GuideCard({
     : step.kind === 'done'
     ? 'Base complete'
     : step.stage.title
-  const eyebrow =
-    carrying || step.kind === 'done' ? 'Guide' : `Step ${step.number} of ${STAGES.length}`
+  // Where the visitor is in the build. Nothing to count once it is finished.
+  const progress =
+    carrying || step.kind === 'done' ? null : `Step ${step.number} of ${STAGES.length}`
 
   return (
-    <div className="pointer-events-auto shrink-0 rounded-2xl border border-cyan-300/30 bg-black/60 px-4 py-2.5 backdrop-blur-md">
+    <div className={`${HUD_PANEL} shrink-0 px-5 py-4`}>
       <button
         type="button"
         onClick={onToggle}
@@ -65,10 +67,8 @@ export default function GuideCard({
         className="flex w-full items-center justify-between gap-2 text-left"
       >
         <span className="min-w-0">
-          <span className="block text-[10px] font-semibold uppercase tracking-wide text-cyan-300/80">
-            {eyebrow}
-          </span>
-          <span className="block truncate text-sm font-semibold text-white">{heading}</span>
+          <span className="block truncate text-[15px] font-semibold text-white">{heading}</span>
+          {progress && <span className="block text-[13px] text-white/50">{progress}</span>}
         </span>
         {open ? (
           <ChevronUpIcon className="h-3.5 w-3.5 shrink-0 text-white/50" />
@@ -78,27 +78,27 @@ export default function GuideCard({
       </button>
       {open && (
         <>
-          <p className="mt-1 text-[11px] leading-relaxed text-white/75">
+          <p className="mt-2 text-sm leading-relaxed text-white/75">
             {carrying ? carrying.tip : step.kind === 'done' ? ending.text : body(step, hardwareName)}
           </p>
           {!carrying && (step.kind !== 'done' || ending.action) && (
             <button
               type="button"
               onClick={onAction}
-              className="mt-2 w-full rounded-lg bg-cyan-300 px-3 py-1.5 text-xs font-bold text-black transition hover:bg-cyan-200"
+              className={`${HUD_PRIMARY} mt-3 h-9 w-full px-3 text-sm`}
             >
               {step.kind === 'done' ? ending.label : ACTION[step.kind]}
             </button>
           )}
           <div
-            className="mt-2 flex gap-0.5"
+            className="mt-4 flex gap-1"
             role="img"
             aria-label={`${done} of ${STAGES.length} steps done`}
           >
             {STAGES.map((stage, index) => (
               <span
                 key={stage.goalId}
-                className={`h-1 flex-1 rounded-full ${index < done ? 'bg-cyan-300' : 'bg-white/15'}`}
+                className={`h-1 flex-1 rounded-full ${index < done ? 'bg-white' : 'bg-white/15'}`}
               />
             ))}
           </div>

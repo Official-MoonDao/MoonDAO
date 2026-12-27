@@ -16,6 +16,7 @@ import { passportLine } from '@/components/onboarding/CitizenPassport'
 import TeamCheckoutProgress from '@/components/onboarding/TeamCheckoutProgress'
 import { friendlyMintError } from '@/lib/onboarding/mintErrors'
 import { waitUntil } from '@/lib/onboarding/waitUntil'
+import { needsEmbeddedWallet } from '@/lib/privy/embeddedWallet'
 import {
   computeMovedSquareCrop,
   computeResizedSquareCropFromPoint,
@@ -124,7 +125,11 @@ import {
   defaultFiatCurrencyForCountry,
   isStripeCryptoOnrampRegion,
 } from '@/lib/onramp/fiatCurrency'
-import { coinbaseEventErrorMessage, coinbaseOrderErrorMessage } from '@/lib/coinbase/onrampErrors'
+import {
+  coinbaseEventErrorMessage,
+  coinbaseOrderErrorMessage,
+  privyOtpErrorMessage,
+} from '@/lib/coinbase/onrampErrors'
 import { formatUsd } from '@/lib/onramp/formatFiat'
 import { matchesOnrampReturnIntent, pendingCardAutoSwapIntent } from '@/lib/onramp/onrampReturn'
 import { paymentOptions } from '@/lib/onramp/paymentOptions'
@@ -1200,7 +1205,7 @@ describe('Photo cropper geometry and touch pointer support', () => {
 describe('Citizen sign-up screen', () => {
   const read = (file: string) => fs.readFileSync(path.resolve(__dirname, '..', file), 'utf8')
 
-  it('never lets a photo or portrait hold up payment', () => {
+  it('never lets a photo hold up payment', () => {
     const screen = read('components/onboarding/CreateCitizen.tsx')
     const payment = read('lib/onboarding/useCitizenCheckout.ts')
     expect(screen).to.include('buttonId="citizen-checkout-button"')
@@ -1237,6 +1242,19 @@ describe('Citizen sign-up screen', () => {
     expect(friendlyMintError(new Error('Switch your wallet to Arbitrum and try again.'))).to.equal(
       'Switch your wallet to Arbitrum and try again.'
     )
+  })
+
+  it('gives a wallet to Google and email sign-ins, and to nobody who has one', () => {
+    const google = { type: 'google_oauth' }
+    const wallet = { type: 'wallet', chainType: 'ethereum' }
+    expect(needsEmbeddedWallet({ linkedAccounts: [google] })).to.equal(true)
+    expect(needsEmbeddedWallet({ linkedAccounts: [{ type: 'email' }] })).to.equal(true)
+    expect(needsEmbeddedWallet({ linkedAccounts: [google, wallet] })).to.equal(false)
+    expect(needsEmbeddedWallet({ linkedAccounts: [wallet] })).to.equal(false)
+    expect(needsEmbeddedWallet({ isGuest: true, linkedAccounts: [] })).to.equal(false)
+    expect(needsEmbeddedWallet(null)).to.equal(false)
+    // Privy only creates wallets in its own window, so the app must do it.
+    expect(read('pages/_app.tsx')).to.include('<EmbeddedWalletWatcher />')
   })
 
   it('waits for a condition, then gives up', async () => {
@@ -1740,6 +1758,82 @@ describe('payment screen labels', () => {
     expect(coinbaseEventErrorMessage(undefined, 'Fallback')).to.equal('Fallback')
     expect(coinbaseOrderErrorMessage('guest_transaction_limit')).to.include('weekly')
     expect(coinbaseOrderErrorMessage('brand_new_type')).to.include('You haven’t been charged')
+  })
+
+  it('explains Privy OTP link conflicts instead of blaming the code', () => {
+    const linkedPhoneError = Object.assign(new Error('Already linked to another user'), {
+      privyErrorCode: 'linked_to_another_user',
+    })
+    expect(privyOtpErrorMessage(linkedPhoneError, 'phone', 'Fallback')).to.include(
+      'already linked to another MoonDAO account'
+    )
+    expect(privyOtpErrorMessage(linkedPhoneError, 'phone', 'Fallback')).to.include('US number')
+
+    const transferError = { privyErrorCode: 'account_transfer_required', message: 'Transfer' }
+    expect(privyOtpErrorMessage(transferError, 'phone', 'Fallback')).to.include(
+      'already linked to another MoonDAO account'
+    )
+    expect(privyOtpErrorMessage(transferError, 'email', 'Fallback')).to.include('different email')
+
+    const rateLimited = { data: { code: 'too_many_requests' } }
+    expect(privyOtpErrorMessage(rateLimited, 'phone', 'Fallback')).to.include('Too many attempts')
+
+    expect(
+      privyOtpErrorMessage(new Error('OTP code has expired'), 'phone', 'Fallback')
+    ).to.include('expired')
+    expect(
+      privyOtpErrorMessage({ privyErrorCode: 'invalid_credentials' }, 'phone', 'Fallback')
+    ).to.include('didn’t match')
+    expect(
+      privyOtpErrorMessage(
+        { privyErrorCode: 'cannot_link_more_of_type' },
+        'phone',
+        'Fallback'
+      )
+    ).to.include('already has a phone number linked')
+    expect(
+      privyOtpErrorMessage(new Error('User must be authenticated'), 'phone', 'Fallback')
+    ).to.equal('Sign in first, then verify your details here.')
+
+    expect(
+      privyOtpErrorMessage(new Error('Invalid country code'), 'phone', 'Send fallback', 'send')
+    ).to.equal('Send fallback')
+    expect(
+      privyOtpErrorMessage(new Error('Session expired'), 'phone', 'Send fallback', 'send')
+    ).to.equal('Send fallback')
+    expect(
+      privyOtpErrorMessage(new Error('Captcha token expired'), 'phone', 'Send fallback', 'send')
+    ).to.equal('Verification check timed out. Try again.')
+    expect(
+      privyOtpErrorMessage(new Error('Captcha token expired'), 'phone', 'Verify fallback', 'verify')
+    ).to.equal('Verification check timed out. Try again.')
+    expect(
+      privyOtpErrorMessage(
+        { code: 'request_expired', message: 'Request expired' },
+        'phone',
+        'Verify fallback',
+        'verify'
+      )
+    ).to.equal('Verify fallback')
+    expect(
+      privyOtpErrorMessage(
+        new Error('Country code is invalid'),
+        'phone',
+        'Verify fallback',
+        'verify'
+      )
+    ).to.equal('Verify fallback')
+    expect(
+      privyOtpErrorMessage(
+        new Error('Invalid email and code combination'),
+        'email',
+        'Verify fallback',
+        'verify'
+      )
+    ).to.include('didn’t match')
+
+    const unknown = new Error('raw_privy_internal_500')
+    expect(privyOtpErrorMessage(unknown, 'phone', 'Fallback')).to.equal('Fallback')
   })
 })
 

@@ -22,6 +22,7 @@ import {
   toTeam,
 } from '@/lib/activity-summary/collectActivity'
 import { fetchMintTimestamps } from '@/lib/activity-summary/mintTimes'
+import { LISTED_CITIZENS_SQL } from '@/lib/citizen/visibility'
 import { getCitizensForAuthors } from '@/lib/contributions/getOnchainContributions'
 import { getSheetContributions } from '@/lib/contributions/getSheetContributions'
 import {
@@ -84,7 +85,7 @@ export async function collectFeedItems(now: Date = new Date()): Promise<FeedItem
       () =>
         queryTable(
           chain,
-          `SELECT id, name, description, location, image FROM ${citizenTable} WHERE view != '' ORDER BY id DESC LIMIT 80`
+          `SELECT id, name, description, location, image FROM ${citizenTable} WHERE ${LISTED_CITIZENS_SQL} ORDER BY id DESC LIMIT 80`
         ),
       [] as any[]
     ),

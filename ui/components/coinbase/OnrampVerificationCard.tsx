@@ -1,7 +1,8 @@
 import { CheckIcon } from '@heroicons/react/24/outline'
 import { useLinkEmail, useLinkPhone, useLoginWithSms } from '@privy-io/react-auth'
-import { FormEvent, useEffect, useId, useState } from 'react'
+import { FormEvent, useEffect, useId, useRef, useState } from 'react'
 import { sameGuestCheckoutPhone, toGuestCheckoutPhone } from '@/lib/coinbase/guestCheckoutPhone'
+import { OnrampOtpKind, OnrampOtpStep, privyOtpErrorMessage } from '@/lib/coinbase/onrampErrors'
 import { OnrampVerification } from '@/lib/coinbase/useOnrampVerification'
 import { inputClass, primaryButtonClass } from '../onramp/OnrampLayout'
 
@@ -10,17 +11,20 @@ const CODE_LENGTH = 6
 /** A message written for the buyer, unlike the ones Privy throws. */
 class FormMessage extends Error {}
 
-function friendlyOtpError(error: unknown, fallback: string): string {
+function friendlyOtpError(
+  error: unknown,
+  kind: OnrampOtpKind,
+  step: OnrampOtpStep,
+  fallback: string
+): string {
   if (error instanceof FormMessage) return error.message
-  if (error instanceof Error && /must be authenticated/i.test(error.message)) {
-    return 'Sign in first, then verify your details here.'
-  }
   console.error('[OnrampVerificationCard]', error)
-  return fallback
+  return privyOtpErrorMessage(error, kind, fallback, step)
 }
 
 function OtpFields({
   id,
+  kind,
   label,
   inputType,
   inputMode,
@@ -34,6 +38,7 @@ function OtpFields({
   onVerify,
 }: {
   id: string
+  kind: OnrampOtpKind
   label: string
   inputType: 'tel' | 'email'
   inputMode: 'tel' | 'email'
@@ -51,6 +56,7 @@ function OtpFields({
   const [step, setStep] = useState<'details' | 'code'>('details')
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const submittingRef = useRef(false)
   const errorId = useId()
 
   useEffect(() => {
@@ -59,31 +65,45 @@ function OtpFields({
 
   const send = async (event: FormEvent) => {
     event.preventDefault()
+    if (submittingRef.current) return
+    submittingRef.current = true
     setSubmitting(true)
     setError(null)
     try {
       await onSend(value)
       setStep('code')
     } catch (err) {
-      setError(friendlyOtpError(err, 'We couldn’t send a code. Check it’s right and try again.'))
+      setError(
+        friendlyOtpError(
+          err,
+          kind,
+          'send',
+          'We couldn’t send a code. Check it’s right and try again.'
+        )
+      )
     } finally {
+      submittingRef.current = false
       setSubmitting(false)
     }
   }
 
   const verify = async (entered: string) => {
-    if (submitting) return
+    if (submittingRef.current) return
     if (!entered) {
       setError('Enter the code from your message.')
       return
     }
+    submittingRef.current = true
     setSubmitting(true)
     setError(null)
     try {
       await onVerify(entered)
     } catch (err) {
-      setError(friendlyOtpError(err, 'That code didn’t work. Check it, or send a new one.'))
+      setError(
+        friendlyOtpError(err, kind, 'verify', 'That code didn’t work. Check it, or send a new one.')
+      )
     } finally {
+      submittingRef.current = false
       setSubmitting(false)
     }
   }
@@ -111,7 +131,7 @@ function OtpFields({
           data-testid={`${testId}-code`}
           value={code}
           onChange={(event) => {
-            const next = event.target.value.replace(/\s/g, '')
+            const next = event.target.value.replace(/\D/g, '').slice(0, CODE_LENGTH)
             setCode(next)
             if (next.length === CODE_LENGTH && next !== code) void verify(next)
           }}
@@ -236,6 +256,7 @@ export function OnrampVerificationCard({
       ) : (
         <OtpFields
           id="onramp-phone"
+          kind="phone"
           testId="onramp-phone-input"
           label={phoneBlocked ? 'Confirm your US phone number again' : 'US phone number'}
           inputType="tel"
@@ -256,6 +277,7 @@ export function OnrampVerificationCard({
         verification.hasPhone && (
           <OtpFields
             id="onramp-email"
+            kind="email"
             testId="onramp-email-input"
             label="Email"
             inputType="email"

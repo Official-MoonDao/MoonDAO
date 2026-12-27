@@ -102,6 +102,14 @@ async function rememberTrialEnd(trial: PendingTrial, startedAt: number): Promise
   }
 }
 
+/** When this citizen's free month ends, or null if they were never on one. Throws if unreadable. */
+export async function readTrialEnd(tokenId: string): Promise<number | null> {
+  const client = getRedis()
+  if (!client) throw new Error('Trial storage is not configured')
+  const endsAt = Number(await client.hget(TRIAL_ENDS_KEY, tokenId))
+  return Number.isFinite(endsAt) && endsAt > 0 ? endsAt : null
+}
+
 export async function recordPendingTrial(trial: PendingTrial): Promise<void> {
   const client = getRedis()
   if (!client) throw new Error('Trial storage is not configured')
