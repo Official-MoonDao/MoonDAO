@@ -26,12 +26,15 @@ async function scrollToElement(page: Page, selector: string, offset = 0) {
 test.describe('citizen homepage', () => {
   test.use(DESKTOP_DEVICE)
 
-  test('hero sells citizenship with one clear action and no price', async ({ page }) => {
+  test('hero sells citizenship with one clear action and its real price', async ({ page }) => {
     await openHome(page)
     const cta = page.getByTestId('hero-cta')
     await expect(cta).toHaveText(/Become a Citizen/)
     await expect(cta).toHaveAttribute('href', '/citizen')
-    await expect(page.locator('[data-cta-location="hero"]')).not.toContainText(/\$\d|auto-renew/)
+    // With no live quote it names the terms alone, never a made-up dollar figure.
+    await expect(page.getByTestId('hero-price')).toHaveText(
+      /^(About \$\d+ for 12 months|[\d.]+ ETH for 12 months|One payment, 12 months)\. Never renews by itself\.$/
+    )
   })
 
   test('the slogan leads the hero', async ({ page }) => {
@@ -64,7 +67,7 @@ test.describe('citizen homepage', () => {
 
   test('every join action leads to the citizen checkout', async ({ page }) => {
     await openHome(page)
-    for (const id of ['hero-cta', 'achievements-cta', 'offer-cta', 'close-cta']) {
+    for (const id of ['hero-cta', 'achievements-cta', 'frank-cta', 'offer-cta', 'close-cta']) {
       await expect(page.getByTestId(id)).toHaveAttribute('href', '/citizen')
     }
   })
@@ -99,7 +102,7 @@ test.describe('citizen homepage', () => {
     await crew.scrollIntoViewIfNeeded()
     await expect(crew.getByRole('heading', { name: 'We sent two people to space.' })).toBeVisible()
     await expect(crew).toContainText('107')
-    await expect(page.getByTestId('earlier-steps').getByRole('link')).toHaveCount(2)
+    await expect(page.getByTestId('earlier-steps').getByRole('listitem')).toHaveCount(2)
     const ground = page.getByTestId('ground-record')
     await ground.scrollIntoViewIfNeeded()
     for (const figure of ['$8M', '100+', '272']) {
@@ -145,10 +148,6 @@ test.describe('citizen homepage', () => {
       'href',
       '/projects'
     )
-    await expect(page.getByRole('link', { name: 'How contributions work' })).toHaveAttribute(
-      'href',
-      '/contributions'
-    )
     await expect(page.getByRole('link', { name: 'How the seat is chosen' })).toHaveAttribute(
       'href',
       '/updates/frank-white-seat-to-near-space#how-the-community-picks-franks-seatmate'
@@ -171,11 +170,8 @@ test.describe('citizen homepage', () => {
     await expect(built).toContainText('Lakshmi')
 
     const guests = page.getByTestId('town-hall-guests')
-    await expect(guests.getByRole('link')).toHaveCount(6)
-    await expect(guests.getByRole('link', { name: /Charlie Duke/ })).toHaveAttribute(
-      'href',
-      /youtube\.com\/watch/
-    )
+    await expect(guests.getByRole('listitem')).toHaveCount(6)
+    await expect(guests).toContainText('Charlie Duke')
 
     const voices = page.getByTestId('voices')
     await expect(voices.getByRole('listitem')).toHaveCount(3)
@@ -201,10 +197,6 @@ test.describe('citizen homepage', () => {
     const reach = page.getByTestId('flight-reach')
     await reach.scrollIntoViewIfNeeded()
     await expect(reach).toContainText('40M+')
-    await expect(reach.getByRole('link', { name: 'Watch the flight' })).toHaveAttribute(
-      'href',
-      'https://www.youtube.com/watch?v=YXXlSG-du7c'
-    )
   })
 
   test('Frank is introduced by what he named and what was raised', async ({ page }) => {
@@ -222,21 +214,54 @@ test.describe('citizen homepage', () => {
     await expect(page.getByTestId('pitch-cta')).toHaveAttribute('href', '/citizen')
   })
 
-  test('the Zero-G flight sits in the track record', async ({ page }) => {
+  test('press logos follow the hero without leading away', async ({ page }) => {
     await openHome(page)
-    await expect(
-      page.getByTestId('earlier-steps').getByRole('link', { name: /whole Zero-G flight/ })
-    ).toHaveAttribute('href', 'https://www.youtube.com/watch?v=l8fFZtgBrIY')
+    const press = page.getByTestId('press')
+    await expect(press.getByRole('img')).toHaveCount(5)
+    await expect(press.getByRole('link')).toHaveCount(0)
   })
 
-  test('press coverage follows the hero, and each logo opens its story', async ({ page }) => {
+  test('few links lead away before the offer', async ({ page }) => {
     await openHome(page)
-    const links = page.getByTestId('press').getByRole('link')
-    await expect(links).toHaveCount(5)
-    await expect(page.getByTestId('press').getByRole('link', { name: 'Forbes' })).toHaveAttribute(
+    const away = await page.locator('section:not(#become-a-citizen)').evaluateAll((sections) => {
+      const offer = document.querySelector('#become-a-citizen')!
+      const before = sections.filter(
+        (section) => section.compareDocumentPosition(offer) & Node.DOCUMENT_POSITION_FOLLOWING
+      )
+      const hrefs = before.flatMap((section) =>
+        Array.from(section.querySelectorAll('a'), (link) => link.getAttribute('href'))
+      )
+      return Array.from(new Set(hrefs)).filter((href) => href !== '/citizen')
+    })
+    expect(away.length).toBeLessThanOrEqual(8)
+  })
+
+  test('the join bar follows visitors and steps aside for the offer', async ({ page }) => {
+    await openHome(page)
+    const bar = page.getByTestId('join-bar')
+    await expect(bar).toBeHidden()
+    await scrollToElement(page, '[data-testid="built"]')
+    await expect(bar).toBeVisible()
+    await expect(bar).toContainText('12 months')
+    await expect(bar.getByRole('link', { name: 'Become a Citizen' })).toHaveAttribute(
       'href',
-      /forbes\.com/
+      '/citizen'
     )
+    await scrollToElement(page, '[data-testid="offer-cta"]')
+    await expect(bar).toBeHidden()
+    await scrollToElement(page, '[data-testid="built"]')
+    await bar.getByRole('button', { name: 'Close' }).click()
+    await expect(bar).toHaveCount(0)
+  })
+
+  test('the Town Hall offers a free first step', async ({ page }) => {
+    await openHome(page)
+    const step = page.getByTestId('town-hall-step')
+    await expect(step.getByRole('link', { name: 'How to watch' })).toHaveAttribute(
+      'href',
+      '/townhall'
+    )
+    await expect(step.getByRole('textbox', { name: 'Email address' })).toBeVisible()
   })
 
   test('the DAO is explained, with the treasury to check', async ({ page }) => {
@@ -402,9 +427,20 @@ test('phone header and hero buttons line up, clear of the project banner', async
   await expect(page.getByRole('button', { name: 'Close banner' })).toHaveCount(0)
 })
 
-test('the project banner leaves the last lines of the footer readable', async ({ page }) => {
+test('visitors get the join bar, and it stays off the footer', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await openHome(page)
+  await scrollToElement(page, '[data-testid="built"]')
+  await expect(page.getByTestId('join-bar')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Close banner' })).toHaveCount(0)
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  await expect(page.getByTestId('join-bar')).toBeHidden()
+})
+
+test('the project banner leaves the last lines of the footer readable', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  // The homepage has its own bar for visitors.
+  await page.goto('/updates', { waitUntil: 'load' })
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
   await page.waitForTimeout(1500)
   // The banner only runs while proposals are open, and some environments hide it.

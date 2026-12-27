@@ -1,6 +1,5 @@
 import { CITIZEN_VOICES } from 'const/citizenHomeContent'
 import Image from 'next/image'
-import CitizenButton from './CitizenButton'
 import Reveal from './Reveal'
 import styles from './CitizenHome.module.css'
 import s from './Sections.module.css'
@@ -41,11 +40,6 @@ export default function VoicesSection() {
             </Reveal>
           ))}
         </ul>
-        <div className="mt-8">
-          <CitizenButton href="/network" variant="link">
-            Meet the network
-          </CitizenButton>
-        </div>
       </div>
     </section>
   )

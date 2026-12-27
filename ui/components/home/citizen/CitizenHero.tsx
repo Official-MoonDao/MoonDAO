@@ -5,6 +5,7 @@ import { useState } from 'react'
 import type { CitizenOffer } from '@/lib/citizen/useCitizenOffer'
 import CitizenButton from './CitizenButton'
 import FilmModal from './FilmModal'
+import { yearPrice } from './yearPrice'
 import hero from './CitizenHero.module.css'
 import styles from './CitizenHome.module.css'
 
@@ -61,25 +62,29 @@ export default function CitizenHero({ offer }: { offer: CitizenOffer }) {
             steps, and build them.
           </p>
         </div>
-        <div
-          className={`${styles.enterText} ${styles.actions}`}
-          style={{ ['--d' as string]: '260ms' }}
-        >
-          <CitizenButton href={offer.ctaHref} testId="hero-cta">
-            {offer.ctaLabel}
-          </CitizenButton>
-          {HOME_FILM_VIMEO_ID && (
-            <button
-              type="button"
-              className={styles.ghost}
-              onClick={() => setFilmOpen(true)}
-              data-testid="hero-film"
-            >
-              Watch the film
-              <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden>
-                <path d="M7 4.5v15l13-7.5z" fill="currentColor" />
-              </svg>
-            </button>
+        <div className={`${styles.enterText} ${hero.ask}`} style={{ ['--d' as string]: '260ms' }}>
+          <div className={styles.actions}>
+            <CitizenButton href={offer.ctaHref} testId="hero-cta">
+              {offer.ctaLabel}
+            </CitizenButton>
+            {HOME_FILM_VIMEO_ID && (
+              <button
+                type="button"
+                className={styles.ghost}
+                onClick={() => setFilmOpen(true)}
+                data-testid="hero-film"
+              >
+                Watch the film
+                <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden>
+                  <path d="M7 4.5v15l13-7.5z" fill="currentColor" />
+                </svg>
+              </button>
+            )}
+          </div>
+          {!offer.isCitizen && (
+            <p className={hero.price} data-testid="hero-price">
+              {yearPrice(offer)}. Never renews by itself.
+            </p>
           )}
         </div>
       </div>

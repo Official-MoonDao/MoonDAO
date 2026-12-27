@@ -1,6 +1,6 @@
 import { TOWN_HALL_GUESTS } from 'const/citizenHomeContent'
 import Image from 'next/image'
-import Link from 'next/link'
+import MailingList from '@/components/layout/MailingList'
 import CitizenButton from './CitizenButton'
 import Reveal from './Reveal'
 import styles from './CitizenHome.module.css'
@@ -26,27 +26,35 @@ export default function TownHallSection() {
         <Reveal as="ul" picture className={s.guests} data-testid="town-hall-guests">
           {TOWN_HALL_GUESTS.map((guest) => (
             <li key={guest.name}>
-              <Link href={guest.href} target="_blank" rel="noopener noreferrer" className={s.guest}>
-                <span className={s.guestPhoto}>
-                  <Image
-                    src={guest.image}
-                    alt=""
-                    fill
-                    sizes="(min-width: 1024px) 16vw, 32vw"
-                    className={s.guestImg}
-                  />
-                </span>
-                <span className={s.guestName}>{guest.name}</span>
-                <span className={s.guestRole}>{guest.role}</span>
-              </Link>
+              <span className={s.guestPhoto}>
+                <Image
+                  src={guest.image}
+                  alt=""
+                  fill
+                  sizes="(min-width: 1024px) 16vw, 32vw"
+                  className={s.guestImg}
+                />
+              </span>
+              <span className={s.guestName}>{guest.name}</span>
+              <span className={s.guestRole}>{guest.role}</span>
             </li>
           ))}
         </Reveal>
-        <div className="mt-8">
-          <CitizenButton href="/townhall" variant="link">
-            See the next Town Hall
-          </CitizenButton>
-        </div>
+        <Reveal className={s.townStep} data-testid="town-hall-step">
+          <div>
+            <h3 className={styles.title}>Come to the next one, free.</h3>
+            <p className={`${styles.body} mt-2`}>
+              Thursdays at 2 PM Central on YouTube, X and LinkedIn. Our free newsletter keeps you
+              posted.
+            </p>
+            <div className="mt-3">
+              <CitizenButton href="/townhall" variant="link">
+                How to watch
+              </CitizenButton>
+            </div>
+          </div>
+          <MailingList submitLabel="Subscribe" compact ctaLocation="home_town_hall" />
+        </Reveal>
       </div>
     </section>
   )

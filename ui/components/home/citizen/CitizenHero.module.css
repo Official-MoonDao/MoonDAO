@@ -58,6 +58,17 @@
   color: rgb(255 255 255 / 0.92);
 }
 
+.ask {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.price {
+  font-size: 0.9375rem;
+  color: rgb(255 255 255 / 0.92);
+}
+
 /* Keeps the words clear of the astronaut on the smallest phones. */
 @media (max-width: 359px) {
   .sub {
@@ -86,5 +97,13 @@
     margin-top: clamp(1rem, 2.4svh, 1.75rem);
     max-width: 52ch;
     text-wrap: balance;
+  }
+
+  /* A pale ridge runs behind the price here. */
+  .price {
+    width: max-content;
+    padding: 0.35rem 0.75rem;
+    background: var(--night);
+    border-left: 3px solid var(--signal);
   }
 }

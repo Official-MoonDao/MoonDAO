@@ -14,15 +14,8 @@ export default function PressStrip() {
         <p className={s.pressLabel}>In the news</p>
         <ul className={s.pressLogos}>
           {PRESS.map((outlet) => (
-            <li key={outlet.name}>
-              <a
-                href={outlet.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={s.pressLink}
-              >
-                <Image src={outlet.logo} alt={outlet.name} width={240} height={100} />
-              </a>
+            <li key={outlet.name} className={s.pressLogo}>
+              <Image src={outlet.logo} alt={outlet.name} width={240} height={100} />
             </li>
           ))}
         </ul>

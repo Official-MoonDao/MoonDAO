@@ -6,7 +6,8 @@ import {
 } from 'const/config'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
-import { useEffect, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
+import CitizenContext from '@/lib/citizen/citizen-context'
 import { formatSubmissionWindowClose, getSubmissionWindowClose } from '@/lib/utils/dates'
 
 const PROJECT_PAGES = [
@@ -28,7 +29,8 @@ const FULLSCREEN_PAGES = ['/moonbase']
 const ONBOARDING_PAGES = ['/citizen']
 
 // The homepage opens on a full-screen hero whose actions sit along the bottom edge,
-// so the banner waits there until the reader has scrolled past it.
+// so the banner waits there until the reader has scrolled past it. Only Citizens can
+// submit, so everyone else gets the page's own join bar instead.
 const HERO_PAGES = ['/']
 
 // Close instant for this cycle (3:00 AM Pacific, including any grace day).
@@ -37,6 +39,7 @@ const SUBMISSION_DEADLINE_LABEL = formatSubmissionWindowClose(SUBMISSION_DEADLIN
 
 export default function ProjectBanner() {
   const router = useRouter()
+  const { citizen } = useContext(CitizenContext)
   const [isVisible, setIsVisible] = useState(true)
 
   const waitsForScroll = HERO_PAGES.includes(router.pathname)
@@ -64,7 +67,7 @@ export default function ProjectBanner() {
   if (
     !ANNOUNCE_PROJECT_BUDGET ||
     !isVisible ||
-    (waitsForScroll && !pastHero) ||
+    (waitsForScroll && (!pastHero || !citizen)) ||
     isOnProjectPage ||
     isOnFullscreenPage ||
     isOnOnboardingPage ||

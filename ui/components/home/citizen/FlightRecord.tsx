@@ -1,15 +1,21 @@
 import { CREW_FLIGHTS, EARLIER_STEPS, groundRecord, MOON_IMAGES } from 'const/citizenHomeContent'
 import Image from 'next/image'
-import Link from 'next/link'
+import type { CitizenOffer } from '@/lib/citizen/useCitizenOffer'
 import type { HomeTotals } from '@/lib/home/homeTotals'
-import CitizenButton, { Arrow } from './CitizenButton'
+import CitizenButton from './CitizenButton'
 import CountUp from './CountUp'
 import Reveal from './Reveal'
 import styles from './CitizenHome.module.css'
 import f from './FlightRecord.module.css'
 
 /** What MoonDAO has already done, strongest first. */
-export default function FlightRecord({ ctaHref, totals }: { ctaHref: string; totals: HomeTotals }) {
+export default function FlightRecord({
+  offer,
+  totals,
+}: {
+  offer: CitizenOffer
+  totals: HomeTotals
+}) {
   return (
     <section
       className={`${f.sky} ${styles.print}`}
@@ -45,11 +51,6 @@ export default function FlightRecord({ ctaHref, totals }: { ctaHref: string; tot
                 <CountUp value={CREW_FLIGHTS.reach.value} suffix={CREW_FLIGHTS.reach.suffix} />
               </p>
               <p className={`${styles.body} mt-2`}>{CREW_FLIGHTS.reach.label}</p>
-              <div className="mt-2">
-                <CitizenButton href={CREW_FLIGHTS.reach.href} variant="link">
-                  {CREW_FLIGHTS.reach.linkLabel}
-                </CitizenButton>
-              </div>
             </div>
           </Reveal>
           <Reveal picture delay={90} className={f.print}>
@@ -70,24 +71,21 @@ export default function FlightRecord({ ctaHref, totals }: { ctaHref: string; tot
 
         <Reveal as="ul" picture className={f.steps} data-testid="earlier-steps">
           {EARLIER_STEPS.map((step) => (
-            <li key={step.title}>
-              <Link href={step.href} className={f.step}>
-                <span className={f.stepPhoto}>
-                  <Image
-                    src={step.image}
-                    alt={step.alt}
-                    fill
-                    sizes="(min-width: 900px) 18vw, 34vw"
-                    className="object-cover"
-                    style={{ objectPosition: step.focus }}
-                  />
-                </span>
-                <span className={f.stepWords}>
-                  <span className={f.stepTitle}>{step.title}</span>
-                  <span className={f.stepDetail}>{step.detail}</span>
-                  <Arrow className={f.stepArrow} />
-                </span>
-              </Link>
+            <li key={step.title} className={f.step}>
+              <span className={f.stepPhoto}>
+                <Image
+                  src={step.image}
+                  alt={step.alt}
+                  fill
+                  sizes="(min-width: 900px) 18vw, 34vw"
+                  className="object-cover"
+                  style={{ objectPosition: step.focus }}
+                />
+              </span>
+              <span className={f.stepWords}>
+                <span className={f.stepTitle}>{step.title}</span>
+                <span className={f.stepDetail}>{step.detail}</span>
+              </span>
             </li>
           ))}
         </Reveal>
@@ -107,8 +105,8 @@ export default function FlightRecord({ ctaHref, totals }: { ctaHref: string; tot
             ))}
           </Reveal>
           <Reveal className={f.close}>
-            <CitizenButton href={ctaHref} testId="achievements-cta">
-              Help us do more
+            <CitizenButton href={offer.ctaHref} testId="achievements-cta">
+              {offer.ctaLabel}
             </CitizenButton>
           </Reveal>
         </div>

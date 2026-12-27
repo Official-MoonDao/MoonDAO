@@ -20,6 +20,7 @@ import CloseSection from '../components/home/citizen/CloseSection'
 import FlightRecord from '../components/home/citizen/FlightRecord'
 import FrankSection from '../components/home/citizen/FrankSection'
 import HomeFaq from '../components/home/citizen/HomeFaq'
+import JoinBar from '../components/home/citizen/JoinBar'
 import MoonBase from '../components/home/citizen/MoonBase'
 import MoonBaseGame from '../components/home/citizen/MoonBaseGame'
 import NewsletterStrip from '../components/home/citizen/NewsletterStrip'
@@ -123,8 +124,8 @@ export default function Home({
         <CitizenHero offer={offer} />
         <PressStrip />
         <MoonBase />
-        <FlightRecord ctaHref={offer.ctaHref} totals={totals} />
-        <FrankSection citizenCount={totals.citizens} />
+        <FlightRecord offer={offer} totals={totals} />
+        <FrankSection offer={offer} citizenCount={totals.citizens} />
         <Benefits offer={offer} pitchDeadline={pitchDeadline} />
         <TownHallSection />
         <VoicesSection />
@@ -141,6 +142,7 @@ export default function Home({
           isFullwidth={true}
           followsClosing
         />
+        <JoinBar offer={offer} />
       </div>
     </>
   )

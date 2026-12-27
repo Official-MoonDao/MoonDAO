@@ -1,10 +1,17 @@
 import Image from 'next/image'
+import type { CitizenOffer } from '@/lib/citizen/useCitizenOffer'
 import CitizenButton from './CitizenButton'
 import Reveal from './Reveal'
 import styles from './CitizenHome.module.css'
 import s from './Sections.module.css'
 
-export default function FrankSection({ citizenCount }: { citizenCount: number }) {
+export default function FrankSection({
+  offer,
+  citizenCount,
+}: {
+  offer: CitizenOffer
+  citizenCount: number
+}) {
   return (
     <section
       className={`${s.section} ${s.frankGround} ${styles.print}`}
@@ -48,14 +55,19 @@ export default function FrankSection({ citizenCount }: { citizenCount: number })
                 <li className={s.fact}>3 hours at the top</li>
               </ul>
               <div className={s.frankActions}>
-                <CitizenButton href="/mission/4" variant="ghost">
-                  Back the flight
-                </CitizenButton>
+                {!offer.isCitizen && (
+                  <CitizenButton href={offer.ctaHref} testId="frank-cta">
+                    Become a Citizen to enter
+                  </CitizenButton>
+                )}
                 <CitizenButton
                   href="/updates/frank-white-seat-to-near-space#how-the-community-picks-franks-seatmate"
                   variant="link"
                 >
                   How the seat is chosen
+                </CitizenButton>
+                <CitizenButton href="/mission/4" variant="link">
+                  Back the flight
                 </CitizenButton>
               </div>
             </div>

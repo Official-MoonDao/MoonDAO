@@ -116,8 +116,7 @@ export const CREW_FLIGHTS = {
     value: 40,
     suffix: 'M+',
     label: "views of Coby's flight on Dude Perfect's YouTube channel",
-    href: 'https://www.youtube.com/watch?v=YXXlSG-du7c',
-    linkLabel: 'Watch the flight',
+    source: 'https://www.youtube.com/watch?v=YXXlSG-du7c',
   },
 }
 
@@ -126,7 +125,7 @@ export const EARLIER_STEPS = [
   {
     title: 'Our constitution is on the Moon.',
     detail: "It landed in March 2025 aboard Firefly's Blue Ghost.",
-    href: '/constitution',
+    source: '/constitution',
     image: '/assets/home-proof/blue-ghost-shadow.webp',
     alt: "The shadow of Firefly's Blue Ghost lander on the gray surface of the Moon, with Earth a small bright disc in the black sky",
     focus: '48% 50%',
@@ -134,7 +133,7 @@ export const EARLIER_STEPS = [
   {
     title: 'We chartered a whole Zero-G flight.',
     detail: 'The community floated with moonwalker Charlie Duke in 2024.',
-    href: 'https://www.youtube.com/watch?v=l8fFZtgBrIY',
+    source: 'https://www.youtube.com/watch?v=l8fFZtgBrIY',
     image: '/zero-g-image.jpg',
     alt: 'Flyers in blue flight suits give a thumbs up with a MoonDAO banner in front of the Zero-G plane',
     focus: '50% 58%',
@@ -143,31 +142,36 @@ export const EARLIER_STEPS = [
 
 // Every logo here and in TEAM_LOGOS is a white copy, trimmed and centered on the same
 // 480x200 canvas at a similar visual size, so rows of them line up.
-export const PRESS: { name: string; logo: string; href: string }[] = [
+/** `source` is the story behind each logo. The page shows the logos without links. */
+export const PRESS: { name: string; logo: string; source: string }[] = [
   {
     name: 'Space.com',
     logo: '/assets/home-print/logos/press-space.webp',
-    href: 'https://www.space.com/blue-origin-eiman-jahangir-suborbital-flight-moondao',
+    source: 'https://www.space.com/blue-origin-eiman-jahangir-suborbital-flight-moondao',
   },
   {
     name: 'Forbes',
     logo: '/assets/home-print/logos/press-forbes.webp',
-    href: 'https://www.forbes.com/sites/zengernews/2022/11/09/the-crypto-community-thats-going-to-the-moonliterally/?sh=119bc18670f0',
+    source:
+      'https://www.forbes.com/sites/zengernews/2022/11/09/the-crypto-community-thats-going-to-the-moonliterally/?sh=119bc18670f0',
   },
   {
     name: 'CNET',
     logo: '/assets/home-print/logos/press-cnet.webp',
-    href: 'https://www.cnet.com/science/space/moondao-will-pick-2-of-the-next-blue-origin-astronauts-with-the-help-of-nfts/',
+    source:
+      'https://www.cnet.com/science/space/moondao-will-pick-2-of-the-next-blue-origin-astronauts-with-the-help-of-nfts/',
   },
   {
     name: 'VICE',
     logo: '/assets/home-print/logos/press-vice.webp',
-    href: 'https://www.vice.com/en/article/4aw4wj/investors-in-moondao-think-theyll-go-to-space-on-a-billionaires-rocket',
+    source:
+      'https://www.vice.com/en/article/4aw4wj/investors-in-moondao-think-theyll-go-to-space-on-a-billionaires-rocket',
   },
   {
     name: 'Houston Chronicle',
     logo: '/assets/home-print/logos/press-houston-chronicle.webp',
-    href: 'https://www.houstonchronicle.com/news/houston-texas/space/article/cryptocurrency-blockchain-space-overlap-17753964.php',
+    source:
+      'https://www.houstonchronicle.com/news/houston-texas/space/article/cryptocurrency-blockchain-space-overlap-17753964.php',
   },
 ]
 
@@ -282,42 +286,43 @@ export const TEAM_LOGOS = [
   { name: 'EarthLight Foundation', logo: '/assets/home-print/logos/earthlight.webp' },
 ]
 
+/** `source` is the recording of each visit. */
 export const TOWN_HALL_GUESTS = [
   {
     name: 'Charlie Duke',
     role: 'Apollo 16 moonwalker',
     image: '/assets/Speaker-Charlie-Duke.png',
-    href: 'https://www.youtube.com/watch?v=79dThcv3PdU',
+    source: 'https://www.youtube.com/watch?v=79dThcv3PdU',
   },
   {
     name: 'Nicole Stott',
     role: 'NASA astronaut',
     image: '/assets/Speaker-Nicole-Stott.png',
-    href: 'https://www.youtube.com/watch?v=WwtP38hDSOc',
+    source: 'https://www.youtube.com/watch?v=WwtP38hDSOc',
   },
   {
     name: 'Doug Hurley',
     role: 'NASA and SpaceX astronaut',
     image: '/assets/Speaker-Doug-Hurley.png',
-    href: 'https://www.youtube.com/watch?v=JLXwyZIOy5k',
+    source: 'https://www.youtube.com/watch?v=JLXwyZIOy5k',
   },
   {
     name: 'Robert Zubrin',
     role: 'Mars Society founder',
     image: '/assets/Speaker-Robert-Zubrin.png',
-    href: 'https://www.youtube.com/watch?v=_706XEfrWIo',
+    source: 'https://www.youtube.com/watch?v=_706XEfrWIo',
   },
   {
     name: 'Steve Altemus',
     role: 'CEO, Intuitive Machines',
     image: '/assets/Speaker-Steve-Altemus.png',
-    href: 'https://www.youtube.com/watch?v=xVQE0HPbbHw',
+    source: 'https://www.youtube.com/watch?v=xVQE0HPbbHw',
   },
   {
     name: 'Dr. Phil Metzger',
     role: 'Planetary physicist',
     image: '/assets/Speaker-Phil-Metzger.png',
-    href: 'https://www.youtube.com/watch?v=jTt6wOJPTeQ',
+    source: 'https://www.youtube.com/watch?v=jTt6wOJPTeQ',
   },
 ]
 

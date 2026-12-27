@@ -29,7 +29,6 @@ export default function MailingList({
 
   return (
     <form
-      id="mailinglist-form"
       className="relative"
       onSubmit={async (e: any) => {
         e.preventDefault()

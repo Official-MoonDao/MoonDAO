@@ -557,29 +557,17 @@
   grid-column: 2 / span 2;
 }
 
-.pressLink {
+.pressLogo {
   display: grid;
   place-items: center;
   min-height: 2.75rem;
 }
 
-.pressLink img {
+.pressLogo img {
   width: 100%;
   max-width: 9.5rem;
   height: auto;
   opacity: 0.85;
-  transition: opacity 200ms ease;
-}
-
-.pressLink:focus-visible {
-  outline: 2px solid var(--sun);
-  outline-offset: 3px;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .pressLink:hover img {
-    opacity: 1;
-  }
 }
 
 @media (min-width: 700px) {
@@ -742,17 +730,6 @@
   }
 }
 
-.guest {
-  display: block;
-  color: inherit;
-  text-decoration: none;
-}
-
-.guest:focus-visible {
-  outline: 2px solid var(--sun);
-  outline-offset: 4px;
-}
-
 .guestPhoto {
   position: relative;
   display: block;
@@ -782,16 +759,6 @@
   color: var(--muted);
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .guest .guestImg {
-    transition: transform 600ms var(--ease-out);
-  }
-
-  .guest:hover .guestImg {
-    transform: scale(1.04);
-  }
-}
-
 /* Offer */
 .offer {
   display: grid;
@@ -815,6 +782,88 @@
 .passRate {
   margin-top: 0.6rem;
   color: var(--muted);
+}
+
+.townStep {
+  display: grid;
+  gap: 1.25rem;
+  margin-top: clamp(2rem, 4vw, 3.5rem);
+  padding-top: clamp(1.5rem, 3vw, 2.25rem);
+  border-top: 1px solid var(--rule);
+}
+
+@media (min-width: 900px) {
+  .townStep {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: clamp(2rem, 5vw, 5rem);
+    align-items: center;
+  }
+}
+
+/* The join bar. It leaves its own space empty until it is wanted. */
+.bar {
+  z-index: 40;
+  inset: auto 0 0;
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid var(--rule);
+  background: var(--night);
+  visibility: hidden;
+  transform: translateY(100%);
+}
+
+.bar[data-shown='true'] {
+  visibility: visible;
+  transform: none;
+}
+
+:global(html.ch-motion) .bar {
+  transition: transform 280ms var(--ease-ui), visibility 280ms;
+}
+
+.barRow {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 4rem;
+}
+
+.barClose {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-left: -0.9rem;
+  color: var(--faint);
+}
+
+.barPrice {
+  margin-right: auto;
+  font-size: 0.9375rem;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.barButton {
+  flex: none;
+}
+
+@media (max-width: 599px) {
+  .barButton {
+    padding: 0.7em 1em;
+    font-size: 0.9375rem;
+  }
+
+  .barRow {
+    gap: 0.4rem;
+  }
+
+  .barPrice {
+    font-size: 0.875rem;
+  }
+
+  .barButton svg {
+    display: none;
+  }
 }
 
 /* What to do first, under the offer */
