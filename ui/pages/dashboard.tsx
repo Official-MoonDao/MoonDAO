@@ -19,17 +19,16 @@ import { useContext, useEffect } from 'react'
 import { getContract, readContract } from 'thirdweb'
 import CitizenContext from '@/lib/citizen/citizen-context'
 import { LISTED_CITIZENS_SQL } from '@/lib/citizen/visibility'
+import { getCurrentContributionCycle } from '@/lib/contributions/getOnchainContributions'
 import { countCitizens, countCountries } from '@/lib/dashboard/communityCounts'
-import type { DashboardProps, DashboardProposal } from '@/lib/dashboard/types'
+import type { DashboardProps } from '@/lib/dashboard/types'
 import { getCitizensLocationData } from '@/lib/map'
 import { PROJECT_ACTIVE } from '@/lib/nance/types'
 import { getRecentCitizenTransfers, getRecentTeamTransfers } from '@/lib/network/networkSubgraph'
 import { getLivePhaseOverride, resolveLivePhase } from '@/lib/operator/cyclePhase'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
-import { enrichProjectNames } from '@/lib/project/enrichProjectNames'
 import { excludeNonProjectProposals } from '@/lib/project/excludeNonProjectProposals'
 import { getCurrentCycleProposals } from '@/lib/project/getCurrentCycleProposals'
-import { getProjectDisplayName } from '@/lib/project/getProjectDisplayName'
 import { isBlockedProject } from '@/lib/project/isBlockedProject'
 import { Project } from '@/lib/project/useProjectData'
 import queryTable from '@/lib/tableland/queryTable'
@@ -139,7 +138,7 @@ export async function getStaticProps() {
   let newestJobs: DashboardProps['newestJobs'] = []
   let newestTeams: DashboardProps['newestTeams'] = []
   let teamsCount = 0
-  let proposals: DashboardProposal[] = []
+  let proposals: DashboardProps['proposals'] = { open: 0, inReview: 0 }
   let activeProjectsCount = 0
 
   const contractOperations = async () => {
@@ -340,16 +339,26 @@ export async function getStaticProps() {
     return event ? { name: event.name, startAt: event.startAt, url: event.url } : null
   }
 
-  const [contractResult, locationResult, recentCitizenResult, recentTeamResult, eventResult] =
-    await Promise.allSettled([
-      contractOperations(),
-      getLocationData(),
-      getRecentCitizenTransfers(50),
-      getRecentTeamTransfers(20),
-      getNextEvent(),
-    ])
+  const [
+    contractResult,
+    locationResult,
+    recentCitizenResult,
+    recentTeamResult,
+    eventResult,
+    cycleResult,
+  ] = await Promise.allSettled([
+    contractOperations(),
+    getLocationData(),
+    getRecentCitizenTransfers(50),
+    getRecentTeamTransfers(20),
+    getNextEvent(),
+    getCurrentContributionCycle(),
+  ])
   if (eventResult.status === 'rejected') {
     console.error('Next event fetch failed:', eventResult.reason)
+  }
+  if (cycleResult.status === 'rejected') {
+    console.error('Contribution cycle read failed:', cycleResult.reason)
   }
 
   let citizensCount = 0
@@ -407,7 +416,6 @@ export async function getStaticProps() {
       }))
 
     const allProjects = projects as Project[]
-    await enrichProjectNames(allProjects)
     const active = (
       await excludeNonProjectProposals(
         allProjects.filter((project) => Number(project.active) === PROJECT_ACTIVE)
@@ -415,29 +423,17 @@ export async function getStaticProps() {
     ).filter((project) => !isBlockedProject(project))
     activeProjectsCount = active.length
 
-    // Proposals open for the Member Vote first, then ones still in the Senate
-    // vote, then recently passed projects. Senate failures stay at active =
-    // PENDING in the table, including ballots that closed under quorum
-    // (`tallyVotes` does not flag those). The live phase tells
-    // getCurrentCycleProposals to drop them once the Senate window ends.
+    // Senate failures stay at active = PENDING in the table, including ballots
+    // that closed under quorum (`tallyVotes` does not flag those). The live
+    // phase tells getCurrentCycleProposals to drop them once the Senate window
+    // ends.
     try {
-      const byMdpDesc = (a: Project, b: Project) => (b.MDP ?? b.id ?? 0) - (a.MDP ?? a.id ?? 0)
       const livePhase = resolveLivePhase(await getLivePhaseOverride())
-      const live = (
-        await getCurrentCycleProposals(allProjects, DEFAULT_CHAIN_V5, {
-          isSenateVote: livePhase === 'senate',
-        })
-      ).sort(byMdpDesc)
-      const row = (p: Project, stage: DashboardProposal['stage']): DashboardProposal => ({
-        id: Number(p.MDP ?? p.id),
-        name: getProjectDisplayName(p),
-        stage,
+      const live = await getCurrentCycleProposals(allProjects, DEFAULT_CHAIN_V5, {
+        isSenateVote: livePhase === 'senate',
       })
-      proposals = [
-        ...live.filter((p) => p.tempCheckApproved).map((p) => row(p, 'member-vote')),
-        ...live.filter((p) => !p.tempCheckApproved).map((p) => row(p, 'review')),
-        ...active.sort(byMdpDesc).map((p) => row(p, 'funded')),
-      ].slice(0, 3)
+      const open = live.filter((p) => p.tempCheckApproved).length
+      proposals = { open, inReview: live.length - open }
     } catch (error) {
       console.error('Dashboard proposals failed:', error)
     }
@@ -451,6 +447,7 @@ export async function getStaticProps() {
     newestJobs,
     newestTeams,
     proposals,
+    contributionCycle: cycleResult.status === 'fulfilled' ? cycleResult.value : null,
     nextEvent: eventResult.status === 'fulfilled' ? eventResult.value : null,
     counts: {
       citizens: citizensCount || countCitizens(locations),

@@ -3,6 +3,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import type { DashboardProps } from '@/lib/dashboard/types'
 import { getIPFSGateway } from '@/lib/ipfs/gateway'
+import d from '@/components/home/dashboard/Dashboard.module.css'
 
 type ActivityItem = {
   key: string
@@ -80,35 +81,23 @@ export function recentActivity(
 
 /** A short timeline: who joined, what was posted. */
 export default function RecentActivity({ items }: { items: ActivityItem[] }) {
-  if (items.length === 0) {
-    return <p className="text-sm text-white/60">Nothing new in the last few days.</p>
-  }
+  if (items.length === 0) return null
   return (
-    <ul className="-mx-2">
+    <ul className={d.activity}>
       {items.map(({ key, icon: Icon, title, what, image, href, at }) => (
         <li key={key}>
-          <Link
-            href={href}
-            className="flex items-center gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-white/[0.05]"
-          >
-            <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white/10">
+          <Link href={href} className={d.activityLink}>
+            <span className={d.thumb}>
               {image ? (
-                <Image
-                  src={getIPFSGateway(image)}
-                  alt=""
-                  width={32}
-                  height={32}
-                  className="h-full w-full object-cover"
-                  unoptimized
-                />
+                <Image src={getIPFSGateway(image)} alt="" width={36} height={36} unoptimized />
               ) : (
-                <Icon className="h-4 w-4 text-white/70" />
+                <Icon className="h-4 w-4" />
               )}
             </span>
-            <span className="min-w-0 flex-1 truncate text-sm text-white">
-              {title} <span className="text-white/50">{what}</span>
+            <span className={d.activityText}>
+              {title} <span className={d.faint}>{what}</span>
             </span>
-            <span className="flex-shrink-0 text-xs text-white/40">{relativeTime(at)}</span>
+            <span className={d.when}>{relativeTime(at)}</span>
           </Link>
         </li>
       ))}

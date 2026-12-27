@@ -1,0 +1,360 @@
+/* Layout for the dashboard. Colours, type and buttons come from CitizenHome.module.css,
+   whose .root wraps the page. */
+
+.top {
+  /* The foot leaves the horizon and the city clear of the words. */
+  padding-block: clamp(1.25rem, 2.5vw, 2.25rem) clamp(8.5rem, 14vw, 18rem);
+}
+
+/* Keeps the words readable, and fades the city into the page below. */
+.shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, var(--night), rgb(7 11 52 / 0) 5rem),
+    linear-gradient(180deg, rgb(7 11 52 / 0.5), rgb(7 11 52 / 0.3) 70%, rgb(7 11 52 / 0));
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+}
+
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  min-width: 0;
+  max-width: 100%;
+  color: inherit;
+  text-decoration: none;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+  overflow: hidden;
+  border: 2px solid var(--print);
+  background: var(--night-2);
+  font-weight: 600;
+}
+
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.name {
+  overflow: hidden;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-weight: 560;
+  font-size: 1.25rem;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wallet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.875rem;
+  margin-top: 0.75rem;
+  font-size: 0.9375rem;
+  color: var(--muted);
+}
+
+.wallet a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.quiet {
+  min-height: 2.75rem;
+  padding: 0.35em 0.25em;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--rule);
+  text-underline-offset: 0.3em;
+}
+
+.next {
+  min-height: 15rem;
+  margin-top: clamp(2.5rem, 5vw, 4rem);
+}
+
+.nextTitle {
+  max-width: 15ch;
+  font-size: clamp(2.125rem, 4.2vw, 3.75rem);
+}
+
+.nextDetail {
+  margin-top: 1rem;
+}
+
+.nextActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.75rem;
+  margin-top: 1.75rem;
+}
+
+/* Something waiting to be claimed. */
+.claim {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  margin-top: 1.5rem;
+  padding: 1.25rem;
+  border: 2px solid var(--print);
+  background: var(--night);
+}
+
+.claimText {
+  font-weight: 600;
+}
+
+.main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(3.5rem, 6vw, 6rem);
+  padding-block: clamp(3rem, 5vw, 4.5rem) clamp(4rem, 7vw, 6rem);
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(3.5rem, 6vw, 6rem);
+}
+
+@media (min-width: 1024px) {
+  .columns {
+    grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+  }
+}
+
+.rows,
+.explore {
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.15rem 1rem;
+  align-items: center;
+  padding-block: 1.125rem;
+  border-bottom: 1px solid var(--rule);
+  color: inherit;
+  text-decoration: none;
+}
+
+.rowName {
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-weight: 560;
+  font-size: 1.25rem;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.rowDetail,
+.rowReady {
+  grid-column: 1;
+  font-size: 1rem;
+  color: var(--faint);
+}
+
+.rowReady {
+  color: var(--sun);
+}
+
+.rowArrow {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  transition: transform 200ms var(--ease-ui);
+}
+
+.event {
+  display: flex;
+  gap: 1.125rem;
+  margin-block: 1.5rem 1rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+/* A page off a wall calendar. */
+.date {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 4.5rem;
+  height: 4.75rem;
+  color: var(--print-ink);
+  background: var(--print);
+  border-top: 6px solid var(--signal);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.day {
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: 1.875rem;
+  letter-spacing: -0.03em;
+}
+
+.eventName {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 600;
+  line-height: 1.3;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.eventTime {
+  display: block;
+  font-size: 0.9375rem;
+  color: var(--faint);
+}
+
+.eventCta {
+  display: inline-block;
+  margin-top: 0.15rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+
+.activity {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.activityLink {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.25rem;
+  color: inherit;
+  font-size: 1rem;
+  text-decoration: none;
+}
+
+.thumb {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  overflow: hidden;
+  background: var(--night-2);
+}
+
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.activityText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.faint {
+  color: var(--faint);
+}
+
+.when {
+  flex: none;
+  font-size: 0.875rem;
+  color: var(--faint);
+}
+
+.explore {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: clamp(1.25rem, 3vw, 3rem);
+}
+
+@media (min-width: 1024px) {
+  .explore {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.exploreLink {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-block: 1rem;
+  border-bottom: 1px solid var(--rule);
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.exploreCount {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--faint);
+}
+
+.identity:focus-visible,
+.quiet:focus-visible,
+.row:focus-visible,
+.event:focus-visible,
+.activityLink:focus-visible,
+.exploreLink:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 3px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .row:hover .rowArrow {
+    transform: translateX(4px);
+  }
+
+  .identity:hover .name,
+  .row:hover .rowName,
+  .event:hover .eventName,
+  .activityLink:hover .activityText,
+  .exploreLink:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.25em;
+  }
+
+  .quiet:hover {
+    color: var(--ink);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rowArrow {
+    transition: none;
+  }
+}

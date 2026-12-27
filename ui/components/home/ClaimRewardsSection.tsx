@@ -1,6 +1,7 @@
 import { MOONEY_DECIMALS, DEFAULT_CHAIN_V5 } from 'const/config'
 import useRetroactiveRewards from '@/lib/tokens/hooks/useRetroactiveRewards'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
+import d from './dashboard/Dashboard.module.css'
 
 /** Quarterly rewards waiting to be claimed. Renders nothing when there are none. */
 export default function ClaimRewardsSection() {
@@ -9,8 +10,8 @@ export default function ClaimRewardsSection() {
   if (!(amount > 0)) return null
 
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-emerald-400/30 bg-emerald-500/10 p-5 sm:flex-row sm:items-center sm:justify-between">
-      <p className="text-base font-semibold text-white">
+    <div className={d.claim}>
+      <p className={d.claimText}>
         You earned {amount.toLocaleString('en-US', { maximumFractionDigits: 2 })} vMOONEY last
         quarter
       </p>

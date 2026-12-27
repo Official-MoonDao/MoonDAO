@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { useTotalMooneyBalance } from '@/lib/tokens/hooks/useTotalMooneyBalance'
 import { useTotalVP } from '@/lib/tokens/hooks/useTotalVP'
+import d from './Dashboard.module.css'
 
 function whole(n: number): string {
   return Math.floor(n).toLocaleString('en-US')
@@ -16,19 +17,13 @@ export default function WalletLine({ address }: { address: string }) {
   if (isLoading || (votingPower < 1 && mooney < 1)) return null
 
   return (
-    <p className="flex flex-wrap gap-x-3 text-sm text-white/60">
+    <p className={d.wallet}>
       {votingPower >= 1 && <span>{whole(votingPower)} voting power</span>}
       {mooney >= 1 && <span>{whole(mooney)} MOONEY</span>}
       {votingPower >= 1 ? (
-        <Link href="/fees" className="text-blue-300 hover:text-blue-200">
-          Weekly check-in
-        </Link>
+        <Link href="/fees">Weekly check-in</Link>
       ) : (
-        !isError && (
-          <Link href="/lock" className="text-blue-300 hover:text-blue-200">
-            Lock it to vote
-          </Link>
-        )
+        !isError && <Link href="/lock">Lock it to vote</Link>
       )}
     </p>
   )

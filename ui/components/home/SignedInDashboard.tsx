@@ -5,27 +5,28 @@ import React, { useContext, useEffect, useRef, useState } from 'react'
 import { useActiveAccount } from 'thirdweb/react'
 import CitizenContext from '@/lib/citizen/citizen-context'
 import { isProfileComplete } from '@/lib/citizen/profile'
-import { useTopBuilders } from '@/lib/contributions/useTopBuilders'
+import { nextStep } from '@/lib/dashboard/nextStep'
 import type { DashboardProps } from '@/lib/dashboard/types'
+import { useIntroducePrompt } from '@/lib/dashboard/useIntroducePrompt'
+import { openPitchDeadline } from '@/lib/home/pitchDeadline'
+import { useLivePhase } from '@/lib/operator/useLivePhase'
+import { useTotalVP } from '@/lib/tokens/hooks/useTotalVP'
+import { getSubmissionWindowClose } from '@/lib/utils/dates'
 import { useQuestProgress } from '@/lib/xp/useQuestProgress'
 import ClaimRewardsSection from '@/components/home/ClaimRewardsSection'
 import DashboardHeader from '@/components/home/DashboardHeader'
 import type { DashboardTourSource } from '@/components/home/DashboardTourModal'
-import RecentActivity, { recentActivity } from '@/components/home/RecentActivity'
-import {
-  BenefitLinks,
-  BuildersPanel,
-  ContributePanel,
-  FundingPanel,
-  InvitePanel,
-  NextEventPanel,
-  ProposalsPanel,
-  QuestPanel,
-} from '@/components/home/dashboard/DashboardPanels'
-import Panel from '@/components/home/dashboard/Panel'
+import Backdrop from '@/components/home/citizen/Backdrop'
+import styles from '@/components/home/citizen/CitizenHome.module.css'
+import d from '@/components/home/dashboard/Dashboard.module.css'
+import Explore from '@/components/home/dashboard/Explore'
+import NextStep from '@/components/home/dashboard/NextStep'
+import TakePart from '@/components/home/dashboard/TakePart'
 import WalletLine from '@/components/home/dashboard/WalletLine'
+import WhatsNew from '@/components/home/dashboard/WhatsNew'
 import Container from '@/components/layout/Container'
 import { ExpandedFooter } from '@/components/layout/ExpandedFooter'
+import useReferralOverview from '@/components/referral/useReferralOverview'
 import ClaimCitizenshipMooney from '@/components/subscription/ClaimCitizenshipMooney'
 
 // Loaded on demand so a normal dashboard visit ships no tour code or iframe.
@@ -34,8 +35,8 @@ const DashboardTourModal = dynamic(() => import('@/components/home/DashboardTour
 })
 
 /**
- * The citizen's control panel: what you can do here and where to go for it.
- * Each panel is one idea and one link. The content itself lives on those pages.
+ * An overview, not a feed: the one thing to do next, the other ways to take
+ * part, and what just happened. The content itself lives on the linked pages.
  */
 export default function SignedInDashboard({
   newestCitizens,
@@ -43,6 +44,7 @@ export default function SignedInDashboard({
   newestListings,
   newestJobs,
   proposals,
+  contributionCycle,
   nextEvent,
   counts,
 }: DashboardProps) {
@@ -50,11 +52,27 @@ export default function SignedInDashboard({
   const { citizen } = useContext(CitizenContext)
   const address = useActiveAccount()?.address
 
-  const { builders, ranked, cycleId } = useTopBuilders(5)
-  const questProgress = useQuestProgress(address)
+  const { phase, isIntake, isMemberVote } = useLivePhase()
+  const { walletVP, isLoading: loadingVP, isError: unknownVP } = useTotalVP(address ?? '')
+  const quests = useQuestProgress(address)
+  const { reward } = useReferralOverview()
+  const introduce = useIntroducePrompt(citizen)
+
+  // A failed read never tells a voter they have no vote.
+  const canVote = unknownVP || Number(walletVP) > 0
+  const pitchDeadline = isIntake ? openPitchDeadline() : null
+  const step = nextStep({
+    phase,
+    openVotes: proposals.open,
+    canVote,
+    introducing: introduce.asking,
+    pitchClosesAt: getSubmissionWindowClose().getTime(),
+    now: Date.now(),
+  })
+  // Only an open vote depends on the wallet; nothing else waits for it.
+  const choosing = isMemberVote && proposals.open > 0 && loadingVP
 
   const citizenId = citizen?.metadata?.id ?? citizen?.id
-  const name = citizen?.metadata?.name || 'Citizen'
   // A bio and a place to find them is what other members look for first.
   const introducing = !!citizen && !isProfileComplete(citizen)
 
@@ -115,49 +133,58 @@ export default function SignedInDashboard({
     tourOpenerRef.current?.focus()
   }
 
-  const showBuilders = builders === null || builders.length > 0
-  const activity = recentActivity({ newestCitizens, newestTeams, newestJobs, newestListings }, 6)
-
   return (
     <Container>
-      <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-6">
-        <DashboardHeader
-          citizen={citizen}
-          onOpenTour={DASHBOARD_TOUR_VIMEO_URL ? openTour : undefined}
-        />
-        {address && <WalletLine address={address} />}
+      <div className={styles.root}>
+        <div className={`${styles.print} ${d.top}`}>
+          <Backdrop src="/assets/home-print/city-dusk.webp" focus="50% 100%">
+            <div className={d.shade} />
+          </Backdrop>
+          <div className={styles.wrap}>
+            <DashboardHeader
+              citizen={citizen}
+              onOpenTour={DASHBOARD_TOUR_VIMEO_URL ? openTour : undefined}
+            />
+            {address && <WalletLine address={address} />}
 
-        {/* Both show up only when there is something to claim. */}
-        <ClaimCitizenshipMooney address={address} />
-        {address && <ClaimRewardsSection />}
+            {/* Both show up only when there is something to claim. */}
+            <ClaimCitizenshipMooney address={address} />
+            {address && <ClaimRewardsSection />}
 
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          <ContributePanel cycleId={cycleId} />
-          <NextEventPanel event={nextEvent} />
+            <div className={d.next}>
+              {!choosing && (
+                <NextStep
+                  step={step}
+                  openVotes={proposals.open}
+                  pitchDeadline={pitchDeadline}
+                  contributionCycle={contributionCycle}
+                  onDismissIntroduce={introduce.dismiss}
+                />
+              )}
+            </div>
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <ProposalsPanel proposals={proposals} />
-          <FundingPanel activeProjects={counts.activeProjects} />
-          <QuestPanel progress={questProgress} />
-        </div>
-
-        <BenefitLinks counts={counts} />
-
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-12">
-          <Panel
-            title="Recent activity"
-            className={showBuilders ? 'md:col-span-2 lg:col-span-6' : 'lg:col-span-9'}
-            link={{ href: '/this-week', label: "Read this week's summary" }}
-          >
-            <RecentActivity items={activity} />
-          </Panel>
-          {showBuilders && (
-            <BuildersPanel builders={builders} ranked={ranked} className="lg:col-span-3" />
-          )}
-          {citizenId != null && (
-            <InvitePanel citizenId={String(citizenId)} name={name} className="lg:col-span-3" />
-          )}
+        <div className={`${styles.wrap} ${d.main}`}>
+          <div className={d.columns}>
+            <TakePart
+              leading={step}
+              pitchDeadline={pitchDeadline}
+              voting={isMemberVote}
+              canVote={canVote}
+              proposals={proposals}
+              quests={quests}
+              inviteReward={reward}
+            />
+            <WhatsNew
+              nextEvent={nextEvent}
+              newestCitizens={newestCitizens}
+              newestTeams={newestTeams}
+              newestJobs={newestJobs}
+              newestListings={newestListings}
+            />
+          </div>
+          <Explore counts={counts} />
         </div>
       </div>
 
