@@ -69,10 +69,11 @@ const TopNavBar = ({ navigation, citizenContract }: TopNavBarProps) => {
           used to carry were dead code, because Layout only mounts this bar from
           xl: up and hands everything narrower to the mobile drawer. */}
       <div className="mx-auto flex h-16 min-w-0 items-stretch px-4 navwide:px-6">
+        {/* The logo is scaled up from its centre, so it sits about 16px left of this margin. */}
         <NavLink
           href="/"
           aria-label="MoonDAO home"
-          className="ml-2 mr-4 flex shrink-0 cursor-pointer items-center navwide:ml-4 navwide:mr-8"
+          className="ml-6 mr-4 flex shrink-0 cursor-pointer items-center navwide:ml-8 navwide:mr-8"
         >
           <div className="w-28 navwide:w-32">
             <LogoSidebar />
