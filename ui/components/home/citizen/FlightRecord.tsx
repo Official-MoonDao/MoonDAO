@@ -4,6 +4,7 @@ import type { HomeTotals } from '@/lib/home/homeTotals'
 import CitizenButton from './CitizenButton'
 import CountUp from './CountUp'
 import Reveal from './Reveal'
+import WhyDao from './WhyDao'
 import styles from './CitizenHome.module.css'
 import f from './FlightRecord.module.css'
 
@@ -47,6 +48,19 @@ export default function FlightRecord({ ctaHref, totals }: { ctaHref: string; tot
                     {stop.linkLabel}
                   </CitizenButton>
                 </div>
+                {stop.reach && (
+                  <div className={f.reach} data-testid="flight-reach">
+                    <p className={`${styles.figure} ${f.reachFigure}`}>
+                      <CountUp value={stop.reach.value} suffix={stop.reach.suffix} />
+                    </p>
+                    <p className={`${styles.body} mt-2`}>{stop.reach.label}</p>
+                    <div className="mt-2">
+                      <CitizenButton href={stop.reach.href} variant="link">
+                        {stop.reach.linkLabel}
+                      </CitizenButton>
+                    </div>
+                  </div>
+                )}
               </Reveal>
               {stop.photos && (
                 <Reveal picture delay={90} className={f.print}>
@@ -82,6 +96,7 @@ export default function FlightRecord({ ctaHref, totals }: { ctaHref: string; tot
               </div>
             ))}
           </Reveal>
+          <WhyDao />
           <Reveal className={f.close}>
             <CitizenButton href={ctaHref} testId="achievements-cta">
               Help us do more

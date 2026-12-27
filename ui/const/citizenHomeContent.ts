@@ -103,12 +103,15 @@ export type FlightStop = {
     /** object-position that keeps the subject in both the wide and tall crops. */
     focus: string
   }[]
+  /** A second figure for the stop, with its own source to open. */
+  reach?: { value: number; suffix: string; label: string; href: string; linkLabel: string }
   /** Still to come. Drawn in outline so it never reads as done. */
   upNext?: boolean
 }
 
 // Highest first. 384,400 km is the Moon's average distance. New Shepard apogees:
-// NS-22 107 km, NS-26 105 km above sea level. Real photos of each event, never
+// NS-22 107 km, NS-26 105 km above sea level. The Zero-G plane tops out at 32,000 feet
+// (gozerog.com). Real photos of each event, never
 // renders. Pyramid photo: LifeShip. Lander shadow: Firefly Aerospace, via NASA.
 export const FLIGHT_RECORD: FlightStop[] = [
   {
@@ -134,16 +137,30 @@ export const FLIGHT_RECORD: FlightStop[] = [
   {
     altitudeKm: 107,
     title: 'We sent two people to space.',
-    detail: 'Coby Cotton reached 107 km in 2022. Dr. Eiman Jahangir reached 105 km in 2024.',
+    detail:
+      'The community voted for Coby Cotton, who flew in 2022. Dr. Eiman Jahangir won a public sweepstakes and flew in 2024.',
     href: '/updates/we-did-it-moondao',
     linkLabel: 'Read the flight story',
     photos: [
+      {
+        src: '/assets/astronaut-coby.png',
+        alt: 'Coby Cotton in his Blue Origin flight suit',
+        focus: '50% 30%',
+      },
       {
         src: '/assets/home-proof/eiman-landing.webp',
         alt: 'Dr. Eiman Jahangir leaps in the air in front of his Blue Origin capsule',
         focus: '50% 62%',
       },
     ],
+    // The flight video on Dude Perfect's channel, listed at 44.0M views in December 2026.
+    reach: {
+      value: 40,
+      suffix: 'M+',
+      label: "views of Coby's flight on Dude Perfect's YouTube channel",
+      href: 'https://www.youtube.com/watch?v=YXXlSG-du7c',
+      linkLabel: 'Watch the flight',
+    },
   },
   {
     altitudeKm: 25,
@@ -153,6 +170,71 @@ export const FLIGHT_RECORD: FlightStop[] = [
     href: '/frank',
     linkLabel: 'See the open seat',
     upNext: true,
+  },
+  {
+    altitudeKm: 10,
+    title: 'We chartered a whole Zero-G flight.',
+    detail:
+      'In February 2024 the community floated over Florida with astronauts Charlie Duke, Doug Hurley and Nicole Stott.',
+    href: 'https://www.youtube.com/watch?v=l8fFZtgBrIY',
+    linkLabel: 'Watch the Zero-G flight',
+    photos: [
+      {
+        src: '/zero-g-image.jpg',
+        alt: 'Flyers in blue flight suits give a thumbs up with a MoonDAO banner in front of the Zero-G plane',
+        focus: '50% 58%',
+      },
+    ],
+  },
+]
+
+/** `tall` marks files whose artwork sits small inside its frame. */
+export const PRESS: { name: string; logo: string; href: string; tall?: boolean }[] = [
+  {
+    name: 'Space.com',
+    logo: '/assets/logo-spacedotcom.svg',
+    href: 'https://www.space.com/blue-origin-eiman-jahangir-suborbital-flight-moondao',
+  },
+  {
+    name: 'Forbes',
+    logo: '/assets/logo-forbes.svg',
+    href: 'https://www.forbes.com/sites/zengernews/2022/11/09/the-crypto-community-thats-going-to-the-moonliterally/?sh=119bc18670f0',
+  },
+  {
+    name: 'CNET',
+    logo: '/assets/logo-cnet.svg',
+    href: 'https://www.cnet.com/science/space/moondao-will-pick-2-of-the-next-blue-origin-astronauts-with-the-help-of-nfts/',
+  },
+  {
+    name: 'VICE',
+    logo: '/assets/logo-vice.svg',
+    tall: true,
+    href: 'https://www.vice.com/en/article/4aw4wj/investors-in-moondao-think-theyll-go-to-space-on-a-billionaires-rocket',
+  },
+  {
+    name: 'Houston Chronicle',
+    logo: '/assets/logo-houston-chronicle.svg',
+    tall: true,
+    href: 'https://www.houstonchronicle.com/news/houston-texas/space/article/cryptocurrency-blockchain-space-overlap-17753964.php',
+  },
+]
+
+/** Where anyone can check the claims in the "Why a DAO?" block. */
+export const OPEN_RECORDS = [
+  {
+    title: 'Follow the money',
+    detail: 'The treasury and its transactions are public.',
+    href: '/treasury',
+  },
+  {
+    title: 'Read the proposals',
+    detail: 'See what was pitched and how members voted.',
+    href: '/projects',
+  },
+  {
+    title: 'Look under the hood',
+    detail: 'Our code is open source.',
+    href: 'https://github.com/Official-MoonDao/MoonDAO',
   },
 ]
 
@@ -178,59 +260,17 @@ export const groundRecord = (totals: HomeTotals): GroundFigure[] => [
 ]
 
 /** `id` is the prize id on Arbitrum. */
-export const HOME_RACES = [
-  { id: 1, name: 'Touchdown', question: 'Who makes the next landing on the Moon?' },
-  { id: 2, name: 'First Tracks', question: 'Which rover drives 10 meters first?' },
-  { id: 3, name: 'Water Ice', question: 'Who confirms water ice first?' },
-]
-
-// Views from Moon Base Zero itself.
-export const MOON_BASE_ZERO_VIEWS = [
-  '/assets/updates/my-moonbase/hero.jpg',
-  '/moonbase-tour/habitat.webp',
-  '/moonbase-tour/power.webp',
-  '/moonbase-tour/comms.webp',
-]
+export const HOME_RACE = {
+  id: 1,
+  name: 'Touchdown',
+  question: 'Who makes the next landing on the Moon?',
+}
 
 // Q3 2026 contribution review: the most recent published round.
 export const LAST_CONTRIBUTION_ROUND = {
   label: 'Q3 2026',
   contributors: 20,
   usdc: 2340,
-}
-
-export type Perk = {
-  title: string
-  detail: string
-  href: string
-  linkLabel: string
-}
-
-export const PERKS: Perk[] = [
-  {
-    title: 'Space jobs',
-    detail: 'See how to apply for roles across the network.',
-    href: '/jobs',
-    linkLabel: 'Browse jobs',
-  },
-  {
-    title: '10% Marketplace discount',
-    detail: 'Citizens pay the list price. Everyone else pays 10% more.',
-    href: '/marketplace',
-    linkLabel: 'Visit the Marketplace',
-  },
-  {
-    title: 'A say in what gets funded',
-    detail: 'Join the debate on every proposal. Lock MOONEY to vote.',
-    href: '/governance',
-    linkLabel: 'How voting works',
-  },
-]
-
-export const PROOF_QUOTE = {
-  text: 'I dreamed of becoming an astronaut for many decades and finally found my path to space through MoonDAO.',
-  name: 'Dr. Eiman Jahangir',
-  role: 'cardiologist',
 }
 
 export type CitizenVoice = {
@@ -327,13 +367,6 @@ export const TEAM_LOGOS = [
   { name: 'LifeShip', logo: '/assets/logo-lifeship.svg' },
   { name: 'EarthLight Foundation', logo: '/assets/home-proof/logo-earthlight.webp' },
 ]
-
-// The flight video on Dude Perfect's channel (YXXlSG-du7c). Listed at 44.0M views
-// in December 2026.
-export const FLIGHT_VIDEO = {
-  views: 40,
-  href: 'https://www.youtube.com/watch?v=YXXlSG-du7c',
-}
 
 export const TOWN_HALL_GUESTS = [
   {

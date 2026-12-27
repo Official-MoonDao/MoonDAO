@@ -9,7 +9,7 @@ import s from './Sections.module.css'
 export default function TownHallSection() {
   return (
     <section
-      className={`${s.section} ${s.perksGround} ${styles.print}`}
+      className={`${s.section} ${s.townGround} ${styles.print}`}
       data-cta-location="town-hall"
       aria-labelledby="town-hall-title"
     >

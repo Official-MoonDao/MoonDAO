@@ -145,6 +145,29 @@
   -webkit-text-stroke: 1.5px var(--sun);
 }
 
+.reach {
+  margin-top: 1.75rem;
+  padding-left: 1.1rem;
+  border-left: 3px solid var(--signal);
+}
+
+.reachFigure {
+  font-size: clamp(2.75rem, 5vw, 4.5rem);
+}
+
+.why {
+  display: grid;
+  gap: 2rem;
+  margin-top: clamp(3.5rem, 7vw, 6rem);
+}
+
+@media (min-width: 900px) {
+  .why {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    gap: clamp(2.5rem, 5vw, 5rem);
+  }
+}
+
 .ground {
   padding-top: 0.5rem;
 }

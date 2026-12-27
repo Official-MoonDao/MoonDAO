@@ -12,6 +12,7 @@ const INCLUDED = [
   'Pitch for quarterly funding',
   'Submit work for quarterly rewards',
   'Enter the selection to fly beside Frank White',
+  'A voice on every proposal',
   'Space jobs across the network',
   '10% Marketplace discount',
   'Town Hall every Thursday',

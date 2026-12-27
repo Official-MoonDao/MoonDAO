@@ -1,7 +1,7 @@
-import { HOME_RACES, MOON_BASE_ZERO_VIEWS } from 'const/citizenHomeContent'
+import { HOME_RACE } from 'const/citizenHomeContent'
 import Image from 'next/image'
 import Link from 'next/link'
-import type { RaceStanding, RaceStandings } from '@/lib/home/readRaceStandings'
+import type { RaceStanding } from '@/lib/home/readRaceStanding'
 import Backdrop from './Backdrop'
 import { Arrow } from './CitizenButton'
 import CitizenButton from './CitizenButton'
@@ -9,8 +9,7 @@ import Reveal from './Reveal'
 import styles from './CitizenHome.module.css'
 import s from './Sections.module.css'
 
-function Standing({ standing }: { standing?: RaceStanding }) {
-  if (!standing) return null
+function Standing({ standing }: { standing: RaceStanding }) {
   const { leaders, contenders } = standing
   if (!leaders) {
     const others = contenders.length - 3
@@ -34,10 +33,7 @@ function Standing({ standing }: { standing?: RaceStanding }) {
   )
 }
 
-export default function MoonBaseGame({ standings }: { standings: RaceStandings }) {
-  const [mainView, ...views] = MOON_BASE_ZERO_VIEWS
-  const live = Object.values(standings).some((standing) => standing.leaders)
-
+export default function MoonBaseGame({ standing }: { standing: RaceStanding }) {
   return (
     <section
       className={`${s.section} ${styles.print}`}
@@ -52,25 +48,12 @@ export default function MoonBaseGame({ standings }: { standings: RaceStandings }
           <Link href="/moonbase" className="block" aria-label="Explore Moon Base Zero">
             <span className={`${s.gameFrame} block`}>
               <Image
-                src={mainView}
+                src="/assets/updates/my-moonbase/hero.jpg"
                 alt="Moon Base Zero: a crewed base on the lunar surface with a rocket on its pad, solar arrays and rovers"
                 fill
                 sizes="(min-width: 1024px) 56vw, 100vw"
                 className={s.gameImg}
               />
-            </span>
-            <span className={s.gameViews}>
-              {views.map((src) => (
-                <span key={src} className={s.gameView}>
-                  <Image
-                    src={src}
-                    alt=""
-                    fill
-                    sizes="(min-width: 1024px) 19vw, 33vw"
-                    className={s.gameImg}
-                  />
-                </span>
-              ))}
             </span>
           </Link>
         </Reveal>
@@ -85,19 +68,17 @@ export default function MoonBaseGame({ standings }: { standings: RaceStandings }
           <p className={`${styles.body} mt-4`}>
             Moon Base Zero is free to play, on real NASA terrain.
           </p>
-          <ul className={s.races}>
-            {HOME_RACES.map((race) => (
-              <li key={race.id}>
-                <Link href={`/deprize/arb/${race.id}`} className={s.raceLink}>
-                  <span className={s.raceName}>{race.name}</span>
-                  <Arrow className={s.raceArrow} />
-                  <span className={s.raceQ}>{race.question}</span>
-                  <Standing standing={standings[race.id]} />
-                </Link>
-              </li>
-            ))}
-          </ul>
-          {live && <p className={s.raceSource}>Chances right now, from each prize market.</p>}
+          <div className={s.races}>
+            <Link href={`/deprize/arb/${HOME_RACE.id}`} className={s.raceLink}>
+              <span className={s.raceName}>{HOME_RACE.name}</span>
+              <Arrow className={s.raceArrow} />
+              <span className={s.raceQ}>{HOME_RACE.question}</span>
+              <Standing standing={standing} />
+            </Link>
+          </div>
+          {standing.leaders && (
+            <p className={s.raceSource}>Chances right now, from the prize market.</p>
+          )}
           <div className="mt-6">
             <CitizenButton href="/moonbase" variant="ghost">
               Explore Moon Base Zero

@@ -67,6 +67,7 @@ export default function MailingList({
           <input
             type="email"
             placeholder="Enter your email"
+            aria-label="Email address"
             aria-invalid={error ? true : undefined}
             className="flex-1 px-4 py-3 bg-white/10 backdrop-blur-sm border border-white/20 rounded-lg sm:rounded-r-none text-white placeholder-white/60 focus:outline-none focus:ring-2 focus:ring-white/30 focus:border-white/40 transition-all duration-200"
             onChange={({ target }) => setUserEmail(target.value)}

@@ -87,8 +87,8 @@ test.describe('citizen homepage', () => {
   test('the track record runs from the Moon down to the ground', async ({ page }) => {
     await openHome(page)
     const stops = page.getByTestId('record-stop')
-    await expect(stops).toHaveCount(3)
-    for (const [i, altitude] of ['384,400', '107', '25'].entries()) {
+    await expect(stops).toHaveCount(4)
+    for (const [i, altitude] of ['384,400', '107', '25', '10 km'].entries()) {
       await stops.nth(i).scrollIntoViewIfNeeded()
       await expect(stops.nth(i)).toContainText(altitude)
     }
@@ -153,18 +153,6 @@ test.describe('citizen homepage', () => {
       'href',
       '/deprize/arb/1'
     )
-    await expect(page.getByRole('link', { name: /First Tracks/ })).toHaveAttribute(
-      'href',
-      '/deprize/arb/2'
-    )
-    await expect(page.getByRole('link', { name: /Water Ice/ })).toHaveAttribute(
-      'href',
-      '/deprize/arb/3'
-    )
-    await expect(page.getByRole('link', { name: /Marketplace discount/ })).toHaveAttribute(
-      'href',
-      '/marketplace'
-    )
   })
 
   test('funded projects, guests and Citizens are shown by name', async ({ page }) => {
@@ -222,11 +210,45 @@ test.describe('citizen homepage', () => {
     await expect(page.getByTestId('average-reward').getByRole('listitem')).toHaveCount(3)
   })
 
-  test('the Zero-G flight has its own place', async ({ page }) => {
+  test('the Zero-G flight sits in the track record', async ({ page }) => {
     await openHome(page)
     await expect(
-      page.getByTestId('zero-g').getByRole('heading', { name: /chartered a whole Zero-G flight/ })
-    ).toBeVisible()
+      page
+        .getByTestId('record-stop')
+        .filter({ hasText: 'We chartered a whole Zero-G flight.' })
+        .getByRole('link', { name: 'Watch the Zero-G flight' })
+    ).toHaveCount(1)
+  })
+
+  test('press coverage follows the hero, and each logo opens its story', async ({ page }) => {
+    await openHome(page)
+    const links = page.getByTestId('press').getByRole('link')
+    await expect(links).toHaveCount(5)
+    await expect(page.getByTestId('press').getByRole('link', { name: 'Forbes' })).toHaveAttribute(
+      'href',
+      /forbes\.com/
+    )
+  })
+
+  test('the DAO is explained beside the money, with records to check', async ({ page }) => {
+    await openHome(page)
+    const why = page.getByTestId('why-dao')
+    await expect(why.getByRole('heading', { name: 'Why a DAO?' })).toBeVisible()
+    for (const [name, href] of [
+      [/Follow the money/, '/treasury'],
+      [/Read the proposals/, '/projects'],
+      [/Look under the hood/, 'https://github.com/Official-MoonDao/MoonDAO'],
+    ] as const) {
+      await expect(why.getByRole('link', { name })).toHaveAttribute('href', href)
+    }
+  })
+
+  test('people who are not ready to join can take the newsletter', async ({ page }) => {
+    await openHome(page)
+    const newsletter = page.getByTestId('newsletter')
+    await expect(newsletter.getByRole('textbox', { name: 'Email address' })).toBeVisible()
+    await newsletter.getByRole('button', { name: 'Subscribe' }).click()
+    await expect(newsletter.getByRole('alert')).toContainText('valid email')
   })
 
   test('no free month is offered', async ({ page }) => {
@@ -241,7 +263,7 @@ test.describe('citizen homepage', () => {
     await expect(page.getByTestId('average-reward')).toContainText('$117')
   })
 
-  test('every race names real contenders', async ({ page }) => {
+  test('the race names real contenders', async ({ page }) => {
     await openHome(page)
     await expect(page.getByRole('link', { name: /Touchdown/ })).toContainText(
       /Griffin|Nova-C|Blue Ghost|Blue Moon|Chang|ispace|Starship/
@@ -286,7 +308,7 @@ test.describe('citizen homepage, reduced motion', () => {
     await expect(base).toHaveAttribute('data-phase', '3')
     for (const stop of await page.getByTestId('record-stop').all()) {
       await stop.scrollIntoViewIfNeeded()
-      await expect(stop.getByRole('link')).toBeVisible()
+      await expect(stop.getByRole('link').first()).toBeVisible()
     }
     await expect(page.getByTestId('ground-record')).toBeVisible()
   })
