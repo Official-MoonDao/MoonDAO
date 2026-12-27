@@ -178,32 +178,32 @@ export const FLIGHT_RECORD: FlightStop[] = [
 ]
 
 /** `tall` marks files whose artwork sits small inside its frame. */
-export const PRESS: { name: string; logo: string; href: string; tall?: boolean }[] = [
+// Every logo here and in TEAM_LOGOS is a white copy, trimmed and centered on the same
+// 480x200 canvas at a similar visual size, so rows of them line up.
+export const PRESS: { name: string; logo: string; href: string }[] = [
   {
     name: 'Space.com',
-    logo: '/assets/logo-spacedotcom.svg',
+    logo: '/assets/home-print/logos/press-space.webp',
     href: 'https://www.space.com/blue-origin-eiman-jahangir-suborbital-flight-moondao',
   },
   {
     name: 'Forbes',
-    logo: '/assets/logo-forbes.svg',
+    logo: '/assets/home-print/logos/press-forbes.webp',
     href: 'https://www.forbes.com/sites/zengernews/2022/11/09/the-crypto-community-thats-going-to-the-moonliterally/?sh=119bc18670f0',
   },
   {
     name: 'CNET',
-    logo: '/assets/logo-cnet.svg',
+    logo: '/assets/home-print/logos/press-cnet.webp',
     href: 'https://www.cnet.com/science/space/moondao-will-pick-2-of-the-next-blue-origin-astronauts-with-the-help-of-nfts/',
   },
   {
     name: 'VICE',
-    logo: '/assets/logo-vice.svg',
-    tall: true,
+    logo: '/assets/home-print/logos/press-vice.webp',
     href: 'https://www.vice.com/en/article/4aw4wj/investors-in-moondao-think-theyll-go-to-space-on-a-billionaires-rocket',
   },
   {
     name: 'Houston Chronicle',
-    logo: '/assets/logo-houston-chronicle.svg',
-    tall: true,
+    logo: '/assets/home-print/logos/press-houston-chronicle.webp',
     href: 'https://www.houstonchronicle.com/news/houston-texas/space/article/cryptocurrency-blockchain-space-overlap-17753964.php',
   },
 ]
@@ -342,12 +342,12 @@ export const TEAM_BENEFITS = [
 
 // Each one has a current Team in the network (checked 2026-12-27).
 export const TEAM_LOGOS = [
-  { name: 'Intuitive Machines', logo: '/assets/logo-intuitive-machines.svg' },
-  { name: 'The Mars Society', logo: '/assets/logo-marssociety.png' },
-  { name: 'Space for Humanity', logo: '/assets/logo-spaceforhumanity.png' },
-  { name: 'Open Lunar Foundation', logo: '/assets/logo-openlunar.svg' },
-  { name: 'LifeShip', logo: '/assets/logo-lifeship.svg' },
-  { name: 'EarthLight Foundation', logo: '/assets/home-proof/logo-earthlight.webp' },
+  { name: 'Intuitive Machines', logo: '/assets/home-print/logos/intuitive-machines.webp' },
+  { name: 'The Mars Society', logo: '/assets/home-print/logos/mars-society.webp' },
+  { name: 'Space for Humanity', logo: '/assets/home-print/logos/space-for-humanity.webp' },
+  { name: 'Open Lunar Foundation', logo: '/assets/home-print/logos/open-lunar.webp' },
+  { name: 'LifeShip', logo: '/assets/home-print/logos/lifeship.webp' },
+  { name: 'EarthLight Foundation', logo: '/assets/home-print/logos/earthlight.webp' },
 ]
 
 export const TOWN_HALL_GUESTS = [

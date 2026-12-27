@@ -366,24 +366,96 @@
   background: linear-gradient(var(--night), #3a2f9e 30%);
 }
 
+/* Phones swipe through the cards; the next one always peeks in. */
 .voices {
   display: grid;
-  gap: 1.25rem;
-  margin-top: clamp(2.5rem, 5vw, 4rem);
-  padding: 0;
+  grid-auto-flow: column;
+  grid-auto-columns: min(80vw, 22rem);
+  gap: 1rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  margin: clamp(2.5rem, 5vw, 4rem) calc(var(--gutter) * -1) -3.5rem;
+  padding: 0 var(--gutter) 5rem;
+  scroll-padding-inline: var(--gutter);
   list-style: none;
 }
 
+.voices::-webkit-scrollbar {
+  display: none;
+}
+
+.voices > li {
+  scroll-snap-align: start;
+}
+
+.voices:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: -2px;
+}
+
+/* The same card as the Citizen pass: a picture that fades into the night. */
 .voice {
   display: flex;
   flex-direction: column;
-  gap: 1.1rem;
   height: 100%;
   margin: 0;
-  padding: 1.25rem;
-  background: var(--print);
-  color: var(--print-ink);
-  box-shadow: 0 30px 70px -30px rgb(2 4 30 / 0.9);
+  overflow: hidden;
+  border: clamp(6px, 0.8vw, 10px) solid var(--print);
+  border-radius: 14px;
+  background: linear-gradient(#141f86, var(--night) 70%);
+  box-shadow: 0 30px 60px -30px rgb(2 4 30 / 0.9);
+}
+
+/* One ink for three very different photos. */
+.voiceArt {
+  position: relative;
+  aspect-ratio: 1.12;
+  isolation: isolate;
+  -webkit-mask-image: linear-gradient(#000 78%, transparent);
+  mask-image: linear-gradient(#000 78%, transparent);
+}
+
+.voiceArt::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(200deg, #ffc9b8, #b5a2ff 55%, #6f7cf0);
+  mix-blend-mode: multiply;
+}
+
+.voiceImg {
+  object-fit: cover;
+  object-position: 50% 20%;
+  filter: saturate(0.6) brightness(1.08);
+}
+
+.voiceQuote {
+  flex: 1;
+  margin: 0;
+  padding: 0.25rem clamp(1.1rem, 2vw, 1.6rem) 0;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: clamp(1.25rem, 1.7vw, 1.5rem);
+  font-weight: 500;
+  line-height: 1.28;
+  letter-spacing: -0.01em;
+  text-wrap: pretty;
+}
+
+.voiceWho {
+  margin: 1.25rem clamp(1.1rem, 2vw, 1.6rem) clamp(1.25rem, 2vw, 1.6rem);
+  padding-top: 1rem;
+  border-top: 1px solid rgb(255 255 255 / 0.28);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.voiceName {
+  display: block;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  color: #fff;
 }
 
 .voicePhoto {
@@ -400,25 +472,15 @@
   text-wrap: pretty;
 }
 
-.voiceWho {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  font-size: 0.9375rem;
-  line-height: 1.35;
-}
-
 @media (min-width: 900px) {
   .voices {
+    grid-auto-flow: row;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .voices > li {
-    height: 100%;
-  }
-
-  .voice {
-    padding: 1.75rem;
+    gap: 1.25rem;
+    overflow: visible;
+    margin-inline: 0;
+    margin-bottom: 0;
+    padding: 0;
   }
 
   .voicePhoto {
@@ -427,32 +489,53 @@
   }
 }
 
-/* Press, right under the hero */
+/* Press: the hero's ground runs on into it, and it leads into the Moon base. */
 .press {
-  padding-block: 1.75rem;
+  padding-block: clamp(2.5rem, 6vw, 4rem) clamp(1.5rem, 4vw, 2.5rem);
   background: var(--night);
 }
 
 .pressRow {
   display: grid;
-  gap: 1rem;
-  justify-items: center;
+  gap: clamp(1.25rem, 2.5vw, 2rem);
 }
 
 .pressLabel {
-  font-size: 0.875rem;
-  color: var(--faint);
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  font-size: 0.9375rem;
+  color: var(--muted);
 }
 
+.pressLabel::before,
+.pressLabel::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(to right, transparent, rgb(255 255 255 / 0.35));
+}
+
+.pressLabel::after {
+  transform: scaleX(-1);
+}
+
+/* Three over two on phones, one even row on wider screens. */
 .pressLogos {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem 1.75rem;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.25rem 0.75rem;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.pressLogos > li {
+  grid-column: span 2;
+}
+
+.pressLogos > li:nth-child(4) {
+  grid-column: 2 / span 2;
 }
 
 .pressLink {
@@ -461,18 +544,12 @@
   min-height: 2.75rem;
 }
 
-/* Five brand colors would fight the page, so every mark is printed in white. */
 .pressLink img {
-  width: auto;
-  height: 1.75rem;
-  object-fit: contain;
-  filter: brightness(0) invert(1);
-  opacity: 0.8;
+  width: 100%;
+  max-width: 9.5rem;
+  height: auto;
+  opacity: 0.85;
   transition: opacity 200ms ease;
-}
-
-.pressLink[data-tall='true'] img {
-  height: 2.75rem;
 }
 
 .pressLink:focus-visible {
@@ -486,15 +563,14 @@
   }
 }
 
-@media (min-width: 900px) {
-  .pressRow {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+@media (min-width: 700px) {
+  .pressLogos {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 
-  .pressLogos {
-    gap: 3rem;
+  .pressLogos > li,
+  .pressLogos > li:nth-child(4) {
+    grid-column: auto;
   }
 }
 
@@ -598,10 +674,11 @@
 .logos {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.75rem;
+  gap: 1px;
   margin-top: 1rem;
-  padding: 0;
+  padding: 1px 0;
   list-style: none;
+  background: linear-gradient(to right, transparent, rgb(255 255 255 / 0.3) 20% 80%, transparent);
 }
 
 @media (min-width: 700px) {
@@ -610,24 +687,18 @@
   }
 }
 
-@media (min-width: 1200px) {
-  .logos {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-}
-
-/* Most of these marks are drawn in black, so they sit on the page's paper. */
+/* The gaps between the cells are the hairlines. */
 .logo {
-  height: 6.5rem;
-  padding: 1rem;
-  background: var(--print);
+  display: grid;
+  place-items: center;
+  padding: clamp(0.9rem, 2.2vw, 1.75rem) 0.75rem;
+  background: var(--night);
 }
 
 .logo img {
   width: 100%;
-  height: 100%;
-  object-fit: contain;
-  mix-blend-mode: multiply;
+  max-width: 12.5rem;
+  height: auto;
 }
 
 /* Town Hall guests */

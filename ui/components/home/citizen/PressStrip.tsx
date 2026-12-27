@@ -5,7 +5,11 @@ import s from './Sections.module.css'
 
 export default function PressStrip() {
   return (
-    <section className={s.press} aria-label="Press coverage" data-testid="press">
+    <section
+      className={`${s.press} ${styles.print}`}
+      aria-label="Press coverage"
+      data-testid="press"
+    >
       <div className={`${styles.wrap} ${s.pressRow}`}>
         <p className={s.pressLabel}>In the news</p>
         <ul className={s.pressLogos}>
@@ -16,9 +20,8 @@ export default function PressStrip() {
                 target="_blank"
                 rel="noopener noreferrer"
                 className={s.pressLink}
-                data-tall={outlet.tall}
               >
-                <Image src={outlet.logo} alt={outlet.name} width={160} height={56} />
+                <Image src={outlet.logo} alt={outlet.name} width={240} height={100} />
               </a>
             </li>
           ))}

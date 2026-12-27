@@ -251,14 +251,12 @@ test.describe('citizen homepage', () => {
     }
   })
 
-  test('the rocket opens up to show what is inside', async ({ page }) => {
+  test('mission control powers on when it scrolls into view', async ({ page }) => {
     await openHome(page)
-    const rocket = page.getByTestId('dao-rocket')
-    await rocket.scrollIntoViewIfNeeded()
-    await expect(rocket.getByRole('img', { name: /side cut away/ })).toBeVisible()
-    await expect(rocket.locator('div[aria-hidden]')).toHaveCSS('clip-path', /100%\)$/, {
-      timeout: 10000,
-    })
+    const picture = page.getByTestId('dao-control').getByRole('img', { name: /Flight controllers/ })
+    await picture.scrollIntoViewIfNeeded()
+    await expect(picture).toBeVisible()
+    await expect(picture).toHaveCSS('filter', 'brightness(1) saturate(1)', { timeout: 10000 })
   })
 
   test('the Citizen pass tilts toward the mouse and settles back', async ({ page }) => {

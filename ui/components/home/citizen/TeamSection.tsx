@@ -56,7 +56,7 @@ export default function TeamSection() {
           <ul className={s.logos}>
             {TEAM_LOGOS.map((team) => (
               <li key={team.name} className={s.logo}>
-                <Image src={team.logo} alt={team.name} width={320} height={120} />
+                <Image src={team.logo} alt={team.name} width={240} height={100} />
               </li>
             ))}
           </ul>

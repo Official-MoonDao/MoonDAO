@@ -11,8 +11,9 @@
   height: 100svh;
   min-height: 34rem;
   pointer-events: none;
-  -webkit-mask-image: linear-gradient(to bottom, #000 80%, transparent);
-  mask-image: linear-gradient(to bottom, #000 80%, transparent);
+  /* Gone by the end of the stage, which is one nav bar shorter than the scene. */
+  -webkit-mask-image: linear-gradient(to bottom, #000 62%, transparent calc(100% - 4rem));
+  mask-image: linear-gradient(to bottom, #000 62%, transparent calc(100% - 4rem));
 }
 
 .sceneImg {

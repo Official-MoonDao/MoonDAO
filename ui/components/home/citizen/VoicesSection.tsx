@@ -1,7 +1,7 @@
 import { CITIZEN_VOICES } from 'const/citizenHomeContent'
+import Image from 'next/image'
 import CitizenButton from './CitizenButton'
 import Reveal from './Reveal'
-import VoicePhoto from './VoicePhoto'
 import styles from './CitizenHome.module.css'
 import s from './Sections.module.css'
 
@@ -19,18 +19,24 @@ export default function VoicesSection() {
             You&apos;ll be in good company.
           </h2>
         </Reveal>
-        <ul className={s.voices} data-testid="voices">
+        <ul className={s.voices} data-testid="voices" tabIndex={0} aria-label="What Citizens say">
           {VOICES.map((voice, i) => (
             <Reveal as="li" key={voice.name} picture delay={i * 70}>
               <figure className={s.voice}>
+                <div className={s.voiceArt}>
+                  <Image
+                    src={voice.image}
+                    alt={voice.name}
+                    fill
+                    sizes="(min-width: 900px) 30vw, 80vw"
+                    className={s.voiceImg}
+                  />
+                </div>
+                <blockquote className={s.voiceQuote}>&ldquo;{voice.quote}&rdquo;</blockquote>
                 <figcaption className={s.voiceWho}>
-                  <VoicePhoto voice={voice} />
-                  <span>
-                    <span className={s.captionName}>{voice.name}</span>
-                    {voice.role}
-                  </span>
+                  <span className={s.voiceName}>{voice.name}</span>
+                  {voice.role}
                 </figcaption>
-                <blockquote className={s.voiceText}>&ldquo;{voice.quote}&rdquo;</blockquote>
               </figure>
             </Reveal>
           ))}

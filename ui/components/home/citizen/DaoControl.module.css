@@ -1,0 +1,45 @@
+.frame {
+  overflow: hidden;
+  border: clamp(6px, 0.8vw, 12px) solid var(--print);
+  background: #0a1378;
+  box-shadow: 0 30px 70px -30px rgb(2 4 30 / 0.9);
+}
+
+.picture {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1100 / 1150;
+}
+
+@media (min-width: 768px) {
+  .picture {
+    aspect-ratio: 2.2;
+  }
+}
+
+:global(html.ch-motion) .picture {
+  filter: brightness(0.35) saturate(0.7);
+}
+
+:global(html.ch-motion) .frame[data-on='true'] .picture {
+  animation: power-on 1500ms linear 250ms forwards;
+}
+
+/* Two brief stutters, then full light: well under three flashes a second. */
+@keyframes power-on {
+  12% {
+    filter: brightness(0.75) saturate(0.9);
+  }
+  24% {
+    filter: brightness(0.5) saturate(0.8);
+  }
+  45% {
+    filter: brightness(0.9) saturate(1);
+  }
+  58% {
+    filter: brightness(0.78) saturate(0.95);
+  }
+  100% {
+    filter: brightness(1) saturate(1);
+  }
+}
