@@ -1,13 +1,17 @@
 import {
+  FUNDED_PROJECTS,
   FUNDING_QUOTE,
   LAST_CONTRIBUTION_ROUND,
   PROJECTS_FUNDED_LABEL,
 } from 'const/citizenHomeContent'
 import { MAX_BUDGET_USD, PROJECT_CYCLE } from 'const/config'
+import Image from 'next/image'
+import Link from 'next/link'
 import CitizenButton from './CitizenButton'
 import Reveal from './Reveal'
 import b from './Benefits.module.css'
 import styles from './CitizenHome.module.css'
+import s from './Sections.module.css'
 
 const usd = (value: number) => `$${Math.round(value).toLocaleString('en-US')}`
 
@@ -35,49 +39,91 @@ function FundingBlock() {
   ]
 
   return (
-    <div className={b.block}>
-      <Reveal>
-        <h3 className={styles.title}>Get your space project funded.</h3>
-        <p className={`${styles.body} mt-4`}>
-          Every quarter, Citizens pitch projects. The Senate reviews each one, then members vote on
-          what gets funded. So far: {PROJECTS_FUNDED_LABEL}.
-        </p>
-        <div className="mt-6">
-          <CitizenButton href="/projects" variant="link">
-            See funded projects
-          </CitizenButton>
-        </div>
-        <figure className={b.quote}>
+    <>
+      <div className={b.block}>
+        <Reveal>
+          <h3 className={styles.title}>Get your space project funded.</h3>
+          <p className={`${styles.body} mt-4`}>
+            Every quarter, Citizens pitch projects. The Senate reviews each one, then members vote
+            on what gets funded. So far: {PROJECTS_FUNDED_LABEL}.
+          </p>
+          <div className="mt-6">
+            <CitizenButton href="/projects" variant="link">
+              See funded projects
+            </CitizenButton>
+          </div>
+        </Reveal>
+
+        <Reveal picture delay={80}>
+          <div className={b.cycle} data-testid="funding-cycle">
+            <p className={`${styles.figure} ${b.pot}`}>{usd(PROJECT_CYCLE.budgetUSD)}</p>
+            <p className={b.potLabel}>
+              to fund projects in Q{PROJECT_CYCLE.quarter} {PROJECT_CYCLE.year}
+            </p>
+            <ol className={b.steps}>
+              {steps.map((step) => (
+                <li key={step.name} className={b.step} data-now={step.now}>
+                  <p className={b.stepName}>{step.name}</p>
+                  <p className={b.stepWhen}>{step.when}</p>
+                  {step.now && (
+                    <span className={b.now}>
+                      <span className={b.nowDot} />
+                      Open now
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </div>
+        </Reveal>
+      </div>
+
+      <div className={b.funded}>
+        <Reveal as="figure" picture className={b.citizen} data-testid="citizen-quote">
+          <div className={b.portrait}>
+            <Image
+              src={FUNDING_QUOTE.image}
+              alt={FUNDING_QUOTE.imageAlt}
+              fill
+              sizes="(min-width: 1024px) 40vw, 100vw"
+              className={b.portraitImg}
+            />
+          </div>
           <blockquote className={b.quoteText}>&ldquo;{FUNDING_QUOTE.text}&rdquo;</blockquote>
           <figcaption className={b.quoteWho}>
-            {FUNDING_QUOTE.name}, {FUNDING_QUOTE.role}
+            <Link href={FUNDING_QUOTE.href} className={b.quoteName}>
+              {FUNDING_QUOTE.name}
+            </Link>
+            {FUNDING_QUOTE.role}
           </figcaption>
-        </figure>
-      </Reveal>
+        </Reveal>
 
-      <Reveal picture delay={80}>
-        <div className={b.cycle} data-testid="funding-cycle">
-          <p className={`${styles.figure} ${b.pot}`}>{usd(PROJECT_CYCLE.budgetUSD)}</p>
-          <p className={b.potLabel}>
-            to fund projects in Q{PROJECT_CYCLE.quarter} {PROJECT_CYCLE.year}
-          </p>
-          <ol className={b.steps}>
-            {steps.map((step) => (
-              <li key={step.name} className={b.step} data-now={step.now}>
-                <p className={b.stepName}>{step.name}</p>
-                <p className={b.stepWhen}>{step.when}</p>
-                {step.now && (
-                  <span className={b.now}>
-                    <span className={b.nowDot} />
-                    Open now
-                  </span>
-                )}
-              </li>
-            ))}
-          </ol>
-        </div>
-      </Reveal>
-    </div>
+        <ul className={b.projects}>
+          {FUNDED_PROJECTS.map((project, i) => (
+            <Reveal as="li" picture delay={i * 60} key={project.title}>
+              <Link href={project.href ?? '/projects'} className={`${s.photo} ${b.project}`}>
+                <Image
+                  src={project.src}
+                  alt={project.alt}
+                  fill
+                  sizes={
+                    i === 0
+                      ? '(min-width: 1024px) 56vw, 100vw'
+                      : '(min-width: 1024px) 28vw, (min-width: 560px) 50vw, 100vw'
+                  }
+                  className={`${s.photoImg} ${b.projectImg}`}
+                  style={{ objectPosition: project.focus }}
+                />
+                <span className={s.caption}>
+                  <span className={s.captionName}>{project.title}</span>
+                  {project.detail}
+                </span>
+              </Link>
+            </Reveal>
+          ))}
+        </ul>
+      </div>
+    </>
   )
 }
 
@@ -91,7 +137,6 @@ function earnBackLine(averageUsd: number, yearUsd: number) {
 function EarnBackBlock({ yearUsd }: { yearUsd: number }) {
   const round = LAST_CONTRIBUTION_ROUND
   const average = round.usdc / round.contributors
-  const top = Math.max(average, yearUsd)
   const averageMooney = Math.round(round.mooney / round.contributors / 1000) * 1000
 
   return (
@@ -99,10 +144,9 @@ function EarnBackBlock({ yearUsd }: { yearUsd: number }) {
       <Reveal>
         <h3 className={styles.title}>Get paid for the work you already do.</h3>
         <p className={`${styles.body} mt-4`}>
-          Hosted a meetup, wrote a post, built a tool? Submit it each quarter and Citizens review
-          it. In {round.label}, {round.contributors} contributors split {usd(round.usdc)} plus{' '}
-          {round.mooney.toLocaleString('en-US')} MOONEY. That&apos;s about {usd(average)} each,{' '}
-          {earnBackLine(average, yearUsd)}.
+          Do something for space, then submit it. Citizens review the work every quarter and split
+          the reward, so amounts vary. In {round.label}, {round.contributors} people shared{' '}
+          {usd(round.usdc)} and {round.mooney.toLocaleString('en-US')} MOONEY.
         </p>
         <div className="mt-6">
           <CitizenButton href={round.href} variant="link">
@@ -111,40 +155,20 @@ function EarnBackBlock({ yearUsd }: { yearUsd: number }) {
         </div>
       </Reveal>
 
-      <Reveal delay={80} data-testid="earn-back">
-        <div className={b.compare}>
-          <div className={b.bar}>
-            <div className={b.barHead}>
-              <span className={b.barLabel}>Average reward, {round.label}</span>
-              <span className={`${styles.figure} ${b.barValue}`}>{usd(average)}</span>
-            </div>
-            <div className={b.barTrack}>
-              <div
-                className={b.barFill}
-                style={{ ['--w' as string]: String(average / top), ['--d' as string]: '120ms' }}
-              />
-            </div>
-            <p className={b.mooneyNote}>
-              Plus about {averageMooney.toLocaleString('en-US')} MOONEY
-            </p>
-          </div>
-          <div className={b.bar}>
-            <div className={b.barHead}>
-              <span className={b.barLabel}>A year of citizenship</span>
-              <span className={`${styles.figure} ${b.barValue}`}>{usd(yearUsd)}</span>
-            </div>
-            <div className={b.barTrack}>
-              <div
-                className={`${b.barFill} ${b.barFillMuted}`}
-                style={{ ['--w' as string]: String(yearUsd / top), ['--d' as string]: '240ms' }}
-              />
-            </div>
-          </div>
+      <Reveal picture delay={80}>
+        <div className={b.cycle} data-testid="earn-back">
+          <p className={`${styles.figure} ${b.pot}`}>{usd(average)}</p>
+          <p className={b.potLabel}>
+            average reward in {round.label}, plus about {averageMooney.toLocaleString('en-US')}{' '}
+            MOONEY. That&apos;s {earnBackLine(average, yearUsd)}.
+          </p>
+          <p className={b.workLabel}>Some of the work people sent in</p>
+          <ul className={b.work}>
+            {round.examples.map((example) => (
+              <li key={example}>{example}</li>
+            ))}
+          </ul>
         </div>
-        <p className={b.fine}>
-          Rewards are set by community review each quarter, so they vary. Citizenship is priced in
-          ETH; the dollar figure follows the market.
-        </p>
       </Reveal>
     </div>
   )

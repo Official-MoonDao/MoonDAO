@@ -4,11 +4,12 @@ import Head from 'next/head'
 import { useRouter } from 'next/router'
 import { useContext, useEffect } from 'react'
 import CitizenContext from '@/lib/citizen/citizen-context'
+import { withFreeMonth } from '@/lib/citizen/freeMonth'
 import useCitizenOffer from '@/lib/citizen/useCitizenOffer'
+import { type HomeRaceData, readHomeRaces } from '@/lib/home/readHomeRaces'
 import { FALLBACK_CITIZEN_YEAR_USD } from '@/lib/subscription/publicYearPrice'
 import { readPublicYearlyUsd } from '@/lib/subscription/readPublicYearUsd'
 import { serializeJsonLd } from '@/lib/utils/jsonLd'
-import Achievements from '../components/home/citizen/Achievements'
 import Benefits from '../components/home/citizen/Benefits'
 import CitizenHero from '../components/home/citizen/CitizenHero'
 import styles from '../components/home/citizen/CitizenHome.module.css'
@@ -22,30 +23,27 @@ import ProofSection from '../components/home/citizen/ProofSection'
 import { ExpandedFooter } from '../components/layout/ExpandedFooter'
 import WebsiteHead from '../components/layout/Head'
 
-// Hidden reveal states and held stages only apply once this runs, so the page
-// reads complete without JS and under reduced motion. <body> is overflow-hidden
-// site-wide, which stops sticky from pinning, so the homepage clips it instead
-// where the browser supports overflow: clip.
+// Hidden reveal states and the opening film only apply once this runs, so the
+// page reads complete without JS and under reduced motion.
 const MOTION_FLAG_SCRIPT =
-  "try{var d=document.documentElement;if(window.matchMedia('(prefers-reduced-motion: no-preference)').matches){d.classList.add('ch-motion');if(window.CSS&&CSS.supports('overflow','clip')){d.classList.add('ch-pin')}}}catch(e){}"
-const PIN_BODY_STYLE = 'html.ch-pin body{overflow-x:clip;overflow-y:visible}'
+  "try{if(window.matchMedia('(prefers-reduced-motion: no-preference)').matches){document.documentElement.classList.add('ch-motion')}}catch(e){}"
 
-// Same flags as MOTION_FLAG_SCRIPT, for client-side navigations to the homepage.
-function applyMotionFlags() {
-  const root = document.documentElement
-  if (!window.matchMedia('(prefers-reduced-motion: no-preference)').matches) return
-  root.classList.add('ch-motion')
-  if (window.CSS?.supports('overflow', 'clip')) root.classList.add('ch-pin')
+// Same flag as MOTION_FLAG_SCRIPT, for client-side navigations to the homepage.
+function applyMotionFlag() {
+  if (window.matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+    document.documentElement.classList.add('ch-motion')
+  }
 }
 
 type HomeProps = {
   citizenYearUsd: number
+  races: HomeRaceData[]
 }
 
-export default function Home({ citizenYearUsd }: HomeProps) {
+export default function Home({ citizenYearUsd, races }: HomeProps) {
   const router = useRouter()
   const { citizen, isLoading } = useContext(CitizenContext)
-  const offer = useCitizenOffer(citizenYearUsd)
+  const offer = withFreeMonth(useCitizenOffer(citizenYearUsd))
 
   useEffect(() => {
     if (!isLoading && citizen) {
@@ -54,7 +52,7 @@ export default function Home({ citizenYearUsd }: HomeProps) {
   }, [citizen, isLoading, router])
 
   useEffect(() => {
-    applyMotionFlags()
+    applyMotionFlag()
   }, [])
 
   if (citizen) {
@@ -65,7 +63,6 @@ export default function Home({ citizenYearUsd }: HomeProps) {
     <>
       <Head>
         <script dangerouslySetInnerHTML={{ __html: MOTION_FLAG_SCRIPT }} />
-        <style dangerouslySetInnerHTML={{ __html: PIN_BODY_STYLE }} />
         <link
           rel="preload"
           as="font"
@@ -100,17 +97,16 @@ export default function Home({ citizenYearUsd }: HomeProps) {
         )}
       </Head>
       <WebsiteHead
-        title="Your First Step to the Moon"
+        title="The Space Program You Can Join"
         description="Become a MoonDAO Citizen and help build a permanent home on the Moon. Get your space project funded, get paid for your work and compete for seats to space."
       />
       <div className={styles.root}>
         <CitizenHero offer={offer} />
-        <Achievements ctaHref={offer.ctaHref} />
+        <ProofSection />
         <Benefits yearUsd={offer.yearUsd} />
         <FrankSection />
-        <MoonBaseGame />
+        <MoonBaseGame races={races} />
         <PerksIndex />
-        <ProofSection />
         <OfferSection offer={offer} />
         <HomeFaq />
         <CloseSection offer={offer} />
@@ -133,8 +129,15 @@ export async function getStaticProps() {
     console.error('Homepage citizen price unavailable', error)
   }
 
+  let races: HomeRaceData[] = []
+  try {
+    races = await readHomeRaces()
+  } catch (error) {
+    console.error('Homepage races unavailable', error)
+  }
+
   return {
-    props: { citizenYearUsd },
+    props: { citizenYearUsd, races },
     revalidate: 300,
   }
 }

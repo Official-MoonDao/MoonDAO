@@ -14,7 +14,7 @@ type RevealProps = {
 /**
  * Fades its children up once they enter the viewport. Content stays visible
  * without JS or under reduced motion: the hidden state only applies under
- * `html.ch-motion`, set by CitizenHomeMotion.
+ * `html.ch-motion`, set in pages/index.tsx.
  */
 export default function Reveal({
   children,

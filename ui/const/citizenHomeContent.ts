@@ -7,64 +7,103 @@ export const MOON_IMAGES = {
   full: { src: '/assets/home-moon/moon-full.webp', sm: '/assets/home-moon/moon-full-sm.webp' },
 }
 
-const heroScene = (name: string) => ({
-  tall: `/assets/home-hero/${name}-tall-1080.webp`,
-  landSrcSet: `/assets/home-hero/${name}-land-1440.webp 1440w, /assets/home-hero/${name}-land-2304.webp 2304w`,
-})
-
-/** The same shot twice, aligned so the base can fade in on the empty plain. */
-export const HERO_SCENES = {
-  arrival: heroScene('arrival'),
-  base: heroScene('base'),
+/**
+ * The opening film: one flight down to the base, rendered on NASA elevation data
+ * of the Shackleton ridge from the hardware in Moon Base Zero. `start` matches
+ * the film's first frame and `end` its last, at higher resolution.
+ */
+export const HERO_FILM = {
+  wide: {
+    webm: '/assets/home-hero/descent-wide.webm',
+    mp4: '/assets/home-hero/descent-wide.mp4',
+    start: '/assets/home-hero/descent-wide-start.webp',
+    end: '/assets/home-hero/descent-wide-end.webp',
+  },
+  tall: {
+    webm: '/assets/home-hero/descent-tall.webm',
+    mp4: '/assets/home-hero/descent-tall.mp4',
+    start: '/assets/home-hero/descent-tall-start.webp',
+    end: '/assets/home-hero/descent-tall-end.webp',
+  },
 }
-
-export const MOON_CREDIT =
-  'Moon: NASA Scientific Visualization Studio, from LRO data. Night launch: NASA/Frank Michaux'
 
 export const CITIZEN_COUNT_LABEL = '260+ Citizens in 38 countries'
 
-export type Achievement = {
-  /** Finishes the sentence "So far, we've". */
-  line: string
-  href: string
-  image: string
-  imageAlt: string
-  /** object-position that keeps the subject in both the wide and tall crops. */
+export type HomePhoto = {
+  src: string
+  alt: string
+  title: string
+  detail: string
+  /** object-position that keeps the subject in every crop. */
   focus: string
+  href?: string
 }
 
 // Real photos of each event, never renders.
-export const ACHIEVEMENTS: Achievement[] = [
+export const PROOF_PHOTOS: HomePhoto[] = [
   {
-    line: 'raised $8 million in a month.',
-    href: '/about',
-    image: '/assets/home-proof/new-shepard-launch.webp',
-    imageAlt:
-      "A crowd watches Blue Origin's New Shepard lift off with a passenger whose seat MoonDAO's raise paid for",
-    focus: '32% 50%',
+    src: '/home/MoonDAO-New-Shepard.jpg',
+    alt: "MoonDAO members with a MoonDAO banner in front of Blue Origin's New Shepard booster",
+    title: '$8 million, raised in a month',
+    detail:
+      'It bought our first seats to space. This is the crew at the launch site in West Texas.',
+    focus: '50% 60%',
   },
   {
-    line: 'sent two people to space.',
-    href: 'https://news.moondao.com/posts/we-did-it-moondao',
-    image: '/assets/home-proof/eiman-landing.webp',
-    imageAlt: 'Dr. Eiman Jahangir leaps in the air in front of his Blue Origin capsule',
+    src: '/assets/home-proof/eiman-landing.webp',
+    alt: 'Dr. Eiman Jahangir leaps in the air in front of his Blue Origin capsule',
+    title: 'Dr. Eiman Jahangir',
+    detail: 'Minutes after landing in 2024.',
     focus: '50% 62%',
   },
   {
-    line: 'put our constitution on the Moon.',
-    href: '/constitution',
-    image: '/assets/home-proof/blue-ghost-launch.webp',
-    imageAlt:
-      "The Falcon 9 carrying Firefly's Blue Ghost lander, with MoonDAO's constitution aboard, streaks into the night sky",
-    focus: '74% 100%',
+    src: '/assets/astronaut-coby.png',
+    alt: 'Coby Cotton in his Blue Origin flight suit',
+    title: 'Coby Cotton',
+    detail: 'Voted up by the community in 2022.',
+    focus: '50% 30%',
   },
   {
-    line: 'funded 100+ space projects.',
-    href: '/projects',
-    image: '/assets/home-proof/art-rocket.webp',
-    imageAlt:
-      "A Soyuz rocket wrapped in children's artwork, including pieces from MoonDAO's Art Rocket Project in Brazil",
+    src: '/assets/home-proof/moon-pyramid.webp',
+    alt: 'The golden LifeShip pyramid beside its engraved plates and the seeds sealed inside',
+    title: 'Our constitution, on the Moon',
+    detail: 'It landed in this LifeShip pyramid.',
+    focus: '46% 50%',
+  },
+  {
+    src: '/zero-g-image.jpg',
+    alt: 'MoonDAO flyers in flight suits with a MoonDAO banner in front of a Zero-G aircraft',
+    title: 'Citizens in Zero\u2011G',
+    detail: 'Floating with three astronauts.',
+    focus: '50% 62%',
+  },
+]
+
+// Photos from each team's own final report, or the launch it paid for.
+export const FUNDED_PROJECTS: HomePhoto[] = [
+  {
+    src: '/assets/home-proof/space-apps-brazil.webp',
+    alt: "Around fifty builders in Florianópolis cheer at the end of NASA's Space Apps Challenge",
+    title: "Moon Founder's Club, Brazil",
+    detail: '15 teams, one weekend, 12 projects built for NASA Space Apps.',
+    focus: '50% 40%',
+    href: '/project/237',
+  },
+  {
+    src: '/assets/home-proof/maldives-crew.webp',
+    alt: 'Six members of the Maldives balloon workshop, one of them in a pressure suit',
+    title: 'Space balloons, Maldives',
+    detail: "Taught the country's space group to build its own.",
+    focus: '50% 40%',
+    href: '/project/209',
+  },
+  {
+    src: '/assets/home-proof/art-rocket.webp',
+    alt: "A Soyuz rocket wrapped in children's artwork, including pieces from the Art Rocket Project in Brazil",
+    title: 'Art Rocket, Brazil',
+    detail: "Children's paintings, flown on a Soyuz.",
     focus: '42% 50%',
+    href: '/project/181',
   },
 ]
 
@@ -75,6 +114,14 @@ export const LAST_CONTRIBUTION_ROUND = {
   usdc: 2340,
   mooney: 695_000,
   href: '/contributions',
+  /** Work people submitted in this round, from the public review. */
+  examples: [
+    'Taught a spaceflight training course',
+    'Reported space news on Mexican TV every week',
+    "Interviewed NASA's Administrator",
+    'Ran workouts for two analog Moon missions',
+    'Presented analog mission research at a space congress',
+  ],
 }
 
 export const PROJECTS_FUNDED_LABEL = '$750,000+ to 100+ projects'
@@ -126,9 +173,61 @@ export const PROOF_QUOTE = {
 }
 
 export const FUNDING_QUOTE = {
-  text: 'MoonDAO is a great way to secure funding for the early stages of a project.',
-  name: 'Anastasia',
-  role: 'MoonDAO Citizen',
+  text: 'MoonDAO is a great way to secure funding for the early stages of a project. The process is fast, efficient, and accessible.',
+  name: 'Anastasia Stepanova',
+  role: 'MoonDAO Citizen, space resources researcher',
+  image: '/assets/home-anastasia.webp',
+  imageAlt: "Anastasia Stepanova's Citizen portrait, in a white spacesuit with the Moon behind her",
+  href: '/citizen/anastasia-stepanova-9',
+}
+
+export type HomeRace = {
+  /** DePrize id on Arbitrum. */
+  id: number
+  question: string
+  image: string
+  imageAlt: string
+}
+
+export const HOME_RACES: HomeRace[] = [
+  {
+    id: 1,
+    question: 'Who makes the next landing on the Moon?',
+    image: '/assets/home-race/touchdown.webp',
+    imageAlt: 'Robotic landers standing on the lunar surface in low sunlight',
+  },
+  {
+    id: 2,
+    question: 'Which rover drives 10 meters first?',
+    image: '/assets/home-race/first-tracks.webp',
+    imageAlt: 'Small rovers on the lunar surface in low sunlight',
+  },
+  {
+    id: 3,
+    question: 'Who confirms water ice first?',
+    image: '/assets/home-race/water-ice.webp',
+    imageAlt: 'A lander at the edge of a crater whose floor never sees the Sun',
+  },
+]
+
+const raceStill = (name: string) => `/assets/home-race/${name}.webp`
+
+/** Contenders with their own still, by Moon Base Zero project id. */
+export const RACE_STILLS: Partial<Record<string, string>> = {
+  'astrobotic-griffin': raceStill('griffin'),
+  'im-nova-c': raceStill('nova-c'),
+  'firefly-blue-ghost': raceStill('blue-ghost'),
+  'blue-origin-blue-moon-mk1': raceStill('blue-moon'),
+  'cnsa-change-7': raceStill('change-7'),
+  'spacex-starship-hls': raceStill('starship'),
+  'astrolab-flip': raceStill('flip'),
+  'voyager-cuberover': raceStill('cuberover'),
+  'lunar-outpost-mapp': raceStill('mapp'),
+  'ispace-tenacious': raceStill('tenacious'),
+  'cmu-iris': raceStill('iris'),
+  // These two fly on landers already pictured above.
+  'blue-origin-viper': raceStill('blue-moon'),
+  'im-4-volatiles': raceStill('nova-c'),
 }
 
 export const HOME_FAQ = [
@@ -143,6 +242,11 @@ export const HOME_FAQ = [
       'Citizenship does not include a flight. It lets you enter selections when seats open, like the open seat beside Frank White. So far MoonDAO has paid for two first-time flyers.',
   },
   {
+    question: 'How does the free month work?',
+    answer:
+      "Join through a Citizen's invite link and your first month is free. When it ends, nothing is charged. Stay by paying for a year, or let it lapse.",
+  },
+  {
     question: 'Do I need crypto?',
     answer:
       'No. Sign in with email and a wallet is created for you. Pay by card where supported, or with ETH.',
@@ -155,6 +259,11 @@ export const HOME_FAQ = [
   {
     question: 'Does it renew automatically?',
     answer: 'No. Citizenship lasts 12 months. You choose whether to renew.',
+  },
+  {
+    question: 'Why does the price move?',
+    answer:
+      'It is set in ETH, so the dollar amount follows the market. This page always shows the current one.',
   },
   {
     question: 'Can I join from anywhere?',

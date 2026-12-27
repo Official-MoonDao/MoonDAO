@@ -91,87 +91,143 @@
   }
 }
 
-.quote {
-  margin-top: 2rem;
-  padding-left: 1rem;
-  border-left: 2px solid rgb(18 18 20 / 0.2);
+/* A Citizen and what got funded */
+.funded {
+  display: grid;
+  gap: 12px;
+  margin-top: clamp(2.5rem, 5vw, 4rem);
+}
+
+.citizen {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--day-ink);
+  color: #f4f2ee;
+}
+
+.portrait {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  aspect-ratio: 1;
+}
+
+.portraitImg {
+  object-fit: cover;
+  object-position: 50% 12%;
 }
 
 .quoteText {
-  font-size: 1.0625rem;
-  line-height: 1.45;
-  color: var(--day-ink);
+  margin: 0;
+  padding: 1.5rem clamp(1.25rem, 2.4vw, 2rem) 0;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-weight: 480;
+  letter-spacing: -0.015em;
+  font-size: clamp(1.25rem, 1.7vw, 1.625rem);
+  line-height: 1.24;
   text-wrap: pretty;
 }
 
 .quoteWho {
-  margin-top: 0.5rem;
-  font-size: 0.875rem;
-  color: var(--day-muted);
+  padding: 1rem clamp(1.25rem, 2.4vw, 2rem) 1.5rem;
+  color: rgb(244 242 238 / 0.72);
 }
 
-/* Earn it back */
-.compare {
+.quoteName {
+  display: block;
+  width: fit-content;
+  color: #f4f2ee;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.projects {
   display: grid;
-  gap: 1.75rem;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.bar {
-  display: grid;
-  gap: 0.6rem;
+.project {
+  display: block;
+  aspect-ratio: 3 / 2;
+  color: inherit;
+  text-decoration: none;
 }
 
-.barHead {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
+.projectImg {
+  transition: transform 700ms var(--ease-out);
 }
 
-.barLabel {
-  font-weight: 560;
+.project:focus-visible,
+.quoteName:focus-visible {
+  outline: 2px solid var(--day-ink);
+  outline-offset: 2px;
 }
 
-.barValue {
-  font-size: clamp(2rem, 4vw, 3.25rem);
+@media (hover: hover) and (pointer: fine) {
+  .project:hover .projectImg {
+    transform: scale(1.03);
+  }
+
+  .quoteName:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
 }
 
-.barTrack {
-  height: 14px;
-  border-radius: 999px;
-  background: rgb(18 18 20 / 0.08);
-  overflow: hidden;
+@media (min-width: 560px) {
+  .projects {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .projects > li:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .projects > li:first-child .project {
+    aspect-ratio: 16 / 9;
+  }
 }
 
-.barFill {
-  height: 100%;
-  border-radius: inherit;
-  background: var(--day-ink);
-  transform-origin: left;
-  transform: scaleX(var(--w));
+@media (min-width: 1024px) {
+  .funded {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  }
+
+  .portrait {
+    aspect-ratio: auto;
+  }
 }
 
-.barFillMuted {
-  background: rgb(18 18 20 / 0.32);
+/* Get paid */
+.workLabel {
+  margin-top: 2.25rem;
+  font-weight: 600;
 }
 
-:global(html.ch-motion) .barFill {
-  transform: scaleX(0);
-  transition: transform 1100ms var(--ease-out);
-  transition-delay: var(--d, 0ms);
+.work {
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--day-ink);
 }
 
-:global(html.ch-motion) [data-shown='true'] .barFill {
-  transform: scaleX(var(--w));
+.work > li {
+  padding-block: 0.7rem;
+  border-top: 1px solid rgb(18 18 20 / 0.12);
 }
 
-.mooneyNote {
-  font-size: 0.9375rem;
-  color: var(--day-muted);
-}
+@media (prefers-reduced-motion: reduce) {
+  .projectImg {
+    transition: none;
+  }
 
-.fine {
-  margin-top: 1.25rem;
-  font-size: 0.875rem;
-  color: var(--day-muted);
+  .project:hover .projectImg {
+    transform: none;
+  }
 }

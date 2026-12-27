@@ -1,12 +1,12 @@
-import { CITIZEN_COUNT_LABEL, MOON_CREDIT, MOON_IMAGES } from 'const/citizenHomeContent'
+import { CITIZEN_COUNT_LABEL, MOON_IMAGES } from 'const/citizenHomeContent'
 import Image from 'next/image'
-import type { CitizenOffer } from '@/lib/citizen/useCitizenOffer'
+import type { HomeOffer } from '@/lib/citizen/freeMonth'
 import CitizenButton from './CitizenButton'
 import Reveal from './Reveal'
 import styles from './CitizenHome.module.css'
 import s from './Sections.module.css'
 
-export default function CloseSection({ offer }: { offer: CitizenOffer }) {
+export default function CloseSection({ offer }: { offer: HomeOffer }) {
   return (
     <section className={s.close} data-cta-location="close" aria-labelledby="close-title">
       <Reveal picture className={s.closeMoon}>
@@ -29,11 +29,13 @@ export default function CloseSection({ offer }: { offer: CitizenOffer }) {
             <CitizenButton href={offer.ctaHref} testId="close-cta">
               {offer.ctaLabel}
             </CitizenButton>
-            <span style={{ color: 'var(--faint)' }}>About ${offer.yearUsd} a year</span>
+            <span className={s.closeNote}>
+              {offer.freeMonthNote ? `${offer.freeMonthNote} Then about` : 'About'} ${offer.yearUsd}{' '}
+              a year.
+            </span>
           </div>
         </Reveal>
       </div>
-      <p className={s.closeCredit}>{MOON_CREDIT}</p>
     </section>
   )
 }

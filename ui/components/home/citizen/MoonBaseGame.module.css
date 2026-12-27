@@ -1,0 +1,259 @@
+.explorer {
+  display: grid;
+  margin-top: clamp(2.5rem, 5vw, 4rem);
+  overflow: hidden;
+  border-radius: 16px;
+  background: #0e0e11;
+  box-shadow: 0 0 0 1px rgb(238 235 229 / 0.1);
+}
+
+.picture {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  background: #000;
+}
+
+.still {
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 320ms ease;
+}
+
+.still[data-shown='true'] {
+  opacity: 1;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  padding: clamp(1.25rem, 2.6vw, 2.25rem);
+}
+
+.tabs {
+  display: flex;
+  gap: 1.25rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.tab {
+  position: relative;
+  min-height: 2.75rem;
+  padding: 0 0 0.75rem;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 560;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 160ms ease;
+}
+
+.tab::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  background: var(--ink);
+  transform: scaleX(0);
+  transition: transform 200ms var(--ease-ui);
+}
+
+.tab[aria-selected='true'] {
+  color: var(--ink);
+}
+
+.tab[aria-selected='true']::after {
+  transform: scaleX(1);
+}
+
+.question {
+  margin-top: 1.5rem;
+}
+
+.contenders {
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contender {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.4rem 1rem;
+  align-items: baseline;
+  width: 100%;
+  padding: 0.65rem 0.75rem;
+  margin-inline: -0.75rem;
+  width: calc(100% + 1.5rem);
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 160ms ease;
+}
+
+.contender[aria-pressed='true'] {
+  background: rgb(238 235 229 / 0.1);
+}
+
+.name {
+  font-weight: 560;
+}
+
+.maker {
+  margin-left: 0.5rem;
+  font-size: 0.9375rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.share {
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+}
+
+.track {
+  grid-column: 1 / -1;
+  height: 3px;
+  border-radius: 3px;
+  background: rgb(238 235 229 / 0.12);
+  overflow: hidden;
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--sun);
+  transform: scaleX(var(--w));
+  transform-origin: left;
+}
+
+.action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  margin-top: 1.5rem;
+}
+
+.free {
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.tab:focus-visible,
+.contender:focus-visible,
+.base:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tab:hover {
+    color: var(--ink);
+  }
+
+  .contender:hover {
+    background: rgb(238 235 229 / 0.06);
+  }
+
+  .contender[aria-pressed='true']:hover {
+    background: rgb(238 235 229 / 0.12);
+  }
+}
+
+@media (min-width: 1024px) {
+  .explorer {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    /* Tall enough for the race with the most teams, so tabs never resize the card. */
+    min-height: 43rem;
+  }
+
+  .picture {
+    aspect-ratio: auto;
+  }
+}
+
+/* The live base */
+.base {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  gap: 1.25rem;
+  margin-top: 12px;
+  min-height: 30rem;
+  padding: clamp(1.25rem, 2.6vw, 2.25rem);
+  overflow: hidden;
+  border-radius: 16px;
+  background: #000;
+  color: var(--ink);
+  text-decoration: none;
+  box-shadow: 0 0 0 1px rgb(238 235 229 / 0.1);
+}
+
+.base::after {
+  content: '';
+  position: absolute;
+  inset: 35% 0 0;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.92) 20%, transparent);
+}
+
+.baseImg {
+  object-fit: cover;
+  transition: transform 900ms var(--ease-out);
+}
+
+.baseWords,
+.baseGo {
+  position: relative;
+  z-index: 1;
+}
+
+.baseGo {
+  background-color: rgb(5 5 7 / 0.72);
+}
+
+.baseTitle {
+  display: block;
+}
+
+.baseBody {
+  display: block;
+  margin-top: 0.5rem;
+  color: rgb(238 235 229 / 0.82);
+}
+
+@media (min-width: 768px) {
+  .base {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+    min-height: 0;
+    aspect-ratio: 21 / 9;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .base:hover .baseImg {
+    transform: scale(1.02);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .still,
+  .baseImg,
+  .tab::after {
+    transition: none;
+  }
+
+  .base:hover .baseImg {
+    transform: none;
+  }
+}

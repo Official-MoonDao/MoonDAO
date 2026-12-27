@@ -3,43 +3,32 @@
   padding-block: clamp(4rem, 8vw, 7rem);
 }
 
-/* Fly with Frank */
-.frankFrame {
+/* Fly with Frank: the picture is the section. */
+.frank {
   position: relative;
   overflow: hidden;
-  border-radius: 16px;
-  aspect-ratio: 4 / 5;
-  background: #03040a;
-  box-shadow: 0 0 0 1px rgb(238 235 229 / 0.08);
+  background: #02040a;
+}
+
+.frankPicture {
+  position: relative;
+  height: min(112vw, 70svh);
+  -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent);
+  mask-image: linear-gradient(to bottom, #000 72%, transparent);
 }
 
 .frankImg {
   object-fit: cover;
-  object-position: 82% 50%;
+  object-position: 76% 50%;
 }
 
-.frankCopy {
-  margin-top: 2rem;
-}
-
-@media (min-width: 600px) {
-  .frankFrame {
-    aspect-ratio: 16 / 9;
-  }
-}
-
-@media (min-width: 900px) {
-  .frankCopy {
-    position: absolute;
-    left: clamp(1.5rem, 4vw, 3.5rem);
-    top: clamp(1.5rem, 4vw, 3.5rem);
-    margin-top: 0;
-    max-width: min(30rem, 42%);
-  }
+.frankWords {
+  position: relative;
+  padding-bottom: clamp(4rem, 8vw, 7rem);
 }
 
 .frankHeading {
-  font-size: clamp(2.25rem, 4.4vw, 4.25rem);
+  font-size: clamp(2.5rem, 5.2vw, 6rem);
 }
 
 .facts {
@@ -56,99 +45,43 @@
   border-radius: 999px;
   font-size: 0.875rem;
   color: var(--ink);
-  background: rgb(238 235 229 / 0.08);
-  box-shadow: inset 0 0 0 1px rgb(238 235 229 / 0.14);
+  background: rgb(4 8 18 / 0.45);
+  box-shadow: inset 0 0 0 1px rgb(238 235 229 / 0.2);
 }
 
-/* Moon base game */
-.split {
-  display: grid;
-  gap: clamp(2rem, 5vw, 5rem);
-  align-items: center;
-}
-
-@media (min-width: 1024px) {
-  .split {
-    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-  }
-}
-
-.gameFrame {
-  position: relative;
-  overflow: hidden;
-  border-radius: 16px;
-  aspect-ratio: 1200 / 630;
-  box-shadow: 0 0 0 1px rgb(238 235 229 / 0.08);
-}
-
-.gameImg {
-  object-fit: cover;
-  transition: transform 800ms var(--ease-out);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .gameFrame:hover .gameImg {
-    transform: scale(1.04);
-  }
-}
-
-.races {
-  margin-top: 2rem;
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--rule);
-}
-
-.raceLink {
-  display: grid;
-  grid-template-columns: 7.5rem minmax(0, 1fr) auto;
-  gap: 1rem;
-  align-items: baseline;
-  padding-block: 1rem;
-  border-bottom: 1px solid var(--rule);
-  color: inherit;
-  text-decoration: none;
-  transition: color 200ms ease;
-}
-
-.raceName {
-  font-weight: 600;
-}
-
-.raceQ {
-  color: var(--muted);
-  transition: color 200ms ease;
-}
-
-.raceArrow {
-  color: var(--faint);
-  transition: transform 200ms var(--ease-ui), color 200ms ease;
-}
-
-.raceLink:focus-visible {
-  outline: 2px solid var(--sun);
-  outline-offset: 2px;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .raceLink:hover .raceQ,
-  .raceLink:hover .raceArrow {
-    color: var(--ink);
+@media (min-width: 900px) {
+  .frank {
+    display: flex;
+    align-items: center;
+    min-height: 100svh;
   }
 
-  .raceLink:hover .raceArrow {
-    transform: translateX(4px);
-  }
-}
-
-@media (max-width: 520px) {
-  .raceLink {
-    grid-template-columns: minmax(0, 1fr) auto;
+  .frankPicture {
+    position: absolute;
+    inset: 0;
+    height: auto;
+    -webkit-mask-image: none;
+    mask-image: none;
   }
 
-  .raceQ {
-    grid-column: 1;
-    grid-row: 2;
+  /* Keeps the words readable where the clouds are brightest. */
+  .frankPicture::after {
+    content: '';
+    position: absolute;
+    inset: 0 45% 0 0;
+    background: linear-gradient(to right, rgb(2 4 10 / 0.72), transparent);
+  }
+
+  .frankImg {
+    object-position: 70% 50%;
+  }
+
+  .frankWords {
+    padding-block: clamp(5rem, 12svh, 9rem);
+  }
+
+  .frankCopy {
+    max-width: min(38rem, 48%);
   }
 }
 
@@ -233,8 +166,42 @@
 /* Proof */
 .proofGrid {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
-  margin-top: clamp(2.5rem, 5vw, 4rem);
+  margin: clamp(2rem, 4.5vw, 3.5rem) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.photo {
+  position: relative;
+  overflow: hidden;
+  height: 100%;
+  border-radius: 14px;
+  background: #121214;
+  margin: 0;
+}
+
+.proofGrid > li {
+  aspect-ratio: 4 / 5;
+}
+
+.proofGrid > li:first-child {
+  grid-column: 1 / -1;
+  aspect-ratio: 1;
+}
+
+/* The small phone tiles have room for a name, not a sentence. */
+@media (max-width: 559px) {
+  .proofGrid > li:not(:first-child) .captionDetail {
+    display: none;
+  }
+}
+
+@media (min-width: 560px) {
+  .proofGrid > li:first-child {
+    aspect-ratio: 3 / 2;
+  }
 }
 
 @media (min-width: 900px) {
@@ -242,36 +209,18 @@
     grid-template-columns: repeat(12, minmax(0, 1fr));
   }
 
-  .proofWide {
-    grid-column: span 8;
-  }
-
-  .proofNarrow {
+  .proofGrid > li {
     grid-column: span 4;
+    aspect-ratio: 5 / 4;
   }
-}
 
-.photo {
-  position: relative;
-  overflow: hidden;
-  border-radius: 14px;
-  background: #121214;
-  margin: 0;
-}
+  .proofGrid > li:first-child {
+    grid-column: span 8;
+    aspect-ratio: 16 / 9;
+  }
 
-.photoWide {
-  aspect-ratio: 3 / 2;
-}
-
-.photoPortrait {
-  aspect-ratio: 4 / 5;
-}
-
-@media (min-width: 900px) {
-  .photoPortrait {
+  .proofGrid > li:nth-child(2) {
     aspect-ratio: auto;
-    height: 100%;
-    min-height: 100%;
   }
 }
 
@@ -284,8 +233,8 @@
   left: 0;
   right: 0;
   bottom: 0;
-  padding: 3.5rem 1.1rem 1rem;
-  background: linear-gradient(to top, rgb(0 0 0 / 0.72), transparent);
+  padding: 4rem 1rem 0.9rem;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.82), transparent);
   color: #f4f2ee;
   font-size: 0.9375rem;
   line-height: 1.35;
@@ -385,6 +334,12 @@
   margin-left: 0.35rem;
 }
 
+.passRate {
+  position: relative;
+  margin-top: 0.75rem;
+  color: var(--muted);
+}
+
 .included {
   position: relative;
   display: grid;
@@ -405,6 +360,11 @@
 .check {
   margin-top: 0.2rem;
   color: var(--sun);
+}
+
+.freeNote {
+  margin-top: 1rem;
+  font-weight: 560;
 }
 
 .fineNote {
@@ -551,13 +511,8 @@
   padding-top: 72vw;
 }
 
-.closeCredit {
-  position: absolute;
-  right: var(--gutter);
-  bottom: 1rem;
-  z-index: 1;
-  font-size: 0.75rem;
-  color: rgb(238 235 229 / 0.5);
+.closeNote {
+  color: var(--muted);
 }
 
 .closeHeading {
