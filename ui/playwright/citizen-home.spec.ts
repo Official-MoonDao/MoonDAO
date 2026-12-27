@@ -199,6 +199,14 @@ test.describe('citizen homepage', () => {
     )
   })
 
+  test('Frank is introduced by what he named and what was raised', async ({ page }) => {
+    await openHome(page)
+    const frank = page.locator('[data-cta-location="frank"]')
+    await expect(frank).toContainText('Overview Effect')
+    await expect(frank).toContainText('$170K+ raised')
+    await expect(frank.getByRole('img', { name: 'Frank White' })).toHaveCount(1)
+  })
+
   test('the funding block leads to joining', async ({ page }) => {
     await openHome(page)
     await expect(page.getByTestId('pitch-cta')).toHaveText(/^Join and pitch/)
