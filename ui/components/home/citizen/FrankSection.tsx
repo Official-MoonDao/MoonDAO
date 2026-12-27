@@ -17,7 +17,7 @@ export default function FrankSection({ citizenCount }: { citizenCount: number })
             <div className="relative">
               <div className={s.frankFrame}>
                 <Image
-                  src="/assets/home-frank-balloon.webp"
+                  src="/assets/home-frank-flight.webp"
                   alt="Illustration of a white passenger capsule hanging from a clear balloon at sunrise, high above the curve of the Earth"
                   fill
                   sizes="(min-width: 1440px) 1300px, (min-width: 900px) 100vw, 200vw"

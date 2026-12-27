@@ -57,7 +57,8 @@ export default function CitizenHero({ offer }: { offer: CitizenOffer }) {
             className={`${styles.lead} ${styles.enterText} ${hero.sub}`}
             style={{ ['--d' as string]: '180ms' }}
           >
-            Join MoonDAO and help build a home there.
+            We&apos;re working toward a permanent human presence on the Moon. Help choose the next
+            steps, and build them.
           </p>
         </div>
         <div

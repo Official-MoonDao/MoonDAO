@@ -1,5 +1,6 @@
 import { BUILT_STORIES, CITIZEN_VOICES } from 'const/citizenHomeContent'
 import Image from 'next/image'
+import { MEMBER_APPROVED_USD } from '@/lib/home/homeTotals'
 import CitizenButton from './CitizenButton'
 import Reveal from './Reveal'
 import VoicePhoto from './VoicePhoto'
@@ -15,6 +16,9 @@ export default function BuiltBlock() {
         <h3 className={styles.heading} style={{ maxWidth: '12ch' }}>
           What the money built.
         </h3>
+        <p className={`${styles.body} mt-4`}>
+          Members have approved ${MEMBER_APPROVED_USD / 1_000_000}M+ for projects and contributors.
+        </p>
       </Reveal>
       <div className={s.builtGrid}>
         {BUILT_STORIES.map((story, i) => (

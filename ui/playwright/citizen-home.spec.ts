@@ -84,17 +84,25 @@ test.describe('citizen homepage', () => {
     }
   })
 
-  test('the track record runs from the Moon down to the ground', async ({ page }) => {
+  test('the page runs from the mission to proof, then how to take part', async ({ page }) => {
     await openHome(page)
-    const stops = page.getByTestId('record-stop')
-    await expect(stops).toHaveCount(3)
-    for (const [i, altitude] of ['384,400', '107', '10 km'].entries()) {
-      await stops.nth(i).scrollIntoViewIfNeeded()
-      await expect(stops.nth(i)).toContainText(altitude)
-    }
+    const order = await page
+      .locator('section[data-cta-location]')
+      .evaluateAll((all) => all.map((section) => section.getAttribute('data-cta-location')))
+    const story = ['hero', 'moon-base', 'achievements', 'frank', 'benefits', 'offer', 'why-dao']
+    expect(order.filter((location) => story.includes(location ?? ''))).toEqual(story)
+  })
+
+  test('the track record leads with the two people who flew', async ({ page }) => {
+    await openHome(page)
+    const crew = page.getByTestId('crew-flights')
+    await crew.scrollIntoViewIfNeeded()
+    await expect(crew.getByRole('heading', { name: 'We sent two people to space.' })).toBeVisible()
+    await expect(crew).toContainText('107')
+    await expect(page.getByTestId('earlier-steps').getByRole('link')).toHaveCount(2)
     const ground = page.getByTestId('ground-record')
     await ground.scrollIntoViewIfNeeded()
-    for (const figure of ['$8M', '$1.6M+', '100+', '272', '281', '170+']) {
+    for (const figure of ['$8M', '100+', '272']) {
       await expect(ground).toContainText(figure)
     }
   })
@@ -214,19 +222,11 @@ test.describe('citizen homepage', () => {
     await expect(page.getByTestId('pitch-cta')).toHaveAttribute('href', '/citizen')
   })
 
-  test('rewards explain how to earn one', async ({ page }) => {
-    await openHome(page)
-    await expect(page.getByTestId('average-reward').getByRole('listitem')).toHaveCount(3)
-  })
-
   test('the Zero-G flight sits in the track record', async ({ page }) => {
     await openHome(page)
     await expect(
-      page
-        .getByTestId('record-stop')
-        .filter({ hasText: 'We chartered a whole Zero-G flight.' })
-        .getByRole('link', { name: 'Watch the Zero-G flight' })
-    ).toHaveCount(1)
+      page.getByTestId('earlier-steps').getByRole('link', { name: /whole Zero-G flight/ })
+    ).toHaveAttribute('href', 'https://www.youtube.com/watch?v=l8fFZtgBrIY')
   })
 
   test('press coverage follows the hero, and each logo opens its story', async ({ page }) => {
@@ -239,17 +239,14 @@ test.describe('citizen homepage', () => {
     )
   })
 
-  test('the DAO is explained beside the money, with records to check', async ({ page }) => {
+  test('the DAO is explained, with the treasury to check', async ({ page }) => {
     await openHome(page)
     const why = page.getByTestId('why-dao')
     await expect(why.getByRole('heading', { name: 'Why a DAO?' })).toBeVisible()
-    for (const [name, href] of [
-      [/Follow the money/, '/treasury'],
-      [/Read the proposals/, '/projects'],
-      [/Look under the hood/, 'https://github.com/Official-MoonDao/MoonDAO'],
-    ] as const) {
-      await expect(why.getByRole('link', { name })).toHaveAttribute('href', href)
-    }
+    await expect(why.getByRole('link', { name: 'Follow the money' })).toHaveAttribute(
+      'href',
+      '/treasury'
+    )
   })
 
   test('mission control powers on when it scrolls into view', async ({ page }) => {
@@ -271,7 +268,7 @@ test.describe('citizen homepage', () => {
     await openHome(page)
     const pass = page.getByTestId('citizen-pass')
     await pass.scrollIntoViewIfNeeded()
-    await expect(pass).toContainText('Pitch for quarterly funding')
+    await expect(pass).toContainText('A voice on every proposal')
     await pass.hover({ position: { x: 40, y: 60 } })
     await expect(pass).toHaveAttribute('data-held', 'true')
     await page.mouse.move(5, 5)

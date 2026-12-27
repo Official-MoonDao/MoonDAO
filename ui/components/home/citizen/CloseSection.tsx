@@ -20,7 +20,7 @@ export default function CloseSection({
       data-cta-location="close"
       aria-labelledby="close-title"
     >
-      <Backdrop src="/assets/home-print/close-dusk.webp" focus="50% 100%">
+      <Backdrop src="/assets/home-print/city-dusk.webp" focus="50% 100%">
         <div className={s.closeShade} />
       </Backdrop>
       <Reveal picture className={s.closeMoon}>

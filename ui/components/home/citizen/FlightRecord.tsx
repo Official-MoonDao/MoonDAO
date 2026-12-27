@@ -1,14 +1,14 @@
-import { FLIGHT_RECORD, groundRecord, MOON_IMAGES } from 'const/citizenHomeContent'
+import { CREW_FLIGHTS, EARLIER_STEPS, groundRecord, MOON_IMAGES } from 'const/citizenHomeContent'
 import Image from 'next/image'
+import Link from 'next/link'
 import type { HomeTotals } from '@/lib/home/homeTotals'
-import CitizenButton from './CitizenButton'
+import CitizenButton, { Arrow } from './CitizenButton'
 import CountUp from './CountUp'
 import Reveal from './Reveal'
-import WhyDao from './WhyDao'
 import styles from './CitizenHome.module.css'
 import f from './FlightRecord.module.css'
 
-/** What MoonDAO has done, placed at the altitude it happened, from the Moon to the ground. */
+/** What MoonDAO has already done, strongest first. */
 export default function FlightRecord({ ctaHref, totals }: { ctaHref: string; totals: HomeTotals }) {
   return (
     <section
@@ -22,59 +22,75 @@ export default function FlightRecord({ ctaHref, totals }: { ctaHref: string; tot
       <div className={styles.wrap}>
         <Reveal className={f.intro}>
           <h2 id="record-title" className={`${styles.display} ${f.title}`}>
-            Our track record, by altitude.
+            The steps we&apos;ve taken so far.
           </h2>
           <p className={`${styles.lead} mt-5`}>Everything here has already happened.</p>
         </Reveal>
 
-        <ol className={f.descent}>
-          {FLIGHT_RECORD.map((stop) => (
-            <li key={stop.title} className={f.stop} data-testid="record-stop">
-              <Reveal className={f.reading}>
-                <p className={`${styles.figure} ${f.altitude}`}>
-                  <CountUp value={stop.altitudeKm} />
-                  <span className={f.unit}> km up</span>
-                </p>
-                <h3 className={`${styles.title} ${f.stopTitle}`}>{stop.title}</h3>
-                <p className={`${styles.body} mt-3`}>{stop.detail}</p>
-                <div className="mt-4">
-                  <CitizenButton href={stop.href} variant="link">
-                    {stop.linkLabel}
-                  </CitizenButton>
-                </div>
-                {stop.reach && (
-                  <div className={f.reach} data-testid="flight-reach">
-                    <p className={`${styles.figure} ${f.reachFigure}`}>
-                      <CountUp value={stop.reach.value} suffix={stop.reach.suffix} />
-                    </p>
-                    <p className={`${styles.body} mt-2`}>{stop.reach.label}</p>
-                    <div className="mt-2">
-                      <CitizenButton href={stop.reach.href} variant="link">
-                        {stop.reach.linkLabel}
-                      </CitizenButton>
-                    </div>
-                  </div>
-                )}
-              </Reveal>
-              {stop.photos && (
-                <Reveal picture delay={90} className={f.print}>
-                  {stop.photos.map((photo) => (
-                    <div key={photo.src} className={f.photo}>
-                      <Image
-                        src={photo.src}
-                        alt={photo.alt}
-                        fill
-                        sizes="(min-width: 900px) 46vw, 92vw"
-                        className="object-cover"
-                        style={{ objectPosition: photo.focus }}
-                      />
-                    </div>
-                  ))}
-                </Reveal>
-              )}
+        <article className={f.crew} data-testid="crew-flights">
+          <Reveal>
+            <p className={`${styles.figure} ${f.altitude}`}>
+              <CountUp value={CREW_FLIGHTS.altitudeKm} />
+              <span className={f.unit}> km up</span>
+            </p>
+            <h3 className={`${styles.title} ${f.stopTitle}`}>{CREW_FLIGHTS.title}</h3>
+            <p className={`${styles.body} mt-3`}>{CREW_FLIGHTS.detail}</p>
+            <div className="mt-4">
+              <CitizenButton href={CREW_FLIGHTS.href} variant="link">
+                {CREW_FLIGHTS.linkLabel}
+              </CitizenButton>
+            </div>
+            <div className={f.reach} data-testid="flight-reach">
+              <p className={`${styles.figure} ${f.reachFigure}`}>
+                <CountUp value={CREW_FLIGHTS.reach.value} suffix={CREW_FLIGHTS.reach.suffix} />
+              </p>
+              <p className={`${styles.body} mt-2`}>{CREW_FLIGHTS.reach.label}</p>
+              <div className="mt-2">
+                <CitizenButton href={CREW_FLIGHTS.reach.href} variant="link">
+                  {CREW_FLIGHTS.reach.linkLabel}
+                </CitizenButton>
+              </div>
+            </div>
+          </Reveal>
+          <Reveal picture delay={90} className={f.print}>
+            {CREW_FLIGHTS.photos.map((photo) => (
+              <div key={photo.src} className={f.photo}>
+                <Image
+                  src={photo.src}
+                  alt={photo.alt}
+                  fill
+                  sizes="(min-width: 900px) 46vw, 92vw"
+                  className="object-cover"
+                  style={{ objectPosition: photo.focus }}
+                />
+              </div>
+            ))}
+          </Reveal>
+        </article>
+
+        <Reveal as="ul" picture className={f.steps} data-testid="earlier-steps">
+          {EARLIER_STEPS.map((step) => (
+            <li key={step.title}>
+              <Link href={step.href} className={f.step}>
+                <span className={f.stepPhoto}>
+                  <Image
+                    src={step.image}
+                    alt={step.alt}
+                    fill
+                    sizes="(min-width: 900px) 18vw, 34vw"
+                    className="object-cover"
+                    style={{ objectPosition: step.focus }}
+                  />
+                </span>
+                <span className={f.stepWords}>
+                  <span className={f.stepTitle}>{step.title}</span>
+                  <span className={f.stepDetail}>{step.detail}</span>
+                  <Arrow className={f.stepArrow} />
+                </span>
+              </Link>
             </li>
           ))}
-        </ol>
+        </Reveal>
 
         <div className={f.ground}>
           <Reveal>
@@ -90,7 +106,6 @@ export default function FlightRecord({ ctaHref, totals }: { ctaHref: string; tot
               </div>
             ))}
           </Reveal>
-          <WhyDao />
           <Reveal className={f.close}>
             <CitizenButton href={ctaHref} testId="achievements-cta">
               Help us do more

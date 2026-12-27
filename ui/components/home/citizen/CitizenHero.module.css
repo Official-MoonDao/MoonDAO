@@ -58,6 +58,14 @@
   color: rgb(255 255 255 / 0.92);
 }
 
+/* Keeps the words clear of the astronaut on the smallest phones. */
+@media (max-width: 359px) {
+  .sub {
+    margin-top: 0.75rem;
+    font-size: 1rem;
+  }
+}
+
 @media (min-width: 768px) and (min-aspect-ratio: 4/5) {
   .sceneImg {
     object-position: 50% 12%;
@@ -76,6 +84,7 @@
 
   .sub {
     margin-top: clamp(1rem, 2.4svh, 1.75rem);
-    max-width: none;
+    max-width: 52ch;
+    text-wrap: balance;
   }
 }

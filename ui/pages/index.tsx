@@ -28,6 +28,7 @@ import PressStrip from '../components/home/citizen/PressStrip'
 import TeamSection from '../components/home/citizen/TeamSection'
 import TownHallSection from '../components/home/citizen/TownHallSection'
 import VoicesSection from '../components/home/citizen/VoicesSection'
+import WhyDao from '../components/home/citizen/WhyDao'
 import { ExpandedFooter } from '../components/layout/ExpandedFooter'
 import WebsiteHead from '../components/layout/Head'
 
@@ -123,12 +124,13 @@ export default function Home({
         <PressStrip />
         <MoonBase />
         <FlightRecord ctaHref={offer.ctaHref} totals={totals} />
-        <Benefits offer={offer} pitchDeadline={pitchDeadline} />
         <FrankSection citizenCount={totals.citizens} />
-        <MoonBaseGame standing={standing} />
+        <Benefits offer={offer} pitchDeadline={pitchDeadline} />
         <TownHallSection />
         <VoicesSection />
+        <MoonBaseGame standing={standing} />
         <OfferSection offer={offer} pitchDeadline={pitchDeadline} trainingSaving={trainingSaving} />
+        <WhyDao />
         <TeamSection />
         <HomeFaq />
         <NewsletterStrip />

@@ -5,11 +5,36 @@
 
 /* Grounds: the page runs from dusk to deep night and back. */
 .frankGround {
-  background: linear-gradient(var(--ultra), var(--night-2));
+  background: linear-gradient(var(--ultra), #2b35b8 40%, #5a40b4 72%, #8a3f86);
 }
 
 .townGround {
+  background: linear-gradient(#05061a, var(--night) 25%);
+}
+
+.whyGround {
   background: var(--night);
+}
+
+.why {
+  display: grid;
+  gap: 2rem;
+}
+
+.whyWords {
+  display: grid;
+  gap: 1.25rem;
+}
+
+@media (min-width: 900px) {
+  .why {
+    gap: 3.5rem;
+  }
+
+  .whyWords {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    gap: clamp(2.5rem, 5vw, 5rem);
+  }
 }
 
 .live {
@@ -43,7 +68,7 @@
 .contourShade {
   position: absolute;
   inset: 0;
-  background: linear-gradient(var(--night-2), transparent 25%, transparent 75%, var(--night)),
+  background: linear-gradient(#3a2f9e, transparent 25%, transparent 75%, #3a2f9e),
     rgb(10 17 96 / 0.35);
 }
 

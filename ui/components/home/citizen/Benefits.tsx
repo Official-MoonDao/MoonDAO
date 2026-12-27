@@ -79,12 +79,6 @@ function FundingBlock({
   )
 }
 
-const REWARD_STEPS = [
-  { name: 'Submit your work', detail: 'Any work for space, with a link.' },
-  { name: 'Citizens compare it', detail: 'Two entries at a time, names hidden.' },
-  { name: 'Get your share', detail: 'Stronger work earns more.' },
-]
-
 function RewardsBlock({ offer }: { offer: CitizenOffer }) {
   const { label, usdc, contributors } = LAST_CONTRIBUTION_ROUND
   const reward = usdc / contributors
@@ -130,19 +124,6 @@ function RewardsBlock({ offer }: { offer: CitizenOffer }) {
           {offer.quotedUsd && reward > offer.quotedUsd && (
             <p className={b.verdict}>One average reward more than covers your year.</p>
           )}
-          <ol className={b.how}>
-            {REWARD_STEPS.map((step, i) => (
-              <li key={step.name} className={b.howStep}>
-                <span className={b.howNumber} aria-hidden>
-                  {i + 1}
-                </span>
-                <div>
-                  <p className={b.stepName}>{step.name}</p>
-                  <p className={b.stepWhen}>{step.detail}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
         </div>
       </Reveal>
     </div>
@@ -163,13 +144,14 @@ export default function Benefits({
       aria-labelledby="benefits-title"
     >
       <div className={b.runway}>
-        <Backdrop src="/assets/home-print/runway.webp" focus="50% 0%" />
+        <Backdrop src="/assets/home-print/runway-lights.webp" focus="50% 0%" />
       </div>
       <div className={styles.wrap}>
         <Reveal>
           <h2 id="benefits-title" className={styles.heading} style={{ maxWidth: '12ch' }}>
             What you get as a Citizen.
           </h2>
+          <p className={`${styles.lead} mt-5`}>Real ways to help build a home on the Moon.</p>
         </Reveal>
         <FundingBlock ctaHref={offer.ctaHref} pitchDeadline={pitchDeadline} />
         <BuiltBlock />

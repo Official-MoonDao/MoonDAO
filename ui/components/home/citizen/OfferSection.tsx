@@ -8,13 +8,10 @@ import styles from './CitizenHome.module.css'
 import s from './Sections.module.css'
 
 const included = (trainingSaving: number | null) => [
-  'Pitch for quarterly funding',
-  'Submit work for quarterly rewards',
   'Enter the selection to fly beside Frank White',
   'A voice on every proposal',
   'Space jobs across the network',
   trainingSaving ? `Save $${trainingSaving} on spaceflight training` : '10% Marketplace discount',
-  'Town Hall every Thursday',
 ]
 
 const nextSteps = (pitchDeadline: string | null) => [
@@ -63,7 +60,7 @@ export default function OfferSection({
       data-cta-location="offer"
       aria-labelledby="offer-title"
     >
-      <Backdrop src="/assets/home-print/rainbow.webp" focus="70% 50%">
+      <Backdrop src="/assets/home-print/rainbow-dusk.webp" focus="70% 50%">
         <div className={s.offerShade} />
       </Backdrop>
       <div className={`${styles.wrap} ${s.offer}`}>

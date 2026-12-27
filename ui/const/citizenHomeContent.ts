@@ -1,7 +1,7 @@
 // Copy and facts for the citizen-first homepage (pages/index.tsx). Every figure
 // here has a public source on moondao.com: the 2026 Wrapped update, the Frank
 // White seat update, the contribution reviews and the /citizenship FAQ.
-import { MEMBER_APPROVED_USD, type HomeTotals } from '@/lib/home/homeTotals'
+import type { HomeTotals } from '@/lib/home/homeTotals'
 
 export const MOON_IMAGES = {
   gibbous: { sm: '/assets/home-moon/moon-gibbous-sm.webp' },
@@ -90,94 +90,57 @@ export const MOON_BASE_PHASES: MoonBasePhase[] = [
 
 export const COUNTRY_COUNT = 38
 
-export type FlightStop = {
-  altitudeKm: number
-  title: string
-  detail: string
-  href: string
-  linkLabel: string
-  /** Shown side by side in one frame. */
-  photos?: {
-    src: string
-    alt: string
-    /** object-position that keeps the subject in both the wide and tall crops. */
-    focus: string
-  }[]
-  /** A second figure for the stop, with its own source to open. */
-  reach?: { value: number; suffix: string; label: string; href: string; linkLabel: string }
+// New Shepard apogees: NS-22 107 km, NS-26 105 km above sea level. Real photos of each
+// event, never renders.
+export const CREW_FLIGHTS = {
+  altitudeKm: 107,
+  title: 'We sent two people to space.',
+  detail:
+    'The community voted for Coby Cotton, who flew in 2022. Dr. Eiman Jahangir won a public sweepstakes and flew in 2024.',
+  href: '/updates/we-did-it-moondao',
+  linkLabel: 'Read the flight story',
+  photos: [
+    {
+      src: '/assets/astronaut-coby.png',
+      alt: 'Coby Cotton in his Blue Origin flight suit',
+      focus: '50% 30%',
+    },
+    {
+      src: '/assets/home-proof/eiman-landing.webp',
+      alt: 'Dr. Eiman Jahangir leaps in the air in front of his Blue Origin capsule',
+      focus: '50% 62%',
+    },
+  ],
+  // The flight video on Dude Perfect's channel, listed at 44.0M views in December 2026.
+  reach: {
+    value: 40,
+    suffix: 'M+',
+    label: "views of Coby's flight on Dude Perfect's YouTube channel",
+    href: 'https://www.youtube.com/watch?v=YXXlSG-du7c',
+    linkLabel: 'Watch the flight',
+  },
 }
 
-// Highest first. 384,400 km is the Moon's average distance. New Shepard apogees:
-// NS-22 107 km, NS-26 105 km above sea level. The Zero-G plane tops out at 32,000 feet
-// (gozerog.com). Real photos of each event, never
-// renders. Pyramid photo: LifeShip. Lander shadow: Firefly Aerospace, via NASA.
-export const FLIGHT_RECORD: FlightStop[] = [
+// Lander shadow: Firefly Aerospace, via NASA. The constitution rode in LifeShip's pyramid.
+export const EARLIER_STEPS = [
   {
-    altitudeKm: 384_400,
     title: 'Our constitution is on the Moon.',
-    detail:
-      "A digital copy landed on March 2, 2025, in LifeShip's golden pyramid aboard Firefly's Blue Ghost.",
+    detail: "It landed in March 2025 aboard Firefly's Blue Ghost.",
     href: '/constitution',
-    linkLabel: 'Read the constitution',
-    photos: [
-      {
-        src: '/assets/home-proof/lifeship-pyramid.webp',
-        alt: "LifeShip's small golden pyramid in the palm of a hand, beside a marble painted like Earth",
-        focus: '46% 50%',
-      },
-      {
-        src: '/assets/home-proof/blue-ghost-shadow.webp',
-        alt: "The shadow of Firefly's Blue Ghost lander on the gray surface of the Moon, with Earth a small bright disc in the black sky",
-        focus: '48% 50%',
-      },
-    ],
+    image: '/assets/home-proof/blue-ghost-shadow.webp',
+    alt: "The shadow of Firefly's Blue Ghost lander on the gray surface of the Moon, with Earth a small bright disc in the black sky",
+    focus: '48% 50%',
   },
   {
-    altitudeKm: 107,
-    title: 'We sent two people to space.',
-    detail:
-      'The community voted for Coby Cotton, who flew in 2022. Dr. Eiman Jahangir won a public sweepstakes and flew in 2024.',
-    href: '/updates/we-did-it-moondao',
-    linkLabel: 'Read the flight story',
-    photos: [
-      {
-        src: '/assets/astronaut-coby.png',
-        alt: 'Coby Cotton in his Blue Origin flight suit',
-        focus: '50% 30%',
-      },
-      {
-        src: '/assets/home-proof/eiman-landing.webp',
-        alt: 'Dr. Eiman Jahangir leaps in the air in front of his Blue Origin capsule',
-        focus: '50% 62%',
-      },
-    ],
-    // The flight video on Dude Perfect's channel, listed at 44.0M views in December 2026.
-    reach: {
-      value: 40,
-      suffix: 'M+',
-      label: "views of Coby's flight on Dude Perfect's YouTube channel",
-      href: 'https://www.youtube.com/watch?v=YXXlSG-du7c',
-      linkLabel: 'Watch the flight',
-    },
-  },
-  {
-    altitudeKm: 10,
     title: 'We chartered a whole Zero-G flight.',
-    detail:
-      'In February 2024 the community floated over Florida with astronauts Charlie Duke, Doug Hurley and Nicole Stott.',
+    detail: 'The community floated with moonwalker Charlie Duke in 2024.',
     href: 'https://www.youtube.com/watch?v=l8fFZtgBrIY',
-    linkLabel: 'Watch the Zero-G flight',
-    photos: [
-      {
-        src: '/zero-g-image.jpg',
-        alt: 'Flyers in blue flight suits give a thumbs up with a MoonDAO banner in front of the Zero-G plane',
-        focus: '50% 58%',
-      },
-    ],
+    image: '/zero-g-image.jpg',
+    alt: 'Flyers in blue flight suits give a thumbs up with a MoonDAO banner in front of the Zero-G plane',
+    focus: '50% 58%',
   },
 ]
 
-/** `tall` marks files whose artwork sits small inside its frame. */
 // Every logo here and in TEAM_LOGOS is a white copy, trimmed and centered on the same
 // 480x200 canvas at a similar visual size, so rows of them line up.
 export const PRESS: { name: string; logo: string; href: string }[] = [
@@ -208,44 +171,13 @@ export const PRESS: { name: string; logo: string; href: string }[] = [
   },
 ]
 
-/** Where anyone can check the claims in the "Why a DAO?" block. */
-export const OPEN_RECORDS = [
-  {
-    title: 'Follow the money',
-    detail: 'The treasury and its transactions are public.',
-    href: '/treasury',
-  },
-  {
-    title: 'Read the proposals',
-    detail: 'See what was pitched and how members voted.',
-    href: '/projects',
-  },
-  {
-    title: 'Look under the hood',
-    detail: 'Our code is open source.',
-    href: 'https://github.com/Official-MoonDao/MoonDAO',
-  },
-]
-
 export type GroundFigure = { value: number; prefix?: string; suffix?: string; label: string }
 
-// The Town Hall figure counts recordings, as of December 2026: 168 episodes in the
-// "MoonDAO Live" YouTube playlist plus 7 full streams that are only in the site's
-// Town Hall archive. That includes a few special shows, so it is rounded down.
-// Weekly Twitter Spaces from before the recordings are not counted.
 export const groundRecord = (totals: HomeTotals): GroundFigure[] => [
   { value: 8, prefix: '$', suffix: 'M', label: 'raised in a month to buy our first seats' },
-  {
-    value: MEMBER_APPROVED_USD / 1_000_000,
-    prefix: '$',
-    suffix: 'M+',
-    label: 'approved for projects and contributors',
-  },
   // The project table misses some funded in 2022 and 2023, so this is a floor.
   { value: Math.floor(totals.projects / 10) * 10, suffix: '+', label: 'projects funded' },
   { value: totals.citizens, label: `Citizens in ${COUNTRY_COUNT} countries` },
-  { value: totals.proposals, label: 'proposals since 2022' },
-  { value: 170, suffix: '+', label: 'Town Halls and live shows recorded' },
 ]
 
 /** `id` is the prize id on Arbitrum. */

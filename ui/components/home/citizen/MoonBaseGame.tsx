@@ -40,7 +40,7 @@ export default function MoonBaseGame({ standing }: { standing: RaceStanding }) {
       data-cta-location="moonbase"
       aria-labelledby="game-title"
     >
-      <Backdrop src="/assets/home-print/contours.webp">
+      <Backdrop src="/assets/home-print/map-lines.webp">
         <div className={s.contourShade} />
       </Backdrop>
       <div className={`${styles.wrap} ${s.split}`}>

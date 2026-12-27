@@ -13,7 +13,7 @@ export async function readHomeTotals(): Promise<HomeTotals> {
   const chain = DEFAULT_CHAIN_V5
   const table = PROJECT_TABLE_NAMES[getChainSlug(chain)]
   const [rows, citizens] = await Promise.all([
-    orNull(queryTable(chain, `SELECT id, MDP, active FROM ${table}`), 'project table'),
+    orNull(queryTable(chain, `SELECT id, active FROM ${table}`), 'project table'),
     orNull(readCitizenCount(chain), 'citizen count'),
   ])
   const counted = Array.isArray(rows)

@@ -1,35 +1,37 @@
-import { OPEN_RECORDS } from 'const/citizenHomeContent'
-import Link from 'next/link'
-import { Arrow } from './CitizenButton'
+import CitizenButton from './CitizenButton'
 import DaoControl from './DaoControl'
 import Reveal from './Reveal'
 import styles from './CitizenHome.module.css'
-import f from './FlightRecord.module.css'
 import s from './Sections.module.css'
 
-/** Sits under the money figures: why they can be trusted, and where to check them. */
+/** Why the organization is a DAO, and the public record that backs it up. */
 export default function WhyDao() {
   return (
-    <div className={f.why} data-testid="why-dao">
-      <DaoControl />
-      <Reveal>
-        <h3 className={`${styles.title} ${f.stopTitle}`}>Why a DAO?</h3>
-        <p className={`${styles.lead} mt-4`}>
-          A DAO is mission control with a seat for everyone. Citizens pitch projects, vote on them
-          and follow the money, all in the open.
-        </p>
-      </Reveal>
-      <Reveal as="ul" className={s.teamList} delay={60}>
-        {OPEN_RECORDS.map((record) => (
-          <li key={record.title}>
-            <Link href={record.href} className={s.raceLink}>
-              <span className={s.raceName}>{record.title}</span>
-              <Arrow className={s.raceArrow} />
-              <span className={s.raceQ}>{record.detail}</span>
-            </Link>
-          </li>
-        ))}
-      </Reveal>
-    </div>
+    <section
+      className={`${s.section} ${s.whyGround} ${styles.print}`}
+      data-cta-location="why-dao"
+      data-testid="why-dao"
+      aria-labelledby="why-title"
+    >
+      <div className={`${styles.wrap} ${s.why}`}>
+        <DaoControl />
+        <Reveal className={s.whyWords}>
+          <h2 id="why-title" className={styles.heading}>
+            Why a DAO?
+          </h2>
+          <div>
+            <p className={styles.lead}>
+              A DAO is mission control with a seat for everyone. Citizens pitch projects, vote on
+              them and follow the money, all in the open.
+            </p>
+            <div className="mt-6">
+              <CitizenButton href="/treasury" variant="link">
+                Follow the money
+              </CitizenButton>
+            </div>
+          </div>
+        </Reveal>
+      </div>
+    </section>
   )
 }

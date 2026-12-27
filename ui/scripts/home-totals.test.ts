@@ -20,22 +20,12 @@ describe('homepage totals', () => {
 
   it('counts funded projects and leaves out blocked and unfunded rows', () => {
     const rows = [
-      { id: 1, MDP: 10, active: 0 },
-      { id: 2, MDP: 11, active: 2 },
-      { id: 3, MDP: 12, active: 1 },
-      { id: 4, MDP: 13, active: 0 },
+      { id: 1, active: 0 },
+      { id: 2, active: 2 },
+      { id: 3, active: 1 },
+      { id: 4, active: 0 },
     ]
     assert.strictEqual(countProjectRows(rows, options).projects, 2)
-  })
-
-  it('takes the latest proposal number and ignores test rows', () => {
-    const rows = [
-      { id: 1, MDP: 281, active: 1 },
-      { id: 2, MDP: 999, active: 1 },
-      { id: 3, MDP: 1000, active: 1 },
-    ]
-    assert.strictEqual(countProjectRows(rows, options).proposals, 281)
-    assert.strictEqual(countProjectRows([], options).proposals, 0)
   })
 
   it('uses live numbers as they grow and the verified ones when a read fails', () => {
