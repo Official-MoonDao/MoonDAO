@@ -15,9 +15,17 @@ export default function TeamSection() {
       data-testid="organizations"
       aria-labelledby="team-title"
     >
+      <div className={s.launch} aria-hidden>
+        <picture>
+          <source media="(min-width: 768px)" srcSet="/assets/home-print/launch-land.webp" />
+          {/* next/image cannot swap crops; these files are pre-sized WebP. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/assets/home-print/launch-tall.webp" alt="" loading="lazy" decoding="async" />
+        </picture>
+      </div>
       <div className={styles.wrap}>
         <div className={s.team}>
-          <Reveal>
+          <Reveal className={s.teamIntro}>
             <h2 id="team-title" className={styles.heading} style={{ maxWidth: '11ch' }}>
               Bring your organization.
             </h2>

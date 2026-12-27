@@ -1,0 +1,120 @@
+.holder {
+  --px: 0.5;
+  --py: 0.4;
+  position: relative;
+  max-width: 30rem;
+  margin-inline: auto;
+  perspective: 1100px;
+}
+
+.card {
+  position: relative;
+  overflow: hidden;
+  border: clamp(6px, 0.8vw, 10px) solid var(--print);
+  border-radius: 14px;
+  background: linear-gradient(#141f86, var(--night) 62%);
+  box-shadow: 0 40px 90px -30px rgb(2 4 30 / 0.95);
+  transform: rotateX(calc((0.5 - var(--py)) * 9deg)) rotateY(calc((var(--px) - 0.5) * 12deg));
+  transition: transform 500ms var(--ease-ui);
+}
+
+.holder[data-held='true'] .card {
+  transition-duration: 90ms;
+}
+
+.art {
+  position: relative;
+  aspect-ratio: 16 / 10;
+}
+
+.scene {
+  position: absolute;
+  inset: 0;
+  background: url('/assets/home-hero/arrival-tall-1080.webp') 40% 57% / 108% auto no-repeat;
+  -webkit-mask-image: linear-gradient(#000 72%, transparent);
+  mask-image: linear-gradient(#000 72%, transparent);
+}
+
+.mark {
+  position: absolute;
+  top: 1rem;
+  left: 1.25rem;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.body {
+  position: relative;
+  z-index: 1;
+  padding: 0.25rem clamp(1.25rem, 3vw, 1.75rem) clamp(1.5rem, 3vw, 2rem);
+}
+
+.foil,
+.lines,
+.glare {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.foil,
+.lines {
+  background-image: linear-gradient(
+    115deg,
+    #ff5f8f,
+    #ffce5c 14%,
+    #6dffb0 28%,
+    #4fd8ff 42%,
+    #9a7bff 56%,
+    #ff5f8f 70%,
+    #ffce5c 84%,
+    #6dffb0
+  );
+  background-size: 260% 260%;
+  background-position: calc(var(--px) * 100%) calc(var(--py) * 100%);
+}
+
+.foil {
+  opacity: 0.5;
+  mix-blend-mode: color-dodge;
+  -webkit-mask-image: linear-gradient(125deg, #000, transparent 38%, #000 58%, transparent 82%);
+  mask-image: linear-gradient(125deg, #000, transparent 38%, #000 58%, transparent 82%);
+}
+
+/* The Moon's own contour lines, stamped in foil. */
+.lines {
+  opacity: 0.85;
+  -webkit-mask: url('/assets/home-print/foil-lines.webp') 50% 0 / cover;
+  mask: url('/assets/home-print/foil-lines.webp') 50% 0 / cover;
+}
+
+.glare {
+  background: radial-gradient(
+    60% 45% at calc(var(--px) * 100%) calc(var(--py) * 100%),
+    rgb(255 255 255 / 0.22),
+    transparent
+  );
+  mix-blend-mode: screen;
+}
+
+@media (hover: none) {
+  @supports (animation-timeline: view()) {
+    :global(html.ch-motion) .foil,
+    :global(html.ch-motion) .lines {
+      animation: shimmer linear both;
+      animation-timeline: view();
+    }
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 0% 0%;
+  }
+
+  to {
+    background-position: 100% 100%;
+  }
+}

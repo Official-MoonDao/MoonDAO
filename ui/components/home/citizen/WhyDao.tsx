@@ -1,6 +1,7 @@
 import { COUNTRY_COUNT, OPEN_RECORDS } from 'const/citizenHomeContent'
 import Link from 'next/link'
 import { Arrow } from './CitizenButton'
+import DaoWorld from './DaoWorld'
 import Reveal from './Reveal'
 import styles from './CitizenHome.module.css'
 import f from './FlightRecord.module.css'
@@ -10,6 +11,7 @@ import s from './Sections.module.css'
 export default function WhyDao() {
   return (
     <div className={f.why} data-testid="why-dao">
+      <DaoWorld />
       <Reveal>
         <h3 className={`${styles.title} ${f.stopTitle}`}>Why a DAO?</h3>
         <p className={`${styles.lead} mt-4`}>

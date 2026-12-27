@@ -251,6 +251,30 @@ test.describe('citizen homepage', () => {
     }
   })
 
+  test('a beam rises to the Moon from each country on the map', async ({ page }) => {
+    await openHome(page)
+    const world = page.getByTestId('dao-world')
+    await world.scrollIntoViewIfNeeded()
+    await expect(world.getByRole('img', { name: /map of the world at night/ })).toBeVisible()
+    await expect(world.locator('svg').first().locator('path')).toHaveCount(35)
+    await expect(world.locator('svg').first().locator('path').last()).toHaveCSS(
+      'stroke-dashoffset',
+      '0px',
+      { timeout: 10000 }
+    )
+  })
+
+  test('the Citizen pass tilts toward the mouse and settles back', async ({ page }) => {
+    await openHome(page)
+    const pass = page.getByTestId('citizen-pass')
+    await pass.scrollIntoViewIfNeeded()
+    await expect(pass).toContainText('Pitch for quarterly funding')
+    await pass.hover({ position: { x: 40, y: 60 } })
+    await expect(pass).toHaveAttribute('data-held', 'true')
+    await page.mouse.move(5, 5)
+    await expect(pass).not.toHaveAttribute('data-held', 'true')
+  })
+
   test('people who are not ready to join can take the newsletter', async ({ page }) => {
     await openHome(page)
     const newsletter = page.getByTestId('newsletter')

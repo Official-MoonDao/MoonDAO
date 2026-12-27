@@ -1,9 +1,8 @@
-import { MOON_IMAGES } from 'const/citizenHomeContent'
 import { PROJECT_CYCLE } from 'const/config'
-import Image from 'next/image'
 import type { CitizenOffer } from '@/lib/citizen/useCitizenOffer'
 import Backdrop from './Backdrop'
 import CitizenButton from './CitizenButton'
+import CitizenPass from './CitizenPass'
 import Reveal from './Reveal'
 import styles from './CitizenHome.module.css'
 import s from './Sections.module.css'
@@ -73,13 +72,8 @@ export default function OfferSection({
         </Reveal>
 
         <Reveal picture delay={80}>
-          <div className={s.pass} data-testid="citizen-pass">
-            <div className={s.passMoon}>
-              <Image src={MOON_IMAGES.gibbous.sm} alt="" fill sizes="320px" />
-            </div>
-            <div className={s.passHead}>
-              <p className={s.passTitle}>MoonDAO Citizen</p>
-            </div>
+          <CitizenPass>
+            <p className={s.passTitle}>MoonDAO Citizen</p>
             <p className={s.passRate}>12 months, one payment</p>
             <ul className={s.included}>
               {INCLUDED.map((item) => (
@@ -89,7 +83,7 @@ export default function OfferSection({
                 </li>
               ))}
             </ul>
-          </div>
+          </CitizenPass>
         </Reveal>
       </div>
     </section>

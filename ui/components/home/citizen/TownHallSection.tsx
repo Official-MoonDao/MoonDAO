@@ -15,12 +15,12 @@ export default function TownHallSection() {
     >
       <div className={styles.wrap}>
         <Reveal>
+          <p className={s.live}>Live every Thursday</p>
           <h2 id="town-hall-title" className={styles.heading} style={{ maxWidth: '14ch' }}>
             Talk with people who&apos;ve been there.
           </h2>
           <p className={`${styles.body} mt-5 md:text-lg`}>
-            Town Hall is live every Thursday. NASA astronauts Jeanette Epps and Ron Garan joined
-            this year.
+            NASA astronauts Jeanette Epps and Ron Garan joined our Town Hall this year.
           </p>
         </Reveal>
         <Reveal as="ul" picture className={s.guests} data-testid="town-hall-guests">
