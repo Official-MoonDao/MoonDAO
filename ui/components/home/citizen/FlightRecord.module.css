@@ -125,12 +125,19 @@
 }
 
 .print {
+  display: flex;
+  gap: var(--frame);
+  aspect-ratio: 4 / 3;
+  padding: var(--frame);
+  background: var(--print);
+  box-shadow: 0 30px 70px -30px rgb(2 4 30 / 0.9);
+}
+
+.photo {
   position: relative;
   overflow: hidden;
-  aspect-ratio: 4 / 3;
-  border: var(--frame) solid var(--print);
+  flex: 1;
   background: var(--night);
-  box-shadow: 0 30px 70px -30px rgb(2 4 30 / 0.9);
 }
 
 .credit {
@@ -138,7 +145,8 @@
   right: 0.6rem;
   bottom: 0.45rem;
   font-size: 0.6875rem;
-  color: rgb(255 255 255 / 0.72);
+  color: rgb(255 255 255 / 0.85);
+  text-shadow: 0 0 6px rgb(0 0 0 / 0.8);
 }
 
 .stop[data-next='true'] .altitude {

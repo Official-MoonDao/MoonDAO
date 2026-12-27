@@ -50,19 +50,21 @@ export default function FlightRecord({ ctaHref, totals }: { ctaHref: string; tot
                   </CitizenButton>
                 </div>
               </Reveal>
-              {stop.photo && (
+              {stop.photos && (
                 <Reveal picture delay={90} className={f.print}>
-                  <Image
-                    src={stop.photo.src}
-                    alt={stop.photo.alt}
-                    fill
-                    sizes="(min-width: 900px) 46vw, 92vw"
-                    className="object-cover"
-                    style={{ objectPosition: stop.photo.focus }}
-                  />
-                  {stop.photo.credit && (
-                    <span className={f.credit}>Photo: {stop.photo.credit}</span>
-                  )}
+                  {stop.photos.map((photo) => (
+                    <div key={photo.src} className={f.photo}>
+                      <Image
+                        src={photo.src}
+                        alt={photo.alt}
+                        fill
+                        sizes="(min-width: 900px) 46vw, 92vw"
+                        className="object-cover"
+                        style={{ objectPosition: photo.focus }}
+                      />
+                      {photo.credit && <span className={f.credit}>Photo: {photo.credit}</span>}
+                    </div>
+                  ))}
                 </Reveal>
               )}
             </li>

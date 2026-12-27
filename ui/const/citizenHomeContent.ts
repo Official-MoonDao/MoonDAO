@@ -76,13 +76,14 @@ export type FlightStop = {
   detail: string
   href: string
   linkLabel: string
-  photo?: {
+  /** Shown side by side in one frame. */
+  photos?: {
     src: string
     alt: string
     /** object-position that keeps the subject in both the wide and tall crops. */
     focus: string
     credit?: string
-  }
+  }[]
   /** Still to come. Drawn in outline so it never reads as done. */
   upNext?: boolean
 }
@@ -95,15 +96,23 @@ export const FLIGHT_RECORD: FlightStop[] = [
     altitudeKm: 384_400,
     title: 'Our constitution is on the Moon.',
     detail:
-      "A digital copy landed on March 2, 2025, in LifeShip's golden pyramid aboard Firefly's Blue Ghost. The lander took this photo of its own shadow, with Earth above.",
+      "A digital copy landed on March 2, 2025, in LifeShip's golden pyramid. Firefly's Blue Ghost carried it down, then photographed its own shadow with Earth above.",
     href: '/constitution',
     linkLabel: 'Read the constitution',
-    photo: {
-      src: '/assets/home-proof/blue-ghost-shadow.webp',
-      alt: "The shadow of Firefly's Blue Ghost lander on the gray surface of the Moon, with Earth a small bright disc in the black sky",
-      focus: '50% 60%',
-      credit: 'Firefly Aerospace',
-    },
+    photos: [
+      {
+        src: '/assets/home-proof/lifeship-pyramid.webp',
+        alt: "LifeShip's small golden pyramid in the palm of a hand, beside a marble painted like Earth",
+        focus: '46% 50%',
+        credit: 'LifeShip',
+      },
+      {
+        src: '/assets/home-proof/blue-ghost-shadow.webp',
+        alt: "The shadow of Firefly's Blue Ghost lander on the gray surface of the Moon, with Earth a small bright disc in the black sky",
+        focus: '48% 50%',
+        credit: 'Firefly Aerospace',
+      },
+    ],
   },
   {
     altitudeKm: 107,
@@ -112,11 +121,13 @@ export const FLIGHT_RECORD: FlightStop[] = [
       'Coby Cotton reached 107 km in August 2022. Dr. Eiman Jahangir reached 105 km in August 2024. Neither had been before.',
     href: '/updates/we-did-it-moondao',
     linkLabel: 'Read the flight story',
-    photo: {
-      src: '/assets/home-proof/eiman-landing.webp',
-      alt: 'Dr. Eiman Jahangir leaps in the air in front of his Blue Origin capsule',
-      focus: '50% 62%',
-    },
+    photos: [
+      {
+        src: '/assets/home-proof/eiman-landing.webp',
+        alt: 'Dr. Eiman Jahangir leaps in the air in front of his Blue Origin capsule',
+        focus: '50% 62%',
+      },
+    ],
   },
   {
     altitudeKm: 25,
