@@ -29,6 +29,7 @@ export default function useCitizenOffer(serverYearUsd: number) {
     ctaHref: isCitizen ? '/dashboard' : '/citizen',
     ctaLabel: isCitizen ? 'Go to Your Dashboard' : 'Become a Citizen',
     yearUsd,
+    yearEth: priceEth,
     yearLabel: formatYearlyUsd(yearUsd, FALLBACK_CITIZEN_YEAR_USD),
     perMonthUsd: Math.max(1, Math.round(yearUsd / 12)),
     cardCheckoutLive,

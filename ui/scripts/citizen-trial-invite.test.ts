@@ -2,6 +2,7 @@
 import { expect } from 'chai'
 import fs from 'fs'
 import path from 'path'
+import { freeMonthHref, withFreeMonth } from '../lib/citizen/freeMonth'
 import {
   DAY_SECONDS,
   isFreeMonthTerm,
@@ -247,5 +248,46 @@ describe('telling a free month from a paid year', () => {
     expect(isFreeMonthTerm(end + 365 * DAY_SECONDS, end)).to.equal(false)
     expect(isFreeMonthTerm(end, undefined)).to.equal(false)
     expect(isFreeMonthTerm(end, NaN)).to.equal(false)
+  })
+})
+
+describe('homepage free month', () => {
+  const offer = {
+    ctaHref: '/citizen',
+    ctaLabel: 'Become a Citizen',
+    isCitizen: false,
+  } as Parameters<typeof withFreeMonth>[0]
+
+  it('opens the free month only when a real wallet is configured', () => {
+    expect(freeMonthHref(CITIZEN)?.toLowerCase()).to.equal(
+      `/citizen?invite=ref-${CITIZEN.toLowerCase()}`
+    )
+    expect(freeMonthHref(` ${CITIZEN} `)).to.equal(freeMonthHref(CITIZEN))
+    expect(freeMonthHref('')).to.equal(null)
+    expect(freeMonthHref('not-a-wallet')).to.equal(null)
+  })
+
+  it('never promises a free month without an invite when none is configured', () => {
+    const result = withFreeMonth(offer, null)
+    expect(result.ctaHref).to.equal('/citizen')
+    expect(result.ctaLabel).to.equal('Become a Citizen')
+    expect(result.freeMonthNote).to.contain('invite')
+    expect(result.freeMonthOpen).to.equal(false)
+  })
+
+  it('sends visitors to the invite when one is configured', () => {
+    const href = freeMonthHref(CITIZEN)
+    const result = withFreeMonth(offer, href)
+    expect(result.ctaHref).to.equal(href)
+    expect(result.freeMonthOpen).to.equal(true)
+  })
+
+  it('leaves the offer alone for someone who is already a Citizen', () => {
+    const citizen = { ...offer, isCitizen: true }
+    expect(withFreeMonth(citizen, freeMonthHref(CITIZEN))).to.deep.equal({
+      ...citizen,
+      freeMonthNote: null,
+      freeMonthOpen: false,
+    })
   })
 })
