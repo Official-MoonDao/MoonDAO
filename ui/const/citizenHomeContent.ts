@@ -105,8 +105,6 @@ export type FlightStop = {
   }[]
   /** A second figure for the stop, with its own source to open. */
   reach?: { value: number; suffix: string; label: string; href: string; linkLabel: string }
-  /** Still to come. Drawn in outline so it never reads as done. */
-  upNext?: boolean
 }
 
 // Highest first. 384,400 km is the Moon's average distance. New Shepard apogees:
@@ -161,15 +159,6 @@ export const FLIGHT_RECORD: FlightStop[] = [
       href: 'https://www.youtube.com/watch?v=YXXlSG-du7c',
       linkLabel: 'Watch the flight',
     },
-  },
-  {
-    altitudeKm: 25,
-    title: 'A capsule is booked for Frank White.',
-    detail:
-      'The community raised $170K+ to fly the man who named the Overview Effect. The seat beside him is still open.',
-    href: '/frank',
-    linkLabel: 'See the open seat',
-    upNext: true,
   },
   {
     altitudeKm: 10,

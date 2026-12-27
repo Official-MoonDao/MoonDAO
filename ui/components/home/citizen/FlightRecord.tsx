@@ -24,23 +24,17 @@ export default function FlightRecord({ ctaHref, totals }: { ctaHref: string; tot
           <h2 id="record-title" className={`${styles.display} ${f.title}`}>
             Our track record, by altitude.
           </h2>
-          <p className={`${styles.lead} mt-5`}>Everything here has already happened, except one.</p>
+          <p className={`${styles.lead} mt-5`}>Everything here has already happened.</p>
         </Reveal>
 
         <ol className={f.descent}>
           {FLIGHT_RECORD.map((stop) => (
-            <li
-              key={stop.title}
-              className={f.stop}
-              data-next={stop.upNext}
-              data-testid="record-stop"
-            >
+            <li key={stop.title} className={f.stop} data-testid="record-stop">
               <Reveal className={f.reading}>
                 <p className={`${styles.figure} ${f.altitude}`}>
                   <CountUp value={stop.altitudeKm} />
                   <span className={f.unit}> km up</span>
                 </p>
-                {stop.upNext && <p className={f.upNext}>Up next</p>}
                 <h3 className={`${styles.title} ${f.stopTitle}`}>{stop.title}</h3>
                 <p className={`${styles.body} mt-3`}>{stop.detail}</p>
                 <div className="mt-4">

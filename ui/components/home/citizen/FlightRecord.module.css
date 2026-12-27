@@ -114,16 +114,6 @@
   font-size: clamp(1.75rem, 3vw, 2.875rem);
 }
 
-.upNext {
-  display: inline-block;
-  margin-top: 1rem;
-  padding: 0.25rem 0.7rem;
-  border-left: 3px solid var(--signal);
-  background: var(--night);
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-
 .print {
   display: flex;
   gap: var(--frame);
@@ -138,11 +128,6 @@
   overflow: hidden;
   flex: 1;
   background: var(--night);
-}
-
-.stop[data-next='true'] .altitude {
-  color: transparent;
-  -webkit-text-stroke: 1.5px var(--sun);
 }
 
 .reach {

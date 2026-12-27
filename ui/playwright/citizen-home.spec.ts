@@ -87,8 +87,8 @@ test.describe('citizen homepage', () => {
   test('the track record runs from the Moon down to the ground', async ({ page }) => {
     await openHome(page)
     const stops = page.getByTestId('record-stop')
-    await expect(stops).toHaveCount(4)
-    for (const [i, altitude] of ['384,400', '107', '25', '10 km'].entries()) {
+    await expect(stops).toHaveCount(3)
+    for (const [i, altitude] of ['384,400', '107', '10 km'].entries()) {
       await stops.nth(i).scrollIntoViewIfNeeded()
       await expect(stops.nth(i)).toContainText(altitude)
     }
