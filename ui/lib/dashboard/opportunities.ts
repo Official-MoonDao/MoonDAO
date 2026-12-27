@@ -17,7 +17,7 @@ export type Opportunity = {
   date?: string
 }
 
-export const OPPORTUNITIES_SHOWN = 7
+export const OPPORTUNITIES_SHOWN = 4
 
 const SOON_MS = 7 * 24 * 60 * 60 * 1000
 
@@ -40,7 +40,7 @@ export function opportunities({
   voting,
   canVote,
   proposals,
-  project,
+  settledIn,
   inviteReward,
   pitch,
   nextEvent,
@@ -54,7 +54,8 @@ export function opportunities({
   voting: boolean
   canVote: boolean
   proposals: DashboardProps['proposals']
-  project: DashboardProps['project']
+  /** False for someone still finding their feet, who isn't asked to bring a friend yet. */
+  settledIn: boolean
   /** In dollars, such as "$20"; null while it isn't known. */
   inviteReward: string | null
   /** Null when pitches are closed. */
@@ -157,21 +158,13 @@ export function opportunities({
             figure: String(proposals.inReview.length),
           }),
     jobCards[0],
-    {
+    settledIn && {
       key: 'invite',
       label: 'Invite',
       title: 'Bring a friend to MoonDAO',
       detail: `They get a free month. You get ${inviteReward ?? 'paid'} if they stay.`,
       href: '/invite',
       figure: inviteReward ?? 'Free',
-    },
-    project && {
-      key: 'project',
-      label: 'Project',
-      title: project.name,
-      detail: `Funded in ${project.funded}`,
-      href: `/project/${project.mdp}`,
-      figure: project.funded.split(' ')[0],
     },
     frankSeatOpen && {
       key: 'frank',

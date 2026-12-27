@@ -31,7 +31,6 @@ const props: DashboardProps = {
   jobs: [{ id: 7, title: 'Rover Engineer', detail: 'Remote' }],
   listings: [{ id: 9, title: 'Mission patch', price: '10 USDC' }],
   proposals: { open: [], inReview: [] },
-  project: { mdp: 12, name: 'Lunar Ledger', funded: 'Q4 2026' },
   contributionCycle: 20264,
   nextEvent: {
     name: 'Demo Day',
@@ -73,7 +72,7 @@ describe('SignedInDashboard', () => {
       .should('have.attr', 'href')
       .and('match', /^\/contributions/)
     cy.get('[data-testid="opportunity-job-7"]').should('have.attr', 'href', '/jobs/7')
-    cy.get('[data-testid="opportunity-listing-9"]').should('contain', '10 USDC')
+    cy.get('[data-testid^="opportunity-"]').should('have.length.at.most', 4)
     cy.get('[data-testid="post-citizens"]')
       .should('contain', 'Grace and Mae')
       .and('contain', 'Joined MoonDAO')
@@ -81,11 +80,8 @@ describe('SignedInDashboard', () => {
     cy.contains('a', 'Citizens').should('contain', '263')
   })
 
-  it('previews a project, an invite and the newsletter', () => {
+  it('offers an invite and the newsletter', () => {
     mountDashboard()
-    cy.get('[data-testid="opportunity-project"]')
-      .should('contain', 'Lunar Ledger')
-      .and('have.attr', 'href', '/project/12')
     cy.get('[data-testid="opportunity-invite"]').should('have.attr', 'href', '/invite')
     cy.contains('button', 'Get the newsletter').click()
     cy.get('#newsletter-sub-modal-backdrop').should('be.visible')
@@ -130,20 +126,20 @@ describe('SignedInDashboard', () => {
     })
     cy.mount(
       <TestnetProviders citizen={complete}>
-        <You address="0xABC" profileHref="/citizen/ada-1" inviteEth={0} />
+        <You address="0xABC" profileHref="/citizen/ada-1" inviteEth={0} settledIn />
       </TestnetProviders>
     )
     cy.get('[data-testid="you-picks"]').should('contain', '26').and('contain', '6 new')
     cy.get('[data-testid="you-work"]').should('contain', '4')
     cy.get('[data-testid="you-share"]').should('contain', '$')
-    cy.get('[data-testid="you-earned"]').should('contain', '$640').and('contain', '90,000 MOONEY')
+    cy.get('[data-testid="you-earned"]').should('contain', '$640').and('contain', '90K MOONEY')
     cy.contains('a', 'See all your work').should('have.attr', 'href', '/citizen/ada-1')
   })
 
   it('invites a citizen with nothing shared yet, and hides when it cannot read', () => {
     const you = (address: string) => (
       <TestnetProviders citizen={complete}>
-        <You address={address} profileHref="/citizen/ada-1" inviteEth={0} />
+        <You address={address} profileHref="/citizen/ada-1" inviteEth={0} settledIn />
       </TestnetProviders>
     )
     cy.intercept('GET', '/api/contributions/mine*', {
@@ -159,6 +155,10 @@ describe('SignedInDashboard', () => {
     cy.mount(you('0xDEF'))
     cy.contains('Share something you did for space').should('be.visible')
     cy.get('[data-testid^="you-"]').should('not.exist')
+
+    mountDashboard(unfinished)
+    cy.get('[data-testid="next-step"]').should('be.visible')
+    cy.get('[data-testid="dashboard-you"]').should('not.exist')
 
     cy.intercept('GET', '/api/contributions/mine*', { statusCode: 500, body: {} }).as('down')
     cy.mount(you('0xFED'))
@@ -183,7 +183,6 @@ describe('SignedInDashboard', () => {
       feed: [],
       jobs: [],
       listings: [],
-      project: null,
       nextEvent: null,
       contributionCycle: null,
       counts: { citizens: 0, countries: 0, teams: 0, jobs: 0, activeProjects: 0 },

@@ -54,7 +54,6 @@ export default function SignedInDashboard({
   jobs,
   listings,
   proposals,
-  project,
   contributionCycle,
   nextEvent,
   counts,
@@ -72,6 +71,8 @@ export default function SignedInDashboard({
   // A failed read never tells a voter they have no vote.
   const canVote = unknownVP || Number(walletVP) > 0
   const pitchDeadline = isIntake ? openPitchDeadline() : null
+  // A bio and a place to find them is what other members look for first.
+  const introducing = !!citizen && !isProfileComplete(citizen)
   const step = nextStep({
     phase,
     openVotes: proposals.open.length,
@@ -85,7 +86,7 @@ export default function SignedInDashboard({
     voting: isMemberVote,
     canVote,
     proposals,
-    project,
+    settledIn: !introducing,
     inviteReward: reward,
     pitch: pitchDeadline
       ? {
@@ -105,8 +106,6 @@ export default function SignedInDashboard({
   const choosing = isMemberVote && proposals.open.length > 0 && loadingVP
 
   const citizenId = citizen?.metadata?.id ?? citizen?.id
-  // A bio and a place to find them is what other members look for first.
-  const introducing = !!citizen && !isProfileComplete(citizen)
 
   const [subscribing, setSubscribing] = useState(false)
 
@@ -192,6 +191,7 @@ export default function SignedInDashboard({
                 address={address}
                 profileHref={citizenProfileHref(citizen)}
                 inviteEth={Number(utils.formatEther(invites?.earnedWei ?? '0'))}
+                settledIn={!introducing}
               />
             )}
             <Composer

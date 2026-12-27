@@ -152,6 +152,7 @@ const NEWS_SHOWN = 3
 const ANNOUNCEMENTS_SHOWN = 3
 const BACKINGS_SHOWN = 2
 const PREVIEWS_EACH = 2
+const NEW_LISTING_MS = 14 * 24 * 60 * 60 * 1000
 
 export async function getStaticProps() {
   // Import ABIs only on server-side to reduce client bundle
@@ -166,7 +167,6 @@ export async function getStaticProps() {
   let listingPreviews: DashboardProps['listings'] = []
   let teamsCount = 0
   let proposals: DashboardProps['proposals'] = { open: [], inReview: [] }
-  let project: DashboardProps['project'] = null
   let activeProjectsCount = 0
 
   const contractOperations = async () => {
@@ -479,7 +479,9 @@ export async function getStaticProps() {
       return team ? { name: team.name, image: team.image } : undefined
     }
     listingPreviews = listings
-      .filter((l: any) => !isGiftListing(l))
+      .filter(
+        (l: any) => !isGiftListing(l) && Number(l.timestamp) * 1000 > Date.now() - NEW_LISTING_MS
+      )
       .slice(0, PREVIEWS_EACH)
       .map((l: any) => ({
         id: l.id,
@@ -507,10 +509,6 @@ export async function getStaticProps() {
       )
     ).filter((project) => !isBlockedProject(project))
     activeProjectsCount = active.length
-    const today = active[Math.floor(Date.now() / 86_400_000) % active.length]
-    if (today) {
-      project = { mdp: today.MDP, name: today.name, funded: `Q${today.quarter} ${today.year}` }
-    }
 
     // Senate failures stay at active = PENDING in the table, including ballots
     // that closed under quorum (`tallyVotes` does not flag those). The live
@@ -538,7 +536,6 @@ export async function getStaticProps() {
     jobs: jobPreviews,
     listings: listingPreviews,
     proposals,
-    project,
     contributionCycle: cycleResult.status === 'fulfilled' ? cycleResult.value : null,
     nextEvent: eventResult.status === 'fulfilled' ? eventResult.value : null,
     counts: {

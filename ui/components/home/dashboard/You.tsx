@@ -7,20 +7,26 @@ import { picksSinceLastVisit } from '@/lib/dashboard/newPicks'
 import useETHPrice from '@/lib/etherscan/useETHPrice'
 import d from './Dashboard.module.css'
 
-type Stat = { key: string; figure: string; label: string; note?: string }
+type Stat = { key: string; figure: string; label: string; note?: string; isNew?: boolean }
 
 const count = (n: number) => n.toLocaleString('en-US')
+/** 327,674 as 328K. */
+const short = (n: number) =>
+  n.toLocaleString('en-US', { notation: 'compact', maximumSignificantDigits: 3 })
 
 /** What came of this citizen's work. Any number that can't be read is left out. */
 export default function You({
   address,
   profileHref,
   inviteEth,
+  settledIn,
 }: {
   address: string
   profileHref: string | null
   /** Paid for friends they invited. */
   inviteEth: number
+  /** False for someone brand new, who has enough to take in without an empty card. */
+  settledIn: boolean
 }) {
   const [mine, setMine] = useState<MyContributions | null>(null)
   const [newPicks, setNewPicks] = useState(0)
@@ -46,15 +52,17 @@ export default function You({
   if (!mine) return null
 
   const { total, thisQuarter, cycleId, picks, share } = mine
-  const earned = earnedLabel({ ...mine.earned, eth: mine.earned.eth + inviteEth }, ethPrice)
+  const ethPaid = mine.earned.eth + inviteEth
+  const earned = earnedLabel({ eth: ethPaid, usd: mine.earned.usd }, ethPrice)
   const poolUsd = cycleId == null ? null : communityRewardPool(cycleId, PROJECT_CYCLE)?.usd
   const stats: Stat[] = []
   if (picks) {
     stats.push({
       key: 'picks',
       figure: count(picks),
-      label: picks === 1 ? 'time peers picked your work' : 'times peers picked your work',
-      note: newPicks > 0 ? `${count(newPicks)} new since your last visit` : undefined,
+      label: picks === 1 ? 'peer pick' : 'peer picks',
+      note: newPicks > 0 ? `${count(newPicks)} new` : undefined,
+      isNew: true,
     })
   }
   if (total > 0) {
@@ -69,31 +77,33 @@ export default function You({
     const usd = poolUsd ? Math.round(share * poolUsd) : 0
     stats.push({
       key: 'share',
-      figure: usd ? `$${count(usd)}` : `${Math.max(Math.round(share * 100), 1)}%`,
-      label: usd ? 'your share so far this quarter' : 'of the reward pool so far',
-      note: usd ? 'It moves as peers pick' : undefined,
+      figure: usd ? `~$${count(usd)}` : `${Math.max(Math.round(share * 100), 1)}%`,
+      label: usd ? 'your reward so far' : 'of the rewards so far',
     })
   }
   if (earned) {
     const mooney = Math.round(mine.earned.mooney)
     stats.push({
       key: 'earned',
-      figure: earned,
-      label: mine.earned.eth + inviteEth > 0 ? "earned, at today's ETH price" : 'earned so far',
-      note: mooney > 0 ? `Plus ${count(mooney)} MOONEY` : undefined,
+      // ETH is counted at today's price, so the total is only ever close.
+      figure: ethPaid > 0 && ethPrice ? `~${earned}` : earned,
+      label: 'earned in total',
+      note: mooney > 0 ? `+ ${short(mooney)} MOONEY` : undefined,
     })
   }
+
+  if (stats.length === 0 && !settledIn) return null
 
   return (
     <section className={d.panel} data-testid="dashboard-you" data-cta-location="dashboard-you">
       <h2 className={d.sectionTitle}>Your work</h2>
       {stats.length > 0 && (
         <dl className={d.stats}>
-          {stats.map(({ key, figure, label, note }) => (
+          {stats.map(({ key, figure, label, note, isNew }) => (
             <div key={key} className={d.stat} data-testid={`you-${key}`}>
               <dt>{label}</dt>
               <dd className={d.statFigure}>{figure}</dd>
-              {note && <dd className={d.statNote}>{note}</dd>}
+              {note && <dd className={isNew ? d.statNew : undefined}>{note}</dd>}
             </div>
           ))}
         </dl>

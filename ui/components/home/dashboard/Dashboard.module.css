@@ -674,10 +674,9 @@
   overflow-wrap: anywhere;
 }
 
-.statNote {
-  margin-top: 0.2rem;
-  font-size: 0.875rem;
+.statNew {
   color: var(--sun);
+  font-weight: 600;
 }
 
 .youLinks {

@@ -137,10 +137,14 @@ describe('dashboard feed', () => {
       expect(post.href).to.equal('/mission/4')
     })
 
-    it('leaves out test payments and hidden missions', () => {
-      expect(backingPosts([gift('0xa', { amountWei: '1' })], missions, {})).to.deep.equal([])
-      expect(backingPosts([gift('0xa', { projectId: '49' })], missions, {})).to.deep.equal([])
-      expect(backingPosts([gift('0xa')], missions, {})[0].faces[0].name).to.equal('A supporter')
+    it('leaves out test payments, hidden missions and posts with nobody to name', () => {
+      expect(
+        backingPosts([gift('0xa', { amountWei: '1' })], missions, { '0xa': ada })
+      ).to.deep.equal([])
+      expect(
+        backingPosts([gift('0xa', { projectId: '49' })], missions, { '0xa': ada })
+      ).to.deep.equal([])
+      expect(backingPosts([gift('0xa')], missions, {})).to.deep.equal([])
     })
   })
 })
@@ -153,7 +157,7 @@ describe('dashboard opportunities', () => {
     voting: false,
     canVote: true,
     proposals: { open: [], inReview: [] },
-    project: { mdp: 12, name: 'Lunar Ledger', funded: 'Q4 2026' },
+    settledIn: true,
     inviteReward: '$20',
     pitch: { deadline: 'January 14', budgetUsd: 10_000, maxUsd: 2_500 },
     nextEvent: null,
@@ -169,15 +173,7 @@ describe('dashboard opportunities', () => {
   const keys = (over = {}) => opportunities({ ...base, ...over }).map((c) => c.key)
 
   it('mixes the kinds before repeating one', () => {
-    expect(keys()).to.deep.equal([
-      'pitch',
-      'job-1',
-      'invite',
-      'project',
-      'frank',
-      'listing-5',
-      'job-2',
-    ])
+    expect(keys()).to.deep.equal(['pitch', 'job-1', 'invite', 'frank'])
   })
 
   it('never repeats what is pinned at the top', () => {
@@ -207,9 +203,13 @@ describe('dashboard opportunities', () => {
     expect(
       keys({ claimableQuests: 2, nextEvent: { name: 'T', startAt: '2026-12-30', url: '/x' } })
     ).to.have.length(OPPORTUNITIES_SHOWN)
-    expect(
-      keys({ jobs: [], listings: [], pitch: null, project: null, frankSeatOpen: false })
-    ).to.deep.equal(['invite'])
+    expect(keys({ jobs: [], listings: [], pitch: null, frankSeatOpen: false })).to.deep.equal([
+      'invite',
+    ])
+  })
+
+  it('does not ask someone brand new to bring a friend', () => {
+    expect(keys({ settledIn: false })).to.deep.equal(['pitch', 'job-1', 'frank', 'listing-5'])
   })
 
   it('names the proposals', () => {

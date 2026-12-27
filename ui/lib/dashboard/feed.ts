@@ -163,7 +163,7 @@ const MIN_BACKING_WEI = 10n ** 14n
 
 /**
  * People who backed the same mission around the same time share a post. Only
- * citizens are named, as on the mission's own page.
+ * citizens are named, as on the mission's own page, and a post needs at least one.
  */
 export function backingPosts(
   donations: RecentDonation[],
@@ -183,26 +183,23 @@ export function backingPosts(
       groups.push({ mission: donation, at: donation.timestamp, wallets: new Set([wallet]) })
     }
   }
-  return groups.map(({ mission, at, wallets }) => {
-    const { name, image } = missions[mission.projectId]
+  return groups.flatMap(({ mission, at, wallets }) => {
     const citizens = [...wallets]
       .map((wallet) => authors[wallet])
       .filter((author) => author?.profileUrl)
       .slice(0, FACES_MAX)
-    const others = wallets.size - citizens.length
+    if (citizens.length === 0) return []
     return {
       key: `backing-${mission.projectId}-${at}`,
-      kind: 'backing',
+      kind: 'backing' as const,
       at,
-      faces: citizens.length
-        ? citizens.map((c) => ({
-            name: c.name,
-            image: c.image ?? undefined,
-            href: c.profileUrl ?? undefined,
-          }))
-        : [{ name: others === 1 ? 'A supporter' : `${others} supporters`, image }],
-      others: citizens.length ? others : 0,
-      title: name,
+      faces: citizens.map((c) => ({
+        name: c.name,
+        image: c.image ?? undefined,
+        href: c.profileUrl ?? undefined,
+      })),
+      others: wallets.size - citizens.length,
+      title: missions[mission.projectId].name,
       href: `/mission/${mission.missionId}`,
     }
   })

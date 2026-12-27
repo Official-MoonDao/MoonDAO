@@ -23,8 +23,6 @@ export type FeedPost = {
 }
 
 export type ProposalPreview = { mdp: number; name: string }
-/** `funded` is the quarter, such as "Q4 2026". */
-export type ProjectPreview = ProposalPreview & { funded: string }
 export type JobPreview = { id: number; title: string; detail: string; team?: Face }
 export type ListingPreview = { id: number; title: string; price: string; image?: string }
 
@@ -35,8 +33,6 @@ export type DashboardProps = {
   listings: ListingPreview[]
   /** This quarter's proposals: open to the member vote, and still with the Senate. */
   proposals: { open: ProposalPreview[]; inReview: ProposalPreview[] }
-  /** One of the projects under way, a different one each day. */
-  project: ProjectPreview | null
   /** The quarter new contributions land in, such as 20264; null if it can't be read. */
   contributionCycle: number | null
   /** The next event on the MoonDAO calendar; null if there isn't one or it can't be read. */
