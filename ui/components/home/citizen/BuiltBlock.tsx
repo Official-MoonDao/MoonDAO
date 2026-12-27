@@ -19,21 +19,19 @@ export default function BuiltBlock() {
       <div className={s.builtGrid}>
         {BUILT_STORIES.map((story, i) => (
           <Reveal key={story.title} picture delay={i * 70}>
-            <article className={s.photo}>
-              <div className={`${s.photoBox} ${s.photoWide}`}>
+            <article className={s.card}>
+              <div className={`${s.cardArt} ${s.builtArt}`}>
                 <Image
                   src={story.image}
                   alt={story.alt}
                   fill
                   sizes="(min-width: 900px) 46vw, 92vw"
-                  className={s.photoImg}
+                  className={s.builtImg}
                   style={{ objectPosition: story.focus }}
                 />
               </div>
-              <div className={s.caption}>
-                <h4 className={s.captionName}>{story.title}</h4>
-                <p className="mt-1">{story.detail}</p>
-              </div>
+              <h4 className={s.cardLead}>{story.title}</h4>
+              <p className={s.cardFoot}>{story.detail}</p>
             </article>
           </Reveal>
         ))}

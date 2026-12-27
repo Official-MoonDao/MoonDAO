@@ -22,8 +22,8 @@ export default function VoicesSection() {
         <ul className={s.voices} data-testid="voices" tabIndex={0} aria-label="What Citizens say">
           {VOICES.map((voice, i) => (
             <Reveal as="li" key={voice.name} picture delay={i * 70}>
-              <figure className={s.voice}>
-                <div className={s.voiceArt}>
+              <figure className={s.card}>
+                <div className={`${s.cardArt} ${s.voiceArt}`}>
                   <Image
                     src={voice.image}
                     alt={voice.name}
@@ -32,8 +32,8 @@ export default function VoicesSection() {
                     className={s.voiceImg}
                   />
                 </div>
-                <blockquote className={s.voiceQuote}>&ldquo;{voice.quote}&rdquo;</blockquote>
-                <figcaption className={s.voiceWho}>
+                <blockquote className={s.cardLead}>&ldquo;{voice.quote}&rdquo;</blockquote>
+                <figcaption className={s.cardFoot}>
                   <span className={s.voiceName}>{voice.name}</span>
                   {voice.role}
                 </figcaption>

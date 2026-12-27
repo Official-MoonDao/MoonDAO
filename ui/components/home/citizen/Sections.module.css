@@ -290,42 +290,46 @@
 }
 
 /* Prints with a caption */
-.photo {
+/* One card for projects and testimonials, in the look of the Citizen pass:
+   a framed picture that fades into the night. */
+.card {
   display: flex;
   flex-direction: column;
   height: 100%;
   margin: 0;
-  padding: clamp(6px, 0.8vw, 12px) clamp(6px, 0.8vw, 12px) 0;
-  background: var(--print);
-  box-shadow: 0 30px 70px -30px rgb(2 4 30 / 0.9);
-}
-
-.photoBox {
-  position: relative;
   overflow: hidden;
+  border: clamp(6px, 0.8vw, 10px) solid var(--print);
+  border-radius: 14px;
+  background: linear-gradient(#141f86, var(--night) 70%);
+  box-shadow: 0 30px 60px -30px rgb(2 4 30 / 0.9);
+}
+
+.cardArt {
+  position: relative;
+  isolation: isolate;
+  -webkit-mask-image: linear-gradient(#000 78%, transparent);
+  mask-image: linear-gradient(#000 78%, transparent);
+}
+
+.cardLead {
   flex: 1;
+  margin: 0;
+  padding: 0.25rem clamp(1.1rem, 2vw, 1.6rem) 0;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: clamp(1.25rem, 1.7vw, 1.5rem);
+  font-weight: 500;
+  line-height: 1.28;
+  letter-spacing: -0.01em;
+  text-wrap: pretty;
 }
 
-.photoWide {
-  aspect-ratio: 3 / 2;
-}
-
-.photoImg {
-  object-fit: cover;
-}
-
-.caption {
-  padding: 0.9rem 0.5rem 1.1rem;
-  color: rgb(16 20 87 / 0.85);
+.cardFoot {
+  margin: 1.25rem clamp(1.1rem, 2vw, 1.6rem) clamp(1.25rem, 2vw, 1.6rem);
+  padding-top: 1rem;
+  border-top: 1px solid rgb(255 255 255 / 0.28);
   font-size: 0.9375rem;
-  line-height: 1.35;
-}
-
-.captionName {
-  display: block;
-  font-weight: 600;
-  font-size: 1.0625rem;
-  color: var(--print-ink);
+  line-height: 1.4;
+  color: var(--muted);
 }
 
 /* Funded projects */
@@ -344,6 +348,24 @@
   .builtGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+.builtArt {
+  aspect-ratio: 3 / 2;
+}
+
+/* A little of the page's dusk over two photos shot under very different light. */
+.builtArt::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(200deg, #ffd9c8, #cdbfff 55%, #8f98ff);
+  mix-blend-mode: multiply;
+  opacity: 0.7;
+}
+
+.builtImg {
+  object-fit: cover;
 }
 
 .builtQuote {
@@ -394,26 +416,9 @@
   outline-offset: -2px;
 }
 
-/* The same card as the Citizen pass: a picture that fades into the night. */
-.voice {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  margin: 0;
-  overflow: hidden;
-  border: clamp(6px, 0.8vw, 10px) solid var(--print);
-  border-radius: 14px;
-  background: linear-gradient(#141f86, var(--night) 70%);
-  box-shadow: 0 30px 60px -30px rgb(2 4 30 / 0.9);
-}
-
 /* One ink for three very different photos. */
 .voiceArt {
-  position: relative;
   aspect-ratio: 1.12;
-  isolation: isolate;
-  -webkit-mask-image: linear-gradient(#000 78%, transparent);
-  mask-image: linear-gradient(#000 78%, transparent);
 }
 
 .voiceArt::after {
@@ -430,27 +435,6 @@
   filter: saturate(0.6) brightness(1.08);
 }
 
-.voiceQuote {
-  flex: 1;
-  margin: 0;
-  padding: 0.25rem clamp(1.1rem, 2vw, 1.6rem) 0;
-  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
-  font-size: clamp(1.25rem, 1.7vw, 1.5rem);
-  font-weight: 500;
-  line-height: 1.28;
-  letter-spacing: -0.01em;
-  text-wrap: pretty;
-}
-
-.voiceWho {
-  margin: 1.25rem clamp(1.1rem, 2vw, 1.6rem) clamp(1.25rem, 2vw, 1.6rem);
-  padding-top: 1rem;
-  border-top: 1px solid rgb(255 255 255 / 0.28);
-  font-size: 0.9375rem;
-  line-height: 1.4;
-  color: var(--muted);
-}
-
 .voiceName {
   display: block;
   font-size: 1.0625rem;
@@ -463,6 +447,8 @@
   width: 7rem;
   height: 7rem;
   object-fit: cover;
+  border: 5px solid var(--print);
+  border-radius: 12px;
 }
 
 .voiceText {
