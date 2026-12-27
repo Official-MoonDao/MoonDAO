@@ -19,10 +19,16 @@ import { useContext, useEffect } from 'react'
 import { getContract, readContract } from 'thirdweb'
 import CitizenContext from '@/lib/citizen/citizen-context'
 import { LISTED_CITIZENS_SQL } from '@/lib/citizen/visibility'
+import { getContributions } from '@/lib/contributions/getContributions'
 import { getCurrentContributionCycle } from '@/lib/contributions/getOnchainContributions'
+import { getMatchupAuthors } from '@/lib/contributions/matchupAuthors'
+import type { IdentifiedContribution } from '@/lib/contributions/matchups'
 import { countCitizens, countCountries } from '@/lib/dashboard/communityCounts'
-import type { DashboardProps } from '@/lib/dashboard/types'
+import { citizenPosts, mergeFeed, teamPosts, townHallPost, workPost } from '@/lib/dashboard/feed'
+import type { DashboardProps, FeedPost } from '@/lib/dashboard/types'
+import { parseJobMetadata } from '@/lib/jobs/jobMetadata'
 import { getCitizensLocationData } from '@/lib/map'
+import { formatListingPrice, isGiftListing } from '@/lib/marketplace/listing'
 import { PROJECT_ACTIVE } from '@/lib/nance/types'
 import { getRecentCitizenTransfers, getRecentTeamTransfers } from '@/lib/network/networkSubgraph'
 import { getLivePhaseOverride, resolveLivePhase } from '@/lib/operator/cyclePhase'
@@ -35,6 +41,7 @@ import queryTable from '@/lib/tableland/queryTable'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import { serverClient } from '@/lib/thirdweb/serverClient'
 import { getUpcomingLumaEvents } from '@/lib/townhall/luma'
+import { getSummaries } from '@/lib/townhall/summaries'
 import Container from '../components/layout/Container'
 import WebsiteHead from '../components/layout/Head'
 import { LoadingSpinner } from '../components/layout/LoadingSpinner'
@@ -125,6 +132,11 @@ export default function Dashboard(props: DashboardProps) {
   )
 }
 
+/** Posts sent to the page, of which it opens with a few. */
+const FEED_LIMIT = 15
+const TOWN_HALLS_SHOWN = 2
+const PREVIEWS_EACH = 2
+
 export async function getStaticProps() {
   // Import ABIs only on server-side to reduce client bundle
   const CitizenTableABI = (await import('const/abis/CitizenTable.json')).default
@@ -133,10 +145,9 @@ export async function getStaticProps() {
   const TeamTableABI = (await import('const/abis/TeamTable.json')).default
   const ProjectTableABI = (await import('const/abis/ProjectTable.json')).default
 
-  let newestCitizens: DashboardProps['newestCitizens'] = []
-  let newestListings: DashboardProps['newestListings'] = []
-  let newestJobs: DashboardProps['newestJobs'] = []
-  let newestTeams: DashboardProps['newestTeams'] = []
+  const posts: FeedPost[] = []
+  let jobPreviews: DashboardProps['jobs'] = []
+  let listingPreviews: DashboardProps['listings'] = []
   let teamsCount = 0
   let proposals: DashboardProps['proposals'] = { open: 0, inReview: 0 }
   let activeProjectsCount = 0
@@ -339,6 +350,17 @@ export async function getStaticProps() {
     return event ? { name: event.name, startAt: event.startAt, url: event.url } : null
   }
 
+  const getWorkPosts = async () => {
+    const entries = (await getContributions()).slice(0, FEED_LIMIT)
+    const authors = await getMatchupAuthors(
+      entries.map(({ key, wallet, name }) => ({ id: key, wallet, name } as IdentifiedContribution))
+    )
+    return entries.map((entry) => workPost(entry, authors[entry.key]))
+  }
+
+  const getTownHallPosts = async () =>
+    (await getSummaries({ limit: TOWN_HALLS_SHOWN })).summaries.map(townHallPost)
+
   const [
     contractResult,
     locationResult,
@@ -346,6 +368,8 @@ export async function getStaticProps() {
     recentTeamResult,
     eventResult,
     cycleResult,
+    workResult,
+    townHallResult,
   ] = await Promise.allSettled([
     contractOperations(),
     getLocationData(),
@@ -353,9 +377,15 @@ export async function getStaticProps() {
     getRecentTeamTransfers(20),
     getNextEvent(),
     getCurrentContributionCycle(),
+    getWorkPosts(),
+    getTownHallPosts(),
   ])
   if (eventResult.status === 'rejected') {
     console.error('Next event fetch failed:', eventResult.reason)
+  }
+  for (const result of [workResult, townHallResult]) {
+    if (result.status === 'fulfilled') posts.push(...result.value)
+    else console.error('Dashboard feed source failed:', result.reason)
   }
   if (cycleResult.status === 'rejected') {
     console.error('Contribution cycle read failed:', cycleResult.reason)
@@ -383,37 +413,41 @@ export async function getStaticProps() {
       }
     }
     citizensCount = contractResult.value.citizensCount
-    newestCitizens = citizens
-      .filter((c: any) => !BLOCKED_CITIZENS.has(c.id) && c.view !== '' && c.view !== 'private')
-      .map((c: any) => ({
-        id: c.id,
-        name: c.name,
-        image: c.image,
-        mintTimestamp: mintTsMap[String(c.id)] ?? null,
+    posts.push(
+      ...citizenPosts(
+        citizens
+          .filter((c: any) => !BLOCKED_CITIZENS.has(c.id) && c.view !== '' && c.view !== 'private')
+          .map((c: any) => ({ ...c, mintTimestamp: mintTsMap[String(c.id)] }))
+      ),
+      ...teamPosts(
+        teams.map((t: any) => ({ ...t, mintTimestamp: teamMintTsMap[String(t.id)] })).slice(0, 5)
+      )
+    )
+    const teamOf = (id: unknown) => {
+      const team = teams.find((t: any) => String(t.id) === String(id))
+      return team ? { name: team.name, image: team.image } : undefined
+    }
+    listingPreviews = listings
+      .filter((l: any) => !isGiftListing(l))
+      .slice(0, PREVIEWS_EACH)
+      .map((l: any) => ({
+        id: l.id,
+        title: l.title,
+        image: l.image,
+        price: formatListingPrice(l, true).display,
       }))
-    newestListings = listings.map((l: any) => ({
-      id: l.id,
-      title: l.title,
-      image: l.image,
-      teamId: l.teamId,
-      timestamp: l.timestamp ?? null,
-    }))
     jobsCount = jobs.length
-    newestJobs = jobs.slice(0, 5).map((j: any) => ({
-      id: j.id,
-      title: j.title,
-      timestamp: j.timestamp ?? null,
-    }))
+    jobPreviews = jobs.slice(0, PREVIEWS_EACH).map((j: any) => {
+      const { compensation, location } = parseJobMetadata(j.metadata)
+      const team = teamOf(j.teamId)
+      return {
+        id: j.id,
+        title: j.title,
+        detail: [compensation, location].filter(Boolean).join(', ') || team?.name || 'Open now',
+        team,
+      }
+    })
     teamsCount = teams.length
-    newestTeams = teams
-      .filter((t: any) => teamMintTsMap[String(t.id)])
-      .slice(0, 5)
-      .map((t: any) => ({
-        id: t.id,
-        name: t.name,
-        image: t.image,
-        mintTimestamp: teamMintTsMap[String(t.id)],
-      }))
 
     const allProjects = projects as Project[]
     const active = (
@@ -442,10 +476,9 @@ export async function getStaticProps() {
   const locations = locationResult.status === 'fulfilled' ? locationResult.value : []
 
   const props: DashboardProps = {
-    newestCitizens,
-    newestListings,
-    newestJobs,
-    newestTeams,
+    feed: mergeFeed(posts, FEED_LIMIT),
+    jobs: jobPreviews,
+    listings: listingPreviews,
     proposals,
     contributionCycle: cycleResult.status === 'fulfilled' ? cycleResult.value : null,
     nextEvent: eventResult.status === 'fulfilled' ? eventResult.value : null,

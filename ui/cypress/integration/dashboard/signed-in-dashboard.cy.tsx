@@ -1,14 +1,34 @@
 import TestnetProviders from '@/cypress/mock/TestnetProviders'
-import type { DashboardProps } from '@/lib/dashboard/types'
+import type { DashboardProps, FeedPost } from '@/lib/dashboard/types'
 import SignedInDashboard from '@/components/home/SignedInDashboard'
 
-const nowSeconds = Math.floor(Date.now() / 1000)
+const post = (n: number, extra: Partial<FeedPost> = {}): FeedPost => ({
+  key: `chain:${n}`,
+  kind: 'work',
+  at: Date.now() - n * 3600_000,
+  faces: [{ name: `Builder ${n}`, href: `/citizen/builder-${n}` }],
+  title: `Rover part ${n}`,
+  body: 'Printed and tested it.',
+  href: `https://example.com/${n}`,
+  ...extra,
+})
 
 const props: DashboardProps = {
-  newestCitizens: [{ id: 1, name: 'Ada', mintTimestamp: nowSeconds - 3600 }],
-  newestTeams: [],
-  newestListings: [],
-  newestJobs: [{ id: 7, title: 'Rover Engineer', timestamp: nowSeconds - 7200 }],
+  feed: [
+    post(1),
+    {
+      key: 'citizens-1',
+      kind: 'citizens',
+      at: Date.now() - 2 * 3600_000,
+      faces: [
+        { name: 'Grace', href: '/citizen/grace-2' },
+        { name: 'Mae', href: '/citizen/mae-3' },
+      ],
+    },
+    ...[3, 4, 5, 6, 7].map((n) => post(n)),
+  ],
+  jobs: [{ id: 7, title: 'Rover Engineer', detail: 'Remote' }],
+  listings: [{ id: 9, title: 'Mission patch', price: '10 USDC' }],
   proposals: { open: 0, inReview: 0 },
   contributionCycle: 20264,
   nextEvent: {
@@ -45,24 +65,38 @@ describe('SignedInDashboard', () => {
     cy.intercept('GET', '/api/operator/phase-status', { statusCode: 503, body: {} })
   })
 
-  it('leads with one action and links out for the rest', () => {
+  it('opens with a place to share work, then opportunities and posts', () => {
     mountDashboard()
-    cy.get('[data-testid="next-step"] a').first().should('have.attr', 'href')
-    cy.get('[data-testid="take-part-quests"]').should('have.attr', 'href', '/quests')
-    cy.get('[data-testid="take-part-invite"]').should('have.attr', 'href', '/invite')
-    cy.contains('a', 'See the whole week').should('have.attr', 'href', '/this-week')
-    cy.contains('a', 'Demo Day').should('have.attr', 'href', 'https://lu.ma/demo-day')
+    cy.get('[data-testid="dashboard-composer"]')
+      .should('have.attr', 'href')
+      .and('match', /^\/contributions/)
+    cy.get('[data-testid="opportunity-job-7"]').should('have.attr', 'href', '/jobs/7')
+    cy.get('[data-testid="opportunity-listing-9"]').should('contain', '10 USDC')
+    cy.get('[data-testid="post-citizens"]')
+      .should('contain', 'Grace and Mae')
+      .and('contain', 'Joined MoonDAO')
+    cy.contains('a', 'Builder 1').should('have.attr', 'href', '/citizen/builder-1')
     cy.contains('a', 'Citizens').should('contain', '263')
-    cy.contains('a', 'Rover Engineer')
   })
 
-  it('never lists the leading action a second time', () => {
+  it('shows a few posts, then the rest on request', () => {
     mountDashboard()
-    cy.get('[data-testid="next-step"]')
-      .invoke('attr', 'data-step')
-      .then((step) => {
-        cy.get(`[data-testid="take-part-${step}"]`).should('not.exist')
-      })
+    cy.get('article').should('have.length', 5)
+    cy.contains('a', "Read this week's summary").should('not.exist')
+    cy.contains('button', 'Show more').click()
+    cy.get('article').should('have.length', 7)
+    cy.contains('a', "Read this week's summary").should('have.attr', 'href', '/this-week')
+  })
+
+  it('never repeats the pinned action among the opportunities', () => {
+    cy.intercept('GET', '/api/operator/phase-status', {
+      body: {
+        livePhase: 'member',
+        flags: { isIntake: false, isSenateVote: false, isMemberVote: true, isRewardsCycle: false },
+      },
+    })
+    mountDashboard(complete, { proposals: { open: 3, inReview: 0 } })
+    cy.get('[data-testid="opportunity-vote"], [data-step="vote"]').should('have.length', 1)
   })
 
   it('asks a new citizen to introduce themselves until they say not now', () => {
@@ -73,19 +107,24 @@ describe('SignedInDashboard', () => {
     cy.contains('Introduce yourself').should('not.exist')
 
     mountDashboard(unfinished)
-    cy.get('[data-testid="next-step"]').should('not.have.attr', 'data-step', 'introduce')
+    cy.get('[data-testid="dashboard-composer"]').should('be.visible')
+    cy.get('[data-step="introduce"]').should('not.exist')
   })
 
   it('leaves out anything it could not read', () => {
     mountDashboard(complete, {
-      newestCitizens: [],
-      newestJobs: [],
+      feed: [],
+      jobs: [],
+      listings: [],
       nextEvent: null,
       contributionCycle: null,
       counts: { citizens: 0, countries: 0, teams: 0, jobs: 0, activeProjects: 0 },
     })
     cy.contains('a', 'Citizens').invoke('text').should('equal', 'Citizens')
-    cy.contains('RSVP').should('not.exist')
+    cy.get('article').should('not.exist')
+    cy.contains('h2', 'Latest').should('not.exist')
+    cy.get('[data-testid^="opportunity-job"]').should('not.exist')
+    cy.get('[data-testid="opportunity-event"]').should('not.exist')
     cy.contains('Claim rewards').should('not.exist')
     cy.contains('voting power').should('not.exist')
     cy.get('#content-container-section iframe').should('not.exist')

@@ -185,7 +185,7 @@ export default function ClaimCitizenshipMooney({
       className={
         plain
           ? 'rounded-2xl border border-white/15 bg-white/[0.04] p-4'
-          : 'mt-6 border-2 border-[#f7f4ff] bg-[#070b34] p-5'
+          : 'border-2 border-[#f7f4ff] bg-[#070b34] p-5'
       }
     >
       <h3

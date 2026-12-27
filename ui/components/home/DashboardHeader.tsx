@@ -1,8 +1,8 @@
 import Link from 'next/link'
 import React from 'react'
 import { citizenProfileHref } from '@/lib/citizen/profile'
+import Avatar from '@/components/home/dashboard/Avatar'
 import d from '@/components/home/dashboard/Dashboard.module.css'
-import IPFSRenderer from '@/components/layout/IPFSRenderer'
 import CitizenRenewalStatus from '@/components/subscription/CitizenRenewalStatus'
 
 type DashboardHeaderProps = {
@@ -22,13 +22,7 @@ export default function DashboardHeader({ citizen, onOpenTour }: DashboardHeader
 
   const identity = (
     <>
-      <span className={d.avatar}>
-        {citizen?.metadata?.image ? (
-          <IPFSRenderer src={citizen.metadata.image} alt="" width={48} height={48} />
-        ) : (
-          name?.[0]?.toUpperCase() || 'M'
-        )}
-      </span>
+      <Avatar face={{ name: name || 'M', image: citizen?.metadata?.image }} size={56} />
       <h1 className={d.name}>{name || 'Welcome'}</h1>
     </>
   )

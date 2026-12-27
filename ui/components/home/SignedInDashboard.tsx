@@ -1,4 +1,10 @@
-import { DASHBOARD_TOUR_VIMEO_URL } from 'const/config'
+import {
+  ANNOUNCE_PROJECT_BUDGET,
+  DASHBOARD_TOUR_VIMEO_URL,
+  MAX_BUDGET_USD,
+  NEXT_QUARTER_BUDGET_USD,
+  OVERVIEW_FLIGHT_RAISE_CLOSED,
+} from 'const/config'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/router'
 import React, { useContext, useEffect, useRef, useState } from 'react'
@@ -6,6 +12,7 @@ import { useActiveAccount } from 'thirdweb/react'
 import CitizenContext from '@/lib/citizen/citizen-context'
 import { isProfileComplete } from '@/lib/citizen/profile'
 import { nextStep } from '@/lib/dashboard/nextStep'
+import { opportunities } from '@/lib/dashboard/opportunities'
 import type { DashboardProps } from '@/lib/dashboard/types'
 import { useIntroducePrompt } from '@/lib/dashboard/useIntroducePrompt'
 import { openPitchDeadline } from '@/lib/home/pitchDeadline'
@@ -18,12 +25,13 @@ import DashboardHeader from '@/components/home/DashboardHeader'
 import type { DashboardTourSource } from '@/components/home/DashboardTourModal'
 import Backdrop from '@/components/home/citizen/Backdrop'
 import styles from '@/components/home/citizen/CitizenHome.module.css'
+import Composer from '@/components/home/dashboard/Composer'
 import d from '@/components/home/dashboard/Dashboard.module.css'
 import Explore from '@/components/home/dashboard/Explore'
+import Feed from '@/components/home/dashboard/Feed'
 import NextStep from '@/components/home/dashboard/NextStep'
-import TakePart from '@/components/home/dashboard/TakePart'
+import Opportunities from '@/components/home/dashboard/Opportunities'
 import WalletLine from '@/components/home/dashboard/WalletLine'
-import WhatsNew from '@/components/home/dashboard/WhatsNew'
 import Container from '@/components/layout/Container'
 import { ExpandedFooter } from '@/components/layout/ExpandedFooter'
 import useReferralOverview from '@/components/referral/useReferralOverview'
@@ -35,14 +43,13 @@ const DashboardTourModal = dynamic(() => import('@/components/home/DashboardTour
 })
 
 /**
- * An overview, not a feed: the one thing to do next, the other ways to take
- * part, and what just happened. The content itself lives on the linked pages.
+ * The citizen's home feed: share your work, a few things worth taking up now,
+ * and what people across MoonDAO have been doing.
  */
 export default function SignedInDashboard({
-  newestCitizens,
-  newestTeams,
-  newestListings,
-  newestJobs,
+  feed,
+  jobs,
+  listings,
   proposals,
   contributionCycle,
   nextEvent,
@@ -67,6 +74,25 @@ export default function SignedInDashboard({
     canVote,
     introducing: introduce.asking,
     pitchClosesAt: getSubmissionWindowClose().getTime(),
+    now: Date.now(),
+  })
+  const cards = opportunities({
+    pinned: step,
+    voting: isMemberVote,
+    canVote,
+    proposals,
+    pitch: pitchDeadline
+      ? {
+          deadline: pitchDeadline,
+          budgetUsd: ANNOUNCE_PROJECT_BUDGET ? NEXT_QUARTER_BUDGET_USD : null,
+          maxUsd: MAX_BUDGET_USD,
+        }
+      : null,
+    nextEvent,
+    jobs,
+    listings,
+    claimableQuests: quests?.claimable ?? 0,
+    frankSeatOpen: !OVERVIEW_FLIGHT_RAISE_CLOSED,
     now: Date.now(),
   })
   // Only an open vote depends on the wallet; nothing else waits for it.
@@ -135,56 +161,41 @@ export default function SignedInDashboard({
 
   return (
     <Container>
-      <div className={styles.root}>
-        <div className={`${styles.print} ${d.top}`}>
-          <Backdrop src="/assets/home-print/city-dusk.webp" focus="50% 100%">
+      <div className={`${styles.root} relative isolate`}>
+        <div className={d.cover}>
+          <Backdrop src="/assets/home-print/city-dusk.webp" focus="50% 30%">
             <div className={d.shade} />
           </Backdrop>
-          <div className={styles.wrap}>
+        </div>
+        <div className={d.page}>
+          <div className={d.me}>
             <DashboardHeader
               citizen={citizen}
               onOpenTour={DASHBOARD_TOUR_VIMEO_URL ? openTour : undefined}
             />
             {address && <WalletLine address={address} />}
-
+          </div>
+          <div className={d.lead}>
             {/* Both show up only when there is something to claim. */}
             <ClaimCitizenshipMooney address={address} />
             {address && <ClaimRewardsSection />}
-
-            <div className={d.next}>
-              {!choosing && (
-                <NextStep
-                  step={step}
-                  openVotes={proposals.open}
-                  pitchDeadline={pitchDeadline}
-                  contributionCycle={contributionCycle}
-                  onDismissIntroduce={introduce.dismiss}
-                />
-              )}
-            </div>
-          </div>
-        </div>
-
-        <div className={`${styles.wrap} ${d.main}`}>
-          <div className={d.columns}>
-            <TakePart
-              leading={step}
-              pitchDeadline={pitchDeadline}
-              voting={isMemberVote}
-              canVote={canVote}
-              proposals={proposals}
-              quests={quests}
-              inviteReward={reward}
+            <Composer
+              me={{ name: citizen?.metadata?.name || 'M', image: citizen?.metadata?.image }}
+              address={address}
+              contributionCycle={contributionCycle}
             />
-            <WhatsNew
-              nextEvent={nextEvent}
-              newestCitizens={newestCitizens}
-              newestTeams={newestTeams}
-              newestJobs={newestJobs}
-              newestListings={newestListings}
-            />
+            {!choosing && (
+              <NextStep
+                step={step}
+                openVotes={proposals.open}
+                pitchDeadline={pitchDeadline}
+                onDismissIntroduce={introduce.dismiss}
+              />
+            )}
           </div>
-          <Explore counts={counts} />
+          <Opportunities cards={cards} />
+          <Feed posts={feed} />
+          <Explore counts={counts} inviteReward={reward} />
         </div>
       </div>
 
