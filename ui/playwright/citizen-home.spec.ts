@@ -26,61 +26,98 @@ async function scrollToElement(page: Page, selector: string, offset = 0) {
 test.describe('citizen homepage', () => {
   test.use(DESKTOP_DEVICE)
 
-  test('hero sells citizenship with one clear action and no price', async ({ page }) => {
+  test('hero sells citizenship with one clear action and its real price', async ({ page }) => {
     await openHome(page)
     const cta = page.getByTestId('hero-cta')
     await expect(cta).toHaveText(/Become a Citizen/)
     await expect(cta).toHaveAttribute('href', '/citizen')
-    await expect(page.locator('[data-cta-location="hero"]')).not.toContainText(/\$\d|auto-renew/)
+    // With no live quote it names the terms alone, never a made-up dollar figure.
+    await expect(page.getByTestId('hero-price')).toHaveText(
+      /^(About \$\d+ for 12 months|[\d.]+ ETH for 12 months|One payment, 12 months)\. Never renews by itself\.$/
+    )
   })
 
-  test('the base appears with the mission as you scroll the hero', async ({ page }) => {
+  test('the slogan leads the hero', async ({ page }) => {
     await openHome(page)
-    const mission = page.getByRole('heading', { name: /This time, to stay/ })
-    await expect(mission).toBeHidden()
-    await page.evaluate(() => window.scrollTo(0, window.innerHeight))
-    await expect(mission).toBeVisible()
-    const block = page.getByTestId('hero-mission')
-    await expect(block).toHaveCSS('opacity', '1')
-    await page.evaluate(() => window.scrollTo(0, window.innerHeight * 1.25))
-    await expect(block).toHaveCSS('opacity', '1')
-    await expect(page.getByTestId('hero-base')).toHaveCSS('opacity', '1')
+    await expect(
+      page.locator('[data-cta-location="hero"]').getByText("The Internet's Space Program")
+    ).toBeVisible()
+  })
+
+  test('the Moon base builds itself through all three phases once in view', async ({ page }) => {
+    await openHome(page)
+    const base = page.getByTestId('moon-base')
+    await expect(base).toHaveAttribute('data-phase', '1')
+    await scrollToElement(page, '[data-testid="moon-base"]')
+    await expect(page.getByRole('heading', { name: /This time, to stay/ })).toBeVisible()
+    await expect(base).toHaveAttribute('data-phase', '3', { timeout: 40000 })
+    await expect(page.getByRole('heading', { name: 'People stay' })).toBeVisible()
+  })
+
+  test('choosing a phase takes over from the animation', async ({ page }) => {
+    await openHome(page)
+    await scrollToElement(page, '[data-testid="moon-base"]')
+    const first = page.getByRole('button', { name: /Phase 1/ })
+    await page.getByRole('button', { name: /Phase 3/ }).click()
+    await first.click()
+    await expect(first).toHaveAttribute('aria-pressed', 'true')
+    await page.waitForTimeout(3000)
+    await expect(page.getByTestId('moon-base')).toHaveAttribute('data-phase', '1')
   })
 
   test('every join action leads to the citizen checkout', async ({ page }) => {
     await openHome(page)
-    for (const id of ['hero-cta', 'achievements-cta', 'offer-cta', 'close-cta']) {
+    for (const id of ['hero-cta', 'achievements-cta', 'frank-cta', 'offer-cta', 'close-cta']) {
       await expect(page.getByTestId(id)).toHaveAttribute('href', '/citizen')
     }
   })
 
   test('sections carry analytics locations for join clicks', async ({ page }) => {
     await openHome(page)
-    for (const location of ['hero', 'achievements', 'benefits', 'frank', 'offer', 'close']) {
+    for (const location of [
+      'hero',
+      'moon-base',
+      'achievements',
+      'benefits',
+      'frank',
+      'offer',
+      'close',
+    ]) {
       await expect(page.locator(`[data-cta-location="${location}"]`)).toHaveCount(1)
     }
   })
 
-  test('each achievement lights up with its photo as you scroll', async ({ page }) => {
+  test('the page runs from the mission to proof, then how to take part', async ({ page }) => {
     await openHome(page)
-    const section = '[data-cta-location="achievements"]'
-    const travel = await page.evaluate(
-      (sel) => (document.querySelector(sel)?.clientHeight ?? 0) - window.innerHeight,
-      section
-    )
-    const lines = ['raised $8 million', 'sent two people', 'put our constitution', 'funded 100+']
-    for (const [i, line] of lines.entries()) {
-      await scrollToElement(page, section, (travel * (i + 0.5)) / lines.length)
-      await expect(page.locator(`${section} a[data-active="true"]`)).toContainText(line)
-      await expect(page.locator(`${section} [data-shown="true"]`)).toHaveCount(i + 1)
+    const order = await page
+      .locator('section[data-cta-location]')
+      .evaluateAll((all) => all.map((section) => section.getAttribute('data-cta-location')))
+    const story = ['hero', 'moon-base', 'achievements', 'frank', 'benefits', 'offer', 'why-dao']
+    expect(order.filter((location) => story.includes(location ?? ''))).toEqual(story)
+  })
+
+  test('the track record leads with the two people who flew', async ({ page }) => {
+    await openHome(page)
+    const crew = page.getByTestId('crew-flights')
+    await crew.scrollIntoViewIfNeeded()
+    await expect(crew.getByRole('heading', { name: 'We sent two people to space.' })).toBeVisible()
+    await expect(crew).toContainText('107')
+    await expect(page.getByTestId('earlier-steps').getByRole('listitem')).toHaveCount(2)
+    const ground = page.getByTestId('ground-record')
+    await ground.scrollIntoViewIfNeeded()
+    for (const figure of ['$8M', '100+', '40M+', '272']) {
+      await expect(ground).toContainText(figure)
     }
   })
 
-  test('the film opens in a dialog and closes with Escape', async ({ page }) => {
+  test('one click plays the film with sound, and Escape closes it', async ({ page }) => {
     await openHome(page)
     await page.getByTestId('hero-film').click()
     const dialog = page.getByRole('dialog', { name: 'What is MoonDAO?' })
     await expect(dialog).toBeVisible()
+    await expect(dialog.locator('iframe')).toHaveAttribute('src', /autoplay=1&muted=0/)
+    await expect(dialog.locator('video')).toHaveCount(0)
+    await expect(dialog.getByRole('button')).toHaveCount(1)
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
   })
@@ -111,38 +148,185 @@ test.describe('citizen homepage', () => {
       'href',
       '/projects'
     )
-    await expect(page.getByRole('link', { name: 'How contributions work' })).toHaveAttribute(
-      'href',
-      '/contributions'
-    )
     await expect(page.getByRole('link', { name: 'How the seat is chosen' })).toHaveAttribute(
       'href',
-      '/frank'
+      '/updates/frank-white-seat-to-near-space#how-the-community-picks-franks-seatmate'
+    )
+    await expect(page.getByRole('link', { name: 'Back the flight' })).toHaveAttribute(
+      'href',
+      '/mission/4'
     )
     await expect(page.getByRole('link', { name: /Touchdown/ })).toHaveAttribute(
       'href',
       '/deprize/arb/1'
     )
-    await expect(page.getByRole('link', { name: /First Tracks/ })).toHaveAttribute(
+  })
+
+  test('funded projects, guests and Citizens are shown by name', async ({ page }) => {
+    await openHome(page)
+    const built = page.getByTestId('built')
+    await expect(built.getByRole('heading', { name: 'What the money built.' })).toBeVisible()
+    await expect(built.getByRole('article')).toHaveCount(2)
+    await expect(built).toContainText('Lakshmi')
+
+    const guests = page.getByTestId('town-hall-guests')
+    await expect(guests.getByRole('listitem')).toHaveCount(6)
+    await expect(guests).toContainText('Charlie Duke')
+
+    const voices = page.getByTestId('voices')
+    await expect(voices.getByRole('listitem')).toHaveCount(3)
+    await expect(voices).toContainText('Rachel Williams')
+  })
+
+  test('organizations see what a Team can do and who is here', async ({ page }) => {
+    await openHome(page)
+    const team = page.getByTestId('organizations')
+    await expect(team.getByRole('link', { name: 'Create your Team' })).toHaveAttribute(
       'href',
-      '/deprize/arb/2'
+      '/team'
     )
-    await expect(page.getByRole('link', { name: /Water Ice/ })).toHaveAttribute(
+    await expect(team.getByRole('link', { name: /Raise on the Launchpad/ })).toHaveAttribute(
       'href',
-      '/deprize/arb/3'
+      '/launch'
     )
-    await expect(page.getByRole('link', { name: /Marketplace prices/ })).toHaveAttribute(
+    await expect(team.getByRole('img', { name: 'Intuitive Machines' })).toHaveCount(1)
+  })
+
+  test('the second flyer speaks for himself, and the community is pictured', async ({ page }) => {
+    await openHome(page)
+    const quote = page.getByTestId('flyer-quote')
+    await quote.scrollIntoViewIfNeeded()
+    await expect(quote).toContainText('found my path to space through MoonDAO')
+    await expect(quote).toContainText('Dr. Eiman Jahangir')
+    await expect(page.getByRole('img', { name: /hold a MoonDAO flag/ })).toHaveCount(1)
+  })
+
+  test('Frank is introduced by what he named and what was raised', async ({ page }) => {
+    await openHome(page)
+    const frank = page.locator('[data-cta-location="frank"]')
+    await expect(frank).toContainText('Overview Effect')
+    await expect(frank).toContainText(/there are only \d{3,} of us/)
+    await expect(frank).toContainText('$170K+ raised')
+    await expect(frank.getByRole('img', { name: 'Frank White' })).toHaveCount(1)
+  })
+
+  test('the funding block leads to joining', async ({ page }) => {
+    await openHome(page)
+    await expect(page.getByTestId('pitch-cta')).toHaveText(/^Join and pitch/)
+    await expect(page.getByTestId('pitch-cta')).toHaveAttribute('href', '/citizen')
+  })
+
+  test('press logos follow the hero without leading away', async ({ page }) => {
+    await openHome(page)
+    const press = page.getByTestId('press')
+    await expect(press.getByRole('img')).toHaveCount(5)
+    await expect(press.getByRole('link')).toHaveCount(0)
+  })
+
+  test('few links lead away before the offer', async ({ page }) => {
+    await openHome(page)
+    const away = await page.locator('section:not(#become-a-citizen)').evaluateAll((sections) => {
+      const offer = document.querySelector('#become-a-citizen')!
+      const before = sections.filter(
+        (section) => section.compareDocumentPosition(offer) & Node.DOCUMENT_POSITION_FOLLOWING
+      )
+      const hrefs = before.flatMap((section) =>
+        Array.from(section.querySelectorAll('a'), (link) => link.getAttribute('href'))
+      )
+      return Array.from(new Set(hrefs)).filter((href) => href !== '/citizen')
+    })
+    expect(away.length).toBeLessThanOrEqual(8)
+  })
+
+  test('the join bar follows visitors and steps aside for the offer', async ({ page }) => {
+    await openHome(page)
+    const bar = page.getByTestId('join-bar')
+    await expect(bar).toBeHidden()
+    await scrollToElement(page, '[data-testid="built"]')
+    await expect(bar).toBeVisible()
+    await expect(bar).toContainText('12 months')
+    await expect(bar.getByRole('link', { name: 'Become a Citizen' })).toHaveAttribute(
       'href',
-      '/marketplace'
+      '/citizen'
+    )
+    await scrollToElement(page, '[data-testid="offer-cta"]')
+    await expect(bar).toBeHidden()
+    await scrollToElement(page, '[data-testid="built"]')
+    await bar.getByRole('button', { name: 'Close' }).click()
+    await expect(bar).toHaveCount(0)
+  })
+
+  test('the Town Hall offers a free first step', async ({ page }) => {
+    await openHome(page)
+    const step = page.getByTestId('town-hall-step')
+    await expect(step.getByRole('link', { name: 'How to watch' })).toHaveAttribute(
+      'href',
+      '/townhall'
+    )
+    await expect(step.getByRole('textbox', { name: 'Email address' })).toBeVisible()
+  })
+
+  test('the DAO is explained, with the treasury to check', async ({ page }) => {
+    await openHome(page)
+    const why = page.getByTestId('why-dao')
+    await expect(why.getByRole('heading', { name: 'Why a DAO?' })).toBeVisible()
+    await expect(why.getByRole('link', { name: 'Follow the money' })).toHaveAttribute(
+      'href',
+      '/treasury'
     )
   })
 
-  test('the funding cycle and earn-back comparison show real figures', async ({ page }) => {
+  test('mission control powers on when it scrolls into view', async ({ page }) => {
+    await openHome(page)
+    const picture = page.getByTestId('dao-control').getByRole('img', { name: /Flight controllers/ })
+    await picture.scrollIntoViewIfNeeded()
+    await expect(picture).toBeVisible()
+    await expect(picture).toHaveCSS('filter', 'brightness(1) saturate(1)', { timeout: 10000 })
+  })
+
+  test('the offer shows what to do after joining', async ({ page }) => {
+    await openHome(page)
+    const steps = page.getByTestId('after-you-join').getByRole('listitem')
+    await expect(steps).toHaveCount(3)
+    await expect(steps.first()).toContainText('live every Thursday')
+  })
+
+  test('the Citizen pass tilts toward the mouse and settles back', async ({ page }) => {
+    await openHome(page)
+    const pass = page.getByTestId('citizen-pass')
+    await pass.scrollIntoViewIfNeeded()
+    await expect(pass).toContainText('A voice on every proposal')
+    await pass.hover({ position: { x: 40, y: 60 } })
+    await expect(pass).toHaveAttribute('data-held', 'true')
+    await page.mouse.move(5, 5)
+    await expect(pass).not.toHaveAttribute('data-held', 'true')
+  })
+
+  test('people who are not ready to join can take the newsletter', async ({ page }) => {
+    await openHome(page)
+    const newsletter = page.getByTestId('town-hall-step')
+    await expect(newsletter.getByRole('textbox', { name: 'Email address' })).toBeVisible()
+    await newsletter.getByRole('button', { name: 'Subscribe' }).click()
+    await expect(newsletter.getByRole('alert')).toContainText('valid email')
+  })
+
+  test('no free month is offered', async ({ page }) => {
+    await openHome(page)
+    await expect(page.locator('main, body').first()).not.toContainText(/month free|free month/i)
+  })
+
+  test('the funding cycle and the average reward show real figures', async ({ page }) => {
     await openHome(page)
     await expect(page.getByTestId('funding-cycle')).toContainText(/\$[\d,]+/)
     await expect(page.getByTestId('funding-cycle')).toContainText('Members vote')
-    await expect(page.getByTestId('earn-back')).toContainText('$117')
-    await expect(page.getByTestId('earn-back')).toContainText('A year of citizenship')
+    await expect(page.getByTestId('average-reward')).toContainText('$117')
+  })
+
+  test('the race names real contenders', async ({ page }) => {
+    await openHome(page)
+    await expect(page.getByRole('link', { name: /Touchdown/ })).toContainText(
+      /Griffin|Nova-C|Blue Ghost|Blue Moon|Chang|ispace|Starship/
+    )
   })
 
   test('keyboard users can reach the main action', async ({ page }) => {
@@ -174,22 +358,18 @@ test.describe('citizen homepage', () => {
 test.describe('citizen homepage, reduced motion', () => {
   test.use(DESKTOP_DEVICE)
 
-  test('shows every achievement as a plain list and the mission without pinning', async ({
-    page,
-  }) => {
+  test('holds the Moon base still and shows the whole track record', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await openHome(page)
-    await expect(page.locator('html')).not.toHaveClass(/ch-pin/)
-    await expect(
-      page.getByRole('heading', { name: "We're going back to the Moon. This time, to stay." })
-    ).toBeVisible()
-    const items = page.locator('[data-cta-location="achievements"] li')
-    await expect(items).toHaveCount(4)
-    for (const item of await items.all()) {
-      await item.scrollIntoViewIfNeeded()
-      await expect(item.getByRole('img')).toBeVisible()
-      await expect(item.getByRole('link')).toBeVisible()
+    await expect(page.locator('html')).not.toHaveClass(/ch-motion/)
+    const base = page.getByTestId('moon-base')
+    await base.scrollIntoViewIfNeeded()
+    await expect(base).toHaveAttribute('data-phase', '3')
+    for (const stop of await page.getByTestId('record-stop').all()) {
+      await stop.scrollIntoViewIfNeeded()
+      await expect(stop.getByRole('link').first()).toBeVisible()
     }
+    await expect(page.getByTestId('ground-record')).toBeVisible()
   })
 })
 
@@ -207,3 +387,54 @@ for (const viewport of [
     expect(overflow).toBeLessThanOrEqual(0)
   })
 }
+
+for (const width of [320, 390]) {
+  test(`every Moon base phase shows several whole labels at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await openHome(page)
+    await scrollToElement(page, '[data-testid="moon-base"]')
+    for (const n of [1, 2, 3]) {
+      await page.getByRole('button', { name: `Phase ${n}` }).click()
+      const boxes = await page
+        .locator('[data-testid="moon-base"] span[aria-hidden][data-on="true"]')
+        .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()))
+      const inView = boxes.filter((box) => box.right > 0 && box.left < width)
+      const whole = inView.filter((box) => box.left >= 0 && box.right <= width)
+      expect(whole.length).toBeGreaterThanOrEqual(4)
+      expect(whole.length).toBe(inView.length)
+      for (const [i, a] of whole.entries()) {
+        for (const b of whole.slice(i + 1)) {
+          const apart =
+            a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top
+          expect(apart).toBe(true)
+        }
+      }
+    }
+  })
+}
+
+test('phone header and hero buttons line up, clear of the project banner', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openHome(page)
+  const signIn = await page.locator('#sign-in-button-mobile').boundingBox()
+  const join = await page.getByRole('link', { name: 'Join', exact: true }).boundingBox()
+  expect(signIn!.height).toBe(join!.height)
+  expect(signIn!.y).toBe(join!.y)
+
+  const cta = await page.getByTestId('hero-cta').boundingBox()
+  const film = await page.getByTestId('hero-film').boundingBox()
+  expect(film!.width).toBe(cta!.width)
+  expect(film!.height).toBeCloseTo(cta!.height, 0)
+  await expect(page.getByRole('button', { name: 'Close banner' })).toHaveCount(0)
+})
+
+test('visitors get the join bar, and it stays off the footer', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openHome(page)
+  await scrollToElement(page, '[data-testid="built"]')
+  await expect(page.getByTestId('join-bar')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Close banner' })).toHaveCount(0)
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  await expect(page.getByTestId('join-bar')).toBeHidden()
+})

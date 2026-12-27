@@ -74,6 +74,15 @@ export function displayedYearUsd(
   return fallback
 }
 
+/** USD from a real contract price and a real ETH quote, or null. Never a placeholder. */
+export function quotedYearUsd(
+  yearEth: number | null | undefined,
+  ethUsd: number | null | undefined
+): number | null {
+  const usd = Math.round((yearEth ?? 0) * (ethUsd ?? 0))
+  return Number.isFinite(usd) && usd > 0 ? usd : null
+}
+
 export function formatYearlyUsd(usd: number, fallback = FALLBACK_CITIZEN_YEAR_USD): string {
   const rounded = Math.round(usd)
   const safe = Number.isFinite(rounded) && rounded > 0 ? rounded : fallback

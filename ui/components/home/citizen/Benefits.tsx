@@ -1,9 +1,8 @@
-import {
-  FUNDING_QUOTE,
-  LAST_CONTRIBUTION_ROUND,
-  PROJECTS_FUNDED_LABEL,
-} from 'const/citizenHomeContent'
+import { LAST_CONTRIBUTION_ROUND } from 'const/citizenHomeContent'
 import { MAX_BUDGET_USD, PROJECT_CYCLE } from 'const/config'
+import type { CitizenOffer } from '@/lib/citizen/useCitizenOffer'
+import Backdrop from './Backdrop'
+import BuiltBlock from './BuiltBlock'
 import CitizenButton from './CitizenButton'
 import Reveal from './Reveal'
 import b from './Benefits.module.css'
@@ -17,7 +16,13 @@ function shortDate(label: string) {
   return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }
 
-function FundingBlock() {
+function FundingBlock({
+  ctaHref,
+  pitchDeadline,
+}: {
+  ctaHref: string
+  pitchDeadline: string | null
+}) {
   const intake = PROJECT_CYCLE.phase === 'intake'
   const steps = [
     {
@@ -39,20 +44,13 @@ function FundingBlock() {
       <Reveal>
         <h3 className={styles.title}>Get your space project funded.</h3>
         <p className={`${styles.body} mt-4`}>
-          Every quarter, Citizens pitch projects. The Senate reviews each one, then members vote on
-          what gets funded. So far: {PROJECTS_FUNDED_LABEL}.
+          Any Citizen can pitch. Members vote on what gets funded.
         </p>
         <div className="mt-6">
-          <CitizenButton href="/projects" variant="link">
-            See funded projects
+          <CitizenButton href={ctaHref} testId="pitch-cta">
+            {pitchDeadline ? `Join and pitch by ${pitchDeadline}` : 'Join and pitch your project'}
           </CitizenButton>
         </div>
-        <figure className={b.quote}>
-          <blockquote className={b.quoteText}>&ldquo;{FUNDING_QUOTE.text}&rdquo;</blockquote>
-          <figcaption className={b.quoteWho}>
-            {FUNDING_QUOTE.name}, {FUNDING_QUOTE.role}
-          </figcaption>
-        </figure>
       </Reveal>
 
       <Reveal picture delay={80}>
@@ -81,90 +79,78 @@ function FundingBlock() {
   )
 }
 
-function earnBackLine(averageUsd: number, yearUsd: number) {
-  const ratio = averageUsd / yearUsd
-  if (ratio >= 2) return 'more than two years of citizenship'
-  if (ratio >= 1) return 'more than a year of citizenship'
-  return 'most of a year of citizenship'
-}
-
-function EarnBackBlock({ yearUsd }: { yearUsd: number }) {
-  const round = LAST_CONTRIBUTION_ROUND
-  const average = round.usdc / round.contributors
-  const top = Math.max(average, yearUsd)
-  const averageMooney = Math.round(round.mooney / round.contributors / 1000) * 1000
+function RewardsBlock({ offer }: { offer: CitizenOffer }) {
+  const { label, usdc, contributors } = LAST_CONTRIBUTION_ROUND
+  const reward = usdc / contributors
+  const price = offer.quotedUsd ? usd(offer.quotedUsd) : offer.yearEthLabel
 
   return (
-    <div className={`${b.block} ${b.blockRule} mt-16 md:mt-24`}>
+    <div className={`${b.block} mt-10 md:mt-20`}>
       <Reveal>
         <h3 className={styles.title}>Get paid for the work you already do.</h3>
         <p className={`${styles.body} mt-4`}>
-          Hosted a meetup, wrote a post, built a tool? Submit it each quarter and Citizens review
-          it. In {round.label}, {round.contributors} contributors split {usd(round.usdc)} plus{' '}
-          {round.mooney.toLocaleString('en-US')} MOONEY. That&apos;s about {usd(average)} each,{' '}
-          {earnBackLine(average, yearUsd)}.
+          Citizens share a pool of cash and voting power every quarter, no pitch needed.
         </p>
-        <div className="mt-6">
-          <CitizenButton href={round.href} variant="link">
-            How contributions work
-          </CitizenButton>
-        </div>
       </Reveal>
 
-      <Reveal delay={80} data-testid="earn-back">
-        <div className={b.compare}>
-          <div className={b.bar}>
-            <div className={b.barHead}>
-              <span className={b.barLabel}>Average reward, {round.label}</span>
-              <span className={`${styles.figure} ${b.barValue}`}>{usd(average)}</span>
+      <Reveal picture delay={80}>
+        <div className={b.cycle} data-testid="average-reward">
+          <div className={b.versus}>
+            <div>
+              <p className={`${styles.figure} ${b.versusFigure}`}>{usd(reward)}</p>
+              <p className={b.potLabel}>average cash reward in one quarter</p>
+              <p className={b.versusNote}>
+                {label}, {contributors} people
+              </p>
             </div>
-            <div className={b.barTrack}>
-              <div
-                className={b.barFill}
-                style={{ ['--w' as string]: String(average / top), ['--d' as string]: '120ms' }}
-              />
-            </div>
-            <p className={b.mooneyNote}>
-              Plus about {averageMooney.toLocaleString('en-US')} MOONEY
-            </p>
+            {price && (
+              <div data-testid="year-price">
+                <p
+                  className={`${styles.figure} ${b.versusFigure} ${b.versusCost}`}
+                  data-eth={!offer.quotedUsd}
+                >
+                  {price}
+                </p>
+                <p className={b.potLabel}>for a whole year as a Citizen</p>
+                {offer.quotedUsd && <p className={b.versusNote}>At today&apos;s ETH price</p>}
+              </div>
+            )}
           </div>
-          <div className={b.bar}>
-            <div className={b.barHead}>
-              <span className={b.barLabel}>A year of citizenship</span>
-              <span className={`${styles.figure} ${b.barValue}`}>{usd(yearUsd)}</span>
-            </div>
-            <div className={b.barTrack}>
-              <div
-                className={`${b.barFill} ${b.barFillMuted}`}
-                style={{ ['--w' as string]: String(yearUsd / top), ['--d' as string]: '240ms' }}
-              />
-            </div>
-          </div>
+          {offer.quotedUsd && reward > offer.quotedUsd && (
+            <p className={b.verdict}>One average reward more than covers your year.</p>
+          )}
         </div>
-        <p className={b.fine}>
-          Rewards are set by community review each quarter, so they vary. Citizenship is priced in
-          ETH; the dollar figure follows the market.
-        </p>
       </Reveal>
     </div>
   )
 }
 
-export default function Benefits({ yearUsd }: { yearUsd: number }) {
+export default function Benefits({
+  offer,
+  pitchDeadline,
+}: {
+  offer: CitizenOffer
+  pitchDeadline: string | null
+}) {
   return (
     <section
-      className={`${styles.dayGround} ${b.chapter}`}
+      className={`${styles.print} ${b.chapter}`}
       data-cta-location="benefits"
       aria-labelledby="benefits-title"
     >
+      <div className={b.runway}>
+        <Backdrop src="/assets/home-print/runway-lights.webp" focus="50% 0%" />
+      </div>
       <div className={styles.wrap}>
         <Reveal>
           <h2 id="benefits-title" className={styles.heading} style={{ maxWidth: '12ch' }}>
             What you get as a Citizen.
           </h2>
+          <p className={`${styles.lead} mt-5`}>Real ways to help build a home on the Moon.</p>
         </Reveal>
-        <FundingBlock />
-        <EarnBackBlock yearUsd={yearUsd} />
+        <FundingBlock ctaHref={offer.ctaHref} pitchDeadline={pitchDeadline} />
+        <BuiltBlock />
+        <RewardsBlock offer={offer} />
       </div>
     </section>
   )

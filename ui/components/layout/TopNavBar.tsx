@@ -3,12 +3,13 @@ import useTranslation from 'next-translate/useTranslation'
 import { useRouter } from 'next/router'
 import { useEffect, useRef, useState } from 'react'
 import { isGroupActive, type NavGroup } from '@/lib/navigation/nav-config'
+import useHideOnScrollDown from '@/lib/utils/hooks/useHideOnScrollDown'
 import { LogoSidebar } from '../assets'
 import { PrivyConnectWallet } from '../privy/PrivyConnectWallet'
-import AccountMenu from './account/AccountMenu'
 import { NavLink } from './NavLink'
 import NavSearch from './NavSearch'
 import LanguageChange from './Sidebar/LanguageChange'
+import AccountMenu from './account/AccountMenu'
 
 interface TopNavBarProps {
   navigation: NavGroup[]
@@ -21,8 +22,7 @@ const TopNavBar = ({ navigation, citizenContract }: TopNavBarProps) => {
   const router = useRouter()
   const { t } = useTranslation('common')
   const [openDropdown, setOpenDropdown] = useState<string | null>(null)
-  const [isVisible, setIsVisible] = useState(true)
-  const [lastScrollY, setLastScrollY] = useState(0)
+  const isVisible = useHideOnScrollDown()
   const dropdownTimerRef = useRef<NodeJS.Timeout | null>(null)
 
   const handleDropdownEnter = (itemName: string) => {
@@ -59,28 +59,6 @@ const TopNavBar = ({ navigation, citizenContract }: TopNavBarProps) => {
     return () => router.events.off('routeChangeComplete', close)
   }, [router.events])
 
-  useEffect(() => {
-    const handleScroll = () => {
-      const currentScrollY = window.scrollY
-
-      if (currentScrollY < 10) {
-        setIsVisible(true)
-      } else if (currentScrollY > lastScrollY && currentScrollY > 100) {
-        setIsVisible(false)
-      } else if (currentScrollY < lastScrollY) {
-        setIsVisible(true)
-      }
-
-      setLastScrollY(currentScrollY)
-    }
-
-    window.addEventListener('scroll', handleScroll, { passive: true })
-
-    return () => {
-      window.removeEventListener('scroll', handleScroll)
-    }
-  }, [lastScrollY])
-
   return (
     <nav
       className={`fixed top-0 left-0 right-0 z-[9999] border-b border-white/[0.08] bg-dark-cool transition-transform duration-300 ease-in-out focus-within:translate-y-0 ${
@@ -91,10 +69,11 @@ const TopNavBar = ({ navigation, citizenContract }: TopNavBarProps) => {
           used to carry were dead code, because Layout only mounts this bar from
           xl: up and hands everything narrower to the mobile drawer. */}
       <div className="mx-auto flex h-16 min-w-0 items-stretch px-4 navwide:px-6">
+        {/* The logo is scaled up from its centre, so it sits about 16px left of this margin. */}
         <NavLink
           href="/"
           aria-label="MoonDAO home"
-          className="ml-2 mr-4 flex shrink-0 cursor-pointer items-center navwide:ml-4 navwide:mr-8"
+          className="ml-6 mr-4 flex shrink-0 cursor-pointer items-center navwide:ml-8 navwide:mr-8"
         >
           <div className="w-28 navwide:w-32">
             <LogoSidebar />
@@ -122,9 +101,7 @@ const TopNavBar = ({ navigation, citizenContract }: TopNavBarProps) => {
                 <NavLink
                   href={item.href}
                   className={`relative flex cursor-pointer items-center px-2.5 text-[13px] font-medium tracking-wide whitespace-nowrap navwide:px-3.5 ${
-                    isActive
-                      ? 'text-white'
-                      : 'text-white/55 hover:text-white'
+                    isActive ? 'text-white' : 'text-white/55 hover:text-white'
                   }`}
                 >
                   {t(item.name)}
@@ -134,15 +111,11 @@ const TopNavBar = ({ navigation, citizenContract }: TopNavBarProps) => {
                 </NavLink>
                 <button
                   type="button"
-                  onClick={() =>
-                    isOpen ? setOpenDropdown(null) : handleDropdownEnter(item.name)
-                  }
+                  onClick={() => (isOpen ? setOpenDropdown(null) : handleDropdownEnter(item.name))}
                   aria-expanded={isOpen}
                   aria-label={`${item.name} menu`}
                   className={`flex cursor-pointer items-center pr-1 ${
-                    isActive || isOpen
-                      ? 'text-white/80'
-                      : 'text-white/35 hover:text-white'
+                    isActive || isOpen ? 'text-white/80' : 'text-white/35 hover:text-white'
                   }`}
                 >
                   <ChevronDownIcon
@@ -156,10 +129,7 @@ const TopNavBar = ({ navigation, citizenContract }: TopNavBarProps) => {
                   <>
                     {/* Bridges the gap between the item and the panel so the
                         pointer can cross it without triggering mouseleave. */}
-                    <div
-                      className="absolute top-full left-0 right-0 z-40 h-2"
-                      aria-hidden="true"
-                    />
+                    <div className="absolute top-full left-0 right-0 z-40 h-2" aria-hidden="true" />
                     <div className="absolute top-full left-0 z-50 pt-1.5">
                       <div className="min-w-[13.5rem] rounded-md border border-white/[0.08] bg-[#0b1020] py-1.5 shadow-[0_16px_40px_rgba(0,0,0,0.45)]">
                         {item.children.map((child) => {
@@ -190,10 +160,7 @@ const TopNavBar = ({ navigation, citizenContract }: TopNavBarProps) => {
         <div className="flex shrink-0 items-center gap-3 navwide:gap-4">
           <NavSearch />
           <div className="max-w-[200px] min-w-0 shrink-0 overflow-hidden [&>*]:max-w-full [&>*]:overflow-hidden [&>*]:text-ellipsis [&>*]:whitespace-nowrap [&>button]:max-w-[200px]">
-            <PrivyConnectWallet
-              type="desktop"
-              citizenContract={citizenContract}
-            />
+            <PrivyConnectWallet type="desktop" citizenContract={citizenContract} />
           </div>
           <div className="flex shrink-0 items-center justify-center">
             <AccountMenu />

@@ -96,7 +96,7 @@ export function WhatIsMoonDAO() {
   const pillars = [
     {
       title: 'Fund the future of space',
-      body: 'Citizens vote on proposals and direct the treasury. $750,000+ has gone to 100+ space projects, from zero-g research to lunar habitat design.',
+      body: 'Citizens vote on proposals and direct the treasury. They have approved $1.6M+ across 100+ projects, from zero-g research to lunar habitat design.',
       href: '/proposals',
       cta: 'Browse funded projects',
     },

@@ -4,48 +4,65 @@ import Head from 'next/head'
 import { useRouter } from 'next/router'
 import { useContext, useEffect } from 'react'
 import CitizenContext from '@/lib/citizen/citizen-context'
-import useCitizenOffer from '@/lib/citizen/useCitizenOffer'
-import { FALLBACK_CITIZEN_YEAR_USD } from '@/lib/subscription/publicYearPrice'
+import useCitizenOffer, { type CitizenYearQuote } from '@/lib/citizen/useCitizenOffer'
+import { VERIFIED_TOTALS, type HomeTotals } from '@/lib/home/homeTotals'
+import { openPitchDeadline } from '@/lib/home/pitchDeadline'
+import { readHomeTotals } from '@/lib/home/readHomeTotals'
+import { readRaceStanding, type RaceStanding } from '@/lib/home/readRaceStanding'
+import { readTrainingSaving } from '@/lib/home/readTrainingSaving'
+import { FALLBACK_CITIZEN_YEAR_USD, quotedYearUsd } from '@/lib/subscription/publicYearPrice'
 import { readPublicYearlyUsd } from '@/lib/subscription/readPublicYearUsd'
 import { serializeJsonLd } from '@/lib/utils/jsonLd'
-import Achievements from '../components/home/citizen/Achievements'
 import Benefits from '../components/home/citizen/Benefits'
 import CitizenHero from '../components/home/citizen/CitizenHero'
 import styles from '../components/home/citizen/CitizenHome.module.css'
 import CloseSection from '../components/home/citizen/CloseSection'
+import FlightRecord from '../components/home/citizen/FlightRecord'
 import FrankSection from '../components/home/citizen/FrankSection'
 import HomeFaq from '../components/home/citizen/HomeFaq'
+import JoinBar from '../components/home/citizen/JoinBar'
+import MoonBase from '../components/home/citizen/MoonBase'
 import MoonBaseGame from '../components/home/citizen/MoonBaseGame'
 import OfferSection from '../components/home/citizen/OfferSection'
-import PerksIndex from '../components/home/citizen/PerksIndex'
-import ProofSection from '../components/home/citizen/ProofSection'
+import PressStrip from '../components/home/citizen/PressStrip'
+import TeamSection from '../components/home/citizen/TeamSection'
+import TownHallSection from '../components/home/citizen/TownHallSection'
+import VoicesSection from '../components/home/citizen/VoicesSection'
+import WhyDao from '../components/home/citizen/WhyDao'
 import { ExpandedFooter } from '../components/layout/ExpandedFooter'
 import WebsiteHead from '../components/layout/Head'
 
-// Hidden reveal states and held stages only apply once this runs, so the page
-// reads complete without JS and under reduced motion. <body> is overflow-hidden
-// site-wide, which stops sticky from pinning, so the homepage clips it instead
-// where the browser supports overflow: clip.
+// Hidden reveal states only apply once this runs, so the page reads complete
+// without JS and under reduced motion.
 const MOTION_FLAG_SCRIPT =
-  "try{var d=document.documentElement;if(window.matchMedia('(prefers-reduced-motion: no-preference)').matches){d.classList.add('ch-motion');if(window.CSS&&CSS.supports('overflow','clip')){d.classList.add('ch-pin')}}}catch(e){}"
-const PIN_BODY_STYLE = 'html.ch-pin body{overflow-x:clip;overflow-y:visible}'
+  "try{if(window.matchMedia('(prefers-reduced-motion: no-preference)').matches){document.documentElement.classList.add('ch-motion')}}catch(e){}"
 
-// Same flags as MOTION_FLAG_SCRIPT, for client-side navigations to the homepage.
-function applyMotionFlags() {
-  const root = document.documentElement
+// Same flag as MOTION_FLAG_SCRIPT, for client-side navigations to the homepage.
+function applyMotionFlag() {
   if (!window.matchMedia('(prefers-reduced-motion: no-preference)').matches) return
-  root.classList.add('ch-motion')
-  if (window.CSS?.supports('overflow', 'clip')) root.classList.add('ch-pin')
+  document.documentElement.classList.add('ch-motion')
 }
 
 type HomeProps = {
   citizenYearUsd: number
+  citizenQuote: CitizenYearQuote
+  totals: HomeTotals
+  standing: RaceStanding
+  pitchDeadline: string | null
+  trainingSaving: number | null
 }
 
-export default function Home({ citizenYearUsd }: HomeProps) {
+export default function Home({
+  citizenYearUsd,
+  citizenQuote,
+  totals,
+  standing,
+  pitchDeadline,
+  trainingSaving,
+}: HomeProps) {
   const router = useRouter()
   const { citizen, isLoading } = useContext(CitizenContext)
-  const offer = useCitizenOffer(citizenYearUsd)
+  const offer = useCitizenOffer(citizenYearUsd, citizenQuote)
 
   useEffect(() => {
     if (!isLoading && citizen) {
@@ -54,7 +71,7 @@ export default function Home({ citizenYearUsd }: HomeProps) {
   }, [citizen, isLoading, router])
 
   useEffect(() => {
-    applyMotionFlags()
+    applyMotionFlag()
   }, [])
 
   if (citizen) {
@@ -65,7 +82,6 @@ export default function Home({ citizenYearUsd }: HomeProps) {
     <>
       <Head>
         <script dangerouslySetInnerHTML={{ __html: MOTION_FLAG_SCRIPT }} />
-        <style dangerouslySetInnerHTML={{ __html: PIN_BODY_STYLE }} />
         <link
           rel="preload"
           as="font"
@@ -105,21 +121,26 @@ export default function Home({ citizenYearUsd }: HomeProps) {
       />
       <div className={styles.root}>
         <CitizenHero offer={offer} />
-        <Achievements ctaHref={offer.ctaHref} />
-        <Benefits yearUsd={offer.yearUsd} />
-        <FrankSection />
-        <MoonBaseGame />
-        <PerksIndex />
-        <ProofSection />
-        <OfferSection offer={offer} />
+        <PressStrip />
+        <MoonBase />
+        <FlightRecord offer={offer} totals={totals} />
+        <FrankSection offer={offer} citizenCount={totals.citizens} />
+        <Benefits offer={offer} pitchDeadline={pitchDeadline} />
+        <TownHallSection />
+        <VoicesSection />
+        <MoonBaseGame standing={standing} />
+        <OfferSection offer={offer} pitchDeadline={pitchDeadline} trainingSaving={trainingSaving} />
+        <WhyDao />
+        <TeamSection />
         <HomeFaq />
-        <CloseSection offer={offer} />
+        <CloseSection offer={offer} citizenCount={totals.citizens} />
         <ExpandedFooter
           hasCallToAction={false}
           darkBackground={true}
           isFullwidth={true}
-          showHorizon={false}
+          followsClosing
         />
+        <JoinBar offer={offer} />
       </div>
     </>
   )
@@ -127,14 +148,32 @@ export default function Home({ citizenYearUsd }: HomeProps) {
 
 export async function getStaticProps() {
   let citizenYearUsd = FALLBACK_CITIZEN_YEAR_USD
+  let citizenQuote: CitizenYearQuote = { yearEth: null, yearUsd: null }
+  const totalsRead = readHomeTotals().catch(() => VERIFIED_TOTALS)
+  const standingRead = readRaceStanding().catch(
+    (): RaceStanding => ({ contenders: [], leaders: null })
+  )
+  const savingRead = readTrainingSaving().catch(() => null)
   try {
-    citizenYearUsd = (await readPublicYearlyUsd()).citizenYearUsd
+    const yearly = await readPublicYearlyUsd()
+    citizenYearUsd = yearly.citizenYearUsd
+    citizenQuote = {
+      yearEth: yearly.citizenYearEth,
+      yearUsd: quotedYearUsd(yearly.citizenYearEth, yearly.ethUsd),
+    }
   } catch (error) {
     console.error('Homepage citizen price unavailable', error)
   }
 
   return {
-    props: { citizenYearUsd },
+    props: {
+      citizenYearUsd,
+      citizenQuote,
+      totals: await totalsRead,
+      standing: await standingRead,
+      pitchDeadline: openPitchDeadline(),
+      trainingSaving: await savingRead,
+    },
     revalidate: 300,
   }
 }

@@ -1,8 +1,8 @@
 import Image from 'next/image'
 import Link from 'next/link'
-import { useContext } from 'react'
+import { useContext, useId, useState } from 'react'
 import { useCitizen } from '@/lib/citizen/useCitizen'
-import { NAV_GROUPS } from '@/lib/navigation/nav-config'
+import { NAV_GROUPS, type NavGroup } from '@/lib/navigation/nav-config'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import {
   DiscordIcon,
@@ -42,23 +42,22 @@ const socialLinks: SocialLink[] = [
   },
 ]
 
-// Support has no top-nav group, so "Submit a Ticket" lives here as a utility link.
-const utilityLinks = [
-  { text: 'Documentation', href: '/docs', external: false },
-  { text: 'Newsletter', href: 'https://news.moondao.com', external: true },
-  {
-    text: 'Trade $MOONEY',
-    href: 'https://app.uniswap.org/#/swap?inputCurrency=ETH&outputCurrency=0x20d4DB1946859E2Adb0e5ACC2eac58047aD41395&chain=mainnet',
-    external: true,
-  },
-  { text: 'Submit a Ticket', href: 'https://moondao.com/discord', external: true },
-]
-
 const legalLinks = [
   { text: 'Privacy Policy', href: '/privacy-policy' },
   { text: 'Terms of Service', href: '/terms-of-service' },
-  { text: 'Do Not Sell or Share My Personal Information', href: '/privacy-choices' },
 ]
+
+/** The opt-out icon the California regulations pair with the "Your Privacy Choices" link. */
+function PrivacyChoicesIcon() {
+  return (
+    <svg width="28" height="13" viewBox="0 0 30 14" aria-hidden>
+      <rect x="0.5" y="0.5" width="29" height="13" rx="6.5" fill="#fff" stroke="#06f" />
+      <path d="M17.2 0.5h5.8a6.5 6.5 0 0 1 0 13h-9.2z" fill="#06f" />
+      <path d="m6 7.2 2.3 2.4 4-5.2" fill="none" stroke="#06f" strokeWidth="1.6" />
+      <path d="m19.8 4.6 4.8 4.8m0-4.8-4.8 4.8" stroke="#fff" strokeWidth="1.6" />
+    </svg>
+  )
+}
 
 function Arrow({ className }: { className?: string }) {
   return (
@@ -80,6 +79,48 @@ function Arrow({ className }: { className?: string }) {
   )
 }
 
+/** A column of links. On phones it folds up behind its heading. */
+function FooterGroup({ group }: { group: NavGroup }) {
+  const [open, setOpen] = useState(false)
+  const id = useId()
+  return (
+    <div className={styles.column} data-open={open}>
+      <h3 className={styles.columnTitle}>
+        <button
+          type="button"
+          className={styles.toggle}
+          aria-expanded={open}
+          aria-controls={id}
+          onClick={() => setOpen(!open)}
+        >
+          {group.name}
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden>
+            <path
+              d="m6 9 6 6 6-6"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </button>
+        <span className={styles.columnName}>
+          {group.href ? <Link href={group.href}>{group.name}</Link> : group.name}
+        </span>
+      </h3>
+      <ul id={id} className={styles.links}>
+        {[...group.children, ...(group.footerOnly ?? [])].map((link) => (
+          <li key={`${link.href}-${link.name}`}>
+            <Link href={link.href || '#'} className={styles.link}>
+              {link.name}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 type ExpandedFooterProps = {
   callToActionBody?: string
   callToActionTitle?: string
@@ -89,8 +130,8 @@ type ExpandedFooterProps = {
   darkBackground?: boolean
   isFullwidth?: boolean
   disclaimerOnly?: boolean
-  /** The Moon rising along the bottom edge. Off where the page already ends on the Moon. */
-  showHorizon?: boolean
+  /** For a page that ends on its own invitation and Moon: leaves both out here. */
+  followsClosing?: boolean
 }
 
 export function ExpandedFooter({
@@ -101,12 +142,26 @@ export function ExpandedFooter({
   hasCallToAction = true,
   isFullwidth = true,
   disclaimerOnly = false,
-  showHorizon = true,
+  followsClosing = false,
 }: ExpandedFooterProps) {
   const { selectedChain } = useContext(ChainContextV5)
   const isCitizen = useCitizen(selectedChain)
 
   if (disclaimerOnly) return null
+
+  const signoff = hasCallToAction
+    ? {
+        title: callToActionTitle,
+        body: callToActionBody,
+        button: { text: callToActionButtonText, href: callToActionButtonLink || '/join' },
+      }
+    : followsClosing
+    ? null
+    : {
+        title: "The Internet's Space Program.",
+        body: undefined,
+        button: isCitizen ? null : { text: 'Become a Citizen', href: '/citizen' },
+      }
 
   return (
     <footer
@@ -124,71 +179,19 @@ export function ExpandedFooter({
                 <LogoSidebar />
               </span>
             </Link>
-            {hasCallToAction ? (
+            {signoff && (
               <div className={styles.signoff}>
-                <p className={styles.statement}>{callToActionTitle}</p>
-                {callToActionBody && <p className={styles.tagline}>{callToActionBody}</p>}
-                <div className={styles.actions}>
-                  <Link href={callToActionButtonLink || '/join'} className={styles.button}>
-                    {callToActionButtonText}
+                <p className={styles.statement}>{signoff.title}</p>
+                {signoff.body && <p className={styles.tagline}>{signoff.body}</p>}
+                {signoff.button && (
+                  <Link href={signoff.button.href} className={styles.button}>
+                    {signoff.button.text}
                     <Arrow className={styles.buttonArrow} />
                   </Link>
-                </div>
-              </div>
-            ) : (
-              <div className={styles.signoff}>
-                <p className={styles.statement}>The Internet&apos;s Space Program.</p>
-                <p className={styles.tagline}>
-                  People in 38 countries building a permanent home on the Moon.
-                </p>
-                <div className={styles.actions}>
-                  {!isCitizen && (
-                    <Link href="/citizen" className={styles.button}>
-                      Become a Citizen
-                      <Arrow className={styles.buttonArrow} />
-                    </Link>
-                  )}
-                  <Link
-                    href="https://news.moondao.com"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={styles.quietLink}
-                  >
-                    Read the newsletter
-                  </Link>
-                </div>
+                )}
               </div>
             )}
-          </div>
-
-          {/* One column per top-nav group, built from the same NAV_GROUPS as the
-              bar. Each group's `footerOnly` entries (templates, archives,
-              reference pages) are appended here and nowhere else, which keeps
-              the bar short without making those pages unreachable. */}
-          <nav className={styles.columns} aria-label="Site">
-            {NAV_GROUPS.map((group) => (
-              <div key={group.name} className={styles.column}>
-                <h3 className={styles.columnTitle}>
-                  {group.href ? <Link href={group.href}>{group.name}</Link> : group.name}
-                </h3>
-                <ul className={styles.links}>
-                  {[...group.children, ...(group.footerOnly ?? [])].map((link) => (
-                    <li key={`${group.name}-${link.href}-${link.name}`}>
-                      <Link href={link.href || '#'} className={styles.link}>
-                        {link.name}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </nav>
-        </div>
-
-        <div className={styles.middle}>
-          <div className={styles.social}>
-            <h3 className={styles.socialLabel}>Follow MoonDAO</h3>
-            <ul className={styles.socialList}>
+            <ul className={styles.socialList} aria-label="Follow MoonDAO">
               {socialLinks.map((link) => (
                 <li key={link.label}>
                   <Link
@@ -205,19 +208,16 @@ export function ExpandedFooter({
               ))}
             </ul>
           </div>
-          <div className={styles.utilities}>
-            {utilityLinks.map((link) => (
-              <Link
-                key={link.text}
-                href={link.href}
-                className={styles.utilityLink}
-                {...(link.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-              >
-                {link.text}
-              </Link>
+
+          {/* One column per top-nav group, built from the same NAV_GROUPS as the
+              bar. Each group's `footerOnly` entries (templates, archives,
+              reference pages) are appended here and nowhere else, which keeps
+              the bar short without making those pages unreachable. */}
+          <nav className={styles.columns} aria-label="Site">
+            {NAV_GROUPS.map((group) => (
+              <FooterGroup key={group.name} group={group} />
             ))}
-            <ReportBugButton className={styles.bugButton} />
-          </div>
+          </nav>
         </div>
 
         <div className={styles.bottom}>
@@ -231,11 +231,19 @@ export function ExpandedFooter({
                 {link.text}
               </Link>
             ))}
+            <Link
+              href="/privacy-choices"
+              className={`${styles.legalLink} inline-flex items-center gap-2`}
+            >
+              Your Privacy Choices
+              <PrivacyChoicesIcon />
+            </Link>
+            <ReportBugButton className={styles.bugLink} />
           </div>
         </div>
       </div>
 
-      {showHorizon && (
+      {!followsClosing && (
         <div className={styles.horizon} aria-hidden>
           <div className={styles.horizonMoon}>
             <Image

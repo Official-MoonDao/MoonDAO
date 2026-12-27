@@ -9,7 +9,6 @@ type CitizenButtonProps = {
   children: ReactNode
   variant?: Variant
   className?: string
-  external?: boolean
   testId?: string
 }
 
@@ -38,19 +37,13 @@ export default function CitizenButton({
   children,
   variant = 'primary',
   className = '',
-  external = false,
   testId,
 }: CitizenButtonProps) {
   const base =
     variant === 'primary' ? styles.button : variant === 'ghost' ? styles.ghost : styles.link
   const arrowClass = variant === 'link' ? styles.linkArrow : styles.buttonArrow
   return (
-    <Link
-      href={href}
-      className={`${base} ${className}`}
-      data-testid={testId}
-      {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-    >
+    <Link href={href} className={`${base} ${className}`} data-testid={testId}>
       <span>{children}</span>
       {variant !== 'ghost' && <Arrow className={arrowClass} />}
     </Link>

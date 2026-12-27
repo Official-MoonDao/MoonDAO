@@ -1,18 +1,33 @@
-import { MOON_IMAGES } from 'const/citizenHomeContent'
-import Image from 'next/image'
+import { PROJECT_CYCLE } from 'const/config'
 import type { CitizenOffer } from '@/lib/citizen/useCitizenOffer'
+import Backdrop from './Backdrop'
 import CitizenButton from './CitizenButton'
+import CitizenPass from './CitizenPass'
 import Reveal from './Reveal'
 import styles from './CitizenHome.module.css'
 import s from './Sections.module.css'
 
-const INCLUDED = [
-  'Pitch your project for quarterly funding',
-  'Submit your work for quarterly rewards',
+const included = (trainingSaving: number | null) => [
   'Enter the selection to fly beside Frank White',
-  'Application details for jobs across the network',
-  'Marketplace at list price',
-  'Town Hall with astronauts, every Thursday',
+  'A voice on every proposal',
+  'Space jobs across the network',
+  trainingSaving ? `Save $${trainingSaving} on spaceflight training` : '10% Marketplace discount',
+]
+
+const nextSteps = (pitchDeadline: string | null) => [
+  { name: 'Say hello', detail: 'Meet everyone at Town Hall, live every Thursday.' },
+  {
+    name: 'Submit your work',
+    detail: 'Send in space work you already do, for a share of the quarterly rewards.',
+  },
+  {
+    name: 'Pitch a project',
+    detail: pitchDeadline
+      ? `Send it by ${pitchDeadline} for a share of $${PROJECT_CYCLE.budgetUSD.toLocaleString(
+          'en-US'
+        )}.`
+      : 'A new funding round opens every quarter.',
+  },
 ]
 
 function Check() {
@@ -29,56 +44,73 @@ function Check() {
   )
 }
 
-export default function OfferSection({ offer }: { offer: CitizenOffer }) {
+export default function OfferSection({
+  offer,
+  pitchDeadline,
+  trainingSaving,
+}: {
+  offer: CitizenOffer
+  pitchDeadline: string | null
+  trainingSaving: number | null
+}) {
   return (
     <section
       id="become-a-citizen"
-      className={s.section}
+      className={`${s.section} ${styles.print}`}
       data-cta-location="offer"
       aria-labelledby="offer-title"
     >
+      <Backdrop src="/assets/home-print/rainbow-dusk.webp" focus="70% 50%">
+        <div className={s.offerShade} />
+      </Backdrop>
       <div className={`${styles.wrap} ${s.offer}`}>
         <Reveal>
           <h2 id="offer-title" className={styles.heading} style={{ maxWidth: '12ch' }}>
-            A year as a Citizen costs about ${offer.yearUsd}.
+            {offer.quotedUsd
+              ? `A year as a Citizen is about $${offer.quotedUsd} today.`
+              : 'One payment. A year as a Citizen.'}
           </h2>
-          <p className={`${styles.body} mt-6 md:text-lg`}>
-            Pay once with a card where supported, or with ETH. Citizenship lasts 12 months and does
-            not renew on its own.
-          </p>
+          {!offer.quotedUsd && offer.yearEthLabel && (
+            <p className={`${styles.lead} mt-6`}>{offer.yearEthLabel} for 12 months.</p>
+          )}
           <div className="mt-8">
             <CitizenButton href={offer.ctaHref} testId="offer-cta">
               {offer.ctaLabel}
             </CitizenButton>
           </div>
-          <p className={s.fineNote}>
-            Citizenship does not include a flight or guarantee a grant. Voting needs locked MOONEY.
-            Not yet available in the European Union or the United Kingdom.
-          </p>
         </Reveal>
 
         <Reveal picture delay={80}>
-          <div className={s.pass} data-testid="citizen-pass">
-            <div className={s.passMoon}>
-              <Image src={MOON_IMAGES.gibbous.sm} alt="" fill sizes="320px" />
-            </div>
-            <div className={s.passHead}>
-              <p className={s.passTitle}>MoonDAO Citizen</p>
-            </div>
-            <p className={s.passTerm}>12 months</p>
-            <p className={`${styles.figure} ${s.passPrice}`}>
-              ${offer.yearUsd}
-              <span className={s.passPer}>a year</span>
-            </p>
+          <CitizenPass>
+            <p className={s.passTitle}>MoonDAO Citizen</p>
+            <p className={s.passRate}>12 months, one payment</p>
             <ul className={s.included}>
-              {INCLUDED.map((item) => (
+              {included(trainingSaving).map((item) => (
                 <li key={item} className={s.includedItem}>
                   <Check />
                   <span>{item}</span>
                 </li>
               ))}
             </ul>
-          </div>
+          </CitizenPass>
+        </Reveal>
+      </div>
+      <div className={`${styles.wrap} ${s.next}`} data-testid="after-you-join">
+        <Reveal>
+          <h3 className={styles.title}>After you join</h3>
+        </Reveal>
+        <Reveal as="ol" className={s.nextSteps} delay={60}>
+          {nextSteps(pitchDeadline).map((step, i) => (
+            <li key={step.name} className={s.nextStep}>
+              <span className={s.nextNumber} aria-hidden>
+                {i + 1}
+              </span>
+              <div>
+                <p className={s.nextName}>{step.name}</p>
+                <p className={s.nextDetail}>{step.detail}</p>
+              </div>
+            </li>
+          ))}
         </Reveal>
       </div>
     </section>
