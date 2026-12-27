@@ -6,8 +6,10 @@ import { useContext, useEffect } from 'react'
 import CitizenContext from '@/lib/citizen/citizen-context'
 import useCitizenOffer, { type CitizenYearQuote } from '@/lib/citizen/useCitizenOffer'
 import { VERIFIED_TOTALS, type HomeTotals } from '@/lib/home/homeTotals'
+import { openPitchDeadline } from '@/lib/home/pitchDeadline'
 import { readHomeTotals } from '@/lib/home/readHomeTotals'
 import { readRaceStandings, type RaceStandings } from '@/lib/home/readRaceStandings'
+import { readVoicePhotos, type VoicePhotos } from '@/lib/home/readVoicePhotos'
 import { FALLBACK_CITIZEN_YEAR_USD, quotedYearUsd } from '@/lib/subscription/publicYearPrice'
 import { readPublicYearlyUsd } from '@/lib/subscription/readPublicYearUsd'
 import { serializeJsonLd } from '@/lib/utils/jsonLd'
@@ -23,6 +25,8 @@ import MoonBaseGame from '../components/home/citizen/MoonBaseGame'
 import OfferSection from '../components/home/citizen/OfferSection'
 import PerksIndex from '../components/home/citizen/PerksIndex'
 import ProofSection from '../components/home/citizen/ProofSection'
+import TownHallSection from '../components/home/citizen/TownHallSection'
+import VoicesSection from '../components/home/citizen/VoicesSection'
 import { ExpandedFooter } from '../components/layout/ExpandedFooter'
 import WebsiteHead from '../components/layout/Head'
 
@@ -42,9 +46,18 @@ type HomeProps = {
   citizenQuote: CitizenYearQuote
   totals: HomeTotals
   standings: RaceStandings
+  pitchDeadline: string | null
+  photos: VoicePhotos
 }
 
-export default function Home({ citizenYearUsd, citizenQuote, totals, standings }: HomeProps) {
+export default function Home({
+  citizenYearUsd,
+  citizenQuote,
+  totals,
+  standings,
+  pitchDeadline,
+  photos,
+}: HomeProps) {
   const router = useRouter()
   const { citizen, isLoading } = useContext(CitizenContext)
   const offer = useCitizenOffer(citizenYearUsd, citizenQuote)
@@ -108,12 +121,14 @@ export default function Home({ citizenYearUsd, citizenQuote, totals, standings }
         <CitizenHero offer={offer} />
         <MoonBase />
         <FlightRecord ctaHref={offer.ctaHref} totals={totals} />
-        <Benefits />
+        <Benefits offer={offer} pitchDeadline={pitchDeadline} photos={photos} />
         <FrankSection />
         <MoonBaseGame standings={standings} />
         <PerksIndex />
+        <TownHallSection />
         <ProofSection />
-        <OfferSection offer={offer} />
+        <VoicesSection photos={photos} />
+        <OfferSection offer={offer} pitchDeadline={pitchDeadline} />
         <HomeFaq />
         <CloseSection offer={offer} citizenCount={totals.citizens} />
         <ExpandedFooter
@@ -132,6 +147,7 @@ export async function getStaticProps() {
   let citizenQuote: CitizenYearQuote = { yearEth: null, yearUsd: null }
   const totalsRead = readHomeTotals().catch(() => VERIFIED_TOTALS)
   const standingsRead = readRaceStandings().catch((): RaceStandings => ({}))
+  const photosRead = readVoicePhotos().catch((): VoicePhotos => ({}))
   try {
     const yearly = await readPublicYearlyUsd()
     citizenYearUsd = yearly.citizenYearUsd
@@ -149,6 +165,8 @@ export async function getStaticProps() {
       citizenQuote,
       totals: await totalsRead,
       standings: await standingsRead,
+      pitchDeadline: openPitchDeadline(),
+      photos: await photosRead,
     },
     revalidate: 300,
   }

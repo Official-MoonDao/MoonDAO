@@ -167,6 +167,42 @@ test.describe('citizen homepage', () => {
     )
   })
 
+  test('funded projects, guests and Citizens are shown by name', async ({ page }) => {
+    await openHome(page)
+    const built = page.getByTestId('built')
+    await expect(built.getByRole('heading', { name: 'What the money built.' })).toBeVisible()
+    await expect(built.getByRole('article')).toHaveCount(2)
+    await expect(built).toContainText('Lakshmi')
+
+    const guests = page.getByTestId('town-hall-guests')
+    await expect(guests.getByRole('link')).toHaveCount(6)
+    await expect(guests.getByRole('link', { name: /Charlie Duke/ })).toHaveAttribute(
+      'href',
+      /youtube\.com\/watch/
+    )
+
+    const voices = page.getByTestId('voices')
+    await expect(voices.getByRole('listitem')).toHaveCount(3)
+    await expect(voices).toContainText('Rachel Williams')
+  })
+
+  test('the first flight shows its reach', async ({ page }) => {
+    await openHome(page)
+    const reach = page.getByTestId('flight-reach')
+    await reach.scrollIntoViewIfNeeded()
+    await expect(reach).toContainText('40M+')
+    await expect(reach.getByRole('link', { name: 'Watch the flight' })).toHaveAttribute(
+      'href',
+      'https://www.youtube.com/watch?v=YXXlSG-du7c'
+    )
+  })
+
+  test('the funding block leads to joining', async ({ page }) => {
+    await openHome(page)
+    await expect(page.getByTestId('pitch-cta')).toHaveText(/^Join and pitch/)
+    await expect(page.getByTestId('pitch-cta')).toHaveAttribute('href', '/citizen')
+  })
+
   test('rewards explain how to earn one', async ({ page }) => {
     await openHome(page)
     await expect(page.getByTestId('average-reward').getByRole('listitem')).toHaveCount(3)

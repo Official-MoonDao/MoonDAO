@@ -1,4 +1,5 @@
 import { MOON_IMAGES } from 'const/citizenHomeContent'
+import { PROJECT_CYCLE } from 'const/config'
 import Image from 'next/image'
 import type { CitizenOffer } from '@/lib/citizen/useCitizenOffer'
 import Backdrop from './Backdrop'
@@ -30,7 +31,13 @@ function Check() {
   )
 }
 
-export default function OfferSection({ offer }: { offer: CitizenOffer }) {
+export default function OfferSection({
+  offer,
+  pitchDeadline,
+}: {
+  offer: CitizenOffer
+  pitchDeadline: string | null
+}) {
   return (
     <section
       id="become-a-citizen"
@@ -56,6 +63,12 @@ export default function OfferSection({ offer }: { offer: CitizenOffer }) {
               {offer.ctaLabel}
             </CitizenButton>
           </div>
+          {pitchDeadline && (
+            <p className={s.passDeadline}>
+              Join by {pitchDeadline} to pitch for a share of $
+              {PROJECT_CYCLE.budgetUSD.toLocaleString('en-US')} in project funding.
+            </p>
+          )}
         </Reveal>
 
         <Reveal picture delay={80}>

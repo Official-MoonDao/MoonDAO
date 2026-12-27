@@ -224,18 +224,6 @@ export const PERKS: Perk[] = [
     href: '/governance',
     linkLabel: 'How voting works',
   },
-  {
-    title: 'Town Hall, every Thursday',
-    detail: 'Talk with astronauts and space leaders, live.',
-    href: '/townhall',
-    linkLabel: 'Watch Town Hall',
-  },
-  {
-    title: 'A network that gets it',
-    detail: 'Founders, engineers, researchers and astronauts.',
-    href: '/network',
-    linkLabel: 'Meet the network',
-  },
 ]
 
 export const PROOF_QUOTE = {
@@ -244,11 +232,114 @@ export const PROOF_QUOTE = {
   role: 'cardiologist',
 }
 
-export const FUNDING_QUOTE = {
-  text: 'MoonDAO is a great way to secure funding for the early stages of a project.',
-  name: 'Anastasia',
-  role: 'MoonDAO Executive Lead',
+export type CitizenVoice = {
+  /** Finds the person's profile photo in the Citizen table. */
+  citizenId: number
+  name: string
+  role: string
+  quote: string
 }
+
+// Excerpts of the testimonials in joinPageContent.ts, word for word.
+export const CITIZEN_VOICES: Record<'rachel' | 'giovanna' | 'titan' | 'lakshmi', CitizenVoice> = {
+  rachel: {
+    citizenId: 31,
+    name: 'Rachel Williams',
+    role: 'Open Lunar',
+    quote:
+      "We've used MoonDAO's job board for every Open Lunar role we've posted, and the quality of applicants has been consistently outstanding.",
+  },
+  giovanna: {
+    citizenId: 24,
+    name: 'Giovanna',
+    role: 'Flew on the Zero-G flight',
+    quote:
+      'Here, I realized my dreams are not strange... they are shared. I love being part of MoonDAO!',
+  },
+  titan: {
+    citizenId: 7,
+    name: "Andrew 'Titan' Parris",
+    role: 'Sells spaceflight training on the Marketplace',
+    quote:
+      'Within weeks of listing our Spaceflight Training classes, we secured our first direct sale.',
+  },
+  lakshmi: {
+    citizenId: 11,
+    name: 'Lakshmi',
+    role: 'LunARC, funded for a Moon governance workshop in Bolivia',
+    quote: 'MoonDAO funded our riskiest idea and gave LunARC the momentum to keep going.',
+  },
+}
+
+// Rocket photo: Soyuz MS-28, November 2025. Lab photo: University of Kansas Medical
+// Center, via NASA (jsc2023e064878), the Rodent Research-20 team itself.
+export const BUILT_STORIES = [
+  {
+    title: 'Children with cancer put their art on a rocket.',
+    detail:
+      "Citizens visited patients in four Brazilian cities. Some of the children's art flew on a crewed Soyuz.",
+    image: '/assets/home-proof/art-rocket.webp',
+    alt: "A Soyuz rocket wrapped in children's paintings, lying in its assembly hall",
+    focus: '40% 50%',
+  },
+  {
+    title: 'Space mice research got a lifeline.',
+    detail:
+      'NASA funding ended. Members voted to care for a colony descended from mice that flew on the Space Station.',
+    image: '/assets/home-proof/space-mice-lab.webp',
+    alt: 'Three researchers from the Rodent Research-20 team prepare samples in their lab',
+    focus: '60% 45%',
+  },
+]
+
+export const ALSO_FUNDED =
+  'Also funded: space balloon training in the Maldives, all-women student rocket teams in Colombia and analog mission scholarships in Brazil.'
+
+// The flight video on Dude Perfect's channel (YXXlSG-du7c). Listed at 44.0M views
+// in December 2026.
+export const FLIGHT_VIDEO = {
+  views: 40,
+  href: 'https://www.youtube.com/watch?v=YXXlSG-du7c',
+}
+
+export const TOWN_HALL_GUESTS = [
+  {
+    name: 'Charlie Duke',
+    role: 'Apollo 16 moonwalker',
+    image: '/assets/Speaker-Charlie-Duke.png',
+    href: 'https://www.youtube.com/watch?v=79dThcv3PdU',
+  },
+  {
+    name: 'Nicole Stott',
+    role: 'NASA astronaut',
+    image: '/assets/Speaker-Nicole-Stott.png',
+    href: 'https://www.youtube.com/watch?v=WwtP38hDSOc',
+  },
+  {
+    name: 'Doug Hurley',
+    role: 'NASA and SpaceX astronaut',
+    image: '/assets/Speaker-Doug-Hurley.png',
+    href: 'https://www.youtube.com/watch?v=JLXwyZIOy5k',
+  },
+  {
+    name: 'Robert Zubrin',
+    role: 'Mars Society founder',
+    image: '/assets/Speaker-Robert-Zubrin.png',
+    href: 'https://www.youtube.com/watch?v=_706XEfrWIo',
+  },
+  {
+    name: 'Steve Altemus',
+    role: 'CEO, Intuitive Machines',
+    image: '/assets/Speaker-Steve-Altemus.png',
+    href: 'https://www.youtube.com/watch?v=xVQE0HPbbHw',
+  },
+  {
+    name: 'Dr. Phil Metzger',
+    role: 'Planetary physicist',
+    image: '/assets/Speaker-Phil-Metzger.png',
+    href: 'https://www.youtube.com/watch?v=jTt6wOJPTeQ',
+  },
+]
 
 export const HOME_FAQ = [
   {

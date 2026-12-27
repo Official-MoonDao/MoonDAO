@@ -143,21 +143,49 @@
   }
 }
 
-.quote {
-  margin-top: 2rem;
-  padding-left: 1rem;
-  border-left: 3px solid var(--signal);
+/* What a reward pays next to what a year costs. */
+.versus {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
 }
 
-.quoteText {
-  font-size: 1.0625rem;
-  line-height: 1.45;
+.versus > div + div {
+  padding-left: 1.25rem;
+  border-left: 1px solid var(--rule);
+}
+
+.versus > :only-child {
+  grid-column: 1 / -1;
+}
+
+.versusFigure {
+  font-size: clamp(2.25rem, 12vw, 5.5rem);
+  color: var(--sun);
+}
+
+.versusCost {
   color: var(--ink);
-  text-wrap: pretty;
 }
 
-.quoteWho {
-  margin-top: 0.5rem;
+/* An ETH amount is longer than a dollar one. Same line height, so the labels stay level. */
+.versusCost[data-eth='true'] {
+  display: flex;
+  align-items: center;
+  height: calc(0.9 * clamp(2.25rem, 12vw, 5.5rem));
+  font-size: clamp(1.0625rem, 5vw, 3rem);
+  white-space: nowrap;
+}
+
+.versusNote {
+  margin-top: 0.35rem;
   font-size: 0.875rem;
-  color: var(--muted);
+  color: var(--faint);
+}
+
+.verdict {
+  margin-top: 1.5rem;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  text-wrap: balance;
 }

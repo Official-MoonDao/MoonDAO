@@ -1,5 +1,7 @@
-import { PROOF_QUOTE } from 'const/citizenHomeContent'
+import { FLIGHT_VIDEO, PROOF_QUOTE } from 'const/citizenHomeContent'
 import Image from 'next/image'
+import CitizenButton from './CitizenButton'
+import CountUp from './CountUp'
 import Reveal from './Reveal'
 import styles from './CitizenHome.module.css'
 import s from './Sections.module.css'
@@ -76,6 +78,22 @@ export default function ProofSection() {
             </figure>
           </Reveal>
         </div>
+
+        <Reveal className={s.reach} data-testid="flight-reach">
+          <p className={`${styles.figure} ${s.reachFigure}`}>
+            <CountUp value={FLIGHT_VIDEO.views} suffix="M+" />
+          </p>
+          <div>
+            <p className={styles.lead}>
+              views of Coby&apos;s flight on Dude Perfect&apos;s YouTube channel.
+            </p>
+            <div className="mt-3">
+              <CitizenButton href={FLIGHT_VIDEO.href} variant="link">
+                Watch the flight
+              </CitizenButton>
+            </div>
+          </div>
+        </Reveal>
 
         <div className={s.zeroG} data-testid="zero-g">
           <Reveal>

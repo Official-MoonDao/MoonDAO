@@ -1,6 +1,9 @@
-import { FUNDING_QUOTE, LAST_CONTRIBUTION_ROUND } from 'const/citizenHomeContent'
+import { LAST_CONTRIBUTION_ROUND } from 'const/citizenHomeContent'
 import { MAX_BUDGET_USD, PROJECT_CYCLE } from 'const/config'
+import type { CitizenOffer } from '@/lib/citizen/useCitizenOffer'
+import type { VoicePhotos } from '@/lib/home/readVoicePhotos'
 import Backdrop from './Backdrop'
+import BuiltBlock from './BuiltBlock'
 import CitizenButton from './CitizenButton'
 import Reveal from './Reveal'
 import b from './Benefits.module.css'
@@ -14,7 +17,13 @@ function shortDate(label: string) {
   return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }
 
-function FundingBlock() {
+function FundingBlock({
+  ctaHref,
+  pitchDeadline,
+}: {
+  ctaHref: string
+  pitchDeadline: string | null
+}) {
   const intake = PROJECT_CYCLE.phase === 'intake'
   const steps = [
     {
@@ -39,16 +48,10 @@ function FundingBlock() {
           Any Citizen can pitch. Members vote on what gets funded.
         </p>
         <div className="mt-6">
-          <CitizenButton href="/projects" variant="link">
-            See funded projects
+          <CitizenButton href={ctaHref} testId="pitch-cta">
+            {pitchDeadline ? `Join and pitch by ${pitchDeadline}` : 'Join and pitch your project'}
           </CitizenButton>
         </div>
-        <figure className={b.quote}>
-          <blockquote className={b.quoteText}>&ldquo;{FUNDING_QUOTE.text}&rdquo;</blockquote>
-          <figcaption className={b.quoteWho}>
-            {FUNDING_QUOTE.name}, {FUNDING_QUOTE.role}
-          </figcaption>
-        </figure>
       </Reveal>
 
       <Reveal picture delay={80}>
@@ -83,8 +86,10 @@ const REWARD_STEPS = [
   { name: 'Get your share', detail: 'Stronger work earns more.' },
 ]
 
-function RewardsBlock() {
+function RewardsBlock({ offer }: { offer: CitizenOffer }) {
   const { label, usdc, contributors } = LAST_CONTRIBUTION_ROUND
+  const reward = usdc / contributors
+  const price = offer.quotedUsd ? usd(offer.quotedUsd) : offer.yearEthLabel
 
   return (
     <div className={`${b.block} ${b.blockRule} mt-16 md:mt-24`}>
@@ -103,10 +108,30 @@ function RewardsBlock() {
 
       <Reveal picture delay={80}>
         <div className={b.cycle} data-testid="average-reward">
-          <p className={`${styles.figure} ${b.pot}`}>{usd(usdc / contributors)}</p>
-          <p className={b.potLabel}>
-            average cash reward across {contributors} people in {label}
-          </p>
+          <div className={b.versus}>
+            <div>
+              <p className={`${styles.figure} ${b.versusFigure}`}>{usd(reward)}</p>
+              <p className={b.potLabel}>average cash reward in one quarter</p>
+              <p className={b.versusNote}>
+                {label}, {contributors} people
+              </p>
+            </div>
+            {price && (
+              <div data-testid="year-price">
+                <p
+                  className={`${styles.figure} ${b.versusFigure} ${b.versusCost}`}
+                  data-eth={!offer.quotedUsd}
+                >
+                  {price}
+                </p>
+                <p className={b.potLabel}>for a whole year as a Citizen</p>
+                {offer.quotedUsd && <p className={b.versusNote}>At today&apos;s ETH price</p>}
+              </div>
+            )}
+          </div>
+          {offer.quotedUsd && reward > offer.quotedUsd && (
+            <p className={b.verdict}>One average reward more than covers your year.</p>
+          )}
           <ol className={b.how}>
             {REWARD_STEPS.map((step, i) => (
               <li key={step.name} className={b.howStep}>
@@ -126,7 +151,15 @@ function RewardsBlock() {
   )
 }
 
-export default function Benefits() {
+export default function Benefits({
+  offer,
+  pitchDeadline,
+  photos,
+}: {
+  offer: CitizenOffer
+  pitchDeadline: string | null
+  photos: VoicePhotos
+}) {
   return (
     <section
       className={`${styles.print} ${b.chapter}`}
@@ -142,8 +175,9 @@ export default function Benefits() {
             What you get as a Citizen.
           </h2>
         </Reveal>
-        <FundingBlock />
-        <RewardsBlock />
+        <FundingBlock ctaHref={offer.ctaHref} pitchDeadline={pitchDeadline} />
+        <BuiltBlock photos={photos} />
+        <RewardsBlock offer={offer} />
       </div>
     </section>
   )
