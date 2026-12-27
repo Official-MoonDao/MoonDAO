@@ -18,7 +18,8 @@ const TESTNET_BLOCKED_PROJECTS = [0, 3, 4, 5, 6, 7]
 // is a separate IPFS `deleted` flag. Add the MDP here.
 // 281: Q4 2026, withdrawn while still pending. Stored title
 // "Samantha Tauber_MoonDAO Proposal Template" (project id 163).
-export const MAINNET_BLOCKED_MDPS = [229, 243, 244, 246, 247, 252, 253, 256, 257, 263, 281]
+// 1000: "Pentest Draft", left by a security test (project id 164).
+export const MAINNET_BLOCKED_MDPS = [229, 243, 244, 246, 247, 252, 253, 256, 257, 263, 281, 1000]
 
 export function blockedProjectsForChain(chain: string | undefined): Set<number> {
   return new Set(chain === 'mainnet' ? MAINNET_BLOCKED_PROJECTS : TESTNET_BLOCKED_PROJECTS)
