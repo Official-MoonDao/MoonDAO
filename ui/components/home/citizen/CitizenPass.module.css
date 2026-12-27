@@ -11,7 +11,6 @@
   position: relative;
   overflow: hidden;
   border: clamp(6px, 0.8vw, 10px) solid var(--print);
-  border-radius: 14px;
   background: linear-gradient(#141f86, var(--night) 62%);
   box-shadow: 0 40px 90px -30px rgb(2 4 30 / 0.95);
   transform: rotateX(calc((0.5 - var(--py)) * 9deg)) rotateY(calc((var(--px) - 0.5) * 12deg));

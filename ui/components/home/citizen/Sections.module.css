@@ -309,7 +309,6 @@
   margin: 0;
   overflow: hidden;
   border: clamp(6px, 0.8vw, 10px) solid var(--print);
-  border-radius: 14px;
   background: linear-gradient(#141f86, var(--night) 70%);
   box-shadow: 0 30px 60px -30px rgb(2 4 30 / 0.9);
 }
@@ -458,7 +457,6 @@
   height: 7rem;
   object-fit: cover;
   border: 5px solid var(--print);
-  border-radius: 12px;
 }
 
 .voiceText {
@@ -738,6 +736,10 @@
   border: clamp(5px, 0.5vw, 8px) solid var(--print);
 }
 
+.guestImg {
+  object-fit: cover;
+}
+
 .guestName,
 .guestRole {
   display: block;
@@ -756,11 +758,11 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .guest .photoImg {
+  .guest .guestImg {
     transition: transform 600ms var(--ease-out);
   }
 
-  .guest:hover .photoImg {
+  .guest:hover .guestImg {
     transform: scale(1.04);
   }
 }

@@ -33,7 +33,7 @@ export default function TownHallSection() {
                     alt=""
                     fill
                     sizes="(min-width: 1024px) 16vw, 32vw"
-                    className={s.photoImg}
+                    className={s.guestImg}
                   />
                 </span>
                 <span className={s.guestName}>{guest.name}</span>

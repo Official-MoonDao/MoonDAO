@@ -275,7 +275,7 @@ export const CITIZEN_VOICES: Record<'rachel' | 'giovanna' | 'titan' | 'lakshmi',
   rachel: {
     name: 'Rachel Williams',
     image: '/assets/home-voices/rachel-williams.webp',
-    role: 'Executive Director, Open Lunar',
+    role: 'Former Executive Director, Open Lunar',
     quote:
       "We've used MoonDAO's job board for every Open Lunar role we've posted, and the quality of applicants has been consistently outstanding.",
   },
