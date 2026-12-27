@@ -9,9 +9,11 @@ type EarthProps = {
   pointsData: any[]
   width?: number
   height?: number
+  /** One color for every point. Defaults to each point's own `color`. */
+  pointColor?: string
 }
 
-function Earth({ pointsData, width, height }: EarthProps) {
+function Earth({ pointsData, width, height, pointColor }: EarthProps) {
   const defaultSize = useGlobeSize()
   const size = useMemo(
     () => (width && height ? { width, height } : defaultSize),
@@ -76,7 +78,7 @@ function Earth({ pointsData, width, height }: EarthProps) {
         globeImageUrl={'/react-globe/earth-night.jpg'}
         pointsData={memoizedPointsData}
         pointAltitude="size"
-        pointColor="color"
+        pointColor={pointColor ? () => pointColor : 'color'}
         pointRadius={0.5}
         labelSize={1.7}
         pointLabel={pointLabel}
