@@ -636,3 +636,60 @@
 .pick:disabled {
   opacity: 0.6;
 }
+
+/* Your work */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.125rem 1.25rem;
+  margin: 1rem 0 0;
+}
+
+@media (min-width: 600px) {
+  .stats {
+    grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+  }
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+.stat dd {
+  margin: 0;
+}
+
+.statFigure {
+  order: -1;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-weight: 560;
+  font-size: 2rem;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.statNote {
+  margin-top: 0.2rem;
+  font-size: 0.875rem;
+  color: var(--sun);
+}
+
+.youLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  margin-top: 1.125rem;
+  font-weight: 600;
+}
+
+.youLinks a {
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 0.5);
+  text-underline-offset: 0.3em;
+}

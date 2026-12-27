@@ -1,6 +1,7 @@
 import TestnetProviders from '@/cypress/mock/TestnetProviders'
 import type { DashboardProps, FeedPost } from '@/lib/dashboard/types'
 import SignedInDashboard from '@/components/home/SignedInDashboard'
+import You from '@/components/home/dashboard/You'
 
 const post = (n: number, extra: Partial<FeedPost> = {}): FeedPost => ({
   key: `chain:${n}`,
@@ -108,6 +109,61 @@ describe('SignedInDashboard', () => {
     })
     mountDashboard(complete, { proposals: { open: [{ mdp: 1, name: 'Ace' }], inReview: [] } })
     cy.get('[data-testid="opportunity-vote"], [data-step="vote"]').should('have.length', 1)
+  })
+
+  it('leads with what came of the citizen’s own work, and what is new', () => {
+    cy.clock(Date.UTC(2026, 11, 27), ['Date'])
+    window.localStorage.setItem(
+      'dashboardPicksSeen:0xabc',
+      JSON.stringify({ picks: 20, at: Date.UTC(2026, 11, 20) })
+    )
+    cy.intercept('GET', '/api/etherscan/eth-price*', { body: { result: { ethusd: 2000 } } })
+    cy.intercept('GET', '/api/contributions/mine*', {
+      body: {
+        total: 9,
+        thisQuarter: 4,
+        cycleId: 20264,
+        picks: 26,
+        share: 0.1,
+        earned: { eth: 0, usd: 640, mooney: 90000 },
+      },
+    })
+    cy.mount(
+      <TestnetProviders citizen={complete}>
+        <You address="0xABC" profileHref="/citizen/ada-1" inviteEth={0} />
+      </TestnetProviders>
+    )
+    cy.get('[data-testid="you-picks"]').should('contain', '26').and('contain', '6 new')
+    cy.get('[data-testid="you-work"]').should('contain', '4')
+    cy.get('[data-testid="you-share"]').should('contain', '$')
+    cy.get('[data-testid="you-earned"]').should('contain', '$640').and('contain', '90,000 MOONEY')
+    cy.contains('a', 'See all your work').should('have.attr', 'href', '/citizen/ada-1')
+  })
+
+  it('invites a citizen with nothing shared yet, and hides when it cannot read', () => {
+    const you = (address: string) => (
+      <TestnetProviders citizen={complete}>
+        <You address={address} profileHref="/citizen/ada-1" inviteEth={0} />
+      </TestnetProviders>
+    )
+    cy.intercept('GET', '/api/contributions/mine*', {
+      body: {
+        total: 0,
+        thisQuarter: 0,
+        cycleId: 20264,
+        picks: 0,
+        share: null,
+        earned: { eth: 0, usd: 0, mooney: 0 },
+      },
+    })
+    cy.mount(you('0xDEF'))
+    cy.contains('Share something you did for space').should('be.visible')
+    cy.get('[data-testid^="you-"]').should('not.exist')
+
+    cy.intercept('GET', '/api/contributions/mine*', { statusCode: 500, body: {} }).as('down')
+    cy.mount(you('0xFED'))
+    cy.wait('@down')
+    cy.get('[data-testid="dashboard-you"]').should('not.exist')
   })
 
   it('asks a new citizen to introduce themselves until they say not now', () => {

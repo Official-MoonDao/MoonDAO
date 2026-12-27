@@ -5,12 +5,13 @@ import {
   NEXT_QUARTER_BUDGET_USD,
   OVERVIEW_FLIGHT_RAISE_CLOSED,
 } from 'const/config'
+import { utils } from 'ethers'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/router'
 import React, { useContext, useEffect, useRef, useState } from 'react'
 import { useActiveAccount } from 'thirdweb/react'
 import CitizenContext from '@/lib/citizen/citizen-context'
-import { isProfileComplete } from '@/lib/citizen/profile'
+import { citizenProfileHref, isProfileComplete } from '@/lib/citizen/profile'
 import { nextStep } from '@/lib/dashboard/nextStep'
 import { opportunities } from '@/lib/dashboard/opportunities'
 import type { DashboardProps } from '@/lib/dashboard/types'
@@ -32,6 +33,7 @@ import Feed from '@/components/home/dashboard/Feed'
 import NextStep from '@/components/home/dashboard/NextStep'
 import Opportunities from '@/components/home/dashboard/Opportunities'
 import WalletLine from '@/components/home/dashboard/WalletLine'
+import You from '@/components/home/dashboard/You'
 import Container from '@/components/layout/Container'
 import { ExpandedFooter } from '@/components/layout/ExpandedFooter'
 import { NewsletterSubModal } from '@/components/newsletter/NewsletterSubModal'
@@ -64,7 +66,7 @@ export default function SignedInDashboard({
   const { phase, isIntake, isMemberVote } = useLivePhase()
   const { walletVP, isLoading: loadingVP, isError: unknownVP } = useTotalVP(address ?? '')
   const quests = useQuestProgress(address)
-  const { reward } = useReferralOverview()
+  const { reward, overview: invites } = useReferralOverview()
   const introduce = useIntroducePrompt(citizen)
 
   // A failed read never tells a voter they have no vote.
@@ -185,6 +187,13 @@ export default function SignedInDashboard({
             {/* Both show up only when there is something to claim. */}
             <ClaimCitizenshipMooney address={address} />
             {address && <ClaimRewardsSection />}
+            {address && (
+              <You
+                address={address}
+                profileHref={citizenProfileHref(citizen)}
+                inviteEth={Number(utils.formatEther(invites?.earnedWei ?? '0'))}
+              />
+            )}
             <Composer
               me={{ name: citizen?.metadata?.name || 'M', image: citizen?.metadata?.image }}
               address={address}
