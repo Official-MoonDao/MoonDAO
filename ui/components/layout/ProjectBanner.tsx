@@ -6,7 +6,7 @@ import {
 } from 'const/config'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
-import { useContext, useEffect, useState } from 'react'
+import { useContext, useState } from 'react'
 import CitizenContext from '@/lib/citizen/citizen-context'
 import { formatSubmissionWindowClose, getSubmissionWindowClose } from '@/lib/utils/dates'
 
@@ -28,30 +28,18 @@ const FULLSCREEN_PAGES = ['/moonbase']
 // Exact signup funnel routes where fixed bottom promos distract and cover actions.
 const ONBOARDING_PAGES = ['/citizen']
 
-// The homepage opens on a full-screen hero whose actions sit along the bottom edge,
-// so the banner waits there until the reader has scrolled past it. Only Citizens can
-// submit, so everyone else gets the page's own join bar instead.
-const HERO_PAGES = ['/']
+// The homepage speaks to people who have not joined yet, with its own join bar.
+const HOME_PAGE = '/'
 
 // Close instant for this cycle (3:00 AM Pacific, including any grace day).
 const SUBMISSION_DEADLINE = getSubmissionWindowClose()
 const SUBMISSION_DEADLINE_LABEL = formatSubmissionWindowClose(SUBMISSION_DEADLINE).label
 
+/** Tells Citizens that proposals are open. Only they can submit one, so nobody else sees it. */
 export default function ProjectBanner() {
   const router = useRouter()
   const { citizen } = useContext(CitizenContext)
   const [isVisible, setIsVisible] = useState(true)
-
-  const waitsForScroll = HERO_PAGES.includes(router.pathname)
-  const [pastHero, setPastHero] = useState(false)
-
-  useEffect(() => {
-    if (!waitsForScroll) return
-    const update = () => setPastHero(window.scrollY > window.innerHeight)
-    update()
-    window.addEventListener('scroll', update, { passive: true })
-    return () => window.removeEventListener('scroll', update)
-  }, [waitsForScroll])
 
   // Hide banner if user is on project-related pages
   const isOnProjectPage = PROJECT_PAGES.includes(router.pathname)
@@ -67,7 +55,8 @@ export default function ProjectBanner() {
   if (
     !ANNOUNCE_PROJECT_BUDGET ||
     !isVisible ||
-    (waitsForScroll && (!pastHero || !citizen)) ||
+    !citizen ||
+    router.pathname === HOME_PAGE ||
     isOnProjectPage ||
     isOnFullscreenPage ||
     isOnOnboardingPage ||

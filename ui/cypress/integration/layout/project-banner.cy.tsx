@@ -1,9 +1,34 @@
 import { ANNOUNCE_PROJECT_BUDGET, PROJECT_SYSTEM_CONFIG } from 'const/config'
+import { ComponentProps } from 'react'
+import CitizenContext from '@/lib/citizen/citizen-context'
 import { formatSubmissionWindowClose, getSubmissionWindowClose } from '@/lib/utils/dates'
 import ProjectBanner from '@/components/layout/ProjectBanner'
 
 const submissionClose = getSubmissionWindowClose()
 const submissionCloseLabel = formatSubmissionWindowClose(submissionClose).label
+
+type CitizenValue = ComponentProps<typeof CitizenContext.Provider>['value']
+
+function BannerFor({ citizen }: { citizen: unknown }) {
+  const value: CitizenValue = {
+    citizen,
+    expiredCitizen: undefined,
+    isExpired: false,
+    setCitizen: () => {},
+    seedCitizen: () => {},
+    isLoading: false,
+    isRenewalModalOpen: false,
+    openRenewalModal: () => {},
+    closeRenewalModal: () => {},
+  }
+  return (
+    <CitizenContext.Provider value={value}>
+      <ProjectBanner />
+    </CitizenContext.Provider>
+  )
+}
+
+const citizenBanner = <BannerFor citizen={{ id: '1' }} />
 
 describe('<ProjectBanner />', () => {
   beforeEach(() => {
@@ -19,7 +44,7 @@ describe('<ProjectBanner />', () => {
     beforeDeadline.setDate(beforeDeadline.getDate() - 1) // One day before deadline
     cy.clock(beforeDeadline)
 
-    cy.mount(<ProjectBanner />)
+    cy.mount(citizenBanner)
 
     // Banner should be visible when deadline has not passed (unless budget
     // announcements or the env var hide it)
@@ -36,7 +61,7 @@ describe('<ProjectBanner />', () => {
     const afterDeadline = new Date(submissionClose.getTime() + 60 * 1000)
     cy.clock(afterDeadline)
 
-    cy.mount(<ProjectBanner />)
+    cy.mount(citizenBanner)
 
     // Banner should not be visible when deadline has passed
     cy.get('div').contains('Project Proposals Open').should('not.exist')
@@ -53,7 +78,7 @@ describe('<ProjectBanner />', () => {
 
     projectPages.forEach((page) => {
       cy.mountNextRouter(page)
-      cy.mount(<ProjectBanner />)
+      cy.mount(citizenBanner)
       cy.get('div').contains('Project Proposals Open').should('not.exist')
     })
   })
@@ -70,30 +95,38 @@ describe('<ProjectBanner />', () => {
 
     moonbasePages.forEach((page) => {
       cy.mountNextRouter(page)
-      cy.mount(<ProjectBanner />)
+      cy.mount(citizenBanner)
       cy.get('div').contains('Project Proposals Open').should('not.exist')
       cy.contains('Submit Proposal').should('not.exist')
     })
   })
 
-  // The hero's buttons sit along the bottom edge, where this banner is fixed.
-  it('Waits on the homepage until the hero has scrolled away', () => {
+  it('Does not render on the homepage, even for a Citizen', () => {
     const beforeDeadline = new Date(PROJECT_SYSTEM_CONFIG.submissionDeadline)
     beforeDeadline.setDate(beforeDeadline.getDate() - 1)
     cy.clock(beforeDeadline)
 
     cy.mountNextRouter('/')
-    cy.mount(
-      <div style={{ height: '400vh' }}>
-        <ProjectBanner />
-      </div>
-    )
+    cy.mount(citizenBanner)
     cy.contains('Submit Proposal').should('not.exist')
+  })
 
-    if (!hideBanner) {
-      cy.scrollTo('bottom')
-      cy.contains('Submit Proposal').should('exist')
-    }
+  it('Does not render for someone who is not a Citizen', () => {
+    const beforeDeadline = new Date(PROJECT_SYSTEM_CONFIG.submissionDeadline)
+    beforeDeadline.setDate(beforeDeadline.getDate() - 1)
+    cy.clock(beforeDeadline)
+
+    cy.mount(<BannerFor citizen={undefined} />)
+    cy.contains('Submit Proposal').should('not.exist')
+  })
+
+  it('Keeps room under the footer while it shows', () => {
+    const beforeDeadline = new Date(PROJECT_SYSTEM_CONFIG.submissionDeadline)
+    beforeDeadline.setDate(beforeDeadline.getDate() - 1)
+    cy.clock(beforeDeadline)
+
+    cy.mount(citizenBanner)
+    cy.get('[data-testid="project-banner-space"]').should(hideBanner ? 'not.exist' : 'exist')
   })
 
   it('Does not render on the /citizen signup funnel', () => {
@@ -102,7 +135,7 @@ describe('<ProjectBanner />', () => {
     cy.clock(beforeDeadline)
 
     cy.mountNextRouter('/citizen')
-    cy.mount(<ProjectBanner />)
+    cy.mount(citizenBanner)
     cy.get('div').contains('Project Proposals Open').should('not.exist')
     cy.contains('Submit Proposal').should('not.exist')
   })
@@ -115,7 +148,7 @@ describe('<ProjectBanner />', () => {
 
     // Only test close button if banner would be visible
     if (!hideBanner) {
-      cy.mount(<ProjectBanner />)
+      cy.mount(citizenBanner)
 
       cy.get('div').contains('Project Proposals Open').should('be.visible')
 
@@ -133,7 +166,7 @@ describe('<ProjectBanner />', () => {
     beforeDeadline.setDate(beforeDeadline.getDate() - 1)
     cy.clock(beforeDeadline)
 
-    cy.mount(<ProjectBanner />)
+    cy.mount(citizenBanner)
 
     if (hideBanner) {
       // Banner should be hidden when budget announcements are off or the env var is set
@@ -152,7 +185,7 @@ describe('<ProjectBanner />', () => {
 
     // Only test deadline display if banner would be visible
     if (!hideBanner) {
-      cy.mount(<ProjectBanner />)
+      cy.mount(citizenBanner)
 
       cy.contains(`Deadline: ${submissionCloseLabel}`).should('be.visible')
     } else {
@@ -165,7 +198,7 @@ describe('<ProjectBanner />', () => {
     beforeDeadline.setDate(beforeDeadline.getDate() - 1)
     cy.clock(beforeDeadline)
 
-    cy.mount(<ProjectBanner />)
+    cy.mount(citizenBanner)
 
     if (hideBanner) {
       cy.contains('Total Budget').should('not.exist')

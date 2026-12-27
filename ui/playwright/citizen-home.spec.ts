@@ -436,17 +436,3 @@ test('visitors get the join bar, and it stays off the footer', async ({ page }) 
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
   await expect(page.getByTestId('join-bar')).toBeHidden()
 })
-
-test('the project banner leaves the last lines of the footer readable', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 })
-  // The homepage has its own bar for visitors.
-  await page.goto('/updates', { waitUntil: 'load' })
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
-  await page.waitForTimeout(1500)
-  // The banner only runs while proposals are open, and some environments hide it.
-  test.skip((await page.getByTestId('project-banner-space').count()) === 0, 'No banner is showing')
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
-  const banner = await page.getByRole('button', { name: 'Close banner' }).boundingBox()
-  const footer = await page.locator('footer').boundingBox()
-  expect(footer!.y + footer!.height).toBeLessThanOrEqual(banner!.y)
-})
