@@ -83,8 +83,7 @@ export default function MoonBaseGame({ standings }: { standings: RaceStandings }
             Predict the race, then build your own base.
           </h2>
           <p className={`${styles.body} mt-4`}>
-            Call who lands, drives and finds water first in Moon Base Zero. Then build your base on
-            real NASA terrain. Free to play.
+            Moon Base Zero is free to play, on real NASA terrain.
           </p>
           <ul className={s.races}>
             {HOME_RACES.map((race) => (

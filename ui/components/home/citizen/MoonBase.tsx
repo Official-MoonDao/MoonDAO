@@ -85,7 +85,7 @@ export default function MoonBase() {
           We&apos;re going back to the Moon. This time, to stay.
         </h2>
         <p className={`${styles.lead} ${m.sub}`}>
-          Next comes a base where people live and work. Anyone can help build it.
+          The United States and its partners plan a base there. Anyone can help build it.
         </p>
       </div>
 
@@ -114,9 +114,11 @@ export default function MoonBase() {
           {MOON_BASE_PHASES.map((item, i) =>
             item.callouts.map((callout) => (
               <span
-                key={`${item.name}-${callout.x}`}
+                key={`${callout.label}-${callout.x}`}
                 className={m.callout}
                 data-on={phase === i + 1}
+                data-flip={callout.flip}
+                data-phone-only={callout.phoneOnly}
                 style={{ left: `${callout.x}%`, top: `${callout.y}%` }}
                 aria-hidden
               >

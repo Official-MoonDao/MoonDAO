@@ -22,8 +22,13 @@ export type MoonBasePhase = {
   figure: string
   unit: string
   detail: string
-  /** Label positions, as percentages of the rendering. */
-  callouts: { label: string; x: number; y: number }[]
+  /**
+   * The top of each piece of hardware, as percentages of the rendering. Phones see
+   * x 8 to 54 in phase 1, 21 to 67 in phase 2 and 42 to 88 in phase 3. `flip` runs
+   * the label to the left of its point. `phoneOnly` is for a point the heading
+   * covers on wide screens.
+   */
+  callouts: { label: string; x: number; y: number; flip?: boolean; phoneOnly?: boolean }[]
 }
 
 // From NASA's March 2026 Moon Base plan (nasa.gov, "building-the-moon-base").
@@ -34,10 +39,14 @@ export const MOON_BASE_PHASES: MoonBasePhase[] = [
     figure: '25',
     unit: 'missions',
     detail:
-      'The United States and its partners plan up to 21 landings. Rovers, drones and relay satellites test what works at the South Pole.',
+      'Up to 21 landings. Rovers, drones and relay satellites test what works at the South Pole.',
     callouts: [
-      { label: 'Crew rover', x: 30, y: 68 },
-      { label: 'Landers', x: 62.5, y: 29 },
+      { label: 'Relay satellites', x: 42.5, y: 26, flip: true, phoneOnly: true },
+      { label: 'Drone', x: 35, y: 37.5, flip: true },
+      { label: 'Crew rover', x: 30, y: 77 },
+      { label: 'Robotic rover', x: 46.5, y: 68.5, flip: true },
+      { label: 'Landers', x: 63, y: 38 },
+      { label: 'Digger', x: 77, y: 78 },
     ],
   },
   {
@@ -46,10 +55,14 @@ export const MOON_BASE_PHASES: MoonBasePhase[] = [
     figure: '60',
     unit: 'tons of cargo',
     detail:
-      'The United States and its partners plan up to 24 landings with solar and early nuclear power, better rovers and the first habitation.',
+      'Up to 24 landings bring solar and early nuclear power, better rovers and the first habitation.',
     callouts: [
-      { label: 'Pressurized rover', x: 42.5, y: 59 },
-      { label: 'Solar arrays', x: 90.5, y: 41 },
+      { label: 'Pressurized rover', x: 46, y: 68, flip: true },
+      { label: 'Lander', x: 63, y: 38, flip: true },
+      { label: 'Digger', x: 61, y: 69.5, flip: true },
+      { label: 'Crew', x: 33, y: 81, flip: true },
+      { label: 'Communications', x: 11, y: 75, flip: true },
+      { label: 'Solar arrays', x: 97, y: 49, flip: true },
     ],
   },
   {
@@ -58,15 +71,21 @@ export const MOON_BASE_PHASES: MoonBasePhase[] = [
     figure: '38',
     unit: 'tons of cargo a year',
     detail:
-      'The United States and its partners plan for crews to rotate through habitats, powered by a reactor that runs through the lunar night.',
+      'Crews rotate through habitats, powered by a reactor that runs through the lunar night.',
     callouts: [
-      { label: 'Habitats', x: 14, y: 54 },
-      { label: 'Habitats', x: 70, y: 54.5 },
+      { label: 'Habitats', x: 70, y: 62.5 },
+      { label: 'Cargo rover', x: 53.5, y: 58.5 },
+      { label: 'Power station', x: 86, y: 82, flip: true },
+      { label: 'Landers', x: 63, y: 38 },
+      { label: 'Drone', x: 75, y: 33 },
+      { label: 'Habitats', x: 18, y: 62 },
+      { label: 'Communications', x: 9.5, y: 75 },
+      { label: 'Solar arrays', x: 11.8, y: 44, flip: true },
     ],
   },
 ]
 
-// Image sources, not shown on the page: Moon: NASA Scientific Visualization Studio, from LRO data. Moon Base renderings: NASA. Night launch: NASA/Frank Michaux.
+// Image sources, not shown on the page: Moon: NASA Scientific Visualization Studio, from LRO data. Moon Base renderings: NASA. Earth: NASA, Apollo 17 (AS17-148-22727). Night launch: NASA/Frank Michaux.
 
 export const COUNTRY_COUNT = 38
 
@@ -95,7 +114,7 @@ export const FLIGHT_RECORD: FlightStop[] = [
     altitudeKm: 384_400,
     title: 'Our constitution is on the Moon.',
     detail:
-      "A digital copy landed on March 2, 2025, in LifeShip's golden pyramid. Firefly's Blue Ghost carried it down, then photographed its own shadow with Earth above.",
+      "A digital copy landed on March 2, 2025, in LifeShip's golden pyramid aboard Firefly's Blue Ghost.",
     href: '/constitution',
     linkLabel: 'Read the constitution',
     photos: [
@@ -114,8 +133,7 @@ export const FLIGHT_RECORD: FlightStop[] = [
   {
     altitudeKm: 107,
     title: 'We sent two people to space.',
-    detail:
-      'Coby Cotton reached 107 km in August 2022. Dr. Eiman Jahangir reached 105 km in August 2024. Neither had been before.',
+    detail: 'Coby Cotton reached 107 km in 2022. Dr. Eiman Jahangir reached 105 km in 2024.',
     href: '/updates/we-did-it-moondao',
     linkLabel: 'Read the flight story',
     photos: [
@@ -178,7 +196,6 @@ export const LAST_CONTRIBUTION_ROUND = {
   label: 'Q3 2026',
   contributors: 20,
   usdc: 2340,
-  mooney: 695_000,
 }
 
 export type Perk = {
@@ -191,7 +208,7 @@ export type Perk = {
 export const PERKS: Perk[] = [
   {
     title: 'Space jobs',
-    detail: 'See how to apply for roles posted by teams across the network.',
+    detail: 'See how to apply for roles across the network.',
     href: '/jobs',
     linkLabel: 'Browse jobs',
   },
@@ -215,7 +232,7 @@ export const PERKS: Perk[] = [
   },
   {
     title: 'A network that gets it',
-    detail: 'Founders, engineers, researchers and astronauts in 38 countries.',
+    detail: 'Founders, engineers, researchers and astronauts.',
     href: '/network',
     linkLabel: 'Meet the network',
   },
@@ -224,7 +241,7 @@ export const PERKS: Perk[] = [
 export const PROOF_QUOTE = {
   text: 'I dreamed of becoming an astronaut for many decades and finally found my path to space through MoonDAO.',
   name: 'Dr. Eiman Jahangir',
-  role: 'flew to space on a seat MoonDAO paid for',
+  role: 'cardiologist',
 }
 
 export const FUNDING_QUOTE = {
@@ -237,12 +254,12 @@ export const HOME_FAQ = [
   {
     question: 'What is MoonDAO, in plain words?',
     answer:
-      'A global community that pools money and skills to build a permanent base on the Moon. Members fund projects, vote on decisions and work on the mission together, in public.',
+      'A global community that pools money and skills to build a permanent base on the Moon. Members fund projects, vote on decisions and work together, in public.',
   },
   {
     question: 'Will I go to space?',
     answer:
-      'Citizenship does not include a flight. It lets you enter selections when seats open, like the open seat beside Frank White. So far MoonDAO has paid for two first-time flyers.',
+      'Citizenship does not include a flight. It lets you enter selections when seats open, like the open seat beside Frank White.',
   },
   {
     question: 'Do I need crypto?',

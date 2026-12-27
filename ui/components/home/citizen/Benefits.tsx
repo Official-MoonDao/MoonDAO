@@ -36,8 +36,7 @@ function FundingBlock() {
       <Reveal>
         <h3 className={styles.title}>Get your space project funded.</h3>
         <p className={`${styles.body} mt-4`}>
-          Every quarter, Citizens pitch projects. The Senate reviews each one, then members vote on
-          what gets funded.
+          Any Citizen can pitch. Members vote on what gets funded.
         </p>
         <div className="mt-6">
           <CitizenButton href="/projects" variant="link">
@@ -79,35 +78,21 @@ function FundingBlock() {
 }
 
 const REWARD_STEPS = [
-  {
-    name: 'Do something for space',
-    detail: 'Host a meetup, write a post, build a tool, publish research. Your own work counts.',
-  },
-  { name: 'Submit it', detail: 'Any time in the quarter, with a link that shows the result.' },
-  {
-    name: 'Citizens compare the work',
-    detail: 'Two entries at a time, names hidden. The best rise to the top.',
-  },
-  {
-    name: 'Get your share',
-    detail: 'Stronger work earns more. The Senate does a final check, then the pool pays out.',
-  },
+  { name: 'Submit your work', detail: 'Any work for space, with a link.' },
+  { name: 'Citizens compare it', detail: 'Two entries at a time, names hidden.' },
+  { name: 'Get your share', detail: 'Stronger work earns more.' },
 ]
 
 function RewardsBlock() {
-  const { label, usdc, mooney, contributors } = LAST_CONTRIBUTION_ROUND
+  const { label, usdc, contributors } = LAST_CONTRIBUTION_ROUND
 
   return (
     <div className={`${b.block} ${b.blockRule} mt-16 md:mt-24`}>
       <Reveal>
         <h3 className={styles.title}>Get paid for the work you already do.</h3>
-        <p className={`${styles.lead} mt-4`}>
-          Every quarter, Citizens share a pool of cash and voting power for work that moves space
-          forward.
-        </p>
         <p className={`${styles.body} mt-4`}>
-          No pitch and no permission needed. If you already do things for space, this pays you back
-          for them.
+          Citizens share a pool of cash and voting power every quarter. No pitch, no permission
+          needed.
         </p>
         <div className="mt-6">
           <CitizenButton href="/contributions" variant="link">
@@ -120,8 +105,7 @@ function RewardsBlock() {
         <div className={b.cycle} data-testid="average-reward">
           <p className={`${styles.figure} ${b.pot}`}>{usd(usdc / contributors)}</p>
           <p className={b.potLabel}>
-            average cash reward in {label}. {contributors} people split {usd(usdc)}, plus{' '}
-            {mooney.toLocaleString('en-US')} MOONEY for voting.
+            average cash reward across {contributors} people in {label}
           </p>
           <ol className={b.how}>
             {REWARD_STEPS.map((step, i) => (

@@ -8,12 +8,12 @@ import styles from './CitizenHome.module.css'
 import s from './Sections.module.css'
 
 const INCLUDED = [
-  'Pitch your project for quarterly funding',
-  'Submit your work for quarterly rewards',
+  'Pitch for quarterly funding',
+  'Submit work for quarterly rewards',
   'Enter the selection to fly beside Frank White',
-  'Application details for jobs across the network',
+  'Space jobs across the network',
   '10% Marketplace discount',
-  'Town Hall with astronauts, every Thursday',
+  'Town Hall every Thursday',
 ]
 
 function Check() {

@@ -151,6 +151,7 @@
 
 .callout {
   position: absolute;
+  transform: translate(0, calc(-100% - 1.5rem));
   padding: 0.2rem 0.6rem;
   border-left: 2px solid #5cf0ff;
   background: rgb(7 11 52 / 0.88);
@@ -171,6 +172,17 @@
   width: 2px;
   height: 1.5rem;
   background: linear-gradient(#5cf0ff, rgb(92 240 255 / 0.2));
+}
+
+.callout[data-flip='true'] {
+  transform: translate(-100%, calc(-100% - 1.5rem));
+  border-left: 0;
+  border-right: 2px solid #5cf0ff;
+}
+
+.callout[data-flip='true']::after {
+  left: auto;
+  right: -2px;
 }
 
 .callout[data-on='true'] {
@@ -330,6 +342,10 @@
 
   .callout {
     font-size: 0.875rem;
+  }
+
+  .callout[data-phone-only='true'] {
+    display: none;
   }
 
   .panel {

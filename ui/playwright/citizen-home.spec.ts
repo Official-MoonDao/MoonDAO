@@ -169,7 +169,7 @@ test.describe('citizen homepage', () => {
 
   test('rewards explain how to earn one', async ({ page }) => {
     await openHome(page)
-    await expect(page.getByTestId('average-reward').getByRole('listitem')).toHaveCount(4)
+    await expect(page.getByTestId('average-reward').getByRole('listitem')).toHaveCount(3)
   })
 
   test('the Zero-G flight has its own place', async ({ page }) => {
@@ -254,6 +254,32 @@ for (const viewport of [
       () => document.documentElement.scrollWidth - window.innerWidth
     )
     expect(overflow).toBeLessThanOrEqual(0)
+  })
+}
+
+for (const width of [320, 390]) {
+  test(`every Moon base phase shows several whole labels at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await openHome(page)
+    await scrollToElement(page, '[data-testid="moon-base"]')
+    for (const n of [1, 2, 3]) {
+      await page.getByRole('button', { name: `Phase ${n}` }).click()
+      const boxes = await page
+        .locator('[data-testid="moon-base"] span[aria-hidden][data-on="true"]')
+        .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()))
+      const inView = boxes.filter((box) => box.right > 0 && box.left < width)
+      const whole = inView.filter((box) => box.left >= 0 && box.right <= width)
+      expect(whole.length).toBeGreaterThanOrEqual(4)
+      expect(whole.length).toBe(inView.length)
+      for (const [i, a] of whole.entries()) {
+        for (const b of whole.slice(i + 1)) {
+          const apart =
+            a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top
+          expect(apart).toBe(true)
+        }
+      }
+    }
   })
 }
 

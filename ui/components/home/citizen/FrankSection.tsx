@@ -28,8 +28,8 @@ export default function FrankSection() {
                 Win the seat beside Frank White.
               </h2>
               <p className={`${styles.body} mt-5`}>
-                Frank named the Overview Effect. MoonDAO booked a whole capsule to fly him to the
-                edge of space. The community picks the Citizen who sits beside him.
+                Frank has interviewed 50+ astronauts about seeing Earth from space. Now it&apos;s
+                his turn, and the community picks the Citizen who joins him.
               </p>
               <ul className={s.facts}>
                 <li className={s.fact}>About 25 km up</li>

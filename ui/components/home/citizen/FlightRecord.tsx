@@ -23,9 +23,7 @@ export default function FlightRecord({ ctaHref, totals }: { ctaHref: string; tot
           <h2 id="record-title" className={`${styles.display} ${f.title}`}>
             Our track record, by altitude.
           </h2>
-          <p className={`${styles.lead} mt-5`}>
-            Start at the Moon and come down. Everything here has already happened, except one.
-          </p>
+          <p className={`${styles.lead} mt-5`}>Everything here has already happened, except one.</p>
         </Reveal>
 
         <ol className={f.descent}>

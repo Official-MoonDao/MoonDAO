@@ -13,11 +13,10 @@ export default function ProofSection() {
       <div className={styles.wrap}>
         <Reveal>
           <h2 id="proof-title" className={styles.heading} style={{ maxWidth: '14ch' }}>
-            Together, we&apos;ve already bought two seats to space.
+            Meet the two people we flew.
           </h2>
           <p className={`${styles.body} mt-6 md:mt-8 md:text-lg`}>
-            MoonDAO raised the money and flew two people who had never been: one picked by community
-            vote, the other in a public sweepstakes.
+            Neither had been to space before.
           </p>
         </Reveal>
 
@@ -36,7 +35,7 @@ export default function ProofSection() {
               </div>
               <figcaption className={s.caption}>
                 <span className={s.captionName}>West Texas, August 2022</span>
-                The community at the launch site for Blue Origin NS-22.
+                The community at the launch site.
               </figcaption>
             </figure>
           </Reveal>
@@ -54,7 +53,7 @@ export default function ProofSection() {
               </div>
               <figcaption className={s.caption}>
                 <span className={s.captionName}>Coby Cotton</span>
-                Flew on NS-22 in 2022, chosen by community vote.
+                Chosen by community vote.
               </figcaption>
             </figure>
           </Reveal>
@@ -72,7 +71,7 @@ export default function ProofSection() {
               </div>
               <figcaption className={s.caption}>
                 <span className={s.captionName}>Dr. Eiman Jahangir</span>
-                Flew with Blue Origin in 2024, the second person MoonDAO sent to space.
+                Chosen in a public sweepstakes.
               </figcaption>
             </figure>
           </Reveal>
@@ -96,8 +95,7 @@ export default function ProofSection() {
           </Reveal>
           <Reveal className={s.zeroGFacts}>
             <p className={styles.lead}>
-              In February 2024 the community filled a plane over Florida&apos;s Space Coast and
-              floated.
+              In February 2024 the community floated over Florida&apos;s Space Coast.
             </p>
             <p className={styles.body}>
               Three astronauts came along: Apollo 16 moonwalker Charlie Duke, Doug Hurley and Nicole
