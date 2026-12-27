@@ -502,7 +502,6 @@ export default function MissionProfile({
             <ExpandedFooter
               callToActionTitle="Join the Network"
               callToActionBody="Be part of the space acceleration network and play a role in establishing a permanent human presence on the moon and beyond!"
-              callToActionImage="/assets/SAN-logo-dark.svg"
               callToActionButtonText="Join the Network"
               callToActionButtonLink="/join"
               hasCallToAction={true}

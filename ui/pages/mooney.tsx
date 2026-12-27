@@ -88,7 +88,6 @@ export default function Mooney() {
 
           <div className="flex justify-center w-full">
             <NoticeFooter
-              defaultImage="../assets/MoonDAO-Logo-White.svg"
               defaultTitle="Need Help?"
               defaultDescription="Submit a ticket in the support channel on MoonDAO's Discord!"
               defaultButtonText="Submit a Ticket"

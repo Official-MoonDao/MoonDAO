@@ -55,7 +55,7 @@ export const testimonials: Testimonial[] = [
   },
   {
     name: 'Anastasia',
-    affiliation: 'MoonDAO Citizen',
+    affiliation: 'MoonDAO Executive Lead',
     quote:
       'MoonDAO is a great way to secure funding for the early stages of a project. This support becomes a powerful catalyst, helping your project gain momentum while bypassing much of the traditional bureaucracy associated with conventional funding. The process is fast, efficient, and accessible. Beyond the financial support, the genuine encouragement from the community and the opportunity to build new connections were incredibly meaningful.',
   },

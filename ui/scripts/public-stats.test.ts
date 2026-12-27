@@ -12,6 +12,7 @@ import {
   publicYearWei,
   SECONDS_PER_YEAR,
   withMooneyQuarter,
+  quotedYearUsd,
   yearlyUsd,
 } from '../lib/subscription/publicYearPrice'
 
@@ -119,6 +120,13 @@ describe('public yearly USD', () => {
     assert.strictEqual(formatYearlyUsd(1260, FALLBACK_TEAM_YEAR_USD), '~$1,260 / Year')
     assert.ok(!formatYearlyUsd(0).includes('~$0'))
     assert.ok(!formatYearlyUsd(1260, FALLBACK_TEAM_YEAR_USD).includes('ETH'))
+  })
+
+  it('quotes dollars only from a real contract price and ETH quote', () => {
+    assert.strictEqual(quotedYearUsd(0.036, 3500), 126)
+    assert.strictEqual(quotedYearUsd(0.036, 7000), 252)
+    assert.strictEqual(quotedYearUsd(null, 3500), null)
+    assert.strictEqual(quotedYearUsd(0.036, null), null)
   })
 
   it('prefers a live USD quote, then the server quote, and ignores zeros', () => {

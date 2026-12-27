@@ -1,0 +1,156 @@
+.chapter {
+  --art-h: max(70rem, 65vw);
+  padding-block: calc(var(--art-h) * 0.3) clamp(6rem, 11vw, 10rem);
+  background: #05061a;
+}
+
+/* The sky above ends here: dusk, then a lit runway under the section. */
+.runway {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -2;
+  height: var(--art-h);
+}
+
+.runway::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(#8a3f86, transparent 12%),
+    linear-gradient(transparent 26%, rgb(5 6 26 / 0.5) 34%, rgb(5 6 26 / 0.78) 60%, #05061a);
+}
+
+.block {
+  display: grid;
+  gap: clamp(2.5rem, 5vw, 5rem);
+  align-items: start;
+  padding-top: clamp(4.5rem, 8vw, 7rem);
+}
+
+@media (min-width: 1024px) {
+  .block {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  }
+}
+
+/* Funding cycle */
+.cycle {
+  border: 2px solid var(--print);
+  border-top: 6px solid var(--signal);
+  background: var(--night);
+  box-shadow: 0 30px 70px -30px rgb(2 4 30 / 0.9);
+  padding: clamp(1.5rem, 3vw, 2.5rem);
+}
+
+.pot {
+  font-size: clamp(3.5rem, 8vw, 6.5rem);
+  color: var(--sun);
+}
+
+.potLabel {
+  text-wrap: balance;
+  color: var(--muted);
+  margin-top: 0.5rem;
+}
+
+.steps {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem 1rem;
+  margin-top: 2.25rem;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  position: relative;
+  padding-top: 1.1rem;
+  border-top: 1px solid rgb(255 255 255 / 0.16);
+}
+
+.step[data-now='true'] {
+  border-top-color: var(--signal);
+}
+
+.stepName {
+  font-weight: 600;
+  font-size: 1.0625rem;
+}
+
+.stepWhen {
+  margin-top: 0.25rem;
+  font-size: 0.9375rem;
+  color: var(--muted);
+}
+
+.now {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.6rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--sun);
+}
+
+.nowDot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 999px;
+  background: var(--signal);
+}
+
+@media (min-width: 640px) {
+  .steps {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* What a reward pays next to what a year costs. */
+.versus {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+
+.versus > div + div {
+  padding-left: 1.25rem;
+  border-left: 1px solid var(--rule);
+}
+
+.versus > :only-child {
+  grid-column: 1 / -1;
+}
+
+.versusFigure {
+  font-size: clamp(2.25rem, 12vw, 5.5rem);
+  color: var(--sun);
+}
+
+.versusCost {
+  color: var(--ink);
+}
+
+/* An ETH amount is longer than a dollar one. Same line height, so the labels stay level. */
+.versusCost[data-eth='true'] {
+  display: flex;
+  align-items: center;
+  height: calc(0.9 * clamp(2.25rem, 12vw, 5.5rem));
+  font-size: clamp(1.0625rem, 5vw, 3rem);
+  white-space: nowrap;
+}
+
+.versusNote {
+  margin-top: 0.35rem;
+  font-size: 0.875rem;
+  color: var(--faint);
+}
+
+.verdict {
+  margin-top: 1.5rem;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  text-wrap: balance;
+}

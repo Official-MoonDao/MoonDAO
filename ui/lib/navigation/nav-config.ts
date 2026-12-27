@@ -58,10 +58,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { name: 'Jobs', href: '/jobs' },
       { name: 'Marketplace', href: '/marketplace' },
     ],
-    footerOnly: [
-      { name: 'Become a Citizen', href: '/citizen' },
-      { name: 'Create a Team', href: '/team' },
-    ],
+    footerOnly: [{ name: 'Create a Team', href: '/team' }],
     ownedPaths: ['/network', '/map', '/jobs', '/marketplace', '/citizen', '/team', '/join'],
   },
   {
@@ -154,7 +151,6 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
     footerOnly: [
       { name: 'Constitution', href: '/constitution' },
-      { name: 'Updates', href: '/updates' },
       { name: 'Press', href: '/press' },
       { name: 'Resources', href: '/resources' },
       { name: 'FAQ', href: '/faq' },

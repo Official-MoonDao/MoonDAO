@@ -1,5 +1,3 @@
-import Image from 'next/image'
-import Link from 'next/link'
 import { useContext, useEffect, useState } from 'react'
 import { useCitizen } from '@/lib/citizen/useCitizen'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
@@ -7,17 +5,14 @@ import { ExpandedFooter } from './ExpandedFooter'
 
 type NoticeFooterProps = {
   managerTitle?: string
-  managerImage?: string
   managerDescription?: string
   managerButtonText?: string
   managerButtonLink?: string
   citizenTitle?: string
-  citizenImage?: string
   citizenDescription?: string
   citizenButtonText?: string
   citizenButtonLink?: string
   defaultTitle?: string
-  defaultImage?: string
   defaultDescription?: string
   defaultButtonText?: string
   defaultButtonLink?: string
@@ -33,17 +28,14 @@ type NoticeFooterProps = {
 
 export function NoticeFooter({
   defaultTitle = 'Join the Network',
-  defaultImage = '../assets/logo-san-full-white.svg',
   defaultDescription = 'Be part of the Space Acceleration Network and play a role in establishing a permanent human presence on the Moon and beyond.',
   defaultButtonText = 'Learn More',
   defaultButtonLink = '/join',
   managerTitle = 'Need Help?',
-  managerImage = '../assets/MoonDAO-Logo-White.svg',
   managerDescription = "Submit a ticket in the support channel on MoonDAO's Discord!",
   managerButtonText = 'Submit a Ticket',
   managerButtonLink = 'https://moondao.com/discord',
   citizenTitle = 'Need Help?',
-  citizenImage = '../assets/MoonDAO-Logo-White.svg',
   citizenDescription = "Submit a ticket in the support channel on MoonDAO's Discord!",
   citizenButtonText = 'Submit a Ticket',
   citizenButtonLink = 'https://moondao.com/discord',
@@ -61,7 +53,6 @@ export function NoticeFooter({
 
   const [notice, setNotice] = useState({
     title: defaultTitle,
-    image: defaultImage,
     description: defaultDescription,
     buttonText: defaultButtonText,
     buttonLink: defaultButtonLink,
@@ -71,7 +62,6 @@ export function NoticeFooter({
     if (isCitizen || citizenNotice) {
       setNotice({
         title: citizenTitle,
-        image: citizenImage,
         description: citizenDescription,
         buttonText: citizenButtonText,
         buttonLink: citizenButtonLink,
@@ -79,7 +69,6 @@ export function NoticeFooter({
     } else {
       setNotice({
         title: defaultTitle,
-        image: defaultImage,
         description: defaultDescription,
         buttonText: defaultButtonText,
         buttonLink: defaultButtonLink,
@@ -88,17 +77,14 @@ export function NoticeFooter({
   }, [
     isCitizen,
     managerTitle,
-    managerImage,
     managerDescription,
     managerButtonText,
     managerButtonLink,
     citizenTitle,
-    citizenImage,
     citizenDescription,
     citizenButtonText,
     citizenButtonLink,
     defaultTitle,
-    defaultImage,
     defaultDescription,
     defaultButtonText,
     defaultButtonLink,
@@ -107,7 +93,6 @@ export function NoticeFooter({
 
   return (
     <ExpandedFooter 
-      callToActionImage={notice.image}
       callToActionTitle={notice.title}
       callToActionBody={notice.description}
       callToActionButtonText={notice.buttonText}

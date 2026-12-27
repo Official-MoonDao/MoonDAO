@@ -3,9 +3,9 @@
  * The Safe is initialized with the chain specified in the ChainContextV5 context aka "selectedChain", this ensures that the app and the safe are always on the same chain.
  */
 import { useWallets } from '@privy-io/react-auth'
-import { SafeMultisigTransactionListResponse } from '@safe-global/api-kit'
-import Safe from '@safe-global/protocol-kit'
-import {
+import type { SafeMultisigTransactionListResponse } from '@safe-global/api-kit'
+import type Safe from '@safe-global/protocol-kit'
+import type {
   SafeTransaction,
   SafeTransactionData,
   SafeTransactionDataPartial,
@@ -431,7 +431,8 @@ export default function useSafe(
     if (selectedChain?.id !== +wallet?.chainId.split(':')[1]) return null
 
     try {
-      const newSafe = await Safe.init({
+      const { default: SafeKit } = await import('@safe-global/protocol-kit')
+      const newSafe = await SafeKit.init({
         provider,
         signer: account.address,
         safeAddress,
