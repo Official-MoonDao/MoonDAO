@@ -3,13 +3,7 @@ import type { DashboardProps } from '@/lib/dashboard/types'
 import d from './Dashboard.module.css'
 
 /** The way to everything else. */
-export default function Explore({
-  counts,
-  inviteReward,
-}: {
-  counts: DashboardProps['counts']
-  inviteReward: string | null
-}) {
+export default function Explore({ counts }: { counts: DashboardProps['counts'] }) {
   const links = [
     { href: '/map', name: 'Citizens', note: counts.citizens },
     { href: '/network?tab=teams', name: 'Teams', note: counts.teams },
@@ -18,7 +12,7 @@ export default function Explore({
     { href: '/marketplace', name: 'Marketplace' },
     { href: '/contributions#standings', name: 'Top builders' },
     { href: '/quests', name: 'Quests' },
-    { href: '/invite', name: 'Invite a friend', note: inviteReward && `Get ${inviteReward}` },
+    { href: '/news', name: 'News' },
   ]
   return (
     <nav className={d.explore} aria-label="Explore MoonDAO" data-cta-location="dashboard-explore">

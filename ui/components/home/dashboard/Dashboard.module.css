@@ -570,3 +570,69 @@
     background: rgb(255 255 255 / 0.08);
   }
 }
+
+/* Which contribution had more impact */
+.feedHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 1rem;
+  width: 100%;
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  margin-block: 1rem 0.5rem;
+}
+
+@media (min-width: 600px) {
+  .choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 0.875rem;
+  background: rgb(255 255 255 / 0.07);
+}
+
+.choiceText {
+  margin-top: 0.35rem;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.choiceOpen {
+  white-space: pre-line;
+}
+
+.choiceLink {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 0.9375rem;
+  text-decoration: underline;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pick {
+  width: 100%;
+  min-height: 2.75rem;
+  margin-top: auto;
+  border-radius: 0.7em;
+  color: #0a0e45;
+  font-weight: 600;
+  background: var(--ink);
+}
+
+.pick:disabled {
+  opacity: 0.6;
+}

@@ -1,5 +1,7 @@
 import { MAX_BUDGET_USD, NEXT_QUARTER_BUDGET_USD } from 'const/config'
 import type { NextStepKey } from '@/lib/dashboard/nextStep'
+import { listNames } from '@/lib/dashboard/opportunities'
+import type { ProposalPreview } from '@/lib/dashboard/types'
 import CitizenButton from '@/components/home/citizen/CitizenButton'
 import d from './Dashboard.module.css'
 
@@ -7,7 +9,7 @@ const usd = (n: number) => `$${n.toLocaleString('en-US')}`
 
 type NextStepProps = {
   step: NextStepKey
-  openVotes: number
+  openVotes: ProposalPreview[]
   pitchDeadline: string | null
   onDismissIntroduce: () => void
 }
@@ -29,9 +31,9 @@ export default function NextStep({
     },
     vote: {
       title: 'Your vote is open',
-      detail: `Help decide which of ${openVotes} ${
-        openVotes === 1 ? 'proposal' : 'proposals'
-      } MoonDAO funds this quarter.`,
+      detail: `${listNames(openVotes)} ${
+        openVotes.length === 1 ? 'is' : 'are'
+      } asking MoonDAO for funding this quarter.`,
       href: '/projects',
       cta: 'Vote now',
     },

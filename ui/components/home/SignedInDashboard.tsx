@@ -34,6 +34,7 @@ import Opportunities from '@/components/home/dashboard/Opportunities'
 import WalletLine from '@/components/home/dashboard/WalletLine'
 import Container from '@/components/layout/Container'
 import { ExpandedFooter } from '@/components/layout/ExpandedFooter'
+import { NewsletterSubModal } from '@/components/newsletter/NewsletterSubModal'
 import useReferralOverview from '@/components/referral/useReferralOverview'
 import ClaimCitizenshipMooney from '@/components/subscription/ClaimCitizenshipMooney'
 
@@ -51,6 +52,7 @@ export default function SignedInDashboard({
   jobs,
   listings,
   proposals,
+  project,
   contributionCycle,
   nextEvent,
   counts,
@@ -70,7 +72,7 @@ export default function SignedInDashboard({
   const pitchDeadline = isIntake ? openPitchDeadline() : null
   const step = nextStep({
     phase,
-    openVotes: proposals.open,
+    openVotes: proposals.open.length,
     canVote,
     introducing: introduce.asking,
     pitchClosesAt: getSubmissionWindowClose().getTime(),
@@ -81,6 +83,8 @@ export default function SignedInDashboard({
     voting: isMemberVote,
     canVote,
     proposals,
+    project,
+    inviteReward: reward,
     pitch: pitchDeadline
       ? {
           deadline: pitchDeadline,
@@ -96,11 +100,13 @@ export default function SignedInDashboard({
     now: Date.now(),
   })
   // Only an open vote depends on the wallet; nothing else waits for it.
-  const choosing = isMemberVote && proposals.open > 0 && loadingVP
+  const choosing = isMemberVote && proposals.open.length > 0 && loadingVP
 
   const citizenId = citizen?.metadata?.id ?? citizen?.id
   // A bio and a place to find them is what other members look for first.
   const introducing = !!citizen && !isProfileComplete(citizen)
+
+  const [subscribing, setSubscribing] = useState(false)
 
   // Dashboard tour. Auto-opens once per citizen per device on the first
   // dashboard visit after minting (the mint flow sets ?tour=1 and a
@@ -194,11 +200,12 @@ export default function SignedInDashboard({
             )}
           </div>
           <Opportunities cards={cards} />
-          <Feed posts={feed} />
-          <Explore counts={counts} inviteReward={reward} />
+          <Feed posts={feed} address={address} onSubscribe={() => setSubscribing(true)} />
+          <Explore counts={counts} />
         </div>
       </div>
 
+      {subscribing && <NewsletterSubModal setEnabled={setSubscribing} />}
       {tourOpen && citizen && (
         <DashboardTourModal source={tourSource} introducing={introducing} onClose={closeTour} />
       )}

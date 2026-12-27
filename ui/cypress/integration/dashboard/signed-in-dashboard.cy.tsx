@@ -29,7 +29,8 @@ const props: DashboardProps = {
   ],
   jobs: [{ id: 7, title: 'Rover Engineer', detail: 'Remote' }],
   listings: [{ id: 9, title: 'Mission patch', price: '10 USDC' }],
-  proposals: { open: 0, inReview: 0 },
+  proposals: { open: [], inReview: [] },
+  project: { mdp: 12, name: 'Lunar Ledger', funded: 'Q4 2026' },
   contributionCycle: 20264,
   nextEvent: {
     name: 'Demo Day',
@@ -79,6 +80,16 @@ describe('SignedInDashboard', () => {
     cy.contains('a', 'Citizens').should('contain', '263')
   })
 
+  it('previews a project, an invite and the newsletter', () => {
+    mountDashboard()
+    cy.get('[data-testid="opportunity-project"]')
+      .should('contain', 'Lunar Ledger')
+      .and('have.attr', 'href', '/project/12')
+    cy.get('[data-testid="opportunity-invite"]').should('have.attr', 'href', '/invite')
+    cy.contains('button', 'Get the newsletter').click()
+    cy.get('#newsletter-sub-modal-backdrop').should('be.visible')
+  })
+
   it('shows a few posts, then the rest on request', () => {
     mountDashboard()
     cy.get('article').should('have.length', 5)
@@ -95,7 +106,7 @@ describe('SignedInDashboard', () => {
         flags: { isIntake: false, isSenateVote: false, isMemberVote: true, isRewardsCycle: false },
       },
     })
-    mountDashboard(complete, { proposals: { open: 3, inReview: 0 } })
+    mountDashboard(complete, { proposals: { open: [{ mdp: 1, name: 'Ace' }], inReview: [] } })
     cy.get('[data-testid="opportunity-vote"], [data-step="vote"]').should('have.length', 1)
   })
 
@@ -116,13 +127,13 @@ describe('SignedInDashboard', () => {
       feed: [],
       jobs: [],
       listings: [],
+      project: null,
       nextEvent: null,
       contributionCycle: null,
       counts: { citizens: 0, countries: 0, teams: 0, jobs: 0, activeProjects: 0 },
     })
     cy.contains('a', 'Citizens').invoke('text').should('equal', 'Citizens')
     cy.get('article').should('not.exist')
-    cy.contains('h2', 'Latest').should('not.exist')
     cy.get('[data-testid^="opportunity-job"]').should('not.exist')
     cy.get('[data-testid="opportunity-event"]').should('not.exist')
     cy.contains('Claim rewards').should('not.exist')

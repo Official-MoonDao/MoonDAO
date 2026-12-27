@@ -110,6 +110,8 @@ module.exports = withBundleAnalyzer(
           // two index pages, which share one output folder.
           '/news!(letters)': ['./content/updates/*.md'],
           '/updates!(/**)': ['./content/updates/*.md'],
+          // The dashboard's feed lists them too, and sits in that same folder.
+          '/dashboard': ['./content/updates/*.md'],
           '/api/og/listing': [
             './lib/og/fonts/Lato-Regular.ttf',
             './public/metadata-image.png',

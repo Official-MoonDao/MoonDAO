@@ -3,6 +3,7 @@ import {
   CITIZEN_TABLE_ADDRESSES,
   CITIZEN_TABLE_NAMES,
   DEFAULT_CHAIN_V5,
+  DISCORD_GUILD_ID,
   JOBS_TABLE_ADDRESSES,
   JOBS_TABLE_NAMES,
   MARKETPLACE_TABLE_ADDRESSES,
@@ -24,11 +25,22 @@ import { getCurrentContributionCycle } from '@/lib/contributions/getOnchainContr
 import { getMatchupAuthors } from '@/lib/contributions/matchupAuthors'
 import type { IdentifiedContribution } from '@/lib/contributions/matchups'
 import { countCitizens, countCountries } from '@/lib/dashboard/communityCounts'
-import { citizenPosts, mergeFeed, teamPosts, townHallPost, workPost } from '@/lib/dashboard/feed'
+import {
+  announcementPost,
+  backingPosts,
+  citizenPosts,
+  mergeFeed,
+  newsPost,
+  teamPosts,
+  townHallPost,
+  workPost,
+} from '@/lib/dashboard/feed'
 import type { DashboardProps, FeedPost } from '@/lib/dashboard/types'
+import { fetchAnnouncements } from '@/lib/discord/announcements'
 import { parseJobMetadata } from '@/lib/jobs/jobMetadata'
 import { getCitizensLocationData } from '@/lib/map'
 import { formatListingPrice, isGiftListing } from '@/lib/marketplace/listing'
+import { getMissionInfo, getRecentDonations } from '@/lib/mission/recentDonations'
 import { PROJECT_ACTIVE } from '@/lib/nance/types'
 import { getRecentCitizenTransfers, getRecentTeamTransfers } from '@/lib/network/networkSubgraph'
 import { getLivePhaseOverride, resolveLivePhase } from '@/lib/operator/cyclePhase'
@@ -42,6 +54,7 @@ import { getChainSlug } from '@/lib/thirdweb/chain'
 import { serverClient } from '@/lib/thirdweb/serverClient'
 import { getUpcomingLumaEvents } from '@/lib/townhall/luma'
 import { getSummaries } from '@/lib/townhall/summaries'
+import { loadFeedProps } from '@/lib/updates/loadFeed'
 import Container from '../components/layout/Container'
 import WebsiteHead from '../components/layout/Head'
 import { LoadingSpinner } from '../components/layout/LoadingSpinner'
@@ -135,6 +148,9 @@ export default function Dashboard(props: DashboardProps) {
 /** Posts sent to the page, of which it opens with a few. */
 const FEED_LIMIT = 15
 const TOWN_HALLS_SHOWN = 2
+const NEWS_SHOWN = 3
+const ANNOUNCEMENTS_SHOWN = 3
+const BACKINGS_SHOWN = 2
 const PREVIEWS_EACH = 2
 
 export async function getStaticProps() {
@@ -149,7 +165,8 @@ export async function getStaticProps() {
   let jobPreviews: DashboardProps['jobs'] = []
   let listingPreviews: DashboardProps['listings'] = []
   let teamsCount = 0
-  let proposals: DashboardProps['proposals'] = { open: 0, inReview: 0 }
+  let proposals: DashboardProps['proposals'] = { open: [], inReview: [] }
+  let project: DashboardProps['project'] = null
   let activeProjectsCount = 0
 
   const contractOperations = async () => {
@@ -361,6 +378,28 @@ export async function getStaticProps() {
   const getTownHallPosts = async () =>
     (await getSummaries({ limit: TOWN_HALLS_SHOWN })).summaries.map(townHallPost)
 
+  const getNewsPosts = async () =>
+    (await loadFeedProps()).entries.slice(0, NEWS_SHOWN).map(newsPost)
+
+  const getAnnouncementPosts = async () =>
+    (await fetchAnnouncements(ANNOUNCEMENTS_SHOWN))
+      .map((message) => announcementPost(message, DISCORD_GUILD_ID))
+      .filter((post): post is FeedPost => !!post)
+
+  const getBackingPosts = async () => {
+    const donations = await getRecentDonations()
+    const [missions, authors] = await Promise.all([
+      getMissionInfo(donations),
+      getMatchupAuthors(
+        donations.map((d) => {
+          const wallet = d.from.toLowerCase()
+          return { id: wallet, wallet } as IdentifiedContribution
+        })
+      ),
+    ])
+    return backingPosts(donations, missions, authors).slice(0, BACKINGS_SHOWN)
+  }
+
   const [
     contractResult,
     locationResult,
@@ -370,6 +409,9 @@ export async function getStaticProps() {
     cycleResult,
     workResult,
     townHallResult,
+    newsResult,
+    announcementResult,
+    backingResult,
   ] = await Promise.allSettled([
     contractOperations(),
     getLocationData(),
@@ -379,11 +421,20 @@ export async function getStaticProps() {
     getCurrentContributionCycle(),
     getWorkPosts(),
     getTownHallPosts(),
+    getNewsPosts(),
+    getAnnouncementPosts(),
+    getBackingPosts(),
   ])
   if (eventResult.status === 'rejected') {
     console.error('Next event fetch failed:', eventResult.reason)
   }
-  for (const result of [workResult, townHallResult]) {
+  for (const result of [
+    workResult,
+    townHallResult,
+    newsResult,
+    announcementResult,
+    backingResult,
+  ]) {
     if (result.status === 'fulfilled') posts.push(...result.value)
     else console.error('Dashboard feed source failed:', result.reason)
   }
@@ -456,6 +507,10 @@ export async function getStaticProps() {
       )
     ).filter((project) => !isBlockedProject(project))
     activeProjectsCount = active.length
+    const today = active[Math.floor(Date.now() / 86_400_000) % active.length]
+    if (today) {
+      project = { mdp: today.MDP, name: today.name, funded: `Q${today.quarter} ${today.year}` }
+    }
 
     // Senate failures stay at active = PENDING in the table, including ballots
     // that closed under quorum (`tallyVotes` does not flag those). The live
@@ -466,8 +521,11 @@ export async function getStaticProps() {
       const live = await getCurrentCycleProposals(allProjects, DEFAULT_CHAIN_V5, {
         isSenateVote: livePhase === 'senate',
       })
-      const open = live.filter((p) => p.tempCheckApproved).length
-      proposals = { open, inReview: live.length - open }
+      const preview = (p: Project) => ({ mdp: p.MDP, name: p.name })
+      proposals = {
+        open: live.filter((p) => p.tempCheckApproved).map(preview),
+        inReview: live.filter((p) => !p.tempCheckApproved).map(preview),
+      }
     } catch (error) {
       console.error('Dashboard proposals failed:', error)
     }
@@ -480,6 +538,7 @@ export async function getStaticProps() {
     jobs: jobPreviews,
     listings: listingPreviews,
     proposals,
+    project,
     contributionCycle: cycleResult.status === 'fulfilled' ? cycleResult.value : null,
     nextEvent: eventResult.status === 'fulfilled' ? eventResult.value : null,
     counts: {

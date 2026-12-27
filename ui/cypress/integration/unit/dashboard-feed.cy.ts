@@ -1,6 +1,14 @@
 import { expect } from 'chai'
-import { citizenPosts, mergeFeed, townHallPost, workPost } from '../../../lib/dashboard/feed'
-import { opportunities, OPPORTUNITIES_SHOWN } from '../../../lib/dashboard/opportunities'
+import {
+  announcementPost,
+  backingPosts,
+  citizenPosts,
+  mergeFeed,
+  newsPost,
+  townHallPost,
+  workPost,
+} from '../../../lib/dashboard/feed'
+import { listNames, opportunities, OPPORTUNITIES_SHOWN } from '../../../lib/dashboard/opportunities'
 
 const DAY = 86_400
 const entry = (over = {}) =>
@@ -31,14 +39,15 @@ describe('dashboard feed', () => {
     ])
     expect(post.title).to.equal('Drone tests')
     expect(post.href).to.equal('https://example.com/a')
-    expect(post.videoStill).to.equal(undefined)
+    expect(post.picture).to.equal(undefined)
   })
 
   it('previews a linked video, wherever it is among the links', () => {
     const post = workPost(
       entry({ links: ['https://example.com/a', 'https://youtu.be/IYywln0tJNQ?si=x'] })
     )
-    expect(post.videoStill).to.equal('https://img.youtube.com/vi/IYywln0tJNQ/hqdefault.jpg')
+    expect(post.video).to.equal(true)
+    expect(post.picture).to.equal('https://img.youtube.com/vi/IYywln0tJNQ/hqdefault.jpg')
     expect(post.href).to.equal('https://youtu.be/IYywln0tJNQ?si=x')
   })
 
@@ -67,15 +76,85 @@ describe('dashboard feed', () => {
     expect(mergeFeed(posts, 2).map((p) => p.key)).to.deep.equal(['b', 'c'])
     expect(mergeFeed(posts, 9)).to.have.length(3)
   })
+
+  it('keeps the latest of each kind when one kind is busy', () => {
+    const work = [9, 8, 7].map((n) => workPost(entry({ key: `w${n}`, createdAt: n * 1e6 })))
+    const news = newsPost({ slug: 'old', title: 'Old', description: '', date: '1970-01-02' } as any)
+    expect(mergeFeed([...work, news], 2).map((p) => p.key)).to.deep.equal(['w9', 'news-old'])
+  })
+
+  describe('announcements', () => {
+    const message = (over = {}) => ({
+      id: '5',
+      channel_id: '7',
+      timestamp: '2026-12-20T10:00:00Z',
+      author: { id: '1', username: 'ada', global_name: 'Ada', avatar: 'abc' },
+      content: '@everyone Town Hall\n\n\nstarts now',
+      ...over,
+    })
+
+    it('shows who posted, the text and a link to Discord', () => {
+      const post = announcementPost(message(), '99')!
+      expect(post.faces[0].name).to.equal('Ada')
+      expect(post.body).to.equal('Town Hall\nstarts now')
+      expect(post.href).to.equal('https://discord.com/channels/99/7/5')
+    })
+
+    it('shows pictures only from Discord itself', () => {
+      const image = (url: string) =>
+        announcementPost(message({ attachments: [{ url, content_type: 'image/png' }] }), '99')!
+          .picture
+      expect(image('https://cdn.discordapp.com/a.png')).to.equal('https://cdn.discordapp.com/a.png')
+      expect(image('https://cdn.discordapp.com.example.com/a.png')).to.equal(undefined)
+    })
+
+    it('is left out when the bot could not read it', () => {
+      expect(announcementPost(message({ content: '' }), '99')).to.equal(null)
+    })
+  })
+
+  describe('mission backers', () => {
+    const at = Date.UTC(2026, 11, 20)
+    const gift = (from: string, over = {}) => ({
+      projectId: '73',
+      missionId: '4',
+      missionName: '',
+      from,
+      amountWei: '5000000000000000',
+      timestamp: at,
+      ...over,
+    })
+    const missions = { '73': { name: 'Fly with Frank' } }
+    const ada = { name: 'Ada', profileUrl: '/citizen/ada-1', image: null }
+
+    it('names citizens and counts everyone else', () => {
+      const [post] = backingPosts([gift('0xA'), gift('0xb'), gift('0xb'), gift('0xc')], missions, {
+        '0xa': ada,
+        '0xb': { name: 'Anonymous', profileUrl: null, image: null },
+      })
+      expect(post.faces.map((f) => f.name)).to.deep.equal(['Ada'])
+      expect(post.others).to.equal(2)
+      expect(post.href).to.equal('/mission/4')
+    })
+
+    it('leaves out test payments and hidden missions', () => {
+      expect(backingPosts([gift('0xa', { amountWei: '1' })], missions, {})).to.deep.equal([])
+      expect(backingPosts([gift('0xa', { projectId: '49' })], missions, {})).to.deep.equal([])
+      expect(backingPosts([gift('0xa')], missions, {})[0].faces[0].name).to.equal('A supporter')
+    })
+  })
 })
 
 describe('dashboard opportunities', () => {
   const now = Date.UTC(2026, 11, 27)
+  const open = ['Ace', 'Bolt', 'Cy'].map((name, i) => ({ mdp: i, name }))
   const base = {
     pinned: 'contribute' as const,
     voting: false,
     canVote: true,
-    proposals: { open: 0, inReview: 0 },
+    proposals: { open: [], inReview: [] },
+    project: { mdp: 12, name: 'Lunar Ledger', funded: 'Q4 2026' },
+    inviteReward: '$20',
     pitch: { deadline: 'January 14', budgetUsd: 10_000, maxUsd: 2_500 },
     nextEvent: null,
     jobs: [
@@ -90,12 +169,20 @@ describe('dashboard opportunities', () => {
   const keys = (over = {}) => opportunities({ ...base, ...over }).map((c) => c.key)
 
   it('mixes the kinds before repeating one', () => {
-    expect(keys()).to.deep.equal(['pitch', 'job-1', 'frank', 'listing-5', 'job-2'])
+    expect(keys()).to.deep.equal([
+      'pitch',
+      'job-1',
+      'invite',
+      'project',
+      'frank',
+      'listing-5',
+      'job-2',
+    ])
   })
 
   it('never repeats what is pinned at the top', () => {
     expect(keys({ pinned: 'pitch' })).to.not.include('pitch')
-    const vote = { voting: true, proposals: { open: 3, inReview: 0 } }
+    const vote = { voting: true, proposals: { open, inReview: [] } }
     expect(keys({ ...vote, pinned: 'vote' })).to.not.include('vote')
     expect(keys(vote)[0]).to.equal('vote')
   })
@@ -105,7 +192,7 @@ describe('dashboard opportunities', () => {
       ...base,
       voting: true,
       canVote: false,
-      proposals: { open: 3, inReview: 0 },
+      proposals: { open, inReview: [] },
     })
     expect(card.href).to.equal('/lock')
   })
@@ -116,10 +203,19 @@ describe('dashboard opportunities', () => {
     expect(keys(event('2026-12-20T20:00:00Z'))).to.not.include('event')
   })
 
-  it('stays short, and is empty when nothing could be read', () => {
+  it('stays short, and keeps only the invite when nothing could be read', () => {
     expect(
       keys({ claimableQuests: 2, nextEvent: { name: 'T', startAt: '2026-12-30', url: '/x' } })
     ).to.have.length(OPPORTUNITIES_SHOWN)
-    expect(keys({ jobs: [], listings: [], pitch: null, frankSeatOpen: false })).to.deep.equal([])
+    expect(
+      keys({ jobs: [], listings: [], pitch: null, project: null, frankSeatOpen: false })
+    ).to.deep.equal(['invite'])
+  })
+
+  it('names the proposals', () => {
+    expect(listNames(open)).to.equal('Ace, Bolt and 1 more')
+    expect(listNames(open.slice(0, 2))).to.equal('Ace and Bolt')
+    const cards = opportunities({ ...base, proposals: { open: [], inReview: open.slice(0, 1) } })
+    expect(cards.find((c) => c.key === 'review')).to.include({ title: 'Ace', href: '/project/0' })
   })
 })
