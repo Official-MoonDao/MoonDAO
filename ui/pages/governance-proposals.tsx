@@ -136,7 +136,6 @@ export default function GovernanceProposalsPage({
             </div>
           </ContentLayout>
           <NoticeFooter
-            defaultImage="../assets/MoonDAO-Logo-White.svg"
             defaultTitle="Need Help?"
             defaultDescription="Submit a ticket in the support channel on MoonDAO's Discord!"
             defaultButtonText="Submit a Ticket"
