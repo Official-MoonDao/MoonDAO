@@ -31,7 +31,8 @@ export type MoonBasePhase = {
   callouts: { label: string; x: number; y: number; flip?: boolean; phoneOnly?: boolean }[]
 }
 
-// From NASA's March 2026 Moon Base plan (nasa.gov, "building-the-moon-base").
+// From NASA's March 2026 Moon Base plan (nasa.gov, "building-the-moon-base"). The drones
+// are MoonFall: three craft that hop on small rocket engines, as there is no air to fly in.
 export const MOON_BASE_PHASES: MoonBasePhase[] = [
   {
     name: 'Land and learn',
@@ -39,10 +40,10 @@ export const MOON_BASE_PHASES: MoonBasePhase[] = [
     figure: '25',
     unit: 'missions',
     detail:
-      'Up to 21 landings. Rovers, drones and relay satellites test what works at the South Pole.',
+      'Up to 21 landings. Rovers, rocket-powered drones and relay satellites test what works at the South Pole.',
     callouts: [
       { label: 'Relay satellites', x: 42.5, y: 26, flip: true, phoneOnly: true },
-      { label: 'Drone', x: 35, y: 37.5, flip: true },
+      { label: 'Rocket drone', x: 35, y: 37.5, flip: true },
       { label: 'Crew rover', x: 30, y: 77 },
       { label: 'Robotic rover', x: 46.5, y: 68.5, flip: true },
       { label: 'Landers', x: 63, y: 38 },
@@ -233,39 +234,43 @@ export const PROOF_QUOTE = {
 }
 
 export type CitizenVoice = {
-  /** Finds the person's profile photo in the Citizen table. */
-  citizenId: number
   name: string
+  image: string
   role: string
+  bio?: string
   quote: string
 }
 
-// Excerpts of the testimonials in joinPageContent.ts, word for word.
+// Excerpts of the testimonials in joinPageContent.ts, word for word. Portraits and bios
+// come from openlunar.org, ieee-aess.org, lifeboat.com and undavos.com.
 export const CITIZEN_VOICES: Record<'rachel' | 'giovanna' | 'titan' | 'lakshmi', CitizenVoice> = {
   rachel: {
-    citizenId: 31,
     name: 'Rachel Williams',
-    role: 'Open Lunar',
+    image: '/assets/home-voices/rachel-williams.webp',
+    role: 'Executive Director, Open Lunar',
+    bio: 'Helped launch and run a space startup in Alaska. Now leads a nonprofit working for a peaceful Moon.',
     quote:
       "We've used MoonDAO's job board for every Open Lunar role we've posted, and the quality of applicants has been consistently outstanding.",
   },
   giovanna: {
-    citizenId: 24,
-    name: 'Giovanna',
-    role: 'Flew on the Zero-G flight',
+    name: 'Giovanna Ramirez',
+    image: '/assets/home-voices/giovanna-ramirez.webp',
+    role: 'Engineer and pilot, Colombia',
+    bio: 'Trained on simulated Mars missions in Poland and Mexico. Brings space to students across Latin America.',
     quote:
       'Here, I realized my dreams are not strange... they are shared. I love being part of MoonDAO!',
   },
   titan: {
-    citizenId: 7,
     name: "Andrew 'Titan' Parris",
-    role: 'Sells spaceflight training on the Marketplace',
+    image: '/assets/home-voices/andrew-parris.webp',
+    role: 'President, The Inspired 24',
+    bio: 'Worked for NASA for 13 years and holds three Technical Emmys. Now trains people for spaceflight in Houston.',
     quote:
       'Within weeks of listing our Spaceflight Training classes, we secured our first direct sale.',
   },
   lakshmi: {
-    citizenId: 11,
-    name: 'Lakshmi',
+    name: 'Lakshmi Karan',
+    image: '/assets/home-voices/lakshmi-karan.webp',
     role: 'LunARC, funded for a Moon governance workshop in Bolivia',
     quote: 'MoonDAO funded our riskiest idea and gave LunARC the momentum to keep going.',
   },
@@ -294,6 +299,34 @@ export const BUILT_STORIES = [
 
 export const ALSO_FUNDED =
   'Also funded: space balloon training in the Maldives, all-women student rocket teams in Colombia and analog mission scholarships in Brazil.'
+
+export const TEAM_BENEFITS = [
+  {
+    title: 'Raise on the Launchpad',
+    detail: 'Crowdfund a mission from backers around the world.',
+    href: '/launch',
+  },
+  {
+    title: 'Hire on the jobs board',
+    detail: 'Reach people who already work on space.',
+    href: '/jobs',
+  },
+  {
+    title: 'Sell on the Marketplace',
+    detail: 'List your products and services.',
+    href: '/marketplace',
+  },
+]
+
+// Each one has a current Team in the network (checked 2026-12-27).
+export const TEAM_LOGOS = [
+  { name: 'Intuitive Machines', logo: '/assets/logo-intuitive-machines.svg' },
+  { name: 'The Mars Society', logo: '/assets/logo-marssociety.png' },
+  { name: 'Space for Humanity', logo: '/assets/logo-spaceforhumanity.png' },
+  { name: 'Open Lunar Foundation', logo: '/assets/logo-openlunar.svg' },
+  { name: 'LifeShip', logo: '/assets/logo-lifeship.svg' },
+  { name: 'EarthLight Foundation', logo: '/assets/home-proof/logo-earthlight.webp' },
+]
 
 // The flight video on Dude Perfect's channel (YXXlSG-du7c). Listed at 44.0M views
 // in December 2026.

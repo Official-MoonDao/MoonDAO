@@ -532,22 +532,9 @@
 }
 
 .voicePhoto {
-  display: grid;
-  place-items: center;
-  overflow: hidden;
   flex: none;
   width: 7rem;
   height: 7rem;
-  background: var(--ultra);
-  color: var(--ink);
-  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
-  font-size: 2.75rem;
-  font-weight: 560;
-}
-
-.voiceImg {
-  width: 100%;
-  height: 100%;
   object-fit: cover;
 }
 
@@ -583,6 +570,82 @@
     width: 8rem;
     height: 8rem;
   }
+}
+
+.voiceBio {
+  margin-top: auto;
+  padding-top: 1rem;
+  border-top: 1px solid rgb(16 20 87 / 0.18);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  color: rgb(16 20 87 / 0.85);
+}
+
+/* Organizations */
+.teamGround {
+  background: var(--night);
+}
+
+.team {
+  display: grid;
+  gap: clamp(2rem, 5vw, 5rem);
+}
+
+@media (min-width: 1024px) {
+  .team {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  }
+}
+
+.teamList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.network {
+  margin-top: clamp(2.5rem, 5vw, 4rem);
+}
+
+.networkTitle {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.logos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-top: 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 700px) {
+  .logos {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1200px) {
+  .logos {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+/* Most of these marks are drawn in black, so they sit on the page's paper. */
+.logo {
+  height: 6.5rem;
+  padding: 1rem;
+  background: var(--print);
+}
+
+.logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  mix-blend-mode: multiply;
 }
 
 /* Town Hall guests */

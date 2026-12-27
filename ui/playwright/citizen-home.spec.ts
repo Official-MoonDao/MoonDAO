@@ -186,6 +186,20 @@ test.describe('citizen homepage', () => {
     await expect(voices).toContainText('Rachel Williams')
   })
 
+  test('organizations see what a Team can do and who is here', async ({ page }) => {
+    await openHome(page)
+    const team = page.getByTestId('organizations')
+    await expect(team.getByRole('link', { name: 'Create your Team' })).toHaveAttribute(
+      'href',
+      '/team'
+    )
+    await expect(team.getByRole('link', { name: /Raise on the Launchpad/ })).toHaveAttribute(
+      'href',
+      '/launch'
+    )
+    await expect(team.getByRole('img', { name: 'Intuitive Machines' })).toHaveCount(1)
+  })
+
   test('the first flight shows its reach', async ({ page }) => {
     await openHome(page)
     const reach = page.getByTestId('flight-reach')

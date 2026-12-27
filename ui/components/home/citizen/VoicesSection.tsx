@@ -1,5 +1,4 @@
 import { CITIZEN_VOICES } from 'const/citizenHomeContent'
-import type { VoicePhotos } from '@/lib/home/readVoicePhotos'
 import CitizenButton from './CitizenButton'
 import Reveal from './Reveal'
 import VoicePhoto from './VoicePhoto'
@@ -8,7 +7,7 @@ import s from './Sections.module.css'
 
 const VOICES = [CITIZEN_VOICES.rachel, CITIZEN_VOICES.giovanna, CITIZEN_VOICES.titan]
 
-export default function VoicesSection({ photos }: { photos: VoicePhotos }) {
+export default function VoicesSection() {
   return (
     <section
       className={`${s.section} ${s.voicesGround} ${styles.print}`}
@@ -25,13 +24,14 @@ export default function VoicesSection({ photos }: { photos: VoicePhotos }) {
             <Reveal as="li" key={voice.name} picture delay={i * 70}>
               <figure className={s.voice}>
                 <figcaption className={s.voiceWho}>
-                  <VoicePhoto voice={voice} image={photos[voice.citizenId]} />
+                  <VoicePhoto voice={voice} />
                   <span>
                     <span className={s.captionName}>{voice.name}</span>
                     {voice.role}
                   </span>
                 </figcaption>
                 <blockquote className={s.voiceText}>&ldquo;{voice.quote}&rdquo;</blockquote>
+                {voice.bio && <p className={s.voiceBio}>{voice.bio}</p>}
               </figure>
             </Reveal>
           ))}

@@ -1,7 +1,6 @@
 import { LAST_CONTRIBUTION_ROUND } from 'const/citizenHomeContent'
 import { MAX_BUDGET_USD, PROJECT_CYCLE } from 'const/config'
 import type { CitizenOffer } from '@/lib/citizen/useCitizenOffer'
-import type { VoicePhotos } from '@/lib/home/readVoicePhotos'
 import Backdrop from './Backdrop'
 import BuiltBlock from './BuiltBlock'
 import CitizenButton from './CitizenButton'
@@ -154,11 +153,9 @@ function RewardsBlock({ offer }: { offer: CitizenOffer }) {
 export default function Benefits({
   offer,
   pitchDeadline,
-  photos,
 }: {
   offer: CitizenOffer
   pitchDeadline: string | null
-  photos: VoicePhotos
 }) {
   return (
     <section
@@ -176,7 +173,7 @@ export default function Benefits({
           </h2>
         </Reveal>
         <FundingBlock ctaHref={offer.ctaHref} pitchDeadline={pitchDeadline} />
-        <BuiltBlock photos={photos} />
+        <BuiltBlock />
         <RewardsBlock offer={offer} />
       </div>
     </section>
