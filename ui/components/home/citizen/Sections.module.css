@@ -54,6 +54,16 @@
     linear-gradient(100deg, rgb(7 11 52 / 0.78), rgb(7 11 52 / 0.58) 60%, transparent);
 }
 
+/* On phones the steps sit right on the bright clouds. */
+@media (max-width: 899px) {
+  .offerShade::after {
+    content: '';
+    position: absolute;
+    inset: 45% 0 0;
+    background: linear-gradient(transparent, rgb(7 11 52 / 0.55) 45%);
+  }
+}
+
 .closeShade {
   position: absolute;
   inset: 0;
@@ -780,10 +790,50 @@
   color: var(--muted);
 }
 
-.passDeadline {
-  max-width: 34ch;
-  margin-top: 1.1rem;
-  color: var(--muted);
+/* What to do first, under the offer */
+.next {
+  margin-top: clamp(3rem, 6vw, 5rem);
+}
+
+.nextSteps {
+  display: grid;
+  gap: 1.25rem;
+  margin: 1.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nextStep {
+  display: grid;
+  grid-template-columns: 1.6rem minmax(0, 1fr);
+  gap: 1rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--rule);
+}
+
+.nextNumber {
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: 2.5rem;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--sun);
+}
+
+.nextName {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.nextDetail {
+  margin-top: 0.25rem;
+  color: rgb(255 255 255 / 0.92);
+}
+
+@media (min-width: 900px) {
+  .nextSteps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2rem;
+  }
 }
 
 .included {

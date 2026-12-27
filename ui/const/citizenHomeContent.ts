@@ -330,7 +330,7 @@ export const TEAM_BENEFITS = [
   },
   {
     title: 'Hire on the jobs board',
-    detail: 'Reach people who already work on space.',
+    detail: 'Space Camp and Open Lunar post their openings here.',
     href: '/jobs',
   },
   {

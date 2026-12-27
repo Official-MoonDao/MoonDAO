@@ -7,14 +7,30 @@ import Reveal from './Reveal'
 import styles from './CitizenHome.module.css'
 import s from './Sections.module.css'
 
-const INCLUDED = [
+const included = (trainingSaving: number | null) => [
   'Pitch for quarterly funding',
   'Submit work for quarterly rewards',
   'Enter the selection to fly beside Frank White',
   'A voice on every proposal',
   'Space jobs across the network',
-  '10% Marketplace discount',
+  trainingSaving ? `Save $${trainingSaving} on spaceflight training` : '10% Marketplace discount',
   'Town Hall every Thursday',
+]
+
+const nextSteps = (pitchDeadline: string | null) => [
+  { name: 'Say hello', detail: 'Meet everyone at Town Hall, live every Thursday.' },
+  {
+    name: 'Submit your work',
+    detail: 'Send in space work you already do, for a share of the quarterly rewards.',
+  },
+  {
+    name: 'Pitch a project',
+    detail: pitchDeadline
+      ? `Send it by ${pitchDeadline} for a share of $${PROJECT_CYCLE.budgetUSD.toLocaleString(
+          'en-US'
+        )}.`
+      : 'A new funding round opens every quarter.',
+  },
 ]
 
 function Check() {
@@ -34,9 +50,11 @@ function Check() {
 export default function OfferSection({
   offer,
   pitchDeadline,
+  trainingSaving,
 }: {
   offer: CitizenOffer
   pitchDeadline: string | null
+  trainingSaving: number | null
 }) {
   return (
     <section
@@ -63,12 +81,6 @@ export default function OfferSection({
               {offer.ctaLabel}
             </CitizenButton>
           </div>
-          {pitchDeadline && (
-            <p className={s.passDeadline}>
-              Join by {pitchDeadline} to pitch for a share of $
-              {PROJECT_CYCLE.budgetUSD.toLocaleString('en-US')} in project funding.
-            </p>
-          )}
         </Reveal>
 
         <Reveal picture delay={80}>
@@ -76,7 +88,7 @@ export default function OfferSection({
             <p className={s.passTitle}>MoonDAO Citizen</p>
             <p className={s.passRate}>12 months, one payment</p>
             <ul className={s.included}>
-              {INCLUDED.map((item) => (
+              {included(trainingSaving).map((item) => (
                 <li key={item} className={s.includedItem}>
                   <Check />
                   <span>{item}</span>
@@ -84,6 +96,24 @@ export default function OfferSection({
               ))}
             </ul>
           </CitizenPass>
+        </Reveal>
+      </div>
+      <div className={`${styles.wrap} ${s.next}`} data-testid="after-you-join">
+        <Reveal>
+          <h3 className={styles.title}>After you join</h3>
+        </Reveal>
+        <Reveal as="ol" className={s.nextSteps} delay={60}>
+          {nextSteps(pitchDeadline).map((step, i) => (
+            <li key={step.name} className={s.nextStep}>
+              <span className={s.nextNumber} aria-hidden>
+                {i + 1}
+              </span>
+              <div>
+                <p className={s.nextName}>{step.name}</p>
+                <p className={s.nextDetail}>{step.detail}</p>
+              </div>
+            </li>
+          ))}
         </Reveal>
       </div>
     </section>

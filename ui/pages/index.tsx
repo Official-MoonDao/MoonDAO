@@ -9,6 +9,7 @@ import { VERIFIED_TOTALS, type HomeTotals } from '@/lib/home/homeTotals'
 import { openPitchDeadline } from '@/lib/home/pitchDeadline'
 import { readHomeTotals } from '@/lib/home/readHomeTotals'
 import { readRaceStanding, type RaceStanding } from '@/lib/home/readRaceStanding'
+import { readTrainingSaving } from '@/lib/home/readTrainingSaving'
 import { FALLBACK_CITIZEN_YEAR_USD, quotedYearUsd } from '@/lib/subscription/publicYearPrice'
 import { readPublicYearlyUsd } from '@/lib/subscription/readPublicYearUsd'
 import { serializeJsonLd } from '@/lib/utils/jsonLd'
@@ -47,6 +48,7 @@ type HomeProps = {
   totals: HomeTotals
   standing: RaceStanding
   pitchDeadline: string | null
+  trainingSaving: number | null
 }
 
 export default function Home({
@@ -55,6 +57,7 @@ export default function Home({
   totals,
   standing,
   pitchDeadline,
+  trainingSaving,
 }: HomeProps) {
   const router = useRouter()
   const { citizen, isLoading } = useContext(CitizenContext)
@@ -121,11 +124,11 @@ export default function Home({
         <MoonBase />
         <FlightRecord ctaHref={offer.ctaHref} totals={totals} />
         <Benefits offer={offer} pitchDeadline={pitchDeadline} />
-        <FrankSection />
+        <FrankSection citizenCount={totals.citizens} />
         <MoonBaseGame standing={standing} />
         <TownHallSection />
         <VoicesSection />
-        <OfferSection offer={offer} pitchDeadline={pitchDeadline} />
+        <OfferSection offer={offer} pitchDeadline={pitchDeadline} trainingSaving={trainingSaving} />
         <TeamSection />
         <HomeFaq />
         <NewsletterStrip />
@@ -148,6 +151,7 @@ export async function getStaticProps() {
   const standingRead = readRaceStanding().catch(
     (): RaceStanding => ({ contenders: [], leaders: null })
   )
+  const savingRead = readTrainingSaving().catch(() => null)
   try {
     const yearly = await readPublicYearlyUsd()
     citizenYearUsd = yearly.citizenYearUsd
@@ -166,6 +170,7 @@ export async function getStaticProps() {
       totals: await totalsRead,
       standing: await standingRead,
       pitchDeadline: openPitchDeadline(),
+      trainingSaving: await savingRead,
     },
     revalidate: 300,
   }

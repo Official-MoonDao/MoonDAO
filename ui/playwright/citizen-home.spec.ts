@@ -203,6 +203,7 @@ test.describe('citizen homepage', () => {
     await openHome(page)
     const frank = page.locator('[data-cta-location="frank"]')
     await expect(frank).toContainText('Overview Effect')
+    await expect(frank).toContainText(/there are only \d{3,} of us/)
     await expect(frank).toContainText('$170K+ raised')
     await expect(frank.getByRole('img', { name: 'Frank White' })).toHaveCount(1)
   })
@@ -257,6 +258,13 @@ test.describe('citizen homepage', () => {
     await picture.scrollIntoViewIfNeeded()
     await expect(picture).toBeVisible()
     await expect(picture).toHaveCSS('filter', 'brightness(1) saturate(1)', { timeout: 10000 })
+  })
+
+  test('the offer shows what to do after joining', async ({ page }) => {
+    await openHome(page)
+    const steps = page.getByTestId('after-you-join').getByRole('listitem')
+    await expect(steps).toHaveCount(3)
+    await expect(steps.first()).toContainText('live every Thursday')
   })
 
   test('the Citizen pass tilts toward the mouse and settles back', async ({ page }) => {

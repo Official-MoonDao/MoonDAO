@@ -60,9 +60,6 @@ export default function TeamSection() {
               </li>
             ))}
           </ul>
-          <p className={`${styles.body} mt-5`}>
-            With Space Camp&apos;s education foundation, Zephalto, Aethero and more.
-          </p>
         </Reveal>
       </div>
     </section>

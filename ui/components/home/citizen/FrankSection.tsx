@@ -4,7 +4,7 @@ import Reveal from './Reveal'
 import styles from './CitizenHome.module.css'
 import s from './Sections.module.css'
 
-export default function FrankSection() {
+export default function FrankSection({ citizenCount }: { citizenCount: number }) {
   return (
     <section
       className={`${s.section} ${s.frankGround} ${styles.print}`}
@@ -39,8 +39,8 @@ export default function FrankSection() {
               </h2>
               <p className={`${styles.body} mt-5`}>
                 Frank named the Overview Effect, the shift astronauts feel when they see Earth from
-                space. Now he gets to see it himself, and the community picks the Citizen who joins
-                him.
+                space. Now he gets to see it himself. The seat beside him goes to a Citizen, and
+                there are only {citizenCount} of us.
               </p>
               <ul className={s.facts}>
                 <li className={s.fact}>$170K+ raised</li>
