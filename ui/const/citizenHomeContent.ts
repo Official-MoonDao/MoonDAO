@@ -82,7 +82,6 @@ export type FlightStop = {
     alt: string
     /** object-position that keeps the subject in both the wide and tall crops. */
     focus: string
-    credit?: string
   }[]
   /** Still to come. Drawn in outline so it never reads as done. */
   upNext?: boolean
@@ -90,7 +89,7 @@ export type FlightStop = {
 
 // Highest first. 384,400 km is the Moon's average distance. New Shepard apogees:
 // NS-22 107 km, NS-26 105 km above sea level. Real photos of each event, never
-// renders.
+// renders. Pyramid photo: LifeShip. Lander shadow: Firefly Aerospace, via NASA.
 export const FLIGHT_RECORD: FlightStop[] = [
   {
     altitudeKm: 384_400,
@@ -104,13 +103,11 @@ export const FLIGHT_RECORD: FlightStop[] = [
         src: '/assets/home-proof/lifeship-pyramid.webp',
         alt: "LifeShip's small golden pyramid in the palm of a hand, beside a marble painted like Earth",
         focus: '46% 50%',
-        credit: 'LifeShip',
       },
       {
         src: '/assets/home-proof/blue-ghost-shadow.webp',
         alt: "The shadow of Firefly's Blue Ghost lander on the gray surface of the Moon, with Earth a small bright disc in the black sky",
         focus: '48% 50%',
-        credit: 'Firefly Aerospace',
       },
     ],
   },
