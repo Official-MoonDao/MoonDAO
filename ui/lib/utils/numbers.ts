@@ -121,3 +121,9 @@ export function formatContributionOutput(output: number): string | number {
 
   return (Math.floor(output * 10) / 10).toFixed(1).toString()
 }
+
+/** The nearest real page, for links that point before the first or past the last one. */
+export function clampPage(page: number, maxPage: number): number {
+  if (!Number.isFinite(page)) return 1
+  return Math.min(Math.max(1, Math.trunc(page)), Math.max(1, maxPage))
+}

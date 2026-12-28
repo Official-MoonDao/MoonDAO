@@ -3,7 +3,6 @@ import {
   BanknotesIcon,
   BuildingStorefrontIcon,
   CameraIcon,
-  ChatBubbleLeftIcon,
   ClipboardDocumentListIcon,
   GlobeAltIcon,
   LockOpenIcon,
@@ -53,7 +52,8 @@ import { trackJoinCtaClick } from '@/lib/analytics/ga4'
 import CitizenContext from '@/lib/citizen/citizen-context'
 import { useSubHats } from '@/lib/hats/useSubHats'
 import useUniqueHatWearers from '@/lib/hats/useUniqueHatWearers'
-import { parseJobMetadata } from '@/lib/jobs/jobMetadata'
+import { isJobOpen, parseJobMetadata } from '@/lib/jobs/jobMetadata'
+import { getListingAvailability } from '@/lib/marketplace/listing'
 import {
   OG_IMAGE_HEIGHT,
   OG_IMAGE_WIDTH,
@@ -73,9 +73,11 @@ import { useChainDefault } from '@/lib/thirdweb/hooks/useChainDefault'
 import useContract from '@/lib/thirdweb/hooks/useContract'
 import useRead from '@/lib/thirdweb/hooks/useRead'
 import { serverClient } from '@/lib/thirdweb/serverClient'
+import { getLinkLabel } from '@/lib/utils/socialLinks'
 import { TwitterIcon } from '@/components/assets'
 import StatsCard from '@/components/dashboard/StatsCard'
 import Address from '@/components/layout/Address'
+import CommunicationsIcon from '@/components/layout/CommunicationsIcon'
 import Container from '@/components/layout/Container'
 import ContentLayout from '@/components/layout/ContentLayout'
 import Head from '@/components/layout/Head'
@@ -257,8 +259,10 @@ function TeamDetailPageContent({
   // Calculate stats from fetched data
   const teamStats = {
     memberCount: wearers?.length || 0,
-    jobCount: jobs?.length || 0,
-    listingCount: listings?.length || 0,
+    jobCount: (jobs || []).filter((job) => isJobOpen(job)).length,
+    listingCount: (listings || []).filter(
+      (listing) => getListingAvailability(listing).status === 'live'
+    ).length,
     missionCount: missions?.length || 0,
     treasuryBalance: '0',
   }
@@ -362,16 +366,18 @@ function TeamDetailPageContent({
                 <Link
                   className="bg-slate-600/30 backdrop-blur-sm border border-slate-500/50 rounded-xl px-4 py-3 h-12 flex items-center gap-2 hover:bg-slate-500/30 transition-colors"
                   href={socials.communications}
+                  aria-label={getLinkLabel(socials.communications)}
                   target="_blank"
                   passHref
                 >
-                  <ChatBubbleLeftIcon height={20} width={20} className="text-slate-300" />
+                  <CommunicationsIcon url={socials.communications} className="text-slate-300" />
                 </Link>
               )}
               {socials.twitter && (
                 <Link
                   className="bg-slate-600/30 backdrop-blur-sm border border-slate-500/50 rounded-xl px-4 py-3 h-12 flex items-center gap-2 hover:bg-slate-500/30 transition-colors"
                   href={socials.twitter}
+                  aria-label="X"
                   target="_blank"
                   passHref
                 >
@@ -382,6 +388,7 @@ function TeamDetailPageContent({
                 <Link
                   className="bg-slate-600/30 backdrop-blur-sm border border-slate-500/50 rounded-xl px-4 py-3 h-12 flex items-center gap-2 hover:bg-slate-500/30 transition-colors"
                   href={socials.website}
+                  aria-label="Website"
                   target="_blank"
                   passHref
                 >

@@ -30,6 +30,8 @@ export type Job = {
   /** JSON string or already-parsed object — Tableland returns TEXT JSON as either. */
   metadata: string | Record<string, unknown>
   contactInfo: string
+  /** Set by the jobs board so search can match the team or project. */
+  teamName?: string
 }
 
 type JobProps = {

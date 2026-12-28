@@ -1,4 +1,3 @@
-import { ChatBubbleLeftIcon } from '@heroicons/react/24/outline'
 import CitizenABI from 'const/abis/Citizen.json'
 import HatsABI from 'const/abis/Hats.json'
 import JBV5Controller from 'const/abis/JBV5Controller.json'
@@ -56,6 +55,7 @@ import { serverClient } from '@/lib/thirdweb/serverClient'
 import { useElementVisibility } from '@/lib/utils/hooks/useElementVisibility'
 import { getAttribute } from '@/lib/utils/nft'
 import { TwitterIcon } from '@/components/assets'
+import CommunicationsIcon from '@/components/layout/CommunicationsIcon'
 import Container from '@/components/layout/Container'
 import ContentLayout from '@/components/layout/ContentLayoutMission'
 import { ExpandedFooter } from '@/components/layout/ExpandedFooter'
@@ -662,7 +662,7 @@ export default function MissionProfile({
                         aria-label="Team communications"
                         passHref
                       >
-                        <ChatBubbleLeftIcon height={20} width={20} />
+                        <CommunicationsIcon url={teamSocials.communications} />
                       </Link>
                     )}
                     {teamSocials.twitter && (

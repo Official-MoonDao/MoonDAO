@@ -76,6 +76,18 @@ export function getListingAvailability(
   return { status: 'live', label: 'Available now', isPurchasable: true }
 }
 
+/** `query` must already be trimmed and lower case. */
+export function listingMatchesSearch(
+  listing: { title?: string; description?: string; tag?: string; teamName?: string },
+  query: string,
+): boolean {
+  return [listing.title, listing.description, listing.tag, listing.teamName]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase()
+    .includes(query)
+}
+
 export type ListingPriceDisplay = {
   /** What this viewer pays. */
   display: string

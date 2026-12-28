@@ -2,10 +2,12 @@ import { ChevronDownIcon } from '@heroicons/react/24/outline'
 import { DEFAULT_CHAIN_V5 } from 'const/config'
 import { useRouter } from 'next/router'
 import { useEffect, useMemo, useState } from 'react'
+import { listingMatchesSearch } from '@/lib/marketplace/listing'
 import { fetchActiveListings } from '@/lib/marketplace/marketplaceTable'
 import { ownerFallbackName } from '@/lib/project/projectOwnerId'
 import { useChainDefault } from '@/lib/thirdweb/hooks/useChainDefault'
 import { useShallowQueryRoute } from '@/lib/utils/hooks/useShallowQueryRoute'
+import { clampPage } from '@/lib/utils/numbers'
 import Container from '@/components/layout/Container'
 import ContentLayout from '@/components/layout/ContentLayout'
 import Head from '@/components/layout/Head'
@@ -61,6 +63,10 @@ export default function Marketplace({ listings }: MarketplaceProps) {
 
   const ITEMS_PER_PAGE = 8 // 4 items per row x 2 rows
 
+  const maxPage = Math.max(1, Math.ceil(filteredListings.length / ITEMS_PER_PAGE))
+  // An old link can point past the last page.
+  const currentPage = clampPage(pageIdx, maxPage)
+
   useChainDefault()
 
   // Handle URL parameters for pagination
@@ -86,10 +92,8 @@ export default function Marketplace({ listings }: MarketplaceProps) {
     }
 
     if (input.trim() !== '') {
-      const query = input.toLowerCase()
-      result = result.filter((listing: MarketplaceListing) =>
-        listing.title.toLowerCase().includes(query)
-      )
+      const query = input.trim().toLowerCase()
+      result = result.filter((listing: MarketplaceListing) => listingMatchesSearch(listing, query))
     }
 
     setFilteredListings(result)
@@ -168,7 +172,7 @@ export default function Marketplace({ listings }: MarketplaceProps) {
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 auto-rows-fr">
                 {filteredListings && filteredListings.length > 0 ? (
                   (() => {
-                    const startIdx = (pageIdx - 1) * ITEMS_PER_PAGE
+                    const startIdx = (currentPage - 1) * ITEMS_PER_PAGE
                     const endIdx = startIdx + ITEMS_PER_PAGE
                     const paginatedListings = filteredListings.slice(startIdx, endIdx)
                     return paginatedListings.map((listing: MarketplaceListing, i: number) => (
@@ -194,8 +198,8 @@ export default function Marketplace({ listings }: MarketplaceProps) {
                 <div className="mt-8">
                   <PaginationButtons
                     handlePageChange={handlePageChange}
-                    maxPage={Math.ceil(filteredListings.length / ITEMS_PER_PAGE)}
-                    pageIdx={pageIdx}
+                    maxPage={maxPage}
+                    pageIdx={currentPage}
                     label="Page"
                   />
                 </div>
