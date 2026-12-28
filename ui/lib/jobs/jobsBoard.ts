@@ -37,10 +37,12 @@ export function toBoardRoles(jobs: Job[], now?: number): BoardRole[] {
   return openRoles(jobs, now).map((role) => {
     const job = byId.get(role.id)!
     const metadata = parseJobMetadata(job.metadata)
+    const category = job.tag?.trim() || null
     return {
       ...role,
+      details: category && category !== 'Other' ? [category, ...role.details] : role.details,
       owner: job.teamName?.trim() || null,
-      category: job.tag?.trim() || null,
+      category,
       commitmentType: metadata.commitmentType ?? null,
       locationType: metadata.locationType ?? null,
       description: job.description ?? '',

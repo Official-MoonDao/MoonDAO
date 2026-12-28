@@ -29,7 +29,7 @@ describe('jobs board', () => {
         metadata: JSON.stringify({ commitmentType: 'part-time', locationType: 'remote' }),
       }),
       job(3, { endTime: NOW + 100, tag: 'Research', metadata: 'not json' }),
-      job(4, { metadata: { deadline: NOW - 1 } }),
+      job(4, { metadata: { deadline: NOW - 86400 } }),
     ],
     NOW
   )
@@ -37,6 +37,18 @@ describe('jobs board', () => {
   it('leaves out closed roles, and how to apply', () => {
     expect(ids(roles)).to.have.members([1, 2, 3])
     expect(JSON.stringify(roles)).not.to.contain('apply.example')
+  })
+
+  it('keeps a role open through its last day', () => {
+    const lastDay = job(5, { metadata: { deadline: NOW - 86399 } })
+    expect(ids(toBoardRoles([lastDay], NOW))).to.deep.equal([5])
+  })
+
+  it('shows the category, unless it says nothing', () => {
+    const details = (tag: string) =>
+      toBoardRoles([job(6, { tag, metadata: { location: 'Remote' } })], NOW)[0].details
+    expect(details('Operations')).to.deep.equal(['Operations', 'Remote'])
+    expect(details('Other')).to.deep.equal(['Remote'])
   })
 
   it('searches the team, skills and category', () => {
