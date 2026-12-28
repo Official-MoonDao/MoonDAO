@@ -31,6 +31,7 @@ import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import client from '@/lib/thirdweb/client'
 import { CCTP_V2, MOONEY_ADDRESSES, USDC_ADDRESSES, USDC_DECIMALS } from '../../const/config'
 import Input from '../layout/Input'
+import styles from '../mooney/MooneyTrade.module.css'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
 
 export default function ArbitrumBridge() {
@@ -403,201 +404,161 @@ export default function ArbitrumBridge() {
         })
 
   return (
-    <div className="w-full mt-3 sm:mt-4">
-      <div className="text-sm font-RobotoMono rounded-xl sm:rounded-2xl animate-fadeIn p-3 sm:p-4 flex flex-col bg-gradient-to-br from-gray-900 via-blue-900/30 to-purple-900/20 backdrop-blur-xl border border-white/10 shadow-2xl text-white">
-        {/* Bridge Interface - Consistent with get-mooney */}
-        <div className="space-y-2 sm:space-y-3 mb-3 sm:mb-4">
-          <div className="grid grid-cols-1 gap-2 sm:gap-3">
-            {/* You Pay */}
-            <div className="bg-black/20 rounded-lg sm:rounded-xl p-3 sm:p-4 border border-white/5 hover:bg-black/30 hover:border-white/10 transition-all duration-200 min-h-[88px] sm:min-h-[96px] flex flex-col justify-between focus-within:border-blue-400/50">
-              <div className="flex items-center justify-between gap-2 sm:gap-3">
-                <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-                  <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/5 flex items-center justify-center flex-shrink-0 overflow-hidden p-0.5">
-                    <TokenSymbol className="object-contain w-5 h-5 sm:w-5 sm:h-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-gray-400 text-xs font-medium uppercase tracking-wide">
-                      You Pay
-                    </p>
-                    <p className="font-medium text-white text-base truncate">{tokenLabel}</p>
-                  </div>
-                </div>
-                <Listbox value={inputToken} onChange={setInputToken}>
-                  <div className="relative flex-shrink-0">
-                    <ListboxButton
-                      data-testid="bridge-token-select"
-                      className="flex items-center gap-2 bg-black/50 hover:bg-black/70 transition-colors px-3 py-2 rounded-lg sm:rounded-xl border border-white/10"
-                    >
-                      <TokenSymbol className="object-contain w-4 h-4" />
-                      <span className="text-white font-medium text-sm">{tokenLabel}</span>
-                      <ChevronUpDownIcon width={14} height={14} className="text-gray-400" />
-                    </ListboxButton>
-                    <ListboxOptions className="absolute right-0 z-30 mt-1 w-36 overflow-auto rounded-xl bg-gray-900 border border-white/10 py-1 shadow-xl focus:outline-none">
-                      {BRIDGE_TOKENS.map((token) => (
-                        <ListboxOption
-                          key={token.id}
-                          value={token.id}
-                          data-testid={`bridge-token-option-${token.id}`}
-                          className="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm text-white data-[focus]:bg-white/10"
-                        >
-                          <TokenSymbol token={token.id} className="object-contain w-4 h-4" />
-                          <span>{token.label}</span>
-                        </ListboxOption>
-                      ))}
-                    </ListboxOptions>
-                  </div>
-                </Listbox>
-              </div>
-              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 sm:gap-x-4 mt-2 sm:mt-3 min-h-[32px]">
-                <div className="min-w-0 flex items-center overflow-hidden">
-                  <Input
-                    type="text"
-                    placeholder="0.0"
-                    className="text-white bg-transparent text-xl sm:text-2xl font-RobotoMono placeholder-gray-500 focus:outline-none w-full min-w-0 border-0 !p-0 min-h-[28px] tabular-nums"
-                    bare
-                    value={amount}
-                    onChange={(e) => {
-                      let value = e.target.value
-                      value = value.replace(/[^0-9.]/g, '')
-                      const parts = value.split('.')
-                      if (parts.length > 2) {
-                        value = parts[0] + '.' + parts.slice(1).join('')
-                      }
-                      if (inputToken === 'usdc' && value.includes('.')) {
-                        const [whole, frac = ''] = value.split('.')
-                        value = `${whole}.${frac.slice(0, 6)}`
-                      }
-                      if (parseFloat(value) < 0) value = '0'
-                      if (value.startsWith('0') && value.length > 1 && value[1] !== '.') {
-                        value = value.substring(1)
-                      }
-                      setAmount(value)
-                    }}
-                    formatNumbers={true}
-                    maxWidth="max-w-none"
-                  />
-                </div>
-                <div className="flex items-center gap-2 sm:gap-3 justify-end shrink-0 w-[160px] sm:w-[200px]">
-                  {address && (
-                    <>
-                      <p className="text-gray-400 text-xs whitespace-nowrap">
-                        Balance: {Number(balance).toFixed(inputToken === 'usdc' ? 6 : 5)}
-                      </p>
-                      <button
-                        className="text-xs text-blue-400 hover:text-blue-300 font-medium transition-colors px-3 py-1.5 bg-blue-400/10 hover:bg-blue-400/20 rounded-lg border border-blue-400/20 flex-shrink-0"
-                        onClick={() => {
-                          if (inputToken === 'eth') {
-                            const maxEth = Math.max(0, Number(balance) - gasReserveEth)
-                            setAmount(maxEth > 0 ? String(parseFloat(maxEth.toFixed(7))) : '0')
-                          } else {
-                            setAmount(balance)
-                          }
-                        }}
-                      >
-                        MAX
-                      </button>
-                    </>
-                  )}
-                </div>
-              </div>
+    <div className={styles.card}>
+      <div className={styles.leg}>
+        <div className={styles.legHead}>
+          <div className={styles.token}>
+            <div className={styles.icon}>
+              <TokenSymbol />
             </div>
-
-            {/* You Receive */}
-            <div className="bg-black/20 rounded-lg sm:rounded-xl p-3 sm:p-4 border border-white/5 hover:bg-black/30 hover:border-white/10 transition-all duration-200 min-h-[88px] sm:min-h-[96px] flex flex-col justify-between">
-              <div className="flex items-center justify-between gap-2 sm:gap-3">
-                <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-                  <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/5 flex items-center justify-center flex-shrink-0 overflow-hidden p-0.5">
-                    <Image
-                      src="/icons/networks/arbitrum.svg"
-                      width={20}
-                      height={20}
-                      alt="Arbitrum"
-                      className="object-contain w-5 h-5 sm:w-5 sm:h-5"
-                    />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-gray-400 text-xs font-medium uppercase tracking-wide">
-                      You Receive
-                    </p>
-                    <p className="font-medium text-white text-base truncate">
-                      {tokenLabel} on Arbitrum
-                    </p>
-                  </div>
-                </div>
-                <div className="flex-shrink-0 min-w-[80px] sm:min-w-[140px]" aria-hidden="true" />
-              </div>
-              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 sm:gap-x-4 mt-2 sm:mt-3 min-h-[32px]">
-                <div className="min-w-0 flex items-center">
-                  <p
-                    className="text-white text-xl sm:text-2xl font-RobotoMono tabular-nums"
-                    data-testid="bridge-receive-amount"
-                  >
-                    {receiveText}
-                  </p>
-                </div>
-                <div className="w-[160px] sm:w-[200px] shrink-0" aria-hidden="true" />
-              </div>
+            <div>
+              <p className={styles.label}>You pay</p>
+              <p className={styles.symbol}>{tokenLabel}</p>
             </div>
           </div>
+          <Listbox value={inputToken} onChange={setInputToken}>
+            <div className={styles.picker}>
+              <ListboxButton data-testid="bridge-token-select" className={styles.pickerButton}>
+                <TokenSymbol />
+                <span>{tokenLabel}</span>
+                <ChevronUpDownIcon width={14} height={14} />
+              </ListboxButton>
+              <ListboxOptions className={styles.pickerMenu}>
+                {BRIDGE_TOKENS.map((token) => (
+                  <ListboxOption
+                    key={token.id}
+                    value={token.id}
+                    data-testid={`bridge-token-option-${token.id}`}
+                    className={styles.pickerOption}
+                  >
+                    <TokenSymbol token={token.id} />
+                    <span>{token.label}</span>
+                  </ListboxOption>
+                ))}
+              </ListboxOptions>
+            </div>
+          </Listbox>
         </div>
-
-        {/* Info Box */}
-        <div className="bg-gradient-to-r from-amber-500/10 to-orange-500/10 rounded-lg sm:rounded-xl p-2.5 sm:p-3 border border-amber-400/20 mb-3 sm:mb-4">
-          <p className="text-amber-200 text-xs">
-            Bridging can take up to 15 minutes after the transaction has been confirmed.
-          </p>
-          {inputToken === 'usdc' && (
-            <p className="text-amber-200/80 text-xs mt-1" data-testid="bridge-usdc-fee-note">
-              {usdcQuote
-                ? `Up to ${formatUsdcUnits(
-                    usdcQuote.maxFee
-                  )} USDC covers the Circle fee. You receive native USDC on Arbitrum, which marketplace listings use.`
-                : 'USDC bridges to native USDC on Arbitrum, the token marketplace listings use. A small Circle fee is deducted from the amount.'}
-            </p>
-          )}
-        </div>
-
-        {/* Action Button */}
-        <div className="w-full">
-          {!address || isEOA ? (
-            <PrivyWeb3Button
-              v5
-              signInLabel="Sign In to Bridge to Arbitrum"
-              skipNetworkCheck={skipNetworkCheck}
-              requiredChain={ethereum}
-              className="w-full bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white py-3 sm:py-4 px-4 rounded-xl text-base sm:text-lg font-semibold transition-all duration-200 transform hover:scale-[1.02] shadow-lg disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 disabled:from-gray-500 disabled:to-gray-600"
-              label={bridgeLabel}
-              isDisabled={!isEOA || numAmount === 0 || isOverBalance || usdcBlocked}
-              action={async () => {
-                try {
-                  if (inputToken === 'eth') {
-                    await depositEth()
-                  } else if (inputToken === 'mooney') {
-                    await depositMooney()
-                  } else {
-                    await depositUsdc()
-                  }
-                } catch (err: any) {
-                  console.log(err.message)
-                  if (
-                    err.message.includes('insufficient funds') ||
-                    err.message.includes('No retryable data found in error')
-                  ) {
-                    toast.error('Insufficient balance.')
-                  } else if (inputToken === 'usdc') {
-                    toast.error('Could not bridge USDC.')
-                  }
+        <div className={styles.amountRow}>
+          <div className={styles.amount}>
+            <Input
+              type="text"
+              placeholder="0.0"
+              bare
+              value={amount}
+              onChange={(e) => {
+                let value = e.target.value
+                value = value.replace(/[^0-9.]/g, '')
+                const parts = value.split('.')
+                if (parts.length > 2) {
+                  value = parts[0] + '.' + parts.slice(1).join('')
                 }
+                if (inputToken === 'usdc' && value.includes('.')) {
+                  const [whole, frac = ''] = value.split('.')
+                  value = `${whole}.${frac.slice(0, 6)}`
+                }
+                if (parseFloat(value) < 0) value = '0'
+                if (value.startsWith('0') && value.length > 1 && value[1] !== '.') {
+                  value = value.substring(1)
+                }
+                setAmount(value)
               }}
+              formatNumbers={true}
+              maxWidth="max-w-none"
             />
-          ) : (
-            <div className="text-center w-full bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white py-3 sm:py-4 px-4 rounded-xl text-base sm:text-lg font-semibold transition-all duration-200 shadow-lg opacity-50 cursor-not-allowed disabled:from-gray-500 disabled:to-gray-600">
-              {' '}
-              Multi-sig not supported{' '}
+          </div>
+          {address && (
+            <div className={styles.side}>
+              <p className={styles.balance}>
+                Balance: {Number(balance).toFixed(inputToken === 'usdc' ? 6 : 5)}
+              </p>
+              <button
+                type="button"
+                className={styles.max}
+                onClick={() => {
+                  if (inputToken === 'eth') {
+                    const maxEth = Math.max(0, Number(balance) - gasReserveEth)
+                    setAmount(maxEth > 0 ? String(parseFloat(maxEth.toFixed(7))) : '0')
+                  } else {
+                    setAmount(balance)
+                  }
+                }}
+              >
+                MAX
+              </button>
             </div>
           )}
         </div>
       </div>
+
+      <div className={styles.leg}>
+        <div className={styles.legHead}>
+          <div className={styles.token}>
+            <div className={styles.icon}>
+              <Image src="/icons/networks/arbitrum.svg" width={20} height={20} alt="Arbitrum" />
+            </div>
+            <div>
+              <p className={styles.label}>You receive</p>
+              <p className={styles.symbol}>{tokenLabel} on Arbitrum</p>
+            </div>
+          </div>
+        </div>
+        <div className={styles.amountRow}>
+          <p className={styles.amount} data-testid="bridge-receive-amount">
+            {receiveText}
+          </p>
+        </div>
+      </div>
+
+      <div className={styles.notice}>
+        <p>Bridging can take up to 15 minutes after the transaction has been confirmed.</p>
+        {inputToken === 'usdc' && (
+          <p data-testid="bridge-usdc-fee-note">
+            {usdcQuote
+              ? `Up to ${formatUsdcUnits(
+                  usdcQuote.maxFee
+                )} USDC covers the Circle fee. You receive native USDC on Arbitrum, which marketplace listings use.`
+              : 'USDC bridges to native USDC on Arbitrum, the token marketplace listings use. A small Circle fee is deducted from the amount.'}
+          </p>
+        )}
+      </div>
+
+      {!address || isEOA ? (
+        <PrivyWeb3Button
+          v5
+          noGradient
+          noPadding
+          signInLabel="Sign In to Bridge to Arbitrum"
+          skipNetworkCheck={skipNetworkCheck}
+          requiredChain={ethereum}
+          className={styles.action}
+          label={bridgeLabel}
+          isDisabled={!isEOA || numAmount === 0 || isOverBalance || usdcBlocked}
+          action={async () => {
+            try {
+              if (inputToken === 'eth') {
+                await depositEth()
+              } else if (inputToken === 'mooney') {
+                await depositMooney()
+              } else {
+                await depositUsdc()
+              }
+            } catch (err: any) {
+              console.log(err.message)
+              if (
+                err.message.includes('insufficient funds') ||
+                err.message.includes('No retryable data found in error')
+              ) {
+                toast.error('Insufficient balance.')
+              } else if (inputToken === 'usdc') {
+                toast.error('Could not bridge USDC.')
+              }
+            }
+          }}
+        />
+      ) : (
+        <div className={styles.blocked}>Multi-sig not supported</div>
+      )}
     </div>
   )
 }

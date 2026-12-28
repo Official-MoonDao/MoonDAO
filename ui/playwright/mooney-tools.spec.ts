@@ -14,6 +14,11 @@ for (const { path, title } of PAGES) {
     page.on('pageerror', (error) => errors.push(error.message))
     await page.goto(path, { waitUntil: 'domcontentloaded' })
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(title)
+    await expect(
+      page.getByRole('button', {
+        name: path === '/get-mooney' ? 'Sign In to Buy MOONEY' : 'Sign In to Bridge to Arbitrum',
+      })
+    ).toBeVisible()
     await expect(page.getByRole('link', { name: 'Lock MOONEY' })).toHaveAttribute('href', '/lock')
     await expect(page.getByRole('link', { name: 'How voting works' })).toHaveAttribute(
       'href',
