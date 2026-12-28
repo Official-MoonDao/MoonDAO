@@ -112,6 +112,7 @@
     "cypress/integration/unit/checkout-liveness-cache.cy.ts",
     "cypress/integration/lib/layout/styles.cy.tsx",
     "cypress/integration/lib/mission/mission-config.cy.ts",
+    "cypress/integration/lib/mission/mission-preview.cy.ts",
     "cypress/integration/lib/mooney/contract-addresses.cy.ts",
     "cypress/integration/lib/network/utils.cy.ts",
     "cypress/integration/lib/search/advanced-search.cy.ts",
@@ -122,6 +123,7 @@
     "cypress/integration/unit/access-gate.cy.ts",
     "cypress/integration/unit/my-moonbase-race-order.cy.ts",
     "cypress/integration/unit/proposal-author-authz.cy.tsx",
-    "cypress/integration/unit/safe-tx-service-proxy.cy.ts"
+    "cypress/integration/unit/safe-tx-service-proxy.cy.ts",
+    "scripts/safe-api-kit-lazy.test.ts"
   ]
 }

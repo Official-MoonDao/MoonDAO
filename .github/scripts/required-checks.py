@@ -24,11 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / ".github" / "workflows"
 GATE_WORKFLOW = ".github/workflows/required-checks.yml"
-EXCLUDED = {
-    GATE_WORKFLOW,
-    # Bookkeeping, not a test. A failure here must not block pr-green.
-    ".github/workflows/auto-merge-on-approval.yml",
-}
+EXCLUDED = {GATE_WORKFLOW}
 DEFAULT_TYPES = ("opened", "synchronize", "reopened")
 APPEAR_TIMEOUT_SECONDS = 20 * 60
 # One pull_request delivery creates its workflow runs within seconds of the
