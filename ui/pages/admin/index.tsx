@@ -42,6 +42,12 @@ function adminToolGroups(): AdminToolGroup[] {
           description: 'See treasury assets, burn rate, revenue, and runway in one place.',
         },
         {
+          name: 'Sponsors',
+          href: '/admin/sponsors',
+          description:
+            'Track sponsor conversations, make a private pitch page for each company, and see who opened it.',
+        },
+        {
           name: 'Site Analytics',
           href: '/admin/analytics',
           description:

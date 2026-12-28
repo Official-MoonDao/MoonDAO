@@ -12,6 +12,7 @@ import { useLightMode } from '../lib/utils/hooks/useLightMode'
 import CitizenProvider from '@/lib/citizen/CitizenProvider'
 import { nextDeprizeChainPin } from '@/lib/deprize/deprizeChainPin'
 import { chainForDeprizePath } from '@/lib/deprize/route-chain'
+import { isUntrackedPath } from '@/lib/layout/fullscreenPaths'
 import {
   reportWebVitals as reportVitals,
   monitorLongTasks,
@@ -83,11 +84,13 @@ function App({ Component, pageProps: { session, ...pageProps } }: any) {
   }, [])
 
   // Initialize performance monitoring
+  const untracked = isUntrackedPath(router.pathname)
   useEffect(() => {
+    if (untracked) return
     monitorLongTasks()
     const cleanup = monitorPageVisibility()
     return cleanup
-  }, [])
+  }, [untracked])
 
   const chainContextValue = useMemo(
     () => ({
@@ -104,10 +107,14 @@ function App({ Component, pageProps: { session, ...pageProps } }: any) {
 
   return (
     <SessionProvider session={session}>
-      <GTag GTAG={process.env.NEXT_PUBLIC_GTAG as string} />
-      <AttributionCapture />
-      <MetaPixel />
-      <MoonbaseEngagement />
+      {!untracked && (
+        <>
+          <GTag GTAG={process.env.NEXT_PUBLIC_GTAG as string} />
+          <AttributionCapture />
+          <MetaPixel />
+          <MoonbaseEngagement />
+        </>
+      )}
       <ChainContextV5.Provider value={chainContextValue}>
         <PrivyWalletContext.Provider value={walletContextValue}>
           <PrivyProvider

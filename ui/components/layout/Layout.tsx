@@ -7,7 +7,7 @@ import { useRouter } from 'next/router'
 import React, { useContext, useEffect, useState } from 'react'
 import { Toaster } from 'react-hot-toast'
 import CitizenContext from '@/lib/citizen/citizen-context'
-import { FULLSCREEN_PATHS } from '@/lib/layout/fullscreenPaths'
+import { FULLSCREEN_PATHS, isUntrackedPath } from '@/lib/layout/fullscreenPaths'
 import useNavigation from '@/lib/navigation/useNavigation'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
@@ -154,7 +154,7 @@ export default function Layout({ children, lightMode, setLightMode }: Layout) {
 
       <ClientOnly>
         <Toaster />
-        <Analytics />
+        {!isUntrackedPath(router.pathname) && <Analytics />}
       </ClientOnly>
     </div>
   )

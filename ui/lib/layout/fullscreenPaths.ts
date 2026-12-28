@@ -25,6 +25,7 @@ export const FULLSCREEN_PATHS: string[] = [
   '/citizen/settings',
   '/team',
   '/invite/[citizen]',
+  '/partnerships/for/[token]',
   '/dude-perfect',
   '/mooney',
   '/governance',
@@ -43,6 +44,14 @@ export const FULLSCREEN_PATHS: string[] = [
   '/starship',
   '/rover',
 ]
+
+/**
+ * Pages whose address is a secret. No analytics loads on them, because every
+ * analytics tool records the address.
+ */
+export function isUntrackedPath(pathname: string): boolean {
+  return pathname === '/partnerships/for/[token]'
+}
 
 export function isLayoutPadded(pathname: string): boolean {
   if (pathname === '/' || pathname === '/moonbase/tour') return false
