@@ -26,7 +26,13 @@ import { getProposalStatus } from '@/lib/nance/useProposalStatus'
 import { getProjectDisplayName } from '@/lib/project/getProjectDisplayName'
 import { isBlockedProject } from '@/lib/project/isBlockedProject'
 import { toProjectOwnerId } from '@/lib/project/projectOwnerId'
-import { projectOutcome, proposalField, proposalText, webLink } from '@/lib/project/proposalText'
+import {
+  lockedTally,
+  projectOutcome,
+  proposalField,
+  proposalText,
+  webLink,
+} from '@/lib/project/proposalText'
 import useProjectData, { Project } from '@/lib/project/useProjectData'
 import { computeMemberProposalTally } from '@/lib/proposals/computeMemberProposalTally'
 import { isProposalAuthor } from '@/lib/proposals/isProposalAuthor'
@@ -179,6 +185,8 @@ type ProjectProfileProps = {
   proposalJSON: any
   votes: any[]
   voteOutcome: any
+  /** The result locked in when a governance proposal's member vote closed. */
+  lockedPassed?: boolean
   proposalStatus: any
   // address (lowercased or checksummed — we look up both) -> quadratic
   // voting power (sqrt of vMOONEY at the voting-window close).
@@ -214,6 +222,7 @@ export default function ProjectProfile({
   proposalJSON,
   votes,
   voteOutcome,
+  lockedPassed,
   proposalStatus,
   addressToVotingPower,
   voteSnapshotMeta,
@@ -414,7 +423,9 @@ export default function ProjectProfile({
           <>
             <ul className={styles.facts}>
               <li>
-                <strong>{projectOutcome(project.active, proposalStatus, isProject)}</strong>
+                <strong>
+                  {projectOutcome(project.active, proposalStatus, isProject, lockedPassed)}
+                </strong>
               </li>
               <li>MDP-{project.MDP}</li>
               {project.quarter && project.year ? (
@@ -773,6 +784,7 @@ export const getServerSideProps: GetServerSideProps = async ({ params, query: pa
 
     let votes: DistributionVote[] = []
     let voteOutcome = {}
+    let lockedPassed: boolean | undefined
     // address -> quadratic voting power (sqrt of vMOONEY at the voting
     // window close). Same number we'd use to tally on-chain, so the
     // sidebar list stays consistent with the eventual outcome. Empty
@@ -871,6 +883,7 @@ export const getServerSideProps: GetServerSideProps = async ({ params, query: pa
                 : null
             if (parsed && parsed.kind === 'snapshot') {
               autoSnapshotPayload = parsed
+              lockedPassed = lockedTally(parsed)?.passed
               return false
             }
             return true
@@ -985,6 +998,7 @@ export const getServerSideProps: GetServerSideProps = async ({ params, query: pa
         proposalStatus,
         proposalJSON,
         voteOutcome,
+        ...(lockedPassed !== undefined && { lockedPassed }),
         addressToVotingPower,
         voteSnapshotMeta,
         hasJobs,

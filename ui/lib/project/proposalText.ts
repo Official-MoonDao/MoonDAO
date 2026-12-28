@@ -36,10 +36,35 @@ export function proposalField(body: string | undefined, field: 'Author' | 'Date'
   return line?.[1].replace(/\*/g, '').trim() || null
 }
 
-/** What came of it, in place of the vote's internal status. */
-export function projectOutcome(active: number, status: string, isProject: boolean): string {
+/** The result stored beside a governance proposal's votes when its member vote closed. */
+export type LockedTally = { passed: boolean; forPctOfDecided?: number }
+
+export function lockedTally(vote: unknown): LockedTally | null {
+  try {
+    const stored: any = typeof vote === 'string' ? JSON.parse(vote) : vote
+    return stored?.kind === 'snapshot' && typeof stored.tally?.passed === 'boolean'
+      ? stored.tally
+      : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * What came of it, in place of the vote's internal status. The projects table marks some
+ * governance proposals as failed although they passed, so for those the locked tally decides.
+ */
+export function projectOutcome(
+  active: number,
+  status: string,
+  isProject: boolean,
+  passed?: boolean
+): string {
   if (Number(active) === PROJECT_ENDED) return isProject ? 'Completed' : 'Closed'
-  if (Number(active) === PROJECT_VOTE_FAILED) return 'Not approved'
+  if (Number(active) === PROJECT_VOTE_FAILED) {
+    if (!isProject && passed === undefined) return 'Vote closed'
+    return !isProject && passed ? 'Approved' : 'Not approved'
+  }
   if (status === 'Approved') return isProject ? 'Active' : 'Approved'
   if (status === 'Temperature Check') return 'In Senate vote'
   if (status === 'Voting') return 'In member vote'

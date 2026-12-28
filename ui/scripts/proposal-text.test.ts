@@ -38,6 +38,10 @@ describe('proposal text', () => {
     expect(projectOutcome(2, 'Approved', false)).to.equal('Approved')
     expect(projectOutcome(4, 'Cancelled', true)).to.equal('Not approved')
     expect(projectOutcome(1, 'Voting', true)).to.equal('In member vote')
+    // Some passed governance votes are stored as failed.
+    expect(projectOutcome(4, 'Cancelled', false, true)).to.equal('Approved')
+    expect(projectOutcome(4, 'Cancelled', false, false)).to.equal('Not approved')
+    expect(projectOutcome(4, 'Cancelled', false)).to.equal('Vote closed')
   })
 
   it('only links to web addresses', () => {
