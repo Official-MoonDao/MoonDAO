@@ -200,6 +200,8 @@
 .segment:focus-visible,
 .clear:focus-visible,
 .places button:focus-visible,
+.zoom button:focus-visible,
+.flat button:focus-visible,
 .citizen:focus-visible,
 .team:focus-visible {
   outline: 2px solid var(--sun);
@@ -461,10 +463,117 @@
 }
 
 .globe {
+  position: relative;
   display: grid;
   place-items: center;
   height: min(92vw, 62svh);
   min-height: 17rem;
+}
+
+.view {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+
+.view[hidden] {
+  display: none;
+}
+
+.canvas {
+  grid-area: 1 / 1;
+  /* Zoomed in, the globe fills a round window instead of a square one. */
+  overflow: hidden;
+  border-radius: 50%;
+  opacity: 0;
+  cursor: grab;
+  transition: opacity 400ms var(--ease-out);
+}
+
+.canvas:active {
+  cursor: grabbing;
+}
+
+.canvas[data-ready='true'] {
+  opacity: 1;
+}
+
+/* As wide as the globe is when seen from START_ALTITUDE. */
+.globeLoading {
+  grid-area: 1 / 1;
+  display: grid;
+  place-items: center;
+  height: 82%;
+  max-width: 82%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 45% 38%, #3a4fe0, #1b2fbc 55%, #141f86);
+  box-shadow: 0 0 3.5rem rgb(143 162 255 / 0.4);
+}
+
+.view[data-view='moon'] .globeLoading {
+  background: radial-gradient(circle at 45% 38%, #b9b8c8, #7f7f92 55%, #4d4d62);
+  box-shadow: none;
+}
+
+.globeLoading span {
+  animation: wait 1.4s ease-in-out infinite alternate;
+}
+
+.zoom {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  overflow: hidden;
+  border-radius: 0.6rem;
+  background: var(--tile);
+}
+
+.zoom button {
+  width: 2.75rem;
+  height: 2.75rem;
+  font-size: 1.375rem;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.zoom button + button {
+  border-top: 1px solid var(--rule);
+}
+
+/* The Earth unrolled, when the globe can't be drawn. */
+.flat {
+  position: relative;
+  align-self: start;
+  width: min(100%, 62rem);
+  aspect-ratio: 360 / 142;
+  border-radius: 0.875rem;
+  background: url('/react-globe/earth-print.webp') 0 15.8% / 100% auto;
+}
+
+.flat button {
+  position: absolute;
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--sun);
+  box-shadow: 0 0 0 1px var(--print-ink);
+}
+
+@media (max-width: 599px) {
+  .flat button {
+    width: 0.4375rem;
+    height: 0.4375rem;
+  }
+}
+
+.globe:has(.flat) {
+  height: auto;
+  min-height: 0;
 }
 
 .places h2 {
@@ -499,6 +608,10 @@
   transition: color 160ms ease;
 }
 
+.places button[aria-pressed='true'] {
+  color: var(--sun);
+}
+
 .placeCount {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -513,7 +626,17 @@
   }
 
   .globe {
-    height: clamp(24rem, 62svh, 46rem);
+    height: clamp(24rem, 72svh, 46rem);
+  }
+
+  .places .landings {
+    padding-right: 0.75rem;
+  }
+
+  /* The full list of landings scrolls beside the globe. */
+  .landings {
+    max-height: calc(clamp(24rem, 72svh, 46rem) - 8rem);
+    overflow-y: auto;
   }
 }
 
@@ -522,11 +645,13 @@
   .citizen,
   .team,
   .portrait img,
-  .emblem img {
+  .emblem img,
+  .canvas {
     transition: none;
   }
 
-  .waiting {
+  .waiting,
+  .globeLoading span {
     animation: none;
   }
 

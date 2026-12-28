@@ -460,6 +460,12 @@ module.exports = withBundleAnalyzer(
             destination: '/network?tab=:tab',
             permanent: true,
           },
+          // Temporary so browsers don't cache it: /map was a page of its own.
+          {
+            source: '/map',
+            destination: '/network?tab=map',
+            permanent: false,
+          },
           {
             source: '/teams',
             destination: '/network?tab=teams',
