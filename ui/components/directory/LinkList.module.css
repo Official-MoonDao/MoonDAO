@@ -1,0 +1,84 @@
+/* Groups of links. Sits on the homepage's `.root` tokens (CitizenHome.module.css). */
+
+.group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem 3rem;
+  align-items: start;
+}
+
+.group + .group {
+  margin-top: clamp(2.75rem, 5vw, 4.5rem);
+}
+
+.heading {
+  font-size: clamp(1.5rem, 2.4vw, 2rem);
+  font-weight: 600;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.groupNote {
+  margin-top: 0.5rem;
+  max-width: 34ch;
+  color: var(--muted);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.list > li {
+  border-bottom: 1px solid var(--rule);
+}
+
+.row {
+  display: block;
+  width: 100%;
+  padding-block: 1.05rem;
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.title {
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.title span {
+  color: var(--faint);
+}
+
+.note {
+  margin-top: 0.25rem;
+  max-width: 60ch;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.row:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 3px;
+  border-radius: 0.4rem;
+}
+
+@media (min-width: 900px) {
+  .group {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .row:hover .title {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+  }
+}

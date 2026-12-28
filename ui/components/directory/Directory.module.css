@@ -37,6 +37,13 @@
   font-size: clamp(2.375rem, 5.4vw, 5rem);
 }
 
+.longTitle {
+  max-width: 24ch;
+  font-size: clamp(2rem, 4vw, 3.5rem);
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+
 .intro {
   margin-top: 0.85rem;
   max-width: 46ch;
