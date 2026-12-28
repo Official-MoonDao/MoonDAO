@@ -63,3 +63,14 @@ test('in the US both start on, and each can be turned off', async ({ page }) => 
   await pressed(analytics, 'Off')
   expect((await saved(page)).analytics).toBe('false')
 })
+
+test('says so when the country is not known, instead of guessing', async ({ page }) => {
+  const { analytics } = await open(page, null)
+  await expect(page.getByText('We could not tell which country you are in')).toBeVisible()
+  await expect(analytics.locator('[aria-pressed="true"]')).toHaveCount(0)
+  expect(await saved(page)).toEqual({ analytics: null, adsOff: null })
+
+  await analytics.getByRole('button', { name: 'Off' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Analytics is off.' })).toBeVisible()
+  await pressed(analytics, 'Off')
+})

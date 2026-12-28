@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { readAnalyticsConsent } from '@/lib/analytics/attribution'
 import { setAnalyticsConsent } from '@/lib/analytics/consent'
+import { analyticsConsentGate } from '@/lib/analytics/ga4'
 import {
   CONSENT_CHANGE_EVENT,
   readAdOptOut,
@@ -16,19 +17,32 @@ import { NoticeFooter } from '@/components/layout/NoticeFooter'
 import styles from '@/components/layout/PrivacyChoices.module.css'
 
 type Choice = 'on' | 'off'
-type Choices = { analytics: Choice; ads: Choice; gpc: boolean }
+/** `analytics` is null when the visitor's country is not known and nothing was chosen. */
+type Choices = { analytics: Choice | null; ads: Choice; gpc: boolean }
 
 const OPTIONS: { value: Choice; label: string }[] = [
   { value: 'on', label: 'On' },
   { value: 'off', label: 'Off' },
 ]
 
-function readChoices(): Choices {
-  const analytics = readAnalyticsConsent() === true
+/** What applies now, or undefined while the country's default is still on its way. */
+function readAnalytics(): Choice | null | undefined {
+  const stored = readAnalyticsConsent()
+  if (stored !== null) return stored ? 'on' : 'off'
+  // Nothing stored: a browser that blocks storage, or a visitor who never chose.
+  const gate = analyticsConsentGate()
+  if (gate === 'unknown') return undefined
+  if (gate === 'passthrough') return null
+  return gate === 'granted' ? 'on' : 'off'
+}
+
+function readChoices(): Choices | null {
+  const analytics = readAnalytics()
+  if (analytics === undefined) return null
   const gpc = readGlobalPrivacyControl()
   // The Meta Pixel only ever loads with analytics on, so the page must not say otherwise.
-  const ads = analytics && !gpc && !readAdOptOut()
-  return { analytics: analytics ? 'on' : 'off', ads: ads ? 'on' : 'off', gpc }
+  const ads = readAnalyticsConsent() === true && !gpc && !readAdOptOut()
+  return { analytics, ads: ads ? 'on' : 'off', gpc }
 }
 
 /**
@@ -38,10 +52,10 @@ function readChoices(): Choices {
  */
 export default function PrivacyChoices() {
   const [choices, setChoices] = useState<Choices | null>(null)
-  const [saved, setSaved] = useState(false)
+  const [status, setStatus] = useState('')
 
   useEffect(() => {
-    const refresh = () => setChoices(readChoices())
+    const refresh = () => setChoices((shown) => readChoices() ?? shown)
     refresh()
     // On a first visit the country's default can arrive after this page renders.
     window.addEventListener(CONSENT_CHANGE_EVENT, refresh)
@@ -50,14 +64,21 @@ export default function PrivacyChoices() {
 
   const chooseAnalytics = (value: Choice) => {
     // Turning analytics on is not a yes to ad measurement: that stays a choice of its own.
-    if (value === 'on' && choices?.analytics === 'off') setAdOptOut(true)
+    if (value === 'on' && choices?.analytics !== 'on') setAdOptOut(true)
     setAnalyticsConsent(value === 'on')
-    setSaved(true)
+    const saved = readAnalyticsConsent() === (value === 'on')
+    setStatus(
+      `Analytics is ${value}. ${
+        saved
+          ? 'Saved in this browser.'
+          : 'This browser blocks saving, so it applies until you close or reload the site.'
+      }`
+    )
   }
 
   const chooseAds = (value: Choice) => {
     setAdOptOut(value === 'off')
-    setSaved(true)
+    setStatus(`Sharing for advertising is ${value}. Saved in this browser.`)
   }
 
   return (
@@ -79,6 +100,12 @@ export default function PrivacyChoices() {
                 Google Analytics uses cookies to count visits and show us which pages and campaigns
                 work.
               </p>
+              {choices?.analytics === null && (
+                <p className={styles.text}>
+                  We could not tell which country you are in, so the default for your region applies
+                  until you choose.
+                </p>
+              )}
             </div>
             <div className={styles.control}>
               {choices && (
@@ -106,8 +133,10 @@ export default function PrivacyChoices() {
                 <p className={styles.fixed}>
                   Off. Your browser sends a Global Privacy Control signal.
                 </p>
-              ) : choices?.analytics === 'off' ? (
-                <p className={styles.fixed}>Off, because analytics is off.</p>
+              ) : choices && choices.analytics !== 'on' ? (
+                <p className={styles.fixed}>
+                  {choices.analytics === 'off' ? 'Off, because analytics is off.' : 'Off.'}
+                </p>
               ) : choices ? (
                 <Segmented
                   label="Sharing for advertising"
@@ -124,14 +153,15 @@ export default function PrivacyChoices() {
               <h2 className={home.title}>What stays on</h2>
               <p className={styles.text}>
                 Signing in, connecting a wallet and password-protected pages need cookies or browser
-                storage to work. Vercel Analytics counts page views without cookies.
+                storage to work. Vercel Analytics counts page views without cookies. With analytics
+                off, Google still counts page views and actions, but without cookies.
               </p>
             </div>
           </section>
         </div>
 
         <p className={styles.saved} role="status">
-          {saved ? 'Saved in this browser.' : ''}
+          {status}
         </p>
 
         <div className={styles.notes}>

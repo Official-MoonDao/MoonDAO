@@ -142,7 +142,7 @@ describe('gtag init script', () => {
       "gtag('consent', 'default', { 'analytics_storage': 'granted'"
     )
     const deniedDefault = script.indexOf(
-      "gtag('consent', 'default', { 'analytics_storage': 'denied', 'wait_for_update': 500 }"
+      "gtag('consent', 'default', { 'analytics_storage': 'denied', 'ad_storage': 'denied'"
     )
     const stored = script.indexOf("localStorage.getItem('cookie_consent')")
     const grantUpdate = script.indexOf("cc === 'true'")
@@ -191,6 +191,9 @@ describe('gtag init script', () => {
     })
     assert.deepStrictEqual(grantedCalls[2][2], {
       analytics_storage: 'denied',
+      ad_storage: 'denied',
+      ad_user_data: 'denied',
+      ad_personalization: 'denied',
       wait_for_update: 500,
     })
     assert.deepStrictEqual(grantedCalls[updateAt][2], { analytics_storage: 'granted' })

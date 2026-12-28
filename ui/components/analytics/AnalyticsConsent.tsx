@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { readAnalyticsConsent } from '@/lib/analytics/attribution'
 import { applyAnalyticsConsent, setAnalyticsConsent } from '@/lib/analytics/consent'
 import { reportAnalyticsConsent } from '@/lib/analytics/ga4'
+import { notifyConsentChange } from '@/lib/analytics/metaPixel'
 import { analyticsDefault, type AnalyticsDefault } from '@/lib/geo/countryCode'
 
 async function lookupDefault(isCancelled: () => boolean): Promise<AnalyticsDefault> {
@@ -40,10 +41,15 @@ export default function AnalyticsConsent() {
     lookupDefault(() => cancelled).then((found) => {
       // The visitor may have chosen on /privacy-choices while this was looking.
       if (cancelled || readAnalyticsConsent() !== null) return
-      if (found === 'on') setAnalyticsConsent(true)
+      if (found === 'on') {
+        setAnalyticsConsent(true)
+        return
+      }
       // The Google tag already starts denied outside the US. Nothing is saved, and
       // held one-shot events go out as they would for anyone without consent.
-      else reportAnalyticsConsent('passthrough')
+      reportAnalyticsConsent(found === 'off' ? 'undecided' : 'passthrough')
+      // /privacy-choices waits for this answer before it says On or Off.
+      notifyConsentChange()
     })
     return () => {
       cancelled = true

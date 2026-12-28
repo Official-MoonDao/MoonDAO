@@ -84,9 +84,12 @@ let moonbaseEngagedHeld = false
 let moonbaseEngagedLocation: string | undefined
 let consentHoldTimer: unknown = null
 // 'unknown' is the gap before AnalyticsConsent's country lookup returns. A canvas
-// tap can qualify in that gap. Granted, denied, and passthrough (no choice, the
-// regional default applies) release the hit.
-let consentGate: 'unknown' | 'granted' | 'denied' | 'passthrough' = 'unknown'
+// tap can qualify in that gap. Every other value releases the hit:
+// 'granted' and 'denied' are the visitor's choice, 'undecided' is no choice in a
+// country where analytics starts off, and 'passthrough' is a failed lookup, where
+// only Google's own regional default decides.
+export type ConsentSignal = 'granted' | 'denied' | 'undecided' | 'passthrough'
+let consentGate: 'unknown' | ConsentSignal = 'unknown'
 
 // Long enough for the country lookup on a slow phone, short enough that a
 // missing answer still records exempt-region visitors.
@@ -914,10 +917,10 @@ export function analyticsConsentGate(): typeof consentGate {
  * AnalyticsConsent reports the visitor's choice or their country's default. Until
  * that report, or a stored choice, the hit stays queued: a canvas tap often happens
  * before the country lookup, and this event only sends once.
- * 'passthrough' is no choice: send and let the regional default decide.
+ * 'passthrough' is no answer: send and let the regional default decide.
  * An explicit denial is forwarded once and never upgraded to granted.
  */
-export function reportAnalyticsConsent(signal: 'granted' | 'denied' | 'passthrough') {
+export function reportAnalyticsConsent(signal: ConsentSignal) {
   consentGate = signal
   if (!moonbaseEngagedHeld) return
   clearConsentHoldTimer()
@@ -927,7 +930,7 @@ export function reportAnalyticsConsent(signal: 'granted' | 'denied' | 'passthrou
 
 function moonbaseConsentReady(): boolean {
   if (readStoredAnalyticsConsent()) return true
-  return consentGate === 'granted' || consentGate === 'denied' || consentGate === 'passthrough'
+  return consentGate !== 'unknown'
 }
 
 function deliverMoonbaseEngaged() {
@@ -1412,7 +1415,8 @@ function guardHistory(
 
 /**
  * Inline snippet: consent defaults, then one gtag config (default send_page_view, once).
- * Exempt regions (US and territories) start granted. Everyone else starts denied.
+ * Exempt regions (US and territories) start granted. Everyone else starts denied,
+ * Google's advertising storage included: it counts as granted unless it is named.
  * A stored cookie_consent choice, the same 'true' / 'false' strings
  * setAnalyticsConsent writes, is applied before config so the landing page_view
  * is not sent as a cookieless ping for someone who already chose.
@@ -1432,7 +1436,7 @@ export function buildGtagInitScript(measurementId: string): string {
     window.gtag = gtag;
     gtag('js', new Date());
     gtag('consent', 'default', { 'analytics_storage': 'granted', 'region': ${regions} });
-    gtag('consent', 'default', { 'analytics_storage': 'denied', 'wait_for_update': 500 });
+    gtag('consent', 'default', { 'analytics_storage': 'denied', 'ad_storage': 'denied', 'ad_user_data': 'denied', 'ad_personalization': 'denied', 'wait_for_update': 500 });
     try {
       var cc = localStorage.getItem('cookie_consent');
       if (cc === 'true') gtag('consent', 'update', { 'analytics_storage': 'granted' });
