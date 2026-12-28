@@ -210,7 +210,7 @@ function CitizenDetailPageContent({ nft, tokenId, teams }: CitizenDetailPageProp
         description={
           nft.metadata.description || `${name} is a Citizen of the Space Acceleration Network.`
         }
-        image={nft.metadata.image}
+        image={nft?.metadata?.image}
         // Deleted profiles, and people who opted out of being listed.
         robots={!isGuest && isListed(nft) ? undefined : 'noindex, follow'}
       />
@@ -229,7 +229,7 @@ function CitizenDetailPageContent({ nft, tokenId, teams }: CitizenDetailPageProp
       <ProfileShell
         name={name}
         about={nft.metadata.description}
-        image={nft.metadata.image}
+        image={nft?.metadata?.image}
         artwork="/assets/home-print/rainbow-dusk.webp"
         links={
           <>

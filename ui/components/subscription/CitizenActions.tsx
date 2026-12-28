@@ -13,6 +13,7 @@ import Link from 'next/link'
 import { ReactNode, useCallback, useEffect, useState } from 'react'
 import { TwitterIcon } from '../assets'
 import ProfileSection from '../profile/ProfileSection'
+import profile from '../profile/Profile.module.css'
 import styles from '../profile/Records.module.css'
 
 type CitizenActionsProps = {
@@ -212,7 +213,7 @@ export default function CitizenActions({
   }
 
   return (
-    <div id="citizen-actions-container">
+    <div id="citizen-actions-container" className={profile.section}>
       {isOwner && (
         <ProfileSection title="Next Steps">
           <ul className={styles.tiles}>
