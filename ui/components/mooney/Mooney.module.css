@@ -1,0 +1,114 @@
+/* Sits on the homepage's `.root` tokens (CitizenHome.module.css). */
+
+.steps {
+  display: grid;
+  gap: clamp(3rem, 7vw, 6rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: grid;
+  gap: 1.5rem 4rem;
+  align-items: center;
+}
+
+.step p {
+  max-width: 52ch;
+  margin-top: 0.9rem;
+  color: var(--muted);
+}
+
+.step a {
+  display: inline-block;
+  margin-top: 1.1rem;
+}
+
+.facts {
+  display: grid;
+  gap: 3rem 5rem;
+  margin-top: clamp(4rem, 8vw, 7rem);
+}
+
+.facts > section > p {
+  max-width: 60ch;
+  margin-top: 0.75rem;
+  color: var(--muted);
+}
+
+.list {
+  margin: 1.5rem 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.25rem 1.25rem;
+  align-items: center;
+  padding-block: 0.9rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.name {
+  font-weight: 600;
+}
+
+.address {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.copy {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  min-width: 5.5rem;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid rgb(255 255 255 / 0.55);
+  border-radius: 0.6rem;
+  font-weight: 600;
+  touch-action: manipulation;
+}
+
+.address:focus-visible,
+.copy:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 3px;
+}
+
+.share {
+  font-variant-numeric: tabular-nums;
+}
+
+.note {
+  grid-column: 1 / -1;
+  color: var(--muted);
+}
+
+.bar {
+  grid-column: 1 / -1;
+  height: 0.4rem;
+  margin-top: 0.4rem;
+  border-radius: 1rem;
+  background: var(--sun);
+}
+
+@media (min-width: 900px) {
+  .step {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .step:nth-child(even) > :first-child {
+    order: 2;
+  }
+
+  .facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
