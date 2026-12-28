@@ -117,6 +117,7 @@
     "cypress/integration/lib/network/utils.cy.ts",
     "cypress/integration/lib/search/advanced-search.cy.ts",
     "cypress/integration/lib/townhall/utils.cy.ts",
+    "scripts/project-listing.test.ts",
     "cypress/integration/lib/utils/forms.cy.tsx",
     "cypress/integration/lib/utils/links.cy.tsx",
     "cypress/integration/subscription/pretty-links.cy.tsx",
@@ -124,7 +125,6 @@
     "cypress/integration/unit/my-moonbase-race-order.cy.ts",
     "cypress/integration/unit/proposal-author-authz.cy.tsx",
     "cypress/integration/unit/safe-tx-service-proxy.cy.ts",
-    "scripts/project-listing.test.ts",
     "scripts/safe-api-kit-lazy.test.ts"
   ]
 }
