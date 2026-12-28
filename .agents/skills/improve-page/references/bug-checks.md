@@ -142,6 +142,13 @@ fit your page. They are leads, not a complete list.
 - **Handlers on every scroll event** that re-render the header. (#2025)
 - **Cut-off controls that no sideways-scroll test finds.** `.root` clips overflow, so
   the page never scrolls. Measure each control's right edge against the screen. (#2061)
+- **Links beside plain text sitting at different heights.** Padding on the links alone
+  shifts them. Give both the same box and compare their tops. Signed out, one of them
+  may be missing, so check the full row. (#2043)
+- **Overlaps at 320px**, such as a name running under the picker beside it, or a menu
+  opening off the left edge. Open every menu at that width. (#2053)
+- **Old styling inside a new page**: step diagrams, swap boxes and menus brought in from
+  shared components. Scroll the whole page before calling it done. (#2045, #2053)
 - **Long unbroken text**, such as a wallet address, widening a grid. Use
   `minmax(0, 1fr)` and `overflow-wrap: anywhere`. (#2057)
 - **Cards you can't reach with the keyboard**: a `div` with `onClick`, or a clickable
