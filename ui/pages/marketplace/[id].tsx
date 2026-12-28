@@ -63,7 +63,13 @@ export default function ListingDetail({
 
   const [buyModalEnabled, setBuyModalEnabled] = useState(false)
   const [now, setNow] = useState(builtAt)
-  useEffect(() => setNow(Math.floor(Date.now() / 1000)), [])
+  // A sale can open or end while the page is up.
+  useEffect(() => {
+    const tick = () => setNow(Math.floor(Date.now() / 1000))
+    tick()
+    const timer = setInterval(tick, 60_000)
+    return () => clearInterval(timer)
+  }, [])
 
   const availability = getListingAvailability(listing, now)
   const jsonLd = buildListingJsonLd({ listing, teamName: team?.name, now: builtAt })
@@ -210,19 +216,16 @@ export const getStaticProps: GetStaticProps<ListingDetailProps> = async ({ param
     if (!listing) return { notFound: true, revalidate: 60 }
 
     // Both are best-effort: a degraded RPC should narrow the page, not 500 it.
-    const [team, related] = await Promise.all([
+    const [team, relatedListings] = await Promise.all([
       loadListingTeam(chain, listing.teamId),
-      fetchRelatedListings(chain, listing).catch(() => ({
-        listings: [] as TeamListing[],
-        otherCount: 0,
-      })),
+      fetchRelatedListings(chain, listing).catch(() => [] as TeamListing[]),
     ])
 
     return {
       props: {
         listing,
         team,
-        relatedListings: related.listings,
+        relatedListings,
         builtAt: Math.floor(Date.now() / 1000),
       },
       revalidate: 60,
