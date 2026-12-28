@@ -216,16 +216,31 @@ test.describe('citizen homepage', () => {
     await expect(page.getByTestId('pitch-cta')).toHaveAttribute('href', '/citizen')
   })
 
-  test('press logos follow the hero without leading away', async ({ page }) => {
+  test('press logos open their articles in a new tab', async ({ page }) => {
     await openHome(page)
     const press = page.getByTestId('press')
     await expect(press.getByRole('img')).toHaveCount(5)
-    await expect(press.getByRole('link')).toHaveCount(0)
+    for (const [outlet, host] of [
+      ['Space.com', 'space.com'],
+      ['Forbes', 'forbes.com'],
+      ['CNET', 'cnet.com'],
+      ['VICE', 'vice.com'],
+      ['Houston Chronicle', 'houstonchronicle.com'],
+    ]) {
+      const link = press.getByRole('link', { name: outlet })
+      await expect(link).toHaveAttribute(
+        'href',
+        new RegExp(`^https://www\\.${host}/.+moon|^https://www\\.${host}/.+blockchain`)
+      )
+      await expect(link).toHaveAttribute('target', '_blank')
+    }
   })
 
   test('few links lead away before the offer', async ({ page }) => {
     await openHome(page)
-    const away = await page.locator('section:not(#become-a-citizen)').evaluateAll((sections) => {
+    // Press articles open in a new tab, so they do not count.
+    const sections = page.locator('section:not(#become-a-citizen):not([data-testid="press"])')
+    const away = await sections.evaluateAll((sections) => {
       const offer = document.querySelector('#become-a-citizen')!
       const before = sections.filter(
         (section) => section.compareDocumentPosition(offer) & Node.DOCUMENT_POSITION_FOLLOWING
