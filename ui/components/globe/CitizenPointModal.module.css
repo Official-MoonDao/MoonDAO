@@ -1,0 +1,100 @@
+/* Opened in a portal, so it takes .root for the homepage's tokens. */
+.card {
+  width: min(92vw, 40rem);
+  padding: 1.5rem;
+  border-radius: 1.25rem;
+  background: var(--night-2);
+  box-shadow: 0 2rem 5rem rgb(3 5 28 / 0.6);
+}
+
+.top {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.top h2 {
+  font-size: clamp(1.5rem, 4vw, 2rem);
+  line-height: 1.1;
+}
+
+.count {
+  margin-top: 0.4rem;
+  color: var(--faint);
+}
+
+.close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.75rem;
+  background: rgb(255 255 255 / 0.1);
+}
+
+.close svg {
+  width: 1.375rem;
+}
+
+.close:focus-visible,
+.person:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 3px;
+}
+
+.people {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.25rem, 1fr));
+  gap: 1.25rem 1rem;
+  max-height: 60svh;
+  margin: 1.5rem -0.375rem -0.375rem;
+  padding: 0.375rem;
+  overflow-y: auto;
+}
+
+.person {
+  display: block;
+  border-radius: 0.875rem;
+  color: inherit;
+}
+
+.face {
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 1;
+  border-radius: 0.875rem;
+  background: rgb(255 255 255 / 0.1);
+}
+
+.face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.name {
+  margin-top: 0.5rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 640px) {
+  .card {
+    padding: 2rem;
+  }
+}
+
+@media (hover: hover) {
+  .close:hover {
+    background: rgb(255 255 255 / 0.18);
+  }
+
+  .person:hover .name {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+}
