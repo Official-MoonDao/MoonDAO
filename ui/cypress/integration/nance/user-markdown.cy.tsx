@@ -56,6 +56,37 @@ describe('proposal and job text', () => {
     cy.contains('a', 'paper').should('have.attr', 'href', target)
   })
 
+  it('keeps YouTube and Vimeo videos, and no other embeds', () => {
+    render(
+      [
+        '<iframe src="https://www.youtube.com/embed/abc" onload="1"></iframe>',
+        '<iframe src="https://player.vimeo.com/video/1"></iframe>',
+        '<iframe src="https://example.org/embed/"></iframe>',
+        '<iframe src="https://example.org/?https://www.youtube.com/embed/a"></iframe>',
+        '<u>under</u> <mark>marked</mark>',
+      ].join('\n\n')
+    ).should((html) => {
+      expect(html.match(/<iframe/g)).to.have.length(2)
+      expect(html).not.to.match(/example\.org|onload/)
+      expect(html).to.contain('<u>under</u> <mark>marked</mark>')
+    })
+  })
+
+  it('keeps footnotes and links inside the text working, without letting ids collide', () => {
+    render(
+      'Fact.[^1] See the [budget](#budget) and [team](#team).\n\n## Team\n\n<a id="budget"></a>Costs\n\n<b id="__NEXT_DATA__">x</b>\n\n[^1]: Source.'
+    ).should((html) => {
+      const doc = new DOMParser().parseFromString(html, 'text/html')
+      const links = Array.from(doc.querySelectorAll<HTMLAnchorElement>('a[href^="#"]'))
+      expect(links.length).to.be.greaterThan(3)
+      for (const link of links) {
+        const id = decodeURIComponent(link.getAttribute('href')!.slice(1))
+        expect(Boolean(doc.getElementById(id)), id).to.equal(true)
+      }
+      expect(Boolean(doc.getElementById('__NEXT_DATA__'))).to.equal(false)
+    })
+  })
+
   it('leaves the main heading to the page', () => {
     render('# One\n\n## Two\n\n###### Six')
     cy.contains('h2', 'One')
