@@ -22,12 +22,14 @@ export function buildJobFacts({
   doc,
   deadline,
   postedAt,
+  closed = false,
   now,
 }: {
   envelope: JobMetadataEnvelope
   doc?: JobPostingDoc | null
   deadline?: number
   postedAt?: number
+  closed?: boolean
   now?: number
 }): JobFact[] {
   const commitment = [
@@ -35,7 +37,6 @@ export function buildJobFacts({
     doc?.commitment?.duration,
   ].filter(Boolean)
   const hoursPerWeek = doc?.commitment?.hoursPerWeek ?? envelope.hoursPerWeek
-  const closed = Boolean(deadline && now && deadline < now)
 
   const facts: [string, string | null | undefined][] = [
     ['Pay', formatCompensation(doc?.compensation) || envelope.compensation],

@@ -6,8 +6,10 @@ import { useContext, useEffect, useState } from 'react'
 import CitizenContext from '@/lib/citizen/citizen-context'
 import { getIPFSGateway } from '@/lib/ipfs/gateway'
 import {
+  deadlinePassed,
   getApplicationDeadline,
   getJobShareUrl,
+  isJobOpen,
   JobMetadataEnvelope,
   JobPostingDoc,
   parseJobMetadata,
@@ -102,13 +104,14 @@ export default function JobDetail({
   useEffect(() => setNow(Math.floor(Date.now() / 1000)), [])
 
   const deadline = getApplicationDeadline(metadata, job.endTime)
-  const closed = Boolean(deadline && deadline < now)
+  const closed = !isJobOpen(job, now) || Boolean(deadline && deadlinePassed(deadline, now))
   const summary = posting?.summary || job.description
   const facts = buildJobFacts({
     envelope: metadata,
     doc: posting,
     deadline,
     postedAt: job.timestamp,
+    closed,
     now,
   })
   const links = (posting?.links ?? [])
@@ -323,8 +326,7 @@ export const getStaticProps: GetStaticProps<JobDetailProps> = async ({ params })
 
 async function loadRelatedRoles(chain: any, job: JobType) {
   try {
-    const { jobs } = await fetchRelatedJobs(chain, job)
-    return toBoardRoles(await attachTeamNames(chain, jobs))
+    return toBoardRoles(await attachTeamNames(chain, await fetchRelatedJobs(chain, job)))
   } catch (error) {
     console.error(`Failed to load other roles for job ${job.id}:`, error)
     return []

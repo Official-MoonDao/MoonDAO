@@ -22,13 +22,6 @@ import { bytesOfString } from '@/lib/utils/strings'
 
 export const JOB_METADATA_VERSION = 1
 
-/**
- * Role descriptions are public so a link shared on X is not a dead end.
- * Application details (apply URL, how-to-apply, hiring process) stay a
- * Citizen perk. Flip this to `false` to also hide the description body.
- */
-export const JOB_DETAIL_PUBLIC = true
-
 export const MAX_METADATA_BYTES = 1024
 export const MAX_SUMMARY_CHARS = 280
 export const MAX_ENVELOPE_SKILLS = 8
