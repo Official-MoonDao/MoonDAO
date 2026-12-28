@@ -4,6 +4,7 @@
  * here must not add their own side padding on top of it.
  */
 export const FULLSCREEN_PATHS: string[] = [
+  '/marketplace/[id]',
   '/launch',
   '/home',
   '/about',
