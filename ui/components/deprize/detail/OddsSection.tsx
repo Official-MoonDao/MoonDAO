@@ -1,14 +1,20 @@
 import dynamic from 'next/dynamic'
+import home from '@/components/home/citizen/CitizenHome.module.css'
+import p from '../Prize.module.css'
 
-const CHART_HEIGHT = 300
+const CHART_HEIGHT = 320
 
 const OddsHistoryChart = dynamic(() => import('@/components/deprize/OddsHistoryChart'), {
   ssr: false,
+  loading: () => (
+    <div className={p.chartEmpty} style={{ height: CHART_HEIGHT }} role="status">
+      Loading the odds…
+    </div>
+  ),
 })
 
 export default function OddsSection(props: {
   numOutcomes: number
-  question?: string
   activityLoading: boolean
   activityError?: unknown
   betsLength: number
@@ -22,16 +28,15 @@ export default function OddsSection(props: {
   if (props.numOutcomes <= 0) return null
 
   const ethEmpty = !props.activityLoading && !props.activityError && props.betsLength === 0
-  const caption = ethEmpty
-    ? 'Chance to win · starting odds, no bets on this market yet'
-    : 'Chance to win · set by ETH bets'
 
   return (
-    <div className="border-b border-white/[0.08] pb-5">
-      {props.question && <p className="text-gray-300 text-sm leading-snug">{props.question}</p>}
-      <p className={`mb-3 text-xs font-normal text-gray-500 ${props.question ? 'mt-2' : ''}`}>
-        {caption}
-      </p>
+    <section aria-labelledby="deprize-odds-heading">
+      <div className={p.chartHead}>
+        <h2 id="deprize-odds-heading" className={home.title}>
+          Chance to win
+        </h2>
+        <p>{ethEmpty ? 'Starting odds. No bets yet.' : 'Set by ETH bets'}</p>
+      </div>
       <OddsHistoryChart
         variant="detail"
         height={CHART_HEIGHT}
@@ -42,6 +47,6 @@ export default function OddsSection(props: {
         markers={props.markers}
         loading={props.oddsLoading}
       />
-    </div>
+    </section>
   )
 }

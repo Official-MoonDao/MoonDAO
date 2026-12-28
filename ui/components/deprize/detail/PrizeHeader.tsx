@@ -1,137 +1,116 @@
 import Link from 'next/link'
+import type { ReactNode } from 'react'
 import { deprizeIndexHref } from '@/lib/deprize/competitions'
 import { DePrizeState } from '@/lib/deprize/constants'
 import { goalIndexCategory, PROJECT_TYPE_LABEL } from '@/lib/lunar-atlas/display'
 import type { SharedGoal } from '@/lib/lunar-atlas/types'
 import CategoryIcon from '@/components/deprize/CategoryIcon'
-import DePrizeTeamLink from '@/components/deprize/DePrizeTeamLink'
+import home from '@/components/home/citizen/CitizenHome.module.css'
 import { StateBadge, TOUCH } from './primitives'
+import p from '../Prize.module.css'
 
-export default function PrizeHeader(props: {
-  knownCompetition: boolean
+/** Why a finished prize has no winner. */
+const NO_WINNER_COPY: Partial<Record<DePrizeState, string>> = {
+  [DePrizeState.NO_WINNER]: 'No winner. Every share pays out the same, whichever team it backs.',
+  [DePrizeState.CANCELLED]: 'Cancelled. Every share pays out the same, whichever team it backs.',
+  [DePrizeState.M2_FAILED]: 'The winner did not deliver. Refunds are available.',
+}
+
+export default function PrizeHeader({
+  title,
+  question,
+  showBadge,
+  state,
+  statusLabelOverride,
+  badgeTitle,
+  abnormalStatus,
+  raceGoal,
+  years,
+  winner,
+  showResolved,
+  chainSlug,
+  articleHref,
+  children,
+}: {
   title: string
-  deprizeId: number | undefined
-  showBadge: boolean
-  state: DePrizeState
+  question?: string
+  showBadge?: boolean
+  /** Not known until the prize has loaded. */
+  state?: DePrizeState
   statusLabelOverride?: string
   badgeTitle?: string
-  abnormalStatus: boolean
+  abnormalStatus?: boolean
   raceGoal: SharedGoal | undefined
-  winningTeamId: bigint
-  teamContract: any
-  showResolved: boolean
+  /** When it should happen, for a race with no market yet. */
+  years?: string
+  /** Named the way the rest of the page names it. No link for "any other team". */
+  winner?: { name: string; href?: string }
+  showResolved?: boolean
   chainSlug: string
   articleHref?: string
+  /** The prize money and the main action. */
+  children?: ReactNode
 }) {
-  const {
-    knownCompetition,
-    title,
-    deprizeId,
-    showBadge,
-    state,
-    statusLabelOverride,
-    badgeTitle,
-    abnormalStatus,
-    raceGoal,
-    winningTeamId,
-    teamContract,
-    showResolved,
-    chainSlug,
-    articleHref,
-  } = props
-  const indexHref = deprizeIndexHref(chainSlug)
   const category = raceGoal ? goalIndexCategory(raceGoal) : undefined
   const live = state === DePrizeState.OPEN && !abnormalStatus
+  const noWinner =
+    showResolved && !winner && state !== undefined ? NO_WINNER_COPY[state] : undefined
 
   return (
-    <div>
-      <div className="flex items-center justify-between gap-3 flex-wrap text-xs text-gray-400">
-        <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-          <Link
-            href={indexHref}
-            className={`inline-flex items-center hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/50 rounded ${TOUCH}`}
-          >
-            All prizes
-          </Link>
-          {category && (
-            <>
-              <span className="text-gray-600">·</span>
-              <span className="inline-flex items-center gap-1">
-                <CategoryIcon category={category} className="w-3.5 h-3.5" />
-                {PROJECT_TYPE_LABEL[category]}
-              </span>
-            </>
-          )}
-          {live && (
-            <>
-              <span className="text-gray-600">·</span>
-              <span className="inline-flex items-center gap-1.5 font-semibold text-red-400">
-                <span className="h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse" />
-                Live
-              </span>
-            </>
-          )}
-        </div>
+    <>
+      <div className={p.crumbs}>
+        <Link
+          href={deprizeIndexHref(chainSlug)}
+          className={`${p.link} inline-flex items-center ${TOUCH}`}
+        >
+          All prizes
+        </Link>
         {(articleHref || raceGoal) && (
-          <div className="flex items-center gap-3 flex-wrap">
+          <div>
             {articleHref && (
-              <Link
-                href={articleHref}
-                className={`inline-flex items-center text-indigo-300/90 hover:text-indigo-200 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/50 rounded ${TOUCH}`}
-              >
+              <Link href={articleHref} className={`${p.link} inline-flex items-center ${TOUCH}`}>
                 Read the guide
               </Link>
             )}
             {raceGoal && (
               <Link
                 href={`/moonbase?race=${raceGoal.id}`}
-                className={`inline-flex items-center text-indigo-300/90 hover:text-indigo-200 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/50 rounded ${TOUCH}`}
+                className={`${p.link} inline-flex items-center ${TOUCH}`}
               >
-                Open in Moon Base Zero
+                See it in Moonbase
               </Link>
             )}
           </div>
         )}
       </div>
-      <div className="mt-1 flex items-center gap-3 flex-wrap">
-        <h1 className="text-white font-heading font-bold uppercase tracking-tight text-2xl sm:text-3xl leading-tight">
-          {knownCompetition ? title : `DePrize #${deprizeId}`}
-        </h1>
-        {showBadge && (
+      <h1 className={`${home.display} ${p.name}`}>{title}</h1>
+      {question && <p className={p.question}>{question}</p>}
+      <p className={p.meta}>
+        {showBadge && state !== undefined ? (
           <StateBadge
             state={state}
             labelOverride={abnormalStatus ? statusLabelOverride : undefined}
-            toneOverride={abnormalStatus ? 'amber' : undefined}
             title={badgeTitle}
           />
+        ) : (
+          live && <span className={p.live}>Live</span>
         )}
-      </div>
-      {winningTeamId > 0n && (
-        <div className="mt-3 flex items-center gap-2 flex-wrap px-3 py-2.5 rounded-xl bg-moon-green/10 border border-moon-green/35">
-          <span className="text-moon-green text-xs font-semibold uppercase tracking-wide">
-            Winner
+        {category && (
+          <span>
+            <CategoryIcon category={category} />
+            {PROJECT_TYPE_LABEL[category]}
           </span>
-          <DePrizeTeamLink
-            teamId={winningTeamId}
-            teamContract={teamContract}
-            size={28}
-            className="text-moon-green hover:text-emerald-300 font-semibold"
-          />
-        </div>
-      )}
-      {showResolved &&
-        winningTeamId === 0n &&
-        (state === DePrizeState.NO_WINNER ||
-          state === DePrizeState.CANCELLED ||
-          state === DePrizeState.M2_FAILED) && (
-          <div className="mt-3 px-3 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-sm">
-            {state === DePrizeState.NO_WINNER
-              ? 'No winner — positions redeem on an equal-payout basis.'
-              : state === DePrizeState.CANCELLED
-              ? 'Cancelled — refunds are available.'
-              : 'Delivery failed after Milestone 1 — refunds are available.'}
-          </div>
         )}
-    </div>
+        {years && <span>Expected {years}</span>}
+      </p>
+      {winner && (
+        <p className={p.winner}>
+          <span>Winner</span>{' '}
+          {winner.href ? <Link href={winner.href}>{winner.name}</Link> : winner.name}
+        </p>
+      )}
+      {noWinner && <p className={p.question}>{noWinner}</p>}
+      {children && <div className={p.headActions}>{children}</div>}
+    </>
   )
 }

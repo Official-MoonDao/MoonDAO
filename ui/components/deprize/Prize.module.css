@@ -1,0 +1,1794 @@
+/* The prize pages. Sits on the homepage's `.root` tokens (CitizenHome.module.css). */
+
+.page {
+  min-height: 100vh;
+}
+
+/* A doubled class (.full.full) means the element also has a class from
+   CitizenHome.module.css. It wins whichever stylesheet the build loads last. */
+
+/* For pieces that also appear inside the Moonbase panels. */
+.standalone {
+  --signal: #ff2f45;
+  --ink: #ffffff;
+  --muted: rgb(255 255 255 / 0.84);
+  --faint: rgb(255 255 255 / 0.74);
+  --rule: rgb(255 255 255 / 0.24);
+  --sun: #ffce5c;
+  --ease-ui: cubic-bezier(0.23, 1, 0.32, 1);
+
+  color: var(--ink);
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+
+.page,
+.dialog,
+.standalone {
+  --tile: rgb(255 255 255 / 0.07);
+  --well: rgb(7 11 52 / 0.55);
+}
+
+/* Header: the scene sits to the right of the words, or behind them on a phone. */
+
+.header {
+  padding-block: clamp(0.9rem, 2vw, 1.75rem) clamp(2.75rem, 5vw, 4.75rem);
+}
+
+.shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, transparent 70%, var(--night) 99%),
+    linear-gradient(to bottom, rgb(7 11 52 / 0.35), rgb(7 11 52 / 0.72) 45%);
+}
+
+@media (min-width: 900px) {
+  .header > :first-child {
+    left: 36%;
+  }
+
+  .shade {
+    background: linear-gradient(to bottom, transparent 62%, var(--night) 99%),
+      linear-gradient(to right, var(--night) 1%, rgb(7 11 52 / 0.55) 18%, transparent 42%);
+  }
+
+  .header .name,
+  .header .meta {
+    max-width: 62%;
+  }
+
+  .header .question {
+    max-width: min(40ch, 48%);
+  }
+}
+
+.content {
+  padding-bottom: clamp(3.5rem, 7vw, 6.5rem);
+}
+
+/* Search, category and "my positions" above the list. */
+.controls {
+  display: grid;
+  gap: 0.75rem;
+  padding-block: 0.25rem clamp(2rem, 4vw, 3.25rem);
+}
+
+/* The boxes fill their cells here, not the widths they have on other lists. */
+.controls > div {
+  width: 100%;
+}
+
+@media (min-width: 640px) {
+  .controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .controls > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1024px) {
+  .controls {
+    grid-template-columns: minmax(20rem, 24rem) minmax(0, 1fr) minmax(13rem, 17rem) minmax(
+        16rem,
+        22rem
+      );
+  }
+
+  .controls > :first-child {
+    grid-column: auto;
+  }
+
+  .controls > :nth-child(2) {
+    grid-column: 3;
+  }
+}
+
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 1.5rem;
+}
+
+.crumbs > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+}
+
+.name.name {
+  margin-top: clamp(0.75rem, 2.5vw, 2rem);
+  font-size: clamp(2.75rem, 7vw, 6rem);
+  overflow-wrap: anywhere;
+}
+
+.question {
+  max-width: 54ch;
+  margin-top: 1rem;
+  color: rgb(255 255 255 / 0.92);
+  font-size: clamp(1.125rem, 1.45vw, 1.375rem);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 1.1rem;
+  color: var(--muted);
+}
+
+.meta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.meta svg {
+  flex: none;
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+.header .meta {
+  margin-top: 1rem;
+}
+
+.header .winner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.75rem;
+  margin-top: 1.25rem;
+  font-size: clamp(1.375rem, 2vw, 1.75rem);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.winner > span {
+  color: var(--sun);
+}
+
+.headActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1.25rem clamp(1.5rem, 4vw, 3.5rem);
+  margin-top: 1.75rem;
+}
+
+.live {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.live::before {
+  content: '';
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 999px;
+  background: var(--signal);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  padding: 0.15rem 0.8rem;
+  border-radius: 0.5rem;
+  background: rgb(255 255 255 / 0.14);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* A sum of money with its label under it. */
+.sum {
+  display: inline-grid;
+  gap: 0.35rem;
+}
+
+.sum strong {
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: clamp(1.75rem, 2.6vw, 2.5rem);
+  font-weight: 540;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.sum span {
+  color: var(--muted);
+}
+
+.sumSmall strong {
+  font-size: 1.375rem;
+}
+
+/* Text links, tall enough for a thumb. */
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  min-height: 2.75rem;
+  color: var(--ink, #fff);
+  font-size: 1rem;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: rgb(255 255 255 / 0.45);
+  text-underline-offset: 0.25em;
+}
+
+.inline {
+  color: var(--ink, #fff);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+/* A visible keyboard target for the anchor that jumps to the predictions. */
+.cta.cta {
+  min-width: 13rem;
+}
+
+/* Sections */
+
+.section {
+  scroll-margin-top: 6rem;
+}
+
+.content > * + .section {
+  margin-top: clamp(3rem, 6vw, 5.5rem);
+}
+
+.section:focus {
+  outline: none;
+}
+
+.sectionTitle.sectionTitle {
+  margin-bottom: 1.25rem;
+}
+
+.sectionNote {
+  max-width: 62ch;
+  margin: -0.5rem 0 1.25rem;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.note {
+  max-width: 68ch;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+}
+
+/* One prize, at full width. */
+
+.market {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.marketHead {
+  display: grid;
+  gap: 1.25rem 3rem;
+}
+
+.marketTitle.marketTitle {
+  display: block;
+  width: fit-content;
+  margin-top: 0.6rem;
+  color: var(--ink);
+  font-size: clamp(2.25rem, 4.6vw, 4rem);
+}
+
+.marketText {
+  max-width: 46ch;
+  margin-top: 0.6rem;
+  color: var(--muted);
+  font-size: 1.125rem;
+  text-wrap: pretty;
+}
+
+.marketSide {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1.1rem 2.25rem;
+}
+
+.marketBody {
+  display: grid;
+  gap: 1.75rem clamp(2rem, 4vw, 4rem);
+}
+
+.marketBody > * {
+  min-width: 0;
+}
+
+@media (min-width: 900px) {
+  .marketHead {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+  }
+
+  .marketBody {
+    grid-template-columns: minmax(0, 6fr) minmax(0, 7fr);
+    align-items: start;
+  }
+}
+
+@media (max-width: 479px) {
+  .marketSide > a {
+    width: 100%;
+  }
+}
+
+/* Several prizes side by side, each under its own line. */
+
+.grid {
+  display: grid;
+  gap: 2.5rem clamp(2rem, 4vw, 4rem);
+}
+
+@media (min-width: 800px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.gridOfThree {
+  gap: 0 clamp(1.5rem, 3vw, 3rem);
+}
+
+@media (min-width: 1100px) {
+  .gridOfThree {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+  padding-top: 1.35rem;
+  border-top: 1px solid var(--rule);
+}
+
+.cardTitle.cardTitle {
+  margin-top: 0.5rem;
+  color: var(--ink);
+}
+
+.cardText {
+  margin-top: 0.35rem;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.cardFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  margin-top: auto;
+}
+
+/* A prize with no market yet: the whole block opens its page. */
+.plan {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+  padding-block: 1.25rem 0.5rem;
+  border-top: 1px solid var(--rule);
+}
+
+.planTitle.planTitle {
+  font-size: 1.375rem;
+}
+
+.externalTitle {
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-wrap: pretty;
+}
+
+.planTitle a::after,
+.externalTitle a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.plan .links {
+  position: relative;
+  z-index: 1;
+  width: fit-content;
+  margin-top: auto;
+}
+
+.plan p {
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.plan .teams {
+  color: var(--ink);
+}
+
+/* Who can win, with their chance. The line under each row fills to the chance. */
+
+.outcomes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.outcome {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0 1rem;
+  min-height: 3.75rem;
+  padding-block: 0.5rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+/* The smallest phones: keep long names whole. */
+@media (max-width: 359px) {
+  .outcome {
+    column-gap: 0.6rem;
+  }
+
+  .outcome .outcomeName {
+    gap: 0.5rem;
+  }
+
+  .outcome .small {
+    padding-inline: 0.6rem;
+  }
+}
+
+.outcomeName {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.swatch {
+  flex: none;
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 0.25rem;
+}
+
+.holding {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.fill {
+  position: absolute;
+  bottom: -2px;
+  left: 0;
+  height: 3px;
+  border-radius: 3px;
+  transition: width 500ms var(--ease-ui);
+}
+
+.pays {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.odds {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1rem;
+}
+
+.pct {
+  min-width: 3.1rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.pulse {
+  display: inline-block;
+  width: 2.6rem;
+  height: 1rem;
+  border-radius: 0.3rem;
+  background: rgb(255 255 255 / 0.16);
+  animation: wait 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes wait {
+  to {
+    opacity: 0.45;
+  }
+}
+
+@media (max-width: 479px) {
+  .outcome {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .outcome .pays {
+    display: none;
+  }
+}
+
+/* The page of one prize: the story on the left, the ticket staying in view. */
+
+.layout {
+  display: grid;
+  gap: 2.5rem;
+}
+
+.main,
+.rail {
+  min-width: 0;
+}
+
+.stack {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.main > * + *,
+.after > * + * {
+  margin-top: clamp(2.25rem, 4vw, 3.5rem);
+}
+
+.after:empty {
+  display: none;
+}
+
+/* On a phone the list of competitors is the ticket. */
+.panel.ticket {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) 24rem;
+    column-gap: clamp(2.5rem, 5vw, 5rem);
+    align-items: start;
+  }
+
+  .main {
+    grid-area: 1 / 1;
+  }
+
+  .rail {
+    grid-area: 1 / 2 / span 2;
+  }
+
+  .after {
+    grid-area: 2 / 1;
+  }
+
+  .panel.ticket {
+    display: grid;
+  }
+}
+
+/* Boxes: only for things to fill in or act on. */
+
+.panel {
+  display: grid;
+  gap: 1.1rem;
+  padding: clamp(1.1rem, 2.5vw, 1.5rem);
+  border-radius: 1.1rem;
+  background: var(--tile);
+}
+
+.panelTitle {
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.panelNote {
+  max-width: 62ch;
+  margin-top: 0.35rem;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.listTitle {
+  color: var(--ink);
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.group {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 0;
+}
+
+.pair dt {
+  color: var(--muted);
+}
+
+.pair dd {
+  margin: 0.1rem 0 0;
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.panelPart {
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--rule);
+}
+
+.notice {
+  padding: 1rem 1.15rem;
+  border-radius: 0.9rem;
+  background: var(--tile, rgb(255 255 255 / 0.07));
+  color: var(--ink, #fff);
+  font-size: 1rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.noticeRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+}
+
+.alert {
+  border-left: 3px solid var(--signal, #ff2f45);
+  border-radius: 0.3rem 0.9rem 0.9rem 0.3rem;
+}
+
+.warn {
+  border-left: 3px solid var(--sun, #ffce5c);
+  border-radius: 0.3rem 0.9rem 0.9rem 0.3rem;
+}
+
+.options {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.8rem;
+  border-radius: 0.6rem;
+  color: var(--ink);
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: left;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 160ms ease;
+}
+
+.option > span:last-child {
+  font-variant-numeric: tabular-nums;
+}
+
+.option[aria-pressed='true'] {
+  background: rgb(255 255 255 / 0.16);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.2rem 1rem;
+  color: var(--muted);
+}
+
+.line > .panelTitle {
+  color: var(--ink);
+}
+
+.line > :last-child {
+  color: var(--ink);
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.lines {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+}
+
+.lines dd {
+  margin: 0;
+}
+
+/* Amounts */
+
+.amountBox {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.85rem 1rem 0.95rem;
+  border-radius: 0.8rem;
+  background: var(--well);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.38);
+  transition: box-shadow 160ms ease;
+}
+
+.amountBox:focus-within {
+  box-shadow: inset 0 0 0 2px var(--sun);
+}
+
+.amountUsd {
+  min-height: 1.6rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.form {
+  display: grid;
+  gap: 1.1rem;
+}
+
+.form > * {
+  min-width: 0;
+}
+
+.amountRow {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-weight: 540;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+.amountRow input {
+  flex: 1 1 0;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  font-family: inherit;
+  font-weight: inherit;
+  letter-spacing: inherit;
+  line-height: inherit;
+  font-variant-numeric: tabular-nums;
+  appearance: textfield;
+}
+
+.amountRow input::-webkit-inner-spin-button {
+  appearance: none;
+}
+
+.amountRow input:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.amountRow input::placeholder {
+  color: rgb(255 255 255 / 0.5);
+  opacity: 1;
+}
+
+.unit {
+  color: var(--faint);
+  font-family: 'Instrument Sans', system-ui, sans-serif;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.label {
+  display: block;
+  margin-bottom: 0.55rem;
+  font-weight: 600;
+}
+
+.optional {
+  color: var(--faint);
+  font-weight: 400;
+}
+
+.presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.small {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.3rem 0.95rem;
+  border-radius: 0.6rem;
+  background: rgb(255 255 255 / 0.12);
+  color: var(--ink, #fff);
+  font-size: 1rem;
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 160ms ease, transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.small:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.small:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* The main button of a panel or pop-up. */
+.full.full {
+  width: 100%;
+  white-space: normal;
+}
+
+.full:disabled {
+  cursor: not-allowed;
+}
+
+button.full:disabled::before {
+  background: rgb(255 255 255 / 0.6);
+}
+
+.quiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  width: 100%;
+  min-height: 2.75rem;
+  border-radius: 0.6rem;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+/* Competitors on a prize page. Reads as a table on a wide screen. */
+
+.table {
+  --columns: minmax(0, 1fr) 6.75rem 6.75rem 6rem 4.5rem 3.5rem;
+
+  border-top: 1px solid var(--rule);
+}
+
+.tableHead {
+  display: none;
+  gap: 1rem;
+  padding: 0.8rem 0.9rem;
+  border-bottom: 1px solid var(--rule);
+  color: var(--faint);
+}
+
+.tableHead > * + * {
+  text-align: right;
+}
+
+.team {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  padding: 0.95rem 0.25rem;
+  border-bottom: 1px solid var(--rule);
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 160ms ease;
+}
+
+.team[role='button'] {
+  cursor: pointer;
+}
+
+.teamOpens {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+.teamPicked {
+  background: rgb(255 206 92 / 0.1);
+  box-shadow: inset 3px 0 0 var(--sun);
+}
+
+.teamWon {
+  background: rgb(255 255 255 / 0.1);
+}
+
+.teamPicked,
+.teamWon {
+  padding-inline: 0.9rem;
+}
+
+.who {
+  min-width: 0;
+}
+
+.whoNote {
+  padding-left: 3rem;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+.whoPicked {
+  color: var(--sun);
+  font-weight: 600;
+}
+
+.num {
+  white-space: nowrap;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.chance {
+  font-size: 1.5rem;
+  line-height: 1.1;
+}
+
+.lost {
+  color: var(--faint);
+}
+
+.sub {
+  display: block;
+  color: var(--faint);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.stats {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.stats dt {
+  color: var(--faint);
+  line-height: 1.3;
+}
+
+.stats dd {
+  margin: 0.15rem 0 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.wide {
+  display: none;
+}
+
+.teamFoot {
+  grid-column: 1 / -1;
+}
+
+/* Columns need room: not beside the ticket until the window is wide. */
+@media (min-width: 768px) and (max-width: 1023px), (min-width: 1280px) {
+  .tableHead,
+  .team.teamStats {
+    display: grid;
+    grid-template-columns: var(--columns);
+  }
+
+  .tableHead {
+    display: grid;
+  }
+
+  .team {
+    gap: 1rem;
+    padding: 0.95rem 0.9rem;
+  }
+
+  .stats,
+  .narrow {
+    display: none;
+  }
+
+  .wide {
+    display: block;
+  }
+}
+
+.aboveTable {
+  display: grid;
+  gap: 1rem;
+  margin-block: 1.25rem;
+}
+
+.aboveTable:empty {
+  margin-block: 1.25rem 0;
+}
+
+.belowTable {
+  max-width: 62ch;
+  margin-top: 1rem;
+  color: var(--muted);
+}
+
+/* The word or arrow on a row that is one big button. */
+.pick {
+  pointer-events: none;
+}
+
+svg.pick {
+  color: var(--faint);
+}
+
+.claimSum {
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.heldValue {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+/* An avatar and a name. */
+.identity {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  color: inherit;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.avatar {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 0.6rem;
+  color: var(--ink, #fff);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* People: who predicted, who paid in. */
+.people {
+  max-height: 22rem;
+  margin: 0;
+  padding: 0 0.25rem 0 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+
+.person {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.6rem;
+}
+
+/* The whole row opens the profile. */
+.person a::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.person + .person {
+  border-top: 1px solid rgb(255 255 255 / 0.14);
+}
+
+.personNote {
+  display: block;
+  overflow: hidden;
+  padding-left: 2.25rem;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Numbered rules */
+
+.rules {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.rules li {
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 1fr);
+  gap: 0.2rem 0.75rem;
+  padding-block: 1rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.rules li > span:first-child {
+  color: var(--faint);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.rules p {
+  max-width: 66ch;
+  text-wrap: pretty;
+}
+
+.rules p + p {
+  color: var(--muted);
+}
+
+/* Your position */
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.1rem 1.5rem;
+  margin: 0;
+}
+
+@media (min-width: 768px) {
+  .figures {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.figures dt {
+  color: var(--faint);
+}
+
+.figures dd {
+  margin: 0.15rem 0 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+.up {
+  color: #6fe3a1;
+}
+
+.down {
+  color: #ff9a8f;
+}
+
+.held {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  padding-block: 0.95rem;
+  border-top: 1px solid var(--rule);
+}
+
+.held > div:first-child {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.details summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2.75rem;
+  color: var(--ink);
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+.details summary::-webkit-details-marker {
+  display: none;
+}
+
+.details summary svg {
+  flex: none;
+  transition: transform 200ms ease;
+}
+
+.details[open] > summary svg {
+  transform: rotate(180deg);
+}
+
+.faq {
+  border-top: 1px solid var(--rule);
+}
+
+.faq .details {
+  border-bottom: 1px solid var(--rule);
+}
+
+.faq summary {
+  padding-block: 1rem;
+  font-size: 1.125rem;
+}
+
+.faq p {
+  max-width: 68ch;
+  padding-bottom: 1.25rem;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+/* Chart */
+
+.chartHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.chartHead p {
+  color: var(--muted);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 1.1rem;
+}
+
+.key {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.8rem;
+  border-radius: 0.6rem;
+  background: rgb(255 255 255 / 0.07);
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 500;
+  transition: background-color 160ms ease, opacity 160ms ease;
+}
+
+.key strong {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.key[aria-pressed='true'] {
+  background: rgb(255 255 255 / 0.2);
+}
+
+.keyDim {
+  opacity: 0.6;
+}
+
+.chartFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  min-height: 2.75rem;
+  margin-top: 0.75rem;
+  color: var(--faint);
+}
+
+.ranges {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 0.7rem;
+  background: rgb(255 255 255 / 0.07);
+}
+
+.ranges button {
+  min-width: 2.9rem;
+  min-height: 2.75rem;
+  padding-inline: 0.6rem;
+  border-radius: 0.5rem;
+  color: var(--muted);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.ranges button[aria-pressed='true'] {
+  background: var(--ink);
+  color: #0a0e45;
+}
+
+.chartEmpty {
+  display: grid;
+  place-items: center;
+  border-radius: 0.9rem;
+  background: rgb(255 255 255 / 0.04);
+  color: var(--muted);
+  text-align: center;
+}
+
+.tip {
+  min-width: 12rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 0.7rem;
+  background: #1b2163;
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 1.45;
+  pointer-events: none;
+}
+
+.tip > p {
+  margin-bottom: 0.25rem;
+  color: var(--muted);
+}
+
+.tip > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+}
+
+.tip > div > span {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.tip strong {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.tipDim {
+  opacity: 0.55;
+}
+
+/* Steps through the live prizes when there is more than one to feature. */
+.steps {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 1.5rem;
+  color: var(--muted);
+}
+
+/* An invitation to one of the games. */
+.play {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  padding: clamp(1.1rem, 2.5vw, 1.5rem);
+  border-radius: 1.1rem;
+  background: var(--tile);
+}
+
+.play > div {
+  flex: 1 1 18rem;
+}
+
+.play p {
+  max-width: 54ch;
+  margin-top: 0.3rem;
+  color: var(--muted);
+}
+
+/* Pop-ups */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgb(3 5 26 / 0.82);
+}
+
+.overlay > div {
+  width: min(100%, 32rem);
+}
+
+.overlay .dialog {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 1.5rem);
+  border-radius: 1.1rem 1.1rem 0 0;
+  background: #0f1550;
+}
+
+.dialog:focus {
+  outline: none;
+}
+
+@media (min-width: 640px) {
+  .overlay {
+    align-items: center;
+    padding: 1rem;
+  }
+
+  .overlay .dialog {
+    max-height: calc(100dvh - 2rem);
+    border-radius: 1.1rem;
+  }
+}
+
+.dialogHead {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.25rem 1.25rem 0;
+}
+
+.dialogHead h2 {
+  overflow-wrap: anywhere;
+}
+
+.kicker {
+  margin-bottom: 0.25rem;
+  color: var(--muted);
+}
+
+.close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: -0.35rem -0.35rem 0 0;
+  border-radius: 0.6rem;
+  background: rgb(255 255 255 / 0.1);
+  color: var(--ink);
+}
+
+.dialogBody {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 1.1rem;
+  align-content: start;
+  min-height: 0;
+  padding: 1rem 1.25rem 1.25rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.dialogBody:empty {
+  display: none;
+}
+
+.dialogFoot {
+  display: grid;
+  flex: none;
+  gap: 0.6rem;
+  padding: 1rem 1.25rem max(1.25rem, env(safe-area-inset-bottom));
+}
+
+.dialogFoot:empty {
+  display: none;
+}
+
+.dialogBody:not(:empty) + .dialogFoot {
+  border-top: 1px solid var(--rule);
+}
+
+@media (min-width: 640px) {
+  .dialogHead {
+    padding: 1.6rem 1.6rem 0;
+  }
+
+  .dialogBody {
+    padding: 1.1rem 1.6rem 1.6rem;
+  }
+
+  .dialogFoot {
+    padding: 1.1rem 1.6rem 1.6rem;
+  }
+}
+
+.risks {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 1rem 1.15rem 1rem 2.1rem;
+  border-radius: 0.9rem;
+  background: var(--tile);
+  color: var(--muted);
+  list-style: disc;
+}
+
+.risks strong,
+.note strong,
+.sectionNote strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.checks {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.check {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr);
+  gap: 0.75rem;
+  padding-block: 0.5rem;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.check input {
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+  accent-color: var(--sun);
+}
+
+.consent {
+  color: var(--muted, rgb(255 255 255 / 0.84));
+  font-size: 1rem;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* Also shown inside the Moonbase panels, which bring no tokens of their own. */
+.share {
+  padding: 1rem 1.15rem;
+  border-radius: 0.9rem;
+  background: rgb(255 255 255 / 0.08);
+  color: #ffffff;
+}
+
+.share > p {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+/* How it works */
+
+.explain {
+  display: grid;
+  gap: 1.75rem clamp(2.5rem, 6vw, 6rem);
+}
+
+.content > .explain + .explain {
+  margin-top: clamp(3.5rem, 8vw, 7rem);
+}
+
+.explain > * {
+  min-width: 0;
+}
+
+.explain > :first-child p {
+  max-width: 48ch;
+  color: var(--muted);
+  font-size: 1.125rem;
+  text-wrap: pretty;
+}
+
+.explain > :first-child p + p {
+  margin-top: 0.9rem;
+}
+
+.explain > :first-child .step {
+  margin-bottom: 0.35rem;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.explainTitle.explainTitle {
+  margin-bottom: 0.9rem;
+}
+
+@media (min-width: 900px) {
+  .explain {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+  }
+
+  .explain:nth-of-type(even) > :first-child {
+    order: 2;
+  }
+}
+
+.choices {
+  display: grid;
+  gap: 2rem clamp(2rem, 5vw, 5rem);
+}
+
+@media (min-width: 768px) {
+  .choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.choices ul {
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.choices li {
+  padding-block: 0.8rem;
+  border-bottom: 1px solid var(--rule);
+  color: var(--muted);
+}
+
+/* Focus, hover and motion */
+
+.link:focus-visible,
+.inline:focus-visible,
+.small:focus-visible,
+.quiet:focus-visible,
+.option:focus-visible,
+.key:focus-visible,
+.ranges button:focus-visible,
+.close:focus-visible,
+.team:focus-visible,
+.identity:focus-visible,
+.marketTitle:focus-visible,
+.cardTitle a:focus-visible,
+.details summary:focus-visible,
+.check input:focus-visible {
+  outline: 2px solid var(--sun, #ffce5c);
+  outline-offset: 3px;
+}
+
+.planTitle a:focus-visible,
+.externalTitle a:focus-visible {
+  outline: none;
+}
+
+.planTitle a:focus-visible::after,
+.externalTitle a:focus-visible::after {
+  outline: 2px solid var(--sun);
+  outline-offset: 3px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .link:hover,
+  .inline:hover {
+    text-decoration-color: currentColor;
+  }
+
+  .marketTitle:hover,
+  .cardTitle a:hover,
+  .plan:hover .planTitle a,
+  .plan:hover .externalTitle a,
+  a.identity:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.14em;
+  }
+
+  .small:hover:not(:disabled),
+  .close:hover,
+  .key:hover {
+    background: rgb(255 255 255 / 0.2);
+  }
+
+  .option:hover:not([aria-pressed='true']),
+  .quiet:hover,
+  .team[role='button']:hover:not(.teamPicked) {
+    background: rgb(255 255 255 / 0.07);
+  }
+
+  .ranges button:hover:not([aria-pressed='true']) {
+    color: var(--ink);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fill,
+  .small,
+  .option,
+  .key,
+  .team,
+  .amountBox,
+  .details summary svg {
+    transition: none;
+  }
+
+  .pulse {
+    animation: none;
+  }
+
+  .small:active:not(:disabled) {
+    transform: none;
+  }
+}

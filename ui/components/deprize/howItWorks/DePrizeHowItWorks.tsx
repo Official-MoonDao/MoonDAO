@@ -7,37 +7,37 @@ import {
   DEPRIZE_TERMS_URL,
   deprizeOgDescription,
 } from '@/lib/deprize/constants'
+import { BASE_ARTWORK } from '@/lib/deprize/presentation'
+import p from '@/components/deprize/Prize.module.css'
+import PrizeShell from '@/components/deprize/PrizeShell'
 import { TOUCH } from '@/components/deprize/detail/primitives'
-import Container from '@/components/layout/Container'
-import ContentLayout from '@/components/layout/ContentLayout'
+import CitizenButton from '@/components/home/citizen/CitizenButton'
+import home from '@/components/home/citizen/CitizenHome.module.css'
 import Head from '@/components/layout/Head'
-import { NoticeFooter } from '@/components/layout/NoticeFooter'
 import { BetScene, OddsRaceScene, PredictScene, PrizeScene, ResolveScene } from './scenes'
 
-const PRIMARY_CTA = `inline-flex items-center justify-center rounded-lg bg-[#2f5bff] px-5 py-3 text-sm font-semibold text-white hover:bg-[#2a50e0] ${TOUCH}`
-const SECONDARY_CTA = `inline-flex items-center justify-center rounded-lg border border-white/15 px-5 py-3 text-sm font-semibold text-white hover:bg-white/[0.06] ${TOUCH}`
-
-function Step(props: {
-  number: number
+function Step({
+  id,
+  step,
+  title,
+  scene,
+  children,
+}: {
+  id?: string
+  /** "Step 1", or nothing for the introduction. */
+  step?: string
   title: string
-  children: ReactNode
   scene: ReactNode
-  flip?: boolean
+  children: ReactNode
 }) {
   return (
-    <section className="grid items-center gap-6 md:grid-cols-2 md:gap-10">
-      <div className={props.flip ? 'md:order-2' : undefined}>
-        <span className="text-xs font-semibold uppercase tracking-wider text-blue-300">
-          Step {props.number}
-        </span>
-        <h2 className="mt-1 font-heading text-2xl font-bold text-white sm:text-3xl">
-          {props.title}
-        </h2>
-        <div className="mt-3 flex flex-col gap-3 text-[15px] leading-relaxed text-gray-300">
-          {props.children}
-        </div>
+    <section id={id} className={`${p.section} ${p.explain}`}>
+      <div>
+        {step && <p className={p.step}>{step}</p>}
+        <h2 className={`${home.title} ${p.explainTitle}`}>{title}</h2>
+        {children}
       </div>
-      <div className={props.flip ? 'md:order-1' : undefined}>{props.scene}</div>
+      {scene}
     </section>
   )
 }
@@ -45,188 +45,181 @@ function Step(props: {
 const FAQS: { q: string; a: ReactNode }[] = [
   {
     q: 'What do the percentages mean?',
-    a: "The market's current chance that a competitor wins. They move every time someone bets.",
+    a: 'The market’s current chance that a competitor wins. They move every time someone bets.',
   },
   {
     q: 'How much can I win?',
-    a: 'Each winning share pays 1 ETH. Buying at a 25% chance pays about 4x, a little less after the 5% prize share and the price move from your own bet.',
+    a: 'Each winning share pays 1 ETH. Buying at a 25% chance pays about 4 times your bet. The 5% prize share, the market fee and the price move from your own bet make it a little less.',
   },
   {
     q: 'Can I get out before the race ends?',
-    a: 'Yes. While the market is open you can cash out your shares at the current price.',
+    a: 'Yes. While the market is open you can cash out your shares at the current price, less the market fee.',
   },
   {
     q: 'Who decides the winner?',
-    a: "An expert review committee checks the evidence against the published rules, MoonDAO's Senate votes, anyone can challenge the result for 72 hours, and then the result is final.",
+    a: 'An expert review committee checks the evidence against the published rules. MoonDAO’s Senate votes, anyone can challenge the result for at least 72 hours, and then the result is final.',
   },
   {
     q: 'What if nobody gets there?',
-    a: 'If a DePrize is cancelled, ends with no winner, or a required milestone fails, bets are refundable.',
+    a: 'If a DePrize is cancelled or ends with no winner, every share pays the same, whichever team it backs: 1 ETH divided by the number of choices in the market. That can be less than you paid. The 5% prize share and the market fee are not returned.',
   },
   {
     q: 'Where does the prize go?',
-    a: "To the winning team. For Moon capability prizes it buys a community payload on the winner's next flight.",
+    a: 'To the winning team. For Moon capability prizes it buys a community payload on the winner’s next flight.',
   },
   {
     q: 'Does betting affect who wins?',
-    a: 'No. The winner is decided only by the published criteria. Competitors and insiders are not allowed to bet.',
+    a: 'No. Only the published criteria decide the winner. Competitors and insiders are not allowed to bet.',
   },
+]
+
+const LEGAL = [
+  { label: 'Terms', href: DEPRIZE_TERMS_URL },
+  { label: 'Prize Rules', href: DEPRIZE_PRIZE_RULES_URL },
+  { label: 'Risks', href: DEPRIZE_RISK_DISCLOSURES_URL },
 ]
 
 export default function DePrizeHowItWorks() {
   return (
-    <div className="animate-fadeIn flex flex-col items-center">
+    <>
       <Head
         title="How DePrize works"
         description={deprizeOgDescription(
           'Predict for free or bet ETH. Every bet grows the prize.'
         )}
       />
-      <Container>
-        <ContentLayout
-          header="How DePrize works"
-          mainPadding
-          mode="compact"
-          popOverEffect={false}
-          isProfile
-          preFooter={<NoticeFooter />}
-        >
-          <div className="flex w-full flex-col gap-16 pb-8 sm:gap-24">
-            <section className="grid items-center gap-8 md:grid-cols-2 md:gap-10">
-              <div>
-                <h2 className="font-heading text-3xl font-bold uppercase tracking-tight text-white sm:text-4xl">
-                  Who gets to the Moon first?
-                </h2>
-                <p className="mt-4 text-base leading-relaxed text-gray-300 sm:text-lg">
-                  Each DePrize is a race to a real lunar milestone, like landing on the Moon or
-                  making fuel there. Pick who you think gets there first. Predict for free, or back
-                  your pick with ETH. Every bet grows the prize for the team that wins.
-                </p>
-                <div className="mt-6 flex flex-wrap gap-3">
-                  <Link href="/deprize" className={PRIMARY_CTA}>
-                    Browse prizes
-                  </Link>
-                  <Link href="/moonbase/tour" className={SECONDARY_CTA}>
-                    Take the Moon Base Zero tour
-                  </Link>
-                </div>
-              </div>
-              <OddsRaceScene />
-            </section>
-
-            <div id="step-1" className="scroll-mt-24">
-              <Step number={1} title="Predict for free" scene={<PredictScene />}>
-                <p>
-                  Tap a competitor to predict them as the winner. It costs nothing and anyone can do
-                  it.
-                </p>
-                <p>
-                  Predictions from Citizens are weighted by voting power and combine into the DAO
-                  forecast. When the race ends, accurate predictions climb the leaderboard.
-                </p>
-              </Step>
-            </div>
-
-            <Step number={2} title="Back your pick with ETH" scene={<BetScene />} flip>
-              <p>
-                The price of a share is the current chance. At 25%, a share costs 0.25 ETH and pays
-                1 ETH if that team wins, so your bet can return about 4x.
-              </p>
-              <p>
-                About 5% of every bet goes straight into the prize. Your bet also nudges the odds
-                toward your pick.
-              </p>
-            </Step>
-
-            <Step number={3} title="The prize grows" scene={<PrizeScene />}>
-              <p>
-                The prize pool fills from a share of every bet and from anyone who funds it
-                directly. The more people take part, the bigger the reward for whoever gets there
-                first.
-              </p>
-              <p>Bettors don&apos;t share in the prize. It goes to the winning team.</p>
-            </Step>
-
-            <Step number={4} title="A winner is decided" scene={<ResolveScene />} flip>
-              <p>
-                Experts review the evidence against rules published before betting opened. The
-                Senate votes, anyone can challenge for 72 hours, and then the result is final.
-              </p>
-              <p>
-                Winning shares pay 1 ETH each. If there&apos;s no winner or the race is cancelled,
-                bets are refunded.
-              </p>
-            </Step>
-
-            <section>
-              <h2 className="font-heading text-2xl font-bold text-white sm:text-3xl">
-                Predict or bet?
-              </h2>
-              <div className="mt-5 grid gap-4 md:grid-cols-2">
-                <div className="rounded-2xl border border-blue-400/25 bg-blue-500/[0.06] p-5">
-                  <p className="text-lg font-bold text-white">Predict</p>
-                  <ul className="mt-3 flex list-disc flex-col gap-1.5 pl-5 text-sm text-gray-300">
-                    <li>Free, open to everyone worldwide</li>
-                    <li>Citizens&apos; picks are weighted by voting power in the DAO forecast</li>
-                    <li>Scored on the leaderboard</li>
-                    <li>No money at stake</li>
-                  </ul>
-                </div>
-                <div className="rounded-2xl border border-emerald-400/25 bg-emerald-500/[0.06] p-5">
-                  <p className="text-lg font-bold text-white">Add ETH</p>
-                  <ul className="mt-3 flex list-disc flex-col gap-1.5 pl-5 text-sm text-gray-300">
-                    <li>Uses ETH, priced at the current chance</li>
-                    <li>Winning shares pay 1 ETH each</li>
-                    <li>About 5% of every bet grows the prize</li>
-                    <li>Cash out any time the market is open</li>
-                    <li>Available in eligible jurisdictions</li>
-                  </ul>
-                </div>
-              </div>
-            </section>
-
-            <section>
-              <h2 className="font-heading text-2xl font-bold text-white sm:text-3xl">Questions</h2>
-              <div className="mt-5 flex flex-col divide-y divide-white/[0.08] rounded-2xl border border-white/[0.08]">
-                {FAQS.map((faq) => (
-                  <details key={faq.q} className="group px-5 py-4">
-                    <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[15px] font-semibold text-white">
-                      {faq.q}
-                      <span className="text-gray-500 transition-transform group-open:rotate-45">
-                        +
-                      </span>
-                    </summary>
-                    <p className="mt-2 text-sm leading-relaxed text-gray-400">{faq.a}</p>
-                  </details>
-                ))}
-              </div>
-            </section>
-
-            <section className="flex flex-col items-center gap-4 rounded-2xl border border-white/[0.08] bg-white/[0.03] px-6 py-10 text-center">
-              <h2 className="font-heading text-2xl font-bold text-white sm:text-3xl">
-                Pick your winner
-              </h2>
-              <Link href="/deprize" className={PRIMARY_CTA}>
-                Browse prizes
+      <PrizeShell
+        artwork={BASE_ARTWORK}
+        header={
+          <>
+            <div className={p.crumbs}>
+              <Link href="/deprize" className={`${p.link} inline-flex items-center ${TOUCH}`}>
+                All prizes
               </Link>
-              <p className="max-w-xl text-xs text-gray-500">
-                {DEPRIZE_AVAILABILITY_LEGEND}{' '}
-                <Link href={DEPRIZE_TERMS_URL} className="underline hover:text-gray-300">
-                  Terms
-                </Link>
-                {' · '}
-                <Link href={DEPRIZE_PRIZE_RULES_URL} className="underline hover:text-gray-300">
-                  Prize Rules
-                </Link>
-                {' · '}
-                <Link href={DEPRIZE_RISK_DISCLOSURES_URL} className="underline hover:text-gray-300">
-                  Risks
-                </Link>
-              </p>
-            </section>
+            </div>
+            <h1 className={`${home.display} ${p.name}`}>How DePrize works</h1>
+            <p className={p.question}>
+              Each DePrize is a race to a real lunar milestone, like landing on the Moon or making
+              fuel there. Pick who you think gets there first.
+            </p>
+            <div className={p.headActions}>
+              <CitizenButton href="/deprize">See the prizes</CitizenButton>
+              <CitizenButton href="/moonbase/tour" variant="ghost">
+                Take the Moonbase tour
+              </CitizenButton>
+            </div>
+          </>
+        }
+      >
+        <Step title="Who gets to the Moon first?" scene={<OddsRaceScene />}>
+          <p>
+            Every competitor has a chance to win, and the chances move as people bet. Predict for
+            free, or back your pick with ETH. Every bet grows the prize for the team that wins.
+          </p>
+        </Step>
+
+        <Step id="step-1" step="Step 1" title="Predict for free" scene={<PredictScene />}>
+          <p>Choose who you think will win. It costs nothing and anyone can do it.</p>
+          <p>
+            Predictions from Citizens are weighted by voting power and combine into the DAO
+            forecast. When the race ends, accurate predictions climb the leaderboard.
+          </p>
+        </Step>
+
+        <Step step="Step 2" title="Back your pick with ETH" scene={<BetScene />}>
+          <p>
+            The price of a share is the current chance. At 25%, a share costs 0.25 ETH and pays 1
+            ETH if that team wins, so your bet can return about 4 times what you put in.
+          </p>
+          <p>
+            About 5% of every bet goes straight into the prize. Your bet also moves the odds toward
+            your pick.
+          </p>
+        </Step>
+
+        <Step step="Step 3" title="The prize grows" scene={<PrizeScene />}>
+          <p>
+            The prize pool fills from a share of every bet and from anyone who funds it directly.
+            The more people take part, the bigger the reward for whoever gets there first.
+          </p>
+          <p>Bettors don’t share in the prize. It goes to the winning team.</p>
+        </Step>
+
+        <Step step="Step 4" title="A winner is decided" scene={<ResolveScene />}>
+          <p>
+            Experts check the evidence against rules published before betting opened. The Senate
+            votes, anyone can challenge for at least 72 hours, and then the result is final.
+          </p>
+          <p>
+            Winning shares pay 1 ETH each. If there’s no winner, or the race is cancelled, every
+            share pays the same amount, which is less than 1 ETH.
+          </p>
+        </Step>
+
+        <section className={p.section} aria-labelledby="predict-or-bet">
+          <h2 id="predict-or-bet" className={`${home.title} ${p.sectionTitle}`}>
+            Predict or bet?
+          </h2>
+          <div className={p.choices}>
+            <div>
+              <h3 className={p.panelTitle}>Predict</h3>
+              <ul>
+                <li>Free, and open to everyone worldwide</li>
+                <li>Citizens’ picks count by voting power in the DAO forecast</li>
+                <li>Scored on the leaderboard</li>
+                <li>No money at stake</li>
+              </ul>
+            </div>
+            <div>
+              <h3 className={p.panelTitle}>Add ETH</h3>
+              <ul>
+                <li>Uses ETH, priced at the current chance</li>
+                <li>Winning shares pay 1 ETH each</li>
+                <li>About 5% of every bet grows the prize</li>
+                <li>Cash out any time the market is open</li>
+                <li>You can lose everything you put in</li>
+                <li>Not available everywhere</li>
+              </ul>
+            </div>
           </div>
-        </ContentLayout>
-      </Container>
-    </div>
+        </section>
+
+        <section className={p.section} aria-labelledby="questions">
+          <h2 id="questions" className={`${home.title} ${p.sectionTitle}`}>
+            Questions
+          </h2>
+          <div className={p.faq}>
+            {FAQS.map((faq) => (
+              <details key={faq.q} className={p.details}>
+                <summary>
+                  {faq.q}
+                  <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden>
+                    <path d="m5 9 7 7 7-7" fill="none" stroke="currentColor" strokeWidth="2.6" />
+                  </svg>
+                </summary>
+                <p>{faq.a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+
+        <section className={p.section} aria-labelledby="pick">
+          <h2 id="pick" className={`${home.title} ${p.sectionTitle}`}>
+            Pick your winner
+          </h2>
+          <CitizenButton href="/deprize">See the prizes</CitizenButton>
+          <p className={`${p.note} mt-6`}>{DEPRIZE_AVAILABILITY_LEGEND}</p>
+          <ul className={p.links}>
+            {LEGAL.map((link) => (
+              <li key={link.href}>
+                <Link href={link.href} className={`${p.link} inline-flex items-center ${TOUCH}`}>
+                  {link.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </PrizeShell>
+    </>
   )
 }

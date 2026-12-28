@@ -20,6 +20,7 @@ import {
   type OddsSample,
   type OddsTimeRange,
 } from '@/lib/deprize/odds-chart'
+import p from './Prize.module.css'
 
 export type { OddsSample }
 
@@ -38,7 +39,7 @@ type Props = {
   loading?: boolean
   /**
    * 'detail' — market page: interactive legend, live scrub values, timeframe pills.
-   * 'hero' — compact index carousel preview: sleek lines without duplicate chrome.
+   * 'hero' — on the list of prizes, next to rows that name each line.
    * 'default' — minimal standalone chart.
    */
   variant?: 'default' | 'hero' | 'detail'
@@ -72,7 +73,7 @@ function LiveEndDot(props: {
   return (
     <g>
       <circle cx={cx} cy={cy} r={6.5} fill={color} fillOpacity={0.22} />
-      <circle cx={cx} cy={cy} r={3.25} fill={color} stroke="#0a0f1c" strokeWidth={1.5} />
+      <circle cx={cx} cy={cy} r={3.25} fill={color} stroke="#070b34" strokeWidth={1.5} />
     </g>
   )
 }
@@ -109,52 +110,22 @@ function OddsTooltip({
   if (!items.length) return null
 
   return (
-    <div className="pointer-events-none min-w-[168px] rounded-xl border border-white/[0.12] bg-[#0b1220]/95 px-3 py-2.5 shadow-2xl backdrop-blur-md">
-      <p className="mb-1.5 text-[11px] font-medium tabular-nums text-gray-400">
-        {formatOddsTooltip(row.t, spanMs)}
-      </p>
-      <div className="flex flex-col gap-1">
-        {items.map((item) => {
-          const dimmed = focusedOutcome !== null && focusedOutcome !== item.index
-          return (
-            <div
-              key={item.index}
-              className={`flex items-center justify-between gap-4 text-xs ${
-                dimmed ? 'opacity-40' : ''
-              }`}
-            >
-              <span className="flex min-w-0 items-center gap-1.5">
-                <span
-                  className="h-2 w-2 shrink-0 rounded-full"
-                  style={{ backgroundColor: item.color }}
-                />
-                <span className="truncate max-w-[140px] text-gray-200">{item.name}</span>
-              </span>
-              <span className="shrink-0 font-semibold tabular-nums text-white">
-                {item.value.toFixed(1)}%
-              </span>
-            </div>
-          )
-        })}
-      </div>
-    </div>
-  )
-}
-
-function ChartLoadingState({ height }: { height: number }) {
-  return (
-    <div
-      className="relative flex flex-col justify-between overflow-hidden rounded-xl bg-white/[0.02] px-3 py-4"
-      style={{ height }}
-      aria-label="Loading odds"
-    >
-      <div className="h-px w-full bg-white/[0.05]" />
-      <div className="h-px w-full bg-white/[0.05]" />
-      <div className="h-px w-full bg-white/[0.05]" />
-      <div className="h-px w-full bg-white/[0.05]" />
-      <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-gray-500 animate-pulse">
-        Loading odds…
-      </span>
+    <div className={p.tip}>
+      <p>{formatOddsTooltip(row.t, spanMs)}</p>
+      {items.map((item) => (
+        <div
+          key={item.index}
+          className={
+            focusedOutcome !== null && focusedOutcome !== item.index ? p.tipDim : undefined
+          }
+        >
+          <span>
+            <span className={p.swatch} style={{ backgroundColor: item.color }} />
+            {item.name}
+          </span>
+          <strong>{item.value.toFixed(1)}%</strong>
+        </div>
+      ))}
     </div>
   )
 }
@@ -266,7 +237,7 @@ export default function OddsHistoryChart({
   // Compact hero charts have less width; keep ticks comfortably separated.
   const xTicks = useMemo(() => {
     if (spanMs <= 0) return ticks
-    const minGapRatio = hero ? 5 : 6.5
+    const minGapRatio = hero ? 4 : 5
     const kept: number[] = []
     for (const t of ticks) {
       if (!kept.length || t - kept[kept.length - 1] >= spanMs / minGapRatio) {
@@ -299,13 +270,9 @@ export default function OddsHistoryChart({
   }, [detail])
 
   if (data.length < 2) {
-    if (loading) return <ChartLoadingState height={height} />
     return (
-      <div
-        className="flex items-center justify-center rounded-xl bg-white/[0.02] px-4 text-center text-xs text-gray-500"
-        style={{ height }}
-      >
-        No trades yet.
+      <div className={p.chartEmpty} style={{ height }} role="status">
+        {loading ? 'Loading the odds…' : 'No trades yet.'}
       </div>
     )
   }
@@ -315,19 +282,14 @@ export default function OddsHistoryChart({
   const areaColor = areaIndex !== undefined ? colors[areaIndex % colors.length] : undefined
 
   return (
-    <div className="flex flex-col">
+    <div>
       {detail && outcomeCount > 0 && (
-        <div
-          className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1.5"
-          role="group"
-          aria-label="Chart outcomes"
-        >
+        <div className={p.legend} role="group" aria-label="Show one competitor on the chart">
           {rankedIndices.map((i) => {
             const color = colors[i % colors.length]
             const val = displayValues[i]
             const isPinned = pinnedOutcome === i
-            const isFocused = focusedOutcome === i
-            const isDimmed = focusedOutcome !== null && !isFocused
+            const isDimmed = focusedOutcome !== null && focusedOutcome !== i
             const formattedVal = Number.isFinite(val)
               ? scrubPoint
                 ? `${val.toFixed(1)}%`
@@ -341,25 +303,11 @@ export default function OddsHistoryChart({
                 onMouseEnter={() => setHoveredOutcome(i)}
                 onMouseLeave={() => setHoveredOutcome((prev) => (prev === i ? null : prev))}
                 onClick={() => setPinnedOutcome((prev) => (prev === i ? null : i))}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 ${
-                  isPinned
-                    ? 'border-white/20 bg-white/[0.09] text-white'
-                    : 'border-transparent bg-white/[0.03] text-gray-300 hover:bg-white/[0.07] hover:text-white'
-                } ${isDimmed ? 'opacity-40' : 'opacity-100'}`}
+                className={`${p.key} ${isDimmed ? p.keyDim : ''}`}
               >
-                <span
-                  className="h-2 w-2 shrink-0 rounded-full"
-                  style={{ backgroundColor: color }}
-                />
-                <span className="max-w-[140px] truncate font-medium">
-                  {labels[i] ?? `Outcome #${i + 1}`}
-                </span>
-                <span
-                  className="font-semibold tabular-nums"
-                  style={{ color: isFocused || isPinned ? '#ffffff' : color }}
-                >
-                  {formattedVal}
-                </span>
+                <span className={p.swatch} style={{ backgroundColor: color }} />
+                {labels[i] ?? `Outcome #${i + 1}`}
+                <strong>{formattedVal}</strong>
               </button>
             )
           })}
@@ -391,11 +339,7 @@ export default function OddsHistoryChart({
             )}
           </defs>
 
-          <CartesianGrid
-            stroke="rgba(255, 255, 255, 0.06)"
-            strokeDasharray="3 4"
-            vertical={false}
-          />
+          <CartesianGrid stroke="rgba(255, 255, 255, 0.14)" vertical={false} />
 
           <XAxis
             dataKey="t"
@@ -404,11 +348,11 @@ export default function OddsHistoryChart({
             domain={[tMin, tMax]}
             ticks={xTicks}
             tickFormatter={(t) => formatOddsTick(Number(t), spanMs)}
-            tick={{ fill: '#6b7280', fontSize: 11 }}
+            tick={{ fill: 'rgba(255, 255, 255, 0.74)', fontSize: 14 }}
             axisLine={false}
             tickLine={false}
             tickMargin={8}
-            minTickGap={32}
+            minTickGap={40}
             padding={{ left: 6, right: 10 }}
           />
 
@@ -416,19 +360,18 @@ export default function OddsHistoryChart({
             domain={[yDomain.min, yDomain.max]}
             ticks={yDomain.ticks}
             tickFormatter={(v) => `${v}%`}
-            tick={{ fill: '#6b7280', fontSize: 11 }}
+            tick={{ fill: 'rgba(255, 255, 255, 0.74)', fontSize: 14 }}
             orientation={rightAxis ? 'right' : 'left'}
             axisLine={false}
             tickLine={false}
-            width={rightAxis ? 38 : 42}
+            width={rightAxis ? 48 : 52}
           />
 
           <Tooltip
             isAnimationActive={false}
             cursor={{
-              stroke: 'rgba(255, 255, 255, 0.18)',
+              stroke: 'rgba(255, 255, 255, 0.4)',
               strokeWidth: 1,
-              strokeDasharray: '3 3',
             }}
             content={
               <OddsTooltip
@@ -510,7 +453,7 @@ export default function OddsHistoryChart({
                     : {
                         r: isFocused ? 4.5 : 3.5,
                         fill: color,
-                        stroke: '#0b1220',
+                        stroke: '#070b34',
                         strokeWidth: 2,
                       }
                 }
@@ -521,49 +464,29 @@ export default function OddsHistoryChart({
       </ResponsiveContainer>
 
       {detail && (ranges.length > 1 || scrubPoint || pinnedOutcome !== null) && (
-        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-          <div className="flex items-center gap-2 text-gray-500">
-            {scrubPoint ? (
-              <span className="tabular-nums text-gray-300">
-                {formatOddsTooltip(scrubPoint.t, spanMs)}
-              </span>
-            ) : pinnedOutcome !== null ? (
-              <button
-                type="button"
-                onClick={() => setPinnedOutcome(null)}
-                className="text-gray-400 underline decoration-white/20 underline-offset-2 transition-colors hover:text-white"
-              >
-                Show all outcomes
-              </button>
-            ) : (
-              <span className="text-gray-600">Hover chart to inspect · click an outcome to isolate</span>
-            )}
-          </div>
+        <div className={p.chartFoot}>
+          {scrubPoint ? (
+            <span>{formatOddsTooltip(scrubPoint.t, spanMs)}</span>
+          ) : pinnedOutcome !== null ? (
+            <button type="button" onClick={() => setPinnedOutcome(null)} className={p.link}>
+              Show every competitor
+            </button>
+          ) : (
+            <span>Pick a name to follow one line.</span>
+          )}
 
           {ranges.length > 1 && (
-            <div
-              className="inline-flex items-center gap-0.5 rounded-lg border border-white/[0.06] bg-white/[0.03] p-0.5"
-              role="group"
-              aria-label="Chart timeframe"
-            >
-              {ranges.map((r) => {
-                const selected = activeRange === r
-                return (
-                  <button
-                    key={r}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => setRange(r)}
-                    className={`rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 ${
-                      selected
-                        ? 'bg-white/[0.12] text-white'
-                        : 'text-gray-500 hover:text-gray-200'
-                    }`}
-                  >
-                    {r}
-                  </button>
-                )
-              })}
+            <div className={p.ranges} role="group" aria-label="Chart timeframe">
+              {ranges.map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  aria-pressed={activeRange === r}
+                  onClick={() => setRange(r)}
+                >
+                  {r === 'ALL' ? 'All' : r}
+                </button>
+              ))}
             </div>
           )}
         </div>

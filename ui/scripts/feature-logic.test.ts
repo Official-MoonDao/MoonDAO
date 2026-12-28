@@ -201,7 +201,7 @@ import {
   getProgressThreshold,
   type StagedQuestProgress,
 } from '@/lib/xp/staged-quest-info'
-import { payoutMultiple } from '@/components/deprize/MarketOutcomeRow'
+import { payoutMultiple } from '@/lib/deprize/format'
 import { ordinal } from '@/components/elections/RankedBallot'
 import { hasFinalReport } from '@/lib/project/projectListing'
 

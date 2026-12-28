@@ -28,7 +28,7 @@ export default function EthUsd({
   decimals,
   layout = 'inline',
   className,
-  usdClassName = 'text-white/55 font-normal',
+  usdClassName = 'text-white/75 font-normal',
   empty = '—',
 }: EthUsdProps) {
   const { ethPrice } = useETHPrice(1, 'ETH_TO_USD')

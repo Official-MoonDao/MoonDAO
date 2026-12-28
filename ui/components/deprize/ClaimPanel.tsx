@@ -15,7 +15,8 @@ import { useDePrizeRedeemPreview } from '@/lib/deprize/useDePrizeRedeem'
 import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import client from '@/lib/thirdweb/client'
-import StandardButton from '@/components/layout/StandardButton'
+import home from '@/components/home/citizen/CitizenHome.module.css'
+import p from './Prize.module.css'
 
 type ClaimPanelProps = {
   deprizeId: number
@@ -148,66 +149,65 @@ export default function ClaimPanel({
     }
   }
 
+  const primary = `${home.button} ${p.full}`
+
   return (
-    <div className="p-4 sm:p-5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30">
-      <p className="text-emerald-200 text-sm">
+    <section aria-label="Claim" className={`${p.standalone} ${p.panel}`}>
+      <p className={p.listTitle}>
         {isRefundVector
-          ? 'No winner — every position is refunded'
+          ? 'No winner. Every share pays the same amount.'
           : winningTeamName
-            ? `${winningTeamName} won`
-            : 'Resolved'}
+          ? `${winningTeamName} won`
+          : 'This prize has a result.'}
       </p>
 
       {!userAddress ? (
-        <p className="text-white text-lg font-semibold mt-1">
-          Connect your wallet to claim.
-        </p>
+        <p>Connect your wallet to claim.</p>
       ) : !helperConfigured ? (
-        <p className="text-gray-300 text-sm mt-2">
-          The claim helper isn&apos;t configured on this network yet. You can still redeem your
-          positions directly on the Conditional Tokens contract.
+        <p className={p.note}>
+          Claiming isn&apos;t set up on this network yet. You can still redeem your positions
+          directly on the Conditional Tokens contract.
         </p>
       ) : nothingToClaim || claimed ? (
-        <p className="text-white text-2xl font-bold mt-1">
-          {claimed ? 'Claimed' : 'Nothing to claim'}
-        </p>
+        <p className={p.claimSum}>{claimed ? 'Claimed' : 'Nothing to claim'}</p>
       ) : (
         <>
-          <p className="text-white text-2xl font-bold mt-1">
-            {claimEth !== undefined ? <EthUsd eth={claimEth} /> : '…'}
-          </p>
-          <div className="mt-3">
-            {wrongNetwork ? (
-              <StandardButton
-                onClick={switchToChain}
-                disabled={switching}
-                className="rounded-full"
-                backgroundColor="bg-moon-green"
-              >
-                {switching ? 'Switching…' : `Switch wallet to ${chainLabel}`}
-              </StandardButton>
+          <p className={p.claimSum}>
+            {claimEth !== undefined ? (
+              <EthUsd eth={claimEth} usdClassName={p.sub} />
             ) : (
-              <StandardButton
-                onClick={approved ? claim : approveHelper}
-                disabled={busy}
-                className="rounded-full"
-                backgroundColor="bg-moon-green"
-              >
-                {busy ? 'Working…' : approved ? 'Claim' : 'Approve'}
-              </StandardButton>
+              <span className={p.pulse} role="img" aria-label="Loading" />
             )}
-          </div>
+          </p>
+          {wrongNetwork ? (
+            <button
+              type="button"
+              onClick={switchToChain}
+              disabled={switching}
+              className={primary}
+            >
+              {switching ? 'Switching…' : `Switch wallet to ${chainLabel}`}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={approved ? claim : approveHelper}
+              disabled={busy}
+              className={primary}
+            >
+              {busy ? 'Working…' : approved ? 'Claim' : 'Approve'}
+            </button>
+          )}
         </>
       )}
 
       {isRefundVector && userAddress && (
-        <p className="text-gray-400 text-[11px] mt-3 leading-snug">
-          The 5% you contributed to the prize pool is refunded separately: burn your {prizeToken}
-          {launchpad.name ? ` (${launchpad.name})` : ''} for a pro-rata ETH cash-out on this
-          DePrize&apos;s launchpad Juicebox project (the standard mission refund flow). That leg is
-          independent of the claim above.
+        <p className={p.note}>
+          The 5% that went to the prize pool is refunded separately. Cash in your {prizeToken}
+          {launchpad.name ? ` (${launchpad.name})` : ''} on this prize’s Juicebox project to get
+          your share of the pool back in ETH.
         </p>
       )}
-    </div>
+    </section>
   )
 }

@@ -27,9 +27,21 @@ export type SceneProps = {
 
 export type SceneTag = { label: string; text: string; bg: string }
 
-const FRAME_CLASS: Record<SceneVariant, string> = {
-  page: 'h-[340px] bg-gradient-to-b from-white/[0.05] to-white/[0.015] p-5 sm:p-6',
-  tour: 'h-[290px] bg-[#070a12]/90 p-4 backdrop-blur-md sm:p-5',
+// On a page the frame grows with its text, so nothing is ever cut off. The tour
+// stacks its cards in one spot, so there the height is fixed.
+const FRAME: Record<SceneVariant, Record<'box' | 'tag' | 'note' | 'caption', string>> = {
+  page: {
+    box: 'min-h-[27rem] sm:min-h-[25rem] rounded-[1.1rem] bg-white/[0.07] p-5 sm:p-7',
+    tag: 'text-base',
+    note: 'text-base text-white/75',
+    caption: 'min-h-[4.5em] text-base leading-normal text-white/85 sm:min-h-[3em]',
+  },
+  tour: {
+    box: 'h-[290px] rounded-2xl border border-white/[0.08] bg-[#070a12]/90 p-4 backdrop-blur-md sm:p-5',
+    tag: 'text-[11px]',
+    note: 'text-[11px] text-gray-500',
+    caption: 'min-h-[2.5em] text-xs leading-snug text-gray-400',
+  },
 }
 
 /**
@@ -93,31 +105,62 @@ export function SceneFrame({
   onReplay?: () => void
   children: ReactNode
 }) {
+  const look = FRAME[variant]
   return (
-    <div
-      ref={sceneRef}
-      role="img"
-      aria-label={label}
-      className={`relative flex w-full flex-col overflow-hidden rounded-2xl border border-white/[0.08] ${FRAME_CLASS[variant]}`}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${tag.bg} ${tag.text}`}>
-          {tag.label}
-        </span>
-        <span className="truncate text-[11px] text-gray-500">{title} · illustration</span>
-      </div>
-      <div className="relative mt-3 min-h-0 flex-1">{children}</div>
-      <div className="mt-2 flex items-end justify-between gap-3">
-        <div className="min-h-[2.5em] text-xs leading-snug text-gray-400">{caption}</div>
-        {onReplay && (
-          <button
-            type="button"
-            onClick={onReplay}
-            className="shrink-0 rounded-full border border-white/15 px-2.5 py-1 text-[11px] font-medium text-gray-300 hover:border-white/30 hover:text-white"
+    <div ref={sceneRef} className={`relative flex w-full flex-col overflow-hidden ${look.box}`}>
+      {/* The drawing is one picture to a screen reader. The replay button is not part of it. */}
+      <div role="img" aria-label={label} className="flex min-h-0 flex-1 flex-col">
+        <div className="flex items-center justify-between gap-2">
+          <span
+            className={`shrink-0 rounded-full px-2.5 py-0.5 font-semibold ${look.tag} ${tag.bg} ${tag.text}`}
           >
-            Replay
-          </button>
-        )}
+            {tag.label}
+          </span>
+          <span className={`truncate ${look.note}`}>
+            {variant === 'page' ? 'Example' : `${title} · illustration`}
+          </span>
+        </div>
+        <div
+          className={
+            variant === 'page'
+              ? 'relative mt-5 flex min-h-0 flex-1 flex-col justify-center [&>*]:w-full'
+              : 'relative mt-3 min-h-0 flex-1'
+          }
+        >
+          {children}
+        </div>
+      </div>
+      <div
+        className={`flex items-end justify-between gap-3 ${variant === 'page' ? 'mt-5' : 'mt-2'}`}
+      >
+        <div className={look.caption}>{caption}</div>
+        {onReplay &&
+          (variant === 'page' ? (
+            <button
+              type="button"
+              onClick={onReplay}
+              aria-label="Play again"
+              className="-mb-1.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffce5c]"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
+                <path
+                  d="M4 4v6h6M4.6 15a8 8 0 1 0 .9-7.6L4 10"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onReplay}
+              className="shrink-0 rounded-full border border-white/15 px-2.5 py-1 text-[11px] font-medium text-gray-300 hover:border-white/30 hover:text-white"
+            >
+              Replay
+            </button>
+          ))}
       </div>
     </div>
   )

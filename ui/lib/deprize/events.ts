@@ -15,6 +15,7 @@ import {
   FUNDING_EVENT_SIGNATURE,
   TRADE_EVENT_SIGNATURE,
 } from './eventSignatures'
+import { readBlockRange } from './blockRange'
 import { deprizeReadClient } from './read'
 
 export { BET_EVENT_SIGNATURE, FUNDING_EVENT_SIGNATURE, TRADE_EVENT_SIGNATURE }
@@ -122,22 +123,29 @@ function isRangeError(e: unknown): boolean {
   )
 }
 
-/**
- * Fetch logs for `events` between `fromBlock` and `toBlock` inclusive over RPC.
- * Tries the whole range in one request; on a range-style error splits into
- * chunks and halves the chunk size on further errors down to MIN_CHUNK.
- */
+/** Fetch logs for `events` between `fromBlock` and `toBlock` inclusive over RPC. */
 export async function fetchEventsChunked<T>(args: {
   contract: ThirdwebContract
   events: any[]
   fromBlock: bigint
   toBlock: bigint
-  initialChunk?: bigint
 }): Promise<RawLog<T>[]> {
   const { contract, events, fromBlock, toBlock } = args
-  if (toBlock < fromBlock) return []
-
-  const normalize = (logs: any[]): RawLog<T>[] =>
+  const logs = await readBlockRange<any>({
+    fromBlock,
+    toBlock,
+    minStep: MIN_CHUNK,
+    isTooWide: isRangeError,
+    read: (from, to) =>
+      getContractEvents({
+        contract,
+        events,
+        fromBlock: from,
+        toBlock: to,
+        useIndexer: false,
+      }) as Promise<any[]>,
+  })
+  return sortLogs(
     logs.map((l) => ({
       args: l.args as T,
       blockNumber: BigInt(l.blockNumber ?? 0),
@@ -145,35 +153,7 @@ export async function fetchEventsChunked<T>(args: {
       transactionHash: String(l.transactionHash ?? ''),
       timestampMs: NaN,
     }))
-
-  try {
-    const logs = await getContractEvents({ contract, events, fromBlock, toBlock, useIndexer: false })
-    return sortLogs(normalize(logs as any[]))
-  } catch (e) {
-    if (!isRangeError(e)) throw e
-  }
-
-  const out: RawLog<T>[] = []
-  let chunk = args.initialChunk ?? 9_000n
-  let from = fromBlock
-  while (from <= toBlock) {
-    const to = from + chunk - 1n > toBlock ? toBlock : from + chunk - 1n
-    try {
-      const logs = await getContractEvents({
-        contract,
-        events,
-        fromBlock: from,
-        toBlock: to,
-        useIndexer: false,
-      })
-      out.push(...normalize(logs as any[]))
-      from = to + 1n
-    } catch (e) {
-      if (!isRangeError(e) || chunk <= MIN_CHUNK) throw e
-      chunk = chunk / 2n < MIN_CHUNK ? MIN_CHUNK : chunk / 2n
-    }
-  }
-  return sortLogs(out)
+  )
 }
 
 function sortLogs<T>(logs: RawLog<T>[]): RawLog<T>[] {

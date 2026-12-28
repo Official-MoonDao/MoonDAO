@@ -1,17 +1,17 @@
-// Polymarket-style order ticket for the prize page rail. It picks a competitor
-// and, when ETH betting is open, a starting amount. The button opens the same
-// window as tapping a competitor row.
+// The ticket beside the competitor list. It picks a competitor and, when ETH
+// betting is open, a starting amount. The button opens the same window as
+// tapping a competitor's row. A phone uses the list itself instead.
 import { useEffect, useState } from 'react'
 import { DEPRIZE_PREDICT_CTA } from '@/lib/deprize/constants'
-import { fmt } from '@/lib/deprize/format'
+import { fmt, payoutMultiple } from '@/lib/deprize/format'
 import EthUsd from '@/components/deprize/EthUsd'
-import { payoutMultiple } from '@/components/deprize/MarketOutcomeRow'
+import home from '@/components/home/citizen/CitizenHome.module.css'
 import { TOUCH } from './primitives'
+import p from '../Prize.module.css'
 
 const QUICK_ADD_ETH = [0.001, 0.01, 0.05]
 
 export default function TradeTicket({
-  title,
   labels,
   colors,
   probabilities,
@@ -24,7 +24,6 @@ export default function TradeTicket({
   onAmountChange,
   onPredict,
 }: {
-  title: string
   labels: string[]
   colors: string[]
   /** ETH chance per outcome, outcome-index order. */
@@ -45,11 +44,10 @@ export default function TradeTicket({
     if (selected === null && order.length) setSelected(order[0])
   }, [order, selected])
 
-  if (!order.length) return null
+  if (!order.length || resolved) return null
   const index = selected ?? order[0]
   const name = labels[index] || 'this competitor'
   const probability = probabilities[index]
-  const multiple = payoutMultiple(probability)
   const amount = Number(amountEth)
   const payout =
     bettingAllowed && amount > 0 && Number.isFinite(probability) && probability > 0
@@ -62,72 +60,70 @@ export default function TradeTicket({
   }
 
   return (
-    <section className="rounded-2xl border border-white/[0.08] bg-white/[0.035] p-4 sm:p-5">
-      <p className="min-w-0 truncate text-xs text-gray-400">{title}</p>
-      {showFreePrediction && (
-        <p className="my-2 text-sm text-gray-300">
-          <strong className="text-white">Predict for free.</strong>{' '}
-          {bettingAllowed
-            ? 'Adding ETH is optional. You can review the amount in the next step.'
-            : 'No ETH required.'}
-        </p>
-      )}
-      <p className="mt-0.5 truncate text-base font-semibold text-white">{name}</p>
+    <section aria-labelledby="deprize-ticket-heading" className={`${p.panel} ${p.ticket}`}>
+      <div>
+        <h2 id="deprize-ticket-heading" className={p.panelTitle}>
+          {showFreePrediction ? 'Predict for free' : 'Pick a winner'}
+        </h2>
+        {showFreePrediction && (
+          <p className={p.panelNote}>
+            {bettingAllowed
+              ? 'Adding ETH is optional. You review the amount in the next step.'
+              : 'Pick who you think wins. You don’t need any ETH.'}
+          </p>
+        )}
+      </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-2">
+      <div className={p.options} role="group" aria-label="Competitors">
         {order.map((i) => {
-          const active = i === index
           const pct = probabilities[i]
           return (
             <button
               key={i}
               type="button"
-              aria-pressed={active}
+              aria-pressed={i === index}
               onClick={() => setSelected(i)}
-              className={`flex min-w-0 items-center justify-between gap-2 rounded-lg border px-3 py-2.5 text-sm font-semibold transition-colors ${TOUCH} ${
-                active
-                  ? 'border-transparent text-white'
-                  : 'border-white/10 bg-white/[0.03] text-gray-300 hover:border-white/25 hover:text-white'
-              }`}
-              style={active ? { background: colors[i] } : undefined}
+              className={`${p.option} ${TOUCH}`}
             >
-              <span className="truncate">{labels[i] || `Outcome ${i + 1}`}</span>
-              <span className="shrink-0 tabular-nums">
-                {Number.isFinite(pct) ? `${fmt(pct, 0)}%` : '—'}
+              <span className={p.outcomeName}>
+                <span aria-hidden className={p.swatch} style={{ background: colors[i] }} />
+                <span>{labels[i] || `Outcome ${i + 1}`}</span>
               </span>
+              <span>{Number.isFinite(pct) ? `${fmt(pct, 0)}%` : '—'}</span>
             </button>
           )
         })}
       </div>
 
-      {bettingAllowed && !resolved && (
-        <div className="mt-5">
-          <div className="flex items-center justify-between gap-3">
-            <label htmlFor="deprize-ticket-amount" className="text-sm text-gray-300">
-              Amount (optional)
-            </label>
-            <div className="flex min-w-0 items-baseline gap-1">
+      {bettingAllowed && (
+        <div>
+          <label htmlFor="deprize-ticket-amount" className={p.label}>
+            Amount (optional)
+          </label>
+          <div className={p.amountBox}>
+            <div className={p.amountRow}>
               <input
                 id="deprize-ticket-amount"
                 type="number"
                 inputMode="decimal"
                 min="0"
-                step="0.001"
+                step="any"
                 placeholder="0"
                 value={amountEth}
                 onChange={(e) => onAmountChange(e.target.value)}
-                className="w-28 bg-transparent text-right text-2xl sm:text-3xl font-semibold tabular-nums text-white placeholder-gray-600 focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+                className="text-2xl"
               />
-              <span className="text-sm text-gray-400">ETH</span>
+              <span className={p.unit}>ETH</span>
             </div>
           </div>
-          <div className="mt-2 flex justify-end gap-2">
+          <div className={`${p.presets} mt-2`}>
             {QUICK_ADD_ETH.map((d) => (
               <button
                 key={d}
                 type="button"
                 onClick={() => addAmount(d)}
-                className={`rounded-lg border border-white/10 px-2.5 py-1 text-xs font-medium text-gray-300 hover:border-white/25 hover:text-white ${TOUCH}`}
+                aria-label={`Add ${d} ETH`}
+                className={`${p.small} ${TOUCH}`}
               >
                 +{d}
               </button>
@@ -136,50 +132,26 @@ export default function TradeTicket({
         </div>
       )}
 
-      {!resolved && (
-        <div className="mt-4 flex items-center justify-between text-xs text-gray-400">
-          <span>{payout !== undefined ? 'To win' : 'Payout per 1 ETH'}</span>
-          <span className="tabular-nums text-gray-200">
-            {payout !== undefined ? (
-              <span className="text-emerald-300">
-                <EthUsd eth={payout} />
-              </span>
-            ) : (
-              multiple ?? '—'
-            )}
+      {bettingAllowed && (
+        <p className={p.line}>
+          <span>{payout !== undefined ? 'Pays about, if it wins' : 'Pays per 1 ETH'}</span>
+          <span>
+            {payout !== undefined ? <EthUsd eth={payout} /> : payoutMultiple(probability) ?? '—'}
           </span>
-        </div>
+        </p>
       )}
 
-      {resolved ? (
-        <p className="mt-5 rounded-lg bg-white/[0.04] px-3 py-3 text-center text-sm text-gray-400">
-          This market has resolved.
-        </p>
-      ) : !bettingAllowed ? (
-        <div className="mt-4">
-          {betUnavailableReason ? (
-            <p className="mb-3 rounded-lg bg-white/[0.04] px-3 py-3 text-center text-sm text-gray-400">
-              {betUnavailableReason}.
-            </p>
-          ) : null}
-          <button
-            type="button"
-            onClick={() => onPredict(index)}
-            className={`w-full rounded-lg bg-moon-green px-4 py-3.5 text-base font-semibold text-white transition-[filter] hover:brightness-110 ${TOUCH}`}
-          >
-            {DEPRIZE_PREDICT_CTA}
-          </button>
-        </div>
-      ) : (
-        <button
-          type="button"
-          onClick={() => onPredict(index)}
-          className={`mt-4 w-full rounded-lg px-4 py-3 text-[15px] font-semibold text-white transition-[filter] hover:brightness-110 ${TOUCH}`}
-          style={{ background: colors[index] }}
-        >
-          {DEPRIZE_PREDICT_CTA} {name}
-        </button>
+      {!bettingAllowed && betUnavailableReason && (
+        <p className={p.panelNote}>{betUnavailableReason}.</p>
       )}
+
+      <button
+        type="button"
+        onClick={() => onPredict(index)}
+        className={`${home.button} ${p.full} ${TOUCH}`}
+      >
+        {DEPRIZE_PREDICT_CTA} {name}
+      </button>
     </section>
   )
 }

@@ -44,17 +44,20 @@ export {
 } from './gas-reserve'
 
 // Per-outcome line/accent colors, shared across the chart and team cards.
-// Sized for the largest planned race (4) plus headroom; wraps via `% length`.
+// Told apart on the site's night blue with normal and color-blind sight, in
+// this order (dataviz palette checks). Wraps via `% length`.
 export const OUTCOME_COLORS = [
-  '#22c55e',
-  '#3b82f6',
-  '#a855f7',
-  '#f59e0b',
-  '#ef4444',
-  '#06b6d4',
-  '#ec4899',
-  '#84cc16',
+  '#338ced',
+  '#e76624',
+  '#00a888',
+  '#d28e05',
+  '#e24d8b',
+  '#0aac23',
+  '#9887ef',
+  '#eb6263',
 ]
+/** "Open field": everyone not named in the race. */
+export const FIELD_COLOR = '#8f93b8'
 
 // Odds-history sampling cadence for the live chart.
 export const ODDS_SAMPLE_MIN_MS = 8000

@@ -1,34 +1,33 @@
 import { useLogin } from '@privy-io/react-auth'
 import { FORECASTS_TABLE_NAMES } from 'const/config'
 import { useDemoMarketsEnabled } from 'const/flags'
-import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 import { useActiveAccount } from 'thirdweb/react'
 import { deprizeIndexHref, ROSTER_DISCLAIMER, isCompetitiveRace } from '@/lib/deprize/competitions'
-import { deprizeOgDescription, OUTCOME_COLORS } from '@/lib/deprize/constants'
+import { deprizeOgDescription } from '@/lib/deprize/constants'
 import { fmt, fmtPrizeEth } from '@/lib/deprize/format'
 import { exitMockPosition, useMockMarket } from '@/lib/deprize/mockMarket'
+import { outcomeColors } from '@/lib/deprize/outcomeColors'
+import { prizeArtwork, targetYears } from '@/lib/deprize/presentation'
 import type { Outcome } from '@/lib/deprize/useDePrizeMarket'
 import { atlasForecastBook } from '@/lib/forecasts/atlasBook'
 import { FORECAST_COPY } from '@/lib/forecasts/forecastCopy'
 import { orgById, projectById, SEED_ATLAS } from '@/lib/lunar-atlas'
-import {
-  goalIndexCategory,
-  orgColor,
-  PROJECT_TYPE_COLOR,
-  PROJECT_TYPE_LABEL,
-} from '@/lib/lunar-atlas/display'
+import { goalIndexCategory } from '@/lib/lunar-atlas/display'
 import type { SharedGoal } from '@/lib/lunar-atlas/types'
 import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
 import { v4SlugToV5Chain } from '@/lib/thirdweb/chain'
-import CategoryIcon from '@/components/deprize/CategoryIcon'
+import DePrizeQuestionCard from '@/components/deprize/DePrizeQuestionCard'
 import DePrizeTeamCard from '@/components/deprize/DePrizeTeamCard'
 import DemoBetModal from '@/components/deprize/DemoBetModal'
 import ForecastPredictModal from '@/components/deprize/ForecastPredictModal'
-import Container from '@/components/layout/Container'
+import PrizeShell from '@/components/deprize/PrizeShell'
+import PrizeHeader from '@/components/deprize/detail/PrizeHeader'
+import { TOUCH } from '@/components/deprize/detail/primitives'
+import home from '@/components/home/citizen/CitizenHome.module.css'
 import Head from '@/components/layout/Head'
-import { NoticeFooter } from '@/components/layout/NoticeFooter'
+import p from './Prize.module.css'
 
 /**
  * Prize detail for a Moon Base Zero capability race that is not (yet) bound
@@ -91,17 +90,17 @@ export default function GoalDePrizeDetail({
   const demoMarket = useDemoMarketsEnabled() && hasRace && !canPredict
   const market = useMockMarket(goal.id, projectIds, goal.market?.impliedOdds, userAddress)
 
-  const category = goalIndexCategory(goal) ?? 'other'
-  const categoryLabel = PROJECT_TYPE_LABEL[category]
-  const categoryColor = PROJECT_TYPE_COLOR[category]
+  const colors = useMemo(() => outcomeColors(competitors.length), [competitors.length])
 
-  const outcomes: { projectId: string; outcome: Outcome; name: string }[] = useMemo(
+  // Named by lander or vehicle, with the company under it, like a live prize.
+  const outcomes: { projectId: string; outcome: Outcome; name: string; org?: string }[] = useMemo(
     () =>
       competitors.map((c, i) => {
         const pos = market.positions[c.project.id]
         return {
           projectId: c.project.id,
-          name: c.organization?.name || c.project.name,
+          name: c.project.name,
+          org: c.organization?.name === c.project.name ? undefined : c.organization?.name,
           outcome: {
             index: i,
             probability: demoMarket ? market.odds[c.project.id] ?? 0 : Number.NaN,
@@ -130,275 +129,132 @@ export default function GoalDePrizeDetail({
     })
   }
 
+  const status = demoMarket
+    ? 'This is a demo market. No ETH moves.'
+    : canPredict
+    ? 'Predict the winner for free now. Betting with ETH opens soon.'
+    : hasRace
+    ? 'The market for this race opens soon.'
+    : 'No funded team has entered this race yet, so there is no market.'
+
   return (
-    <div className="animate-fadeIn flex flex-col items-center">
+    <>
       <Head title={goal.title} description={deprizeOgDescription(goal.description.slice(0, 160))} />
-      <Container>
-        <div className="w-full max-w-[860px] mx-auto pt-6 sm:pt-8 pb-10 px-0 sm:px-5 md:px-0">
-          <div className="flex flex-col gap-4 w-full">
-            <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-slate-900/90 via-slate-900/70 to-indigo-950/40 backdrop-blur-xl border border-white/[0.08] shadow-lg">
-              <div className="flex items-center justify-between gap-3 flex-wrap">
-                <div className="flex items-start gap-3 min-w-0">
-                  <div
-                    className="shrink-0 w-11 h-11 rounded-xl flex items-center justify-center"
-                    style={{
-                      background: `${categoryColor}22`,
-                      border: `1px solid ${categoryColor}55`,
-                      color: categoryColor,
-                    }}
-                  >
-                    <CategoryIcon category={category} className="w-6 h-6" />
-                  </div>
-                  <div className="min-w-0">
-                    <h1 className="text-white font-heading font-semibold text-lg sm:text-xl leading-snug">
-                      {goal.title}
-                    </h1>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-400">
-                      <span>{categoryLabel}</span>
-                      {goal.targetWindow && (
-                        <>
-                          <span className="text-gray-600">·</span>
-                          <span>
-                            {goal.targetWindow.from ?? '?'}–{goal.targetWindow.to ?? '?'}
-                          </span>
-                        </>
-                      )}
-                      <span
-                        className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
-                          hasRace
-                            ? 'text-fuchsia-200 border-fuchsia-400/30 bg-fuchsia-500/10'
-                            : 'text-gray-400 border-white/15 bg-white/5'
-                        }`}
-                      >
-                        {demoMarket ? 'Demo' : hasRace ? 'Market opens soon' : 'No developer yet'}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-                <Link
-                  href={indexHref}
-                  className="shrink-0 text-sm text-indigo-300/90 hover:text-indigo-200 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/50 rounded"
-                >
-                  ← All prizes
-                </Link>
-              </div>
-              <div className="mt-3 grid grid-cols-3 gap-3">
-                <div>
-                  <p className="text-xs text-gray-400">Prize pool</p>
-                  <p className="text-sm font-semibold text-white">
-                    {demoMarket ? `${fmtPrizeEth(market.pool)} ETH` : '—'}
-                    {demoMarket && (
-                      <span className="ml-1.5 text-[10px] font-medium uppercase tracking-wide text-gray-500">
-                        demo
-                      </span>
-                    )}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs text-gray-400">Providers</p>
-                  <p className="text-sm font-semibold text-white">{competitors.length || '—'}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-gray-400">Target window</p>
-                  <p className="text-sm font-semibold text-white">
-                    {goal.targetWindow
-                      ? `${goal.targetWindow.from ?? '?'}–${goal.targetWindow.to ?? '?'}`
-                      : '—'}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-slate-900/90 via-slate-900/70 to-indigo-950/40 backdrop-blur-xl border border-white/[0.08] shadow-lg">
-              <p className="text-gray-300 text-sm">{goal.description}</p>
-              {goal.regionLabel && <p className="text-gray-500 text-xs mt-2">{goal.regionLabel}</p>}
-              {hasRace && (
-                <p className="text-gray-500 text-xs leading-relaxed mt-3">{ROSTER_DISCLAIMER}</p>
-              )}
-              <p className="text-gray-500 text-xs mt-3">
-                {demoMarket
-                  ? 'Switch to Sepolia to view the live on-chain market for this race. '
-                  : canPredict
-                  ? 'Predict the winner for free now. The ETH market for this race opens soon. '
-                  : hasRace
-                  ? 'The market for this race opens soon. '
-                  : 'No funded developer has entered this capability yet, so there is no market. '}
-                <Link
-                  href={`/moonbase?race=${goal.id}`}
-                  className="text-indigo-300/90 underline-offset-2 hover:underline"
-                >
-                  See this race on Moon Base Zero
-                </Link>
-                .
-              </p>
-            </div>
-
+      <PrizeShell
+        artwork={prizeArtwork(goal.id, goalIndexCategory(goal))}
+        header={
+          <PrizeHeader
+            title={goal.title}
+            question={status}
+            raceGoal={goal}
+            years={targetYears(goal.targetWindow)}
+            chainSlug={chainSlug}
+          >
             {demoMarket && (
-              <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-slate-900/90 via-slate-900/70 to-indigo-950/40 backdrop-blur-xl border border-white/[0.08] shadow-lg">
-                <p className="text-white font-semibold mb-3">Predictions</p>
-                <div className="flex w-full h-2 rounded-full overflow-hidden bg-white/5 mb-3">
-                  {outcomes.map((o) => (
-                    <div
-                      key={o.projectId}
-                      style={{
-                        width: `${Math.max(0, Math.min(100, o.outcome.probability))}%`,
-                        background: OUTCOME_COLORS[o.outcome.index % OUTCOME_COLORS.length],
-                      }}
-                    />
-                  ))}
-                </div>
-                <div className="flex flex-wrap gap-x-4 gap-y-1.5">
-                  {outcomes.map((o) => (
-                    <div key={o.projectId} className="flex items-center gap-1.5">
-                      <span
-                        className="inline-block w-2.5 h-2.5 rounded-full"
-                        style={{
-                          background: OUTCOME_COLORS[o.outcome.index % OUTCOME_COLORS.length],
-                        }}
-                      />
-                      <span className="text-gray-300 text-xs">
-                        {o.name}
-                        {Number.isFinite(o.outcome.probability)
-                          ? ` · ${fmt(o.outcome.probability, 0)}%`
-                          : ''}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              <p>
+                <span className={p.sum}>{fmtPrizeEth(market.pool)} ETH</span>
+                <span className={p.sub}> demo prize</span>
+              </p>
             )}
-
-            <div className="flex flex-col gap-3">
-              <div>
-                <h3 className="title-text-colors text-lg font-heading font-semibold">
-                  Competitors
-                </h3>
-                {(demoMarket || canPredict) && (
-                  <p className="text-sm text-gray-300 mt-1">
-                    {canPredict ? FORECAST_COPY.panelIntro : 'Choose a competitor to try a demo bet.'}
-                  </p>
-                )}
-              </div>
-              {outcomes.map((o) => {
-                const competitor = competitors[o.outcome.index]
-                const org = competitor?.organization
-                const pos = market.positions[o.projectId]
-                const sellQuoteEth =
-                  pos && pos.qty > 0
-                    ? Math.round(pos.qty * ((market.odds[o.projectId] ?? 0) / 100) * 1e6) / 1e6
-                    : undefined
-                if (canPredict) {
+            {canPredict && (
+              <a href="#competitors" className={`${home.button} ${p.cta}`}>
+                Predict for free
+              </a>
+            )}
+          </PrizeHeader>
+        }
+      >
+        <div className={p.main}>
+          {outcomes.length > 0 && (
+            <section id="competitors" aria-labelledby="competitors-heading" className={p.section}>
+              <h2 id="competitors-heading" className={`${home.title} ${p.sectionTitle}`}>
+                Competitors
+              </h2>
+              {(demoMarket || canPredict) && (
+                <p className={p.sectionNote}>
+                  {canPredict ? FORECAST_COPY.panelIntro : 'Choose a competitor to try a demo bet.'}
+                </p>
+              )}
+              <div className={p.table}>
+                {outcomes.map((o) => {
+                  const pos = market.positions[o.projectId]
+                  const sellQuoteEth =
+                    pos && pos.qty > 0
+                      ? Math.round(pos.qty * ((market.odds[o.projectId] ?? 0) / 100) * 1e6) / 1e6
+                      : undefined
                   const slot = forecastBook?.outcomeIndexOf(o.projectId)
-                  const saved = slot !== undefined && savedForecastPick === slot
+                  const saved = canPredict && slot !== undefined && savedForecastPick === slot
                   return (
                     <DePrizeTeamCard
                       key={o.projectId}
                       outcome={o.outcome}
                       teamId={0n}
                       teamContract={undefined}
-                      color={orgColor(org)}
+                      color={colors[o.outcome.index]}
                       loading={false}
                       resolved={false}
                       isRefundVector={false}
                       isWinningSlot={false}
-                      mode="predict"
-                      selectable={slot !== undefined}
-                      highlighted={saved}
-                      badge={saved ? FORECAST_COPY.predicted : undefined}
-                      bettingOpen={false}
                       tradingHalted={false}
                       busy={false}
                       userConnected={!!userAddress}
-                      onBet={() => setPredictProjectId(o.projectId)}
                       hrefOverride={`/moonbase/${o.projectId}`}
-                      nameOverride={o.name}
+                      nameOverride={o.org ?? o.name}
+                      vehicleLabel={o.org ? o.name : undefined}
                       unclaimed
+                      {...(canPredict
+                        ? {
+                            mode: 'predict' as const,
+                            selectable: slot !== undefined,
+                            highlighted: saved,
+                            badge: saved ? FORECAST_COPY.predicted : undefined,
+                            bettingOpen: false,
+                            onBet: () => setPredictProjectId(o.projectId),
+                          }
+                        : {
+                            investedEth: pos?.costEth ?? 0,
+                            sellQuoteEth,
+                            bettingOpen: demoMarket,
+                            onBet: () => handleBet(o.projectId),
+                            onCashOut: () => handleCashOut(o.projectId, o.name),
+                          })}
                     />
                   )
-                }
-                return (
-                  <DePrizeTeamCard
-                    key={o.projectId}
-                    outcome={o.outcome}
-                    teamId={0n}
-                    teamContract={undefined}
-                    color={orgColor(org)}
-                    loading={false}
-                    resolved={false}
-                    isRefundVector={false}
-                    isWinningSlot={false}
-                    investedEth={pos?.costEth ?? 0}
-                    sellQuoteEth={sellQuoteEth}
-                    bettingOpen={demoMarket}
-                    tradingHalted={false}
-                    busy={false}
-                    userConnected={!!userAddress}
-                    onBet={() => handleBet(o.projectId)}
-                    onCashOut={() => handleCashOut(o.projectId, o.name)}
-                    hrefOverride={`/moonbase/${o.projectId}`}
-                    nameOverride={o.name}
-                    unclaimed
-                  />
-                )
-              })}
-            </div>
-
-            {goal.criteria && goal.criteria.length > 0 && (
-              <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-slate-900/90 via-slate-900/70 to-indigo-950/40 backdrop-blur-xl border border-white/[0.08] shadow-lg">
-                <h3 className="text-white font-semibold text-sm mb-3">
-                  Capability criteria (draft)
-                </h3>
-                <ol className="flex flex-col gap-2.5">
-                  {goal.criteria.map((c, i) => (
-                    <li key={c.id} className="text-sm text-gray-300">
-                      <span className="text-gray-500 mr-2">{i + 1}</span>
-                      {c.statement}
-                      {c.threshold && (
-                        <p className="text-xs text-gray-500 mt-0.5 pl-5">{c.threshold}</p>
-                      )}
-                    </li>
-                  ))}
-                </ol>
+                })}
               </div>
-            )}
+              {hasRace && <p className={p.belowTable}>{ROSTER_DISCLAIMER}</p>}
+            </section>
+          )}
 
-            {!userAddress && demoMarket && (
-              <div className="p-4 sm:p-5 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-between gap-3 flex-wrap">
-                <p className="text-indigo-100 text-sm font-medium">
-                  Connect a wallet to back a team or cash out.
-                </p>
-                <button
-                  onClick={() => login()}
-                  className="px-5 py-2.5 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white text-sm font-semibold transition-all"
-                >
-                  Connect Wallet
-                </button>
-              </div>
-            )}
+          <DePrizeQuestionCard
+            title={goal.criteria?.length ? 'What counts as winning (draft)' : undefined}
+            description={goal.description}
+            criteria={goal.criteria}
+          />
 
-            {goal.sources.length > 0 && (
-              <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-slate-900/90 via-slate-900/70 to-indigo-950/40 backdrop-blur-xl border border-white/[0.08] shadow-lg">
-                <h3 className="text-white font-semibold text-sm mb-3">Sources</h3>
-                <ul className="flex flex-col gap-1.5">
-                  {goal.sources.map((s) => (
-                    <li key={s.url}>
-                      <a
-                        href={s.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-indigo-300/90 hover:text-indigo-200 text-sm underline-offset-2 hover:underline"
-                      >
-                        {s.label}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
+          {goal.sources.length > 0 && (
+            <section aria-labelledby="sources-heading">
+              <h2 id="sources-heading" className={`${home.title} ${p.sectionTitle}`}>
+                Sources
+              </h2>
+              <ul className={p.links}>
+                {goal.sources.map((source) => (
+                  <li key={source.url}>
+                    <a
+                      href={source.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className={`${p.link} inline-flex items-center ${TOUCH}`}
+                    >
+                      {source.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
-        <NoticeFooter />
-      </Container>
+      </PrizeShell>
 
       {canPredict && forecastBook && forecastChain && (
         <ForecastPredictModal
@@ -428,11 +284,9 @@ export default function GoalDePrizeDetail({
           probability={betRow.outcome.probability}
           address={userAddress}
           onClose={() => setBetProjectId(null)}
-          onDone={() => {
-            setBetProjectId(null)
-          }}
+          onDone={() => setBetProjectId(null)}
         />
       )}
-    </div>
+    </>
   )
 }
