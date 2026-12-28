@@ -38,6 +38,7 @@ export default function Projects({
   proposalAllocations,
   initialLivePhase,
   initialMemberVoteSubmissionsOpen,
+  loadFailed,
 }: ProjectRewardsProps & {
   proposalAllocations: any[]
   initialLivePhase: ProjectCyclePhase
@@ -54,6 +55,7 @@ export default function Projects({
       proposalAllocations={proposalAllocations}
       initialLivePhase={initialLivePhase}
       initialMemberVoteSubmissionsOpen={initialMemberVoteSubmissionsOpen}
+      loadFailed={loadFailed}
       refreshRewards={() => router.reload()}
     />
   )
@@ -81,6 +83,7 @@ export async function getStaticProps() {
     proposalAllocations: [] as any[],
     initialLivePhase: livePhase,
     initialMemberVoteSubmissionsOpen: memberVoteSubmissionsOpen,
+    loadFailed: true,
   }
 
   try {
@@ -98,7 +101,7 @@ export async function getStaticProps() {
       projects = (await queryTable(chain, projectStatement)) || []
     } catch (error) {
       console.error('[projects] Failed to load the project table:', error)
-      return { props: emptyProps, revalidate: 60 }
+      return { props: emptyProps, revalidate: 10 }
     }
 
     const activeProposalQuarter = getProposalCycle()
@@ -191,6 +194,6 @@ export async function getStaticProps() {
     }
   } catch (error) {
     console.error('Error fetching projects or distributions:', error)
-    return { props: emptyProps, revalidate: 60 }
+    return { props: emptyProps, revalidate: 10 }
   }
 }
