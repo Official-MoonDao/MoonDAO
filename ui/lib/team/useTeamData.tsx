@@ -281,10 +281,10 @@ export function useTeamData(
       : null
 
   // Fetch activity data with SWR
-  const { data: jobData } = useTablelandQuery(jobStatement, {
+  const { data: jobData, mutate: refreshJobs } = useTablelandQuery(jobStatement, {
     revalidateOnFocus: false,
   })
-  const { data: listingData } = useTablelandQuery(listingStatement, {
+  const { data: listingData, mutate: refreshListings } = useTablelandQuery(listingStatement, {
     revalidateOnFocus: false,
   })
   const { data: missionRows } = useTablelandQuery(missionStatement, {
@@ -311,7 +311,8 @@ export function useTeamData(
       if (!missionRows || !fetchActivityData?.jbControllerContract) return
 
       try {
-        const processedMissions = await Promise.all(
+        // One mission whose metadata can't be read shouldn't hide the others.
+        const results = await Promise.allSettled<Mission>(
           missionRows.map(async (row: any) => {
             const metadataURI: any = await readContract({
               contract: fetchActivityData.jbControllerContract,
@@ -333,8 +334,12 @@ export function useTeamData(
           })
         )
 
-        const filteredMissions = processedMissions.filter((mission) => {
-          return !BLOCKED_MISSIONS.has(mission.id)
+        const filteredMissions = results.flatMap((result) => {
+          if (result.status === 'rejected') {
+            console.error('Error reading mission:', result.reason)
+            return []
+          }
+          return BLOCKED_MISSIONS.has(result.value.id) ? [] : [result.value]
         })
 
         setMissions(filteredMissions.toReversed())
@@ -396,5 +401,7 @@ export function useTeamData(
     missions,
     isLoadingActivityData,
     activityError,
+    refreshJobs,
+    refreshListings,
   }
 }
