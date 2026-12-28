@@ -4,7 +4,7 @@ import { useDemoMarketsEnabled } from 'const/flags'
 import { useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 import { useActiveAccount } from 'thirdweb/react'
-import { deprizeIndexHref, ROSTER_DISCLAIMER, isCompetitiveRace } from '@/lib/deprize/competitions'
+import { ROSTER_DISCLAIMER, isCompetitiveRace } from '@/lib/deprize/competitions'
 import { deprizeOgDescription } from '@/lib/deprize/constants'
 import { fmt, fmtPrizeEth } from '@/lib/deprize/format'
 import { exitMockPosition, useMockMarket } from '@/lib/deprize/mockMarket'
@@ -41,7 +41,6 @@ export default function GoalDePrizeDetail({
   goal: SharedGoal
   chainSlug: string
 }) {
-  const indexHref = deprizeIndexHref(chainSlug)
   const account = useActiveAccount()
   const userAddress = account?.address
   const { login } = useLogin()

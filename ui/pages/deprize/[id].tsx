@@ -433,9 +433,11 @@ function DePrizeDetailContent({ restricted }: DePrizePageProps) {
   // ETH form only when this visitor can stake. Otherwise the window stays a prediction.
   const canPlaceBet = bettingAllowed && !tradingHalted
 
+  // Say nothing until the market has answered, or an open one reads as closed.
+  const marketAnswered = market.stage !== undefined || marketBound === false
   const betUnavailableReason = tradingHalted
     ? 'Trading is paused on this market'
-    : !acceptsBets
+    : !acceptsBets && marketAnswered
     ? 'This market is not taking bets right now'
     : undefined
   const onrampReturn = useDePrizeOnrampReturn({
@@ -709,7 +711,8 @@ function DePrizeDetailContent({ restricted }: DePrizePageProps) {
   if (goalFromSlug && boundFromSlug === undefined) {
     return <GoalDePrizeDetail goal={goalFromSlug} chainSlug={chainSlug} />
   }
-  if (router.isReady && deprizeId === undefined) {
+  // Prize numbers start at 1, so 0 can never load.
+  if (router.isReady && !deprizeId) {
     return (
       <PrizeMessage heading="We can’t find that prize" chainSlug={chainSlug}>
         It may have moved, or the link may be wrong.
@@ -824,6 +827,9 @@ function DePrizeDetailContent({ restricted }: DePrizePageProps) {
           />
         )}
         <NoticeStack items={pageNotices} />
+        {betUnavailableReason && !showResolved && (
+          <p className={`${p.note} ${p.noTicket}`}>{betUnavailableReason}.</p>
+        )}
         <OddsSection
           numOutcomes={numOutcomes}
           activityLoading={activity.loading}

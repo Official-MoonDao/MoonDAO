@@ -46,6 +46,7 @@ export default function OddsSection(props: {
         domainStartMs={props.domainStartMs}
         markers={props.markers}
         loading={props.oddsLoading}
+        failed={!!props.activityError}
       />
     </section>
   )

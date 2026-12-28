@@ -56,7 +56,7 @@ export default function LiveDePrizeHero({
   active = true,
 }: Props) {
   const competition = getDePrizeCompetition(chainSlug, deprizeId)
-  const { deprize, loading: registryLoading } = useDePrize(deprizeId, chain)
+  const { deprize, error: registryError } = useDePrize(deprizeId, chain)
   const numOutcomes = deprize?.teamIds.length ?? 0
 
   const market = useDePrizeMarket({
@@ -175,9 +175,9 @@ export default function LiveDePrizeHero({
             )}
             {ranked.length === 0 && (
               <p className={p.note} role="status">
-                {registryLoading
-                  ? 'Loading the competitors…'
-                  : 'The competitors did not load. Refresh the page to try again.'}
+                {registryError
+                  ? 'The competitors did not load. Refresh the page to try again.'
+                  : 'Loading the competitors…'}
               </p>
             )}
           </>

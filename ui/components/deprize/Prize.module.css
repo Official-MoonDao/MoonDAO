@@ -555,13 +555,25 @@
   }
 }
 
+/* No room for a third column: what a win pays goes under the name. */
 @media (max-width: 479px) {
   .outcome {
     grid-template-columns: minmax(0, 1fr) auto;
   }
 
   .outcome .pays {
+    grid-row: 2;
+    grid-column: 1;
+    padding-left: 1.5rem;
+  }
+
+  .outcome .pays:empty {
     display: none;
+  }
+
+  .outcome .odds {
+    grid-row: 1 / span 2;
+    grid-column: 2;
   }
 }
 
@@ -594,6 +606,13 @@
 /* On a phone the list of competitors is the ticket. */
 .panel.ticket {
   display: none;
+}
+
+/* What the ticket would say, for screens that don't show it. */
+@media (min-width: 1024px) {
+  .noTicket {
+    display: none;
+  }
 }
 
 @media (min-width: 1024px) {
@@ -854,11 +873,6 @@
   display: block;
   margin-bottom: 0.55rem;
   font-weight: 600;
-}
-
-.optional {
-  color: var(--faint);
-  font-weight: 400;
 }
 
 .presets {

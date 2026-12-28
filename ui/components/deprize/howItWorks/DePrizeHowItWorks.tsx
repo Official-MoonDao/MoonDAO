@@ -61,7 +61,7 @@ const FAQS: { q: string; a: ReactNode }[] = [
   },
   {
     q: 'What if nobody gets there?',
-    a: 'If a DePrize is cancelled or ends with no winner, every share pays the same, whichever team it backs: 1 ETH divided by the number of choices in the market. That can be less than you paid. The 5% prize share and the market fee are not returned.',
+    a: 'If a DePrize is cancelled or ends with no winner, every share pays the same, whichever team it backs: 1 ETH divided by the number of choices in the market. That can be less than you paid. The 5% prize share and the market fee are not returned. If your bet also gave you the prize’s own token, you may be able to cash that in for a share of the pool.',
   },
   {
     q: 'Where does the prize go?',

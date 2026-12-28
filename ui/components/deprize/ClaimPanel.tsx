@@ -203,9 +203,9 @@ export default function ClaimPanel({
 
       {isRefundVector && userAddress && (
         <p className={p.note}>
-          The 5% that went to the prize pool is refunded separately. Cash in your {prizeToken}
-          {launchpad.name ? ` (${launchpad.name})` : ''} on this prize’s Juicebox project to get
-          your share of the pool back in ETH.
+          This does not include the 5% that went to the prize pool. If you hold {prizeToken}
+          {launchpad.name ? ` (${launchpad.name})` : ''}, you may be able to cash it in on this
+          prize’s Juicebox project for a share of the pool in ETH.
         </p>
       )}
     </section>

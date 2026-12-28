@@ -37,6 +37,8 @@ type Props = {
   markers?: OddsMarker[]
   /** True while the on-chain history is still loading. */
   loading?: boolean
+  /** True when the history could not be read, so an empty chart isn't "no trades". */
+  failed?: boolean
   /**
    * 'detail' — market page: interactive legend, live scrub values, timeframe pills.
    * 'hero' — on the list of prizes, next to rows that name each line.
@@ -137,6 +139,7 @@ export default function OddsHistoryChart({
   height = 220,
   domainStartMs,
   loading = false,
+  failed = false,
   variant = 'default',
 }: Props) {
   const detail = variant === 'detail'
@@ -272,7 +275,11 @@ export default function OddsHistoryChart({
   if (data.length < 2) {
     return (
       <div className={p.chartEmpty} style={{ height }} role="status">
-        {loading ? 'Loading the odds…' : 'No trades yet.'}
+        {loading
+          ? 'Loading the odds…'
+          : failed
+          ? 'The bets did not load. Refresh the page to try again.'
+          : 'No trades yet.'}
       </div>
     )
   }

@@ -129,9 +129,10 @@ export default function DePrizeIndexContent({ restricted }: DePrizePageProps) {
   // Any other unbound live market can sit behind it in the carousel.
   const featuredLiveId = useMemo(() => getFeaturedLiveDePrizeId(chainSlug), [chainSlug])
 
+  // Only the cards on screen count: a card the search hides keeps its last answer.
   const positionsCount = useMemo(
-    () => Object.values(positionsMap).filter(Boolean).length,
-    [positionsMap]
+    () => filteredRaces.filter((race) => positionsMap[race.goal.id]).length,
+    [filteredRaces, positionsMap]
   )
   const handleHasPosition = (sharedGoalId: string, has: boolean) => {
     setPositionsMap((prev) =>
