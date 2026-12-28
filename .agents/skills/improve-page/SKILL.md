@@ -128,6 +128,8 @@ task, one pull request, always into `main`. Merging is the person's call.
 
 Describe it for someone who has not seen the work:
 
+- **A link to every page you changed, on the preview**, as the first line, so one click
+  opens the page to review. See "Link the changed pages" below.
 - **What changes**, for visitors first.
 - **Worth checking**: anything that behaves differently now, such as a moved
   button, a changed link or a trimmed address.
@@ -142,3 +144,24 @@ scripts with a security checkpoint (a 403 with `x-vercel-mitigated: challenge`).
 That is not a broken page, and it is not something to get around: test a local
 production build and ask the person to open the live one. Say which of the two you
 saw.
+
+### Link the changed pages
+
+```markdown
+**Preview:** [`/jobs`](https://<preview host>/jobs) · [`/jobs/28`](https://<preview host>/jobs/28)
+```
+
+- **The host** is the "Preview" link in Vercel's comment on the pull request, which
+  appears a few minutes after it opens. Open the pull request, wait for that comment,
+  then add the line. Don't guess the address: it is usually
+  `moondao-git-<branch>-moondao.vercel.app`, but not always.
+- **If the host has no `-git-` in it**, it shows one commit only. Update the line after
+  each push.
+- **Link the page itself, not the homepage.** For a page such as `/team/[id]`, choose a
+  real one that shows the change, and check that it opens on moondao.com.
+- **For a shared part**, link one or two pages that use it.
+- **Say so in brackets** when a page needs a sign-in, a role or a setting, or when nothing
+  looks different.
+- **Leave the line out** when no page changes, such as for docs or a skill.
+- **To add it to an existing description**, read the description again first and change
+  nothing else in it. Other tools write there too.
