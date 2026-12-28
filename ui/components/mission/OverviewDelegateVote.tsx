@@ -39,9 +39,15 @@ type Citizen = {
 type OverviewDelegateProps = {
   leaderboard: LeaderboardEntry[]
   tokenAddress: string
+  /** Opens the contribution form. Missing once the mission stops taking money. */
+  onContribute?: () => void
 }
 
-export default function OverviewDelegateVote({ leaderboard, tokenAddress }: OverviewDelegateProps) {
+export default function OverviewDelegateVote({
+  leaderboard,
+  tokenAddress,
+  onContribute,
+}: OverviewDelegateProps) {
   const router = useRouter()
   const overviewChain = arbitrum
   const overviewChainSlug = getChainSlug(overviewChain)
@@ -55,6 +61,7 @@ export default function OverviewDelegateVote({ leaderboard, tokenAddress }: Over
   const [isSearching, setIsSearching] = useState(false)
   const [showDropdown, setShowDropdown] = useState(false)
   const [selectedCitizen, setSelectedCitizen] = useState<Citizen | null>(null)
+  const chosenRef = useRef<HTMLParagraphElement>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [hasExistingDelegation, setHasExistingDelegation] = useState(false)
   const [previousDelegation, setPreviousDelegation] = useState<{
@@ -474,7 +481,8 @@ export default function OverviewDelegateVote({ leaderboard, tokenAddress }: Over
   const tokens = (amount: number) => amount.toLocaleString('en-US', { maximumFractionDigits: 2 })
   const balanceKnown = userBalance != null && Number.isFinite(userBalance)
 
-  // The form can be far from the row that was tapped, so bring it back into view.
+  // The form can be far from the row that was tapped, so bring it back into view
+  // and move focus there: a screen reader then reads who was chosen.
   const backFromList = (entry: LeaderboardEntry) => {
     const name = entry.citizenName || `Citizen #${entry.citizenId}`
     handleCitizenSelect({
@@ -485,9 +493,10 @@ export default function OverviewDelegateVote({ leaderboard, tokenAddress }: Over
       displayName: name,
     })
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    document
-      .getElementById('back-a-candidate')
-      ?.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' })
+    const form = document.getElementById('back-a-candidate')
+    form?.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' })
+    // The line that names them is only on the page after this render.
+    requestAnimationFrame(() => chosenRef.current?.focus({ preventScroll: true }))
   }
 
   return (
@@ -583,7 +592,7 @@ export default function OverviewDelegateVote({ leaderboard, tokenAddress }: Over
           </div>
 
           {selectedCitizen && (
-            <p className={styles.line}>
+            <p ref={chosenRef} tabIndex={-1} className={`${styles.line} ${styles.chosen}`}>
               <span>
                 Chosen: <strong>{selectedCitizen.displayName}</strong>
               </span>
@@ -612,8 +621,14 @@ export default function OverviewDelegateVote({ leaderboard, tokenAddress }: Over
 
           {userAddress && balanceKnown && (userBalance as number) <= 0 && (
             <p className={styles.fieldNote}>
-              You have no $OVERVIEW yet. Contribute to the mission to get some.
+              You have no $OVERVIEW yet.
+              {onContribute && ' Contributing to the mission gets you some.'}
             </p>
+          )}
+          {onContribute && userAddress && balanceKnown && (userBalance as number) <= 0 && (
+            <button type="button" className={home.ghost} onClick={onContribute}>
+              Contribute
+            </button>
           )}
         </div>
       </div>

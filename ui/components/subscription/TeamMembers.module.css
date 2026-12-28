@@ -1,4 +1,7 @@
-/* A team's people. Sits on the homepage's `.root` tokens (CitizenHome.module.css). */
+/*
+ * A team's people. Uses the homepage's `.root` tokens (CitizenHome.module.css), with
+ * fallbacks for pages that don't have that root yet.
+ */
 
 .members {
   display: grid;
@@ -20,7 +23,7 @@
   gap: 1rem;
   height: 100%;
   padding-block: 0.9rem;
-  color: var(--ink);
+  color: var(--ink, #fff);
   text-decoration: none;
 }
 
@@ -57,14 +60,14 @@
 }
 
 .role {
-  color: var(--muted);
+  color: var(--muted, rgb(255 255 255 / 0.72));
 }
 
 .bio {
   display: -webkit-box;
   overflow: hidden;
   margin-top: 0.35rem;
-  color: var(--muted);
+  color: var(--muted, rgb(255 255 255 / 0.72));
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
@@ -83,7 +86,7 @@
 }
 
 a.member:focus-visible {
-  outline: 2px solid var(--sun);
+  outline: 2px solid var(--sun, #ffce5c);
   outline-offset: 2px;
   border-radius: 0.8rem;
 }

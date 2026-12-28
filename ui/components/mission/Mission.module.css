@@ -246,14 +246,6 @@
   font-weight: 600;
 }
 
-.noticeRow {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.75rem 1.5rem;
-  margin-bottom: 0.6rem;
-}
-
 .skeleton {
   display: inline-block;
   width: 9rem;
@@ -1156,6 +1148,10 @@ a.who {
 
 .line + .line {
   margin-top: 0.55rem;
+}
+
+.chosen:focus {
+  outline: none;
 }
 
 .line strong {

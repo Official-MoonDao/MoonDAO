@@ -298,11 +298,11 @@ describe('MissionProfileHeader — Refund stage behavior', () => {
       )
       // Without a connected account, manager buttons are not rendered
       cy.get('body').then(($body) => {
-        // Tokens/Payouts buttons only render when account && isManager
-        const hasTokens = $body.find(':contains("Tokens")').filter('button').length > 0
+        // These buttons only render when account && isManager
+        const hasTokens = $body.find('button:contains("Send reserved tokens")').length > 0
         if (hasTokens) {
-          cy.contains('Tokens').should('be.visible')
-          cy.contains('Payouts').should('be.visible')
+          cy.contains('Send reserved tokens').should('be.visible')
+          cy.contains('Send payouts').should('be.visible')
         } else {
           cy.log('Manager buttons not rendered — no connected account (expected)')
         }

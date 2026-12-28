@@ -186,6 +186,7 @@ export default function MissionInfo({
           <OverviewDelegateVote
             leaderboard={_overviewLeaderboard ?? []}
             tokenAddress={OVERVIEW_TOKEN_ADDRESS}
+            onContribute={canContribute ? payRedeemProps.onNeedAmount : undefined}
           />
         )}
 

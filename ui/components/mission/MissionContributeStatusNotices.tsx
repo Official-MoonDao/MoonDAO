@@ -7,7 +7,11 @@ interface MissionContributeStatusNoticesProps {
   ethDeficit: number
 }
 
-/** What happened last: the ETH arrived, some is still missing, or the wallet said no. */
+/**
+ * What happened last: the ETH arrived, some is still missing, or the payment didn't finish.
+ * That last one also covers a payment that was sent but not confirmed in time, so it
+ * must never say that nothing left the wallet.
+ */
 export function MissionContributeStatusNotices({
   onrampSuccess,
   transactionRejected,
@@ -15,7 +19,7 @@ export function MissionContributeStatusNotices({
   ethDeficit,
 }: MissionContributeStatusNoticesProps) {
   const [title, text] = transactionRejected
-    ? ['You didn’t confirm the transaction.', 'Nothing was sent. Check the details and try again.']
+    ? ['Your contribution didn’t finish.', 'Check your wallet activity before you try again.']
     : onrampSuccess && hasEnoughBalance
     ? ['Your ETH arrived.', 'You can contribute now.']
     : onrampSuccess && ethDeficit > 0
