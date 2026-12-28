@@ -1,11 +1,10 @@
-import { Disclosure, DisclosureButton, DisclosurePanel } from '@headlessui/react'
-import { getActionYamlFromBody, trimActionsFromBody } from '@nance/nance-sdk'
+import { trimActionsFromBody } from '@nance/nance-sdk'
 import { h } from 'hastscript'
 import ReactMarkdown from 'react-markdown'
 import rehypeAutolinkHeadings from 'rehype-autolink-headings'
-import rehypeRaw from 'rehype-raw'
 import rehypeSlug from 'rehype-slug'
 import remarkGfm from 'remark-gfm'
+import { userHtml, userUrl } from '@/lib/utils/userMarkdown'
 
 export default function MarkdownWithTOC({ body }: { body: string }) {
   return (
@@ -13,7 +12,9 @@ export default function MarkdownWithTOC({ body }: { body: string }) {
       <article className="w-full break-words text-white text-base overflow-x-hidden">
         <ReactMarkdown
           remarkPlugins={[remarkGfm]}
+          urlTransform={userUrl}
           rehypePlugins={[
+            ...userHtml,
             rehypeSlug,
             [
               rehypeAutolinkHeadings,
@@ -24,35 +25,35 @@ export default function MarkdownWithTOC({ body }: { body: string }) {
                 behavior: 'append',
               },
             ],
-            rehypeRaw,
           ]}
           components={{
+            // One level down: the page's own title is the main heading.
             h1: ({ node, ...props }) => (
-              <h1
+              <h2
                 className="group font-heading font-semibold text-xl md:text-2xl mt-8 mb-4"
                 {...props}
               />
             ),
             h2: ({ node, ...props }) => (
-              <h2
+              <h3
                 className="group font-heading font-semibold text-lg md:text-xl mt-6 mb-3"
                 {...props}
               />
             ),
             h3: ({ node, ...props }) => (
-              <h3
+              <h4
                 className="group font-heading font-semibold text-base md:text-lg mt-5 mb-2"
                 {...props}
               />
             ),
             h4: ({ node, ...props }) => (
-              <h4
+              <h5
                 className="group font-heading font-semibold text-sm md:text-base mt-4 mb-2"
                 {...props}
               />
             ),
             h5: ({ node, ...props }) => (
-              <h5
+              <h6
                 className="group font-heading font-semibold text-xs md:text-sm mt-3 mb-2"
                 {...props}
               />
@@ -127,11 +128,6 @@ export default function MarkdownWithTOC({ body }: { body: string }) {
         >
           {trimActionsFromBody(body)}
         </ReactMarkdown>
-        {getActionYamlFromBody(body) && (
-          <Disclosure as="div" className="text-gray bg-slate-200 rounded-lg">
-            {({ open }) => <></>}
-          </Disclosure>
-        )}
       </article>
     </div>
   )
