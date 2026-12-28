@@ -5,6 +5,11 @@ import SectionHeading from '@/components/home/landing/SectionHeading'
 
 type Faq = { q: string; a: string }
 
+function costPhrase({ quotedUsd, yearEthLabel }: CitizenOffer): string {
+  if (quotedUsd) return `about $${quotedUsd.toLocaleString('en-US')} per year at today's ETH price`
+  return yearEthLabel ? `${yearEthLabel} per year` : 'priced in ETH'
+}
+
 function buildFaqs(offer: CitizenOffer): Faq[] {
   return [
     {
@@ -17,9 +22,8 @@ function buildFaqs(offer: CitizenOffer): Faq[] {
     },
     {
       q: 'How much does it cost, and how long does it last?',
-      a: `A citizen passport is ${offer.yearLabel.replace(
-        ' / Year',
-        ' per year'
+      a: `A citizen passport is ${costPhrase(
+        offer
       )} and lasts 12 months. You can renew to stay a citizen.`,
     },
     {

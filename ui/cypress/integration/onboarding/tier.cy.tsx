@@ -40,8 +40,28 @@ describe('<Tier />', () => {
   })
 
   it('Displays price correctly', () => {
-    cy.get('p').contains(`~$${props.usdPrice} / Year`)
+    cy.get('p').contains('~$1,000 / Year')
     cy.contains('Arbitrum ETH').should('not.exist')
+  })
+
+  it('Shows the ETH price instead of a made-up dollar price without a quote', () => {
+    cy.mount(
+      <TestnetProviders>
+        <Tier {...props} usdPrice={null} />
+      </TestnetProviders>
+    )
+    cy.get('p').contains('1.5 ETH / Year')
+    cy.contains('$').should('not.exist')
+  })
+
+  it('Shows a placeholder, not a price, while the price is loading', () => {
+    cy.mount(
+      <TestnetProviders>
+        <Tier {...props} price={null} usdPrice={null} pricePending />
+      </TestnetProviders>
+    )
+    cy.get('[aria-label="Loading price"]').should('exist')
+    cy.contains('Priced in ETH').should('not.exist')
   })
 
   it('Renders compact view correctly', () => {

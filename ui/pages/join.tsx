@@ -31,7 +31,6 @@ import { ExpandedFooter } from '@/components/layout/ExpandedFooter'
 import Head from '@/components/layout/Head'
 
 type JoinProps = {
-  citizenYearUsd: number
   citizenQuote: CitizenYearQuote
   citizenCount: number
   pitchDeadline: string | null
@@ -42,7 +41,6 @@ type JoinProps = {
 
 /** What a year as a Citizen gets you, for people deciding whether to join. */
 export default function Join({
-  citizenYearUsd,
   citizenQuote,
   citizenCount,
   pitchDeadline,
@@ -52,7 +50,7 @@ export default function Join({
 }: JoinProps) {
   const router = useRouter()
   const { citizen, isLoading } = useContext(CitizenContext)
-  const offer = useCitizenOffer(citizenYearUsd, citizenQuote)
+  const offer = useCitizenOffer(citizenQuote)
 
   useEffect(() => {
     if (!isLoading && citizen) router.replace('/dashboard')
