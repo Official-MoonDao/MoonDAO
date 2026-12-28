@@ -528,7 +528,7 @@ export default function ArbitrumBridge() {
           v5
           noGradient
           noPadding
-          signInLabel="Sign In to Bridge to Arbitrum"
+          signInLabel="Sign in to bridge"
           skipNetworkCheck={skipNetworkCheck}
           requiredChain={ethereum}
           className={styles.action}

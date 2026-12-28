@@ -17,7 +17,7 @@ export default function MooneyToolPage({ title, intro, children }: MooneyToolPag
     <>
       <DirectoryShell title={title} intro={intro} artwork="/assets/home-print/rainbow-dusk.webp">
         <div className={styles.tool}>
-          {children}
+          <div>{children}</div>
           <section className={styles.next}>
             <h2 className={styles.heading}>Then lock it to vote</h2>
             <p className={styles.note}>

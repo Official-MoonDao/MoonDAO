@@ -1,13 +1,23 @@
 /* Page around a MOONEY transaction. Sits on the homepage's `.root` tokens. */
 
 .tool {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2.5rem 4.5rem;
   max-width: 40rem;
 }
 
 .next {
-  margin-top: 2.5rem;
   padding-top: 1.75rem;
   border-top: 1px solid var(--rule);
+}
+
+@media (min-width: 1000px) {
+  .tool {
+    grid-template-columns: minmax(0, 40rem) minmax(0, 27rem);
+    align-items: start;
+    max-width: none;
+  }
 }
 
 .heading {

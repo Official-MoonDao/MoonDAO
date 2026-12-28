@@ -302,7 +302,7 @@ export default function NativeToMooney({ selectedChain }: any) {
         v5
         noGradient
         noPadding
-        signInLabel="Sign In to Buy MOONEY"
+        signInLabel="Sign in to buy MOONEY"
         className={styles.action}
         label={
           isGeneratingRoute

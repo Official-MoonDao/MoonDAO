@@ -37,7 +37,8 @@
   font-size: clamp(2.375rem, 5.4vw, 5rem);
 }
 
-.longTitle {
+/* Two classes, to outrank the display size whichever stylesheet loads last. */
+.header .longTitle {
   max-width: 24ch;
   font-size: clamp(2rem, 4vw, 3.5rem);
   line-height: 1.05;

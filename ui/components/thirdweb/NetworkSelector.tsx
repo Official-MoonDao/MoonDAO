@@ -1,7 +1,7 @@
 import { ChevronDownIcon } from '@heroicons/react/24/outline'
 import { useWallets } from '@privy-io/react-auth'
 import Image from 'next/image'
-import { useContext, useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import {
   arbitrum,
@@ -34,6 +34,7 @@ function NetworkOption({
   const name = chain.name.replace('Testnet', '').replace('Mainnet', '')
   return (
     <button
+      type="button"
       className={
         plain
           ? 'w-full flex items-center gap-3 p-3 rounded-[0.7rem] bg-white/10 hover:bg-white/15 transition-colors duration-200'
@@ -71,13 +72,15 @@ function NetworkOption({
         }`}
       >
         {name}
-        <span
-          className={
-            plain ? 'text-white/75' : 'text-gray-400 text-xs font-medium uppercase tracking-wide'
-          }
-        >
-          {chain === arbitrum ? (plain ? 'Recommended' : '(Recommended)') : ''}
-        </span>
+        {chain === arbitrum && (
+          <span
+            className={
+              plain ? 'text-white/75' : 'text-gray-400 text-xs font-medium uppercase tracking-wide'
+            }
+          >
+            {plain ? 'Recommended' : '(Recommended)'}
+          </span>
+        )}
       </span>
     </button>
   )
@@ -114,7 +117,6 @@ export default function NetworkSelector({
   const { selectedWallet } = useContext(PrivyWalletContext)
   const { wallets } = useWallets()
   const [dropdown, setDropdown] = useState(false)
-  const triggerRef = useRef<HTMLDivElement>(null)
 
   async function selectChain(chain: any) {
     setSelectedChain(chain)
@@ -150,8 +152,13 @@ export default function NetworkSelector({
   }
 
   useEffect(() => {
+    const closeOnEscape = (event: KeyboardEvent) => event.key === 'Escape' && setDropdown(false)
     document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
   }, [])
 
   const dropdownContent = dropdown && (
@@ -171,7 +178,7 @@ export default function NetworkSelector({
               : 'text-white/80 text-xs font-medium uppercase tracking-wide'
           }
         >
-          Choose Your Network
+          {plain ? 'Choose a network' : 'Choose Your Network'}
         </span>
       </div>
       {chains && chains.length > 0 ? (
@@ -215,13 +222,16 @@ export default function NetworkSelector({
       id="network-selector"
       className={`${!compact && 'w-full sm:w-[250px]'} flex flex-col relative`}
     >
-      <div
-        ref={triggerRef}
+      <button
+        type="button"
         id="network-selector-dropdown-button"
+        aria-label={`Network: ${shownChain.name || 'choose one'}`}
+        aria-expanded={dropdown}
+        aria-controls="network-selector-dropdown"
         className={
           plain
-            ? 'flex items-center gap-2 min-h-11 px-3 py-1.5 rounded-[0.7rem] bg-white/10 hover:bg-white/15 transition-colors duration-200 cursor-pointer'
-            : 'flex items-center gap-3 p-3 bg-black/20 rounded-2xl border border-white/5 hover:bg-black/30 hover:border-white/10 transition-all duration-200 cursor-pointer'
+            ? 'flex items-center gap-2 min-h-11 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffce5c] px-3 py-1.5 rounded-[0.7rem] bg-white/10 hover:bg-white/15 transition-colors duration-200 cursor-pointer'
+            : 'flex items-center gap-3 text-left p-3 bg-black/20 rounded-2xl border border-white/5 hover:bg-black/30 hover:border-white/10 transition-all duration-200 cursor-pointer'
         }
         onClick={() => {
           setDropdown((prev) => !prev)
@@ -232,7 +242,7 @@ export default function NetworkSelector({
           src={`/icons/networks/${getChainSlug(shownChain)}.svg`}
           width={plain ? 20 : 24}
           height={plain ? 20 : 24}
-          alt={shownChain.name || ''}
+          alt=""
         />
         {!iconsOnly && (
           <span
@@ -244,15 +254,16 @@ export default function NetworkSelector({
           </span>
         )}
         {!iconsOnly && (
-          <button
-            className={`transition-transform duration-200 ${
-              dropdown && 'rotate-180'
+          <ChevronDownIcon
+            height={16}
+            width={16}
+            aria-hidden
+            className={`text-white transition-transform duration-200 ${
+              dropdown ? 'rotate-180' : ''
             }`}
-          >
-            <ChevronDownIcon height={16} width={16} className="text-white" />
-          </button>
+          />
         )}
-      </div>
+      </button>
       {dropdownContent}
     </div>
   )

@@ -16,7 +16,7 @@ for (const { path, title } of PAGES) {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(title)
     await expect(
       page.getByRole('button', {
-        name: path === '/get-mooney' ? 'Sign In to Buy MOONEY' : 'Sign In to Bridge to Arbitrum',
+        name: path === '/get-mooney' ? 'Sign in to buy MOONEY' : 'Sign in to bridge',
       })
     ).toBeVisible()
     await expect(page.getByRole('link', { name: 'Lock MOONEY' })).toHaveAttribute('href', '/lock')
@@ -52,7 +52,13 @@ test('the network menu stays on screen on a small phone', async ({ page }) => {
     if (!(await menu.isVisible())) await page.locator('#network-selector-dropdown-button').click()
     await expect(menu).toBeVisible({ timeout: 1000 })
   }).toPass()
+  await expect(page.getByRole('button', { name: /^Network: / })).toHaveAttribute(
+    'aria-expanded',
+    'true'
+  )
   const box = await menu.boundingBox()
   expect(box!.x).toBeGreaterThanOrEqual(0)
   expect(box!.x + box!.width).toBeLessThanOrEqual(320)
+  await page.keyboard.press('Escape')
+  await expect(menu).toHaveCount(0)
 })
