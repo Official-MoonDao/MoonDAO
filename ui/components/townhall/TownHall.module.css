@@ -1,0 +1,183 @@
+/* Sits on the homepage's `.root` tokens (CitizenHome.module.css). */
+
+.next {
+  display: grid;
+  gap: 1.5rem 3rem;
+  align-items: end;
+  padding-bottom: clamp(2rem, 4vw, 3rem);
+  border-bottom: 1px solid var(--rule);
+}
+
+.when {
+  margin-top: 0.5rem;
+  font-weight: 600;
+}
+
+.watch {
+  margin-top: 0.35rem;
+  color: var(--muted);
+}
+
+.watch a,
+.text a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+}
+
+.past {
+  max-width: 54rem;
+  margin-top: clamp(2.5rem, 5vw, 4rem);
+}
+
+.search {
+  margin-top: 1.25rem;
+}
+
+.hint,
+.count {
+  margin-top: 0.75rem;
+  color: var(--faint);
+  font-size: 1rem;
+}
+
+.list {
+  margin-top: 1.5rem;
+}
+
+.list[aria-busy='true'] {
+  opacity: 0.6;
+}
+
+.summary {
+  padding-block: 1.35rem;
+  border-top: 1px solid var(--rule);
+}
+
+.toggle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  min-height: 2.75rem;
+  color: inherit;
+  font-size: clamp(1.2rem, 1.8vw, 1.5rem);
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: left;
+  overflow-wrap: anywhere;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.toggle svg {
+  flex: none;
+  transition: transform 180ms var(--ease-ui);
+}
+
+.toggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+.toggle:focus-visible,
+.watch a:focus-visible,
+.text a:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 3px;
+  border-radius: 0.4rem;
+}
+
+.date {
+  display: block;
+  color: var(--faint);
+  font-size: 1rem;
+}
+
+.preview {
+  margin-top: 0.6rem;
+  color: var(--muted);
+}
+
+.video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  margin-top: 1.25rem;
+  border: 0;
+  border-radius: 0.9rem;
+  background: rgb(255 255 255 / 0.08);
+}
+
+.text {
+  margin-top: 1.25rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.text > * + * {
+  margin-top: 0.9rem;
+}
+
+.text h2,
+.text h3 {
+  margin-top: 1.75rem;
+  color: var(--ink);
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+
+.text ul,
+.text ol {
+  padding-left: 1.35rem;
+  list-style: disc;
+}
+
+.text ol {
+  list-style: decimal;
+}
+
+.text li + li {
+  margin-top: 0.4rem;
+}
+
+.text strong {
+  color: var(--ink);
+}
+
+.text hr {
+  border-color: var(--rule);
+}
+
+.error {
+  margin-top: 1.5rem;
+}
+
+.more {
+  margin-top: 1.5rem;
+}
+
+.note {
+  margin-top: 2.5rem;
+  color: var(--faint);
+  font-size: 1rem;
+}
+
+@media (min-width: 1000px) {
+  .next {
+    grid-template-columns: 1fr auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toggle svg {
+    transition: none;
+  }
+}

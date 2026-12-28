@@ -1,69 +1,42 @@
-import React from 'react'
 import TownHallSummaryCard from '../../../components/townhall/TownHallSummaryCard'
 
-const mockSummary = {
+const summary = {
   id: '1',
-  title: 'Test Town Hall Summary',
-  content: '<h2>Topics Discussed</h2><p>This is the content of the summary.</p>',
+  title: 'R&D and the budget',
+  content:
+    '<!-- TOWNHALL_VIDEO_ID:x --><h1>Town Hall Summary</h1><h2>R&amp;D and the budget</h2><p>First point.</p><p>Second point.</p>',
   publishedAt: '2024-01-15T00:00:00Z',
   createdAt: '2024-01-15T00:00:00Z',
 }
-
-const mockSummaryWithVideo = {
-  ...mockSummary,
-  videoId: 'dQw4w9WgXcQ',
-}
+const withVideo = { ...summary, videoId: 'dQw4w9WgXcQ' }
 
 describe('<TownHallSummaryCard />', () => {
-  it('renders with required props', () => {
-    cy.mount(<TownHallSummaryCard summary={mockSummary} />)
-
-    cy.contains(mockSummary.title).should('exist')
-    cy.contains('Published:').should('exist')
+  it('starts closed, with the title, its own date and a preview', () => {
+    cy.mount(<TownHallSummaryCard summary={withVideo} />)
+    cy.contains('button', summary.title).should('have.attr', 'aria-expanded', 'false')
+    cy.contains('time', 'January 15, 2024')
+    cy.contains('First point. Second point.')
+    cy.get('iframe').should('not.exist')
   })
 
-  it('starts in collapsed state', () => {
-    cy.mount(<TownHallSummaryCard summary={mockSummary} />)
-
-    cy.get('.line-clamp-3').should('exist')
-    cy.get('.prose').should('not.exist')
+  it('opens and closes from the title', () => {
+    cy.mount(<TownHallSummaryCard summary={withVideo} />)
+    cy.contains('button', summary.title).click()
+    cy.get('iframe[src*="youtube.com/embed/dQw4w9WgXcQ"]').should('exist')
+    cy.contains('p', /^First point\.$/)
+    cy.contains('button', summary.title).click()
+    cy.get('iframe').should('not.exist')
   })
 
-  it('expands when clicked', () => {
-    cy.mount(<TownHallSummaryCard summary={mockSummary} />)
-
-    cy.contains(mockSummary.title).closest('.cursor-pointer').click()
-
-    cy.get('.prose').should('exist')
-    cy.get('.line-clamp-3').should('not.exist')
+  it('shows the title once when open, and no video without an id', () => {
+    cy.mount(<TownHallSummaryCard summary={summary} isFeatured />)
+    cy.get('h2').should('not.exist')
+    cy.get('iframe').should('not.exist')
   })
 
-  it('collapses when clicked again', () => {
-    cy.mount(<TownHallSummaryCard summary={mockSummary} />)
-
-    cy.contains(mockSummary.title).closest('.cursor-pointer').click()
-    cy.get('.prose').should('exist')
-
-    cy.contains(mockSummary.title).closest('.cursor-pointer').click()
-    cy.get('.line-clamp-3').should('exist')
-  })
-
-  it('shows YouTube embed when videoId is provided and expanded', () => {
-    cy.mount(<TownHallSummaryCard summary={mockSummaryWithVideo} />)
-
-    cy.get('iframe[title="YouTube video player"]').should('not.exist')
-
-    cy.contains(mockSummaryWithVideo.title).closest('.cursor-pointer').click()
-
-    cy.get('iframe[title="YouTube video player"]').should('exist')
-    cy.get('iframe[src*="youtube.com/embed"]').should('exist')
-  })
-
-  it('does not show YouTube embed when videoId is not provided', () => {
-    cy.mount(<TownHallSummaryCard summary={mockSummary} />)
-
-    cy.contains(mockSummary.title).closest('.cursor-pointer').click()
-
-    cy.get('iframe[title="YouTube video player"]').should('not.exist')
+  it('leaves out a date it cannot read', () => {
+    cy.mount(<TownHallSummaryCard summary={{ ...summary, publishedAt: '' }} />)
+    cy.get('time').should('not.exist')
+    cy.contains('Invalid Date').should('not.exist')
   })
 })

@@ -75,10 +75,10 @@ describe('Main E2E Testing', () => {
       cy.get('div').should('exist')
     })
 
-    it('should have info banner at bottom', () => {
+    it('should say that AI writes the summaries', () => {
       cy.visit('/townhall', { timeout: 60000 })
 
-      cy.contains('improving our AI summaries').should('exist')
+      cy.contains('AI writes these summaries').should('exist')
     })
   })
 

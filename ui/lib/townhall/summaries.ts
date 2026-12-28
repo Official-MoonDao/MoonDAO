@@ -1,6 +1,7 @@
 import { matchesAdvancedSearch } from '../search/advancedSearch'
 import { getTownHallBroadcasts } from './convertkit'
 import { ConvertKitBroadcast } from './convertkit'
+import { plainText } from './utils'
 
 export interface TownHallSummary {
   id: string
@@ -67,16 +68,6 @@ function extractVideoPublishedAt(broadcast: ConvertKitBroadcast): string | null 
   return null
 }
 
-/**
- * Strips HTML tags and entities from content for text searching.
- */
-function stripHtml(html: string): string {
-  return html
-    .replace(/<[^>]*>/g, '')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-}
-
 export async function getSummaries({
   limit = 20,
   offset = 0,
@@ -106,7 +97,7 @@ export async function getSummaries({
     const searchTerm = search.trim()
     filteredBroadcasts = filteredBroadcasts.filter((broadcast) => {
       const title = broadcast.subject
-      const content = stripHtml(broadcast.content || '')
+      const content = plainText(broadcast.content || '')
       const combinedText = `${title} ${content}`
       return matchesAdvancedSearch(combinedText, searchTerm)
     })
@@ -130,7 +121,7 @@ export async function getSummaries({
     if (broadcast.content) {
       const h2Match = broadcast.content.match(/<h2[^>]*>(.*?)<\/h2>/)
       if (h2Match && h2Match[1]) {
-        title = h2Match[1]
+        title = plainText(h2Match[1]) || title
       }
     }
 

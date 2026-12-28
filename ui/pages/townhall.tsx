@@ -1,263 +1,194 @@
-import { ChatBubbleLeftRightIcon, VideoCameraIcon } from '@heroicons/react/24/outline'
 import type { GetStaticProps } from 'next'
-import { useState, useEffect } from 'react'
-import { getSummaries, type TownHallSummary } from '../lib/townhall/summaries'
-import Container from '../components/layout/Container'
-import WebsiteHead from '../components/layout/Head'
-import { LoadingSpinner } from '../components/layout/LoadingSpinner'
-import Search from '../components/layout/Search'
-import Tooltip from '../components/layout/Tooltip'
-import NextTownHall from '../components/townhall/NextTownHall'
-import TownHallSummaryCard from '../components/townhall/TownHallSummaryCard'
-import TownhallSocials from '../components/townhall/TownhallSocials'
-import ContentLayout from '@/components/layout/ContentLayout'
+import { useEffect, useState } from 'react'
+import { getSummaries, type TownHallSummary } from '@/lib/townhall/summaries'
+import DirectoryEmpty from '@/components/directory/DirectoryEmpty'
+import DirectorySearch from '@/components/directory/DirectorySearch'
+import DirectoryShell from '@/components/directory/DirectoryShell'
+import home from '@/components/home/citizen/CitizenHome.module.css'
+import WebsiteHead from '@/components/layout/Head'
 import { NoticeFooter } from '@/components/layout/NoticeFooter'
+import NextTownHall from '@/components/townhall/NextTownHall'
+import styles from '@/components/townhall/TownHall.module.css'
+import TownHallSummaryCard from '@/components/townhall/TownHallSummaryCard'
 
-interface TownHallProps {
-  initialSummaries: TownHallSummary[]
-  total: number
-}
+type Summaries = { summaries: TownHallSummary[]; total: number }
+
+type TownHallProps = Summaries & { failed: boolean; builtAt: number }
 
 const PAGE_SIZE = 5
+const SEARCH_LIMIT = 100
 
-export default function TownHall({ initialSummaries, total }: TownHallProps) {
-  const [summaries, setSummaries] = useState<TownHallSummary[]>(initialSummaries)
+async function fetchSummaries(query: string, signal?: AbortSignal): Promise<Summaries> {
+  const response = await fetch(`/api/townhall/summaries?${query}`, { signal })
+  if (!response.ok) throw new Error(`Town hall summaries returned ${response.status}`)
+  return response.json()
+}
+
+export default function TownHall({ builtAt, ...initial }: TownHallProps) {
+  const [past, setPast] = useState<Summaries & { failed: boolean }>(initial)
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [hasMore, setHasMore] = useState(initialSummaries.length < total)
-  const [searchInput, setSearchInput] = useState('')
-  const [searchLoading, setSearchLoading] = useState(false)
-  const [searchResults, setSearchResults] = useState<TownHallSummary[]>([])
-  const [isSearchMode, setIsSearchMode] = useState(false)
-
-  const displayedSummaries = isSearchMode ? searchResults : summaries
+  const [search, setSearch] = useState('')
+  const [found, setFound] = useState<(Summaries & { term: string; failed?: boolean }) | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  const term = search.trim()
 
   useEffect(() => {
-    const searchTerm = searchInput.trim()
-
-    if (!searchTerm) {
-      setIsSearchMode(false)
-      setSearchResults([])
+    if (!term) {
+      setFound(null)
       return
     }
-
-    const debounceTimer = setTimeout(async () => {
+    const controller = new AbortController()
+    const timer = setTimeout(async () => {
       try {
-        setSearchLoading(true)
-        setError(null)
-        const response = await fetch(
-          `/api/townhall/summaries?limit=100&offset=0&search=${encodeURIComponent(searchTerm)}`
+        const results = await fetchSummaries(
+          `limit=${SEARCH_LIMIT}&offset=0&search=${encodeURIComponent(term)}`,
+          controller.signal
         )
-        if (!response.ok) {
-          throw new Error('Failed to search summaries')
-        }
-        const data = await response.json()
-        setSearchResults(data.summaries)
-        setIsSearchMode(true)
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to search summaries')
-        setSearchResults([])
-      } finally {
-        setSearchLoading(false)
+        setFound({ ...results, term })
+      } catch (error) {
+        if (controller.signal.aborted) return
+        console.error('Town hall search failed:', error)
+        setFound({ summaries: [], total: 0, term, failed: true })
       }
     }, 300)
-
-    return () => clearTimeout(debounceTimer)
-  }, [searchInput])
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [term, attempt])
 
   const loadMore = async () => {
-    if (loading || !hasMore) return
-
+    setLoading(true)
     try {
-      setLoading(true)
-      setError(null)
-      const offset = summaries.length
-      const response = await fetch(`/api/townhall/summaries?limit=${PAGE_SIZE}&offset=${offset}`)
-      if (!response.ok) {
-        throw new Error('Failed to fetch summaries')
-      }
-      const data = await response.json()
-      const newSummaries = [...summaries, ...data.summaries]
-      setSummaries(newSummaries)
-      setHasMore(data.summaries.length === PAGE_SIZE && newSummaries.length < total)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load summaries')
+      const { summaries, total } = await fetchSummaries(
+        `limit=${PAGE_SIZE}&offset=${past.summaries.length}`
+      )
+      setPast((shown) => {
+        const ids = new Set(shown.summaries.map(({ id }) => id))
+        return {
+          summaries: [...shown.summaries, ...summaries.filter(({ id }) => !ids.has(id))],
+          // An empty page means there's nothing further, whatever the total says.
+          total: summaries.length ? total : shown.summaries.length,
+          failed: false,
+        }
+      })
+    } catch (error) {
+      console.error('Loading town halls failed:', error)
+      setPast((shown) => ({ ...shown, failed: true }))
     } finally {
       setLoading(false)
     }
   }
 
+  const { summaries, total, failed } = term && found ? found : past
+  const searching = !!term && found?.term !== term
+  const retry = () => {
+    if (!term) return loadMore()
+    setFound(null)
+    setAttempt((n) => n + 1)
+  }
+
   return (
-    <div className="animate-fadeIn flex flex-col items-center">
+    <>
       <WebsiteHead
         title="Town Hall"
-        description="Weekly Town Hall meetings with key topics, decisions, and action items for the MoonDAO community."
+        description="MoonDAO's weekly live call, every Thursday at 2 PM Central. See when the next one is, and read or watch past calls."
         image="/assets/townhall-metadata.png"
       />
-      <Container>
-        <ContentLayout
-          header="Town Hall"
-          headerSize="max(20px, 3vw)"
-          mainPadding
-          mode="compact"
-          popOverEffect={false}
-          isProfile
-          preFooter={<NoticeFooter />}
-        >
-          <div className="w-full">
-            {/* Enhanced info section */}
-            <div className="bg-slate-900/40 backdrop-blur-md border border-slate-700/50 rounded-xl p-6 mb-6 shadow-xl">
-              <div className="grid md:grid-cols-2 gap-6">
-                <div className="flex items-start gap-4">
-                  <div className="flex-shrink-0 w-10 h-10 bg-blue-500/20 rounded-lg flex items-center justify-center backdrop-blur-sm border border-blue-400/30">
-                    <VideoCameraIcon className="w-6 h-6 text-blue-300" />
-                  </div>
-                  <div>
-                    <h3 className="text-white font-semibold mb-2">What We Do</h3>
-                    <p className="text-slate-200 text-sm leading-relaxed">
-                      Town halls are weekly community meetings where we discuss proposals, make
-                      decisions, share updates, and coordinate on projects. All community members
-                      are welcome to participate and contribute.
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-4">
-                  <div className="flex-shrink-0 w-10 h-10 bg-purple-500/20 rounded-lg flex items-center justify-center backdrop-blur-sm border border-purple-400/30">
-                    <ChatBubbleLeftRightIcon className="w-6 h-6 text-purple-300" />
-                  </div>
-                  <div>
-                    <h3 className="text-white font-semibold mb-2">Join Live</h3>
-                    <p className="text-slate-200 text-sm leading-relaxed mb-4">
-                      Town halls are streamed live to LinkedIn, YouTube, and X. Join us on Discord
-                      to watch the YouTube stream together with the community. You can ask questions
-                      in the chat on any platform, and the team will respond during the stream.
-                    </p>
-                    <TownhallSocials />
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Next Town Hall section */}
-            <NextTownHall />
-
-            {/* Search bar */}
-            <div className="bg-slate-900/40 backdrop-blur-md border border-slate-700/50 rounded-xl p-4 shadow-xl hover:border-slate-600/70 hover:bg-slate-900/50 transition-all duration-300">
-              <div className="flex items-center gap-3">
-                <div className="flex-1">
-                  <Search
-                    input={searchInput}
-                    setInput={setSearchInput}
-                    placeholder="Search town halls by topic, keyword, or content..."
-                    className="w-full"
-                  />
-                </div>
-                <Tooltip
-                  text='Advanced Search: Use quotes for exact matches ("June"), OR for alternatives (budget OR funding), NOT to exclude (-spam), AND for multiple terms (default). Examples: "town hall" OR meeting, budget AND -rejected'
-                  compact={true}
-                >
-                  ?
-                </Tooltip>
-              </div>
-            </div>
+      <DirectoryShell
+        title="Town Hall"
+        intro="Our weekly live call about proposals and projects. Anyone can join."
+        artwork="/assets/home-print/rainbow-dusk.webp"
+      >
+        <NextTownHall builtAt={builtAt} />
+        <section className={styles.past}>
+          <h2 className={home.title}>Past calls</h2>
+          <div className={styles.search}>
+            <DirectorySearch value={search} onChange={setSearch} placeholder="Search past calls" />
           </div>
-
-          {/* Summaries list */}
-          <div className="mt-6 w-full space-y-6">
-            {searchLoading ? (
-              <div className="flex justify-center items-center py-12">
-                <LoadingSpinner width="w-8" height="h-8" />
-                <span className="ml-3 text-slate-200">Searching...</span>
-              </div>
-            ) : error && summaries.length === 0 ? (
-              <div className="bg-red-900/30 backdrop-blur-md border border-red-700/50 rounded-2xl p-6 text-red-200 shadow-xl">
-                <p className="font-semibold mb-2">Error loading summaries</p>
-                <p>{error}</p>
-              </div>
-            ) : summaries.length === 0 ? (
-              <div className="bg-slate-900/40 backdrop-blur-md border border-slate-700/50 rounded-2xl p-6 text-slate-200 shadow-xl">
-                <p>No town hall summaries available yet. Check back soon!</p>
-              </div>
-            ) : displayedSummaries.length === 0 && isSearchMode ? (
-              <div className="bg-slate-900/40 backdrop-blur-md border border-slate-700/50 rounded-2xl p-6 text-slate-200 shadow-xl">
-                <p className="font-semibold mb-2">No results found</p>
-                <p>Try adjusting your search to find what you're looking for.</p>
-              </div>
+          <p className={styles.hint}>
+            Use quotes for an exact phrase, OR for either word, or a minus sign to leave one out.
+          </p>
+          <div role="status">
+            {searching ? (
+              <p className={styles.count}>Searching…</p>
             ) : (
-              <>
-                {isSearchMode && (
-                  <div className="text-slate-300 text-sm mb-4">
-                    Found {displayedSummaries.length}{' '}
-                    {displayedSummaries.length === 1 ? 'result' : 'results'}
-                  </div>
-                )}
-                {error && !searchLoading && (
-                  <div className="bg-red-900/30 backdrop-blur-md border border-red-700/50 rounded-2xl p-6 text-red-200 shadow-xl">
-                    <p className="font-semibold mb-2">Error loading summaries</p>
-                    <p>{error}</p>
-                  </div>
-                )}
-                {displayedSummaries.map((summary, index) => (
-                  <TownHallSummaryCard
-                    key={summary.id}
-                    summary={summary}
-                    isFeatured={!isSearchMode && index === 0}
-                  />
-                ))}
-                {hasMore && !isSearchMode && (
-                  <div className="flex justify-center pt-8">
-                    <button
-                      onClick={loadMore}
-                      disabled={loading}
-                      className="px-8 py-3 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 disabled:from-blue-800 disabled:to-purple-800 disabled:cursor-not-allowed text-white rounded-lg font-medium transition-all duration-200 shadow-lg hover:shadow-xl"
-                    >
-                      {loading ? (
-                        <span className="flex items-center gap-2">
-                          <LoadingSpinner width="w-4" height="h-4" />
-                          Loading...
-                        </span>
-                      ) : (
-                        'Load More'
-                      )}
-                    </button>
-                  </div>
-                )}
-              </>
+              !!term &&
+              !failed &&
+              total > 0 && (
+                <p className={styles.count}>
+                  {total > summaries.length
+                    ? `Showing ${summaries.length} of ${total} calls`
+                    : `${total} ${total === 1 ? 'call' : 'calls'}`}
+                </p>
+              )
             )}
           </div>
-
-          {/* Info banner */}
-          <div className="bg-blue-900/30 backdrop-blur-md border border-blue-700/50 rounded-xl p-4 mt-12 shadow-xl">
-            <p className="text-sm text-blue-200 text-left">
-              We're working on improving our AI summaries. Some summaries may contain spelling or
-              formatting errors and may be retroactively regenerated or edited for better quality.
+          {summaries.length > 0 && (
+            <div className={styles.list} aria-busy={searching}>
+              {summaries.map((summary, index) => (
+                <TownHallSummaryCard
+                  key={`${term && found ? 'found' : 'past'}-${summary.id}`}
+                  summary={summary}
+                  isFeatured={!term && index === 0}
+                />
+              ))}
+            </div>
+          )}
+          {summaries.length === 0 && !searching && !loading && (
+            <DirectoryEmpty
+              message={
+                failed
+                  ? term
+                    ? "The search didn't work."
+                    : "Past calls didn't load."
+                  : term
+                  ? `No calls mention “${term}”.`
+                  : 'No calls have been written up yet.'
+              }
+              action={
+                failed
+                  ? { label: 'Try again', onClick: retry }
+                  : term
+                  ? { label: 'Clear search', onClick: () => setSearch('') }
+                  : undefined
+              }
+            />
+          )}
+          {!term && summaries.length > 0 && failed && (
+            <p className={styles.error} role="alert">
+              More calls didn’t load. Try again.
             </p>
-          </div>
-        </ContentLayout>
-      </Container>
-    </div>
+          )}
+          {!term && (loading || (summaries.length > 0 && summaries.length < total)) && (
+            <button
+              type="button"
+              className={`${home.ghost} ${styles.more}`}
+              onClick={loadMore}
+              disabled={loading}
+            >
+              {loading ? 'Loading…' : 'Show more'}
+            </button>
+          )}
+          <p className={styles.note}>
+            AI writes these summaries, so check the recording before you quote one.
+          </p>
+        </section>
+      </DirectoryShell>
+      <NoticeFooter isFullwidth />
+    </>
   )
 }
 
 export const getStaticProps: GetStaticProps<TownHallProps> = async () => {
+  const builtAt = Date.now()
   try {
-    const result = await getSummaries({ limit: PAGE_SIZE, offset: 0 })
-
-    return {
-      props: {
-        initialSummaries: result.summaries,
-        total: result.total,
-      },
-      revalidate: 60,
-    }
+    const { summaries, total } = await getSummaries({ limit: PAGE_SIZE, offset: 0 })
+    // Next can't send `undefined`.
+    const props = JSON.parse(JSON.stringify({ summaries, total, failed: false, builtAt }))
+    return { props, revalidate: 60 }
   } catch (error) {
-    console.error('Error in getStaticProps for townhall:', error)
-    return {
-      props: {
-        initialSummaries: [],
-        total: 0,
-      },
-      revalidate: 60,
-    }
+    console.error('Loading town halls failed:', error)
+    return { props: { summaries: [], total: 0, failed: true, builtAt }, revalidate: 10 }
   }
 }
