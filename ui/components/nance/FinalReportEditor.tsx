@@ -232,6 +232,9 @@ export default function FinalReportEditor({ projects }: FinalReportEditorProps) 
     <form className={styles.form} onSubmit={handleSubmit(onSubmit)}>
       <div className={styles.start}>
         <div className={styles.project}>
+          <p className={styles.label} aria-hidden>
+            Project
+          </p>
           <DirectorySelect
             label="Project"
             value={selectedProject ? String(selectedProject.id) : ''}

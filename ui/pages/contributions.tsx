@@ -2,7 +2,7 @@ import { DEFAULT_CHAIN_V5, DEFAULT_CHAIN_V5_SLUG } from 'const/config'
 import { useOnchainContributionsEnabled } from 'const/flags'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
-import React, { useEffect, useId, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { useActiveAccount } from 'thirdweb/react'
 import { usePrizeChainCitizen } from '@/lib/citizen/usePrizeChainCitizen'
 import {
@@ -20,13 +20,15 @@ import {
 } from '@/lib/contributions/submissionGate'
 import { useEvaluationProgress } from '@/lib/contributions/useEvaluationProgress'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
-import { ContributionStandings, RewardPool } from '../components/contribution/ContributionMatchups'
+import ContributionStandings from '../components/contribution/ContributionStandings'
 import ContributionSubmitModal, {
   ContributionRemoveModal,
 } from '../components/contribution/ContributionSubmitModal'
 import styles from '../components/contribution/Contributions.module.css'
+import EvaluationMeter from '../components/contribution/EvaluationMeter'
+import ExpandRow from '../components/contribution/ExpandRow'
+import WorkLinks from '../components/contribution/WorkLinks'
 import DirectoryEmpty from '../components/directory/DirectoryEmpty'
-import DirectoryImage from '../components/directory/DirectoryImage'
 import DirectoryShell from '../components/directory/DirectoryShell'
 import home from '../components/home/citizen/CitizenHome.module.css'
 import WebsiteHead from '../components/layout/Head'
@@ -114,20 +116,6 @@ function entryDate(c: Contribution): string {
     : ''
 }
 
-/** Where the work can be seen. Links are typed by people, so only web addresses count. */
-function workLinks(c: Contribution): string[] {
-  const typed = c.linkList && c.linkList.length > 1 ? c.linkList : c.links ? [c.links] : []
-  return typed
-    .map((url) => (/^https?:\/\//i.test(url) ? url : `https://${url}`))
-    .filter((url) => {
-      try {
-        return !!new URL(url)
-      } catch {
-        return false
-      }
-    })
-}
-
 // Shown in place of the submit button while evaluations are owed.
 function SubmissionLocked({ gate, evaluations }: { gate: SubmissionGate; evaluations: number }) {
   const done = Math.min(evaluations, gate.required)
@@ -140,16 +128,7 @@ function SubmissionLocked({ gate, evaluations }: { gate: SubmissionGate; evaluat
           {SUBMISSION_GATE.evaluationsPerSubmission} evaluations of other people&apos;s work.
           You&apos;ve done {done} of {gate.required}.
         </p>
-        <div
-          className={styles.progress}
-          role="progressbar"
-          aria-label="Evaluations done"
-          aria-valuemin={0}
-          aria-valuemax={gate.required}
-          aria-valuenow={done}
-        >
-          <div style={{ width: `${(done / gate.required) * 100}%` }} />
-        </div>
+        <EvaluationMeter done={done} total={gate.required} />
       </div>
       <Link href={EVALUATE_PATH} className={home.button}>
         Evaluate now
@@ -182,8 +161,6 @@ function ContributionFeed({
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
-  const panelId = useId()
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({})
   const [citizenImages, setCitizenImages] = useState<Record<string, string>>({})
 
   useEffect(() => {
@@ -259,94 +236,73 @@ function ContributionFeed({
     return acc
   }, {})
 
-  const entries = Object.entries(grouped)
-
   return (
-    <ul className={styles.feed}>
-      {entries.map(([name, items], index) => {
-        const open = !!expanded[name]
-        const panel = `${panelId}-${index}`
-        // A group is keyed by name; the first wallet in it with a Citizen picture wins.
-        const picture = items
-          .map((c) => c.walletAddress?.trim().toLowerCase())
-          .map((key) => (key ? citizenImages[key] : undefined))
-          .find(Boolean)
-        return (
-          <li key={name}>
-            <button
-              type="button"
-              className={styles.person}
-              aria-expanded={open}
-              aria-controls={panel}
-              onClick={() => setExpanded((prev) => ({ ...prev, [name]: !prev[name] }))}
+    <>
+      {failed && (
+        <p role="alert" className={styles.error}>
+          Your submission is saved. The rest of the list didn’t load.{' '}
+          <button type="button" className={styles.quiet} onClick={() => setAttempt((n) => n + 1)}>
+            Try again
+          </button>
+        </p>
+      )}
+      <ul className={styles.list}>
+        {Object.entries(grouped).map(([name, items]) => {
+          // A group is keyed by name; the first wallet in it with a Citizen picture wins.
+          const image = items
+            .map((c) => c.walletAddress?.trim().toLowerCase())
+            .map((key) => (key ? citizenImages[key] : undefined))
+            .find(Boolean)
+          return (
+            <ExpandRow
+              key={name}
+              title={name}
+              note={submissionCountLabel(items)}
+              person={{ name, image }}
             >
-              <span className={styles.face}>
-                <DirectoryImage key={picture} src={picture} name={name} sizes="3rem" />
-              </span>
-              <span>
-                <strong>{name}</strong>
-                <small>{submissionCountLabel(items)}</small>
-              </span>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
-                <path
-                  d="m6 9 6 6 6-6"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </button>
-            <div id={panel}>
-              {open &&
-                items.map((c) => (
-                  <div
-                    key={`${c.walletAddress || 'anonymous'}:${c.timestamp}:${c.description}`}
-                    className={styles.entry}
-                  >
-                    {c.title && <h3>{c.title}</h3>}
-                    <small>
-                      {[c.area && shortArea(c.area), entryDate(c)].filter(Boolean).join(' · ')}
-                    </small>
-                    <p>
-                      {splitTextLinks(c.description).map((seg, i) =>
-                        seg.href ? (
-                          <a
-                            key={i}
-                            href={seg.href}
-                            target="_blank"
-                            rel="noreferrer noopener nofollow"
-                          >
-                            {seg.text}
-                          </a>
-                        ) : (
-                          <React.Fragment key={i}>{seg.text}</React.Fragment>
-                        )
-                      )}
-                    </p>
-                    <div className={styles.entryLinks}>
-                      {workLinks(c).map((url, i, all) => (
-                        <a key={url} href={url} target="_blank" rel="noreferrer noopener nofollow">
-                          {all.length > 1 ? `See the work, link ${i + 1}` : 'See the work'} ↗
+              {items.map((c) => (
+                <div
+                  key={`${c.walletAddress || 'anonymous'}:${c.timestamp}:${c.description}`}
+                  className={styles.entry}
+                >
+                  {c.title && <h3>{c.title}</h3>}
+                  <small>
+                    {[c.area && shortArea(c.area), entryDate(c)].filter(Boolean).join(' · ')}
+                  </small>
+                  <p>
+                    {splitTextLinks(c.description).map((seg, i) =>
+                      seg.href ? (
+                        <a
+                          key={i}
+                          href={seg.href}
+                          target="_blank"
+                          rel="noreferrer noopener nofollow"
+                        >
+                          {seg.text}
                         </a>
-                      ))}
-                      {isOwn(c) && (
-                        <>
-                          <button type="button" onClick={() => onEdit?.(c)}>
-                            Edit
-                          </button>
-                          <button type="button" onClick={() => onRemove?.(c)}>
-                            Remove
-                          </button>
-                        </>
-                      )}
+                      ) : (
+                        <Fragment key={i}>{seg.text}</Fragment>
+                      )
+                    )}
+                  </p>
+                  <WorkLinks links={c.linkList?.length ? c.linkList : [c.links]} />
+                  {isOwn(c) && (
+                    <div className={styles.links}>
+                      <button type="button" onClick={() => onEdit?.(c)}>
+                        Edit
+                      </button>
+                      <button type="button" onClick={() => onRemove?.(c)}>
+                        Remove
+                      </button>
                     </div>
-                  </div>
-                ))}
-            </div>
-          </li>
-        )
-      })}
-    </ul>
+                  )}
+                </div>
+              ))}
+            </ExpandRow>
+          )
+        })}
+      </ul>
+    </>
   )
 }
 
@@ -370,7 +326,6 @@ export default function ContributionsPage() {
   const account = useActiveAccount()
   const router = useRouter()
   const [feed, setFeed] = useState<Contribution[] | null>(null)
-  const [cycleId, setCycleId] = useState<number | null>(null)
   const { authenticated } = usePrivyAccount()
   const progress = useEvaluationProgress(
     authenticated && account?.address ? account.address.toLowerCase() : null
@@ -487,14 +442,8 @@ export default function ContributionsPage() {
             </Link>
           </div>
         </div>
-        {cycleId != null && (
-          <div className="mb-10">
-            <RewardPool cycleId={cycleId} />
-          </div>
-        )}
         <ContributionStandings
-          onCycle={setCycleId}
-          submissions={
+          all={
             <ContributionFeed
               onLoaded={setFeed}
               justSubmitted={justSubmitted}

@@ -70,26 +70,27 @@ export function parseCSV(csv: string): string[][] {
   return rows
 }
 
-// Fetch and parse every contribution row from the published sheet. Returns an
-// empty array when the source is unset or unreachable so callers can degrade
-// gracefully rather than throwing.
+// Every contribution row from the published sheet, or an empty array when the
+// source is unset or unreachable so callers can degrade gracefully.
 export async function getSheetContributions(): Promise<Contribution[]> {
-  if (!CONTRIBUTIONS_SHEET_CSV_URL) {
-    return []
-  }
-
-  let response: Response
   try {
-    response = await fetch(CONTRIBUTIONS_SHEET_CSV_URL)
+    return await readSheetContributions()
   } catch (err) {
     console.error('[getSheetContributions] Sheet fetch failed:', err)
     return []
   }
-  if (!response.ok) {
-    console.error(
-      `[getSheetContributions] Sheet fetch failed: ${response.status}`
-    )
+}
+
+// The same, but throws when the sheet can't be read, for callers that have to
+// tell "nobody submitted anything" from "the list didn't load".
+export async function readSheetContributions(): Promise<Contribution[]> {
+  if (!CONTRIBUTIONS_SHEET_CSV_URL) {
     return []
+  }
+
+  const response = await fetch(CONTRIBUTIONS_SHEET_CSV_URL)
+  if (!response.ok) {
+    throw new Error(`The contributions sheet returned ${response.status}`)
   }
 
   const csv = await response.text()

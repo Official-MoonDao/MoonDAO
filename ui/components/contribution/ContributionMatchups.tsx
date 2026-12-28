@@ -1,10 +1,11 @@
 import { usePrivy } from '@privy-io/react-auth'
-import { PROJECT_CYCLE } from 'const/config'
 import Link from 'next/link'
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { useActiveAccount } from 'thirdweb/react'
 import { authFetch } from '@/lib/contributions/authFetch'
+import { cardTitle } from '@/lib/contributions/cardTitle'
 import type { MatchupAuthor } from '@/lib/contributions/matchupAuthors'
+import { matchupKey } from '@/lib/contributions/matchupKeys'
 import {
   FLAG_REASONS,
   MATCHUP_WINDOW_DAYS,
@@ -13,14 +14,12 @@ import {
   MIN_VOTERS_FOR_PAYOUT,
   type FlagReason,
   type MatchupCard,
-  type Standing,
 } from '@/lib/contributions/matchups'
-import { cycleLabel } from '@/lib/contributions/onchain'
-import { communityRewardPool, type CommunityRewardPool } from '@/lib/contributions/rewardPool'
 import type { MatchupResponse, PickResponse } from '@/pages/api/contributions/matchup'
-import type { ContributorRow, StandingsResponse } from '@/pages/api/contributions/matchup-standings'
+import WorkLinks from './WorkLinks'
+import home from '../home/citizen/CitizenHome.module.css'
+import styles from './Contributions.module.css'
 
-const QUESTION = 'Which contribution was more impactful?'
 type Choice = string | 'neither'
 type LastPick = {
   /** The matchup this pick answered; null in preview mode. */
@@ -38,8 +37,26 @@ class GateError extends Error {
   }
 }
 
-function formatDate(iso: string | null): string {
-  if (!iso) return ''
+const RULES = [
+  {
+    title: 'Pick one, or neither',
+    body: 'Choose the one you think had more impact, then see who did the work. If neither is something the community should reward, such as simply attending a meeting, pick “Neither”. It counts against both.',
+  },
+  {
+    title: 'What you are shown',
+    body: 'Submissions with the fewest comparisons come up first, so every one gets enough votes. You never see your own work, two by the same person, or the same pair twice. You see any one submission at most 3 times a day.',
+  },
+  {
+    title: 'One strong submission beats many weak ones',
+    body: 'A submission is worth its win rate squared. A person’s best counts in full, and each extra one counts for less.',
+  },
+  {
+    title: 'What gets ranked',
+    body: `A submission needs ${MIN_MATCHUPS_FOR_PAYOUT} comparisons by at least ${MIN_VOTERS_FOR_PAYOUT} different people to be ranked. The bottom 25% earn nothing. Flags go to the Senate and don’t change scores.`,
+  },
+]
+
+function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, {
     month: 'short',
     day: 'numeric',
@@ -47,620 +64,144 @@ function formatDate(iso: string | null): string {
   })
 }
 
-function hostOf(url: string): string {
-  try {
-    return new URL(url).hostname.replace(/^www\./, '')
-  } catch {
-    return url
-  }
-}
-
-function AreaChips({ areas }: { areas: string[] }) {
-  const shown = areas.slice(0, MAX_AREAS_SHOWN)
-  const extra = areas.length - shown.length
-  return (
-    <>
-      {shown.map((area) => (
-        <span
-          key={area}
-          className="px-2.5 py-1 rounded-full bg-blue-500/15 text-blue-300 text-xs font-medium"
-        >
-          {area}
-        </span>
-      ))}
-      {extra > 0 && (
-        <span
-          className="px-2.5 py-1 rounded-full bg-blue-500/10 text-blue-300/80 text-xs"
-          title={areas.slice(MAX_AREAS_SHOWN).join(', ')}
-        >
-          +{extra}
-        </span>
-      )}
-    </>
-  )
-}
-
 function FlagControl({
   flagged,
-  disabled,
   onFlag,
 }: {
   flagged: boolean
-  disabled: boolean
   onFlag: (reason: FlagReason) => void
 }) {
   const [open, setOpen] = useState(false)
 
-  if (flagged) {
-    return <p className="text-amber-300/80 text-xs">Flagged for Senate review</p>
-  }
+  if (flagged) return <p className={styles.flagged}>Flagged for the Senate to review.</p>
   if (!open) {
     return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        disabled={disabled}
-        className="text-gray-500 hover:text-gray-300 text-xs disabled:opacity-50"
-      >
-        ⚑ Flag
+      <button type="button" className={styles.quiet} onClick={() => setOpen(true)}>
+        Flag a problem
       </button>
     )
   }
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className={styles.reasons} role="group" aria-label="What is the problem?">
       {(Object.keys(FLAG_REASONS) as FlagReason[]).map((reason) => (
         <button
           key={reason}
           type="button"
+          className={styles.quiet}
           onClick={() => {
             setOpen(false)
             onFlag(reason)
           }}
-          className="px-2.5 py-1 rounded-full border border-amber-400/30 text-amber-200 hover:bg-amber-500/10 text-xs"
         >
           {FLAG_REASONS[reason]}
         </button>
       ))}
-      <button
-        type="button"
-        onClick={() => setOpen(false)}
-        className="text-gray-500 hover:text-gray-300 text-xs"
-      >
+      <button type="button" className={styles.quiet} onClick={() => setOpen(false)}>
         Cancel
       </button>
     </div>
   )
 }
 
+function CardText({ card }: { card: MatchupCard }) {
+  const [open, setOpen] = useState(false)
+  const long = card.description.length > 420
+  const facts = [
+    card.areas.slice(0, MAX_AREAS_SHOWN).join(' · '),
+    card.submittedAt && formatDate(card.submittedAt),
+  ].filter(Boolean)
+
+  return (
+    <div className={styles.cardText}>
+      {facts.length > 0 && <p className={styles.cardFacts}>{facts.join(' · ')}</p>}
+      {card.title && <h3>{card.title}</h3>}
+      <p className={long && !open ? styles.clamped : undefined}>{card.description}</p>
+      {long && (
+        <button type="button" className={styles.quiet} onClick={() => setOpen(!open)}>
+          {open ? 'Show less' : 'Read all'}
+        </button>
+      )}
+      <WorkLinks links={card.links} />
+    </div>
+  )
+}
+
 function ContributionCard({
   card,
-  side,
-  disabled,
+  busy,
   flagged,
   canFlag,
   onPick,
   onFlag,
 }: {
   card: MatchupCard
-  side: 'left' | 'right'
-  disabled: boolean
+  busy: boolean
   flagged: boolean
   canFlag: boolean
   onPick: () => void
   onFlag: (reason: FlagReason) => void
 }) {
-  const [expanded, setExpanded] = useState(false)
-  const long = card.description.length > 420
-
   return (
-    <div
-      className={`flex flex-col bg-white/5 border rounded-2xl p-5 md:p-6 transition-all duration-200 min-w-0 border-white/10 hover:border-blue-400/60`}
-    >
-      <div className="flex flex-col flex-1">
-        <div className="flex flex-wrap items-center gap-2 mb-4">
-          <AreaChips areas={card.areas} />
-          {card.submittedAt && (
-            <span className="text-gray-500 text-xs ml-auto">{formatDate(card.submittedAt)}</span>
-          )}
-        </div>
-
-        {card.title && (
-          <h3 className="text-white font-semibold text-base leading-snug mb-2 break-words">
-            {card.title}
-          </h3>
-        )}
-        <p
-          className={`text-gray-200 text-sm leading-relaxed whitespace-pre-line break-words ${
-            long && !expanded ? 'line-clamp-[10]' : ''
-          }`}
-        >
-          {card.description}
-        </p>
-        {long && (
-          <button
-            type="button"
-            onClick={() => setExpanded((v) => !v)}
-            className="self-start text-blue-400 hover:text-blue-300 text-xs mt-2"
-          >
-            {expanded ? 'Show less' : 'Show more'}
-          </button>
-        )}
-
-        {card.links.length > 0 && (
-          <div className="flex flex-col gap-1 mt-4">
-            {card.links.map((link) => (
-              <a
-                key={link}
-                href={link}
-                target="_blank"
-                rel="noreferrer noopener"
-                className="text-blue-400 hover:text-blue-300 text-xs underline truncate"
-              >
-                {hostOf(link)} ↗
-              </a>
-            ))}
-          </div>
-        )}
-      </div>
-
+    <article className={styles.card} aria-label={cardTitle(card)}>
+      <CardText key={card.id} card={card} />
+      {/* Stays in place from pair to pair, so it keeps the focus of someone using a keyboard. */}
       <button
         type="button"
+        className={`${home.button} ${styles.pick}`}
+        aria-disabled={busy}
+        aria-label={`This one: ${cardTitle(card)}`}
         onClick={onPick}
-        disabled={disabled}
-        className="mt-auto pt-5 w-full"
-        aria-label={`Pick the ${side} contribution`}
       >
-        <span
-          className={`block w-full px-4 py-3 rounded-xl bg-blue-500 hover:bg-blue-400 text-white font-semibold text-sm transition-colors ${
-            disabled ? 'opacity-50' : ''
-          }`}
-        >
-          {side === 'left' ? '← This one' : 'This one →'}
-        </span>
+        This one
       </button>
-
-      {canFlag && (
-        <div className="pt-3 min-h-[28px]">
-          <FlagControl flagged={flagged} disabled={disabled} onFlag={onFlag} />
-        </div>
-      )}
-    </div>
+      {canFlag && <FlagControl key={`flag-${card.id}`} flagged={flagged} onFlag={onFlag} />}
+    </article>
   )
 }
 
-function AuthorChip({ author, pending }: { author: MatchupAuthor | undefined; pending: boolean }) {
-  if (!author) {
-    // Holds the row's height while the pick is being saved.
-    return pending ? (
-      <span className="flex items-center gap-2">
-        <span className="w-7 h-7 rounded-full bg-white/10 animate-pulse" />
-        <span className="h-3 w-24 rounded bg-white/10 animate-pulse" />
-      </span>
-    ) : null
-  }
-  const initial = author.name.trim().charAt(0).toUpperCase() || '?'
-  const body = (
+function By({ author }: { author?: MatchupAuthor }) {
+  if (!author) return null
+  return (
     <>
-      {author.image ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={author.image}
-          alt=""
-          className="w-7 h-7 rounded-full object-cover flex-shrink-0 bg-white/10"
-        />
+      {' by '}
+      {author.profileUrl ? (
+        <Link href={author.profileUrl} target="_blank">
+          {author.name}
+        </Link>
       ) : (
-        <span className="w-7 h-7 rounded-full bg-white/10 text-gray-300 text-xs font-semibold flex items-center justify-center flex-shrink-0">
-          {initial}
-        </span>
+        author.name
       )}
-      <span className="truncate">{author.name}</span>
     </>
-  )
-  return author.profileUrl ? (
-    <Link
-      href={author.profileUrl}
-      target="_blank"
-      className="flex items-center gap-2 min-w-0 text-white text-sm font-medium hover:text-blue-300"
-    >
-      {body}
-    </Link>
-  ) : (
-    <span className="flex items-center gap-2 min-w-0 text-white text-sm font-medium">{body}</span>
   )
 }
 
-// The previous matchup, in the same left/right order as its cards were shown.
+/** The pair just judged, and who did the work once the pick is saved. */
 function LastPickRecap({ pick }: { pick: LastPick }) {
+  const [first, second] =
+    pick.choice === pick.cards[1].id ? [pick.cards[1], pick.cards[0]] : pick.cards
   const neither = pick.choice === 'neither'
-  const side = (card: MatchupCard) => {
-    const picked = card.id === pick.choice
-    return (
-      <div
-        className={`flex flex-col gap-1.5 min-w-0 rounded-xl border px-4 py-3 ${
-          picked ? 'border-emerald-400/60 bg-emerald-500/10' : 'border-white/5 opacity-50'
-        }`}
-      >
-        <p className="text-[11px] uppercase tracking-wide text-gray-500">
-          {picked ? <span className="text-emerald-300">✓ Your pick</span> : 'Not picked'}
-        </p>
-        <p className="text-gray-200 text-sm line-clamp-1 break-words">
-          {card.title || card.description}
-        </p>
-        <AuthorChip author={pick.authors?.[card.id]} pending={!pick.authors && !!pick.id} />
-      </div>
-    )
-  }
-  return (
-    <div>
-      <p className="text-gray-500 text-[11px] uppercase tracking-wide mb-2">
-        {neither ? 'Last matchup · you picked neither' : 'Last matchup'}
-      </p>
-      <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] gap-2 md:gap-5 items-stretch">
-        {side(pick.cards[0])}
-        <span className="hidden md:flex items-center font-bold text-gray-600 text-xs invisible">
-          VS
-        </span>
-        {side(pick.cards[1])}
-      </div>
-    </div>
-  )
-}
-
-function Avatar({ author, size = 'w-9 h-9' }: { author: MatchupAuthor; size?: string }) {
-  return author.image ? (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src={author.image}
-      alt=""
-      loading="lazy"
-      className={`${size} rounded-full object-cover flex-shrink-0 bg-white/10`}
-    />
-  ) : (
-    <span
-      className={`${size} rounded-full bg-white/10 text-gray-300 text-sm font-semibold flex items-center justify-center flex-shrink-0`}
-    >
-      {author.name.trim().charAt(0).toUpperCase() || '?'}
-    </span>
-  )
-}
-
-type Minimums = { matchups: number; voters: number }
-
-// What an unranked entry is still missing: matchups first, then voters.
-function needsLabel(s: Standing, min: Minimums): string {
-  const matchups = min.matchups - s.matchups
-  if (matchups > 0) return `Needs ${matchups} more`
-  const voters = Math.max(1, min.voters - s.voters)
-  return `Needs ${voters} more ${voters === 1 ? 'voter' : 'voters'}`
-}
-
-function minimumsOf(data: { minMatchups: number; minVoters?: number }): Minimums {
-  return { matchups: data.minMatchups, voters: data.minVoters ?? 3 }
-}
-
-function EntryStatus({ s, minimums }: { s: Standing; minimums: Minimums }) {
-  if (s.status === 'needs-votes') {
-    return (
-      <span className="text-amber-300/80 text-xs whitespace-nowrap">{needsLabel(s, minimums)}</span>
-    )
-  }
-  return (
-    <span
-      className={`text-xs tabular-nums whitespace-nowrap ${
-        s.status === 'cut' ? 'text-gray-500' : 'text-gray-300'
-      }`}
-    >
-      {Math.round((s.winRate ?? 0) * 100)}% won · {s.matchups} matchups
-      {s.status === 'cut' && ' · below cutoff'}
-    </span>
-  )
-}
-
-const PODIUM = [
-  'bg-amber-400/20 text-amber-200 border-amber-300/50',
-  'bg-slate-300/15 text-slate-100 border-slate-300/40',
-  'bg-orange-500/15 text-orange-200 border-orange-400/40',
-]
-
-// Position on the leaderboard. The top three get podium colors once they
-// have a score; before that the order is provisional, so the number is dim.
-function RankBadge({ rank, scored }: { rank: number; scored: boolean }) {
-  const tone = !scored
-    ? 'bg-white/[0.03] text-gray-500 border-white/10'
-    : PODIUM[rank - 1] ?? 'bg-white/5 text-gray-200 border-white/15'
-  return (
-    <span
-      aria-label={`Rank ${rank}`}
-      className={`w-9 h-9 flex-shrink-0 flex items-center justify-center rounded-full border font-bold text-sm tabular-nums ${tone}`}
-    >
-      {rank}
-    </span>
-  )
-}
-
-export function RewardPool({ cycleId }: { cycleId: number }) {
-  const pool = communityRewardPool(cycleId, PROJECT_CYCLE)
-  if (!pool) return null
-  const mooney = Number(pool.mooney.toPrecision(3)).toLocaleString('en-US')
-  return (
-    <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-xl border border-emerald-400/25 bg-emerald-500/[0.07] px-4 py-2">
-      <span className="text-emerald-200/80 text-xs uppercase tracking-wider">
-        {cycleLabel(cycleId)} reward pool
-      </span>
-      <span className="text-white font-semibold text-base">
-        {pool.usd != null && <>${pool.usd.toLocaleString('en-US')} USDC + </>}
-        {mooney} vMOONEY
-      </span>
-      <span className="text-gray-400 text-xs">
-        10% of the quarter’s budget. The Senate decides the final split.
-      </span>
-    </span>
-  )
-}
-
-// A contributor's share of the cycle's reward pool, in tokens. Rounded like
-// the pool banner, since it moves with every pick.
-function estimateFor(share: number, pool: CommunityRewardPool | null) {
-  if (!pool || share <= 0) return null
-  return {
-    usd: pool.usd == null ? null : Math.round(share * pool.usd).toLocaleString('en-US'),
-    mooney: Number((share * pool.mooney).toPrecision(2)).toLocaleString('en-US'),
-  }
-}
-
-const ESTIMATE_NOTE = 'Subject to final Senate approval and distribution.'
-
-function ContributorItem({
-  rank,
-  row,
-  entries,
-  minimums,
-  pool,
-}: {
-  rank: number
-  row: ContributorRow
-  entries: Standing[]
-  minimums: Minimums
-  pool: CommunityRewardPool | null
-}) {
-  const [open, setOpen] = useState(false)
-  const counted = entries.filter((e) => e.status === 'paid').length
-  const estimate = row.share ? estimateFor(row.share, pool) : null
-  const estimateText = estimate
-    ? `${estimate.usd != null ? `$${estimate.usd} + ` : ''}${estimate.mooney} vMOONEY`
-    : null
-  const identity = (
+  const named = (card: MatchupCard) => (
     <>
-      <Avatar author={row.author} />
-      <span className="min-w-0">
-        <span className="block text-white font-medium text-sm truncate group-hover/profile:underline">
-          {row.author.name}
-        </span>
-        <span className="block text-gray-500 text-xs">
-          {entries.length} contribution{entries.length === 1 ? '' : 's'}
-          {row.rankedEntries > 0 && ` · ${counted} above cutoff`}
-        </span>
-      </span>
+      “{cardTitle(card)}”
+      <By author={pick.authors?.[card.id]} />
     </>
   )
   return (
-    <li className="border-b border-white/5">
-      {/* The whole row toggles the entry list; the name and the share sit
-          above that button so they can link out and show the estimate. */}
-      <div className="relative flex items-center gap-3 py-3 px-1 hover:bg-white/[0.03]">
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          aria-expanded={open}
-          aria-label={`${open ? 'Hide' : 'Show'} ${row.author.name}'s contributions`}
-          className="absolute inset-0 w-full"
-        />
-        <span className="relative pointer-events-none">
-          <RankBadge rank={rank} scored={!!row.share} />
-        </span>
-        <span className="min-w-0 flex-1 flex">
-          {row.author.profileUrl ? (
-            <Link
-              href={row.author.profileUrl}
-              title={`View ${row.author.name}'s profile`}
-              className="group/profile relative z-10 min-w-0 flex items-center gap-3"
-            >
-              {identity}
-            </Link>
-          ) : (
-            <span className="relative min-w-0 flex items-center gap-3 pointer-events-none">
-              {identity}
-            </span>
-          )}
-        </span>
-        <span className="text-right whitespace-nowrap tabular-nums">
-          {row.share === null ? (
-            <span className="relative pointer-events-none text-amber-300/80 text-xs">
-              Needs more votes
-            </span>
-          ) : row.share > 0 ? (
-            <span
-              tabIndex={estimateText ? 0 : undefined}
-              aria-label={
-                estimateText
-                  ? `${(row.share * 100).toFixed(
-                      1
-                    )}%. Current estimate: ${estimateText}. ${ESTIMATE_NOTE}`
-                  : undefined
-              }
-              className="group/share relative z-10 inline-block text-emerald-300 font-semibold text-sm cursor-help outline-none"
-            >
-              {(row.share * 100).toFixed(1)}%
-              {estimateText && (
-                <span
-                  role="tooltip"
-                  className="pointer-events-none absolute right-0 bottom-full mb-2 w-60 rounded-lg border border-emerald-400/25 bg-[#0b0d1f] px-3 py-2 text-left font-normal shadow-xl opacity-0 translate-y-1 transition group-hover/share:opacity-100 group-hover/share:translate-y-0 group-focus/share:opacity-100 group-focus/share:translate-y-0"
-                >
-                  <span className="block text-gray-400 text-[11px] uppercase tracking-wider">
-                    Current estimate
-                  </span>
-                  <span className="block text-white text-sm font-semibold whitespace-normal">
-                    {estimateText}
-                  </span>
-                  <span className="block mt-1 text-gray-500 text-[11px] whitespace-normal">
-                    {ESTIMATE_NOTE}
-                  </span>
-                </span>
-              )}
-            </span>
-          ) : (
-            <span className="relative pointer-events-none text-gray-500 text-xs">Below cutoff</span>
-          )}
-        </span>
-        <span
-          className={`relative pointer-events-none text-gray-500 text-xs transition-transform ${
-            open ? 'rotate-90' : ''
-          }`}
-        >
-          ▸
-        </span>
-      </div>
-      {open && (
-        <div className="pl-10 pr-1 pb-4">
-          {estimateText && (
-            <p className="mb-3 text-xs text-gray-400">
-              Current estimate:{' '}
-              <span className="text-emerald-300 font-semibold">{estimateText}</span>
-              <span className="text-gray-500"> · {ESTIMATE_NOTE}</span>
-            </p>
-          )}
-          <ol className="flex flex-col gap-2">
-            {entries.map((e, i) => (
-              <li
-                key={e.card.id}
-                className={`flex items-start gap-3 rounded-lg bg-white/[0.03] border border-white/5 px-3 py-2 ${
-                  e.status === 'cut' ? 'opacity-60' : ''
-                }`}
-              >
-                <span className="text-gray-500 text-xs tabular-nums pt-0.5">{i + 1}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-gray-200 text-sm line-clamp-1 break-words">
-                    {e.card.title || e.card.description}
-                  </span>
-                  <span className="block text-gray-500 text-xs line-clamp-1 break-words">
-                    {e.card.areas.slice(0, MAX_AREAS_SHOWN).join(' · ')}
-                  </span>
-                </span>
-                <EntryStatus s={e} minimums={minimums} />
-              </li>
-            ))}
-          </ol>
-          {row.author.profileUrl && (
-            <Link
-              href={row.author.profileUrl}
-              target="_blank"
-              className="inline-block mt-3 text-blue-400 hover:text-blue-300 text-xs underline"
-            >
-              View profile ↗
-            </Link>
-          )}
-        </div>
-      )}
-    </li>
+    <p>
+      {neither ? 'You picked neither: ' : 'You picked '}
+      {named(first)}
+      {neither ? ' and ' : ', over '}
+      {named(second)}.
+    </p>
   )
 }
 
-function Contributors({ data }: { data: StandingsResponse | null }) {
-  if (!data) {
-    return <p className="text-gray-500 text-sm" role="status">Loading standings…</p>
-  }
-  if (data.contributors.length === 0) {
-    return <p className="text-gray-500 text-sm">No contributions in the last 90 days yet.</p>
-  }
-  const byId = new Map(data.standings.map((s) => [s.card.id, s]))
-  const pool = data.cycleId == null ? null : communityRewardPool(data.cycleId, PROJECT_CYCLE)
+/** Stands in for the pair when there is nothing to compare. */
+function Notice({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <ol>
-      {data.contributors.map((row, i) => (
-        <ContributorItem
-          key={row.key}
-          rank={i + 1}
-          row={row}
-          entries={row.entryIds.map((id) => byId.get(id)).filter((s): s is Standing => !!s)}
-          minimums={minimumsOf(data)}
-          pool={pool}
-        />
-      ))}
-    </ol>
-  )
-}
-
-function Standings({ data }: { data: StandingsResponse | null }) {
-  if (!data) {
-    return <p className="text-gray-500 text-sm" role="status">Loading standings…</p>
-  }
-  if (data.standings.length === 0) {
-    return <p className="text-gray-500 text-sm">No contributions in the last 90 days yet.</p>
-  }
-
-  return (
-    <div>
-      <table className="w-full text-left text-sm">
-        <thead>
-          <tr className="text-gray-500 text-xs uppercase tracking-wide border-b border-white/10">
-            <th className="py-2 px-1 font-medium">#</th>
-            <th className="py-2 px-1 font-medium">Contribution</th>
-            <th className="py-2 px-1 font-medium text-right hidden sm:table-cell">Matchups</th>
-            <th className="py-2 px-1 font-medium text-right hidden sm:table-cell">Win rate</th>
-            <th className="py-2 px-1 font-medium text-right">Share</th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.standings.map((s: Standing, i) => (
-            <tr key={s.card.id} className="border-b border-white/5 align-top">
-              <td className="py-3 px-1 text-gray-500 tabular-nums">{i + 1}</td>
-              <td className="py-3 px-1 max-w-[420px]">
-                <span className="flex flex-wrap items-center gap-x-2 mb-0.5">
-                  {s.card.areas.length > 0 && (
-                    <span className="text-blue-300 text-xs">
-                      {s.card.areas.slice(0, MAX_AREAS_SHOWN).join(' · ')}
-                      {s.card.areas.length > MAX_AREAS_SHOWN &&
-                        ` +${s.card.areas.length - MAX_AREAS_SHOWN}`}
-                    </span>
-                  )}
-                  {s.flags > 0 && (
-                    <span className="text-amber-300/80 text-xs">
-                      ⚑ {s.flags} flag{s.flags === 1 ? '' : 's'}
-                    </span>
-                  )}
-                </span>
-                <span className="text-gray-200 font-medium line-clamp-1 break-words">
-                  {s.card.title}
-                </span>
-                <span className="text-gray-400 line-clamp-2 break-words">{s.card.description}</span>
-                <span className="sm:hidden block text-gray-500 text-xs mt-1 tabular-nums">
-                  {s.matchups} matchups
-                  {s.winRate === null ? '' : ` · ${Math.round(s.winRate * 100)}% won`}
-                </span>
-              </td>
-              <td className="py-3 px-1 text-right text-gray-300 tabular-nums hidden sm:table-cell">
-                {s.matchups}
-              </td>
-              <td className="py-3 px-1 text-right text-gray-300 tabular-nums hidden sm:table-cell">
-                {s.winRate === null ? '—' : `${Math.round(s.winRate * 100)}%`}
-              </td>
-              <td className="py-3 pl-3 pr-1 text-right tabular-nums whitespace-nowrap">
-                {s.status === 'paid' && (
-                  <span className="text-emerald-300 font-semibold">
-                    {((s.share ?? 0) * 100).toFixed(1)}%
-                  </span>
-                )}
-                {s.status === 'cut' && <span className="text-gray-500">Below cutoff</span>}
-                {s.status === 'needs-votes' && (
-                  <span className="text-amber-300/80 text-xs">
-                    {needsLabel(s, minimumsOf(data))}
-                  </span>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className={styles.notice}>
+      <h2 className={home.title}>{title}</h2>
+      {children}
     </div>
   )
 }
@@ -687,7 +228,6 @@ export default function ContributionMatchups({
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [lastPick, setLastPick] = useState<LastPick | null>(null)
-  const [sessionPicks, setSessionPicks] = useState(0)
   const [flagged, setFlagged] = useState<Record<string, boolean>>({})
   // Local-testing escape hatch for the daily limit; ignored by a deployed build.
   const [ignoreLimit, setIgnoreLimit] = useState(false)
@@ -831,7 +371,6 @@ export default function ContributionMatchups({
           setMatchup((m) => (m ? { ...m, skipsToday: Math.max(m.skipsToday, pick.skipsToday) } : m))
           return
         }
-        setSessionPicks((n) => n + 1)
         setMatchup((m) => (m ? { ...m, votesToday: Math.max(m.votesToday, pick.votesToday) } : m))
         setLastPick((p) => (p?.id === matchupId ? { ...p, authors: pick.authors } : p))
       } catch (err) {
@@ -891,14 +430,12 @@ export default function ContributionMatchups({
     function onKey(e: KeyboardEvent) {
       const target = e.target as HTMLElement | null
       if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return
-      // Enter/Space on a focused button or link already clicks it.
-      if (target && /^(BUTTON|A)$/.test(target.tagName) && /^(Enter| )$/.test(e.key)) return
       if (!matchup?.cards || loading || atLimit) return
-      const key = e.key.toLowerCase()
-      if (key === 'arrowleft') submit(matchup.cards[0].id)
-      else if (key === 'arrowright') submit(matchup.cards[1].id)
-      else if (key === 'n') submit('neither')
-      else if (key === 's') submit(null)
+      const key = matchupKey(e)
+      if (key === 'left') submit(matchup.cards[0].id)
+      else if (key === 'right') submit(matchup.cards[1].id)
+      else if (key === 'neither') submit('neither')
+      else if (key === 'skip') submit(null)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -911,333 +448,174 @@ export default function ContributionMatchups({
   }, [onProgress, sinceSubmission])
 
   const cards = matchup?.cards
-  const busy = loading
+  const canFlag = matchup?.storage ?? false
 
-  const renderCard = (i: 0 | 1) => {
-    const card = cards![i]
-    return (
-      <ContributionCard
-        key={card.id}
-        card={card}
-        side={i === 0 ? 'left' : 'right'}
-        disabled={busy}
-        flagged={!!flagged[card.id]}
-        canFlag={matchup?.storage ?? false}
-        onPick={() => submit(card.id)}
-        onFlag={(reason) => flag(card.id, reason)}
-      />
-    )
-  }
-
-  const windowDays = MATCHUP_WINDOW_DAYS
+  // Someone who read down to the buttons starts the next pair from its top.
+  const pair = useRef<HTMLDivElement>(null)
+  const pairId = cards?.map((card) => card.id).join()
+  const lastPair = useRef<string>()
+  useEffect(() => {
+    if (!pairId) return
+    if (lastPair.current && pair.current && pair.current.getBoundingClientRect().top < 0) {
+      pair.current.scrollIntoView()
+    }
+    lastPair.current = pairId
+  }, [pairId])
 
   return (
-    <section id="evaluate" className="flex flex-col gap-5">
+    <section id="evaluate">
       {matchup && !matchup.storage && (
-        <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-amber-200 text-sm">
-          Preview mode: vote storage isn&apos;t configured on this deployment, so picks aren&apos;t
-          saved.
-        </div>
+        <p className={styles.preview}>
+          This is a preview. Picks aren&apos;t saved, because vote storage isn&apos;t set up here.
+        </p>
       )}
 
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <h2 className="text-white font-bold text-lg md:text-2xl">{QUESTION}</h2>
-        {matchup?.storage && (
-          <p
-            className={`text-xs tabular-nums whitespace-nowrap ${
-              matchup.votesToday > matchup.maxVotesPerDay ? 'text-amber-300/80' : 'text-gray-400'
-            }`}
-          >
-            {matchup.votesToday} / {matchup.maxVotesPerDay} picks today
-          </p>
-        )}
+      <div role="status" className={styles.recap}>
+        {lastPick && <LastPickRecap pick={lastPick} />}
       </div>
 
-      {lastPick && <LastPickRecap pick={lastPick} />}
-
       {error && (
-        <div className="flex items-center justify-between gap-4 rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3">
-          <p className="text-red-200 text-sm">{error}</p>
-          <button
-            type="button"
-            onClick={() => loadMatchup()}
-            className="text-red-100 text-sm underline whitespace-nowrap"
-          >
+        <p role="alert" className={styles.error}>
+          {error}{' '}
+          <button type="button" className={styles.quiet} onClick={() => loadMatchup()}>
             Try again
           </button>
-        </div>
+        </p>
       )}
 
       {ready && !voter ? (
-        <div className="rounded-2xl border border-white/10 bg-white/5 px-6 py-10 text-center">
-          <p className="text-white font-semibold mb-1">Sign in to vote</p>
-          <p className="text-gray-400 text-sm">
-            Matchups are open to MoonDAO Citizens. Anyone can see the standings.
+        <Notice title="Sign in to compare">
+          <p>
+            Only MoonDAO Citizens can vote. Anyone can see the{' '}
+            <Link href="/contributions#standings">standings</Link>.
           </p>
-          <button
-            type="button"
-            onClick={() => login()}
-            className="mt-4 px-5 py-2 rounded-xl bg-white text-black font-semibold text-sm hover:bg-gray-200"
-          >
+          <button type="button" onClick={() => login()} className={home.button}>
             Sign in
           </button>
-        </div>
+        </Notice>
       ) : gate === 'sign-in' ? (
         // Signed in here, but the server could not confirm the session.
-        <div className="rounded-2xl border border-white/10 bg-white/5 px-6 py-10 text-center">
-          <p className="text-white font-semibold mb-1">We couldn’t confirm your sign-in</p>
-          <p className="text-gray-400 text-sm">
-            Your session may have expired. Try again, or sign out and back in.
-          </p>
-          <button
-            type="button"
-            onClick={() => loadMatchup()}
-            className="mt-4 px-5 py-2 rounded-xl bg-white text-black font-semibold text-sm hover:bg-gray-200"
-          >
+        <Notice title="We couldn’t confirm your sign-in">
+          <p>Your session may have expired. Try again, or sign out and back in.</p>
+          <button type="button" onClick={() => loadMatchup()} className={home.button}>
             Try again
           </button>
-        </div>
+        </Notice>
       ) : gate === 'not-citizen' ? (
-        <div className="rounded-2xl border border-white/10 bg-white/5 px-6 py-10 text-center">
-          <p className="text-white font-semibold mb-1">Voting is for Citizens</p>
-          <p className="text-gray-400 text-sm">
-            This wallet doesn’t hold an active MoonDAO Citizen. Anyone can see the standings.
+        <Notice title="Only Citizens can vote">
+          <p>
+            This wallet doesn’t hold an active MoonDAO Citizen. Anyone can see the{' '}
+            <Link href="/contributions#standings">standings</Link>.
           </p>
-          <Link
-            href="/join"
-            className="inline-block mt-4 text-blue-400 hover:text-blue-300 text-sm underline"
-          >
+          <Link href="/join" className={home.button} data-cta-location="evaluate">
             Become a Citizen
           </Link>
-        </div>
+        </Notice>
       ) : atLimit ? (
-        <div className="rounded-2xl border border-white/10 bg-white/5 px-6 py-10 text-center">
-          <p className="text-white font-semibold mb-1">
-            {matchup?.votesToday} / {matchup?.maxVotesPerDay} picks today. Thank you!
+        <Notice title="That’s all for today. Thank you">
+          <p>
+            You made {matchup?.votesToday} picks, and {matchup?.maxVotesPerDay} is the most for one
+            day. Come back tomorrow for more.
           </p>
-          <p className="text-gray-400 text-sm">
-            Come back tomorrow for more matchups. Standings update as picks come in, and new
-            contributions join the pool as they’re submitted.
-          </p>
+          <Link href="/contributions#standings" className={home.ghost}>
+            See the standings
+          </Link>
           {process.env.NODE_ENV === 'development' && (
             <button
               type="button"
+              className={styles.quiet}
               onClick={() => {
                 setIgnoreLimit(true)
                 loadMatchup()
               }}
-              className="mt-4 text-blue-400 hover:text-blue-300 text-sm underline"
             >
               Continue anyway (local testing only)
             </button>
           )}
-        </div>
-      ) : !cards && !loading && !error ? (
-        <div className="rounded-2xl border border-white/10 bg-white/5 px-6 py-10 text-center">
-          <p className="text-white font-semibold mb-1">Not enough contributions to compare</p>
-          <p className="text-gray-400 text-sm">
-            Matchups need at least two contributions from the last {windowDays} days
-            {matchup ? ` (found ${matchup.poolSize}).` : '.'}
-          </p>
-        </div>
-      ) : (
-        <div className="relative">
-          <div
-            className={`grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] gap-4 md:gap-5 items-stretch transition-opacity ${
-              loading && !cards ? 'opacity-0' : loading ? 'opacity-50' : 'opacity-100'
-            }`}
-          >
-            {cards ? (
-              <>
-                {renderCard(0)}
-                <div className="flex md:flex-col items-center justify-center gap-3">
-                  <span className="font-bold text-gray-500 text-sm">VS</span>
-                </div>
-                {renderCard(1)}
-              </>
-            ) : (
-              <div className="h-64" />
+        </Notice>
+      ) : cards ? (
+        <div ref={pair} className={styles.compare} aria-busy={loading}>
+          <div className={styles.compareHead}>
+            <h2 className={home.title}>Which had more impact?</h2>
+            {matchup?.storage && (
+              <p>
+                {matchup.votesToday} of {matchup.maxVotesPerDay} picks today
+              </p>
             )}
           </div>
-          {loading && !cards && (
-            <div className="absolute inset-0 flex items-center justify-center">
-              <span className="w-6 h-6 rounded-full border-2 border-white/20 border-t-white animate-spin" />
-            </div>
-          )}
-        </div>
-      )}
-
-      {cards && !atLimit && (
-        <div className="flex flex-wrap items-center justify-center gap-3">
-          <>
+          <div className={styles.pair}>
+            {cards.map((card, i) => (
+              <ContributionCard
+                key={i}
+                card={card}
+                busy={loading}
+                flagged={!!flagged[card.id]}
+                canFlag={canFlag}
+                onPick={() => submit(card.id)}
+                onFlag={(reason) => flag(card.id, reason)}
+              />
+            ))}
+          </div>
+          <div className={styles.passes}>
             <button
               type="button"
               onClick={() => submit('neither')}
-              disabled={busy}
-              className="px-5 py-2 rounded-xl border border-white/15 text-gray-300 hover:bg-white/5 text-sm disabled:opacity-50"
-              title="Neither is something the community should reward: it counts against both"
+              aria-disabled={loading}
+              className={home.ghost}
             >
               Neither deserves a reward
             </button>
             <button
               type="button"
               onClick={() => submit(null)}
-              disabled={busy || skipsLeft <= 0}
-              className="px-5 py-2 rounded-xl border border-white/15 text-gray-300 hover:bg-white/5 text-sm disabled:opacity-50"
-              title={
-                skipsLeft > 0
-                  ? "Can't decide: nothing is counted"
-                  : 'No skips left today. Pick one, or Neither.'
-              }
+              aria-disabled={loading || skipsLeft <= 0}
+              className={home.ghost}
             >
               Skip ({skipsLeft} left)
             </button>
-          </>
+          </div>
+          <p className={styles.passNote}>
+            {skipsLeft > 0
+              ? '“Neither” counts against both. Skipping counts for nothing.'
+              : 'No skips left today. Pick one, or neither.'}
+            <span className={styles.keys}>
+              {' '}
+              Keyboard: ← or → to pick, N for neither, S to skip.
+            </span>
+          </p>
         </div>
-      )}
-      {cards && !atLimit && (
-        <p className="text-gray-500 text-xs text-center -mt-2 hidden md:block">
-          Keyboard: ← / → to pick, N for neither, S to skip
-          {sessionPicks > 0 && ` · ${sessionPicks} pick${sessionPicks === 1 ? '' : 's'} this visit`}
-        </p>
-      )}
+      ) : loading ? (
+        <p role="status">Loading…</p>
+      ) : !error ? (
+        <Notice title="There’s nothing to compare yet">
+          <p>
+            It takes at least two submissions from the last {MATCHUP_WINDOW_DAYS} days
+            {matchup
+              ? `, and there ${matchup.poolSize === 1 ? 'is' : 'are'} ${matchup.poolSize}.`
+              : '.'}
+          </p>
+          <Link href="/contributions" className={home.ghost}>
+            Submit your work
+          </Link>
+        </Notice>
+      ) : null}
 
-      <details className="group rounded-xl border border-white/10 bg-white/[0.03]">
-        <summary className="cursor-pointer list-none px-4 py-3 text-sm text-gray-300 hover:text-white flex items-center gap-2">
-          <span className="text-gray-500 text-xs transition-transform group-open:rotate-90">▸</span>
-          How evaluation and scoring work
+      <details className={styles.rules}>
+        <summary>
+          How comparing and scoring work
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
+            <path d="m6 9 6 6 6-6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+          </svg>
         </summary>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 px-4 pb-4">
-          {[
-            [
-              'Pick one, or neither',
-              'Choose the one you think had more impact, then see who did the work. If neither is something the community should reward, such as simply attending a meeting, pick “Neither”: it counts against both.',
-            ],
-            [
-              'Least-compared first',
-              'Contributions with the fewest matchups show up first, so every one gets enough votes. You never see your own work, two contributions by the same person, or the same pair twice, and you see any one contribution at most 3 times a day.',
-            ],
-            [
-              'Quality over quantity',
-              'A contribution is worth its win rate squared. A person’s best counts in full and each extra one counts for less, so one strong contribution beats many weak ones.',
-            ],
-            [
-              'Bottom quarter cut',
-              `Contributions need ${MIN_MATCHUPS_FOR_PAYOUT} matchups from at least ${MIN_VOTERS_FOR_PAYOUT} different evaluators to be ranked; the bottom 25% earn nothing. Flags go to the Senate and don’t change scores.`,
-            ],
-          ].map(([title, body]) => (
-            <div key={title} className="bg-white/5 border border-white/10 rounded-xl px-4 py-3">
-              <p className="text-white font-semibold text-sm mb-1">{title}</p>
-              <p className="text-gray-400 text-xs leading-relaxed">{body}</p>
+        <div>
+          {RULES.map(({ title, body }) => (
+            <div key={title}>
+              <h3>{title}</h3>
+              <p>{body}</p>
             </div>
           ))}
         </div>
       </details>
-    </section>
-  )
-}
-
-// What the picks add up to, on /contributions. `submissions` is the full list
-// of submissions, shown in place of the standings from its own tab. `onCycle`
-// reports the open cycle, for the reward pool.
-export function ContributionStandings({
-  submissions,
-  onCycle,
-}: {
-  submissions?: ReactNode
-  onCycle?: (cycleId: number | null) => void
-}) {
-  const [standings, setStandings] = useState<StandingsResponse | null>(null)
-  const [failed, setFailed] = useState(false)
-  const [attempt, setAttempt] = useState(0)
-  const [view, setView] = useState<'people' | 'entries' | 'submissions'>('people')
-
-  useEffect(() => {
-    let cancelled = false
-    setFailed(false)
-    fetch('/api/contributions/matchup-standings')
-      .then((res) => {
-        if (!res.ok) throw new Error(`Standings returned ${res.status}`)
-        return res.json() as Promise<StandingsResponse>
-      })
-      .then((data) => {
-        if (cancelled) return
-        setStandings(data)
-        onCycle?.(data.cycleId)
-      })
-      .catch((err) => {
-        console.warn('[ContributionStandings] could not load standings', err)
-        if (!cancelled) setFailed(true)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [onCycle, attempt])
-
-  const windowDays = MATCHUP_WINDOW_DAYS
-
-  return (
-    <section id="standings" className="scroll-mt-24">
-      <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
-        <h2 className="text-white font-semibold text-2xl">
-          {view === 'submissions' ? 'All submissions' : `Standings · last ${windowDays} days`}
-        </h2>
-        {standings && view !== 'submissions' && (
-          <p className="text-white/75 text-base">
-            <span className="text-gray-300">{standings.totalPicks}</span> evaluations so far
-          </p>
-        )}
-      </div>
-      <p className="text-white/75 text-base -mt-2 mb-4">
-        {view === 'submissions'
-          ? 'Everything submitted, newest first, grouped by contributor.'
-          : `Ranks every contribution submitted in the last ${windowDays} days. Older work drops off as new work comes in.`}
-      </p>
-      <div className="flex flex-wrap gap-2 mb-3" role="tablist">
-        {(
-          [
-            ['people', 'Contributors'],
-            ['entries', 'Contributions'],
-            ...(submissions ? ([['submissions', 'All submissions']] as const) : []),
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={view === id}
-            onClick={() => setView(id)}
-            className={`px-3 py-2 rounded-lg text-base ${
-              view === id ? 'bg-white/10 text-white' : 'text-white/75 hover:text-white'}`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      {/* Stays mounted so the list loads once and the page can count from it. */}
-      {submissions && <div className={view === 'submissions' ? '' : 'hidden'}>{submissions}</div>}
-      {view === 'submissions' ? null : failed ? (
-        <p role="alert">
-          The standings didn’t load.{' '}
-          <button
-            type="button"
-            className="underline underline-offset-4"
-            onClick={() => setAttempt((n) => n + 1)}
-          >
-            Try again
-          </button>
-        </p>
-      ) : view === 'people' ? (
-        <>
-          <p className="text-white/75 text-base mb-2">
-            A person’s best contribution counts in full, their second at half, their third at a
-            third, and so on. Open a row to see their contributions ranked.
-          </p>
-          <Contributors data={standings} />
-        </>
-      ) : (
-        <Standings data={standings} />
-      )}
     </section>
   )
 }

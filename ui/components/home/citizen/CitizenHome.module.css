@@ -256,6 +256,11 @@
   transition: opacity 200ms ease, transform 260ms var(--ease-ui);
 }
 
+/* The room at the end is for the arrow. */
+.link:not(:has(svg))::after {
+  right: 0;
+}
+
 .linkArrow {
   transition: transform 200ms var(--ease-ui);
 }

@@ -39,15 +39,26 @@ test('contributions says when it cannot load, and recovers', async ({ page }) =>
     route.fulfill({ status: 500, json: {} })
   )
   await page.goto('/contributions', { waitUntil: 'domcontentloaded' })
-  await expect(page.getByText('The standings didn’t load.')).toBeVisible()
-  await page.getByRole('tab', { name: 'All submissions' }).click()
+  await expect(page.getByText("The standings didn't load.")).toBeVisible()
+  await page.getByRole('button', { name: 'All time', exact: true }).click()
   await expect(page.getByText("The submissions didn't load.")).toBeVisible()
   down = false
   await page.getByRole('button', { name: 'Try again' }).click()
   await page.getByRole('button', { name: /^Ada/ }).click()
   await expect(page.getByRole('heading', { name: 'Rover talk' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'See the work' })).toHaveAttribute(
+  await expect(page.getByRole('link', { name: 'example.com' })).toHaveAttribute(
     'href',
     'https://example.com/talk'
   )
+})
+
+test('the submit page leads to each form', async ({ page }) => {
+  await page.goto('/submit', { waitUntil: 'domcontentloaded' })
+  const main = page.getByRole('main')
+  for (const [name, href] of [
+    ['Propose a project', '/proposals'],
+    ['Submit work you’ve done', '/contributions'],
+    ['Hand in a final report', '/final-reports'],
+  ])
+    await expect(main.getByRole('link', { name })).toHaveAttribute('href', href)
 })

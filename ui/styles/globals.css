@@ -735,12 +735,12 @@ body {
 }
 
 .toastui-editor-toolbar {
-  background: linear-gradient(to right, #000, #040617) !important;
+  background: var(--editor-bg, linear-gradient(to right, #000, #040617)) !important;
 }
 
 /* WYSIWYG mode content background */
 .toastui-editor-ww-mode .toastui-editor-contents {
-  background: linear-gradient(to right, #000, #040617) !important;
+  background: var(--editor-bg, linear-gradient(to right, #000, #040617)) !important;
   border-radius: 0 20px 20px 20px !important;
   border-style: none !important;
   padding: 10px;
@@ -798,12 +798,12 @@ body {
 }
 
 .toastui-editor-tabs {
-  background: linear-gradient(to right, #000, #040617) !important;
+  background: var(--editor-bg, linear-gradient(to right, #000, #040617)) !important;
   border-style: none !important;
 }
 
 .toastui-editor-defaultUI-toolbar {
-  background: linear-gradient(to right, #000, #040617) !important;
+  background: var(--editor-bg, linear-gradient(to right, #000, #040617)) !important;
   border-style: none !important;
 }
 
@@ -812,7 +812,7 @@ body {
 .toastui-editor-dark .toastui-editor-md-preview,
 .toastui-editor-dark.toastui-editor-defaultUI .toastui-editor-main,
 .toastui-editor-dark .toastui-editor-ww-container .toastui-editor {
-  background: linear-gradient(to right, #000, #040617) !important;
+  background: var(--editor-bg, linear-gradient(to right, #000, #040617)) !important;
 }
 
 /* Remove the base editor color*/

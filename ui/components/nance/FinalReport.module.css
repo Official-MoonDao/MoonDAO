@@ -22,8 +22,15 @@
   margin-bottom: 1.75rem;
 }
 
+.label {
+  margin-bottom: 0.4rem;
+  font-weight: 600;
+}
+
+.project > div,
 .project select {
   width: 100%;
+  max-width: none;
 }
 
 .note {
@@ -35,9 +42,75 @@
   margin-bottom: 1rem;
 }
 
+/* The editor's own box is black, with 13px text. See globals.css. */
 .editor {
+  --editor-bg: transparent;
+
   position: relative;
   min-height: 500px;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 0.24);
+  border-radius: 0.9rem;
+  background: rgb(255 255 255 / 0.04);
+}
+
+.editor :global(.toastui-editor-defaultUI .toastui-editor-defaultUI-toolbar) {
+  border-radius: 0;
+  box-shadow: 0 1px rgb(255 255 255 / 0.16);
+}
+
+.editor :global(.toastui-editor-defaultUI .toastui-editor-ww-container),
+.editor :global(.toastui-editor-defaultUI .toastui-editor-md-container) {
+  background: transparent;
+}
+
+.editor :global(.toastui-editor-defaultUI) {
+  display: flex;
+  flex-direction: column;
+}
+
+.editor :global(.toastui-editor-defaultUI .toastui-editor-main) {
+  flex: 1;
+}
+
+.editor :global(.toastui-editor-defaultUI .toastui-editor-mode-switch) {
+  flex: none;
+  height: auto;
+  padding: 0.35rem;
+}
+
+.editor :global(.toastui-editor-defaultUI .toastui-editor-contents) {
+  font-family: inherit;
+  font-size: 1.0625rem;
+}
+
+.editor :global(.toastui-editor-defaultUI .toastui-editor-contents :is(p, li, th, td, a)) {
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+
+.editor :global(.toastui-editor-defaultUI .toastui-editor-contents a) {
+  color: var(--sun);
+}
+
+.editor :global(.toastui-editor-defaultUI .toastui-editor-contents :is(h1, h2, h3)) {
+  border: 0;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-weight: 560;
+}
+
+.editor :global(.toastui-editor-defaultUI .toastui-editor-mode-switch .tab-item) {
+  width: auto;
+  height: 2.75rem;
+  margin: 0;
+  padding: 0 1rem;
+  border-radius: 0.6rem;
+  font-size: 1rem;
+  line-height: 2.75rem;
+}
+
+.editor :global(.toastui-editor-defaultUI .toastui-editor-mode-switch .tab-item:not(.active)) {
+  color: var(--muted);
 }
 
 .uploading {
