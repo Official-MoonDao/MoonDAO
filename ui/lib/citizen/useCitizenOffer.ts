@@ -1,4 +1,4 @@
-import { useContext } from 'react'
+import { useContext, useEffect, useState } from 'react'
 import CitizenContext from '@/lib/citizen/citizen-context'
 import { useCitizenCheckoutLive } from '@/lib/subscription/citizenCheckout'
 import {
@@ -7,6 +7,9 @@ import {
   type YearQuote,
 } from '@/lib/subscription/publicYearPrice'
 import useYearQuote from '@/lib/subscription/useYearQuote'
+
+/** The server's reading of the contract price and the ETH quote. Null where a read failed. */
+export type CitizenYearQuote = { yearEth: number | null; yearUsd: number | null }
 
 /**
  * Everything the page's CTAs need: one yearly price (server quote first, live

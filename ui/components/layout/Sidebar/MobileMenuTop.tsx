@@ -1,7 +1,11 @@
 import { Bars3BottomLeftIcon } from '@heroicons/react/24/outline'
 import { useRouter } from 'next/router'
-import { useContext, useState, useEffect } from 'react'
+import { useContext, useState } from 'react'
+import { useActiveAccount } from 'thirdweb/react'
 import CitizenContext from '@/lib/citizen/citizen-context'
+import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
+import useHideOnScrollDown from '@/lib/utils/hooks/useHideOnScrollDown'
+import { LogoSidebar } from '../../assets'
 import { PrivyConnectWallet } from '../../privy/PrivyConnectWallet'
 import { NavLink } from '../NavLink'
 import NavSearch from '../NavSearch'
@@ -16,34 +20,10 @@ const MobileMenuTop = ({ setSidebarOpen, citizenContract }: MobileMenuTop) => {
   const router = useRouter()
   const { citizen, isExpired, isLoading, lookupFailed, retryLookup } = useContext(CitizenContext)
   const [retrying, setRetrying] = useState(false)
-  const [isVisible, setIsVisible] = useState(true)
-  const [lastScrollY, setLastScrollY] = useState(0)
-
-  // Handle scroll behavior - same as desktop navbar
-  useEffect(() => {
-    const handleScroll = () => {
-      const currentScrollY = window.scrollY
-
-      // Show navbar if at top of page
-      if (currentScrollY < 10) {
-        setIsVisible(true)
-      }
-      // Hide when scrolling down, show when scrolling up
-      else if (currentScrollY > lastScrollY && currentScrollY > 100) {
-        setIsVisible(false)
-      } else if (currentScrollY < lastScrollY) {
-        setIsVisible(true)
-      }
-
-      setLastScrollY(currentScrollY)
-    }
-
-    window.addEventListener('scroll', handleScroll, { passive: true })
-
-    return () => {
-      window.removeEventListener('scroll', handleScroll)
-    }
-  }, [lastScrollY])
+  const isVisible = useHideOnScrollDown()
+  const account = useActiveAccount()
+  const { authenticated } = usePrivyAccount()
+  const isSignedIn = authenticated || !!account?.address
 
   return (
     <nav
@@ -61,12 +41,28 @@ const MobileMenuTop = ({ setSidebarOpen, citizenContract }: MobileMenuTop) => {
             <span className="sr-only">Open sidebar</span>
             <Bars3BottomLeftIcon className="h-6 w-6" aria-hidden="true" />
           </button>
-          <div className="ml-2 mr-auto min-w-0 max-w-[175px] flex-1 [&_p]:truncate">
-            <PrivyConnectWallet type="mobile" citizenContract={citizenContract} />
-          </div>
-          <div className="flex items-center space-x-2 flex-shrink-0">
+          <NavLink
+            href="/"
+            aria-label="MoonDAO home"
+            className="mr-auto flex h-11 shrink-0 items-center"
+          >
+            {/* Cropped to the mark when the wordmark would crowd the buttons. */}
+            <span
+              className={`block w-[28px] overflow-hidden py-1 ${
+                isSignedIn ? 'min-[480px]:w-[118px]' : 'min-[375px]:w-[118px]'
+              }`}
+            >
+              <span className="block w-[112px] pl-[16px]">
+                <LogoSidebar />
+              </span>
+            </span>
+          </NavLink>
+          <NavSearch />
+          <div className="ml-1 flex min-w-0 items-center gap-2">
             <LanguageChange />
-            <NavSearch />
+            <div className="min-w-0 max-w-[175px] [&_p]:truncate">
+              <PrivyConnectWallet type="mobile" citizenContract={citizenContract} />
+            </div>
             {lookupFailed && !citizen && !isExpired && retryLookup && (
               <button
                 type="button"
@@ -94,7 +90,7 @@ const MobileMenuTop = ({ setSidebarOpen, citizenContract }: MobileMenuTop) => {
               router.pathname !== '/citizen' && (
                 <NavLink
                   href="/join"
-                  className="inline-flex min-h-[44px] items-center rounded-full bg-moon-gold px-4 text-sm font-semibold text-[#1c1408]"
+                  className="inline-flex h-11 shrink-0 items-center rounded-full bg-moon-gold px-4 text-sm font-semibold text-[#1c1408]"
                 >
                   Join
                 </NavLink>

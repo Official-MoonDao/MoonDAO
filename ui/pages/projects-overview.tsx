@@ -366,7 +366,6 @@ const ProjectsOverview: React.FC<{
 
           <section className="px-4 pb-16">
             <NoticeFooter
-              defaultImage="../assets/MoonDAO-Logo-White.svg"
               defaultTitle="Questions about projects?"
               defaultDescription="Ask in Discord before you submit. Strong proposals start with community feedback."
               defaultButtonText="Join Discord"

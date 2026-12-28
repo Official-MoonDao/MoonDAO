@@ -1,6 +1,7 @@
 import { annualPaymentTerms, citizenVotingTerms } from 'const/joinPageContent'
 import Image from 'next/image'
 import { forwardRef } from 'react'
+import type { ReactNode } from 'react'
 import SectionHeading from '@/components/home/landing/SectionHeading'
 import StandardButton from '@/components/layout/StandardButton'
 
@@ -9,6 +10,8 @@ type CitizenOfferCardProps = {
   cardCheckoutLive: boolean
   href: string
   benefits: string[]
+  /** Artwork behind the card, in place of the default photo. */
+  backdrop?: ReactNode
 }
 
 /**
@@ -16,7 +19,7 @@ type CitizenOfferCardProps = {
  * and the renewal terms next to the button.
  */
 const CitizenOfferCard = forwardRef<HTMLElement, CitizenOfferCardProps>(function CitizenOfferCard(
-  { price, cardCheckoutLive, href, benefits },
+  { price, cardCheckoutLive, href, benefits, backdrop },
   ref
 ) {
   return (
@@ -27,15 +30,25 @@ const CitizenOfferCard = forwardRef<HTMLElement, CitizenOfferCardProps>(function
       className="relative w-full overflow-hidden bg-[#010208] py-20 md:py-28"
     >
       <div className="absolute inset-0">
-        <Image src="/assets/JoinImage.webp" alt="" fill className="object-cover opacity-50" />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#010208] via-[#010208]/40 to-[#010208]" />
+        {backdrop ?? (
+          <>
+            <Image src="/assets/JoinImage.webp" alt="" fill className="object-cover opacity-50" />
+            <div className="absolute inset-0 bg-gradient-to-b from-[#010208] via-[#010208]/40 to-[#010208]" />
+          </>
+        )}
       </div>
 
       <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-col items-center px-6">
         <SectionHeading eyebrow="Citizenship" title="Become a Citizen" />
 
         <div className="mt-10 w-full max-w-md">
-          <div className="relative h-full rounded-2xl border-2 border-blue-400/40 bg-white/5 p-6 shadow-[0_0_40px_rgba(37,99,235,0.15)] backdrop-blur-sm md:p-8">
+          <div
+            className={`relative h-full border-2 p-6 md:p-8 ${
+              backdrop
+                ? 'border-[#f6f3ff] bg-[#070b34]/95 shadow-[0_18px_50px_rgba(2,3,20,0.5)]'
+                : 'rounded-2xl border-blue-400/40 bg-white/5 shadow-[0_0_40px_rgba(37,99,235,0.15)] backdrop-blur-sm'
+            }`}
+          >
             <div className="flex flex-col items-center text-center">
               <div className="mb-6 h-24 w-24 overflow-hidden rounded-xl">
                 <Image

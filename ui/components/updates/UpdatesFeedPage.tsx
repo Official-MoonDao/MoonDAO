@@ -104,12 +104,10 @@ export default function UpdatesFeedPage({
       </section>
       <NoticeFooter
         defaultTitle="Follow the mission"
-        defaultImage="../assets/MoonDAO-Logo-White.svg"
         defaultDescription="Get weekly updates from MoonDAO — missions, governance, and what we're building next."
         defaultButtonText="Subscribe to the newsletter"
         defaultButtonLink={NEWSLETTER_ORIGIN}
         citizenTitle="Follow the mission"
-        citizenImage="../assets/MoonDAO-Logo-White.svg"
         citizenDescription="Get weekly updates from MoonDAO — missions, governance, and what we're building next."
         citizenButtonText="Subscribe to the newsletter"
         citizenButtonLink={NEWSLETTER_ORIGIN}

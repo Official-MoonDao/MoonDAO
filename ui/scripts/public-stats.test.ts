@@ -13,6 +13,7 @@ import {
   quotedYearUsd,
   SECONDS_PER_YEAR,
   withMooneyQuarter,
+  quotedYearUsd,
   yearlyUsd,
   yearPriceLabel,
   yearQuote,

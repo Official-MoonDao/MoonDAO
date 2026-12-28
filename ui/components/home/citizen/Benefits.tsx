@@ -1,0 +1,157 @@
+import { LAST_CONTRIBUTION_ROUND } from 'const/citizenHomeContent'
+import { MAX_BUDGET_USD, PROJECT_CYCLE } from 'const/config'
+import type { CitizenOffer } from '@/lib/citizen/useCitizenOffer'
+import Backdrop from './Backdrop'
+import BuiltBlock from './BuiltBlock'
+import CitizenButton from './CitizenButton'
+import Reveal from './Reveal'
+import b from './Benefits.module.css'
+import styles from './CitizenHome.module.css'
+
+const usd = (value: number) => `$${Math.round(value).toLocaleString('en-US')}`
+
+function shortDate(label: string) {
+  const date = new Date(label)
+  if (Number.isNaN(date.getTime())) return label
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+}
+
+function FundingBlock({
+  ctaHref,
+  pitchDeadline,
+}: {
+  ctaHref: string
+  pitchDeadline: string | null
+}) {
+  const intake = PROJECT_CYCLE.phase === 'intake'
+  const steps = [
+    {
+      name: 'Pitch',
+      when: intake ? `Due ${shortDate(PROJECT_CYCLE.submissionDeadline)}` : 'Early each quarter',
+      now: intake,
+    },
+    { name: 'Senate review', when: 'The next day', now: false },
+    {
+      name: 'Members vote',
+      when: intake ? shortDate(PROJECT_CYCLE.votingDate) : 'Mid-quarter',
+      now: false,
+    },
+    { name: 'Funded', when: `Up to ${usd(MAX_BUDGET_USD)} each`, now: false },
+  ]
+
+  return (
+    <div className={b.block}>
+      <Reveal>
+        <h3 className={styles.title}>Get your space project funded.</h3>
+        <p className={`${styles.body} mt-4`}>
+          Any Citizen can pitch. Members vote on what gets funded.
+        </p>
+        <div className="mt-6">
+          <CitizenButton href={ctaHref} testId="pitch-cta">
+            {pitchDeadline ? `Join and pitch by ${pitchDeadline}` : 'Join and pitch your project'}
+          </CitizenButton>
+        </div>
+      </Reveal>
+
+      <Reveal picture delay={80}>
+        <div className={b.cycle} data-testid="funding-cycle">
+          <p className={`${styles.figure} ${b.pot}`}>{usd(PROJECT_CYCLE.budgetUSD)}</p>
+          <p className={b.potLabel}>
+            to fund projects in Q{PROJECT_CYCLE.quarter} {PROJECT_CYCLE.year}
+          </p>
+          <ol className={b.steps}>
+            {steps.map((step) => (
+              <li key={step.name} className={b.step} data-now={step.now}>
+                <p className={b.stepName}>{step.name}</p>
+                <p className={b.stepWhen}>{step.when}</p>
+                {step.now && (
+                  <span className={b.now}>
+                    <span className={b.nowDot} />
+                    Open now
+                  </span>
+                )}
+              </li>
+            ))}
+          </ol>
+        </div>
+      </Reveal>
+    </div>
+  )
+}
+
+function RewardsBlock({ offer }: { offer: CitizenOffer }) {
+  const { label, usdc, contributors } = LAST_CONTRIBUTION_ROUND
+  const reward = usdc / contributors
+  const price = offer.quotedUsd ? usd(offer.quotedUsd) : offer.yearEthLabel
+
+  return (
+    <div className={`${b.block} mt-10 md:mt-20`}>
+      <Reveal>
+        <h3 className={styles.title}>Get paid for the work you already do.</h3>
+        <p className={`${styles.body} mt-4`}>
+          Citizens share a pool of cash and voting power every quarter, no pitch needed.
+        </p>
+      </Reveal>
+
+      <Reveal picture delay={80}>
+        <div className={b.cycle} data-testid="average-reward">
+          <div className={b.versus}>
+            <div>
+              <p className={`${styles.figure} ${b.versusFigure}`}>{usd(reward)}</p>
+              <p className={b.potLabel}>average cash reward in one quarter</p>
+              <p className={b.versusNote}>
+                {label}, {contributors} people
+              </p>
+            </div>
+            {price && (
+              <div data-testid="year-price">
+                <p
+                  className={`${styles.figure} ${b.versusFigure} ${b.versusCost}`}
+                  data-eth={!offer.quotedUsd}
+                >
+                  {price}
+                </p>
+                <p className={b.potLabel}>for a whole year as a Citizen</p>
+                {offer.quotedUsd && <p className={b.versusNote}>At today&apos;s ETH price</p>}
+              </div>
+            )}
+          </div>
+          {offer.quotedUsd && reward > offer.quotedUsd && (
+            <p className={b.verdict}>One average reward more than covers your year.</p>
+          )}
+        </div>
+      </Reveal>
+    </div>
+  )
+}
+
+export default function Benefits({
+  offer,
+  pitchDeadline,
+}: {
+  offer: CitizenOffer
+  pitchDeadline: string | null
+}) {
+  return (
+    <section
+      className={`${styles.print} ${b.chapter}`}
+      data-cta-location="benefits"
+      aria-labelledby="benefits-title"
+    >
+      <div className={b.runway}>
+        <Backdrop src="/assets/home-print/runway-lights.webp" focus="50% 0%" />
+      </div>
+      <div className={styles.wrap}>
+        <Reveal>
+          <h2 id="benefits-title" className={styles.heading} style={{ maxWidth: '12ch' }}>
+            What you get as a Citizen.
+          </h2>
+          <p className={`${styles.lead} mt-5`}>Real ways to help build a home on the Moon.</p>
+        </Reveal>
+        <FundingBlock ctaHref={offer.ctaHref} pitchDeadline={pitchDeadline} />
+        <BuiltBlock />
+        <RewardsBlock offer={offer} />
+      </div>
+    </section>
+  )
+}
