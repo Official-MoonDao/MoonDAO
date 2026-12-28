@@ -42,16 +42,16 @@ function adminToolGroups(): AdminToolGroup[] {
           description: 'See treasury assets, burn rate, revenue, and runway in one place.',
         },
         {
-          name: 'Sponsors',
-          href: '/admin/sponsors',
-          description:
-            'Track sponsor conversations, make a private pitch page for each company, and see who opened it.',
-        },
-        {
           name: 'Site Analytics',
           href: '/admin/analytics',
           description:
             "See who's visiting moondao.com, how they find us, and what they do once they arrive.",
+        },
+        {
+          name: 'Sponsors',
+          href: '/admin/sponsors',
+          description:
+            'Track sponsor conversations, make a private pitch page for each company, and see how often it was read.',
         },
       ],
     },
@@ -165,8 +165,8 @@ export default function AdminDashboard() {
       return (
         <div className="bg-black/20 rounded-xl p-6 border border-rose-400/30 text-center">
           <p className="text-rose-300">
-            This wallet isn&apos;t an authorized operator. Admin tools are limited to wallets on
-            the operator allowlist.
+            This wallet isn&apos;t an authorized operator. Admin tools are limited to wallets on the
+            operator allowlist.
           </p>
         </div>
       )
