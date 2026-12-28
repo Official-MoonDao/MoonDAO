@@ -18,10 +18,15 @@ function Waiting({ rows }: { rows: number }) {
   )
 }
 
-function Failed({ children }: { children: ReactNode }) {
+function Failed({ children, onRetry }: { children: ReactNode; onRetry?: () => void }) {
   return (
     <div className={styles.failed} role="status">
       <p>{children}</p>
+      {onRetry && (
+        <button type="button" className={home.ghost} onClick={onRetry}>
+          Try again
+        </button>
+      )}
       <a
         className={home.link}
         href={`https://etherscan.io/address/${MAIN_WALLET}`}
@@ -61,19 +66,24 @@ function Holdings() {
 
 function Transfers() {
   const [page, setPage] = useState(1)
-  const { transactions, isLoading, error } = useTransactions(page)
+  const { transactions, isLoading, error, retry } = useTransactions(page)
   const rows = useMemo(
     () => (transactions ?? []).map((t: RawTransfer) => transferRow(t, MAIN_WALLET)),
     [transactions]
   )
 
-  if (error) return <Failed>The transfers didn&apos;t load.</Failed>
   return (
     <>
-      {isLoading || !transactions ? (
+      <p className={styles.note}>
+        Tokens moved in and out of the main Ethereum wallet. Transfers of ETH itself aren&apos;t
+        listed.
+      </p>
+      {error ? (
+        <Failed onRetry={retry}>The transfers didn&apos;t load.</Failed>
+      ) : !transactions ? (
         <Waiting rows={8} />
       ) : (
-        <ul className={styles.list}>
+        <ul className={styles.list} aria-busy={isLoading}>
           {rows.map((row: ReturnType<typeof transferRow>, i: number) => (
             <li key={row.hash + i} className={styles.row}>
               <p className={row.known ? styles.main : styles.note}>
@@ -109,7 +119,7 @@ function Transfers() {
         <button
           type="button"
           className={home.ghost}
-          disabled={isLoading || rows.length < PER_PAGE}
+          disabled={isLoading || Boolean(error) || rows.length < PER_PAGE}
           onClick={() => setPage(page + 1)}
         >
           Older

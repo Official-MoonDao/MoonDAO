@@ -49,7 +49,14 @@
   overflow-wrap: anywhere;
 }
 
+.list[aria-busy='true'] {
+  opacity: 0.5;
+}
+
+/* Grows the tap area to 44px without making the row taller. */
 .link {
+  margin-block: -0.6rem;
+  padding: 0.6rem 0.25rem;
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
@@ -63,6 +70,7 @@
   display: grid;
   justify-items: start;
   gap: 0.75rem;
+  margin-top: 1.25rem;
 }
 
 .pages {

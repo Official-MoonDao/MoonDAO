@@ -61,6 +61,17 @@ test('treasury shows holdings and pages through transfers', async ({ page }) => 
   await expect(page.getByText('Received 0.5 DAI')).toHaveCount(9)
 })
 
+test('a page of transfers that fails can be tried again', async ({ page }) => {
+  await mockWallet(page)
+  await page.goto('/treasury', { waitUntil: 'domcontentloaded' })
+  await expect(page.getByText('Received 0.5 DAI')).toHaveCount(9)
+  await page.route(/api\.etherscan\.io/, (route) => route.abort(), { times: 1 })
+  await page.getByRole('button', { name: 'Older' }).click()
+  await expect(page.getByText("The transfers didn't load.")).toBeVisible()
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.getByText('Received 0.5 DAI')).toHaveCount(2)
+})
+
 test('treasury says so when the wallet data fails', async ({ page }) => {
   await mockWallet(page, true)
   await page.goto('/treasury', { waitUntil: 'domcontentloaded' })

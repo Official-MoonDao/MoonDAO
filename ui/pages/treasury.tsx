@@ -19,7 +19,7 @@ export default function Treasury({ wallets }: InferGetStaticPropsType<typeof get
     <>
       <Head
         title="Treasury"
-        description="What MoonDAO holds, every transfer in and out, and the wallets it's kept in."
+        description="What MoonDAO holds, its latest token transfers, and the wallets it's kept in."
       />
       <DirectoryShell
         title="Treasury"
