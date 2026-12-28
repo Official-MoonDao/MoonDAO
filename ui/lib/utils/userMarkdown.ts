@@ -38,3 +38,27 @@ export const userHtml: NonNullable<MarkdownProps['rehypePlugins']> = [
   rehypeRaw,
   [rehypeSanitize, schema],
 ]
+
+const videoSchema = {
+  ...schema,
+  tagNames: [...(defaultSchema.tagNames ?? []), 'iframe'],
+  attributes: {
+    ...defaultSchema.attributes,
+    iframe: [
+      [
+        'src',
+        /^https:\/\/(?:(?:www\.)?youtube(?:-nocookie)?\.com\/embed|player\.vimeo\.com\/video)\//,
+      ] as [string, RegExp],
+      'title',
+      'allow',
+      'allowFullScreen',
+    ],
+  },
+}
+
+/** Same as `userHtml`, for text stored as HTML, not Markdown. Also keeps YouTube and Vimeo videos. */
+export const storedHtml = (html: string): NonNullable<MarkdownProps['rehypePlugins']> => [
+  () => () => ({ type: 'root', children: [{ type: 'raw', value: html }] } as any),
+  rehypeRaw,
+  [rehypeSanitize, videoSchema],
+]
