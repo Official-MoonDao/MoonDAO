@@ -111,6 +111,7 @@
     "cypress/integration/unit/checkout-liveness-cache.cy.ts",
     "cypress/integration/lib/layout/styles.cy.tsx",
     "cypress/integration/lib/mission/mission-config.cy.ts",
+    "cypress/integration/lib/mission/mission-preview.cy.ts",
     "cypress/integration/lib/mooney/contract-addresses.cy.ts",
     "cypress/integration/lib/network/utils.cy.ts",
     "cypress/integration/lib/search/advanced-search.cy.ts",
