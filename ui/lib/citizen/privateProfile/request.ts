@@ -63,7 +63,7 @@ export async function ownedCitizens(
   return owned.filter((o): o is { wallet: string; tokenId: number } => o.tokenId !== null)
 }
 
-/** Unix seconds, or null when it cannot be read. */
+/** Unix seconds, 0 for a cancelled citizenship, or null when it cannot be read. */
 export async function citizenExpiry(tokenId: number): Promise<number | null> {
   try {
     const expiresAt = await readContract({
@@ -71,7 +71,8 @@ export async function citizenExpiry(tokenId: number): Promise<number | null> {
       method: 'expiresAt' as string,
       params: [BigInt(tokenId)],
     })
-    return Number(String(expiresAt)) || null
+    const seconds = Number(String(expiresAt))
+    return Number.isFinite(seconds) ? seconds : null
   } catch {
     return null
   }

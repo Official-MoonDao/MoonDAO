@@ -41,6 +41,10 @@ export type StoredProfile = PrivateProfileInput & {
   kitAdded: boolean
   /** Notice key -> unix seconds when it was sent. */
   sent: Record<string, number>
+  /** Notice key -> how often the mail server said the address doesn't exist. */
+  refused?: Record<string, number>
+  /** Cancelling clears the on-chain date, so this is when we first saw it gone. Unix seconds. */
+  endedAt?: number
 }
 
 /** Kept after erasure so the token is never offered on-chain editing. */
@@ -187,6 +191,19 @@ export async function listProfiles(): Promise<Map<number, ProfileRecord>> {
   const all = (await requireDb().hgetall<Record<string, ProfileRecord>>(PROFILES)) ?? {}
   return new Map(Object.entries(all).map(([id, record]) => [Number(id), record]))
 }
+
+const careKey = (list: CareList) => `europe:care:${list}`
+export type CareList = 'drafts' | 'profiles'
+
+/** Where the daily job stopped when it ran out of time, or null to start over. */
+export const readCarePosition = async (list: CareList) => {
+  const position = await requireDb().get<string | number>(careKey(list))
+  return position === null ? null : String(position)
+}
+export const saveCarePosition = (list: CareList, position: string | null) =>
+  position === null
+    ? requireDb().del(careKey(list))
+    : requireDb().setex(careKey(list), DRAFT_TTL_SECONDS, position)
 
 let idCache: { ids: Set<number>; at: number } | null = null
 const ID_CACHE_MS = 60_000

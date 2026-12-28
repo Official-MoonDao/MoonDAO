@@ -1,3 +1,5 @@
+import { citizenLabel } from '@/lib/citizen/privateProfile/shared'
+
 type PrettyLinkData = {
   name: string
   id: string | number
@@ -50,9 +52,10 @@ export function generatePrettyLinks(
 export function generatePrettyLinkWithId(name: string, id: string | number) {
   if (id !== null && id !== undefined && isIdOnlyLink(id)) return String(id)
   if (name && id !== null && id !== undefined) {
-    let prettyLink = generatePrettyLink(name)
-    prettyLink = `${prettyLink}-${id}`
-    return prettyLink
+    // "Citizen #271" says nothing the id doesn't.
+    if (name.toLowerCase() === citizenLabel(id).toLowerCase()) return String(id)
+    // A path ends at "#" or "?", which would cut off the id.
+    return `${generatePrettyLink(name.replace(/[#?]/g, ''))}-${id}`
   }
 }
 

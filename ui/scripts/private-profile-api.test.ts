@@ -205,6 +205,17 @@ describe('Private profile API', () => {
     expect(((await store.readProfile(271)) as any).emailVerified).to.equal(true)
   })
 
+  it('says so when it may not unsubscribe an address', async () => {
+    const someone = { ...profile, email: 'someone-else@example.com', newsletter: true }
+    await signUp({ profile: someone })
+    owned[ALICE.wallets[0]] = 271
+    await send('profile', 'GET')
+    const left = await send('profile', 'PATCH', { body: { ...someone, newsletter: false } })
+    expect(left.body.unsubscribeByLink).to.equal(true)
+    const again = await send('profile', 'PATCH', { body: { ...someone, newsletter: false } })
+    expect(again.body.unsubscribeByLink).to.equal(false)
+  })
+
   it('rejects a file that is not a photo', async () => {
     await signUp()
     const res = await send('photo', 'POST', { raw: Buffer.from('nope'), query: { for: 'signup' } })

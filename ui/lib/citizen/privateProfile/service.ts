@@ -95,6 +95,19 @@ async function subscribeQuietly(email: string): Promise<boolean> {
 export const mayLeaveKit = (record: StoredProfile) => record.kitAdded || record.emailVerified
 
 /**
+ * True when someone left the newsletter but we may not unsubscribe their old
+ * address, so they have to use the link in the emails. `after` is null when the
+ * profile is being erased.
+ */
+export function mustUnsubscribeThemselves(
+  before: StoredProfile | null,
+  after: Pick<PrivateProfileInput, 'newsletter' | 'email'> | null
+): boolean {
+  if (!before?.newsletter || mayLeaveKit(before)) return false
+  return !after?.newsletter || after.email !== before.email
+}
+
+/**
  * Saves the owner's changes. `seen` is the record the request started from, or
  * null when there was nothing stored: after erasing a profile, or when a signup
  * expired before it was linked. Resolves to null when the profile was erased
@@ -155,13 +168,25 @@ export async function setPhoto(
   })
 }
 
-export async function markSent(tokenId: number, key: string, at: number) {
+/** Changes what the daily job keeps on a profile. Does nothing once it is erased. */
+async function noteCare(tokenId: number, change: (record: StoredProfile) => StoredProfile) {
   await withProfileLock(tokenId, async () => {
     const record = await readProfile(tokenId)
-    if (record?.status !== 'active') return
-    await saveProfile(tokenId, { ...record, sent: { ...record.sent, [key]: at } })
+    if (record?.status === 'active') await saveProfile(tokenId, change(record))
   })
 }
+
+export const markSent = (tokenId: number, key: string, at: number) =>
+  noteCare(tokenId, (record) => ({ ...record, sent: { ...record.sent, [key]: at } }))
+
+export const markRefused = (tokenId: number, key: string) =>
+  noteCare(tokenId, (record) => ({
+    ...record,
+    refused: { ...record.refused, [key]: (record.refused?.[key] ?? 0) + 1 },
+  }))
+
+export const setEndedAt = (tokenId: number, endedAt: number | undefined) =>
+  noteCare(tokenId, (record) => ({ ...record, endedAt }))
 
 /**
  * Erases everything we hold about a citizen except the token id itself. The

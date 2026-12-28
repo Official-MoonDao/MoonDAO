@@ -12,8 +12,8 @@ import { isCitizenTableQuery } from '@/lib/tableland/isCitizenTableQuery'
 import { getImgProps } from 'next/dist/shared/lib/get-img-props'
 import { imageConfigDefault } from 'next/dist/shared/lib/image-config'
 import defaultLoader from 'next/dist/shared/lib/image-loader'
-import { careEmail, runProfileCare, type CareDeps } from './care'
-import { withOwnProfile } from './client'
+import { careEmail, isUnknownAddress, MAX_REFUSALS, runProfileCare, type CareDeps } from './care'
+import { attachOwnProfile, ownerView, withOwnProfile } from './client'
 import * as photos from './photos'
 import { mergePrivateProfiles, searchPublicProfileIds } from './read'
 import * as service from './service'
@@ -123,20 +123,23 @@ describe('Private citizen profiles', () => {
       })
     })
     it('builds every mint and gas estimate from the safe values', () => {
-      const code = readFileSync('components/onboarding/CreateCitizen.tsx', 'utf8')
-      const from = code.indexOf('const executeFreeMint')
-      const to = code.indexOf('const handlePostMint')
-      const mints = code.slice(from, to)
-      const estimate = code.slice(
-        code.indexOf('const estimateMintGas'),
-        code.indexOf('const applyCachedFormImages')
+      const code = readFileSync('lib/onboarding/useCitizenCheckout.ts', 'utf8')
+      const between = (from: string, to: string) => {
+        const start = code.indexOf(from)
+        const end = code.indexOf(to, start)
+        expect(start, from).to.be.greaterThan(-1)
+        expect(end, to).to.be.greaterThan(start)
+        return code.slice(start, end)
+      }
+      expect(between('const executeFreeMint', 'const handlePostMint')).to.not.match(/citizenData/i)
+      const estimate = between('const estimateMintGas', 'const restoredForRef')
+      expect(estimate.match(/typed\.\w+/g)).to.deep.equal(['typed.name', 'typed.formResponseId'])
+      expect(estimate.match(/isPrivate \? placeholder\.\w+ : typed/g)).to.have.length(2)
+      // The geocoder is only reachable through the helper that checks first.
+      expect(code.match(/buildCitizenProfileMintFields\(/g)).to.have.length(1)
+      expect(between('const buildMintProfile', 'return buildCitizenProfileMintFields(')).to.include(
+        'if (isPrivate) return placeholderMintFields()'
       )
-      expect(mints).to.not.match(/citizenData/)
-      // The estimate may check that a name was entered, but must not send it.
-      expect(estimate.match(/citizenData\.\w+/g)).to.deep.equal([
-        'citizenData.name',
-        'citizenData.name',
-      ])
     })
   })
 
@@ -359,13 +362,51 @@ describe('Private citizen profiles', () => {
         true,
       ])
     })
+    it('says when leaving is up to the person themselves', () => {
+      const stored = { ...draft(), status: 'active' as const, photoId: null, sent: {} }
+      const before = { ...stored, newsletter: true, emailVerified: false, kitAdded: false }
+      const must = service.mustUnsubscribeThemselves
+      const stays = { newsletter: true, email: before.email }
+      expect(must(before, { ...stays, newsletter: false })).to.equal(true)
+      expect(must(before, { ...stays, email: 'new@example.com' })).to.equal(true)
+      expect(must(before, null)).to.equal(true)
+      expect(must(before, stays)).to.equal(false)
+      expect(must({ ...before, kitAdded: true }, null)).to.equal(false)
+      expect(must({ ...before, newsletter: false }, null)).to.equal(false)
+      expect(must(null, null)).to.equal(false)
+    })
   })
 
   describe('links', () => {
+    const nft = (id: number) =>
+      citizenRowToNFT(shared.labelPlaceholderRows([row(id)] as any[])[0] as any) as any
+    const own = (tokenId: number, isPublic: boolean) =>
+      ({ ...input({ isPublic }), tokenId, image: '/p', createdAt: 1, updatedAt: 1 } as any)
+
+    it('gives placeholder citizens a link that keeps its id', () => {
+      const path = (name: string, id: number) =>
+        new URL(`/citizen/${generatePrettyLinkWithId(name, id)}`, 'https://m.test')
+      expect(path('Citizen #271', 271).href).to.equal('https://m.test/citizen/271')
+      const odd = path('Who? #1 fan', 12)
+      expect([odd.pathname, odd.search, odd.hash]).to.deep.equal(['/citizen/who-1-fan-12', '', ''])
+    })
+    it('keeps a hidden name out of what the rest of the site reads', () => {
+      const citizen = attachOwnProfile(nft(900), own(900, false))
+      expect(JSON.stringify(citizen.metadata)).to.not.match(/Am|Toulouse|amelie|Rocket/)
+      expect(citizen.metadata.name).to.equal('Citizen #900')
+      expect(ownerView(citizen).metadata.name).to.equal(REAL)
+      expect(ownerView(citizen).metadata.image).to.equal('/p')
+      expect(attachOwnProfile(nft(900), own(900, true)).metadata.name).to.equal(REAL)
+      // Somebody else's profile never lands on this citizen.
+      expect(attachOwnProfile(nft(900), own(899, true)).metadata.name).to.equal('Citizen #900')
+    })
+    it('leaves regular citizens as they are', () => {
+      const regular = citizenRowToNFT(row(5, { name: 'Ryan', formId: 'x' }) as any)
+      expect(attachOwnProfile(regular, own(5, false))).to.equal(regular)
+      expect(ownerView(regular)).to.equal(regular)
+      expect(ownerView(undefined)).to.equal(undefined)
+    })
     it("keeps a hidden citizen's name out of profile and invite links", () => {
-      const nft = (id: number) => citizenRowToNFT({ ...row(id), offchain: true } as any)
-      const own = (tokenId: number, isPublic: boolean) =>
-        ({ ...input({ isPublic }), tokenId, image: '', createdAt: 1, updatedAt: 1 } as any)
       expect(withOwnProfile(nft(901), own(901, false)).metadata.name).to.equal(REAL)
       expect(generatePrettyLinkWithId(REAL, 901)).to.equal('901')
       expect(inviteLink('https://m.test', { id: 901, name: REAL })).to.equal(
@@ -488,6 +529,90 @@ describe('Private citizen profiles', () => {
       expect(report.problems).to.deep.equal(['citizen 271: expiry unreadable'])
       expect((await store.readProfile(271))?.status).to.equal('active')
     })
+    it('deletes a cancelled citizenship a year after noticing it', async () => {
+      await linked()
+      const cancelled = (days: number) =>
+        runProfileCare(deps({ citizenExpiry: async () => 0, now: () => (now + days * DAY) * 1000 }))
+      expect(await cancelled(0)).to.include({ warned: 0, erased: 0 })
+      expect((await cancelled(0)).problems).to.deep.equal([])
+      expect((await cancelled(334)).warned).to.equal(0)
+      expect((await cancelled(335)).warned).to.equal(1)
+      expect((await cancelled(364)).erased).to.equal(0)
+      expect((await cancelled(365)).erased).to.equal(1)
+    })
+    it('forgets a cancellation once the citizenship is paid again', async () => {
+      await linked()
+      await runProfileCare(deps({ citizenExpiry: async () => 0 }))
+      expect(((await store.readProfile(271)) as store.StoredProfile).endedAt).to.equal(now)
+      await runProfileCare(deps())
+      expect(((await store.readProfile(271)) as store.StoredProfile).endedAt).to.equal(undefined)
+    })
+    it('still deletes when the address does not exist, after full notice', async () => {
+      await linked()
+      const at = (days: number) =>
+        runProfileCare(
+          deps({
+            citizenExpiry: async () => now - 340 * DAY,
+            now: () => (now + days * DAY) * 1000,
+            sendMail: async () => {
+              throw Object.assign(new Error('rejected <amelie@example.com>'), {
+                code: 'EENVELOPE',
+                response: '550-5.1.1 The email account that you tried to reach does not exist.',
+              })
+            },
+          })
+        )
+      for (let run = 0; run < MAX_REFUSALS; run++) {
+        const report = await at(run)
+        expect(report.problems).to.deep.equal(['citizen 271: email address refused'])
+      }
+      const warned = MAX_REFUSALS - 1
+      expect((await at(warned + 29)).erased).to.equal(0)
+      expect((await at(warned + 30)).erased).to.equal(1)
+    })
+    it('never takes an outage or a sending limit for a missing address', () => {
+      expect(isUnknownAddress({ code: 'EAUTH', response: '535 5.7.8 Bad credentials' })).to.equal(
+        false
+      )
+      const limit = '550 5.4.5 Daily user sending limit exceeded'
+      expect(isUnknownAddress({ code: 'EENVELOPE', response: limit })).to.equal(false)
+      expect(isUnknownAddress(new Error('smtp down'))).to.equal(false)
+      expect(isUnknownAddress(null)).to.equal(false)
+    })
+    it('carries on where a run that ran out of time stopped', async () => {
+      const ids = [11, 12, 13, 14]
+      for (const id of ids) {
+        await store.saveDraft(USER, draft())
+        await service.linkDraft(USER, id, WALLET)
+      }
+      const seen: number[] = []
+      const realNow = Date.now
+      const start = realNow()
+      let spent = 0
+      Date.now = () => start + spent
+      const run = () => {
+        spent = 0
+        return runProfileCare(
+          deps({
+            citizenExpiry: async (id) => {
+              seen.push(id)
+              spent += 60
+              return now + 200 * DAY
+            },
+          }),
+          start + 100
+        )
+      }
+      try {
+        expect((await run()).problems).to.deep.equal([
+          'profiles: ran out of time; the next run continues',
+        ])
+        await run()
+      } finally {
+        Date.now = realNow
+      }
+      expect(seen).to.deep.equal([11, 12, 13, 14])
+    })
     it('does not count a warning whose email failed', async () => {
       await linked()
       const report = await runProfileCare(
@@ -499,6 +624,7 @@ describe('Private citizen profiles', () => {
         })
       )
       expect(report.warned).to.equal(0)
+      expect(report.problems).to.deep.equal(['citizen 271: email not sent (unknown error)'])
       expect(((await store.readProfile(271)) as store.StoredProfile).sent).to.deep.equal({})
     })
     it('writes clear emails without personal details', () => {

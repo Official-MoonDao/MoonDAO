@@ -6,7 +6,12 @@ import { findOwnPrivateCitizen } from '@/lib/citizen/privateProfile/owner'
 import { deleteDraftPhoto } from '@/lib/citizen/privateProfile/photos'
 import { errorMessage } from '@/lib/citizen/privateProfile/read'
 import { ownedCitizenId, readCaller } from '@/lib/citizen/privateProfile/request'
-import { eraseProfile, toOwnProfile, updateProfile } from '@/lib/citizen/privateProfile/service'
+import {
+  eraseProfile,
+  mustUnsubscribeThemselves,
+  toOwnProfile,
+  updateProfile,
+} from '@/lib/citizen/privateProfile/service'
 import { PRIVACY_NOTICE_VERSION, validatePrivateProfile } from '@/lib/citizen/privateProfile/shared'
 import {
   deleteDraft,
@@ -15,7 +20,7 @@ import {
   readDraft,
   saveDraft,
 } from '@/lib/citizen/privateProfile/store'
-import { citizenSignupMode, resolveSignupCountry } from '@/lib/geo/citizenSignup'
+import { resolveSignupCountry } from '@/lib/geo/citizenSignup'
 import { getSignupCountry } from '@/lib/geo/signupCountry'
 
 export const config = { api: { bodyParser: { sizeLimit: '32kb' } } }
@@ -39,7 +44,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
 
     if (req.method === 'POST') {
       const country = resolveSignupCountry(await getSignupCountry(req), req.body?.statedCountry)
-      if (!europeSignupReady() || citizenSignupMode(country, true) === 'restricted') {
+      if (!europeSignupReady()) {
         return res.status(451).json({ error: 'Citizenship is not available in your region yet.' })
       }
       const wallet = String(req.body?.wallet ?? '').toLowerCase()
@@ -101,16 +106,23 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         emailVerified: caller.emails.includes(parsed.value.email.toLowerCase()),
       })
       if (!saved) return res.status(409).json({ error: 'This profile was just deleted.' })
-      return res
-        .status(200)
-        .json({ state: 'active', tokenId: own.tokenId, profile: toOwnProfile(own.tokenId, saved) })
+      return res.status(200).json({
+        state: 'active',
+        tokenId: own.tokenId,
+        profile: toOwnProfile(own.tokenId, saved),
+        unsubscribeByLink: mustUnsubscribeThemselves(active, parsed.value),
+      })
     }
 
     // The waiting signup goes first, so nothing can link it again afterward.
     await deleteDraftPhoto(caller.userId)
     await deleteDraft(caller.userId)
     await eraseProfile(own.tokenId)
-    return res.status(200).json({ state: 'erased', tokenId: own.tokenId })
+    return res.status(200).json({
+      state: 'erased',
+      tokenId: own.tokenId,
+      unsubscribeByLink: mustUnsubscribeThemselves(active, null),
+    })
   } catch (error) {
     console.error(`[private-profile] ${req.method} failed:`, errorMessage(error))
     return res.status(503).json({ error: 'Something went wrong. Please try again.' })
