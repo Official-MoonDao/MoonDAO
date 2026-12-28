@@ -9,6 +9,7 @@ import {
   FALLBACK_CITIZEN_YEAR_USD,
   FALLBACK_TEAM_YEAR_USD,
   formatYearlyUsd,
+  citizenMooneyWei,
   publicYearWei,
   SECONDS_PER_YEAR,
   withMooneyQuarter,
@@ -86,6 +87,14 @@ describe('public yearly USD', () => {
     )
   })
 
+  it('counts the MOONEY part of a citizen year only once the checkout is live', () => {
+    const perSecond = BigInt(1_000)
+    const treasury = perSecond * BigInt(SECONDS_PER_YEAR)
+    assert.strictEqual(citizenMooneyWei(perSecond, true), withMooneyQuarter(treasury) - treasury)
+    assert.strictEqual(citizenMooneyWei(perSecond, false), BigInt(0))
+    assert.strictEqual(citizenMooneyWei(BigInt(0), true), BigInt(0))
+  })
+
   it('converts ETH to a positive USD amount and never falls through to zero', () => {
     assert.strictEqual(
       yearlyUsd({
@@ -144,12 +153,11 @@ describe('server HTML does not start public stats at zero', () => {
     assert.ok(source.includes('formatCountStat'))
   })
 
-  it('the join pricing card is USD from props, not a zero or an ETH amount', () => {
+  it('/join reads its price on the server and never makes one up', () => {
     const source = fs.readFileSync(path.join(uiRoot, 'pages/join.tsx'), 'utf8')
     assert.ok(!source.includes('citizenUsdPrice || 0'))
     assert.ok(!source.includes('teamUsdPrice || 0'))
     assert.ok(!source.includes('Arbitrum ETH'))
-    assert.ok(source.includes('formatYearlyUsd'))
-    assert.ok(source.includes('readPublicYearlyUsd'))
+    assert.ok(source.includes('readCitizenYearPrice()'))
   })
 })

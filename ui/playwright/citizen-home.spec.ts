@@ -30,7 +30,8 @@ test.describe('citizen homepage', () => {
     await openHome(page)
     const cta = page.getByTestId('hero-cta')
     await expect(cta).toHaveText(/Become a Citizen/)
-    await expect(cta).toHaveAttribute('href', '/citizen')
+    // Newcomers see what they get before the checkout.
+    await expect(cta).toHaveAttribute('href', '/join')
     // With no live quote it names the terms alone, never a made-up dollar figure.
     await expect(page.getByTestId('hero-price')).toHaveText(
       /^(About \$\d+ for 12 months|[\d.]+ ETH for 12 months|One payment, 12 months)\. Never renews by itself\.$/
@@ -65,9 +66,9 @@ test.describe('citizen homepage', () => {
     await expect(page.getByTestId('moon-base')).toHaveAttribute('data-phase', '1')
   })
 
-  test('every join action leads to the citizen checkout', async ({ page }) => {
+  test('every join action after the hero leads to the citizen checkout', async ({ page }) => {
     await openHome(page)
-    for (const id of ['hero-cta', 'achievements-cta', 'frank-cta', 'offer-cta', 'close-cta']) {
+    for (const id of ['achievements-cta', 'frank-cta', 'offer-cta', 'close-cta']) {
       await expect(page.getByTestId(id)).toHaveAttribute('href', '/citizen')
     }
   })
@@ -216,16 +217,31 @@ test.describe('citizen homepage', () => {
     await expect(page.getByTestId('pitch-cta')).toHaveAttribute('href', '/citizen')
   })
 
-  test('press logos follow the hero without leading away', async ({ page }) => {
+  test('press logos open their articles in a new tab', async ({ page }) => {
     await openHome(page)
     const press = page.getByTestId('press')
     await expect(press.getByRole('img')).toHaveCount(5)
-    await expect(press.getByRole('link')).toHaveCount(0)
+    for (const [outlet, host] of [
+      ['Space.com', 'space.com'],
+      ['Forbes', 'forbes.com'],
+      ['CNET', 'cnet.com'],
+      ['VICE', 'vice.com'],
+      ['Houston Chronicle', 'houstonchronicle.com'],
+    ]) {
+      const link = press.getByRole('link', { name: outlet })
+      await expect(link).toHaveAttribute(
+        'href',
+        new RegExp(`^https://www\\.${host}/.+moon|^https://www\\.${host}/.+blockchain`)
+      )
+      await expect(link).toHaveAttribute('target', '_blank')
+    }
   })
 
   test('few links lead away before the offer', async ({ page }) => {
     await openHome(page)
-    const away = await page.locator('section:not(#become-a-citizen)').evaluateAll((sections) => {
+    // Press articles open in a new tab, so they do not count.
+    const sections = page.locator('section:not(#become-a-citizen):not([data-testid="press"])')
+    const away = await sections.evaluateAll((sections) => {
       const offer = document.querySelector('#become-a-citizen')!
       const before = sections.filter(
         (section) => section.compareDocumentPosition(offer) & Node.DOCUMENT_POSITION_FOLLOWING
@@ -295,7 +311,7 @@ test.describe('citizen homepage', () => {
     await openHome(page)
     const pass = page.getByTestId('citizen-pass')
     await pass.scrollIntoViewIfNeeded()
-    await expect(pass).toContainText('A voice on every proposal')
+    await expect(pass).toContainText('MOONEY to lock for voting power')
     await pass.hover({ position: { x: 40, y: 60 } })
     await expect(pass).toHaveAttribute('data-held', 'true')
     await page.mouse.move(5, 5)

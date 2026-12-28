@@ -557,17 +557,29 @@
   grid-column: 2 / span 2;
 }
 
-.pressLogo {
+.pressLink {
   display: grid;
   place-items: center;
   min-height: 2.75rem;
 }
 
-.pressLogo img {
+.pressLink img {
   width: 100%;
   max-width: 9.5rem;
   height: auto;
   opacity: 0.85;
+  transition: opacity 200ms ease;
+}
+
+.pressLink:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 3px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pressLink:hover img {
+    opacity: 1;
+  }
 }
 
 @media (min-width: 700px) {
@@ -930,6 +942,7 @@
 }
 
 .faqItem {
+  scroll-margin-top: 5rem;
   border-bottom: 1px solid var(--rule);
 }
 

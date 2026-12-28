@@ -1,12 +1,22 @@
-import { HOME_FAQ } from 'const/citizenHomeContent'
-import { useId, useState } from 'react'
+import { HOME_FAQ, type FaqItem } from 'const/citizenHomeContent'
+import { useEffect, useId, useState } from 'react'
 import Reveal from './Reveal'
 import styles from './CitizenHome.module.css'
 import s from './Sections.module.css'
 
-export default function HomeFaq() {
+export default function HomeFaq({ items = HOME_FAQ }: { items?: FaqItem[] }) {
   const [open, setOpen] = useState<number | null>(null)
   const baseId = useId()
+
+  useEffect(() => {
+    const openLinked = () => {
+      const linked = items.findIndex(({ id }) => id && `#${id}` === window.location.hash)
+      if (linked >= 0) setOpen(linked)
+    }
+    openLinked()
+    window.addEventListener('hashchange', openLinked)
+    return () => window.removeEventListener('hashchange', openLinked)
+  }, [items])
 
   return (
     <section className={`${s.section} ${s.faqGround} ${styles.print}`} aria-labelledby="faq-title">
@@ -21,12 +31,12 @@ export default function HomeFaq() {
           </h2>
         </Reveal>
         <div className={s.faqList}>
-          {HOME_FAQ.map((item, i) => {
+          {items.map((item, i) => {
             const isOpen = open === i
             const panelId = `${baseId}-panel-${i}`
             const buttonId = `${baseId}-button-${i}`
             return (
-              <div key={item.question} className={s.faqItem}>
+              <div key={item.question} id={item.id} className={s.faqItem}>
                 <h3>
                   <button
                     id={buttonId}

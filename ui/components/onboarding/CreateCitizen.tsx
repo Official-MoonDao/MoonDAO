@@ -1,3 +1,5 @@
+import { CheckIcon } from '@heroicons/react/20/solid'
+import { MAX_BUDGET_USD } from 'const/config'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/router'
@@ -38,6 +40,11 @@ const ClaimCitizenshipMooney = dynamic(
 )
 
 const DEFAULT_PHOTO = '/assets/citizen-default.webp'
+const CHECKOUT_BENEFITS = [
+  'Share in quarterly rewards for your space work',
+  `Pitch a project for up to $${MAX_BUDGET_USD.toLocaleString('en-US')}`,
+  'Enter the selection to fly beside Frank White',
+]
 const DASHBOARD_TOUR = '/dashboard?tour=1'
 
 type CreateCitizenProps = {
@@ -252,6 +259,17 @@ export function CitizenSignUp({
                     />
                   }
                 />
+                <ul
+                  className="space-y-1.5 pt-4 text-[14px] leading-snug text-slate-200"
+                  data-testid="checkout-benefits"
+                >
+                  {CHECKOUT_BENEFITS.map((benefit) => (
+                    <li key={benefit} className="flex gap-2.5">
+                      <CheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-indigo-300" aria-hidden />
+                      {benefit}
+                    </li>
+                  ))}
+                </ul>
                 {!hasInvite && (
                   <p className="pt-3 text-center text-[13px] text-slate-400">
                     About ${Math.round(priceUsd)} for 12 months. It never renews by itself.

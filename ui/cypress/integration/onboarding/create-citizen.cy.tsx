@@ -60,6 +60,7 @@ describe('<CreateCitizen />', () => {
   it('starts with sign-in and asks for nothing else', () => {
     mountFlow()
     cy.contains('h1', 'Become a citizen of MoonDAO').should('be.visible')
+    cy.get('[data-testid="checkout-benefits"] li').should('have.length', 3)
     cy.get('#onboarding-google-button').should('be.visible')
     cy.get('#onboarding-email-input').should('be.visible')
     cy.get('#citizen-name-input').should('not.exist')

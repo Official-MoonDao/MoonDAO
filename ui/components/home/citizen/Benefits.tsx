@@ -16,7 +16,7 @@ function shortDate(label: string) {
   return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }
 
-function FundingBlock({
+export function FundingBlock({
   ctaHref,
   pitchDeadline,
 }: {
@@ -79,7 +79,7 @@ function FundingBlock({
   )
 }
 
-function RewardsBlock({ offer }: { offer: CitizenOffer }) {
+export function RewardsBlock({ offer }: { offer: CitizenOffer }) {
   const { label, usdc, contributors } = LAST_CONTRIBUTION_ROUND
   const reward = usdc / contributors
   const price = offer.quotedUsd ? usd(offer.quotedUsd) : offer.yearEthLabel

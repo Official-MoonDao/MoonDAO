@@ -3,8 +3,11 @@ import Globe, { GlobeMethods } from 'react-globe.gl'
 import useGlobeSize from '@/lib/globe/useGlobeSize'
 import MOON_LANDINGS from '../../public/react-globe/moon_landings.json'
 
-export default function Moon() {
-  const size = useGlobeSize()
+type MoonProps = { width?: number; height?: number }
+
+export default function Moon({ width, height }: MoonProps) {
+  const defaultSize = useGlobeSize()
+  const size = width && height ? { width, height } : defaultSize
   const globeRef = useRef<GlobeMethods | undefined>()
 
   useEffect(() => {

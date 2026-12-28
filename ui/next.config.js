@@ -110,6 +110,8 @@ module.exports = withBundleAnalyzer(
           // two index pages, which share one output folder.
           '/news!(letters)': ['./content/updates/*.md'],
           '/updates!(/**)': ['./content/updates/*.md'],
+          // The dashboard's feed lists them too, and sits in that same folder.
+          '/dashboard': ['./content/updates/*.md'],
           '/api/og/listing': [
             './lib/og/fonts/Lato-Regular.ttf',
             './public/metadata-image.png',
@@ -435,10 +437,10 @@ module.exports = withBundleAnalyzer(
             destination: '/contributions',
             permanent: true,
           },
-          // Matchups moved onto /contributions, under the submit panel.
+          // Matchups have their own page, next to the submission form.
           {
             source: '/contribute-vote',
-            destination: '/contributions#evaluate',
+            destination: '/contributions/evaluate',
             permanent: false,
           },
           {
@@ -449,6 +451,13 @@ module.exports = withBundleAnalyzer(
           {
             source: '/propose',
             destination: '/proposals',
+            permanent: true,
+          },
+          // The directory used to live on /join as tabs.
+          {
+            source: '/join',
+            has: [{ type: 'query', key: 'tab', value: '(?<tab>citizens|teams|map)' }],
+            destination: '/network?tab=:tab',
             permanent: true,
           },
           {

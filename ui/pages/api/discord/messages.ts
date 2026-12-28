@@ -1,8 +1,9 @@
 import { NextApiRequest, NextApiResponse } from 'next'
+import { ANNOUNCEMENTS_CHANNEL_ID } from '@/lib/discord/announcements'
 import { isMessageContentRedacted } from '@/lib/discord/messageContent'
 
 const channelIDs: any = {
-  announcements: '914976122855374958',
+  announcements: ANNOUNCEMENTS_CHANNEL_ID,
 }
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {

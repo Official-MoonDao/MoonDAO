@@ -1,5 +1,3 @@
-import { PlusCircleIcon } from '@heroicons/react/20/solid'
-import { GlobeAmericasIcon, ListBulletIcon, MoonIcon } from '@heroicons/react/24/outline'
 import {
   DEFAULT_CHAIN_V5,
   TEAM_TABLE_NAMES,
@@ -7,45 +5,53 @@ import {
   TEAM_TABLE_ADDRESSES,
   CITIZEN_TABLE_ADDRESSES,
 } from 'const/config'
+import { BLOCKED_CITIZENS, BLOCKED_TEAMS } from 'const/whitelist'
 import { GetStaticProps } from 'next'
-import dynamic from 'next/dynamic'
+import NextHead from 'next/head'
 import { useRouter } from 'next/router'
-import React, { useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect, useCallback, useContext } from 'react'
 import { useDebounce } from 'react-use'
+import CitizenContext from '@/lib/citizen/citizen-context'
 import { LISTED_CITIZENS_SQL } from '@/lib/citizen/visibility'
-import { networkCard } from '@/lib/layout/styles'
 import { NetworkTab } from '@/lib/network/types'
 import { useMapData } from '@/lib/network/useMapData'
 import { useTeams, useCitizens } from '@/lib/network/useNetworkData'
-import { generatePrettyLink, generatePrettyLinkWithId } from '@/lib/subscription/pretty-links'
+import { appendToWhereClause, buildExcludeIdsCondition } from '@/lib/network/utils'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import { useChainDefault } from '@/lib/thirdweb/hooks/useChainDefault'
 import { useShallowQueryRoute } from '@/lib/utils/hooks'
-import Container from '../components/layout/Container'
+import Backdrop from '../components/home/citizen/Backdrop'
+import CitizenButton from '../components/home/citizen/CitizenButton'
+import home from '../components/home/citizen/CitizenHome.module.css'
 import Head from '../components/layout/Head'
-import CardGridContainer from '@/components/layout/CardGridContainer'
-import ContentLayout from '@/components/layout/ContentLayout'
-import NetworkCardSkeleton from '@/components/layout/NetworkCardSkeleton'
 import { NoticeFooter } from '@/components/layout/NoticeFooter'
-import PaginationButtons from '@/components/layout/PaginationButtons'
-import Search from '@/components/layout/Search'
-import StandardButton from '@/components/layout/StandardButton'
-import StandardDetailCard from '@/components/layout/StandardDetailCard'
-import Tab from '@/components/layout/Tab'
+import { CardSkeleton, CitizenCard, TeamCard } from '@/components/network/DirectoryCard'
+import DirectoryPages from '@/components/network/DirectoryPages'
+import DirectorySearch from '@/components/network/DirectorySearch'
+import styles from '@/components/network/Network.module.css'
+import NetworkMap from '@/components/network/NetworkMap'
+import Segmented from '@/components/network/Segmented'
 
-const Earth = dynamic(() => import('@/components/globe/Earth'), { ssr: false })
-const Moon = dynamic(() => import('@/components/globe/Moon'), { ssr: false })
+// Fills the last row of the 2, 4 and 5 column citizen grids.
+const PAGE_SIZE = 20
+
+type MapView = 'earth' | 'moon'
 
 export default function Network({
   initialTeams,
   initialCitizens,
   citizensLocationData,
+  teamCount = 0,
+  citizenCount = 0,
 }: {
   initialTeams?: any[]
   initialCitizens?: any[]
   citizensLocationData?: any[]
+  teamCount?: number
+  citizenCount?: number
 }) {
   const router = useRouter()
+  const { citizen } = useContext(CitizenContext)
   const shallowQueryRoute = useShallowQueryRoute()
 
   const [input, setInput] = useState('')
@@ -63,7 +69,7 @@ export default function Network({
   )
 
   const [tab, setTab] = useState<NetworkTab>('citizens')
-  const [mapView, setMapView] = useState<string>('earth')
+  const [mapView, setMapView] = useState<MapView>('earth')
   const [pageIdx, setPageIdx] = useState(1)
 
   useEffect(() => {
@@ -99,6 +105,7 @@ export default function Network({
 
   const teamsResult = useTeams({
     page: isTeamsTab ? pageIdx : 1,
+    pageSize: PAGE_SIZE,
     search: isTeamsTab ? debouncedSearch : '',
     enabled: isTeamsTab || isMapTab,
     initialData: initialTeams,
@@ -106,6 +113,7 @@ export default function Network({
 
   const citizensResult = useCitizens({
     page: isCitizensTab ? pageIdx : 1,
+    pageSize: PAGE_SIZE,
     search: isCitizensTab ? debouncedSearch : '',
     enabled: isCitizensTab || isMapTab,
     initialData: initialCitizens,
@@ -118,218 +126,169 @@ export default function Network({
     ? teamsResult
     : isCitizensTab
     ? citizensResult
-    : { data: [], isLoading: false, error: null, maxPage: 1 }
+    : { data: [], isLoading: false, error: null, maxPage: 1, totalCount: 0 }
+
+  // The live count arrives after the first render; the built page already knows it.
+  const builtCount = isTeamsTab ? teamCount : citizenCount
+  const maxPage =
+    currentData.totalCount || debouncedSearch
+      ? currentData.maxPage
+      : Math.max(1, Math.ceil(builtCount / PAGE_SIZE))
+
+  // An old link can point past the last page.
+  useEffect(() => {
+    if (!currentData.isLoading && currentData.totalCount > 0 && pageIdx > currentData.maxPage) {
+      handlePageChange(currentData.maxPage)
+    }
+  }, [
+    currentData.isLoading,
+    currentData.totalCount,
+    currentData.maxPage,
+    pageIdx,
+    handlePageChange,
+  ])
 
   useChainDefault()
 
-  function renderNFTs() {
+  function renderDirectory() {
     const nfts = currentData.data
-
-    if (currentData.isLoading && nfts.length === 0) {
-      return Array.from({ length: 10 }, (_, i) => <NetworkCardSkeleton key={i} />)
-    }
 
     if (nfts.length === 0 && !currentData.isLoading) {
       return (
-        <div className="col-span-full text-center py-12">
-          <div className="text-slate-400 mb-4">
-            <ListBulletIcon className="w-16 h-16 mx-auto mb-4 opacity-50" />
-          </div>
-          <h3 className="text-xl font-heading font-semibold text-white mb-2">No {tab} found</h3>
-          <p className="text-slate-400">
-            {debouncedSearch
-              ? `No results for "${debouncedSearch}"`
-              : `No ${tab} available at the moment.`}
-          </p>
+        <div className={styles.empty} role="status">
+          <h2 className={home.title}>
+            {currentData.error
+              ? `The ${tab} list didn't load.`
+              : debouncedSearch
+              ? `No ${tab} match "${debouncedSearch}".`
+              : `No ${tab} to show yet.`}
+          </h2>
+          {currentData.error ? (
+            <button type="button" className={home.ghost} onClick={() => router.reload()}>
+              Try again
+            </button>
+          ) : debouncedSearch ? (
+            <button type="button" className={home.ghost} onClick={() => setInput('')}>
+              Clear search
+            </button>
+          ) : null}
         </div>
       )
     }
 
-    return nfts.map((nft, i) => {
-      const link = `/${tab === 'teams' ? 'team' : 'citizen'}/${
-        tab === 'teams'
-          ? generatePrettyLink(nft.metadata.name)
-          : generatePrettyLinkWithId(nft.metadata.name, nft.id.toString())
-      }`
-
-      return (
-        <div className="w-full h-full" key={`${nft.metadata.name}-${nft.id}-${i}`}>
-          <StandardDetailCard
-            title={nft.metadata.name}
-            paragraph={nft.metadata.description}
-            image={nft.metadata.image}
-            link={link}
-            hideParagraphOnMobile={isCitizensTab}
-          />
+    const Card = isTeamsTab ? TeamCard : CitizenCard
+    return (
+      <>
+        <div className={isTeamsTab ? styles.teams : styles.citizens}>
+          {nfts.length === 0
+            ? Array.from({ length: PAGE_SIZE }, (_, i) => (
+                <CardSkeleton key={i} team={isTeamsTab} />
+              ))
+            : nfts.map((nft, i) => <Card key={`${tab}-${nft.id}`} nft={nft} priority={i < 5} />)}
         </div>
-      )
-    })
+        <DirectoryPages page={pageIdx} maxPage={maxPage} onChange={handlePageChange} />
+      </>
+    )
   }
 
   return (
-    <div className="animate-fadeIn">
+    <>
+      <NextHead>
+        <link
+          rel="preload"
+          as="font"
+          type="font/woff2"
+          href="/fonts/citizen-home/BricolageGrotesque-Variable.woff2"
+          crossOrigin="anonymous"
+        />
+        <link
+          rel="preload"
+          as="font"
+          type="font/woff2"
+          href="/fonts/citizen-home/InstrumentSans-Variable.woff2"
+          crossOrigin="anonymous"
+        />
+      </NextHead>
       <Head
-        title="Explore the Network | MoonDAO"
+        title="Explore the Network"
         description="Discover and connect with citizens and teams building the future of space exploration"
         image="https://ipfs.io/ipfs/QmbbjvWBUAXPPibj4ZbzzErVaZBSD99r3dbt5CGQMd5Bkh"
       />
 
-      <Container>
-        <ContentLayout
-          header="Explore the Network"
-          headerSize="max(20px, 3vw)"
-          mainPadding
-          mode="compact"
-          popOverEffect={false}
-          isProfile
-          preFooter={
-            <>
-              <NoticeFooter
-                defaultTitle="Need Help?"
-                defaultDescription="Submit a ticket in the support channel on MoonDAO's Discord!"
-                defaultButtonText="Submit a Ticket"
-                defaultButtonLink="https://moondao.com/discord"
-                imageWidth={200}
-                imageHeight={200}
-              />
-            </>
-          }
-        >
-          {/* No rounded overflow frame here. Its 5vmax corner and overflow
-              hidden cut through the Join Network button at the top right. */}
-          <div className="mb-5">
-            <div id="network-controls" className="mb-8">
-              <div className="flex flex-col lg:flex-row gap-4 items-center justify-between">
-                <div
-                  className={`w-full lg:w-auto min-w-0 max-w-[320px] bg-white/5 backdrop-blur-sm rounded-xl border border-white/10 px-4 py-3 ${
-                    isMapTab ? 'invisible' : ''
-                  }`}
-                >
-                  <Search
-                    className="w-full"
-                    input={input}
-                    setInput={setInput}
-                    placeholder={
-                      isTeamsTab
-                        ? 'Search teams'
-                        : isCitizensTab
-                        ? 'Search citizens'
-                        : 'Search network'
-                    }
-                  />
-                </div>
-
-                <div className="bg-white/5 backdrop-blur-sm rounded-xl border border-white/10 p-1.5">
-                  <div className="flex text-sm gap-1">
-                    <Tab
-                      tab="citizens"
-                      currentTab={tab}
-                      setTab={handleTabChange}
-                      icon="/assets/icon-passport.svg"
-                    >
-                      Citizens
-                    </Tab>
-                    <Tab
-                      tab="teams"
-                      currentTab={tab}
-                      setTab={handleTabChange}
-                      icon="/assets/icon-org.svg"
-                    >
-                      Teams
-                    </Tab>
-                    <Tab
-                      tab="map"
-                      currentTab={tab}
-                      setTab={handleTabChange}
-                      icon={<GlobeAmericasIcon width={20} height={20} />}
-                    >
-                      Map
-                    </Tab>
-                  </div>
-                </div>
-
-                <div className="w-full lg:w-auto min-w-0 max-w-[320px] flex justify-end">
-                  <StandardButton
-                    className="gradient-2 rounded-xl hover:scale-105 transition-transform"
-                    hoverEffect={false}
-                    link="/join"
-                  >
-                    <div className="flex items-center justify-center gap-2">
-                      <PlusCircleIcon width={16} height={16} />
-                      <span className="text-sm">Join Network</span>
-                    </div>
-                  </StandardButton>
-                </div>
+      <div className={`${home.root} ${styles.page}`}>
+        <header className={`${styles.header} ${home.print}`}>
+          <Backdrop src="/assets/home-print/city-dusk.webp" focus="50% 91%" priority>
+            <div className={styles.shade} />
+          </Backdrop>
+          <div className={`${home.wrap} ${styles.headerRow}`}>
+            <div>
+              <h1 className={`${home.display} ${styles.title}`}>Explore the Network</h1>
+              <p className={`${home.lead} ${styles.intro}`}>
+                Meet the people and teams working toward a permanent home on the Moon.
+              </p>
+            </div>
+            {!citizen && (
+              <div className={styles.joinTop} data-cta-location="network_header">
+                <CitizenButton href="/join">Join the Network</CitizenButton>
               </div>
-            </div>
-
-            <div id="network-content" className="pb-16">
-              {isMapTab ? (
-                <div className={`${networkCard.base} p-6 md:p-8`}>
-                  <div className="mb-6">
-                    <div className="flex justify-center">
-                      <div className="bg-white/10 backdrop-blur-sm rounded-xl border border-white/10 p-1.5">
-                        <div className="flex text-sm gap-1">
-                          <Tab
-                            tab="earth"
-                            setTab={setMapView}
-                            currentTab={mapView}
-                            icon={<GlobeAmericasIcon width={20} height={20} />}
-                          >
-                            Earth
-                          </Tab>
-                          <Tab
-                            tab="moon"
-                            setTab={setMapView}
-                            currentTab={mapView}
-                            icon={<MoonIcon width={20} height={20} />}
-                          >
-                            Moon
-                          </Tab>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="w-full flex justify-center">
-                    <div
-                      className={`w-full max-w-4xl rounded-lg z-[100] min-h-[60vh] ${networkCard.base} shadow-xl overflow-hidden`}
-                    >
-                      <div
-                        className={`flex items-center justify-center ${
-                          mapView !== 'earth' && 'hidden'
-                        }`}
-                      >
-                        <Earth pointsData={mapData.data || []} />
-                      </div>
-                      <div className={`${mapView !== 'moon' && 'hidden'}`}>
-                        <Moon />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className={`${networkCard.base} p-6 md:p-8`}>
-                  <CardGridContainer xsCols={1} smCols={1} mdCols={2} lgCols={2} maxCols={2} center>
-                    {renderNFTs()}
-                  </CardGridContainer>
-
-                  {!isMapTab && (
-                    <div className="mt-8">
-                      <PaginationButtons
-                        handlePageChange={handlePageChange}
-                        maxPage={currentData.maxPage}
-                        pageIdx={pageIdx}
-                        label="Page"
-                      />
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
+            )}
           </div>
-        </ContentLayout>
-      </Container>
-    </div>
+        </header>
+
+        <div className={`${home.wrap} ${styles.content}`}>
+          <div id="network-controls" className={styles.controls}>
+            <Segmented
+              label="Show"
+              className={styles.tabs}
+              value={tab}
+              onChange={handleTabChange}
+              options={[
+                { value: 'citizens', label: 'Citizens', count: citizenCount },
+                { value: 'teams', label: 'Teams', count: teamCount },
+                { value: 'map', label: 'Map' },
+              ]}
+            />
+            {isMapTab ? (
+              <Segmented
+                label="Globe"
+                className={styles.views}
+                value={mapView}
+                onChange={setMapView}
+                options={[
+                  { value: 'earth', label: 'Earth' },
+                  { value: 'moon', label: 'Moon' },
+                ]}
+              />
+            ) : (
+              <DirectorySearch
+                value={input}
+                onChange={setInput}
+                placeholder={isTeamsTab ? 'Search teams' : 'Search citizens'}
+              />
+            )}
+          </div>
+
+          <div id="network-content">
+            {isMapTab ? <NetworkMap view={mapView} places={mapData.data} /> : renderDirectory()}
+          </div>
+
+          {!citizen && (
+            <div className={styles.joinEnd} data-cta-location="network_end">
+              <h2 className={home.title}>There&apos;s room for you here.</h2>
+              <CitizenButton href="/join">Join the Network</CitizenButton>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <NoticeFooter
+        defaultTitle="Need Help?"
+        defaultDescription="Submit a ticket in the support channel on MoonDAO's Discord!"
+        defaultButtonText="Submit a Ticket"
+        defaultButtonLink="https://moondao.com/discord"
+        isFullwidth
+      />
+    </>
   )
 }
 
@@ -345,7 +304,6 @@ export const getStaticProps: GetStaticProps = async () => {
 
     const chain = DEFAULT_CHAIN_V5
     const chainSlug = getChainSlug(chain)
-    const PAGE_SIZE = 10
 
     let teamTableName = TEAM_TABLE_NAMES[chainSlug]
     let citizenTableName = CITIZEN_TABLE_NAMES[chainSlug]
@@ -376,25 +334,44 @@ export const getStaticProps: GetStaticProps = async () => {
       })) as string
     }
 
-    // Fetch 3 pages worth of data (30 items) for pre-rendering
+    // Fetch 3 pages worth of data for pre-rendering
     const PRE_RENDER_PAGES = 3
     const PRE_RENDER_LIMIT = PAGE_SIZE * PRE_RENDER_PAGES
 
-    const [teamRows, citizenRows, citizensLocationData] = await Promise.all([
-      teamTableName
-        ? queryTable(
-            chain,
-            `SELECT * FROM ${teamTableName} ORDER BY id DESC LIMIT ${PRE_RENDER_LIMIT}`
-          )
-        : Promise.resolve([]),
-      citizenTableName
-        ? queryTable(
-            chain,
-            `SELECT * FROM ${citizenTableName} WHERE ${LISTED_CITIZENS_SQL} ORDER BY id DESC LIMIT ${PRE_RENDER_LIMIT}`
-          )
-        : Promise.resolve([]),
-      getCitizensLocationData(),
-    ])
+    // The same filters the live queries use, so the first page doesn't shift.
+    const teamWhere = appendToWhereClause('', buildExcludeIdsCondition(BLOCKED_TEAMS))
+    const citizenWhere = appendToWhereClause(
+      appendToWhereClause('', buildExcludeIdsCondition(BLOCKED_CITIZENS)),
+      LISTED_CITIZENS_SQL
+    )
+    const readCount = async (table: string | undefined, where: string) => {
+      if (!table) return 0
+      try {
+        const rows = await queryTable(chain, `SELECT COUNT(*) as count FROM ${table} ${where}`)
+        return Number(rows?.[0]?.count) || 0
+      } catch {
+        return 0
+      }
+    }
+
+    const [teamRows, citizenRows, citizensLocationData, teamCount, citizenCount] =
+      await Promise.all([
+        teamTableName
+          ? queryTable(
+              chain,
+              `SELECT * FROM ${teamTableName} ${teamWhere} ORDER BY id DESC LIMIT ${PRE_RENDER_LIMIT}`
+            )
+          : Promise.resolve([]),
+        citizenTableName
+          ? queryTable(
+              chain,
+              `SELECT * FROM ${citizenTableName} ${citizenWhere} ORDER BY id DESC LIMIT ${PRE_RENDER_LIMIT}`
+            )
+          : Promise.resolve([]),
+        getCitizensLocationData(),
+        readCount(teamTableName, teamWhere),
+        readCount(citizenTableName, citizenWhere),
+      ])
 
     // Pass raw rows as initialData - the hooks will convert and filter them
     // This matches the format expected by useTablelandQuery fallbackData
@@ -403,6 +380,8 @@ export const getStaticProps: GetStaticProps = async () => {
         initialTeams: teamRows || [],
         initialCitizens: citizenRows || [],
         citizensLocationData: citizensLocationData || [],
+        teamCount,
+        citizenCount,
       },
       revalidate: 60,
     }

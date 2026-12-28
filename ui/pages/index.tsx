@@ -7,11 +7,10 @@ import CitizenContext from '@/lib/citizen/citizen-context'
 import useCitizenOffer, { type CitizenYearQuote } from '@/lib/citizen/useCitizenOffer'
 import { VERIFIED_TOTALS, type HomeTotals } from '@/lib/home/homeTotals'
 import { openPitchDeadline } from '@/lib/home/pitchDeadline'
+import { readCitizenYearPrice } from '@/lib/home/readCitizenYearPrice'
 import { readHomeTotals } from '@/lib/home/readHomeTotals'
 import { readRaceStanding, type RaceStanding } from '@/lib/home/readRaceStanding'
 import { readTrainingSaving } from '@/lib/home/readTrainingSaving'
-import { FALLBACK_CITIZEN_YEAR_USD, quotedYearUsd } from '@/lib/subscription/publicYearPrice'
-import { readPublicYearlyUsd } from '@/lib/subscription/readPublicYearUsd'
 import { serializeJsonLd } from '@/lib/utils/jsonLd'
 import Benefits from '../components/home/citizen/Benefits'
 import CitizenHero from '../components/home/citizen/CitizenHero'
@@ -25,23 +24,13 @@ import MoonBase from '../components/home/citizen/MoonBase'
 import MoonBaseGame from '../components/home/citizen/MoonBaseGame'
 import OfferSection from '../components/home/citizen/OfferSection'
 import PressStrip from '../components/home/citizen/PressStrip'
+import PrintHead from '../components/home/citizen/PrintHead'
 import TeamSection from '../components/home/citizen/TeamSection'
 import TownHallSection from '../components/home/citizen/TownHallSection'
 import VoicesSection from '../components/home/citizen/VoicesSection'
 import WhyDao from '../components/home/citizen/WhyDao'
 import { ExpandedFooter } from '../components/layout/ExpandedFooter'
 import WebsiteHead from '../components/layout/Head'
-
-// Hidden reveal states only apply once this runs, so the page reads complete
-// without JS and under reduced motion.
-const MOTION_FLAG_SCRIPT =
-  "try{if(window.matchMedia('(prefers-reduced-motion: no-preference)').matches){document.documentElement.classList.add('ch-motion')}}catch(e){}"
-
-// Same flag as MOTION_FLAG_SCRIPT, for client-side navigations to the homepage.
-function applyMotionFlag() {
-  if (!window.matchMedia('(prefers-reduced-motion: no-preference)').matches) return
-  document.documentElement.classList.add('ch-motion')
-}
 
 type HomeProps = {
   citizenYearUsd: number
@@ -70,32 +59,14 @@ export default function Home({
     }
   }, [citizen, isLoading, router])
 
-  useEffect(() => {
-    applyMotionFlag()
-  }, [])
-
   if (citizen) {
     return null
   }
 
   return (
     <>
+      <PrintHead />
       <Head>
-        <script dangerouslySetInnerHTML={{ __html: MOTION_FLAG_SCRIPT }} />
-        <link
-          rel="preload"
-          as="font"
-          type="font/woff2"
-          href="/fonts/citizen-home/BricolageGrotesque-Variable.woff2"
-          crossOrigin="anonymous"
-        />
-        <link
-          rel="preload"
-          as="font"
-          type="font/woff2"
-          href="/fonts/citizen-home/InstrumentSans-Variable.woff2"
-          crossOrigin="anonymous"
-        />
         {HOME_FILM_VIMEO_ID && (
           <script
             type="application/ld+json"
@@ -147,28 +118,16 @@ export default function Home({
 }
 
 export async function getStaticProps() {
-  let citizenYearUsd = FALLBACK_CITIZEN_YEAR_USD
-  let citizenQuote: CitizenYearQuote = { yearEth: null, yearUsd: null }
+  const priceRead = readCitizenYearPrice()
   const totalsRead = readHomeTotals().catch(() => VERIFIED_TOTALS)
   const standingRead = readRaceStanding().catch(
     (): RaceStanding => ({ contenders: [], leaders: null })
   )
   const savingRead = readTrainingSaving().catch(() => null)
-  try {
-    const yearly = await readPublicYearlyUsd()
-    citizenYearUsd = yearly.citizenYearUsd
-    citizenQuote = {
-      yearEth: yearly.citizenYearEth,
-      yearUsd: quotedYearUsd(yearly.citizenYearEth, yearly.ethUsd),
-    }
-  } catch (error) {
-    console.error('Homepage citizen price unavailable', error)
-  }
 
   return {
     props: {
-      citizenYearUsd,
-      citizenQuote,
+      ...(await priceRead),
       totals: await totalsRead,
       standing: await standingRead,
       pitchDeadline: openPitchDeadline(),

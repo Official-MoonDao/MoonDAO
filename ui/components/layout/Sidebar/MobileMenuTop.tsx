@@ -3,6 +3,7 @@ import { useRouter } from 'next/router'
 import { useContext, useState } from 'react'
 import { useActiveAccount } from 'thirdweb/react'
 import CitizenContext from '@/lib/citizen/citizen-context'
+import { joinHref } from '@/lib/layout/joinHref'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
 import useHideOnScrollDown from '@/lib/utils/hooks/useHideOnScrollDown'
 import { LogoSidebar } from '../../assets'
@@ -89,7 +90,7 @@ const MobileMenuTop = ({ setSidebarOpen, citizenContract }: MobileMenuTop) => {
               !isExpired &&
               router.pathname !== '/citizen' && (
                 <NavLink
-                  href="/join"
+                  href={joinHref(router.pathname)}
                   className="inline-flex h-11 shrink-0 items-center rounded-full bg-moon-gold px-4 text-sm font-semibold text-[#1c1408]"
                 >
                   Join
