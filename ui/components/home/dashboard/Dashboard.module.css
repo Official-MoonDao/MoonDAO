@@ -1,0 +1,694 @@
+/* Layout for the dashboard. Colours, type and buttons come from CitizenHome.module.css,
+   whose .root wraps the page. */
+
+/* The cover picture, behind the top of the page. */
+.cover {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: 15rem;
+  overflow: hidden;
+}
+
+/* Fades the sky into the page below. */
+.shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, var(--night), rgb(7 11 52 / 0) 7rem),
+    linear-gradient(180deg, rgb(7 11 52 / 0.35), rgb(7 11 52 / 0));
+}
+
+.page {
+  position: relative;
+  z-index: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(2rem, 5vw, 2.75rem);
+  width: 100%;
+  max-width: 42rem;
+  margin-inline: auto;
+  padding: 1.25rem 1.25rem 5rem;
+}
+
+.lead {
+  display: grid;
+  gap: 1rem;
+}
+
+@media (min-width: 1100px) {
+  .page {
+    grid-template-columns: 14rem minmax(0, 38rem) minmax(17rem, 21rem);
+    grid-template-areas:
+      'me lead opps'
+      'explore feed opps';
+    grid-template-rows: auto 1fr;
+    justify-content: center;
+    align-items: start;
+    gap: 2rem 3rem;
+    max-width: 84rem;
+    padding-top: 2.5rem;
+  }
+
+  .me {
+    grid-area: me;
+  }
+
+  .lead {
+    grid-area: lead;
+  }
+
+  .opps {
+    grid-area: opps;
+  }
+
+  .feed {
+    grid-area: feed;
+  }
+
+  .explore {
+    grid-area: explore;
+  }
+}
+
+.sectionTitle {
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-weight: 560;
+  font-size: 1.5rem;
+  letter-spacing: -0.022em;
+  line-height: 1.15;
+}
+
+/* Header */
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.25rem;
+}
+
+@media (min-width: 1100px) {
+  .header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  min-width: 0;
+  max-width: 100%;
+  color: inherit;
+  text-decoration: none;
+}
+
+.name {
+  overflow: hidden;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-weight: 560;
+  font-size: 1.25rem;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (min-width: 1100px) {
+  .name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+.wallet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.875rem;
+  margin-top: 0.75rem;
+  font-size: 0.9375rem;
+}
+
+.wallet a {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.quiet {
+  min-height: 2.75rem;
+  padding: 0.35em 0;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 0.5);
+  text-underline-offset: 0.3em;
+}
+
+/* People are round; everything else here is square. */
+.avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  overflow: hidden;
+  border: 2px solid var(--print);
+  border-radius: 50%;
+  background: var(--ultra);
+  font-weight: 600;
+}
+
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.moon {
+  width: 44px;
+  height: 44px;
+  background: var(--night);
+}
+
+.moon img {
+  width: 62%;
+  height: 62%;
+  object-fit: contain;
+}
+
+/* Every box on the page. */
+.panel {
+  padding: 1.125rem;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  background: #0c1250;
+}
+
+.pinned {
+  border: 2px solid var(--print);
+  background: var(--night);
+}
+
+.pinnedActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+  margin-top: 1.125rem;
+}
+
+/* Something waiting to be claimed. */
+.claim {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  padding: 1.125rem;
+  border: 2px solid var(--print);
+  background: var(--night);
+}
+
+.claimText {
+  font-weight: 600;
+}
+
+/* Share box */
+.composer {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.ask {
+  flex: 1;
+  min-width: 0;
+  padding: 0.7rem 0.875rem;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.3;
+  background: rgb(255 255 255 / 0.1);
+}
+
+.share {
+  padding: 0.7rem 1rem;
+  border-radius: 0.7em;
+  color: #0a0e45;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.3;
+  background: var(--ink);
+}
+
+.pool {
+  margin-top: 0.875rem;
+  font-size: 0.9375rem;
+  color: var(--muted);
+}
+
+/* The profile right above already shows who is sharing. */
+@media (max-width: 519px) {
+  .composer .avatar {
+    display: none;
+  }
+
+  .ask {
+    padding-inline: 0.75rem;
+    font-size: 0.9375rem;
+  }
+}
+
+/* Opportunities: a swipe strip, or a stack beside the feed. */
+.oppList {
+  display: flex;
+  gap: 0.75rem;
+  margin: 1rem -1.25rem 0;
+  padding: 0 1.25rem;
+  overflow-x: auto;
+  /* A card that arrives late, such as an open vote, stays in view at the front. */
+  overflow-anchor: none;
+  list-style: none;
+  scrollbar-width: none;
+}
+
+.oppList::-webkit-scrollbar {
+  display: none;
+}
+
+.oppItem {
+  flex: 0 0 12.5rem;
+}
+
+.opp {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  color: inherit;
+  text-decoration: none;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  background: #0c1250;
+}
+
+.art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 100%;
+  height: 6.75rem;
+  overflow: hidden;
+  background: linear-gradient(170deg, var(--ultra), #5a40b4 60%, #8a3f86);
+}
+
+.art img {
+  object-fit: cover;
+}
+
+.art .logo {
+  padding: 0.75rem;
+  object-fit: contain;
+}
+
+.artFigure {
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-weight: 560;
+  font-size: 2.5rem;
+  letter-spacing: -0.035em;
+  color: var(--sun);
+}
+
+/* A page off a wall calendar. */
+.date {
+  align-content: center;
+  color: var(--print-ink);
+  font-weight: 600;
+  line-height: 1.1;
+  background: var(--print);
+  border-top: 6px solid var(--signal);
+}
+
+.day {
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: 2.5rem;
+  letter-spacing: -0.03em;
+}
+
+.oppText {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+  padding: 0.75rem 0.875rem 0.875rem;
+}
+
+.oppLabel,
+.oppDetail {
+  font-size: 0.875rem;
+  line-height: 1.35;
+  color: var(--faint);
+}
+
+.oppTitle {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 600;
+  font-size: 1rem;
+  line-height: 1.25;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+@media (min-width: 1100px) {
+  .oppList {
+    display: grid;
+    margin-inline: 0;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .opp {
+    flex-direction: row;
+  }
+
+  .art {
+    width: 6rem;
+    height: auto;
+    min-height: 6rem;
+  }
+
+  .artFigure,
+  .day {
+    font-size: 1.75rem;
+  }
+
+  .oppText {
+    justify-content: center;
+  }
+}
+
+/* Feed */
+.feed {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  justify-items: start;
+}
+
+.feed > article {
+  width: 100%;
+}
+
+.postHead {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.faces {
+  display: flex;
+  flex: none;
+}
+
+.faces > * + * {
+  margin-left: -0.75rem;
+}
+
+.byline {
+  min-width: 0;
+  font-size: 1rem;
+  line-height: 1.35;
+  color: var(--faint);
+}
+
+.author {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.when {
+  display: block;
+  font-size: 0.875rem;
+}
+
+.postTitle {
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-weight: 560;
+  font-size: 1.25rem;
+  letter-spacing: -0.018em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.postHead + .postTitle,
+.postHead + .postBody {
+  margin-top: 0.875rem;
+}
+
+.postBody {
+  margin-top: 0.4rem;
+  font-size: 1rem;
+  line-height: 1.45;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.clamp {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.still {
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin: 1rem -1.125rem -1.125rem;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--night);
+}
+
+.still img {
+  object-fit: cover;
+}
+
+.play {
+  position: relative;
+  width: 3.75rem;
+  height: 3.75rem;
+  border-radius: 50%;
+  background: rgb(7 11 52 / 0.82);
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+.play::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 54%;
+  border-block: 0.6rem solid transparent;
+  border-left: 1rem solid var(--ink);
+  transform: translate(-50%, -50%);
+}
+
+.seeWork {
+  display: inline-block;
+  margin-top: 0.875rem;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 0.5);
+  text-underline-offset: 0.3em;
+}
+
+.more {
+  width: 100%;
+  min-height: 3rem;
+  font-weight: 600;
+  border: 1px solid rgb(255 255 255 / 0.4);
+  border-radius: 0.7em;
+}
+
+/* Explore */
+.exploreList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 1.25rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 1100px) {
+  .exploreList {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.exploreLink {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 0.75rem;
+  padding-block: 0.75rem;
+  border-bottom: 1px solid var(--rule);
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.note {
+  font-weight: 400;
+  color: var(--faint);
+}
+
+.page a:focus-visible,
+.page button:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 3px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .opp:hover,
+  .composer:hover .ask {
+    background: #141c6b;
+  }
+
+  .author:hover,
+  .exploreLink:hover,
+  .identity:hover .name {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.25em;
+  }
+
+  .more:hover {
+    background: rgb(255 255 255 / 0.08);
+  }
+}
+
+/* Which contribution had more impact */
+.feedHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 1rem;
+  width: 100%;
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  margin-block: 1rem 0.5rem;
+}
+
+@media (min-width: 600px) {
+  .choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 0.875rem;
+  background: rgb(255 255 255 / 0.07);
+}
+
+.choiceText {
+  margin-top: 0.35rem;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.choiceOpen {
+  white-space: pre-line;
+}
+
+.choiceLink {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 0.9375rem;
+  text-decoration: underline;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pick {
+  width: 100%;
+  min-height: 2.75rem;
+  margin-top: auto;
+  border-radius: 0.7em;
+  color: #0a0e45;
+  font-weight: 600;
+  background: var(--ink);
+}
+
+.pick:disabled {
+  opacity: 0.6;
+}
+
+/* Your work */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.125rem 1.25rem;
+  margin: 1rem 0 0;
+}
+
+@media (min-width: 600px) {
+  .stats {
+    grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+  }
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+.stat dd {
+  margin: 0;
+}
+
+.statFigure {
+  order: -1;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-weight: 560;
+  font-size: 2rem;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.statNew {
+  color: var(--sun);
+  font-weight: 600;
+}
+
+.youLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  margin-top: 1.125rem;
+  font-weight: 600;
+}
+
+.youLinks a {
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 0.5);
+  text-underline-offset: 0.3em;
+}

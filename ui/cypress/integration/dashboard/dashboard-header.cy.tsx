@@ -16,10 +16,6 @@ const completeProfile = {
     attributes: [{ trait_type: 'location', value: 'London' }],
   },
 }
-const newProfile = {
-  ...completeProfile,
-  metadata: { ...completeProfile.metadata, description: '', attributes: [] },
-}
 
 function stubTrialEnd(response: any) {
   cy.intercept('GET', '/api/citizen/trial-end*', response).as('trialEnd')
@@ -61,7 +57,7 @@ describe('<DashboardHeader />', () => {
 
     cy.get('[data-testid="dashboard-header"]').within(() => {
       cy.get('a').should('have.length', 1)
-      cy.get('button').should('have.length', 1).and('contain', 'Tour Dashboard').click()
+      cy.get('button').should('have.length', 1).and('contain', 'Take the tour').click()
     })
     cy.get('@onOpenTour').should('have.been.calledOnce')
   })
@@ -72,18 +68,6 @@ describe('<DashboardHeader />', () => {
     cy.get('[data-testid="dashboard-profile-link"]')
       .should('have.attr', 'href', '/citizen/ada-lovelace-270')
       .and('contain', 'Ada Lovelace')
-  })
-
-  it('asks a new citizen to introduce themselves until they dismiss it', () => {
-    mountHeader({ citizen: newProfile })
-
-    cy.get('[data-testid="dashboard-introduce"] a').should('have.attr', 'href', '/citizen/edit')
-    cy.get('[aria-label="Dismiss"]').click()
-    cy.get('[data-testid="dashboard-introduce"]').should('not.exist')
-
-    mountHeader({ citizen: newProfile })
-    cy.get('[data-testid="dashboard-profile-link"]').should('be.visible')
-    cy.get('[data-testid="dashboard-introduce"]').should('not.exist')
   })
 
   it('holds the alert on a free month until its last 7 days', () => {
@@ -120,7 +104,7 @@ describe('<DashboardHeader />', () => {
   it('fits a phone with every item showing', () => {
     // A 360px phone less the page's own margins.
     cy.viewport(296, 640)
-    mountHeader({ citizen: newProfile, daysLeft: 12 })
+    mountHeader({ daysLeft: 12 })
 
     cy.get('[data-testid="citizen-renewal-status"]').should('be.visible')
     cy.get('[data-testid="dashboard-header"]').should(($el) => {

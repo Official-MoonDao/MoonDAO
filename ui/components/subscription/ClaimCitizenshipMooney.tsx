@@ -185,14 +185,14 @@ export default function ClaimCitizenshipMooney({
       className={
         plain
           ? 'rounded-2xl border border-white/15 bg-white/[0.04] p-4'
-          : 'mb-6 rounded-2xl border border-indigo-400/30 bg-gradient-to-br from-indigo-900/50 via-blue-900/30 to-purple-900/40 p-5'
+          : 'border-2 border-[#f7f4ff] bg-[#070b34] p-5'
       }
     >
       <h3
         className={
           plain
             ? 'mb-1 text-base font-semibold text-white'
-            : 'font-heading font-semibold text-white text-lg mb-2'
+            : 'mb-1 text-lg font-semibold text-white'
         }
       >
         Claim your voting power

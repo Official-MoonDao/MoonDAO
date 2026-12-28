@@ -81,12 +81,9 @@ const GENERIC_TOWN_HALL = /^\s*moondao\s+town\s+hall\s*$/i
  * "MoonDAO Town Hall" events are kept only when they're the soonest, so
  * special sessions aren't crowded out by the weekly default.
  */
-export function parseLumaCalendarPage(
-  html: string,
-  now: Date,
-  limit = 3
-): LumaCalendarEvent[] {
-  const match = html.match(/<script id="__NEXT_DATA__" type="application\/json">([\s\S]*?)<\/script>/)
+export function parseLumaCalendarPage(html: string, now: Date, limit = 3): LumaCalendarEvent[] {
+  // Luma adds and drops attributes on this tag, so match on the id alone.
+  const match = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/)
   if (!match) return []
 
   let data: any
@@ -142,6 +139,7 @@ export async function getUpcomingLumaEvents(limit = 3): Promise<LumaCalendarEven
       Accept: 'text/html,application/xhtml+xml',
     },
     redirect: 'follow',
+    signal: AbortSignal.timeout(8000),
   })
   if (!res.ok) throw new Error(`Luma calendar page returned ${res.status}`)
   return parseLumaCalendarPage(await res.text(), new Date(), limit)
