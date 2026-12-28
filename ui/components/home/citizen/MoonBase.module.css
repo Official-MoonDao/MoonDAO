@@ -33,7 +33,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(var(--night), transparent 22%);
+  background: linear-gradient(var(--night), transparent 22%, transparent 84%, #05082a);
   pointer-events: none;
 }
 
@@ -43,7 +43,7 @@
   left: 0;
   width: var(--scene-w);
   height: 100%;
-  transform: translate3d(-8%, 0, 0);
+  transform: translate3d(-4%, 0, 0);
 }
 
 :global(html.ch-motion) .camera {
@@ -51,12 +51,20 @@
 }
 
 /* Phones see under half the scene, so the camera travels to the newest hardware. */
-.scene[data-phase='2'] .camera {
-  transform: translate3d(-21%, 0, 0);
+.scene[data-step='2'] .camera {
+  transform: translate3d(-22%, 0, 0);
 }
 
-.scene[data-phase='3'] .camera {
-  transform: translate3d(-42%, 0, 0);
+.scene[data-step='3'] .camera {
+  transform: translate3d(-43%, 0, 0);
+}
+
+.scene[data-step='4'] .camera {
+  transform: translate3d(-53%, 0, 0);
+}
+
+.scene[data-step='5'] .camera {
+  transform: translate3d(-47%, 0, 0);
 }
 
 .img {
@@ -93,12 +101,34 @@
 
 :global(html.ch-motion) .stage[data-on='true'] .lines,
 :global(html.ch-motion) .stage[data-on='true'] .lines .unwipe {
-  transition: transform 1700ms cubic-bezier(0.45, 0, 0.35, 1);
+  transition: transform 1700ms cubic-bezier(0.45, 0, 0.35, 1) 1500ms;
 }
 
 :global(html.ch-motion) .stage[data-on='true'] .solid,
 :global(html.ch-motion) .stage[data-on='true'] .solid .unwipe {
-  transition: transform 2100ms cubic-bezier(0.5, 0, 0.25, 1) 1350ms;
+  transition: transform 2100ms cubic-bezier(0.5, 0, 0.25, 1);
+}
+
+/* Night falls everywhere at once, so this layer fades where the others wipe. */
+.dusk,
+.dusk .unwipe {
+  transform: none;
+}
+
+.dusk {
+  opacity: 0;
+}
+
+.stage[data-on='true'] .dusk {
+  opacity: 1;
+}
+
+:global(html.ch-motion) .dusk {
+  transition: opacity 600ms linear;
+}
+
+:global(html.ch-motion) .stage[data-on='true'] .dusk {
+  transition: opacity 1800ms ease-in-out;
 }
 
 .scan,
@@ -129,11 +159,11 @@
 }
 
 :global(html.ch-motion) .stage[data-on='true'] .scan {
-  animation: beam 1700ms linear;
+  animation: beam 1700ms linear 1500ms;
 }
 
 :global(html.ch-motion) .stage[data-on='true'] .sunbeam {
-  animation: beam 2100ms linear 1350ms;
+  animation: beam 2100ms linear;
 }
 
 @keyframes beam {
@@ -150,7 +180,7 @@
 
 .callout {
   position: absolute;
-  transform: translate(0, calc(-100% - 1.5rem));
+  transform: translate(-1px, calc(-100% - 1.35rem));
   padding: 0.2rem 0.6rem;
   border-left: 2px solid #5cf0ff;
   background: rgb(7 11 52 / 0.88);
@@ -169,19 +199,8 @@
   top: 100%;
   left: -2px;
   width: 2px;
-  height: 1.5rem;
+  height: 1.35rem;
   background: linear-gradient(#5cf0ff, rgb(92 240 255 / 0.2));
-}
-
-.callout[data-flip='true'] {
-  transform: translate(-100%, calc(-100% - 1.5rem));
-  border-left: 0;
-  border-right: 2px solid #5cf0ff;
-}
-
-.callout[data-flip='true']::after {
-  left: auto;
-  right: -2px;
 }
 
 .callout[data-on='true'] {
@@ -193,11 +212,7 @@
 }
 
 :global(html.ch-motion) .callout[data-on='true'] {
-  transition: opacity 600ms ease 3000ms;
-}
-
-:global(html.ch-motion) .scene[data-phase='1'] .callout[data-on='true'] {
-  transition-delay: 300ms;
+  transition: opacity 600ms ease 2700ms;
 }
 
 .panel {
@@ -208,18 +223,18 @@
 
 .tabs {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   border: 2px solid var(--print);
   background: var(--night);
 }
 
 .tab {
-  padding: 0.8rem 0.75rem 0.85rem;
+  padding: 0.8rem 0.25rem 0.85rem;
   border: 0;
   border-top: 4px solid transparent;
   background: none;
   color: var(--muted);
-  text-align: left;
+  text-align: center;
   cursor: pointer;
   transition: background-color 200ms ease, border-color 200ms ease;
 }
@@ -239,17 +254,19 @@
   outline-offset: 3px;
 }
 
-.tabName,
-.tabDates {
-  display: block;
-}
-
 .tabName {
   font-weight: 650;
 }
 
-.tabDates {
+.tabRace {
+  display: none;
   font-size: 0.8125rem;
+}
+
+/* The rungs already climbed. */
+.tab[data-done='true'] {
+  border-top-color: rgb(255 255 255 / 0.55);
+  color: var(--ink);
 }
 
 /* Every phase shares one cell, so switching never changes the height below. */
@@ -261,8 +278,9 @@
 .detail {
   grid-area: 1 / 1;
   display: grid;
-  gap: 0.9rem;
+  gap: 1rem;
   align-content: start;
+  justify-items: start;
   visibility: hidden;
   opacity: 0;
 }
@@ -281,7 +299,7 @@
   color: var(--sun);
 }
 
-.upTo,
+.before,
 .unit {
   margin-inline: 0 0.5rem;
   font-family: 'Instrument Sans', system-ui, sans-serif;
@@ -298,6 +316,28 @@
 .name {
   font-size: 1.1875rem;
   font-weight: 650;
+}
+
+.field {
+  margin-top: 0.6rem;
+  color: var(--ink);
+  text-wrap: pretty;
+}
+
+.field b {
+  color: var(--sun);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.fieldLabel {
+  color: var(--muted);
+}
+
+.source {
+  margin-top: 1.75rem;
+  font-size: 0.8125rem;
+  color: var(--faint);
 }
 
 @media (min-width: 900px) {
@@ -322,29 +362,34 @@
 
   .scene {
     margin-top: 0;
+    overflow: hidden;
   }
 
   /* The whole base is in frame here: a slow push in instead of a pan. */
   .camera,
-  .scene[data-phase='1'] .camera {
+  .scene[data-step='1'] .camera {
     transform: none;
     transform-origin: 50% 62%;
   }
 
-  .scene[data-phase='2'] .camera {
-    transform: scale(1.025);
+  .scene[data-step='2'] .camera {
+    transform: scale(1.012);
   }
 
-  .scene[data-phase='3'] .camera {
-    transform: scale(1.05);
+  .scene[data-step='3'] .camera {
+    transform: scale(1.024);
+  }
+
+  .scene[data-step='4'] .camera {
+    transform: scale(1.036);
+  }
+
+  .scene[data-step='5'] .camera {
+    transform: scale(1.048);
   }
 
   .callout {
     font-size: 0.875rem;
-  }
-
-  .callout[data-phone-only='true'] {
-    display: none;
   }
 
   .panel {
@@ -353,11 +398,17 @@
 
   .tab {
     padding: 1rem 1.5rem 1.1rem;
+    text-align: left;
+  }
+
+  .tabName,
+  .tabRace {
+    display: block;
   }
 
   .detail {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-    align-items: center;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) auto;
+    align-items: start;
     gap: 3rem;
   }
 }

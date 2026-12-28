@@ -44,25 +44,25 @@ test.describe('citizen homepage', () => {
     ).toBeVisible()
   })
 
-  test('the Moon base builds itself through all three phases once in view', async ({ page }) => {
+  test('the Moon base builds itself one step at a time once in view', async ({ page }) => {
     await openHome(page)
     const base = page.getByTestId('moon-base')
-    await expect(base).toHaveAttribute('data-phase', '1')
+    await expect(base).toHaveAttribute('data-step', '1')
     await scrollToElement(page, '[data-testid="moon-base"]')
     await expect(page.getByRole('heading', { name: /This time, to stay/ })).toBeVisible()
-    await expect(base).toHaveAttribute('data-phase', '3', { timeout: 40000 })
-    await expect(page.getByRole('heading', { name: 'People stay' })).toBeVisible()
+    await expect(base).toHaveAttribute('data-step', '5', { timeout: 60000 })
+    await expect(page.getByRole('heading', { name: 'Then people stay.' })).toBeVisible()
   })
 
-  test('choosing a phase takes over from the animation', async ({ page }) => {
+  test('choosing a step takes over from the animation', async ({ page }) => {
     await openHome(page)
     await scrollToElement(page, '[data-testid="moon-base"]')
-    const first = page.getByRole('button', { name: /Phase 1/ })
-    await page.getByRole('button', { name: /Phase 3/ }).click()
+    const first = page.getByRole('button', { name: /^Land/ })
+    await page.getByRole('button', { name: /^Stay/ }).click()
     await first.click()
     await expect(first).toHaveAttribute('aria-pressed', 'true')
-    await page.waitForTimeout(3000)
-    await expect(page.getByTestId('moon-base')).toHaveAttribute('data-phase', '1')
+    await page.waitForTimeout(6000)
+    await expect(page.getByTestId('moon-base')).toHaveAttribute('data-step', '1')
   })
 
   test('every join action leads to the citizen checkout', async ({ page }) => {
@@ -156,10 +156,6 @@ test.describe('citizen homepage', () => {
       'href',
       '/mission/4'
     )
-    await expect(page.getByRole('link', { name: /Touchdown/ })).toHaveAttribute(
-      'href',
-      '/deprize/arb/1'
-    )
   })
 
   test('funded projects, guests and Citizens are shown by name', async ({ page }) => {
@@ -231,7 +227,10 @@ test.describe('citizen homepage', () => {
         (section) => section.compareDocumentPosition(offer) & Node.DOCUMENT_POSITION_FOLLOWING
       )
       const hrefs = before.flatMap((section) =>
-        Array.from(section.querySelectorAll('a'), (link) => link.getAttribute('href'))
+        // The Moon base has a link per step and shows one at a time.
+        Array.from(section.querySelectorAll('a'))
+          .filter((link) => link.checkVisibility({ visibilityProperty: true }))
+          .map((link) => link.getAttribute('href'))
       )
       return Array.from(new Set(hrefs)).filter((href) => href !== '/citizen')
     })
@@ -322,11 +321,25 @@ test.describe('citizen homepage', () => {
     await expect(page.getByTestId('average-reward')).toContainText('$117')
   })
 
-  test('the race names real contenders', async ({ page }) => {
+  test('each race on the way to the base names real contenders and takes a prediction', async ({
+    page,
+  }) => {
     await openHome(page)
-    await expect(page.getByRole('link', { name: /Touchdown/ })).toContainText(
-      /Griffin|Nova-C|Blue Ghost|Blue Moon|Chang|ispace|Starship/
-    )
+    const section = page.locator('section[data-cta-location="moon-base"]')
+    for (const [step, contender, href] of [
+      ['Land', /Griffin|Nova-C|Blue Ghost|Blue Moon|Chang|ispace|Starship/, '/deprize/arb/1'],
+      ['Drive', /FLIP|CubeRover|MAPP|Tenacious|Iris/, '/deprize/arb/2'],
+      ['Water', /Chang|VIPER|IM-4|LUPEX|PROMISE/, '/deprize/arb/3'],
+      ['Night', /Harmonia|NITE|battery/, '/deprize/shared-night-shift'],
+    ] as const) {
+      await section.getByRole('button', { name: new RegExp(`^${step}`) }).click()
+      const link = section.getByRole('link', { name: 'Predict for free' })
+      await expect(link).toHaveCount(1)
+      await expect(link).toHaveAttribute('href', new RegExp(`^${href}(#|$)`))
+      await expect(
+        section.locator('p', { hasText: contender }).filter({ visible: true })
+      ).toHaveCount(1)
+    }
   })
 
   test('keyboard users can reach the main action', async ({ page }) => {
@@ -364,7 +377,7 @@ test.describe('citizen homepage, reduced motion', () => {
     await expect(page.locator('html')).not.toHaveClass(/ch-motion/)
     const base = page.getByTestId('moon-base')
     await base.scrollIntoViewIfNeeded()
-    await expect(base).toHaveAttribute('data-phase', '3')
+    await expect(base).toHaveAttribute('data-step', '5')
     for (const stop of await page.getByTestId('record-stop').all()) {
       await stop.scrollIntoViewIfNeeded()
       await expect(stop.getByRole('link').first()).toBeVisible()
@@ -389,20 +402,26 @@ for (const viewport of [
 }
 
 for (const width of [320, 390]) {
-  test(`every Moon base phase shows several whole labels at ${width}px`, async ({ page }) => {
+  test(`every Moon base label is whole and clear of the others at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 })
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await openHome(page)
     await scrollToElement(page, '[data-testid="moon-base"]')
-    for (const n of [1, 2, 3]) {
-      await page.getByRole('button', { name: `Phase ${n}` }).click()
+    for (const [step, labels] of [
+      ['Land', 3],
+      ['Drive', 3],
+      ['Water', 2],
+      ['Night', 2],
+    ] as const) {
+      await page.getByRole('button', { name: new RegExp(`^${step}`) }).click()
+      await expect(
+        page.locator('[data-testid="moon-base"] span[aria-hidden][data-on="true"]')
+      ).toHaveCount(labels)
       const boxes = await page
         .locator('[data-testid="moon-base"] span[aria-hidden][data-on="true"]')
         .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()))
-      const inView = boxes.filter((box) => box.right > 0 && box.left < width)
-      const whole = inView.filter((box) => box.left >= 0 && box.right <= width)
-      expect(whole.length).toBeGreaterThanOrEqual(4)
-      expect(whole.length).toBe(inView.length)
+      const whole = boxes.filter((box) => box.left >= 0 && box.right <= width)
+      expect(whole.length).toBe(labels)
       for (const [i, a] of whole.entries()) {
         for (const b of whole.slice(i + 1)) {
           const apart =

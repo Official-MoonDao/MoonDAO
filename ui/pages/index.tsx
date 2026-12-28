@@ -8,7 +8,7 @@ import useCitizenOffer, { type CitizenYearQuote } from '@/lib/citizen/useCitizen
 import { VERIFIED_TOTALS, type HomeTotals } from '@/lib/home/homeTotals'
 import { openPitchDeadline } from '@/lib/home/pitchDeadline'
 import { readHomeTotals } from '@/lib/home/readHomeTotals'
-import { readRaceStanding, type RaceStanding } from '@/lib/home/readRaceStanding'
+import { readLadderStandings, type LadderStandings } from '@/lib/home/readLadderStandings'
 import { readTrainingSaving } from '@/lib/home/readTrainingSaving'
 import { FALLBACK_CITIZEN_YEAR_USD, quotedYearUsd } from '@/lib/subscription/publicYearPrice'
 import { readPublicYearlyUsd } from '@/lib/subscription/readPublicYearUsd'
@@ -47,7 +47,7 @@ type HomeProps = {
   citizenYearUsd: number
   citizenQuote: CitizenYearQuote
   totals: HomeTotals
-  standing: RaceStanding
+  standings: LadderStandings
   pitchDeadline: string | null
   trainingSaving: number | null
 }
@@ -56,7 +56,7 @@ export default function Home({
   citizenYearUsd,
   citizenQuote,
   totals,
-  standing,
+  standings,
   pitchDeadline,
   trainingSaving,
 }: HomeProps) {
@@ -122,13 +122,13 @@ export default function Home({
       <div className={styles.root}>
         <CitizenHero offer={offer} />
         <PressStrip />
-        <MoonBase />
+        <MoonBase standings={standings} />
         <FlightRecord offer={offer} totals={totals} />
         <FrankSection offer={offer} citizenCount={totals.citizens} />
         <Benefits offer={offer} pitchDeadline={pitchDeadline} />
         <TownHallSection />
         <VoicesSection />
-        <MoonBaseGame standing={standing} />
+        <MoonBaseGame />
         <OfferSection offer={offer} pitchDeadline={pitchDeadline} trainingSaving={trainingSaving} />
         <WhyDao />
         <TeamSection />
@@ -150,9 +150,7 @@ export async function getStaticProps() {
   let citizenYearUsd = FALLBACK_CITIZEN_YEAR_USD
   let citizenQuote: CitizenYearQuote = { yearEth: null, yearUsd: null }
   const totalsRead = readHomeTotals().catch(() => VERIFIED_TOTALS)
-  const standingRead = readRaceStanding().catch(
-    (): RaceStanding => ({ contenders: [], leaders: null })
-  )
+  const standingsRead = readLadderStandings()
   const savingRead = readTrainingSaving().catch(() => null)
   try {
     const yearly = await readPublicYearlyUsd()
@@ -170,7 +168,7 @@ export async function getStaticProps() {
       citizenYearUsd,
       citizenQuote,
       totals: await totalsRead,
-      standing: await standingRead,
+      standings: await standingsRead,
       pitchDeadline: openPitchDeadline(),
       trainingSaving: await savingRead,
     },

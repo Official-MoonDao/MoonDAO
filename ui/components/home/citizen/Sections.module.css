@@ -225,13 +225,6 @@
   }
 }
 
-.races {
-  margin-top: 2rem;
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--rule);
-}
-
 .raceLink {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -255,52 +248,6 @@
   grid-column: 1 / -1;
   color: var(--muted);
   transition: color 200ms ease;
-}
-
-.raceField {
-  grid-column: 1 / -1;
-  margin-top: 0.3rem;
-  font-size: 0.9375rem;
-  color: var(--sun);
-}
-
-.leaders {
-  grid-column: 1 / -1;
-  display: grid;
-  gap: 0.6rem;
-  margin-top: 0.7rem;
-}
-
-.leader {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.3rem 1rem;
-  font-size: 0.9375rem;
-  font-weight: 550;
-  line-height: 1.25;
-}
-
-.leaderPercent {
-  font-variant-numeric: tabular-nums;
-}
-
-.leaderBar {
-  grid-column: 1 / -1;
-  height: 4px;
-  background: linear-gradient(var(--sun), var(--sun)) 0 0 / var(--p) 100% no-repeat,
-    rgb(255 255 255 / 0.2);
-}
-
-.leader + .leader .leaderBar {
-  background: linear-gradient(rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.75)) 0 0 / var(--p) 100%
-      no-repeat,
-    rgb(255 255 255 / 0.2);
-}
-
-.raceSource {
-  margin-top: 0.9rem;
-  font-size: 0.875rem;
-  color: var(--faint);
 }
 
 .raceArrow {
