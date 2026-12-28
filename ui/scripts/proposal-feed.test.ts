@@ -1,4 +1,5 @@
 import { expect } from 'chai'
+import { GCP_HSM_SIGNER_ADDRESS } from 'const/config'
 import { lockedTally } from '../lib/project/proposalText'
 import { onchainRow, searchProposals, snapshotRow } from '../lib/proposals/proposalFeed'
 
@@ -41,18 +42,30 @@ describe('proposal feed', () => {
 
   it("trusts the locked tally over the projects table's failed flag", () => {
     const failed = { ...project, active: 4 }
-    const stored = JSON.stringify({
-      kind: 'snapshot',
-      tally: { passed: true, forPctOfDecided: 75.4 },
-    })
-    expect(onchainRow(failed, 'EB', {}, lockedTally(stored))).to.deep.include({
+    const tally = {
+      passed: true,
+      forPctOfDecided: 75.4,
+      forVP: 75.4,
+      againstVP: 24.6,
+      abstainVP: 0,
+    }
+    const read = (over = {}, address = GCP_HSM_SIGNER_ADDRESS) =>
+      lockedTally({
+        address,
+        vote: JSON.stringify({ kind: 'snapshot', tally: { ...tally, ...over } }),
+      })
+    expect(onchainRow(failed, 'EB', {}, read())).to.deep.include({
       outcome: 'Approved',
-      details: ['MDP-271', 'Q4 2026', '75% voted For'],
+      details: ['MDP-271', 'Q4 2026', '75.4% for'],
     })
-    expect(onchainRow(failed, 'EB', {}, { passed: false }).outcome).to.equal('Not approved')
+    expect(onchainRow(failed, 'EB', {}, read({ abstainVP: 5 })).details[2]).to.equal(
+      '75.4% for, not counting abstentions'
+    )
+    expect(onchainRow(failed, 'EB', {}, read({ passed: false })).outcome).to.equal('Not approved')
+    expect(read({}, '0x0000000000000000000000000000000000000001')).to.equal(null)
     expect(onchainRow(failed, 'EB', {}).outcome).to.equal('Vote closed')
     for (const vote of ['{"1":100}', { '1': 100 }, 'not json', null, { kind: 'snapshot' }]) {
-      expect(lockedTally(vote)).to.equal(null)
+      expect(lockedTally({ address: GCP_HSM_SIGNER_ADDRESS, vote })).to.equal(null)
     }
   })
 
@@ -73,6 +86,10 @@ describe('proposal feed', () => {
       expect(searchProposals(rows, search).map(({ key }) => key)).to.deep.equal(['snapshot-0x1'])
     }
     expect(searchProposals(rows, '271')).to.have.length(1)
+    // There is no MDP-2026, so the year in a title counts.
+    const budget = { ...rows[1], title: 'MDP-120: Budget for 2026' }
+    expect(searchProposals([budget], '2026')).to.have.length(1)
+    expect(searchProposals([budget], 'mdp 2026')).to.have.length(0)
     expect(searchProposals(rows, ' ')).to.have.length(3)
   })
 })

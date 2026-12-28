@@ -49,6 +49,11 @@
   margin-top: 1.4rem;
 }
 
+/* Clears the fixed site header when a new page scrolls into view. */
+.top {
+  scroll-margin-top: 4.5rem;
+}
+
 .row:focus-visible {
   outline: 2px solid var(--sun);
   outline-offset: 3px;

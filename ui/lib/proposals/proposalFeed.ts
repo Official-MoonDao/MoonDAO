@@ -56,7 +56,12 @@ export function onchainRow(
     details: [
       `MDP-${project.MDP}`,
       project.quarter && project.year ? `Q${project.quarter} ${project.year}` : '',
-      tally?.forPctOfDecided ? `${Math.round(tally.forPctOfDecided)}% voted For` : '',
+      // Abstentions are left out of the share, so say so when there were any.
+      tally
+        ? `${tally.forPctOfDecided.toFixed(1)}% for${
+            tally.abstainVP ? ', not counting abstentions' : ''
+          }`
+        : '',
       senate.votes ? `Senate: ${senate.approvals ?? 0} of ${senate.votes} approved` : '',
     ].filter(Boolean),
   }
@@ -94,9 +99,13 @@ export function searchProposals(rows: ProposalRow[], search: string): ProposalRo
   const query = search.trim().toLowerCase()
   if (!query) return rows
   const number = query.match(/^(?:mdp[\s-]*)?(\d+)$/)?.[1]
-  const mdp = number && new RegExp(`\\bmdp[\\s-]*${number}\\b`, 'i')
-  return rows.filter((row) => {
-    const text = [row.title, ...row.details.filter((detail) => detail.startsWith('MDP-'))].join(' ')
-    return mdp ? mdp.test(text) : text.toLowerCase().includes(query)
-  })
+  const text = (row: ProposalRow) =>
+    [row.title, ...row.details.filter((detail) => detail.startsWith('MDP-'))].join(' ')
+  if (number) {
+    const mdp = new RegExp(`\\bmdp[\\s-]*${number}\\b`, 'i')
+    const numbered = rows.filter((row) => mdp.test(text(row)))
+    // A bare number can also be a year or an amount in a title.
+    if (numbered.length > 0 || query !== number) return numbered
+  }
+  return rows.filter((row) => text(row).toLowerCase().includes(query))
 }

@@ -106,7 +106,7 @@ export default function GovernanceProposalsPage({
           </div>
         }
       >
-        <div ref={top} className={directory.controls}>
+        <div ref={top} className={`${directory.controls} ${styles.top}`}>
           {rows.length > 0 && (
             <DirectorySearch
               value={search}
@@ -163,28 +163,18 @@ async function fetchOnchainRows(): Promise<{ rows: ProposalRow[]; complete: bool
   const loaded = await Promise.all(
     projects
       .filter((project) => !isBlockedProject(project) && isFetchableUrl(project.proposalIPFS))
-      .map(async (project) => {
-        try {
-          const response = await fetch(project.proposalIPFS, {
-            signal: AbortSignal.timeout(PROPOSAL_IPFS_TIMEOUT_MS),
-          })
-          return { project, proposalJSON: await response.json() }
-        } catch (error) {
-          console.error(`Error fetching proposal IPFS for project ${project.id}:`, error)
-          return null
-        }
-      })
+      .map(async (project) => ({ project, ...(await loadProposal(project)) }))
   )
-  // A dead link or two is normal. Many failing at once means the file host is down.
-  const failures = loaded.filter((item) => !item).length
-  const complete = failures <= loaded.length / 10
+  // An old dead link is normal. A recent one hides a proposal people may be voting on.
+  loaded.sort((a, b) => Number(b.project.MDP) - Number(a.project.MDP))
+  const complete =
+    loaded.filter(({ unreachable }) => unreachable).length <= loaded.length / 10 &&
+    !loaded.slice(0, RECENT_PROPOSALS).some(({ unreachable }) => unreachable)
 
-  const proposals = loaded
-    .flatMap((item) =>
-      // Author-deleted proposals disappear from the frontend.
-      item?.proposalJSON?.nonProjectProposal && !item.proposalJSON.deleted ? [item] : []
-    )
-    .sort((a, b) => Number(b.project.MDP) - Number(a.project.MDP))
+  // Author-deleted proposals disappear from the frontend.
+  const proposals = loaded.filter(
+    ({ proposalJSON }) => proposalJSON?.nonProjectProposal && !proposalJSON.deleted
+  )
 
   const [senate, tallies] = await Promise.all([
     readSenateVotes(proposals.map(({ project }) => project.MDP)).catch((error): SenateVote[] => {
@@ -209,16 +199,37 @@ async function fetchOnchainRows(): Promise<{ rows: ProposalRow[]; complete: bool
   }
 }
 
+async function loadProposal(
+  project: Project,
+  tries = 2
+): Promise<{ proposalJSON?: any; unreachable?: boolean }> {
+  let response: Response
+  try {
+    response = await fetch(project.proposalIPFS, {
+      signal: AbortSignal.timeout(PROPOSAL_IPFS_TIMEOUT_MS),
+    })
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+  } catch (error) {
+    if (tries > 1) return loadProposal(project, tries - 1)
+    console.error(`Error fetching proposal IPFS for project ${project.id}:`, error)
+    return { unreachable: true }
+  }
+  // Something other than a proposal stays that way, however often it is read.
+  return { proposalJSON: await response.json().catch(() => null) }
+}
+
 async function readLockedTallies(): Promise<Map<number, LockedTally>> {
-  const rows: { mdp: number; vote: unknown }[] =
+  const rows: { mdp: number; address: string; vote: unknown }[] =
     (await queryTable(
       DEFAULT_CHAIN_V5,
-      `SELECT mdp, vote FROM ${NON_PROJECT_PROPOSAL_TABLE_NAMES[getChainSlug(DEFAULT_CHAIN_V5)]}`
+      `SELECT mdp, address, vote FROM ${
+        NON_PROJECT_PROPOSAL_TABLE_NAMES[getChainSlug(DEFAULT_CHAIN_V5)]
+      }`
     )) || []
   const tallies = new Map<number, LockedTally>()
-  for (const { mdp, vote } of rows) {
-    const tally = lockedTally(vote)
-    if (tally) tallies.set(Number(mdp), tally)
+  for (const row of rows) {
+    const tally = lockedTally(row)
+    if (tally) tallies.set(Number(row.mdp), tally)
   }
   return tallies
 }
@@ -252,6 +263,7 @@ const SNAPSHOT_PAGE_SIZE = 1000
 const SNAPSHOT_MAX_PAGES = 10
 const SNAPSHOT_TIMEOUT_MS = 15_000
 const PROPOSAL_IPFS_TIMEOUT_MS = 10_000
+const RECENT_PROPOSALS = 20
 
 // Fetch all proposals from Snapshot's tomoondao.eth space, paginating through results
 async function fetchAllSnapshotProposals(): Promise<{
