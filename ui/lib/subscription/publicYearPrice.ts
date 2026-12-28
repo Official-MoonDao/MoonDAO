@@ -35,6 +35,15 @@ export function publicYearWei(input: {
   return year > BigInt(0) ? year : BigInt(0)
 }
 
+/** The part of a citizen year that buys MOONEY for the new citizen. Zero without the checkout. */
+export function citizenMooneyWei(pricePerSecond: bigint, citizenCheckoutLive: boolean): bigint {
+  const year = { kind: 'citizen' as const, pricePerSecond }
+  return (
+    publicYearWei({ ...year, citizenCheckoutLive }) -
+    publicYearWei({ ...year, citizenCheckoutLive: false })
+  )
+}
+
 /**
  * USD for a public year. Prefers the on-chain ETH amount and a live spot,
  * then the last-known ETH amount with that spot, then the frozen USD fallback.

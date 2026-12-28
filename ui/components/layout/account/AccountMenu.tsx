@@ -3,6 +3,7 @@ import { useRouter } from 'next/router'
 import { useContext, useEffect, useRef, useState } from 'react'
 import { useActiveAccount } from 'thirdweb/react'
 import CitizenContext from '@/lib/citizen/citizen-context'
+import { joinHref } from '@/lib/layout/joinHref'
 import { ACCOUNT_ACTIONS, CITIZEN_ACTIONS } from '@/lib/navigation/nav-config'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
 import { generatePrettyLinkWithId } from '@/lib/subscription/pretty-links'
@@ -62,7 +63,7 @@ export default function AccountMenu() {
     if (router.pathname === '/citizen') return null
     return (
       <NavLink
-        href="/join"
+        href={joinHref(router.pathname)}
         className="inline-flex h-9 items-center whitespace-nowrap rounded-full bg-moon-gold px-4 text-[13px] font-semibold text-[#1c1408] transition duration-150 hover:brightness-105"
       >
         Join

@@ -64,7 +64,8 @@ export default function CitizenHero({ offer }: { offer: CitizenOffer }) {
         </div>
         <div className={`${styles.enterText} ${hero.ask}`} style={{ ['--d' as string]: '260ms' }}>
           <div className={styles.actions}>
-            <CitizenButton href={offer.ctaHref} testId="hero-cta">
+            {/* Newcomers see what they get before the checkout. */}
+            <CitizenButton href={offer.isCitizen ? offer.ctaHref : '/join'} testId="hero-cta">
               {offer.ctaLabel}
             </CitizenButton>
             {HOME_FILM_VIMEO_ID && (

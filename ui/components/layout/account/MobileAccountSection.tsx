@@ -1,8 +1,10 @@
 import { Disclosure } from '@headlessui/react'
 import { ChevronRightIcon } from '@heroicons/react/20/solid'
+import { useRouter } from 'next/router'
 import { useContext } from 'react'
 import { useActiveAccount } from 'thirdweb/react'
 import CitizenContext from '@/lib/citizen/citizen-context'
+import { joinHref } from '@/lib/layout/joinHref'
 import { ACCOUNT_ACTIONS, CITIZEN_ACTIONS } from '@/lib/navigation/nav-config'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
 import { generatePrettyLinkWithId } from '@/lib/subscription/pretty-links'
@@ -24,6 +26,7 @@ const ITEM_CLASS =
  */
 export default function MobileAccountSection({ onNavigate }: { onNavigate?: () => void }) {
   const { citizen, isExpired, isLoading } = useContext(CitizenContext)
+  const router = useRouter()
   const account = useActiveAccount()
   const { authenticated } = usePrivyAccount()
 
@@ -31,7 +34,7 @@ export default function MobileAccountSection({ onNavigate }: { onNavigate?: () =
     if (isLoading || citizen || isExpired) return null
     return (
       <NavLink
-        href="/join"
+        href={joinHref(router.pathname)}
         onClick={onNavigate}
         className="mb-3 flex min-h-[44px] items-center justify-center rounded-full bg-moon-gold px-4 text-sm font-semibold text-[#1c1408]"
       >
