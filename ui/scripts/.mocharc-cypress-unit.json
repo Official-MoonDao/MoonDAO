@@ -127,6 +127,7 @@
     "cypress/integration/unit/proposal-author-authz.cy.tsx",
     "cypress/integration/unit/safe-tx-service-proxy.cy.ts",
     "scripts/safe-api-kit-lazy.test.ts",
-    "scripts/profile-links.test.ts"
+    "scripts/profile-links.test.ts",
+    "scripts/citizen-links.test.ts"
   ]
 }
