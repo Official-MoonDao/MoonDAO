@@ -16,9 +16,6 @@ import { NoticeFooter } from '@/components/layout/NoticeFooter'
 import styles from '@/components/nance/FinalReport.module.css'
 import FinalReportEditor, { type ReportProject } from '@/components/nance/FinalReportEditor'
 
-const TEMPLATE =
-  'https://docs.google.com/document/d/1p8rV9RlvFk6nAJzWh-tvroyPvasjjrvgKpyX8ibGX3I/edit?usp=sharing'
-
 type FinalReportsProps = {
   projects: ReportProject[]
   /** The quarter being reported on, e.g. "Q4 2026". */
@@ -42,11 +39,8 @@ export default function FinalReportsPage({ projects, quarterLabel, failed }: Fin
         artwork="/assets/home-print/control-land.webp"
       >
         <p className={styles.links}>
-          Write it here, or start from our{' '}
-          <a href={TEMPLATE} target="_blank" rel="noopener noreferrer">
-            Google Doc template
-          </a>{' '}
-          and import it. <Link href="/project-system-docs">How completing a project works</Link>
+          Write it here, or import your own Google Doc.{' '}
+          <Link href="/project-system-docs">How completing a project works</Link>
         </p>
         {failed ? (
           <DirectoryEmpty
