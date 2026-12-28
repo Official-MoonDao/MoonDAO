@@ -101,6 +101,7 @@
 
 /* Grounds: night, up to the blue Frank's section starts on, and back down. */
 .money {
+  display: flow-root;
   padding-bottom: clamp(6rem, 11vw, 10rem);
   background: linear-gradient(var(--night) 60%, var(--ultra));
 }
