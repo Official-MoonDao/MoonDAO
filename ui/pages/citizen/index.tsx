@@ -2,10 +2,9 @@ import type { GetStaticProps } from 'next'
 import { useRouter } from 'next/router'
 import { useContext, useState } from 'react'
 import { europeSignupFlag } from '@/lib/citizen/privateProfile/shared'
-import useETHPrice from '@/lib/etherscan/useETHPrice'
 import useCitizenSignupMode from '@/lib/geo/useCitizenSignupMode'
-import { usePublicYearEth } from '@/lib/subscription/citizenCheckout'
-import { displayedYearUsd, FALLBACK_CITIZEN_YEAR_USD } from '@/lib/subscription/publicYearPrice'
+import { yearQuote, type YearQuote } from '@/lib/subscription/publicYearPrice'
+import useYearQuote from '@/lib/subscription/useYearQuote'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import { useChainDefault } from '@/lib/thirdweb/hooks/useChainDefault'
 import Head from '@/components/layout/Head'
@@ -16,25 +15,13 @@ import OnboardingShell from '@/components/onboarding/flow/OnboardingShell'
 import Spinner from '@/components/onboarding/flow/Spinner'
 
 type CitizenPageProps = {
-  citizenYearUsd?: number
-  citizenYearEth?: number | null
+  serverQuote?: YearQuote
 }
 
-export default function Join({
-  citizenYearUsd = FALLBACK_CITIZEN_YEAR_USD,
-  citizenYearEth = null,
-}: CitizenPageProps) {
+export default function Join({ serverQuote }: CitizenPageProps) {
   const { selectedChain } = useContext(ChainContextV5)
   const router = useRouter()
-  const livePriceEth = usePublicYearEth('citizen')
-  const { data: livePriceUsd } = useETHPrice(livePriceEth ?? 0)
-
-  const displayedPriceEth = livePriceEth ?? citizenYearEth ?? null
-  const displayedPriceUsd = displayedYearUsd(
-    livePriceUsd,
-    citizenYearUsd,
-    FALLBACK_CITIZEN_YEAR_USD
-  )
+  const quote = useYearQuote('citizen', serverQuote)
 
   // EU/EEA visitors may browse the site but cannot permanently store personal
   // data on chain (GDPR). Only a *confirmed* restricted country is turned away
@@ -88,8 +75,9 @@ export default function Join({
           isPrivate={isPrivate}
           statedCountry={statedCountry}
           inviteUnavailable={isPrivate && (freeMint || Boolean(inviteToken))}
-          priceEth={displayedPriceEth}
-          priceUsd={displayedPriceUsd}
+          priceEth={quote.yearEth}
+          priceUsd={quote.yearUsd}
+          pricePending={quote.pending}
           holdPayment={signupMode === null}
         />
       )}
@@ -102,8 +90,7 @@ export const getStaticProps: GetStaticProps<CitizenPageProps> = async () => {
   const yearly = await readPublicYearlyUsd()
   return {
     props: {
-      citizenYearUsd: yearly.citizenYearUsd,
-      citizenYearEth: yearly.citizenYearEth,
+      serverQuote: yearQuote(yearly.citizenYearEth, yearly.ethUsd),
     },
     revalidate: 60,
   }

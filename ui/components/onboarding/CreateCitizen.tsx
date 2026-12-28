@@ -54,7 +54,10 @@ type CreateCitizenProps = {
   freeMintProp?: boolean
   inviteToken?: string
   priceEth?: number | null
-  priceUsd: number
+  /** Null when there is no live quote. */
+  priceUsd: number | null
+  /** The listed price is still being read. */
+  pricePending?: boolean
   /** The region check is still running. The screen shows, but nothing is charged. */
   holdPayment?: boolean
   /** Europe: the profile is stored privately instead of on-chain. */
@@ -95,7 +98,7 @@ export default function CreateCitizen({
 
 type CitizenSignUpProps = Pick<
   CreateCitizenProps,
-  'onClose' | 'priceEth' | 'priceUsd' | 'inviteUnavailable'
+  'onClose' | 'priceEth' | 'priceUsd' | 'pricePending' | 'inviteUnavailable'
 > & {
   checkout: CitizenCheckout
   hasInvite?: boolean
@@ -115,6 +118,7 @@ export function CitizenSignUp({
   inviterWallet = null,
   priceEth = null,
   priceUsd,
+  pricePending = false,
   inviteUnavailable = false,
 }: CitizenSignUpProps) {
   const router = useRouter()
@@ -190,12 +194,7 @@ export function CitizenSignUp({
   const inviteUnknown = price.invitePending && !checkingInvite
   const usdPerEth = priceEth && priceUsd ? priceUsd / priceEth : price.ethUsd
   const dueEth = price.dueEth || priceEth || 0
-  const dueUsd =
-    price.discountPercent !== null || price.dueEth
-      ? usdPerEth
-        ? Math.round(dueEth * usdPerEth)
-        : null
-      : Math.round(priceUsd)
+  const dueUsd = usdPerEth && dueEth ? Math.round(dueEth * usdPerEth) : priceUsd
   const action = checkout.connectWallet
     ? { label: 'Connect your wallet', run: checkout.connectWallet }
     : price.invitePending && price.inviteCheckError
@@ -292,7 +291,12 @@ export function CitizenSignUp({
                 </ul>
                 {!hasInvite && (
                   <p className="pt-3 text-center text-[13px] text-slate-400">
-                    About ${Math.round(priceUsd)} for 12 months. It never renews by itself.
+                    {priceUsd
+                      ? `About $${priceUsd.toLocaleString('en-US')}`
+                      : priceEth
+                      ? `${formatEthAmount(priceEth)} ETH`
+                      : 'One payment'}{' '}
+                    for 12 months. It never renews by itself.
                   </p>
                 )}
               </>
@@ -471,15 +475,21 @@ export function CitizenSignUp({
                           'Free'
                         ) : dueUsd ? (
                           `~$${dueUsd.toLocaleString('en-US')}`
-                        ) : (
+                        ) : dueEth ? (
                           `${formatEthAmount(dueEth)} ETH`
+                        ) : pricePending ? (
+                          'Checking'
+                        ) : (
+                          'Price unavailable'
                         )
                       }
                       priceNote={
                         price.invitePending || price.freeMint
                           ? undefined
                           : price.discountPercent !== null
-                          ? `${price.discountPercent}% off, ${formatEthAmount(dueEth)} ETH`
+                          ? `${price.discountPercent}% off${
+                              dueUsd && dueEth ? `, ${formatEthAmount(dueEth)} ETH` : ''
+                            }`
                           : dueUsd && dueEth
                           ? `${formatEthAmount(dueEth)} ETH`
                           : undefined
