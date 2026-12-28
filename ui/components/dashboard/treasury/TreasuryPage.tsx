@@ -1,161 +1,139 @@
-import useTranslation from 'next-translate/useTranslation'
-import { useState } from 'react'
-import { allowedAssets } from '../../../lib/dashboard/dashboard-utils.ts/asset-config'
-import { useAssets, useTransactions } from '../../../lib/dashboard/hooks'
-import AssetSkeletons from './balance/AssetSkeletons'
-import Assets from './balance/Assets'
-import TreasuryBalance from './balance/TreasuryBalance'
-import Transaction from './transactions/Transaction'
-import TransactionCaret from './transactions/TransactionCaret'
-import TransactionDisclaimer from './transactions/TransactionDisclaimer'
-import TransactionPagination from './transactions/TransactionPagination'
-import TransactionSkeletons from './transactions/TransactionSkeletons'
+import { ReactNode, useMemo, useState } from 'react'
+import { useAssets, useTransactions } from '@/lib/dashboard/hooks'
+import { knownHoldings, RawTransfer, transferRow } from '@/lib/treasury/walletActivity'
+import directory from '@/components/directory/Directory.module.css'
+import home from '@/components/home/citizen/CitizenHome.module.css'
+import styles from './Treasury.module.css'
 
-function Frame(props: any) {
+const MAIN_WALLET = '0xce4a1E86a5c47CD677338f53DA22A91d85cab2c9'
+const PER_PAGE = 10
+
+function Waiting({ rows }: { rows: number }) {
   return (
-    <div className="bg-gradient-to-b from-slate-700/20 to-slate-800/30 backdrop-blur-xl border border-white/10 rounded-xl p-6 shadow-lg w-full transition-all duration-300 hover:bg-gradient-to-b hover:from-slate-600/30 hover:to-slate-700/40 hover:shadow-xl">
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-8 h-full">{props.children}</div>
+    <div className={directory.waiting} role="status" aria-label="Loading">
+      {Array.from({ length: rows }, (_, i) => (
+        <span key={i} className={directory.line} />
+      ))}
     </div>
   )
 }
 
-export default function TreasuryPage() {
-  const [page, setPage] = useState(1)
-  const pageMax = 697
-
-  const {
-    transactions,
-    isLoading: loadingTransactions,
-    error: etherscanError,
-  } = useTransactions(page)
-
-  const { tokens, balanceSum, isLoading: loadingAssets, error: assetsError } = useAssets()
-
-  const { t } = useTranslation('common')
-  //Some margin left added on md screen size to compensate for change in layout
+function Failed({ children }: { children: ReactNode }) {
   return (
-    <Frame>
-      {/*Assets Section*/}
-      <section className="flex flex-col h-full">
-        <div className="flex-shrink-0">
-          <h2 className="text-white text-2xl sm:text-3xl lg:text-4xl font-heading font-semibold">
-            Treasury
-          </h2>
-          <div className="mt-4 h-[1px] bg-white/20 w-full"></div>
-        </div>
+    <div className={styles.failed} role="status">
+      <p>{children}</p>
+      <a
+        className={home.link}
+        href={`https://etherscan.io/address/${MAIN_WALLET}`}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        See it on Etherscan
+      </a>
+    </div>
+  )
+}
 
-        <div className="flex-1 flex flex-col justify-between mt-6">
-          <div className="flex-1 space-y-0">
-            {loadingAssets || !tokens[0] ? (
-              <AssetSkeletons />
-            ) : (
-              <div id="dashboard-treasury-assets">
-                <TreasuryBalance balance={balanceSum} />
-                <Assets tokens={tokens} />
-              </div>
-            )}
-          </div>
+function Holdings() {
+  const { tokens, balanceSum, isLoading, error } = useAssets()
+  const rows = useMemo(() => knownHoldings(tokens), [tokens])
 
-          <div className="flex-shrink-0 mt-8">
-            <a
-              className="inline-block w-full text-base text-center underline text-blue-200 hover:text-blue-100 transition-colors duration-300"
-              href="https://etherscan.io/address/0xce4a1E86a5c47CD677338f53DA22A91d85cab2c9"
-              target="_blank"
-              rel="noreferrer"
-            >
-              View MoonDAO on Etherscan
-            </a>
-          </div>
-        </div>
+  if (error) return <Failed>The balance didn&apos;t load.</Failed>
+  if (isLoading || !balanceSum) return <Waiting rows={6} />
+  return (
+    <>
+      <p className={styles.total}>${balanceSum.split('.')[0]}</p>
+      <p className={styles.note}>
+        In the main Ethereum wallet. MOONEY and the other wallets below aren&apos;t counted.
+      </p>
+      <ul className={styles.list}>
+        {rows.map(({ symbol, amount, value }) => (
+          <li key={symbol} className={styles.row}>
+            <p className={styles.main}>{symbol}</p>
+            <p className={styles.main}>{value}</p>
+            <p className={styles.note}>{amount}</p>
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}
+
+function Transfers() {
+  const [page, setPage] = useState(1)
+  const { transactions, isLoading, error } = useTransactions(page)
+  const rows = useMemo(
+    () => (transactions ?? []).map((t: RawTransfer) => transferRow(t, MAIN_WALLET)),
+    [transactions]
+  )
+
+  if (error) return <Failed>The transfers didn&apos;t load.</Failed>
+  return (
+    <>
+      {isLoading || !transactions ? (
+        <Waiting rows={8} />
+      ) : (
+        <ul className={styles.list}>
+          {rows.map((row: ReturnType<typeof transferRow>, i: number) => (
+            <li key={row.hash + i} className={styles.row}>
+              <p className={row.known ? styles.main : styles.note}>
+                {row.sent ? 'Sent' : 'Received'} {row.amount}
+              </p>
+              {row.known ? (
+                <a
+                  className={styles.link}
+                  href={`https://etherscan.io/tx/${row.hash}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`Details of ${row.sent ? 'sent' : 'received'} ${row.amount}`}
+                >
+                  Details
+                </a>
+              ) : (
+                <p className={styles.note}>Likely spam</p>
+              )}
+              <p className={styles.note}>{row.date}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+      <nav className={styles.pages} aria-label="Transfers">
+        <button
+          type="button"
+          className={home.ghost}
+          disabled={page === 1 || isLoading}
+          onClick={() => setPage(page - 1)}
+        >
+          Newer
+        </button>
+        <button
+          type="button"
+          className={home.ghost}
+          disabled={isLoading || rows.length < PER_PAGE}
+          onClick={() => setPage(page + 1)}
+        >
+          Older
+        </button>
+      </nav>
+      <p className={styles.note}>
+        Scammers send tokens to public wallets, hoping someone will interact with them. Those are
+        marked as likely spam.
+      </p>
+    </>
+  )
+}
+
+export default function TreasuryPage() {
+  return (
+    <div className={styles.columns}>
+      <section>
+        <h2 className={styles.heading}>Holdings</h2>
+        <Holdings />
       </section>
-
-      {/*Transactions Section*/}
-      <section className="flex flex-col h-full">
-        <div className="flex-shrink-0">
-          <h2 className="text-white text-2xl sm:text-3xl lg:text-4xl font-heading font-semibold">
-            Transactions
-          </h2>
-          <div className="mt-4 h-[1px] bg-white/20 w-full"></div>
-        </div>
-
-        <div className="flex-1 flex flex-col justify-between mt-6">
-          <div className="flex-1 space-y-0">
-            {loadingTransactions || !transactions ? (
-              <TransactionSkeletons />
-            ) : (
-              <div id="dashboard-treasury-transactions">
-                {transactions?.map((transaction: any, i: number) => (
-                  <Transaction
-                    key={transaction.hash + i}
-                    data={transaction}
-                    loading={loadingTransactions}
-                  />
-                ))}
-              </div>
-            )}
-
-            {/*Going through the transactions to check if some involve suspicious assets*/}
-            {transactions?.filter((transaction: any) => allowedAssets[transaction.tokenSymbol])
-              .length < 10 && <TransactionDisclaimer />}
-          </div>
-
-          {/*Pagination*/}
-          <div className="flex-shrink-0 mt-8">
-            <div className="flex justify-between items-center">
-              {/*Left Caret*/}
-              <TransactionCaret
-                left
-                page={page}
-                pageMax={pageMax}
-                setPage={setPage}
-                isLoaded={loadingTransactions}
-              />
-
-              {/*Page Buttons*/}
-              {page <= 3
-                ? [1, 2, 3, 4, 5].map((e, i) => (
-                    <TransactionPagination
-                      key={i}
-                      currentPage={page}
-                      pageNumber={e}
-                      setPage={setPage}
-                      pageMax={pageMax}
-                      isLoaded={loadingTransactions}
-                    />
-                  ))
-                : page >= pageMax - 2
-                ? [pageMax - 4, pageMax - 3, pageMax - 2, pageMax - 1, pageMax].map((e, i) => (
-                    <TransactionPagination
-                      key={i}
-                      currentPage={page}
-                      pageNumber={e}
-                      setPage={setPage}
-                      pageMax={pageMax}
-                      isLoaded={loadingTransactions}
-                    />
-                  ))
-                : [page - 2, page - 1, page, page + 1, page + 2].map((e, i) => (
-                    <TransactionPagination
-                      key={i}
-                      currentPage={page}
-                      pageNumber={e}
-                      setPage={setPage}
-                      pageMax={pageMax}
-                      isLoaded={loadingTransactions}
-                    />
-                  ))}
-
-              {/*Right Caret*/}
-              <TransactionCaret
-                page={page}
-                pageMax={pageMax}
-                setPage={setPage}
-                isLoaded={loadingTransactions}
-              />
-            </div>
-          </div>
-        </div>
+      <section>
+        <h2 className={styles.heading}>Transfers</h2>
+        <Transfers />
       </section>
-    </Frame>
+    </div>
   )
 }

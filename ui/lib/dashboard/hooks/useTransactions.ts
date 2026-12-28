@@ -5,7 +5,7 @@ export function useTransactions(page: number) {
   const MULTISIG_ADDRESS = '0xce4a1E86a5c47CD677338f53DA22A91d85cab2c9'
   const ETHERSCAN_API_BASE = 'https://api.etherscan.io/v2/api'
 
-  const [transactions, setTransactions] = useState<any>([])
+  const [transactions, setTransactions] = useState<any>()
   const [isLoading, setIsLoading] = useState<boolean>(false)
   const [error, setError] = useState<any>()
 
@@ -23,7 +23,7 @@ export function useTransactions(page: number) {
       fetch(url)
         .then((res) => res.json())
         .then((result) => {
-          if (result.status === '0') {
+          if (result.status === '0' && result.message !== 'No transactions found') {
             throw Error(result.result)
           }
 

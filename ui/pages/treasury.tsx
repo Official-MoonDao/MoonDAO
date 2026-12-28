@@ -1,74 +1,58 @@
-import useTranslation from 'next-translate/useTranslation'
-import React from 'react'
-import TreasuryPage from '../components/dashboard/treasury/TreasuryPage'
-import Head from '../components/layout/Head'
-import Container from '@/components/layout/Container'
-import ContentLayout from '@/components/layout/ContentLayout'
+import type { InferGetStaticPropsType } from 'next'
+import { COUNTED_SAFES } from '@/lib/treasury/aum-onchain'
+import TreasuryPage from '@/components/dashboard/treasury/TreasuryPage'
+import DirectoryShell from '@/components/directory/DirectoryShell'
+import LinkList from '@/components/directory/LinkList'
+import Head from '@/components/layout/Head'
 import { NoticeFooter } from '@/components/layout/NoticeFooter'
 
-export default function Treasury({ dateUpdated }: any) {
-  const { t } = useTranslation('common')
+const EXPLORERS: Record<string, string> = {
+  ethereum: 'https://etherscan.io',
+  arbitrum: 'https://arbiscan.io',
+  polygon: 'https://polygonscan.com',
+  base: 'https://basescan.org',
+  optimism: 'https://optimistic.etherscan.io',
+}
 
-  const descriptionSection = dateUpdated
-    ? `Updated ${dateUpdated}`
-    : 'Treasury holdings and transactions.'
-
+export default function Treasury({ wallets }: InferGetStaticPropsType<typeof getStaticProps>) {
   return (
-    <section id="treasury-container" className="overflow-hidden">
+    <>
       <Head
         title="Treasury"
-        description="Detailed and transparent analytics on MoonDAO's treasury holdings, transaction history, and more."
+        description="What MoonDAO holds, every transfer in and out, and the wallets it's kept in."
       />
-
-      <Container>
-        <ContentLayout
-          header="Treasury"
-          headerSize="max(20px, 3vw)"
-          description={descriptionSection}
-          preFooter={
-            <NoticeFooter
-              defaultTitle="Need Help?"
-              defaultDescription="Submit a ticket in the support channel on MoonDAO's Discord!"
-              defaultButtonText="Submit a Ticket"
-              defaultButtonLink="https://moondao.com/discord"
-              imageWidth={200}
-              imageHeight={200}
-            />
-          }
-          mainPadding={false}
-          mode="compact"
-          popOverEffect={false}
-          isProfile
-          contentwide
-        >
-          <div className="bg-gradient-to-br from-gray-900 via-blue-900/30 to-purple-900/20 backdrop-blur-xl border border-white/10 rounded-2xl p-6 shadow-2xl">
-            <div className="grid gap-6 xl:grid-cols-1 lg:w-full lg:max-w-[1380px] items-center justify-center">
-              <TreasuryPage />
-            </div>
-          </div>
-        </ContentLayout>
-      </Container>
-    </section>
+      <DirectoryShell
+        title="Treasury"
+        intro="What MoonDAO holds, and where it goes."
+        artwork="/assets/home-print/runway-lights.webp"
+        focus="50% 24%"
+      >
+        <TreasuryPage />
+        <LinkList
+          heading="All wallets"
+          note="Every wallet is public, so anyone can check it."
+          items={wallets}
+        />
+      </DirectoryShell>
+      <NoticeFooter
+        defaultTitle="Need Help?"
+        defaultDescription="Submit a ticket in the support channel on MoonDAO's Discord!"
+        defaultButtonText="Submit a Ticket"
+        defaultButtonLink="https://moondao.com/discord"
+        isFullwidth
+      />
+    </>
   )
 }
 
 export async function getStaticProps() {
-  try {
-    const today = new Date()
-    const formattedDate = `${today.getFullYear()}-${(today.getMonth() + 1)
-      .toString()
-      .padStart(2, '0')}-${today.getDate().toString().padStart(2, '0')}`
-
-    return {
-      props: {
-        dateUpdated: formattedDate,
-      },
-      revalidate: 60,
-    }
-  } catch (error) {
-    console.error(error)
-    return {
-      props: { dateUpdated: '' },
-    }
+  return {
+    props: {
+      wallets: COUNTED_SAFES.map(({ name, chain, address }) => ({
+        title: name.replace(/^ETH /, 'Ethereum '),
+        note: address as string,
+        href: `${EXPLORERS[chain]}/address/${address}`,
+      })),
+    },
   }
 }
