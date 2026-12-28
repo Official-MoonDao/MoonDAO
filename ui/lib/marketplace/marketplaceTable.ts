@@ -129,10 +129,11 @@ export async function filterListingsByActiveTeam(
  * Owner names are a nice-to-have label; a failure here must not discard
  * listings. Project-owned listings also get the MDP their profile is linked by.
  */
-export async function attachTeamNames(
+export async function attachTeamNames<T extends { teamId: any }>(
   chain: Chain,
-  listings: TeamListing[],
-): Promise<TeamListing[]> {
+  listings: T[],
+): Promise<(T & { teamName?: string; projectMDP?: number })[]> {
+  if (!listings.length) return []
   const chainSlug = getChainSlug(chain)
   let teams: any[] = []
   try {

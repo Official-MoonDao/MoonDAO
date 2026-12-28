@@ -3,6 +3,7 @@ import Image from 'next/image'
 import { useRouter } from 'next/router'
 import { useEffect, useState } from 'react'
 import { readContract } from 'thirdweb'
+import { isJobOpen } from '@/lib/jobs/jobMetadata'
 import { useTablelandQuery } from '@/lib/swr/useTablelandQuery'
 import Job, { Job as JobType } from '../jobs/Job'
 import JobCitizenUpsell from '../jobs/JobCitizenUpsell'
@@ -69,7 +70,8 @@ export default function TeamJobs({
     }
   }, [data])
 
-  const jobs = externalJobs || internalJobs
+  // Managers still need to see expired posts so they can renew or remove them.
+  const jobs = (externalJobs || internalJobs)?.filter((job) => isManager || isJobOpen(job))
 
   const getEntityJobs = () => {
     mutate()
