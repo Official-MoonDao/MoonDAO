@@ -54,6 +54,7 @@ import { pinBlobOrFile } from '@/lib/ipfs/pinBlobOrFile'
 import { prefillFromPrivyUser } from '@/lib/onboarding/accountPrefill'
 import {
   buildCheckoutProgressView,
+  claimMintReport,
   clearUnresolvedCheckoutPayment,
   evaluateCheckoutBalance,
   matchesSavedDiscountPayment,
@@ -208,12 +209,16 @@ const PENDING_PATIENCE_MS = 4 * 60_000
 async function reportRecoveredMint(payment: UnresolvedCheckoutPayment | null) {
   if (!payment) return
   let receiptStatus: unknown
-  if (payment.txHash && payment.chainId) {
+  // The network may still be recovering from whatever interrupted the checkout.
+  for (let attempt = 0; attempt < 4 && !receiptStatus; attempt++) {
+    if (!payment.txHash || !payment.chainId) break
+    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 1000 * 3 ** (attempt - 1)))
     const rpc = getRpcClient({ client, chain: defineChain(payment.chainId) }) as any
     const params = [payment.txHash]
     const receipt = await rpc({ method: 'eth_getTransactionReceipt', params }).catch(() => null)
     receiptStatus = receipt?.status
   }
+  if (!claimMintReport(payment.txHash)) return
   trackMintSuccess({ plan: 'citizen', ...recoveredMintEvidence(payment, receiptStatus) })
 }
 
@@ -1812,12 +1817,14 @@ export function useCitizenCheckout({
         }
 
         if (mintedTokenId) {
-          trackMintSuccess({
-            plan: 'citizen',
-            ...mint,
-            payment_method: paymentMethod,
-            mint_type: mintType,
-          })
+          if (claimMintReport(confirmedTxHash)) {
+            trackMintSuccess({
+              plan: 'citizen',
+              ...mint,
+              payment_method: paymentMethod,
+              mint_type: mintType,
+            })
+          }
           setIsCitizen(true)
           mintReported = true
           await handlePostMint(mintedTokenId, profile, `ipfs://${newImageIpfsHash}`, imageToUse)

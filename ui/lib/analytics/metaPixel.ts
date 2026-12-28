@@ -44,6 +44,8 @@ declare global {
 }
 
 let loaded = false
+/** The visitor opted out earlier in this page load. */
+let revoked = false
 
 /** A landing view that arrived before the visitor's consent was known. */
 let heldView: { pathname: string; contentName: string } | null = null
@@ -163,6 +165,8 @@ export function ensurePixel(pathname: string): boolean {
   if (!isPixelPath(pathname) || !currentlyAllowed()) return false
   if (!loaded) {
     installBaseCode(META_PIXEL_ID)
+    if (revoked) window.fbq!('consent', 'grant')
+    revoked = false
     loaded = true
   }
   return true
@@ -177,6 +181,7 @@ export function revokePixel(): void {
     // Nothing else to do: no further events are sent from this module.
   }
   loaded = false
+  revoked = true
 }
 
 /** Returns whether the event went to the pixel. */
@@ -252,5 +257,6 @@ export function pixelPurchase(transactionId: string): void {
 /** Test hook. */
 export function resetMetaPixelState(): void {
   loaded = false
+  revoked = false
   heldView = null
 }

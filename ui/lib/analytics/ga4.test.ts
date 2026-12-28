@@ -10,7 +10,7 @@ import {
   updateCitizenReferral,
 } from '../citizen/referral'
 import { COOKIE_CONSENT_EXEMPT_REGIONS, cookieBannerDecision } from '../geo/countryCode'
-import { recoveredMintEvidence } from '../onboarding/citizenCheckoutState'
+import { claimMintReport, recoveredMintEvidence } from '../onboarding/citizenCheckoutState'
 import {
   readCitizenOnrampProvider,
   rememberCitizenOnrampProvider,
@@ -444,6 +444,21 @@ describe('ga4 events', () => {
     for (const [changes, status] of notPurchases) {
       assert.deepStrictEqual(names(changes, status), ['citizen_mint_success'])
     }
+  })
+
+  it('lets only one tab count a payment', () => {
+    installGtag()
+    const saved = new Map<string, string>()
+    Object.assign(window, {
+      localStorage: {
+        getItem: (key: string) => saved.get(key) ?? null,
+        setItem: (key: string, value: string) => void saved.set(key, value),
+      },
+    })
+    assert.strictEqual(claimMintReport(TX), true)
+    assert.strictEqual(claimMintReport(TX.toUpperCase().replace('0X', '0x')), false)
+    assert.strictEqual(claimMintReport(`0x${'ef'.repeat(32)}`), true)
+    assert.strictEqual(claimMintReport(undefined), true)
   })
 
   it('fires team_mint_success beside purchase', () => {

@@ -126,6 +126,14 @@ describe('metaPixel', () => {
       assert.deepStrictEqual(sent, [])
     })
 
+    it('starts again after an opt-out is taken back', () => {
+      consent = 'true'
+      metaPixel.pixelPageView()
+      metaPixel.revokePixel()
+      metaPixel.pixelPageView()
+      assert.deepStrictEqual(sent.slice(-3), ['revoke', 'grant', 'PageView'])
+    })
+
     it('reports whether a page view was really sent', () => {
       assert.strictEqual(metaPixel.pixelPageView(), false)
       consent = 'true'
