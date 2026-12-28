@@ -80,7 +80,7 @@ export default function DudePerfectHero({ offer, citizenCount }: DudePerfectHero
             >
               You watched Coby go to space.{' '}
               <span className="bg-gradient-to-r from-[#7c8cff] to-[#22d3ee] bg-clip-text text-transparent">
-                Now help us build a lunar base.
+                Now help humanity get to the Moon to stay.
               </span>
             </motion.h1>
 

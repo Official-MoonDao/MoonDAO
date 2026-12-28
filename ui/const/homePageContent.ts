@@ -10,7 +10,7 @@ export const HOME_FILM_UPLOAD_DATE: string = '2026-10-13'
 export const homeFilm: Film & { description: string; duration: string; poster: string } = {
   name: 'What is MoonDAO?',
   description:
-    "For fifty years, space has belonged to a few governments. MoonDAO is a space program run by its builders: engineers, researchers and astronauts all over the world who fund it, vote on it and build it. Members have sent two everyday people to space, funded over a hundred projects from rover prototypes to lunar research, and landed a constitution on the Moon. Next: a permanent base on the Moon. Join the Internet's Space Program: https://moondao.com/join",
+    "For fifty years, space has belonged to a few governments. MoonDAO is a space program run by its builders: engineers, researchers and astronauts all over the world who fund it, vote on it and build it. Members have sent two everyday people to space, funded over a hundred projects from rover prototypes to lunar research, and landed a constitution on the Moon. The goal: a permanent base on the Moon, built by many teams and nations. Join the Internet's Space Program: https://moondao.com/join",
   duration: 'PT1M59S',
   durationLabel: '1:59',
   poster: '/assets/home-film-poster.jpg',

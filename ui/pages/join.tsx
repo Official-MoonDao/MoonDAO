@@ -257,7 +257,7 @@ export default function Join({
       <Head
         title={'Join MoonDAO - Space Acceleration Network'}
         description={
-          'Join the Space Acceleration Network - a global startup society focused on building a permanent settlement on the Moon and beyond.'
+          'Join the Space Acceleration Network - a global community funding and connecting the people working toward a permanent settlement on the Moon.'
         }
         image="https://ipfs.io/ipfs/QmbExwDgVoDYpThFaVRRxUkusHnXxMj3Go8DdWrXg1phxi"
       >

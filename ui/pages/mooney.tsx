@@ -47,7 +47,7 @@ export default function Mooney() {
     <>
       <WebsiteHead
         title="$MOONEY Token - MoonDAO Governance"
-        description="Learn about MOONEY, the governance token powering MoonDAO's mission to establish a lunar settlement. Buy, lock, and bridge MOONEY tokens to participate in decentralized space exploration governance."
+        description="Learn about MOONEY, the governance token behind MoonDAO, the community helping humanity settle the Moon. Buy, lock, and bridge MOONEY tokens to participate in decentralized space exploration governance."
       />
       <Head>
         <link rel="preload" as="image" href="/assets/ngc6357_4k.webp" />
@@ -57,7 +57,7 @@ export default function Mooney() {
         <div className="min-h-screen bg-dark-cool text-white w-full">
           <TokenHeroSection
             title="MOONEY TOKEN"
-            description="The governance token that powers MoonDAO's mission to create a self-sustaining, self-governing settlement on the Moon."
+            description="The governance token of MoonDAO, the community accelerating a self-sustaining, self-governing settlement on the Moon."
             imageSrc="/coins/MOONEY.png"
             imageAlt="MOONEY Token"
             ctaButtons={
