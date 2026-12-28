@@ -1,16 +1,9 @@
 import {
   DocumentDuplicateIcon,
   ArrowTopRightOnSquareIcon,
-  ChatBubbleLeftRightIcon,
   QuestionMarkCircleIcon,
 } from '@heroicons/react/24/outline'
-import { NanceProvider } from '@nance/nance-hooks'
-import {
-  PROJECT_TABLE_NAMES,
-  DEFAULT_CHAIN_V5,
-  DEPLOYED_ORIGIN,
-  PROJECT_CYCLE,
-} from 'const/config'
+import { PROJECT_TABLE_NAMES, DEFAULT_CHAIN_V5, DEPLOYED_ORIGIN, PROJECT_CYCLE } from 'const/config'
 import {
   PROPOSALS_FILM_UPLOAD_DATE,
   PROPOSALS_FILM_VIMEO_ID,
@@ -18,12 +11,8 @@ import {
 } from 'const/proposalsPageContent'
 import { GetServerSideProps } from 'next'
 import { StringParam, useQueryParams } from 'next-query-params'
-import Image from 'next/image'
 import Link from 'next/link'
 import React from 'react'
-import { NANCE_API_URL } from '../lib/nance/constants'
-import useETHPrice from '@/lib/etherscan/useETHPrice'
-import { serializeJsonLd } from '@/lib/utils/jsonLd'
 import { useLivePhase } from '@/lib/operator/useLivePhase'
 import { Project } from '@/lib/project/useProjectData'
 import queryTable from '@/lib/tableland/queryTable'
@@ -34,22 +23,19 @@ import {
   formatSubmissionWindowClose,
   getSubmissionWindowClose,
 } from '@/lib/utils/dates'
+import { serializeJsonLd } from '@/lib/utils/jsonLd'
 import Container from '../components/layout/Container'
 import ContentLayout from '../components/layout/ContentLayout'
 import WebsiteHead from '../components/layout/Head'
 import { NoticeFooter } from '../components/layout/NoticeFooter'
 import ProposalEditor from '../components/nance/ProposalEditor'
-import {
-  ProposalBudgetTiles,
-  ProposalCycleStatus,
-} from '@/components/project/ProposalCycleStats'
+import { ProposalBudgetTiles, ProposalCycleStatus } from '@/components/project/ProposalCycleStats'
 import ProposalsHero from '@/components/project/ProposalsHero'
 
 export default function ProposalsPage({ project }: { project: Project }) {
   const title = 'Propose Project'
 
   useChainDefault()
-  const { ethPrice } = useETHPrice(1, 'ETH_TO_USD')
   const { phase, isIntake } = useLivePhase()
   const submissionDeadline = getSubmissionWindowClose()
   const submissionCloseLabel = formatSubmissionWindowClose(submissionDeadline).label
@@ -116,7 +102,8 @@ export default function ProposalsPage({ project }: { project: Project }) {
               {/* Step 1: Get the Template - Most Prominent */}
               <div
                 id="get-template"
-                className="scroll-mt-24 bg-gradient-to-br from-slate-900/80 via-blue-950/40 to-slate-900/80 backdrop-blur-xl border border-blue-500/25 rounded-2xl p-4 md:p-8 shadow-xl">
+                className="scroll-mt-24 bg-gradient-to-br from-slate-900/80 via-blue-950/40 to-slate-900/80 backdrop-blur-xl border border-blue-500/25 rounded-2xl p-4 md:p-8 shadow-xl"
+              >
                 <div className="flex items-start gap-3 md:gap-4 mb-4 md:mb-6">
                   <div className="flex-shrink-0 w-10 h-10 rounded-full bg-gradient-to-r from-blue-500 to-cyan-600 flex items-center justify-center text-white font-bold text-lg">
                     1
@@ -126,8 +113,8 @@ export default function ProposalsPage({ project }: { project: Project }) {
                       Get the Proposal Template
                     </h2>
                     <p className="text-gray-300">
-                      Use the canonical markdown template (novelty &amp; prior art, lunar bridge,
-                      budget classes, IP, checklist). Ask must stay within the posted quarterly max.
+                      It asks what you&apos;ll make, how it helps settle the Moon, what it costs,
+                      and who is doing it. Fill in every section.
                     </p>
                   </div>
                 </div>
@@ -160,24 +147,10 @@ export default function ProposalsPage({ project }: { project: Project }) {
                   </Link>
                 </div>
 
-                <div className="mt-4 md:mt-5 grid gap-3 md:grid-cols-2">
-                  <div className="p-3 md:p-4 bg-blue-500/10 border border-blue-500/20 rounded-lg">
-                    <p className="text-sm text-blue-200">
-                      <strong>Import tip:</strong> Paste into a Google Doc, set sharing to{' '}
-                      <span className="font-semibold">
-                        &quot;Anyone with the link can view&quot;
-                      </span>
-                      , then import below.
-                    </p>
-                  </div>
-                  <div className="p-3 md:p-4 bg-white/5 border border-white/10 rounded-lg">
-                    <p className="text-sm text-gray-300">
-                      <strong>Required sections:</strong> Novelty &amp; Prior Art, Lunar Bridge,
-                      Community Standing, SMART Key Results, Budget classes (no foundational PCs /
-                      entity fees), IP disclosure, COTS rationale for hardware.
-                    </p>
-                  </div>
-                </div>
+                <p className="mt-4 md:mt-5 text-gray-300">
+                  Write it in a Google Doc and set sharing to &quot;Anyone with the link can
+                  view&quot;, so it can be imported below.
+                </p>
               </div>
 
               {/* Step 2: Import Your Document */}
@@ -215,20 +188,17 @@ export default function ProposalsPage({ project }: { project: Project }) {
                       3
                     </div>
                     <div className="flex-1">
-                      <h3 className="text-lg font-semibold text-white">Present at Town Hall</h3>
+                      <h2 className="text-lg font-semibold text-white">Present at Town Hall</h2>
                       <p className="text-sm text-gray-400">
                         After submitting, present your proposal at our weekly Town Hall meeting.
                       </p>
                     </div>
                   </div>
                   <Link
-                    href="https://moondao.com/discord"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex-shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2 bg-white/10 hover:bg-white/20 text-white rounded-lg transition-all duration-200 text-sm border border-white/10 w-full sm:w-auto"
+                    href="/townhall"
+                    className="flex-shrink-0 inline-flex items-center justify-center min-h-[44px] px-4 py-2 bg-white/10 hover:bg-white/20 text-white rounded-lg transition-colors border border-white/10 w-full sm:w-auto"
                   >
-                    <ChatBubbleLeftRightIcon className="w-4 h-4" />
-                    Join Discord
+                    See when it&apos;s on
                   </Link>
                 </div>
               </div>
@@ -249,22 +219,20 @@ export default function ProposalsPage({ project }: { project: Project }) {
 }
 
 export const getServerSideProps: GetServerSideProps = async ({ query }) => {
-  const tokenId: any = query?.tokenId
+  const tokenId = query?.tokenId
   if (!tokenId) {
     return {
       props: {},
     }
   }
+  // Someone following an edit link must not land on a blank new proposal.
+  if (typeof tokenId !== 'string' || !/^\d+$/.test(tokenId)) return { notFound: true }
   const chain = DEFAULT_CHAIN_V5
   const chainSlug = getChainSlug(chain)
   const statement = `SELECT * FROM ${PROJECT_TABLE_NAMES[chainSlug]} WHERE id = ${tokenId}`
   const projects = await queryTable(chain, statement)
   const project = projects[0]
-  if (!projects.length) {
-    return {
-      props: {},
-    }
-  }
+  if (!project) return { notFound: true }
   return {
     props: { project },
   }

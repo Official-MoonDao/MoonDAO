@@ -5,7 +5,6 @@ import {
   PROJECT_CYCLE,
 } from 'const/config'
 import type { ProjectCyclePhase } from 'const/config'
-import RewardAsset from '@/components/project/RewardAsset'
 
 type ProposalCycleStatusProps = {
   phase: ProjectCyclePhase
@@ -36,15 +35,15 @@ export function ProposalCycleStatus({
           : 'Cycle'}
       </p>
       {submissionsClosed ? (
-        <p className="text-sm text-amber-200">
+        <p className="text-base text-amber-200">
           Submissions closed at {submissionCloseLabel}. You can still edit a proposal you already
           submitted until {PROJECT_CYCLE.editingDeadline}. New proposals will open for the next
           cycle after Senate Vote begins.
         </p>
       ) : (
-        <p className="text-sm text-gray-300">
+        <p className="text-base text-gray-200">
           Submit by <span className="font-semibold text-white">{submissionCloseLabel}</span>
-          {daysLeft > 0 ? ` — ${daysLeft} day${daysLeft === 1 ? '' : 's'} remaining` : ''}. Edits
+          {daysLeft > 0 ? `, ${daysLeft} day${daysLeft === 1 ? '' : 's'} from now` : ''}. Edits
           close {PROJECT_CYCLE.editingDeadline}. Senate Vote opens {PROJECT_CYCLE.votingDate}.
         </p>
       )}
@@ -60,24 +59,20 @@ export function ProposalBudgetTiles() {
     <div className="bg-black/20 rounded-xl p-3 md:p-4 border border-white/10">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-4">
         <div className="bg-black/20 rounded-lg p-2 md:p-3 border border-white/10">
-          <h2 className="font-heading font-semibold text-white/80 text-xs md:text-sm mb-1">
-            Total Quarter Budget
+          <h2 className="font-heading font-semibold text-white/80 text-sm md:text-base mb-1">
+            Total this round
           </h2>
-          <RewardAsset
-            name="USDC"
-            value={`$${NEXT_QUARTER_BUDGET_USD.toLocaleString()}`}
-            usdValue={NEXT_QUARTER_BUDGET_USD}
-          />
+          <p className="text-xl font-semibold text-white">
+            ${NEXT_QUARTER_BUDGET_USD.toLocaleString()} <span className="text-base text-white/70">in USDC</span>
+          </p>
         </div>
         <div className="bg-black/20 rounded-lg p-2 md:p-3 border border-white/10">
-          <h2 className="font-heading font-semibold text-white/80 text-xs md:text-sm mb-1">
-            Max Project Budget
+          <h2 className="font-heading font-semibold text-white/80 text-sm md:text-base mb-1">
+            Most one project can ask for
           </h2>
-          <RewardAsset
-            name="USDC"
-            value={`$${MAX_BUDGET_USD.toLocaleString()}`}
-            usdValue={MAX_BUDGET_USD}
-          />
+          <p className="text-xl font-semibold text-white">
+            ${MAX_BUDGET_USD.toLocaleString()} <span className="text-base text-white/70">in USDC</span>
+          </p>
         </div>
       </div>
     </div>

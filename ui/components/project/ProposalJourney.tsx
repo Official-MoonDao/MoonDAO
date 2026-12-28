@@ -210,14 +210,17 @@ export default function ProposalJourney() {
   const reduce = useReducedMotion()
   const inView = useInView(ref, { amount: 0.35 })
   const [tick, setTick] = useState(0)
+  // Choosing a step means reading it, so it stays put from then on.
+  const [chosen, setChosen] = useState(false)
   const stage = Math.floor(tick / BEATS) % STEPS.length
-  const beat = reduce ? BEATS - 1 : tick % BEATS
+  const still = reduce || chosen
+  const beat = still ? BEATS - 1 : tick % BEATS
 
   useEffect(() => {
-    if (reduce || !inView) return
+    if (still || !inView) return
     const id = setInterval(() => setTick((t) => (t + 1) % (STEPS.length * BEATS)), BEAT_MS)
     return () => clearInterval(id)
-  }, [reduce, inView])
+  }, [still, inView])
 
   const Stage = STAGES[stage]
 
@@ -230,7 +233,10 @@ export default function ProposalJourney() {
             <li key={step.n}>
               <button
                 type="button"
-                onClick={() => setTick(i * BEATS)}
+                onClick={() => {
+                  setTick(i * BEATS)
+                  setChosen(true)
+                }}
                 aria-current={current ? 'step' : undefined}
                 className={`relative w-full overflow-hidden rounded-xl border px-5 py-4 text-left transition-colors duration-300 ${
                   current ? 'border-cyan-400/40 bg-cyan-400/[0.05]' : 'border-white/10 hover:border-white/20'
@@ -249,7 +255,7 @@ export default function ProposalJourney() {
                 <p className={`mt-1.5 text-sm leading-relaxed ${current ? 'text-gray-300' : 'text-gray-500'}`}>
                   {step.body}
                 </p>
-                {current && !reduce && (
+                {current && !still && (
                   <motion.span
                     key={stage}
                     className="absolute bottom-0 left-0 h-0.5 bg-cyan-400/70"
