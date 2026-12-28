@@ -1727,10 +1727,8 @@ export function ProjectRewards({
         <section className={styles.explainer}>
           <h2 className={home.title}>How projects get funded</h2>
           <p>
-            Each quarter, contributors submit project proposals that go through a Senate Vote for
-            approval and a Member Vote for prioritization. Approved projects are funded upfront, and
-            once complete, submit a final report to earn retroactive rewards based on community
-            voting.
+            A new round starts every quarter. Funded projects are paid up front, and can earn more once
+            they finish.
           </p>
           <ProjectSystemFlow
             isSenateVote={isSenateVote}

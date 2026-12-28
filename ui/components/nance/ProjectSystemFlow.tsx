@@ -26,15 +26,14 @@ function getPhases({
       subtitle: 'Proposal',
       live: !isSenateVote && !isMemberVote,
       description:
-        'Anyone can submit a project proposal through the proposal portal. Each proposal lays out the problem, the solution, the team, and a requested budget. A winner receives min(their ask, ¼ of the quarterly pot). Proposals can be edited at any time leading up to the Townhall.',
+        'Anyone can send in a proposal with the problem, the plan, the team and the budget. You can change it until the Townhall.',
     },
     {
       id: 'present',
       label: 'Present',
       subtitle: 'Townhall',
       live: false,
-      description:
-        "At the quarterly Townhall, every proposal gets a chance to pitch to the community. Each project has 10 minutes to walk through the problem they're solving, their proposed solution, the team, and the budget, followed by Q&A from the community.",
+      description: 'Each team gets 10 minutes at the quarterly Townhall, then answers questions.',
     },
     {
       id: 'senate',
@@ -42,7 +41,7 @@ function getPhases({
       subtitle: 'Review',
       live: isSenateVote,
       description:
-        'After the Townhall, the Senate votes to approve or reject each proposal under the rules in the Constitution. Each Senator has one vote. Approval requires a super-majority (more than 66.6%) of Senate votes in favor, with a quorum of at least 70% of all Senators participating. Only proposals that pass the Senate advance to the Member Vote.',
+        'Senators approve or reject each proposal. It needs more than 66.6% in favor, with at least 70% of Senators voting.',
     },
     {
       id: 'member',
@@ -50,7 +49,7 @@ function getPhases({
       subtitle: 'Vote',
       live: isMemberVote,
       description:
-        'Once the Senate has approved proposals, voting members distribute their voting power across the approved proposals as percentages. The top three by voting power are funded at min(ask, ¼ of the pot). If fewer than three Senate-passed proposals are considered, all of them are funded. Project authors, managers and members cannot vote on their own project.',
+        'Members split their votes across the approved proposals. The top three each get what they asked for, up to a quarter of the budget. You can’t vote for your own project.',
     },
     {
       id: 'build',
@@ -58,7 +57,7 @@ function getPhases({
       subtitle: 'Execute',
       live: false,
       description:
-        "Funded teams execute the project over the quarter, with budgets paid through the project's multisig. Leads give monthly written updates to the Senate and attend weekly Townhalls; Contributors post weekly progress in the #wdygdtw Discord channel. Missed updates and townhalls reduce retroactive rewards.",
+        'Teams do the work over the quarter, with weekly progress posts and Townhalls and a monthly update to the Senate. Missing them lowers the final reward.',
     },
     {
       id: 'retro',
@@ -66,7 +65,7 @@ function getPhases({
       subtitle: 'Rewards',
       live: isMemberVote && rewardVotingActive,
       description:
-        'At the end of the quarter, each completed project submits a Final Report with its contributor split. Citizens and Voting Members then allocate their voting power across the projects to determine retroactive financial rewards and voting power based on impact.',
+        'Finished projects send in a final report. Citizens and voting members then decide how to share the rewards, based on impact.',
     },
   ]
 }

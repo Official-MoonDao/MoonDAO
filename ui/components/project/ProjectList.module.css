@@ -161,7 +161,7 @@
   flex-wrap: wrap;
   gap: 1rem 2rem;
   align-items: center;
-  margin-top: 1.5rem;
+  margin-top: clamp(1.75rem, 3vw, 2.75rem);
 }
 
 /* On phones the site's own bar and the list come first. */
