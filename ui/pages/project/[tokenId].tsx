@@ -20,21 +20,25 @@ import { useContext, useEffect, useState } from 'react'
 import { getContract, readContract } from 'thirdweb'
 import { getRpcUrlForChain } from 'thirdweb/chains'
 import { useActiveAccount } from 'thirdweb/react'
+import { buildCitizenOwnerLookupStatement } from '@/lib/citizen/citizenLookup'
 import { useSubHats } from '@/lib/hats/useSubHats'
 import { PROJECT_ACTIVE, PROJECT_PENDING, PROJECT_VOTE_FAILED } from '@/lib/nance/types'
 import { getProposalStatus } from '@/lib/nance/useProposalStatus'
+import { loadFinalReport } from '@/lib/project/finalReport'
 import { getProjectDisplayName } from '@/lib/project/getProjectDisplayName'
 import { isBlockedProject } from '@/lib/project/isBlockedProject'
 import { toProjectOwnerId } from '@/lib/project/projectOwnerId'
 import {
+  isServerRow,
+  type LockedTally,
   lockedTally,
   projectOutcome,
   proposalField,
   proposalText,
   webLink,
+  withoutTitle,
 } from '@/lib/project/proposalText'
 import useProjectData, { Project } from '@/lib/project/useProjectData'
-import { computeMemberProposalTally } from '@/lib/proposals/computeMemberProposalTally'
 import { isProposalAuthor } from '@/lib/proposals/isProposalAuthor'
 import {
   getMemberProposalVMooneySnapshot,
@@ -59,118 +63,23 @@ import Head from '@/components/layout/Head'
 import { NoticeFooter } from '@/components/layout/NoticeFooter'
 import MarkdownWithTOC from '@/components/nance/MarkdownWithTOC'
 import ProposalEditSection from '@/components/nance/ProposalEditSection'
-import VotingResults from '@/components/nance/VotingResults'
 import AuthorCitizenLink from '@/components/project/AuthorCitizenLink'
 import CloseAndTallyButton from '@/components/project/CloseAndTallyButton'
 import MemberVoteSidebar from '@/components/project/MemberVoteSidebar'
 import ProjectJobsAndMarketplace from '@/components/project/ProjectJobsAndMarketplace'
 import styles from '@/components/project/ProjectPage.module.css'
 import SenateVote from '@/components/project/SenateVote'
-import SenateVoteSidebar from '@/components/project/SenateVoteSidebar'
 import WriteVoteSnapshotButton from '@/components/project/WriteVoteSnapshotButton'
 import TeamManageMembers from '@/components/subscription/TeamManageMembers'
 import TeamMembers from '@/components/subscription/TeamMembers'
 import TeamTreasury from '@/components/subscription/TeamTreasury'
 
-// Small inline tag that names the provenance of the rendered Member
-// Vote tally. Two states matter: 'snapshot' (numbers locked in
-// `MEMBER_PROPOSAL_VMOONEY_SNAPSHOTS`, audit-stable forever) vs 'live'
-// (live vMOONEY query during the active voting window — drifts post-
-// close because `balanceOf(addr, _t)` extrapolation is not truly
-// historical). When a snapshot is `historical` we also surface the
-// per-chain block-at-close so an external auditor can re-derive the
-// numbers via any explorer.
-function TallyProvenanceTag({
-  meta,
-}: {
-  meta?: {
-    source: 'snapshot' | 'live'
-    voteCloseTimestamp: number
-    method?: 'historical' | 'projected'
-    blockAtClose?: Record<string, number>
-  } | null
-}) {
-  if (!meta) return null
-  const closeIso = meta.voteCloseTimestamp
-    ? new Date(meta.voteCloseTimestamp * 1000).toISOString().slice(0, 10)
-    : null
-  if (meta.source === 'snapshot') {
-    const arbBlock = meta.blockAtClose?.arbitrum
-    const detail =
-      meta.method === 'historical' && arbBlock
-        ? `block #${arbBlock} on Arbitrum`
-        : meta.method === 'projected'
-        ? 'projected at close'
-        : null
-    return (
-      <div
-        className="inline-flex items-center gap-2 self-start rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-[11px] uppercase tracking-wider text-emerald-200"
-        title="Tally is locked: voting power is read via balanceOfAt(addr, _block) against the close-time block snapshotted in the NonProjectProposal table. Values won't drift even if voters change their locks later."
-      >
-        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-        <span className="font-semibold">Final tally</span>
-        {closeIso && <span className="opacity-70">· closed {closeIso}</span>}
-        {detail && <span className="opacity-70">· {detail}</span>}
-      </div>
-    )
-  }
-
-  // Live source has two sub-states the UI must distinguish:
-  //
-  //   1. Vote still open (voteCloseTimestamp in the future): "Live
-  //      tally" with the pulsing blue dot — current behavior.
-  //   2. Vote already closed but no snapshot row yet (close handler
-  //      mid-flight, or its snapshot write failed): "Awaiting
-  //      snapshot" amber pill, no pulse. Calling this "Live tally" in
-  //      this window misrepresents the state — the vote isn't moving
-  //      anymore, we're just waiting for the canonical pin to land.
-  //
-  // The post-close window is normally a few seconds (the close
-  // handler resolves blockAtClose and inserts the row before
-  // returning), but it can extend if the snapshot write throws and
-  // the EB needs to retry. Surfacing it as a distinct state makes
-  // that retry path obvious.
-  const nowSec = Math.floor(Date.now() / 1000)
-  const closeHasPassed = meta.voteCloseTimestamp != null && nowSec >= meta.voteCloseTimestamp
-  if (closeHasPassed) {
-    return (
-      <div
-        className="inline-flex items-center gap-2 self-start rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-[11px] uppercase tracking-wider text-amber-200"
-        title="Vote has closed but the on-chain snapshot row hasn't landed yet. The displayed numbers come from balanceOf(addr, _t), which is NOT truly historical — they may drift if a voter changes their lock before the snapshot lands. The close handler normally writes the snapshot in the same invocation; if you're seeing this for more than a minute, the snapshot write likely failed and an operator needs to retry."
-      >
-        <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
-        <span className="font-semibold">Awaiting snapshot</span>
-        {closeIso && <span className="opacity-70">· closed {closeIso}</span>}
-      </div>
-    )
-  }
-  return (
-    <div
-      className="inline-flex items-center gap-2 self-start rounded-full border border-blue-500/30 bg-blue-500/10 px-3 py-1 text-[11px] uppercase tracking-wider text-blue-200"
-      title="Live tally — voting power is queried with balanceOf(addr, _t) on every page load. This call extrapolates from each voter's latest lock entry, so the displayed numbers can drift if a voter changes their lock after the vote closes. Once the close handler writes a snapshot row, the tally switches to a drift-proof balanceOfAt lookup."
-    >
-      <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
-      <span className="font-semibold">Live tally</span>
-      {closeIso && <span className="opacity-70">· closes {closeIso}</span>}
-    </div>
-  )
-}
-
-const PROJECT_TABS = [
-  'report',
-  'proposal',
-  'results',
-  'team',
-  'treasury',
-  'jobs',
-  'marketplace',
-] as const
+const PROJECT_TABS = ['report', 'proposal', 'team', 'treasury', 'jobs', 'marketplace'] as const
 type ProjectTab = (typeof PROJECT_TABS)[number]
 
 const TAB_LABELS: Record<ProjectTab, string> = {
   report: 'Final report',
   proposal: 'Proposal',
-  results: 'Voting results',
   team: 'Team',
   treasury: 'Treasury',
   jobs: 'Jobs',
@@ -183,30 +92,22 @@ type ProjectProfileProps = {
   safeAddress: string
   safeOwners: string[]
   proposalJSON: any
+  /** The stored proposal couldn't be fetched, so what kind it is may be unknown. */
+  proposalFailed?: boolean
+  /** The final report's text. Missing when there is none, or when it didn't load. */
+  finalReport?: string
   votes: any[]
-  voteOutcome: any
-  /** The result locked in when a governance proposal's member vote closed. */
-  lockedPassed?: boolean
+  voterNames?: Record<string, { id: string | number; name: string }>
+  /** The result the server stored when a governance proposal's member vote closed. */
+  locked?: LockedTally | null
   proposalStatus: any
   // address (lowercased or checksummed — we look up both) -> quadratic
   // voting power (sqrt of vMOONEY at the voting-window close).
   // Empty object when the proposal has no votes yet or isn't a
   // non-project proposal.
   addressToVotingPower: { [address: string]: number }
-  // Provenance for the rendered Member Vote tally. `source: 'snapshot'`
-  // means the numbers came from `MEMBER_PROPOSAL_VMOONEY_SNAPSHOTS` in
-  // `lib/proposals/vMooneySnapshots.ts` and are locked for audit.
-  // `source: 'live'` means we computed them from a live vMOONEY query
-  // and they may drift (vMOONEY's `balanceOf(addr, _t)` extrapolation
-  // is not truly historical). `null` for proposals without a Member
-  // Vote phase or with no voters yet.
-  voteSnapshotMeta?: {
-    source: 'snapshot' | 'live'
-    voteCloseTimestamp: number
-    method?: 'historical' | 'projected'
-    blockAtClose?: Record<string, number>
-    snapshotTakenAt?: number
-  } | null
+  /** 'snapshot' when voting power is read as it was at the close, 'live' when it can still move. */
+  voteSnapshotMeta?: { source: 'snapshot' | 'live'; voteCloseTimestamp: number } | null
   tempCheckApprovedTimestamp?: string
   /** Whether the project has posted any, so empty tabs can stay hidden. */
   hasJobs?: boolean
@@ -220,9 +121,11 @@ export default function ProjectProfile({
   safeAddress,
   safeOwners,
   proposalJSON,
+  proposalFailed,
+  finalReport,
   votes,
-  voteOutcome,
-  lockedPassed,
+  voterNames,
+  locked,
   proposalStatus,
   addressToVotingPower,
   voteSnapshotMeta,
@@ -255,15 +158,8 @@ export default function ProjectProfile({
     chain: selectedChain,
   })
 
-  const {
-    adminHatId,
-    managerHatId,
-    isManager,
-    isActive,
-    finalReportMarkdown,
-    finalReportFailed,
-    isLoading: isLoadingProjectData,
-  } = useProjectData(projectContract, hatsContract, project)
+  const { adminHatId, managerHatId, isManager, isActive, finalReportMarkdown, finalReportFailed } =
+    useProjectData(projectContract, hatsContract, project, { finalReport })
 
   const safeData = useSafe(safeAddress)
   const isSigner = safeOwners.includes(address || '')
@@ -282,19 +178,17 @@ export default function ProjectProfile({
     return () => clearTimeout(timer)
   }, [pending, tokenId, router])
 
-  // Tabbed main column. The right rail (Senate + Member vote
-  // sidebars) is intentionally outside the tab system so the
-  // primary action stays visible across all four tabs.
   // A finished project opens on what came of it.
-  const defaultTab: ProjectTab = project.finalReportIPFS ? 'report' : 'proposal'
-  const [tab, setTab] = useState<ProjectTab>(defaultTab)
+  const defaultTab: ProjectTab = finalReport ? 'report' : 'proposal'
+  const askedTab = router.query.tab as ProjectTab
+  const [tab, setTab] = useState<ProjectTab>(
+    PROJECT_TABS.includes(askedTab) ? askedTab : defaultTab
+  )
 
   // Matches the operator relay's check in `pages/api/project/table-write.ts`.
   const canManageListings = isManager || isProposalAuthor(proposalJSON?.authorAddress, address)
 
-  // Hydrate from `?tab=` so deep links land on the right tab and
-  // browser back/forward navigates between tabs the user has
-  // already visited.
+  // Back and forward move between the tabs someone has opened.
   useEffect(() => {
     const urlTab = router.query.tab as ProjectTab
     setTab(PROJECT_TABS.includes(urlTab) ? urlTab : defaultTab)
@@ -302,10 +196,7 @@ export default function ProjectProfile({
 
   const handleTabChange = (nextTab: ProjectTab) => {
     setTab(nextTab)
-    // `shallow + scroll: false`: don't re-run getServerSideProps
-    // and don't yank the user back to the top of the page when
-    // they're switching tabs — the rail is sticky and the tab
-    // strip itself sits inside the main column.
+    // Shallow, and without scrolling: only the tab changes.
     const { tab: _omit, ...restQuery } = router.query
     router.replace(
       {
@@ -319,48 +210,18 @@ export default function ProjectProfile({
 
   if (pending) {
     return (
-      <Container>
-        <Head title="Proposal Submitted" />
-        <div className="flex flex-col items-center justify-center min-h-[60vh] text-center px-4">
-          <img
-            src="/assets/MoonDAO-Loading-Animation.svg"
-            alt="Loading..."
-            className="w-20 h-20 mb-6"
-          />
-          <h1 className="text-2xl font-bold text-white mb-3 font-heading">
-            Setting Up Your Proposal...
-          </h1>
-          <p className="text-gray-300 text-lg mb-2 max-w-md">
-            Your proposal (MDP-{tokenId}) was submitted successfully and is being set up.
-          </p>
-          <p className="text-gray-500 text-sm">
-            This page will automatically refresh. It usually takes a few seconds.
-          </p>
-          <div className="mt-6 flex items-center gap-2 text-gray-400 text-sm">
-            <svg
-              className="animate-spin h-4 w-4"
-              xmlns="http://www.w3.org/2000/svg"
-              fill="none"
-              viewBox="0 0 24 24"
-            >
-              <circle
-                className="opacity-25"
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                strokeWidth="4"
-              />
-              <path
-                className="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-              />
-            </svg>
-            Waiting for confirmation...
-          </div>
-        </div>
-      </Container>
+      <>
+        <Head title="Setting up your proposal" />
+        <DirectoryShell
+          title="Setting up your proposal"
+          intro={`MDP-${tokenId} was submitted. This page opens it as soon as it is ready, which usually takes a few seconds.`}
+          artwork="/assets/home-print/launch-land.webp"
+          focus="12% 70%"
+        >
+          <p role="status">Waiting for it to be saved…</p>
+        </DirectoryShell>
+        <NoticeFooter isFullwidth />
+      </>
     )
   }
 
@@ -368,7 +229,9 @@ export default function ProjectProfile({
   const displayName = getProjectDisplayName(project, proposalJSON)
   const text = proposalText(body, displayName).trim()
   const submittedDate = proposalField(body, 'Date')
-  const isProject = !proposalJSON?.nonProjectProposal
+  // Only governance proposals have member votes, so votes tell the kind when the text is missing.
+  const showVotes = Boolean(proposalJSON?.nonProjectProposal) || votes.length > 0
+  const isProject = showVotes ? false : proposalFailed ? undefined : true
   const reportLink = webLink(project.finalReportLink)
   const originalLink = webLink(project.proposalLink)
 
@@ -385,20 +248,19 @@ export default function ProjectProfile({
       .join(' + ')
   })()
 
-  // Non-project proposals carry a member vote, shown beside the text.
-  const showVotes = !isProject
   const voteMode: 'voting' | 'closed' | 'inactive' =
     project.active === PROJECT_PENDING && proposalStatus === 'Voting'
       ? 'voting'
       : project.active !== PROJECT_PENDING
       ? 'closed'
       : 'inactive'
-  const hasVotingResults = project.active !== PROJECT_PENDING && showVotes
+  // The Senate votes first, on projects as well.
+  const senateIsVoting =
+    project.active === PROJECT_PENDING && proposalStatus === 'Temperature Check'
 
   const available: Record<ProjectTab, boolean> = {
     report: Boolean(project.finalReportIPFS),
     proposal: true,
-    results: hasVotingResults,
     team: true,
     treasury: Boolean(safeAddress),
     jobs: Boolean(hasJobs) || canManageListings,
@@ -406,10 +268,46 @@ export default function ProjectProfile({
   }
   const shownTab: ProjectTab = available[tab] ? tab : defaultTab
 
-  // Hats answers with a list, or with an error message when it can't be read.
   const teamHats = Array.isArray(hats) ? hats : []
   const hasTeam = teamHats.some((hat: any) => hat?.wearers?.length > 0)
-  const teamIsLoading = isLoadingProjectData || (Boolean(adminHatId) && hats === undefined)
+  // `null` is what didn't load. The hats are asked for once the admin hat is known.
+  const teamFailed = adminHatId === null || hats === null
+  const teamIsLoading = !teamFailed && hats === undefined
+
+  const memberVote = showVotes && (
+    <div className={styles.aside}>
+      <MemberVoteSidebar
+        project={project}
+        votes={votes}
+        voterNames={voterNames}
+        addressToVotingPower={addressToVotingPower}
+        proposalStatus={proposalStatus}
+        mode={voteMode}
+        lockedTally={locked}
+        snapshotMeta={voteSnapshotMeta}
+        footer={
+          voteMode === 'voting' ? (
+            <CloseAndTallyButton
+              mdp={project.MDP}
+              tempCheckApprovedTimestamp={tempCheckApprovedTimestamp}
+            />
+          ) : (project.active === PROJECT_ACTIVE || project.active === PROJECT_VOTE_FAILED) &&
+            voteSnapshotMeta?.source === 'live' ? (
+            <WriteVoteSnapshotButton mdp={project.MDP} />
+          ) : null
+        }
+      />
+    </div>
+  )
+  const senateVote = (showVotes || senateIsVoting) && (
+    <div className={styles.aside}>
+      <SenateVote
+        mdp={project.MDP}
+        open={senateIsVoting}
+        closed={project.active !== PROJECT_PENDING}
+      />
+    </div>
+  )
 
   return (
     <>
@@ -424,7 +322,7 @@ export default function ProjectProfile({
             <ul className={styles.facts}>
               <li>
                 <strong>
-                  {projectOutcome(project.active, proposalStatus, isProject, lockedPassed)}
+                  {projectOutcome(project.active, proposalStatus, isProject, locked?.passed)}
                 </strong>
               </li>
               <li>MDP-{project.MDP}</li>
@@ -464,37 +362,9 @@ export default function ProjectProfile({
           </>
         }
       >
-        <div id="page-container" className={showVotes ? styles.columns : undefined}>
-          {/* First in the source, so phones show the vote above the long text. */}
-          {showVotes && (
-            <div className={styles.votes}>
-              <MemberVoteSidebar
-                project={project}
-                votes={votes}
-                addressToVotingPower={addressToVotingPower}
-                proposalStatus={proposalStatus}
-                mode={voteMode}
-                snapshotMeta={voteSnapshotMeta}
-                footer={
-                  voteMode === 'voting' ? (
-                    <CloseAndTallyButton
-                      mdp={project.MDP}
-                      tempCheckApprovedTimestamp={tempCheckApprovedTimestamp}
-                    />
-                  ) : (project.active === PROJECT_ACTIVE ||
-                      project.active === PROJECT_VOTE_FAILED) &&
-                    voteSnapshotMeta?.source === 'live' ? (
-                    <WriteVoteSnapshotButton mdp={project.MDP} />
-                  ) : null
-                }
-              />
-              <SenateVoteSidebar
-                mdp={project.MDP}
-                secondary={voteMode === 'voting'}
-                closed={project.active !== PROJECT_PENDING}
-              />
-            </div>
-          )}
+        <div id="page-container" className={memberVote || senateVote ? styles.columns : undefined}>
+          {/* On phones the vote that matters now comes before the long text, the other after. */}
+          {senateIsVoting ? senateVote : memberVote}
 
           <div className={styles.main}>
             <div role="group" aria-label="Show" className={styles.tabs}>
@@ -514,9 +384,7 @@ export default function ProjectProfile({
             {shownTab === 'report' && (
               <div className={styles.text}>
                 {finalReportMarkdown ? (
-                  <div className="prose prose-invert max-w-none">
-                    <MarkdownWithTOC body={finalReportMarkdown} />
-                  </div>
+                  <MarkdownWithTOC body={withoutTitle(finalReportMarkdown, displayName)} />
                 ) : (
                   <p role="status">
                     {finalReportFailed
@@ -529,18 +397,8 @@ export default function ProjectProfile({
 
             {shownTab === 'proposal' && (
               <>
-                {/* Senators vote here, and operators close the vote. Afterwards
-                    `SenateVoteSidebar` keeps the result. */}
-                {project.active === PROJECT_PENDING && proposalStatus === 'Temperature Check' && (
-                  <section className="mb-10">
-                    <h2 className={`${home.title} mb-4`}>Senate vote</h2>
-                    <div className={`${styles.panel} ${styles.panelPadded}`}>
-                      <SenateVote mdp={project.MDP} />
-                    </div>
-                  </section>
-                )}
                 {text ? (
-                  <div className={`${styles.text} prose prose-base prose-invert max-w-none`}>
+                  <div className={styles.text}>
                     <MarkdownWithTOC body={text} />
                   </div>
                 ) : (
@@ -571,15 +429,8 @@ export default function ProjectProfile({
               </>
             )}
 
-            {shownTab === 'results' && (
-              <div className={`${styles.panel} ${styles.panelPadded} flex flex-col gap-3`}>
-                <TallyProvenanceTag meta={voteSnapshotMeta} />
-                <VotingResults voteOutcome={voteOutcome} votes={votes} />
-              </div>
-            )}
-
             {shownTab === 'treasury' && (
-              <div className={styles.panel}>
+              <div className={styles.treasury}>
                 <TeamTreasury
                   isSigner={isSigner}
                   safeData={safeData}
@@ -618,7 +469,7 @@ export default function ProjectProfile({
                   <p role="status">
                     {teamIsLoading
                       ? 'Loading the team…'
-                      : typeof hats === 'string'
+                      : teamFailed
                       ? "The team didn't load. Refresh the page to try again."
                       : 'No team members are listed.'}
                   </p>
@@ -636,6 +487,8 @@ export default function ProjectProfile({
               />
             )}
           </div>
+
+          {senateIsVoting ? memberVote : senateVote}
         </div>
       </DirectoryShell>
       <NoticeFooter isFullwidth />
@@ -706,7 +559,6 @@ export const getServerSideProps: GetServerSideProps = async ({ params, query: pa
             votes: [],
             proposalStatus: 'Discussion',
             proposalJSON: {},
-            voteOutcome: {},
             tempCheckApprovedTimestamp: '0',
           },
         }
@@ -743,16 +595,25 @@ export const getServerSideProps: GetServerSideProps = async ({ params, query: pa
 
     let proposalStatus = getProposalStatus(project.active, tempCheckApproved, tempCheckFailed)
 
+    // Started here and awaited last, so the page doesn't wait for one after the other.
+    const finalReportText = project.finalReportIPFS
+      ? loadFinalReport(project.finalReportIPFS, 4000).catch((error) => {
+          console.error('Error fetching the final report:', error)
+          return undefined
+        })
+      : undefined
+
     let proposalJSON: any = {}
+    let proposalFailed = false
     if (isFetchableUrl(project.proposalIPFS)) {
       try {
         const proposalResponse = await fetch(project.proposalIPFS)
         if (!proposalResponse.ok) {
-          console.error(`Failed to fetch proposal IPFS: ${proposalResponse.status}`)
-        } else {
-          proposalJSON = await proposalResponse.json()
+          throw new Error(`Failed to fetch proposal IPFS: ${proposalResponse.status}`)
         }
+        proposalJSON = await proposalResponse.json()
       } catch (error) {
+        proposalFailed = true
         console.error('Error fetching proposal IPFS:', error)
       }
     }
@@ -783,8 +644,7 @@ export const getServerSideProps: GetServerSideProps = async ({ params, query: pa
     }
 
     let votes: DistributionVote[] = []
-    let voteOutcome = {}
-    let lockedPassed: boolean | undefined
+    let locked: LockedTally | null = null
     // address -> quadratic voting power (sqrt of vMOONEY at the voting
     // window close). Same number we'd use to tally on-chain, so the
     // sidebar list stays consistent with the eventual outcome. Empty
@@ -803,7 +663,7 @@ export const getServerSideProps: GetServerSideProps = async ({ params, query: pa
       blockAtClose?: Record<string, number>
       snapshotTakenAt?: number
     } | null = null
-    if (proposalJSON?.nonProjectProposal) {
+    if (proposalJSON?.nonProjectProposal || proposalFailed) {
       try {
         // Voting window is 5 days after temp-check approval. Must match
         // pages/api/proposals/nonProjectVote.ts and
@@ -848,7 +708,6 @@ export const getServerSideProps: GetServerSideProps = async ({ params, query: pa
           addressToVotingPower = Object.fromEntries(
             voteAddresses.map((address, index) => [address, Math.sqrt(vMOONEYs[index])])
           )
-          voteOutcome = computeMemberProposalTally(votes as any, addressToVotingPower)
           voteSnapshotMeta = {
             source: 'snapshot',
             voteCloseTimestamp: constantsSnapshot.voteCloseTimestamp,
@@ -882,8 +741,11 @@ export const getServerSideProps: GetServerSideProps = async ({ params, query: pa
                   })()
                 : null
             if (parsed && parsed.kind === 'snapshot') {
-              autoSnapshotPayload = parsed
-              lockedPassed = lockedTally(parsed)?.passed
+              // Anyone can add rows of their own. Only the server's says how the vote closed.
+              if (isServerRow(row)) {
+                autoSnapshotPayload = parsed
+                locked = lockedTally(row)
+              }
               return false
             }
             return true
@@ -912,7 +774,6 @@ export const getServerSideProps: GetServerSideProps = async ({ params, query: pa
             addressToVotingPower = Object.fromEntries(
               voteAddresses.map((address, index) => [address, Math.sqrt(vMOONEYs![index] ?? 0)])
             )
-            voteOutcome = computeMemberProposalTally(votes as any, addressToVotingPower)
             if (autoSnapshotPayload?.closeBlocks) {
               voteSnapshotMeta = {
                 source: 'snapshot',
@@ -988,6 +849,22 @@ export const getServerSideProps: GetServerSideProps = async ({ params, query: pa
       }
     }
 
+    // Voters who are Citizens show by name. Without this list they show by address.
+    const votersStatement = buildCitizenOwnerLookupStatement(
+      chainSlug,
+      votes.map((vote) => String(vote.address))
+    )
+    const voterRows: any[] = votersStatement
+      ? await queryTable(chain, votersStatement).catch(() => [])
+      : []
+    const voterNames = Object.fromEntries(
+      voterRows
+        .filter(({ name }) => name)
+        .map(({ id, name, owner }) => [String(owner).toLowerCase(), { id, name }])
+    )
+
+    const finalReport = await finalReportText
+
     return {
       props: {
         project,
@@ -997,8 +874,10 @@ export const getServerSideProps: GetServerSideProps = async ({ params, query: pa
         votes,
         proposalStatus,
         proposalJSON,
-        voteOutcome,
-        ...(lockedPassed !== undefined && { lockedPassed }),
+        proposalFailed,
+        voterNames,
+        locked,
+        ...(finalReport && { finalReport }),
         addressToVotingPower,
         voteSnapshotMeta,
         hasJobs,

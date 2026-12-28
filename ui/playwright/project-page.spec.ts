@@ -32,7 +32,7 @@ function shared() {
   test('every tab is in view', async ({ page }) => {
     await open(page, VOTED)
     const width = page.viewportSize()!.width
-    for (const name of ['Proposal', 'Voting results', 'Team', 'Treasury']) {
+    for (const name of ['Proposal', 'Team', 'Treasury']) {
       const box = await tab(page, name).boundingBox()
       expect(box!.x, name).toBeGreaterThanOrEqual(0)
       expect(box!.x + box!.width, name).toBeLessThanOrEqual(width)
@@ -45,8 +45,8 @@ function shared() {
   })
 
   test('the address keeps the tab', async ({ page }) => {
-    await open(page, `${VOTED}?tab=results`)
-    await expect(tab(page, 'Voting results')).toHaveAttribute('aria-pressed', 'true')
+    await open(page, `${VOTED}?tab=treasury`)
+    await expect(tab(page, 'Treasury')).toHaveAttribute('aria-pressed', 'true')
     await tab(page, 'Team').click()
     await expect(page).toHaveURL(/tab=team/)
     await tab(page, 'Proposal').click()
@@ -54,20 +54,32 @@ function shared() {
   })
 }
 
-test.describe('phone', shared)
+test.describe('phone', () => {
+  shared()
+
+  test('the result comes first, with a short list of voters', async ({ page }) => {
+    await open(page, VOTED)
+    const vote = page.getByRole('region', { name: 'Member vote' })
+    // The stored result, so it holds even when voting power can't be read.
+    await expect(vote.getByText('Passed', { exact: true })).toBeVisible()
+    await expect(vote.getByText('75.5% for')).toBeVisible()
+    const voters = vote.locator('li', { hasText: /For|Against|Abstained/ })
+    const all = vote.getByRole('button', { name: /^Show all \d+$/ })
+    const before = await voters.filter({ visible: true }).count()
+    await all.click()
+    await expect(all).toHaveCount(0)
+    expect(await voters.filter({ visible: true }).count()).toBeGreaterThan(before)
+  })
+})
 
 test.describe('desktop', () => {
   test.use(DESKTOP)
   shared()
 
-  test("a stored report opens first, and says so when it can't load", async ({ page }) => {
-    await page.route('https://ipfs.io/**', (route) =>
-      route.fulfill({ status: 504, body: '<h1>Gateway timeout</h1>' })
-    )
+  test('a stored report opens first', async ({ page }) => {
     await open(page, '/project/176')
     await expect(tab(page, 'Final report')).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.getByText("The final report didn't load.")).toBeVisible()
-    await expect(page.getByText('Gateway timeout')).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: 'Original Proposal' })).toBeVisible()
   })
 
   test("addresses that aren't a project are not found", async ({ page }) => {

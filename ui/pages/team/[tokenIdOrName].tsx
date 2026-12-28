@@ -642,7 +642,7 @@ function TeamDetailPageContent({
                   />
                 )}
               </div>
-              {hats?.[0].id && (
+              {hats?.[0]?.id && (
                 <TeamMembers
                   hats={hats}
                   hatsContract={hatsContract}
@@ -703,7 +703,7 @@ function TeamDetailPageContent({
                   </p>
                 </div>
 
-                <div className="bg-slate-600/20 rounded-xl border border-slate-500/30">
+                <div className="bg-slate-600/20 rounded-xl border border-slate-500/30 p-4 sm:p-6">
                   <TeamTreasury
                     isSigner={isSigner}
                     safeData={safeData}

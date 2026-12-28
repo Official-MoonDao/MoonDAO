@@ -76,33 +76,22 @@
   margin-top: 0;
 }
 
-/* Holds tools that keep their own older styling, such as the treasury. */
-.panel {
-  border-radius: 1rem;
-  background: var(--tile);
-}
-
-.panelPadded {
-  padding: clamp(1rem, 2.5vw, 1.75rem);
-}
-
-.votes {
-  display: grid;
-  align-content: start;
-  gap: 1rem;
+.treasury {
+  max-width: 52rem;
 }
 
 @media (min-width: 1024px) {
   .columns {
-    grid-template-columns: minmax(0, 1fr) 22rem;
-    gap: 3.5rem;
+    grid-template: auto 1fr / minmax(0, 1fr) 23rem;
+    gap: 1rem 3.5rem;
   }
 
-  .votes {
-    order: 2;
-    position: sticky;
-    top: 6rem;
-    align-self: start;
+  .main {
+    grid-area: 1 / 1 / span 2;
+  }
+
+  .aside {
+    grid-column: 2;
   }
 }
 

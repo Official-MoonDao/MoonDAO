@@ -1,14 +1,33 @@
+import { GCP_HSM_SIGNER_ADDRESS } from 'const/config'
 import { PROJECT_ENDED, PROJECT_VOTE_FAILED } from '@/lib/nance/types'
 
 const ABSTRACT = /^(?:#{1,6}\s*\*{0,2}\s*Abstract|\*{0,2}Abstract\*{0,2}\s*$)/im
-// Lines a proposal opens with that the page header already shows.
-const OPENING = /^\s*(?:#\s.*|<br\s*\/?>|\*{3,}|-{3,}|\*{0,2}(?:Author|Date)\s*:.*)?\s*$/i
+// Lines a proposal opens with that say nothing the page header doesn't.
+const OPENING = /^\s*(?:<br\s*\/?>|\*{3,}|-{3,}|\*{0,2}(?:Author|Date)\s*:.*)?\s*$/i
 
 const plain = (line: string) =>
   line
     .replace(/[#*_\\]/g, '')
     .trim()
     .toLowerCase()
+
+/** A line that is the title again, such as "# MDP-12: Rover". Other headings are the author's. */
+function repeatsTitle(line: string, title: string): boolean {
+  const words = plain(line)
+  const name = plain(title)
+  if (words === name) return true
+  if (!/^\s*#\s/.test(line)) return false
+  if (words === 'untitled') return true
+  if (!name || !words) return false
+  return words.includes(name) || (name.includes(words) && words.length * 2 > name.length)
+}
+
+/** A report without a first line that repeats the page's title. */
+export function withoutTitle(body: string, title: string): string {
+  const text = body.replace(/^\uFEFF/, '').trimStart()
+  const [first] = text.split('\n', 1)
+  return repeatsTitle(first, title) ? text.slice(first.length).trimStart() : text
+}
 
 /** The proposal from its abstract on, or else without the title, author and date it opens with. */
 export function proposalText(body: string | undefined, title: string): string {
@@ -23,7 +42,7 @@ export function proposalText(body: string | undefined, title: string): string {
   let start = 0
   while (
     start < lines.length &&
-    (OPENING.test(lines[start]) || plain(lines[start]) === plain(title))
+    (OPENING.test(lines[start]) || repeatsTitle(lines[start], title))
   ) {
     start++
   }
@@ -37,13 +56,29 @@ export function proposalField(body: string | undefined, field: 'Author' | 'Date'
 }
 
 /** The result stored beside a governance proposal's votes when its member vote closed. */
-export type LockedTally = { passed: boolean; forPctOfDecided?: number }
+export type LockedTally = {
+  passed: boolean
+  forPctOfDecided: number
+  forVP: number
+  againstVP: number
+  abstainVP: number
+}
 
-export function lockedTally(vote: unknown): LockedTally | null {
+/** Votes and the result share a table, so only a row MoonDAO's server wrote is the result. */
+export function isServerRow(row: { address?: string }): boolean {
+  return row.address?.toLowerCase() === GCP_HSM_SIGNER_ADDRESS.toLowerCase()
+}
+
+export function lockedTally(row: { address?: string; vote?: unknown }): LockedTally | null {
+  if (!isServerRow(row)) return null
   try {
-    const stored: any = typeof vote === 'string' ? JSON.parse(vote) : vote
-    return stored?.kind === 'snapshot' && typeof stored.tally?.passed === 'boolean'
-      ? stored.tally
+    const stored: any = typeof row.vote === 'string' ? JSON.parse(row.vote) : row.vote
+    const tally = stored?.kind === 'snapshot' ? stored.tally : null
+    if (typeof tally?.passed !== 'boolean') return null
+    const { passed, forPctOfDecided, forVP, againstVP, abstainVP } = tally
+    const numbers = [forPctOfDecided, forVP, againstVP, abstainVP]
+    return numbers.every(Number.isFinite)
+      ? { passed, forPctOfDecided, forVP, againstVP, abstainVP }
       : null
   } catch {
     return null
@@ -53,11 +88,12 @@ export function lockedTally(vote: unknown): LockedTally | null {
 /**
  * What came of it, in place of the vote's internal status. The projects table marks some
  * governance proposals as failed although they passed, so for those the locked tally decides.
+ * `isProject` is undefined when the proposal didn't load, so nothing says which kind it is.
  */
 export function projectOutcome(
   active: number,
   status: string,
-  isProject: boolean,
+  isProject: boolean | undefined,
   passed?: boolean
 ): string {
   if (Number(active) === PROJECT_ENDED) return isProject ? 'Completed' : 'Closed'

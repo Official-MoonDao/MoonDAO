@@ -5,6 +5,7 @@ import { PROJECT_ACTIVE } from '@/lib/nance/types'
 import ProjectABI from 'const/abis/Project.json'
 import HatsABI from 'const/abis/Hats.json'
 import { fetchProposalJsonCached } from '@/lib/ipfs/fetchProposalJsonCached'
+import { loadFinalReport } from '@/lib/project/finalReport'
 import type { EngineReadParams } from '@/lib/thirdweb/engine'
 import { readContracts } from '@/lib/thirdweb/readContracts'
 
@@ -35,7 +36,8 @@ export default function useProjectData(
   projectContract: any,
   hatsContract: any,
   project: Project | undefined,
-  { enabled = true }: { enabled?: boolean } = {}
+  /** `finalReport`: the report's text, when the page already has it. */
+  { enabled = true, finalReport }: { enabled?: boolean; finalReport?: string } = {}
 ) {
   const account = useActiveAccount()
   const address = account?.address
@@ -48,7 +50,7 @@ export default function useProjectData(
   const [adminHatId, setAdminHatId] = useState<any>()
   const [managerHatId, setManagerHatId] = useState<any>()
 
-  const [finalReportMarkdown, setFinalReportMarkdown] = useState<string>()
+  const [finalReportMarkdown, setFinalReportMarkdown] = useState<string | undefined>(finalReport)
   const [finalReportFailed, setFinalReportFailed] = useState(false)
   const [totalBudget, setTotalBudget] = useState<number>()
 
@@ -80,18 +82,14 @@ export default function useProjectData(
   useEffect(() => {
     async function getFinalReportMarkdown() {
       try {
-        const cid = project?.finalReportIPFS.split('ipfs://')[1]
-        if (!cid) throw new Error(`Not an IPFS address: ${project?.finalReportIPFS}`)
-        const res = await fetch(`https://ipfs.io/ipfs/${cid}`)
-        if (!res.ok) throw new Error(`Final report returned ${res.status}`)
-        setFinalReportMarkdown(await res.text())
+        setFinalReportMarkdown(await loadFinalReport(project!.finalReportIPFS))
       } catch (error) {
         console.error('Error loading the final report:', error)
         setFinalReportFailed(true)
       }
     }
-    if (enabled && project?.finalReportIPFS) getFinalReportMarkdown()
-  }, [project?.finalReportIPFS, enabled])
+    if (enabled && project?.finalReportIPFS && !finalReport) getFinalReportMarkdown()
+  }, [project?.finalReportIPFS, finalReport, enabled])
 
   useEffect(() => {
     async function fetchProjectContractData() {

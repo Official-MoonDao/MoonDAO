@@ -1,5 +1,12 @@
 import { expect } from 'chai'
-import { projectOutcome, proposalField, proposalText, webLink } from '../lib/project/proposalText'
+import {
+  lockedTally,
+  projectOutcome,
+  proposalField,
+  proposalText,
+  webLink,
+} from '../lib/project/proposalText'
+import { GCP_HSM_SIGNER_ADDRESS } from '../const/config'
 
 describe('proposal text', () => {
   it('starts at the abstract', () => {
@@ -13,6 +20,32 @@ describe('proposal text', () => {
     const body =
       '# Untitled\n\nMoon *Rover*\n\n**Author: Ada**\nDate: May 1\n\nWe build it.\n\nMoon Rover'
     expect(proposalText(body, 'Moon Rover')).to.equal('We build it.\n\nMoon Rover')
+  })
+
+  it("keeps the author's own opening heading", () => {
+    expect(proposalText('# Rover\n\n# Summary\n\nWe build it.', 'Rover')).to.equal(
+      '# Summary\n\nWe build it.'
+    )
+    expect(proposalText('# MDP-12: Rover\n\nWe build it.', 'Rover')).to.equal('We build it.')
+    expect(proposalText('# Summary\n\nWe build it.', '')).to.equal('# Summary\n\nWe build it.')
+  })
+
+  it('trusts only a result that the server stored', () => {
+    const tally = {
+      passed: true,
+      forPctOfDecided: 91.1,
+      forVP: 98,
+      againstVP: 9,
+      abstainVP: 0,
+    }
+    const vote = { kind: 'snapshot', tally }
+    expect(lockedTally({ address: GCP_HSM_SIGNER_ADDRESS, vote })).to.deep.equal(tally)
+    expect(
+      lockedTally({ address: GCP_HSM_SIGNER_ADDRESS, vote: JSON.stringify(vote) })
+    ).to.deep.equal(tally)
+    expect(lockedTally({ address: `0x${'1'.repeat(40)}`, vote })).to.equal(null)
+    expect(lockedTally({ address: GCP_HSM_SIGNER_ADDRESS, vote: { '1': 100 } })).to.equal(null)
+    expect(lockedTally({ address: GCP_HSM_SIGNER_ADDRESS, vote: '{' })).to.equal(null)
   })
 
   it('keeps a long section that comes before the abstract', () => {
@@ -42,6 +75,9 @@ describe('proposal text', () => {
     expect(projectOutcome(4, 'Cancelled', false, true)).to.equal('Approved')
     expect(projectOutcome(4, 'Cancelled', false, false)).to.equal('Not approved')
     expect(projectOutcome(4, 'Cancelled', false)).to.equal('Vote closed')
+    // The proposal didn't load, so it could be either kind.
+    expect(projectOutcome(4, 'Cancelled', undefined)).to.equal('Vote closed')
+    expect(projectOutcome(0, 'Archived', undefined)).to.equal('Closed')
   })
 
   it('only links to web addresses', () => {
