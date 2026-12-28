@@ -85,6 +85,7 @@ import ProfileHeaderFrame from '@/components/layout/ProfileHeaderFrame'
 import Action from '@/components/subscription/Action'
 import EBRewards from '@/components/subscription/EBRewards'
 import { SubscriptionModal } from '@/components/subscription/SubscriptionModal'
+import TeamRenewalNotice from '@/components/subscription/TeamRenewalNotice'
 import TeamJobModal from '@/components/subscription/TeamJobModal'
 import TeamJobs from '@/components/subscription/TeamJobs'
 import TeamManageMembers from '@/components/subscription/TeamManageMembers'
@@ -521,6 +522,12 @@ function TeamDetailPageContent({
           id="page-container"
           className="animate-fadeIn flex flex-col gap-5 w-full max-w-[1080px] mx-auto pb-10"
         >
+          {!isDeleted && (isManager || (address && address === nft.owner)) && expiresAt && (
+            <TeamRenewalNotice
+              tokenId={String(tokenId)}
+              expiresAt={Number(expiresAt.toString())}
+            />
+          )}
           {/* Lock banner for non-citizens */}
           {!canViewContent && subIsValid && !isDeleted && (
             <Action
