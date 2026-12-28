@@ -25,12 +25,16 @@ import { getLinkedEvmAddresses } from '@/lib/privy/linkedEvmAddresses'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import useContract from '@/lib/thirdweb/hooks/useContract'
+import DirectoryShell from '@/components/directory/DirectoryShell'
 import FeaturedMissionSection from '@/components/home/FeaturedMissionSection'
-import LaunchHero from '@/components/launchpad/LaunchHero'
+import home from '@/components/home/citizen/CitizenHome.module.css'
+import LaunchCta from '@/components/launchpad/LaunchCta'
+import styles from '@/components/launchpad/Launchpad.module.css'
 import LaunchpadFAQ from '@/components/launchpad/LaunchpadFAQ'
+import LaunchpadMissions from '@/components/launchpad/LaunchpadMissions'
 import LaunchpadHowItWorks from '@/components/launchpad/howItWorks/LaunchpadHowItWorks'
-import { ExpandedFooter } from '@/components/layout/ExpandedFooter'
 import Head from '@/components/layout/Head'
+import { NoticeFooter } from '@/components/layout/NoticeFooter'
 import CreateMission from '@/components/mission/CreateMission'
 
 type LaunchProps = {
@@ -101,32 +105,40 @@ export default function Launch({ missions, featuredMissionData }: LaunchProps) {
     )
   }
 
+  const launchCta = (
+    <LaunchCta citizenHasAccess={citizenHasAccess} onLaunchClick={handleCreateMission} />
+  )
+
   return (
     <>
       <Head
         title="Launchpad"
         description="Crowdfund a space mission. Set a goal and a deadline, take contributions by card or digital wallet, and choose whether to enable refunds."
       />
-      <LaunchHero
-        citizenHasAccess={citizenHasAccess}
-        onLaunchClick={handleCreateMission}
-        hasMission={missions.length > 0}
-      />
-      <LaunchpadHowItWorks
-        citizenHasAccess={citizenHasAccess}
-        onLaunchClick={handleCreateMission}
-      />
-      <div id="featured-mission" className="scroll-mt-16">
-        <FeaturedMissionSection missions={missions} featuredMissionData={featuredMissionData} />
-      </div>
-      <LaunchpadFAQ />
-      <ExpandedFooter
-        callToActionTitle="Join the Network"
-        callToActionBody="Be part of the space acceleration network and play a role in establishing a permanent human presence on the moon and beyond!"
-        callToActionButtonText="Join the Network"
-        callToActionButtonLink="/join"
-        hasCallToAction={true}
-      />
+      <DirectoryShell
+        title="Launchpad"
+        intro="Crowdfund a space mission, in the open."
+        artwork="/assets/home-print/launch-land.webp"
+        focus="50% 88%"
+        details={<div className={styles.cta}>{launchCta}</div>}
+      >
+        <div className={styles.content}>
+          <FeaturedMissionSection missions={missions} featuredMissionData={featuredMissionData} />
+          <LaunchpadMissions missions={missions} />
+          <LaunchpadHowItWorks />
+          <LaunchpadFAQ />
+          <section aria-labelledby="launch-yours">
+            <h2 id="launch-yours" className={`${home.title} ${styles.sectionTitle}`}>
+              Have a mission in mind?
+            </h2>
+            <p className={`${styles.note} mb-6`}>
+              Teams in the Space Acceleration Network can launch a mission today.
+            </p>
+            {launchCta}
+          </section>
+        </div>
+      </DirectoryShell>
+      <NoticeFooter isFullwidth />
     </>
   )
 }

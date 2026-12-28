@@ -1,195 +1,145 @@
-import Link from 'next/link'
 import type { ReactNode } from 'react'
+import home from '@/components/home/citizen/CitizenHome.module.css'
 import { CampaignScene, ContributeScene, PayoutScene, RefundScene, VestingScene } from './scenes'
-
-const CTA_BASE =
-  'inline-flex min-h-[44px] items-center justify-center rounded-xl px-6 py-3 text-sm font-semibold text-white transition-all duration-300 sm:text-base'
-const PRIMARY_CTA = `${CTA_BASE} bg-gradient-to-r from-[#6C407D] via-[#5F4BA2] to-[#4660E7] hover:shadow-xl hover:shadow-purple-500/30`
-const SECONDARY_CTA = `${CTA_BASE} border border-white/15 hover:bg-white/[0.06]`
+import styles from '../Launchpad.module.css'
 
 const TRACK_RECORD = [
   { value: '$8M', label: 'raised through community funding' },
-  { value: '12,000', label: '$MOONEY holders' },
+  { value: '12,000', label: 'MOONEY holders' },
   { value: '80', label: 'projects funded' },
   { value: '2', label: 'people sent to space' },
 ]
 
-function Step(props: {
-  number: number
+function Step({
+  id,
+  number,
+  title,
+  scene,
+  children,
+}: {
+  id?: string
+  /** Left out for the introduction. */
+  number?: number
   title: string
-  children: ReactNode
   scene: ReactNode
-  flip?: boolean
+  children: ReactNode
 }) {
+  const Title = number ? 'h3' : 'h2'
   return (
-    <section className="grid items-center gap-6 md:grid-cols-2 md:gap-10">
-      <div className={props.flip ? 'md:order-2' : undefined}>
-        <span className="text-xs font-semibold uppercase tracking-wider text-violet-300">
-          Step {props.number}
-        </span>
-        <h3 className="mt-1 font-heading text-2xl font-bold text-white sm:text-3xl">
-          {props.title}
-        </h3>
-        <div className="mt-3 flex flex-col gap-3 text-[15px] leading-relaxed text-gray-300">
-          {props.children}
-        </div>
+    <section id={id} className={styles.explain}>
+      <div>
+        {number && <p className={styles.step}>Step {number}</p>}
+        <Title className={`${home.title} ${styles.explainTitle}`}>{title}</Title>
+        {children}
       </div>
-      <div className={props.flip ? 'md:order-1' : undefined}>{props.scene}</div>
+      {scene}
     </section>
   )
 }
 
-function LaunchCta({
-  citizenHasAccess,
-  onLaunchClick,
-}: {
-  citizenHasAccess: boolean
-  onLaunchClick: () => void
-}) {
-  return citizenHasAccess ? (
-    <button type="button" onClick={onLaunchClick} className={PRIMARY_CTA}>
-      Launch your mission
-    </button>
-  ) : (
-    <Link href="/join" className={PRIMARY_CTA}>
-      Join the network to launch
-    </Link>
-  )
-}
-
-export default function LaunchpadHowItWorks({
-  citizenHasAccess,
-  onLaunchClick,
-}: {
-  citizenHasAccess: boolean
-  onLaunchClick: () => void
-}) {
+export default function LaunchpadHowItWorks() {
   return (
-    <section
-      id="how-it-works"
-      className="relative scroll-mt-20 bg-gradient-to-b from-[#010618] via-[#060b24] to-[#0A0A0A]"
-    >
-      <div className="mx-auto flex max-w-6xl flex-col gap-16 px-4 py-16 sm:gap-24 sm:px-6 md:py-24 lg:px-8">
-        <section className="grid items-center gap-8 md:grid-cols-2 md:gap-10">
-          <div>
-            <span className="text-xs font-semibold uppercase tracking-wider text-violet-300">
-              How the Launchpad works
-            </span>
-            <h2 className="mt-2 font-heading text-3xl font-bold tracking-tight text-white sm:text-4xl">
-              Crowdfund a space mission, in the open
-            </h2>
-            <p className="mt-4 text-base leading-relaxed text-gray-300 sm:text-lg">
-              A team sets a funding goal and a deadline. Anyone in the world can back it with ETH or
-              a debit card and gets mission tokens in return. Reach the goal and the funds go to
-              work. If the goal is missed, refunds depend on the mission’s terms.
-            </p>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <LaunchCta citizenHasAccess={citizenHasAccess} onLaunchClick={onLaunchClick} />
-              <a href="#launch-step-1" className={SECONDARY_CTA}>
-                See each step
-              </a>
-            </div>
-          </div>
-          <CampaignScene />
-        </section>
-
-        <div id="launch-step-1" className="scroll-mt-24">
-          <Step number={1} title="Back a mission, get tokens" scene={<ContributeScene />}>
-            <p>
-              Contribute by card, or from a digital wallet if you already have one. Each contribution mints mission tokens at a fixed rate.
-            </p>
-            <p>
-              Half the tokens go to contributors. The rest is reserved: 30% for the team, 17.5% for
-              MoonDAO and 2.5% for a trading pool. Tokens give you a stake in the mission and a
-              voice in how it is run.
-            </p>
-          </Step>
-        </div>
-
-        <Step number={2} title="Goal reached: the funds go to work" scene={<PayoutScene />} flip>
+    <>
+      <div className={styles.steps}>
+        <Step id="how-it-works" title="How it works" scene={<CampaignScene />}>
           <p>
-            In this example, the mission reaches its goal by the deadline and 90% of the ETH
-            goes to the team&apos;s multisig to build the mission.
+            A team sets a funding goal and a deadline. Anyone in the world can back it with ETH or a
+            debit card and gets mission tokens in return.
           </p>
           <p>
-            Another 5% of the ETH and 2.5% of the tokens seed a Uniswap pool. MoonDAO and
-            Juicebox each receive 2.5% of the ETH in this example. Check the mission’s terms
-            for the fees that apply to your contribution.
+            Reach the goal and the funds go to work. If the goal is missed, refunds depend on the
+            mission’s terms.
+          </p>
+        </Step>
+
+        <Step number={1} title="Back a mission, get tokens" scene={<ContributeScene />}>
+          <p>
+            Contribute by card, or from a digital wallet if you already have one. Each contribution
+            mints mission tokens at a fixed rate.
+          </p>
+          <p>
+            Half the tokens go to contributors. The rest is reserved: 30% for the team, 17.5% for
+            MoonDAO and 2.5% for a trading pool. Tokens give you a stake in the mission and a voice
+            in how it is run.
+          </p>
+        </Step>
+
+        <Step number={2} title="Goal reached: the funds go to work" scene={<PayoutScene />}>
+          <p>
+            In this example, the mission reaches its goal by the deadline and 90% of the ETH goes to
+            the team&apos;s multisig to build the mission.
+          </p>
+          <p>
+            Another 5% of the ETH and 2.5% of the tokens seed a Uniswap pool. MoonDAO and Juicebox
+            each receive 2.5% of the ETH in this example. Check the mission’s terms for the fees
+            that apply to your contribution.
           </p>
         </Step>
 
         <Step number={3} title="Goal missed: check the refund terms" scene={<RefundScene />}>
           <p>
-            Teams choose whether to enable refunds. A missed goal does not automatically
-            return your contribution.
+            Teams choose whether to enable refunds. A missed goal does not automatically return your
+            contribution.
           </p>
           <p>
-            If a refund window opens, eligible contributors must redeem their mission tokens
-            before it closes. The amount may be less than you contributed. Check the window,
-            conditions and fees on the mission page or ask the team before contributing.
+            If a refund window opens, eligible contributors must redeem their mission tokens before
+            it closes. The amount may be less than you contributed. Check the window, conditions and
+            fees on the mission page or ask the team before contributing.
           </p>
         </Step>
 
-        <Step number={4} title="Locked in for the long run" scene={<VestingScene />} flip>
+        <Step number={4} title="Locked in for the long run" scene={<VestingScene />}>
           <p>
             The team&apos;s and MoonDAO&apos;s tokens are locked for a year, then unlock steadily
             until year four, so neither can sell their tokens early.
           </p>
           <p>Teams succeed when their mission does, the same as the people who backed them.</p>
         </Step>
+      </div>
 
-        <section className="grid gap-4 md:grid-cols-2">
-          <div className="rounded-2xl border border-violet-400/25 bg-violet-500/[0.06] p-5">
-            <p className="text-lg font-bold text-white">For teams</p>
-            <ul className="mt-3 flex list-disc flex-col gap-1.5 pl-5 text-sm text-gray-300">
+      <section aria-labelledby="who">
+        <h2 id="who" className={`${home.title} ${styles.sectionTitle}`}>
+          What you get
+        </h2>
+        <div className={styles.choices}>
+          <div>
+            <h3>For teams</h3>
+            <ul>
               <li>Launch in minutes with a goal, a deadline and an optional token</li>
               <li>No upfront cost beyond network gas</li>
               <li>Reach backers around the world, who can pay by card</li>
               <li>Funds and the mission are controlled by your team&apos;s multisig</li>
             </ul>
           </div>
-          <div className="rounded-2xl border border-sky-400/25 bg-sky-500/[0.06] p-5">
-            <p className="text-lg font-bold text-white">For contributors</p>
-            <ul className="mt-3 flex list-disc flex-col gap-1.5 pl-5 text-sm text-gray-300">
+          <div>
+            <h3>For contributors</h3>
+            <ul>
               <li>Back missions with ETH or a debit card</li>
               <li>Get mission tokens for every contribution</li>
               <li>Check each mission’s refund settings before you contribute</li>
               <li>See exactly where the money goes</li>
             </ul>
           </div>
-        </section>
+        </div>
+      </section>
 
-        <section>
-          <h2 className="text-center font-heading text-2xl font-bold text-white sm:text-3xl">
-            A proven way to fund space
-          </h2>
-          <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4">
-            {TRACK_RECORD.map((item) => (
-              <div
-                key={item.label}
-                className="rounded-2xl border border-white/[0.08] bg-white/[0.03] px-4 py-5 text-center"
-              >
-                <p className="font-heading text-3xl font-bold text-white">{item.value}</p>
-                <p className="mt-1 text-sm text-gray-400">{item.label}</p>
-              </div>
-            ))}
-          </div>
-          <p className="mx-auto mt-4 max-w-2xl text-center text-sm text-gray-400">
-            Missions run on Juicebox, an audited funding protocol behind 1,000+ projects and over
-            $200M raised.
-          </p>
-        </section>
-
-        <section className="flex flex-col items-center gap-4 rounded-2xl border border-white/[0.08] bg-white/[0.03] px-6 py-10 text-center">
-          <h2 className="font-heading text-2xl font-bold text-white sm:text-3xl">
-            The next great space mission starts here
-          </h2>
-          <p className="max-w-xl text-sm text-gray-400 sm:text-base">
-            Teams in the Space Acceleration Network can launch a mission today.
-          </p>
-          <LaunchCta citizenHasAccess={citizenHasAccess} onLaunchClick={onLaunchClick} />
-        </section>
-      </div>
-    </section>
+      <section aria-labelledby="record">
+        <h2 id="record" className={`${home.title} ${styles.sectionTitle}`}>
+          What MoonDAO has done so far
+        </h2>
+        <dl className={styles.record}>
+          {TRACK_RECORD.map(({ value, label }) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd className={home.figure}>{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className={styles.note}>
+          Missions run on Juicebox, an audited funding protocol behind 1,000+ projects and over
+          $200M raised.
+        </p>
+      </section>
+    </>
   )
 }
