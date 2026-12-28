@@ -98,6 +98,7 @@ export default function ArbitrumBridge() {
 
   useEffect(() => {
     async function checkIsEOA() {
+      if (!wallets[selectedWallet]) return
       const provider = await getWalletEthersProvider(wallets[selectedWallet])
       // Get the code at the given address
       if (provider && address) {
