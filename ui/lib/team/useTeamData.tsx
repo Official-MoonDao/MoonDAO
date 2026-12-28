@@ -8,7 +8,7 @@ import { Job } from '@/components/jobs/Job'
 import { Mission } from '@/components/mission/MissionCard'
 import { TeamListing } from '@/components/subscription/TeamListing'
 import { getAttribute } from '../utils/nft'
-import { addHttpsIfMissing } from '../utils/strings'
+import { socialLink, webHref } from '@/lib/utils/profileLinks'
 
 export function useTeamData(
   teamContract: any,
@@ -64,19 +64,10 @@ export function useTeamData(
       'website'
     )?.value
 
-    const formattedTwitter =
-      !entityTwitter || entityTwitter === ''
-        ? ''
-        : entityTwitter?.startsWith('https://x.com/') ||
-          entityTwitter?.startsWith('https://twitter.com/')
-        ? entityTwitter
-        : `https://x.com/${entityTwitter?.replace('https://', '')}`
     return {
-      twitter: formattedTwitter,
-      communications: entityCommunications
-        ? addHttpsIfMissing(entityCommunications)
-        : '',
-      website: entityWebsite ? addHttpsIfMissing(entityWebsite) : '',
+      twitter: socialLink('twitter', entityTwitter),
+      communications: webHref(entityCommunications),
+      website: webHref(entityWebsite),
     }
   }, [nft?.metadata?.attributes])
 

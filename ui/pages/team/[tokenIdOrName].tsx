@@ -282,7 +282,7 @@ function TeamDetailPageContent({ tokenId, nft, safeOwners, initialRoles, initial
       {socials?.website && (
         <ProfileLink href={socials.website} label="Website" icon={<GlobeAltIcon />} />
       )}
-      {socials?.twitter && <ProfileLink href={socials.twitter} label="X" icon={<TwitterIcon />} />}
+      {socials?.twitter && <ProfileLink {...socials.twitter} icon={<TwitterIcon />} />}
       {socials?.communications && (
         <ProfileLink
           href={socials.communications}
