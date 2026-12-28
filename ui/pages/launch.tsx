@@ -1,3 +1,4 @@
+import { usePrivy } from '@privy-io/react-auth'
 import HatsABI from 'const/abis/Hats.json'
 import JBV5Controller from 'const/abis/JBV5Controller.json'
 import MissionCreator from 'const/abis/MissionCreator.json'
@@ -11,17 +12,16 @@ import {
   TEAM_ADDRESSES,
 } from 'const/config'
 import { GetStaticProps, GetStaticPropsResult } from 'next'
-import { usePrivy } from '@privy-io/react-auth'
 import { useContext, useMemo } from 'react'
 import { useActiveAccount } from 'thirdweb/react'
 import { useTeamWearer } from '@/lib/hats/useTeamWearer'
-import { getLinkedEvmAddresses } from '@/lib/privy/linkedEvmAddresses'
 import { fetchFeaturedMissionData } from '@/lib/launchpad/fetchFeaturedMission'
 import { fetchMissions } from '@/lib/launchpad/fetchMissions'
 import { FeaturedMissionData, Mission } from '@/lib/launchpad/types'
 import { useLaunchStatus } from '@/lib/launchpad/useLaunchStatus'
 import { useLaunchpadAccess } from '@/lib/launchpad/useLaunchpadAccess'
 import { useTeamManagerCheck } from '@/lib/launchpad/useTeamManagerCheck'
+import { getLinkedEvmAddresses } from '@/lib/privy/linkedEvmAddresses'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import useContract from '@/lib/thirdweb/hooks/useContract'
@@ -107,12 +107,18 @@ export default function Launch({ missions, featuredMissionData }: LaunchProps) {
         title="Launchpad"
         description="Crowdfund a space mission. Set a goal and a deadline, take contributions by card or digital wallet, and choose whether to enable refunds."
       />
-      <LaunchHero citizenHasAccess={citizenHasAccess} onLaunchClick={handleCreateMission} />
+      <LaunchHero
+        citizenHasAccess={citizenHasAccess}
+        onLaunchClick={handleCreateMission}
+        hasMission={missions.length > 0}
+      />
       <LaunchpadHowItWorks
         citizenHasAccess={citizenHasAccess}
         onLaunchClick={handleCreateMission}
       />
-      <FeaturedMissionSection missions={missions} featuredMissionData={featuredMissionData} />
+      <div id="featured-mission" className="scroll-mt-16">
+        <FeaturedMissionSection missions={missions} featuredMissionData={featuredMissionData} />
+      </div>
       <LaunchpadFAQ />
       <ExpandedFooter
         callToActionTitle="Join the Network"
@@ -159,21 +165,10 @@ export const getStaticProps: GetStaticProps = async (): Promise<
 
     return {
       props: {
-        missions: [
-          {
-            id: 'fallback-1',
-            teamId: null,
-            projectId: null,
-            metadata: {
-              name: 'MoonDAO Launchpad',
-              description: 'Welcome to the MoonDAO Launchpad. Mission data is being loaded.',
-              image: '/Original.png',
-            },
-          },
-        ],
+        missions: [],
         featuredMissionData: null,
       },
-      revalidate: 60,
+      revalidate: 10,
     }
   }
 }

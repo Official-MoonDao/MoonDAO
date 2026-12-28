@@ -28,6 +28,13 @@ describe('<LaunchHero />', () => {
     cy.mount(<LaunchHero {...defaultProps} citizenHasAccess={false} />)
 
     cy.contains('Launch Your Mission').should('not.exist')
+    cy.contains('a', 'Join the network').should('have.attr', 'href', '/join')
+  })
+
+  it('Points visitors to the featured mission when there is one', () => {
+    cy.mount(<LaunchHero {...defaultProps} citizenHasAccess={false} hasMission />)
+
+    cy.contains('a', 'See the featured mission').should('have.attr', 'href', '#featured-mission')
   })
 
   it('Calls onLaunchClick when button is clicked', () => {

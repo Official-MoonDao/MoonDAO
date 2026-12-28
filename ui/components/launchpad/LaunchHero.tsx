@@ -1,12 +1,19 @@
 import Image from 'next/image'
+import CtaButton from '@/components/home/landing/CtaButton'
 import StandardButton from '@/components/layout/StandardButton'
 
 type LaunchHeroProps = {
   citizenHasAccess: boolean
   onLaunchClick: () => void
+  /** The page has a mission to show further down. */
+  hasMission?: boolean
 }
 
-export default function LaunchHero({ citizenHasAccess, onLaunchClick }: LaunchHeroProps) {
+export default function LaunchHero({
+  citizenHasAccess,
+  onLaunchClick,
+  hasMission = false,
+}: LaunchHeroProps) {
   return (
     <section className="relative h-[80svh] min-h-[560px] max-h-[900px] overflow-hidden">
       <div className="absolute inset-0 -top-18 md:-top-22 lg:-top-26">
@@ -34,10 +41,10 @@ export default function LaunchHero({ citizenHasAccess, onLaunchClick }: LaunchHe
             </p>
 
             <div className="flex justify-start mb-16 sm:mb-12 md:mb-8 lg:mb-0">
-              <div className="relative group">
-                <div className="absolute -inset-1 bg-gradient-to-r from-[#6C407D] via-[#5F4BA2] to-[#4660E7] rounded-xl blur-lg opacity-75 group-hover:opacity-100 transition-opacity duration-300"></div>
+              {citizenHasAccess ? (
+                <div className="relative group">
+                  <div className="absolute -inset-1 bg-gradient-to-r from-[#6C407D] via-[#5F4BA2] to-[#4660E7] rounded-xl blur-lg opacity-75 group-hover:opacity-100 transition-opacity duration-300"></div>
 
-                {citizenHasAccess && (
                   <StandardButton
                     className="relative bg-gradient-to-r from-[#6C407D] via-[#5F4BA2] to-[#4660E7] text-white font-semibold text-sm sm:text-base px-6 sm:px-8 py-2 sm:py-3 rounded-lg sm:rounded-xl hover:scale-105 transition-all duration-300 hover:shadow-xl hover:shadow-purple-500/30 border-0 backdrop-blur-sm text-center"
                     onClick={onLaunchClick}
@@ -64,8 +71,12 @@ export default function LaunchHero({ citizenHasAccess, onLaunchClick }: LaunchHe
                       </svg>
                     </div>
                   </StandardButton>
-                )}
-              </div>
+                </div>
+              ) : (
+                <CtaButton href={hasMission ? '#featured-mission' : '/join'} variant="primary">
+                  {hasMission ? 'See the featured mission' : 'Join the network'}
+                </CtaButton>
+              )}
             </div>
           </div>
         </div>
@@ -80,17 +91,9 @@ export default function LaunchHero({ citizenHasAccess, onLaunchClick }: LaunchHe
       />
 
       <div className="absolute bottom-4 sm:bottom-6 left-1/2 transform -translate-x-1/2 z-20">
-        <div
-          className="flex flex-col items-center text-white/70 hover:text-white/90 transition-colors duration-300 cursor-pointer group"
-          onClick={() => {
-            const howItWorksSection = document.getElementById('how-it-works')
-            if (howItWorksSection) {
-              howItWorksSection.scrollIntoView({
-                behavior: 'smooth',
-                block: 'start',
-              })
-            }
-          }}
+        <a
+          href="#how-it-works"
+          className="flex flex-col items-center text-white/70 hover:text-white/90 transition-colors duration-300 group"
         >
           <span className="text-xs sm:text-sm font-medium mb-1 sm:mb-2 tracking-wider uppercase">
             Scroll to explore
@@ -114,7 +117,7 @@ export default function LaunchHero({ citizenHasAccess, onLaunchClick }: LaunchHe
           </div>
 
           <div className="mt-2 sm:mt-3 w-px h-6 sm:h-8 bg-gradient-to-b from-white/50 to-transparent"></div>
-        </div>
+        </a>
       </div>
     </section>
   )

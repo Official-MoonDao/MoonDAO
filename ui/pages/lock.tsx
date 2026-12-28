@@ -12,11 +12,11 @@ import { approveToken } from '../lib/tokens/approve'
 import { calculateVMOONEY, createLock, increaseLock, withdrawLock } from '../lib/tokens/ve-token'
 import { bigNumberToDate, dateOut, dateToReadable } from '../lib/utils/dates'
 import { NumberType, transformNumber } from '../lib/utils/numbers'
-import { serializeJsonLd } from '@/lib/utils/jsonLd'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import useContract from '@/lib/thirdweb/hooks/useContract'
 import useRead from '@/lib/thirdweb/hooks/useRead'
+import { serializeJsonLd } from '@/lib/utils/jsonLd'
 import Container from '../components/layout/Container'
 import Head from '../components/layout/Head'
 import { LockData } from '../components/lock/LockData'
@@ -278,7 +278,10 @@ export default function Lock() {
 
   return (
     <div className="animate-fadeIn flex flex-col items-center">
-      <Head title="Lock $MOONEY">
+      <Head
+        title="Lock $MOONEY"
+        description="Lock MOONEY to get voting power in MoonDAO. The longer you lock, the more say you have."
+      >
         {showHero && (
           <script
             type="application/ld+json"
@@ -311,14 +314,6 @@ export default function Lock() {
             showHero ? undefined : 'Lock MOONEY to receive vMOONEY and gain voting power.'
           }
           maxWidth="42rem"
-          preFooter={
-            <NoticeFooter
-              defaultTitle="Need Help?"
-              defaultDescription="Submit a ticket in the support channel on MoonDAO's Discord!"
-              defaultButtonText="Submit a Ticket"
-              defaultButtonLink="https://moondao.com/discord"
-            />
-          }
         >
           <div className="w-full">
             {/* vMOONEY Withdraw Section */}
@@ -387,10 +382,16 @@ export default function Lock() {
                         {/* Amount Input */}
                         {(!hasLock || lockMode === 'add') && (
                           <div className="space-y-2">
-                            <label className="text-gray-300 text-sm font-medium">Amount</label>
+                            <label
+                              htmlFor="lock-amount"
+                              className="text-gray-300 text-sm font-medium"
+                            >
+                              Amount
+                            </label>
                             <div className="bg-black/30 rounded-xl p-3 border border-white/10 focus-within:border-blue-400/50 transition-colors">
                               <div className="flex items-center justify-between">
                                 <Input
+                                  id="lock-amount"
                                   type="text"
                                   placeholder="0.00"
                                   className="text-white bg-transparent text-2xl font-RobotoMono placeholder-gray-500 focus:outline-none flex-1 border-0 p-0"
@@ -595,6 +596,8 @@ export default function Lock() {
                                   <div className="bg-black/30 rounded-xl p-4 border border-white/10 focus-within:border-blue-400/50 transition-colors">
                                     <input
                                       type="range"
+                                      aria-label="Lock until"
+                                      aria-valuetext={lockTime?.formatted}
                                       min={7}
                                       max={maxDays}
                                       step={1}
@@ -903,6 +906,13 @@ export default function Lock() {
           </div>
         </ContentLayout>
       </Container>
+      <NoticeFooter
+        defaultTitle="Need Help?"
+        defaultDescription="Submit a ticket in the support channel on MoonDAO's Discord!"
+        defaultButtonText="Submit a Ticket"
+        defaultButtonLink="https://moondao.com/discord"
+        isFullwidth
+      />
     </div>
   )
 }
