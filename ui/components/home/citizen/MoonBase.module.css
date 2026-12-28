@@ -334,12 +334,6 @@
   color: var(--muted);
 }
 
-.source {
-  margin-top: 1.75rem;
-  font-size: 0.8125rem;
-  color: var(--faint);
-}
-
 @media (min-width: 900px) {
   .section {
     --scene-w: 100vw;

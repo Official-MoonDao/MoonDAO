@@ -239,9 +239,6 @@ export default function MoonBase({ standings }: { standings: LadderStandings }) 
             <Detail key={item.tab} step={item} standings={standings} shown={step === i + 1} />
           ))}
         </div>
-        <p className={m.source}>
-          A scene from Moon Base Zero, our simulation. Teams shown may not have entered.
-        </p>
       </div>
     </section>
   )
