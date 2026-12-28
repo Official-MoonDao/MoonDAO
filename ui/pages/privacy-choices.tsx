@@ -1,99 +1,154 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import { readAdOptOut, readGlobalPrivacyControl, setAdOptOut } from '@/lib/analytics/metaPixel'
-import Container from '@/components/layout/Container'
+import { readAnalyticsConsent } from '@/lib/analytics/attribution'
+import { setAnalyticsConsent } from '@/lib/analytics/consent'
+import {
+  CONSENT_CHANGE_EVENT,
+  readAdOptOut,
+  readGlobalPrivacyControl,
+  setAdOptOut,
+} from '@/lib/analytics/metaPixel'
+import DirectoryShell from '@/components/directory/DirectoryShell'
+import Segmented from '@/components/directory/Segmented'
+import home from '@/components/home/citizen/CitizenHome.module.css'
 import Head from '@/components/layout/Head'
+import { NoticeFooter } from '@/components/layout/NoticeFooter'
+import styles from '@/components/layout/PrivacyChoices.module.css'
+
+type Choice = 'on' | 'off'
+type Choices = { analytics: Choice; ads: Choice; gpc: boolean }
+
+const OPTIONS: { value: Choice; label: string }[] = [
+  { value: 'on', label: 'On' },
+  { value: 'off', label: 'Off' },
+]
+
+function readChoices(): Choices {
+  const analytics = readAnalyticsConsent() === true
+  const gpc = readGlobalPrivacyControl()
+  // The Meta Pixel only ever loads with analytics on, so the page must not say otherwise.
+  const ads = analytics && !gpc && !readAdOptOut()
+  return { analytics: analytics ? 'on' : 'off', ads: ads ? 'on' : 'off', gpc }
+}
 
 /**
- * "Do Not Sell or Share My Personal Information". Opting out stops the Meta
- * Pixel on this browser. A Global Privacy Control signal is honored the same
- * way without any action here.
+ * Turns analytics and ad measurement on or off in this browser. This is also the
+ * "Do Not Sell or Share My Personal Information" page. A Global Privacy Control
+ * signal is honored without any action here.
  */
 export default function PrivacyChoices() {
-  const [ready, setReady] = useState(false)
-  const [optedOut, setOptedOut] = useState(false)
-  const [gpc, setGpc] = useState(false)
+  const [choices, setChoices] = useState<Choices | null>(null)
+  const [saved, setSaved] = useState(false)
 
   useEffect(() => {
-    setOptedOut(readAdOptOut())
-    setGpc(readGlobalPrivacyControl())
-    setReady(true)
+    const refresh = () => setChoices(readChoices())
+    refresh()
+    // On a first visit the country's default can arrive after this page renders.
+    window.addEventListener(CONSENT_CHANGE_EVENT, refresh)
+    return () => window.removeEventListener(CONSENT_CHANGE_EVENT, refresh)
   }, [])
 
-  const toggle = () => {
-    const next = !optedOut
-    setAdOptOut(next)
-    setOptedOut(next)
+  const chooseAnalytics = (value: Choice) => {
+    // Turning analytics on is not a yes to ad measurement: that stays a choice of its own.
+    if (value === 'on' && choices?.analytics === 'off') setAdOptOut(true)
+    setAnalyticsConsent(value === 'on')
+    setSaved(true)
   }
 
-  const sharingOff = optedOut || gpc
+  const chooseAds = (value: Choice) => {
+    setAdOptOut(value === 'off')
+    setSaved(true)
+  }
 
   return (
-    <Container>
+    <>
       <Head
         title="Your Privacy Choices"
-        description="Opt out of the sale or sharing of your personal information for advertising."
+        description="Turn analytics and ad measurement on or off, and opt out of the sale or sharing of your personal information."
       />
-      <div className="mx-auto max-w-2xl py-16 text-white">
-        <h1 className="font-heading text-3xl font-semibold md:text-4xl">
-          Do Not Sell or Share My Personal Information
-        </h1>
-        <p className="mt-6 leading-relaxed text-white/80">
-          MoonDAO does not sell personal information for money. On our membership pages we use the
-          Meta Pixel to measure and improve our own ads on Facebook and Instagram. Some US state
-          laws, including California&apos;s, treat that as &ldquo;sharing&rdquo; personal
-          information for cross-context behavioral advertising. You can opt out here.
-        </p>
-        <p className="mt-4 leading-relaxed text-white/80">
-          Your choice is saved in this browser. If you use another browser or device, or clear your
-          site data, opt out there too. If your browser sends a{' '}
-          <a
-            className="underline"
-            href="https://globalprivacycontrol.org/"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Global Privacy Control
-          </a>{' '}
-          signal, we treat it as an opt-out automatically.
-        </p>
+      <DirectoryShell
+        title="Your privacy choices"
+        intro="Choose what this site may measure, or tell us not to sell or share your personal information."
+        artwork="/assets/home-print/foil-lines.webp"
+      >
+        <div className={styles.rows}>
+          <section className={styles.row}>
+            <div>
+              <h2 className={home.title}>Analytics</h2>
+              <p className={styles.text}>
+                Google Analytics uses cookies to count visits and show us which pages and campaigns
+                work.
+              </p>
+            </div>
+            <div className={styles.control}>
+              {choices && (
+                <Segmented
+                  label="Analytics"
+                  options={OPTIONS}
+                  value={choices.analytics}
+                  onChange={chooseAnalytics}
+                />
+              )}
+            </div>
+          </section>
 
-        <div className="mt-10 rounded-2xl border border-white/10 bg-white/5 p-6">
-          <p className="font-semibold" aria-live="polite">
-            {!ready
-              ? 'Checking your settings...'
-              : sharingOff
-              ? 'Sharing for advertising is off in this browser.'
-              : 'Sharing for advertising is on in this browser.'}
-          </p>
-          {ready && gpc && (
-            <p className="mt-2 text-sm text-white/70">
-              Your browser is sending a Global Privacy Control signal, so sharing stays off.
-            </p>
-          )}
-          {ready && !gpc && (
-            <button
-              type="button"
-              onClick={toggle}
-              className="mt-4 rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-black hover:opacity-90"
-            >
-              {optedOut ? 'Allow sharing for advertising' : 'Opt out of sharing'}
-            </button>
-          )}
+          <section className={styles.row}>
+            <div>
+              <h2 className={home.title}>Sharing for advertising</h2>
+              <p className={styles.text}>
+                On our membership pages, the Meta Pixel shows us which of our Facebook and Instagram
+                ads work. We do not sell personal information for money, but some US state laws,
+                including California&apos;s, call this &ldquo;sharing&rdquo;. Choose Off to opt out.
+              </p>
+            </div>
+            <div className={styles.control}>
+              {choices?.gpc ? (
+                <p className={styles.fixed}>
+                  Off. Your browser sends a Global Privacy Control signal.
+                </p>
+              ) : choices?.analytics === 'off' ? (
+                <p className={styles.fixed}>Off, because analytics is off.</p>
+              ) : choices ? (
+                <Segmented
+                  label="Sharing for advertising"
+                  options={OPTIONS}
+                  value={choices.ads}
+                  onChange={chooseAds}
+                />
+              ) : null}
+            </div>
+          </section>
+
+          <section className={styles.row}>
+            <div>
+              <h2 className={home.title}>What stays on</h2>
+              <p className={styles.text}>
+                Signing in, connecting a wallet and password-protected pages need cookies or browser
+                storage to work. Vercel Analytics counts page views without cookies.
+              </p>
+            </div>
+          </section>
         </div>
 
-        <p className="mt-8 text-sm text-white/60">
-          You can also email{' '}
-          <a className="underline" href="mailto:info@moondao.com">
-            info@moondao.com
-          </a>
-          . Read the full{' '}
-          <Link className="underline" href="/privacy-policy">
-            Privacy Policy
-          </Link>
-          .
+        <p className={styles.saved} role="status">
+          {saved ? 'Saved in this browser.' : ''}
         </p>
-      </div>
-    </Container>
+
+        <div className={styles.notes}>
+          <p className={styles.text}>
+            On another browser or device, or after clearing your site data, choose again there. A{' '}
+            <a href="https://globalprivacycontrol.org/" target="_blank" rel="noopener noreferrer">
+              Global Privacy Control
+            </a>{' '}
+            signal always counts as opting out of sharing.
+          </p>
+          <p className={styles.text}>
+            Questions? Email <a href="mailto:info@moondao.com">info@moondao.com</a> or read the{' '}
+            <Link href="/privacy-policy">Privacy Policy</Link>.
+          </p>
+        </div>
+      </DirectoryShell>
+      <NoticeFooter isFullwidth />
+    </>
   )
 }

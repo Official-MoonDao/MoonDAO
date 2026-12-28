@@ -6,7 +6,7 @@ import { getCountryFromHeaders, isEUCountry } from '../../../lib/geo'
 /**
  * GET /api/geo/country
  * Returns the requesting user's country code from Vercel/Cloudflare geo headers.
- * Used client-side to decide whether to show the cookie consent banner and
+ * Used client-side to decide whether analytics is on by default and
  * whether to allow on-chain profile creation.
  * - `country` is null when the country cannot be determined.
  * - `restricted` is true for EU/EEA visitors, who can browse the site but may

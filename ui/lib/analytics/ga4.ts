@@ -83,13 +83,13 @@ let moonbaseEngagedSent = false
 let moonbaseEngagedHeld = false
 let moonbaseEngagedLocation: string | undefined
 let consentHoldTimer: unknown = null
-// 'unknown' is the gap before CookieBanner's country lookup returns. A canvas
-// tap can qualify in that gap. 'prompt' means the banner is waiting on a
-// choice. Granted, denied, and passthrough (lookup failed) release the hit.
-let consentGate: 'unknown' | 'prompt' | 'granted' | 'denied' | 'passthrough' = 'unknown'
+// 'unknown' is the gap before AnalyticsConsent's country lookup returns. A canvas
+// tap can qualify in that gap. Granted, denied, and passthrough (no choice, the
+// regional default applies) release the hit.
+let consentGate: 'unknown' | 'granted' | 'denied' | 'passthrough' = 'unknown'
 
 // Long enough for the country lookup on a slow phone, short enough that a
-// missing banner still records exempt-region visitors.
+// missing answer still records exempt-region visitors.
 const CONSENT_HOLD_MS = 8_000
 
 export const ENTRY_PATH_STORAGE_KEY = 'md_entry_path'
@@ -899,30 +899,26 @@ function armConsentHoldFallback() {
   if (typeof window === 'undefined' || typeof window.setTimeout !== 'function') return
   consentHoldTimer = window.setTimeout(() => {
     consentHoldTimer = null
-    if (!moonbaseEngagedHeld || consentGate === 'prompt') return
+    if (!moonbaseEngagedHeld) return
     moonbaseEngagedHeld = false
     deliverMoonbaseEngaged()
   }, CONSENT_HOLD_MS)
 }
 
-/**
- * CookieBanner reports the banner. Until that report, or a stored choice, the
- * hit stays queued: a canvas tap often happens before the country lookup, and
- * this event only sends once. 'prompt' keeps waiting for the choice.
- * 'passthrough' is a failed lookup: send and let the regional default decide.
- * An explicit denial is forwarded once and never upgraded to granted.
- */
-/** The banner's last consent signal for this page load ('unknown' before any). */
+/** The last consent signal for this page load ('unknown' before any). */
 export function analyticsConsentGate(): typeof consentGate {
   return consentGate
 }
 
-export function reportAnalyticsConsent(signal: 'granted' | 'denied' | 'prompt' | 'passthrough') {
+/**
+ * AnalyticsConsent reports the visitor's choice or their country's default. Until
+ * that report, or a stored choice, the hit stays queued: a canvas tap often happens
+ * before the country lookup, and this event only sends once.
+ * 'passthrough' is no choice: send and let the regional default decide.
+ * An explicit denial is forwarded once and never upgraded to granted.
+ */
+export function reportAnalyticsConsent(signal: 'granted' | 'denied' | 'passthrough') {
   consentGate = signal
-  if (signal === 'prompt') {
-    clearConsentHoldTimer()
-    return
-  }
   if (!moonbaseEngagedHeld) return
   clearConsentHoldTimer()
   moonbaseEngagedHeld = false
@@ -1417,8 +1413,8 @@ function guardHistory(
 /**
  * Inline snippet: consent defaults, then one gtag config (default send_page_view, once).
  * Exempt regions (US and territories) start granted. Everyone else starts denied.
- * A stored cookie_consent choice, the same 'true' / 'false' strings CookieBanner
- * writes with JSON.stringify, is applied before config so the landing page_view
+ * A stored cookie_consent choice, the same 'true' / 'false' strings
+ * setAnalyticsConsent writes, is applied before config so the landing page_view
  * is not sent as a cookieless ping for someone who already chose.
  * Does not set page_path, so the hit keeps location.search (the "?" ).
  * Email and similar params are removed by buildPiiStripScript in the document

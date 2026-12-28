@@ -24,6 +24,7 @@ export const FULLSCREEN_PATHS: string[] = [
   '/citizen/[tokenIdOrName]',
   '/citizen/edit',
   '/citizen/settings',
+  '/privacy-choices',
   '/team',
   '/team/[tokenIdOrName]',
   '/invite/[citizen]',

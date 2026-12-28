@@ -82,7 +82,7 @@ Blockchain transactions are **public, permanent, and outside MoonDAO's control**
 
 ## 5. Cookies and Analytics
 
-- **Consent.** Where required by law, analytics tags fire only after you accept via the cookie banner. In jurisdictions that do not require prior consent, analytics may be enabled by default; you can change your choice at any time using the banner or your browser settings.
+- **Consent.** Where required by law, analytics cookies stay off unless you turn them on. In jurisdictions that do not require prior consent, analytics may be enabled by default. You can change your choice at any time on the [Your Privacy Choices](/privacy-choices) page or in your browser settings.
 - **Google Analytics** collects pseudonymous usage data; Google's use of that data is described in Google's privacy policy. You can opt out with the Google Analytics browser add-on.
 - **Vercel Analytics** collects aggregated, privacy-focused page-view and performance data.
 - **Strictly necessary storage** — the access-control cookie and your cookie-consent preference — is used regardless of consent because the Site cannot function without it.
@@ -139,7 +139,7 @@ Depending on where you live, you may have rights to access, correct, delete, or 
 
 **Limits.** We cannot delete or alter blockchain data (Section 4). We may retain data we are legally required to keep, including acceptance and eligibility records and prize tax records, and data needed to enforce the Terms or defend claims.
 
-**Analytics opt-out.** Use the cookie banner, your browser settings, or the Google Analytics opt-out add-on.
+**Analytics opt-out.** Use the [Your Privacy Choices](/privacy-choices) page, your browser settings, or the Google Analytics opt-out add-on.
 
 **Self-exclusion.** You may ask us to exclude your wallet from the Site (Terms, Section 11.5).
 
