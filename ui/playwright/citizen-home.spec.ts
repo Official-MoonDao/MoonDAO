@@ -30,7 +30,8 @@ test.describe('citizen homepage', () => {
     await openHome(page)
     const cta = page.getByTestId('hero-cta')
     await expect(cta).toHaveText(/Become a Citizen/)
-    await expect(cta).toHaveAttribute('href', '/citizen')
+    // Newcomers see what they get before the checkout.
+    await expect(cta).toHaveAttribute('href', '/join')
     // With no live quote it names the terms alone, never a made-up dollar figure.
     await expect(page.getByTestId('hero-price')).toHaveText(
       /^(About \$\d+ for 12 months|[\d.]+ ETH for 12 months|One payment, 12 months)\. Never renews by itself\.$/
@@ -65,9 +66,9 @@ test.describe('citizen homepage', () => {
     await expect(page.getByTestId('moon-base')).toHaveAttribute('data-phase', '1')
   })
 
-  test('every join action leads to the citizen checkout', async ({ page }) => {
+  test('every join action after the hero leads to the citizen checkout', async ({ page }) => {
     await openHome(page)
-    for (const id of ['hero-cta', 'achievements-cta', 'frank-cta', 'offer-cta', 'close-cta']) {
+    for (const id of ['achievements-cta', 'frank-cta', 'offer-cta', 'close-cta']) {
       await expect(page.getByTestId(id)).toHaveAttribute('href', '/citizen')
     }
   })

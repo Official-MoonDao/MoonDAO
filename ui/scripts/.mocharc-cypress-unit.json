@@ -16,6 +16,7 @@
     "lib/analytics/moonbaseEngagement.test.ts",
     "lib/analytics/ga4DataApi.test.ts",
     "lib/analytics/ga4Admin.test.ts",
+    "scripts/join-benefits.test.ts",
     "scripts/newsletter-subscribe.test.ts",
     "scripts/typeform-parse-body.test.ts",
     "scripts/typeform-access.test.ts",

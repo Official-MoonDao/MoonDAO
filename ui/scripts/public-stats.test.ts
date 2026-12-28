@@ -144,12 +144,11 @@ describe('server HTML does not start public stats at zero', () => {
     assert.ok(source.includes('formatCountStat'))
   })
 
-  it('the join pricing card is USD from props, not a zero or an ETH amount', () => {
+  it('/join reads its price on the server and never makes one up', () => {
     const source = fs.readFileSync(path.join(uiRoot, 'pages/join.tsx'), 'utf8')
     assert.ok(!source.includes('citizenUsdPrice || 0'))
     assert.ok(!source.includes('teamUsdPrice || 0'))
     assert.ok(!source.includes('Arbitrum ETH'))
-    assert.ok(source.includes('formatYearlyUsd'))
-    assert.ok(source.includes('readPublicYearlyUsd'))
+    assert.ok(source.includes('readCitizenYearPrice()'))
   })
 })

@@ -4,7 +4,7 @@ import Reveal from './Reveal'
 import styles from './CitizenHome.module.css'
 import s from './Sections.module.css'
 
-export default function HomeFaq() {
+export default function HomeFaq({ items = HOME_FAQ }: { items?: typeof HOME_FAQ }) {
   const [open, setOpen] = useState<number | null>(null)
   const baseId = useId()
 
@@ -21,7 +21,7 @@ export default function HomeFaq() {
           </h2>
         </Reveal>
         <div className={s.faqList}>
-          {HOME_FAQ.map((item, i) => {
+          {items.map((item, i) => {
             const isOpen = open === i
             const panelId = `${baseId}-panel-${i}`
             const buttonId = `${baseId}-button-${i}`

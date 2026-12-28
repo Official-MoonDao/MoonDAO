@@ -451,6 +451,13 @@ module.exports = withBundleAnalyzer(
             destination: '/proposals',
             permanent: true,
           },
+          // The directory used to live on /join as tabs.
+          {
+            source: '/join',
+            has: [{ type: 'query', key: 'tab', value: '(?<tab>citizens|teams|map)' }],
+            destination: '/network?tab=:tab',
+            permanent: true,
+          },
           {
             source: '/teams',
             destination: '/network?tab=teams',

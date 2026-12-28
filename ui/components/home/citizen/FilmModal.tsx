@@ -1,17 +1,25 @@
 import { HOME_FILM_VIMEO_ID, homeFilm } from 'const/homePageContent'
+import { JOIN_FILM_VIMEO_ID, joinFilm } from 'const/joinPageContent'
 import useTranslation from 'next-translate/useTranslation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import FilmPlayer from '@/components/layout/FilmPlayer'
 import styles from './FilmModal.module.css'
 
+const FILMS = {
+  home: { vimeoId: HOME_FILM_VIMEO_ID, film: homeFilm },
+  join: { vimeoId: JOIN_FILM_VIMEO_ID, film: joinFilm },
+}
+
 type FilmModalProps = {
+  which?: keyof typeof FILMS
   open: boolean
   onClose: () => void
 }
 
 const EXIT_MS = 180
 
-export default function FilmModal({ open, onClose }: FilmModalProps) {
+export default function FilmModal({ which = 'home', open, onClose }: FilmModalProps) {
+  const { vimeoId, film } = FILMS[which]
   const { t } = useTranslation('common')
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [mounted, setMounted] = useState(false)
@@ -42,14 +50,14 @@ export default function FilmModal({ open, onClose }: FilmModalProps) {
     [onClose]
   )
 
-  if (!HOME_FILM_VIMEO_ID) return null
+  if (!vimeoId) return null
 
   return (
     <dialog
       ref={dialogRef}
       className={styles.dialog}
       data-shown={shown}
-      aria-label={homeFilm.name}
+      aria-label={film.name}
       onCancel={handleCancel}
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose()
@@ -71,13 +79,13 @@ export default function FilmModal({ open, onClose }: FilmModalProps) {
         {(open || mounted) && (
           <FilmPlayer
             startPlaying
-            vimeoId={HOME_FILM_VIMEO_ID}
-            film={homeFilm}
-            playLabel={t('homeFilmPlay')}
-            eventPrefix="home_film"
+            vimeoId={vimeoId}
+            film={film}
+            playLabel={t(`${which}FilmPlay`)}
+            eventPrefix={`${which}_film`}
             endCard={{
-              title: t('homeFilmEndTitle'),
-              ctaLabel: t('homeFilmEndCta'),
+              title: t(`${which}FilmEndTitle`),
+              ctaLabel: t(`${which}FilmEndCta`),
               ctaHref: '/citizen',
               replayLabel: t('filmReplay'),
             }}

@@ -1,0 +1,160 @@
+.anchor {
+  scroll-margin-top: 4rem;
+}
+
+/* Hero: the answer, then the people it comes with. */
+.hero {
+  padding-block: clamp(2.25rem, 6svh, 5rem) clamp(2.5rem, 5vw, 5rem);
+}
+
+.heroShade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 70%, var(--night)),
+    linear-gradient(100deg, rgb(7 11 52 / 0.72), rgb(7 11 52 / 0.35) 65%, transparent);
+}
+
+.heroGrid {
+  display: grid;
+  gap: clamp(3rem, 5vw, 5rem);
+  align-items: center;
+}
+
+@media (min-width: 1024px) {
+  .heroGrid {
+    grid-template-columns: minmax(0, 6fr) minmax(0, 6fr);
+  }
+}
+
+.h1 {
+  font-size: clamp(2.6rem, min(12vw, 7svh), 5.5rem);
+  max-width: 8em;
+}
+
+.glance {
+  margin: clamp(1.25rem, 3svh, 2.25rem) 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.glanceLink {
+  display: block;
+  padding-block: 0.7rem;
+  border-bottom: 1px solid var(--rule);
+  color: inherit;
+  text-decoration: none;
+}
+
+.glanceLink:focus-visible,
+.person:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 2px;
+}
+
+.glanceName,
+.glanceDetail {
+  display: block;
+  line-height: 1.3;
+}
+
+.glanceName {
+  font-weight: 600;
+  font-size: 1.1875rem;
+}
+
+.glanceDetail {
+  color: var(--sun);
+}
+
+@media (min-width: 600px) {
+  .glanceLink {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1.5rem;
+    padding-block: 0.9rem;
+  }
+
+  .glanceDetail {
+    text-align: right;
+  }
+}
+
+.terms {
+  margin-top: 0.8rem;
+  font-size: 0.9375rem;
+}
+
+.crowd {
+  position: relative;
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  border: clamp(6px, 0.8vw, 12px) solid var(--print);
+  background: var(--night);
+  box-shadow: 0 30px 70px -30px rgb(2 4 30 / 0.9);
+}
+
+.crowd img {
+  object-fit: cover;
+}
+
+/* Grounds: night, up to the blue Frank's section starts on, and back down. */
+.money {
+  padding-bottom: clamp(6rem, 11vw, 10rem);
+  background: linear-gradient(var(--night) 60%, var(--ultra));
+}
+
+.workGround {
+  background: linear-gradient(#8a3f86, var(--night) 55%);
+}
+
+.peopleGround {
+  padding-top: 0;
+  background: var(--night);
+}
+
+.work {
+  display: grid;
+  gap: clamp(2.5rem, 5vw, 5rem);
+}
+
+@media (min-width: 1024px) {
+  .work {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  }
+}
+
+.roles {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.training {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  margin-top: 2.5rem;
+  max-width: 26rem;
+  line-height: 1.35;
+}
+
+.trainingFigure {
+  font-size: clamp(3rem, 6vw, 4.5rem);
+  color: var(--sun);
+}
+
+.person {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.personImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 0 !important;
+}
