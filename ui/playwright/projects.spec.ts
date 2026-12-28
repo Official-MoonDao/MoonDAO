@@ -32,6 +32,17 @@ function shared() {
     )
   })
 
+  test('the funding steps name each phase', async ({ page }) => {
+    await open(page)
+    const steps = page.getByRole('list', { name: 'How a project is funded' })
+    await expect(page.getByRole('heading', { name: 'How projects get funded' })).toBeVisible()
+    await expect(steps.getByRole('listitem')).toHaveCount(6)
+    await expect(steps.getByRole('listitem').nth(0)).toContainText('Submit')
+    await expect(steps.getByRole('listitem').nth(0)).toContainText('Proposal')
+    await expect(steps.getByRole('listitem').nth(5)).toContainText('Retroactive')
+    await expect(steps.getByRole('listitem').nth(5)).toContainText('Rewards')
+  })
+
   test('every tab fits, and nothing overflows sideways', async ({ page }) => {
     await open(page)
     for (const name of ['Proposed', 'Active', 'Rewards', 'Past']) {

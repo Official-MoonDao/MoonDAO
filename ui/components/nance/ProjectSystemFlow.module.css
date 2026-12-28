@@ -1,0 +1,74 @@
+/* Funding steps on /projects. Sits on the homepage's `.root` tokens. */
+
+.steps {
+  display: grid;
+  gap: 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 1.6rem minmax(0, 1fr);
+  gap: 1rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--rule);
+}
+
+.step[data-now='true'] {
+  border-top-color: var(--signal);
+}
+
+.number {
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: 2.5rem;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--sun);
+}
+
+.name {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.subtitle {
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.now {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.45rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--sun);
+}
+
+.nowDot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 999px;
+  background: var(--signal);
+}
+
+.detail {
+  margin-top: 0.35rem;
+  max-width: 62ch;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+@media (min-width: 900px) {
+  .steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2rem 1.75rem;
+  }
+
+  .detail {
+    max-width: none;
+  }
+}
