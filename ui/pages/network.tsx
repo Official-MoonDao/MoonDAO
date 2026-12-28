@@ -7,7 +7,6 @@ import {
 } from 'const/config'
 import { BLOCKED_CITIZENS, BLOCKED_TEAMS } from 'const/whitelist'
 import { GetStaticProps } from 'next'
-import NextHead from 'next/head'
 import { useRouter } from 'next/router'
 import React, { useState, useEffect, useCallback, useContext } from 'react'
 import { useDebounce } from 'react-use'
@@ -20,17 +19,19 @@ import { appendToWhereClause, buildExcludeIdsCondition } from '@/lib/network/uti
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import { useChainDefault } from '@/lib/thirdweb/hooks/useChainDefault'
 import { useShallowQueryRoute } from '@/lib/utils/hooks'
-import Backdrop from '../components/home/citizen/Backdrop'
 import CitizenButton from '../components/home/citizen/CitizenButton'
 import home from '../components/home/citizen/CitizenHome.module.css'
 import Head from '../components/layout/Head'
+import directory from '@/components/directory/Directory.module.css'
+import DirectoryEmpty from '@/components/directory/DirectoryEmpty'
+import DirectoryPages from '@/components/directory/DirectoryPages'
+import DirectorySearch from '@/components/directory/DirectorySearch'
+import DirectoryShell from '@/components/directory/DirectoryShell'
+import Segmented from '@/components/directory/Segmented'
 import { NoticeFooter } from '@/components/layout/NoticeFooter'
 import { CardSkeleton, CitizenCard, TeamCard } from '@/components/network/DirectoryCard'
-import DirectoryPages from '@/components/network/DirectoryPages'
-import DirectorySearch from '@/components/network/DirectorySearch'
 import styles from '@/components/network/Network.module.css'
 import NetworkMap from '@/components/network/NetworkMap'
-import Segmented from '@/components/network/Segmented'
 
 // Fills the last row of the 2, 4 and 5 column citizen grids.
 const PAGE_SIZE = 20
@@ -155,24 +156,22 @@ export default function Network({
 
     if (nfts.length === 0 && !currentData.isLoading) {
       return (
-        <div className={styles.empty} role="status">
-          <h2 className={home.title}>
-            {currentData.error
+        <DirectoryEmpty
+          message={
+            currentData.error
               ? `The ${tab} list didn't load.`
               : debouncedSearch
               ? `No ${tab} match "${debouncedSearch}".`
-              : `No ${tab} to show yet.`}
-          </h2>
-          {currentData.error ? (
-            <button type="button" className={home.ghost} onClick={() => router.reload()}>
-              Try again
-            </button>
-          ) : debouncedSearch ? (
-            <button type="button" className={home.ghost} onClick={() => setInput('')}>
-              Clear search
-            </button>
-          ) : null}
-        </div>
+              : `No ${tab} to show yet.`
+          }
+          action={
+            currentData.error
+              ? { label: 'Try again', onClick: () => router.reload() }
+              : debouncedSearch
+              ? { label: 'Clear search', onClick: () => setInput('') }
+              : undefined
+          }
+        />
       )
     }
 
@@ -193,93 +192,68 @@ export default function Network({
 
   return (
     <>
-      <NextHead>
-        <link
-          rel="preload"
-          as="font"
-          type="font/woff2"
-          href="/fonts/citizen-home/BricolageGrotesque-Variable.woff2"
-          crossOrigin="anonymous"
-        />
-        <link
-          rel="preload"
-          as="font"
-          type="font/woff2"
-          href="/fonts/citizen-home/InstrumentSans-Variable.woff2"
-          crossOrigin="anonymous"
-        />
-      </NextHead>
       <Head
         title="Explore the Network"
         description="Discover and connect with citizens and teams building the future of space exploration"
         image="https://ipfs.io/ipfs/QmbbjvWBUAXPPibj4ZbzzErVaZBSD99r3dbt5CGQMd5Bkh"
       />
 
-      <div className={`${home.root} ${styles.page}`}>
-        <header className={`${styles.header} ${home.print}`}>
-          <Backdrop src="/assets/home-print/city-dusk.webp" focus="50% 91%" priority>
-            <div className={styles.shade} />
-          </Backdrop>
-          <div className={`${home.wrap} ${styles.headerRow}`}>
-            <div>
-              <h1 className={`${home.display} ${styles.title}`}>Explore the Network</h1>
-              <p className={`${home.lead} ${styles.intro}`}>
-                Meet the people and teams working toward a permanent home on the Moon.
-              </p>
-            </div>
-            {!citizen && (
-              <div className={styles.joinTop} data-cta-location="network_header">
-                <CitizenButton href="/join">Join the Network</CitizenButton>
-              </div>
-            )}
-          </div>
-        </header>
-
-        <div className={`${home.wrap} ${styles.content}`}>
-          <div id="network-controls" className={styles.controls}>
-            <Segmented
-              label="Show"
-              className={styles.tabs}
-              value={tab}
-              onChange={handleTabChange}
-              options={[
-                { value: 'citizens', label: 'Citizens', count: citizenCount },
-                { value: 'teams', label: 'Teams', count: teamCount },
-                { value: 'map', label: 'Map' },
-              ]}
-            />
-            {isMapTab ? (
-              <Segmented
-                label="Globe"
-                className={styles.views}
-                value={mapView}
-                onChange={setMapView}
-                options={[
-                  { value: 'earth', label: 'Earth' },
-                  { value: 'moon', label: 'Moon' },
-                ]}
-              />
-            ) : (
-              <DirectorySearch
-                value={input}
-                onChange={setInput}
-                placeholder={isTeamsTab ? 'Search teams' : 'Search citizens'}
-              />
-            )}
-          </div>
-
-          <div id="network-content">
-            {isMapTab ? <NetworkMap view={mapView} places={mapData.data} /> : renderDirectory()}
-          </div>
-
-          {!citizen && (
-            <div className={styles.joinEnd} data-cta-location="network_end">
-              <h2 className={home.title}>There&apos;s room for you here.</h2>
+      <DirectoryShell
+        title="Explore the Network"
+        intro="Meet the people and teams working toward a permanent home on the Moon."
+        artwork="/assets/home-print/city-dusk.webp"
+        focus="50% 91%"
+        action={
+          !citizen && (
+            <div className={styles.joinTop} data-cta-location="network_header">
               <CitizenButton href="/join">Join the Network</CitizenButton>
             </div>
+          )
+        }
+      >
+        <div id="network-controls" className={directory.controls}>
+          <Segmented
+            label="Show"
+            className={styles.tabs}
+            value={tab}
+            onChange={handleTabChange}
+            options={[
+              { value: 'citizens', label: 'Citizens', count: citizenCount },
+              { value: 'teams', label: 'Teams', count: teamCount },
+              { value: 'map', label: 'Map' },
+            ]}
+          />
+          {isMapTab ? (
+            <Segmented
+              label="Globe"
+              className={styles.views}
+              value={mapView}
+              onChange={setMapView}
+              options={[
+                { value: 'earth', label: 'Earth' },
+                { value: 'moon', label: 'Moon' },
+              ]}
+            />
+          ) : (
+            <DirectorySearch
+              value={input}
+              onChange={setInput}
+              placeholder={isTeamsTab ? 'Search teams' : 'Search citizens'}
+            />
           )}
         </div>
-      </div>
+
+        <div id="network-content">
+          {isMapTab ? <NetworkMap view={mapView} places={mapData.data} /> : renderDirectory()}
+        </div>
+
+        {!citizen && (
+          <div className={styles.joinEnd} data-cta-location="network_end">
+            <h2 className={home.title}>There&apos;s room for you here.</h2>
+            <CitizenButton href="/join">Join the Network</CitizenButton>
+          </div>
+        )}
+      </DirectoryShell>
 
       <NoticeFooter
         defaultTitle="Need Help?"

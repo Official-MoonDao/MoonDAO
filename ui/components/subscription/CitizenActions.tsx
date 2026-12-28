@@ -317,7 +317,7 @@ export default function CitizenActions({
 
               <div
                 className="bg-slate-600/20 rounded-xl p-4 hover:bg-slate-600/30 transition-colors cursor-pointer group h-full flex flex-col"
-                onClick={() => router.push('/map')}
+                onClick={() => router.push('/network?tab=map')}
               >
                 <div className="flex items-center gap-3 mb-3">
                   <div className="p-2 bg-slate-700/50 rounded-lg group-hover:bg-slate-600/50 transition-colors">

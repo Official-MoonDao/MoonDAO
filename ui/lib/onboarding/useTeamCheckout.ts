@@ -74,7 +74,6 @@ import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
 import { useGasPrice } from '@/lib/rpc/useGasPrice'
 import { usePublicYearEth } from '@/lib/subscription/citizenCheckout'
 import { generatePrettyLink } from '@/lib/subscription/pretty-links'
-import { displayedYearUsd, FALLBACK_TEAM_YEAR_USD } from '@/lib/subscription/publicYearPrice'
 import { escapeSingleQuotes } from '@/lib/tableland/cleanData'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import client from '@/lib/thirdweb/client'
@@ -168,7 +167,7 @@ function ipfsUriToGatewayUrl(uri: string | undefined): string | undefined {
 type UseTeamCheckoutInput = {
   selectedChain: any
   priceEth?: number | null
-  priceUsd?: number
+  priceUsd?: number | null
 }
 
 export type TeamFieldError = { field: TeamProfileField; message: string }
@@ -231,7 +230,7 @@ export function useTeamCheckout({
     isLoading: isLoadingTeamUsd,
     ethPrice: teamEthPrice,
   } = useETHPrice(teamPriceEth ?? 0, 'ETH_TO_USD')
-  const teamUsdPrice = displayedYearUsd(liveUsdPrice, priceUsdProp ?? null, FALLBACK_TEAM_YEAR_USD)
+  const teamUsdPrice = Math.round(liveUsdPrice) || priceUsdProp || null
 
   // ===== State: Form & Profile =====
   // `form` is what is on screen. `teamData` is the saved profile the payment is

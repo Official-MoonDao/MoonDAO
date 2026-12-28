@@ -431,7 +431,7 @@ function CitizenDetailPageContent({ nft, tokenId, hats, proposals }: any) {
               <MapPinIcon width={20} height={20} className="flex-shrink-0 text-slate-300" />
               <Link
                 className="font-heading font-semibold text-white hover:text-slate-200 transition-colors min-w-0 break-words [overflow-wrap:anywhere]"
-                href="/map"
+                href="/network?tab=map"
               >
                 {location.startsWith('[object') ? '' : location}
               </Link>

@@ -1,5 +1,5 @@
 import home from '../home/citizen/CitizenHome.module.css'
-import styles from './Network.module.css'
+import styles from './Directory.module.css'
 
 type DirectoryPagesProps = {
   page: number

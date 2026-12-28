@@ -8,6 +8,31 @@ export type LazySafeApiKit = Pick<
 >
 
 /**
+ * Call SafeApiKit methods on the instance. Extracting a method drops `this`,
+ * and api-kit reads private fields such as `#txServiceBaseUrl` from `this`.
+ */
+export function createLazySafeApiKit(load: () => Promise<SafeApiKit>): LazySafeApiKit {
+  return {
+    getPendingTransactions: async (...args) => {
+      const kit = await load()
+      return kit.getPendingTransactions(...args)
+    },
+    getTransaction: async (...args) => {
+      const kit = await load()
+      return kit.getTransaction(...args)
+    },
+    proposeTransaction: async (...args) => {
+      const kit = await load()
+      return kit.proposeTransaction(...args)
+    },
+    confirmTransaction: async (...args) => {
+      const kit = await load()
+      return kit.confirmTransaction(...args)
+    },
+  }
+}
+
+/**
  * Safe Transaction Service client. The SDK bundles its own viem and the full Safe
  * deployment tables, so it is downloaded on the first request instead of with the page.
  */
@@ -32,11 +57,6 @@ export default function useSafeApiKit(selectedChain: Chain): LazySafeApiKit {
         })
       return kit
     }
-    return {
-      getPendingTransactions: async (...args) => (await load()).getPendingTransactions(...args),
-      getTransaction: async (...args) => (await load()).getTransaction(...args),
-      proposeTransaction: async (...args) => (await load()).proposeTransaction(...args),
-      confirmTransaction: async (...args) => (await load()).confirmTransaction(...args),
-    }
+    return createLazySafeApiKit(load)
   }, [chainId])
 }

@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import fs from 'fs'
 import path from 'path'
+import * as config from '../const/config'
 import { parseFrontmatter } from '../lib/docs/frontmatter'
 import {
   allProducedSlugs,
@@ -634,5 +635,100 @@ describe('docs corpus vs Quartz contentIndex', () => {
     if (!corpus.bySlug.has('About/FAQ')) throw new Error('missing About/FAQ')
     if (!corpus.bySlug.has('Governance/Constitution')) throw new Error('missing Constitution')
     if (!corpus.bySlug.has('index')) throw new Error('missing index')
+  })
+})
+
+describe('docs contract addresses', () => {
+  const PAGE = path.join(__dirname, '..', 'content', 'docs', 'About', 'Contracts.md')
+  const NETWORK_KEYS: Record<string, string> = {
+    Ethereum: 'ethereum',
+    Arbitrum: 'arbitrum',
+    Base: 'base',
+    Polygon: 'polygon',
+    Sepolia: 'sepolia',
+    'Arbitrum Sepolia': 'arbitrum-sepolia',
+  }
+  const SOURCES: Record<string, Record<string, string>> = {
+    'MOONEY Token': config.MOONEY_ADDRESSES,
+    'vMOONEY Token': config.VMOONEY_ADDRESSES,
+    Citizen: config.CITIZEN_ADDRESSES,
+    'Citizen Table': config.CITIZEN_TABLE_ADDRESSES,
+    'Citizen Whitelist': config.CITIZEN_WHITELIST_ADDRESSES,
+    'Citizen Discountlist': config.CITIZEN_DISCOUNTLIST_ADDRESSES,
+    'Citizen Row Controller': config.CITIZEN_ROW_CONTROLLER_ADDRESSES,
+    'Citizen Checkout': config.CITIZEN_CHECKOUT_ADDRESSES,
+    'Citizen Checkout V2': config.CITIZEN_CHECKOUT_V2_ADDRESSES,
+    'Citizen Cross-Chain Mint': config.CITIZEN_CROSS_CHAIN_MINT_ADDRESSES,
+    'Citizen Cross-Chain Receiver': config.CITIZEN_CROSS_CHAIN_RECEIVER_ADDRESSES,
+    Team: config.TEAM_ADDRESSES,
+    'Team Creator': config.TEAM_CREATOR_ADDRESSES,
+    'Team Table': config.TEAM_TABLE_ADDRESSES,
+    'Team Whitelist': config.TEAM_WHITELIST_ADDRESSES,
+    'Team Discountlist': config.TEAM_DISCOUNTLIST_ADDRESSES,
+    Project: config.PROJECT_ADDRESSES,
+    'Project Creator': config.PROJECT_CREATOR_ADDRESSES,
+    'Project Table': config.PROJECT_TABLE_ADDRESSES,
+    'Proposals Table': config.PROPOSALS_ADDRESSES,
+    'Non-Project Proposals Table': config.NON_PROJECT_PROPOSAL_ADDRESSES,
+    'Votes Table': config.VOTES_TABLE_ADDRESSES,
+    Contributions: config.CONTRIBUTIONS_ADDRESSES,
+    'Mission Creator': config.MISSION_CREATOR_ADDRESSES,
+    'Mission Table': config.MISSION_TABLE_ADDRESSES,
+    'DePrize Registry': config.DEPRIZE_REGISTRY_ADDRESSES,
+    'DePrize Mint': config.DEPRIZE_MINT_ADDRESSES,
+    'DePrize Redeem': config.DEPRIZE_REDEEM_ADDRESSES,
+    'DePrize Fee Router': config.DEPRIZE_FEE_ROUTER_ADDRESSES,
+    'Forecasts Table': config.FORECASTS_TABLE_ADDRESSES,
+    'LMSR with TWAP Factory': config.LMSR_WITH_TWAP_FACTORY_ADDRESSES,
+    'Competitor Table': config.COMPETITOR_TABLE_ADDRESSES,
+    'LMSR with TWAP': config.LMSR_WITH_TWAP_ADDRESSES,
+    'Conditional Token': config.CONDITIONAL_TOKEN_ADDRESSES,
+    'Collateral Token': config.COLLATERAL_TOKEN_ADDRESSES,
+    'Jobs Table': config.JOBS_TABLE_ADDRESSES,
+    'Marketplace Table': config.MARKETPLACE_TABLE_ADDRESSES,
+    'Distribution Table': config.DISTRIBUTION_TABLE_ADDRESSES,
+    'Voting Escrow Depositor': config.VOTING_ESCROW_DEPOSITOR_ADDRESSES,
+  }
+
+  it('match const/config.ts (update About/Contracts.md if this fails)', () => {
+    const problems: string[] = []
+    const documented = new Set<string>()
+    let networks: string[] = []
+
+    for (const line of fs.readFileSync(PAGE, 'utf8').split('\n')) {
+      if (!line.startsWith('|') || line.startsWith('| -')) continue
+      const [label, ...cells] = line
+        .split('|')
+        .slice(1, -1)
+        .map((cell) => cell.trim().replace(/`/g, ''))
+      if (label === 'Contract') {
+        networks = cells
+        continue
+      }
+
+      const source = SOURCES[label]
+      if (!source) {
+        problems.push(`${label}: add its config map to SOURCES`)
+        continue
+      }
+      documented.add(label)
+
+      networks.forEach((network, i) => {
+        const key = NETWORK_KEYS[network]
+        if (!key) {
+          problems.push(`${label}: unknown network column "${network}"`)
+          return
+        }
+        const expected = source[key] || '-'
+        if ((cells[i] || '-').toLowerCase() !== expected.toLowerCase()) {
+          problems.push(`${label} on ${network}: page has ${cells[i]}, config has ${expected}`)
+        }
+      })
+    }
+
+    for (const label of Object.keys(SOURCES)) {
+      if (!documented.has(label)) problems.push(`${label}: missing from the page`)
+    }
+    if (problems.length > 0) throw new Error(`\n${problems.join('\n')}`)
   })
 })

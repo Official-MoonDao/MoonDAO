@@ -1139,8 +1139,8 @@ function MissionPayRedeemComponent({
               id="fixed-contribute-button"
               setEnabled={() => {}}
               showCloseButton={false}
-              className={`fixed bottom-0 pb-2 pt-4 z-[100] w-full flex items-center justify-center bg-gradient-to-r from-gray-900/95 via-blue-900/80 to-purple-900/70 backdrop-blur-xl ${
-                visibleButton ? 'opacity-100' : 'opacity-0'
+              className={`fixed bottom-0 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-4 z-[100] w-full flex items-center justify-center border-t border-white/10 bg-[#090d21] ${
+                visibleButton ? 'opacity-100' : 'opacity-0 pointer-events-none'
               } transition-opacity duration-300 animate-fadeIn`}
             >
               <div className="flex flex-col items-center justify-center">

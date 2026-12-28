@@ -57,9 +57,12 @@ function Heading({ title, children }: { title: string; children?: ReactNode }) {
  */
 export default function TeamCreationScreen({
   checkout,
+  pricePending = false,
   children,
 }: {
   checkout: TeamCheckout
+  /** The listed price is still being read. */
+  pricePending?: boolean
   children?: ReactNode
 }) {
   const reduceMotion = useReducedMotion()
@@ -219,9 +222,19 @@ export default function TeamCreationScreen({
                     />
                     <PaySection
                       item="Team, 12 months"
-                      price={`~$${checkout.priceUsd.toLocaleString('en-US')}`}
+                      price={
+                        checkout.priceUsd
+                          ? `~$${checkout.priceUsd.toLocaleString('en-US')}`
+                          : checkout.priceEth
+                          ? `${formatEth(checkout.priceEth)} ETH`
+                          : pricePending
+                          ? 'Checking'
+                          : 'Price unavailable'
+                      }
                       priceNote={
-                        checkout.priceEth ? `${formatEth(checkout.priceEth)} ETH` : undefined
+                        checkout.priceUsd && checkout.priceEth
+                          ? `${formatEth(checkout.priceEth)} ETH`
+                          : undefined
                       }
                       note="Two MoonDAO stewards start as co-signers of your team’s treasury. Renew yourself each year. No automatic charges."
                       details={

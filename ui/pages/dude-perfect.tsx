@@ -4,7 +4,7 @@ import dynamic from 'next/dynamic'
 import { getContract, readContract } from 'thirdweb'
 import useCitizenOffer from '@/lib/citizen/useCitizenOffer'
 import { resolveCitizenCount } from '@/lib/stats/publicFigures'
-import { FALLBACK_CITIZEN_YEAR_USD } from '@/lib/subscription/publicYearPrice'
+import { yearQuote, type YearQuote } from '@/lib/subscription/publicYearPrice'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import { serverClient } from '@/lib/thirdweb/serverClient'
 import DudePerfectHero from '../components/dude-perfect/DudePerfectHero'
@@ -56,15 +56,15 @@ const pageTestimonials = testimonials.map((t) => ({
 }))
 
 type DudePerfectProps = {
-  citizenYearUsd?: number
+  citizenQuote?: YearQuote
   citizenCount?: number | null
 }
 
 export default function DudePerfect({
-  citizenYearUsd = FALLBACK_CITIZEN_YEAR_USD,
+  citizenQuote,
   citizenCount = null,
 }: DudePerfectProps) {
-  const offer = useCitizenOffer(citizenYearUsd)
+  const offer = useCitizenOffer(citizenQuote)
 
   const title = 'We Sent Dude Perfect to Space. Become a MoonDAO Citizen.'
   const description =
@@ -126,7 +126,7 @@ export async function getStaticProps() {
 
   return {
     props: {
-      citizenYearUsd: yearly.citizenYearUsd,
+      citizenQuote: yearQuote(yearly.citizenYearEth, yearly.ethUsd),
       citizenCount,
     },
     revalidate: 300,

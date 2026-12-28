@@ -1,4 +1,4 @@
-import styles from './Network.module.css'
+import styles from './Directory.module.css'
 
 type Option<T extends string> = { value: T; label: string; count?: number }
 
