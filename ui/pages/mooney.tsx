@@ -27,10 +27,12 @@ export default function Mooney({ reward }: MooneyProps) {
         title="MOONEY"
         intro="The token members use to decide where MoonDAO's money goes."
         artwork="/assets/home-print/rainbow-dusk.webp"
-        action={
-          <Link href="/get-mooney" className={home.button} data-cta-location="mooney_hero">
-            Get MOONEY
-          </Link>
+        details={
+          <div className={styles.cta}>
+            <Link href="/get-mooney" className={home.button} data-cta-location="mooney_hero">
+              Get MOONEY
+            </Link>
+          </div>
         }
       >
         <MooneyHowItWorks />

@@ -1,10 +1,16 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import { getAllChainAddresses } from '@/lib/mooney/utils/contractAddresses'
 import styles from './Mooney.module.css'
 
 export default function ContractAddresses() {
   const [copied, setCopied] = useState<string>()
+
+  useEffect(() => {
+    if (!copied) return
+    const timer = setTimeout(() => setCopied(undefined), 4000)
+    return () => clearTimeout(timer)
+  }, [copied])
 
   async function copy(address: string) {
     try {
@@ -31,11 +37,14 @@ export default function ContractAddresses() {
           <button
             type="button"
             className={styles.copy}
-            aria-label={`Copy the ${chainName} address`}
+            aria-label={copied === address ? undefined : `Copy the ${chainName} address`}
             onClick={() => copy(address)}
           >
             {copied === address ? 'Copied' : 'Copy'}
           </button>
+          <span className="sr-only" role="status">
+            {copied === address && `${chainName} address copied`}
+          </span>
         </li>
       ))}
     </ul>

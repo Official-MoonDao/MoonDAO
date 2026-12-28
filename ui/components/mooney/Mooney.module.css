@@ -1,5 +1,9 @@
 /* Sits on the homepage's `.root` tokens (CitizenHome.module.css). */
 
+.cta {
+  margin-top: 1.4rem;
+}
+
 .steps {
   display: grid;
   gap: clamp(3rem, 7vw, 6rem);
@@ -23,6 +27,14 @@
 .step a {
   display: inline-block;
   margin-top: 1.1rem;
+}
+
+/* Easier to tap than the line of text alone. */
+.step a::before,
+.facts p > a::before {
+  content: '';
+  position: absolute;
+  inset: -0.3rem 0;
 }
 
 .facts {
