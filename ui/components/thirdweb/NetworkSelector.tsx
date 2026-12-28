@@ -65,10 +65,18 @@ function NetworkOption({
           }
         }}
       />
-      <span className="text-white text-sm font-medium text-left flex flex-col">
+      <span
+        className={`text-white font-medium text-left flex flex-col ${
+          plain ? 'text-base' : 'text-sm'
+        }`}
+      >
         {name}
-        <span className="text-gray-400 text-xs font-medium uppercase tracking-wide">
-          {chain === arbitrum ? '(Recommended)' : ''}
+        <span
+          className={
+            plain ? 'text-white/75' : 'text-gray-400 text-xs font-medium uppercase tracking-wide'
+          }
+        >
+          {chain === arbitrum ? (plain ? 'Recommended' : '(Recommended)') : ''}
         </span>
       </span>
     </button>
@@ -159,7 +167,7 @@ export default function NetworkSelector({
         <span
           className={
             plain
-              ? 'text-white/80 text-sm font-semibold'
+              ? 'text-white/80 text-base font-semibold'
               : 'text-white/80 text-xs font-medium uppercase tracking-wide'
           }
         >
@@ -212,7 +220,7 @@ export default function NetworkSelector({
         id="network-selector-dropdown-button"
         className={
           plain
-            ? 'flex items-center gap-2 min-h-10 px-3 py-1.5 rounded-[0.7rem] bg-white/10 hover:bg-white/15 transition-colors duration-200 cursor-pointer'
+            ? 'flex items-center gap-2 min-h-11 px-3 py-1.5 rounded-[0.7rem] bg-white/10 hover:bg-white/15 transition-colors duration-200 cursor-pointer'
             : 'flex items-center gap-3 p-3 bg-black/20 rounded-2xl border border-white/5 hover:bg-black/30 hover:border-white/10 transition-all duration-200 cursor-pointer'
         }
         onClick={() => {
@@ -227,7 +235,11 @@ export default function NetworkSelector({
           alt={shownChain.name || ''}
         />
         {!iconsOnly && (
-          <span className="text-white text-sm font-medium flex-1">
+          <span
+            className={`text-white font-medium flex-1 ${
+              plain ? 'text-base whitespace-nowrap' : 'text-sm'
+            }`}
+          >
             {shownChain.name}
           </span>
         )}

@@ -30,7 +30,12 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 0.75rem;
+}
+
+.token > :last-child {
+  min-width: 0;
 }
 
 .token {
@@ -59,7 +64,7 @@
 
 .label {
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: 1rem;
   font-weight: 600;
   color: var(--faint);
 }
@@ -72,6 +77,10 @@
   line-height: 1.25;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.legHead > :not(:first-child) {
+  margin-left: auto;
 }
 
 .amountRow {
@@ -134,21 +143,21 @@
 .balance {
   margin: 0;
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: 1rem;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
 .max {
   flex: none;
-  min-height: 2rem;
-  padding: 0.3rem 0.7rem;
+  min-height: 2.75rem;
+  padding: 0.3rem 0.9rem;
   border: 0;
   border-radius: 0.55rem;
   background: rgb(255 255 255 / 0.1);
   color: var(--ink);
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: 1rem;
   font-weight: 650;
   cursor: pointer;
   touch-action: manipulation;
@@ -180,7 +189,7 @@
 
 .detailsTitle {
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: 1rem;
   font-weight: 600;
   color: var(--faint);
 }
@@ -204,7 +213,7 @@
 
 .statLabel {
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: 1rem;
   font-weight: 600;
   color: var(--faint);
 }
@@ -214,7 +223,7 @@
   align-items: center;
   gap: 0.35rem;
   margin: 0;
-  font-size: 0.9375rem;
+  font-size: 1rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -236,7 +245,7 @@
   border-radius: 0.7rem;
   background: rgb(255 206 92 / 0.12);
   color: var(--ink);
-  font-size: 0.875rem;
+  font-size: 1rem;
   line-height: 1.45;
 }
 
@@ -313,7 +322,7 @@
 .footnote {
   margin: 0.15rem 0 0;
   color: var(--faint);
-  font-size: 0.8125rem;
+  font-size: 1rem;
   text-align: center;
 }
 
@@ -326,14 +335,14 @@
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  min-height: 2.5rem;
+  min-height: 2.75rem;
   padding: 0.35rem 0.7rem;
   border: 0;
   border-radius: 0.7rem;
   background: rgb(255 255 255 / 0.1);
   color: var(--ink);
   font: inherit;
-  font-size: 0.9375rem;
+  font-size: 1rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -366,7 +375,7 @@
   padding: 0.55rem 0.65rem;
   border-radius: 0.55rem;
   color: var(--ink);
-  font-size: 0.9375rem;
+  font-size: 1rem;
   cursor: pointer;
 }
 
@@ -388,13 +397,24 @@
   }
 }
 
+/* The picker beside the name shows the same icon. */
 @media (max-width: 420px) {
+  .token:not(:only-child) .icon {
+    display: none;
+  }
+
   .amountRow {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .side {
     justify-content: flex-start;
+  }
+}
+
+@media (max-width: 359px) {
+  .stats {
+    grid-template-columns: 1fr;
   }
 }
 

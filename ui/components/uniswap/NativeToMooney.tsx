@@ -248,7 +248,7 @@ export default function NativeToMooney({ selectedChain }: any) {
             ) : (
               (parseFloat(output) || 0).toLocaleString('en-US', {
                 minimumFractionDigits: 0,
-                maximumFractionDigits: 18,
+                maximumFractionDigits: parseFloat(output) < 1 ? 6 : 2,
               }) || '0.0'
             )}
           </p>

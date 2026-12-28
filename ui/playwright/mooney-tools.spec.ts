@@ -33,3 +33,26 @@ for (const { path, title } of PAGES) {
     expect(over).toBeLessThanOrEqual(0)
   })
 }
+
+test('nothing in the bridge box overlaps on a small phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 })
+  await page.goto('/bridge', { waitUntil: 'domcontentloaded' })
+  const name = await page.getByText('MOONEY', { exact: true }).first().boundingBox()
+  const picker = await page.getByTestId('bridge-token-select').boundingBox()
+  expect(name && picker).toBeTruthy()
+  const apart = picker!.x >= name!.x + name!.width || picker!.y >= name!.y + name!.height
+  expect(apart).toBe(true)
+})
+
+test('the network menu stays on screen on a small phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 })
+  await page.goto('/get-mooney', { waitUntil: 'domcontentloaded' })
+  const menu = page.locator('#network-selector-dropdown')
+  await expect(async () => {
+    if (!(await menu.isVisible())) await page.locator('#network-selector-dropdown-button').click()
+    await expect(menu).toBeVisible({ timeout: 1000 })
+  }).toPass()
+  const box = await menu.boundingBox()
+  expect(box!.x).toBeGreaterThanOrEqual(0)
+  expect(box!.x + box!.width).toBeLessThanOrEqual(320)
+})
