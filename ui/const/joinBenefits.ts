@@ -24,7 +24,7 @@ export const JOIN_FAQ = [
   {
     question: 'Does Citizenship give me a vote?',
     answer:
-      "You can discuss every proposal. Voting takes MOONEY, MoonDAO's token, locked in your account. Citizenship alone does not give you a vote.",
+      "Yes, after one more step. A quarter of what you pay buys you MOONEY, MoonDAO's token. Lock it for a year, right after you join or later from your dashboard, and you have voting power. The more you lock, the more your vote counts.",
   },
   {
     question: 'Is that the full cost?',

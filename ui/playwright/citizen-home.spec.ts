@@ -296,7 +296,7 @@ test.describe('citizen homepage', () => {
     await openHome(page)
     const pass = page.getByTestId('citizen-pass')
     await pass.scrollIntoViewIfNeeded()
-    await expect(pass).toContainText('A voice on every proposal')
+    await expect(pass).toContainText('MOONEY to lock for voting power')
     await pass.hover({ position: { x: 40, y: 60 } })
     await expect(pass).toHaveAttribute('data-held', 'true')
     await page.mouse.move(5, 5)

@@ -47,7 +47,7 @@ describe('/join benefits', () => {
 
   it('is straight about rewards, votes and grants', () => {
     const answers = JOIN_FAQ.map(({ answer }) => answer).join(' ')
-    assert.match(answers, /Citizenship alone does not give you a vote/)
+    assert.match(answers, /A quarter of what you pay buys you MOONEY/)
     assert.match(answers, /Membership does not guarantee a grant/)
     assert.match(answers, /Some people get more than the average and some get less/)
   })

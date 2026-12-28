@@ -9,7 +9,7 @@ import s from './Sections.module.css'
 
 const included = (trainingSaving: number | null) => [
   'Enter the selection to fly beside Frank White',
-  'A voice on every proposal',
+  'MOONEY to lock for voting power',
   'Space jobs across the network',
   trainingSaving ? `Save $${trainingSaving} on spaceflight training` : '10% Marketplace discount',
 ]
