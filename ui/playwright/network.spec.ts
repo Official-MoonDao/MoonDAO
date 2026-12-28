@@ -56,6 +56,29 @@ function shared() {
     await expect(page.locator('#point-modal, #close-modal').first()).toBeVisible()
   })
 
+  test('/map opens the globe, and the page still scrolls past it', async ({ page }) => {
+    await page.goto('/map', { waitUntil: 'domcontentloaded' })
+    await expect(page).toHaveURL(/\/network\?tab=map/)
+    const canvas = page.locator('#network-content canvas').first()
+    await expect(canvas).toBeVisible({ timeout: 20000 })
+    await expect(page.getByRole('button', { name: 'Zoom in' })).toBeVisible({ timeout: 20000 })
+    await expect(canvas).toHaveCSS('touch-action', 'pan-y')
+  })
+
+  test('without WebGL the map is flat and the page stays up', async ({ page }) => {
+    await page.addInitScript(() => {
+      const original = HTMLCanvasElement.prototype.getContext as any
+      HTMLCanvasElement.prototype.getContext = function (kind: string, ...rest: any[]) {
+        return kind.startsWith('webgl') ? null : original.call(this, kind, ...rest)
+      } as any
+    })
+    await openNetwork(page, '?tab=map')
+    const dots = page.locator('#network-content button[title]')
+    await expect(dots.first()).toBeVisible({ timeout: 20000 })
+    expect(await dots.count()).toBeGreaterThan(20)
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  })
+
   test('nothing overflows sideways', async ({ page }) => {
     for (const tab of ['citizens', 'teams', 'map']) {
       await openNetwork(page, `?tab=${tab}`)

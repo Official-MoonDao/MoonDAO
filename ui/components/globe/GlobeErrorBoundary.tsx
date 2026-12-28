@@ -1,6 +1,10 @@
 import { Component, type ReactNode } from 'react'
 
-type Props = { children: ReactNode }
+type Props = {
+  children: ReactNode
+  /** Shown in place of a 3D view that failed. Defaults to a short explanation. */
+  fallback?: ReactNode
+}
 type State = { failed: boolean }
 
 /**
@@ -21,6 +25,7 @@ export default class GlobeErrorBoundary extends Component<Props, State> {
 
   render() {
     if (!this.state.failed) return this.props.children
+    if (this.props.fallback) return this.props.fallback
     return (
       <div className="flex min-h-[300px] w-full items-center justify-center p-6 text-center">
         <p className="max-w-sm text-sm text-white/60">
