@@ -1,47 +1,4 @@
-/* The directory sits on the homepage's `.root` tokens (CitizenHome.module.css). */
-
-.page {
-  min-height: 100vh;
-  --tile: rgb(255 255 255 / 0.07);
-}
-
-/* Header: a short strip of dusk sky that ends on the city lights. */
-.header {
-  position: relative;
-  padding-block: clamp(1.75rem, 4vw, 3.5rem) clamp(4.25rem, 7vw, 6rem);
-}
-
-.shade {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(to bottom, transparent 72%, var(--night) 99%);
-}
-
-/* Wide screens put the horizon behind the words, so their side of it goes dark. */
-@media (min-width: 768px) {
-  .shade {
-    background: linear-gradient(to bottom, transparent 66%, var(--night) 99%),
-      linear-gradient(to right, var(--night) 12%, rgb(7 11 52 / 0.82) 46%, transparent 78%);
-  }
-}
-
-.headerRow {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 2rem;
-}
-
-.title {
-  font-size: clamp(2.375rem, 5.4vw, 5rem);
-}
-
-.intro {
-  margin-top: 0.85rem;
-  max-width: 46ch;
-  color: rgb(255 255 255 / 0.92);
-  text-wrap: balance;
-}
+/* What only /network shows. Shared parts are in ../directory/Directory.module.css. */
 
 /* Phones already carry a Join button in the nav; theirs closes the list instead. */
 .joinTop {
@@ -66,22 +23,14 @@
   }
 }
 
-/* Controls */
-.controls {
-  display: grid;
-  gap: 0.75rem;
-  padding-block: 0.25rem 1.5rem;
+.places button:focus-visible,
+.citizen:focus-visible,
+.team:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 3px;
 }
 
 @media (min-width: 768px) {
-  .controls {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1.5rem;
-    padding-block: 0.5rem 2.25rem;
-  }
-
   .tabs {
     width: 25rem;
   }
@@ -89,121 +38,6 @@
   .views {
     width: 13rem;
   }
-
-  .search {
-    width: min(24rem, 42vw);
-  }
-}
-
-.segmented {
-  position: relative;
-  isolation: isolate;
-  display: grid;
-  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
-  padding: 4px;
-  border-radius: 0.8rem;
-  background: var(--tile);
-}
-
-.lit {
-  position: absolute;
-  z-index: -1;
-  inset-block: 4px;
-  left: 4px;
-  width: calc((100% - 8px) / var(--n));
-  border-radius: 0.55rem;
-  background: var(--ink);
-  transform: translateX(calc(var(--i) * 100%));
-  transition: transform 220ms var(--ease-ui);
-}
-
-.segment {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.45em;
-  min-height: 2.75rem;
-  border-radius: 0.55rem;
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--muted);
-  white-space: nowrap;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-  transition: color 160ms ease;
-}
-
-.segment[aria-pressed='true'] {
-  color: #0a0e45;
-}
-
-.count {
-  font-weight: 500;
-  opacity: 0.78;
-}
-
-@media (max-width: 359px) {
-  .count {
-    display: none;
-  }
-}
-
-.search {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  min-height: 3.25rem;
-  padding-left: 1rem;
-  border-radius: 0.8rem;
-  background: var(--tile);
-  color: var(--faint);
-}
-
-.search svg {
-  flex: none;
-}
-
-.search:focus-within {
-  outline: 2px solid var(--sun);
-  outline-offset: 2px;
-}
-
-/* 16px or more, or iOS zooms the page when the field is focused. */
-.search input {
-  flex: 1;
-  min-width: 0;
-  height: 3.25rem;
-  padding: 0 0.75rem 0 0;
-  border: 0;
-  outline: 0;
-  box-shadow: none;
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  font-size: 1.0625rem;
-}
-
-.search input::placeholder {
-  color: var(--faint);
-  opacity: 1;
-}
-
-.clear {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 3rem;
-  height: 3.25rem;
-  color: var(--ink);
-}
-
-.segment:focus-visible,
-.clear:focus-visible,
-.places button:focus-visible,
-.citizen:focus-visible,
-.team:focus-visible {
-  outline: 2px solid var(--sun);
-  outline-offset: 3px;
 }
 
 /* Citizens: a wall of portraits. */
@@ -251,17 +85,6 @@
 .emblem img {
   object-fit: cover;
   transition: transform 300ms var(--ease-ui);
-}
-
-.initial {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
-  font-size: 2.5rem;
-  font-weight: 560;
-  color: var(--faint);
 }
 
 .name {
@@ -375,83 +198,9 @@
     text-underline-offset: 0.2em;
   }
 
-  .segment:hover:not([aria-pressed='true']),
   .places button:hover {
     color: var(--ink);
   }
-}
-
-/* Loading */
-.waiting {
-  animation: wait 1.4s ease-in-out infinite alternate;
-}
-
-.line {
-  display: block;
-  height: 0.9rem;
-  width: 75%;
-  margin-top: 0.8rem;
-  border-radius: 0.3rem;
-  background: var(--tile);
-}
-
-.lineShort {
-  width: 45%;
-  margin-top: 0.5rem;
-}
-
-@keyframes wait {
-  to {
-    opacity: 0.45;
-  }
-}
-
-/* Nothing to show */
-.empty {
-  display: grid;
-  justify-items: start;
-  gap: 1rem;
-  min-height: 18rem;
-  align-content: start;
-  padding-top: 1rem;
-}
-
-.empty h2 {
-  overflow-wrap: anywhere;
-}
-
-/* Pages */
-.pages {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-top: clamp(2.5rem, 5vw, 4rem);
-}
-
-.pages button {
-  min-width: 7.25rem;
-}
-
-.pages button:disabled {
-  opacity: 0.4;
-  pointer-events: none;
-}
-
-.pageNumber {
-  font-weight: 560;
-  font-variant-numeric: tabular-nums;
-}
-
-@media (min-width: 768px) {
-  .pages {
-    justify-content: center;
-    gap: 2rem;
-  }
-}
-
-.content {
-  padding-bottom: clamp(3.5rem, 7vw, 6.5rem);
 }
 
 /* Map */
@@ -518,16 +267,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lit,
   .citizen,
   .team,
   .portrait img,
   .emblem img {
     transition: none;
-  }
-
-  .waiting {
-    animation: none;
   }
 
   .citizen:active,

@@ -1,17 +1,22 @@
 import Image from 'next/image'
 import { useState } from 'react'
 import { getIPFSGateway } from '@/lib/ipfs/gateway'
-import styles from './Network.module.css'
+import styles from './Directory.module.css'
 
-type ProfileImageProps = {
+type DirectoryImageProps = {
   src?: string
   name: string
   sizes: string
   priority?: boolean
 }
 
-/** A profile picture that falls back to the first letter of the name. */
-export default function ProfileImage({ src, name, sizes, priority = false }: ProfileImageProps) {
+/** A picture that falls back to the first letter of the name. */
+export default function DirectoryImage({
+  src,
+  name,
+  sizes,
+  priority = false,
+}: DirectoryImageProps) {
   const [failed, setFailed] = useState(false)
   const url = src ? getIPFSGateway(src) : ''
 

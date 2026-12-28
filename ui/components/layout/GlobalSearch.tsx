@@ -158,7 +158,7 @@ const searchMappings = [
     ],
     title: 'Network Map',
     description: 'Interactive globe showing where citizens in the Space Acceleration Network are located',
-    link: '/map',
+    link: '/network?tab=map',
     category: 'Network',
   },
 

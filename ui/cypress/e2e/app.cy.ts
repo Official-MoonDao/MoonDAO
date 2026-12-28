@@ -111,11 +111,11 @@ describe('Main E2E Testing', () => {
 
   describe('MoonDAO App | Map', () => {
     it('should load the map page', () => {
-      cy.visit('/map', { timeout: 60000 })
+      cy.visit('/network?tab=map', { timeout: 60000 })
     })
 
     it('should have citizen locations with correct data structure and not all in Antarctica', () => {
-      cy.visit('/map')
+      cy.visit('/network?tab=map')
       cy.window().then((win) => {
         const nextData = (win as any).__NEXT_DATA__
         const citizensData = nextData.props.pageProps.citizensLocationData

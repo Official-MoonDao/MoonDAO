@@ -1,0 +1,147 @@
+/* What only /marketplace shows. Shared parts are in ../directory/Directory.module.css. */
+
+.items {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2rem 0.875rem;
+}
+
+@media (min-width: 700px) {
+  .items {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2.5rem 1.25rem;
+  }
+}
+
+@media (min-width: 1100px) {
+  .items {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 3rem 1.75rem;
+  }
+}
+
+/* The title's link covers the card; the seller's link sits above it. */
+.item {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  border-radius: 1rem;
+  transition: transform 160ms var(--ease-ui);
+}
+
+/* A light mat: many product shots are cut-outs, some with black lettering. */
+.photo {
+  position: relative;
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  aspect-ratio: 1;
+  border-radius: 1rem;
+  background: var(--print);
+  --faint: var(--print-ink);
+}
+
+.photo img {
+  object-fit: contain;
+  transition: transform 300ms var(--ease-ui);
+}
+
+.name {
+  margin-top: 0.8rem;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.itemLink {
+  color: inherit;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.itemLink::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 1rem;
+}
+
+.itemLink:focus-visible {
+  outline: none;
+}
+
+.itemLink:focus-visible::after,
+.seller:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 3px;
+}
+
+.seller {
+  position: relative;
+  z-index: 1;
+  padding-block: 0.3rem;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  color: var(--faint);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.6rem;
+  margin-top: 0.15rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.otherPrice {
+  font-size: 0.9375rem;
+  font-weight: 400;
+  color: var(--faint);
+}
+
+.join {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+  margin-top: clamp(3.5rem, 7vw, 6rem);
+}
+
+.join p {
+  color: var(--muted);
+}
+
+.item:has(.itemLink:active) {
+  transform: scale(0.98);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .item:has(.itemLink:hover) img {
+    transform: scale(1.03);
+  }
+
+  .itemLink:hover,
+  .seller:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .item,
+  .photo img {
+    transition: none;
+  }
+
+  .item:has(.itemLink:active),
+  .item:has(.itemLink:hover) img {
+    transform: none;
+  }
+}
