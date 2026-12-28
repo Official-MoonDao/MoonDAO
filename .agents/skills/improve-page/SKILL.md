@@ -10,9 +10,11 @@ still works for the visitor with a slow phone, no 3D graphics or an old link.
 Redesigns and bug hunts are one job: past redesigns kept turning up bugs, and
 opening the page as different visitors finds ones that reading the code misses.
 
-Two references, read when you reach the step that needs them:
+Three references, read when you reach the step that needs them:
 
 - `references/design-system.md`: the look, shared parts and wording. Before designing.
+- `references/page-patterns.md`: the four page shapes, the frame and what nearly every
+  page needed. Before designing a whole page.
 - `references/bug-checks.md`: bugs this site has really had, and how to find each. Before the bug hunt.
 
 ## 1. Find the right page and its history
@@ -60,7 +62,8 @@ came for, what is in the way, what is false, what is missing.
 
 ## 3. Design it
 
-Read `references/design-system.md`. The short version:
+Read `references/design-system.md`, and `references/page-patterns.md` for a whole page.
+The short version:
 
 - **Use the house style, not a new one.** Start from the homepage's tokens and the
   shared directory parts. Consistency across pages is the goal.
@@ -84,6 +87,12 @@ Go through `references/bug-checks.md` for the kind of page you have. Fix what is
 on the page you are changing. Report, but don't fix, problems elsewhere, and
 problems whose fix has side effects: repairing one shared price reader would also
 have switched on automated Discord posts.
+
+When you find a kind of bug that isn't in the checklist, add it there with the pull
+request's number, in the same plain style.
+
+When one page has a bug, look for it on the pages like it. Team, Citizen, Job and
+Item pages shared most of theirs.
 
 Changing a shared component changes every page that uses it. Find its users with
 `git grep`, add an optional prop whose default keeps the old behavior, and look at

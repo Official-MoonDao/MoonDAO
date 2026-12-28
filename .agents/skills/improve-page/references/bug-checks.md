@@ -7,6 +7,8 @@ fit your page. They are leads, not a complete list.
 - Any page
 - Lists, search and paging
 - Prices, counts and live data
+- Dates, time zones and events
+- Profile and detail pages
 - 3D, maps and heavy pages
 - Shared parts and layout
 - Accounts, forms and payments
@@ -27,7 +29,25 @@ fit your page. They are leads, not a complete list.
 - **A failure that looks like an empty list.** Block the request. "Nothing for
   sale" is false if the read failed. (#2036)
 - **Two versions of the same thing**, one of them forgotten. (#2035)
-- **Page titles** with the site name twice: `Head` adds it already.
+- **Page titles** with the site name twice: `Head` adds it already. A second `Head`
+  inside a component replaces the page's own title. (#2062)
+- **Stuck on failed.** A static page whose error branch has no `revalidate` stays empty
+  until the next deploy. (#2062)
+- **One failed read hiding the rest.** Look for `Promise.all` over unrelated data. (#2043, #2052)
+- **Loading that never ends**, or a 0 shown while loading. Fail each request and wait.
+  Check `res.ok`: `fetch` doesn't throw on a 500. (#2043, #2057, #2062)
+- **Helpers that swallow errors** and return `[]`. The page can't tell a failure from
+  nothing, so make the helper throw. (#2059)
+- **Hidden until scrolled.** Take a full-page screenshot without scrolling. Blank bands
+  mean content waits for an animation. (#2063, #2064)
+- **Something takes focus on load**, which scrolls a phone down and opens its keyboard.
+  After loading, `document.activeElement` should be `body`. (#2062)
+- **Two statements that disagree**, on one page or between two. Compare totals, dates
+  and who decides what. (#2061, #2063)
+- **Out-of-date facts**: "last updated" lines, charts that stop in an earlier year,
+  hardcoded counts, links to projects that closed. (#2059, #2063)
+- **Links that go somewhere else than they say.** Compare each label with where it
+  leads, "Template" links above all. (#2062, #2064)
 
 ## Lists, search and paging
 
@@ -38,6 +58,17 @@ fit your page. They are leads, not a complete list.
   left out of both, in the build-time query as well as the live one. (#2031, #2037)
 - **Managers still need what visitors shouldn't see**, such as expired posts to
   renew. (#2037)
+- **Slow replies overwriting newer ones.** Type quickly on a slow connection. Cancel the
+  earlier request. (#2059)
+- **The first search hit treated as the person.** Match on the exact id or name. (#2044)
+- **Test records in live tables**, unfilled templates and never-approved rows mixed in
+  with finished ones. (#2045)
+- **Labels that ignore the result.** A stored status can contradict the recorded votes.
+  Work it out from the record, and report the mismatch. (#2045, #2052)
+- **"Be the first" on a failure.** An invitation is only right when the list really is
+  empty. (#2062)
+- **Raw Markdown, template instructions or HTML entities** in summaries, and words
+  glued together where tags were removed. Read ten live ones. (#2045, #2059)
 - **Changing page or tab** should reset what no longer applies and survive the back
   button and a reload.
 
@@ -50,9 +81,43 @@ fit your page. They are leads, not a complete list.
   that it can: race odds passed a whole contract file where its ABI belonged. (#2025)
 - **Stale caches.** Something cached mid-change, like a membership date, needs
   confirming against the source. (#2010)
+- **Unknown shown as a number**: `$undefined`, `NaN`, or a small amount rounded to 0.
+  (#2045, #2057)
+- **A label from one period on a figure from another.** A Q1 budget was titled Q4. (#2064)
+- **Scam tokens** sent to a public wallet: don't print their names. (#2057)
 - **Work in a hidden tab.** Pausing it is good; refresh when the tab returns. (#2021)
 - **Missing locations** are placed in Antarctica on purpose. Expect a cluster of dots
   there, and don't list it as a place. (#2035)
+
+## Dates, time zones and events
+
+- **A day early:** dates formatted without a `timeZone`. (#2059)
+- **A fixed "CST"** in summer, and `hour12: false` printing 24 at midnight. (#2059)
+- **During the event**, does the page still say it's on, or has it skipped to next
+  week? Set the clock to before, during and just after. (#2059)
+- **"Invalid Date"** from an empty field. (#2043)
+- **"Now" inside a query** changes every second, so the page never stops reloading. Fix
+  the time once. If the server and browser both need it, pass it from the server. (#2044)
+
+## Profile and detail pages
+
+- **Odd ids:** try `/abc`, `/12abc`, `/99999999` and a very long number. All should be
+  404, never a 500 and never someone else's record: `parseInt` accepts `12abc`. An edit
+  link with a bad id must not open a blank new form. (#2044, #2047, #2064)
+- **Failed is not missing.** A read that fails must not answer 404, or search engines
+  drop the page. (#2047, #2049, #2050)
+- **Old names:** does the address still work after the record is renamed? (#2044)
+- **`undefined === undefined`** making a signed-out visitor the owner.
+- **Owner-only requests** sent for every visitor. Watch the network tab. (#2044)
+- **Closed or expired records** still offering Apply or Buy. (#2049, #2050)
+- **Hidden records and people who opted out** still listed on a sibling page or by
+  search engines. (#2044)
+- **Contact details in the page's data** when the page hides them. Search the HTML.
+  (#2048)
+- **No picture, or one that no longer exists.** Each has crashed a page or left an empty
+  box. (#2043, #2061)
+- **Links people typed:** missing `https://`, a private admin link, a bare word. Only
+  let web and email addresses through. (#2043, #2044, #2049)
 
 ## 3D, maps and heavy pages
 
@@ -75,6 +140,14 @@ fit your page. They are leads, not a complete list.
   (#2025, #2038)
 - **Text over pictures** that reads well at one width and not another. (#2024)
 - **Handlers on every scroll event** that re-render the header. (#2025)
+- **Cut-off controls that no sideways-scroll test finds.** `.root` clips overflow, so
+  the page never scrolls. Measure each control's right edge against the screen. (#2061)
+- **Long unbroken text**, such as a wallet address, widening a grid. Use
+  `minmax(0, 1fr)` and `overflow-wrap: anywhere`. (#2057)
+- **Cards you can't reach with the keyboard**: a `div` with `onClick`, or a clickable
+  card with links inside it. (#2059)
+- **Animations that move on after someone picks a step.** (#2064)
+- **A heading over nothing**, when the part below it renders `null`. (#2045)
 - **Icons and links without names**, or with the wrong icon or destination. Click
   every link once. (#2037)
 
@@ -86,6 +159,10 @@ mainnet, so payments there are real. (#2004)
 
 - **Errors that blame the user.** Keep the service's reason: a phone number linked to
   another account was reported as a mistyped code. (#2018)
+- **Controls that do nothing**: a title box that ignores typing, a refresh that only
+  reloads data passed in from the page. (#2043, #2062)
+- **Signed-out visitors hitting wallet code.** Watch the console for unhandled errors
+  while signed out. (#2053)
 - **Double submits and reloads** halfway through a payment. (#2004)
 - **Signed in, signed out, Citizen, manager:** four versions of most pages. Look for
   a Join button shown to people who have joined.

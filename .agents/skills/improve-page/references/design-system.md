@@ -33,6 +33,7 @@ often with purple gradients. That is the old look to replace, not to extend.
 | Search, sort or filter, paging | `DirectorySearch`, `DirectorySelect`, `DirectoryPages` |
 | Nothing found or failed to load, with a way out | `DirectoryEmpty` |
 | Picture that falls back to an initial | `DirectoryImage` |
+| Rows of links, each with a note | `components/directory/LinkList` |
 | Main button | `components/home/citizen/CitizenButton` |
 | Section artwork | `components/home/citizen/Backdrop`, inside an element with `print` |
 | Fonts and motion flag on other pages | `components/home/citizen/PrintHead` |
