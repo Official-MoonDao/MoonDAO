@@ -7,6 +7,7 @@ import {
 import { getContract, readContract } from 'thirdweb'
 import { getETHPrice } from '@/lib/etherscan'
 import {
+  citizenMooneyWei,
   FALLBACK_CITIZEN_YEAR_ETH,
   FALLBACK_CITIZEN_YEAR_USD,
   FALLBACK_TEAM_YEAR_ETH,
@@ -51,6 +52,8 @@ export type PublicYearlyUsd = {
   teamYearUsd: number
   citizenYearEth: number | null
   teamYearEth: number | null
+  /** How much of `citizenYearEth` buys MOONEY for the new citizen. */
+  citizenMooneyEth: number | null
   /** Null when no live quote was available, in which case the USD figures are placeholders. */
   ethUsd: number | null
 }
@@ -91,7 +94,9 @@ async function checkoutIsLive(chain: typeof DEFAULT_CHAIN_V5, chainSlug: string)
   }
 }
 
-async function readYearEth(kind: 'citizen' | 'team'): Promise<number | null> {
+async function readYear(
+  kind: 'citizen' | 'team'
+): Promise<{ eth: number; mooneyEth: number } | null> {
   const chain = DEFAULT_CHAIN_V5
   const chainSlug = getChainSlug(chain)
   const address = kind === 'citizen' ? CITIZEN_ADDRESSES[chainSlug] : TEAM_ADDRESSES[chainSlug]
@@ -128,7 +133,8 @@ async function readYearEth(kind: 'citizen' | 'team'): Promise<number | null> {
     citizenCheckoutLive,
   })
   const eth = Number(wei) / 1e18
-  return Number.isFinite(eth) && eth > 0 ? eth : null
+  if (!Number.isFinite(eth) || eth <= 0) return null
+  return { eth, mooneyEth: Number(citizenMooneyWei(pricePerSecond, citizenCheckoutLive)) / 1e18 }
 }
 
 async function readEthUsd(): Promise<number | null> {
@@ -142,17 +148,20 @@ async function readEthUsd(): Promise<number | null> {
 }
 
 async function readPublicYearlyUsdInner(): Promise<PublicYearlyUsd> {
-  const [ethUsd, citizenEth, teamEth] = await Promise.all([
+  const [ethUsd, citizen, team] = await Promise.all([
     readEthUsd(),
-    readYearEth('citizen').catch((error) => {
+    readYear('citizen').catch((error) => {
       console.error('Citizen year price unavailable', error)
       return null
     }),
-    readYearEth('team').catch((error) => {
+    readYear('team').catch((error) => {
       console.error('Team year price unavailable', error)
       return null
     }),
   ])
+
+  const citizenEth = citizen?.eth ?? null
+  const teamEth = team?.eth ?? null
 
   return {
     citizenYearUsd: yearlyUsd({
@@ -169,6 +178,7 @@ async function readPublicYearlyUsdInner(): Promise<PublicYearlyUsd> {
     }),
     citizenYearEth: citizenEth,
     teamYearEth: teamEth,
+    citizenMooneyEth: citizen?.mooneyEth ?? null,
     ethUsd,
   }
 }
@@ -184,6 +194,7 @@ export async function readPublicYearlyUsd(): Promise<PublicYearlyUsd> {
       teamYearUsd: FALLBACK_TEAM_YEAR_USD,
       citizenYearEth: null,
       teamYearEth: null,
+      citizenMooneyEth: null,
       ethUsd: null,
     }
   }

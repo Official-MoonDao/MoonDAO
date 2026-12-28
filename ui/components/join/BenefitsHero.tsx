@@ -1,5 +1,6 @@
 import { LAST_CONTRIBUTION_ROUND } from 'const/citizenHomeContent'
 import { MAX_BUDGET_USD } from 'const/config'
+import { VOTE_QUESTION_ID } from 'const/joinBenefits'
 import { JOIN_FILM_VIMEO_ID } from 'const/joinPageContent'
 import Image from 'next/image'
 import { useState } from 'react'
@@ -44,6 +45,15 @@ export default function BenefitsHero({
         ? `And save $${trainingSaving} on training`
         : 'From Teams in the network',
     },
+    ...(offer.mooneyUsd
+      ? [
+          {
+            href: `#${VOTE_QUESTION_ID}`,
+            name: 'Get a vote',
+            detail: `About $${offer.mooneyUsd} comes back as MOONEY`,
+          },
+        ]
+      : []),
   ]
 
   return (

@@ -9,6 +9,7 @@ import {
   FALLBACK_CITIZEN_YEAR_USD,
   FALLBACK_TEAM_YEAR_USD,
   formatYearlyUsd,
+  citizenMooneyWei,
   publicYearWei,
   SECONDS_PER_YEAR,
   withMooneyQuarter,
@@ -84,6 +85,14 @@ describe('public yearly USD', () => {
       }),
       BigInt(0)
     )
+  })
+
+  it('counts the MOONEY part of a citizen year only once the checkout is live', () => {
+    const perSecond = BigInt(1_000)
+    const treasury = perSecond * BigInt(SECONDS_PER_YEAR)
+    assert.strictEqual(citizenMooneyWei(perSecond, true), withMooneyQuarter(treasury) - treasury)
+    assert.strictEqual(citizenMooneyWei(perSecond, false), BigInt(0))
+    assert.strictEqual(citizenMooneyWei(BigInt(0), true), BigInt(0))
   })
 
   it('converts ETH to a positive USD amount and never falls through to zero', () => {

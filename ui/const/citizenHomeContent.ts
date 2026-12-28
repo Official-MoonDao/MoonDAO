@@ -326,7 +326,10 @@ export const TOWN_HALL_GUESTS = [
   },
 ]
 
-export const HOME_FAQ = [
+/** `id` lets a link open the answer. */
+export type FaqItem = { id?: string; question: string; answer: string }
+
+export const HOME_FAQ: FaqItem[] = [
   {
     question: 'What is MoonDAO, in plain words?',
     answer:
@@ -353,7 +356,6 @@ export const HOME_FAQ = [
   },
   {
     question: 'Can I join from anywhere?',
-    answer:
-      'Citizens live in 38 countries. Citizenship is not yet available in the European Union or the United Kingdom.',
+    answer: `Citizens live in ${COUNTRY_COUNT} countries. Citizenship is not yet available in the European Union or the United Kingdom.`,
   },
 ]

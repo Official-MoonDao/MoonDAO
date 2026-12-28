@@ -15,13 +15,17 @@ export async function readCitizenYearPrice(): Promise<{
       citizenQuote: {
         yearEth: yearly.citizenYearEth,
         yearUsd: quotedYearUsd(yearly.citizenYearEth, yearly.ethUsd),
+        mooneyShare:
+          yearly.citizenYearEth && yearly.citizenMooneyEth
+            ? yearly.citizenMooneyEth / yearly.citizenYearEth
+            : null,
       },
     }
   } catch (error) {
     console.error('Citizen price unavailable', error)
     return {
       citizenYearUsd: FALLBACK_CITIZEN_YEAR_USD,
-      citizenQuote: { yearEth: null, yearUsd: null },
+      citizenQuote: { yearEth: null, yearUsd: null, mooneyShare: null },
     }
   }
 }

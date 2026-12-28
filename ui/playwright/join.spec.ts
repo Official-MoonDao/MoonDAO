@@ -10,13 +10,21 @@ test.describe('benefits page', () => {
       /^What you get (for about \$\d+|as a Citizen)\.$/
     )
     const glance = page.getByTestId('benefits-glance').getByRole('link')
-    await expect(glance).toHaveCount(4)
+    // The vote only shows when the live price says how much MOONEY comes back.
+    expect([4, 5]).toContain(await glance.count())
     for (const href of await glance.evaluateAll((all) => all.map((a) => a.getAttribute('href')))) {
       await expect(page.locator(href ?? 'missing')).toHaveCount(1)
     }
     for (const id of ['hero-cta', 'pitch-cta', 'frank-cta', 'offer-cta']) {
       await expect(page.getByTestId(id)).toHaveAttribute('href', '/citizen')
     }
+  })
+
+  test('a link to the vote question opens its answer', async ({ page }) => {
+    await page.goto('/join#vote', { waitUntil: 'load' })
+    const question = page.getByRole('button', { name: 'Does Citizenship give me a vote?' })
+    await expect(question).toHaveAttribute('aria-expanded', 'true')
+    await expect(question).toBeInViewport()
   })
 
   test('old directory links still open the directory', async ({ page }) => {
