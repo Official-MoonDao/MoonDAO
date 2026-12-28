@@ -9,7 +9,7 @@ import { VERIFIED_TOTALS, type HomeTotals } from '@/lib/home/homeTotals'
 import { openPitchDeadline } from '@/lib/home/pitchDeadline'
 import { readCitizenYearPrice } from '@/lib/home/readCitizenYearPrice'
 import { readHomeTotals } from '@/lib/home/readHomeTotals'
-import { readRaceStanding, type RaceStanding } from '@/lib/home/readRaceStanding'
+import { readLadderStandings, type LadderStandings } from '@/lib/home/readLadderStandings'
 import { readTrainingSaving } from '@/lib/home/readTrainingSaving'
 import { serializeJsonLd } from '@/lib/utils/jsonLd'
 import Benefits from '../components/home/citizen/Benefits'
@@ -36,7 +36,7 @@ type HomeProps = {
   citizenYearUsd: number
   citizenQuote: CitizenYearQuote
   totals: HomeTotals
-  standing: RaceStanding
+  standings: LadderStandings
   pitchDeadline: string | null
   trainingSaving: number | null
 }
@@ -45,7 +45,7 @@ export default function Home({
   citizenYearUsd,
   citizenQuote,
   totals,
-  standing,
+  standings,
   pitchDeadline,
   trainingSaving,
 }: HomeProps) {
@@ -93,13 +93,13 @@ export default function Home({
       <div className={styles.root}>
         <CitizenHero offer={offer} />
         <PressStrip />
-        <MoonBase />
+        <MoonBase standings={standings} />
         <FlightRecord offer={offer} totals={totals} />
         <FrankSection offer={offer} citizenCount={totals.citizens} />
         <Benefits offer={offer} pitchDeadline={pitchDeadline} />
         <TownHallSection />
         <VoicesSection />
-        <MoonBaseGame standing={standing} />
+        <MoonBaseGame />
         <OfferSection offer={offer} pitchDeadline={pitchDeadline} trainingSaving={trainingSaving} />
         <WhyDao />
         <TeamSection />
@@ -120,16 +120,14 @@ export default function Home({
 export async function getStaticProps() {
   const priceRead = readCitizenYearPrice()
   const totalsRead = readHomeTotals().catch(() => VERIFIED_TOTALS)
-  const standingRead = readRaceStanding().catch(
-    (): RaceStanding => ({ contenders: [], leaders: null })
-  )
+  const standingsRead = readLadderStandings()
   const savingRead = readTrainingSaving().catch(() => null)
 
   return {
     props: {
       ...(await priceRead),
       totals: await totalsRead,
-      standing: await standingRead,
+      standings: await standingsRead,
       pitchDeadline: openPitchDeadline(),
       trainingSaving: await savingRead,
     },

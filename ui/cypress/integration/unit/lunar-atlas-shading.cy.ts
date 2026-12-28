@@ -53,8 +53,6 @@ import {
   SUN_INTENSITY,
   SUN_LOCAL_BEARING_DEG,
   SUN_LOCAL_ELEV_DEG,
-  SUN_MAP_AZ_DEG,
-  SUN_MAP_EL_DEG,
 } from '../../../lib/lunar-atlas/sun'
 import {
   CRATER_REACH,
@@ -78,13 +76,10 @@ describe('sun direction', () => {
     expect(Math.hypot(...SUN_DIR)).to.be.closeTo(1, 1e-12)
   })
 
-  it('agrees with the bake it was derived from', () => {
-    // SUN_DIR is built by feeding the map-frame azimuth in as longitude and the
-    // negated map-frame elevation in as latitude. That identity is the only
-    // reason the light and the baked hillshade can be kept in step by
-    // construction, so assert it holds rather than trusting the comment.
-    expect(SUN_MAP_AZ_DEG).to.equal(40)
-    expect(SUN_MAP_EL_DEG).to.equal(45)
+  it('rakes the ground without leaving the base in the dark', () => {
+    // Relief needs a low sun: craters, wheel tracks and boulders all vanish as it
+    // climbs. Below about 12° the shadows of the hardware start to join up.
+    expect(SUN_LOCAL_ELEV_DEG).to.be.within(12, 30)
   })
 
   it('recovers the documented local elevation above the ridge', () => {
@@ -110,13 +105,6 @@ describe('sun direction', () => {
     }
     expect(best.err).to.be.lessThan(0.02)
     expect(best.bearing).to.be.closeTo(SUN_LOCAL_BEARING_DEG, 0.1)
-  })
-
-  it('is NOT at the map-frame azimuth when measured locally', () => {
-    // The bug this file exists to prevent. The two frames differ by ~10°, so a
-    // call site that reaches for the wrong one is off by a visible amount, not
-    // a rounding error.
-    expect(Math.abs(SUN_LOCAL_BEARING_DEG - SUN_MAP_AZ_DEG)).to.be.greaterThan(5)
   })
 
   it('subtends the sun s real angular diameter', () => {
@@ -336,7 +324,7 @@ describe('the full Hapke BRDF', () => {
     // foreshortening that would darken a Lambertian limb. It is why the horizon
     // reads as a band rather than fading out, and it is the one thing a
     // Lambertian terrain can never look right without.
-    const mu0 = Math.sin(44.46 * DEG)
+    const mu0 = Math.sin(SUN_LOCAL_ELEV_DEG * DEG)
     let prev = 0
     for (const mu of [1, 0.8, 0.6, 0.4, 0.2, 0.1, 0.05, 0.02]) {
       const r = hapkeReflectance(mu0, mu, 45 * DEG)
@@ -442,7 +430,7 @@ describe('macroscopic roughness (Hapke theta-bar)', () => {
     // rendered reflectance must never fall off a step. Before roughness, the step
     // from 89.9° to 90.1° was the whole lit value down to nothing, and it painted
     // kilometres of the patch black.
-    const mu0 = Math.sin(44.46 * DEG)
+    const mu0 = Math.sin(SUN_LOCAL_ELEV_DEG * DEG)
     let prev = hapkeReflectance(mu0, Math.cos(0), 85 * DEG)
     for (let eDeg = 0.1; eDeg <= 89.9; eDeg += 0.1) {
       const r = hapkeReflectance(mu0, Math.cos(eDeg * DEG), 85 * DEG)
@@ -473,7 +461,7 @@ describe('macroscopic roughness (Hapke theta-bar)', () => {
     // regolith.ts dismissed this term for being "small". It is small at the design
     // sun and it is not small at a grazing one, which is exactly the direction this
     // scene is heading.
-    const mu0 = Math.sin(44.46 * DEG)
+    const mu0 = Math.sin(SUN_LOCAL_ELEV_DEG * DEG)
     const smooth = (gDeg: number) =>
       hapkeReflectance(mu0, 0.7, gDeg * DEG, SINGLE_SCATTERING_ALBEDO, 0)
     const rough = (gDeg: number) =>

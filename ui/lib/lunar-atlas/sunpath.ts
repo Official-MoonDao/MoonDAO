@@ -1,7 +1,7 @@
 // The real sun over the connecting ridge, as a function of time.
 //
-// sun.ts holds the sun the base was DESIGNED around: 45° up, fixed, chosen so a
-// cartographic hillshade reads clearly. This module holds the sun that is actually
+// sun.ts holds the sun the base was DESIGNED around: 20° up, fixed, chosen so
+// the ground has relief and the whole base stays readable. This module holds the sun that is actually
 // there. They are separate on purpose and the split is load-bearing, because a
 // surprising amount of the base's GEOMETRY is a function of the design sun rather
 // than of the lighting: baseplan spaces the solar rows by SOLAR_TOP_H_M / tan(elev)

@@ -63,10 +63,9 @@ export type ShaderPatch = {
 // conspicuous thing this could get wrong. Both material classes read the same
 // function.
 //
-// SAFE TO LAND AHEAD OF THE SUN THAT NEEDS IT. The comparison is in tangents, and
-// tan(44.46°) is 0.98 against a measured maximum skyline tangent of 0.51 across the
-// whole patch, so at the design sun this evaluates to "lit" everywhere and is a
-// provable no-op. It only starts doing anything when the sun comes down.
+// The comparison is in tangents. At the 20° design sun that is 0.36 against a maximum
+// skyline tangent of 0.51 across the patch, so it shades the steepest hillsides and
+// leaves the plain the base stands on alone. At the real sun it does most of the work.
 // ---------------------------------------------------------------------------
 
 // Bins packed four to an RGBA texture, so the shader can read all of them with a
@@ -565,6 +564,22 @@ export const DETAIL_OCTAVES: [number, number][] = [
 // field receding into shadow rather than a hard-edged floating slab. The
 // argument is 0 at the ridge, 1 at an edge midpoint, ~1.41 at the corners.
 // Phase 4 deletes this in favour of real terrain out to the true horizon.
+// Craters and wheel tracks around the base (see groundMap.ts and groundTextures.ts),
+// sampled once here and used twice: their tone now, their slope in the normal patch.
+//
+// Outside the map both textures clamp to an edge that is authored neutral, so there is
+// no border to test for. Slopes are stored around 128 of 255 so that flat ground
+// decodes to exactly zero, which 0.5 would not.
+const GROUND_MAP_GLSL = `vec2 groundUv = (vUv - groundMapFrame.xy) * groundMapFrame.z + 0.5;
+vec4 groundTexel = texture2D(groundMap, groundUv);
+float trackHere = texture2D(trackMap, groundUv).r * trackPresence;
+diffuseColor.rgb *= 1.0 + (groundTexel.b * 255.0 - 128.0) / 127.0;
+diffuseColor.rgb *= 1.0 - 0.46 * trackHere;`
+
+// How deep a rut is, in metres, and the reach of the difference that turns it into a
+// slope.
+const TRACK_DEPTH_M = 0.13
+
 const RIM_FADE_GLSL = `diffuseColor.rgb *= 1.0 - smoothstep(0.82, 1.34, length(vUv - 0.5) * 2.0);`
 
 // The precision warning in southpole.ts' buildCapGeometry does not bite here. A
@@ -646,11 +661,16 @@ uniform sampler2D terrainSlopeSqMap;
 uniform sampler2D detailSlopeMap;
 uniform sampler2D surfaceNoiseMap;
 uniform vec3 mapXDir;
+uniform sampler2D groundMap;
+uniform sampler2D trackMap;
+uniform vec3 groundMapFrame;
+uniform float trackPresence;
+uniform vec2 trackTexel;
 `),
   {
     label: 'soil patchiness and rim fade',
     find: '#include <color_fragment>',
-    insert: `#include <color_fragment>\n${TERRAIN_ALBEDO_GLSL}\n${RIM_FADE_GLSL}`,
+    insert: `#include <color_fragment>\n${TERRAIN_ALBEDO_GLSL}\n${GROUND_MAP_GLSL}\n${RIM_FADE_GLSL}`,
   },
   {
     // Injected after normal_fragment_MAPS, not after normal_fragment_begin, so
@@ -701,6 +721,15 @@ ${DETAIL_OCTAVES.map(
   }`
   }
 ).join('\n')}
+
+  // Craters, and the ruts: x is one track texel in uv, y the same in metres.
+  vec2 craterSlope = (groundTexel.rg * 255.0 - 128.0) / 127.0;
+  grad += craterSlope;
+  lostVariance += max(groundTexel.a - dot(craterSlope, craterSlope), 0.0);
+  grad += vec2(
+    texture2D(trackMap, groundUv + vec2(trackTexel.x, 0.0)).r * trackPresence - trackHere,
+    texture2D(trackMap, groundUv + vec2(0.0, trackTexel.x)).r * trackPresence - trackHere
+  ) * (-${TRACK_DEPTH_M.toFixed(3)} / trackTexel.y);
 
   regolithThetaBar = regolithResidualRoughness(lostVariance);
 

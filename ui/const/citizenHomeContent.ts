@@ -1,6 +1,7 @@
 // Copy and facts for the citizen-first homepage (pages/index.tsx). Every figure
 // here has a public source on moondao.com: the 2026 Wrapped update, the Frank
 // White seat update, the contribution reviews and the /citizenship FAQ.
+import type { DePrizeLadderKey } from '@/lib/deprize/capabilityLadder'
 import type { HomeTotals } from '@/lib/home/homeTotals'
 
 export const MOON_IMAGES = {
@@ -15,78 +16,84 @@ const heroScene = (name: string) => ({
 
 export const HERO_SCENE = heroScene('arrival')
 
-export type MoonBasePhase = {
+export type MoonBaseStep = {
+  /** The race that settles this step. The last step has none: it is the base itself. */
+  race?: DePrizeLadderKey
+  /** One word for the tab, so five of them fit a phone. */
+  tab: string
+  /** Under the tab on wide screens. */
   name: string
-  dates: string
-  /** The plan gives each of these as a ceiling, so the page says "up to". */
-  figure: string
-  unit: string
+  /** The big number beside the question. Left out, it is how many teams are racing. */
+  figure?: { before?: string; value: string; unit?: string }
+  title: string
   detail: string
-  /**
-   * The top of each piece of hardware, as percentages of the rendering. Phones see
-   * x 8 to 54 in phase 1, 21 to 67 in phase 2 and 42 to 88 in phase 3. `flip` runs
-   * the label to the left of its point. `phoneOnly` is for a point the heading
-   * covers on wide screens.
-   */
-  callouts: { label: string; x: number; y: number; flip?: boolean; phoneOnly?: boolean }[]
+  /** Machines named in the picture. Positions are baked with it (homeMoonBaseMarks.json). */
+  labels: { projectId: string; label: string }[]
 }
 
-// From NASA's March 2026 Moon Base plan (nasa.gov, "building-the-moon-base"). The drones
-// are MoonFall: three craft that hop on small rocket engines, as there is no air to fly in.
-export const MOON_BASE_PHASES: MoonBasePhase[] = [
+// The capability ladder (docs/DEPRIZE_CAPABILITY_LADDER.md), one step at a time, ending
+// on the base. A lunar night is 354 hours. The last step is phase 3 of NASA's March 2026
+// Moon Base plan (nasa.gov, "building-the-moon-base").
+export const MOON_BASE_STEPS: MoonBaseStep[] = [
   {
-    name: 'Land and learn',
-    dates: 'To 2029',
-    figure: '25',
-    unit: 'missions',
-    detail:
-      'Up to 21 landings. Rovers, rocket-powered drones and relay satellites test what works at the South Pole.',
-    callouts: [
-      { label: 'Relay satellites', x: 42.5, y: 26, flip: true, phoneOnly: true },
-      { label: 'Rocket drone', x: 35, y: 37.5, flip: true },
-      { label: 'Crew rover', x: 30, y: 77 },
-      { label: 'Robotic rover', x: 46.5, y: 68.5, flip: true },
-      { label: 'Landers', x: 63, y: 38 },
-      { label: 'Digger', x: 77, y: 78 },
+    race: 'touchdown',
+    tab: 'Land',
+    name: 'Touchdown',
+    title: 'Who lands next?',
+    detail: 'Come down upright, then send back a full day of data.',
+    labels: [
+      { projectId: 'blue-origin-blue-moon-mk1', label: 'Blue Moon MK1' },
+      { projectId: 'astrobotic-griffin', label: 'Griffin' },
+      { projectId: 'im-nova-c', label: 'Nova-C' },
     ],
   },
   {
-    name: 'Build the power',
-    dates: '2029 to 2032',
-    figure: '60',
-    unit: 'tons of cargo',
-    detail:
-      'Up to 24 landings bring solar and early nuclear power, better rovers and the first habitation.',
-    callouts: [
-      { label: 'Pressurized rover', x: 46, y: 68, flip: true },
-      { label: 'Lander', x: 63, y: 38, flip: true },
-      { label: 'Digger', x: 61, y: 69.5, flip: true },
-      { label: 'Crew', x: 33, y: 81, flip: true },
-      { label: 'Communications', x: 11, y: 75, flip: true },
-      { label: 'Solar arrays', x: 97, y: 49, flip: true },
+    race: 'first-tracks',
+    tab: 'Drive',
+    name: 'First Tracks',
+    title: 'Whose rover drives first?',
+    detail: 'A commercial rover has to leave its lander and cover 10 meters on its own.',
+    labels: [
+      { projectId: 'lunar-outpost-mapp', label: 'MAPP' },
+      { projectId: 'astrolab-flip', label: 'FLIP' },
+      { projectId: 'voyager-cuberover', label: 'CubeRover' },
     ],
   },
   {
-    name: 'People stay',
-    dates: 'From 2032',
-    figure: '38',
-    unit: 'tons of cargo a year',
-    detail:
-      'Crews rotate through habitats, powered by a reactor that runs through the lunar night.',
-    callouts: [
-      { label: 'Habitats', x: 70, y: 62.5 },
-      { label: 'Cargo rover', x: 53.5, y: 58.5 },
-      { label: 'Power station', x: 86, y: 82, flip: true },
-      { label: 'Landers', x: 63, y: 38 },
-      { label: 'Drone', x: 75, y: 33 },
-      { label: 'Habitats', x: 18, y: 62 },
-      { label: 'Communications', x: 9.5, y: 75 },
-      { label: 'Solar arrays', x: 11.8, y: 44, flip: true },
+    race: 'ice',
+    tab: 'Water',
+    name: 'Water Ice',
+    title: 'Who finds water ice first?',
+    detail: 'Ice can become drinking water, air and rocket fuel. Someone has to prove it is there.',
+    labels: [
+      { projectId: 'im-4-volatiles', label: 'IM-4 drill' },
+      { projectId: 'blue-origin-viper', label: 'VIPER' },
     ],
+  },
+  {
+    race: 'night-shift',
+    tab: 'Night',
+    name: 'Night Shift',
+    figure: { value: '354', unit: 'hours of darkness' },
+    title: 'Who keeps the power on all night?',
+    detail:
+      'Nights on the Moon last two weeks, and many landers never wake up. Teams prove their power on Earth first. This prize is still being planned.',
+    labels: [
+      { projectId: 'astrobotic-nite', label: 'NITE' },
+      { projectId: 'zeno-harmonia', label: 'Harmonia' },
+    ],
+  },
+  {
+    tab: 'Stay',
+    name: 'The base',
+    figure: { before: 'From', value: '2032' },
+    title: 'Then people stay.',
+    detail: "Crews take turns living in habitats, in the last phase of NASA's Moon base plan.",
+    labels: [],
   },
 ]
 
-// Image sources, not shown on the page: Moon: NASA Scientific Visualization Studio, from LRO data. Moon Base renderings: NASA. Earth: NASA, Apollo 17 (AS17-148-22727). Night launch: NASA/Frank Michaux.
+// Image sources, not shown on the page: Moon: NASA Scientific Visualization Studio, from LRO data. Moon base scene: Moon Base Zero (scripts/home-moonbase-stills.mjs). Earth: NASA, Apollo 17 (AS17-148-22727). Night launch: NASA/Frank Michaux.
 
 export const COUNTRY_COUNT = 38
 
@@ -178,13 +185,6 @@ export const groundRecord = (totals: HomeTotals): GroundFigure[] => [
   { value: 40, suffix: 'M+', label: "views of Coby's flight on Dude Perfect's channel" },
   { value: totals.citizens, label: `Citizens in ${COUNTRY_COUNT} countries` },
 ]
-
-/** `id` is the prize id on Arbitrum. */
-export const HOME_RACE = {
-  id: 1,
-  name: 'Touchdown',
-  question: 'Who makes the next landing on the Moon?',
-}
 
 // Q3 2026 contribution review: the most recent published round.
 export const LAST_CONTRIBUTION_ROUND = {

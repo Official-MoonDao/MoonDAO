@@ -1,29 +1,113 @@
-import { MOON_BASE_PHASES } from 'const/citizenHomeContent'
+import { MOON_BASE_STEPS, type MoonBaseStep } from 'const/citizenHomeContent'
+import MARKS from 'const/homeMoonBaseMarks.json'
 import Image from 'next/image'
 import { useEffect, useRef, useState } from 'react'
+import type { LadderStandings, RaceStanding } from '@/lib/home/readLadderStandings'
+import CitizenButton from './CitizenButton'
 import styles from './CitizenHome.module.css'
 import m from './MoonBase.module.css'
 
 const SIZES = '(min-width: 900px) 100vw, 215vw'
 const ART = '/assets/home-base'
-const LATER_LAYERS = ['lines-2', 'phase-2', 'lines-3', 'phase-3']
-// How long each phase is held before the next one is built over it.
-const HOLD_MS = [0, 1500, 4600]
+const LAST = MOON_BASE_STEPS.length
+// How long each step is held before the next one starts.
+const HOLD_MS = [0, 3800, 5200, 5200, 6000]
 
-const LAST_PHASE = MOON_BASE_PHASES.length
+type Layer = {
+  name: string
+  /** The step this layer arrives on. */
+  step: number
+  /** How it arrives: drawn as a blueprint, swept in by sunlight, or as nightfall. */
+  as: 'lines' | 'sunlight' | 'dusk'
+}
+
+// Bottom to top. Each step's machines are a blueprint while their race is open, and
+// turn solid when the next step begins.
+const LAYERS: Layer[] = [
+  { name: 'lines-land', step: 1, as: 'lines' },
+  { name: 'land', step: 2, as: 'sunlight' },
+  { name: 'lines-drive', step: 2, as: 'lines' },
+  { name: 'drive', step: 3, as: 'sunlight' },
+  { name: 'lines-water', step: 3, as: 'lines' },
+  { name: 'night', step: 4, as: 'dusk' },
+  { name: 'lines-night', step: 4, as: 'lines' },
+  { name: 'base', step: 5, as: 'sunlight' },
+]
+
+const LINES = LAYERS.filter((layer) => layer.as === 'lines').map((layer) => layer.name)
+
+const ARRIVAL = { lines: m.lines, sunlight: m.solid, dusk: m.dusk }
+
+const list = (names: string[]) => {
+  const others = names.length - 3
+  return others > 0 ? `${names.slice(0, 3).join(', ')} and ${others} more` : names.join(', ')
+}
+
+/** One line on who is in it: the favorites while the market has any, else the field. */
+function Field({ standing }: { standing: RaceStanding }) {
+  const { leaders, contenders, open } = standing
+  const label = leaders ? 'Best chances today: ' : open ? 'In the race: ' : 'Working on it: '
+  if (!contenders.length) return null
+  return (
+    <p className={m.field}>
+      <span className={m.fieldLabel}>{label}</span>
+      {leaders
+        ? leaders.map((leader, i) => (
+            <span key={leader.name}>
+              {i > 0 && ', '}
+              {leader.name} <b>{leader.percent}%</b>
+            </span>
+          ))
+        : list(contenders)}
+    </p>
+  )
+}
+
+function Detail({
+  step,
+  standings,
+  shown,
+}: {
+  step: MoonBaseStep
+  standings: LadderStandings
+  shown: boolean
+}) {
+  const standing = step.race && standings[step.race]
+  const figure = step.figure ?? {
+    value: String(standing?.contenders.length ?? ''),
+    unit: 'teams racing',
+  }
+  return (
+    <div className={m.detail} data-on={shown}>
+      <p className={`${styles.figure} ${m.figure}`}>
+        {figure.before && <span className={m.before}>{figure.before}</span>}
+        {figure.value}
+        {figure.unit && <span className={m.unit}>{figure.unit}</span>}
+      </p>
+      <div>
+        <h3 className={m.name}>{step.title}</h3>
+        <p className={`${styles.body} mt-1`}>{step.detail}</p>
+        {standing && <Field standing={standing} />}
+      </div>
+      <CitizenButton href={(standing ?? standings.touchdown).href} variant="ghost">
+        {standing ? 'Predict for free' : 'Predict who lands next'}
+      </CitizenButton>
+    </div>
+  )
+}
 
 /**
- * NASA's three Moon Base renderings share one camera, so the base can build
- * itself: new hardware is drawn as a blueprint, then a sweep of sunlight turns
- * it solid. It runs on its own clock instead of the scroll position, and only
- * moves layers the GPU can move alone, so it never competes with scrolling.
+ * The base, built one capability at a time. Every step adds the machines racing to do
+ * it to the same scene, so the ladder and the picture are one thing. It runs on its own
+ * clock instead of the scroll position, and only moves layers the GPU can move alone,
+ * so it never competes with scrolling.
  */
-export default function MoonBase() {
+export default function MoonBase({ standings }: { standings: LadderStandings }) {
   const sceneRef = useRef<HTMLDivElement>(null)
-  const [phase, setPhase] = useState(1)
+  const [step, setStep] = useState(1)
   const [near, setNear] = useState(false)
   const [inView, setInView] = useState(false)
-  const [loaded, setLoaded] = useState(0)
+  const [loaded, setLoaded] = useState<ReadonlySet<string>>(new Set())
   const [autoplay, setAutoplay] = useState(true)
 
   useEffect(() => {
@@ -33,7 +117,7 @@ export default function MoonBase() {
       ([entry]) => {
         if (!entry.isIntersecting) return
         setNear(true)
-        if (!document.documentElement.classList.contains('ch-motion')) setPhase(LAST_PHASE)
+        if (!document.documentElement.classList.contains('ch-motion')) setStep(LAST)
         preload.disconnect()
       },
       { rootMargin: '100% 0px' }
@@ -54,25 +138,13 @@ export default function MoonBase() {
     }
   }, [])
 
-  const ready = loaded >= LATER_LAYERS.length
+  const nextReady = LAYERS.every((layer) => layer.step > step + 1 || loaded.has(layer.name))
 
   useEffect(() => {
-    if (!autoplay || !inView || !ready || phase >= LAST_PHASE) return
-    const timer = setTimeout(() => setPhase(phase + 1), HOLD_MS[phase])
+    if (!autoplay || !inView || !nextReady || step >= LAST) return
+    const timer = setTimeout(() => setStep(step + 1), HOLD_MS[step])
     return () => clearTimeout(timer)
-  }, [autoplay, inView, ready, phase])
-
-  const layer = (name: string) => (
-    <Image
-      src={`${ART}/${name}.webp`}
-      alt=""
-      fill
-      sizes={SIZES}
-      loading="eager"
-      className={m.img}
-      onLoad={() => setLoaded((count) => count + 1)}
-    />
-  )
+  }, [autoplay, inView, nextReady, step])
 
   return (
     <section
@@ -85,81 +157,86 @@ export default function MoonBase() {
           We&apos;re going back to the Moon. This time, to stay.
         </h2>
         <p className={`${styles.lead} ${m.sub}`}>
-          The United States and its partners plan a base there. Anyone can help build it.
+          Four things have to work first. We&apos;re making each one a race.
         </p>
       </div>
 
-      <div ref={sceneRef} className={m.scene} data-phase={phase} data-testid="moon-base">
+      <div ref={sceneRef} className={m.scene} data-step={step} data-testid="moon-base">
         <div className={m.camera}>
           <Image
-            src={`${ART}/phase-1.webp`}
-            alt="NASA renderings of its Moon Base near the lunar South Pole, growing from landers and rovers to solar arrays, a pressurized rover and habitats"
+            src={`${ART}/ground.webp`}
+            alt="Moon Base Zero, MoonDAO's simulated base near the lunar south pole. Landers, rovers, ice prospectors and night power units arrive in turn, and a town goes up behind them."
             fill
             sizes={SIZES}
             className={m.img}
           />
           {near &&
-            [2, 3].map((n) => (
-              <div key={n} className={m.stage} data-on={phase >= n} data-testid={`base-phase-${n}`}>
-                <div className={`${m.wipe} ${m.lines}`}>
-                  <div className={m.unwipe}>{layer(`lines-${n}`)}</div>
-                  <span className={m.scan} />
-                </div>
-                <div className={`${m.wipe} ${m.solid}`}>
-                  <div className={m.unwipe}>{layer(`phase-${n}`)}</div>
-                  <span className={m.sunbeam} />
+            LAYERS.map((layer) => (
+              <div
+                key={layer.name}
+                className={m.stage}
+                data-on={inView && step >= layer.step && loaded.has(layer.name)}
+                data-testid={`base-${layer.name}`}
+              >
+                <div className={`${m.wipe} ${ARRIVAL[layer.as]}`}>
+                  <div className={m.unwipe}>
+                    <Image
+                      src={`${ART}/${layer.name}.webp`}
+                      alt=""
+                      fill
+                      sizes={SIZES}
+                      loading="eager"
+                      className={m.img}
+                      onLoad={() => setLoaded((names) => new Set(names).add(layer.name))}
+                    />
+                  </div>
+                  {layer.as === 'lines' && <span className={m.scan} />}
+                  {layer.as === 'sunlight' && <span className={m.sunbeam} />}
                 </div>
               </div>
             ))}
-          {MOON_BASE_PHASES.map((item, i) =>
-            item.callouts.map((callout) => (
-              <span
-                key={`${callout.label}-${callout.x}`}
-                className={m.callout}
-                data-on={phase === i + 1}
-                data-flip={callout.flip}
-                data-phone-only={callout.phoneOnly}
-                style={{ left: `${callout.x}%`, top: `${callout.y}%` }}
-                aria-hidden
-              >
-                {callout.label}
-              </span>
-            ))
+          {MOON_BASE_STEPS.map((item, i) =>
+            item.labels.map(({ projectId, label }) => {
+              const { x, y } = MARKS[projectId as keyof typeof MARKS]
+              return (
+                <span
+                  key={projectId}
+                  className={m.callout}
+                  data-on={inView && step === i + 1 && loaded.has(LINES[i])}
+                  style={{ left: `${x}%`, top: `${y}%` }}
+                  aria-hidden
+                >
+                  {label}
+                </span>
+              )
+            })
           )}
         </div>
       </div>
 
       <div className={`${styles.wrap} ${m.panel}`}>
-        <div className={m.tabs} role="group" aria-label="Moon base phases">
-          {MOON_BASE_PHASES.map((item, i) => (
+        <div className={m.tabs} role="group" aria-label="Steps to a Moon base">
+          {MOON_BASE_STEPS.map((item, i) => (
             <button
-              key={item.name}
+              key={item.tab}
               type="button"
               className={m.tab}
-              aria-pressed={phase === i + 1}
+              aria-pressed={step === i + 1}
+              data-done={step > i + 1}
               onClick={() => {
                 setAutoplay(false)
-                setPhase(i + 1)
+                setInView(true)
+                setStep(i + 1)
               }}
             >
-              <span className={m.tabName}>Phase {i + 1}</span>
-              <span className={m.tabDates}>{item.dates}</span>
+              <span className={m.tabName}>{item.tab}</span>
+              <span className={m.tabRace}>{item.name}</span>
             </button>
           ))}
         </div>
         <div className={m.details}>
-          {MOON_BASE_PHASES.map((item, i) => (
-            <div key={item.name} className={m.detail} data-on={phase === i + 1}>
-              <p className={`${styles.figure} ${m.figure}`}>
-                <span className={m.upTo}>Up to</span>
-                {item.figure}
-                <span className={m.unit}>{item.unit}</span>
-              </p>
-              <div>
-                <h3 className={m.name}>{item.name}</h3>
-                <p className={`${styles.body} mt-1`}>{item.detail}</p>
-              </div>
-            </div>
+          {MOON_BASE_STEPS.map((item, i) => (
+            <Detail key={item.tab} step={item} standings={standings} shown={step === i + 1} />
           ))}
         </div>
       </div>

@@ -664,9 +664,7 @@ describe('hardware occlusion patches against three s real Standard and Physical 
     expect(frag).to.not.contain('RE_Direct_Hapke')
   })
 
-  it('defaults to fully lit, so the design sun cannot be changed by mounting it', () => {
-    // The declaration initialises to 1.0 and tan(44.46°) beats every skyline tangent
-    // on the patch, so at the design sun this whole mechanism is a provable no-op.
+  it('defaults to fully lit, so ground the skyline does not reach is untouched', () => {
     expect(frag).to.contain('float regolithDirectOcclusion = 1.0')
   })
 

@@ -57,7 +57,7 @@ export type SkyStation = {
   // this, so it is really a statement about where the sun is: at 89°S the sun
   // circles the horizon a couple of degrees up and never climbs, so an array
   // earns its area by standing upright across the sun's bearing rather than
-  // lying flat. The sun sits at bearing 50°, hence a wing axis near 140°.
+  // lying flat. The sun sits at bearing 0°, hence a wing axis near 90°.
   wingBearingDeg: number
 }
 
@@ -69,25 +69,25 @@ export const SKY_STATIONS: Record<string, SkyStation[]> = {
   'im-near-space-network': [
     // The primary, and the one the camera flies to. Its bearing is set by the
     // LIGHT: from a viewpoint that stands off outward from this station, the sun
-    // is squarely behind the eye, so the satellite presents a fully sunlit face
+    // is behind the eye, so the satellite presents a fully sunlit face
     // rather than a silhouette. Bearings around 210–240° are the opposite —
     // back-lit, and the model disappears into its own shadow.
-    { bearingDeg: 60, ringM: 180, altM: 420, wingBearingDeg: 140 },
+    { bearingDeg: 60, ringM: 180, altM: 420, wingBearingDeg: 90 },
     // Nearer the colony and lower, which is what puts it further along the
     // sight line from the primary's view and so smaller in frame: looking DOWN
     // at 49°, distance maps to height on screen, and anything at the primary's
     // own altitude that is far enough to read as distant has left the top of
     // the frame.
-    { bearingDeg: 320, ringM: 140, altM: 300, wingBearingDeg: 128 },
+    { bearingDeg: 320, ringM: 140, altM: 300, wingBearingDeg: 78 },
     // Furthest and lowest of the three, out past the colony's far side.
-    { bearingDeg: 190, ringM: 360, altM: 160, wingBearingDeg: 152 },
+    { bearingDeg: 190, ringM: 360, altM: 160, wingBearingDeg: 102 },
   ],
   // A single station for a single spacecraft. Bearing 100° keeps clear of both
   // IM's ring (60/320/190) and the 210–240° back-lit band; ring and altitude
   // put it further out and higher than any of IM's three, so the two programs
   // read as separate constellations rather than one crowded sky.
   'esa-lunar-pathfinder': [
-    { bearingDeg: 100, ringM: 260, altM: 500, wingBearingDeg: 140 },
+    { bearingDeg: 100, ringM: 260, altM: 500, wingBearingDeg: 90 },
   ],
   // Two stations for Crescent's starting pair — bearings 20° and 340° sit in
   // the same sunlit band as IM's primary and Pathfinder's station, clear of
@@ -96,8 +96,8 @@ export const SKY_STATIONS: Record<string, SkyStation[]> = {
   // small nodes read as nearer and smaller than the other programs' hardware —
   // which, at a fraction of their bus mass, they are.
   'crescent-parsec': [
-    { bearingDeg: 20, ringM: 200, altM: 380, wingBearingDeg: 132 },
-    { bearingDeg: 340, ringM: 150, altM: 300, wingBearingDeg: 148 },
+    { bearingDeg: 20, ringM: 200, altM: 380, wingBearingDeg: 82 },
+    { bearingDeg: 340, ringM: 150, altM: 300, wingBearingDeg: 98 },
   ],
 }
 
