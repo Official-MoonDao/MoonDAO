@@ -8,11 +8,11 @@
 // Stops that share a camera shot share a frame, so this captures one per
 // shot; lib/moonbase-tour/stops.ts maps each stop to its file. Re-run it
 // after the base, the camera framing or the models change.
-import { chromium } from 'playwright'
-import sharp from 'sharp'
 import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { chromium } from 'playwright'
+import sharp from 'sharp'
 
 const BASE = process.argv[2] ?? 'http://localhost:3000'
 const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'moonbase-tour')
@@ -66,6 +66,20 @@ for (const [shot, stop] of Object.entries(SHOTS)) {
     window.location.hash = id === 'arrival' ? '' : id
     if (id === 'arrival') window.scrollTo({ top: 0, behavior: 'auto' })
   }, stop)
+  // Let the scroll arrive first: on a slow machine the camera is still at the last stop.
+  await page.waitForFunction(
+    (id) => {
+      const index = (all, test) => Array.from(all).findIndex(test)
+      const section = index(
+        document.querySelectorAll('[data-tour-stop]'),
+        (el) => el.dataset.tourStop === id
+      )
+      const rail = document.querySelectorAll('nav[aria-label="Moon Base Zero tour"] button')
+      return section >= 0 && index(rail, (el) => el.ariaCurrent === 'step') === section
+    },
+    stop,
+    { timeout: 120_000 }
+  )
   await page.waitForTimeout(SETTLE_MS)
   const active = await page.evaluate(
     () => document.querySelector('[aria-current=step]')?.textContent ?? null
