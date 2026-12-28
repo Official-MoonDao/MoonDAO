@@ -14,6 +14,7 @@ import {
 import { fetchActiveJobs } from '@/lib/jobs/jobsTable'
 import { attachTeamNames } from '@/lib/marketplace/marketplaceTable'
 import { useChainDefault } from '@/lib/thirdweb/hooks/useChainDefault'
+import { PRODUCTION_BUILD_PHASE } from '@/lib/updates/newsletter'
 import directory from '@/components/directory/Directory.module.css'
 import DirectoryEmpty from '@/components/directory/DirectoryEmpty'
 import DirectorySearch from '@/components/directory/DirectorySearch'
@@ -144,8 +145,9 @@ export async function getStaticProps() {
       revalidate: 60,
     }
   } catch (error) {
+    // On a rebuild, the board that is up stays up.
+    if (process.env.NEXT_PHASE !== PRODUCTION_BUILD_PHASE) throw error
     console.error(error)
-    // Try again soon, so a brief failure isn't cached for a full minute.
     return {
       props: { roles: [], failed: true },
       revalidate: 10,

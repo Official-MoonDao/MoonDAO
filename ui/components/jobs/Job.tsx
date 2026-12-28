@@ -9,6 +9,7 @@ import {
   formatDeadlineCountdown,
   getApplicationDeadline,
   getJobHref,
+  isJobOpen,
   parseJobMetadata,
 } from '@/lib/jobs/jobMetadata'
 import { isProjectOwnerId, parseOwnerId } from '@/lib/project/projectOwnerId'
@@ -85,17 +86,9 @@ export default function Job({
   const href = getJobHref(job)
 
   useEffect(() => {
-    if (currTime <= job.endTime || job.endTime === 0 || editable) {
-      setIsActive(true)
-    } else {
-      setIsActive(false)
-    }
-
-    if (currTime > job.endTime && job.endTime !== 0 && job.endTime !== undefined) {
-      setIsExpired(true)
-    } else {
-      setIsExpired(false)
-    }
+    const open = isJobOpen(job, currTime)
+    setIsActive(open || Boolean(editable))
+    setIsExpired(!open)
   }, [currTime, job.endTime, editable])
 
   if (!isActive) return null
