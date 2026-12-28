@@ -79,7 +79,7 @@ export default function ProfileShell({
                         <strong>{count}</strong> {count === 1 ? one : many}
                       </>
                     )
-                    return <li key={one}>{href ? <a href={href}>{text}</a> : text}</li>
+                    return <li key={one}>{href ? <a href={href}>{text}</a> : <span>{text}</span>}</li>
                   })}
                 </ul>
               )}

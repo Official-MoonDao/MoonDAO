@@ -82,6 +82,7 @@
 .facts {
   display: flex;
   flex-wrap: wrap;
+  align-items: baseline;
   gap: 0.25rem 1.4rem;
   margin: 0.9rem 0 0;
   padding: 0;
@@ -89,10 +90,15 @@
   color: var(--muted);
 }
 
-.facts a {
+/* Linked and plain facts share one box, so the counts sit on the same line. */
+.facts a,
+.facts span {
   display: inline-block;
   padding-block: 0.35rem;
   color: inherit;
+}
+
+.facts a {
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-decoration-color: rgb(255 255 255 / 0.4);
