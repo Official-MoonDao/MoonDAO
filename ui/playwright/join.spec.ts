@@ -25,6 +25,14 @@ test.describe('benefits page', () => {
     const question = page.getByRole('button', { name: 'Does Citizenship give me a vote?' })
     await expect(question).toHaveAttribute('aria-expanded', 'true')
     await expect(question).toBeInViewport()
+
+    const line = page.locator('a[href="#vote"]')
+    if (await line.count()) {
+      await page.goto('/join', { waitUntil: 'load' })
+      await line.click()
+      await expect(question).toHaveAttribute('aria-expanded', 'true')
+      await expect(question).toBeInViewport()
+    }
   })
 
   test('old directory links still open the directory', async ({ page }) => {
