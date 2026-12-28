@@ -31,6 +31,8 @@ export const FULLSCREEN_PATHS: string[] = [
   '/projects-overview',
   '/get-mooney',
   '/lock',
+  '/final-reports',
+  '/contributions',
   '/dashboard',
   '/bridge',
   '/roadmap',

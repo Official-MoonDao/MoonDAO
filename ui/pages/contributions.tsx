@@ -1,9 +1,8 @@
 import { DEFAULT_CHAIN_V5, DEFAULT_CHAIN_V5_SLUG } from 'const/config'
 import { useOnchainContributionsEnabled } from 'const/flags'
-import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useId, useState } from 'react'
 import { useActiveAccount } from 'thirdweb/react'
 import { usePrizeChainCitizen } from '@/lib/citizen/usePrizeChainCitizen'
 import {
@@ -20,14 +19,16 @@ import {
   type SubmissionGate,
 } from '@/lib/contributions/submissionGate'
 import { useEvaluationProgress } from '@/lib/contributions/useEvaluationProgress'
-import { getIPFSGateway } from '@/lib/ipfs/gateway'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
 import { ContributionStandings, RewardPool } from '../components/contribution/ContributionMatchups'
 import ContributionSubmitModal, {
   ContributionRemoveModal,
 } from '../components/contribution/ContributionSubmitModal'
-import Container from '../components/layout/Container'
-import ContentLayout from '../components/layout/ContentLayout'
+import styles from '../components/contribution/Contributions.module.css'
+import DirectoryEmpty from '../components/directory/DirectoryEmpty'
+import DirectoryImage from '../components/directory/DirectoryImage'
+import DirectoryShell from '../components/directory/DirectoryShell'
+import home from '../components/home/citizen/CitizenHome.module.css'
 import WebsiteHead from '../components/layout/Head'
 import { NoticeFooter } from '../components/layout/NoticeFooter'
 import type { Contribution } from './api/contributions/feed'
@@ -39,34 +40,11 @@ function CitizenSubmitButton({ onOpenForm }: { onOpenForm?: () => void }) {
   // wallets, so a slow RPC never shows a Citizen the mint prompt.
   const citizen = usePrizeChainCitizen(DEFAULT_CHAIN_V5)
 
-  const baseClass =
-    'flex-shrink-0 inline-flex items-center gap-2 px-6 py-3 font-semibold text-sm rounded-xl transition-all duration-200 whitespace-nowrap'
-
-  const arrowIcon = (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      className="h-4 w-4"
-      viewBox="0 0 20 20"
-      fill="currentColor"
-    >
-      <path
-        fillRule="evenodd"
-        d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z"
-        clipRule="evenodd"
-      />
-    </svg>
-  )
-
   // Not signed in → prompt login
   if (!authenticated) {
     return (
-      <button
-        type="button"
-        onClick={login}
-        className={`${baseClass} bg-blue-500 hover:bg-blue-400 text-white`}
-      >
-        Sign In to Submit
-        {arrowIcon}
+      <button type="button" onClick={login} className={home.button}>
+        Sign in to submit
       </button>
     )
   }
@@ -74,8 +52,7 @@ function CitizenSubmitButton({ onOpenForm }: { onOpenForm?: () => void }) {
   // Signed in but citizen check still in-flight
   if (!account || citizen.isLoading) {
     return (
-      <button disabled className={`${baseClass} bg-blue-500/50 text-white/60 cursor-not-allowed`}>
-        <span className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
+      <button type="button" disabled className={home.ghost}>
         Checking…
       </button>
     )
@@ -83,12 +60,8 @@ function CitizenSubmitButton({ onOpenForm }: { onOpenForm?: () => void }) {
 
   if (citizen.lookupFailed) {
     return (
-      <button
-        type="button"
-        onClick={citizen.retry}
-        className={`${baseClass} bg-blue-500/70 hover:bg-blue-500 text-white`}
-      >
-        Couldn&apos;t confirm Citizenship. Retry
+      <button type="button" onClick={citizen.retry} className={home.ghost}>
+        Couldn&apos;t check your citizenship. Try again
       </button>
     )
   }
@@ -100,12 +73,8 @@ function CitizenSubmitButton({ onOpenForm }: { onOpenForm?: () => void }) {
   // Signed in but not a citizen
   if (!citizen.isCitizen && !formExplains) {
     return (
-      <Link
-        href="/citizen"
-        className={`${baseClass} bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white`}
-      >
-        Become a Citizen to Submit
-        {arrowIcon}
+      <Link href="/join" className={home.button} data-cta-location="contributions">
+        Become a Citizen to submit
       </Link>
     )
   }
@@ -113,18 +82,8 @@ function CitizenSubmitButton({ onOpenForm }: { onOpenForm?: () => void }) {
   // Citizen — open the in-app form. Disabled only before mount, or on a chain
   // with no Contributions table.
   return (
-    <button
-      type="button"
-      onClick={onOpenForm}
-      disabled={!onOpenForm}
-      className={`${baseClass} ${
-        onOpenForm
-          ? 'bg-blue-500 hover:bg-blue-400 text-white'
-          : 'bg-blue-500/50 text-white/60 cursor-not-allowed'
-      }`}
-    >
-      Submit a Contribution
-      {arrowIcon}
+    <button type="button" onClick={onOpenForm} disabled={!onOpenForm} className={home.button}>
+      Submit your work
     </button>
   )
 }
@@ -155,40 +114,45 @@ function entryDate(c: Contribution): string {
     : ''
 }
 
+/** Where the work can be seen. Links are typed by people, so only web addresses count. */
+function workLinks(c: Contribution): string[] {
+  const typed = c.linkList && c.linkList.length > 1 ? c.linkList : c.links ? [c.links] : []
+  return typed
+    .map((url) => (/^https?:\/\//i.test(url) ? url : `https://${url}`))
+    .filter((url) => {
+      try {
+        return !!new URL(url)
+      } catch {
+        return false
+      }
+    })
+}
+
 // Shown in place of the submit button while evaluations are owed.
 function SubmissionLocked({ gate, evaluations }: { gate: SubmissionGate; evaluations: number }) {
   const done = Math.min(evaluations, gate.required)
   return (
-    <div className="flex flex-col sm:flex-row items-center gap-4 bg-white/5 border border-amber-400/25 rounded-2xl px-6 py-5">
-      <div className="flex-1 min-w-0 w-full">
-        <p className="text-white font-semibold text-sm mb-1">
-          Evaluate {gate.remaining} more to submit again
-        </p>
-        <p className="text-gray-400 text-xs">
+    <div id="submit" className={styles.action}>
+      <div>
+        <h2>Evaluate {gate.remaining} more to submit again</h2>
+        <p>
           Your first submission is free. After that, each new one takes{' '}
           {SUBMISSION_GATE.evaluationsPerSubmission} evaluations of other people&apos;s work.
+          You&apos;ve done {done} of {gate.required}.
         </p>
         <div
-          className="mt-3 h-1.5 rounded-full bg-white/10 overflow-hidden"
+          className={styles.progress}
           role="progressbar"
+          aria-label="Evaluations done"
           aria-valuemin={0}
           aria-valuemax={gate.required}
           aria-valuenow={done}
         >
-          <div
-            className="h-full rounded-full bg-amber-300/80"
-            style={{ width: `${(done / gate.required) * 100}%` }}
-          />
+          <div style={{ width: `${(done / gate.required) * 100}%` }} />
         </div>
-        <p className="text-gray-500 text-xs mt-1 tabular-nums">
-          {done} / {gate.required} evaluations
-        </p>
       </div>
-      <Link
-        href={EVALUATE_PATH}
-        className="flex-shrink-0 inline-flex items-center gap-2 px-6 py-3 font-semibold text-sm rounded-xl whitespace-nowrap bg-blue-500 hover:bg-blue-400 text-white"
-      >
-        Evaluate now →
+      <Link href={EVALUATE_PATH} className={home.button}>
+        Evaluate now
       </Link>
     </div>
   )
@@ -216,10 +180,15 @@ function ContributionFeed({
 }: ContributionFeedProps) {
   const [fetched, setFetched] = useState<Contribution[]>([])
   const [loading, setLoading] = useState(true)
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const panelId = useId()
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
   const [citizenImages, setCitizenImages] = useState<Record<string, string>>({})
 
   useEffect(() => {
+    setLoading(true)
+    setFailed(false)
     fetch('/api/contributions/feed')
       .then((r) => {
         if (!r.ok) throw new Error(`Feed request failed: ${r.status}`)
@@ -250,11 +219,11 @@ function ContributionFeed({
       })
       .catch((err) => {
         console.error('[ContributionFeed]', err)
-        setFetched([])
+        setFailed(true)
       })
       .finally(() => setLoading(false))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [attempt])
 
   // The feed is cached for a few minutes. Show the caller's own new entries
   // until the cached response includes them.
@@ -270,22 +239,16 @@ function ContributionFeed({
   const isOwn = (c: Contribution) =>
     !!editor && c.id != null && c.walletAddress?.toLowerCase() === editor.toLowerCase()
 
-  if (loading && !justSubmitted.length) {
-    return (
-      <div className="flex items-center justify-center py-12 text-white/40 text-sm">
-        Loading contributions…
-      </div>
-    )
-  }
+  if (loading && !justSubmitted.length) return <p role="status">Loading…</p>
 
   if (!contributions.length) {
-    return (
-      <div className="flex flex-col items-center justify-center py-12 text-center gap-2">
-        <p className="text-white/50 text-sm">
-          No contributions have been submitted yet this quarter.
-        </p>
-        <p className="text-white/30 text-xs">Be the first — use the button above!</p>
-      </div>
+    return failed ? (
+      <DirectoryEmpty
+        message="The submissions didn't load."
+        action={{ label: 'Try again', onClick: () => setAttempt((n) => n + 1) }}
+      />
+    ) : (
+      <DirectoryEmpty message="Nothing has been submitted yet." />
     )
   }
 
@@ -299,85 +262,52 @@ function ContributionFeed({
   const entries = Object.entries(grouped)
 
   return (
-    <div className="flex flex-col gap-3">
-      {entries.map(([name, items]) => {
-        const open = expanded[name]
+    <ul className={styles.feed}>
+      {entries.map(([name, items], index) => {
+        const open = !!expanded[name]
+        const panel = `${panelId}-${index}`
+        // A group is keyed by name; the first wallet in it with a Citizen picture wins.
+        const picture = items
+          .map((c) => c.walletAddress?.trim().toLowerCase())
+          .map((key) => (key ? citizenImages[key] : undefined))
+          .find(Boolean)
         return (
-          <div
-            key={name}
-            id={`contribution-${encodeURIComponent(name)}`}
-            className="bg-white/5 border border-white/10 rounded-xl overflow-hidden transition-all"
-          >
+          <li key={name}>
             <button
               type="button"
-              aria-expanded={!!open}
-              aria-controls={`contributions-panel-${name}`}
-              className="w-full flex items-center justify-between px-5 py-4 text-left hover:bg-white/5 transition-colors gap-4"
+              className={styles.person}
+              aria-expanded={open}
+              aria-controls={panel}
               onClick={() => setExpanded((prev) => ({ ...prev, [name]: !prev[name] }))}
             >
-              <div className="flex items-center gap-3 min-w-0">
-                {(() => {
-                  // A group is keyed by name; pick the first wallet in the group
-                  // that actually resolves to a citizen image.
-                  const ipfs = items
-                    .map((c) => c.walletAddress?.trim().toLowerCase())
-                    .map((key) => (key ? citizenImages[key] : undefined))
-                    .find(Boolean)
-                  const imgSrc = ipfs ? getIPFSGateway(ipfs) : undefined
-                  return imgSrc ? (
-                    <Image
-                      src={imgSrc}
-                      alt={name}
-                      width={36}
-                      height={36}
-                      className="w-9 h-9 rounded-xl object-cover flex-shrink-0"
-                      unoptimized
-                    />
-                  ) : (
-                    <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-white font-bold text-sm flex-shrink-0">
-                      {name[0]?.toUpperCase() || '?'}
-                    </div>
-                  )
-                })()}
-                <div className="min-w-0">
-                  <p className="text-white font-semibold text-sm truncate">{name}</p>
-                  <p className="text-white/50 text-xs truncate">{submissionCountLabel(items)}</p>
-                </div>
-              </div>
-              <svg
-                className={`w-4 h-4 text-white/40 flex-shrink-0 transition-transform duration-200 ${
-                  open ? 'rotate-180' : ''
-                }`}
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
+              <span className={styles.face}>
+                <DirectoryImage key={picture} src={picture} name={name} sizes="3rem" />
+              </span>
+              <span>
+                <strong>{name}</strong>
+                <small>{submissionCountLabel(items)}</small>
+              </span>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
                 <path
+                  d="m6 9 6 6 6-6"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
                   strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M19 9l-7 7-7-7"
                 />
               </svg>
             </button>
-
-            {open && (
-              <div
-                id={`contributions-panel-${name}`}
-                className="px-5 border-t border-white/10 divide-y divide-white/10"
-              >
-                {items.map((c) => (
+            <div id={panel}>
+              {open &&
+                items.map((c) => (
                   <div
                     key={`${c.walletAddress || 'anonymous'}:${c.timestamp}:${c.description}`}
-                    className="py-4"
+                    className={styles.entry}
                   >
-                    {c.title && <p className="text-white font-semibold text-sm">{c.title}</p>}
-                    <p className="text-xs mt-0.5 mb-2">
-                      {c.area && <span className="text-blue-400">{shortArea(c.area)}</span>}
-                      {c.area && entryDate(c) && <span className="text-white/30"> · </span>}
-                      <span className="text-white/40">{entryDate(c)}</span>
-                    </p>
-                    <p className="text-gray-300 text-sm leading-relaxed whitespace-pre-line break-words">
+                    {c.title && <h3>{c.title}</h3>}
+                    <small>
+                      {[c.area && shortArea(c.area), entryDate(c)].filter(Boolean).join(' · ')}
+                    </small>
+                    <p>
                       {splitTextLinks(c.description).map((seg, i) =>
                         seg.href ? (
                           <a
@@ -385,7 +315,6 @@ function ContributionFeed({
                             href={seg.href}
                             target="_blank"
                             rel="noreferrer noopener nofollow"
-                            className="text-blue-400 hover:text-blue-300 underline"
                           >
                             {seg.text}
                           </a>
@@ -394,60 +323,41 @@ function ContributionFeed({
                         )
                       )}
                     </p>
-                    {c.linkList && c.linkList.length > 1 ? (
-                      <div className="flex flex-wrap gap-x-4 mt-3">
-                        {c.linkList.map((url, i) => (
-                          <a
-                            key={url}
-                            href={url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 text-blue-400 hover:text-blue-300 text-xs underline"
-                          >
-                            Supporting work {i + 1} ↗
-                          </a>
-                        ))}
-                      </div>
-                    ) : (
-                      c.links && (
-                        <a
-                          href={c.links.startsWith('http') ? c.links : `https://${c.links}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-blue-400 hover:text-blue-300 text-xs underline mt-3"
-                        >
-                          View supporting work ↗
+                    <div className={styles.entryLinks}>
+                      {workLinks(c).map((url, i, all) => (
+                        <a key={url} href={url} target="_blank" rel="noreferrer noopener nofollow">
+                          {all.length > 1 ? `See the work, link ${i + 1}` : 'See the work'} ↗
                         </a>
-                      )
-                    )}
-                    {isOwn(c) && (
-                      <div className="flex gap-4 mt-3 text-xs">
-                        <button
-                          type="button"
-                          onClick={() => onEdit?.(c)}
-                          className="text-white/50 hover:text-white underline"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onRemove?.(c)}
-                          className="text-white/50 hover:text-red-400 underline"
-                        >
-                          Remove
-                        </button>
-                      </div>
-                    )}
+                      ))}
+                      {isOwn(c) && (
+                        <>
+                          <button type="button" onClick={() => onEdit?.(c)}>
+                            Edit
+                          </button>
+                          <button type="button" onClick={() => onRemove?.(c)}>
+                            Remove
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </div>
                 ))}
-              </div>
-            )}
-          </div>
+            </div>
+          </li>
         )
       })}
-    </div>
+    </ul>
   )
 }
+
+const STEPS = [
+  { title: 'Submit', body: 'Describe any independent space work, inside MoonDAO or out.' },
+  {
+    title: 'Compare',
+    body: 'Citizens judge submissions two at a time. The Senate decides the final split.',
+  },
+  { title: 'Get paid', body: 'Money and voting power reach your wallet after the quarter ends.' },
+]
 
 export default function ContributionsPage() {
   const flagOn = useOnchainContributionsEnabled()
@@ -527,135 +437,82 @@ export default function ContributionsPage() {
   return (
     <>
       <WebsiteHead
-        title="Citizen Contributions"
-        description="Submit any independent space work to earn financial rewards and voting power, and help evaluate what other Citizens submitted this quarter."
+        title="Contributions"
+        description="Citizens submit any independent space work, compare each other's, and share a reward pool every quarter."
       />
-      <section className="mt-5 flex w-full animate-fadeIn flex-col items-start justify-start">
-        <Container>
-          <ContentLayout
-            header="Citizen Contributions"
-            headerSize="max(20px, 3vw)"
-            mainPadding
-            mode="compact"
-            popOverEffect={false}
-            isProfile
-            description={
-              <p className="text-sm md:text-base text-white/60">
-                Submit any independent space work you&apos;ve done. It doesn&apos;t have to be for
-                MoonDAO. Then help evaluate what other Citizens submitted.{' '}
-                <a
-                  href="/docs/Reference/Nested-Docs/Community-Rewards"
-                  className="text-blue-400 hover:text-blue-300 underline"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  How rewards work
-                </a>
-              </p>
-            }
-            preFooter={
-              <NoticeFooter
-                defaultTitle="Need Help?"
-                defaultDescription="Submit a ticket in the support channel on MoonDAO's Discord!"
-                defaultButtonText="Submit a Ticket"
-                defaultButtonLink="https://moondao.com/discord"
-                imageWidth={200}
-                imageHeight={200}
-              />
-            }
-          >
-            <div className="flex flex-col gap-8 max-w-[1200px] md:mb-[5vw] 2xl:mb-[2vw]">
-              {/* How it works */}
-              {!explainerHidden && (
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  {[
-                    {
-                      step: '01',
-                      title: 'Submit',
-                      body: 'Describe your work using the form. Any independent space work counts, inside MoonDAO or out.',
-                    },
-                    {
-                      step: '02',
-                      title: 'Evaluate',
-                      body: 'Citizens compare submissions head to head through the quarter. The Senate reviews the results and decides the final split.',
-                    },
-                    {
-                      step: '03',
-                      title: 'Get Paid',
-                      body: 'Financial rewards and voting power are sent to your wallet after each quarter closes.',
-                    },
-                  ].map(({ step, title, body }) => (
-                    <div key={step} className="bg-white/5 border border-white/10 rounded-xl p-5">
-                      <p className="text-blue-400 font-heading font-semibold text-xs mb-2">
-                        {step}
-                      </p>
-                      <p className="text-white font-semibold text-sm mb-1">{title}</p>
-                      <p className="text-gray-400 text-xs leading-relaxed">{body}</p>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {cycleId != null && (
-                <div className={explainerHidden ? '' : '-mt-4'}>
-                  <RewardPool cycleId={cycleId} />
-                </div>
-              )}
-
-              {/* Submit CTA */}
-              {!gate.allowed ? (
-                <SubmissionLocked gate={gate} evaluations={evaluations ?? 0} />
-              ) : (
-                <div
-                  id="submit"
-                  className="flex flex-col sm:flex-row items-center gap-4 bg-gradient-to-r from-blue-900/40 to-purple-900/30 border border-blue-500/20 rounded-2xl px-6 py-5 scroll-mt-24"
-                >
-                  <div className="flex-1 min-w-0">
-                    <p className="text-blue-400 font-heading font-semibold text-xs mb-1">SUBMIT</p>
-                    <p className="text-white font-semibold text-sm mb-1">
-                      What space work have you done?
-                    </p>
-                    <p className="text-gray-400 text-xs">
-                      {inApp
-                        ? 'Add a title, an area, what you did and links to the work. Rewards are distributed after each quarter.'
-                        : 'The form takes about 5 minutes. Rewards are distributed after each quarter.'}
-                    </p>
-                  </div>
-                  <CitizenSubmitButton onOpenForm={inApp ? startSubmission : undefined} />
-                </div>
-              )}
-
-              <Link
-                href={EVALUATE_PATH}
-                className="group -mt-4 flex items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.03] px-6 py-4 transition-colors hover:border-white/20"
-              >
-                <span className="text-sm text-white/70">
-                  <span className="font-semibold text-white">Evaluate your peers.</span> Compare two
-                  contributions and pick the stronger one.
-                </span>
-                <span className="flex-shrink-0 text-sm font-semibold text-blue-300 group-hover:text-blue-200">
-                  Start →
-                </span>
-              </Link>
-
-              {/* The standings, with every submission on its own tab */}
-              <ContributionStandings
-                onCycle={setCycleId}
-                submissions={
-                  <ContributionFeed
-                    onLoaded={setFeed}
-                    justSubmitted={justSubmitted}
-                    changed={changed}
-                    editor={inApp ? account?.address : undefined}
-                    onEdit={setEditing}
-                    onRemove={setRemoving}
-                  />
-                }
-              />
+      <DirectoryShell
+        title="Contributions"
+        intro="Get rewarded for your space work, even if it wasn't for MoonDAO."
+        artwork="/assets/home-print/control-land.webp"
+      >
+        {!explainerHidden && (
+          <ol className={styles.steps}>
+            {STEPS.map(({ title, body }, i) => (
+              <li key={title}>
+                <h2>
+                  {i + 1}. {title}
+                </h2>
+                <p>{body}</p>
+              </li>
+            ))}
+          </ol>
+        )}
+        <div className={styles.actions}>
+          {!gate.allowed ? (
+            <SubmissionLocked gate={gate} evaluations={evaluations ?? 0} />
+          ) : (
+            <div id="submit" className={styles.action}>
+              <div>
+                <h2>What space work have you done?</h2>
+                <p>
+                  {inApp ? 'Say what you did and link to it.' : 'The form takes about 5 minutes.'}{' '}
+                  <Link
+                    href="/docs/Reference/Nested-Docs/Community-Rewards"
+                    className="underline underline-offset-4"
+                  >
+                    How rewards work
+                  </Link>
+                </p>
+              </div>
+              <CitizenSubmitButton onOpenForm={inApp ? startSubmission : undefined} />
             </div>
-          </ContentLayout>
-        </Container>
-      </section>
+          )}
+          <div className={styles.action}>
+            <div>
+              <h2>Which work was better?</h2>
+              <p>Compare two contributions and pick the stronger one.</p>
+            </div>
+            <Link href={EVALUATE_PATH} className={home.ghost}>
+              Start comparing
+            </Link>
+          </div>
+        </div>
+        {cycleId != null && (
+          <div className="mb-10">
+            <RewardPool cycleId={cycleId} />
+          </div>
+        )}
+        <ContributionStandings
+          onCycle={setCycleId}
+          submissions={
+            <ContributionFeed
+              onLoaded={setFeed}
+              justSubmitted={justSubmitted}
+              changed={changed}
+              editor={inApp ? account?.address : undefined}
+              onEdit={setEditing}
+              onRemove={setRemoving}
+            />
+          }
+        />
+      </DirectoryShell>
+      <NoticeFooter
+        defaultTitle="Need Help?"
+        defaultDescription="Submit a ticket in the support channel on MoonDAO's Discord!"
+        defaultButtonText="Submit a Ticket"
+        defaultButtonLink="https://moondao.com/discord"
+        isFullwidth
+      />
       {formOpen && (
         <ContributionSubmitModal
           setEnabled={setFormOpen}

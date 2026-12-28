@@ -183,9 +183,7 @@ ${maxChecklist}
 export const TEMPLATE = getProposalTemplate()
 
 export const FINAL_REPORT_TEMPLATE = `
-*The title of the project will be included at the top of the file."
-
-*\\*Please read [Projects System v6: Completion](/docs/Projects/Project-System#completion) before submitting to understand the process of submitting a project final report. When ready, download this doc as a markdown file (File \\> Download \\> Markdown (.md)) and then upload and submit it at [https://moondao.com/report](https://moondao.com/report)*
+*Read [how to complete a project](/docs/Projects/Project-System#completion) first. The project's name is added at the top for you.*
 
 ## Original Proposal
 

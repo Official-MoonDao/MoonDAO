@@ -1,0 +1,62 @@
+/* Sits on the homepage's `.root` tokens (CitizenHome.module.css). */
+
+.links {
+  margin-bottom: clamp(1.75rem, 3.5vw, 2.75rem);
+  max-width: 60ch;
+  color: var(--muted);
+}
+
+.links a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.form {
+  max-width: 60rem;
+}
+
+.start {
+  display: grid;
+  gap: 1.75rem 3rem;
+  margin-bottom: 1.75rem;
+}
+
+.project select {
+  width: 100%;
+}
+
+.note {
+  margin-top: 0.75rem;
+  color: var(--muted);
+}
+
+.reportTitle {
+  margin-bottom: 1rem;
+}
+
+.editor {
+  position: relative;
+  min-height: 500px;
+}
+
+.uploading {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-content: center;
+  background: rgb(7 11 52 / 0.85);
+  text-align: center;
+}
+
+.submit {
+  margin-top: 1.75rem;
+}
+
+@media (min-width: 900px) {
+  .start {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+}

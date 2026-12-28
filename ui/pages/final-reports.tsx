@@ -1,120 +1,98 @@
 import ProjectTableABI from 'const/abis/ProjectTable.json'
 import { DEFAULT_CHAIN_V5, PROJECT_TABLE_ADDRESSES } from 'const/config'
+import type { GetStaticProps } from 'next'
 import Link from 'next/link'
-import React from 'react'
+import { useRouter } from 'next/router'
 import { getContract, readContract } from 'thirdweb'
-import { Project } from '@/lib/project/useProjectData'
 import { getRetroCohort } from '@/lib/projectCycle/cycleQuarters'
 import queryTable from '@/lib/tableland/queryTable'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import { useChainDefault } from '@/lib/thirdweb/hooks/useChainDefault'
 import { serverClient } from '@/lib/thirdweb/serverClient'
-import Container from '../components/layout/Container'
-import ContentLayout from '../components/layout/ContentLayout'
-import WebsiteHead from '../components/layout/Head'
-import { NoticeFooter } from '../components/layout/NoticeFooter'
-import FinalReportEditor from '@/components/nance/FinalReportEditor'
+import DirectoryEmpty from '@/components/directory/DirectoryEmpty'
+import DirectoryShell from '@/components/directory/DirectoryShell'
+import WebsiteHead from '@/components/layout/Head'
+import { NoticeFooter } from '@/components/layout/NoticeFooter'
+import styles from '@/components/nance/FinalReport.module.css'
+import FinalReportEditor, { type ReportProject } from '@/components/nance/FinalReportEditor'
 
-export default function FinalReportsPage({
-  projectsFromLastQuarter,
-}: {
-  projectsFromLastQuarter: Project[] | undefined
-}) {
-  const title = 'Submit Project Report'
+const TEMPLATE =
+  'https://docs.google.com/document/d/1p8rV9RlvFk6nAJzWh-tvroyPvasjjrvgKpyX8ibGX3I/edit?usp=sharing'
 
+type FinalReportsProps = {
+  projects: ReportProject[]
+  /** The quarter being reported on, e.g. "Q4 2026". */
+  quarterLabel: string
+  failed: boolean
+}
+
+export default function FinalReportsPage({ projects, quarterLabel, failed }: FinalReportsProps) {
+  const router = useRouter()
   useChainDefault()
 
   return (
     <>
       <WebsiteHead
-        title={title}
-        description="Submit the final report for your completed project. Document project outcomes, deliverables, and team contributions for transparency and accountability."
+        title="Final Reports"
+        description="Submit the final report for your MoonDAO project: what you did, how it went, and who did the work."
       />
-      <section className="mt-5 flex w-full animate-fadeIn flex-col items-start justify-start">
-        <Container>
-          <ContentLayout
-            header="Submit Project Report"
-            headerSize="40px"
-            description="Document outcomes, deliverables, and who did the work."
-            mainPadding
-            mode="compact"
-            isProfile={true}
-          >
-            <div className="flex flex-col gap-6 md:p-8 md:bg-gradient-to-br md:from-gray-900 md:via-blue-900/30 md:to-purple-900/20 md:backdrop-blur-xl md:border md:border-white/10 md:rounded-2xl md:shadow-2xl max-w-[1200px] md:mb-[5vw] 2xl:mb-[2vw]">
-              <div className="mb-8 flex flex-col items-center bg-black/20 rounded-xl p-4 sm:p-6 border border-white/10">
-                <p className="text-gray-300 leading-relaxed text-center">
-                  Submit the final report for your completed project. Document outcomes,
-                  deliverables, and team contributions for transparency and accountability.
-                </p>
-                <p className="text-gray-300 leading-relaxed text-center mt-4">
-                  For more information, check the{' '}
-                  <Link
-                    className="text-blue-400 hover:text-blue-300 underline"
-                    href="/project-system-docs"
-                  >
-                    Project System
-                  </Link>{' '}
-                  guide. Start with our{' '}
-                  <Link
-                    className="text-blue-400 hover:text-blue-300 underline"
-                    href="https://docs.google.com/document/d/1p8rV9RlvFk6nAJzWh-tvroyPvasjjrvgKpyX8ibGX3I/edit?usp=sharing"
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Google Doc template
-                  </Link>
-                  .
-                </p>
-              </div>
-              <FinalReportEditor projectsFromLastQuarter={projectsFromLastQuarter} />
-            </div>
-          </ContentLayout>
-          <NoticeFooter
-            defaultTitle="Need Help?"
-            defaultDescription="Submit a ticket in the support channel on MoonDAO's Discord!"
-            defaultButtonText="Submit a Ticket"
-            defaultButtonLink="https://moondao.com/discord"
-            imageWidth={200}
-            imageHeight={200}
+      <DirectoryShell
+        title="Final report"
+        intro={`For projects from ${quarterLabel}. Say what you did, how it went, and who did the work.`}
+        artwork="/assets/home-print/control-land.webp"
+      >
+        <p className={styles.links}>
+          Write it here, or start from our{' '}
+          <a href={TEMPLATE} target="_blank" rel="noopener noreferrer">
+            Google Doc template
+          </a>{' '}
+          and import it. <Link href="/project-system-docs">How completing a project works</Link>
+        </p>
+        {failed ? (
+          <DirectoryEmpty
+            message="The list of projects didn't load."
+            action={{ label: 'Try again', onClick: () => router.reload() }}
           />
-        </Container>
-      </section>
+        ) : projects.length === 0 ? (
+          <DirectoryEmpty message={`There were no projects in ${quarterLabel}.`} />
+        ) : (
+          <FinalReportEditor projects={projects} />
+        )}
+      </DirectoryShell>
+      <NoticeFooter
+        defaultTitle="Need Help?"
+        defaultDescription="Submit a ticket in the support channel on MoonDAO's Discord!"
+        defaultButtonText="Submit a Ticket"
+        defaultButtonLink="https://moondao.com/discord"
+        isFullwidth
+      />
     </>
   )
 }
 
-export async function getStaticProps() {
-  const chain = DEFAULT_CHAIN_V5
-  const chainSlug = getChainSlug(chain)
+export const getStaticProps: GetStaticProps<FinalReportsProps> = async () => {
+  const { quarter, year } = getRetroCohort()
+  const quarterLabel = `Q${quarter} ${year}`
 
   try {
-    const projectTableContract = getContract({
-      client: serverClient,
-      address: PROJECT_TABLE_ADDRESSES[chainSlug],
-      chain: chain,
-      abi: ProjectTableABI as any,
-    })
+    const chain = DEFAULT_CHAIN_V5
     const projectTableName = await readContract({
-      contract: projectTableContract,
+      contract: getContract({
+        client: serverClient,
+        address: PROJECT_TABLE_ADDRESSES[getChainSlug(chain)],
+        chain,
+        abi: ProjectTableABI as any,
+      }),
       method: 'getTableName',
     })
+    const projects = (await queryTable(
+      chain,
+      `SELECT id, name FROM ${projectTableName} WHERE quarter = ${quarter} AND year = ${year} ORDER BY name`
+    )) as ReportProject[]
 
-    const { quarter, year } = getRetroCohort()
-
-    const statement = `SELECT * FROM ${projectTableName} WHERE quarter = ${quarter} AND year = ${year}`
-    const projectsFromLastQuarter = await queryTable(chain, statement)
-
-    return {
-      props: {
-        projectsFromLastQuarter,
-      },
-      revalidate: 60,
-    }
+    return { props: { projects, quarterLabel, failed: false }, revalidate: 60 }
   } catch (error) {
-    return {
-      props: {
-        projectsFromLastQuarter: [],
-      },
-    }
+    console.error('Loading projects for final reports failed:', error)
+    return { props: { projects: [], quarterLabel, failed: true }, revalidate: 10 }
   }
 }

@@ -1,0 +1,174 @@
+/* Sits on the homepage's `.root` tokens (CitizenHome.module.css). */
+
+.steps {
+  display: grid;
+  gap: 1.25rem 3rem;
+  margin: 0 0 clamp(2rem, 4vw, 3rem);
+  padding: 0;
+  list-style: none;
+}
+
+.steps h2 {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.steps p {
+  margin-top: 0.25rem;
+  color: var(--muted);
+}
+
+.actions {
+  margin-bottom: clamp(2.5rem, 5vw, 4rem);
+  border-top: 1px solid var(--rule);
+}
+
+.action {
+  display: grid;
+  gap: 1rem 3rem;
+  align-items: center;
+  padding-block: 1.5rem;
+  border-bottom: 1px solid var(--rule);
+  scroll-margin-top: 6rem;
+}
+
+.action h2 {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.action p {
+  margin-top: 0.25rem;
+  max-width: 60ch;
+  color: var(--muted);
+}
+
+.action > :last-child {
+  justify-self: start;
+}
+
+.progress {
+  overflow: hidden;
+  height: 0.5rem;
+  max-width: 30rem;
+  margin-top: 0.9rem;
+  border-radius: 1rem;
+  background: rgb(255 255 255 / 0.16);
+}
+
+.progress > div {
+  height: 100%;
+  background: var(--sun);
+}
+
+.feed {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.feed > li {
+  border-bottom: 1px solid var(--rule);
+}
+
+.person {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  width: 100%;
+  padding-block: 0.9rem;
+  color: inherit;
+  text-align: left;
+  touch-action: manipulation;
+}
+
+.person svg {
+  flex: none;
+  margin-left: auto;
+  transition: transform 180ms var(--ease-ui);
+}
+
+.person[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+.person strong {
+  display: block;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.person small,
+.entry small {
+  display: block;
+  color: var(--faint);
+  font-size: 1rem;
+}
+
+.face {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.7rem;
+  background: rgb(255 255 255 / 0.12);
+  font-weight: 600;
+}
+
+.face img {
+  object-fit: cover;
+}
+
+.entry {
+  padding-bottom: 1.35rem;
+}
+
+.entry h3 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.entry p {
+  margin-top: 0.5rem;
+  max-width: 70ch;
+  color: var(--muted);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.entry a,
+.entry button {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.entryLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.25rem;
+  margin-top: 0.6rem;
+}
+
+.person:focus-visible,
+.entry a:focus-visible,
+.entry button:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 3px;
+  border-radius: 0.4rem;
+}
+
+@media (min-width: 768px) {
+  .steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .action {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}

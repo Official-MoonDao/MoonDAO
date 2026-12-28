@@ -567,7 +567,7 @@ function ContributorItem({
 
 function Contributors({ data }: { data: StandingsResponse | null }) {
   if (!data) {
-    return <p className="text-gray-500 text-sm">Loading standings…</p>
+    return <p className="text-gray-500 text-sm" role="status">Loading standings…</p>
   }
   if (data.contributors.length === 0) {
     return <p className="text-gray-500 text-sm">No contributions in the last 90 days yet.</p>
@@ -592,7 +592,7 @@ function Contributors({ data }: { data: StandingsResponse | null }) {
 
 function Standings({ data }: { data: StandingsResponse | null }) {
   if (!data) {
-    return <p className="text-gray-500 text-sm">Loading standings…</p>
+    return <p className="text-gray-500 text-sm" role="status">Loading standings…</p>
   }
   if (data.standings.length === 0) {
     return <p className="text-gray-500 text-sm">No contributions in the last 90 days yet.</p>
@@ -1148,38 +1148,47 @@ export function ContributionStandings({
   onCycle?: (cycleId: number | null) => void
 }) {
   const [standings, setStandings] = useState<StandingsResponse | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const [view, setView] = useState<'people' | 'entries' | 'submissions'>('people')
 
   useEffect(() => {
     let cancelled = false
+    setFailed(false)
     fetch('/api/contributions/matchup-standings')
-      .then((res) => (res.ok ? (res.json() as Promise<StandingsResponse>) : null))
+      .then((res) => {
+        if (!res.ok) throw new Error(`Standings returned ${res.status}`)
+        return res.json() as Promise<StandingsResponse>
+      })
       .then((data) => {
-        if (cancelled || !data) return
+        if (cancelled) return
         setStandings(data)
         onCycle?.(data.cycleId)
       })
-      .catch((err) => console.warn('[ContributionStandings] could not load standings', err))
+      .catch((err) => {
+        console.warn('[ContributionStandings] could not load standings', err)
+        if (!cancelled) setFailed(true)
+      })
     return () => {
       cancelled = true
     }
-  }, [onCycle])
+  }, [onCycle, attempt])
 
   const windowDays = MATCHUP_WINDOW_DAYS
 
   return (
     <section id="standings" className="scroll-mt-24">
       <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
-        <h2 className="text-white font-heading font-semibold text-xl">
+        <h2 className="text-white font-semibold text-2xl">
           {view === 'submissions' ? 'All submissions' : `Standings · last ${windowDays} days`}
         </h2>
         {standings && view !== 'submissions' && (
-          <p className="text-gray-500 text-xs">
+          <p className="text-white/75 text-base">
             <span className="text-gray-300">{standings.totalPicks}</span> evaluations so far
           </p>
         )}
       </div>
-      <p className="text-gray-500 text-xs -mt-2 mb-4">
+      <p className="text-white/75 text-base -mt-2 mb-4">
         {view === 'submissions'
           ? 'Everything submitted, newest first, grouped by contributor.'
           : `Ranks every contribution submitted in the last ${windowDays} days. Older work drops off as new work comes in.`}
@@ -1198,9 +1207,8 @@ export function ContributionStandings({
             role="tab"
             aria-selected={view === id}
             onClick={() => setView(id)}
-            className={`px-3 py-1.5 rounded-lg text-sm ${
-              id === 'submissions' ? 'ml-auto border border-white/10 ' : ''
-            }${view === id ? 'bg-white/10 text-white' : 'text-gray-400 hover:text-gray-200'}`}
+            className={`px-3 py-2 rounded-lg text-base ${
+              view === id ? 'bg-white/10 text-white' : 'text-white/75 hover:text-white'}`}
           >
             {label}
           </button>
@@ -1208,9 +1216,20 @@ export function ContributionStandings({
       </div>
       {/* Stays mounted so the list loads once and the page can count from it. */}
       {submissions && <div className={view === 'submissions' ? '' : 'hidden'}>{submissions}</div>}
-      {view === 'submissions' ? null : view === 'people' ? (
+      {view === 'submissions' ? null : failed ? (
+        <p role="alert">
+          The standings didn’t load.{' '}
+          <button
+            type="button"
+            className="underline underline-offset-4"
+            onClick={() => setAttempt((n) => n + 1)}
+          >
+            Try again
+          </button>
+        </p>
+      ) : view === 'people' ? (
         <>
-          <p className="text-gray-500 text-xs mb-2">
+          <p className="text-white/75 text-base mb-2">
             A person’s best contribution counts in full, their second at half, their third at a
             third, and so on. Open a row to see their contributions ranked.
           </p>
