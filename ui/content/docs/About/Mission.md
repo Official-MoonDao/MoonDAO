@@ -13,6 +13,17 @@ sidebar_position: 2
 ---
 MoonDAO’s mission is to accelerate the creation of a self-sustaining, self-governing settlement on the Moon by 2030 to act as a launch point for humanity to explore the cosmos.
 
+## Is MoonDAO building its own Moon base?
+
+No. Space agencies and companies are building the landers, rovers, habitats and power systems. MoonDAO's part is to speed that work up:
+
+- **Fund it.** Members vote on grants for space projects.
+- **Reward it.** Prizes recognize the first teams to reach key milestones on the Moon.
+- **Help others fund it.** The [Launchpad](https://www.moondao.com/launch) lets space teams crowdfund missions.
+- **Track it.** [Moon Base Zero](https://www.moondao.com/moonbase) is a simulation that shows what a permanent base needs and who is working on each part. It is not a design for a base we plan to build.
+
+The 2030 date is a goal meant to push the pace. It is not a delivery date for a MoonDAO base.
+
 ## Why the Moon?
 
 > “All civilizations become either spacefaring or extinct.” - Carl Sagan

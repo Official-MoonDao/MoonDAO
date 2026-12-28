@@ -37,8 +37,8 @@ export default function CloseSection({
             The next piece is yours.
           </h2>
           <p className={`${styles.lead} mt-6`}>
-            Join {citizenCount} Citizens in {COUNTRY_COUNT} countries building humanity&apos;s first
-            permanent home on the Moon.
+            Join {citizenCount} Citizens in {COUNTRY_COUNT} countries helping humanity make its
+            first permanent home on the Moon.
           </p>
           <div className="mt-8">
             <CitizenButton href={offer.ctaHref} testId="close-cta">

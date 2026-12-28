@@ -9,6 +9,9 @@ sidebar_position: 9
 ### What is MoonDAO?
 MoonDAO is a collective of people from [all over the world](https://moondao.com/map) that are accelerating the development of a self-sustaining, self-governing settlement on the Moon to act as a launch point into the cosmos.
 
+### Is MoonDAO building its own Moon base?
+No. Space agencies and companies are building the landers, rovers and habitats. MoonDAO helps that work move faster by funding projects, running prizes for lunar milestones and helping teams crowdfund missions. See [our mission](/docs/About/Mission) for more.
+
 ### What is $MOONEY?
 $MOONEY is the token we use to govern and coordinate our community. To govern MoonDAO you must lock $MOONEY for some period of time to get voting power. You can read more about how this works in our [governance documentation](/docs/Governance/Governance-Model) and [constitution](/docs/Governance/Constitution). There will always be a fixed supply of $MOONEY, see [treasury](https://moondao.com/treasury). There is no expectation of profit with this token. You are not receiving fractionalized ownership of the DAO’s assets in exchange for the token. No element of the $MOONEY and/or Ticket To Space NFTs qualifies or is intended to be an offering of securities in any jurisdiction, nor does it constitute an offer or an invitation to purchase shares, securities or other financial products. Please check our website’s FAQs for more information and disclaimers. You can learn more about the tokenomics of $MOONEY [here](/docs/Governance/Governance-Tokens).
 

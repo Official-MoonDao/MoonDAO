@@ -239,7 +239,7 @@ export function CitizenSignUp({
                 ? 'Free for 30 days. No payment, and it never renews by itself.'
                 : hasInvite
                 ? 'Sign in to use your invite.'
-                : 'Help build a settlement on the Moon.'
+                : 'Help humanity settle the Moon.'
             }
             hero={
               <>

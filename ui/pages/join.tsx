@@ -61,10 +61,19 @@ export default function Join({
   if (citizen) return null
 
   return (
-    <>
-      <PrintHead />
-      {JOIN_FILM_VIMEO_ID && (
-        <NextHead>
+    <section id="join-container" className="overflow-hidden bg-[#010208]">
+      <Head
+        title={'Join MoonDAO - Space Acceleration Network'}
+        description={
+          'Join the Space Acceleration Network - a global community funding and connecting the people working toward a permanent settlement on the Moon.'
+        }
+        image="https://ipfs.io/ipfs/QmbExwDgVoDYpThFaVRRxUkusHnXxMj3Go8DdWrXg1phxi"
+      >
+        <link rel="preload" as="image" href="/assets/NetworkHero.webp" />
+        <link rel="preload" as="image" href="/assets/JoinImage.webp" />
+        <link rel="preload" as="image" href="/assets/citizen-default.webp" />
+        <link rel="preload" as="image" href="/assets/team_image.webp" />
+        {JOIN_FILM_VIMEO_ID && (
           <script
             type="application/ld+json"
             key="join-film-jsonld"

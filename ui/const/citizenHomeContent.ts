@@ -328,7 +328,12 @@ export const HOME_FAQ: FaqItem[] = [
   {
     question: 'What is MoonDAO, in plain words?',
     answer:
-      'A global community that pools money and skills to build a permanent base on the Moon. Members fund projects, vote on decisions and work together, in public.',
+      'A global community that helps humanity settle the Moon. Members fund space projects, run prizes, vote on decisions and work together, in public.',
+  },
+  {
+    question: 'Is MoonDAO building its own Moon base?',
+    answer:
+      'No. Space agencies and companies are building the landers, rovers and habitats. We help the work move faster with project grants, prizes for lunar milestones and a crowdfunding platform any space team can apply to use.',
   },
   {
     question: 'Will I go to space?',
