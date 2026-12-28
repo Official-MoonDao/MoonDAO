@@ -59,6 +59,7 @@ import {
   matchesSavedDiscountPayment,
   pendingPaymentOutcome,
   readUnresolvedCheckoutPayment,
+  recoveredMintEvidence,
   restoredCheckoutSubstate,
   runPostMintNonCriticalTasks,
   shouldBlockRepayment,
@@ -202,6 +203,19 @@ async function sendAndWait(
 
 // How long to wait on a payment before offering to look it up by hand.
 const PENDING_PATIENCE_MS = 4 * 60_000
+
+/** Counts a citizenship that finished after its payment looked lost. */
+async function reportRecoveredMint(payment: UnresolvedCheckoutPayment | null) {
+  if (!payment) return
+  let receiptStatus: unknown
+  if (payment.txHash && payment.chainId) {
+    const rpc = getRpcClient({ client, chain: defineChain(payment.chainId) }) as any
+    const params = [payment.txHash]
+    const receipt = await rpc({ method: 'eth_getTransactionReceipt', params }).catch(() => null)
+    receiptStatus = receipt?.status
+  }
+  trackMintSuccess({ plan: 'citizen', ...recoveredMintEvidence(payment, receiptStatus) })
+}
 
 const ONE_YEAR_SECONDS = 365 * 24 * 60 * 60
 // How long the invite eligibility check may run before offering a retry.
@@ -1610,6 +1624,8 @@ export function useCitizenCheckout({
             chainName: isDiscount ? DEFAULT_CHAIN_V5.name : selectedChain.name,
             token: isDiscount ? inviteToken : undefined,
             dueWei: isDiscount ? discountQuote?.dueWei : undefined,
+            memberWei: isDiscount ? undefined : payWei.toString(),
+            paymentMethod,
             imageUri: mintedImageUri || undefined,
             submittedAt: Date.now(),
           })
@@ -1844,6 +1860,14 @@ export function useCitizenCheckout({
             }))
             setIsCitizen(true)
             mintReported = true
+            // Read before handlePostMint clears it.
+            const recovered = readUnresolvedCheckoutPayment(address)
+            void reportRecoveredMint(
+              recovered ??
+                (freeMint
+                  ? { kind: 'tx_submitted_unverified', mode: 'free', address, submittedAt: 0 }
+                  : null)
+            )
             await handlePostMint(
               probe.tokenId,
               fallbackProfile,
@@ -1947,6 +1971,7 @@ export function useCitizenCheckout({
         // never fall back to raw uncropped `inputImage`.
         const recoveredImageFile =
           mintedForAddress?.file ?? (recoveredImageUri ? null : photoRef.current)
+        void reportRecoveredMint(readUnresolvedCheckoutPayment(address) ?? activeUnresolved)
         await handlePostMint(probe.tokenId, profile, recoveredImageUri, recoveredImageFile)
         return
       }

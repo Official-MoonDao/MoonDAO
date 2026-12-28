@@ -10,6 +10,7 @@ import {
   updateCitizenReferral,
 } from '../citizen/referral'
 import { COOKIE_CONSENT_EXEMPT_REGIONS, cookieBannerDecision } from '../geo/countryCode'
+import { recoveredMintEvidence } from '../onboarding/citizenCheckoutState'
 import {
   readCitizenOnrampProvider,
   rememberCitizenOnrampProvider,
@@ -407,6 +408,41 @@ describe('ga4 events', () => {
     } finally {
       Object.assign(metaPixel, { META_PIXEL_ID: originalId })
       metaPixel.resetMetaPixelState()
+    }
+  })
+
+  it('counts a recovered payment as a purchase only when the network confirmed it', () => {
+    const payment = {
+      kind: 'tx_submitted_unverified' as const,
+      mode: 'direct' as const,
+      address: WALLET,
+      txHash: TX,
+      memberWei: '36',
+      paymentMethod: 'card' as const,
+      submittedAt: 1,
+    }
+    const names = (changes: object, status: unknown) => {
+      const calls = installGtag()
+      trackMintSuccess({
+        plan: 'citizen',
+        ...recoveredMintEvidence({ ...payment, ...changes }, status),
+      })
+      return calls.map((call) => call[1])
+    }
+    assert.deepStrictEqual(names({}, '0x1'), ['citizen_mint_success', 'purchase'])
+    assert.deepStrictEqual(names({ mode: 'cross_chain' }, 'success'), [
+      'citizen_mint_success',
+      'purchase',
+    ])
+    const notPurchases: [object, unknown][] = [
+      [{}, '0x0'],
+      [{}, undefined],
+      [{ memberWei: undefined }, '0x1'],
+      [{ mode: 'discount' }, '0x1'],
+      [{ mode: 'free', txHash: undefined }, undefined],
+    ]
+    for (const [changes, status] of notPurchases) {
+      assert.deepStrictEqual(names(changes, status), ['citizen_mint_success'])
     }
   })
 

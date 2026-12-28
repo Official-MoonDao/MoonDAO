@@ -1488,6 +1488,19 @@ describe('citizen checkout transaction reliability & progress states', () => {
       readUnresolvedCheckoutPayment('0x0000000000000000000000000000000000000002')
     ).to.equal(null)
 
+    // What was paid survives later updates about the same payment, so a mint
+    // that is found after a reload can still be counted as a purchase.
+    writeUnresolvedCheckoutPayment({ ...unresolved, memberWei: '36', paymentMethod: 'card' })
+    writeUnresolvedCheckoutPayment({ ...unresolved, errorMessage: 'Still checking' })
+    expect(readUnresolvedCheckoutPayment(unresolved.address)).to.include({
+      memberWei: '36',
+      paymentMethod: 'card',
+      errorMessage: 'Still checking',
+    })
+    writeUnresolvedCheckoutPayment({ ...unresolved, txHash: `0x${'c'.repeat(64)}` })
+    expect(readUnresolvedCheckoutPayment(unresolved.address)?.memberWei).to.equal(undefined)
+    writeUnresolvedCheckoutPayment(unresolved)
+
     // Another wallet writing and clearing its own unresolved payment must not
     // overwrite or erase the first wallet's unresolved payment.
     const otherWalletUnresolved = {

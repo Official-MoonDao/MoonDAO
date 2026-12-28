@@ -45,6 +45,9 @@ declare global {
 
 let loaded = false
 
+/** A landing view that arrived before the visitor's consent was known. */
+let heldView: { pathname: string; contentName: string } | null = null
+
 export function isValidPixelId(id: string | undefined | null): boolean {
   return !!id && PIXEL_ID_PATTERN.test(id)
 }
@@ -176,24 +179,44 @@ export function revokePixel(): void {
   loaded = false
 }
 
-function send(event: string, params?: Record<string, unknown>, eventId?: string): void {
-  if (typeof window === 'undefined') return
+/** Returns whether the event went to the pixel. */
+function send(event: string, params?: Record<string, unknown>, eventId?: string): boolean {
+  if (typeof window === 'undefined') return false
   try {
-    if (!ensurePixel(window.location?.pathname || '')) return
+    if (!ensurePixel(window.location?.pathname || '')) return false
     if (eventId) window.fbq!('track', event, params || {}, { eventID: eventId })
     else if (params) window.fbq!('track', event, params)
     else window.fbq!('track', event)
+    return true
   } catch {
     // Analytics must never break checkout.
+    return false
   }
 }
 
-export function pixelPageView(): void {
-  send('PageView')
+export function pixelPageView(): boolean {
+  return send('PageView')
 }
 
+/**
+ * On a first visit the page renders before the cookie banner has an answer, so
+ * the view waits in memory. Nothing reaches Meta unless consent is granted
+ * while the visitor is still on the same page.
+ */
 export function pixelViewContent(contentName: string): void {
-  send('ViewContent', { content_name: contentName, content_category: 'membership' })
+  heldView = null
+  if (send('ViewContent', { content_name: contentName, content_category: 'membership' })) return
+  if (typeof window === 'undefined' || readConsent() !== null) return
+  heldView = { pathname: window.location?.pathname || '', contentName }
+}
+
+/** Sends the held landing view once consent is granted, or drops it. */
+export function releaseHeldPixelView(): void {
+  const view = heldView
+  heldView = null
+  if (!view || typeof window === 'undefined') return
+  if (window.location?.pathname !== view.pathname) return
+  pixelViewContent(view.contentName)
 }
 
 export function pixelInitiateCheckout(valueUsd: number): void {
@@ -229,4 +252,5 @@ export function pixelPurchase(transactionId: string): void {
 /** Test hook. */
 export function resetMetaPixelState(): void {
   loaded = false
+  heldView = null
 }
