@@ -6,7 +6,7 @@ import {
 } from 'const/config'
 import type { ProjectCyclePhase } from 'const/config'
 import { useRouter } from 'next/router'
-import { PROJECT_ACTIVE } from '@/lib/nance/types'
+import { PROJECT_ACTIVE, PROJECT_VOTE_FAILED } from '@/lib/nance/types'
 import {
   getLivePhaseOverride,
   resolveLivePhase,
@@ -109,7 +109,7 @@ export async function getStaticProps() {
       isSenateVote: livePhase === 'senate',
     })
     let currentProjects: Project[] = []
-    const pastProjects: Project[] = []
+    let pastProjects: Project[] = []
 
     for (const project of projects) {
       // Current-cycle pending rows are handled by getCurrentCycleProposals;
@@ -126,6 +126,11 @@ export async function getStaticProps() {
     // projects. Pending rows already skip `nonProjectProposal` in
     // getCurrentCycleProposals.
     currentProjects = await excludeNonProjectProposals(currentProjects)
+    // Some that passed are stored as failed instead, which would list them as
+    // projects that weren't approved.
+    const isFailed = (project: Project) => project.active == PROJECT_VOTE_FAILED
+    const failedProjects = await excludeNonProjectProposals(pastProjects.filter(isFailed))
+    pastProjects = pastProjects.filter((p) => !isFailed(p) || failedProjects.includes(p))
     // For active/past projects whose stored name is empty or "Untitled",
     // fetch the IPFS proposal JSON server-side so the pre-rendered HTML
     // already carries the real title instead of "Untitled Project".
