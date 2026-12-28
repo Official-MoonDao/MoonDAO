@@ -31,10 +31,6 @@ function hasMemberVoteAudit({ year, quarter }: Quarter): boolean {
   )
 }
 
-export function hasFinalReport(p: Project): boolean {
-  return Boolean(p.finalReportIPFS || p.finalReportLink)
-}
-
 const label = ({ quarter, year }: Quarter) => `Q${quarter || '?'} ${year || ''}`.trim()
 
 export default function PastProjects({ projects }: { projects: Project[] }) {

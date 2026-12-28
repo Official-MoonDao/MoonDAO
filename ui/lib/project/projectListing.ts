@@ -45,6 +45,9 @@ export function projectMatches(project: Project, search: string): boolean {
 /** A past project was funded and finished. The other past rows are proposals that didn't pass. */
 export const wasCompleted = (project: Project) => Number(project.active) === PROJECT_ENDED
 
+export const hasFinalReport = (project: Project): boolean =>
+  Boolean(project.finalReportIPFS || project.finalReportLink)
+
 /** The description as one plain line, without Markdown or the template's own instructions. */
 export function projectSummary(description: string | undefined): string {
   return String(description ?? '')
