@@ -49,6 +49,7 @@ export default function useProjectData(
   const [managerHatId, setManagerHatId] = useState<any>()
 
   const [finalReportMarkdown, setFinalReportMarkdown] = useState<string>()
+  const [finalReportFailed, setFinalReportFailed] = useState(false)
   const [totalBudget, setTotalBudget] = useState<number>()
 
   useEffect(() => {
@@ -78,11 +79,16 @@ export default function useProjectData(
 
   useEffect(() => {
     async function getFinalReportMarkdown() {
-      const res = await fetch(
-        `https://ipfs.io/ipfs/${project?.finalReportIPFS.split('ipfs://')[1]}`
-      )
-      const markdown = await res.text()
-      setFinalReportMarkdown(markdown)
+      try {
+        const cid = project?.finalReportIPFS.split('ipfs://')[1]
+        if (!cid) throw new Error(`Not an IPFS address: ${project?.finalReportIPFS}`)
+        const res = await fetch(`https://ipfs.io/ipfs/${cid}`)
+        if (!res.ok) throw new Error(`Final report returned ${res.status}`)
+        setFinalReportMarkdown(await res.text())
+      } catch (error) {
+        console.error('Error loading the final report:', error)
+        setFinalReportFailed(true)
+      }
     }
     if (enabled && project?.finalReportIPFS) getFinalReportMarkdown()
   }, [project?.finalReportIPFS, enabled])
@@ -208,6 +214,7 @@ export default function useProjectData(
     adminHatId,
     managerHatId,
     finalReportMarkdown,
+    finalReportFailed,
     totalBudget,
     isLoading,
   }

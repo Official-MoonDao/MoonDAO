@@ -1,0 +1,130 @@
+/* The project page. Sits on the homepage's `.root` tokens (CitizenHome.module.css). */
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.4rem;
+  margin: 0.9rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: rgb(255 255 255 / 0.92);
+}
+
+.facts strong {
+  font-weight: 650;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.5rem;
+  margin-top: 1.4rem;
+}
+
+/* Every tab stays in view: they wrap instead of scrolling out of sight. */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 1.75rem;
+  padding: 4px;
+  border-radius: 0.8rem;
+  background: var(--tile);
+}
+
+.tab {
+  flex: 1 0 auto;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border-radius: 0.55rem;
+  color: var(--muted);
+  font-size: 1rem;
+  font-weight: 600;
+  white-space: nowrap;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.tab[aria-pressed='true'] {
+  background: var(--ink);
+  color: #0a0e45;
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 2px;
+}
+
+.columns {
+  display: grid;
+  gap: 2rem;
+}
+
+.main {
+  min-width: 0;
+}
+
+.text {
+  max-width: 75ch;
+}
+
+.text article > :first-child {
+  margin-top: 0;
+}
+
+/* Holds tools that keep their own older styling, such as the treasury. */
+.panel {
+  border-radius: 1rem;
+  background: var(--tile);
+}
+
+.panelPadded {
+  padding: clamp(1rem, 2.5vw, 1.75rem);
+}
+
+.votes {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+}
+
+@media (min-width: 1024px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr) 22rem;
+    gap: 3.5rem;
+  }
+
+  .votes {
+    order: 2;
+    position: sticky;
+    top: 6rem;
+    align-self: start;
+  }
+}
+
+.missing {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+  max-width: 62ch;
+}
+
+.missing p {
+  color: var(--muted);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tab:hover:not([aria-pressed='true']) {
+    color: var(--ink);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab {
+    transition: none;
+  }
+}

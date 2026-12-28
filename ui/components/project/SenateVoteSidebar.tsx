@@ -22,9 +22,12 @@ export default function SenateVoteSidebar({
   // the eye lands on the primary CTA. The breakdown is still fully
   // legible at hover/focus.
   secondary = false,
+  // The proposal has moved on, so the vote can't still be open.
+  closed = false,
 }: {
   mdp: number
   secondary?: boolean
+  closed?: boolean
 }) {
   const chain = DEFAULT_CHAIN_V5
   const chainSlug = getChainSlug(chain)
@@ -65,7 +68,7 @@ export default function SenateVoteSidebar({
         className: 'bg-red-500/15 border-red-500/40 text-red-200',
       }
     : {
-        label: 'Senate vote in progress',
+        label: closed ? 'Vote closed' : 'Senate vote in progress',
         className: 'bg-slate-500/15 border-slate-500/40 text-slate-200',
       }
 
