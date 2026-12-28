@@ -4,7 +4,7 @@ import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { prepareContractCall, sendAndConfirmTransaction } from 'thirdweb'
 import { useActiveAccount } from 'thirdweb/react'
-import { unpinCitizenImage, unpinTeamImage } from '@/lib/ipfs/unpin'
+import { unpinTeamImage } from '@/lib/ipfs/unpin'
 import deleteResponse from '@/lib/typeform/deleteResponse'
 import { getAttribute } from '@/lib/utils/nft'
 import StandardButton from '../layout/StandardButton'
@@ -15,7 +15,6 @@ type DeleteProfileDataProps = {
   setEnabled: (enabled: boolean) => void
   tableContract: any
   tokenId: any
-  type: string
 }
 
 export default function DeleteProfileData({
@@ -23,7 +22,6 @@ export default function DeleteProfileData({
   setEnabled,
   tableContract,
   tokenId,
-  type,
 }: DeleteProfileDataProps) {
   const account = useActiveAccount()
   const router = useRouter()
@@ -36,69 +34,35 @@ export default function DeleteProfileData({
     const formResponseId = getAttribute(nft?.metadata?.attributes, 'formId')?.value
 
     try {
-      let transaction
-      if (type === 'team') {
-        try { await unpinTeamImage(tokenId) } catch (e) { console.warn('Failed to unpin team image:', e) }
+      try { await unpinTeamImage(tokenId) } catch (e) { console.warn('Failed to unpin team image:', e) }
 
-        try {
-          await deleteResponse(
-            process.env.NEXT_PUBLIC_TYPEFORM_TEAM_FORM_ID as string,
-            formResponseId
-          )
-        } catch (e) { console.warn('Failed to delete typeform response:', e) }
+      try {
+        await deleteResponse(
+          process.env.NEXT_PUBLIC_TYPEFORM_TEAM_FORM_ID as string,
+          formResponseId
+        )
+      } catch (e) { console.warn('Failed to delete typeform response:', e) }
 
-        transaction = prepareContractCall({
-          contract: tableContract,
-          method: 'updateTableDynamic' as string,
-          params: [
-            tokenId,
-            [
-              'name',
-              'description',
-              'image',
-              'twitter',
-              'instagram',
-              'linkedin',
-              'communications',
-              'website',
-              'view',
-              'formId',
-            ],
-            ['', '', '', '', '', '', '', '', '', ''],
+      const transaction = prepareContractCall({
+        contract: tableContract,
+        method: 'updateTableDynamic' as string,
+        params: [
+          tokenId,
+          [
+            'name',
+            'description',
+            'image',
+            'twitter',
+            'instagram',
+            'linkedin',
+            'communications',
+            'website',
+            'view',
+            'formId',
           ],
-        })
-      } else if (type === 'citizen') {
-        try { await unpinCitizenImage(tokenId) } catch (e) { console.warn('Failed to unpin citizen image:', e) }
-
-        try {
-          await deleteResponse(
-            process.env.NEXT_PUBLIC_TYPEFORM_CITIZEN_FORM_ID as string,
-            formResponseId
-          )
-        } catch (e) { console.warn('Failed to delete typeform response:', e) }
-
-        transaction = prepareContractCall({
-          contract: tableContract,
-          method: 'updateTableDynamic' as string,
-          params: [
-            tokenId,
-            [
-              'name',
-              'description',
-              'image',
-              'location',
-              'discord',
-              'twitter',
-              'instagram',
-              'linkedin',
-              'website',
-              'view',
-              'formId',
-            ],
-            ['', '', '', '', '', '', '', '', '', '', ''],
-          ],
-        })
-      }
+          ['', '', '', '', '', '', '', '', '', ''],
+        ],
+      })
 
       if (!transaction || !account) {
         console.error('Delete failed: transaction or account is missing', { transaction: !!transaction, account: !!account, tableContract: !!tableContract })

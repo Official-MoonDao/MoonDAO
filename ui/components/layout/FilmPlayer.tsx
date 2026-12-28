@@ -36,6 +36,8 @@ type FilmPlayerProps = {
   endCard?: FilmEndCard
   caption?: ReactNode
   className?: string
+  /** The visitor already pressed play elsewhere: skip the teaser and start with sound. */
+  startPlaying?: boolean
 }
 
 // Talks to the Vimeo iframe over its postMessage API rather than loading
@@ -70,11 +72,12 @@ export default function FilmPlayer({
   endCard,
   caption,
   className = '',
+  startPlaying = false,
 }: FilmPlayerProps) {
   // 'preload': mounted early, waits for a play command. 'click': mounted by
   // the click itself, so it autoplays from its URL like a plain embed.
-  const [mounted, setMounted] = useState<null | 'preload' | 'click'>(null)
-  const [playing, setPlaying] = useState(false)
+  const [mounted, setMounted] = useState<null | 'preload' | 'click'>(startPlaying ? 'click' : null)
+  const [playing, setPlaying] = useState(startPlaying)
   const [ended, setEnded] = useState(false)
   const frameRef = useRef<HTMLDivElement>(null)
   const loopRef = useRef<HTMLVideoElement>(null)

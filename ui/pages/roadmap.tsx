@@ -94,7 +94,7 @@ const phases: Phase[] = [
       },
     ],
     description:
-      'MoonDAO proved that a decentralized community can accomplish what only nations and billionaires had done before — send a human being to space. This phase established our credibility and demonstrated the power of internet-native coordination for space exploration.',
+      'The community bought the seats and voted on who would fly. Blue Origin built and flew the rocket. That split, where members fund and choose while specialists build, is still how MoonDAO works.',
     image: '/home/MoonDAO-New-Shepard.jpg',
   },
   {
@@ -138,170 +138,112 @@ const phases: Phase[] = [
     title: 'Launchpad',
     subtitle: 'Community Space Funding',
     year: '2025',
-    status: 'active',
+    status: 'completed',
     icon: '/assets/MoonDAOLaunchpad.svg',
     iconAlt: 'Launchpad',
     color: 'from-orange-500 to-amber-500',
     glowColor: 'shadow-orange-500/40',
     milestones: [
       {
-        label: 'MoonDAO Launchpad Live',
+        label: 'Constitution on the Moon',
         detail:
-          'May 2025 — The Launchpad platform launched, enabling open community crowdfunding for space missions and projects with built-in rewards for backers.',
+          "March 2025 — Our constitution reached the lunar surface aboard Firefly's Blue Ghost lander.",
         done: true,
       },
       {
-        label: 'Starship Access',
+        label: 'MoonDAO Launchpad Live',
         detail:
-          'Fundraise for ownership of a Starship or equivalent launch vehicle and guaranteed refuel missions — the key to making lunar settlement physically possible.',
-        done: false,
+          'May 2025 — The Launchpad opened, so space teams can apply to crowdfund a mission from a global community.',
+        done: true,
       },
     ],
     description:
-      'The Launchpad is the economic engine for getting to the Moon. By creating an open platform where anyone can fund, launch, and invest in space missions, MoonDAO is building the financial rails for a lunar economy. The immediate priority is securing access to a Starship-class launch vehicle.',
+      'Good space projects often stall for lack of early money. The Launchpad gives teams a public place to raise it, with every contribution on the record.',
     image: '/assets/launchpad/moondao-launchpad-hero.png',
   },
   {
-    id: 'settlement-design',
+    id: 'prizes',
     era: 'Phase 4',
-    title: 'Settlement Design',
-    subtitle: 'Designing the Lunar Base',
+    title: 'Prizes and Forecasts',
+    subtitle: 'Backing the Teams That Build',
     year: '2026',
     status: 'active',
     icon: '/assets/icon-project.svg',
-    iconAlt: 'Design',
+    iconAlt: 'Prizes',
     color: 'from-sky-500 to-blue-500',
     glowColor: 'shadow-sky-500/40',
     milestones: [
       {
-        label: 'Settlement Architecture',
+        label: 'Moon Base Zero Opened',
         detail:
-          'Design of major lunar settlement components — habitation modules, life support systems, power generation, and communication infrastructure.',
-        done: false,
+          'A free simulation, on real lunar terrain, of the technology a permanent base needs and the teams competing to provide it.',
+        done: true,
       },
       {
-        label: 'Component Specifications',
+        label: 'First Three Prizes Opened',
         detail:
-          'Detailed engineering specifications completed and ready for manufacturing on Earth.',
+          'Touchdown is for the next lander to land upright and keep working, First Tracks for the first commercial rover to drive, and Water Ice for the first to confirm ice on the ground.',
+        done: true,
+      },
+      {
+        label: 'Night Shift Prize',
+        detail: 'In preparation: a prize for power that lasts through a full lunar night.',
         done: false,
       },
     ],
     description:
-      "This is where MoonDAO is today. We're actively designing the components that will make a permanent lunar settlement a reality. This includes habitation, power, life support, and communication systems — all coordinated through our open governance and launchpad.",
+      'This is where MoonDAO is today. Space agencies and companies are building the landers, rovers and power systems. We publish the milestones that matter, put prizes on them, and let anyone forecast who gets there first.',
     image: '/assets/Rovers.webp',
-  },
-  {
-    id: 'manufacturing',
-    era: 'Phase 5',
-    title: 'Manufacturing',
-    subtitle: 'Building on Earth',
-    year: '2027',
-    status: 'upcoming',
-    icon: '/assets/icon-contract.svg',
-    iconAlt: 'Manufacturing',
-    color: 'from-pink-500 to-rose-500',
-    glowColor: 'shadow-pink-500/40',
-    milestones: [
-      {
-        label: 'First Settlers Selected',
-        detail: 'A global open process to select the first crew for the lunar settlement.',
-        done: false,
-      },
-      {
-        label: 'Component Manufacturing',
-        detail: 'Key settlement components manufactured and tested with Earth-based simulations.',
-        done: false,
-      },
-    ],
-    description:
-      'With designs finalized, manufacturing begins. Components will be built and rigorously tested in Earth-based simulations that replicate lunar conditions. In parallel, the first lunar settlers will be selected through an open, community-driven process.',
-    image: '/assets/launchpad/Astronaut-Handshake.png',
-  },
-  {
-    id: 'launch-prep',
-    era: 'Phase 6',
-    title: 'Ready for Launch',
-    subtitle: 'Final Testing & Preparation',
-    year: '2028',
-    status: 'upcoming',
-    icon: '/assets/launchpad/rocket.svg',
-    iconAlt: 'Rocket',
-    iconSize: 36,
-    color: 'from-red-500 to-orange-500',
-    glowColor: 'shadow-red-500/40',
-    milestones: [
-      {
-        label: 'Earth-Based Simulation Complete',
-        detail: 'Full end-to-end simulation of lunar settlement operations completed on Earth.',
-        done: false,
-      },
-      {
-        label: 'Components Tested & Flight-Ready',
-        detail: 'All settlement components pass final testing and are prepared for lunar transit.',
-        done: false,
-      },
-    ],
-    description:
-      'Every component is tested, every system is validated, and every crew member is trained. This is the final checkpoint before committing hardware and humans to the Moon.',
-    image: '/assets/Moon-Launch.webp',
-  },
-  {
-    id: 'construction',
-    era: 'Phase 7',
-    title: 'Base Construction',
-    subtitle: 'Building on the Moon',
-    year: '2029',
-    status: 'upcoming',
-    icon: '/assets/icon-globe.svg',
-    iconAlt: 'Moon Base',
-    color: 'from-indigo-500 to-violet-500',
-    glowColor: 'shadow-indigo-500/40',
-    milestones: [
-      {
-        label: 'Infrastructure Arrives on the Moon',
-        detail:
-          'Settlement components are delivered to the lunar surface via Starship or equivalent launch vehicle.',
-        done: false,
-      },
-      {
-        label: 'First Crew Begins Construction',
-        detail: 'The first human crew arrives on the Moon and begins assembling the settlement.',
-        done: false,
-      },
-    ],
-    description:
-      "Infrastructure is sent to the Moon, and the first crew begins construction of humanity's first permanent settlement beyond Earth. This is the culmination of years of design, testing, and community coordination.",
-    image: '/assets/launchpad/Lunar-Satellites.png',
   },
   {
     id: 'lunar-settlement',
     era: 'The Goal',
-    title: 'Lunar Settlement',
-    subtitle: "New Year's Eve on the Moon",
-    year: '2030',
+    title: 'A Permanent Lunar Settlement',
+    subtitle: 'Built by Many, Open to Everyone',
+    year: 'Ongoing',
     status: 'upcoming',
-    icon: '/assets/icon-events.svg',
-    iconAlt: 'Lunar Party',
+    icon: '/assets/icon-globe.svg',
+    iconAlt: 'Lunar settlement',
     color: 'from-yellow-400 to-amber-400',
     glowColor: 'shadow-yellow-400/50',
     milestones: [
       {
-        label: 'Minimum Viable Lunar Settlement Complete',
+        label: 'The Missing Pieces, Proven',
         detail:
-          'A functional, habitable settlement on the lunar surface — the first permanent human presence on the Moon.',
+          'Reliable landings, mobility, water and power through the night, each shown to work by the team that built it.',
         done: false,
       },
       {
-        label: "New Year's Eve on the Moon",
-        detail:
-          "Celebrate humanity's greatest achievement with a party on the Moon — a moment that proves what decentralized coordination can accomplish.",
+        label: 'People Stay',
+        detail: 'Crews live on the Moon for good, with a say for people from every country.',
         done: false,
       },
     ],
     description:
-      "This is why MoonDAO exists. A permanent settlement on the Moon, built by a global community and governed by the people who made it possible. Not one nation's flag — everyone's Moon.",
+      'No single organization will settle the Moon, and MoonDAO is not building a base of its own. Our job is to help the teams who are building get there sooner, and to keep the door open for everyone else.',
     image: '/assets/Lunar-Colony-Dark.webp',
     imagePosition: 'object-bottom',
+  },
+]
+
+const ROLES = [
+  {
+    title: 'What MoonDAO does',
+    items: [
+      'Funds space projects chosen by member vote',
+      'Runs prizes for milestones on the Moon',
+      'Helps teams crowdfund missions on the Launchpad',
+      'Tracks the race to a permanent base in Moon Base Zero',
+    ],
+  },
+  {
+    title: 'What others do',
+    items: [
+      'Space agencies and companies build the landers, rovers and habitats',
+      'Launch providers fly them',
+      'Independent teams compete for our prizes and grants',
+      'Many nations and companies will build and run the base',
+    ],
   },
 ]
 
@@ -328,25 +270,6 @@ function StarField() {
           }}
         />
       ))}
-    </div>
-  )
-}
-
-function ProgressBar({ phases: p }: { phases: Phase[] }) {
-  const completed = p.filter((ph) => ph.status === 'completed').length
-  const pct = (completed / p.length) * 100
-
-  return (
-    <div className="w-full max-w-2xl mx-auto mb-4">
-      <div className="relative h-2 bg-white/10 rounded-full overflow-visible">
-        <div
-          className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-indigo-500 to-purple-500"
-          style={{ width: `${pct}%` }}
-        />
-      </div>
-      <p className="text-center text-sm text-gray-500 mt-3">
-        {completed} of {p.length} phases completed
-      </p>
     </div>
   )
 }
@@ -544,7 +467,7 @@ export default function Roadmap() {
     <Container>
       <WebsiteHead
         title="Roadmap"
-        description="MoonDAO's roadmap from launch to lunar settlement. Track our progress toward putting a permanent human presence on the Moon by 2030."
+        description="How MoonDAO helps humanity settle the Moon: funding projects, running prizes and backing the teams that build the hardware."
       />
 
       {/* ───── HERO ───── */}
@@ -576,11 +499,9 @@ export default function Roadmap() {
             </span>
           </h1>
           <p className="text-lg sm:text-xl text-gray-300 max-w-2xl mx-auto mb-12 leading-relaxed">
-            From a decentralized community to a lunar settlement. Every phase brings humanity closer
-            to a permanent presence on the Moon — funded, built, and governed by the people.
+            We&apos;re not building our own Moon base. We fund, reward and rally the teams whose
+            work will make a permanent one possible.
           </p>
-
-          <ProgressBar phases={phases} />
 
           {/* Scroll hint */}
           <div className="mt-8 animate-bounce">
@@ -597,6 +518,33 @@ export default function Roadmap() {
                 d="M19 14l-7 7m0 0l-7-7m7 7V3"
               />
             </svg>
+          </div>
+        </div>
+      </section>
+
+      {/* ───── WHO DOES WHAT ───── */}
+      <section className="relative px-6 pt-8" aria-labelledby="roles-title">
+        <div className="max-w-6xl mx-auto">
+          <h2
+            id="roles-title"
+            className="font-heading font-semibold text-3xl md:text-4xl text-white text-center mb-10"
+          >
+            Who builds the base?
+          </h2>
+          <div className="grid gap-6 md:grid-cols-2">
+            {ROLES.map((role) => (
+              <div
+                key={role.title}
+                className="rounded-2xl border border-white/10 bg-white/[0.04] p-6 sm:p-8"
+              >
+                <h3 className="font-heading font-semibold text-xl text-white mb-4">{role.title}</h3>
+                <ul className="list-disc space-y-3 pl-5 text-gray-300 leading-relaxed">
+                  {role.items.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           </div>
         </div>
       </section>
@@ -650,10 +598,8 @@ export default function Roadmap() {
             Everyone's Moon
           </h2>
           <p className="text-lg sm:text-xl text-gray-300 max-w-2xl mx-auto leading-relaxed mb-12">
-            Not one nation's flag — everyone's Moon. MoonDAO is building the first permanent lunar
-            settlement owned and governed by a global decentralized community. When we celebrate New
-            Year's Eve 2030 on the Moon, it will be humanity's achievement — not any single
-            government's or corporation's.
+            A permanent settlement will take many nations, companies and communities. MoonDAO is how
+            anyone, anywhere, can have a part in it.
           </p>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">

@@ -2,6 +2,8 @@ import CitizenABI from 'const/abis/Citizen.json'
 import { CITIZEN_ADDRESSES, DEFAULT_CHAIN_V5 } from 'const/config'
 import { getContract, readContract } from 'thirdweb'
 import { getChainSlug } from '../thirdweb/chain'
+import { TRIAL_ENDING_DAY } from './renewalCoverage'
+import { isFreeMonthTerm } from './trialInvite'
 
 // Citizenship is a subscription NFT: `expiresAt(tokenId)` returns the unix
 // second at which it lapses. Once lapsed the wallet keeps the token but loses
@@ -79,14 +81,19 @@ export function setCachedCitizenExpiry(
  * Reads `expiresAt` for a citizen token. Returns `null` when the read fails so
  * callers can fail open — an RPC blip must never lock a paid-up citizen out of
  * the app (same reasoning as CitizenProvider's Tableland error handling).
+ *
+ * The cache answers "is this citizen active" quickly. Pass `fresh` when the date
+ * itself matters: it can move earlier, because a free month is minted as a full
+ * year and shortened a few seconds later.
  */
 export async function fetchCitizenExpiresAt(
   tokenId: string,
-  chain: { id: number; name?: string } = DEFAULT_CHAIN_V5
+  chain: { id: number; name?: string } = DEFAULT_CHAIN_V5,
+  { fresh = false }: { fresh?: boolean } = {}
 ): Promise<number | null> {
   if (!tokenId) return null
 
-  const cached = getCachedCitizenExpiry(tokenId, chain.id)
+  const cached = fresh ? undefined : getCachedCitizenExpiry(tokenId, chain.id)
   if (cached !== undefined) return cached
 
   try {
@@ -131,6 +138,16 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000
 export const CITIZENSHIP_RENEWAL_ALERT_DAYS = 30
 
 /**
+ * How many days before the end the renewal alert starts. A free month waits for
+ * its last week, the same day its first reminder email goes out.
+ */
+export function renewalAlertDays(expiresAt: number, trialEndsAt?: number | null): number {
+  return isFreeMonthTerm(expiresAt, trialEndsAt ?? undefined)
+    ? TRIAL_ENDING_DAY
+    : CITIZENSHIP_RENEWAL_ALERT_DAYS
+}
+
+/**
  * Whole days until `expiresAt`, rounded up so the last day still counts as 1.
  * Returns null when the timestamp is missing or unreadable.
  */
@@ -142,9 +159,13 @@ export function daysUntilCitizenshipExpiry(
   return Math.ceil((expiresAt * 1000 - nowMs) / MS_PER_DAY)
 }
 
-export function isCitizenshipRenewalUrgent(expiresAt?: number | null, nowMs = Date.now()): boolean {
+export function isCitizenshipRenewalUrgent(
+  expiresAt?: number | null,
+  nowMs = Date.now(),
+  alertDays = CITIZENSHIP_RENEWAL_ALERT_DAYS
+): boolean {
   const days = daysUntilCitizenshipExpiry(expiresAt, nowMs)
-  return days !== null && days <= CITIZENSHIP_RENEWAL_ALERT_DAYS
+  return days !== null && days <= alertDays
 }
 
 export function formatCitizenshipExpiryDate(expiresAt: number): string {
@@ -156,10 +177,14 @@ export function formatCitizenshipExpiryDate(expiresAt: number): string {
 }
 
 /** Date line next to the dashboard Renew button. Urgent copy includes days left. */
-export function citizenshipRenewalLabel(expiresAt: number, nowMs = Date.now()): string {
+export function citizenshipRenewalLabel(
+  expiresAt: number,
+  nowMs = Date.now(),
+  alertDays = CITIZENSHIP_RENEWAL_ALERT_DAYS
+): string {
   const date = formatCitizenshipExpiryDate(expiresAt)
   const days = daysUntilCitizenshipExpiry(expiresAt, nowMs)
-  if (days === null || days > CITIZENSHIP_RENEWAL_ALERT_DAYS) return `Expires ${date}`
+  if (days === null || days > alertDays) return `Expires ${date}`
   if (days <= 0) return `Expires today · ${date}`
   if (days === 1) return `1 day left · ${date}`
   return `${days} days left · ${date}`

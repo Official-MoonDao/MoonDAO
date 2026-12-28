@@ -67,7 +67,7 @@ const SKY_TINT: [number, number, number] = [0.72, 0.8, 1.0]
 // Regolith is very slightly warm and almost perfectly neutral. Resist the urge
 // to make this a colour: lunar soil is grey, and the brown in Apollo surface
 // photography is largely film stock.
-const REGOLITH_TINT: [number, number, number] = [1.0, 0.972, 0.93]
+const REGOLITH_TINT: [number, number, number] = [1.0, 0.98, 0.953]
 
 // A disc of cloud and ocean at Bond albedo ~0.3, lit by the same sun, and then
 // halved because at any moment roughly half of what faces the Moon is night.

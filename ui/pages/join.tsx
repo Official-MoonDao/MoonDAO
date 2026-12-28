@@ -1,271 +1,70 @@
-import { PlusCircleIcon } from '@heroicons/react/20/solid'
-import { GlobeAmericasIcon, ListBulletIcon, MoonIcon } from '@heroicons/react/24/outline'
-import CitizenTableABI from 'const/abis/CitizenTable.json'
-import TeamTableABI from 'const/abis/TeamTable.json'
-import {
-  CITIZEN_TABLE_ADDRESSES,
-  CITIZEN_TABLE_NAMES,
-  DEFAULT_CHAIN_V5,
-  DEPLOYED_ORIGIN,
-  JOBS_TABLE_ADDRESSES,
-  JOBS_TABLE_NAMES,
-  TEAM_TABLE_ADDRESSES,
-  TEAM_TABLE_NAMES,
-} from 'const/config'
-import {
-  JOIN_FILM_UPLOAD_DATE,
-  JOIN_FILM_VIMEO_ID,
-  annualPaymentTerms,
-  citizenVotingTerms,
-  joinFilm,
-  testimonials as testimonialsContent,
-} from 'const/joinPageContent'
-import type { TestimonialWithPhoto } from 'const/joinPageContent'
-import { FEATURED_CITIZENS, FEATURED_TEAMS } from 'const/whitelist'
-import useTranslation from 'next-translate/useTranslation'
-import dynamic from 'next/dynamic'
-import Image from 'next/image'
-import Link from 'next/link'
+import { DEFAULT_CHAIN_V5, DEPLOYED_ORIGIN } from 'const/config'
+import { JOIN_FAQ, PEOPLE_TO_MEET } from 'const/joinBenefits'
+import { JOIN_FILM_UPLOAD_DATE, JOIN_FILM_VIMEO_ID, joinFilm } from 'const/joinPageContent'
+import NextHead from 'next/head'
 import { useRouter } from 'next/router'
-import React, { useState, useEffect, useCallback, useContext, useMemo } from 'react'
-import { getContract, NFT, readContract } from 'thirdweb'
+import { useContext, useEffect } from 'react'
 import CitizenContext from '@/lib/citizen/citizen-context'
-import useETHPrice from '@/lib/etherscan/useETHPrice'
-import { networkCard } from '@/lib/layout/styles'
-import { ownerDisplayName } from '@/lib/project/projectOwnerId'
-import {
-  useCitizenCheckoutLive,
-  usePublicYearEth,
-} from '@/lib/subscription/citizenCheckout'
-import { generatePrettyLink, generatePrettyLinkWithId } from '@/lib/subscription/pretty-links'
-import {
-  displayedYearUsd,
-  FALLBACK_CITIZEN_YEAR_USD,
-  FALLBACK_TEAM_YEAR_USD,
-  formatYearlyUsd,
-} from '@/lib/subscription/publicYearPrice'
-import { citizenRowToNFT, teamRowToNFT } from '@/lib/tableland/convertRow'
-import queryTable from '@/lib/tableland/queryTable'
-import { getChainSlug } from '@/lib/thirdweb/chain'
-import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
-import { useChainDefault } from '@/lib/thirdweb/hooks/useChainDefault'
-import { serverClient } from '@/lib/thirdweb/serverClient'
-import { useShallowQueryRoute } from '@/lib/utils/hooks'
+import useCitizenOffer, { type CitizenYearQuote } from '@/lib/citizen/useCitizenOffer'
+import { VERIFIED_TOTALS } from '@/lib/home/homeTotals'
+import type { OpenRole } from '@/lib/home/openRoles'
+import { openPitchDeadline } from '@/lib/home/pitchDeadline'
+import { readCitizenYearPrice } from '@/lib/home/readCitizenYearPrice'
+import { readOpenRoles } from '@/lib/home/readOpenRoles'
+import { readTrainingSaving } from '@/lib/home/readTrainingSaving'
+import { loadJoinSocialProof, readCitizenCount } from '@/lib/join/socialProof'
 import { serializeJsonLd } from '@/lib/utils/jsonLd'
-import { getAttribute } from '@/lib/utils/nft'
-import {
-  filterUnexpiredNFTs,
-  matchCitizenPhotoByName,
-  readCitizenCount,
-  toFeaturedCitizen,
-  toFeaturedTeam,
-} from '@/lib/join/socialProof'
-import Job, { Job as JobType } from '../components/jobs/Job'
-import Card from '../components/layout/Card'
-import Container from '../components/layout/Container'
-import Frame from '../components/layout/Frame'
-import Head from '../components/layout/Head'
-import JobCitizenUpsell from '@/components/jobs/JobCitizenUpsell'
-import type { FeaturedCitizen } from '@/components/join/FeaturedCitizensMarquee'
-import type { FeaturedTeam } from '@/components/join/FeaturedTeamsMarquee'
-import JoinHero from '@/components/join/JoinHero'
-import CardGridContainer from '@/components/layout/CardGridContainer'
-import { NoticeFooter } from '@/components/layout/NoticeFooter'
-import PaginationButtons from '@/components/layout/PaginationButtons'
-import Search from '@/components/layout/Search'
-import { SectionSkeleton } from '@/components/layout/SkeletonLoader'
-import StandardButton from '@/components/layout/StandardButton'
-import StandardDetailCard from '@/components/layout/StandardDetailCard'
-import Tab from '@/components/layout/Tab'
-import JobsABI from '../const/abis/JobBoardTable.json'
-
-// Dynamic imports for globe components. Only one globe is mounted at a time
-// (see the map tab) so we never hold two WebGL contexts alive at once.
-const LazyEarth = dynamic(() => import('@/components/globe/LazyEarth'), { ssr: false })
-const Moon = dynamic(() => import('@/components/globe/Moon'), { ssr: false })
-
-// Below-the-fold marketing sections are code-split the same way the homepage
-// splits its landing sections (see pages/index.tsx) to keep initial JS light.
-const FeaturedCitizensMarquee = dynamic(() => import('@/components/join/FeaturedCitizensMarquee'), {
-  loading: () => <SectionSkeleton minHeight="min-h-[300px]" />,
-})
-const FeaturedTeamsMarquee = dynamic(() => import('@/components/join/FeaturedTeamsMarquee'), {
-  loading: () => <SectionSkeleton minHeight="min-h-[300px]" />,
-})
-const WhyJoinSection = dynamic(() => import('@/components/join/WhyJoinSection'), {
-  loading: () => <SectionSkeleton />,
-})
-const TestimonialsCarousel = dynamic(() => import('@/components/join/TestimonialsCarousel'), {
-  loading: () => <SectionSkeleton />,
-})
-const InlineJoinCTA = dynamic(() => import('@/components/join/InlineJoinCTA'), {
-  loading: () => <SectionSkeleton minHeight="min-h-[200px]" />,
-})
+import { FundingBlock, RewardsBlock } from '@/components/home/citizen/Benefits'
+import styles from '@/components/home/citizen/CitizenHome.module.css'
+import FrankSection from '@/components/home/citizen/FrankSection'
+import HomeFaq from '@/components/home/citizen/HomeFaq'
+import JoinBar from '@/components/home/citizen/JoinBar'
+import OfferSection from '@/components/home/citizen/OfferSection'
+import PrintHead from '@/components/home/citizen/PrintHead'
+import TeamSection from '@/components/home/citizen/TeamSection'
+import VoicesSection from '@/components/home/citizen/VoicesSection'
+import BenefitsHero from '@/components/join/BenefitsHero'
+import j from '@/components/join/JoinPage.module.css'
+import PeopleSection, { type Person } from '@/components/join/PeopleSection'
+import WorkSection from '@/components/join/WorkSection'
+import { ExpandedFooter } from '@/components/layout/ExpandedFooter'
+import Head from '@/components/layout/Head'
 
 type JoinProps = {
-  citizenCount: number | null
-  filteredTeams: any[]
-  filteredCitizens: any[]
-  jobs: JobType[]
-  citizensLocationData?: any[]
-  featuredCitizens?: FeaturedCitizen[]
-  featuredTeams?: FeaturedTeam[]
-  testimonials?: TestimonialWithPhoto[]
-  // Public yearly dues in USD, resolved at build time. Always positive.
-  citizenYearUsd?: number
-  teamYearUsd?: number
+  citizenYearUsd: number
+  citizenQuote: CitizenYearQuote
+  citizenCount: number
+  pitchDeadline: string | null
+  trainingSaving: number | null
+  roles: OpenRole[]
+  people: Person[]
 }
 
+/** What a year as a Citizen gets you, for people deciding whether to join. */
 export default function Join({
-  filteredTeams = [],
-  filteredCitizens = [],
-  jobs = [],
-  citizensLocationData = [],
-  featuredCitizens = [],
-  featuredTeams = [],
-  testimonials = [],
-  citizenCount = null,
-  citizenYearUsd = FALLBACK_CITIZEN_YEAR_USD,
-  teamYearUsd = FALLBACK_TEAM_YEAR_USD,
+  citizenYearUsd,
+  citizenQuote,
+  citizenCount,
+  pitchDeadline,
+  trainingSaving,
+  roles,
+  people,
 }: JoinProps) {
-  const { t } = useTranslation('common')
-  const { selectedChain } = useContext(ChainContextV5)
   const router = useRouter()
-  const shallowQueryRoute = useShallowQueryRoute()
-  const { citizen } = useContext(CitizenContext)
-
-  const citizenPriceEth = usePublicYearEth('citizen')
-  const teamPriceEth = usePublicYearEth('team')
-  const citizenStakeIncluded = useCitizenCheckoutLive()
-  const { data: citizenUsdLive } = useETHPrice(
-    citizenPriceEth != null && citizenPriceEth > 0 ? citizenPriceEth : 0,
-    'ETH_TO_USD'
-  )
-  const { data: teamUsdLive } = useETHPrice(
-    teamPriceEth != null && teamPriceEth > 0 ? teamPriceEth : 0,
-    'ETH_TO_USD'
-  )
-  const citizenUsd = displayedYearUsd(citizenUsdLive, citizenYearUsd, FALLBACK_CITIZEN_YEAR_USD)
-  const teamUsd = displayedYearUsd(teamUsdLive, teamYearUsd, FALLBACK_TEAM_YEAR_USD)
-  const citizenPrice = formatYearlyUsd(citizenUsd, FALLBACK_CITIZEN_YEAR_USD)
-  const teamPrice = formatYearlyUsd(teamUsd, FALLBACK_TEAM_YEAR_USD)
-
-  const teamNamesById = useMemo(() => {
-    const m = new Map<number, string>()
-    for (const team of filteredTeams) {
-      const id = Number(team?.id)
-      const name = team?.metadata?.name
-      if (Number.isFinite(id) && typeof name === 'string' && name.trim()) {
-        m.set(id, name.trim())
-      }
-    }
-    return m
-  }, [filteredTeams])
-
-  const [input, setInput] = useState('')
-  const [tab, setTab] = useState<string>('map')
-  const [mapView, setMapView] = useState<string>('earth') // For map sub-tabs
-
-  // Derive the list and page bounds from the same verified profiles on each tab.
-  const listings = useMemo(() => {
-    if (tab === 'map') return []
-    const directory = tab === 'teams' ? filteredTeams : filteredCitizens
-    const query = input.trim().toLowerCase()
-    return query
-      ? directory.filter((nft) => nft.metadata.name?.toString().toLowerCase().includes(query))
-      : directory
-  }, [tab, input, filteredTeams, filteredCitizens])
-  const maxPage = Math.max(1, Math.ceil(listings.length / 10))
-  const [requestedPage, setPageIdx] = useState(1)
-  const pageIdx = Math.min(Math.max(1, Math.floor(requestedPage)), maxPage)
-
-  const handleTabChange = useCallback(
-    (newTab: string) => {
-      setTab(newTab)
-      setPageIdx(1)
-      shallowQueryRoute({ tab: newTab, page: '1' })
-    },
-    [shallowQueryRoute]
-  )
-
-  const handlePageChange = useCallback(
-    (newPage: number) => {
-      setPageIdx(newPage)
-      shallowQueryRoute({ tab, page: newPage.toString() })
-
-      // Scroll to the controls section to keep the user focused on the network browsing area
-      setTimeout(() => {
-        const controls = document.getElementById('network-controls')
-        if (controls) {
-          controls.scrollIntoView({ behavior: 'smooth', block: 'start' })
-        }
-      }, 100)
-    },
-    [shallowQueryRoute, tab]
-  )
+  const { citizen, isLoading } = useContext(CitizenContext)
+  const offer = useCitizenOffer(citizenYearUsd, citizenQuote)
 
   useEffect(() => {
-    const { tab: urlTab, page: urlPage } = router.query
-    if (urlTab && (urlTab === 'teams' || urlTab === 'citizens' || urlTab === 'map')) {
-      setTab(urlTab as string)
-    }
-    if (urlPage && !isNaN(Number(urlPage))) {
-      setPageIdx(Number(urlPage))
-    }
-  }, [router.query])
+    if (!isLoading && citizen) router.replace('/dashboard')
+  }, [citizen, isLoading, router])
 
-  useChainDefault()
-
-  const renderNFTs = () => {
-    if (!listings.length) {
-      return (
-        <p className="col-span-full py-6 text-center text-slate-300">
-          {input ? 'No matching profiles.' : 'No verified listings to show right now.'}
-        </p>
-      )
-    }
-
-    const startIndex = (pageIdx - 1) * 10
-    return listings.slice(startIndex, startIndex + 10).map((nft: any, i: number) => {
-      if (nft.metadata.name === 'Failed to load NFT metadata') return null
-
-      const type = nft.metadata.attributes.find((attr: any) => attr.trait_type === 'communications')
-        ? 'team'
-        : 'citizen'
-
-      const link = `/${type === 'team' ? 'team' : 'citizen'}/${
-        type === 'team'
-          ? generatePrettyLink(nft.metadata.name)
-          : generatePrettyLinkWithId(nft.metadata.name, nft.id.toString())
-      }`
-
-      return (
-        <div className="w-full h-full" key={'team-citizen-' + i}>
-          <StandardDetailCard
-            title={nft.metadata.name}
-            paragraph={nft.metadata.description}
-            image={nft.metadata.image}
-            link={link}
-          />
-        </div>
-      )
-    })
-  }
+  if (citizen) return null
 
   return (
-    <section id="join-container" className="overflow-hidden bg-[#010208]">
-      <Head
-        title={'Join MoonDAO - Space Acceleration Network'}
-        description={
-          'Join the Space Acceleration Network - a global startup society focused on building a permanent settlement on the Moon and beyond.'
-        }
-        image="https://ipfs.io/ipfs/QmbExwDgVoDYpThFaVRRxUkusHnXxMj3Go8DdWrXg1phxi"
-      >
-        <link rel="preload" as="image" href="/assets/NetworkHero.webp" />
-        <link rel="preload" as="image" href="/assets/JoinImage.webp" />
-        <link rel="preload" as="image" href="/assets/citizen-default.webp" />
-        <link rel="preload" as="image" href="/assets/team_image.webp" />
-        {JOIN_FILM_VIMEO_ID && (
+    <>
+      <PrintHead />
+      {JOIN_FILM_VIMEO_ID && (
+        <NextHead>
           <script
             type="application/ld+json"
             key="join-film-jsonld"
@@ -282,642 +81,79 @@ export default function Join({
               }),
             }}
           />
-        )}
-      </Head>
-      <JoinHero
-        citizenCount={citizenCount}
-        citizenPrice={citizenPrice}
-        teamPrice={teamPrice}
-        includesMooney={citizenStakeIncluded}
+        </NextHead>
+      )}
+      <Head
+        title="What You Get as a Citizen"
+        description="Get paid for space work, pitch your project for funding, enter the selection to fly beside Frank White and apply for space jobs. One payment, 12 months."
+        image="https://ipfs.io/ipfs/QmbExwDgVoDYpThFaVRRxUkusHnXxMj3Go8DdWrXg1phxi"
       />
-
-      <FeaturedCitizensMarquee citizens={featuredCitizens} />
-
-      <FeaturedTeamsMarquee teams={featuredTeams} />
-
-      <InlineJoinCTA
-        headline="Ready to be part of the network?"
-        subtext={`Citizen passport · ${citizenPrice} · No automatic renewal`}
-      />
-
-      <WhyJoinSection description="Find collaborators, propose a project or explore open roles." />
-
-      <TestimonialsCarousel testimonials={testimonials} />
-
-      <InlineJoinCTA
-        headline="Be Part of the First Space Program by and for the People"
-        subtext={`Meet other space builders and explore open roles. Citizen passport · ${citizenPrice}`}
-      />
-
-      <Container>
-        {/* Join MoonDAO Section */}
-        <div
-          id="join-moondao"
-          data-cta-location="join"
-          className="relative w-full py-12 md:py-14 lg:py-20 xl:py-24 2xl:py-32"
-        >
-          <div className="absolute inset-0">
-            <Image
-              src="/assets/JoinImage.webp"
-              alt="Join MoonDAO"
-              fill
-              className="object-cover"
-              priority
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-          </div>
-
-          <div className="relative z-10 max-w-6xl mx-auto px-6">
-            <div className="text-center mb-8">
-              <h2 className="header font-heading font-semibold text-white mb-4 drop-shadow-lg">
-                Ready to Join?
-              </h2>
-              <p className="sub-header text-white/90 max-w-3xl mx-auto drop-shadow-lg">
-                Pick your path into the Space Acceleration Network
-              </p>
+      <div className={styles.root}>
+        <BenefitsHero offer={offer} trainingSaving={trainingSaving} />
+        <div className={`${styles.print} ${j.money}`} data-cta-location="benefits">
+          <div className={styles.wrap}>
+            <div id="paid" className={j.anchor}>
+              <RewardsBlock offer={offer} />
             </div>
-
-            <div className="flex flex-col lg:flex-row gap-6 items-stretch">
-              <div className="flex-1 lg:max-w-md lg:mx-auto">
-                <div className="relative bg-white/5 backdrop-blur-sm border-2 border-blue-400/40 rounded-2xl p-6 h-full shadow-[0_0_40px_rgba(37,99,235,0.15)]">
-                  <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-blue-500 text-white text-xs font-bold px-4 py-1 rounded-full uppercase tracking-wide">
-                    Most Popular
-                  </div>
-                  <div className="flex flex-col items-center text-center">
-                    <div className="w-24 h-24 mb-6 rounded-xl overflow-hidden">
-                      <Image
-                        src="/assets/citizen-default.webp"
-                        width={96}
-                        height={96}
-                        alt="Become a Citizen"
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                    <h3 className="text-2xl font-heading font-semibold text-white mb-4">
-                      Become a Citizen
-                    </h3>
-                    <ul className="text-slate-300 mb-6 leading-relaxed text-left space-y-2 w-full max-w-xs">
-                      <li>✓ Propose a project for funding</li>
-                      <li>✓ See how to apply for open roles</li>
-                      <li>✓ Submit contributions for rewards review</li>
-                      <li>✓ Apply for training when available</li>
-                    </ul>
-                    <div className="flex flex-col items-center mb-6">
-                      <div className="text-2xl font-semibold text-white">
-                        {citizenPrice}
-                      </div>
-                      <div className="text-green-400 text-sm font-medium mt-2">
-                        ✓ 12-Month Passport
-                      </div>
-                      <p className="text-slate-300 text-sm mt-2 max-w-xs">{annualPaymentTerms}</p>
-                      <p className="text-slate-300 text-sm mt-2 max-w-xs">
-                        {citizenVotingTerms(citizenStakeIncluded)}
-                      </p>
-                    </div>
-                    <StandardButton
-                      className="gradient-2 hover:opacity-90 transition-opacity w-full"
-                      textColor="text-white"
-                      borderRadius="rounded-xl"
-                      hoverEffect={false}
-                      link="/citizen"
-                    >
-                      Become a Citizen
-                    </StandardButton>
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex-1 lg:max-w-md lg:mx-auto">
-                <div className="bg-white/5 backdrop-blur-sm border border-white/10 rounded-2xl p-6 h-full">
-                  <div className="flex flex-col items-center text-center">
-                    <div className="w-24 h-24 mb-6 rounded-xl overflow-hidden">
-                      <Image
-                        src="/assets/team_image.webp"
-                        width={96}
-                        height={96}
-                        alt="Create a Team"
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                    <h3 className="text-2xl font-heading font-semibold text-white mb-4">
-                      Create a Team
-                    </h3>
-                    <ul className="text-slate-300 mb-6 leading-relaxed text-left space-y-2 w-full max-w-xs">
-                      <li>✓ List roles on the jobs board</li>
-                      <li>✓ Launch a fundraising mission</li>
-                      <li>✓ Reach a space-positive audience</li>
-                      <li>✓ Manage your team profile and treasury</li>
-                    </ul>
-                    <div className="flex flex-col items-center mb-6">
-                      <div className="text-2xl font-semibold text-white">
-                        {teamPrice}
-                      </div>
-                      <div className="text-green-400 text-sm font-medium mt-2">
-                        ✓ 12-Month Passport
-                      </div>
-                      <p className="text-slate-300 text-sm mt-2 max-w-xs">
-                        {annualPaymentTerms} Open to any team.
-                      </p>
-                    </div>
-                    <StandardButton
-                      className="gradient-2 hover:opacity-90 transition-opacity w-full"
-                      textColor="text-white"
-                      borderRadius="rounded-xl"
-                      hoverEffect={false}
-                      link="/team"
-                    >
-                      Create a Team
-                    </StandardButton>
-                  </div>
-                </div>
-              </div>
+            <div id="pitch" className={j.anchor}>
+              <FundingBlock ctaHref={offer.ctaHref} pitchDeadline={pitchDeadline} />
             </div>
           </div>
         </div>
-
-        {/* Explore the Network Header */}
-        <div id="explore-network-header" className="max-w-6xl mx-auto mb-8 px-6 pt-12">
-          <h2 className="header font-heading font-semibold text-white text-center mb-4">
-            Explore the Network
-          </h2>
-          <p className="sub-header text-white/80 text-center mb-8 max-w-3xl mx-auto">
-            Discover and connect with citizens and teams building the future of space exploration
-          </p>
+        <div id="frank" className={j.anchor}>
+          <FrankSection offer={offer} citizenCount={citizenCount} />
         </div>
-
-        {/* Controls Section */}
-        <div id="network-controls" className="max-w-6xl mx-auto mb-8 px-6">
-          <div className="flex flex-col lg:flex-row gap-4 items-center justify-between">
-            {/* Search Bar - Always present but invisible for map tab */}
-            <div
-              className={`w-full lg:w-auto min-w-0 max-w-[320px] bg-white/5 backdrop-blur-sm rounded-xl border border-white/10 px-4 py-3 ${
-                tab === 'map' ? 'invisible' : ''
-              }`}
-            >
-              <Search
-                className="w-full"
-                input={input}
-                setInput={setInput}
-                placeholder={
-                  tab === 'teams'
-                    ? 'Search teams'
-                    : tab === 'citizens'
-                    ? 'Search citizens'
-                    : 'Search network'
-                }
-              />
-            </div>
-
-            {/* Tabs - Always centered */}
-            <div className="bg-white/5 backdrop-blur-sm rounded-xl border border-white/10 p-1.5">
-              <div className="flex text-sm gap-1">
-                <Tab
-                  tab="citizens"
-                  currentTab={tab}
-                  setTab={handleTabChange}
-                  icon="/assets/icon-passport.svg"
-                >
-                  Citizens
-                </Tab>
-                <Tab
-                  tab="teams"
-                  currentTab={tab}
-                  setTab={handleTabChange}
-                  icon="/assets/icon-org.svg"
-                >
-                  Teams
-                </Tab>
-                <Tab
-                  tab="map"
-                  currentTab={tab}
-                  setTab={handleTabChange}
-                  icon={<GlobeAmericasIcon width={20} height={20} />}
-                >
-                  Map
-                </Tab>
-              </div>
-            </div>
-
-            {/* Join Button */}
-            <div className="w-full lg:w-auto min-w-0 max-w-[320px] flex justify-end">
-              <StandardButton
-                className="gradient-2 rounded-2xl hover:scale-105 transition-transform"
-                hoverEffect={false}
-                onClick={() => {
-                  // Scroll to join section
-                  const joinSection = document.getElementById('join-moondao')
-                  if (joinSection) {
-                    joinSection.scrollIntoView({
-                      behavior: 'smooth',
-                      block: 'start',
-                    })
-                  }
-                }}
-              >
-                <div className="flex items-center justify-start gap-2">
-                  <PlusCircleIcon width={20} height={20} />
-                  Join Network
-                </div>
-              </StandardButton>
-            </div>
-          </div>
-        </div>
-
-        {/* Content Section - Either Grid or Map */}
-        <div id="network-content" className="max-w-6xl mx-auto px-6">
-          {tab === 'map' ? (
-            /* Map View */
-            <div className={`${networkCard.base} p-6 md:p-8`}>
-              <div className="mb-6">
-                <div className="flex justify-center">
-                  <div className="bg-white/10 backdrop-blur-sm rounded-xl border border-white/10 p-1.5">
-                    <div className="flex text-sm gap-1">
-                      <Tab
-                        tab="earth"
-                        setTab={setMapView}
-                        currentTab={mapView}
-                        icon={<GlobeAmericasIcon width={20} height={20} />}
-                      >
-                        Earth
-                      </Tab>
-                      <Tab
-                        tab="moon"
-                        setTab={setMapView}
-                        currentTab={mapView}
-                        icon={<MoonIcon width={20} height={20} />}
-                      >
-                        Moon
-                      </Tab>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div className="w-full flex justify-center">
-                <div
-                  className={`w-full max-w-4xl rounded-lg z-[100] min-h-[60vh] ${networkCard.base} shadow-xl overflow-hidden`}
-                >
-                  {mapView === 'earth' ? (
-                    <div className="flex items-center justify-center">
-                      <LazyEarth pointsData={citizensLocationData || []} />
-                    </div>
-                  ) : (
-                    <div>
-                      <Moon />
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          ) : (
-            /* Network Grid View */
-            <div className="bg-white/5 backdrop-blur-sm rounded-2xl border border-white/10 p-6 md:p-8">
-              <CardGridContainer xsCols={1} smCols={1} mdCols={2} lgCols={2} maxCols={2} center>
-                {renderNFTs()}
-              </CardGridContainer>
-
-              {/* Pagination - Only for non-map tabs */}
-              {maxPage > 1 && (
-                <div className="mt-8">
-                  <PaginationButtons
-                    handlePageChange={handlePageChange}
-                    maxPage={maxPage}
-                    pageIdx={pageIdx}
-                    label="Page"
-                  />
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Jobs Section */}
-        <div id="space-careers" className="max-w-6xl mx-auto mb-16 px-6 pt-16">
-          <div className="text-center mb-8">
-            <h2 className="header font-heading font-semibold text-white mb-4">Jobs Board</h2>
-            <p className="sub-header text-white/80 max-w-3xl mx-auto mb-8">
-              Join the mission to expand humanity to the Moon and beyond. Explore opportunities with
-              teams in the Space Acceleration Network.
-            </p>
-          </div>
-
-          <div className="bg-white/5 backdrop-blur-sm rounded-2xl border border-white/10 p-6 md:p-8">
-            {!citizen && (
-              <div className="mb-6">
-                <JobCitizenUpsell
-                  variant="banner"
-                  body={`Browse for free. Citizens can see application details for open roles. Teams make hiring decisions. ${citizenPrice}.`}
-                />
-              </div>
-            )}
-
-            <div>
-              {jobs && jobs.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {jobs.slice(0, 6).map((job: JobType, index: number) => (
-                    <div
-                      key={`job-${job.id}`}
-                      className="bg-white/5 backdrop-blur-sm border border-white/10 rounded-xl p-6 hover:bg-white/10 transition-all duration-300"
-                    >
-                      <div className="flex items-start justify-between mb-4">
-                        <div className="w-12 h-12 bg-blue-600 rounded-xl flex items-center justify-center">
-                          <svg
-                            className="w-6 h-6 text-white"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                          >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth={2}
-                              d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"
-                            />
-                          </svg>
-                        </div>
-                        <span className="text-xs bg-green-500/20 text-green-400 px-2 py-1 rounded-full">
-                          {job.tag || 'Open'}
-                        </span>
-                      </div>
-                      <h3 className="text-lg font-heading font-semibold text-white mb-2 line-clamp-1">
-                        {job.title}
-                      </h3>
-                      <p className="text-slate-300 text-sm mb-4 line-clamp-3">{job.description}</p>
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm text-slate-400">
-                          {ownerDisplayName(job.teamId, teamNamesById)}
-                        </span>
-                        <StandardButton
-                          backgroundColor="bg-blue-600 hover:bg-blue-700"
-                          textColor="text-white"
-                          borderRadius="rounded-lg"
-                          hoverEffect={false}
-                          link={`/jobs/${job.id}`}
-                          className="text-sm py-2 px-4"
-                        >
-                          View Job
-                        </StandardButton>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="text-center py-12">
-                  <div className="w-24 h-24 bg-blue-600/20 rounded-full flex items-center justify-center mx-auto mb-6">
-                    <ListBulletIcon width={48} height={48} className="text-blue-400" />
-                  </div>
-                  <h3 className="text-xl font-heading font-semibold text-white mb-4">
-                    No Jobs Available
-                  </h3>
-                  <p className="text-slate-300 mb-6">
-                    Check back soon for new opportunities in the Space Acceleration Network.
-                  </p>
-                  <StandardButton
-                    backgroundColor="bg-blue-600 hover:bg-blue-700"
-                    textColor="text-white"
-                    borderRadius="rounded-xl"
-                    hoverEffect={false}
-                    link="/jobs"
-                  >
-                    View All Jobs
-                  </StandardButton>
-                </div>
-              )}
-
-              {jobs && jobs.length > 6 && (
-                <div className="text-center mt-8">
-                  <StandardButton
-                    backgroundColor="bg-blue-600 hover:bg-blue-700"
-                    textColor="text-white"
-                    borderRadius="rounded-xl"
-                    hoverEffect={false}
-                    link="/jobs"
-                  >
-                    View All Jobs
-                  </StandardButton>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Help Section */}
-        <div className="max-w-6xl mx-auto mb-16 px-6">
-          <div className="bg-white/5 backdrop-blur-sm rounded-2xl border border-white/10 p-8 text-center">
-            <h3 className="text-2xl font-heading font-semibold text-white mb-4">
-              Need Help Getting Started?
-            </h3>
-            <p className="text-slate-300 mb-6 max-w-2xl mx-auto">
-              Have questions about joining MoonDAO or need assistance with the onboarding process?
-              Our community is here to help.
-            </p>
-            <StandardButton
-              backgroundColor="bg-purple-600 hover:bg-purple-700"
-              textColor="text-white"
-              borderRadius="rounded-xl"
-              hoverEffect={false}
-              link="https://moondao.com/discord"
-            >
-              Get Support on Discord
-            </StandardButton>
-          </div>
-        </div>
-      </Container>
-
-      <div className="w-full flex justify-center bg-dark-cool">
-        <div className="w-full max-w-[1200px]">
-          <NoticeFooter />
-        </div>
+        <WorkSection roles={roles} trainingSaving={trainingSaving} />
+        <PeopleSection people={people} citizenCount={citizenCount} />
+        <VoicesSection />
+        <OfferSection offer={offer} pitchDeadline={pitchDeadline} trainingSaving={trainingSaving} />
+        <TeamSection />
+        <HomeFaq items={JOIN_FAQ} />
+        <ExpandedFooter
+          hasCallToAction={false}
+          darkBackground={true}
+          isFullwidth={true}
+          followsClosing
+        />
+        <JoinBar offer={offer} />
       </div>
-    </section>
+    </>
   )
-}
-
-// Strip an NFT down to only the fields the join page renders (card title,
-// description, image, link and team/citizen type detection) so the page props
-// don't ship the entire Tableland row for every member of the network.
-function toDirectoryItem(nft: any, type: 'team' | 'citizen') {
-  return {
-    id: nft.id ?? nft.metadata?.id ?? '',
-    metadata: {
-      id: nft.metadata?.id ?? '',
-      name: nft.metadata?.name ?? '',
-      description: nft.metadata?.description ?? '',
-      image: nft.metadata?.image ?? '',
-      attributes: type === 'team' ? [{ trait_type: 'communications', value: '' }] : [],
-    },
-  }
 }
 
 export async function getStaticProps() {
   const chain = DEFAULT_CHAIN_V5
-  const chainSlug = getChainSlug(chain)
-  const { readPublicYearlyUsd } = await import('@/lib/subscription/readPublicYearUsd')
-  // Overlap the price and supply reads with the directory queries below.
-  const yearlyUsdPromise = readPublicYearlyUsd()
-  const citizenCountPromise = readCitizenCount(chain)
+  const [price, citizenCount, trainingSaving, roles, proof] = await Promise.all([
+    readCitizenYearPrice(),
+    readCitizenCount(chain),
+    readTrainingSaving().catch(() => null),
+    readOpenRoles().catch((): OpenRole[] => []),
+    loadJoinSocialProof(chain),
+  ])
 
-  try {
-    const now = Math.floor(Date.now() / 1000)
-
-    // Prefer the statically configured table names; only fall back to an
-    // on-chain `getTableName` read when a name isn't configured. The on-chain
-    // reads were a flaky extra RPC round-trip on every revalidation.
-    let teamTableName = TEAM_TABLE_NAMES[chainSlug]
-    if (!teamTableName && TEAM_TABLE_ADDRESSES[chainSlug]) {
-      try {
-        teamTableName = (await readContract({
-          contract: getContract({
-            client: serverClient,
-            address: TEAM_TABLE_ADDRESSES[chainSlug],
-            chain: chain,
-            abi: TeamTableABI as any,
-          }),
-          method: 'getTableName',
-        })) as string
-      } catch (error) {
-        console.error('Error reading team table name:', error)
-        teamTableName = ''
-      }
-    }
-
-    const teamRows = teamTableName ? await queryTable(chain, `SELECT * FROM ${teamTableName}`) : []
-
-    let citizenTableName = CITIZEN_TABLE_NAMES[chainSlug]
-    if (!citizenTableName && CITIZEN_TABLE_ADDRESSES[chainSlug]) {
-      try {
-        citizenTableName = (await readContract({
-          contract: getContract({
-            client: serverClient,
-            address: CITIZEN_TABLE_ADDRESSES[chainSlug],
-            chain: chain,
-            abi: CitizenTableABI as any,
-          }),
-          method: 'getTableName',
-        })) as string
-      } catch (error) {
-        console.error('Error reading citizen table name:', error)
-        citizenTableName = ''
-      }
-    }
-    const citizenRows: any = citizenTableName
-      ? await queryTable(chain, `SELECT * FROM ${citizenTableName}`)
-      : []
-
-    const teams: NFT[] = []
-    for (const row of teamRows) {
-      teams.push(teamRowToNFT(row))
-    }
-
-    const filteredValidTeams = await filterUnexpiredNFTs(teams, 'team', chain, now)
-
-    const sortedValidTeams = filteredValidTeams.reverse().sort((a: any, b: any) => {
-      const aIsFeatured = FEATURED_TEAMS.includes(Number(a.metadata.id))
-      const bIsFeatured = FEATURED_TEAMS.includes(Number(b.metadata.id))
-
-      if (aIsFeatured && bIsFeatured) {
-        return (
-          FEATURED_TEAMS.indexOf(Number(a.metadata.id)) -
-          FEATURED_TEAMS.indexOf(Number(b.metadata.id))
-        )
-      } else if (aIsFeatured) {
-        return -1
-      } else if (bIsFeatured) {
-        return 1
-      } else {
-        return 0
-      }
-    })
-
-    // Fetch jobs data
-    let jobBoardTableName = JOBS_TABLE_NAMES[chainSlug]
-    if (!jobBoardTableName && JOBS_TABLE_ADDRESSES[chainSlug]) {
-      try {
-        jobBoardTableName = (await readContract({
-          contract: getContract({
-            client: serverClient,
-            address: JOBS_TABLE_ADDRESSES[chainSlug],
-            chain: chain,
-            abi: JobsABI as any,
-          }),
-          method: 'getTableName',
-        })) as string
-      } catch (error) {
-        console.error('Error reading job board table name:', error)
-        jobBoardTableName = ''
-      }
-    }
-
-    const jobStatement = jobBoardTableName
-      ? `SELECT * FROM ${jobBoardTableName} WHERE (endTime = 0 OR endTime >= ${now}) ORDER BY id DESC LIMIT 6`
-      : ''
-    const jobs = jobStatement ? await queryTable(chain, jobStatement) : []
-
-    const citizens: NFT[] = []
-    for (const row of citizenRows) {
-      citizens.push(citizenRowToNFT(row))
-    }
-
-    const filteredValidCitizens = await filterUnexpiredNFTs(citizens, 'citizen', chain, now)
-
-    // Use the optimized centralized service for location data
-    const { fetchCitizensWithLocation } = await import('@/lib/citizen/citizenDataService')
-    const citizensLocationData = await fetchCitizensWithLocation(chain)
-
-    // Social-proof data for the /join sales sections — sourced from the same
-    // valid (non-expired) citizen rows already fetched above, no extra queries.
-    const featuredCitizens = FEATURED_CITIZENS.map((id: number) =>
-      filteredValidCitizens.find((nft: any) => Number(nft.id ?? nft.metadata?.id) === Number(id))
-    )
-      .filter(Boolean)
-      .map(toFeaturedCitizen)
-
-    const testimonialsWithPhotos = testimonialsContent.map((testimonial) => ({
-      ...testimonial,
-      image: matchCitizenPhotoByName(testimonial.name, filteredValidCitizens),
-    }))
-
-    const featuredTeams = FEATURED_TEAMS.map((id: number) =>
-      sortedValidTeams.find((nft: any) => Number(nft.id ?? nft.metadata?.id) === Number(id))
-    )
-      .filter(Boolean)
-      .map(toFeaturedTeam)
-
-    const [citizenCount, yearlyUsd] = await Promise.all([citizenCountPromise, yearlyUsdPromise])
-
-    return {
-      props: {
-        filteredTeams: sortedValidTeams.map((nft: any) => toDirectoryItem(nft, 'team')),
-        filteredCitizens: filteredValidCitizens
-          .reverse()
-          .map((nft: any) => toDirectoryItem(nft, 'citizen')),
-        jobs: jobs || [],
-        citizensLocationData: citizensLocationData,
-        featuredCitizens,
-        featuredTeams,
-        testimonials: testimonialsWithPhotos,
-        citizenCount,
-        citizenYearUsd: yearlyUsd.citizenYearUsd,
-        teamYearUsd: yearlyUsd.teamYearUsd,
+  const people = PEOPLE_TO_MEET.flatMap(({ id, name }): Person[] => {
+    const citizen = proof.featuredCitizens.find((featured) => Number(featured.id) === id)
+    if (!citizen?.image) return []
+    return [
+      {
+        id: String(id),
+        name: name ?? citizen.name,
+        profileName: citizen.name,
+        image: citizen.image,
+        role: citizen.role,
       },
-      revalidate: 60,
-    }
-  } catch (error) {
-    console.error(error)
-    const [citizenCount, yearlyUsd] = await Promise.all([citizenCountPromise, yearlyUsdPromise])
-    return {
-      props: {
-        filteredTeams: [],
-        filteredCitizens: [],
-        jobs: [],
-        citizensLocationData: [],
-        featuredCitizens: [],
-        featuredTeams: [],
-        testimonials: testimonialsContent,
-        citizenCount,
-        citizenYearUsd: yearlyUsd.citizenYearUsd,
-        teamYearUsd: yearlyUsd.teamYearUsd,
-      },
-      revalidate: 60,
-    }
+    ]
+  })
+
+  return {
+    props: {
+      ...price,
+      citizenCount: citizenCount || VERIFIED_TOTALS.citizens,
+      pitchDeadline: openPitchDeadline(),
+      trainingSaving,
+      roles,
+      people,
+    },
+    revalidate: 300,
   }
 }

@@ -10,12 +10,15 @@ import { CITIZEN_ADDRESSES, CITIZEN_TABLE_NAMES, CITIZEN_TABLE_ADDRESSES } from 
 import { BLOCKED_CITIZENS } from 'const/whitelist'
 import { Chain, getContract, NFT, readContract } from 'thirdweb'
 import { mergePrivateProfiles } from '@/lib/citizen/privateProfile/read'
+import { LISTED_CITIZENS_SQL } from '@/lib/citizen/visibility'
 import { CitizenLocationData, GroupedLocationData } from '@/lib/network/types'
 import { CitizenRow, citizenRowToNFT } from '@/lib/tableland/convertRow'
 import queryTable from '@/lib/tableland/queryTable'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import { serverClient } from '@/lib/thirdweb/serverClient'
 import { getAttribute } from '@/lib/utils/nft'
+
+export { getDummyCitizenLocationData } from '@/lib/network/dummyLocationData'
 
 export type SubscriptionValidationResult = {
   id: string | number
@@ -246,10 +249,7 @@ export function parseLocationData(citizenLocation: string | undefined): ParsedLo
 // Cache geocode lookups across the request (and across ISR revalidations on a
 // warm serverless instance) so we don't re-hit the Google API for the same
 // place name on every map rebuild.
-const geocodeCache = new Map<
-  string,
-  { lat: number; lng: number; name: string } | null
->()
+const geocodeCache = new Map<string, { lat: number; lng: number; name: string } | null>()
 
 /**
  * Geocode a plain-text place name server-side via the Google Maps API.
@@ -449,8 +449,8 @@ export async function fetchCitizensWithLocation(
     onProgress?.('Querying citizen table', 1, 5)
 
     // Fetch all citizens from tableland, excluding deleted/blank profiles:
-    // view='' means profile was deleted; name='' or image='' means incomplete/broken profile
-    const citizenStatement = `SELECT * FROM ${citizenTableName} WHERE view != '' AND name != '' AND image != ''`
+    // view='' means profile was deleted, 'private' that its owner opted out; name='' or image='' means incomplete/broken profile
+    const citizenStatement = `SELECT * FROM ${citizenTableName} WHERE ${LISTED_CITIZENS_SQL} AND name != '' AND image != ''`
     const citizenRows: any = await queryTable(chain, citizenStatement)
 
     if (!citizenRows || citizenRows.length === 0) {
@@ -559,42 +559,4 @@ export async function fetchCitizensWithLocation(
     console.error('Error fetching citizens with location:', error)
     return []
   }
-}
-
-/**
- * Get dummy data for development/testing
- */
-export function getDummyCitizenLocationData(): GroupedLocationData[] {
-  return [
-    {
-      citizens: [
-        {
-          id: '1',
-          name: 'Ryan',
-          location: '',
-          formattedAddress: 'Antarctica',
-          image:
-            'https://b507f59d2508ebfb5e70996008095782.ipfscdn.io/ipfs/bafybeifh2vwvfxfy6fevqkirldplgp47sfblcfvhn7nsxo4z4krsuulf2e/',
-          lat: -90,
-          lng: 0,
-        },
-        {
-          id: '2',
-          name: 'name.get',
-          location: 'Earth',
-          formattedAddress: 'Antarctica',
-          image:
-            'https://b507f59d2508ebfb5e70996008095782.ipfscdn.io/ipfs/bafybeibo5na6nkatvor7bqisybzwtmh5n4l4wuws3uiyoqvjuuqwzwobna/',
-          lat: -90,
-          lng: 0,
-        },
-      ],
-      names: ['Ryan', 'name.get'],
-      formattedAddress: 'Antarctica',
-      lat: -90,
-      lng: 0,
-      color: '#5e4dbf',
-      size: 0.02,
-    },
-  ]
 }

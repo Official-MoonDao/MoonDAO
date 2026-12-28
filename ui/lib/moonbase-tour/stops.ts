@@ -34,7 +34,7 @@ export type TourStop = {
   id: TourStopId
   act: TourAct
   target: TourTarget
-  // Where the camera is, in the visitor's terms: the card's eyebrow and the
+  // Where the camera is, in the visitor's terms: the
   // tour rail's entry.
   label: string
   // Shown instead of the live scene on the reduced-motion and low-power path.

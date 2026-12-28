@@ -1,9 +1,38 @@
+const fs = require('fs')
 const path = require('path')
 const nextTranslate = require('next-translate')
 const withTM = require('next-transpile-modules')(['thirdweb', 'ox'])
 const withBundleAnalyzer = require('@next/bundle-analyzer')({
   enabled: process.env.ANALYZE === 'true',
 })
+
+// Yarn 1 cannot hoist the viem version Privy pins, so each @privy-io package gets
+// its own identical copy and all of them ship on every page. Map a nested copy to
+// the one under react-auth, and only when the two versions match exactly.
+const PRIVY_DIR = path.join(__dirname, 'node_modules', '@privy-io')
+const PRIVY_SHARED_PACKAGES = ['viem', 'ox', 'abitype', '@noble/curves', '@scure/bip32', '@scure/bip39']
+
+function privyDuplicatePackages() {
+  const versionOf = (dir) => {
+    try {
+      return JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).version
+    } catch {
+      return undefined
+    }
+  }
+  const duplicates = []
+  for (const owner of ['are-addresses-equal', 'ethereum', 'js-sdk-core']) {
+    for (const name of PRIVY_SHARED_PACKAGES) {
+      const from = path.join(PRIVY_DIR, owner, 'node_modules', name)
+      const to = path.join(PRIVY_DIR, 'react-auth', 'node_modules', name)
+      const version = versionOf(from)
+      if (version && version === versionOf(to)) {
+        duplicates.push({ from: from + path.sep, to: to + path.sep })
+      }
+    }
+  }
+  return duplicates
+}
 
 const tablelandGateways = [
   process.env.NEXT_PUBLIC_TABLELAND_MAINNET_GATEWAY || 'https://tableland.moondao.com',
@@ -14,14 +43,14 @@ const cspHeaderBase = `
     default-src 'self';
     script-src 'self' 'unsafe-eval' 'unsafe-inline' https://fonts.googleapis.com https://www.googletagmanager.com https://pay.google.com https://challenges.cloudflare.com https://*.lu.ma https://lu.ma https://*.luma.com https://luma.com https://connect.facebook.net https://js.stripe.com https://crypto-js.stripe.com;
     style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.lu.ma https://lu.ma https://*.luma.com https://luma.com;
-    img-src 'self' blob: data: https://*.ipfscdn.io https://r2.comfy.icu https://ipfs.io https://cdn.discordapp.com https://media.discordapp.net https://cdn.stamp.fyi https://cdn.shopify.com https://cryptologos.cc https://ipfs.cf-ipfs.com https://*.walletconnect.com https://unpkg.com ipfs://* https://gray-main-toad-36.mypinata.cloud  https://safe-transaction-assets.safe.global https://*.lu.ma https://lu.ma https://*.luma.com https://luma.com https://*.lumacdn.com https://images.lumacdn.com https://pbs.twimg.com https://img.youtube.com https://embed.filekitcdn.com https://api.filekitcdn.com https://image.mux.com https://www.facebook.com https://*.stripe.com https://b.stripecdn.com;
+    img-src 'self' blob: data: https://*.ipfscdn.io https://ipfs.io https://cdn.discordapp.com https://media.discordapp.net https://cdn.stamp.fyi https://cdn.shopify.com https://cryptologos.cc https://ipfs.cf-ipfs.com https://*.walletconnect.com https://unpkg.com ipfs://* https://gray-main-toad-36.mypinata.cloud  https://safe-transaction-assets.safe.global https://*.lu.ma https://lu.ma https://*.luma.com https://luma.com https://*.lumacdn.com https://images.lumacdn.com https://pbs.twimg.com https://img.youtube.com https://embed.filekitcdn.com https://api.filekitcdn.com https://image.mux.com https://www.facebook.com https://*.stripe.com https://b.stripecdn.com;
     media-src 'self' https://api.filekitcdn.com https://stream.mux.com;
     font-src 'self' https://fonts.gstatic.com https://*.lu.ma https://lu.ma https://*.luma.com https://luma.com;
     object-src 'none';
     base-uri 'self';
     form-action 'self';
     frame-ancestors 'none';
-    connect-src 'self' blob: https://r2.comfy.icu https://auth.privy.io https://*.privy.systems https://*.rpc.privy.systems wss://*.rpc.privy.systems https://*.moonpay.com https://*.meld.io https://*.stripe.com https://*.stripe.network https://*.thirdweb.com https://*.nance.app https://*.walletconnect.com wss://*.walletconnect.com https://www.walletlink.org wss://*.walletlink.org https://*.safe.global https://*.ipfscdn.io https://*.ensideas.com https://*.amazonaws.com https://apple.com https://google.com https://www.apple.com https://www.google.com https://pay.google.com https://*.snapshot.org ${tablelandGateways} https://*.coinbase.com https://*.cb-device-intelligence.com https://*.browser-intake-datadoghq.eu https://ipfs.io https://cloudflare-ipfs.com/* https://*.etherscan.io https://*.vimeo.com https://*.uniswap.org https://*.layerzero-scan.com https://docs.google.com https://*.layerzero-scan.com https://*.juicebox.money https://rpc2.base.org https://rpc2.arbitrum.org https://rpc2.sepolia.org https://rpc2.mainnet.org https://gray-main-toad-36.mypinata.cloud https://tan-collective-smelt-690.mypinata.cloud https://google-analytics.com https://*.google-analytics.com https://*.infura.io https://*.lu.ma https://lu.ma https://*.luma.com https://luma.com https://nance-ts-production.up.railway.app https://bendystraw.xyz https://*.bendystraw.xyz https://rpc.ankr.com https://cloudflare-eth.com https://ethereum.publicnode.com https://eth.llamarpc.com https://1rpc.io https://arb1.arbitrum.io https://mainnet.base.org https://rpc.sepolia.org https://sepolia.optimism.io https://www.facebook.com https://connect.facebook.net;
+    connect-src 'self' blob: https://auth.privy.io https://*.privy.systems https://*.rpc.privy.systems wss://*.rpc.privy.systems https://*.moonpay.com https://*.meld.io https://*.stripe.com https://*.stripe.network https://*.thirdweb.com https://*.nance.app https://*.walletconnect.com wss://*.walletconnect.com https://www.walletlink.org wss://*.walletlink.org https://*.safe.global https://*.ipfscdn.io https://*.ensideas.com https://*.amazonaws.com https://apple.com https://google.com https://www.apple.com https://www.google.com https://pay.google.com https://*.snapshot.org ${tablelandGateways} https://*.coinbase.com https://*.cb-device-intelligence.com https://*.browser-intake-datadoghq.eu https://ipfs.io https://cloudflare-ipfs.com/* https://*.etherscan.io https://*.vimeo.com https://*.uniswap.org https://*.layerzero-scan.com https://docs.google.com https://*.layerzero-scan.com https://*.juicebox.money https://rpc2.base.org https://rpc2.arbitrum.org https://rpc2.sepolia.org https://rpc2.mainnet.org https://gray-main-toad-36.mypinata.cloud https://tan-collective-smelt-690.mypinata.cloud https://google-analytics.com https://*.google-analytics.com https://*.infura.io https://*.lu.ma https://lu.ma https://*.luma.com https://luma.com https://nance-ts-production.up.railway.app https://bendystraw.xyz https://*.bendystraw.xyz https://rpc.ankr.com https://cloudflare-eth.com https://ethereum.publicnode.com https://eth.llamarpc.com https://1rpc.io https://arb1.arbitrum.io https://mainnet.base.org https://rpc.sepolia.org https://sepolia.optimism.io https://www.facebook.com https://connect.facebook.net;
     frame-src 'self' https://*.youtube.com https://youtu.be/ https://*.privy.io https://*.privy.systems https://challenges.cloudflare.com https://*.moonpay.com https://*.meld.io https://*.stripe.com https://*.stripe.network https://*.moondao.com https://*.typeform.com https://*.snapshot.org https://*.coinbase.com https://*.cb-device-intelligence.com https://pay.google.com https://*.google.com https://moondao.ck.page https://moondao.kit.com https://*.vimeo.com https://docs.google.com https://gray-main-toad-36.mypinata.cloud https://tan-collective-smelt-690.mypinata.cloud https://*.lu.ma https://lu.ma https://*.luma.com https://luma.com;
     upgrade-insecure-requests;
     worker-src 'self' blob:;
@@ -81,6 +110,8 @@ module.exports = withBundleAnalyzer(
           // two index pages, which share one output folder.
           '/news!(letters)': ['./content/updates/*.md'],
           '/updates!(/**)': ['./content/updates/*.md'],
+          // The dashboard's feed lists them too, and sits in that same folder.
+          '/dashboard': ['./content/updates/*.md'],
           '/api/og/listing': [
             './lib/og/fonts/Lato-Regular.ttf',
             './public/metadata-image.png',
@@ -169,7 +200,6 @@ module.exports = withBundleAnalyzer(
           'ipfs.cf-ipfs.com',
           'ipfscdn.io',
           'b507f59d2508ebfb5e70996008095782.ipfscdn.io',
-          'r2.comfy.icu',
           'cdn.discordapp.com',
           'media.discordapp.net',
           'cdn.stamp.fyi',
@@ -407,10 +437,10 @@ module.exports = withBundleAnalyzer(
             destination: '/contributions',
             permanent: true,
           },
-          // Matchups moved onto /contributions, under the submit panel.
+          // Matchups have their own page, next to the submission form.
           {
             source: '/contribute-vote',
-            destination: '/contributions#evaluate',
+            destination: '/contributions/evaluate',
             permanent: false,
           },
           {
@@ -422,6 +452,19 @@ module.exports = withBundleAnalyzer(
             source: '/propose',
             destination: '/proposals',
             permanent: true,
+          },
+          // The directory used to live on /join as tabs.
+          {
+            source: '/join',
+            has: [{ type: 'query', key: 'tab', value: '(?<tab>citizens|teams|map)' }],
+            destination: '/network?tab=:tab',
+            permanent: true,
+          },
+          // Temporary so browsers don't cache it: /map was a page of its own.
+          {
+            source: '/map',
+            destination: '/network?tab=map',
+            permanent: false,
           },
           {
             source: '/teams',
@@ -556,6 +599,21 @@ module.exports = withBundleAnalyzer(
           config.resolve.fallback.tls = false
           config.resolve.fallback.net = false
           config.resolve.fallback.child_process = false
+
+          const duplicates = privyDuplicatePackages()
+          config.plugins.push(
+            new webpack.NormalModuleReplacementPlugin(/[\\/]@privy-io[\\/]/, (result) => {
+              const data = result.createData
+              if (!data?.resource) return
+              const match = duplicates.find(({ from }) => data.resource.startsWith(from))
+              if (!match) return
+              const move = (value) => value.split(match.from).join(match.to)
+              data.resource = move(data.resource)
+              data.request = move(data.request)
+              data.userRequest = move(data.userRequest)
+              data.context = path.dirname(data.resource)
+            })
+          )
         }
 
         // @privy-io/react-auth v3 ships optional connectors for features we

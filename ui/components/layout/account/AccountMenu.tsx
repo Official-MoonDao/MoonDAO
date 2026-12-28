@@ -3,7 +3,9 @@ import { useRouter } from 'next/router'
 import { useContext, useEffect, useRef, useState } from 'react'
 import { useActiveAccount } from 'thirdweb/react'
 import CitizenContext from '@/lib/citizen/citizen-context'
-import { ACCOUNT_ACTIONS } from '@/lib/navigation/nav-config'
+import { ownerView } from '@/lib/citizen/privateProfile/client'
+import { joinHref } from '@/lib/layout/joinHref'
+import { ACCOUNT_ACTIONS, CITIZEN_ACTIONS } from '@/lib/navigation/nav-config'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
 import { generatePrettyLinkWithId } from '@/lib/subscription/pretty-links'
 import IPFSRenderer from '../IPFSRenderer'
@@ -62,8 +64,8 @@ export default function AccountMenu() {
     if (router.pathname === '/citizen') return null
     return (
       <NavLink
-        href="/join"
-        className="whitespace-nowrap rounded-full bg-moon-gold px-4 py-1.5 text-[13px] font-semibold text-[#1c1408] transition duration-150 hover:brightness-105"
+        href={joinHref(router.pathname)}
+        className="inline-flex h-9 items-center whitespace-nowrap rounded-full bg-moon-gold px-4 text-[13px] font-semibold text-[#1c1408] transition duration-150 hover:brightness-105"
       >
         Join
       </NavLink>
@@ -71,6 +73,7 @@ export default function AccountMenu() {
   }
 
   const citizenName = citizen?.metadata?.name
+  const photo = ownerView(citizen)?.metadata?.image
   const profileHref = citizenName
     ? `/citizen/${generatePrettyLinkWithId(citizenName, citizen.metadata.id)}`
     : null
@@ -85,11 +88,11 @@ export default function AccountMenu() {
         aria-label="Account menu"
         className="flex items-center gap-1 rounded-full p-0.5 text-gray-300 hover:text-white transition-colors duration-200"
       >
-        {citizen?.metadata?.image ? (
+        {photo ? (
           <span className="rounded-full w-[40px] h-[40px] overflow-hidden flex items-center justify-center animate-fadeIn">
             <IPFSRenderer
               className="object-cover"
-              src={citizen.metadata.image}
+              src={photo}
               width={40}
               height={40}
               alt=""
@@ -112,7 +115,7 @@ export default function AccountMenu() {
             <NavLink href={profileHref} className={ITEM_CLASS} onClick={() => setOpen(false)}>
               Your Profile
             </NavLink>
-          ) : (
+          ) : citizen ? null : (
             // A lapsed subscription leaves `citizen` unset, but sending that
             // wallet to the mint flow would be wrong — it already holds the
             // token and needs the renewal prompt that /dashboard raises.
@@ -124,6 +127,18 @@ export default function AccountMenu() {
               {isExpired ? 'Extend Citizenship' : 'Become a Citizen'}
             </NavLink>
           )}
+
+          {citizen &&
+            CITIZEN_ACTIONS.map((action) => (
+              <NavLink
+                key={action.href}
+                href={action.href}
+                className={ITEM_CLASS}
+                onClick={() => setOpen(false)}
+              >
+                {action.name}
+              </NavLink>
+            ))}
 
           <div className={SECTION_LABEL}>Your Teams</div>
           <UserTeamsList variant="desktop" onNavigate={() => setOpen(false)} />

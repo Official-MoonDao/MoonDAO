@@ -16,6 +16,7 @@ import {
   formatYearlyUsd,
 } from '@/lib/subscription/publicYearPrice'
 import CitizenOfferCard from '@/components/citizenship/CitizenOfferCard'
+import PrintGrain from '@/components/citizenship/PrintGrain'
 import SeatHero, { SEAT_TERMS_HREF } from '@/components/citizenship/SeatHero'
 import SeatStory from '@/components/citizenship/SeatStory'
 import StickyJoinBar from '@/components/citizenship/StickyJoinBar'
@@ -228,6 +229,21 @@ const SEAT_FAQ = [
   ),
 ]
 
+const SEAT_OFFER_BACKDROP = (
+  <>
+    <Image
+      src="/assets/citizenship-seat/rainbow.webp"
+      alt=""
+      fill
+      sizes="(min-width: 768px) 100vw, 250vw"
+      className="object-cover object-[60%_50%]"
+    />
+    <div className="absolute inset-x-0 top-0 h-80 bg-gradient-to-b from-[#070b34] via-[#070b34]/70 to-transparent" />
+    <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent to-[#010208]" />
+    <PrintGrain />
+  </>
+)
+
 type CitizenshipProps = {
   angle: string
   citizenCount: number | null
@@ -273,6 +289,7 @@ export default function Citizenship({
       cardCheckoutLive={cardCheckoutLive}
       href={JOIN_HREF}
       benefits={isSeat ? SEAT_OFFER_BENEFITS : OFFER_BENEFITS}
+      backdrop={isSeat ? SEAT_OFFER_BACKDROP : undefined}
     />
   )
 

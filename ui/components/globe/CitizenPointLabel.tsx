@@ -6,39 +6,42 @@ type CitizenPointLabelProps = {
   citizens: any[]
 }
 
+// The most faces that fit on one row of the label.
+const FACES = 4
+
+/** The card that follows the mouse over a light on the globe. */
 export default function CitizenPointLabel({ formattedAddress, citizens }: CitizenPointLabelProps) {
+  const more = citizens.length - FACES
   return (
-    <div className="hidden md:block absolute w-[50vw] h-[50vh] max-w-[500px] z-[100]">
-      <div className="bg-white/10 backdrop-blur-md rounded-xl border border-white/20 p-4 shadow-2xl">
-        <p className="font-bold text-xl text-white break-words max-w-[200px] mb-3">
-          {formattedAddress}
-        </p>
-        <div className="grid grid-cols-5 gap-3">
-          {citizens.map((c: any) => {
-            const imageSrc = getIPFSGateway(c.image)
-            return (
-              <div key={c.id} className="flex flex-col items-center gap-1">
-                <div className="rounded-full overflow-hidden border-2 border-white/30">
-                  {imageSrc ? (
-                    <Image
-                      className="rounded-full"
-                      src={imageSrc}
-                      alt={c.name}
-                      width={60}
-                      height={60}
-                    />
-                  ) : (
-                    <div className="w-[60px] h-[60px] bg-white/10" aria-hidden="true" />
-                  )}
-                </div>
-                <p className="w-[60px] text-center text-xs text-white/90 break-words">
-                  {c.name.length > 10 ? c.name.slice(0, 10) + '...' : c.name}
-                </p>
+    <div
+      className="hidden w-max max-w-[20rem] rounded-xl bg-[#f7f4ff] p-4 text-left text-[#101457] shadow-xl md:block"
+      style={{ fontFamily: "'Instrument Sans', system-ui, sans-serif" }}
+    >
+      <p className="mb-3 text-base font-semibold leading-tight">{formattedAddress}</p>
+      <div className="flex gap-3">
+        {citizens.slice(0, FACES).map((c: any) => {
+          const imageSrc = getIPFSGateway(c.image)
+          return (
+            <div key={c.id} className="w-[60px]">
+              <div className="h-[60px] w-[60px] overflow-hidden rounded-lg bg-[#1a2db4]/20">
+                {imageSrc && (
+                  <Image
+                    className="h-full w-full object-cover"
+                    src={imageSrc}
+                    alt={c.name}
+                    width={60}
+                    height={60}
+                  />
+                )}
               </div>
-            )
-          })}
-        </div>
+              <p className="mt-1 break-words text-xs leading-tight">
+                {c.name.length > 10 ? c.name.slice(0, 10) + '...' : c.name}
+              </p>
+            </div>
+          )
+        })}
       </div>
+      {more > 0 && <p className="mt-2 text-sm font-semibold">and {more} more</p>}
     </div>
   )
 }

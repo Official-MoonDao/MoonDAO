@@ -1,11 +1,8 @@
-// Expanded Footer
 import Image from 'next/image'
 import Link from 'next/link'
-import { useRouter } from 'next/router'
-import { useContext, useEffect, useState } from 'react'
+import { useContext, useId, useState } from 'react'
 import { useCitizen } from '@/lib/citizen/useCitizen'
-import { isLayoutPadded } from '@/lib/layout/fullscreenPaths'
-import { NAV_GROUPS } from '@/lib/navigation/nav-config'
+import { NAV_GROUPS, type NavGroup } from '@/lib/navigation/nav-config'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import {
   DiscordIcon,
@@ -15,10 +12,11 @@ import {
   GithubIcon,
   YoutubeIcon,
   CoinMarketCapIcon,
+  LogoSidebar,
 } from '@/components/assets'
 import Disclaimer from './Disclaimer'
-import LegalLinks from './LegalLinks'
 import ReportBugButton from './ReportBugButton'
+import styles from './ExpandedFooter.module.css'
 
 type SocialLink = {
   href: string
@@ -27,36 +25,16 @@ type SocialLink = {
 }
 
 const socialLinks: SocialLink[] = [
-  {
-    href: 'https://x.com/OfficialMoonDAO',
-    label: 'X (Twitter)',
-    icon: <TwitterIcon />,
-  },
-  {
-    href: 'https://moondao.com/discord',
-    label: 'Discord',
-    icon: <DiscordIcon />,
-  },
-  {
-    href: 'https://www.youtube.com/@officialmoondao',
-    label: 'YouTube',
-    icon: <YoutubeIcon />,
-  },
+  { href: 'https://x.com/OfficialMoonDAO', label: 'X (Twitter)', icon: <TwitterIcon /> },
+  { href: 'https://moondao.com/discord', label: 'Discord', icon: <DiscordIcon /> },
+  { href: 'https://www.youtube.com/@officialmoondao', label: 'YouTube', icon: <YoutubeIcon /> },
   {
     href: 'https://www.instagram.com/official_moondao/',
     label: 'Instagram',
     icon: <InstagramIcon />,
   },
-  {
-    href: 'https://www.linkedin.com/company/moondao',
-    label: 'LinkedIn',
-    icon: <LinkedinIcon />,
-  },
-  {
-    href: 'https://github.com/Official-MoonDao',
-    label: 'GitHub',
-    icon: <GithubIcon />,
-  },
+  { href: 'https://www.linkedin.com/company/moondao', label: 'LinkedIn', icon: <LinkedinIcon /> },
+  { href: 'https://github.com/Official-MoonDao', label: 'GitHub', icon: <GithubIcon /> },
   {
     href: 'https://coinmarketcap.com/currencies/mooney/',
     label: 'CoinMarketCap',
@@ -64,38 +42,77 @@ const socialLinks: SocialLink[] = [
   },
 ]
 
-type LinkItem = {
-  text: string
-  href: string
-}
+const legalLinks = [
+  { text: 'Privacy Policy', href: '/privacy-policy' },
+  { text: 'Terms of Service', href: '/terms-of-service' },
+]
 
-type LinkListProps = {
-  title: string
-  links: LinkItem[]
-  /** Makes the column heading itself the group's landing page. */
-  titleHref?: string
-}
-
-function LinkList({ title, links, titleHref }: LinkListProps) {
+/** The opt-out icon the California regulations pair with the "Your Privacy Choices" link. */
+function PrivacyChoicesIcon() {
   return (
-    <div className="flex flex-col space-y-2">
-      <h3 className="text-sm font-medium text-gray-400 uppercase mb-2">
-        {titleHref ? (
-          <Link href={titleHref} className="hover:text-purple-400 transition-colors">
-            {title}
-          </Link>
-        ) : (
-          title
-        )}
+    <svg width="28" height="13" viewBox="0 0 30 14" aria-hidden>
+      <rect x="0.5" y="0.5" width="29" height="13" rx="6.5" fill="#fff" stroke="#06f" />
+      <path d="M17.2 0.5h5.8a6.5 6.5 0 0 1 0 13h-9.2z" fill="#06f" />
+      <path d="m6 7.2 2.3 2.4 4-5.2" fill="none" stroke="#06f" strokeWidth="1.6" />
+      <path d="m19.8 4.6 4.8 4.8m0-4.8-4.8 4.8" stroke="#fff" strokeWidth="1.6" />
+    </svg>
+  )
+}
+
+function Arrow({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      width="15"
+      height="15"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M5 12h14" />
+      <path d="m13 6 6 6-6 6" />
+    </svg>
+  )
+}
+
+/** A column of links. On phones it folds up behind its heading. */
+function FooterGroup({ group }: { group: NavGroup }) {
+  const [open, setOpen] = useState(false)
+  const id = useId()
+  return (
+    <div className={styles.column} data-open={open}>
+      <h3 className={styles.columnTitle}>
+        <button
+          type="button"
+          className={styles.toggle}
+          aria-expanded={open}
+          aria-controls={id}
+          onClick={() => setOpen(!open)}
+        >
+          {group.name}
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden>
+            <path
+              d="m6 9 6 6 6-6"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </button>
+        <span className={styles.columnName}>
+          {group.href ? <Link href={group.href}>{group.name}</Link> : group.name}
+        </span>
       </h3>
-      <ul className="space-y-2">
-        {links.map((link, index) => (
-          <li key={index}>
-            <Link
-              href={link.href || '#'}
-              className="text-white hover:text-purple-400 transition-colors"
-            >
-              {link.text}
+      <ul id={id} className={styles.links}>
+        {[...group.children, ...(group.footerOnly ?? [])].map((link) => (
+          <li key={`${link.href}-${link.name}`}>
+            <Link href={link.href || '#'} className={styles.link}>
+              {link.name}
             </Link>
           </li>
         ))}
@@ -105,7 +122,6 @@ function LinkList({ title, links, titleHref }: LinkListProps) {
 }
 
 type ExpandedFooterProps = {
-  callToActionImage?: string
   callToActionBody?: string
   callToActionTitle?: string
   callToActionButtonText?: string
@@ -114,205 +130,131 @@ type ExpandedFooterProps = {
   darkBackground?: boolean
   isFullwidth?: boolean
   disclaimerOnly?: boolean
+  /** For a page that ends on its own invitation and Moon: leaves both out here. */
+  followsClosing?: boolean
 }
 
 export function ExpandedFooter({
-  callToActionImage = '',
   callToActionBody,
   callToActionTitle = 'Join the Network',
   callToActionButtonText = 'Learn More',
   callToActionButtonLink = '/join',
   hasCallToAction = true,
-  darkBackground = true,
   isFullwidth = true,
   disclaimerOnly = false,
+  followsClosing = false,
 }: ExpandedFooterProps) {
   const { selectedChain } = useContext(ChainContextV5)
   const isCitizen = useCitizen(selectedChain)
-  const { pathname } = useRouter()
-  // Layout already pads these routes; stacking footer gutters on top squeezes phones.
-  const layoutPadded = isLayoutPadded(pathname)
 
-  const [callToAction, setCallToAction] = useState({
-    image: callToActionImage || '',
-    body: callToActionBody,
-    title: callToActionTitle,
-    hasCallToAction: hasCallToAction,
-    buttonText: callToActionButtonText,
-    buttonLink: callToActionButtonLink || '/join',
-  })
+  if (disclaimerOnly) return null
 
-  useEffect(() => {
-    setCallToAction({
-      image: callToActionImage,
-      body: callToActionBody,
-      title: callToActionTitle,
-      buttonText: callToActionButtonText,
-      buttonLink: callToActionButtonLink,
-      hasCallToAction: hasCallToAction,
-    })
-  }, [
-    callToActionImage,
-    callToActionBody,
-    callToActionTitle,
-    callToActionButtonText,
-    callToActionButtonLink,
-    hasCallToAction,
-  ])
+  const signoff = hasCallToAction
+    ? {
+        title: callToActionTitle,
+        body: callToActionBody,
+        button: { text: callToActionButtonText, href: callToActionButtonLink || '/join' },
+      }
+    : followsClosing
+    ? null
+    : {
+        title: "The Internet's Space Program.",
+        body: undefined,
+        button: isCitizen ? null : { text: 'Become a Citizen', href: '/citizen' },
+      }
 
   return (
-    <>
-      {!disclaimerOnly && (
-        <div
-          id="expanded-menu"
-          className={`overflow-hidden relative ${
-            isFullwidth ? 'bg-dark-cool px-6' : layoutPadded ? 'px-0 sm:px-6' : 'px-6'
-          } text-white`}
-        >
-          <div
-            id="expanded-menu-container"
-            className={`${
-              isFullwidth
-                ? 'container mx-auto md:pl-[5vw] lg:pl-[2vw] md:pb-0 md:pt-[5vh]'
-                : 'mx-auto pb-[5vw] md:pt-[5vw]'
-            } max-w-[1200px] pb-0 flex flex-col lg:grid lg:grid-cols-6 gap-8 relative z-10`}
-          >
-            {hasCallToAction && isFullwidth && (
-              <div className="flex flex-col pb-[5vh] p-[2vw]  md:p-0 py-0 lg:col-span-2 order-2 lg:order-1 relative min-h-[250px] lg:min-h-[300px]">
-                <div className="overflow-visible absolute bottom-0 left-0 z-0 w-full flex items-end">
-                  <Image
-                    className="overflow-visible object-contain object-left ml-[-10vw] md:ml-0 w-full "
-                    src={callToAction.image}
-                    alt="Join the Space Acceleration Network"
-                    width={2000}
-                    height={2000}
-                  />
-                </div>
-                <h2 className="z-50 text-2xl font-bold font-heading mb-3">{callToAction.title}</h2>
-                {callToAction.body && (
-                  <p className="max-w-[400px] mb-4 opacity-80">{callToAction.body}</p>
-                )}
-                <div>
-                  <Link
-                    href={callToAction.buttonLink}
-                    className="gradient-2 hover:pl-7 transform transition-all ease-in-out duration-300 rounded-[2vmax] rounded-tl-[10px] mt-2 px-5 py-3 inline-block"
-                  >
-                    {callToAction.buttonText}
+    <footer
+      id="expanded-menu"
+      className={styles.footer}
+      data-variant={isFullwidth ? 'full' : 'inset'}
+    >
+      <div id="expanded-menu-container" className={styles.inner}>
+        <div className={styles.top}>
+          <div className={styles.brand}>
+            <Link href="/" className={styles.logo} aria-label="MoonDAO home">
+              {/* LogoSidebar is scaled 120% and pulled left; the padding puts its
+                  mark back on the text edge. */}
+              <span className="block w-[162px] pl-[18px]">
+                <LogoSidebar />
+              </span>
+            </Link>
+            {signoff && (
+              <div className={styles.signoff}>
+                <p className={styles.statement}>{signoff.title}</p>
+                {signoff.body && <p className={styles.tagline}>{signoff.body}</p>}
+                {signoff.button && (
+                  <Link href={signoff.button.href} className={styles.button}>
+                    {signoff.button.text}
+                    <Arrow className={styles.buttonArrow} />
                   </Link>
-                </div>
+                )}
               </div>
             )}
-
-            {/* One column per top-nav group, in the same order, built from the
-                same `NAV_GROUPS` the bar reads. These columns used to be six
-                hand-written arrays kept in sync by hand, and they had drifted:
-                "Create a Team" pointed somewhere else than it did in the bar,
-                and Moon Base Zero and DePrize had no columns at all.
-
-                The footer is also where the long tail lives. Each group's
-                `footerOnly` entries — templates, archives, reference pages —
-                are appended here and nowhere else, which is what lets the bar
-                stay short without those pages becoming unreachable. */}
-            <div
-              className={`z-50 px-[2vw] pt-[2vh] md:pt-0 py-0 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-8 order-1 lg:order-2 ${
-                hasCallToAction && isFullwidth ? 'lg:col-span-4' : 'lg:col-span-6'
-              }`}
-            >
-              {NAV_GROUPS.map((group) => (
-                <div key={group.name}>
-                  <LinkList
-                    title={group.name.toUpperCase()}
-                    titleHref={group.href}
-                    links={[...group.children, ...(group.footerOnly ?? [])].map((link) => ({
-                      text: link.name,
-                      href: link.href,
-                    }))}
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Social Links */}
-          <div className={`container mx-auto ${layoutPadded ? 'px-0 sm:px-[5vw]' : 'px-[5vw]'} xl:px-[2vw] max-w-[1200px] w-full`}>
-            <div className="flex flex-col items-center border-t border-white/10 mt-6 pt-6">
-              <h3 className="text-sm font-medium text-gray-400 uppercase mb-4">Follow Us</h3>
-              {/*
-                7 social icons at 40px + a 16px gap was overflowing on
-                ~360–390px viewports (the row needs ~376px but the
-                container's `px-[5vw]` padding only leaves ~325px), which
-                clipped the rightmost icons (GitHub / CoinMarketCap).
-                `flex-wrap` lets the row break onto a second line on
-                phones, and the slightly smaller icon + gap on mobile keeps
-                it to a single tidy row when there's room.
-              */}
-              <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-4 mb-6 max-w-full">
-                {socialLinks.map((link) => (
+            <ul className={styles.socialList} aria-label="Follow MoonDAO">
+              {socialLinks.map((link) => (
+                <li key={link.label}>
                   <Link
-                    key={link.label}
                     href={link.href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="shrink-0 flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20 transition-all duration-300 opacity-70 hover:opacity-100"
+                    className={styles.socialLink}
                     aria-label={link.label}
+                    title={link.label}
                   >
                     {link.icon}
                   </Link>
-                ))}
-              </div>
-              <div className="mb-6">
-                <ReportBugButton />
-              </div>
-              <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 text-sm text-gray-400 mb-4">
-                <Link href="/docs" className="hover:text-white transition-colors">
-                  Documentation
-                </Link>
-                <span className="text-gray-600">•</span>
-                <Link
-                  href="https://news.moondao.com"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-white transition-colors"
-                >
-                  Newsletter
-                </Link>
-                <span className="text-gray-600">•</span>
-                <Link
-                  href="https://app.uniswap.org/#/swap?inputCurrency=ETH&outputCurrency=0x20d4DB1946859E2Adb0e5ACC2eac58047aD41395&chain=mainnet"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-white transition-colors"
-                >
-                  Trade $MOONEY
-                </Link>
-                <span className="text-gray-600">•</span>
-                {/* Support used to be its own footer column, but the top-nav
-                    has no Support group. Surface it here as a utility link
-                    so users still have a one-click path to help. */}
-                <Link
-                  href="https://moondao.com/discord"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-white transition-colors"
-                >
-                  Submit a Ticket
-                </Link>
-              </div>
-            </div>
+                </li>
+              ))}
+            </ul>
           </div>
 
-          {/* Footer content moved into main section */}
-          <div className={`container mx-auto ${layoutPadded ? 'px-0 sm:px-[5vw]' : 'px-[5vw]'} xl:px-[2vw] flex flex-col items-center pt-4 pb-10 max-w-[1200px] w-full`}>
-            <div className="pb-5">
-              <Disclaimer isCentered={false} />
-            </div>
+          {/* One column per top-nav group, built from the same NAV_GROUPS as the
+              bar. Each group's `footerOnly` entries (templates, archives,
+              reference pages) are appended here and nowhere else, which keeps
+              the bar short without making those pages unreachable. */}
+          <nav className={styles.columns} aria-label="Site">
+            {NAV_GROUPS.map((group) => (
+              <FooterGroup key={group.name} group={group} />
+            ))}
+          </nav>
+        </div>
 
-            <div>
-              <LegalLinks isCentered={true} />
-            </div>
+        <div className={styles.bottom}>
+          <div className={styles.disclaimer}>
+            <Disclaimer isCentered={false} />
+          </div>
+          <div className={styles.legal}>
+            <span className={styles.copyright}>© {new Date().getFullYear()} MoonDAO</span>
+            {legalLinks.map((link) => (
+              <Link key={link.href} href={link.href} className={styles.legalLink}>
+                {link.text}
+              </Link>
+            ))}
+            <Link
+              href="/privacy-choices"
+              className={`${styles.legalLink} inline-flex items-center gap-2`}
+            >
+              Your Privacy Choices
+              <PrivacyChoicesIcon />
+            </Link>
+            <ReportBugButton className={styles.bugLink} />
+          </div>
+        </div>
+      </div>
+
+      {!followsClosing && (
+        <div className={styles.horizon} aria-hidden>
+          <div className={styles.horizonMoon}>
+            <Image
+              src="/assets/home-moon/moon-full.webp"
+              alt=""
+              fill
+              sizes="(min-width: 1368px) 2600px, (min-width: 768px) 190vw, 760px"
+            />
           </div>
         </div>
       )}
-    </>
+    </footer>
   )
 }

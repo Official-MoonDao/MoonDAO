@@ -7,7 +7,7 @@
  * Use initialData from static props for optimal performance.
  */
 import { useMemo } from 'react'
-import { getDummyCitizenLocationData } from '@/lib/citizen/citizenDataService'
+import { getDummyCitizenLocationData } from './dummyLocationData'
 import { GroupedLocationData } from './types'
 
 export type UseMapDataOptions = {

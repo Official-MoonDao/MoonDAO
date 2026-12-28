@@ -1,0 +1,417 @@
+/* What only /network shows. Shared parts are in ../directory/Directory.module.css. */
+
+/* Phones already carry a Join button in the nav; theirs closes the list instead. */
+.joinTop {
+  display: none;
+}
+
+.joinEnd {
+  display: grid;
+  justify-items: start;
+  gap: 1.25rem;
+  margin-top: 3.5rem;
+}
+
+@media (min-width: 768px) {
+  .joinTop {
+    display: block;
+    flex: none;
+  }
+
+  .joinEnd {
+    display: none;
+  }
+}
+
+.places button:focus-visible,
+.zoom button:focus-visible,
+.flat button:focus-visible,
+.citizen:focus-visible,
+.team:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 3px;
+}
+
+@media (min-width: 768px) {
+  .tabs {
+    width: 25rem;
+  }
+
+  .views {
+    width: 13rem;
+  }
+}
+
+/* Citizens: a wall of portraits. */
+.citizens {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.75rem 0.875rem;
+}
+
+@media (min-width: 700px) {
+  .citizens {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 2.25rem 1.25rem;
+  }
+}
+
+@media (min-width: 1100px) {
+  .citizens {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 2.75rem 1.5rem;
+  }
+}
+
+.citizen {
+  display: block;
+  min-width: 0;
+  border-radius: 1rem;
+  color: inherit;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 160ms var(--ease-ui);
+}
+
+.portrait,
+.emblem {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 1;
+  border-radius: 1rem;
+  background: var(--tile);
+}
+
+.portrait img,
+.emblem img {
+  object-fit: cover;
+  transition: transform 300ms var(--ease-ui);
+}
+
+.name {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.citizen .name {
+  margin-top: 0.75rem;
+}
+
+.place {
+  margin-top: 0.2rem;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  color: var(--faint);
+}
+
+.bio {
+  display: none;
+}
+
+@media (min-width: 700px) {
+  .bio {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    margin-top: 0.45rem;
+    font-size: 0.9375rem;
+    line-height: 1.45;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Teams: the emblem beside what the team does. */
+.teams {
+  display: grid;
+  gap: 1.5rem;
+}
+
+@media (min-width: 700px) {
+  .teams {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2.25rem 2rem;
+  }
+}
+
+@media (min-width: 1200px) {
+  .teams {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2.75rem 2.25rem;
+  }
+}
+
+.team {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+  border-radius: 1rem;
+  color: inherit;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 160ms var(--ease-ui);
+}
+
+@media (min-width: 1200px) {
+  .team {
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+    gap: 1.125rem;
+  }
+}
+
+.teamWords {
+  display: block;
+  min-width: 0;
+  padding-top: 0.125rem;
+}
+
+.teamText {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  margin-top: 0.3rem;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.citizen:active,
+.team:active {
+  transform: scale(0.98);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .citizen:hover img,
+  .team:hover img {
+    transform: scale(1.03);
+  }
+
+  .citizen:hover .name,
+  .team:hover .name {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+  }
+
+  .places button:hover {
+    color: var(--ink);
+  }
+}
+
+/* Map */
+.map {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.globe {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: min(92vw, 62svh);
+  min-height: 17rem;
+}
+
+.view {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+
+.view[hidden] {
+  display: none;
+}
+
+.canvas {
+  grid-area: 1 / 1;
+  /* Zoomed in, the globe fills a round window instead of a square one. */
+  overflow: hidden;
+  border-radius: 50%;
+  opacity: 0;
+  cursor: grab;
+  transition: opacity 400ms var(--ease-out);
+}
+
+.canvas:active {
+  cursor: grabbing;
+}
+
+.canvas[data-ready='true'] {
+  opacity: 1;
+}
+
+/* As wide as the globe is when seen from START_ALTITUDE. */
+.globeLoading {
+  grid-area: 1 / 1;
+  display: grid;
+  place-items: center;
+  height: 82%;
+  max-width: 82%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 45% 38%, #3a4fe0, #1b2fbc 55%, #141f86);
+  box-shadow: 0 0 3.5rem rgb(143 162 255 / 0.4);
+}
+
+.view[data-view='moon'] .globeLoading {
+  background: radial-gradient(circle at 45% 38%, #b9b8c8, #7f7f92 55%, #4d4d62);
+  box-shadow: none;
+}
+
+.globeLoading span {
+  animation: wait 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes wait {
+  to {
+    opacity: 0.45;
+  }
+}
+
+.zoom {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  overflow: hidden;
+  border-radius: 0.6rem;
+  background: var(--tile);
+}
+
+.zoom button {
+  width: 2.75rem;
+  height: 2.75rem;
+  font-size: 1.375rem;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.zoom button + button {
+  border-top: 1px solid var(--rule);
+}
+
+/* The Earth unrolled, when the globe can't be drawn. */
+.flat {
+  position: relative;
+  align-self: start;
+  width: min(100%, 62rem);
+  aspect-ratio: 360 / 142;
+  border-radius: 0.875rem;
+  background: url('/react-globe/earth-print.webp') 0 15.8% / 100% auto;
+}
+
+.flat button {
+  position: absolute;
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--sun);
+  box-shadow: 0 0 0 1px var(--print-ink);
+}
+
+@media (max-width: 599px) {
+  .flat button {
+    width: 0.4375rem;
+    height: 0.4375rem;
+  }
+}
+
+.globe:has(.flat) {
+  height: auto;
+  min-height: 0;
+}
+
+.places h2 {
+  font-size: 1.75rem;
+}
+
+.places p {
+  color: var(--muted);
+}
+
+.mapHint {
+  margin-top: 0.6rem;
+  max-width: 34ch;
+}
+
+.places ul {
+  margin: 1.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.places button {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  min-height: 2.75rem;
+  align-items: center;
+  border-radius: 0.4rem;
+  text-align: left;
+  color: var(--muted);
+  transition: color 160ms ease;
+}
+
+.places button[aria-pressed='true'] {
+  color: var(--sun);
+}
+
+.placeCount {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--sun);
+}
+
+@media (min-width: 900px) {
+  .map {
+    grid-template-columns: minmax(0, 1fr) 19rem;
+    align-items: start;
+    gap: clamp(2rem, 5vw, 5rem);
+  }
+
+  .globe {
+    height: clamp(24rem, 72svh, 46rem);
+  }
+
+  .places .landings {
+    padding-right: 0.75rem;
+  }
+
+  /* The full list of landings scrolls beside the globe. */
+  .landings {
+    max-height: calc(clamp(24rem, 72svh, 46rem) - 8rem);
+    overflow-y: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .citizen,
+  .team,
+  .portrait img,
+  .emblem img,
+  .canvas {
+    transition: none;
+  }
+
+  .globeLoading span {
+    animation: none;
+  }
+
+  .citizen:active,
+  .team:active,
+  .citizen:hover img,
+  .team:hover img {
+    transform: none;
+  }
+}

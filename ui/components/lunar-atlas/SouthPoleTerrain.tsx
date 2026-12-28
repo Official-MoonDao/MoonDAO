@@ -48,6 +48,14 @@ import {
 } from '@/lib/lunar-atlas/regolithShader'
 import { loadInnerField } from './useTerrainSampler'
 import { bindOcclusionUniforms, primeRegolithOcclusion } from './regolithOcclusion'
+import {
+  GROUND_MAP_FRAME,
+  TRACK_TEXEL,
+  makeGroundTexture,
+  makeTrackTexture,
+  type TrackPlot,
+} from './groundTextures'
+import { GROUND_MAP_SIDE_M } from '@/lib/lunar-atlas/groundMap'
 import { surfaceNoiseUniform } from './surfaceDetail'
 
 // A pointer that travels farther than this between down and up is a drag
@@ -58,7 +66,7 @@ const CLICK_DRAG_TOLERANCE_PX = 8
 // not a brightness: how dark the ground is comes from the BRDF's single
 // scattering albedo, so this must stay near white or the surface gets darkened
 // twice. Same values as lunarEnvironment.ts, for the same reason.
-const REGOLITH_TINT = '#fff8ed'
+const REGOLITH_TINT = '#fffaf3'
 
 // The fill in every shadow. Derived in lib/lunar-atlas/regolith.ts, and shared
 // with the graded surfaces in BaseRoads so a road in shadow cannot sit at a
@@ -190,9 +198,15 @@ function toDetailTexture(): THREE.DataTexture {
 export default function SouthPoleTerrain({
   onReady,
   onSurfaceClick,
+  trackPlots,
+  trackPresence = 0,
 }: {
   onReady?: () => void
   onSurfaceClick?: () => void
+  // Every lot something could have driven to, and how built the base is: tracks
+  // arrive with the machines that make them.
+  trackPlots?: TrackPlot[]
+  trackPresence?: number
 }) {
   const [innerGeo, setInnerGeo] = useState<CapMesh | null>(null)
   const [normalTex, setNormalTex] = useState<{
@@ -202,6 +216,19 @@ export default function SouthPoleTerrain({
 
   const detail = useMemo(() => toDetailTexture(), [])
   useEffect(() => () => detail.dispose(), [detail])
+
+  const ground = useMemo(makeGroundTexture, [])
+  useEffect(() => () => ground.dispose(), [ground])
+  // Boxes rather than values: the material captures them at compile, and both change
+  // after it.
+  const trackUniforms = useMemo(
+    () => ({ map: { value: null as THREE.Texture | null }, presence: { value: 0 } }),
+    []
+  )
+  const tracks = useMemo(() => makeTrackTexture(trackPlots ?? []), [trackPlots])
+  trackUniforms.map.value = tracks
+  trackUniforms.presence.value = tracks ? trackPresence : 0
+  useEffect(() => () => tracks?.dispose(), [tracks])
 
   useEffect(() => {
     let cancelled = false
@@ -248,6 +275,13 @@ export default function SouthPoleTerrain({
       shader.uniforms.terrainSlopeSqMap = { value: normalTex.slopeSq }
       shader.uniforms.detailSlopeMap = { value: detail }
       shader.uniforms.surfaceNoiseMap = surfaceNoiseUniform()
+      shader.uniforms.groundMap = { value: ground }
+      shader.uniforms.groundMapFrame = { value: GROUND_MAP_FRAME }
+      shader.uniforms.trackMap = trackUniforms.map
+      shader.uniforms.trackPresence = trackUniforms.presence
+      shader.uniforms.trackTexel = {
+        value: new THREE.Vector2(TRACK_TEXEL, TRACK_TEXEL * GROUND_MAP_SIDE_M),
+      }
       shader.uniforms.mapXDir = { value: new THREE.Vector3(...MAP_X_DIR) }
       // The skyline field, the sun tested against it, and the shadow fill derived
       // from it. Shared boxes, not copies — see regolithOcclusion.ts — so the roads
@@ -262,7 +296,7 @@ export default function SouthPoleTerrain({
       shader.vertexShader = applyShaderPatches(shader.vertexShader, TERRAIN_VERTEX_PATCHES)
       shader.fragmentShader = applyShaderPatches(shader.fragmentShader, TERRAIN_FRAGMENT_PATCHES)
     },
-    [normalTex, detail]
+    [normalTex, detail, ground, trackUniforms]
   )
 
   const handleClick = (e: any) => {
@@ -299,7 +333,7 @@ export default function SouthPoleTerrain({
         defines={{ USE_UV: '' }}
         onBeforeCompile={onBeforeCompile}
         // onBeforeCompile changes don't retrigger compilation on their own.
-        customProgramCacheKey={() => 'sp-hapke-v3-soil'}
+        customProgramCacheKey={() => 'sp-hapke-v4-craters'}
       />
     </mesh>
   )

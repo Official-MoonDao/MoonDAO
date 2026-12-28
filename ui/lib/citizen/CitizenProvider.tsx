@@ -7,12 +7,12 @@ import { useTablelandQuery } from '../swr/useTablelandQuery'
 import { citizenRowToNFT } from '../tableland/convertRow'
 import { getChainSlug } from '../thirdweb/chain'
 import CitizenContext from './citizen-context'
-import { isOffchainCitizen, useOwnPrivateProfile, withOwnProfile } from './privateProfile/client'
 import {
   fetchCitizenExpiresAt,
   getCachedCitizenExpiry,
   isSubscriptionExpired,
 } from './citizenSubscription'
+import { attachOwnProfile, isOffchainCitizen, useOwnPrivateProfile } from './privateProfile/client'
 
 // Cache configuration
 const CACHE_PREFIX = 'moondao_citizen_'
@@ -186,10 +186,10 @@ export const clearAllCitizenCache = () => {
 
 export default function CitizenProvider({ selectedChain, children, mock = false }: any) {
   const [tableCitizen, setCitizen] = useState<any>()
-  // Citizens with a private profile see their own details, hidden or not.
+  // A hidden profile sits beside the public record. See `attachOwnProfile`.
   const ownProfile = useOwnPrivateProfile(!mock && isOffchainCitizen(tableCitizen))
   const citizen = useMemo(
-    () => withOwnProfile(tableCitizen, ownProfile),
+    () => attachOwnProfile(tableCitizen, ownProfile),
     [tableCitizen, ownProfile]
   )
   const [isLoading, setIsLoading] = useState<boolean>(false)
@@ -311,6 +311,17 @@ export default function CitizenProvider({ selectedChain, children, mock = false 
         optimisticUntilRef.current = 0
         optimisticTimerRef.current = null
       }, OPTIMISTIC_WINDOW_MS)
+    },
+    [address, mutate]
+  )
+
+  const updateCitizen = useCallback(
+    (row: any) => {
+      const nft = citizenRowToNFT(row)
+      setCitizen(nft)
+      if (address) setCachedCitizen(address, DEFAULT_CHAIN_V5.id, nft)
+      // Refetching here could bring back the old row from the CDN.
+      void mutate([row], { revalidate: false })
     },
     [address, mutate]
   )
@@ -476,6 +487,7 @@ export default function CitizenProvider({ selectedChain, children, mock = false 
   const [expiresAt, setExpiresAt] = useState<number | null | undefined>(undefined)
   const [, setExpirationTick] = useState(0)
   const citizenTokenId = citizen?.metadata?.id != null ? String(citizen.metadata.id) : ''
+  const expiryTokenRef = useRef('')
 
   useEffect(() => {
     if (mock) {
@@ -484,32 +496,37 @@ export default function CitizenProvider({ selectedChain, children, mock = false 
     }
 
     if (!citizenTokenId) {
+      expiryTokenRef.current = ''
       setExpiresAt(undefined)
       return
     }
 
     // Read the cache synchronously so a returning citizen doesn't flash
     // through a "loading" state on every mount.
-    const cached = getCachedCitizenExpiry(citizenTokenId)
-    if (cached !== undefined) {
-      setExpiresAt(cached)
-      return
+    if (expiryTokenRef.current !== citizenTokenId) {
+      expiryTokenRef.current = citizenTokenId
+      setExpiresAt(getCachedCitizenExpiry(citizenTokenId))
     }
 
+    // Then always confirm it on chain. A date read while a free month was still
+    // being set up is a full year out. `optimisticActive` is a dependency so a
+    // new citizen's date is read again once the mint has settled.
     let cancelled = false
-    setExpiresAt(undefined)
-    fetchCitizenExpiresAt(citizenTokenId)
+    const keepKnown = () => setExpiresAt((known) => (known === undefined ? null : known))
+    fetchCitizenExpiresAt(citizenTokenId, DEFAULT_CHAIN_V5, { fresh: true })
       .then((value) => {
-        if (!cancelled) setExpiresAt(value)
+        if (cancelled) return
+        if (value === null) keepKnown()
+        else setExpiresAt(value)
       })
       .catch(() => {
-        if (!cancelled) setExpiresAt(null)
+        if (!cancelled) keepKnown()
       })
 
     return () => {
       cancelled = true
     }
-  }, [citizenTokenId, mock])
+  }, [citizenTokenId, mock, optimisticActive])
 
   // Re-render the moment a subscription lapses mid-session.
   useEffect(() => {
@@ -541,6 +558,7 @@ export default function CitizenProvider({ selectedChain, children, mock = false 
       subscriptionExpiresAt: typeof expiresAt === 'number' ? expiresAt : undefined,
       setCitizen,
       seedCitizen,
+      updateCitizen,
       isLoading: isLoading || isExpirationPending,
       lookupFailed: Boolean(citizenQueryError),
       retryLookup: async () => {
@@ -555,6 +573,7 @@ export default function CitizenProvider({ selectedChain, children, mock = false 
       isExpired,
       expiresAt,
       seedCitizen,
+      updateCitizen,
       isLoading,
       citizenQueryError,
       mutate,

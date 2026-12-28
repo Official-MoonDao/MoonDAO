@@ -9,6 +9,7 @@ import {
 } from '@/lib/citizen/contactStore'
 import { getPrivyUserData } from '@/lib/privy'
 import { hasAccessToResponse, fetchResponseFromFormIds } from '@/lib/typeform/hasAccessToResponse'
+import { isContactFormId, isResponseId } from '@/lib/typeform/requestIds'
 
 async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'POST') {
@@ -21,6 +22,9 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     // Validate required parameters
     if (!responseId || (!formId && !isNativeContactId(responseId))) {
       return res.status(400).json({ message: 'Missing formId or responseId' })
+    }
+    if (!isResponseId(responseId) || (formId && !isContactFormId(formId))) {
+      return res.status(400).json({ message: 'Invalid formId or responseId' })
     }
 
     if (!isNativeContactId(responseId) && !process.env.TYPEFORM_PERSONAL_ACCESS_TOKEN) {

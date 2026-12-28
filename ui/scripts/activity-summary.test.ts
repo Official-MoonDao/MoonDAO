@@ -391,6 +391,14 @@ describe('parseLumaCalendarPage', () => {
     ])
   })
 
+  it('reads the data when the script tag carries extra attributes', () => {
+    const html = page({ items: [event('a', 'Town Hall', '2026-10-29T19:00:00Z')] }).replace(
+      'type="application/json"',
+      'type="application/json" crossorigin="anonymous"'
+    )
+    expect(parseLumaCalendarPage(html, NOW).map((e) => e.id)).to.deep.equal(['a'])
+  })
+
   it('keeps a plain weekly town hall only when it is the soonest event', () => {
     const html = page({
       featured_items: [

@@ -158,7 +158,7 @@ const searchMappings = [
     ],
     title: 'Network Map',
     description: 'Interactive globe showing where citizens in the Space Acceleration Network are located',
-    link: '/map',
+    link: '/network?tab=map',
     category: 'Network',
   },
 
@@ -264,7 +264,7 @@ const searchMappings = [
       'genesis phase', 'phase 0', 'what is next', 'moondao plan',
     ],
     title: 'Roadmap',
-    description: "Explore MoonDAO's phased roadmap from genesis to lunar settlement",
+    description: "See what MoonDAO has done, what comes next and who builds the Moon base",
     link: '/roadmap',
     category: 'Learn',
   },

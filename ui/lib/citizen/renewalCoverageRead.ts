@@ -6,6 +6,7 @@
 import { Redis } from '@upstash/redis'
 import { CITIZEN_ADDRESSES, CITIZEN_TABLE_NAMES } from 'const/config'
 import { ethers } from 'ethers'
+import { isNativeContactId, readCitizenContact } from '@/lib/citizen/contactStore'
 import {
   ARBITRUM_CITIZEN_NFT,
   CITIZEN_TYPEFORM_FORM_ENV_KEYS,
@@ -20,7 +21,7 @@ import {
   UpstreamNonJsonError,
   type CoverageInput,
 } from '@/lib/citizen/renewalCoverage'
-import { isNativeContactId, readCitizenContact } from '@/lib/citizen/contactStore'
+import { isFreeMonthTerm, TRIAL_ENDS_KEY } from '@/lib/citizen/trialInvite'
 import { extractEmailFromTypeformAnswers } from '@/lib/marketplace/vendorEmail'
 import { tablelandQueryEndpoint } from '@/lib/tableland/endpoint'
 
@@ -53,6 +54,9 @@ export type LoadedExclusions = {
   firstRunRedis: Set<string>
   suppressionChecked: boolean
   firstRunRedisChecked: boolean
+  /** When each free month ends, by token id. */
+  trialEnds: Map<string, number>
+  trialEndsChecked: boolean
   warnings: string[]
 }
 
@@ -300,11 +304,30 @@ async function loadRedisEmailSet(
   }
 }
 
+/**
+ * Unread is reported, not treated as "nobody is on a free month": that would
+ * send new members the 30-day renewal email on their first day.
+ */
+async function loadTrialEnds(): Promise<{ checked: boolean; ends: Map<string, number> }> {
+  const url = process.env.UPSTASH_REDIS_URL
+  const token = process.env.UPSTASH_REDIS_TOKEN
+  if (!url || !token) return { checked: false, ends: new Map() }
+  try {
+    const stored = await new Redis({ url, token }).hgetall<Record<string, unknown>>(TRIAL_ENDS_KEY)
+    const ends = new Map<string, number>()
+    for (const [tokenId, value] of Object.entries(stored ?? {})) ends.set(tokenId, Number(value))
+    return { checked: true, ends }
+  } catch {
+    return { checked: false, ends: new Map() }
+  }
+}
+
 export async function loadExclusions(): Promise<LoadedExclusions> {
   const warnings: string[] = []
-  const [suppression, firstRun] = await Promise.all([
+  const [suppression, firstRun, trials] = await Promise.all([
     loadRedisEmailSet(RENEWAL_SUPPRESSION_SET),
     loadRedisEmailSet(FIRST_RUN_EXCLUSION_SET),
+    loadTrialEnds(),
   ])
   if (!suppression.checked) {
     warnings.push(
@@ -318,12 +341,17 @@ export async function loadExclusions(): Promise<LoadedExclusions> {
     )
   }
   if (firstRun.warning) warnings.push(firstRun.warning)
+  if (!trials.checked) {
+    warnings.push(`${TRIAL_ENDS_KEY} was not read, so free months cannot be told from paid years.`)
+  }
 
   return {
     suppressed: suppression.emails,
     firstRunRedis: firstRun.emails,
     suppressionChecked: suppression.checked,
     firstRunRedisChecked: firstRun.checked,
+    trialEnds: trials.ends,
+    trialEndsChecked: trials.checked,
     warnings,
   }
 }
@@ -492,6 +520,7 @@ export async function assembleCoverageInputs(args: {
       kitSubscriberId: record?.id ?? null,
       suppressed: normalized ? args.exclusions.suppressed.has(normalized) : false,
       firstRunRedis: normalized ? args.exclusions.firstRunRedis.has(normalized) : false,
+      freeMonth: isFreeMonthTerm(expires, args.exclusions.trialEnds.get(profile.tokenId)),
     }
   })
 

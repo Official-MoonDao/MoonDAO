@@ -1,3 +1,4 @@
+import { classifyMintError } from '@/lib/analytics/ga4'
 import { getExplorerTxUrl } from '@/lib/onboarding/citizenCheckoutState'
 
 export type TeamCheckoutStepId =
@@ -24,6 +25,8 @@ export type UnresolvedTeamCheckoutPayment = {
   chainName?: string
   teamName?: string
   imageUri?: string
+  /** True when `imageUri` is the visitor's own logo rather than the default flag. */
+  hasLogo?: boolean
   description?: string
   errorMessage?: string
   submittedAt: number
@@ -51,8 +54,8 @@ export const TEAM_CHECKOUT_PROGRESS_STEPS: ReadonlyArray<{
 }> = [
   { id: 'checking_payment', label: 'Checking payment' },
   { id: 'payment_received', label: 'Payment received' },
-  { id: 'creating_team', label: 'Creating Team' },
-  { id: 'complete', label: 'Your Team is live' },
+  { id: 'creating_team', label: 'Creating your team' },
+  { id: 'complete', label: 'Your team is live' },
 ]
 
 export const UNRESOLVED_TEAM_CHECKOUT_SESSION_KEY = 'CreateTeam_unresolvedCheckoutPayment'
@@ -64,6 +67,8 @@ export type CompletedTeamMintRecord = {
   txHash: string
   teamName: string
   imageUri?: string
+  /** True when `imageUri` is the visitor's own logo rather than the default flag. */
+  hasLogo?: boolean
   completedAt: number
 }
 
@@ -73,6 +78,144 @@ export function shouldBlockTeamRepayment(params: {
   unresolvedPayment: UnresolvedTeamCheckoutPayment | null
 }): boolean {
   return params.isLoadingMint || params.mintComplete || params.unresolvedPayment !== null
+}
+
+/** Sent, but not seen on the network yet. It may still go through. */
+export class UnconfirmedTeamPaymentError extends Error {
+  constructor(readonly cause?: unknown) {
+    super('The network has not confirmed your payment yet.')
+    this.name = 'UnconfirmedTeamPaymentError'
+  }
+}
+
+export class RevertedTeamPaymentError extends Error {
+  constructor() {
+    super('Your payment did not go through, so it was not taken. You can try again.')
+    this.name = 'RevertedTeamPaymentError'
+  }
+}
+
+/** Resolves only with the receipt of a payment that went through. */
+export async function confirmTeamPayment<T extends { status?: string }>(
+  wait: () => Promise<T | null | undefined>
+): Promise<T> {
+  let receipt: T | null | undefined
+  try {
+    receipt = await wait()
+  } catch (err) {
+    throw new UnconfirmedTeamPaymentError(err)
+  }
+  if (!receipt) throw new UnconfirmedTeamPaymentError()
+  if (receipt.status === 'reverted') throw new RevertedTeamPaymentError()
+  return receipt
+}
+
+/**
+ * A payment this render may not know about yet: `recorded` when storage holds it,
+ * `elsewhere` when the wallet created a team in another tab since `openedAt`.
+ */
+export function findEarlierTeamPayment(
+  address: string,
+  openedAt: number
+): 'recorded' | 'elsewhere' | null {
+  if (readUnresolvedTeamCheckoutPayment(address) || readCompletedTeamMint(address)) {
+    return 'recorded'
+  }
+  return readLastTeamCreatedAt(address) > openedAt ? 'elsewhere' : null
+}
+
+/**
+ * Sends the payment and waits for it. The record is stored as soon as there is a
+ * hash and removed only when the network says the payment failed, so anything
+ * else that goes wrong afterwards leaves repayment locked.
+ */
+export async function payAndRecordTeamPayment<T extends { status?: string }>({
+  send,
+  record,
+  onRecorded,
+  wait,
+}: {
+  send: () => Promise<string>
+  record: (txHash: string) => UnresolvedTeamCheckoutPayment
+  onRecorded: (payment: UnresolvedTeamCheckoutPayment) => void
+  wait: (txHash: string) => Promise<T | null | undefined>
+}): Promise<{ receipt: T; payment: UnresolvedTeamCheckoutPayment }> {
+  const payment = record(await send())
+  writeUnresolvedTeamCheckoutPayment(payment)
+  onRecorded(payment)
+  try {
+    const receipt = await confirmTeamPayment(() => wait(payment.txHash))
+    return { receipt, payment }
+  } catch (err) {
+    if (err instanceof RevertedTeamPaymentError) {
+      clearUnresolvedTeamCheckoutPayment(payment.address)
+    }
+    throw err
+  }
+}
+
+const paymentsInProgress = new Set<string>()
+
+/**
+ * Runs `pay` unless this wallet already has a payment being made, on this page,
+ * on an earlier visit to it that is still waiting for the wallet, or in another
+ * tab. Resolves false without running it in that case.
+ */
+export async function withTeamPaymentLock(
+  address: string,
+  pay: () => Promise<void>
+): Promise<boolean> {
+  const name = `CreateTeam_payment_${address.toLowerCase()}`
+  if (paymentsInProgress.has(name)) return false
+  paymentsInProgress.add(name)
+  try {
+    const locks = typeof navigator === 'undefined' ? undefined : navigator.locks
+    if (!locks) {
+      await pay()
+      return true
+    }
+    return await locks.request(name, { ifAvailable: true }, async (lock) => {
+      if (!lock) return false
+      await pay()
+      return true
+    })
+  } finally {
+    paymentsInProgress.delete(name)
+  }
+}
+
+/** Wallets and networks answer in stack traces. Those are for the console, not the buyer. */
+function looksTechnical(message: string): boolean {
+  return (
+    message.length > 160 ||
+    /0x[0-9a-f]{8,}|revert|rpc|json|undefined|cannot read|is not a function|<html|HTTP \d/i.test(
+      message
+    )
+  )
+}
+
+/**
+ * What to say under the pay button when a payment fails before it has a
+ * transaction hash. Once the wallet has been asked to send, a dropped connection
+ * can hide a payment that did go out, so only then point at the wallet's history.
+ */
+export function teamPaymentErrorMessage(err: unknown, sendRequested: boolean): string {
+  const type = classifyMintError(err)
+  if (type === 'rejected') return 'You cancelled the payment, so nothing was charged.'
+  if (type === 'insufficient_funds') {
+    return 'There is not quite enough in your wallet. Try again to add funds.'
+  }
+  if (sendRequested) {
+    return 'We could not confirm that your payment was sent. Check your wallet for a recent payment before you try again.'
+  }
+  const message = err instanceof Error ? err.message.trim() : ''
+  if (err instanceof TypeError || (type === 'network' && looksTechnical(message))) {
+    return 'We lost the connection. Nothing was charged. Check your internet and try again.'
+  }
+  if (!message || looksTechnical(message)) {
+    return 'Something went wrong. Nothing was charged. Try again in a moment.'
+  }
+  return message
 }
 
 export function getTeamCheckoutStepIndex(step: TeamCheckoutStepId): number {
@@ -103,12 +246,12 @@ export function buildTeamCheckoutProgressView({
         step: 'checking_payment',
         substate,
         isRecovery: false,
-        headline: 'Checking payment details',
-        whatIsHappening: `Verifying your ${chainName} balance and current Team passport quote before sending anything.`,
-        actionRequired: 'No action needed — this usually takes a few seconds.',
+        headline: 'Checking your payment',
+        whatIsHappening: 'This takes a few seconds.',
+        actionRequired: 'Nothing to do yet.',
         userMustAct: false,
         safeToLeave: false,
-        safeToLeaveDetail: 'Stay on this page while we verify your payment readiness.',
+        safeToLeaveDetail: 'Nothing has been charged yet.',
         blocksRepayment: true,
         txHash,
         explorerUrl,
@@ -119,13 +262,12 @@ export function buildTeamCheckoutProgressView({
         step: 'checking_payment',
         substate,
         isRecovery: false,
-        headline: 'Preparing your Team record',
-        whatIsHappening:
-          'Uploading your Team roles and passport metadata to IPFS before requesting payment so you are never charged if upload fails.',
-        actionRequired: 'No action needed right now.',
+        headline: 'Preparing your team',
+        whatIsHappening: 'We save your name and logo first, so you only pay once they are safe.',
+        actionRequired: 'Nothing to do yet.',
         userMustAct: false,
         safeToLeave: false,
-        safeToLeaveDetail: 'Keep this page open until your transaction is submitted.',
+        safeToLeaveDetail: 'Nothing has been charged yet.',
         blocksRepayment: true,
         txHash,
         explorerUrl,
@@ -136,13 +278,12 @@ export function buildTeamCheckoutProgressView({
         step: 'checking_payment',
         substate,
         isRecovery: false,
-        headline: 'Confirming payment on-chain',
-        whatIsHappening: `Submitting your Team creation transaction on ${chainName} (passport, roles, and Safe multisig treasury).`,
-        actionRequired:
-          'Approve the transaction if your wallet prompts you. Otherwise, no action needed.',
+        headline: 'Confirming your payment',
+        whatIsHappening: `Sending your payment on ${chainName}. This usually takes a few seconds.`,
+        actionRequired: 'If your wallet asks, approve the payment.',
         userMustAct: true,
         safeToLeave: false,
-        safeToLeaveDetail: 'Keep this page open until your transaction is confirmed on-chain.',
+        safeToLeaveDetail: 'Your payment is still being confirmed.',
         blocksRepayment: true,
         txHash,
         explorerUrl,
@@ -153,14 +294,12 @@ export function buildTeamCheckoutProgressView({
         step: 'payment_received',
         substate,
         isRecovery: false,
-        headline: 'Payment received on-chain',
-        whatIsHappening:
-          'Your transaction has been confirmed on-chain. You will not be charged again while we finalize your Team.',
-        actionRequired: 'No action needed — opening your Team welcome screen next.',
+        headline: 'Payment received',
+        whatIsHappening: 'Your payment is confirmed. We are opening your team now.',
+        actionRequired: 'Nothing to do.',
         userMustAct: false,
         safeToLeave: true,
-        safeToLeaveDetail:
-          'Safe to leave — your Team is already recorded on-chain, though staying opens your welcome screen automatically.',
+        safeToLeaveDetail: 'Your team is already created.',
         blocksRepayment: true,
         txHash,
         explorerUrl,
@@ -171,13 +310,12 @@ export function buildTeamCheckoutProgressView({
         step: 'creating_team',
         substate,
         isRecovery: false,
-        headline: 'Finalizing your Team passport',
-        whatIsHappening: `Setting up your Team NFT, Safe multisig treasury, and role permissions on ${chainName}.`,
-        actionRequired: 'No action needed.',
+        headline: 'Creating your team',
+        whatIsHappening: 'Your payment is confirmed. This is the last step.',
+        actionRequired: 'Nothing to do.',
         userMustAct: false,
         safeToLeave: true,
-        safeToLeaveDetail:
-          'Safe to leave — your transaction is confirmed on-chain and your Team is live.',
+        safeToLeaveDetail: 'Your team will finish on its own.',
         blocksRepayment: true,
         txHash,
         explorerUrl,
@@ -188,12 +326,12 @@ export function buildTeamCheckoutProgressView({
         step: 'creating_team',
         substate,
         isRecovery: false,
-        headline: 'Checking your on-chain Team status',
-        whatIsHappening: `Checking ${chainName} for your submitted Team creation transaction receipt.`,
-        actionRequired: 'No action needed — this takes a few seconds.',
+        headline: 'Looking for your team',
+        whatIsHappening: `Checking ${chainName}. This takes a few seconds.`,
+        actionRequired: 'Nothing to do.',
         userMustAct: false,
         safeToLeave: true,
-        safeToLeaveDetail: 'Safe to leave — your transaction is already on-chain.',
+        safeToLeaveDetail: 'Your payment stays recorded.',
         blocksRepayment: true,
         txHash,
         explorerUrl,
@@ -204,15 +342,13 @@ export function buildTeamCheckoutProgressView({
         step: 'creating_team',
         substate,
         isRecovery: true,
-        headline: 'Transaction submitted — waiting on confirmation',
+        headline: 'Your payment is still processing',
         whatIsHappening:
-          'Your Team creation transaction was already submitted on-chain, so we locked the payment button to make sure you are never charged twice while confirmation finishes.',
-        actionRequired:
-          'Click "Check team status" to verify whether your Team passport has confirmed on-chain.',
+          'We sent your payment but have not seen the result yet. The pay button is off so you cannot be charged twice.',
+        actionRequired: 'Wait a moment, then choose "Check team status".',
         userMustAct: true,
         safeToLeave: true,
-        safeToLeaveDetail:
-          'Safe to leave — leaving this page will not cancel your on-chain transaction. You can return anytime to check your status.',
+        safeToLeaveDetail: 'Leaving does not cancel your payment.',
         blocksRepayment: true,
         txHash,
         explorerUrl,
@@ -224,13 +360,12 @@ export function buildTeamCheckoutProgressView({
         step: 'complete',
         substate,
         isRecovery: false,
-        headline: 'Your Team is live!',
-        whatIsHappening:
-          'Your Team passport and Safe multisig treasury are active on-chain. You can customize your Team logo right now or head to your Team page.',
-        actionRequired: 'Continue to your Team page whenever you are ready.',
+        headline: 'Your team is live',
+        whatIsHappening: 'Your team and its treasury are ready.',
+        actionRequired: 'Go to your team page.',
         userMustAct: false,
         safeToLeave: true,
-        safeToLeaveDetail: 'Safe to leave — your Team is live on-chain.',
+        safeToLeaveDetail: 'Your team is live.',
         blocksRepayment: true,
         txHash,
         explorerUrl,
@@ -245,6 +380,9 @@ export function getUnresolvedTeamCheckoutStorageKey(address: string): string {
 export function getCompletedTeamMintStorageKey(address: string): string {
   return `${COMPLETED_TEAM_MINT_SESSION_KEY}_${address.toLowerCase()}`
 }
+
+// A record that neither storage would take still has to block a second payment.
+const unstoredPayments = new Map<string, UnresolvedTeamCheckoutPayment>()
 
 function getPersistentStorage(): Storage | null {
   if (typeof window === 'undefined') return null
@@ -289,6 +427,7 @@ function parseUnresolvedTeamCheckoutPayment(
     chainName: typeof parsed.chainName === 'string' ? parsed.chainName : undefined,
     teamName: typeof parsed.teamName === 'string' ? parsed.teamName : undefined,
     imageUri: typeof parsed.imageUri === 'string' ? parsed.imageUri : undefined,
+    hasLogo: typeof parsed.hasLogo === 'boolean' ? parsed.hasLogo : undefined,
     description: typeof parsed.description === 'string' ? parsed.description : undefined,
     errorMessage: typeof parsed.errorMessage === 'string' ? parsed.errorMessage : undefined,
     submittedAt: parsed.submittedAt,
@@ -317,28 +456,35 @@ export function readUnresolvedTeamCheckoutPayment(
   } catch {
     /* ignore */
   }
-  return null
+  return unstoredPayments.get(key) ?? null
 }
 
 export function writeUnresolvedTeamCheckoutPayment(payment: UnresolvedTeamCheckoutPayment) {
   if (typeof window === 'undefined' || !payment.address) return
   const key = getUnresolvedTeamCheckoutStorageKey(payment.address)
   const serialized = JSON.stringify(payment)
+  let stored = false
   try {
-    getPersistentStorage()?.setItem(key, serialized)
+    const persistent = getPersistentStorage()
+    persistent?.setItem(key, serialized)
+    stored = Boolean(persistent)
   } catch {
     /* ignore */
   }
   try {
     sessionStorage.setItem(key, serialized)
+    stored = true
   } catch {
     /* ignore */
   }
+  if (stored) unstoredPayments.delete(key)
+  else unstoredPayments.set(key, payment)
 }
 
 export function clearUnresolvedTeamCheckoutPayment(address?: string) {
   if (typeof window === 'undefined' || !address) return
   const key = getUnresolvedTeamCheckoutStorageKey(address)
+  unstoredPayments.delete(key)
   try {
     getPersistentStorage()?.removeItem(key)
   } catch {
@@ -376,6 +522,7 @@ export function readCompletedTeamMint(address?: string): CompletedTeamMintRecord
       txHash: parsed.txHash,
       teamName: parsed.teamName,
       imageUri: typeof parsed.imageUri === 'string' ? parsed.imageUri : undefined,
+      hasLogo: typeof parsed.hasLogo === 'boolean' ? parsed.hasLogo : undefined,
       completedAt: parsed.completedAt,
     }
   } catch {
@@ -383,13 +530,27 @@ export function readCompletedTeamMint(address?: string): CompletedTeamMintRecord
   }
 }
 
+const lastTeamCreatedKey = (address: string) => `CreateTeam_lastCreatedAt_${address.toLowerCase()}`
+
+/** When this wallet last created a team in this browser, in any tab. */
+export function readLastTeamCreatedAt(address?: string): number {
+  if (typeof window === 'undefined' || !address) return 0
+  try {
+    return Number(localStorage.getItem(lastTeamCreatedKey(address))) || 0
+  } catch {
+    return 0
+  }
+}
+
 export function writeCompletedTeamMint(record: CompletedTeamMintRecord) {
   if (typeof window === 'undefined' || !record.address) return
   try {
-    sessionStorage.setItem(
-      getCompletedTeamMintStorageKey(record.address),
-      JSON.stringify(record)
-    )
+    localStorage.setItem(lastTeamCreatedKey(record.address), String(record.completedAt))
+  } catch {
+    /* ignore */
+  }
+  try {
+    sessionStorage.setItem(getCompletedTeamMintStorageKey(record.address), JSON.stringify(record))
   } catch {
     /* ignore */
   }

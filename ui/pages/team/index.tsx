@@ -1,6 +1,5 @@
 import type { GetStaticProps } from 'next'
-import { useRouter } from 'next/router'
-import { useCallback, useContext } from 'react'
+import { useContext } from 'react'
 import useETHPrice from '@/lib/etherscan/useETHPrice'
 import { usePublicYearEth } from '@/lib/subscription/citizenCheckout'
 import { displayedYearUsd, FALLBACK_TEAM_YEAR_USD } from '@/lib/subscription/publicYearPrice'
@@ -19,7 +18,6 @@ export default function TeamJoin({
   teamYearEth = null,
 }: TeamPageProps) {
   const { selectedChain } = useContext(ChainContextV5)
-  const router = useRouter()
   const livePriceEth = usePublicYearEth('team')
   const { data: livePriceUsd } = useETHPrice(livePriceEth ?? 0, 'ETH_TO_USD')
 
@@ -28,29 +26,18 @@ export default function TeamJoin({
 
   useChainDefault()
 
-  // Anyone can create a Team without applying. Open the Team creation wizard
-  // directly rather than gating behind an intro card or application modal.
-  const handleExitFlow = useCallback(
-    (tier?: 'team' | 'citizen' | null) => {
-      if (!tier) {
-        router.push('/join')
-      }
-    },
-    [router]
-  )
-
+  // Anyone can create a team, from any country, without applying.
   return (
     <>
       <Head
-        title={'Create a Team'}
+        title={'Create a team'}
         description={
-          'Create a Team within the Space Acceleration Network to connect your organization with funding, talent, and tools. Open to any team with no application required.'
+          'Create a team in the MoonDAO network: a page, a shared treasury, and access to funding, talent and tools. Open to anyone, no application.'
         }
         image="https://ipfs.io/ipfs/QmX7FHDoRhsQ4Ube179qjCnvcVQqwJhVRRASUGLEeqwdh2"
       />
       <CreateTeam
         selectedChain={selectedChain}
-        setSelectedTier={handleExitFlow}
         priceEth={displayedPriceEth}
         priceUsd={displayedPriceUsd}
       />

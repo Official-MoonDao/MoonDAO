@@ -41,7 +41,8 @@ describe('<CBOnrampModal />', () => {
       </TestnetProviders>
     )
 
-    cy.wait('@ethPrice')
+    // The first mount of a CI run can take longer than the default 5s wait.
+    cy.wait('@ethPrice', { timeout: 20000 })
     cy.get('[data-testid="cbonramp-modal-content"]', { timeout: 10000 }).should('exist')
   })
 

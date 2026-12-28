@@ -1,5 +1,6 @@
 import { EyeIcon, EyeSlashIcon } from '@heroicons/react/24/outline'
 import { JOBS, type Job, type OperationsReport } from '@/lib/my-moonbase/operations'
+import { HUD_PANEL, HUD_PRIMARY, HUD_SECONDARY } from '@/components/lunar-atlas/hud'
 
 /** What the visitor can do about a job nothing on the plot is doing. */
 export type JobAction =
@@ -52,14 +53,12 @@ export default function OperationsPanel({
   const running = report.jobs.filter((status) => status.level > 0).length
 
   return (
-    <div className="pointer-events-auto flex min-h-0 flex-col rounded-2xl border border-white/10 bg-black/50 backdrop-blur-md">
-      <div className="px-4 pt-3">
+    <div className={`${HUD_PANEL} flex min-h-0 overflow-hidden flex-col`}>
+      <div className="px-5 pt-4">
         <div className="flex items-end justify-between gap-3">
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-white/40">
-              Operational
-            </p>
-            <p className={`text-3xl font-bold leading-none ${operationsTone(report.percent)}`}>
+            <h2 className="text-sm font-medium text-white/60">Running</h2>
+            <p className={`mt-1 text-3xl font-semibold leading-none tabular-nums ${operationsTone(report.percent)}`}>
               {report.percent}%
             </p>
           </div>
@@ -67,26 +66,24 @@ export default function OperationsPanel({
             type="button"
             onClick={onToggleOverlay}
             aria-pressed={overlay}
-            className={`flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition ${
-              overlay ? 'bg-cyan-300 text-black' : 'bg-white/10 text-white/80 hover:bg-white/20'
-            }`}
+            className={`${overlay ? HUD_PRIMARY : HUD_SECONDARY} gap-1.5 px-2.5 py-1.5 text-[13px]`}
           >
             {overlay ? <EyeIcon className="h-3.5 w-3.5" /> : <EyeSlashIcon className="h-3.5 w-3.5" />}
             Show on plot
           </button>
         </div>
-        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
+        <div className="mt-3 h-1 overflow-hidden rounded-full bg-white/10">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-[width] duration-300"
-            style={{ width: `${report.percent}%` }}
+            className="h-full w-full origin-left bg-white transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
+            style={{ transform: `scaleX(${report.percent / 100})` }}
           />
         </div>
-        <p className="mt-2 text-[11px] leading-relaxed text-white/50">
+        <p className="mt-3 text-[13px] leading-relaxed text-white/60">
           {running} of {JOBS.length} jobs running. Each race gives its hardware a job, and where you
           put it decides how well the job runs.
         </p>
         {overlay && (
-          <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-white/55">
+          <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-white/55">
             <li className="flex items-center gap-1">
               <span className="h-2 w-2 rounded-full bg-emerald-400" /> Powered road
             </li>
@@ -106,19 +103,19 @@ export default function OperationsPanel({
         )}
       </div>
 
-      <div className="mt-2 min-h-0 flex-1 space-y-3 overflow-y-auto px-2 pb-3">
+      <div className="mt-3 min-h-0 flex-1 space-y-4 overflow-y-auto px-3 pb-4">
         {!readOnly && report.issues.length > 0 && (
           <section>
-            <h3 className="px-2 text-[10px] font-semibold uppercase tracking-wide text-white/40">
+            <h3 className="px-2 text-[13px] font-medium text-white/50">
               To fix
             </h3>
             <ul className="mt-1 space-y-1">
               {report.issues.map((issue) => (
                 <li
                   key={`${issue.itemId ?? 'plot'}:${issue.kind}`}
-                  className="flex items-start gap-2 rounded-lg px-2 py-1.5 hover:bg-white/5"
+                  className="flex items-start gap-2 rounded-lg px-2 py-1.5"
                 >
-                  <span className="min-w-0 flex-1 text-[11px] leading-relaxed text-white/80">
+                  <span className="min-w-0 flex-1 text-[13px] leading-relaxed text-white/80">
                     {issue.text}
                     {issue.loss > 0 && (
                       <span className="ml-1 whitespace-nowrap font-semibold text-emerald-300">
@@ -130,7 +127,7 @@ export default function OperationsPanel({
                     <button
                       type="button"
                       onClick={() => onFind(issue.itemId as string)}
-                      className="shrink-0 rounded-md border border-white/10 px-2 py-1 text-[11px] font-medium text-white/70 transition hover:border-white/30 hover:text-white"
+                      className={`${HUD_SECONDARY} shrink-0 gap-1.5 px-2.5 py-1 text-[13px]`}
                     >
                       Find
                     </button>
@@ -142,7 +139,7 @@ export default function OperationsPanel({
         )}
 
         <section>
-          <h3 className="px-2 text-[10px] font-semibold uppercase tracking-wide text-white/40">
+          <h3 className="px-2 text-[13px] font-medium text-white/50">
             Jobs
           </h3>
           <ul className="mt-1 space-y-0.5">
@@ -162,12 +159,12 @@ export default function OperationsPanel({
                   <span className={`h-2 w-2 shrink-0 rounded-full ${STATE_COLOR[state]}`} />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline justify-between gap-2">
-                      <span className="truncate text-xs font-medium text-white">{def.label}</span>
-                      <span className="shrink-0 text-[11px] tabular-nums text-white/50">
+                      <span className="truncate text-sm font-medium text-white">{def.label}</span>
+                      <span className="shrink-0 text-[13px] tabular-nums text-white/50">
                         {itemId ? `${Math.round((status?.level ?? 0) * 100)}%` : ''}
                       </span>
                     </span>
-                    <span className="block text-[11px] leading-snug text-white/45">
+                    <span className="block text-[13px] leading-snug text-white/45">
                       {itemId ? row?.itemName ?? def.does : def.missing}
                     </span>
                   </span>
@@ -175,7 +172,7 @@ export default function OperationsPanel({
                     <button
                       type="button"
                       onClick={() => onFind(itemId)}
-                      className="shrink-0 rounded-md border border-white/10 px-2 py-1 text-[11px] font-medium text-white/70 transition hover:border-white/30 hover:text-white"
+                      className={`${HUD_SECONDARY} shrink-0 gap-1.5 px-2.5 py-1 text-[13px]`}
                     >
                       Find
                     </button>
@@ -186,7 +183,7 @@ export default function OperationsPanel({
                         row.action?.type === 'place' && onPlace?.(row.action.projectId)
                       }
                       title={`Place ${row.action.name}`}
-                      className="shrink-0 rounded-md bg-cyan-300 px-2 py-1 text-[11px] font-bold text-black transition hover:bg-cyan-200"
+                      className={`${HUD_PRIMARY} shrink-0 px-3 py-1 text-[13px]`}
                     >
                       Place
                     </button>
@@ -194,7 +191,7 @@ export default function OperationsPanel({
                     <button
                       type="button"
                       onClick={onPredict}
-                      className="shrink-0 rounded-md bg-gradient-to-r from-blue-600 to-purple-600 px-2 py-1 text-[11px] font-semibold text-white transition hover:from-blue-500 hover:to-purple-500"
+                      className={`${HUD_PRIMARY} shrink-0 px-2 py-1 text-[13px]`}
                     >
                       Predict
                     </button>

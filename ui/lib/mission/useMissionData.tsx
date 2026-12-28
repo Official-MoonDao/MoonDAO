@@ -161,6 +161,7 @@ export default function useMissionData({
 
     // Update the stage every minute
     const interval = setInterval(() => {
+      if (document.hidden) return
       refreshStage()
     }, 60000)
 

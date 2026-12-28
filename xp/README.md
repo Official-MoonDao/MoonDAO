@@ -140,30 +140,29 @@ These provide progressive rewards based on achievement levels:
 #### HasVotedStaged
 - **Purpose**: Progressive rewards for voting participation
 - **Stages**:
-  - Stage 1: 1 vote → 5 XP
-  - Stage 2: 5 votes → 10 XP (Total: 15 XP)
-  - Stage 3: 10 votes → 20 XP (Total: 35 XP)
-  - Stage 4: 20 votes → 50 XP (Total: 85 XP)
-  - Stage 5: 100 votes → 100 XP (Total: 185 XP)
+  - Stage 1: 1 vote → 10 XP
+  - Stage 2: 5 votes → 25 XP (Total: 35 XP)
+  - Stage 3: 10 votes → 50 XP (Total: 85 XP)
+  - Stage 4: 20 votes → 100 XP (Total: 185 XP)
+  - Stage 5: 100 votes → 200 XP (Total: 385 XP)
 
 #### HasVotingPowerStaged
 - **Purpose**: Progressive rewards for voting power milestones
 - **Stages**:
-  - Stage 1: 1 voting power → 5 XP
-  - Stage 2: 10 voting power → 10 XP (Total: 15 XP)
-  - Stage 3: 100 voting power → 20 XP (Total: 35 XP)
-  - Stage 4: 1,000 voting power → 50 XP (Total: 85 XP)
-  - Stage 5: 10,000 voting power → 100 XP (Total: 185 XP)
+  - Stage 1: 1 voting power → 10 XP
+  - Stage 2: 10 voting power → 25 XP (Total: 35 XP)
+  - Stage 3: 100 voting power → 50 XP (Total: 85 XP)
+  - Stage 4: 1,000 voting power → 100 XP (Total: 185 XP)
+  - Stage 5: 10,000 voting power → 200 XP (Total: 385 XP)
 
 #### HasContributedStaged
 - **Purpose**: Progressive rewards for community contributions
 - **Stages**:
-  - Stage 1: 1 contribution → 10 XP
-  - Stage 2: 3 contributions → 20 XP (Total: 30 XP)
-  - Stage 3: 10 contributions → 50 XP (Total: 80 XP)
-  - Stage 4: 25 contributions → 100 XP (Total: 180 XP)
-  - Stage 5: 50 contributions → 300 XP (Total: 480 XP)
-  - Stage 6: 100 contributions → 500 XP (Total: 980 XP)
+  - Stage 1: 1 contribution → 25 XP
+  - Stage 2: 3 contributions → 50 XP (Total: 75 XP)
+  - Stage 3: 10 contributions → 100 XP (Total: 175 XP)
+  - Stage 4: 25 contributions → 200 XP (Total: 375 XP)
+  - Stage 5: 50 contributions → 500 XP (Total: 875 XP)
 
 #### HasBoughtAMarketplaceListingStaged
 - **Purpose**: Progressive rewards for marketplace purchases
@@ -177,32 +176,30 @@ These provide progressive rewards based on achievement levels:
 #### HasSubmittedPRStaged
 - **Purpose**: Progressive rewards for GitHub Pull Request submissions
 - **Stages**:
-  - Stage 1: 1 PR → 10 XP
-  - Stage 2: 5 PRs → 25 XP (Total: 35 XP)
-  - Stage 3: 10 PRs → 50 XP (Total: 85 XP)
-  - Stage 4: 25 PRs → 100 XP (Total: 185 XP)
-  - Stage 5: 50 PRs → 200 XP (Total: 385 XP)
-  - Stage 6: 100 PRs → 500 XP (Total: 885 XP)
+  - Stage 1: 1 PR → 25 XP
+  - Stage 2: 5 PRs → 50 XP (Total: 75 XP)
+  - Stage 3: 10 PRs → 100 XP (Total: 175 XP)
+  - Stage 4: 25 PRs → 200 XP (Total: 375 XP)
+  - Stage 5: 50 PRs → 500 XP (Total: 875 XP)
+  - Stage 6: 100 PRs → 800 XP (Total: 1,675 XP)
 - **Verification**: Oracle confirms PR submission count from GitHub
 - **Context Format**: `abi.encode(uint256 prCount, uint256 xpAmount, uint256 validAfter, uint256 validBefore, bytes signature)`
 - **Admin Functions**: Configurable stages, bulk stage updates, user resets
 
-#### HasTokenBalanceStaged
-- **Purpose**: Progressive rewards for holding ERC20 tokens (cross-chain verification)
-- **Stages** (assuming 18 decimals):
-  - Stage 1: 1,000 tokens → 25 XP
-  - Stage 2: 20,000 tokens → 50 XP (Total: 75 XP)
-  - Stage 3: 50,000 tokens → 100 XP (Total: 175 XP)
-  - Stage 4: 100,000 tokens → 250 XP (Total: 425 XP)
-  - Stage 5: 500,000 tokens → 500 XP (Total: 925 XP)
-  - Stage 6: 1,000,000 tokens → 1,000 XP (Total: 1,925 XP)
-- **Verification**: Oracle confirms token balance across different chains
-- **Context Format**: `abi.encode(uint256 balance, uint256 xpAmount, uint256 validAfter, uint256 validBefore, bytes signature)`
-- **Admin Functions**: Configurable stages, bulk stage updates, user resets
-
 ### 4. On-Chain Staged Verifiers
 
-*No on-chain staged verifiers currently implemented*
+These provide progressive rewards based on data stored on-chain, without an oracle proof:
+
+#### CitizenReferralsStaged
+- **Purpose**: Progressive rewards for referring new citizens
+- **Stages**:
+  - Stage 1: 1 referral → 1,000 XP
+  - Stage 2: 3 referrals → 3,000 XP (Total: 4,000 XP)
+  - Stage 3: 5 referrals → 5,000 XP (Total: 9,000 XP)
+  - Stage 4: 10 referrals → 10,000 XP (Total: 19,000 XP)
+  - Stage 5: 25 referrals → 25,000 XP (Total: 44,000 XP)
+- **Verification**: Direct check of the on-chain referral count, which an authorized signer records with `referred()`
+- **Admin Functions**: Bulk stage updates, authorized signer updates
 
 ### 5. Simple Oracle Verifiers (Non-Staged)
 
@@ -304,8 +301,8 @@ struct Proof {
 #### Example: Voting Power Bulk Claim
 - User has 1,000 voting power and has never claimed voting XP
 - Instead of 4 separate transactions for stages 0-3:
-  - **Old way**: Claim stage 0 (5 XP) → Claim stage 1 (10 XP) → Claim stage 2 (20 XP) → Claim stage 3 (50 XP)
-  - **New way**: Single `claimBulkXP()` transaction awards 85 XP total (5+10+20+50)
+  - **Old way**: Claim stage 0 (10 XP) → Claim stage 1 (25 XP) → Claim stage 2 (50 XP) → Claim stage 3 (100 XP)
+  - **New way**: Single `claimBulkXP()` transaction awards 185 XP total (10+25+50+100)
 
 ### Benefits
 - Encourages continued engagement
@@ -326,15 +323,15 @@ struct Proof {
 - **HasJoinedATeam**: Configurable XP (one-time)
 
 #### Staged Verifiers (Maximum Possible)
-- **HasVotedStaged**: 185 XP total (across 5 stages)
-- **HasVotingPowerStaged**: 185 XP total (across 5 stages)
-- **HasContributedStaged**: 980 XP total (across 6 stages)
+- **HasVotedStaged**: 385 XP total (across 5 stages)
+- **HasVotingPowerStaged**: 385 XP total (across 5 stages)
+- **HasContributedStaged**: 875 XP total (across 5 stages)
 - **HasBoughtAMarketplaceListingStaged**: 625 XP total (across 5 stages)
-- **HasSubmittedPRStaged**: 885 XP total (across 6 stages)
-- **HasTokenBalanceStaged**: 1,925 XP total (across 6 stages)
+- **HasSubmittedPRStaged**: 1,675 XP total (across 6 stages)
+- **CitizenReferralsStaged**: 44,000 XP total (across 5 stages)
 
 ### Theoretical Maximum XP
-**Staged Verifiers Total**: 4,785 XP
+**Staged Verifiers Total**: 47,945 XP
 **Plus One-Time Verifiers**: Additional XP based on configuration
 
 ## Administrative Features

@@ -1,78 +1,77 @@
 import { XMarkIcon } from '@heroicons/react/24/outline'
 import Image from 'next/image'
 import Link from 'next/link'
+import { useEffect } from 'react'
 import { getIPFSGateway } from '@/lib/ipfs/gateway'
 import { generatePrettyLinkWithId } from '@/lib/subscription/pretty-links'
 import Modal from '../layout/Modal'
+import home from '../home/citizen/CitizenHome.module.css'
+import styles from './CitizenPointModal.module.css'
 
 type CitizenPointModalProps = {
   selectedPoint: any
   setEnabled: (enabled: boolean) => void
 }
 
+/** The Citizens who live at one place on the map. */
 export default function CitizenPointModal({ selectedPoint, setEnabled }: CitizenPointModalProps) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setEnabled(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [setEnabled])
+
+  const citizens = selectedPoint?.citizens ?? []
+
   return (
     <Modal
       id="point-modal"
       setEnabled={setEnabled}
       showCloseButton={false}
-      className="fixed top-0 left-0 w-screen h-screen bg-[#00000080] backdrop-blur-sm flex justify-center items-center z-[9999] overflow-auto bg-gradient-to-t from-[#3F3FA690] via-[#00000080] to-transparent animate-fadeIn p-4"
+      className="fixed inset-0 z-[9999] flex animate-fadeIn items-center justify-center overflow-auto bg-[#03051ccc] p-4"
     >
-      <div className="w-[90vw] max-w-[700px] rounded-2xl flex flex-col gap-5 bg-gradient-to-b from-slate-700/20 to-slate-800/30 backdrop-blur-xl border border-slate-600/30 shadow-2xl p-6 md:p-8">
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex-1">
-            <h2 className="font-heading font-semibold text-white text-base md:text-xl leading-tight">
-              {selectedPoint?.formattedAddress}
-            </h2>
-            <p className="text-slate-300 text-sm mt-2">
-              {selectedPoint?.citizens?.length}{' '}
-              {selectedPoint?.citizens?.length === 1 ? 'Citizen' : 'Citizens'}
+      <div
+        className={`${home.root} ${styles.card}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label={selectedPoint?.formattedAddress}
+      >
+        <div className={styles.top}>
+          <div>
+            <h2 className={home.title}>{selectedPoint?.formattedAddress}</h2>
+            <p className={styles.count}>
+              {citizens.length} {citizens.length === 1 ? 'Citizen' : 'Citizens'}
             </p>
           </div>
-
           <button
             id="close-modal"
             type="button"
-            className="flex h-10 w-10 border border-slate-500/50 hover:border-slate-400/70 hover:bg-slate-600/30 items-center justify-center rounded-full focus:outline-none focus:ring-2 focus:ring-slate-400/50 transition-all hover:scale-105 flex-shrink-0"
+            aria-label="Close"
+            className={styles.close}
             onClick={() => setEnabled(false)}
           >
-            <XMarkIcon className="h-5 w-5 text-white" aria-hidden="true" />
+            <XMarkIcon aria-hidden="true" />
           </button>
         </div>
 
-        <div className="w-full bg-slate-600/20 backdrop-blur-sm rounded-xl border border-slate-500/30 p-5 overflow-hidden">
-          <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6 md:gap-8 max-h-[50vh] md:max-h-[60vh] overflow-y-auto overflow-x-hidden pr-2 py-2">
-            {selectedPoint?.citizens.map((c: any) => {
-              const imageSrc = getIPFSGateway(c.image)
-              return (
-                <Link
-                  className="group"
-                  href={`/citizen/${generatePrettyLinkWithId(c.name, c.id)}`}
-                  key={c.id}
-                  passHref
-                >
-                  <div className="flex flex-col items-center gap-2">
-                    <div className="relative rounded-full overflow-hidden border-2 border-slate-500/50 group-hover:border-moon-gold transition-all duration-300 group-hover:scale-105 group-hover:shadow-lg group-hover:shadow-moon-gold/30">
-                      {imageSrc ? (
-                        <Image
-                          className="rounded-full"
-                          src={imageSrc}
-                          alt={c.name}
-                          width={80}
-                          height={80}
-                        />
-                      ) : (
-                        <div className="w-20 h-20 bg-slate-600/40" aria-hidden="true" />
-                      )}
-                    </div>
-                    <p className="w-full text-center break-words text-xs text-slate-300 group-hover:text-white transition-colors line-clamp-2">
-                      {c.name}
-                    </p>
-                  </div>
-                </Link>
-              )
-            })}
-          </div>
+        <div className={styles.people}>
+          {citizens.map((c: any) => {
+            const imageSrc = getIPFSGateway(c.image)
+            return (
+              <Link
+                className={styles.person}
+                href={`/citizen/${generatePrettyLinkWithId(c.name, c.id)}`}
+                key={c.id}
+              >
+                <span className={styles.face}>
+                  {imageSrc && <Image src={imageSrc} alt={c.name} width={160} height={160} />}
+                </span>
+                <p className={styles.name}>{c.name}</p>
+              </Link>
+            )
+          })}
         </div>
       </div>
     </Modal>

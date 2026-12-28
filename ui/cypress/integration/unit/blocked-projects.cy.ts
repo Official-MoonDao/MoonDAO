@@ -16,6 +16,10 @@ describe('blocked projects', () => {
     expect(isBlockedProject({ id: null, MDP: null }, 'mainnet')).to.equal(false)
   })
 
+  it('hides the proposal left by a security test', () => {
+    expect(isBlockedProject({ id: 164, MDP: 1000 }, 'mainnet')).to.equal(true)
+  })
+
   it('still hides previously blocked mainnet projects and MDPs', () => {
     expect(isBlockedProject({ id: 4, MDP: 1 }, 'mainnet')).to.equal(true)
     expect(isBlockedProject({ id: 1, MDP: 229 }, 'mainnet')).to.equal(true)

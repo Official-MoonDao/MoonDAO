@@ -1,15 +1,8 @@
 import { getAccessToken } from '@privy-io/react-auth'
 import { isValidEmail } from '@/lib/marketplace/vendorEmail'
 
-export const PROFILE_DRAFT_SESSION_KEY = 'CreateCitizen_profileDraft'
 const MAX_NAME_LENGTH = 120
 const MAX_EMAIL_LENGTH = 320
-
-export type CitizenProfileDraft = {
-  name: string
-  email: string
-  pendingSubmit?: boolean
-}
 
 export type CitizenProfileValidation =
   | { ok: true; name: string; email: string }
@@ -63,41 +56,6 @@ export function extractPrivyUserEmail(user: any): string {
   return ''
 }
 
-export function readProfileDraftFromSession(): CitizenProfileDraft | null {
-  if (typeof window === 'undefined') return null
-  try {
-    const raw = sessionStorage.getItem(PROFILE_DRAFT_SESSION_KEY)
-    if (!raw) return null
-    const parsed = JSON.parse(raw)
-    if (!parsed || typeof parsed !== 'object') return null
-    const name = typeof parsed.name === 'string' ? parsed.name : ''
-    const email = typeof parsed.email === 'string' ? parsed.email : ''
-    const pendingSubmit = Boolean(parsed.pendingSubmit)
-    if (!name && !email && !pendingSubmit) return null
-    return { name, email, pendingSubmit }
-  } catch {
-    return null
-  }
-}
-
-export function writeProfileDraftToSession(draft: CitizenProfileDraft) {
-  if (typeof window === 'undefined') return
-  try {
-    sessionStorage.setItem(PROFILE_DRAFT_SESSION_KEY, JSON.stringify(draft))
-  } catch {
-    /* ignore quota/private-mode errors */
-  }
-}
-
-export function clearProfileDraftSession() {
-  if (typeof window === 'undefined') return
-  try {
-    sessionStorage.removeItem(PROFILE_DRAFT_SESSION_KEY)
-  } catch {
-    /* ignore */
-  }
-}
-
 async function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
@@ -122,26 +80,18 @@ export async function waitForPrivyAccessToken(
   return null
 }
 
-export async function submitNativeCitizenProfile(input: {
-  name: string
-  email: string
-}): Promise<{ contactId: string; name: string; email: string }> {
-  const validated = validateCitizenProfileInput(input)
-  if (!validated.ok) {
-    throw new Error(validated.error)
-  }
-
-  const postContact = async (token: string) =>
+async function sendContact(
+  method: 'POST' | 'PUT',
+  body: { name: string; email: string; contactId?: string }
+): Promise<string> {
+  const send = async (token: string) =>
     fetch('/api/citizen/contact', {
-      method: 'POST',
+      method,
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
       },
-      body: JSON.stringify({
-        name: validated.name,
-        email: validated.email,
-      }),
+      body: JSON.stringify(body),
     })
 
   const accessToken = await waitForPrivyAccessToken()
@@ -149,12 +99,15 @@ export async function submitNativeCitizenProfile(input: {
     throw new Error('Your sign-in session is not ready yet. Please try again.')
   }
 
-  let res = await postContact(accessToken)
+  let res = await send(accessToken)
   if (res.status === 401) {
     await sleep(300)
-    const refreshed = await waitForPrivyAccessToken(getAccessToken, { maxAttempts: 3, delayMs: 250 })
+    const refreshed = await waitForPrivyAccessToken(getAccessToken, {
+      maxAttempts: 3,
+      delayMs: 250,
+    })
     if (refreshed) {
-      res = await postContact(refreshed)
+      res = await send(refreshed)
     }
   }
 
@@ -168,10 +121,32 @@ export async function submitNativeCitizenProfile(input: {
     err.status = res.status
     throw err
   }
+  return data.contactId
+}
 
-  return {
-    contactId: data.contactId,
-    name: validated.name,
-    email: validated.email,
+export async function submitNativeCitizenProfile(input: {
+  name: string
+  email: string
+}): Promise<{ contactId: string; name: string; email: string }> {
+  const validated = validateCitizenProfileInput(input)
+  if (!validated.ok) {
+    throw new Error(validated.error)
   }
+  const { name, email } = validated
+  return { contactId: await sendContact('POST', { name, email }), name, email }
+}
+
+/** Changes the email behind a contact id that is already on the citizen's profile. */
+export async function updateNativeCitizenEmail(input: {
+  contactId: string
+  name: string
+  email: string
+}): Promise<string> {
+  const validated = validateCitizenProfileInput(input)
+  if (!validated.ok) {
+    throw new Error(validated.error)
+  }
+  const { name, email } = validated
+  await sendContact('PUT', { name, email, contactId: input.contactId })
+  return email
 }

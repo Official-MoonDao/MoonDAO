@@ -183,7 +183,7 @@ export function cleanHref(raw: string): string | null {
   return value.replace(/[\s()<>]/g, encodeURIComponent)
 }
 
-function youtubeId(href: string): string | null {
+export function youtubeId(href: string): string | null {
   return (
     href.match(
       /^https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/

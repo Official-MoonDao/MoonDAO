@@ -10,6 +10,7 @@ import { baseSharePath, isBaseId, publicBaseName } from '@/lib/my-moonbase/share
 import { placeableAssetIds, sanitizeIncomingLayout } from '@/lib/my-moonbase/storedLayout'
 import { OG_IMAGE_HEIGHT, OG_IMAGE_WIDTH, previewOrigin } from '@/lib/og/preview'
 import Head from '@/components/layout/Head'
+import { HUD_PRIMARY } from '@/components/lunar-atlas/hud'
 import MoonbaseVisit from '@/components/my-moonbase/MoonbaseVisit'
 
 type Props = {
@@ -39,10 +40,7 @@ export default function VisitMoonbasePage({ base, picks, picksComplete, score, m
               ? 'Saved bases cannot be read right now. Reload in a minute to try again.'
               : 'The link may be mistyped, or the base may no longer exist.'}
           </p>
-          <Link
-            href="/moonbase/mine"
-            className="rounded-lg bg-gradient-to-r from-blue-600 to-purple-600 px-4 py-2 text-sm font-semibold text-white transition hover:from-blue-500 hover:to-purple-500"
-          >
+          <Link href="/moonbase/mine" className={`${HUD_PRIMARY} h-11 px-5 text-[15px]`}>
             Build your own moonbase
           </Link>
         </div>

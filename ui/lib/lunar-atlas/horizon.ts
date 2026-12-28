@@ -16,21 +16,19 @@
 // when it sits below the skyline in its own direction. O(1) per fragment for any
 // sun, which is what makes a moving sun affordable at all.
 //
-// WHAT IT BUYS AT TODAY'S SUN: measured on the real DEM, nothing at all.
+// WHAT IT BUYS: measured on the real DEM, a little at the design sun and most of the
+// picture at the real one.
 //
-// Terrain only shadows itself where the skyline is higher than the sun, and this
-// scene's sun sits at 45° for legibility (see SUN_MAP_EL_DEG) while the patch's
-// skyline reaches 27° at its 99.9th percentile. So the shadowed fraction of the
-// patch at the current sun is 0.00% — not "small", zero — and it goes to 57% at the
-// ~1.8° the real sun never rises above:
+// Terrain only shadows itself where the skyline is higher than the sun. This scene's
+// design sun sits at 20° for legibility (see sun.ts) while the patch's skyline
+// reaches 27° at its 99.9th percentile, so the steepest hillsides are in shade and
+// the plain is not. It goes to 57% at the ~1.8° the real sun never rises above:
 //
 //   sun elevation   45°     20°     10°      5°      2°    1.8°      1°
 //   patch shadowed  0.00%   6.5%   27.5%   41.8%   56.1%   57.3%   62.5%
 //
-// That is the whole argument for this module and also the reason it is useless on
-// its own. It is built before the sun that needs it because the other order does
-// not work: dropping the sun to 2° without this would light 57% of the patch that
-// should be black, which is a worse picture than the one we have now.
+// That is the whole argument for this module: a 2° sun without it would light 57% of
+// the patch that should be black.
 //
 // The sky-visibility half was expected to pay off immediately and does not, which
 // is worth writing down so nobody spends the effort again. Cosine-weighted open sky
@@ -157,7 +155,7 @@ function toSweepGrid(field: PolarHeightField): Float32Array {
 // direction, where a per-point march was wrong by 1.9° on average.
 //
 // CURVATURE. The sphere falls away from the local tangent plane as d^2/2R — 18 m
-// at the patch rim, which is 0.13° of skyline. Negligible against a 45° sun and a
+// at the patch rim, which is 0.13° of skyline. Negligible against a 20° sun and a
 // seventh of a 2° one, which is exactly the sun this map exists to serve. It is
 // folded in by flattening the heights first: subtracting d^2/2R (with d measured
 // from the line's start) makes the transformed slope differ from the true one by

@@ -3,6 +3,7 @@ import {
   getMissionDescription,
   getMissionSocialLink,
 } from 'const/missionMilestones'
+import dynamic from 'next/dynamic'
 import Image from 'next/image'
 import { useRouter } from 'next/router'
 import { useEffect, useMemo, useState } from 'react'
@@ -11,9 +12,13 @@ import { useShallowQueryRoute } from '@/lib/utils/hooks'
 import MissionActivityList from './MissionActivityList'
 import MissionPayRedeem from './MissionPayRedeem'
 import MissionSocialLinks from './MissionSocialLinks'
-import MissionTimelineChart from './MissionTimelineChart'
 import MissionTokenInfo from './MissionTokenInfo'
 import OverviewDelegateVote from './OverviewDelegateVote'
+
+const MissionTimelineChart = dynamic(() => import('./MissionTimelineChart'), {
+  ssr: false,
+  loading: () => <div className="h-[400px]" />,
+})
 
 export type MissionInfoTabType = 'activity' | 'about' | 'tokenomics' | 'leaderboard'
 

@@ -1,210 +1,116 @@
-import { ChevronDownIcon } from '@heroicons/react/24/outline'
 import { DEFAULT_CHAIN_V5 } from 'const/config'
 import { useRouter } from 'next/router'
-import { useEffect, useMemo, useState } from 'react'
+import { useContext, useMemo, useState } from 'react'
+import CitizenContext from '@/lib/citizen/citizen-context'
+import { ALL_SELLERS, filterListings, sellerOptions } from '@/lib/marketplace/browse'
 import { fetchActiveListings } from '@/lib/marketplace/marketplaceTable'
-import { ownerFallbackName } from '@/lib/project/projectOwnerId'
 import { useChainDefault } from '@/lib/thirdweb/hooks/useChainDefault'
-import { useShallowQueryRoute } from '@/lib/utils/hooks/useShallowQueryRoute'
-import Container from '@/components/layout/Container'
-import ContentLayout from '@/components/layout/ContentLayout'
+import directory from '@/components/directory/Directory.module.css'
+import DirectoryEmpty from '@/components/directory/DirectoryEmpty'
+import DirectorySearch from '@/components/directory/DirectorySearch'
+import DirectorySelect from '@/components/directory/DirectorySelect'
+import DirectoryShell from '@/components/directory/DirectoryShell'
+import CitizenButton from '@/components/home/citizen/CitizenButton'
+import home from '@/components/home/citizen/CitizenHome.module.css'
 import Head from '@/components/layout/Head'
 import { NoticeFooter } from '@/components/layout/NoticeFooter'
-import PaginationButtons from '@/components/layout/PaginationButtons'
-import Search from '@/components/layout/Search'
-import MarketplaceListing from '@/components/marketplace/MarketplaceListing'
-
-type MarketplaceListing = {
-  id: number
-  teamId: number
-  title: string
-  description: string
-  image: string
-  price: string
-  currency: string
-  startTime: number
-  endTime: number
-  timestamp: number
-  metadata: string
-  shipping: string
-  tag: string
-  teamName?: string
-  projectMDP?: number
-}
+import ListingCard from '@/components/marketplace/ListingCard'
+import styles from '@/components/marketplace/Marketplace.module.css'
+import type { TeamListing } from '@/components/subscription/TeamListing'
 
 type MarketplaceProps = {
-  listings: MarketplaceListing[]
+  listings: TeamListing[]
+  /** The listings couldn't be read, as opposed to there being none. */
+  failed?: boolean
 }
 
-export default function Marketplace({ listings }: MarketplaceProps) {
+export default function Marketplace({ listings, failed = false }: MarketplaceProps) {
   const router = useRouter()
-  const shallowQueryRoute = useShallowQueryRoute()
+  const { citizen } = useContext(CitizenContext)
+  const [search, setSearch] = useState('')
+  const [seller, setSeller] = useState(ALL_SELLERS)
 
-  const [filteredListings, setFilteredListings] = useState<MarketplaceListing[]>(listings || [])
-  const [input, setInput] = useState('')
-  const [selectedTeam, setSelectedTeam] = useState<string>('all')
-  const [pageIdx, setPageIdx] = useState(1)
-
-  // Build the team filter options from the listings themselves so the dropdown
-  // only ever shows teams that actually have items for sale.
-  const teamOptions = useMemo(() => {
-    const teams = new Map<string, string>()
-    ;(listings || []).forEach((listing: MarketplaceListing) => {
-      const id = String(listing.teamId)
-      if (!teams.has(id)) teams.set(id, listing.teamName || ownerFallbackName(listing.teamId))
-    })
-    const sorted = Array.from(teams.entries())
-      .map(([value, label]) => ({ value, label }))
-      .sort((a, b) => a.label.localeCompare(b.label))
-    return [{ value: 'all', label: 'All Teams' }, ...sorted]
-  }, [listings])
-
-  const ITEMS_PER_PAGE = 8 // 4 items per row x 2 rows
+  const sellers = useMemo(() => sellerOptions(listings), [listings])
+  const shown = useMemo(
+    () => filterListings(listings, { search, seller }),
+    [listings, search, seller]
+  )
 
   useChainDefault()
 
-  // Handle URL parameters for pagination
-  useEffect(() => {
-    const { page: urlPage } = router.query
-    if (urlPage && !isNaN(Number(urlPage))) {
-      setPageIdx(Number(urlPage))
+  function renderItems() {
+    if (failed) {
+      return (
+        <DirectoryEmpty
+          message="The marketplace didn't load."
+          action={{ label: 'Try again', onClick: () => router.reload() }}
+        />
+      )
     }
-  }, [router.query])
-
-  function handlePageChange(newPage: number) {
-    setPageIdx(newPage)
-    shallowQueryRoute({ page: newPage.toString() })
+    if (listings.length === 0) return <DirectoryEmpty message="Nothing is for sale right now." />
+    if (shown.length === 0) {
+      return (
+        <DirectoryEmpty
+          message={`No items match "${search.trim()}".`}
+          action={{
+            label: 'Show all items',
+            onClick: () => {
+              setSearch('')
+              setSeller(ALL_SELLERS)
+            },
+          }}
+        />
+      )
+    }
+    return (
+      <div className={styles.items}>
+        {shown.map((listing, i) => (
+          <ListingCard key={listing.id} listing={listing} isCitizen={!!citizen} priority={i < 4} />
+        ))}
+      </div>
+    )
   }
 
-  useEffect(() => {
-    let result = listings || []
-
-    if (selectedTeam !== 'all') {
-      result = result.filter(
-        (listing: MarketplaceListing) => String(listing.teamId) === selectedTeam
-      )
-    }
-
-    if (input.trim() !== '') {
-      const query = input.toLowerCase()
-      result = result.filter((listing: MarketplaceListing) =>
-        listing.title.toLowerCase().includes(query)
-      )
-    }
-
-    setFilteredListings(result)
-
-    // Reset to the first page whenever a filter is active so users don't land
-    // on an out-of-range page; leave pagination alone on the default view so
-    // deep links to a specific page keep working.
-    if (selectedTeam !== 'all' || input.trim() !== '') {
-      setPageIdx(1)
-    }
-  }, [listings, input, selectedTeam])
-
-  const descriptionSection = (
-    <div>
-      <div className="relative w-full flex flex-col gap-3">
-        {/* Search Bar */}
-        <div className="flex w-full md:w-5/6 flex-col min-[1200px]:flex-row md:gap-2">
-          <div className="w-full flex flex-row min-[800px]:flex-row gap-2 sm:gap-4 items-center">
-            {/* Search Bar */}
-            <div className="w-full min-w-0 max-w-[260px] bg-black/20 backdrop-blur-sm border border-white/10 rounded-xl px-3 py-1">
-              <Search
-                className="w-full flex-grow"
-                input={input}
-                setInput={setInput}
-                placeholder="Search items..."
-              />
-            </div>
-            {/* Team filter dropdown */}
-            <div className="relative w-[10rem] sm:w-[12rem] flex-shrink-0">
-              <select
-                value={selectedTeam}
-                onChange={(e) => setSelectedTeam(e.target.value)}
-                aria-label="Filter by team"
-                className="w-full cursor-pointer appearance-none rounded-xl bg-black/20 backdrop-blur-sm border border-white/10 py-2 pl-3 pr-9 text-sm text-white focus:outline-none focus:ring-1 focus:ring-white/30"
-              >
-                {teamOptions.map((option) => (
-                  <option
-                    key={option.value}
-                    value={option.value}
-                    className="bg-dark-cool text-white"
-                  >
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-              <ChevronDownIcon className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/50" />
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-
   return (
-    <section id="marketplace-container" className="overflow-hidden">
+    <>
       <Head
-        title={'Marketplace'}
-        description={
-          'Explore the Space Acceleration Network Marketplace! Browse and buy innovative space products and services from pioneering teams driving the future of the space economy.'
-        }
+        title="Marketplace"
+        description="Explore the Space Acceleration Network Marketplace! Browse and buy innovative space products and services from pioneering teams driving the future of the space economy."
         image="https://ipfs.io/ipfs/QmTtEyhgwcE1xyqap4nvaXyPpMBnfskRPtnz7i1jpGnw5M"
       />
-      <Container>
-        <ContentLayout
-          header="Marketplace"
-          headerSize="max(20px, 3vw)"
-          description={descriptionSection}
-          preFooter={<NoticeFooter />}
-          mainPadding
-          mode="compact"
-          popOverEffect={false}
-          isProfile
-        >
-          <div className="flex flex-row w-full">
-            <div className="flex w-full flex-col rounded-[2vmax] border border-white/10 bg-black/20 p-4 backdrop-blur-sm md:px-8 lg:p-8">
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 auto-rows-fr">
-                {filteredListings && filteredListings.length > 0 ? (
-                  (() => {
-                    const startIdx = (pageIdx - 1) * ITEMS_PER_PAGE
-                    const endIdx = startIdx + ITEMS_PER_PAGE
-                    const paginatedListings = filteredListings.slice(startIdx, endIdx)
-                    return paginatedListings.map((listing: MarketplaceListing, i: number) => (
-                      <MarketplaceListing
-                        key={`marketplace-listing-${startIdx + i}`}
-                        listing={listing}
-                      />
-                    ))
-                  })()
-                ) : (
-                  <div className="col-span-full text-center py-8">
-                    <p className="text-gray-400">
-                      {input || selectedTeam !== 'all'
-                        ? 'No listings match your search criteria.'
-                        : 'No marketplace listings available at this time.'}
-                    </p>
-                  </div>
-                )}
-              </div>
 
-              {/* Pagination */}
-              {filteredListings && filteredListings.length > ITEMS_PER_PAGE && (
-                <div className="mt-8">
-                  <PaginationButtons
-                    handlePageChange={handlePageChange}
-                    maxPage={Math.ceil(filteredListings.length / ITEMS_PER_PAGE)}
-                    pageIdx={pageIdx}
-                    label="Page"
-                  />
-                </div>
-              )}
-            </div>
+      <DirectoryShell
+        title="Marketplace"
+        intro="Gear, training and services from the teams in our network."
+        artwork="/assets/home-print/runway-lights.webp"
+        focus="50% 24%"
+      >
+        {listings.length > 0 && (
+          <div className={directory.controls}>
+            <DirectorySelect label="Seller" value={seller} onChange={setSeller} options={sellers} />
+            <DirectorySearch value={search} onChange={setSearch} placeholder="Search items" />
           </div>
-        </ContentLayout>
-      </Container>
-    </section>
+        )}
+
+        <div id="marketplace-content">{renderItems()}</div>
+
+        {!citizen && listings.length > 0 && (
+          <div className={styles.join} data-cta-location="marketplace">
+            <h2 className={home.title}>Citizens pay less here.</h2>
+            <p>Everyone else pays 10% on top of the seller&apos;s price.</p>
+            <CitizenButton href="/join">Become a Citizen</CitizenButton>
+          </div>
+        )}
+      </DirectoryShell>
+
+      <NoticeFooter
+        defaultTitle="Need Help?"
+        defaultDescription="Submit a ticket in the support channel on MoonDAO's Discord!"
+        defaultButtonText="Submit a Ticket"
+        defaultButtonLink="https://moondao.com/discord"
+        isFullwidth
+      />
+    </>
   )
 }
 
@@ -221,7 +127,7 @@ export async function getStaticProps() {
     // Don't let a transient failure cache an empty marketplace for a full
     // minute. Revalidate quickly so the next request can repopulate listings.
     return {
-      props: { listings: [] },
+      props: { listings: [], failed: true },
       revalidate: 10,
     }
   }

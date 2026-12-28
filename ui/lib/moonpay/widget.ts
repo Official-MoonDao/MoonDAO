@@ -5,6 +5,7 @@ import type { OnrampAsset } from '@/lib/onramp/assets'
  * customers outside New York get Express Checkout there: basic details only,
  * no SSN, phone number or ID upload. Requires MOONPAY_PUBLISHABLE_KEY and
  * MOONPAY_SECRET_KEY on the server. When off, the onramp uses Privy's pop-up.
+ * Keep it off in production until MoonPay approves live keys for MoonDAO.
  */
 export const MOONPAY_WIDGET_ENABLED = process.env.NEXT_PUBLIC_MOONPAY_WIDGET_ENABLED === 'true'
 

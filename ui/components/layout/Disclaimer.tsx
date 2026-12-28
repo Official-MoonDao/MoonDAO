@@ -22,7 +22,7 @@ function TokenLink({ href, label }: TokenLinkProps) {
 export default function Disclaimer({ isCentered = false }: DisclaimerProps) {
   return (
     <div className={`w-full ${isCentered ? 'flex justify-center' : ''}`}>
-      <div className={`text-xs sm:text-sm leading-relaxed ${isCentered ? 'text-center' : ''} max-w-none`}>
+      <div className={`text-xs leading-relaxed ${isCentered ? 'text-center' : ''} max-w-none`}>
         <span className="opacity-[60%]">
           <strong>Disclaimer:</strong> There is no expectation of profit with the $MOONEY token. It is a governance token. You are not receiving fractionalized ownership of the DAO's assets in exchange for the token, check the{' '}
           <u>

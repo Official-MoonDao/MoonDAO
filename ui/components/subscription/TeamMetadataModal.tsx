@@ -177,7 +177,6 @@ export default function TeamMetadataModal({ account, nft, selectedChain, setEnab
             setEnabled={setEnabled}
             tableContract={teamTableContract}
             tokenId={nft.metadata.id}
-            type="team"
           />
         )}
         {stage === 1 && (

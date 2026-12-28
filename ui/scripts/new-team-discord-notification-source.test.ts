@@ -7,9 +7,9 @@ import path from 'path'
  * Source guards so team sign-up announcements cannot silently regress to the
  * client-side `/api/discord/send` path that dropped Zephalto (token 25).
  */
-describe('CreateTeam Discord announcement wiring', () => {
+describe('Team checkout Discord announcement wiring', () => {
   const source = fs.readFileSync(
-    path.join(__dirname, '../components/onboarding/CreateTeam.tsx'),
+    path.join(__dirname, '../lib/onboarding/useTeamCheckout.ts'),
     'utf8'
   )
 
@@ -29,8 +29,8 @@ describe('CreateTeam Discord announcement wiring', () => {
   })
 
   it('does not send a just-minted team to a pretty-link that can 404', () => {
-    expect(source).to.include('router.push(`/team/${mintedTokenId}`)')
-    expect(source).to.include("router.push('/network')")
-    expect(source).to.not.match(/router\.push\(`\/team\/\$\{teamPrettyLink\}`\)/)
+    expect(source).to.include('leaveWelcome(`/team/${mintedTokenId}`)')
+    expect(source).to.include("leaveWelcome('/network')")
+    expect(source).to.not.match(/`\/team\/\$\{teamPrettyLink\}`/)
   })
 })

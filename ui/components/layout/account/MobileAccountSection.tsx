@@ -1,9 +1,11 @@
 import { Disclosure } from '@headlessui/react'
 import { ChevronRightIcon } from '@heroicons/react/20/solid'
+import { useRouter } from 'next/router'
 import { useContext } from 'react'
 import { useActiveAccount } from 'thirdweb/react'
 import CitizenContext from '@/lib/citizen/citizen-context'
-import { ACCOUNT_ACTIONS } from '@/lib/navigation/nav-config'
+import { joinHref } from '@/lib/layout/joinHref'
+import { ACCOUNT_ACTIONS, CITIZEN_ACTIONS } from '@/lib/navigation/nav-config'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
 import { generatePrettyLinkWithId } from '@/lib/subscription/pretty-links'
 import { NavLink } from '../NavLink'
@@ -24,6 +26,7 @@ const ITEM_CLASS =
  */
 export default function MobileAccountSection({ onNavigate }: { onNavigate?: () => void }) {
   const { citizen, isExpired, isLoading } = useContext(CitizenContext)
+  const router = useRouter()
   const account = useActiveAccount()
   const { authenticated } = usePrivyAccount()
 
@@ -31,7 +34,7 @@ export default function MobileAccountSection({ onNavigate }: { onNavigate?: () =
     if (isLoading || citizen || isExpired) return null
     return (
       <NavLink
-        href="/join"
+        href={joinHref(router.pathname)}
         onClick={onNavigate}
         className="mb-3 flex min-h-[44px] items-center justify-center rounded-full bg-moon-gold px-4 text-sm font-semibold text-[#1c1408]"
       >
@@ -52,13 +55,26 @@ export default function MobileAccountSection({ onNavigate }: { onNavigate?: () =
       </p>
 
       {/* See `AccountMenu`: an expired citizen needs renewal, not the mint flow. */}
-      <NavLink
-        href={profileHref ?? (isExpired ? '/dashboard' : '/citizen')}
-        onClick={onNavigate}
-        className={ITEM_CLASS}
-      >
-        {profileHref ? 'Your Profile' : isExpired ? 'Extend Citizenship' : 'Become a Citizen'}
-      </NavLink>
+      {(profileHref || !citizen) && (
+        <NavLink
+          href={profileHref ?? (isExpired ? '/dashboard' : '/citizen')}
+          onClick={onNavigate}
+          className={ITEM_CLASS}
+        >
+          {profileHref ? 'Your Profile' : isExpired ? 'Extend Citizenship' : 'Become a Citizen'}
+        </NavLink>
+      )}
+      {citizen &&
+        CITIZEN_ACTIONS.map((action) => (
+          <NavLink
+            key={action.href}
+            href={action.href}
+            onClick={onNavigate}
+            className={ITEM_CLASS}
+          >
+            {action.name}
+          </NavLink>
+        ))}
 
       <AccountDisclosure label="Your Teams">
         <UserTeamsList variant="mobile" onNavigate={onNavigate} />

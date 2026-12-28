@@ -208,7 +208,9 @@ export function PrivyThirdwebV5Provider({ selectedChain, children }: any) {
     // attached, while Privy's own user is already signed in.
     if (!clearedStaleSession.current || wasAuthenticated.current) {
       clearedStaleSession.current = true
-      signOut({ redirect: false })
+      signOut({ redirect: false }).catch((err) =>
+        console.warn('Could not clear the old session:', err)
+      )
     }
 
     if (wasAuthenticated.current) {

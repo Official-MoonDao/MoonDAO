@@ -16,7 +16,7 @@ describe('Coinbase guest checkout verification', () => {
     }).as('buyQuote')
   })
 
-  it('keeps phone and email fields in the card so iOS can type into them', () => {
+  it('keeps the phone field in the card so iOS can type into it', () => {
     cy.mount(
       <TestnetProviders>
         <CBHeadlessOnramp address={address} selectedChain={CYPRESS_CHAIN_V5} ethAmount={0.01} />
@@ -32,10 +32,7 @@ describe('Coinbase guest checkout verification', () => {
       .type('5551234567')
       .should('have.value', '5551234567')
 
-    cy.get('[data-testid="onramp-email-input"]')
-      .should('be.visible')
-      .type('guest@example.com')
-      .should('have.value', 'guest@example.com')
+    cy.get('[data-testid="onramp-email-input"]').should('not.exist')
 
     cy.get('[data-testid="onramp-phone-input"]').focus().type('{selectall}5550001111')
     cy.get('[data-testid="onramp-phone-input"]').should('have.value', '5550001111')

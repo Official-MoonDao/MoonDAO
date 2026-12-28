@@ -126,6 +126,3 @@ export function createIpRateLimit(name: string, limiter: Limiter) {
     return next()
   }
 }
-
-// Each job is a paid GPU run, and generating needs no sign-in.
-export const imageJobRateLimit = ipRateLimit('imgjob', 5, '1 h')

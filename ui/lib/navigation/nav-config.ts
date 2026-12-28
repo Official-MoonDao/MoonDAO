@@ -54,14 +54,11 @@ export const NAV_GROUPS: NavGroup[] = [
       { name: 'Citizens', href: '/network?tab=citizens' },
       { name: 'Teams', href: '/network?tab=teams' },
       { name: 'For organizations', href: '/partnerships' },
-      { name: 'Map', href: '/map' },
+      { name: 'Map', href: '/network?tab=map' },
       { name: 'Jobs', href: '/jobs' },
       { name: 'Marketplace', href: '/marketplace' },
     ],
-    footerOnly: [
-      { name: 'Become a Citizen', href: '/citizen' },
-      { name: 'Create a Team', href: '/team' },
-    ],
+    footerOnly: [{ name: 'Create a Team', href: '/team' }],
     ownedPaths: ['/network', '/map', '/jobs', '/marketplace', '/citizen', '/team', '/join'],
   },
   {
@@ -154,7 +151,6 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
     footerOnly: [
       { name: 'Constitution', href: '/constitution' },
-      { name: 'Updates', href: '/updates' },
       { name: 'Press', href: '/press' },
       { name: 'Resources', href: '/resources' },
       { name: 'FAQ', href: '/faq' },
@@ -174,6 +170,12 @@ export const NAV_GROUPS: NavGroup[] = [
       '/faq',
     ],
   },
+]
+
+/** What a citizen can change about their own membership. */
+export const CITIZEN_ACTIONS: NavItem[] = [
+  { name: 'Edit Profile', href: '/citizen/edit' },
+  { name: 'Settings', href: '/citizen/settings' },
 ]
 
 /**

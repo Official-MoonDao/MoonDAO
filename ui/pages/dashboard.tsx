@@ -3,36 +3,48 @@ import {
   CITIZEN_TABLE_ADDRESSES,
   CITIZEN_TABLE_NAMES,
   DEFAULT_CHAIN_V5,
-  JBV5_CONTROLLER_ADDRESS,
+  DISCORD_GUILD_ID,
   JOBS_TABLE_ADDRESSES,
   JOBS_TABLE_NAMES,
   MARKETPLACE_TABLE_ADDRESSES,
   MARKETPLACE_TABLE_NAMES,
-  MISSION_TABLE_ADDRESSES,
-  MISSION_TABLE_NAMES,
   PROJECT_TABLE_ADDRESSES,
   PROJECT_TABLE_NAMES,
   TEAM_TABLE_ADDRESSES,
   TEAM_TABLE_NAMES,
 } from 'const/config'
-import { BLOCKED_CITIZENS, BLOCKED_MISSIONS, BLOCKED_PROJECTS } from 'const/whitelist'
+import { BLOCKED_CITIZENS } from 'const/whitelist'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/router'
 import { useContext, useEffect } from 'react'
 import { getContract, readContract } from 'thirdweb'
 import CitizenContext from '@/lib/citizen/citizen-context'
-import { getAUMHistory, getMooneyPrice } from '@/lib/coinstats'
-import { getIPFSGateway } from '@/lib/ipfs/gateway'
-import { getCitizensLocationData } from '@/lib/map'
-import { PROJECT_ACTIVE } from '@/lib/nance/types'
+import { LISTED_CITIZENS_SQL } from '@/lib/citizen/visibility'
+import { getContributions } from '@/lib/contributions/getContributions'
+import { getCurrentContributionCycle } from '@/lib/contributions/getOnchainContributions'
+import { getMatchupAuthors } from '@/lib/contributions/matchupAuthors'
+import type { IdentifiedContribution } from '@/lib/contributions/matchups'
+import { countCitizens, countCountries } from '@/lib/dashboard/communityCounts'
 import {
-  getAllNetworkTransfers,
-  getRecentCitizenTransfers,
-  getRecentTeamTransfers,
-} from '@/lib/network/networkSubgraph'
+  announcementPost,
+  backingPosts,
+  citizenPosts,
+  mergeFeed,
+  newsPost,
+  teamPosts,
+  townHallPost,
+  workPost,
+} from '@/lib/dashboard/feed'
+import type { DashboardProps, FeedPost } from '@/lib/dashboard/types'
+import { fetchAnnouncements } from '@/lib/discord/announcements'
+import { parseJobMetadata } from '@/lib/jobs/jobMetadata'
+import { getCitizensLocationData } from '@/lib/map'
+import { formatListingPrice, isGiftListing } from '@/lib/marketplace/listing'
+import { getMissionInfo, getRecentDonations } from '@/lib/mission/recentDonations'
+import { PROJECT_ACTIVE } from '@/lib/nance/types'
+import { getRecentCitizenTransfers, getRecentTeamTransfers } from '@/lib/network/networkSubgraph'
 import { getLivePhaseOverride, resolveLivePhase } from '@/lib/operator/cyclePhase'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
-import { enrichProjectNames } from '@/lib/project/enrichProjectNames'
 import { excludeNonProjectProposals } from '@/lib/project/excludeNonProjectProposals'
 import { getCurrentCycleProposals } from '@/lib/project/getCurrentCycleProposals'
 import { isBlockedProject } from '@/lib/project/isBlockedProject'
@@ -40,6 +52,9 @@ import { Project } from '@/lib/project/useProjectData'
 import queryTable from '@/lib/tableland/queryTable'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import { serverClient } from '@/lib/thirdweb/serverClient'
+import { getUpcomingLumaEvents } from '@/lib/townhall/luma'
+import { getSummaries } from '@/lib/townhall/summaries'
+import { loadFeedProps } from '@/lib/updates/loadFeed'
 import Container from '../components/layout/Container'
 import WebsiteHead from '../components/layout/Head'
 import { LoadingSpinner } from '../components/layout/LoadingSpinner'
@@ -59,22 +74,7 @@ const SignedInDashboard = dynamic(() => import('@/components/home/SignedInDashbo
   ),
 })
 
-export default function Dashboard({
-  newestCitizens,
-  newestListings,
-  newestJobs,
-  citizenSubgraphData,
-  aumData,
-  mooneyPrice,
-  filteredTeams,
-  allProjects,
-  nonProjectProjectIds,
-  featuredProposals,
-  missions,
-  featuredMissionData,
-  citizensLocationData,
-  citizensCount,
-}: any) {
+export default function Dashboard(props: DashboardProps) {
   const router = useRouter()
   const { ready, authenticated } = usePrivyAccount()
   const { login } = useLogin()
@@ -138,63 +138,36 @@ export default function Dashboard({
     <>
       <WebsiteHead
         title="Dashboard"
-        description="Your MoonDAO citizen dashboard - manage your profile, view missions, and connect with the community."
+        description="Your MoonDAO citizen dashboard: contribute, vote, get projects funded and meet the network."
       />
-      <SignedInDashboard
-        newestCitizens={newestCitizens}
-        newestListings={newestListings}
-        newestJobs={newestJobs}
-        citizenSubgraphData={citizenSubgraphData}
-        aumData={aumData}
-        mooneyPrice={mooneyPrice}
-        filteredTeams={filteredTeams}
-        projects={allProjects}
-        nonProjectProjectIds={nonProjectProjectIds}
-        featuredProposals={featuredProposals}
-        missions={missions}
-        featuredMissionData={featuredMissionData}
-        citizensLocationData={citizensLocationData}
-        citizensCount={citizensCount}
-      />
+      <SignedInDashboard {...props} />
     </>
   )
 }
 
+/** Posts sent to the page, of which it opens with a few. */
+const FEED_LIMIT = 15
+const TOWN_HALLS_SHOWN = 2
+const NEWS_SHOWN = 3
+const ANNOUNCEMENTS_SHOWN = 3
+const BACKINGS_SHOWN = 2
+const PREVIEWS_EACH = 2
+const NEW_LISTING_MS = 14 * 24 * 60 * 60 * 1000
+
 export async function getStaticProps() {
   // Import ABIs only on server-side to reduce client bundle
   const CitizenTableABI = (await import('const/abis/CitizenTable.json')).default
-  const JBV5Controller = (await import('const/abis/JBV5Controller.json')).default
   const MarketplaceTableABI = (await import('const/abis/MarketplaceTable.json')).default
   const JobTableABI = (await import('const/abis/JobBoardTable.json')).default
   const TeamTableABI = (await import('const/abis/TeamTable.json')).default
   const ProjectTableABI = (await import('const/abis/ProjectTable.json')).default
-  const MissionTableABI = (await import('const/abis/MissionTable.json')).default
 
-  let transferData: any = { citizenTransfers: [], teamTransfers: [] }
-  let citizenSubgraphData: any = { transfers: [], createdAt: Date.now() }
-  let aumData = null
-  let newestCitizens: any = []
-  let newestListings: any = []
-  let newestJobs: any = []
-  let mooneyPrice = 0
-
-  const getMooneyPriceData = async () => {
-    try {
-      const priceData = await getMooneyPrice()
-      return priceData?.price || 0
-    } catch (error) {
-      console.error('MOONEY price fetch failed:', error)
-      return 0
-    }
-  }
-  let newestTeams: any = []
-  let filteredTeams: any = []
-  let allProjects: Project[] = []
-  let nonProjectProjectIds: number[] = []
-  let featuredProposals: Project[] = []
-  let missions: any = []
-  let featuredMissionData: any = null
-  let citizensLocationData: any[] = []
+  const posts: FeedPost[] = []
+  let jobPreviews: DashboardProps['jobs'] = []
+  let listingPreviews: DashboardProps['listings'] = []
+  let teamsCount = 0
+  let proposals: DashboardProps['proposals'] = { open: [], inReview: [] }
+  let activeProjectsCount = 0
 
   const contractOperations = async () => {
     try {
@@ -242,23 +215,12 @@ export async function getStaticProps() {
           })
         : null
 
-      const missionTableContract = MISSION_TABLE_ADDRESSES[chainSlug]
-        ? getContract({
-            client: serverClient,
-            address: MISSION_TABLE_ADDRESSES[chainSlug],
-            chain: chain,
-            abi: MissionTableABI as any,
-          })
-        : null
-
-      // Table queries - use config names as fallback when contract unavailable
       const [
         citizenTableNameResolved,
         marketplaceTableName,
         jobTableName,
         teamTableNameResolved,
         projectTableNameResolved,
-        missionTableNameResolved,
       ] = await Promise.all([
         citizenTableContract
           ? readContract({
@@ -295,25 +257,14 @@ export async function getStaticProps() {
               return ''
             })
           : Promise.resolve(''),
-        missionTableContract
-          ? readContract({
-              contract: missionTableContract,
-              method: 'getTableName',
-            }).catch((error) => {
-              console.error('Error reading mission table name:', error)
-              return ''
-            })
-          : Promise.resolve(''),
       ])
 
       const citizenTableName = citizenTableNameResolved || CITIZEN_TABLE_NAMES[chainSlug] || ''
       const teamTableName = teamTableNameResolved || TEAM_TABLE_NAMES[chainSlug] || ''
       const projectTableName = projectTableNameResolved || PROJECT_TABLE_NAMES[chainSlug] || ''
-      const missionTableName = missionTableNameResolved || MISSION_TABLE_NAMES[chainSlug] || ''
       // Marketplace and Jobs tables previously had no fallback. When the
       // on-chain `getTableName()` read fails (RPC blip / ISR build hiccup),
-      // queries silently returned empty arrays — the dashboard would say
-      // "No open positions" and "No new listings" even with live data.
+      // queries silently returned empty arrays.
       const marketplaceTableNameWithFallback =
         marketplaceTableName || MARKETPLACE_TABLE_NAMES[chainSlug] || ''
       const jobTableNameWithFallback = jobTableName || JOBS_TABLE_NAMES[chainSlug] || ''
@@ -325,78 +276,67 @@ export async function getStaticProps() {
         .filter(Boolean)
         .join(' AND ')
       const citizenWhereClause = citizenWhereConditions ? ` WHERE ${citizenWhereConditions}` : ''
-      const [citizens, citizensCountResult, listings, jobs, teams, projects, missionRows] =
-        await Promise.all([
-          citizenTableName
-            ? queryTable(
-                chain,
-                `SELECT * FROM ${citizenTableName}${citizenWhereClause} ORDER BY id DESC LIMIT 8`
-              ).catch((error) => {
-                console.error('Error querying citizen table:', error)
+      const [citizens, citizensCountResult, listings, jobs, teams, projects] = await Promise.all([
+        citizenTableName
+          ? queryTable(
+              chain,
+              `SELECT * FROM ${citizenTableName}${citizenWhereClause} AND ${LISTED_CITIZENS_SQL} ORDER BY id DESC LIMIT 8`
+            ).catch((error) => {
+              console.error('Error querying citizen table:', error)
+              return []
+            })
+          : Promise.resolve([]),
+        citizenTableName
+          ? queryTable(
+              chain,
+              `SELECT COUNT(*) as count FROM ${citizenTableName}${citizenWhereClause}`
+            ).catch((error) => {
+              console.error('Error querying citizen count:', error)
+              return [{ count: 0 }]
+            })
+          : Promise.resolve([{ count: 0 }]),
+        marketplaceTableNameWithFallback
+          ? queryTable(
+              chain,
+              `SELECT * FROM ${marketplaceTableNameWithFallback} WHERE (startTime = 0 OR startTime <= ${Math.floor(
+                Date.now() / 1000
+              )}) AND (endTime = 0 OR endTime >= ${Math.floor(
+                Date.now() / 1000
+              )}) ORDER BY id DESC LIMIT 5`
+            ).catch((error) => {
+              console.error('Error querying marketplace table:', error)
+              return []
+            })
+          : Promise.resolve([]),
+        jobTableNameWithFallback
+          ? queryTable(
+              chain,
+              `SELECT * FROM ${jobTableNameWithFallback} WHERE (endTime = 0 OR endTime >= ${Math.floor(
+                Date.now() / 1000
+              )}) ORDER BY id DESC LIMIT 100`
+            ).catch((error) => {
+              console.error('Error querying job board table:', error)
+              return []
+            })
+          : Promise.resolve([]),
+        teamTableName
+          ? queryTable(chain, `SELECT * FROM ${teamTableName} ORDER BY id DESC`).catch((error) => {
+              console.error('Error querying team table:', error)
+              return []
+            })
+          : Promise.resolve([]),
+        projectTableName
+          ? queryTable(chain, `SELECT * FROM ${projectTableName} ORDER BY id DESC`).catch(
+              (error) => {
+                console.error('Error querying project table:', error)
                 return []
-              })
-            : Promise.resolve([]),
-          citizenTableName
-            ? queryTable(
-                chain,
-                `SELECT COUNT(*) as count FROM ${citizenTableName}${citizenWhereClause}`
-              ).catch((error) => {
-                console.error('Error querying citizen count:', error)
-                return [{ count: 0 }]
-              })
-            : Promise.resolve([{ count: 0 }]),
-          marketplaceTableNameWithFallback
-            ? queryTable(
-                chain,
-                `SELECT * FROM ${marketplaceTableNameWithFallback} WHERE (startTime = 0 OR startTime <= ${Math.floor(
-                  Date.now() / 1000
-                )}) AND (endTime = 0 OR endTime >= ${Math.floor(
-                  Date.now() / 1000
-                )}) ORDER BY id DESC LIMIT 5`
-              ).catch((error) => {
-                console.error('Error querying marketplace table:', error)
-                return []
-              })
-            : Promise.resolve([]),
-          jobTableNameWithFallback
-            ? queryTable(
-                chain,
-                `SELECT * FROM ${jobTableNameWithFallback} WHERE (endTime = 0 OR endTime >= ${Math.floor(
-                  Date.now() / 1000
-                )}) ORDER BY id DESC LIMIT 5`
-              ).catch((error) => {
-                console.error('Error querying job board table:', error)
-                return []
-              })
-            : Promise.resolve([]),
-          teamTableName
-            ? queryTable(chain, `SELECT * FROM ${teamTableName} ORDER BY id DESC`).catch(
-                (error) => {
-                  console.error('Error querying team table:', error)
-                  return []
-                }
-              )
-            : Promise.resolve([]),
-          projectTableName
-            ? queryTable(chain, `SELECT * FROM ${projectTableName} ORDER BY id DESC`).catch(
-                (error) => {
-                  console.error('Error querying project table:', error)
-                  return []
-                }
-              )
-            : Promise.resolve([]),
-          missionTableName
-            ? queryTable(chain, `SELECT * FROM ${missionTableName} ORDER BY id DESC LIMIT 1`).catch(
-                (error) => {
-                  console.error('Error querying mission table:', error)
-                  return []
-                }
-              )
-            : Promise.resolve([]),
-        ])
+              }
+            )
+          : Promise.resolve([]),
+      ])
 
       const citizensCount = Number(citizensCountResult?.[0]?.count ?? 0)
-      return { citizens, citizensCount, listings, jobs, teams, projects, missionRows }
+      return { citizens, citizensCount, listings, jobs, teams, projects }
     } catch (error) {
       console.error('Contract operations failed:', error)
       return {
@@ -406,28 +346,7 @@ export async function getStaticProps() {
         jobs: [],
         teams: [],
         projects: [],
-        missionRows: [],
       }
-    }
-  }
-
-  const allTransferData = async () => {
-    try {
-      const transfers = await getAllNetworkTransfers()
-      return transfers
-    } catch (error) {
-      console.error('Transfer data fetch failed:', error)
-      return { citizenTransfers: [], teamTransfers: [] }
-    }
-  }
-
-  const getAUMData = async () => {
-    try {
-      const aum = await getAUMHistory(365)
-      return aum
-    } catch (error) {
-      console.error('AUM data fetch failed:', error)
-      return null
     }
   }
 
@@ -441,45 +360,92 @@ export async function getStaticProps() {
     }
   }
 
+  // The calendar decides what's next, so skipped weeks and special guests show
+  // up as they are.
+  const getNextEvent = async () => {
+    const [event] = await getUpcomingLumaEvents(1)
+    return event ? { name: event.name, startAt: event.startAt, url: event.url } : null
+  }
+
+  const getWorkPosts = async () => {
+    const entries = (await getContributions()).slice(0, FEED_LIMIT)
+    const authors = await getMatchupAuthors(
+      entries.map(({ key, wallet, name }) => ({ id: key, wallet, name } as IdentifiedContribution))
+    )
+    return entries.map((entry) => workPost(entry, authors[entry.key]))
+  }
+
+  const getTownHallPosts = async () =>
+    (await getSummaries({ limit: TOWN_HALLS_SHOWN })).summaries.map(townHallPost)
+
+  const getNewsPosts = async () =>
+    (await loadFeedProps()).entries.slice(0, NEWS_SHOWN).map(newsPost)
+
+  const getAnnouncementPosts = async () =>
+    (await fetchAnnouncements(ANNOUNCEMENTS_SHOWN))
+      .map((message) => announcementPost(message, DISCORD_GUILD_ID))
+      .filter((post): post is FeedPost => !!post)
+
+  const getBackingPosts = async () => {
+    const donations = await getRecentDonations()
+    const [missions, authors] = await Promise.all([
+      getMissionInfo(donations),
+      getMatchupAuthors(
+        donations.map((d) => {
+          const wallet = d.from.toLowerCase()
+          return { id: wallet, wallet } as IdentifiedContribution
+        })
+      ),
+    ])
+    return backingPosts(donations, missions, authors).slice(0, BACKINGS_SHOWN)
+  }
+
   const [
-    transferResult,
     contractResult,
-    aumResult,
-    mooneyPriceResult,
     locationResult,
     recentCitizenResult,
     recentTeamResult,
+    eventResult,
+    cycleResult,
+    workResult,
+    townHallResult,
+    newsResult,
+    announcementResult,
+    backingResult,
   ] = await Promise.allSettled([
-    allTransferData(),
     contractOperations(),
-    getAUMData(),
-    getMooneyPriceData(),
     getLocationData(),
     getRecentCitizenTransfers(50),
     getRecentTeamTransfers(20),
+    getNextEvent(),
+    getCurrentContributionCycle(),
+    getWorkPosts(),
+    getTownHallPosts(),
+    getNewsPosts(),
+    getAnnouncementPosts(),
+    getBackingPosts(),
   ])
-
-  transferData =
-    transferResult.status === 'fulfilled'
-      ? transferResult.value
-      : { citizenTransfers: [], teamTransfers: [] }
-  aumData = aumResult.status === 'fulfilled' ? aumResult.value : null
-
-  if (transferResult.status === 'fulfilled') {
-    citizenSubgraphData = {
-      transfers: transferData.citizenTransfers.map((transfer: any) => ({
-        id: transfer.id,
-        tokenId: transfer.tokenId,
-        from: transfer.transactionHash,
-        blockTimestamp: transfer.blockTimestamp,
-      })),
-      createdAt: Date.now(),
-    }
+  if (eventResult.status === 'rejected') {
+    console.error('Next event fetch failed:', eventResult.reason)
+  }
+  for (const result of [
+    workResult,
+    townHallResult,
+    newsResult,
+    announcementResult,
+    backingResult,
+  ]) {
+    if (result.status === 'fulfilled') posts.push(...result.value)
+    else console.error('Dashboard feed source failed:', result.reason)
+  }
+  if (cycleResult.status === 'rejected') {
+    console.error('Contribution cycle read failed:', cycleResult.reason)
   }
 
   let citizensCount = 0
+  let jobsCount = 0
   if (contractResult.status === 'fulfilled') {
-    const { citizens, listings, jobs, teams, projects, missionRows } = contractResult.value
+    const { citizens, listings, jobs, teams, projects } = contractResult.value
     // Build tokenId→blockTimestamp maps from Etherscan transfer data
     const recentCitizenTransfers =
       recentCitizenResult.status === 'fulfilled' ? recentCitizenResult.value : []
@@ -497,162 +463,94 @@ export async function getStaticProps() {
         teamMintTsMap[t.tokenId] = Number(t.blockTimestamp)
       }
     }
+    citizensCount = contractResult.value.citizensCount
     const { mergePrivateProfiles } = await import('@/lib/citizen/privateProfile/read')
-    newestCitizens = (await mergePrivateProfiles(citizens as any[]))
-      .filter((c: any) => !BLOCKED_CITIZENS.has(c.id) && c.view !== '')
-      .map((c: any) => ({ ...c, mintTimestamp: mintTsMap[String(c.id)] ?? null }))
-    newestListings = listings
-    newestJobs = jobs
-    newestTeams = teams.map((t: any) => ({
-      ...t,
-      mintTimestamp: teamMintTsMap[String(t.id)] ?? null,
-    }))
-    allProjects = projects
-    await enrichProjectNames(allProjects)
-    const fundedActiveIds = new Set(
-      (
-        await excludeNonProjectProposals(
-          allProjects.filter((project) => Number(project.active) === PROJECT_ACTIVE)
-        )
-      ).map((project) => Number(project.id))
-    )
-    nonProjectProjectIds = allProjects
-      .filter(
-        (project) =>
-          Number(project.active) === PROJECT_ACTIVE && !fundedActiveIds.has(Number(project.id))
+    posts.push(
+      ...citizenPosts(
+        (await mergePrivateProfiles(citizens as any[]))
+          .filter((c: any) => !BLOCKED_CITIZENS.has(c.id) && c.view !== '' && c.view !== 'private')
+          .map((c: any) => ({ ...c, mintTimestamp: mintTsMap[String(c.id)] }))
+      ),
+      ...teamPosts(
+        teams.map((t: any) => ({ ...t, mintTimestamp: teamMintTsMap[String(t.id)] })).slice(0, 5)
       )
-      .map((project) => Number(project.id))
-
-    // Latest Proposals widget: proposals open for the Member Vote first, then
-    // ones still in the Senate vote, then recently passed projects. Senate
-    // failures stay at active = PENDING in the table, including ballots that
-    // closed under quorum (`tallyVotes` does not flag those). The live phase
-    // tells getCurrentCycleProposals to drop them once the Senate window ends.
-    try {
-      const byMdpDesc = (a: Project, b: Project) => (b.MDP ?? b.id ?? 0) - (a.MDP ?? a.id ?? 0)
-      const livePhase = resolveLivePhase(await getLivePhaseOverride())
-      const liveProposals = (
-        await getCurrentCycleProposals(allProjects, DEFAULT_CHAIN_V5, {
-          isSenateVote: livePhase === 'senate',
-        })
-      ).sort(byMdpDesc)
-      const memberVote = liveProposals.filter((p) => p.tempCheckApproved)
-      const senateVote = liveProposals.filter((p) => !p.tempCheckApproved)
-      const recentlyPassed = allProjects
-        .filter((p) => fundedActiveIds.has(Number(p.id)) && !isBlockedProject(p))
-        .sort(byMdpDesc)
-      // The widget's slot is sized for exactly three cards.
-      featuredProposals = [...memberVote, ...senateVote, ...recentlyPassed].slice(0, 3)
-    } catch (error) {
-      console.error('Featured proposals failed:', error)
+    )
+    const teamOf = (id: unknown) => {
+      const team = teams.find((t: any) => String(t.id) === String(id))
+      return team ? { name: team.name, image: team.image } : undefined
     }
-
-    // Process missions data - simplified to just pass basic data to client.
-    // Always populate `missions` + `featuredMissionData` from the table row so
-    // the dashboard can render *something* even when JB controller / IPFS
-    // calls fail. The client fills in richer details after hydration.
-    if (missionRows && missionRows.length > 0) {
-      const filteredMissionRows = missionRows.filter((mission: any) => {
-        return !BLOCKED_MISSIONS.has(mission.id) && mission && mission.id
-      })
-      if (filteredMissionRows.length > 0 && filteredMissionRows[0]?.projectId) {
-        const baseRow = filteredMissionRows[0]
-        const fallbackMission = {
-          id: baseRow.id,
-          teamId: baseRow.teamId,
-          projectId: baseRow.projectId,
-          fundingGoal: baseRow.fundingGoal || 0,
-          deadline: baseRow.deadline || null,
-          stage: baseRow.stage || 1,
-          metadata: {
-            name: 'Featured Mission',
-            description: 'Loading mission details...',
-            image: '/assets/placeholder-mission.png',
-          },
-        }
-
-        // Seed with the basic row first so the section renders even if any
-        // of the downstream calls below fail.
-        missions = [fallbackMission]
-        featuredMissionData = {
-          mission: fallbackMission,
-          projectMetadata: fallbackMission.metadata,
-        }
-
-        try {
-          const chain = DEFAULT_CHAIN_V5
-          const jbV5ControllerContract = getContract({
-            client: serverClient,
-            address: JBV5_CONTROLLER_ADDRESS,
-            abi: JBV5Controller.abi as any,
-            chain: chain,
-          })
-
-          const metadataURI = await readContract({
-            contract: jbV5ControllerContract,
-            method: 'uriOf' as string,
-            params: [baseRow.projectId],
-          }).catch((error) => {
-            console.error('Failed to fetch featured mission metadata URI:', error)
-            return null
-          })
-
-          if (metadataURI) {
-            try {
-              const metadataRes = await fetch(getIPFSGateway(metadataURI))
-              if (metadataRes.ok) {
-                const metadata = await metadataRes.json()
-                const enrichedMission = {
-                  ...fallbackMission,
-                  metadata,
-                }
-                missions = [enrichedMission]
-                featuredMissionData = {
-                  mission: enrichedMission,
-                  projectMetadata: metadata,
-                }
-              }
-            } catch (ipfsError) {
-              console.warn('Failed to fetch featured mission metadata from IPFS:', ipfsError)
-            }
-          }
-        } catch (error) {
-          console.warn('Failed to enrich featured mission metadata:', error)
-        }
+    listingPreviews = listings
+      .filter(
+        (l: any) => !isGiftListing(l) && Number(l.timestamp) * 1000 > Date.now() - NEW_LISTING_MS
+      )
+      .slice(0, PREVIEWS_EACH)
+      .map((l: any) => ({
+        id: l.id,
+        title: l.title,
+        image: l.image,
+        price: formatListingPrice(l, true).display,
+      }))
+    jobsCount = jobs.length
+    jobPreviews = jobs.slice(0, PREVIEWS_EACH).map((j: any) => {
+      const { compensation, location } = parseJobMetadata(j.metadata)
+      const team = teamOf(j.teamId)
+      return {
+        id: j.id,
+        title: j.title,
+        detail: [compensation, location].filter(Boolean).join(', ') || team?.name || 'Open now',
+        team,
       }
+    })
+    teamsCount = teams.length
+
+    const allProjects = projects as Project[]
+    const active = (
+      await excludeNonProjectProposals(
+        allProjects.filter((project) => Number(project.active) === PROJECT_ACTIVE)
+      )
+    ).filter((project) => !isBlockedProject(project))
+    activeProjectsCount = active.length
+
+    // Senate failures stay at active = PENDING in the table, including ballots
+    // that closed under quorum (`tallyVotes` does not flag those). The live
+    // phase tells getCurrentCycleProposals to drop them once the Senate window
+    // ends.
+    try {
+      const livePhase = resolveLivePhase(await getLivePhaseOverride())
+      const live = await getCurrentCycleProposals(allProjects, DEFAULT_CHAIN_V5, {
+        isSenateVote: livePhase === 'senate',
+      })
+      const preview = (p: Project) => ({ mdp: p.MDP, name: p.name })
+      proposals = {
+        open: live.filter((p) => p.tempCheckApproved).map(preview),
+        inReview: live.filter((p) => !p.tempCheckApproved).map(preview),
+      }
+    } catch (error) {
+      console.error('Dashboard proposals failed:', error)
     }
-
-    filteredTeams = (teams || []).map((t: any) => ({
-      ...t,
-      mintTimestamp: teamMintTsMap[String(t.id)] ?? null,
-    }))
   }
 
-  if (mooneyPriceResult.status === 'fulfilled') {
-    mooneyPrice = mooneyPriceResult.value
-  }
+  const locations = locationResult.status === 'fulfilled' ? locationResult.value : []
 
-  if (locationResult.status === 'fulfilled') {
-    citizensLocationData = locationResult.value
+  const props: DashboardProps = {
+    feed: mergeFeed(posts, FEED_LIMIT),
+    jobs: jobPreviews,
+    listings: listingPreviews,
+    proposals,
+    contributionCycle: cycleResult.status === 'fulfilled' ? cycleResult.value : null,
+    nextEvent: eventResult.status === 'fulfilled' ? eventResult.value : null,
+    counts: {
+      citizens: citizensCount || countCitizens(locations),
+      countries: countCountries(locations),
+      teams: teamsCount,
+      jobs: jobsCount,
+      activeProjects: activeProjectsCount,
+    },
   }
 
   return {
-    props: {
-      newestCitizens,
-      newestListings,
-      newestJobs,
-      citizenSubgraphData,
-      aumData,
-      mooneyPrice,
-      filteredTeams,
-      allProjects,
-      nonProjectProjectIds,
-      featuredProposals,
-      missions,
-      featuredMissionData,
-      citizensLocationData,
-      citizensCount,
-    },
-    revalidate: 60, // 1 minute - optimized with batched validation
+    // Table rows can carry undefined fields, which Next refuses to serialize.
+    props: JSON.parse(JSON.stringify(props)),
+    revalidate: 60,
   }
 }

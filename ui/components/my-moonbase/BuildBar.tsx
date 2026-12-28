@@ -9,6 +9,7 @@ import {
 } from '@heroicons/react/24/outline'
 import { useState, type ReactNode } from 'react'
 import { DECOR, DECOR_GROUPS } from '@/lib/my-moonbase/decor'
+import { HUD_PANEL, HUD_PRIMARY, HUD_QUIET, HUD_SECONDARY } from '@/components/lunar-atlas/hud'
 import type { BuilderTool } from './assets'
 
 function RoadIcon({ className }: { className?: string }) {
@@ -43,12 +44,12 @@ function ToolButton({
       disabled={disabled}
       title={title ?? label}
       aria-pressed={active}
-      className={`flex min-w-[3.25rem] flex-col items-center gap-0.5 rounded-lg px-2 py-1.5 text-[10px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-30 ${
+      className={`flex min-w-[3.5rem] shrink-0 flex-col items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-30 disabled:active:scale-100 motion-reduce:transition-none ${
         active
           ? danger
             ? 'bg-red-400 text-black'
-            : 'bg-cyan-300 text-black'
-          : 'text-white/70 hover:bg-white/10 hover:text-white'
+            : 'bg-white text-[#101113]'
+          : 'text-white/70 hover:bg-white/[0.08] hover:text-white'
       }`}
     >
       {children}
@@ -114,11 +115,11 @@ export default function BuildBar({
   return (
     <div className="pointer-events-none flex w-full flex-col items-center gap-2">
       {selected && (
-        <div className="pointer-events-auto flex max-w-full flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-cyan-300/25 bg-black/70 px-3 py-2 backdrop-blur-md">
+        <div className={`${HUD_PANEL} flex max-w-full flex-wrap xl:max-w-[36rem] items-center gap-x-4 gap-y-2 px-4 py-3`}>
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold text-white">{selected.name}</p>
             {selected.locked ? (
-              <p className="text-[11px] text-amber-200/90">
+              <p className="text-[13px] text-amber-200">
                 You no longer predict this one.{' '}
                 {selected.onPredictAgain && (
                   <button
@@ -132,14 +133,14 @@ export default function BuildBar({
               </p>
             ) : (
               selected.detail && (
-                <p className="truncate text-[11px] text-white/50">{selected.detail}</p>
+                <p className="truncate text-[13px] text-white/50">{selected.detail}</p>
               )
             )}
             {!selected.locked &&
               selected.status?.lines.map((line) => (
                 <p
                   key={line}
-                  className={`mt-0.5 max-w-[26rem] text-[11px] leading-snug ${
+                  className={`mt-0.5 max-w-[26rem] text-[13px] leading-snug ${
                     selected.status?.tone === 'good'
                       ? 'text-emerald-300'
                       : selected.status?.tone === 'warn'
@@ -158,7 +159,7 @@ export default function BuildBar({
                   type="button"
                   onClick={onRotate}
                   title="Rotate (R)"
-                  className="flex items-center gap-1 rounded-md border border-white/10 px-2 py-1 text-[11px] font-medium text-white/80 transition hover:border-white/30 hover:text-white"
+                  className={`${HUD_SECONDARY} gap-1.5 px-2.5 py-1 text-[13px]`}
                 >
                   <ArrowPathIcon className="h-3.5 w-3.5" />
                   Rotate
@@ -167,7 +168,7 @@ export default function BuildBar({
                   type="button"
                   onClick={onMove}
                   title="Move (M)"
-                  className="flex items-center gap-1 rounded-md border border-white/10 px-2 py-1 text-[11px] font-medium text-white/80 transition hover:border-white/30 hover:text-white"
+                  className={`${HUD_SECONDARY} gap-1.5 px-2.5 py-1 text-[13px]`}
                 >
                   <ArrowsPointingOutIcon className="h-3.5 w-3.5" />
                   Move
@@ -178,7 +179,7 @@ export default function BuildBar({
               type="button"
               onClick={onRemove}
               title="Remove (Delete)"
-              className="flex items-center gap-1 rounded-md border border-red-400/30 px-2 py-1 text-[11px] font-medium text-red-300 transition hover:border-red-400/60 hover:text-red-200"
+              className={`${HUD_QUIET} gap-1.5 px-2.5 py-1 text-[13px] text-red-300 hover:text-red-200`}
             >
               <TrashIcon className="h-3.5 w-3.5" />
               Remove
@@ -188,10 +189,10 @@ export default function BuildBar({
       )}
 
       {paletteOpen && (
-        <div className="pointer-events-auto w-[min(92vw,30rem)] rounded-xl border border-white/10 bg-black/80 p-3 backdrop-blur-md">
+        <div className={`${HUD_PANEL} w-[min(92vw,30rem)] p-4`}>
           {DECOR_GROUPS.map((group) => (
-            <div key={group} className="mb-2 last:mb-0">
-              <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-white/40">
+            <div key={group} className="mb-4 last:mb-0">
+              <p className="mb-2 text-[13px] font-medium text-white/50">
                 {group}
               </p>
               <div className="flex flex-wrap gap-1.5">
@@ -205,11 +206,9 @@ export default function BuildBar({
                       onPickDecor(decor.id)
                     }}
                     aria-pressed={pendingDecorId === decor.id}
-                    className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition ${
-                      pendingDecorId === decor.id
-                        ? 'bg-cyan-300 text-black'
-                        : 'bg-white/10 text-white/85 hover:bg-white/20'
-                    }`}
+                    className={`${
+                      pendingDecorId === decor.id ? HUD_PRIMARY : HUD_SECONDARY
+                    } px-3 py-1.5 text-[13px]`}
                   >
                     {decor.label}
                   </button>
@@ -220,15 +219,15 @@ export default function BuildBar({
         </div>
       )}
 
-      <p className="rounded-full bg-black/55 px-3 py-1 text-center text-[11px] text-white/65 backdrop-blur-md">
+      <p className="rounded-lg bg-[#101113]/80 px-3 py-1.5 text-center text-[13px] text-white/70">
         {hint}
       </p>
 
-      <div className="pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl border border-white/10 bg-black/70 p-1.5 backdrop-blur-md">
+      <div className={`${HUD_PANEL} flex max-w-full items-center gap-1 overflow-x-auto p-1.5`}>
         <ToolButton
           label="Select"
           title="Select and move the camera (Esc)"
-          active={tool === 'select'}
+          active={tool === 'select' && !paletteOpen}
           onClick={() => pickTool('select')}
         >
           <CursorArrowRaysIcon className="h-5 w-5" />
@@ -262,7 +261,7 @@ export default function BuildBar({
           <TrashIcon className="h-5 w-5" />
         </ToolButton>
 
-        <span className="mx-1 h-8 w-px shrink-0 bg-white/10" />
+        <span className="w-3 shrink-0" />
 
         <ToolButton label="Undo" disabled={!canUndo} onClick={onUndo}>
           <ArrowUturnLeftIcon className="h-5 w-5" />
@@ -271,7 +270,7 @@ export default function BuildBar({
           <ArrowUturnRightIcon className="h-5 w-5" />
         </ToolButton>
 
-        <span className="mx-1 h-8 w-px shrink-0 bg-white/10" />
+        <span className="w-3 shrink-0" />
 
         {confirmClear ? (
           <div className="flex items-center gap-1 px-1">
@@ -281,14 +280,14 @@ export default function BuildBar({
                 setConfirmClear(false)
                 onClear()
               }}
-              className="rounded-md bg-red-400 px-2.5 py-1.5 text-[11px] font-bold text-black"
+              className={`${HUD_PRIMARY} shrink-0 bg-red-400 px-3 py-2 text-[13px] hover:bg-red-300`}
             >
               Clear plot
             </button>
             <button
               type="button"
               onClick={() => setConfirmClear(false)}
-              className="rounded-md px-2 py-1.5 text-[11px] font-medium text-white/70 hover:text-white"
+              className={`${HUD_QUIET} px-3 py-2 text-[13px]`}
             >
               Keep
             </button>
@@ -298,7 +297,7 @@ export default function BuildBar({
             type="button"
             disabled={isEmpty}
             onClick={() => setConfirmClear(true)}
-            className="rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-white/55 transition hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
+            className={`${HUD_QUIET} px-3 py-2 text-[13px]`}
           >
             Clear
           </button>

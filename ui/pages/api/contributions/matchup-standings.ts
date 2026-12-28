@@ -2,20 +2,14 @@ import { rateLimit } from 'middleware/rateLimit'
 import withMiddleware from 'middleware/withMiddleware'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { getPoolAuthors, type MatchupAuthor } from '@/lib/contributions/matchupAuthors'
-import { getMatchupPool } from '@/lib/contributions/matchupPool'
-import { getMatchupRedis, getMatchupStats, getVoterCounts } from '@/lib/contributions/matchupStore'
 import {
-  authorKeys,
-  computeContributorStandings,
-  computeStandings,
-  eligibleCards,
   MATCHUP_WINDOW_DAYS,
   MIN_MATCHUPS_FOR_PAYOUT,
   MIN_VOTERS_FOR_PAYOUT,
   PAYOUT_CUTOFF_FRACTION,
-  type MatchupStats,
   type Standing,
 } from '@/lib/contributions/matchups'
+import { getStandings } from '@/lib/contributions/standings'
 
 export type ContributorRow = {
   key: string
@@ -48,25 +42,9 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     return res.status(405).json({ message: 'Method not allowed' })
   }
 
-  const redis = getMatchupRedis()
-  const emptyStats: MatchupStats = { wins: {}, matchups: {} }
-  const [{ cycleId, rows: pool }, stats] = await Promise.all([
-    getMatchupPool(),
-    redis ? getMatchupStats(redis) : emptyStats,
-  ])
-  const cards = eligibleCards(pool)
-  const voters = redis
-    ? await getVoterCounts(
-        redis,
-        cards.map((c) => c.id)
-      )
-    : {}
-  const standings = computeStandings(cards, { ...stats, voters })
+  const { cycleId, pool, stats, standings, contributors: people, storage } = await getStandings()
   const authors = await getPoolAuthors(pool)
-  const contributors: ContributorRow[] = computeContributorStandings(
-    standings,
-    authorKeys(pool)
-  ).map(({ entries, ...row }) => ({
+  const contributors: ContributorRow[] = people.map(({ entries, ...row }) => ({
     ...row,
     author: authors[entries[0].card.id] ?? { name: 'Anonymous', profileUrl: null, image: null },
     entryIds: entries.map((e) => e.card.id),
@@ -84,7 +62,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     minMatchups: MIN_MATCHUPS_FOR_PAYOUT,
     minVoters: MIN_VOTERS_FOR_PAYOUT,
     cutoffFraction: PAYOUT_CUTOFF_FRACTION,
-    storage: !!redis,
+    storage,
   }
   return res.status(200).json(body)
 }

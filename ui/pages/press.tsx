@@ -209,12 +209,10 @@ export default function Press({ recentUpdates }: PressProps) {
       </section>
       <NoticeFooter
         defaultTitle="Media Enquiries"
-        defaultImage="../assets/MoonDAO-Logo-White.svg"
         defaultDescription="Writing about MoonDAO? Reach out for interviews, imagery, or comment from the team."
         defaultButtonText="Email the Press Team"
         defaultButtonLink={`mailto:${PRESS_CONTACT_EMAIL}`}
         citizenTitle="Media Enquiries"
-        citizenImage="../assets/MoonDAO-Logo-White.svg"
         citizenDescription="Writing about MoonDAO? Reach out for interviews, imagery, or comment from the team."
         citizenButtonText="Email the Press Team"
         citizenButtonLink={`mailto:${PRESS_CONTACT_EMAIL}`}

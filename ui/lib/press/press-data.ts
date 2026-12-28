@@ -47,7 +47,7 @@ export type Fact = {
 export const PRESS_CONTACT_EMAIL = 'info@moondao.com'
 export const CAMPAIGN_PRESS_CONTACT_EMAIL = 'spaceteam@brodeur.com'
 
-export const PRESS_BOILERPLATE = `MoonDAO is the Internet's Space Program, a decentralized autonomous organization accelerating the development of a self-sustaining, self-governing settlement on the Moon. Founded in 2021, MoonDAO raised more than $8 million in ETH from over 2,600 people in a single month and used part of that treasury to buy two seats aboard Blue Origin's New Shepard rocket, becoming the first organization to crowdfund human spaceflight. MoonDAO has since flown two astronauts to space, delivered its Constitution of the Moon to the lunar surface, and funds open space projects through community governance with the $MOONEY token.`
+export const PRESS_BOILERPLATE = `MoonDAO is the Internet's Space Program, a decentralized autonomous organization accelerating the development of a self-sustaining, self-governing settlement on the Moon. MoonDAO is not building a base of its own: it funds space projects, runs prizes for lunar milestones and helps teams crowdfund missions, while space agencies and companies build the hardware. Founded in 2021, MoonDAO raised more than $8 million in ETH from over 2,600 people in a single month and used part of that treasury to buy two seats aboard Blue Origin's New Shepard rocket, becoming the first organization to crowdfund human spaceflight. MoonDAO has since flown two astronauts to space and sent its Constitution of the Moon to the lunar surface aboard Firefly Aerospace's Blue Ghost lander. Members govern the organization with the $MOONEY token.`
 
 export const PRESS_FACTS: Fact[] = [
   { label: 'Founded', value: '2021' },

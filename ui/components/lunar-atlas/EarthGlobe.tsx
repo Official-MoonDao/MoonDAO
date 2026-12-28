@@ -14,18 +14,16 @@
 // to within 0.1°). Lunar libration then rocks that point up to ~7.6° above the
 // horizon and down to ~8.4° below it over the 27-day cycle, which is the whole
 // reason a south-pole base needs relay satellites at all (see skyplan.ts) —
-// Earth is only above the horizon part of the time. SAT_DISH_EL (0.14 rad,
-// ProjectModel.tsx) already fixed this scene's stance on that libration cycle
-// for the relay dishes: it portrays the favorable phase, Earth up and
-// reachable. This reuses that exact figure rather than inventing a second,
-// disagreeing "where's Earth" fact. The angular SIZE is also real: Earth's
-// mean angular diameter as seen from the Moon (~1.9°, about 3.7x the Moon's
-// own disc as seen from Earth) is computed from its actual radius and mean
-// orbital distance, then reproduced at whatever distance this Earth is
-// actually drawn at, so it looks the true size even though it isn't the true
-// distance away.
+// Earth is only above the horizon part of the time. This scene portrays the
+// favorable phase, Earth up and reachable, and EARTH_ELEV_DEG and
+// EARTH_BEARING_DEG are both picked from inside that real range.
 //
-// WHAT'S A PORTRAYAL: the distance. The real Earth-Moon distance (~384,400 km)
+// WHAT'S A PORTRAYAL: the size. Earth's real disc from the Moon is ~1.9° across,
+// about 3.7x the Moon's own as seen from Earth, and in a 42° frame that is a
+// bright dot. It is drawn EARTH_PORTRAIT_SCALE times that, the way a long lens
+// would show it, because it is the one thing in the picture everybody knows.
+//
+// ALSO A PORTRAYAL: the distance. The real Earth-Moon distance (~384,400 km)
 // is ~5.5x past this Canvas's far clip plane (GLOBE_RADIUS*40) and the star
 // shell's own radius, both of which were sized for the ridge scene, not solar
 // system distances. Earth is parked well inside both instead — close enough to
@@ -52,7 +50,6 @@ import {
   heightToRadius,
 } from '@/lib/lunar-atlas/southpole'
 import { GLOBE_RADIUS } from '@/lib/lunar-atlas/textures'
-import { SAT_DISH_EL } from './ProjectModel'
 
 const EARTH_RADIUS_M = 6_371_000 // mean radius
 const EARTH_MOON_MEAN_DIST_M = 384_400_000
@@ -63,22 +60,27 @@ export const EARTH_ANGULAR_RADIUS_RAD = Math.atan(EARTH_RADIUS_M / EARTH_MOON_ME
 // Degrees CCW from east — the ridge's own bearing convention (see
 // capLocalDirection). ~90° is very close to due "north" underneath this
 // near-polar site, which is geometrically required: the equatorial near side
-// Earth hangs over is, from 89.46°S, in the direction away from the pole.
-export const EARTH_BEARING_DEG = 90
-// Reuse the relay dishes' own "Earth sits ~8° above horizontal, at the
-// favorable point in its libration cycle" fact (see SAT_DISH_EL) rather than
-// asserting a second, independently-chosen number for the same real object.
-export const EARTH_ELEV_DEG = (SAT_DISH_EL * 180) / Math.PI
+// Earth hangs over is, from 89.46°S, in the direction away from the pole. The mean
+// is ~90°; libration in longitude swings it about 8° either way, and this is the
+// side of that swing the home view can see.
+export const EARTH_BEARING_DEG = 98
+// Within the ~7.6° libration allows, and low enough that the home view holds the
+// whole disc. The relay dishes point about 3° higher (SAT_DISH_EL), at the top of
+// the same swing, which is a difference nobody can see in a dish.
+export const EARTH_ELEV_DEG = 5.2
+
+// Drawn larger than life, on purpose: see WHAT'S A PORTRAYAL above. 1 is true size.
+export const EARTH_PORTRAIT_SCALE = 2.4
 
 // Portrayed distance from the ridge, in scene units. Comfortably inside the
 // Canvas far plane (GLOBE_RADIUS*40) and the star shell's inner radius
 // (GLOBE_RADIUS*14, see MoonGlobe's <Stars>) so Earth always draws solidly in
 // front of the starfield with room to spare, never near either clip edge.
 const EARTH_DIST_UNITS = GLOBE_RADIUS * 12
-// Backed out from the real angular radius so the disc reads at its true
-// apparent size from wherever the camera actually sits, despite the distance
-// above being fictional.
-const EARTH_RENDER_RADIUS = EARTH_DIST_UNITS * Math.tan(EARTH_ANGULAR_RADIUS_RAD)
+// Backed out from the real angular radius, so the portrait scale is the only thing
+// standing between this disc and its true apparent size.
+const EARTH_RENDER_RADIUS =
+  EARTH_DIST_UNITS * Math.tan(EARTH_ANGULAR_RADIUS_RAD) * EARTH_PORTRAIT_SCALE
 
 // A stylized spin, not Earth's real ~24 h rotation (which would be visually
 // imperceptible over a normal viewing session): fast enough that continents
@@ -88,6 +90,12 @@ const EARTH_RENDER_RADIUS = EARTH_DIST_UNITS * Math.tan(EARTH_ANGULAR_RADIUS_RAD
 // real cloud bands slide relative to the surface underneath them.
 const EARTH_SPIN_RAD_PER_S = (Math.PI * 2) / 420
 const CLOUD_SPIN_RAD_PER_S = EARTH_SPIN_RAD_PER_S * 1.35
+
+// Earth is about three times as reflective as the ground this frame is exposed for,
+// and its colours are what make it Earth. Both are pulled out here because the tone
+// curve would otherwise wash a small, bright, mostly white disc to grey.
+const EARTH_DAY_GAIN = new THREE.Color(1.55, 1.75, 2.25)
+const CLOUD_GAIN = new THREE.Color(1.5, 1.6, 1.75)
 
 const EARTH_DAY_MAP = '/moonbase/earth/earth-day.jpg'
 const EARTH_LIGHTS_MAP = '/moonbase/earth/earth-lights.png'
@@ -153,7 +161,7 @@ function useImageTexture(url: string, srgb: boolean): THREE.Texture | null {
 // to be wide enough to read: Earth subtends 1.9° in a 42° vertical fov, so the
 // disc is only ~36 px tall at 800 px of viewport, and the old 1.06 shell put
 // the entire halo inside a single pixel.
-const ATMOSPHERE_SCALE = 1.25
+const ATMOSPHERE_SCALE = 1.09
 // |N·V| at the point where the shell's far hemisphere crosses Earth's own
 // silhouette — the horizon of the halo, past which a fragment is hidden behind
 // the planet and must contribute nothing. Derived from the scale rather than
@@ -162,7 +170,7 @@ const ATMOSPHERE_LIMB_COS = Math.sqrt(1 - 1 / (ATMOSPHERE_SCALE * ATMOSPHERE_SCA
 // Peak radiance of the halo at the limb. Deliberately under the Bloom pass'
 // 0.9 luminance threshold (MoonGlobe) so the rim stays a rim and does not
 // bloom into the smear that a too-hot halo makes of a disc this small.
-const ATMOSPHERE_STRENGTH = 0.8
+const ATMOSPHERE_STRENGTH = 0.55
 
 // Thin limb glow, additive on a back-faced shell, and NOT a scattering model —
 // it is the cosmetic job of an airless-Moon base looking out at a planet that
@@ -180,7 +188,9 @@ const ATMOSPHERE_STRENGTH = 0.8
 const ATMOSPHERE_VERTEX = /* glsl */ `
   varying vec3 vViewNormal;
   varying vec3 vViewDir;
+  varying vec3 vOut;
   void main() {
+    vOut = normalize(mat3(modelMatrix) * normal);
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
     vViewNormal = normalize(normalMatrix * normal);
     // Per-fragment rather than a fixed (0,0,1): the disc is small enough that
@@ -193,6 +203,8 @@ const ATMOSPHERE_FRAGMENT = /* glsl */ `
   uniform vec3 uColor;
   uniform float uLimbCos;
   uniform float uStrength;
+  uniform vec3 uSunDir;
+  varying vec3 vOut;
   varying vec3 vViewNormal;
   varying vec3 vViewDir;
   void main() {
@@ -204,11 +216,14 @@ const ATMOSPHERE_FRAGMENT = /* glsl */ `
     // where Earth's own disc is already drawn over it.
     float t = away / uLimbCos;
     float halo = pow(clamp(t, 0.0, 1.0), 3.0) * step(t, 1.0);
-    gl_FragColor = vec4(uColor * halo * uStrength, 1.0);
+    // Air only glows where the sun reaches it: a crescent of blue, thinning to
+    // nothing round the night side.
+    float day = smoothstep(-0.25, 0.55, dot(normalize(vOut), uSunDir));
+    gl_FragColor = vec4(uColor * halo * uStrength * day, 1.0);
   }
 `
 
-export default function EarthGlobe() {
+export default function EarthGlobe({ sunDir }: { sunDir: THREE.Vector3 }) {
   const dayMap = useImageTexture(EARTH_DAY_MAP, true)
   const lightsMap = useImageTexture(EARTH_LIGHTS_MAP, true)
   const cloudsMap = useImageTexture(EARTH_CLOUDS_MAP, true)
@@ -234,9 +249,12 @@ export default function EarthGlobe() {
       uColor: { value: new THREE.Color(0.35, 0.6, 1.0) },
       uLimbCos: { value: ATMOSPHERE_LIMB_COS },
       uStrength: { value: ATMOSPHERE_STRENGTH },
+      uSunDir: { value: new THREE.Vector3() },
     }),
     []
   )
+
+  atmosphereUniforms.uSunDir.value.copy(sunDir)
 
   const spinRef = useRef<THREE.Group>(null)
   const cloudRef = useRef<THREE.Mesh>(null)
@@ -256,6 +274,10 @@ export default function EarthGlobe() {
           <sphereGeometry args={[EARTH_RENDER_RADIUS, 48, 48]} />
           <meshStandardMaterial
             map={dayMap}
+            color={EARTH_DAY_GAIN}
+            // Lit by the sun and nothing else. The scene's environment is moonlit
+            // regolith, and letting it fill the night side greys out the terminator.
+            envMapIntensity={0}
             // See the depth note above the atmosphere shader: writing depth
             // here is what let the shells fight the surface for the disc.
             depthWrite={false}
@@ -277,6 +299,8 @@ export default function EarthGlobe() {
             <sphereGeometry args={[EARTH_RENDER_RADIUS, 48, 48]} />
             <meshStandardMaterial
               map={cloudsMap}
+              color={CLOUD_GAIN}
+              envMapIntensity={0}
               transparent
               depthWrite={false}
               roughness={1}

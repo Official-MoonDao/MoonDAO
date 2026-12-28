@@ -1,0 +1,1044 @@
+.section {
+  position: relative;
+  padding-block: clamp(6rem, 11vw, 10rem);
+}
+
+/* Grounds: the page runs from dusk to deep night and back. */
+.frankGround {
+  background: linear-gradient(var(--ultra), #2b35b8 40%, #5a40b4 72%, #8a3f86);
+}
+
+.townGround {
+  background: linear-gradient(#05061a, var(--night) 25%);
+}
+
+.whyGround {
+  background: var(--night);
+}
+
+.why {
+  display: grid;
+  gap: 2rem;
+}
+
+.whyWords {
+  display: grid;
+  gap: 1.25rem;
+}
+
+@media (min-width: 900px) {
+  .why {
+    gap: 3.5rem;
+  }
+
+  .whyWords {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    gap: clamp(2.5rem, 5vw, 5rem);
+  }
+}
+
+.live {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.1rem;
+  font-weight: 600;
+}
+
+/* A runway light. */
+.live::before {
+  content: '';
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  background: radial-gradient(#ffd9d2, var(--signal) 55%);
+  box-shadow: 0 0 10px 2px var(--signal), 0 0 34px 8px rgb(255 47 69 / 0.55);
+}
+
+:global(html.ch-motion) .live::before {
+  animation: blink 2.4s ease-in-out infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.contourShade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#3a2f9e, transparent 25%, transparent 75%, #3a2f9e),
+    rgb(10 17 96 / 0.35);
+}
+
+.offerShade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#3a2f9e, transparent 22%, transparent 70%, var(--night)),
+    linear-gradient(100deg, rgb(7 11 52 / 0.78), rgb(7 11 52 / 0.58) 60%, transparent);
+}
+
+/* On phones the steps sit right on the bright clouds. */
+@media (max-width: 899px) {
+  .offerShade::after {
+    content: '';
+    position: absolute;
+    inset: 45% 0 0;
+    background: linear-gradient(transparent, rgb(7 11 52 / 0.55) 45%);
+  }
+}
+
+.closeShade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(var(--night), transparent 18%),
+    linear-gradient(100deg, rgb(7 11 52 / 0.6), transparent 60%);
+}
+
+.faqGround {
+  background: var(--night);
+}
+
+/* Photos and scenes sit on the page like mounted prints. */
+.frankFrame,
+.gameFrame {
+  border: clamp(6px, 0.8vw, 12px) solid var(--print);
+  box-shadow: 0 30px 70px -30px rgb(2 4 30 / 0.9);
+}
+
+/* Fly with Frank */
+.frankFrame {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 4 / 5;
+  background: var(--night);
+}
+
+.frankImg {
+  object-fit: cover;
+  object-position: 82% 50%;
+}
+
+.frankCopy {
+  margin-top: 3rem;
+}
+
+@media (min-width: 600px) {
+  .frankFrame {
+    aspect-ratio: 16 / 9;
+  }
+}
+
+.frankPortrait {
+  position: absolute;
+  left: 1.25rem;
+  bottom: -1.25rem;
+  width: 6.75rem;
+  height: 6.75rem;
+  border: clamp(4px, 0.5vw, 7px) solid var(--print);
+  box-shadow: 0 18px 40px -16px rgb(2 4 30 / 0.9);
+}
+
+/* The words only fit inside the picture from here up. */
+@media (min-width: 1200px) {
+  .frankFrame::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, rgb(7 11 52 / 0.4), transparent 55%);
+  }
+
+  .frankCopy {
+    position: absolute;
+    left: clamp(1.5rem, 4vw, 3.5rem);
+    top: clamp(1.5rem, 4vw, 3.5rem);
+    margin-top: 0;
+    max-width: min(30rem, 42%);
+  }
+
+  .frankPortrait {
+    left: auto;
+    right: clamp(1.5rem, 4vw, 3.5rem);
+    bottom: -1.75rem;
+    width: 11rem;
+    height: 11rem;
+  }
+}
+
+.frankHeading {
+  font-size: clamp(2.25rem, 4.4vw, 4.25rem);
+}
+
+.frankActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  margin-top: 1.5rem;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+  padding: 0;
+  list-style: none;
+}
+
+.fact {
+  padding: 0.35rem 0.75rem;
+  font-size: 0.875rem;
+  color: var(--ink);
+  background: var(--night);
+  border-left: 3px solid var(--signal);
+}
+
+/* Moon base game */
+.split {
+  display: grid;
+  gap: clamp(2rem, 5vw, 5rem);
+  align-items: center;
+}
+
+@media (min-width: 1024px) {
+  .split {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  }
+}
+
+.gameFrame {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+}
+
+.gameImg {
+  object-fit: cover;
+  transition: transform 800ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .gameFrame:hover .gameImg {
+    transform: scale(1.04);
+  }
+}
+
+.raceLink {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.2rem 1rem;
+  align-items: center;
+  padding-block: 1.1rem;
+  border-bottom: 1px solid var(--rule);
+  color: inherit;
+  text-decoration: none;
+}
+
+.raceName {
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-weight: 560;
+  font-size: 1.375rem;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.raceQ {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  transition: color 200ms ease;
+}
+
+.raceArrow {
+  color: var(--faint);
+  transition: transform 200ms var(--ease-ui), color 200ms ease;
+}
+
+.raceLink:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .raceLink:hover .raceQ,
+  .raceLink:hover .raceArrow {
+    color: var(--ink);
+  }
+
+  .raceLink:hover .raceArrow {
+    transform: translateX(4px);
+  }
+}
+
+/* Prints with a caption */
+/* One card for projects and testimonials, in the look of the Citizen pass:
+   a framed picture that fades into the night. */
+.card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  border: clamp(6px, 0.8vw, 10px) solid var(--print);
+  background: linear-gradient(#141f86, var(--night) 70%);
+  box-shadow: 0 30px 60px -30px rgb(2 4 30 / 0.9);
+}
+
+.cardArt {
+  position: relative;
+  isolation: isolate;
+  -webkit-mask-image: linear-gradient(#000 78%, transparent);
+  mask-image: linear-gradient(#000 78%, transparent);
+}
+
+.cardLead {
+  flex: 1;
+  margin: 0;
+  padding: 0.25rem clamp(1.1rem, 2vw, 1.6rem) 0;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: clamp(1.25rem, 1.7vw, 1.5rem);
+  font-weight: 500;
+  line-height: 1.28;
+  letter-spacing: -0.01em;
+  text-wrap: pretty;
+}
+
+.cardFoot {
+  margin: 1.25rem clamp(1.1rem, 2vw, 1.6rem) clamp(1.25rem, 2vw, 1.6rem);
+  padding-top: 1rem;
+  border-top: 1px solid rgb(255 255 255 / 0.28);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+/* Funded projects */
+.built {
+  display: grid;
+  gap: clamp(3rem, 5vw, 4.5rem);
+  margin-top: clamp(7rem, 13vw, 12rem);
+}
+
+.builtGrid {
+  display: grid;
+  gap: 1.25rem;
+}
+
+@media (min-width: 900px) {
+  .builtGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.builtArt {
+  aspect-ratio: 3 / 2;
+}
+
+/* A little of the page's dusk over two photos shot under very different light. */
+.builtArt::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(200deg, #ffd9c8, #cdbfff 55%, #8f98ff);
+  mix-blend-mode: multiply;
+  opacity: 0.7;
+}
+
+.builtImg {
+  object-fit: cover;
+}
+
+.builtQuote {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: center;
+  max-width: 46rem;
+  margin: 0;
+}
+
+.builtWho {
+  margin-top: 0.6rem;
+  font-size: 0.9375rem;
+  color: var(--muted);
+}
+
+/* Citizens, in their own words */
+.voicesGround {
+  background: linear-gradient(var(--night), #3a2f9e 30%);
+}
+
+/* Phones swipe through the cards; the next one always peeks in. */
+.voices {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: min(80vw, 22rem);
+  gap: 1rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  margin: clamp(2.5rem, 5vw, 4rem) calc(var(--gutter) * -1) -3.5rem;
+  padding: 0 var(--gutter) 5rem;
+  scroll-padding-inline: var(--gutter);
+  list-style: none;
+}
+
+.voices::-webkit-scrollbar {
+  display: none;
+}
+
+.voices > li {
+  scroll-snap-align: start;
+}
+
+.voices:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: -2px;
+}
+
+/* One ink for three very different photos. */
+.voiceArt {
+  aspect-ratio: 1.12;
+}
+
+.voiceArt::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(200deg, #ffc9b8, #b5a2ff 55%, #6f7cf0);
+  mix-blend-mode: multiply;
+}
+
+.voiceImg {
+  object-fit: cover;
+  object-position: 50% 20%;
+  filter: saturate(0.6) brightness(1.08);
+}
+
+.voiceName {
+  display: block;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  color: #fff;
+}
+
+.voicePhoto {
+  flex: none;
+  width: 7rem;
+  height: 7rem;
+  object-fit: cover;
+  border: 5px solid var(--print);
+}
+
+.voiceText {
+  font-size: clamp(1.125rem, 1.5vw, 1.3125rem);
+  font-weight: 500;
+  line-height: 1.38;
+  text-wrap: pretty;
+}
+
+@media (min-width: 900px) {
+  .voices {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.25rem;
+    overflow: visible;
+    margin-inline: 0;
+    margin-bottom: 0;
+    padding: 0;
+  }
+
+  .voicePhoto {
+    width: 8rem;
+    height: 8rem;
+  }
+}
+
+/* Press: the hero's ground runs on into it, and it leads into the Moon base. */
+.press {
+  padding-block: clamp(4rem, 7vw, 6rem) clamp(3rem, 6vw, 5rem);
+  background: var(--night);
+}
+
+.pressRow {
+  display: grid;
+  gap: clamp(1.25rem, 2.5vw, 2rem);
+}
+
+.pressLabel {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  font-size: 0.9375rem;
+  color: var(--muted);
+}
+
+.pressLabel::before,
+.pressLabel::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(to right, transparent, rgb(255 255 255 / 0.35));
+}
+
+.pressLabel::after {
+  transform: scaleX(-1);
+}
+
+/* Three over two on phones, one even row on wider screens. */
+.pressLogos {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.25rem 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pressLogos > li {
+  grid-column: span 2;
+}
+
+.pressLogos > li:nth-child(4) {
+  grid-column: 2 / span 2;
+}
+
+.pressLink {
+  display: grid;
+  place-items: center;
+  min-height: 2.75rem;
+}
+
+.pressLink img {
+  width: 100%;
+  max-width: 9.5rem;
+  height: auto;
+  opacity: 0.85;
+  transition: opacity 200ms ease;
+}
+
+.pressLink:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 3px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pressLink:hover img {
+    opacity: 1;
+  }
+}
+
+@media (min-width: 700px) {
+  .pressLogos {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .pressLogos > li,
+  .pressLogos > li:nth-child(4) {
+    grid-column: auto;
+  }
+}
+
+/* Organizations */
+.teamGround {
+  position: relative;
+  padding-top: 5rem;
+  background: var(--night);
+}
+
+/* A night launch as one long exposure, behind the introduction. */
+.launch {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 46rem;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(transparent, #000 10%, #000 84%, transparent);
+  mask-image: linear-gradient(transparent, #000 10%, #000 84%, transparent);
+}
+
+.launch img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 80% 100%;
+}
+
+.team {
+  position: relative;
+}
+
+.teamIntro {
+  height: 41rem;
+}
+
+/* Keeps the words clear of the rocket's trail. */
+.teamIntro p {
+  max-width: 16.5rem;
+}
+
+.teamList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+@media (min-width: 768px) {
+  .launch {
+    height: 54rem;
+  }
+
+  .teamGround {
+    padding-top: 8rem;
+  }
+
+  .teamIntro {
+    height: 43rem;
+  }
+
+  .teamIntro p {
+    max-width: 26rem;
+  }
+
+  .team > .teamList {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(1.5rem, 3vw, 3rem);
+    border-top: 0;
+  }
+}
+
+.network {
+  margin-top: clamp(5rem, 9vw, 8rem);
+}
+
+.networkTitle {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.logos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  margin-top: 1rem;
+  padding: 1px 0;
+  list-style: none;
+  background: linear-gradient(to right, transparent, rgb(255 255 255 / 0.3) 20% 80%, transparent);
+}
+
+@media (min-width: 700px) {
+  .logos {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* The gaps between the cells are the hairlines. */
+.logo {
+  display: grid;
+  place-items: center;
+  padding: clamp(0.9rem, 2.2vw, 1.75rem) 0.75rem;
+  background: var(--night);
+}
+
+.logo img {
+  width: 100%;
+  max-width: 12.5rem;
+  height: auto;
+}
+
+/* Town Hall guests */
+.guests {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem 0.75rem;
+  margin-top: clamp(2.5rem, 5vw, 4rem);
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 360px) {
+  .guests {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .guests {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.guestPhoto {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 1;
+  border: clamp(5px, 0.5vw, 8px) solid var(--print);
+}
+
+.guestImg {
+  object-fit: cover;
+}
+
+.guestName,
+.guestRole {
+  display: block;
+  line-height: 1.3;
+}
+
+.guestName {
+  margin-top: 0.75rem;
+  font-weight: 600;
+}
+
+.guestRole {
+  margin-top: 0.1rem;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+/* Offer */
+.offer {
+  display: grid;
+  gap: clamp(2.5rem, 6vw, 6rem);
+  align-items: center;
+}
+
+@media (min-width: 1024px) {
+  .offer {
+    grid-template-columns: minmax(0, 6fr) minmax(0, 6fr);
+  }
+}
+
+.passTitle {
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-weight: 560;
+  letter-spacing: -0.02em;
+  font-size: 1.5rem;
+}
+
+.passRate {
+  margin-top: 0.6rem;
+  color: var(--muted);
+}
+
+.townStep {
+  display: grid;
+  gap: 1.25rem;
+  margin-top: clamp(5.5rem, 10vw, 9rem);
+}
+
+@media (min-width: 900px) {
+  .townStep {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: clamp(2rem, 5vw, 5rem);
+    align-items: center;
+  }
+}
+
+/* The join bar. It leaves its own space empty until it is wanted. */
+.bar {
+  z-index: 40;
+  inset: auto 0 0;
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid var(--rule);
+  background: var(--night);
+  visibility: hidden;
+  transform: translateY(100%);
+}
+
+.bar[data-shown='true'] {
+  visibility: visible;
+  transform: none;
+}
+
+:global(html.ch-motion) .bar {
+  transition: transform 280ms var(--ease-ui), visibility 280ms;
+}
+
+.barRow {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 4rem;
+}
+
+.barClose {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-left: -0.9rem;
+  color: var(--faint);
+}
+
+.barPrice {
+  margin-right: auto;
+  font-size: 0.9375rem;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.barButton {
+  flex: none;
+}
+
+@media (max-width: 599px) {
+  .barButton {
+    padding: 0.7em 1em;
+    font-size: 0.9375rem;
+  }
+
+  .barRow {
+    gap: 0.4rem;
+  }
+
+  .barPrice {
+    font-size: 0.875rem;
+  }
+
+  .barButton svg {
+    display: none;
+  }
+}
+
+/* What to do first, under the offer */
+.next {
+  margin-top: clamp(6rem, 11vw, 10rem);
+}
+
+.nextSteps {
+  display: grid;
+  gap: 1.25rem;
+  margin: 1.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nextStep {
+  display: grid;
+  grid-template-columns: 1.6rem minmax(0, 1fr);
+  gap: 1rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--rule);
+}
+
+.nextNumber {
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: 2.5rem;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--sun);
+}
+
+.nextName {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.nextDetail {
+  margin-top: 0.25rem;
+  color: rgb(255 255 255 / 0.92);
+}
+
+@media (min-width: 900px) {
+  .nextSteps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2rem;
+  }
+}
+
+.included {
+  position: relative;
+  display: grid;
+  gap: 0.7rem;
+  margin-top: 1.25rem;
+  padding: 1.25rem 0 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.includedItem {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: start;
+}
+
+.check {
+  margin-top: 0.2rem;
+  color: var(--sun);
+}
+
+/* FAQ */
+.faq {
+  display: grid;
+  gap: clamp(2rem, 5vw, 5rem);
+}
+
+@media (min-width: 1024px) {
+  .faq {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  }
+}
+
+.faqList {
+  border-top: 1px solid var(--rule);
+}
+
+.faqItem {
+  scroll-margin-top: 5rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.faqButton {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding-block: 1.35rem;
+  text-align: left;
+  font-size: clamp(1.0625rem, 1.4vw, 1.25rem);
+  font-weight: 560;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.faqButton:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 2px;
+}
+
+.faqIcon {
+  position: relative;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+}
+
+.faqIcon::before,
+.faqIcon::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1.5px;
+  margin-top: -0.75px;
+  background: currentColor;
+  border-radius: 2px;
+  transition: transform 200ms var(--ease-ui);
+}
+
+.faqIcon::after {
+  transform: rotate(90deg);
+}
+
+.faqButton[aria-expanded='true'] .faqIcon::after {
+  transform: rotate(0deg);
+}
+
+.faqPanel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 140ms var(--ease-ui);
+}
+
+.faqPanel[data-open='true'] {
+  grid-template-rows: 1fr;
+  transition-duration: 220ms;
+}
+
+.faqInner {
+  overflow: hidden;
+}
+
+.faqAnswer {
+  padding-bottom: 1.4rem;
+  color: var(--muted);
+  max-width: 56ch;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.faqPanel[data-open='true'] .faqAnswer {
+  opacity: 1;
+  transition-duration: 220ms;
+  transition-delay: 40ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .faqPanel,
+  .faqAnswer,
+  .faqIcon::before,
+  .faqIcon::after {
+    transition: none;
+  }
+}
+
+/* Close */
+.close {
+  position: relative;
+  overflow: hidden;
+  min-height: min(100svh, 980px);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  /* Keeps the words in the sky, above the city lights. */
+  padding-block: 0 13.5rem;
+}
+
+.closeMoon {
+  position: absolute;
+  pointer-events: none;
+  aspect-ratio: 1;
+  width: 120vw;
+  left: -10vw;
+  top: -30vw;
+  -webkit-mask-image: linear-gradient(to bottom, #000 45%, transparent 85%);
+  mask-image: linear-gradient(to bottom, #000 45%, transparent 85%);
+}
+
+.closeWords {
+  position: relative;
+  z-index: 1;
+  padding-top: 72vw;
+}
+
+.closeHeading {
+  font-size: clamp(3rem, 9vw, 7.5rem);
+  max-width: 11ch;
+}
+
+@media (min-width: 600px) and (max-width: 899px) {
+  .close {
+    padding-bottom: 24rem;
+  }
+}
+
+@media (min-width: 900px) {
+  .close {
+    justify-content: center;
+    padding-block: 5rem 14rem;
+  }
+
+  .closeMoon {
+    width: min(118svh, 78vw);
+    left: auto;
+    right: -12vw;
+    top: 50%;
+    translate: 0 -50%;
+    -webkit-mask-image: linear-gradient(to bottom, #000 42%, transparent 82%);
+    mask-image: linear-gradient(to bottom, #000 42%, transparent 82%);
+  }
+
+  .closeWords {
+    padding-top: 0;
+  }
+}

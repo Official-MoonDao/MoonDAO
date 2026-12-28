@@ -7,47 +7,52 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { unexpiredDirectory } from '../lib/join/unexpired'
 import { Steps } from '../components/layout/Steps'
-import SignupPrice from '../components/onboarding/SignupPrice'
+import CitizenPriceDetails from '../components/onboarding/CitizenPriceDetails'
+
+const priceDetails = (price: Record<string, unknown> = {}) =>
+  renderToStaticMarkup(
+    createElement(CitizenPriceDetails, {
+      price: {
+        freeMint: false,
+        trialDays: undefined,
+        discountPercent: null,
+        dueEth: 0.036,
+        fullEth: 0.036,
+        networkFeeEth: 0.00001,
+        bridgeFeeEth: 0,
+        checkoutLive: true,
+        ...price,
+      } as any,
+      chains: [],
+      chain: undefined as any,
+      selectChain: () => {},
+      listedEth: null,
+      yearUsd: 55,
+      locked: false,
+    })
+  )
 
 describe('annual signup disclosures', () => {
-  it('shows the public price, not a promised invite discount or automatic voting power', () => {
-    const html = renderToStaticMarkup(
-      createElement(SignupPrice, {
-        kind: 'citizen',
-        priceEth: 0.05,
-        priceUsd: 145.6,
-        hasInvite: true,
-        includesMooney: true,
-      })
-    )
-    assert.match(html, /~\$146 \/ Year \(0.05 ETH\)/)
-    assert.match(html, /Verified discounts/)
-    assert.match(html, /sponsored invite does not buy MOONEY/)
+  it('says what a paid citizenship buys, and that voting power is not automatic', () => {
+    const html = priceDetails()
+    assert.match(html, /0.036 ETH/)
+    assert.match(html, /12 months/)
+    assert.match(html, /Renew manually/)
     assert.match(html, /One quarter of paid Citizen dues buys MOONEY/)
     assert.match(html, /Voting power requires locked MOONEY/)
   })
 
   it('does not promise a MOONEY purchase when checkout is not live', () => {
-    const html = renderToStaticMarkup(
-      createElement(SignupPrice, {
-        kind: 'citizen',
-        priceEth: null,
-        priceUsd: 0,
-        hasInvite: false,
-        includesMooney: false,
-      })
-    )
+    const html = priceDetails({ checkoutLive: false })
     assert.doesNotMatch(html, /buys MOONEY|\$0 |invite/)
     assert.match(html, /Renew manually/)
   })
 
-  it('keeps the live Team price when there is no USD quote', () => {
-    const html = renderToStaticMarkup(
-      createElement(SignupPrice, { kind: 'team', priceEth: 0.25, priceUsd: 0 })
-    )
-    assert.match(html, /0.25 ETH \/ Year/)
-    assert.match(html, /12 months/)
-    assert.doesNotMatch(html, /MOONEY|\$/)
+  it('says a free invite buys no MOONEY, and that a discount is for the first year', () => {
+    assert.match(priceDetails({ freeMint: true }), /free invite does not buy MOONEY/)
+    assert.match(priceDetails({ freeMint: true, trialDays: 30 }), /costs about \$55 a year/)
+    const html = priceDetails({ discountPercent: 50, dueEth: 0.018 })
+    assert.match(html, /50% off the first year. Later years are full price/)
   })
 
   it('seeds /citizen pricing on the server so first paint never flashes the stale fallback', () => {

@@ -19,6 +19,23 @@ export type OwnProfileState =
   | { state: 'empty' | 'erased'; tokenId: number }
   | { state: 'active'; tokenId: number; profile: OwnPrivateProfile }
 
+/** `unsubscribeByLink`: we may not take the old address off the newsletter for them. */
+export type OwnProfileChange = OwnProfileState & { unsubscribeByLink?: boolean }
+
+const EMPTY_INPUT: PrivateProfileInput = {
+  name: '',
+  bio: '',
+  city: '',
+  discord: '',
+  twitter: '',
+  instagram: '',
+  linkedin: '',
+  website: '',
+  email: '',
+  isPublic: false,
+  newsletter: false,
+}
+
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = await waitForPrivyAccessToken()
   if (!token) throw new Error('Your sign-in session is not ready yet. Please try again.')
@@ -58,9 +75,24 @@ export async function saveSignup(input: {
 }
 
 export const readOwnProfile = () => call<OwnProfileState>(PATH)
-export const updateOwnProfile = (profile: PrivateProfileInput) =>
-  call<OwnProfileState>(PATH, json('PATCH', profile))
-export const eraseOwnProfile = () => call<OwnProfileState>(PATH, { method: 'DELETE' })
+/**
+ * Changes only what is given. The server takes whole profiles, so the rest is
+ * read again first instead of trusting what this page loaded earlier.
+ */
+export async function updateOwnProfile(
+  changes: Partial<PrivateProfileInput>
+): Promise<OwnProfileChange> {
+  const own = await readOwnProfile()
+  const current = own.state === 'active' ? own.profile : EMPTY_INPUT
+  const profile = Object.fromEntries(
+    Object.keys(EMPTY_INPUT).map((key) => {
+      const field = key as keyof PrivateProfileInput
+      return [field, changes[field] ?? current[field]]
+    })
+  )
+  return call<OwnProfileChange>(PATH, json('PATCH', profile))
+}
+export const eraseOwnProfile = () => call<OwnProfileChange>(PATH, { method: 'DELETE' })
 export const downloadOwnProfile = () => call<Record<string, unknown>>(`${PATH}?download=1`)
 export const saveOwnPhoto = async (photo: File) =>
   call<{ image: string }>(`${PATH}/photo`, await photoRequest(photo))
@@ -80,22 +112,44 @@ const ownKey = (address?: string) => (address ? [PATH, address.toLowerCase()] : 
 
 export const refreshOwnProfile = (address?: string) => mutate(ownKey(address))
 
-/** The signed-in citizen's own profile, even while it is hidden from others. */
-export function useOwnPrivateProfile(enabled: boolean): OwnPrivateProfile | null {
+/** What we hold about the signed-in citizen, while `enabled`. */
+export function useOwnProfileState(enabled = true) {
   const address = useActiveAccount()?.address
-  const { data } = useSWR(enabled ? ownKey(address) : null, readOwnProfile, {
+  const { data, error } = useSWR(enabled ? ownKey(address) : null, readOwnProfile, {
     revalidateOnFocus: false,
     dedupingInterval: 60_000,
     // The signed photo link lasts an hour.
     refreshInterval: 45 * 60_000,
   })
-  return data?.state === 'active' ? data.profile : null
+  return { own: data ?? null, error, refresh: () => refreshOwnProfile(address) }
+}
+
+/** The signed-in citizen's own profile, even while it is hidden from others. */
+export function useOwnPrivateProfile(enabled: boolean): OwnPrivateProfile | null {
+  const { own } = useOwnProfileState(enabled)
+  return own?.state === 'active' ? own.profile : null
 }
 
 export const isOffchainCitizen = (nft: any): boolean =>
   getAttribute(nft?.metadata?.attributes, 'offchain')?.value === 'true'
 
-/** Shows owners their real profile where everyone else sees the public version. */
+/**
+ * Adds the owner's profile to their citizen record. While it is hidden,
+ * `metadata` keeps saying what everyone else sees, because much of the site
+ * posts, links or pre-fills the name it finds there. Only a screen that nobody
+ * but the owner sees may read the real one, through `ownerView`.
+ */
+export function attachOwnProfile(nft: any, profile: OwnPrivateProfile | null): any {
+  if (!profile || !isOffchainCitizen(nft) || Number(nft.metadata.id) !== profile.tokenId) {
+    return nft
+  }
+  return profile.isPublic ? withOwnProfile(nft, profile) : { ...nft, ownProfile: profile }
+}
+
+/** A citizen as their owner sees them. Never post, log or link with the result. */
+export const ownerView = (nft: any): any => withOwnProfile(nft, nft?.ownProfile ?? null)
+
+/** Replaces the public version with the owner's real profile, for the owner's own eyes. */
 export function withOwnProfile(nft: any, profile: OwnPrivateProfile | null): any {
   if (!profile || !isOffchainCitizen(nft) || Number(nft.metadata.id) !== profile.tokenId) {
     return nft

@@ -1,101 +1,54 @@
-import { useEffect, useRef, useState, useMemo, useCallback, memo } from 'react'
+import { memo, useCallback, useRef } from 'react'
 import ReactDOMServer from 'react-dom/server'
 import Globe, { GlobeMethods } from 'react-globe.gl'
-import useGlobeSize from '@/lib/globe/useGlobeSize'
+import useGlobeView from '@/lib/globe/useGlobeView'
+import { GroupedLocationData } from '@/lib/network/types'
 import CitizenPointLabel from './CitizenPointLabel'
-import CitizenPointModal from './CitizenPointModal'
+import GlobeFrame from './GlobeFrame'
 
 type EarthProps = {
-  pointsData: any[]
-  width?: number
-  height?: number
+  places: GroupedLocationData[]
+  size: number
+  hidden: boolean
+  onSelect: (place: GroupedLocationData) => void
 }
 
-function Earth({ pointsData, width, height }: EarthProps) {
-  const defaultSize = useGlobeSize()
-  const size = useMemo(
-    () => (width && height ? { width, height } : defaultSize),
-    [width, height, defaultSize]
+const START = { lat: 34, lng: -92 }
+
+const pointLabel = (d: any) =>
+  ReactDOMServer.renderToString(
+    <CitizenPointLabel formattedAddress={d.formattedAddress} citizens={d.citizens} />
   )
-  const globeRef = useRef<GlobeMethods | undefined>()
-  const pointsDataRef = useRef<any[]>(pointsData)
-  const [selectedPoint, setSelectedPoint] = useState(null)
-  const [pointModalEnabled, setPointModalEnabled] = useState(false)
+// Busier places are wider, up to a cap so neighbors stay apart.
+const pointRadius = (d: any) => Math.min(1.5, 0.5 + 0.22 * Math.sqrt(d.citizens.length))
 
-  const memoizedPointsData = useMemo(() => {
-    if (
-      pointsDataRef.current.length !== pointsData.length ||
-      pointsDataRef.current !== pointsData
-    ) {
-      pointsDataRef.current = pointsData
-    }
-    return pointsDataRef.current
-  }, [pointsData])
-
-  const pointLabel = useCallback(
-    (d: any) =>
-      ReactDOMServer.renderToString(
-        <CitizenPointLabel formattedAddress={d.formattedAddress} citizens={d.citizens} />
-      ),
-    []
-  )
-
-  const handlePointClick = useCallback((d: any) => {
-    setSelectedPoint(d)
-    setPointModalEnabled(true)
-  }, [])
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (globeRef.current) {
-        globeRef.current.pointOfView({
-          lat: 39.8283,
-          lng: -98.5795,
-          altitude: 2,
-        })
-        
-        // Enable damping for smoother rotation with inertia
-        const controls = globeRef.current.controls()
-        if (controls) {
-          controls.enableDamping = true
-          controls.dampingFactor = 0.02
-        }
-      }
-    }, 100)
-
-    return () => clearTimeout(timer)
-  }, [])
+function Earth({ places, size, hidden, onSelect }: EarthProps) {
+  const globe = useRef<GlobeMethods | undefined>()
+  const { ready, onGlobeReady, zoom } = useGlobeView(globe, START, hidden)
+  const select = useCallback((d: any) => onSelect(d), [onSelect])
 
   return (
-    <>
+    <GlobeFrame ready={ready} zoom={zoom}>
       <Globe
-        ref={globeRef}
-        width={size.width}
-        height={size.height}
+        ref={globe}
+        width={size}
+        height={size}
         backgroundColor="#00000000"
-        globeImageUrl={'/react-globe/earth-night.jpg'}
-        pointsData={memoizedPointsData}
-        pointAltitude="size"
-        pointColor="color"
-        pointRadius={0.5}
-        labelSize={1.7}
+        globeImageUrl="/react-globe/earth-print.webp"
+        atmosphereColor="#8fa2ff"
+        atmosphereAltitude={0.13}
+        pointsData={places}
+        pointAltitude={0.012}
+        pointColor={() => '#ffce5c'}
+        pointRadius={pointRadius}
+        pointResolution={20}
         pointLabel={pointLabel}
-        onPointClick={handlePointClick}
-        animateIn
+        onPointClick={select}
+        onGlobeReady={onGlobeReady}
+        animateIn={false}
       />
-      {pointModalEnabled && (
-        <CitizenPointModal selectedPoint={selectedPoint} setEnabled={setPointModalEnabled} />
-      )}
-    </>
+    </GlobeFrame>
   )
 }
 
-export default memo(Earth, (prevProps, nextProps) => {
-  if (prevProps.pointsData.length !== nextProps.pointsData.length) {
-    return false
-  }
-  if (prevProps.width !== nextProps.width || prevProps.height !== nextProps.height) {
-    return false
-  }
-  return true
-})
+export default memo(Earth)

@@ -32,6 +32,7 @@ import { Ga4Identity } from '@/components/analytics/Ga4Identity'
 import MetaPixel from '@/components/analytics/MetaPixel'
 import { MoonbaseEngagement } from '@/components/analytics/MoonbaseEngagement'
 import { OnrampReturnHandler } from '@/components/onramp/OnrampReturnHandler'
+import EmbeddedWalletWatcher from '@/components/privy/EmbeddedWalletWatcher'
 import GuestUpgradeWatcher from '@/components/privy/GuestUpgradeWatcher'
 import '../styles/globals.css'
 
@@ -115,7 +116,8 @@ function App({ Component, pageProps: { session, ...pageProps } }: any) {
               loginMethods: ['wallet', 'sms', 'email', 'google', 'twitter', 'discord', 'github'],
               // Auto-provision an embedded wallet for users who sign up without
               // one (e.g. via SMS/social on a magic-link invite) so they have an
-              // address to receive their sponsored citizen mint.
+              // address to receive their sponsored citizen mint. This only covers
+              // Privy's own window; EmbeddedWalletWatcher covers our sign-in screen.
               embeddedWallets: {
                 ethereum: {
                   createOnLogin: 'users-without-wallets',
@@ -148,6 +150,7 @@ function App({ Component, pageProps: { session, ...pageProps } }: any) {
             <ThirdwebProvider>
               <Ga4Identity />
               <WalletChainSync />
+              <EmbeddedWalletWatcher />
               <PrivyThirdwebV5Provider selectedChain={selectedChainV5}>
                 <GuestUpgradeWatcher />
                 <CitizenProvider selectedChain={selectedChainV5}>

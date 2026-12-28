@@ -17,7 +17,7 @@ If you already have an external wallet such as [MetaMask](https://metamask.io/) 
 
 ### Become a Citizen
 
-1. Upload a photo for the astronaut portrait, or skip that and use your own photo. A front-facing headshot works best for the portrait.
+1. Add your name and a photo. You can change both later.
 2. Fill in your profile and review the terms.
 3. Click **Become a Citizen**.
 
