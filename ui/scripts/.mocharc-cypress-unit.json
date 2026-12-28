@@ -5,6 +5,7 @@
     "scripts/attribution.test.ts",
     "scripts/component-specs.test.ts",
     "lib/analytics/ga4.test.ts",
+    "scripts/proposal-text.test.ts",
     "lib/analytics/metaPixel.test.ts",
     "lib/moonpay/signWidgetUrl.test.ts",
     "lib/oracle/hsmBalance.test.ts",
@@ -124,7 +125,6 @@
     "cypress/integration/unit/my-moonbase-race-order.cy.ts",
     "cypress/integration/unit/proposal-author-authz.cy.tsx",
     "cypress/integration/unit/safe-tx-service-proxy.cy.ts",
-    "scripts/proposal-text.test.ts",
     "scripts/safe-api-kit-lazy.test.ts"
   ]
 }
