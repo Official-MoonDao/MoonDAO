@@ -14,10 +14,12 @@ import type { LeaderboardEntry } from '@/lib/overview-delegate/leaderboard'
 import { fetchTeamNFTAndHats } from '@/lib/team/fetchTeamServerData'
 import Head from '@/components/layout/Head'
 import { Mission } from '@/components/mission/MissionCard'
+import MissionPreview, { MissionPreviewContext } from '@/components/mission/MissionPreview'
 import MissionProfile from '@/components/mission/MissionProfile'
 
 const JuiceProviders = dynamic(() => import('@/lib/juicebox/JuiceProviders'), {
   ssr: false,
+  loading: () => <MissionPreview />,
 })
 
 const CHAIN = DEFAULT_CHAIN_V5
@@ -84,25 +86,27 @@ export default function MissionProfilePage({
         image={mission?.metadata?.logoUri}
         description={mission?.metadata?.tagline}
       />
-      <JuiceProviders projectId={mission?.projectId} selectedChain={selectedChain}>
-        <MissionProfile
-          key={mission.id}
-          mission={mission}
-          _stage={_stage}
-          _deadline={_deadline}
-          _refundPeriod={_refundPeriod}
-          _primaryTerminalAddress={_primaryTerminalAddress}
-          _token={_token}
-          _teamNFT={_teamNFT}
-          _teamHats={_teamHats}
-          _fundingGoal={_fundingGoal}
-          _ruleset={_ruleset}
-          _overviewLeaderboard={_overviewLeaderboard}
-          _overviewTop25Threshold={_overviewTop25Threshold}
-          _overviewRankedCount={_overviewRankedCount}
-          _overviewStats={_overviewStats}
-        />
-      </JuiceProviders>
+      <MissionPreviewContext.Provider value={mission}>
+        <JuiceProviders projectId={mission?.projectId} selectedChain={selectedChain}>
+          <MissionProfile
+            key={mission.id}
+            mission={mission}
+            _stage={_stage}
+            _deadline={_deadline}
+            _refundPeriod={_refundPeriod}
+            _primaryTerminalAddress={_primaryTerminalAddress}
+            _token={_token}
+            _teamNFT={_teamNFT}
+            _teamHats={_teamHats}
+            _fundingGoal={_fundingGoal}
+            _ruleset={_ruleset}
+            _overviewLeaderboard={_overviewLeaderboard}
+            _overviewTop25Threshold={_overviewTop25Threshold}
+            _overviewRankedCount={_overviewRankedCount}
+            _overviewStats={_overviewStats}
+          />
+        </JuiceProviders>
+      </MissionPreviewContext.Provider>
     </>
   )
 }

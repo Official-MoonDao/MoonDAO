@@ -5,7 +5,7 @@ import d from './Dashboard.module.css'
 /** The way to everything else. */
 export default function Explore({ counts }: { counts: DashboardProps['counts'] }) {
   const links = [
-    { href: '/map', name: 'Citizens', note: counts.citizens },
+    { href: '/network', name: 'Citizens', note: counts.citizens },
     { href: '/network?tab=teams', name: 'Teams', note: counts.teams },
     { href: '/projects', name: 'Projects', note: counts.activeProjects },
     { href: '/jobs', name: 'Jobs', note: counts.jobs },

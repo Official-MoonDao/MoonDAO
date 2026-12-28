@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import styles from './Network.module.css'
+import styles from './Directory.module.css'
 
 type DirectorySearchProps = {
   value: string

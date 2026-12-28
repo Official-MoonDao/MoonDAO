@@ -92,6 +92,20 @@ export function quotedYearUsd(
   return Number.isFinite(usd) && usd > 0 ? usd : null
 }
 
+/** A year's price as actually read. Null where a read failed. */
+export type YearQuote = { yearEth: number | null; yearUsd: number | null }
+
+export function yearQuote(yearEth: number | null, ethUsd: number | null): YearQuote {
+  return { yearEth, yearUsd: quotedYearUsd(yearEth, ethUsd) }
+}
+
+/** Dollars when they are known, the contract's ETH price when they are not. */
+export function yearPriceLabel({ yearEth, yearUsd }: YearQuote): string {
+  if (yearUsd) return `~$${yearUsd.toLocaleString('en-US')} / Year`
+  if (yearEth) return `${Number(yearEth.toFixed(4))} ETH / Year`
+  return 'Priced in ETH'
+}
+
 export function formatYearlyUsd(usd: number, fallback = FALLBACK_CITIZEN_YEAR_USD): string {
   const rounded = Math.round(usd)
   const safe = Number.isFinite(rounded) && rounded > 0 ? rounded : fallback

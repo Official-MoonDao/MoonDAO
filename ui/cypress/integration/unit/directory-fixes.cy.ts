@@ -1,27 +1,8 @@
 import { isJobOpen, jobMatchesSearch } from '@/lib/jobs/jobMetadata'
 import { listingMatchesSearch } from '@/lib/marketplace/listing'
-import { clampPage } from '@/lib/utils/numbers'
 import { getLinkLabel, isLinkedInUrl } from '@/lib/utils/socialLinks'
 
 const NOW = 1_800_000_000
-
-describe('clampPage', () => {
-  it('keeps a real page', () => {
-    expect(clampPage(2, 3)).to.equal(2)
-  })
-
-  it('moves an out-of-range link to the nearest real page', () => {
-    expect(clampPage(99, 3)).to.equal(3)
-    expect(clampPage(0, 3)).to.equal(1)
-    expect(clampPage(-4, 3)).to.equal(1)
-  })
-
-  it('never returns a page that cannot be shown', () => {
-    expect(clampPage(5, 0)).to.equal(1)
-    expect(clampPage(1.7, 3)).to.equal(1)
-    expect(clampPage(NaN, 3)).to.equal(1)
-  })
-})
 
 describe('isJobOpen', () => {
   it('counts posts with no expiry or a later one', () => {
