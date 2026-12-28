@@ -33,7 +33,6 @@ import { ExpandedFooter } from '../components/layout/ExpandedFooter'
 import WebsiteHead from '../components/layout/Head'
 
 type HomeProps = {
-  citizenYearUsd: number
   citizenQuote: CitizenYearQuote
   totals: HomeTotals
   standings: LadderStandings
@@ -42,7 +41,6 @@ type HomeProps = {
 }
 
 export default function Home({
-  citizenYearUsd,
   citizenQuote,
   totals,
   standings,
@@ -51,7 +49,7 @@ export default function Home({
 }: HomeProps) {
   const router = useRouter()
   const { citizen, isLoading } = useContext(CitizenContext)
-  const offer = useCitizenOffer(citizenYearUsd, citizenQuote)
+  const offer = useCitizenOffer(citizenQuote)
 
   useEffect(() => {
     if (!isLoading && citizen) {

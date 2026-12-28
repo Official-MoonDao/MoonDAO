@@ -10,13 +10,15 @@ const FundOnrampModal = dynamic(
 type CreateTeamProps = {
   selectedChain: any
   priceEth?: number | null
-  priceUsd?: number
+  priceUsd?: number | null
+  /** The listed price is still being read. */
+  pricePending?: boolean
 }
 
-export default function CreateTeam(props: CreateTeamProps) {
+export default function CreateTeam({ pricePending, ...props }: CreateTeamProps) {
   const checkout = useTeamCheckout(props)
   return (
-    <TeamCreationScreen checkout={checkout}>
+    <TeamCreationScreen checkout={checkout} pricePending={pricePending}>
       {/* Stays mounted while closed, so a card payment being converted can finish. */}
       {checkout.fundModal && (
         <FundOnrampModal

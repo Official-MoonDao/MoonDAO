@@ -101,7 +101,18 @@ const YEAR_PRICE_ABI = [
 
 /** Public yearly price in ETH. Teams include the on-chain discount. Citizens include the MOONEY quarter once checkout is deployed. */
 export function usePublicYearEth(kind: 'citizen' | 'team'): number | null {
-  const [eth, setEth] = useState<number | null>(null)
+  return usePublicYearPrice(kind).eth
+}
+
+/** The same price, plus whether the read has finished, so "loading" and "failed" can differ. */
+export function usePublicYearPrice(kind: 'citizen' | 'team'): {
+  eth: number | null
+  settled: boolean
+} {
+  const [price, setPrice] = useState<{ eth: number | null; settled: boolean }>({
+    eth: null,
+    settled: false,
+  })
   useEffect(() => {
     let cancelled = false
     const chain = DEFAULT_CHAIN_V5
@@ -129,16 +140,17 @@ export function usePublicYearEth(kind: 'citizen' | 'team'): number | null {
           teamDiscount,
           citizenCheckoutLive,
         })
-        if (!cancelled) setEth(Number(year) / 1e18)
+        if (!cancelled) setPrice({ eth: Number(year) / 1e18, settled: true })
       })
       .catch((err) => {
         console.error('Failed to read subscription price', err)
+        if (!cancelled) setPrice((prev) => ({ ...prev, settled: true }))
       })
     return () => {
       cancelled = true
     }
   }, [kind])
-  return eth
+  return price
 }
 
 export function formatEthAmount(wei: bigint): string {
