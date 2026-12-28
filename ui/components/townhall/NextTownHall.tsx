@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { generateGoogleCalendarUrl, generateICalUrl } from '@/lib/townhall/luma'
-import { nextTownHall, timeUntil } from '@/lib/townhall/schedule'
+import { callTimes, nextTownHall, timeUntil } from '@/lib/townhall/schedule'
 import home from '../home/citizen/CitizenHome.module.css'
 import styles from './TownHall.module.css'
 
@@ -18,14 +18,6 @@ const WATCH = [
 
 const newTab = { target: '_blank', rel: 'noopener noreferrer' }
 
-const time = (date: Date, timeZone?: string) =>
-  date.toLocaleTimeString('en-US', {
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZone,
-    timeZoneName: 'short',
-  })
-
 /** `builtAt` is the server's clock, so the first render matches in the browser. */
 export default function NextTownHall({ builtAt }: { builtAt: number }) {
   const [now, setNow] = useState(builtAt)
@@ -40,8 +32,8 @@ export default function NextTownHall({ builtAt }: { builtAt: number }) {
   }, [])
 
   const { start, end, live } = nextTownHall(now)
-  const central = time(start, 'America/Chicago')
-  const local = mounted ? time(start) : central
+  // The visitor's time zone is only known in the browser.
+  const { central, local } = callTimes(start, mounted ? undefined : 'America/Chicago')
   const event = {
     title: 'MoonDAO Town Hall',
     startTime: start.toISOString(),
@@ -71,7 +63,7 @@ export default function NextTownHall({ builtAt }: { builtAt: number }) {
         </h2>
         <p className={styles.when}>
           {central}
-          {local !== central && ` (${local} for you)`}
+          {local && ` (${local} for you)`}
           {mounted && !live && <>. Starts in {timeUntil(start.getTime() - now)}</>}
         </p>
         <p className={styles.watch}>

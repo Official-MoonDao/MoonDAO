@@ -1,5 +1,5 @@
 import assert from 'assert'
-import { nextTownHall, timeUntil } from '../lib/townhall/schedule'
+import { callTimes, nextTownHall, timeUntil } from '../lib/townhall/schedule'
 import { getPreviewText, plainText } from '../lib/townhall/utils'
 
 const next = (iso: string) => {
@@ -25,6 +25,16 @@ describe('town hall schedule', () => {
   it('uses the right offset for a call after the clocks change', () => {
     assert.equal(next('2026-03-06T12:00:00Z'), '2026-03-12T19:00')
     assert.equal(next('2026-10-30T12:00:00Z'), '2026-11-05T20:00')
+  })
+
+  it('names the day for visitors whose call falls on another one', () => {
+    const start = new Date('2026-12-31T20:00:00Z')
+    assert.deepEqual(callTimes(start, 'America/Chicago'), {
+      central: '2:00 PM CST',
+      local: undefined,
+    })
+    assert.equal(callTimes(start, 'Europe/Paris').local, '9:00 PM GMT+1')
+    assert.match(callTimes(start, 'Asia/Tokyo').local!, /^Friday.*5:00 AM GMT\+9$/)
   })
 
   it('says how long is left', () => {

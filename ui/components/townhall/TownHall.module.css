@@ -48,6 +48,10 @@
   font-size: 1rem;
 }
 
+.hint {
+  margin-bottom: 1.25rem;
+}
+
 .list {
   margin-top: 1.5rem;
 }
