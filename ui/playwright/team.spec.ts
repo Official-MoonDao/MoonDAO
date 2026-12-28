@@ -30,6 +30,28 @@ function shared() {
     await expect(page.locator('header li', { hasText: /^0 / })).toHaveCount(0)
   })
 
+  test('header counts sit on one line', async ({ page }) => {
+    await openTeam(page)
+    await expect(page.locator('header li', { hasText: /members?$/ })).toBeVisible()
+    const rows = await page.locator('header ul li').evaluateAll((els) => {
+      const items = els.map((el) => {
+        const figure = el.querySelector('strong') ?? el
+        const box = figure.getBoundingClientRect()
+        return { top: box.top, left: box.left }
+      })
+      items.sort((a, b) => a.top - b.top || a.left - b.left)
+      const groups: number[][] = []
+      for (const item of items) {
+        const row = groups.find((group) => Math.abs(group[0] - item.top) < 8)
+        if (row) row.push(item.top)
+        else groups.push([item.top])
+      }
+      return groups.map((group) => Math.max(...group) - Math.min(...group))
+    })
+    expect(rows.length).toBeGreaterThan(0)
+    for (const spread of rows) expect(spread).toBeLessThan(1)
+  })
+
   test('nothing overflows sideways', async ({ page }) => {
     await openTeam(page)
     const over = await page.evaluate(
