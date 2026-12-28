@@ -1,0 +1,76 @@
+/* The list of proposals. Sits on the homepage's `.root` tokens (CitizenHome.module.css). */
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.list li {
+  border-bottom: 1px solid var(--rule);
+}
+
+.row {
+  display: grid;
+  gap: 0.3rem 3rem;
+  padding-block: 1.1rem;
+  color: inherit;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.title {
+  font-size: 1.1875rem;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.outcome {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.open {
+  color: var(--sun);
+}
+
+.details,
+.note {
+  color: var(--muted);
+}
+
+.note {
+  margin-bottom: 1.5rem;
+}
+
+.submit {
+  margin-top: 1.4rem;
+}
+
+.row:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 3px;
+  border-radius: 0.4rem;
+}
+
+@media (min-width: 768px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 15rem);
+    align-items: baseline;
+  }
+
+  .outcome {
+    grid-area: 1 / 2;
+    text-align: right;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .row:hover .title {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+  }
+}

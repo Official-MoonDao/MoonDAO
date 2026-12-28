@@ -20,6 +20,7 @@
     "scripts/newsletter-subscribe.test.ts",
     "scripts/typeform-parse-body.test.ts",
     "scripts/typeform-access.test.ts",
+    "scripts/proposal-feed.test.ts",
     "scripts/gift-purchase-validation.test.ts",
     "scripts/marketplace-vendor-email.test.ts",
     "scripts/usdc-bridge.test.ts",
