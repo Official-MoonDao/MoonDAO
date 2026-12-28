@@ -38,8 +38,8 @@ export default function Mooney({ reward }: MooneyProps) {
           <section>
             <h2 className={home.title}>Where the MOONEY is</h2>
             <p>
-              Only 2.53 billion will ever exist. This was the split in {DISTRIBUTION_DATE}, our last
-              count.
+              There are 2.62 billion, and no more will be made. This was the split in{' '}
+              {DISTRIBUTION_DATE}, our last count.
             </p>
             <ul className={styles.list}>
               {TOKEN_DISTRIBUTION.map(({ name, share, note }) => (
