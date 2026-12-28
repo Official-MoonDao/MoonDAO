@@ -4,7 +4,8 @@ import { shortPlace } from '@/lib/network/shortPlace'
 import { NetworkNFT } from '@/lib/network/types'
 import { generatePrettyLink, generatePrettyLinkWithId } from '@/lib/subscription/pretty-links'
 import { getAttribute } from '@/lib/utils/nft'
-import ProfileImage from './ProfileImage'
+import DirectoryImage from '../directory/DirectoryImage'
+import shared from '../directory/Directory.module.css'
 import styles from './Network.module.css'
 
 type DirectoryCardProps = { nft: NetworkNFT; priority?: boolean }
@@ -19,7 +20,7 @@ export function CitizenCard({ nft, priority }: DirectoryCardProps) {
       className={styles.citizen}
     >
       <span className={styles.portrait}>
-        <ProfileImage
+        <DirectoryImage
           src={image}
           name={name}
           priority={priority}
@@ -39,7 +40,7 @@ export function TeamCard({ nft, priority }: DirectoryCardProps) {
   return (
     <Link href={`/team/${generatePrettyLink(name)}`} className={styles.team}>
       <span className={styles.emblem}>
-        <ProfileImage src={image} name={name} priority={priority} sizes="128px" />
+        <DirectoryImage src={image} name={name} priority={priority} sizes="128px" />
       </span>
       <span className={styles.teamWords}>
         <h2 className={styles.name}>{name}</h2>
@@ -52,10 +53,10 @@ export function TeamCard({ nft, priority }: DirectoryCardProps) {
 export function CardSkeleton({ team = false }: { team?: boolean }) {
   return (
     <div className={team ? styles.team : styles.citizen} aria-hidden>
-      <span className={`${team ? styles.emblem : styles.portrait} ${styles.waiting}`} />
+      <span className={`${team ? styles.emblem : styles.portrait} ${shared.waiting}`} />
       <span className={team ? styles.teamWords : undefined}>
-        <span className={`${styles.line} ${styles.waiting}`} />
-        <span className={`${styles.line} ${styles.lineShort} ${styles.waiting}`} />
+        <span className={`${shared.line} ${shared.waiting}`} />
+        <span className={`${shared.line} ${shared.lineShort} ${shared.waiting}`} />
       </span>
     </div>
   )
