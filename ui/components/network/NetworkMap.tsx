@@ -1,15 +1,30 @@
 import dynamic from 'next/dynamic'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import MOON_LANDINGS from '../../public/react-globe/moon_landings.json'
+import type { GlobeView } from '@/lib/globe/useGlobeView'
 import { shortPlace } from '@/lib/network/shortPlace'
 import { GroupedLocationData } from '@/lib/network/types'
 import CitizenPointModal from '../globe/CitizenPointModal'
+import GlobeErrorBoundary from '../globe/GlobeErrorBoundary'
+import { GlobeLoading } from '../globe/GlobeFrame'
+import FlatMap from './FlatMap'
 import home from '../home/citizen/CitizenHome.module.css'
 import styles from './Network.module.css'
 
-const Earth = dynamic(() => import('@/components/globe/Earth'), { ssr: false })
-const Moon = dynamic(() => import('@/components/globe/Moon'), { ssr: false })
+const Earth = dynamic(() => import('@/components/globe/Earth'), {
+  ssr: false,
+  loading: GlobeLoading,
+})
+const Moon = dynamic(() => import('@/components/globe/Moon'), {
+  ssr: false,
+  loading: GlobeLoading,
+})
 
 const PLACES_SHOWN = 8
+
+const LANDINGS = [...MOON_LANDINGS].sort(
+  (a, b) => parseInt(a.date) - parseInt(b.date) || a.label.localeCompare(b.label)
+)
 
 type NetworkMapProps = { view: 'earth' | 'moon'; places: GroupedLocationData[] }
 
@@ -18,19 +33,21 @@ export default function NetworkMap({ view, places }: NetworkMapProps) {
   const stage = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState(0)
   const [selected, setSelected] = useState<GroupedLocationData | null>(null)
+  const [landing, setLanding] = useState<(GlobeView & { label: string }) | null>(null)
   // A globe stays mounted once shown: remounting tears down its WebGL context.
-  const [moonSeen, setMoonSeen] = useState(view === 'moon')
+  const [seen, setSeen] = useState({ earth: view === 'earth', moon: view === 'moon' })
 
   useEffect(() => {
-    if (view === 'moon') setMoonSeen(true)
+    setSeen((was) => (was[view] ? was : { ...was, [view]: true }))
   }, [view])
 
   useEffect(() => {
     const node = stage.current
-    if (!node || typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(([entry]) =>
-      setSize(Math.floor(Math.min(entry.contentRect.width, entry.contentRect.height)))
-    )
+    if (!node) return
+    const measure = () => setSize(Math.floor(Math.min(node.clientWidth, node.clientHeight)))
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
     observer.observe(node)
     return () => observer.disconnect()
   }, [])
@@ -45,26 +62,37 @@ export default function NetworkMap({ view, places }: NetworkMapProps) {
   )
 
   return (
-    <div className={styles.map} data-view={view}>
+    <div className={styles.map}>
       <div ref={stage} className={styles.globe}>
-        {size > 0 && (
-          <>
-            <div hidden={view !== 'earth'}>
-              <Earth pointsData={places} width={size} height={size} pointColor="#ffce5c" />
-            </div>
-            {moonSeen && (
-              <div hidden={view !== 'moon'}>
-                <Moon width={size} height={size} />
-              </div>
-            )}
-          </>
+        {seen.earth && (
+          <div className={styles.view} data-view="earth" hidden={view !== 'earth'}>
+            <GlobeErrorBoundary fallback={<FlatMap places={places} onSelect={setSelected} />}>
+              {size > 0 ? (
+                <Earth
+                  places={places}
+                  size={size}
+                  hidden={view !== 'earth'}
+                  onSelect={setSelected}
+                />
+              ) : (
+                <GlobeLoading />
+              )}
+            </GlobeErrorBoundary>
+          </div>
+        )}
+        {seen.moon && size > 0 && (
+          <div className={styles.view} data-view="moon" hidden={view !== 'moon'}>
+            <GlobeErrorBoundary>
+              <Moon size={size} hidden={view !== 'moon'} focus={landing} />
+            </GlobeErrorBoundary>
+          </div>
         )}
       </div>
 
       {view === 'earth' ? (
         <div className={styles.places}>
           <h2 className={home.title}>Where Citizens live</h2>
-          <p className={styles.mapHint}>Select a place, or a light on the globe, to meet them.</p>
+          <p className={styles.mapHint}>Select a place, or a light on the map, to meet them.</p>
           <ul>
             {busiest.map((place) => (
               <li key={`${place.lat},${place.lng}`}>
@@ -79,7 +107,21 @@ export default function NetworkMap({ view, places }: NetworkMapProps) {
       ) : (
         <div className={styles.places}>
           <h2 className={home.title}>Moon landing sites</h2>
-          <p className={styles.mapHint}>Drag the globe to see the far side.</p>
+          <p className={styles.mapHint}>Select a mission to turn the Moon to it.</p>
+          <ul className={styles.landings}>
+            {LANDINGS.map((site) => (
+              <li key={site.label}>
+                <button
+                  type="button"
+                  aria-pressed={landing?.label === site.label}
+                  onClick={() => setLanding({ ...site })}
+                >
+                  <span>{site.label}</span>
+                  <span className={styles.placeCount}>{parseInt(site.date)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 
