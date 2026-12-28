@@ -1,0 +1,220 @@
+/* Shared by the profile pages. Sits on the homepage's `.root` tokens (CitizenHome.module.css). */
+
+.page {
+  min-height: 100vh;
+  --tile: rgb(255 255 255 / 0.07);
+}
+
+.header {
+  position: relative;
+  padding-block: clamp(1.75rem, 4vw, 3.5rem) clamp(3rem, 6vw, 5rem);
+}
+
+.shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    rgb(7 11 52 / 0.55),
+    rgb(7 11 52 / 0.72) 60%,
+    var(--night) 99%
+  );
+}
+
+.identity {
+  display: grid;
+  justify-items: start;
+  gap: 1.25rem;
+}
+
+@media (min-width: 768px) {
+  .identity {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: clamp(1.75rem, 3.5vw, 3.5rem);
+  }
+}
+
+.picture {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  width: clamp(6.5rem, 17vw, 15rem);
+  aspect-ratio: 1;
+  border-radius: 1rem;
+  background: var(--tile);
+}
+
+.picture img {
+  object-fit: cover;
+}
+
+/* Lets the owner's "change picture" button cover the picture. */
+.pictureButton {
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  min-height: 2.75rem;
+  background: rgb(7 11 52 / 0.82);
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.words {
+  min-width: 0;
+  width: 100%;
+}
+
+.name {
+  font-size: clamp(2.125rem, 4.6vw, 4.25rem);
+  line-height: 1.02;
+  overflow-wrap: anywhere;
+}
+
+.about {
+  margin-top: 0.9rem;
+  max-width: 60ch;
+  color: rgb(255 255 255 / 0.92);
+  overflow-wrap: anywhere;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1.4rem;
+  margin: 0.9rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+}
+
+/* Linked and plain facts share one box, so the counts sit on the same line. */
+.facts a,
+.facts span {
+  display: inline-block;
+  padding-block: 0.35rem;
+  color: inherit;
+}
+
+.facts a {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: rgb(255 255 255 / 0.4);
+  text-underline-offset: 0.25em;
+}
+
+.facts strong {
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 1.4rem;
+}
+
+/* Contact links and small header actions. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55em;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border-radius: 0.7rem;
+  background: rgb(255 255 255 / 0.1);
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 600;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 160ms ease, transform 160ms var(--ease-ui);
+}
+
+.chip svg {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.chip:active {
+  transform: scale(0.97);
+}
+
+.content {
+  padding-bottom: clamp(3.5rem, 7vw, 6.5rem);
+}
+
+.section {
+  scroll-margin-top: 6rem;
+}
+
+.section + .section {
+  margin-top: clamp(3rem, 6vw, 5rem);
+}
+
+.sectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.4rem;
+}
+
+/* Holds tools that keep their own older styling, such as the treasury. */
+.panel {
+  border-radius: 1rem;
+  background: var(--tile);
+}
+
+.panelPadded {
+  padding: clamp(1rem, 2.5vw, 1.75rem);
+}
+
+.closing {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+}
+
+.closing p {
+  max-width: 52ch;
+  color: var(--muted);
+}
+
+.chip:focus-visible,
+.facts a:focus-visible,
+.pictureButton:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 3px;
+}
+
+.pictureButton:focus-visible {
+  outline-offset: -4px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .chip:hover {
+    background: rgb(255 255 255 / 0.18);
+  }
+
+  .facts a:hover {
+    color: var(--ink);
+    text-decoration-color: currentColor;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chip {
+    transition: none;
+  }
+
+  .chip:active {
+    transform: none;
+  }
+}

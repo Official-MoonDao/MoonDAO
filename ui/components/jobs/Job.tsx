@@ -1,6 +1,7 @@
 import { PencilIcon, TrashIcon } from '@heroicons/react/24/outline'
 import Link from 'next/link'
 import { useContext, useEffect, useState } from 'react'
+import toast from 'react-hot-toast'
 import { prepareContractCall, sendAndConfirmTransaction } from 'thirdweb'
 import { useActiveAccount } from 'thirdweb/react'
 import CitizenContext from '@/lib/citizen/citizen-context'
@@ -163,6 +164,7 @@ export default function Job({
                   }
                 } catch (err) {
                   console.log(err)
+                  toast.error('Could not delete this job. Please try again.')
                   setIsDeleting(false)
                 }
               }}

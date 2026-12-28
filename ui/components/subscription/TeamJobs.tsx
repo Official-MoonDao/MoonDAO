@@ -18,6 +18,8 @@ type TeamJobsProps = {
   isCitizen: any
   hasFullAccess?: boolean
   jobs?: JobType[] // Optional: can be provided externally to avoid fetching
+  /** Re-reads `jobs` when they are provided externally. */
+  onRefresh?: () => void
   /** Render for managers even with no jobs, so they can post the first one. */
   showWhenEmpty?: boolean
 }
@@ -29,6 +31,7 @@ export default function TeamJobs({
   isCitizen,
   hasFullAccess = false,
   jobs: externalJobs,
+  onRefresh,
   showWhenEmpty = false,
 }: TeamJobsProps) {
   const router = useRouter()
@@ -74,7 +77,8 @@ export default function TeamJobs({
   const jobs = (externalJobs || internalJobs)?.filter((job) => isManager || isJobOpen(job))
 
   const getEntityJobs = () => {
-    mutate()
+    if (externalJobs) onRefresh?.()
+    else mutate()
   }
 
   useEffect(() => {
