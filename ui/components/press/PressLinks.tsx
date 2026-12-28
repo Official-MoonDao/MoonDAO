@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useRef } from 'react'
+import useShowMore from '@/lib/utils/hooks/useShowMore'
 import LinkList, { LinkItem } from '../directory/LinkList'
 import list from '../directory/LinkList.module.css'
 import styles from './Press.module.css'
@@ -15,16 +16,17 @@ type PressLinksProps = {
 }
 
 export default function PressLinks({ id, items, limit, more, ...rest }: PressLinksProps) {
-  const [all, setAll] = useState(false)
-  const cut = !all && limit !== undefined && items.length > limit
-  const shown = cut ? items.slice(0, limit) : items
+  const section = useRef<HTMLDivElement>(null)
+  const [count, showMore] = useShowMore(section, limit ?? items.length)
+  const shown = items.slice(0, count)
+  const cut = shown.length < items.length
 
   return (
-    <div id={id} className={styles.section}>
+    <div id={id} ref={section} className={styles.section}>
       <LinkList {...rest} items={!cut && more ? [...shown, more] : shown}>
         {cut && (
           <li>
-            <button type="button" className={list.row} onClick={() => setAll(true)}>
+            <button type="button" className={list.row} onClick={() => showMore(items.length)}>
               <span className={list.title}>Show all {items.length}</span>
             </button>
           </li>

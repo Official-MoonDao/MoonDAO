@@ -11,6 +11,7 @@ test('news filters, searches and shows more', async ({ page }) => {
     await page.getByRole('button', { name: 'Show more' }).click()
     await expect(rows).toHaveCount(40, { timeout: 1000 })
   }).toPass()
+  await expect(rows.nth(20).locator('a')).toBeFocused()
   await page.getByRole('button', { name: 'Posts' }).click()
   await expect(page.getByRole('heading', { name: 'The Master Plan', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Newsletters' }).click()
@@ -32,6 +33,7 @@ test('press keeps newsletter links on the site and opens the full lists', async 
     await coverage.getByRole('button', { name: /Show all/ }).click({ timeout: 1000 })
   }).toPass()
   expect(await coverage.locator('a').count()).toBeGreaterThan(20)
+  await expect(coverage.locator('a').nth(8)).toBeFocused()
 })
 
 for (const path of ['/news', '/updates', '/press']) {

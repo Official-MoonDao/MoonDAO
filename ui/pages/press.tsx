@@ -36,10 +36,10 @@ const JUMP_TO = [
   { id: 'contact', label: 'Contact' },
 ]
 
-const RELEASES = PRESS_RELEASES.map(({ title, url, date, summary }) => ({
+const RELEASES = PRESS_RELEASES.map(({ title, url, date, source, summary }) => ({
   title,
   href: url,
-  note: `${formatPressDate(date)}. ${summary}`,
+  note: `${source}, ${formatPressDate(date)}. ${summary}`,
 }))
 
 const COVERAGE = MEDIA_COVERAGE.map(({ title, url, outlet, date }) => ({

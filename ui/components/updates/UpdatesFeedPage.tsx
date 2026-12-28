@@ -1,8 +1,9 @@
 import { DEPLOYED_ORIGIN } from 'const/config'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { FeedProps } from '@/lib/updates/loadFeed'
 import { NEWSLETTER_ORIGIN } from '@/lib/updates/newsletter'
 import { searchFeed, type FeedKind } from '@/lib/updates/searchFeed'
+import useShowMore from '@/lib/utils/hooks/useShowMore'
 import directory from '@/components/directory/Directory.module.css'
 import DirectoryEmpty from '@/components/directory/DirectoryEmpty'
 import DirectorySearch from '@/components/directory/DirectorySearch'
@@ -41,7 +42,8 @@ export default function UpdatesFeedPage({
   const page = VARIANTS[variant]
   const [kind, setKind] = useState<FeedKind>('all')
   const [search, setSearch] = useState('')
-  const [shown, setShown] = useState(PAGE_SIZE)
+  const list = useRef<HTMLUListElement>(null)
+  const [shown, showMore, setShown] = useShowMore(list, PAGE_SIZE)
 
   const filtering = kind !== 'all' || !!search.trim()
   const lead = filtering ? null : featured
@@ -106,7 +108,7 @@ export default function UpdatesFeedPage({
             : ''}
         </p>
         {found.length > 0 ? (
-          <ul className={styles.list}>
+          <ul ref={list} className={styles.list}>
             {found.map((entry, index) => (
               // Every link is in the page from the start, so search engines find older posts.
               <li key={entry.slug} hidden={index >= shown}>
@@ -134,7 +136,7 @@ export default function UpdatesFeedPage({
           <button
             type="button"
             className={`${home.ghost} ${styles.more}`}
-            onClick={() => setShown(shown + PAGE_SIZE)}
+            onClick={() => showMore(shown + PAGE_SIZE)}
           >
             Show more
           </button>

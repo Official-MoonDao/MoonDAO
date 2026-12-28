@@ -25,7 +25,3 @@ export default function formatPressDate(date: PressDate) {
   if (!day) return `${monthName} ${year}`
   return `${monthName} ${Number(day)}, ${year}`
 }
-
-export function pressYear(date: PressDate) {
-  return date.slice(0, 4)
-}
