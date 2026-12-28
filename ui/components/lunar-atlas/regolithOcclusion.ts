@@ -96,10 +96,7 @@ function initialUniforms(): OcclusionUniforms {
     // by duplication is the weakest form of agreeing, and it also could not survive a
     // sun that moves, since the fill scales with the sun's elevation.
     bounceRadiance: { value: 0 },
-    // The DESIGN sun, so that landing this changes nothing. tan(44.46°) is 0.98
-    // against a measured maximum skyline tangent of 0.51 anywhere on the patch, so
-    // every fragment resolves to "lit" and the occlusion is a provable no-op until
-    // something points this at sunpath.ts.
+    // The DESIGN sun, until something points this at sunpath.ts.
     sunWorldDir: { value: new THREE.Vector3(...SUN_DIR) },
     patchOrigin: { value: patchOrigin },
     patchEast: { value: patchEast },

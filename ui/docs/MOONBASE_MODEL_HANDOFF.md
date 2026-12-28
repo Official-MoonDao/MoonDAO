@@ -565,22 +565,21 @@ avoid up front and annoying to find later.
   sign is not obvious, compute the resulting world vector in a scratch script.
 - **Hemisphere end caps dome the wrong way** if the mirror sign is wrong; the
   give-away is a berthing port that floats off the hull.
-- **The sun is at bearing 50°, elevation 44.5°** (`SUN_DIR` in `MoonGlobe.tsx`,
-  which must match the terrain bake's hillshade). The sun never gets near the
+- **The sun is at bearing 0°, elevation 20°** (`SUN_LOCAL_BEARING_DEG` and
+  `SUN_LOCAL_ELEV_DEG` in `lib/lunar-atlas/sun.ts`, the only place to change it). The sun never gets near the
   zenith here, so solar arrays are **turned onto the sun's bearing and raked
-  back to its elevation** rather than lying flat — which at 44.5° is a roughly
-  45° rake — and radiators lie **flat** to see the cold zenith. Both facts are
-  already argued in the MPH and relay comments. Note the sun is FIXED: the
-  terrain albedo is a hillshade baked from this exact direction, so nothing
-  here may be justified by the sun moving.
+  back to its elevation** rather than lying flat — which at 20° stands them
+  nearly upright — and radiators lie **flat** to see the cold zenith. Both facts are
+  already argued in the MPH and relay comments. The default sun
+  is FIXED (the "Real sun" control is the exception), so nothing here may be
+  justified by the sun moving.
 - **The Earth sits within a few degrees of the horizon**, so an Earth-pointing
   dish is nearly horizontal — never nadir. Earth itself is now drawn (see
-  `EarthGlobe.tsx`): a fixed backdrop sphere at the real bearing/elevation
-  (`capLocalDirection` in `southpole.ts`, reusing `SAT_DISH_EL` for elevation
-  so the planet and the dishes pointed at it agree) and the real angular
-  diameter, at a portrayed distance because the true 384,400 km is past this
-  scene's far clip plane and star shell — the same "honest angle, cheated
-  distance" rule `skyplan.ts` already uses for satellite altitude.
+  `EarthGlobe.tsx`): a fixed backdrop sphere at a bearing and elevation
+  inside the real libration range, drawn 2.4x its real angular size
+  (`EARTH_PORTRAIT_SCALE`), at a portrayed distance because the true 384,400 km is past this
+  scene's far clip plane and star shell — the same cheated-distance
+  rule `skyplan.ts` already uses for satellite altitude.
 - **Shadows anchor hardware**, so let models cast them. The exception is
   anything far off the ground: the sun's shadow camera is a ±400 m box on the
   colony, so use `castShadows={false}` (as `SkyLayer` does).
@@ -749,7 +748,7 @@ avoid up front and annoying to find later.
   perfectly fine in a screenshot if they broke:
 
   - **The arrays are raked back to face the sun.** At this sun elevation that
-    is a ~45° rake, which is why they read like the reference concepts.
+    stands them nearly upright.
     Orientation is taken from `SUN_DIR`/`SUN_LOCAL_ELEV_DEG` rather than
     written down: the site hands `SurfaceAnchor` the sun vector as `noseAlong`
     (which lands the face normal, the model's own `+X`, on the sun's azimuth)

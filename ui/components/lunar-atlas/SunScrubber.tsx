@@ -1,11 +1,10 @@
 // The control that makes the real sun reachable.
 //
-// Everything the horizon field was built for is invisible without this. At the sun
-// the base was DESIGNED around — 44.46°, chosen to make the layout legible — the
-// skyline shadows exactly 0.00% of the patch, because the comparison is in tangents
-// and tan(44.46) is 0.98 against a measured maximum skyline tangent of 0.51. At the
-// sun this ridge actually gets, ~2°, it shadows 57%. Same code, same data; the only
-// difference is where the sun is, and until something set that, none of it ran.
+// Most of what the horizon field was built for is invisible without this. At the sun
+// the base was DESIGNED around — 20°, chosen to keep the layout legible — the skyline
+// shadows about 6% of the patch, all of it off in the hills. At the sun this ridge
+// actually gets, ~2°, it shadows 57%. Same code, same data; the only difference is
+// where the sun is.
 //
 // Two sliders because time here is two independent phases (see sunpath.ts), and they
 // do visibly different things:
@@ -130,7 +129,7 @@ export default function SunScrubber({ phase, onChange }: SunScrubberProps) {
         <button
           type="button"
           onClick={() => onChange(null)}
-          title="Back to the 44.46° sun the base was designed around"
+          title={`Back to the ${SUN_LOCAL_ELEV_DEG}° sun the base was designed around`}
           className="rounded px-1.5 py-0.5 text-[10px] text-white/40 transition-colors hover:bg-white/10 hover:text-white"
         >
           Design sun

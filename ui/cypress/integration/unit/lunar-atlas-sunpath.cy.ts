@@ -96,12 +96,12 @@ describe('lunar sun path: how grazing it really is', () => {
     expect(maxElevationDeg()).to.be.closeTo(2.077, 0.01)
   })
 
-  it('sits an order of magnitude below the sun the base was designed around', () => {
+  it('sits far below the sun the base was designed around', () => {
     // Not a redundant assertion: it is the one that says out loud why sun.ts still
-    // exists and why baseplan must keep reading it. 44.46° vs 2.08° is a 21x
+    // exists and why baseplan must keep reading it. 20° vs 2.08° is a 10x
     // difference in tan(), which is what the solar row spacing is proportional to.
-    expect(SUN_LOCAL_ELEV_DEG / maxElevationDeg()).to.be.greaterThan(15)
-    expect(Math.tan(SUN_LOCAL_ELEV_DEG * DEG) / Math.tan(maxElevationDeg() * DEG)).to.be.greaterThan(20)
+    expect(SUN_LOCAL_ELEV_DEG / maxElevationDeg()).to.be.greaterThan(8)
+    expect(Math.tan(SUN_LOCAL_ELEV_DEG * DEG) / Math.tan(maxElevationDeg() * DEG)).to.be.greaterThan(9)
   })
 
   it('reproduces the elevation envelope for each season', () => {
@@ -245,7 +245,8 @@ describe('exposing for the sun that is actually up', () => {
 
   it('exposes for the ground, with sunlit white hardware still under the clip', () => {
     // The anchor is a camera setting chosen for the soil, the way the surface
-    // cameras were set: level sunlit regolith within a stop and a half of mid-grey,
+    // cameras were set: level sunlit regolith within about two stops of mid-grey (it is
+    // the slopes facing this low a sun that sit in the middle of the scale),
     // and a sunlit white panel (Lambertian, albedo 0.8, square to this sun) still
     // short of the tone curve's clip. AgX runs out at 2^4.026 scene-linear; a hull
     // with less than a stop of room under that is a white silhouette.
@@ -253,7 +254,7 @@ describe('exposing for the sun that is actually up', () => {
     const agxClip = Math.pow(2, 4.026069)
     const ground = litGroundRadiance(SUN_INTENSITY, SUN_LOCAL_ELEV_DEG) * DESIGN_EXPOSURE
     const whitePanel = ((0.8 * SUN_INTENSITY) / Math.PI) * DESIGN_EXPOSURE
-    expect(Math.log2(ground / midGrey)).to.be.within(-1.5, 0)
+    expect(Math.log2(ground / midGrey)).to.be.within(-2.1, 0)
     expect(Math.log2(agxClip / whitePanel)).to.be.greaterThan(1)
   })
 
@@ -270,21 +271,21 @@ describe('exposing for the sun that is actually up', () => {
     }
   })
 
-  it('opens up well under a stop for the real sun, not the 15.8x flat tracking wants', () => {
+  it('opens up well under a stop for the real sun, not the 8.7x flat tracking wants', () => {
     // The magnitude on the record, because it is the whole difference between the
-    // policies. Holding FLAT ground constant demands 15.8x more exposure at 2.08°
-    // than at 44.46° — and at a grazing sun a 25° slope is several times brighter
-    // than the flat ground beside it, so paying that 15.8x sends every sun-facing
+    // policies. Holding FLAT ground constant demands 8.7x more exposure at 2.08°
+    // than at 20° — and at a grazing sun a 25° slope is several times brighter
+    // than the flat ground beside it, so paying that 8.7x sends every sun-facing
     // bump on the patch to white. Chalky noon, at midnight-grazing incidence.
     //
-    // It was 12.5x before the BRDF modelled macroscopic roughness, and the gap grew
-    // for a reason worth keeping: Hapke's shadowing term goes to zero as incidence
+    // Modelling macroscopic roughness widened the gap, for a reason worth keeping:
+    // Hapke's shadowing term goes to zero as incidence
     // approaches 90°, so a rough surface loses MORE at a grazing sun than a smooth
     // one does. Every number here moved in the direction that makes flat tracking a
     // worse idea, not a better one.
     //
     // Holding the highlight constant costs ~1.6x instead: incidence on the reference
-    // slope only moves from 69.5° to 27.1° as the sun drops, and Hapke is far flatter
+    // slope only moves from 45° to 27.1° as the sun drops, and Hapke is far flatter
     // across that range than at the grazing extreme.
     const real = maxElevationDeg()
     const ratio = exposureFor(real) / exposureFor(SUN_LOCAL_ELEV_DEG)
@@ -292,7 +293,7 @@ describe('exposing for the sun that is actually up', () => {
     expect(ratio).to.be.lessThan(2.5) // and modestly — nowhere near flat tracking
     const flatTracking =
       litGroundRadiance(SUN_INTENSITY, SUN_LOCAL_ELEV_DEG) / litGroundRadiance(SUN_INTENSITY, real)
-    expect(flatTracking).to.be.closeTo(15.8, 0.3)
+    expect(flatTracking).to.be.closeTo(8.7, 0.3)
     expect(ratio).to.be.lessThan(flatTracking / 4)
   })
 

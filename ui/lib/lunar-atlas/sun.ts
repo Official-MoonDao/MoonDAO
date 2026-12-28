@@ -1,51 +1,37 @@
 // The one sun over Moon Base Zero.
 //
-// This used to live in MoonGlobe.tsx, which was fine while the sun was only a
-// light. It then became four different things that had to agree exactly — the
-// directional light, the hillshade baked into the terrain albedo, the craterlet
-// detail tile's own hillshade, and the regolith environment the metal reflects —
-// and three of those four had their own private copy of the azimuth. One of the
-// copies was already wrong: MoonGlobe's comment claimed bearing 40°, which is
-// the MAP-frame azimuth in the bake script, not the bearing a person standing on
-// the ridge would measure (50°). Both numbers are below, named for which frame
-// each belongs to, so the next person does not have to work out which one a call
-// site meant.
-//
-// Two of those four are now gone. The terrain evaluates the regolith BRDF
-// against this direction instead of displaying a hillshade, and the detail tile
-// stores slopes instead of shading, so neither holds a sun of its own any more.
-// What remains is a light and an environment map, both reading the vector below.
-import { latLonToVector3, type Vec3 } from './geo'
+// It lives here because several things have to agree on it exactly: the directional
+// light and its shadows, the ground's BRDF, the regolith environment the metal
+// reflects, and the solar arrays' aim and spacing. Each once had its own copy of the
+// azimuth, and one of the copies was wrong.
+import type { Vec3 } from './geo'
 import { litGroundRadiance } from './regolith'
+import { capLocalDirection } from './southpole'
 
-// The MAP-frame numbers, in the south-polar frame the DEM is projected into.
+// The DESIGN sun, as someone standing on the ridge would measure it: degrees round
+// from east, and degrees up.
 //
-// These no longer drive a bake — nothing is baked from a sun any more — but they
-// are still where SUN_DIR comes from, because the whole point of this module is
-// that one direction is written down once. 45° is where a cartographic hillshade
-// puts its sun, and the scene inherited it as an artistic choice for legibility;
-// the real sun over the connecting ridge never gets more than ~2° above the
-// horizon. See docs/MOONBASE_MODEL_HANDOFF.md.
-export const SUN_MAP_AZ_DEG = 40
-export const SUN_MAP_EL_DEG = 45
+// It is not the real one. The sun over the connecting ridge never gets more than
+// about 2° above the horizon (see sunpath.ts, and the scrubber that shows it), and at
+// 2° more than half the patch is black. This one is chosen to look like the lunar
+// pole while leaving the whole base readable:
+//
+//   - LOW, because relief only exists in raking light. It stood at 44° for a long
+//     time, the angle a cartographer puts on a hillshade, and every crater, track and
+//     boulder on the ground was flattened by it.
+//   - OVER THE VISITOR'S SHOULDER from the home view, so the hill behind the base is
+//     lit, the solar arrays face the camera, and shadows run away across the plain.
+//   - SQUARE ENOUGH to both solar fields that no array stands in another's shadow
+//     (checked pairwise in lunar-atlas-baseplan.cy.ts).
+//
+// The arrays, their row spacing, the shadows, the ground and the reflections all
+// read these two numbers.
+export const SUN_LOCAL_BEARING_DEG = 0
+export const SUN_LOCAL_ELEV_DEG = 20
 
-// The same direction as a unit vector from the Moon's center, which is what
-// the scene actually needs. The map frame's azimuth is the lon argument and
-// its elevation the (negated) lat.
-export const SUN_DIR: Vec3 = (() => {
-  const v = latLonToVector3(-SUN_MAP_EL_DEG, SUN_MAP_AZ_DEG, 1)
-  const l = Math.hypot(v[0], v[1], v[2])
-  return [v[0] / l, v[1] / l, v[2] / l]
-})()
-
-// What the same sun measures as from the ridge itself: 50° round from east and
-// 44.46° up. Not independent facts — both are recovered from SUN_DIR against
-// capCenterDirection/capLocalDirection, and were confirmed to 0.02° that way.
-// They are written down because the models reason in local bearings (arrays
-// stand across the sun's bearing, radiators lie flat) and re-deriving a bearing
-// from a world vector at every call site is how the 40°/50° confusion started.
-export const SUN_LOCAL_BEARING_DEG = 50
-export const SUN_LOCAL_ELEV_DEG = 44.46
+// The same direction as a unit vector from the Moon's center, which is what the
+// scene actually needs.
+export const SUN_DIR: Vec3 = capLocalDirection(SUN_LOCAL_BEARING_DEG, SUN_LOCAL_ELEV_DEG)
 
 // The directional light's own strength and colour. Unitless renderer radiance,
 // not lux — everything else in the scene that needs to reason about how bright
@@ -99,12 +85,12 @@ export const SUN_ANGULAR_RADIUS_RAD = Math.atan(6.957e8 / 1.496e11)
 // soil it stood on came out at sRGB ~65, a dim brown floor with every shadowed face
 // crushed to black, which read as a night level rather than as daylight on the Moon.
 //
-// 4.2 is two stops up from that. Level soil at the home framing (radiance 0.020)
-// lands a stop under mid-grey; a white panel square-on to the sun (0.79) lands 4.2
-// stops over it, which is 2.3 stops short of where AgX clips — high on the shoulder,
-// with its form still readable; and a shadowed white face, lit only by
-// the regolith around it, comes up out of black to a readable dark grey — which is
-// what it is in the photographs, where the ground is the fill light.
+// 4.2 is two stops up from that. Level soil lands a little under two stops below
+// mid-grey, slopes facing the sun sit in the middle of the scale, a white panel
+// square-on to the sun keeps more than a stop of room before AgX clips, and a
+// shadowed white face, lit only by the regolith around it, comes up out of black to a
+// readable dark grey — which is what it is in the photographs, where the ground is
+// the fill light.
 //
 // It is NOT the 17x that put flat ground back at the old bake's 0.366. That frame
 // clipped every sunlit hull; this one is anchored to what the ground should read as

@@ -1224,8 +1224,8 @@ function onRaceGround(east: number, north: number, marginM: number): boolean {
 // nothing for its area, while a panel raked back to face it sees it square.
 // Every array on this base already follows that argument (see
 // SUN_LOCAL_BEARING_DEG in sun.ts, and the relay wings in skyplan): each one
-// here stands at the sun's own elevation, which at 44.5 deg is the roughly
-// 45 deg rake the reference concepts all show, and turns on its azimuth.
+// here stands at the sun's own elevation, which at 20 deg is nearly
+// upright, and turns on its azimuth.
 //
 // They are ground-mounted, on a torque tube carried by two raked A-frames. An
 // earlier pass stood them on ten-meter masts instead, on the argument that
@@ -1362,8 +1362,8 @@ type SolarField = {
 //
 // Both are SURVEYED TO THE GRID rather than to the sun: on a town of square
 // blocks, a lattice at its own angle reads as debris rather than as plant. It
-// costs them almost nothing, because the sun's bearing is only 10 degrees off
-// the avenues' — the rows are pitched for that sun (above), and the spec checks
+// costs them almost nothing, because the sun's bearing is about as far off the
+// avenues' (40 degrees) as off the cross streets' — the rows are pitched for that sun (above), and the spec checks
 // every PAIR of arrays against its shadow rather than arguing from the pitch,
 // because a lattice off the sun's axis is the case where pitch alone stops being
 // proof. Each array still turns onto the sun individually; the lattice and the

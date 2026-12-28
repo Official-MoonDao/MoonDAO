@@ -13,8 +13,8 @@
 // rendered patch is the ridge.
 import { OrbitControls } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Bloom, EffectComposer, Noise, ToneMapping, Vignette } from '@react-three/postprocessing'
-import { BlendFunction, ToneMappingMode } from 'postprocessing'
+import { Bloom, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing'
+import { ToneMappingMode } from 'postprocessing'
 import { ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import {
@@ -67,8 +67,11 @@ import EarthGlobe from './EarthGlobe'
 import GroundDisturbance from './GroundDisturbance'
 import MarkerLayer, { ColonyLayout, MarkerStyle, siteOpacity } from './MarkerLayer'
 import RockField from './RockField'
+import { displayFootprintRadiusM } from './ProjectModel'
 import SkyLayer from './SkyLayer'
 import SouthPoleTerrain from './SouthPoleTerrain'
+import LunarGrade from './LunarGrade'
+import LunarSky from './LunarSky'
 import { buildLunarEnvironmentTexture } from './lunarEnvironment'
 import useTerrainSampler, { RadiusAt } from './useTerrainSampler'
 
@@ -133,7 +136,7 @@ export type MoonGlobeProps = {
   // only what would physically be there. See MarkerLayerProps.
   cinematic?: boolean
   // A moment in the lunar year, or undefined for the sun the base was DESIGNED
-  // around — a 44.46° sun that exists to make the layout legible and does not exist
+  // around — a 20° sun that exists to make the layout legible and does not exist
   // on the Moon, where this ridge never sees one above ~2.1°. See lib/sun.ts for why
   // that choice was made and sunpath.ts for what the real sun does instead.
   //
@@ -410,8 +413,7 @@ function CameraRig({
 
 // Direction from the Moon's center toward the sun, defined once in lib/sun.ts so
 // that the light, the ground, and the environment the metal reflects cannot
-// disagree about where it is. At the ridge this works out to a 44.46° sun at
-// bearing 50°.
+// disagree about where it is.
 const SUN_DIR = new THREE.Vector3(...SUN_DIR_ARR)
 
 // The shadow-casting light is parked 2 km up the sun vector and aimed at
@@ -457,6 +459,9 @@ const SHADOW_EXTENT_STEP = Math.pow(2, 0.25)
 // antialiasing of a hard step, which is what PCFSoftShadowMap does — its fixed
 // filter works out to roughly a texel, i.e. the penumbra of a 5 to 20 m
 // standoff, so the one place it errs it errs toward the truth.
+// How much more exposure the view from orbit gets than the view from the ridge.
+const ALTITUDE_GAIN = 1.1
+
 const SUN_PENUMBRA_PER_M = 2 * Math.tan(SUN_ANGULAR_RADIUS_RAD)
 
 // Offset along the surface normal to kill shadow acne on the terrain's sloped
@@ -516,16 +521,15 @@ function Sun({ dir, elevationDeg }: ResolvedSun) {
   const gl = useThree((s) => s.gl)
   useEffect(() => {
     setRegolithSun([dir.x, dir.y, dir.z], elevationDeg)
-    gl.toneMappingExposure = exposureFor(elevationDeg)
-  }, [dir, elevationDeg, gl])
+  }, [dir, elevationDeg])
 
   // Shadow-map bias in texels, and the one number that genuinely cannot stay fixed
   // across a sun this low.
   //
   // Acne is a depth-quantisation artifact whose size is the light-space texel
   // footprint projected onto the receiver: a ground plane at grazing incidence spans
-  // texel/tan(elevation) of depth within ONE texel, so the bias that is ample at 44°
-  // is 1/19th of what 2° needs, and the ground stripes itself. Paying it in full is
+  // texel/tan(elevation) of depth within ONE texel, so the bias that is ample at 20°
+  // is a tenth of what 2° needs, and the ground stripes itself. Paying it in full is
   // not an option either — normalBias slides the shadow laterally by exactly its own
   // value, so texels of it detach every footpad from its own shadow.
   //
@@ -587,6 +591,12 @@ function Sun({ dir, elevationDeg }: ResolvedSun) {
     const light = lightRef.current
     if (!light) return
     const f = fit.current
+    // Open up as the camera climbs. From a few hundred metres this sun rakes the
+    // ground toward the eye; straight down from kilometres it does not, and the same
+    // exposure prints the whole patch as a night scene.
+    const altM = (cam.position.length() - HOME_GROUND.length()) / M_TO_UNITS
+    gl.toneMappingExposure =
+      exposureFor(elevationDeg) * (1 + ALTITUDE_GAIN * THREE.MathUtils.smoothstep(altM, 600, 3200))
     // What the camera is looking at: the trackball's pivot when there is one, and
     // otherwise the point the same distance down the view axis as the colony is.
     if (controls?.target) f.focus.copy(controls.target)
@@ -667,145 +677,6 @@ function Sun({ dir, elevationDeg }: ResolvedSun) {
     </>
   )
 }
-
-// The starfield.
-//
-// Worth saying what the STRICTLY correct answer would be, because this is not it: a
-// camera exposed for sunlit regolith records no stars at all. That is why every Apollo
-// surface photograph has a completely empty black sky, and it is the most-argued-about
-// fact in all of lunar photography. Physically, these should vanish the moment the
-// ground is properly exposed.
-//
-// They are kept because they are load-bearing for something else — this same camera
-// pulls back to orbit, where a starless void reads as a broken render rather than as an
-// airless one. So they are kept at the threshold of visibility, the way a long
-// exposure from the surface would just begin to pick them up, and built to look like
-// a sky rather than like a particle effect:
-//
-//   - POINTS, a pixel or two across. The previous field was drei's Stars, whose
-//     sprites scale with distance and came out as several-pixel discs — six
-//     thousand evenly bright dots, which is what a game skybox looks like.
-//   - A MAGNITUDE DISTRIBUTION. Real star counts rise about 2.5x per magnitude, so
-//     for every bright star there are dozens at the limit of sight. Brightness here
-//     is drawn from that law; a handful carry the sky and the rest are dust.
-//   - A galactic plane. A third of the field is concentrated toward one great
-//     circle, because a uniformly random sky has no structure and the real one does.
-//
-// Brightness is authored as a SCREEN value and divided by the exposure, so the stars
-// hold still while the exposure opens up under a low sun (see screenAnchoredScale).
-const STAR_COUNT = 5200
-// Linear screen brightness of the brightest star, after exposure and before the tone
-// curve. Mid-grey is 0.18: the brightest handful sit just above it and the faint
-// majority sit two to five stops below.
-const STAR_PEAK = 0.3
-// Magnitudes spanned, brightest to faintest.
-const STAR_MAG_SPAN = 5.5
-const GALACTIC_POLE = new THREE.Vector3(0.48, 0.62, -0.62).normalize()
-
-function buildStarfield(): THREE.BufferGeometry {
-  // Deterministic, so the sky is the same sky on every load.
-  let seed = 20260101
-  const rand = () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0
-    return seed / 0x100000000
-  }
-  const positions = new Float32Array(STAR_COUNT * 3)
-  const colors = new Float32Array(STAR_COUNT * 3)
-  const sizes = new Float32Array(STAR_COUNT)
-  const v = new THREE.Vector3()
-  const a = new THREE.Vector3()
-  const b = new THREE.Vector3()
-  // Any two axes square to the galactic pole.
-  a.crossVectors(GALACTIC_POLE, new THREE.Vector3(0, 1, 0)).normalize()
-  b.crossVectors(GALACTIC_POLE, a).normalize()
-  const tint = new THREE.Color()
-  for (let i = 0; i < STAR_COUNT; i++) {
-    if (rand() < 0.36) {
-      // Toward the plane: a Gaussian in galactic latitude, ~9° wide.
-      const lon = rand() * Math.PI * 2
-      const g = Math.sqrt(-2 * Math.log(1 - rand())) * Math.cos(rand() * Math.PI * 2)
-      const lat = g * 0.16
-      v.copy(a)
-        .multiplyScalar(Math.cos(lon) * Math.cos(lat))
-        .addScaledVector(b, Math.sin(lon) * Math.cos(lat))
-        .addScaledVector(GALACTIC_POLE, Math.sin(lat))
-    } else {
-      const z = rand() * 2 - 1
-      const t = rand() * Math.PI * 2
-      const r = Math.sqrt(1 - z * z)
-      v.set(r * Math.cos(t), z, r * Math.sin(t))
-    }
-    v.multiplyScalar(GLOBE_RADIUS * 18)
-    positions.set([v.x, v.y, v.z], i * 3)
-
-    // Counts go as 10^(0.4 m): invert that CDF so most stars land at the faint end.
-    const k = Math.pow(10, 0.4 * STAR_MAG_SPAN)
-    const mag = Math.log10(1 + rand() * (k - 1)) / 0.4
-    const flux = Math.pow(10, -0.4 * (STAR_MAG_SPAN - mag))
-    // Star colour by temperature, mostly near white: a few blue-white, a few orange.
-    const temp = rand()
-    if (temp < 0.14) tint.setRGB(0.78, 0.86, 1)
-    else if (temp > 0.86) tint.setRGB(1, 0.84, 0.68)
-    else tint.setRGB(1, 0.97, 0.93)
-    // Brightness beyond what one pixel can carry goes into size instead, as it does
-    // on a sensor: the brightest stars are two pixels across, not brighter pixels.
-    const brightness = Math.pow(flux, 0.8)
-    colors.set([tint.r * brightness, tint.g * brightness, tint.b * brightness], i * 3)
-    sizes[i] = 1 + 1.4 * Math.pow(flux, 0.5)
-  }
-  const geo = new THREE.BufferGeometry()
-  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3))
-  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3))
-  geo.setAttribute('size', new THREE.BufferAttribute(sizes, 1))
-  return geo
-}
-
-const STAR_VERTEX = /* glsl */ `
-attribute float size;
-attribute vec3 color;
-uniform float pixelRatio;
-varying vec3 vColor;
-void main() {
-  vColor = color;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  gl_PointSize = size * pixelRatio;
-}`
-
-const STAR_FRAGMENT = /* glsl */ `
-uniform float gain;
-varying vec3 vColor;
-void main() {
-  // A soft-edged disc, so a star lands on the pixel grid as a star and not a square.
-  float d = length(gl_PointCoord - 0.5) * 2.0;
-  float a = 1.0 - smoothstep(0.35, 1.0, d);
-  gl_FragColor = vec4(vColor * gain * a, 1.0);
-}`
-
-function Starfield({ elevationDeg }: { elevationDeg: number }) {
-  const geometry = useMemo(buildStarfield, [])
-  useEffect(() => () => geometry.dispose(), [geometry])
-  const dpr = useThree((s) => s.viewport.dpr)
-  const material = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        vertexShader: STAR_VERTEX,
-        fragmentShader: STAR_FRAGMENT,
-        uniforms: { gain: { value: 1 }, pixelRatio: { value: 1 } },
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        transparent: true,
-      }),
-    []
-  )
-  useEffect(() => () => material.dispose(), [material])
-  useEffect(() => {
-    material.uniforms.gain.value = STAR_PEAK / exposureFor(elevationDeg)
-    material.uniforms.pixelRatio.value = dpr
-  }, [material, elevationDeg, dpr])
-  return <points geometry={geometry} material={material} frustumCulled={false} raycast={NO_RAYCAST} />
-}
-
-const NO_RAYCAST = () => {}
 
 // The sky, which on an airless world is simply the absence of one: black, and
 // exactly black. It used to be a very dark blue, authored to keep the frame from
@@ -925,6 +796,18 @@ export default function MoonGlobe({
   const basePresence = useMemo(
     () => settlementPresence(trees ?? [], sitePresence),
     [trees, sitePresence]
+  )
+  // Where the wheel tracks lead. Every lot on the plan rather than the ones showing
+  // this year: redrawing the map as the timeline moves would re-route old tracks.
+  const trackPlots = useMemo(
+    () =>
+      (trees ?? []).flatMap((t) =>
+        t.projects.flatMap((project) => {
+          const plot = layout?.plots.get(project.id)
+          return plot ? [{ dir: plot.dir, radiusM: displayFootprintRadiusM(project) }] : []
+        })
+      ),
+    [trees, layout]
   )
   // Auto-drift pauses whenever the user is interacting or a camera
   // transition is in flight.
@@ -1053,14 +936,18 @@ export default function MoonGlobe({
       onWheel={interactive ? handleWheel : undefined}
     >
       <SkyBackdrop />
+      <LunarSky sunDir={sun.dir} elevationDeg={sun.elevationDeg} />
 
       <Sun {...sun} />
       <LunarEnvironment />
-      <EarthGlobe />
+      <EarthGlobe sunDir={sun.dir} />
 
-      <Starfield elevationDeg={sun.elevationDeg} />
-
-      <SouthPoleTerrain onReady={onReady} onSurfaceClick={onBackgroundClick} />
+      <SouthPoleTerrain
+        onReady={onReady}
+        onSurfaceClick={onBackgroundClick}
+        trackPlots={trackPlots}
+        trackPresence={basePresence}
+      />
 
       <RockField radiusAt={radiusAt} />
 
@@ -1227,9 +1114,9 @@ export default function MoonGlobe({
         <Bloom
           // High threshold keeps bloom off the sunlit regolith (which read as
           // a hazy video-game glow) and reserves it for emissive beacons.
-          intensity={0.3}
-          luminanceThreshold={0.9}
-          luminanceSmoothing={0.85}
+          intensity={0.42}
+          luminanceThreshold={0.95}
+          luminanceSmoothing={0.6}
           mipmapBlur
         />
         <ToneMapping
@@ -1245,8 +1132,8 @@ export default function MoonGlobe({
           // clip.
           mode={ToneMappingMode.AGX}
         />
-        <Vignette offset={0.32} darkness={0.42} />
-        <Noise premultiply blendFunction={BlendFunction.SOFT_LIGHT} opacity={0.28} />
+        <LunarGrade />
+        <Vignette offset={0.3} darkness={0.5} />
       </EffectComposer>
     </Canvas>
   )

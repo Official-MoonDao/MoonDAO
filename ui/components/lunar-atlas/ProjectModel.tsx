@@ -4377,8 +4377,8 @@ function ChargeBollard({ accent }: { accent: string }) {
 // decal costs one small additive quad each and nothing else, and because the
 // pool's radiance is authored in the same linear units the sun's is, it behaves
 // correctly under both suns WITHOUT any coupling to the exposure machinery: at
-// the 44° design sun the crust it lands on is ~2x brighter than the pool's
-// peak, so the lamps read as switched off in daylight (they would be); inside a
+// the design sun the crust it lands on is brighter than the pool's peak, so the
+// lamps barely read in daylight (they would not); inside a
 // true-sun terrain shadow the ground under a lamp is ~10x darker than the pool,
 // and the road lights up in little islands. That contrast inversion is free —
 // it is just what fixed radiances do when the light around them moves.
@@ -4440,11 +4440,12 @@ function LightPool({
   )
   if (!tex) return null
   return (
-    // A few hand-widths above grade: over the road's own lift and camber
-    // (~0.3 m) but under every wheel. Drawn after the road (renderOrder), since
+    // Held well over grade, because the pool is a flat plane and the ground under it
+    // is not: at 0.45 m the high side of any slope cut through it, and the pool ended
+    // in a ruled line across the road. Drawn after the road (renderOrder), since
     // both are transparent and the road does not write depth for it to test.
     <mesh
-      position={[x, 0.45, 0]}
+      position={[x, 1.3, 0]}
       rotation={[-Math.PI / 2, 0, 0]}
       renderOrder={2}
       raycast={NO_RAYCAST_MODEL}
