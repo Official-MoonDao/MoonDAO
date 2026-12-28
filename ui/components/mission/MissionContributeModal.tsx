@@ -1,4 +1,3 @@
-import { XMarkIcon } from '@heroicons/react/20/solid'
 import { getAccessToken, useWallets } from '@privy-io/react-auth'
 import confetti from 'canvas-confetti'
 import { formatUnits } from 'ethers/lib/utils'
@@ -15,7 +14,6 @@ import {
   OVERVIEW_FLIGHT_TERMS_AND_CONDITIONS_DOCS_URL,
 } from 'const/config'
 import { JBRuleset } from 'juice-sdk-core'
-import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { flushSync } from 'react-dom'
@@ -42,7 +40,6 @@ import {
   useActiveWalletChain,
 } from 'thirdweb/react'
 import { useCitizen } from '@/lib/citizen/useCitizen'
-import { getIPFSGateway } from '@/lib/ipfs/gateway'
 import { useOnrampAutoTransaction } from '@/lib/coinbase/useOnrampAutoTransaction'
 import useOnrampJWT from '@/lib/coinbase/useOnrampJWT'
 import useETHPrice from '@/lib/etherscan/useETHPrice'
@@ -72,15 +69,14 @@ import {
   trackMintError,
   trackMissionContribution,
 } from '@/lib/analytics/ga4'
-import StandardButton from '@/components/layout/StandardButton'
+import DirectoryImage from '@/components/directory/DirectoryImage'
+import home from '@/components/home/citizen/CitizenHome.module.css'
 import Modal from '@/components/layout/Modal'
-import Tooltip from '@/components/layout/Tooltip'
 import NetworkSelector from '@/components/thirdweb/NetworkSelector'
 import { FundOnramp } from '../onramp/FundOnramp'
 import ConditionCheckbox from '../layout/ConditionCheckbox'
-import { LoadingSpinner } from '../layout/LoadingSpinner'
-import ProgressBar from '../layout/ProgressBar'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
+import styles from './Mission.module.css'
 import { MissionContributeAutoTriggeringView } from './MissionContributeAutoTriggeringView'
 import { MissionContributeModalHeader } from './MissionContributeModalHeader'
 import { MissionContributeStatusNotices } from './MissionContributeStatusNotices'
@@ -113,8 +109,6 @@ type MissionContributeModalProps = {
    * network (e.g. “stay on Arbitrum”) instead of switching to the richest funding chain.
    */
   stayOnSelectedAppChainRef?: React.MutableRefObject<boolean>
-  /** Smaller type, for surfaces where the launchpad amount scale dwarfs the page. */
-  compact?: boolean
   /**
    * Chain the Juicebox terminal was read from. When set, payment stays on that
    * chain. A production build otherwise only offers Arbitrum and Ethereum, and
@@ -143,7 +137,6 @@ export default function MissionContributeModal({
   recommendedFundingChain = null,
   fundingChainBalances = null,
   stayOnSelectedAppChainRef,
-  compact = false,
   paymentChain,
   prize,
 }: MissionContributeModalProps) {
@@ -276,43 +269,36 @@ export default function MissionContributeModal({
 
   const contributionTermsCheckboxLabel = useMemo(
     () => (
-      <p className="text-sm text-gray-300 leading-relaxed">
-        {`I acknowledge that any token issued from this contribution is not a security, carries no profit expectation, and I accept all `}
+      <>
+        I acknowledge that any token issued from this contribution is not a security, carries no
+        profit expectation, and I accept all{' '}
         <Link
           href="/docs/Launchpad/Launchpad-Disclaimer"
-          className="text-blue-400 hover:text-blue-300 underline underline-offset-2"
+          className={styles.inlineLink}
           target="_blank"
           rel="noopener noreferrer"
         >
           risks
-        </Link>
-        {` associated with participation in the MoonDAO Launchpad.`}
+        </Link>{' '}
+        associated with participation in the MoonDAO Launchpad.
         {isOverviewMission ? (
           <>
-            {` I have read and agree to the `}
+            {' '}
+            I have read and agree to the{' '}
             <Link
               href={OVERVIEW_FLIGHT_TERMS_AND_CONDITIONS_DOCS_URL}
-              className="text-blue-400 hover:text-blue-300 underline underline-offset-2"
+              className={styles.inlineLink}
               target="_blank"
               rel="noopener noreferrer"
             >
               Overview Flight Terms and Conditions
             </Link>
-            {`.`}
+            .
           </>
         ) : null}
-      </p>
+      </>
     ),
     [isOverviewMission]
-  )
-
-  const newsletterCheckboxLabel = useMemo(
-    () => (
-      <p className="text-sm text-gray-300 leading-relaxed">
-        Add me to the MoonDAO newsletter. You can unsubscribe anytime.
-      </p>
-    ),
-    []
   )
 
   const account = useActiveAccount()
@@ -346,7 +332,6 @@ export default function MissionContributeModal({
   const { data: ethUsdPrice, isLoading: isLoadingEthUsdPrice } = useETHPrice(1, 'ETH_TO_USD')
 
   const [coinbaseEthReceive, setCoinbaseEthReceive] = useState<number | null>(null)
-  const [coinbasePaymentSubtotal, setCoinbasePaymentSubtotal] = useState<number>()
   const [coinbasePaymentTotal, setCoinbasePaymentTotal] = useState<number>()
   const [coinbaseTotalFees, setCoinbaseTotalFees] = useState<number>()
   const [coinbaseEthInsufficient, setCoinbaseEthInsufficient] = useState<boolean>(false)
@@ -2103,9 +2088,8 @@ export default function MissionContributeModal({
 
   // Callback to receive quote data from CBOnramp
   const handleCoinbaseQuote = useCallback(
-    (ethAmount: number, paymentSubtotal: number, paymentTotal: number, totalFees: number) => {
+    (ethAmount: number, _paymentSubtotal: number, paymentTotal: number, totalFees: number) => {
       setCoinbaseEthReceive(ethAmount)
-      setCoinbasePaymentSubtotal(paymentSubtotal)
       setCoinbasePaymentTotal(paymentTotal)
       setCoinbaseTotalFees(totalFees)
 
@@ -2123,7 +2107,6 @@ export default function MissionContributeModal({
   useEffect(() => {
     if (hasEnoughBalance || ethDeficit === 0) {
       setCoinbaseEthReceive(null)
-      setCoinbasePaymentSubtotal(undefined)
       setCoinbasePaymentTotal(undefined)
       setCoinbaseTotalFees(undefined)
       setCoinbaseEthInsufficient(false)
@@ -2144,7 +2127,6 @@ export default function MissionContributeModal({
 
     // Clear Coinbase fee state
     setCoinbaseEthReceive(null)
-    setCoinbasePaymentSubtotal(undefined)
     setCoinbasePaymentTotal(undefined)
     setCoinbaseTotalFees(undefined)
     setCoinbaseEthInsufficient(false)
@@ -2195,285 +2177,315 @@ export default function MissionContributeModal({
 
   if (!modalEnabled) return null
 
+  const networkName = (chain?: { name?: string } | null, fallback = 'network') =>
+    (chain?.name ?? fallback).replace(' One', '')
+  const hasAmount = hasPositiveContributionUsd(usdInput)
+  const hasEmail = isValidContributorEmail(contributorEmail.trim())
+  const tokenSymbol = token?.tokenSymbol || 'Tokens'
+  const limitUsd = (LAYERZERO_MAX_CONTRIBUTION_ETH * (ethUsdPrice || 0)).toFixed(0)
+
+  // The last steps are the same whether people pay from their wallet or buy ETH first.
+  const messageField = (id: string) => (
+    <div>
+      <label htmlFor={id} className={styles.label}>
+        Message <span className={styles.optional}>(optional)</span>
+      </label>
+      <input
+        id={id}
+        type="text"
+        className={styles.field}
+        placeholder="Shown publicly with your contribution"
+        value={message}
+        onChange={(e) => setMessage(e.target.value)}
+        maxLength={100}
+      />
+    </div>
+  )
+
+  const emailField = (id: string, checkboxId: string) => (
+    <div>
+      <label htmlFor={id} className={styles.label}>
+        Email <span className={styles.optional}>(required)</span>
+      </label>
+      <input
+        id={id}
+        type="email"
+        autoComplete="email"
+        required
+        className={styles.field}
+        placeholder="you@example.com"
+        value={contributorEmail}
+        onChange={(e) => {
+          const v = e.target.value
+          setContributorEmail(v)
+          if (!v.trim() && newsletterOptIn) setNewsletterOptIn(false)
+        }}
+      />
+      <p className={styles.fieldNote}>
+        We’ll use it to send you updates about this {prize ? 'prize' : 'mission'} and to reach you
+        about any reward tier you qualify for.
+      </p>
+      <ConditionCheckbox
+        id={checkboxId}
+        label="Add me to the MoonDAO newsletter. You can unsubscribe anytime."
+        agreedToCondition={newsletterOptIn}
+        setAgreedToCondition={setNewsletterOptIn}
+        disabled={!hasEmail}
+      />
+    </div>
+  )
+
+  const termsField = (checkboxId: string) => (
+    <div>
+      <p className={styles.label}>
+        Terms <span className={styles.optional}>(required)</span>
+      </p>
+      <div className={styles.legal}>
+        <MissionRefundNotice refundPeriod={refundPeriod} isOverviewMission={isOverviewMission} />
+        <MissionTokenNotice />
+      </div>
+      <ConditionCheckbox
+        id={checkboxId}
+        label={contributionTermsCheckboxLabel}
+        agreedToCondition={agreedToCondition}
+        setAgreedToCondition={setAgreedToCondition}
+      />
+    </div>
+  )
+
+  const breakdown = !!ethUsdPrice && !!usdInput && (
+    <PaymentBreakdown
+      usdInput={usdInput}
+      chainSlug={chainSlug}
+      defaultChainSlug={defaultChainSlug}
+      layerZeroLimitExceeded={layerZeroLimitExceeded}
+      isLoadingGasEstimate={isLoadingGasEstimate}
+      layerZeroFeeDisplay={layerZeroFeeDisplay}
+      showEstimatedGas={showEstimatedGas as boolean}
+      gasCostDisplay={gasCostDisplay}
+      requiredEth={requiredEth}
+      requiredWei={requiredWei}
+      ethUsdPrice={ethUsdPrice}
+      nativeBalance={
+        fundingBalanceWei != null
+          ? parseFloat(formatUnits(fundingBalanceWei.toString(), 18))
+          : undefined
+      }
+      nativeBalanceWei={fundingBalanceWei}
+      coinbaseTotalFees={coinbaseTotalFees}
+      coinbasePaymentTotal={coinbasePaymentTotal}
+      coinbaseEthReceive={coinbaseEthReceive}
+      isAdjustedForMinimum={isAdjustedForMinimum}
+      coinbaseEthInsufficient={coinbaseEthInsufficient}
+    />
+  )
+
   return (
     <Modal
       id="mission-contribute-modal"
       setEnabled={handleModalClose}
-      size="xl"
       showCloseButton={false}
+      className={styles.overlay}
     >
-      <div className="p-4 sm:p-8 bg-gradient-to-br from-gray-900/95 via-blue-900/20 to-purple-900/15 backdrop-blur-2xl rounded-2xl border border-white/10 shadow-2xl">
+      <div
+        className={`${home.root} ${styles.dialog}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="mission-contribute-title"
+      >
         <MissionContributeModalHeader
           prize={!!prize}
           missionName={prize?.title || mission?.metadata?.name}
           onClose={handleModalClose}
-          compact={compact}
         />
 
-        <div className="space-y-5">
-          {showBackPrompt ? (
-            <div className="space-y-6 py-4">
-              <div className="text-center">
-                <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-gradient-to-br from-green-500/30 to-emerald-500/20 flex items-center justify-center border border-green-500/30">
-                  <span className="text-3xl">✓</span>
-                </div>
-                <h3 className="text-xl font-semibold text-white mb-2">You contributed!</h3>
-                <p className="text-gray-400 text-sm max-w-md mx-auto">
-                  Your support helps build the future of space. Back a candidate on the leaderboard to amplify your impact in the community.
-                </p>
-              </div>
-              <div className="flex flex-col sm:flex-row gap-3">
-                <Link
-                  href={`/frank?tab=leaderboard&from=mission&missionId=${mission?.id ?? ''}`}
-                  className="flex-1 flex justify-center items-center px-6 py-3.5 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white font-semibold rounded-xl transition-all duration-300 shadow-lg hover:shadow-purple-500/20"
-                >
-                  Back a Candidate
-                </Link>
-                <button
-                  type="button"
-                  onClick={handleModalClose}
-                  className="flex-1 px-6 py-3.5 bg-slate-800/60 hover:bg-slate-700/60 border border-white/10 text-white font-medium rounded-xl transition-all duration-300"
-                >
-                  Done for now
-                </button>
-              </div>
-            </div>
-          ) : isAutoTriggering ? (
-            <MissionContributeAutoTriggeringView
-              account={account}
-              isVerifyingJWT={isVerifyingJWT}
-              onrampJWTPayload={null}
-              getStoredJWT={getStoredJWT}
-              jwtVerificationError={jwtVerificationError}
+        {showBackPrompt ? (
+          <div className={styles.form}>
+            <h3 className={home.title}>You contributed</h3>
+            <p className={styles.fieldNote}>
+              Thank you. Next, pledge your {tokenSymbol} to the citizen you want to send to space.
+            </p>
+            <Link
+              href={`/frank?tab=leaderboard&from=mission&missionId=${mission?.id ?? ''}`}
+              className={`${home.button} ${styles.full}`}
+            >
+              Back a candidate
+            </Link>
+            <button
+              type="button"
+              onClick={handleModalClose}
+              className={`${home.ghost} ${styles.full}`}
+            >
+              Done for now
+            </button>
+          </div>
+        ) : isAutoTriggering ? (
+          <MissionContributeAutoTriggeringView
+            account={account}
+            isVerifyingJWT={isVerifyingJWT}
+            onrampJWTPayload={null}
+            getStoredJWT={getStoredJWT}
+            jwtVerificationError={jwtVerificationError}
+            hasEnoughBalance={hasEnoughBalance}
+            isLoadingGasEstimate={isLoadingGasEstimate}
+            usdInput={usdInput}
+            missionName={mission?.metadata?.name}
+            onDismissError={() => {
+              setJwtVerificationError(null)
+              setIsAutoTriggering(false)
+              clearOnrampJWT()
+            }}
+            router={router}
+            formatWithCommas={formatWithCommas}
+          />
+        ) : (
+          <div className={styles.form}>
+            <MissionContributeStatusNotices
+              onrampSuccess={router?.query?.onrampSuccess === 'true'}
+              transactionRejected={transactionRejected}
               hasEnoughBalance={hasEnoughBalance}
-              isLoadingGasEstimate={isLoadingGasEstimate}
-              usdInput={usdInput}
-              missionName={mission?.metadata?.name}
-              onDismissError={() => {
-                setJwtVerificationError(null)
-                setIsAutoTriggering(false)
-                clearOnrampJWT()
-              }}
-              router={router}
-              formatWithCommas={formatWithCommas}
+              ethDeficit={ethDeficit}
             />
-          ) : (
-            <>
-              <MissionContributeStatusNotices
-                onrampSuccess={router?.query?.onrampSuccess === 'true'}
-                transactionRejected={transactionRejected}
-                hasEnoughBalance={hasEnoughBalance}
-                ethDeficit={ethDeficit}
-              />
 
-              {!payChainWalletNoticeDismissed && showPayChainWalletMismatch && (
-                <div className="mb-4 rounded-xl border border-cyan-500/35 bg-gradient-to-r from-cyan-950/50 to-slate-900/60 px-4 py-3.5">
-                  <p className="text-sm text-gray-200 leading-relaxed">
-                    Your wallet is on{' '}
-                    <span className="font-semibold text-cyan-200">
-                      {(nativeBalanceChain?.name ?? 'another network').replace(' One', '')}
-                    </span>
-                    , but this payment uses{' '}
-                    <span className="font-semibold text-cyan-200">
-                      {(payChainStable.name ?? 'network').replace(' One', '')}
-                    </span>
-                    . Use the button to switch your wallet, or pick another network in the selector.
-                  </p>
-                  <div className="mt-3 flex flex-wrap items-center gap-3">
-                    <StandardButton
-                      className="gradient-2 rounded-full text-sm px-5 py-2.5"
-                      onClick={() => void switchWalletToPayChain()}
-                    >
-                      {`Switch wallet to ${(payChainStable.name ?? 'network').replace(' One', '')}`}
-                    </StandardButton>
-                    <button
-                      type="button"
-                      className="text-sm font-medium text-gray-400 hover:text-white transition-colors"
-                      onClick={() => setPayChainWalletNoticeDismissed(true)}
-                    >
-                      Close
-                    </button>
-                  </div>
+            {!payChainWalletNoticeDismissed && showPayChainWalletMismatch && (
+              <div className={styles.notice} role="status">
+                <p>
+                  Your wallet is on{' '}
+                  <strong>{networkName(nativeBalanceChain, 'another network')}</strong>, but this
+                  payment uses <strong>{networkName(payChainStable)}</strong>. Switch your wallet,
+                  or pick another network below.
+                </p>
+                <div className={styles.more}>
+                  <button
+                    type="button"
+                    className={styles.small}
+                    onClick={() => void switchWalletToPayChain()}
+                  >
+                    {`Switch wallet to ${networkName(payChainStable)}`}
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.small}
+                    onClick={() => setPayChainWalletNoticeDismissed(true)}
+                  >
+                    Close
+                  </button>
                 </div>
+              </div>
+            )}
+
+            {!fundingChainBannerDismissed &&
+              (walletOnPayChain ||
+                (payChainWalletNoticeDismissed && showPayChainWalletMismatch)) && (
+                <MissionFundingChainBanner
+                  enabled={fundingBannerEnabled}
+                  chains={chains}
+                  fundingPickReady={fundingPickReady}
+                  recommendedChain={recommendedFundingChain}
+                  fundingChainBalances={fundingChainBalances}
+                  onDismiss={() => setFundingChainBannerDismissed(true)}
+                />
               )}
 
-              {!fundingChainBannerDismissed &&
-                (walletOnPayChain ||
-                  (payChainWalletNoticeDismissed && showPayChainWalletMismatch)) && (
-                  <MissionFundingChainBanner
-                    enabled={fundingBannerEnabled}
-                    chains={chains}
-                    fundingPickReady={fundingPickReady}
-                    recommendedChain={recommendedFundingChain}
-                    fundingChainBalances={fundingChainBalances}
-                    onDismiss={() => setFundingChainBannerDismissed(true)}
+            <div>
+              <label htmlFor="payment-input" className={styles.label}>
+                Enter contribution amount
+              </label>
+              <div className={styles.amountBox}>
+                <label htmlFor="payment-input" className={styles.amountRow}>
+                  <span aria-hidden>$</span>
+                  <input
+                    id="payment-input"
+                    type="text"
+                    inputMode="decimal"
+                    autoFocus
+                    autoComplete="off"
+                    aria-label="Contribution amount in USD"
+                    value={usdInput}
+                    onChange={handleUsdInputChange}
+                    placeholder="Amount"
+                    maxLength={15}
                   />
-                )}
-
-              <div className="space-y-3">
-                <label className="text-gray-300 font-medium text-sm uppercase tracking-wider">
-                  Network
+                  <span className={styles.unit}>USD</span>
                 </label>
-                <div className="flex items-center gap-2">
-                  <div className="flex-1 min-w-0">
-                    <NetworkSelector
-                      chains={chains}
-                      align="left"
-                      displayChain={
-                        !userChosePayChainInModal &&
-                        fundingDisplayChain != null &&
-                        selectedChain.id !== fundingDisplayChain.id
-                          ? fundingDisplayChain
-                          : undefined
-                      }
-                      onUserSelectChain={() =>
-                        setUserChosePayChainInModal(true)
-                      }
-                    />
-                  </div>
-                  {/* Help text aimed at first-time contributors who aren't
-                      sure which network to pick. If you don't have ETH,
-                      Arbitrum is the cheapest, most reliable choice. */}
-                  <Tooltip
-                    text="Not sure what network? Choose whichever chain you have ETH on. If you don't have ETH then choose Arbitrum."
-                    compact
-                  >
-                    ?
-                  </Tooltip>
-                </div>
-              </div>
-
-              {/* Contribution amount — primary input */}
-              <div className="space-y-2">
-                <label
-                  htmlFor="payment-input"
-                  className="flex items-center gap-2 text-white font-semibold text-sm uppercase tracking-wider"
-                >
-                  <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-cyan-500/25 text-cyan-200 text-[11px] font-bold ring-1 ring-cyan-400/40">
-                    1
-                  </span>
-                  Enter contribution amount
-                </label>
-                <p className="text-gray-400 text-xs sm:text-sm">
-                  Type the amount of USD you want to contribute. We&apos;ll convert it to ETH for
-                  you.
+                <p className={styles.conversion}>
+                  {hasAmount
+                    ? calculateEthAmount()
+                      ? `≈ ${calculateEthAmount()} ETH`
+                      : 'Calculating ETH…'
+                    : 'Enter an amount to see ETH'}
                 </p>
-                <div className="bg-slate-950/90 border-2 border-cyan-500/40 ring-2 ring-cyan-500/15 shadow-lg shadow-cyan-500/10 rounded-xl p-4 sm:p-6 transition-all focus-within:border-cyan-400/70 focus-within:ring-cyan-400/30 focus-within:shadow-cyan-500/25">
-                  <label
-                    htmlFor="payment-input"
-                    className="block cursor-text"
-                  >
-                    <div className="flex items-baseline justify-center gap-1 sm:gap-2 min-w-0">
-                      <span className={`text-cyan-200/80 font-bold shrink-0 select-none ${compact ? 'text-xl sm:text-2xl' : 'text-3xl sm:text-5xl'}`}>
-                        $
-                      </span>
-                      <input
-                        id="payment-input"
-                        type="text"
-                        inputMode="decimal"
-                        autoFocus
-                        autoComplete="off"
-                        aria-label="Contribution amount in USD"
-                        className={`min-w-0 flex-1 max-w-[14ch] bg-transparent border-none outline-none text-white text-center font-bold tracking-tight placeholder-white/25 focus:placeholder-white/40 focus:ring-0 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${compact ? 'text-2xl sm:text-3xl' : 'text-4xl sm:text-6xl'}`}
-                        value={usdInput}
-                        onChange={handleUsdInputChange}
-                        placeholder="Amount"
-                        maxLength={15}
-                      />
-                      <span className={`text-gray-300 font-bold shrink-0 select-none ${compact ? 'text-sm sm:text-base' : 'text-xl sm:text-2xl'}`}>
-                        USD
-                      </span>
-                    </div>
-                    <div className="mt-2 flex items-center justify-center gap-1.5">
-                      <Image
-                        src="/coins/ETH.svg"
-                        alt=""
-                        width={14}
-                        height={14}
-                        className="w-3.5 h-3.5 opacity-60"
-                      />
-                      {hasPositiveContributionUsd(usdInput) ? (
-                        calculateEthAmount() ? (
-                          <p className="text-gray-400 text-xs sm:text-sm tabular-nums">
-                            ≈ {calculateEthAmount()} ETH
-                          </p>
-                        ) : (
-                          <p className="text-gray-400 text-xs sm:text-sm">Calculating ETH…</p>
-                        )
-                      ) : (
-                        <p className="text-gray-500 text-xs sm:text-sm">
-                          Enter an amount to see ETH
-                        </p>
-                      )}
-                    </div>
-                  </label>
+              </div>
+            </div>
 
-                  {/* Quick amount presets — power-of-ten ladder so users can
-                      jump from a small "try it" contribution to a serious
-                      one in a single tap. */}
-                  <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                    {[10, 100, 1000, 10000].map((preset) => {
-                      const isActive =
-                        parseFloat((usdInput || '').replace(/,/g, '')) === preset
-                      return (
-                        <button
-                          key={preset}
-                          type="button"
-                          onClick={() => {
-                            handleUsdInputChange({
-                              target: { value: String(preset) },
-                            } as React.ChangeEvent<HTMLInputElement>)
-                          }}
-                          className={`px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors border ${
-                            isActive
-                              ? 'bg-cyan-500/25 border-cyan-400/60 text-cyan-100'
-                              : 'bg-white/5 hover:bg-white/15 border-white/15 text-white'
-                          }`}
-                        >
-                          ${preset.toLocaleString('en-US')}
-                        </button>
-                      )
-                    })}
-                  </div>
+            <div className={styles.presets}>
+              {[10, 100, 1000, 10000].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  className={styles.preset}
+                  aria-pressed={parseFloat((usdInput || '').replace(/,/g, '')) === preset}
+                  onClick={() => {
+                    handleUsdInputChange({
+                      target: { value: String(preset) },
+                    } as React.ChangeEvent<HTMLInputElement>)
+                  }}
+                >
+                  ${preset.toLocaleString('en-US')}
+                </button>
+              ))}
+            </div>
 
-                  <div className="mt-4 pt-3 border-t border-white/10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                    <p className="text-gray-400 text-xs sm:text-sm">
-                      <span className="text-gray-500 uppercase tracking-wide mr-1">Balance</span>
-                      <span className="text-white font-medium tabular-nums">
-                        {fundingBalanceResolved && fundingBalanceWei != null
-                          ? `${formatEthFiveSigFigs(
-                              parseFloat(formatUnits(fundingBalanceWei.toString(), 18))
-                            )} ETH`
-                          : isLoadingRpcFundingBalance && !walletOnPayChain
-                          ? '…'
-                          : '—'}
-                      </span>
-                      {fundingBalanceResolved &&
-                        fundingBalanceWei != null &&
-                        fundingBalanceWei > BigInt(0) &&
-                        ethUsdPrice != null &&
-                        ethUsdPrice > 0 && (
-                          <span className="text-gray-400 tabular-nums ml-1">
-                            (~$
-                            {(
-                              parseFloat(formatUnits(fundingBalanceWei.toString(), 18)) *
-                              ethUsdPrice
-                            ).toLocaleString('en-US', {
-                              maximumFractionDigits: 2,
-                              minimumFractionDigits: 2,
-                            })}
-                            )
-                          </span>
-                        )}
-                      <span className="text-gray-500 text-[11px] sm:text-xs ml-1">
-                        on {(payChainStable.name ?? 'network').replace(' One', '')}
-                        {!walletOnPayChain && fundingBalanceResolved ? (
-                          <span className="text-cyan-400/90"> — switch wallet to this network to pay</span>
-                        ) : null}
-                      </span>
-                    </p>
+            <div>
+              <div className={styles.line}>
+                <p className={styles.label}>Pay from</p>
+                <NetworkSelector
+                  chains={chains}
+                  align="right"
+                  tone="plain"
+                  displayChain={
+                    !userChosePayChainInModal &&
+                    fundingDisplayChain != null &&
+                    selectedChain.id !== fundingDisplayChain.id
+                      ? fundingDisplayChain
+                      : undefined
+                  }
+                  onUserSelectChain={() => setUserChosePayChainInModal(true)}
+                />
+              </div>
+              <p className={styles.fieldNote}>
+                Pick the network that holds your ETH. No ETH yet? Pick Arbitrum.
+              </p>
+              {address && (
+                <div className={styles.line}>
+                  <span>
+                    Balance on {networkName(payChainStable)}
+                    {!walletOnPayChain && fundingBalanceResolved && ' (switch your wallet to pay)'}
+                  </span>
+                  <span className={styles.balance}>
+                    <strong>
+                      {fundingBalanceResolved && fundingBalanceWei != null
+                        ? `${formatEthFiveSigFigs(
+                            parseFloat(formatUnits(fundingBalanceWei.toString(), 18))
+                          )} ETH`
+                        : isLoadingRpcFundingBalance && !walletOnPayChain
+                        ? '…'
+                        : '—'}
+                    </strong>
+                    {fundingBalanceResolved &&
+                      fundingBalanceWei != null &&
+                      fundingBalanceWei > BigInt(0) &&
+                      ethUsdPrice != null &&
+                      ethUsdPrice > 0 &&
+                      `~$${(
+                        parseFloat(formatUnits(fundingBalanceWei.toString(), 18)) * ethUsdPrice
+                      ).toLocaleString('en-US', {
+                        maximumFractionDigits: 2,
+                        minimumFractionDigits: 2,
+                      })}`}
                     <button
                       type="button"
+                      className={styles.small}
                       onClick={applyMaxContribution}
                       disabled={
                         !address ||
@@ -2482,478 +2494,181 @@ export default function MissionContributeModal({
                         !ethUsdPrice ||
                         isLoadingEthUsdPrice
                       }
-                      className="self-start sm:self-auto px-3 py-1.5 rounded-lg text-xs font-semibold uppercase tracking-wide bg-white/10 hover:bg-white/15 border border-white/15 text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                     >
                       Max
                     </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Token quote — read-only output (not a second input) */}
-              <div className="space-y-3">
-                <p className="text-gray-500 font-medium text-sm uppercase tracking-wider">
-                  You receive
-                </p>
-                <div className="bg-slate-900/50 border border-white/[0.07] rounded-xl p-3 sm:p-4">
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
-                    <div className="flex items-center space-x-3 sm:space-x-4 min-w-0">
-                      <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full overflow-hidden border border-white/10 shrink-0">
-                        <Image
-                          src={getIPFSGateway(mission?.metadata.logoUri)}
-                          width={48}
-                          height={48}
-                          className="w-full h-full object-cover"
-                          alt={`${token?.tokenSymbol || 'Token'} logo`}
-                        />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="font-semibold text-white text-lg">{token?.tokenSymbol || 'Tokens'}</p>
-                        {(() => {
-                          const sym = (token?.tokenSymbol || '').trim()
-                          const name = (token?.tokenName || '').trim()
-                          if (!name || name.toLowerCase() === sym.toLowerCase()) return null
-                          return <p className="text-gray-500 text-xs">{name}</p>
-                        })()}
-                      </div>
-                    </div>
-                    <div
-                      className="text-left sm:text-right border-t sm:border-t-0 border-white/[0.08] pt-3 sm:pt-0 sm:border-l sm:pl-4 sm:min-w-[10rem]"
-                      role="status"
-                      aria-live="polite"
-                      aria-label={
-                        isQuoteLoading
-                          ? `Calculating ${token?.tokenSymbol || 'token'} quote`
-                          : `${token?.tokenSymbol || 'Tokens'}: ${formatContributionOutput(output)}`
-                      }
-                    >
-                      {isQuoteLoading ? (
-                        <div className="flex items-center gap-2 sm:justify-end">
-                          <LoadingSpinner className="scale-50" />
-                          <p className="text-white/60 text-sm">Calculating…</p>
-                        </div>
-                      ) : (
-                        <p className={`font-bold text-emerald-200/95 tabular-nums tracking-tight sm:text-right ${compact ? 'text-base sm:text-lg' : 'text-xl sm:text-2xl'}`}>
-                          {formatContributionOutput(output)}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Conditional Content Based on Balance */}
-              {layerZeroLimitExceeded ? (
-                // LayerZero limit exceeded
-                <div className="space-y-6 pt-2">
-                  <div className="bg-gradient-to-r from-blue-500/15 to-purple-500/10 backdrop-blur-sm border border-blue-500/30 rounded-xl p-4 sm:p-6">
-                    <div className="flex items-start gap-3 sm:gap-4">
-                      <div className="flex-shrink-0 w-10 h-10 sm:w-12 sm:h-12 bg-gradient-to-br from-blue-500/30 to-purple-500/20 rounded-xl flex items-center justify-center border border-blue-500/20">
-                        <span className="text-2xl">💡</span>
-                      </div>
-                      <div className="flex-1">
-                        <h4 className="text-white font-semibold text-lg mb-3">How to Proceed</h4>
-                        <div className="space-y-3 text-sm text-gray-300">
-                          <p>
-                            <strong className="text-blue-300">Option 1:</strong> Reduce your
-                            contribution to under $
-                            {(LAYERZERO_MAX_CONTRIBUTION_ETH * (ethUsdPrice || 0)).toFixed(0)} USD (
-                            + fees)
-                          </p>
-                          <p>
-                            <strong className="text-blue-300">Option 2:</strong> Switch to Arbitrum
-                            network and contribute any amount without limits
-                          </p>
-                          <p>
-                            <strong className="text-blue-300">Option 3:</strong> Split your
-                            contribution into multiple transactions
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ) : showFundingBalanceWait ? (
-                <div className="flex flex-col items-center justify-center gap-3 py-10 text-gray-400">
-                  <LoadingSpinner width="w-8" height="h-8" />
-                  <p className="text-sm text-center max-w-sm">
-                    Checking your ETH balance on {(payChainStable.name ?? 'this network').replace(' One', '')}…
-                  </p>
-                </div>
-              ) : hasEnoughBalance ? (
-                // User has enough balance
-                <>
-                  {/* Message Input */}
-                  <div className="space-y-3">
-                    <label className="text-gray-300 font-medium text-sm uppercase tracking-wider">
-                      Message (Optional)
-                    </label>
-                    <input
-                      id="payment-message-input"
-                      type="text"
-                      className="w-full bg-black/30 border border-white/10 rounded-xl p-4 text-white placeholder-gray-500 hover:bg-black/40 hover:border-white/20 transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500/30"
-                      placeholder="Add a public message to this payment"
-                      value={message}
-                      onChange={(e) => setMessage(e.target.value)}
-                      maxLength={100}
-                    />
-                  </div>
-                  {/* Payment Breakdown */}
-                  {ethUsdPrice && usdInput && (
-                    <PaymentBreakdown
-                      usdInput={usdInput}
-                      chainSlug={chainSlug}
-                      defaultChainSlug={defaultChainSlug}
-                      layerZeroLimitExceeded={layerZeroLimitExceeded}
-                      isLoadingGasEstimate={isLoadingGasEstimate}
-                      layerZeroFeeDisplay={layerZeroFeeDisplay}
-                      showEstimatedGas={showEstimatedGas as boolean}
-                      gasCostDisplay={gasCostDisplay}
-                      requiredEth={requiredEth}
-                      requiredWei={requiredWei}
-                      ethUsdPrice={ethUsdPrice}
-                      nativeBalance={
-                        fundingBalanceWei != null
-                          ? parseFloat(formatUnits(fundingBalanceWei.toString(), 18))
-                          : undefined
-                      }
-                      nativeBalanceWei={fundingBalanceWei}
-                      showCurrentBalance={true}
-                      showNeedToBuy={true}
-                      coinbasePaymentSubtotal={coinbasePaymentSubtotal}
-                      coinbaseTotalFees={coinbaseTotalFees}
-                      coinbasePaymentTotal={coinbasePaymentTotal}
-                      coinbaseEthReceive={coinbaseEthReceive}
-                      isAdjustedForMinimum={isAdjustedForMinimum}
-                      coinbaseEthInsufficient={coinbaseEthInsufficient}
-                    />
-                  )}
-
-                  <div className="bg-gradient-to-r from-slate-800/30 to-slate-900/40 backdrop-blur-sm rounded-xl p-3 sm:p-5 border border-white/10 flex flex-col gap-3">
-                    <div>
-                      <label
-                        htmlFor="contribution-contributor-email-direct"
-                        className="text-gray-300 font-medium text-sm uppercase tracking-wider"
-                      >
-                        Email{' '}
-                        <span className="text-red-400 normal-case font-semibold">
-                          (required)
-                        </span>
-                      </label>
-                      <p className="text-sm text-gray-300 leading-relaxed mt-2">
-                        We will use this email to send you relevant updates about the mission and
-                        contact you for any reward tiers you are eligible for. Thank you for
-                        contributing!
-                      </p>
-                    </div>
-                    <input
-                      id="contribution-contributor-email-direct"
-                      type="email"
-                      autoComplete="email"
-                      required
-                      className="w-full bg-black/30 border border-white/10 rounded-xl p-4 text-white placeholder-gray-500 hover:bg-black/40 hover:border-white/20 transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500/30"
-                      placeholder="you@example.com"
-                      value={contributorEmail}
-                      onChange={(e) => {
-                        const v = e.target.value
-                        setContributorEmail(v)
-                        if (!v.trim() && newsletterOptIn) setNewsletterOptIn(false)
-                      }}
-                    />
-                    <ConditionCheckbox
-                      id="contribution-newsletter-checkbox-direct"
-                      label={newsletterCheckboxLabel}
-                      agreedToCondition={newsletterOptIn}
-                      setAgreedToCondition={setNewsletterOptIn}
-                      disabled={!isValidContributorEmail(contributorEmail.trim())}
-                    />
-                  </div>
-
-                  {/* Terms Checkbox */}
-                  <div className="bg-gradient-to-r from-slate-800/30 to-slate-900/40 backdrop-blur-sm rounded-xl p-3 sm:p-5 border border-white/10 flex flex-col gap-3">
-                    <div>
-                      <p className="text-gray-300 font-medium text-sm uppercase tracking-wider">
-                        Terms and Conditions{' '}
-                        <span className="text-red-400 normal-case font-semibold">
-                          (required)
-                        </span>
-                      </p>
-                    </div>
-                    <MissionRefundNotice refundPeriod={refundPeriod} isOverviewMission={isOverviewMission} />
-                    <MissionTokenNotice />
-                    <ConditionCheckbox
-                      id="contribution-terms-checkbox"
-                      label={contributionTermsCheckboxLabel}
-                      agreedToCondition={agreedToCondition}
-                      setAgreedToCondition={setAgreedToCondition}
-                    />
-                  </div>
-
-                  {/* LayerZero Limit Warning */}
-                  {layerZeroLimitExceeded && (
-                    <div className="bg-red-500/10 backdrop-blur-sm border border-red-500/30 rounded-xl p-3 sm:p-5">
-                      <p className="text-red-300 text-sm font-semibold mb-2">
-                        Contribution Limit Exceeded
-                      </p>
-                      <p className="text-red-200/80 text-sm leading-relaxed">
-                        Cross-chain contributions from{' '}
-                        {chainSlug === 'ethereum'
-                          ? 'Ethereum'
-                          : chainSlug === 'base'
-                          ? 'Base'
-                          : 'this network'}{' '}
-                        are limited to {LAYERZERO_MAX_ETH} ETH (~$
-                        {(LAYERZERO_MAX_CONTRIBUTION_ETH * (ethUsdPrice || 0)).toFixed(0)}) per
-                        transaction due to LayerZero protocol limits (0.24 ETH total including
-                        fees).
-                      </p>
-                      <p className="text-red-200/80 text-sm mt-3 leading-relaxed">
-                        Please reduce your contribution amount or split it into multiple
-                        transactions. Alternatively, you can contribute directly on Arbitrum without
-                        limits.
-                      </p>
-                    </div>
-                  )}
-
-                  {/* Action Buttons */}
-                  <div className="flex flex-col md:flex-row gap-4 pt-6">
-                    <button
-                      type="button"
-                      className="flex-1 bg-gradient-to-r from-slate-800/60 to-slate-700/50 backdrop-blur-sm border border-white/10 hover:border-white/20 hover:from-slate-700/60 hover:to-slate-600/50 text-white py-4 px-6 rounded-xl font-medium transition-all duration-300"
-                      onClick={handleModalClose}
-                    >
-                      Cancel
-                    </button>
-                    <PrivyWeb3Button
-                      label={
-                        !hasPositiveContributionUsd(usdInput)
-                          ? 'Enter an amount'
-                          : layerZeroLimitExceeded
-                          ? 'Contribution Limit Exceeded'
-                          : !chainSlugs.includes(chainSlug)
-                          ? `Switch Network`
-                          : `Contribute $${formattedUsdInput} USD`
-                      }
-                      signInLabel={
-                        hasPositiveContributionUsd(usdInput)
-                          ? `Sign in to contribute $${formattedUsdInput} USD`
-                          : undefined
-                      }
-                      loadingLabel={
-                        contributeButtonPhase === 'confirm'
-                          ? 'Awaiting Confirmation. Please wait.'
-                          : contributeButtonPhase === 'wallet'
-                          ? 'Waiting for your confirmation. Please wait.'
-                          : undefined
-                      }
-                      id="contribute-button"
-                      className="flex-1 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 disabled:from-gray-700 disabled:to-gray-600 text-white py-4 px-6 rounded-xl font-semibold transition-all duration-300 transform hover:scale-[1.02] disabled:hover:scale-100 shadow-xl shadow-purple-500/20 hover:shadow-purple-500/30 disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none"
-                      action={buyMissionToken}
-                      isDisabled={
-                        !usdInput ||
-                        parseFloat((usdInput as string).replace(/,/g, '')) <= 0 ||
-                        !chainSlugs.includes(chainSlug) ||
-                        isLoadingGasEstimate ||
-                        isLoadingEthUsdPrice ||
-                        layerZeroLimitExceeded
-                      }
-                    />
-                  </div>
-                </>
-              ) : (
-                // User needs more ETH - show CBOnramp
-                <div className="space-y-5">
-                  {/* Message Input */}
-                  <div className="space-y-3">
-                    <label className="text-gray-300 font-medium text-sm uppercase tracking-wider">
-                      Message (Optional)
-                    </label>
-                    <input
-                      id="payment-message-input-onramp"
-                      type="text"
-                      className="w-full bg-black/30 border border-white/10 rounded-xl p-4 text-white placeholder-gray-500 hover:bg-black/40 hover:border-white/20 transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500/30"
-                      placeholder="Add a public message to this payment"
-                      value={message}
-                      onChange={(e) => setMessage(e.target.value)}
-                      maxLength={100}
-                    />
-                  </div>
-
-                  {/* Show balance breakdown if user has some ETH */}
-                  {usdInput && ethUsdPrice && (
-                    <PaymentBreakdown
-                      usdInput={usdInput}
-                      chainSlug={chainSlug}
-                      defaultChainSlug={defaultChainSlug}
-                      layerZeroLimitExceeded={layerZeroLimitExceeded}
-                      isLoadingGasEstimate={isLoadingGasEstimate}
-                      layerZeroFeeDisplay={layerZeroFeeDisplay}
-                      showEstimatedGas={showEstimatedGas as boolean}
-                      gasCostDisplay={gasCostDisplay}
-                      requiredEth={requiredEth}
-                      requiredWei={requiredWei}
-                      ethUsdPrice={ethUsdPrice}
-                      nativeBalance={
-                        fundingBalanceWei != null
-                          ? parseFloat(formatUnits(fundingBalanceWei.toString(), 18))
-                          : undefined
-                      }
-                      nativeBalanceWei={fundingBalanceWei}
-                      showCurrentBalance={true}
-                      showNeedToBuy={true}
-                      coinbasePaymentSubtotal={coinbasePaymentSubtotal}
-                      coinbaseEthReceive={coinbaseEthReceive}
-                      isAdjustedForMinimum={isAdjustedForMinimum}
-                      coinbaseEthInsufficient={coinbaseEthInsufficient}
-                      coinbaseTotalFees={coinbaseTotalFees}
-                      coinbasePaymentTotal={coinbasePaymentTotal}
-                    />
-                  )}
-
-                  <div className="bg-gradient-to-r from-slate-800/30 to-slate-900/40 backdrop-blur-sm rounded-xl p-3 sm:p-5 border border-white/10 flex flex-col gap-3">
-                    <div>
-                      <label
-                        htmlFor="contribution-contributor-email-onramp"
-                        className="text-gray-300 font-medium text-sm uppercase tracking-wider"
-                      >
-                        Email{' '}
-                        <span className="text-red-400 normal-case font-semibold">
-                          (required)
-                        </span>
-                      </label>
-                      <p className="text-sm text-gray-300 leading-relaxed mt-2">
-                        We will use this email to send you relevant updates about the mission and
-                        contact you for any reward tiers you are eligible for. Thank you for
-                        contributing!
-                      </p>
-                    </div>
-                    <input
-                      id="contribution-contributor-email-onramp"
-                      type="email"
-                      autoComplete="email"
-                      required
-                      className="w-full bg-black/30 border border-white/10 rounded-xl p-4 text-white placeholder-gray-500 hover:bg-black/40 hover:border-white/20 transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500/30"
-                      placeholder="you@example.com"
-                      value={contributorEmail}
-                      onChange={(e) => {
-                        const v = e.target.value
-                        setContributorEmail(v)
-                        if (!v.trim() && newsletterOptIn) setNewsletterOptIn(false)
-                      }}
-                    />
-                    <ConditionCheckbox
-                      id="contribution-newsletter-checkbox-onramp"
-                      label={newsletterCheckboxLabel}
-                      agreedToCondition={newsletterOptIn}
-                      setAgreedToCondition={setNewsletterOptIn}
-                      disabled={!isValidContributorEmail(contributorEmail.trim())}
-                    />
-                  </div>
-
-                  {/* Terms Checkbox - Required before onramp */}
-                  <div className="bg-gradient-to-r from-slate-800/30 to-slate-900/40 backdrop-blur-sm rounded-xl p-3 sm:p-5 border border-white/10 flex flex-col gap-3">
-                    <div>
-                      <p className="text-gray-300 font-medium text-sm uppercase tracking-wider">
-                        Terms and Conditions{' '}
-                        <span className="text-red-400 normal-case font-semibold">
-                          (required)
-                        </span>
-                      </p>
-                    </div>
-                    <MissionRefundNotice refundPeriod={refundPeriod} isOverviewMission={isOverviewMission} />
-                    <MissionTokenNotice />
-                    <ConditionCheckbox
-                      id="pre-contribution-terms-checkbox"
-                      label={contributionTermsCheckboxLabel}
-                      agreedToCondition={agreedToCondition}
-                      setAgreedToCondition={setAgreedToCondition}
-                    />
-                  </div>
-
-                  {usdInput &&
-                    ethDeficit > 0 &&
-                    agreedToCondition &&
-                    isValidContributorEmail(contributorEmail.trim()) && (
-                    <FundOnramp
-                      fullWidth
-                      address={address || ''}
-                      selectedChain={onrampFundingChain}
-                      ethAmount={adjustedEthDeficit}
-                      context={contributionContext}
-                      isWaitingForGasEstimate={isLoadingGasEstimate}
-                      onCoinbaseQuoteCalculated={handleCoinbaseQuote}
-                      onCoinbaseBeforeNavigate={saveOnrampForm}
-                      onMoonPayBeforeOpen={saveOnrampForm}
-                      moonPayReturnPath={prizeReturnPath}
-                      coinbaseRedirectUrl={
-                        prizeReturnPath
-                          ? `${DEPLOYED_ORIGIN}${prizeReturnPath}&onrampSuccess=true#deprize-prize-pool`
-                          : `${DEPLOYED_ORIGIN}/mission/${mission?.id}?onrampSuccess=true`
-                      }
-                      checkBalanceSufficient={async () => !!hasEnoughBalance}
-                      refetchBalance={async () => {
-                        await refetchNativeBalance()
-                      }}
-                      onBalanceSufficient={() => {
-                        if (inAppAutoContributeRef.current) return
-                        inAppAutoContributeRef.current = true
-                        setAwaitingOnrampFunds(false)
-                        void Promise.resolve(buyMissionToken()).finally(() => {
-                          inAppAutoContributeRef.current = false
-                        })
-                      }}
-                      onCoinbaseSuccessInApp={() => {
-                        // In-app Apple Pay: poll for funds in place and
-                        // auto-submit the contribution as soon as they land.
-                        setAwaitingOnrampFunds(true)
-                      }}
-                    />
-                  )}
-
-                  {usdInput &&
-                    ethDeficit <= 0 &&
-                    agreedToCondition &&
-                    isValidContributorEmail(contributorEmail.trim()) && (
-                    <div className="bg-blue-500/10 backdrop-blur-sm border border-blue-500/30 rounded-xl p-4">
-                      <p className="text-blue-200 text-sm">
-                        Calculating how much ETH you need to add. This usually takes a few
-                        seconds — if nothing appears, refresh the page and try again.
-                      </p>
-                    </div>
-                  )}
-
-                  {/* Show warning if checkbox not agreed */}
-                  {usdInput && ethDeficit > 0 && !agreedToCondition && (
-                    <div className="bg-orange-500/10 backdrop-blur-sm border border-orange-500/30 rounded-xl p-4">
-                      <p className="text-orange-300 text-sm">
-                        Please agree to the terms above to continue with your purchase.
-                      </p>
-                    </div>
-                  )}
-
-                  {usdInput &&
-                    ethDeficit > 0 &&
-                    agreedToCondition &&
-                    !isValidContributorEmail(contributorEmail.trim()) && (
-                      <div className="bg-orange-500/10 backdrop-blur-sm border border-orange-500/30 rounded-xl p-4">
-                        <p className="text-orange-300 text-sm">
-                          Please enter a valid email address to continue with your purchase.
-                        </p>
-                      </div>
-                    )}
-
-                  <button
-                    type="button"
-                    className="w-full bg-gradient-to-r from-slate-800/60 to-slate-700/50 backdrop-blur-sm border border-white/10 hover:border-white/20 hover:from-slate-700/60 hover:to-slate-600/50 text-white py-4 px-6 rounded-xl font-medium transition-all duration-300"
-                    onClick={handleModalClose}
-                  >
-                    Close
-                  </button>
+                  </span>
                 </div>
               )}
-            </>
-          )}
-        </div>
+            </div>
+
+            <div className={`${styles.receive} ${styles.line}`}>
+              <span className={styles.token}>
+                <span className={styles.avatar}>
+                  <DirectoryImage
+                    src={mission?.metadata?.logoUri}
+                    name={token?.tokenSymbol || 'T'}
+                    sizes="44px"
+                  />
+                </span>
+                You receive
+              </span>
+              <span
+                className={styles.output}
+                role="status"
+                aria-live="polite"
+                aria-label={
+                  isQuoteLoading
+                    ? `Calculating ${token?.tokenSymbol || 'token'} quote`
+                    : `${tokenSymbol}: ${formatContributionOutput(output)}`
+                }
+              >
+                {isQuoteLoading
+                  ? 'Calculating…'
+                  : `${formatContributionOutput(output)} ${tokenSymbol}`}
+              </span>
+            </div>
+
+            {layerZeroLimitExceeded ? (
+              <div className={styles.notice} role="alert">
+                <p>
+                  <strong>
+                    One contribution from {networkName(payChainStable)} can be up to{' '}
+                    {LAYERZERO_MAX_CONTRIBUTION_ETH} ETH
+                    {ethUsdPrice ? ` (about $${limitUsd})` : ''}, plus fees.
+                  </strong>{' '}
+                  To give more, pay from Arbitrum, which has no limit, or split it into several
+                  contributions.
+                </p>
+              </div>
+            ) : showFundingBalanceWait ? (
+              <p className={styles.notice} role="status">
+                Checking your ETH balance on {networkName(payChainStable, 'this network')}…
+              </p>
+            ) : hasEnoughBalance ? (
+              <>
+                {messageField('payment-message-input')}
+                {breakdown}
+                {emailField(
+                  'contribution-contributor-email-direct',
+                  'contribution-newsletter-checkbox-direct'
+                )}
+                {termsField('contribution-terms-checkbox')}
+
+                <PrivyWeb3Button
+                  label={
+                    !hasAmount
+                      ? 'Enter an amount'
+                      : !chainSlugs.includes(chainSlug)
+                      ? `Switch Network`
+                      : `Contribute $${formattedUsdInput} USD`
+                  }
+                  signInLabel={
+                    hasAmount ? `Sign in to contribute $${formattedUsdInput} USD` : undefined
+                  }
+                  loadingLabel={
+                    contributeButtonPhase === 'confirm'
+                      ? 'Awaiting Confirmation. Please wait.'
+                      : contributeButtonPhase === 'wallet'
+                      ? 'Waiting for your confirmation. Please wait.'
+                      : undefined
+                  }
+                  id="contribute-button"
+                  noGradient
+                  noPadding
+                  className={`${home.button} ${styles.action}`}
+                  action={buyMissionToken}
+                  isDisabled={
+                    !usdInput ||
+                    parseFloat((usdInput as string).replace(/,/g, '')) <= 0 ||
+                    !chainSlugs.includes(chainSlug) ||
+                    isLoadingGasEstimate ||
+                    isLoadingEthUsdPrice ||
+                    layerZeroLimitExceeded
+                  }
+                />
+                <button
+                  type="button"
+                  className={`${home.ghost} ${styles.full}`}
+                  onClick={handleModalClose}
+                >
+                  Cancel
+                </button>
+              </>
+            ) : (
+              // Not enough ETH yet, so offer ways to buy it.
+              <>
+                {messageField('payment-message-input-onramp')}
+                {breakdown}
+                {emailField(
+                  'contribution-contributor-email-onramp',
+                  'contribution-newsletter-checkbox-onramp'
+                )}
+                {termsField('pre-contribution-terms-checkbox')}
+
+                {usdInput && ethDeficit > 0 && agreedToCondition && hasEmail && (
+                  <FundOnramp
+                    fullWidth
+                    address={address || ''}
+                    selectedChain={onrampFundingChain}
+                    ethAmount={adjustedEthDeficit}
+                    context={contributionContext}
+                    isWaitingForGasEstimate={isLoadingGasEstimate}
+                    onCoinbaseQuoteCalculated={handleCoinbaseQuote}
+                    onCoinbaseBeforeNavigate={saveOnrampForm}
+                    onMoonPayBeforeOpen={saveOnrampForm}
+                    moonPayReturnPath={prizeReturnPath}
+                    coinbaseRedirectUrl={
+                      prizeReturnPath
+                        ? `${DEPLOYED_ORIGIN}${prizeReturnPath}&onrampSuccess=true#deprize-prize-pool`
+                        : `${DEPLOYED_ORIGIN}/mission/${mission?.id}?onrampSuccess=true`
+                    }
+                    checkBalanceSufficient={async () => !!hasEnoughBalance}
+                    refetchBalance={async () => {
+                      await refetchNativeBalance()
+                    }}
+                    onBalanceSufficient={() => {
+                      if (inAppAutoContributeRef.current) return
+                      inAppAutoContributeRef.current = true
+                      setAwaitingOnrampFunds(false)
+                      void Promise.resolve(buyMissionToken()).finally(() => {
+                        inAppAutoContributeRef.current = false
+                      })
+                    }}
+                    onCoinbaseSuccessInApp={() => {
+                      // In-app Apple Pay: poll for funds in place and
+                      // auto-submit the contribution as soon as they land.
+                      setAwaitingOnrampFunds(true)
+                    }}
+                  />
+                )}
+
+                {usdInput && ethDeficit <= 0 && agreedToCondition && hasEmail && (
+                  <p className={styles.notice} role="status">
+                    Working out how much ETH you need to add. This usually takes a few seconds. If
+                    nothing appears, refresh the page and try again.
+                  </p>
+                )}
+
+                {usdInput && ethDeficit > 0 && !(agreedToCondition && hasEmail) && (
+                  <p className={styles.notice} role="status">
+                    {agreedToCondition
+                      ? 'Enter a valid email address to continue.'
+                      : 'Agree to the terms above to continue.'}
+                  </p>
+                )}
+
+                <button
+                  type="button"
+                  className={`${home.ghost} ${styles.full}`}
+                  onClick={handleModalClose}
+                >
+                  Close
+                </button>
+              </>
+            )}
+          </div>
+        )}
       </div>
     </Modal>
   )

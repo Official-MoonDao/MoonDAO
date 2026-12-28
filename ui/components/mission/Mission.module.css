@@ -1,0 +1,1308 @@
+/* The mission page. Sits on the homepage's `.root` tokens (CitizenHome.module.css). */
+
+.page {
+  min-height: 100vh;
+  --tile: rgb(255 255 255 / 0.07);
+  --well: rgb(7 11 52 / 0.55);
+}
+
+/* Header: the title and funding on the left, the artwork on the right. */
+
+.header {
+  position: relative;
+  padding-block: clamp(1.5rem, 3.5vw, 3.5rem) clamp(2.25rem, 4vw, 4rem);
+}
+
+.shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    rgb(7 11 52 / 0.6),
+    rgb(7 11 52 / 0.76) 55%,
+    var(--night) 99%
+  );
+}
+
+.hero {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.art {
+  position: relative;
+  overflow: hidden;
+  width: clamp(6.5rem, 30vw, 11rem);
+  aspect-ratio: 1;
+  border-radius: 1rem;
+  background: var(--tile);
+}
+
+.art img {
+  object-fit: cover;
+}
+
+.intro {
+  min-width: 0;
+}
+
+.name {
+  font-size: clamp(2.125rem, 4.6vw, 4.5rem);
+  line-height: 1.02;
+  overflow-wrap: anywhere;
+}
+
+.tagline {
+  margin-top: 0.9rem;
+  max-width: 58ch;
+  color: rgb(255 255 255 / 0.92);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 1.1rem;
+  color: var(--muted);
+}
+
+.funding {
+  display: grid;
+  align-content: start;
+  gap: 1.1rem;
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr) clamp(20rem, 32vw, 31rem);
+    grid-template-areas:
+      'intro art'
+      'funding art';
+    grid-template-rows: auto 1fr;
+    column-gap: clamp(2.5rem, 5vw, 5.5rem);
+    row-gap: 2rem;
+  }
+
+  .art {
+    grid-area: art;
+    align-self: start;
+    width: 100%;
+  }
+
+  .intro {
+    grid-area: intro;
+  }
+
+  .funding {
+    grid-area: funding;
+    max-width: 46rem;
+  }
+}
+
+.raised {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.7rem;
+  min-height: 2.75rem;
+}
+
+.raised strong {
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: clamp(2.125rem, 3.6vw, 3.25rem);
+  font-weight: 540;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.raised span {
+  color: var(--muted);
+}
+
+.bar {
+  overflow: hidden;
+  height: 0.6rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.16);
+}
+
+.barFill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--sun);
+  transform-origin: left;
+  transition: width 500ms var(--ease-ui);
+}
+
+.barNote {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.2rem 1rem;
+  margin-top: 0.55rem;
+  color: var(--muted);
+}
+
+.barNote strong {
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.steps {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+}
+
+.steps strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.9rem clamp(1.5rem, 3.5vw, 3rem);
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--faint);
+}
+
+.facts dd {
+  margin: 0.1rem 0 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+.factNote {
+  display: block;
+  color: var(--muted);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.heroActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.heroActions:empty {
+  display: none;
+}
+
+/* Below this width the contribution form sits right under the header. */
+.heroCta {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .heroCta {
+    display: contents;
+  }
+}
+
+.terms {
+  max-width: 68ch;
+  color: var(--muted);
+  font-size: 1rem;
+  text-wrap: pretty;
+}
+
+.terms strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.inlineLink {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: rgb(255 255 255 / 0.5);
+  text-underline-offset: 0.22em;
+}
+
+.notice {
+  padding: 1rem 1.15rem;
+  border-radius: 0.9rem;
+  background: var(--tile);
+  color: var(--muted);
+}
+
+.notice strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.noticeRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-bottom: 0.6rem;
+}
+
+.skeleton {
+  display: inline-block;
+  width: 9rem;
+  height: 2rem;
+  border-radius: 0.5rem;
+  background: rgb(255 255 255 / 0.12);
+}
+
+/* Body: the story on the left, the form staying in view on the right. */
+
+.content {
+  padding-bottom: clamp(3rem, 6vw, 6rem);
+}
+
+.layout {
+  display: grid;
+  gap: 2rem;
+}
+
+.tabs {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 4px;
+  width: 100%;
+  padding: 4px;
+  border-radius: 0.8rem;
+  background: var(--tile);
+}
+
+/* Four tabs don't fit one row on a phone. */
+.tabs:has(> :nth-child(4)) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-flow: row;
+}
+
+.tab {
+  flex: 1 1 auto;
+  min-height: 2.75rem;
+  padding: 0 0.9rem;
+  border-radius: 0.55rem;
+  color: var(--muted);
+  font-size: 1rem;
+  font-weight: 600;
+  white-space: nowrap;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.tab[aria-pressed='true'] {
+  background: var(--ink);
+  color: #0a0e45;
+}
+
+.main {
+  min-width: 0;
+}
+
+.side:empty {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .tabs {
+    display: flex;
+    width: fit-content;
+    max-width: 100%;
+  }
+}
+
+@media (min-width: 1024px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) 25rem;
+    grid-template-rows: auto 1fr;
+    column-gap: clamp(2.5rem, 5vw, 5.5rem);
+  }
+
+  .tabs {
+    grid-area: 1 / 1;
+  }
+
+  .main {
+    grid-area: 2 / 1;
+  }
+
+  .side {
+    grid-area: 1 / 2 / span 2;
+    align-self: start;
+  }
+
+  /* The voting tab uses the full width. */
+  .wide .main {
+    grid-column: 1 / -1;
+  }
+
+  .wide .side {
+    display: none;
+  }
+}
+
+@media (min-width: 1024px) and (min-height: 760px) {
+  .side {
+    position: sticky;
+    top: 5.5rem;
+  }
+}
+
+.section + .section {
+  margin-top: clamp(2.5rem, 5vw, 4rem);
+}
+
+.sectionTitle {
+  margin-bottom: 1.1rem;
+}
+
+.video {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  margin-bottom: 1.75rem;
+  aspect-ratio: 16 / 9;
+  border-radius: 1rem;
+  background: var(--tile);
+}
+
+.video iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* The story is written by the team in a text editor, so it arrives as plain tags. */
+.story :global(.prose) {
+  max-width: 68ch;
+  color: rgb(255 255 255 / 0.9);
+  font-size: 1.125rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.story :global(.prose) > :first-child {
+  margin-top: 0;
+}
+
+.story :global(.prose) :is(h1, h2, h3, h4) {
+  margin: 1.7em 0 0.55em;
+  color: var(--ink);
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-weight: 560;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.story :global(.prose) :is(h1, h2) {
+  font-size: clamp(1.5rem, 2.2vw, 2rem);
+}
+
+.story :global(.prose) :is(h3, h4) {
+  font-size: 1.3125rem;
+}
+
+.story :global(.prose) :is(h1, h2, h3, h4) strong {
+  font-weight: inherit;
+}
+
+.story :global(.prose) :is(p, ul, ol) {
+  margin: 0 0 1.1em;
+  color: inherit;
+}
+
+.story :global(.prose) li::marker {
+  color: var(--sun);
+}
+
+.story :global(.prose) :is(p, li) > strong {
+  color: var(--ink);
+}
+
+.story :global(.prose) a {
+  color: var(--ink);
+  text-underline-offset: 0.22em;
+}
+
+.story :global(.prose) img {
+  border-radius: 0.8rem;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 1.5rem;
+}
+
+/* Rows split by a thin line: support tiers, steps, token shares, contributions. */
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  gap: 0.25rem 1.25rem;
+  padding-block: 1.1rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.rowKey {
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: 1.375rem;
+  font-weight: 560;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.rowTitle {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.rowText {
+  max-width: 62ch;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.numbered {
+  grid-template-columns: 2rem minmax(0, 1fr);
+}
+
+.pickable {
+  grid-template-columns: 6.5rem minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+/* On a phone the button moves up next to the amount. */
+@media (max-width: 639px) {
+  .pickable {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .pickable > div {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}
+
+.note {
+  max-width: 62ch;
+  margin-top: 1.1rem;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.note strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.release {
+  max-width: 40rem;
+  margin: 0;
+}
+
+.releasePlot {
+  position: relative;
+  height: clamp(12rem, 30vw, 16rem);
+  margin: 1.4rem 0 0 3.4rem;
+}
+
+.releasePlot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.releasePlot path {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+
+.releaseGrid {
+  stroke: var(--rule);
+  stroke-width: 1;
+}
+
+.releaseLine {
+  stroke: var(--sun);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.releasePlot span {
+  position: absolute;
+  right: calc(100% + 0.75rem);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  translate: 0 -50%;
+}
+
+.releaseYears {
+  position: relative;
+  height: 1.5rem;
+  margin: 0.75rem 0 1rem 3.4rem;
+  color: var(--muted);
+}
+
+.releaseYears span {
+  position: absolute;
+  left: 25%;
+  translate: -50% 0;
+}
+
+.releaseYears span:first-child {
+  left: 0;
+  translate: none;
+}
+
+.releaseYears span:last-child {
+  right: 0;
+  left: auto;
+  translate: none;
+}
+
+/* One contribution in the list. */
+
+.event {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.2rem 0.9rem;
+  padding-block: 1rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.12);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+/* The letter that stands in for a missing picture. */
+.avatar > span {
+  font-size: 1.125rem;
+}
+
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.who {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+a.who {
+  display: block;
+  color: var(--ink);
+}
+
+.what {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.when {
+  color: var(--faint);
+  font-size: 1rem;
+  white-space: nowrap;
+}
+
+.memo {
+  margin-top: 0.35rem;
+  overflow-wrap: anywhere;
+}
+
+.more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 1.25rem;
+}
+
+.chartHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.chartHead > :first-child {
+  width: min(100%, 22rem);
+}
+
+.chartTip {
+  display: grid;
+  padding: 0.6rem 0.85rem;
+  border-radius: 0.6rem;
+  background: #1b2163;
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.chartTip strong {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.chartTip span {
+  color: var(--muted);
+}
+
+/* The leaderboard tab: the list on the left, the form staying in view on the right. */
+
+.vote {
+  display: grid;
+  gap: 2.5rem;
+}
+
+.voteForm {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+  scroll-margin-top: 6rem;
+}
+
+.voteList {
+  min-width: 0;
+}
+
+.voteList .teamHead {
+  margin-bottom: 0;
+}
+
+.voteList .section {
+  margin-top: 2.5rem;
+}
+
+@media (min-width: 1024px) {
+  .vote {
+    grid-template-columns: minmax(0, 1fr) 25rem;
+    column-gap: clamp(2.5rem, 5vw, 5.5rem);
+  }
+
+  .voteForm {
+    grid-area: 1 / 2;
+  }
+
+  .voteList {
+    grid-area: 1 / 1;
+  }
+}
+
+@media (min-width: 1024px) and (min-height: 760px) {
+  .voteForm {
+    position: sticky;
+    top: 5.5rem;
+    align-self: start;
+  }
+}
+
+.candidate {
+  display: grid;
+  grid-template-columns: 1.6rem 2.75rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.2rem 0.8rem;
+  padding-block: 0.8rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.rank {
+  color: var(--faint);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cutoff {
+  padding-block: 1.1rem 0.6rem;
+  border-bottom: 2px solid var(--sun);
+  font-weight: 600;
+}
+
+.finder {
+  position: relative;
+}
+
+.results {
+  max-height: 16rem;
+  margin: 0.5rem 0 0;
+  padding: 0.35rem;
+  overflow-y: auto;
+  border-radius: 0.8rem;
+  background: var(--well);
+  list-style: none;
+}
+
+.results button {
+  display: grid;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.55rem;
+  color: var(--ink);
+  text-align: left;
+}
+
+.results span {
+  color: var(--muted);
+}
+
+.compete {
+  margin-bottom: 0.2rem;
+}
+
+.cards {
+  display: grid;
+  gap: 1rem;
+}
+
+@media (min-width: 640px) {
+  .cards {
+    grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  }
+}
+
+.team {
+  margin-top: clamp(2.5rem, 5vw, 4rem);
+  padding-top: clamp(2rem, 4vw, 3rem);
+  border-top: 1px solid var(--rule);
+}
+
+.teamHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem 1.5rem;
+  margin-bottom: 1.4rem;
+}
+
+.teamHead .links {
+  margin-top: 0;
+}
+
+.juicebox {
+  margin-top: 1.75rem;
+}
+
+/* The contribute pop-up. */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: rgb(3 5 26 / 0.82);
+}
+
+.overlay > div {
+  width: min(100%, 36rem);
+}
+
+.dialog {
+  --tile: rgb(255 255 255 / 0.07);
+  --well: rgb(7 11 52 / 0.55);
+
+  min-height: 100vh;
+  padding: 1.25rem var(--gutter) 2rem;
+  background: #0f1550;
+}
+
+@media (min-width: 640px) {
+  .overlay {
+    padding-block: 3rem;
+  }
+
+  .dialog {
+    min-height: 0;
+    padding: 1.75rem;
+    border-radius: 1.1rem;
+  }
+}
+
+.dialogHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: -0.35rem -0.35rem 0 0;
+  border-radius: 0.6rem;
+  background: rgb(255 255 255 / 0.1);
+  color: var(--ink);
+}
+
+.field {
+  width: 100%;
+  min-height: 3rem;
+  margin-top: 0.55rem;
+  padding: 0.6rem 1rem;
+  border: 0;
+  border-radius: 0.8rem;
+  background: var(--well);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.38);
+  color: var(--ink);
+  font-size: 1.0625rem;
+}
+
+.field::placeholder {
+  color: rgb(255 255 255 / 0.6);
+  opacity: 1;
+}
+
+.field:focus {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--sun);
+}
+
+.fieldNote {
+  margin-top: 0.4rem;
+  color: var(--muted);
+  font-size: 1rem;
+  text-wrap: pretty;
+}
+
+.optional {
+  color: var(--faint);
+  font-weight: 400;
+}
+
+.balance,
+.token {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.legal {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.55rem;
+  padding: 1rem 1.15rem;
+  border-radius: 0.9rem;
+  background: var(--tile);
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+.legal strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.details summary {
+  width: fit-content;
+  padding-block: 0.4rem;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+  cursor: pointer;
+}
+
+.details :is(p, li) {
+  margin-top: 0.75rem;
+}
+
+.details ul {
+  margin: 0;
+  padding-left: 1.2rem;
+  list-style: disc;
+}
+
+.costs {
+  margin: 0.55rem 0 0;
+}
+
+.costs dd {
+  margin: 0;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.costs .line {
+  padding-block: 0.55rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.costs .line + .line {
+  margin-top: 0;
+}
+
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+/* Text and buttons inside a pop-up. The pop-up brings its own box. */
+.sheet {
+  display: grid;
+  gap: 0.75rem;
+  background: none;
+}
+
+.sheet p {
+  margin-bottom: 0.5rem;
+  color: var(--muted);
+}
+
+.sheet strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.full {
+  width: 100%;
+  white-space: normal;
+}
+
+/* The contribution form. Also used inside the contribute pop-up. */
+
+.panel {
+  display: grid;
+  gap: 1.25rem;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  border-radius: 1.1rem;
+  background: var(--tile);
+  color: var(--ink);
+}
+
+.form {
+  display: grid;
+  gap: 1.1rem;
+}
+
+.label {
+  display: block;
+  font-weight: 600;
+}
+
+.amountBox {
+  display: grid;
+  gap: 0.15rem;
+  margin-top: 0.55rem;
+  padding: 0.85rem 1rem 0.95rem;
+  border-radius: 0.8rem;
+  background: var(--well);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.38);
+  cursor: text;
+  transition: box-shadow 160ms ease;
+}
+
+.amountBox:focus-within {
+  box-shadow: inset 0 0 0 2px var(--sun);
+}
+
+.amountRow {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: clamp(2.25rem, 5vw, 2.75rem);
+  font-weight: 540;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+.amountRow input {
+  flex: 1 1 0;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  font: inherit;
+  letter-spacing: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.amountRow input:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.amountRow input::placeholder {
+  color: rgb(255 255 255 / 0.5);
+  opacity: 1;
+}
+
+.unit {
+  color: var(--faint);
+  font-family: 'Instrument Sans', system-ui, sans-serif;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.conversion {
+  min-height: 1.5em;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+@media (max-width: 359px) {
+  .presets {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.preset,
+.small {
+  min-height: 2.75rem;
+  padding: 0.3rem 0.5rem;
+  border-radius: 0.6rem;
+  background: rgb(255 255 255 / 0.1);
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 160ms ease, transform 160ms var(--ease-ui);
+}
+
+.small {
+  flex: none;
+  padding-inline: 0.95rem;
+}
+
+.preset[aria-pressed='true'] {
+  background: var(--ink);
+  color: #0a0e45;
+}
+
+.preset:active,
+.small:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.small:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 1rem;
+  color: var(--muted);
+}
+
+.line + .line {
+  margin-top: 0.55rem;
+}
+
+.line strong {
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.receive {
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--rule);
+}
+
+.output {
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: 1.5rem;
+  font-weight: 560;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.perk {
+  margin-top: 0.8rem;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.perk strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.hint {
+  margin-top: 0.65rem;
+  color: var(--muted);
+  font-size: 1rem;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* Main action. PrivyWeb3Button brings its own padding and color, so win over both. */
+.panel .action,
+.dialog .action,
+.heroActions .action,
+.stickyBar .action {
+  width: 100%;
+  color: #0a0e45;
+}
+
+.heroActions .action {
+  width: auto;
+  min-width: 13rem;
+}
+
+.action:disabled {
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.action:disabled::before {
+  background: rgb(255 255 255 / 0.62);
+}
+
+.panel .secondary {
+  width: 100%;
+}
+
+.refund {
+  margin-top: 1rem;
+}
+
+.holdings {
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--rule);
+}
+
+.form + .holdings {
+  margin-top: 0;
+}
+
+.holdings:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* Phones and tablets: the main action stays at the bottom of the screen. */
+.stickyBar {
+  width: 100%;
+  padding: 0.75rem var(--gutter) max(0.75rem, env(safe-area-inset-bottom));
+  background: var(--night);
+  border-top: 1px solid var(--rule);
+}
+
+.barSpace {
+  height: calc(4.75rem + env(safe-area-inset-bottom));
+  background: #070b34;
+}
+
+@media (min-width: 1024px) {
+  .barSpace {
+    display: none;
+  }
+}
+
+.tab:focus-visible,
+.close:focus-visible,
+.results button:focus-visible,
+.details summary:focus-visible,
+.preset:focus-visible,
+.small:focus-visible,
+.inlineLink:focus-visible,
+a.who:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tab:hover:not([aria-pressed='true']) {
+    color: var(--ink);
+  }
+
+  .preset:hover:not([aria-pressed='true']),
+  .results button:hover,
+  .close:hover,
+  .small:hover:not(:disabled) {
+    background: rgb(255 255 255 / 0.2);
+  }
+
+  .inlineLink:hover,
+  a.who:hover {
+    text-decoration: underline;
+    text-decoration-color: currentColor;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .barFill,
+  .tab,
+  .preset,
+  .small,
+  .amountBox {
+    transition: none;
+  }
+
+  .preset:active,
+  .small:active {
+    transform: none;
+  }
+}

@@ -7,7 +7,7 @@ import TestnetProviders from '../../mock/TestnetProviders'
  * These tests verify that the header UI correctly adapts to different mission
  * stages — particularly stage 3 (refundable) and stage 4 (closed). This
  * validates the UI changes described in docs/plans/manual-refunds-summary.md:
- *   - Stage 3 shows "REFUND" status and "Status" label
+ *   - Stage 3 shows "Refunds open" status and "Status" label
  *   - Stage 3 hides the Tokens/Payouts manager buttons
  *   - Stage 4 shows the closed date
  */
@@ -113,18 +113,14 @@ describe('MissionProfileHeader — Refund stage behavior', () => {
       cy.contains('23h 59m').should('be.visible')
     })
 
-    it('should NOT display "REFUND" as status', () => {
+    it('should NOT display "Refunds open" as status', () => {
       cy.mount(
         <TestnetProviders>
           <MissionProfileHeader {...defaultProps} stage={1} />
         </TestnetProviders>
       )
-      cy.get('body').then(($body) => {
-        const goodTimesElements = $body.find('[class*="font-heading"]')
-        goodTimesElements.each((_i, el) => {
-          expect(el.textContent).to.not.equal('REFUND')
-        })
-      })
+      cy.contains('Deadline').should('be.visible')
+      cy.contains('Refunds open').should('not.exist')
     })
 
     it('should show the contribute button slot', () => {
@@ -156,13 +152,13 @@ describe('MissionProfileHeader — Refund stage behavior', () => {
       cy.contains('Status').should('be.visible')
     })
 
-    it('should display "REFUND" as the status value', () => {
+    it('should display "Refunds open" as the status value', () => {
       cy.mount(
         <TestnetProviders>
           <MissionProfileHeader {...refundProps} deadlinePassed={false} />
         </TestnetProviders>
       )
-      cy.contains('REFUND').should('be.visible')
+      cy.contains('Refunds open').should('be.visible')
     })
 
     it('should still display funding goal and contributions', () => {
@@ -216,7 +212,7 @@ describe('MissionProfileHeader — Refund stage behavior', () => {
         </TestnetProviders>
       )
 
-      // The status should show REFUND regardless of manager state
+      // The status should show Refunds open regardless of manager state
       cy.contains('Status').should('be.visible')
     })
   })
@@ -241,7 +237,7 @@ describe('MissionProfileHeader — Refund stage behavior', () => {
       cy.contains('Status').should('be.visible')
     })
 
-    it('should display the closed date instead of "REFUND"', () => {
+    it('should display the closed date instead of "Refunds open"', () => {
       cy.mount(
         <TestnetProviders>
           <MissionProfileHeader {...closedProps} />

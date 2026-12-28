@@ -2,8 +2,9 @@ import MissionTokenExchangeRates from '@/components/mission/MissionTokenExchange
 
 describe('MissionTokenExchangeRates', () => {
   const defaultProps = {
-    currentStage: 2,
     tokenSymbol: 'MOON',
+    // 1,000 tokens per ETH, half of them set aside for the team and MoonDAO.
+    ruleset: [{ weight: BigInt('1000000000000000000000') }, { reservedPercent: 5000 }],
   }
 
   beforeEach(() => {
@@ -16,8 +17,7 @@ describe('MissionTokenExchangeRates', () => {
   })
 
   it('Displays correct exchange rates', () => {
-    cy.get('#mission-token-exchange-rates').should('contain', '1 ETH =')
-    cy.get('#mission-token-exchange-rates').should('contain', 'MOON')
+    cy.get('#mission-token-exchange-rates').should('contain', '1 ETH = 500 $MOON')
   })
 
   it('Shows correct token symbol', () => {
@@ -26,5 +26,10 @@ describe('MissionTokenExchangeRates', () => {
       <MissionTokenExchangeRates {...defaultProps} tokenSymbol={customSymbol} />
     )
     cy.get('#mission-token-exchange-rates').should('contain', customSymbol)
+  })
+
+  it('Shows nothing while the rate is unknown', () => {
+    cy.mount(<MissionTokenExchangeRates {...defaultProps} ruleset={undefined} />)
+    cy.get('#mission-token-exchange-rates').should('not.exist')
   })
 })

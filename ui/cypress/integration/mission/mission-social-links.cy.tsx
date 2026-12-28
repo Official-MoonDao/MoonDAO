@@ -34,8 +34,8 @@ describe('MissionSocialLinks', () => {
       </TestnetProviders>
     )
 
-    cy.get('a[href="https://twitter.com/test"]').should('exist')
-    cy.get('a[href="https://twitter.com/test"]').should('have.attr', 'target', '_blank')
+    cy.get('a[href="https://x.com/test"]').should('exist')
+    cy.get('a[href="https://x.com/test"]').should('have.attr', 'target', '_blank')
   })
 
   it('renders website link when provided', () => {
@@ -45,8 +45,8 @@ describe('MissionSocialLinks', () => {
       </TestnetProviders>
     )
 
-    cy.get('a[href="https://example.com"]').should('exist')
-    cy.get('a[href="https://example.com"]').should('have.attr', 'target', '_blank')
+    cy.get('a[href="https://example.com/"]').should('exist')
+    cy.get('a[href="https://example.com/"]').should('have.attr', 'target', '_blank')
   })
 
   it('renders socialLink when provided', () => {
@@ -56,7 +56,7 @@ describe('MissionSocialLinks', () => {
       </TestnetProviders>
     )
 
-    cy.get('a[href="https://chat.example.com"]').should('exist')
+    cy.get('a[href="https://chat.example.com/"]').should('exist')
   })
 
   it('renders infoUri when provided', () => {
@@ -66,7 +66,7 @@ describe('MissionSocialLinks', () => {
       </TestnetProviders>
     )
 
-    cy.get('a[href="https://info.example.com"]').should('exist')
+    cy.get('a[href="https://info.example.com/"]').should('exist')
   })
 
   it('renders multiple links when provided', () => {
@@ -82,8 +82,8 @@ describe('MissionSocialLinks', () => {
       </TestnetProviders>
     )
 
-    cy.get('a[href="https://twitter.com/test"]').should('exist')
-    cy.get('a[href="https://example.com"]').should('exist')
+    cy.get('a[href="https://x.com/test"]').should('exist')
+    cy.get('a[href="https://example.com/"]').should('exist')
     cy.get('a[href="https://discord.gg/test"]').should('exist')
   })
 
@@ -98,5 +98,23 @@ describe('MissionSocialLinks', () => {
     )
 
     cy.get('div').should('have.class', 'custom-class')
+  })
+
+  it('leaves out anything that is not a web address, and repeats', () => {
+    cy.mount(
+      <TestnetProviders>
+        <MissionSocialLinks
+          socials={{
+            communications: 'https://discord.gg/test',
+            discord: 'https://discord.gg/test',
+            website: 'javascript:alert(1)',
+            infoUri: '',
+          }}
+        />
+      </TestnetProviders>
+    )
+
+    cy.get('[data-cy-root] a').should('have.length', 1)
+    cy.get('a[href^="javascript"]').should('not.exist')
   })
 })

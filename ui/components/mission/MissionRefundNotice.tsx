@@ -27,8 +27,8 @@ export default function MissionRefundNotice({
   isOverviewMission: boolean
 }) {
   return (
-    <p className="text-sm leading-relaxed text-gray-300">
-      <strong className="text-white">Refunds: </strong>
+    <p>
+      <strong>Refunds: </strong>
       {refundWindowText(refundPeriod)}{' '}
       {isOverviewMission &&
         'The Overview Flight USD milestone is separate from the on-chain goal. '}
