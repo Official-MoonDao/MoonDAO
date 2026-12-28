@@ -57,7 +57,10 @@ export function useSceneStep(
   replayKey: number,
   loop = false
 ): { step: number; done: boolean } {
-  const reduce = useReducedMotion()
+  // The server can't know the visitor's setting, so the first render matches its page.
+  const [ready, setReady] = useState(false)
+  useEffect(() => setReady(true), [])
+  const reduce = useReducedMotion() && ready
   const inView = useInView(ref, { amount: 0.4, once: !loop })
   const playing = active ?? inView
   const timeline = useMotionValue(0)
