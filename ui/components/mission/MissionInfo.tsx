@@ -9,6 +9,7 @@ import { useShallowQueryRoute } from '@/lib/utils/hooks'
 import home from '@/components/home/citizen/CitizenHome.module.css'
 import MissionActivityList from './MissionActivityList'
 import MissionContributorTiersPanel from './MissionContributorTiersPanel'
+import MissionDescription from './MissionDescription'
 import MissionFlyWithFrankExplainer from './MissionFlyWithFrankExplainer'
 import MissionPayRedeem, { MissionPayRedeemProps } from './MissionPayRedeem'
 import MissionSocialLinks from './MissionSocialLinks'
@@ -130,11 +131,9 @@ export default function MissionInfo({
                 />
               </div>
             )}
-            <div
-              className="prose prose-invert prose-lg max-w-none [&>p]:text-gray-300 [&>p]:leading-relaxed [&>h1]:text-white [&>h2]:text-white [&>h3]:text-white [&>ul]:text-gray-300 [&>ol]:text-gray-300 [&>a]:text-indigo-400"
-              dangerouslySetInnerHTML={{
-                __html: getMissionDescription(mission?.id, mission?.metadata?.description),
-              }}
+            <MissionDescription
+              className="prose prose-invert prose-lg max-w-none"
+              html={getMissionDescription(mission?.id, mission?.metadata?.description)}
             />
             <MissionSocialLinks
               socials={{
