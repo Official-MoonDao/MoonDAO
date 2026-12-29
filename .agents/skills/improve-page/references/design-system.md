@@ -35,6 +35,8 @@ often with purple gradients. That is the old look to replace, not to extend.
 | Picture that falls back to an initial | `DirectoryImage` |
 | Rows of links, each with a note | `components/directory/LinkList` |
 | Main button | `components/home/citizen/CitizenButton` |
+| Pop-up | `components/layout/SiteDialog` |
+| Small animated example of a step | `components/explainer/scene`, showing its finished state with reduced motion |
 | Section artwork | `components/home/citizen/Backdrop`, inside an element with `print` |
 | Fonts and motion flag on other pages | `components/home/citizen/PrintHead` |
 | Fade in on scroll | `components/home/citizen/Reveal` |
@@ -56,6 +58,7 @@ copying it.
 - Avoid boxes inside boxes. Space and type separate things well enough.
 - Text over artwork needs a dark gradient or a solid label behind it, at every
   width. Aim for WCAG AA contrast, 4.5:1 for normal text.
+- Two long numbers side by side need room to stack at 320px.
 - Reserve space for things that load late, so nothing moves under a tap.
 
 ## Artwork and pictures

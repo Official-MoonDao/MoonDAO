@@ -21,7 +21,7 @@ take it from the open pull request rather than writing another.
 ```tsx
 <>
   <WebsiteHead title="Jobs" description="What a searcher gets here, in one sentence." />
-  <DirectoryShell title="Jobs" intro="One sentence." artwork="/assets/home-print/foil-lines.webp" action={…}>
+  <DirectoryShell title="Jobs" intro="One sentence." artwork="/assets/home-print/foil-lines.webp" details={…}>
     …
   </DirectoryShell>
   <NoticeFooter … isFullwidth />
@@ -31,7 +31,8 @@ take it from the open pull request rather than writing another.
 - Add the route to `lib/layout/fullscreenPaths.ts`, or the page sits inside the old
   side margins.
 - `DirectoryShell` prints the only `h1`. Sections use `h2`, items `h3`.
-- Keep the `action` label to two or three words. Longer ones are cut off on phones.
+- Put the header's buttons in `details`, under the sentence. `action` sits beside the title
+  and only fits two or three words on a phone.
 - Artwork needs a `focus` when its subject isn't in the middle. Look at the wide
   desktop crop as well as the phone: the subject can be out of view there.
 - `LinkList` is for rows of links, each with a line on what it leads to.
@@ -67,7 +68,9 @@ export const getStaticProps = async () => {
    and the browser agree.
 6. **Long lists stay in the HTML.** Show some, keep the rest with `hidden`, and add
    search. News went from 71,000px tall on a phone to 6,000px without losing a link.
-7. **Leave money, votes and permissions alone.** Change how they look, not how they
+7. **Finish the job.** Fixing a page's bugs is not redesigning it. If old cards, gradients or
+   shared parts are still inside, it isn't done.
+8. **Leave money, votes and permissions alone.** Change how they look, not how they
    decide. Report bugs in them separately.
 
 ## Working on several pages at once
@@ -77,4 +80,7 @@ export const getStaticProps = async () => {
 - Parallel branches collide on lists such as `fullscreenPaths.ts` and
   `.mocharc-cypress-unit.json`. Put each new line in a different place, and try the
   merge with `git merge-tree --write-tree <branch> <branch>`.
+- Merge them all into one local branch, build that, and look at the result. Styles that
+  clash and tests that only pass alone show up there.
+- When something else merges, check again that each still merges with `main`.
 - Pure logic goes in `lib/`: the unit tests can't import a component that imports CSS.

@@ -11,7 +11,8 @@ fit your page. They are leads, not a complete list.
 - Profile and detail pages
 - 3D, maps and heavy pages
 - Shared parts and layout
-- Accounts, forms and payments
+- Forms and pop-ups
+- Accounts and payments
 - After a merge
 
 ## Any page
@@ -49,6 +50,15 @@ fit your page. They are leads, not a complete list.
 - **Links that go somewhere else than they say.** Compare each label with where it
   leads, "Template" links above all. (#2062, #2064)
 
+- **Dead ends.** An "On this page" link to a section that is gone, a button hidden for the
+  visitor its label is written for. Click every one. (#2054, #2066)
+- **A failed refresh wiping a loaded page.** Block the second request, not the first. Keep
+  what was there and say it may be old. (#2066, #2068)
+- **Only broken with reduced motion on.** The server can't know the setting, so the first
+  browser render must match it. Load every page once with it on and read the console. (#2054, #2068)
+- **Privacy and status text that no longer matches the code.** Read the code behind the
+  sentence. (#2067)
+
 ## Lists, search and paging
 
 - **Past the end:** open `?page=99`. It should land on the last page. (#2031, #2037)
@@ -69,6 +79,7 @@ fit your page. They are leads, not a complete list.
   empty. (#2062)
 - **Raw Markdown, template instructions or HTML entities** in summaries, and words
   glued together where tags were removed. Read ten live ones. (#2045, #2059)
+- **Keyboard focus lost** when "Show more" replaces the button that was pressed. (#2061)
 - **Changing page or tab** should reset what no longer applies and survive the back
   button and a reload.
 
@@ -84,6 +95,11 @@ fit your page. They are leads, not a complete list.
 - **Unknown shown as a number**: `$undefined`, `NaN`, or a small amount rounded to 0.
   (#2045, #2057)
 - **A label from one period on a figure from another.** A Q1 budget was titled Q4. (#2064)
+- **The same result in two places.** They drift apart, most of all after the visitor acts.
+  Keep one. (#2047, #2068)
+- **Features nobody could use.** Run them on the last forty real records. A budget form
+  looked for a heading the template doesn't have, and a real $2,500 request was read
+  as $0. (#2064)
 - **Scam tokens** sent to a public wallet: don't print their names. (#2057)
 - **Work in a hidden tab.** Pausing it is good; refresh when the tab returns. (#2021)
 - **Missing locations** are placed in Antarctica on purpose. Expect a cluster of dots
@@ -96,6 +112,8 @@ fit your page. They are leads, not a complete list.
 - **During the event**, does the page still say it's on, or has it skipped to next
   week? Set the clock to before, during and just after. (#2059)
 - **"Invalid Date"** from an empty field. (#2043)
+- **A closing date that ends the day before.** Decide once, in one helper, that it lasts
+  through its day. (#2049)
 - **"Now" inside a query** changes every second, so the page never stops reloading. Fix
   the time once. If the server and browser both need it, pass it from the server. (#2044)
 
@@ -158,7 +176,31 @@ fit your page. They are leads, not a complete list.
 - **Icons and links without names**, or with the wrong icon or destination. Click
   every link once. (#2037)
 
-## Accounts, forms and payments
+- **Equal styles from two CSS modules on one element.** Which one wins depends on load
+  order, so it can look right in the preview and wrong once built, or after visiting
+  another page first. Double the class (`.a.a`) in the one that must win. (#2047, #2054, #2068)
+
+## Forms and pop-ups
+
+- **Editing that loses fields.** Everything the form saves, it must load first. Editing a
+  proposal dropped its budget and its type. (#2064)
+- **An edit announced as new**, in Discord or by email. (#2064)
+- **"Try again" after it already worked.** Once the record exists, a later error must not
+  ask for it again. After a lost connection, say where to look first. (#2064, #2066)
+- **Lost drafts.** Close the form, reload, and come back. (#2062, #2064)
+- **Values the site or contract will refuse.** If a minimum is stated, it must be
+  selectable. A disabled button says why. (#2054, #2068)
+- **What the system read from someone's document** should be shown back to them before
+  they send it. (#2064)
+- **The first problem gets the focus**, with its message beside it. (#2064)
+- **Single-key shortcuts** firing on Ctrl or Cmd, or while a key is held. Ctrl+S once
+  cast a vote. (#2062)
+- **Pop-ups lose the page's look.** They are drawn outside it, so tokens and dark mode are
+  missing. Use `SiteDialog`, and check Escape, Tab and focus with a second one open.
+  (#2062, #2068)
+- **Editors from a package** bring a black box and small text. (#2062)
+
+## Accounts and payments
 
 Most of this needs a session you won't have. Read the code, test with mocks, and put
 the live check in the pull request. Don't make a real payment: previews run on
@@ -171,6 +213,12 @@ mainnet, so payments there are real. (#2004)
 - **Signed-out visitors hitting wallet code.** Watch the console for unhandled errors
   while signed out. (#2053)
 - **Double submits and reloads** halfway through a payment. (#2004)
+- **"Nothing was sent" after an unconfirmed payment.** Nobody knows that yet. Link the
+  transaction instead. (#2066)
+- **Limits checked against real fees.** Simulate the call with `eth_call` on the live
+  contract. Report what fails; don't change it on a design branch. (#2068)
+- **Money wording** that promises more than the published terms. (#2068)
+- **A sign-in wall on something harmless.** Let visitors try a calculator first. (#2054)
 - **Signed in, signed out, Citizen, manager:** four versions of most pages. Look for
   a Join button shown to people who have joined.
 

@@ -103,7 +103,8 @@ one of those pages afterwards.
 - **Write a test that fails without the fix.** Behavior in a browser goes in
   `playwright/<page>.spec.ts`, for phone and desktop. Pure logic goes in
   `scripts/<name>.test.ts`, which also has to be listed in
-  `scripts/.mocharc-cypress-unit.json` or it never runs.
+  `scripts/.mocharc-cypress-unit.json` or it never runs. A `.tsx` test goes in the
+  `test:feature-logic` script in `package.json` instead.
 - **Run what covers the change**, from `ui/`:
   `yarn lint`, `yarn test:cypress-unit`, `npx tsc --noEmit`,
   `npx cypress run --component --spec "<paths>"`, and the Playwright spec with
@@ -115,6 +116,9 @@ one of those pages afterwards.
 - **When a check fails, find out whether the page or the check is wrong.** Eight
   missed clicks on the globe once turned out to be a script that measured it
   before the page scrolled. Don't dismiss it, and don't "fix" a working page.
+- **See the signed-in states anyway.** In a throwaway copy, hardcode an address and mock the
+  APIs, then walk through sending, failing and editing. Take it out again before you
+  commit.
 - For 3D, code splitting or anything that behaves differently once built, test a
   production build. Stop the dev server first (they share `.next`), run
   `preview.sh --build`, then `preview.sh 3100 --prod`. Only there does the
