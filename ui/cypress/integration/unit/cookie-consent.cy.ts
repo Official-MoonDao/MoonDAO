@@ -1,6 +1,6 @@
-import { cookieBannerDecision, normalizeGeoCountry } from '@/lib/geo/countryCode'
+import { analyticsDefault, normalizeGeoCountry } from '@/lib/geo/countryCode'
 
-describe('cookie banner country decision', () => {
+describe('analytics default by country', () => {
   it('normalizes edge country codes', () => {
     expect(normalizeGeoCountry('us')).to.equal('US')
     expect(normalizeGeoCountry(' US, US ')).to.equal('US')
@@ -13,22 +13,22 @@ describe('cookie banner country decision', () => {
     expect(normalizeGeoCountry('not-a-country')).to.equal(null)
   })
 
-  it('grants without a prompt for the US and its territories', () => {
+  it('is on for the US and its territories', () => {
     for (const code of ['US', 'us', 'USA', 'PR', 'GU', 'VI', 'AS', 'MP', 'UM']) {
-      expect(cookieBannerDecision(code)).to.equal('grant')
+      expect(analyticsDefault(code)).to.equal('on')
     }
   })
 
-  it('prompts only for a confirmed non-US country', () => {
-    expect(cookieBannerDecision('GB')).to.equal('prompt')
-    expect(cookieBannerDecision('DE')).to.equal('prompt')
-    expect(cookieBannerDecision('CA')).to.equal('prompt')
+  it('is off everywhere else', () => {
+    expect(analyticsDefault('GB')).to.equal('off')
+    expect(analyticsDefault('DE')).to.equal('off')
+    expect(analyticsDefault('CA')).to.equal('off')
   })
 
-  it('does not prompt when the country is unknown', () => {
-    expect(cookieBannerDecision(null)).to.equal('skip')
-    expect(cookieBannerDecision(undefined)).to.equal('skip')
-    expect(cookieBannerDecision('XX')).to.equal('skip')
-    expect(cookieBannerDecision('T1')).to.equal('skip')
+  it('is unknown when the country is', () => {
+    expect(analyticsDefault(null)).to.equal('unknown')
+    expect(analyticsDefault(undefined)).to.equal('unknown')
+    expect(analyticsDefault('XX')).to.equal('unknown')
+    expect(analyticsDefault('T1')).to.equal('unknown')
   })
 })
