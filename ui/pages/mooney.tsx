@@ -1,6 +1,8 @@
 import type { GetStaticProps } from 'next'
+import Image from 'next/image'
 import Link from 'next/link'
 import { mooneyBudgetForQuarter } from '@/lib/contributions/rewardPool'
+import { getAllChainAddresses } from '@/lib/mooney/utils/contractAddresses'
 import { DISTRIBUTION_DATE, TOKEN_DISTRIBUTION } from '@/lib/mooney/utils/tokenData'
 import { getRetroCohort } from '@/lib/projectCycle/cycleQuarters'
 import DirectoryShell from '@/components/directory/DirectoryShell'
@@ -27,11 +29,36 @@ export default function Mooney({ reward }: MooneyProps) {
         title="MOONEY"
         intro="The token members use to decide where MoonDAO's money goes."
         artwork="/assets/home-print/rainbow-dusk.webp"
+        focus="70% 22%"
         details={
-          <div className={styles.cta}>
-            <Link href="/get-mooney" className={home.button} data-cta-location="mooney_hero">
-              Get MOONEY
-            </Link>
+          <>
+            <div className={`${home.actions} ${styles.cta}`}>
+              <Link href="/get-mooney" className={home.button} data-cta-location="mooney_hero">
+                Get MOONEY
+              </Link>
+              <Link href="/lock" className={home.ghost}>
+                Lock it to vote
+              </Link>
+            </div>
+            <dl className={styles.glance}>
+              <div>
+                <dt>Supply</dt>
+                <dd>2.62 billion, fixed</dd>
+              </div>
+              <div>
+                <dt>Networks</dt>
+                <dd>
+                  {getAllChainAddresses()
+                    .map(({ chainName }) => chainName)
+                    .join(', ')}
+                </dd>
+              </div>
+            </dl>
+          </>
+        }
+        action={
+          <div className={styles.coin} aria-hidden>
+            <Image src="/Original.png" alt="" width={300} height={313} priority />
           </div>
         }
       >
