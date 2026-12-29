@@ -50,7 +50,9 @@ export const userUrl: NonNullable<MarkdownProps['urlTransform']> = (url, key) =>
   key === 'src' && PASTED_PICTURE.test(url) ? url : defaultUrlTransform(unwrapGoogleRedirect(url))
 
 type TreeNode = {
+  type?: string
   tagName?: string
+  value?: string
   properties?: Record<string, unknown>
   children?: TreeNode[]
 }
@@ -83,6 +85,31 @@ function followRenamedAnchors() {
       const target = String(link.href).slice(1)
       if (!names.has(target) && names.has(PREFIX + target)) link.href = `#${PREFIX}${target}`
     }
+  }
+}
+
+const HEADING = /^h[1-6]$/
+const SHOWS_WITHOUT_WORDS = new Set(['img', 'video', 'iframe'])
+
+const hasContent = (node: TreeNode): boolean =>
+  node.type === 'text'
+    ? Boolean(node.value?.trim())
+    : SHOWS_WITHOUT_WORDS.has(node.tagName ?? '') || Boolean(node.children?.some(hasContent))
+
+/**
+ * A blank line styled as a heading in Google Docs arrives as a heading with no words: a
+ * gap on the page and an empty stop for screen readers. Goes before plugins that add to headings.
+ */
+export function dropEmptyHeadings() {
+  return (tree: TreeNode) => {
+    const visit = (node: TreeNode) => {
+      if (!node.children) return
+      node.children = node.children.filter(
+        (child) => !(HEADING.test(child.tagName ?? '') && !hasContent(child))
+      )
+      node.children.forEach(visit)
+    }
+    visit(tree)
   }
 }
 

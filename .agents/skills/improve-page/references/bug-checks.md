@@ -140,6 +140,10 @@ fit your page. They are leads, not a complete list.
   box. (#2043, #2061)
 - **Links people typed:** missing `https://`, a private admin link, a bare word. Only
   let web and email addresses through. (#2043, #2044, #2049)
+- **Text saved before a fix.** Mending an importer helps only what is saved afterwards.
+  Proposals and reports already stored keep the old shape, so mend it where the text is
+  shown too. Then run the repair over every stored text and read what it changes: one
+  proposal with broken tables turned out to be 25.
 
 ## 3D, maps and heavy pages
 
