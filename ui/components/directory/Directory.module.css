@@ -3,6 +3,8 @@
 .page {
   min-height: 100vh;
   --tile: rgb(255 255 255 / 0.07);
+  /* The site header is 4rem, so the artwork would otherwise sit on it. */
+  padding-top: 8px;
 }
 
 /* Header: a short strip of artwork that fades into the page. */
