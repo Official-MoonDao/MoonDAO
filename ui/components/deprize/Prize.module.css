@@ -2,6 +2,8 @@
 
 .page {
   min-height: 100vh;
+  /* A few pixels so the hero artwork does not sit flush against the site header. */
+  padding-top: 8px;
 }
 
 /* A doubled class (.full.full) means the element also has a class from
