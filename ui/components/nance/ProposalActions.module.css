@@ -1,0 +1,333 @@
+/* What you can do on a proposal: vote, edit and delete. The dialogs open outside the
+   page, so their colors come from the homepage's `.root` on the panel itself. */
+
+.vote {
+  display: inline-flex;
+  width: 100%;
+  min-height: 3.25rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0.7rem 1.2rem;
+  border-radius: 0.75rem;
+  background: #fff;
+  color: #0a0e45;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  touch-action: manipulation;
+  transition: background-color 160ms ease;
+}
+
+.vote:focus-visible {
+  outline: 2px solid #ffce5c;
+  outline-offset: 3px;
+}
+
+.vote:disabled {
+  background: rgb(255 255 255 / 0.14);
+  color: rgb(255 255 255 / 0.84);
+  cursor: not-allowed;
+}
+
+.mine {
+  margin-top: 0.75rem;
+}
+
+.layer {
+  position: relative;
+  z-index: 50;
+}
+
+.shade {
+  position: fixed;
+  inset: 0;
+  background: rgb(3 5 26 / 0.78);
+  animation: appear 160ms ease;
+}
+
+.scroll {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  overflow-y: auto;
+  padding: 1rem;
+  place-items: end center;
+}
+
+.panel.panel {
+  position: relative;
+  width: 100%;
+  max-width: 30rem;
+  padding: 1.5rem 1.25rem 1.25rem;
+  border-radius: 1.1rem;
+  background: #0f1547;
+  box-shadow: 0 0 0 1px var(--rule), 0 1.5rem 4rem rgb(0 0 0 / 0.5);
+  animation: rise 220ms var(--ease-ui);
+}
+
+.panel h2 {
+  padding-right: 3rem;
+}
+
+.close {
+  position: absolute;
+  top: 0.9rem;
+  right: 0.75rem;
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.6rem;
+  place-items: center;
+}
+
+.close svg {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+
+.name {
+  margin-top: 0.35rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.choices {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+
+.choice {
+  display: flex;
+  min-height: 3.5rem;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.6rem 1rem;
+  border-radius: 0.75rem;
+  background: rgb(255 255 255 / 0.08);
+  font-weight: 600;
+  text-align: left;
+  touch-action: manipulation;
+  transition: background-color 160ms ease, box-shadow 160ms ease;
+}
+
+.choice[aria-pressed='true'] {
+  background: rgb(255 255 255 / 0.16);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+.choice svg {
+  width: 1.3rem;
+  height: 1.3rem;
+  margin-left: auto;
+}
+
+.dot {
+  flex: none;
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 0.2rem;
+}
+
+.power {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-block: 1.25rem 1rem;
+}
+
+.power b {
+  font-variant-numeric: tabular-nums;
+}
+
+.notice {
+  margin-bottom: 1rem;
+  padding-left: 0.9rem;
+  border-left: 3px solid var(--sun);
+  line-height: 1.45;
+}
+
+.notice a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.submit.submit {
+  display: inline-flex;
+  width: 100%;
+  min-height: 3.25rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0.7rem 1.2rem;
+  border-radius: 0.75rem;
+  background: var(--ink);
+  color: #0a0e45;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  touch-action: manipulation;
+}
+
+.submit.submit:disabled {
+  background: rgb(255 255 255 / 0.14);
+  color: var(--muted);
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+.panel :is(a, button):focus-visible,
+.edit :is(a, button, input):focus-visible,
+.quiet:focus-visible {
+  border-radius: 0.75rem;
+  outline: 2px solid var(--sun);
+  outline-offset: 2px;
+}
+
+/* Editing and deleting, which only the author sees. */
+
+.quiet {
+  min-height: 2.75rem;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 0.4);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+
+.pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+.pair > * {
+  flex: 1 1 10rem;
+}
+
+.pair > :disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.edit {
+  flex-basis: 100%;
+  max-width: 44rem;
+  margin-top: 0.75rem;
+  padding: clamp(1.1rem, 2.5vw, 1.6rem);
+  border-radius: 1rem;
+  background: rgb(7 11 52 / 0.82);
+  box-shadow: 0 0 0 1px var(--rule);
+}
+
+.editHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.editHead button {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+}
+
+.editHead svg {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+
+.edit > p {
+  margin-top: 0.35rem;
+  color: var(--muted);
+}
+
+.field {
+  display: block;
+  margin-block: 1.25rem;
+}
+
+.field span {
+  display: block;
+  margin-bottom: 0.4rem;
+  font-weight: 600;
+}
+
+.field input {
+  width: 100%;
+  min-height: 3.25rem;
+  padding: 0.6rem 1rem;
+  border: 1px solid var(--rule);
+  border-radius: 0.75rem;
+  background: rgb(255 255 255 / 0.06);
+  color: var(--ink);
+  font-size: 1.0625rem;
+}
+
+.busy {
+  pointer-events: none;
+  opacity: 0.5;
+}
+
+.preview {
+  max-height: 20rem;
+  margin-top: 1rem;
+  padding: 1rem;
+  overflow-y: auto;
+  border: 1px solid var(--rule);
+  border-radius: 0.75rem;
+}
+
+.edit .submit {
+  margin-top: 1.25rem;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+}
+
+@media (min-width: 640px) {
+  .scroll {
+    place-items: center;
+  }
+
+  .panel.panel {
+    padding: 1.75rem;
+  }
+
+  .edit .submit {
+    width: auto;
+  }
+}
+
+@media (hover: hover) {
+  .vote:hover:not(:disabled),
+  .submit.submit:hover:not(:disabled) {
+    background: #ffce5c;
+  }
+
+  .choice:hover:not([aria-pressed='true']) {
+    background: rgb(255 255 255 / 0.13);
+  }
+
+  .quiet:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shade,
+  .panel.panel {
+    animation: none;
+  }
+}

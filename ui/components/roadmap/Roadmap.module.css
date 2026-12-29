@@ -1,0 +1,125 @@
+/* Sits on the homepage's `.root` tokens (CitizenHome.module.css). */
+
+.phases {
+  display: grid;
+  gap: clamp(3.5rem, 7vw, 6.5rem);
+}
+
+.phase {
+  display: grid;
+  gap: 1.5rem 4rem;
+  align-items: start;
+  scroll-margin-top: 6rem;
+}
+
+.picture {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  border-radius: 1rem;
+  background: rgb(255 255 255 / 0.06);
+}
+
+.picture img {
+  object-fit: cover;
+}
+
+.year {
+  margin-bottom: 0.35rem;
+  color: var(--sun);
+  font-weight: 600;
+}
+
+.description {
+  max-width: 60ch;
+  margin-top: 0.9rem;
+  color: var(--muted);
+}
+
+.milestones {
+  margin: 1.5rem 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.milestones li {
+  padding-block: 1rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.milestones h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.milestones a {
+  padding-block: 0.6rem;
+  margin-block: -0.6rem;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+
+.milestones a:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 3px;
+}
+
+.milestones p {
+  max-width: 62ch;
+  margin-top: 0.25rem;
+  color: var(--muted);
+}
+
+.ahead {
+  color: var(--sun);
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.roles {
+  display: grid;
+  gap: 2.5rem 5rem;
+  margin-top: clamp(4rem, 8vw, 7rem);
+}
+
+.roles ul {
+  display: grid;
+  gap: 0.6rem;
+  margin: 1.1rem 0 0;
+  padding-left: 1.25rem;
+  list-style: disc;
+  color: var(--muted);
+}
+
+.join {
+  margin-top: clamp(4rem, 8vw, 7rem);
+}
+
+.join p {
+  max-width: 55ch;
+  margin-top: 0.9rem;
+  color: var(--muted);
+}
+
+.join > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+@media (min-width: 900px) {
+  .phase {
+    grid-template-columns: 2fr 3fr;
+  }
+
+  .roles {
+    grid-template-columns: 1fr 1fr;
+  }
+}

@@ -1,0 +1,228 @@
+/* Proposals, jobs and reports, as their authors wrote them. Reads on any dark page. */
+
+.body {
+  color: rgb(255 255 255 / 0.9);
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.body > :first-child {
+  margin-top: 0;
+}
+
+.body > :last-child {
+  margin-bottom: 0;
+}
+
+.body h2,
+.body h3,
+.body h4,
+.body h5,
+.body h6 {
+  margin: 1.75em 0 0.6em;
+  color: #fff;
+  font-family: 'Bricolage Grotesque', Lato, system-ui, sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+  text-wrap: balance;
+  /* An anchor link stops below the site's header. */
+  scroll-margin-top: 5.5rem;
+}
+
+.body h2 {
+  font-size: 1.625rem;
+}
+
+.body h3 {
+  font-size: 1.375rem;
+}
+
+.body h4 {
+  font-size: 1.1875rem;
+}
+
+.body h5,
+.body h6 {
+  font-size: 1.0625rem;
+}
+
+/* Google Docs makes headings bold a second time. */
+.body :is(h2, h3, h4, h5, h6) strong {
+  font-weight: inherit;
+}
+
+.body p,
+.body ul,
+.body ol,
+.body blockquote,
+.body pre,
+.body figure {
+  margin: 0 0 1em;
+}
+
+.body strong {
+  color: #fff;
+  font-weight: 700;
+}
+
+.body a {
+  color: #fff;
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 0.5);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+}
+
+.body a:focus-visible {
+  border-radius: 0.2rem;
+  outline: 2px solid #ffce5c;
+  outline-offset: 3px;
+}
+
+@media (hover: hover) {
+  .body a:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+.body ul {
+  padding-left: 1.35rem;
+  list-style: disc;
+}
+
+.body ol {
+  padding-left: 1.6rem;
+  list-style: decimal;
+}
+
+.body li {
+  margin-block: 0.45em;
+}
+
+.body li::marker {
+  color: rgb(255 255 255 / 0.6);
+}
+
+.body li > :is(ul, ol) {
+  margin: 0.45em 0 0;
+}
+
+.body li > p {
+  margin-bottom: 0.4em;
+}
+
+/* Checklists bring their own box, so no bullet beside it. */
+.body li:has(> input[type='checkbox']) {
+  margin-left: -1.35rem;
+  list-style: none;
+}
+
+.body input[type='checkbox'] {
+  width: 1.05em;
+  height: 1.05em;
+  margin-right: 0.6em;
+  vertical-align: -0.12em;
+  accent-color: #ffce5c;
+}
+
+.body blockquote {
+  padding-left: 1.1rem;
+  border-left: 2px solid rgb(255 255 255 / 0.35);
+}
+
+.body hr {
+  margin: 2em 0;
+  border: 0;
+  border-top: 1px solid rgb(255 255 255 / 0.18);
+}
+
+.body code {
+  padding: 0.1em 0.35em;
+  border-radius: 0.3rem;
+  background: rgb(255 255 255 / 0.12);
+  font-size: 0.94em;
+}
+
+.body pre {
+  overflow-x: auto;
+  padding: 1rem 1.1rem;
+  border-radius: 0.8rem;
+  background: rgb(255 255 255 / 0.08);
+}
+
+.body pre code {
+  padding: 0;
+  background: none;
+}
+
+.body img,
+.body video {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.8rem;
+}
+
+.body figcaption,
+.body small {
+  color: rgb(255 255 255 / 0.72);
+  font-size: 1rem;
+}
+
+.body mark {
+  padding-inline: 0.15em;
+  border-radius: 0.2rem;
+  background: #ffce5c;
+  color: #0a0e45;
+}
+
+.video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  margin-bottom: 1em;
+  border: 0;
+  border-radius: 0.8rem;
+}
+
+/* A wide table scrolls by itself, so the page never does. */
+.table {
+  overflow-x: auto;
+  margin-bottom: 1.5em;
+  border-block: 1px solid rgb(255 255 255 / 0.18);
+}
+
+.table:focus-visible {
+  outline: 2px solid #ffce5c;
+  outline-offset: 3px;
+}
+
+.table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 1rem;
+  line-height: 1.45;
+  text-align: left;
+  overflow-wrap: normal;
+}
+
+.table :is(th, td) {
+  min-width: 7.5rem;
+  padding: 0.7rem 1.25rem 0.7rem 0;
+  vertical-align: top;
+}
+
+.table :is(th, td):last-child {
+  padding-right: 0;
+}
+
+.table th {
+  color: #fff;
+  font-weight: 700;
+}
+
+.table tr + tr > *,
+.table thead + tbody > tr:first-child > * {
+  border-top: 1px solid rgb(255 255 255 / 0.14);
+}

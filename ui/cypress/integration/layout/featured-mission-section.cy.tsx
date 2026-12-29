@@ -43,7 +43,7 @@ describe('<FeaturedMissionSection />', () => {
     )
 
     if (FEATURED_MISSION && FEATURED_MISSION.id) {
-      cy.contains('Featured Mission').should('be.visible')
+      cy.contains('Featured mission').should('be.visible')
       cy.contains('Go to Space with Frank White').should('be.visible')
       cy.get('[data-testid="mission-featured-title"]').should(($h) => {
         const el = $h[0] as HTMLElement
@@ -63,7 +63,7 @@ describe('<FeaturedMissionSection />', () => {
 
     // Component should return null when no featured mission data
     cy.get('section').should('not.exist')
-    cy.contains('Featured Mission').should('not.exist')
+    cy.contains('Featured mission').should('not.exist')
   })
 
   it('Verifies FEATURED_MISSION config flag behavior', () => {

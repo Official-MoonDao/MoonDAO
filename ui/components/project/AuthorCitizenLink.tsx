@@ -4,6 +4,7 @@ import { getIPFSGateway } from '@/lib/ipfs/gateway'
 import { generatePrettyLinkWithId } from '@/lib/subscription/pretty-links'
 import { loadCitizenByOwner } from '@/lib/tableland/tableNft'
 import { useENS } from '@/lib/utils/hooks/useENS'
+import styles from './AuthorCitizenLink.module.css'
 
 type AuthorCitizenLinkProps = {
   authorAddress: string
@@ -22,6 +23,7 @@ export default function AuthorCitizenLink({
   enabled = true,
 }: AuthorCitizenLinkProps) {
   const [citizenMeta, setCitizenMeta] = useState<any>(null)
+  const [avatarFailed, setAvatarFailed] = useState(false)
   const { data: ensData } = useENS(authorAddress)
   const shortAddress = `${authorAddress.slice(0, 6)}...${authorAddress.slice(-4)}`
 
@@ -34,6 +36,7 @@ export default function AuthorCitizenLink({
         const name = nft?.metadata?.name
         if (cancelled || !name || name === 'Failed to load NFT metadata') return
         setCitizenMeta({ ...nft.metadata, id: String(nft.metadata.id || nft.id) })
+        setAvatarFailed(false)
       })
       .catch(() => {
         // Not a citizen, or the table is unavailable.
@@ -43,7 +46,7 @@ export default function AuthorCitizenLink({
     }
   }, [authorAddress, citizenContract, enabled])
 
-  const displayName = citizenMeta?.name || authorName || null
+  const displayName: string | null = citizenMeta?.name || authorName || null
   const addressLabel = ensData?.name || shortAddress
   const avatarSrc = getIPFSGateway(
     citizenMeta?.image || `https://cdn.stamp.fyi/avatar/${authorAddress}`
@@ -58,42 +61,23 @@ export default function AuthorCitizenLink({
   const linkHref = href || explorerAddressUrl
   const linkProps = href ? {} : { target: '_blank' as const, rel: 'noopener noreferrer' }
 
-  const containerClasses = compact
-    ? 'flex items-center gap-1.5 h-7 bg-white/5 border border-white/10 rounded-lg px-2 hover:bg-white/10 transition-colors group min-w-0'
-    : 'flex items-center gap-2 h-7 sm:h-9 bg-white/5 border border-white/10 rounded-lg px-2 sm:px-3 hover:bg-white/10 transition-colors group min-w-0'
-
-  const avatarWrapperClasses = compact
-    ? 'w-5 h-5 rounded-full overflow-hidden flex-shrink-0'
-    : 'w-5 h-5 sm:w-6 sm:h-6 rounded-full overflow-hidden flex-shrink-0'
-
-  const displayNameClasses = compact
-    ? 'text-xs text-gray-300 group-hover:text-white transition-colors truncate'
-    : 'text-xs sm:text-sm text-gray-300 group-hover:text-white transition-colors truncate'
-
-  const addressClasses = compact
-    ? 'text-[11px] font-mono text-gray-500 group-hover:text-gray-300 transition-colors hidden md:inline'
-    : 'text-xs sm:text-sm font-mono text-gray-500 group-hover:text-gray-300 transition-colors hidden sm:inline'
+  const name = displayName || addressLabel
 
   return (
     <Link
       href={linkHref}
       {...linkProps}
-      className="no-underline"
+      className={`${styles.author} ${compact ? styles.compact : ''}`}
       onClick={(e) => e.stopPropagation()}
     >
-      <div className={containerClasses}>
-        <div className={avatarWrapperClasses}>
-          <img
-            src={avatarSrc}
-            alt={displayName || addressLabel}
-            width={24}
-            height={24}
-            className="w-full h-full object-cover"
-          />
-        </div>
-        {displayName && <span className={displayNameClasses}>{displayName}</span>}
-        <span className={addressClasses}>{addressLabel}</span>
-      </div>
+      <span className={styles.face} aria-hidden>
+        {avatarFailed ? (
+          (displayName || '').charAt(0).toUpperCase()
+        ) : (
+          <img src={avatarSrc} alt="" loading="lazy" onError={() => setAvatarFailed(true)} />
+        )}
+      </span>
+      <span className={styles.name}>{name}</span>
     </Link>
   )
 }
