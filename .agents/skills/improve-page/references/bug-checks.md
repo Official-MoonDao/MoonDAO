@@ -97,6 +97,10 @@ fit your page. They are leads, not a complete list.
 - **A label from one period on a figure from another.** A Q1 budget was titled Q4. (#2064)
 - **The same result in two places.** They drift apart, most of all after the visitor acts.
   Keep one. (#2047, #2068)
+- **The same fact on several pages.** Search the site for each figure you keep. One page
+  said 80 projects, two said 100+. Read them from one constant. (#2054)
+- **Today's setting shown as history.** An audit of an old quarter fell back to the
+  current budget and showed it as what was paid. Open the oldest record too. (#2069)
 - **Features nobody could use.** Run them on the last forty real records. A budget form
   looked for a heading the template doesn't have, and a real $2,500 request was read
   as $0. (#2064)
@@ -179,6 +183,12 @@ fit your page. They are leads, not a complete list.
 - **Equal styles from two CSS modules on one element.** Which one wins depends on load
   order, so it can look right in the preview and wrong once built, or after visiting
   another page first. Double the class (`.a.a`) in the one that must win. (#2047, #2054, #2068)
+- **A class name the component library also uses.** DaisyUI styles `table`, `card`, `steps`
+  and others, so a wrapper called `table` got 12px headers. CSS modules avoid this. (#2064)
+- **`position: sticky` that never sticks.** The site's `body` hides overflow, which turns it
+  off. Add `body:has(.panel) { overflow: clip }`, then scroll and look. (#2069)
+- **Print.** Larger text on screen can push a one-page sheet onto two. Save it as PDF in
+  Letter and A4 and count the pages. (#2064)
 
 ## Forms and pop-ups
 
@@ -190,6 +200,8 @@ fit your page. They are leads, not a complete list.
 - **Lost drafts.** Close the form, reload, and come back. (#2062, #2064)
 - **Values the site or contract will refuse.** If a minimum is stated, it must be
   selectable. A disabled button says why. (#2054, #2068)
+- **Shares that must add up to 100.** 33.4 + 33.3 + 33.3 isn't exactly 100 in JavaScript.
+  Round before comparing. (#2069)
 - **What the system read from someone's document** should be shown back to them before
   they send it. (#2064)
 - **The first problem gets the focus**, with its message beside it. (#2064)

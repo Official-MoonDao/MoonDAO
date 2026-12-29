@@ -71,6 +71,8 @@ copying it.
 - Photos and textures as WebP, at the size they are shown. Before shrinking one,
   look at it at the closest zoom the page allows.
 - Load the header artwork with `priority`, and nothing below the fold.
+- On a phone the header artwork sits behind the words. Pick a picture that stays quiet
+  there: Earth ended up under the intro text. (#2064)
 
 ## Words and numbers
 
