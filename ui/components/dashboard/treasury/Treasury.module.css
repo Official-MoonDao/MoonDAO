@@ -34,7 +34,8 @@
   border-top: 1px solid var(--rule);
 }
 
-.row {
+.row,
+.holding {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.15rem 1.5rem;
@@ -43,10 +44,24 @@
   font-variant-numeric: tabular-nums;
 }
 
+.holding {
+  align-items: baseline;
+}
+
 .main {
   font-size: 1.0625rem;
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+
+.amount {
+  margin-left: 0.65rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.spamToggle {
+  margin-top: 1rem;
 }
 
 .list[aria-busy='true'] {

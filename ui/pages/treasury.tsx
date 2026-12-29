@@ -1,5 +1,6 @@
 import type { InferGetStaticPropsType } from 'next'
 import { COUNTED_SAFES } from '@/lib/treasury/aum-onchain'
+import { shortAddress } from '@/lib/treasury/walletActivity'
 import TreasuryPage from '@/components/dashboard/treasury/TreasuryPage'
 import DirectoryShell from '@/components/directory/DirectoryShell'
 import LinkList from '@/components/directory/LinkList'
@@ -50,7 +51,7 @@ export async function getStaticProps() {
     props: {
       wallets: COUNTED_SAFES.map(({ name, chain, address }) => ({
         title: name.replace(/^ETH /, 'Ethereum '),
-        note: address as string,
+        note: `${chain[0].toUpperCase()}${chain.slice(1)} · ${shortAddress(address)}`,
         href: `${EXPLORERS[chain]}/address/${address}`,
       })),
     },

@@ -53,10 +53,12 @@ function Holdings() {
       </p>
       <ul className={styles.list}>
         {rows.map(({ symbol, amount, value }) => (
-          <li key={symbol} className={styles.row}>
-            <p className={styles.main}>{symbol}</p>
+          <li key={symbol} className={styles.holding}>
+            <p className={styles.main}>
+              {symbol}
+              <span className={styles.amount}>{amount}</span>
+            </p>
             <p className={styles.main}>{value}</p>
-            <p className={styles.note}>{amount}</p>
           </li>
         ))}
       </ul>
@@ -66,11 +68,14 @@ function Holdings() {
 
 function Transfers() {
   const [page, setPage] = useState(1)
+  const [showSpam, setShowSpam] = useState(false)
   const { transactions, isLoading, error, retry } = useTransactions(page)
   const rows = useMemo(
     () => (transactions ?? []).map((t: RawTransfer) => transferRow(t, MAIN_WALLET)),
     [transactions]
   )
+  const spamCount = rows.filter((row) => !row.known).length
+  const visible = showSpam ? rows : rows.filter((row) => row.known)
 
   return (
     <>
@@ -82,9 +87,11 @@ function Transfers() {
         <Failed onRetry={retry}>The transfers didn&apos;t load.</Failed>
       ) : !transactions ? (
         <Waiting rows={8} />
+      ) : visible.length === 0 ? (
+        <p className={styles.note}>No known token transfers on this page.</p>
       ) : (
         <ul className={styles.list} aria-busy={isLoading}>
-          {rows.map((row: ReturnType<typeof transferRow>, i: number) => (
+          {visible.map((row: ReturnType<typeof transferRow>, i: number) => (
             <li key={row.hash + i} className={styles.row}>
               <p className={row.known ? styles.main : styles.note}>
                 {row.sent ? 'Sent' : 'Received'} {row.amount}
@@ -107,12 +114,24 @@ function Transfers() {
           ))}
         </ul>
       )}
+      {spamCount > 0 && !error && transactions && (
+        <div className={styles.spamToggle}>
+          <button type="button" className={home.ghost} onClick={() => setShowSpam((on) => !on)}>
+            {showSpam
+              ? 'Hide likely spam'
+              : `Show ${spamCount} likely spam transfer${spamCount === 1 ? '' : 's'}`}
+          </button>
+        </div>
+      )}
       <nav className={styles.pages} aria-label="Transfers">
         <button
           type="button"
           className={home.ghost}
           disabled={page === 1 || isLoading}
-          onClick={() => setPage(page - 1)}
+          onClick={() => {
+            setShowSpam(false)
+            setPage(page - 1)
+          }}
         >
           Newer
         </button>
@@ -120,14 +139,17 @@ function Transfers() {
           type="button"
           className={home.ghost}
           disabled={isLoading || Boolean(error) || rows.length < PER_PAGE}
-          onClick={() => setPage(page + 1)}
+          onClick={() => {
+            setShowSpam(false)
+            setPage(page + 1)
+          }}
         >
           Older
         </button>
       </nav>
       <p className={styles.note}>
-        Scammers send tokens to public wallets, hoping someone will interact with them. Those are
-        marked as likely spam.
+        Scammers send tokens to public wallets, hoping someone will interact with them. Those stay
+        hidden until you ask to see them.
       </p>
     </>
   )

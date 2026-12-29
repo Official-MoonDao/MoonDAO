@@ -1,5 +1,11 @@
 import { expect } from 'chai'
-import { dollars, knownHoldings, tokenAmount, transferRow } from '../lib/treasury/walletActivity'
+import {
+  dollars,
+  knownHoldings,
+  shortAddress,
+  tokenAmount,
+  transferRow,
+} from '../lib/treasury/walletActivity'
 
 const WALLET = '0xce4a1E86a5c47CD677338f53DA22A91d85cab2c9'
 const transfer = {
@@ -20,6 +26,7 @@ describe('treasury wallet', () => {
     expect(tokenAmount(0)).to.equal('0')
     expect(tokenAmount(NaN)).to.equal('–')
     expect(dollars(NaN)).to.equal('–')
+    expect(shortAddress(WALLET)).to.equal('0xce4a…b2c9')
   })
 
   it('lists known tokens, largest first, without counting MOONEY', () => {

@@ -17,6 +17,12 @@ export function dollars(value: number): string {
   return `$${value.toLocaleString('en-US', { maximumFractionDigits: 0 })}`
 }
 
+/** A wallet address as people scan it: start and end, not the whole hex string. */
+export function shortAddress(address: string): string {
+  if (address.length < 12) return address
+  return `${address.slice(0, 6)}…${address.slice(-4)}`
+}
+
 /** Known tokens only, largest first. Anyone can send a wallet a fake token. */
 export function knownHoldings(tokens: WalletToken[]) {
   return tokens
