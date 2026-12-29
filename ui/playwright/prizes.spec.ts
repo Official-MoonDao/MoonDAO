@@ -115,8 +115,12 @@ test.describe('prize pages on a desktop', () => {
   test('an example can be played again', async ({ page }) => {
     await open(page, '/deprize/how-it-works')
     const again = page.getByRole('button', { name: 'Play again' }).first()
-    await expect(again).toBeVisible({ timeout: 20_000 })
-    await again.click()
-    await expect(page.getByText('A new market starts every team at even odds.')).toBeVisible()
+    // The button is in the first HTML, so an early click can land before the page is ready.
+    await expect(async () => {
+      await again.click()
+      await expect(page.getByText('A new market starts every team at even odds.')).toBeVisible({
+        timeout: 1000,
+      })
+    }).toPass({ timeout: 20_000 })
   })
 })
