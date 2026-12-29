@@ -37,7 +37,7 @@ import {
 } from '@/lib/dashboard/feed'
 import type { DashboardProps, FeedPost } from '@/lib/dashboard/types'
 import { fetchAnnouncements } from '@/lib/discord/announcements'
-import { parseJobMetadata } from '@/lib/jobs/jobMetadata'
+import { openJobsWhere, parseJobMetadata } from '@/lib/jobs/jobMetadata'
 import { getCitizensLocationData } from '@/lib/map'
 import { formatListingPrice, isGiftListing } from '@/lib/marketplace/listing'
 import { getMissionInfo, getRecentDonations } from '@/lib/mission/recentDonations'
@@ -311,9 +311,7 @@ export async function getStaticProps() {
         jobTableNameWithFallback
           ? queryTable(
               chain,
-              `SELECT * FROM ${jobTableNameWithFallback} WHERE (endTime = 0 OR endTime >= ${Math.floor(
-                Date.now() / 1000
-              )}) ORDER BY id DESC LIMIT 100`
+              `SELECT * FROM ${jobTableNameWithFallback} WHERE ${openJobsWhere()} ORDER BY id DESC LIMIT 100`
             ).catch((error) => {
               console.error('Error querying job board table:', error)
               return []
