@@ -21,6 +21,7 @@ import CitizenPassport from './CitizenPassport'
 import CitizenPriceDetails from './CitizenPriceDetails'
 import InAppBrowserNotice from './InAppBrowserNotice'
 import PhotoStudio from './PhotoStudio'
+import { PrivateSignupChoices, PrivateSignupNotice } from './PrivateSignupChoices'
 import FlowButton from './flow/FlowButton'
 import FlowField from './flow/FlowField'
 import FlowHeading from './flow/FlowHeading'
@@ -59,6 +60,12 @@ type CreateCitizenProps = {
   pricePending?: boolean
   /** The region check is still running. The screen shows, but nothing is charged. */
   holdPayment?: boolean
+  /** Europe: the profile is stored privately instead of on-chain. */
+  isPrivate?: boolean
+  /** The country they picked when we could not detect one. */
+  statedCountry?: string | null
+  /** They came with an invite that private signups can't use yet. */
+  inviteUnavailable?: boolean
 }
 
 /** The live flow. `CitizenSignUp` is everything on screen. */
@@ -67,9 +74,18 @@ export default function CreateCitizen({
   freeMintProp = false,
   inviteToken,
   holdPayment = false,
+  isPrivate = false,
+  statedCountry = null,
   ...view
 }: CreateCitizenProps) {
-  const checkout = useCitizenCheckout({ selectedChain, freeMintProp, inviteToken, holdPayment })
+  const checkout = useCitizenCheckout({
+    selectedChain,
+    freeMintProp,
+    inviteToken,
+    holdPayment,
+    isPrivate,
+    statedCountry,
+  })
   return (
     <CitizenSignUp
       checkout={checkout}
@@ -82,7 +98,7 @@ export default function CreateCitizen({
 
 type CitizenSignUpProps = Pick<
   CreateCitizenProps,
-  'onClose' | 'priceEth' | 'priceUsd' | 'pricePending'
+  'onClose' | 'priceEth' | 'priceUsd' | 'pricePending' | 'inviteUnavailable'
 > & {
   checkout: CitizenCheckout
   hasInvite?: boolean
@@ -103,6 +119,7 @@ export function CitizenSignUp({
   priceEth = null,
   priceUsd,
   pricePending = false,
+  inviteUnavailable = false,
 }: CitizenSignUpProps) {
   const router = useRouter()
   const reduceMotion = useReducedMotion()
@@ -112,6 +129,7 @@ export function CitizenSignUp({
     recognising,
     membership,
     form,
+    privacy,
     price,
     pay,
     payPending,
@@ -172,8 +190,7 @@ export function CitizenSignUp({
   }
 
   // The invite is checked against a wallet, so a missing one has to be connected first.
-  const checkingInvite =
-    price.invitePending && !price.inviteCheckError && !checkout.connectWallet
+  const checkingInvite = price.invitePending && !price.inviteCheckError && !checkout.connectWallet
   const inviteUnknown = price.invitePending && !checkingInvite
   const usdPerEth = priceEth && priceUsd ? priceUsd / priceEth : price.ethUsd
   const dueEth = price.dueEth || priceEth || 0
@@ -380,8 +397,16 @@ export function CitizenSignUp({
                     >
                       Go to your dashboard
                     </FlowButton>
+                    {result?.profileDelayed && (
+                      <p
+                        role="status"
+                        className="text-center text-[13px] leading-relaxed text-slate-400"
+                      >
+                        Your profile may take a few minutes to appear on the site.
+                      </p>
+                    )}
                     {result?.stakeToClaim && <ClaimCitizenshipMooney address={address} plain />}
-                    {result?.tokenId && (
+                    {result?.tokenId && !privacy.isPrivate && (
                       <WelcomeReferral citizenId={result.tokenId} name={result.name} />
                     )}
                   </div>
@@ -413,6 +438,27 @@ export function CitizenSignUp({
                           form.setEmail(e.target.value)
                         }}
                       />
+                    )}
+                    {privacy.isPrivate && (
+                      <>
+                        <PrivateSignupChoices
+                          choices={privacy.choices}
+                          onChange={privacy.setChoices}
+                          disabled={locked}
+                        />
+                        {(inviteUnavailable || privacy.freeMintUnavailable) && (
+                          <p
+                            id="free-signup-unavailable"
+                            role="status"
+                            className="rounded-2xl border border-amber-400/25 bg-amber-500/10 px-4 py-3 text-[13px] leading-relaxed text-amber-200"
+                          >
+                            {inviteUnavailable
+                              ? 'Invite links aren’t available in your region yet. If you continue, you pay the regular price.'
+                              : 'Your wallet qualifies for free citizenship, but that isn’t available in your region yet. If you continue, you pay the regular price.'}
+                          </p>
+                        )}
+                        <PrivateSignupNotice />
+                      </>
                     )}
                     <PaySection
                       item={

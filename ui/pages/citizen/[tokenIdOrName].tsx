@@ -20,13 +20,18 @@ import { BLOCKED_CITIZENS } from 'const/whitelist'
 import { GetServerSideProps } from 'next'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
-import { useCallback, useContext, useEffect, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 import { readContract } from 'thirdweb'
 import { useActiveAccount } from 'thirdweb/react'
 import CitizenContext from '@/lib/citizen/citizen-context'
 import { citizenIdFromPath } from '@/lib/citizen/citizenLinks'
 import { fetchCitizenTeams, type CitizenTeam } from '@/lib/citizen/citizenTeams'
+import {
+  isOffchainCitizen,
+  useOwnPrivateProfile,
+  withOwnProfile,
+} from '@/lib/citizen/privateProfile/client'
 import { useCitizenData } from '@/lib/citizen/useCitizenData'
 import { useRenewalAlertDays } from '@/lib/citizen/useRenewalAlertDays'
 import { isListed } from '@/lib/citizen/visibility'
@@ -67,12 +72,17 @@ type CitizenDetailPageProps = { nft: any; tokenId: string | number; teams: Citiz
 const wholeNumber = (value: number | undefined) =>
   value === undefined ? '–' : Math.round(value).toLocaleString('en-US')
 
-function CitizenDetailPageContent({ nft, tokenId, teams }: CitizenDetailPageProps) {
+function CitizenDetailPageContent({ nft: publicNft, tokenId, teams }: CitizenDetailPageProps) {
   const router = useRouter()
   const account = useActiveAccount()
   const address = account?.address
 
   const { citizen } = useContext(CitizenContext)
+  // Owners see their real profile here even while it is hidden from others.
+  const ownProfile = useOwnPrivateProfile(
+    isOffchainCitizen(publicNft) && address?.toLowerCase() === publicNft?.owner?.toLowerCase()
+  )
+  const nft = useMemo(() => withOwnProfile(publicNft, ownProfile), [publicNft, ownProfile])
   const { selectedChain } = useContext(ChainContextV5)
   const chainSlug = getChainSlug(selectedChain)
 
@@ -184,6 +194,8 @@ function CitizenDetailPageContent({ nft, tokenId, teams }: CitizenDetailPageProp
   const isWorkLoading = hasProjects === undefined || hasContributions === undefined
 
   const name = nft.metadata.name || 'Deleted profile'
+  // Page titles are read by analytics, so the head never gets a hidden name.
+  const publicName = publicNft.metadata.name || 'Deleted profile'
   const isActive = subIsValid && !isDeleted && !isGuest
   const seesMemberDetails = Boolean(citizen) || isOwner
   const walletShown = isGuest ? address : citizen ? nft.owner : undefined
@@ -206,13 +218,14 @@ function CitizenDetailPageContent({ nft, tokenId, teams }: CitizenDetailPageProp
           preview (including the new-citizen Discord announcement) came
           through with no portrait. */}
       <Head
-        title={name}
+        title={publicName}
         description={
-          nft.metadata.description || `${name} is a Citizen of the Space Acceleration Network.`
+          publicNft.metadata.description ||
+          `${publicName} is a Citizen of the Space Acceleration Network.`
         }
-        image={nft?.metadata?.image}
+        image={publicNft?.metadata?.image}
         // Deleted profiles, and people who opted out of being listed.
-        robots={!isGuest && isListed(nft) ? undefined : 'noindex, follow'}
+        robots={!isGuest && isListed(publicNft) ? undefined : 'noindex, follow'}
       />
       {subModalEnabled && (
         <SubscriptionModal
@@ -260,16 +273,17 @@ function CitizenDetailPageContent({ nft, tokenId, teams }: CitizenDetailPageProp
               </button>
             )}
             {isOwner && subIsValid && (
-              <>
-                <Link href="/citizen/edit?from=profile" className={profile.chip}>
-                  <PencilIcon />
-                  Edit profile
-                </Link>
-                <Link href="/citizen/settings?from=profile" className={profile.chip}>
-                  <Cog6ToothIcon />
-                  Settings
-                </Link>
-              </>
+              <Link href="/citizen/edit?from=profile" className={profile.chip}>
+                <PencilIcon />
+                Edit profile
+              </Link>
+            )}
+            {/* Private data stays within its owner's reach after citizenship ends. */}
+            {isOwner && (subIsValid || isOffchainCitizen(publicNft)) && (
+              <Link href="/citizen/settings?from=profile" className={profile.chip}>
+                <Cog6ToothIcon />
+                Settings
+              </Link>
             )}
             {isOwner && subIsValid && !isDeleted && expiresAt !== undefined && (
               <CitizenRenewalStatusView
@@ -483,7 +497,8 @@ export const getServerSideProps: GetServerSideProps = async ({ params }) => {
   const statement = `SELECT * FROM ${
     CITIZEN_TABLE_NAMES[getChainSlug(chain)]
   } WHERE id = ${tokenId} LIMIT 1`
-  const rows = (await queryTable(chain, statement)) as any
+  const { mergePrivateProfiles } = await import('@/lib/citizen/privateProfile/read')
+  const rows = await mergePrivateProfiles(((await queryTable(chain, statement)) ?? []) as any[])
   const citizen = rows?.[0]
   if (!citizen) return { notFound: true }
 
