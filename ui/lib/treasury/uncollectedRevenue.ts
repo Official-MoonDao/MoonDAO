@@ -192,8 +192,6 @@ async function readMissionUncollected(): Promise<{
   let rows: any[] = []
   if (!tableName) {
     warnings.push(`No mission registry configured for ${chainSlug}.`)
-  } else if (!process.env.TABLELAND_PRIVATE_KEY) {
-    warnings.push('TABLELAND_PRIVATE_KEY missing — only tracked raises are priced.')
   } else {
     try {
       rows = (await queryTable(chain, `SELECT id, projectId FROM ${tableName}`)) || []

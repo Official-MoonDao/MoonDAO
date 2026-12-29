@@ -12,6 +12,7 @@
     "lib/oracle/hsmBalance.test.ts",
     "lib/thirdweb/secretKey.test.ts",
     "lib/thirdweb/readContracts.test.ts",
+    "lib/tableland/queryTable.test.ts",
     "lib/treasury/treasuryReceipts.test.ts",
     "lib/utils/inAppBrowser.test.ts",
     "lib/forecasts/forecastShare.test.ts",
