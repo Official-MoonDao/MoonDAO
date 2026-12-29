@@ -1,13 +1,13 @@
-import { useContext, useMemo } from 'react'
-import Link from 'next/link'
 import { CITIZEN_TABLE_NAMES } from 'const/config'
 import { BLOCKED_CITIZENS } from 'const/whitelist'
+import Link from 'next/link'
+import { useContext, useMemo } from 'react'
 import { getRoleLabel } from '@/lib/hats/teamRoles'
 import useHatNames from '@/lib/hats/useHatNames'
 import useUniqueHatWearers from '@/lib/hats/useUniqueHatWearers'
 import { generatePrettyLinkWithId } from '@/lib/subscription/pretty-links'
-import { citizenRowToNFT } from '@/lib/tableland/convertRow'
 import { useTablelandQuery } from '@/lib/swr/useTablelandQuery'
+import { citizenRowToNFT } from '@/lib/tableland/convertRow'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import IPFSRenderer from '../layout/IPFSRenderer'
@@ -57,19 +57,12 @@ function TeamMembersLoadingSkeleton({ count = 3 }: { count?: number }) {
   )
 }
 
-function TeamMember({
-  address,
-  hatIds,
-  hatsContract,
-  citizenNft,
-  managerHatId,
-}: TeamMemberProps) {
+function TeamMember({ address, hatIds, hatsContract, citizenNft, managerHatId }: TeamMemberProps) {
   const hatNames = useHatNames(hatsContract, hatIds)
 
   const metadata = citizenNft?.metadata
   const citizenName = metadata?.name || 'Anon'
-  const citizenDescription =
-    metadata?.description || 'This citizen has yet to add a profile'
+  const citizenDescription = metadata?.description || 'This citizen has yet to add a profile'
   // Label roles deterministically: the manager hat is always shown as "Manager"
   // (via getRoleLabel) even if its IPFS metadata is missing/slow, so managers are
   // never silently downgraded to a generic member label.
@@ -85,36 +78,43 @@ function TeamMember({
 
   const link = metadata?.name
     ? `/citizen/${generatePrettyLinkWithId(metadata.name, metadata?.id || citizenNft?.id)}`
-    : 'anon'
+    : null
 
-  return (
-    <Link href={link} className="block w-full">
-      <div className="w-full p-4 bg-slate-600/20 rounded-xl hover:bg-slate-600/30 transition-colors group">
-        <div className="flex flex-row items-start gap-4 w-full">
-          <div className="w-[60px] h-[60px] flex-shrink-0">
-            <IPFSRenderer
-              className="w-full h-full object-cover rounded-xl border-2 border-slate-500/50"
-              src={metadata?.image || '/assets/citizen-default.png'}
-              width={60}
-              height={60}
-              alt={citizenName}
-              fallback="/assets/citizen-default.png"
-            />
-          </div>
-          <div className="flex-1 min-w-0">
-            <h3 className="font-bold text-white text-sm mb-1 group-hover:text-slate-200 transition-colors truncate">
-              {citizenName}
-            </h3>
-            <p className="text-xs text-slate-400 mb-2 truncate">{roles}</p>
-            <p className="text-xs text-slate-300 leading-relaxed line-clamp-2">
-              {citizenDescription.length > 100
-                ? citizenDescription.slice(0, 100) + '...'
-                : citizenDescription}
-            </p>
-          </div>
+  const card = (
+    <div className="w-full p-4 bg-slate-600/20 rounded-xl hover:bg-slate-600/30 transition-colors group">
+      <div className="flex flex-row items-start gap-4 w-full">
+        <div className="w-[60px] h-[60px] flex-shrink-0">
+          <IPFSRenderer
+            className="w-full h-full object-cover rounded-xl border-2 border-slate-500/50"
+            src={metadata?.image || '/assets/citizen-default.png'}
+            width={60}
+            height={60}
+            alt={citizenName}
+            fallback="/assets/citizen-default.png"
+          />
+        </div>
+        <div className="flex-1 min-w-0">
+          <h3 className="font-bold text-white text-sm mb-1 group-hover:text-slate-200 transition-colors truncate">
+            {citizenName}
+          </h3>
+          <p className="text-xs text-slate-400 mb-2 truncate">{roles}</p>
+          <p className="text-xs text-slate-300 leading-relaxed line-clamp-2">
+            {citizenDescription.length > 100
+              ? citizenDescription.slice(0, 100) + '...'
+              : citizenDescription}
+          </p>
         </div>
       </div>
+    </div>
+  )
+
+  // Someone without a Citizen profile has no page to open.
+  return link ? (
+    <Link href={link} className="block w-full">
+      {card}
     </Link>
+  ) : (
+    card
   )
 }
 
@@ -153,8 +153,7 @@ export default function TeamMembers({
 
     const inList = addresses.map((a: string) => `'${a}'`).join(',')
     const blocked = [...BLOCKED_CITIZENS]
-    const blockedClause =
-      blocked.length > 0 ? ` AND id NOT IN (${blocked.join(',')})` : ''
+    const blockedClause = blocked.length > 0 ? ` AND id NOT IN (${blocked.join(',')})` : ''
 
     return `SELECT id, name, description, image, owner FROM ${table} WHERE LOWER(owner) IN (${inList})${blockedClause}`
   }, [chainSlug, ownerAddressesKey])

@@ -7,9 +7,23 @@ import type { TeamListing } from '@/components/subscription/TeamListing'
 import DirectoryImage from '../directory/DirectoryImage'
 import styles from './Marketplace.module.css'
 
-type ListingCardProps = { listing: TeamListing; isCitizen: boolean; priority?: boolean }
+type ListingCardProps = {
+  listing: TeamListing
+  isCitizen: boolean
+  priority?: boolean
+  /** Off on the seller's own page. */
+  showSeller?: boolean
+  /** One level below the heading above the cards. */
+  heading?: 'h2' | 'h3'
+}
 
-export default function ListingCard({ listing, isCitizen, priority }: ListingCardProps) {
+export default function ListingCard({
+  listing,
+  isCitizen,
+  priority,
+  showSeller = true,
+  heading: Heading = 'h2',
+}: ListingCardProps) {
   const price = formatListingPrice(listing, isCitizen)
   const citizenPrice = formatListingPrice(listing, true).display
   const seller = ownerHref(listing.teamId, {
@@ -27,14 +41,16 @@ export default function ListingCard({ listing, isCitizen, priority }: ListingCar
           sizes="(min-width: 1100px) 25vw, (min-width: 700px) 33vw, 50vw"
         />
       </span>
-      <h2 className={styles.name}>
+      <Heading className={styles.name}>
         <Link href={getListingHref(listing)} className={styles.itemLink}>
           {listing.title}
         </Link>
-      </h2>
-      <Link href={seller} className={styles.seller}>
-        {sellerName(listing)}
-      </Link>
+      </Heading>
+      {showSeller && (
+        <Link href={seller} className={styles.seller}>
+          {sellerName(listing)}
+        </Link>
+      )}
       <p className={styles.price}>
         {price.display}
         {price.display !== price.full && (

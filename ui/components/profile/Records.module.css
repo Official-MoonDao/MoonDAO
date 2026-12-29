@@ -1,0 +1,258 @@
+/* Lists and figures on a profile. Sits on the homepage's `.root` tokens. */
+
+.records {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.records > li {
+  border-bottom: 1px solid var(--rule);
+}
+
+.record {
+  display: grid;
+  gap: 0.3rem 1.5rem;
+  padding-block: 1.1rem;
+  color: inherit;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (min-width: 640px) {
+  .record {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+  }
+}
+
+.recordTitle {
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  margin: 0;
+  color: var(--muted);
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.wide {
+  grid-column: 1 / -1;
+  max-width: 72ch;
+}
+
+.text {
+  color: rgb(255 255 255 / 0.82);
+  font-size: 1rem;
+  line-height: 1.55;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.clamped {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.text a,
+.sources a,
+.textButton {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: rgb(255 255 255 / 0.4);
+  text-underline-offset: 0.25em;
+}
+
+.sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+}
+
+.sources a,
+.textButton {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-size: 1rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.textButton:disabled {
+  opacity: 0.6;
+}
+
+.group + .group {
+  margin-top: 2.25rem;
+}
+
+.groupHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin-bottom: 0.75rem;
+  color: var(--muted);
+}
+
+.groupHead h3 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.figures {
+  display: grid;
+  gap: 1.25rem 2rem;
+  margin: 0;
+}
+
+@media (min-width: 640px) {
+  .figures {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.figures dt {
+  color: var(--muted);
+}
+
+.figures dd {
+  margin: 0.15rem 0 0;
+  font-size: clamp(1.75rem, 3vw, 2.5rem);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+
+.tiles {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 640px) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.tile {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.9rem;
+  width: 100%;
+  height: 100%;
+  padding: 1.1rem;
+  border-radius: 0.9rem;
+  background: var(--tile);
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 160ms ease, transform 160ms var(--ease-ui);
+}
+
+.tile > svg {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-top: 0.1rem;
+}
+
+.tile:active {
+  transform: scale(0.98);
+}
+
+.tileTitle {
+  display: block;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.tileText {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+.tileCentered {
+  align-items: center;
+}
+
+.tilePicture {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  width: 3.5rem;
+  aspect-ratio: 1;
+  border-radius: 0.6rem;
+  background: var(--tile);
+}
+
+.tilePicture img {
+  object-fit: cover;
+}
+
+.waiting {
+  height: 4.5rem;
+  border-radius: 0.9rem;
+  background: var(--tile);
+}
+
+.waiting + .waiting {
+  margin-top: 0.75rem;
+  opacity: 0.6;
+}
+
+.record:focus-visible,
+.tile:focus-visible,
+.textButton:focus-visible,
+.text a:focus-visible,
+.sources a:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 3px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tile:hover {
+    background: rgb(255 255 255 / 0.12);
+  }
+
+  a.record:hover .recordTitle {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile {
+    transition: none;
+  }
+
+  .tile:active {
+    transform: none;
+  }
+}
