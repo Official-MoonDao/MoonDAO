@@ -8,6 +8,7 @@ import React, { useContext, useEffect, useState } from 'react'
 import { Toaster } from 'react-hot-toast'
 import CitizenContext from '@/lib/citizen/citizen-context'
 import { FULLSCREEN_PATHS } from '@/lib/layout/fullscreenPaths'
+import { useNavBars } from '@/lib/layout/useNavBars'
 import useNavigation from '@/lib/navigation/useNavigation'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
@@ -69,6 +70,7 @@ export default function Layout({ children, lightMode, setLightMode }: Layout) {
   })
 
   const navigation = useNavigation()
+  const navBars = useNavBars()
 
   useTranslation('common')
 
@@ -103,7 +105,9 @@ export default function Layout({ children, lightMode, setLightMode }: Layout) {
         {!isChromeless && (
           <>
             <div className="xl:hidden">
-              <MobileMenuTop setSidebarOpen={setSidebarOpen} citizenContract={citizenContract} />
+              {navBars.mobile && (
+                <MobileMenuTop setSidebarOpen={setSidebarOpen} citizenContract={citizenContract} />
+              )}
             </div>
 
             <MobileSidebar
@@ -115,12 +119,14 @@ export default function Layout({ children, lightMode, setLightMode }: Layout) {
             />
 
             <div className="hidden xl:block">
-              <TopNavBar
-                navigation={navigation}
-                lightMode={lightMode}
-                setLightMode={setLightMode}
-                citizenContract={citizenContract}
-              />
+              {navBars.desktop && (
+                <TopNavBar
+                  navigation={navigation}
+                  lightMode={lightMode}
+                  setLightMode={setLightMode}
+                  citizenContract={citizenContract}
+                />
+              )}
             </div>
           </>
         )}

@@ -255,6 +255,23 @@ module.exports = withBundleAnalyzer(
               },
             ],
           },
+          // Without these, browsers ask about every font and image again on each
+          // visit. A replaced font needs a new file name to reach people who have
+          // the old one. Images do get replaced under the same name, so they are
+          // checked again in the background after an hour.
+          {
+            source: '/fonts/:path*',
+            headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+          },
+          {
+            source: '/:dir(assets|coins|icons|logos)/:path*',
+            headers: [
+              {
+                key: 'Cache-Control',
+                value: 'public, max-age=3600, stale-while-revalidate=604800',
+              },
+            ],
+          },
           // The quarterly contribution reports (pages/contributions/[cycle])
           // carry contributor names and claims; keep them out of search
           // engines. `:path+` leaves /contributions itself (the submission
