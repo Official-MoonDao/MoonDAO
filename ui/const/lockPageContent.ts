@@ -1,7 +1,6 @@
-// "How to lock MOONEY" film (1:07, voiceover) in the /lock hero. The hero stays
-// hidden while LOCK_FILM_VIMEO_ID is empty (the page falls back to the
-// ContentLayout header). Set it to the Vimeo video ID once the film is uploaded,
-// and set LOCK_FILM_UPLOAD_DATE (YYYY-MM-DD) for the VideoObject structured data.
+// "How to lock MOONEY" film (1:07, voiceover) beside the form on /lock. It stays hidden while
+// LOCK_FILM_VIMEO_ID is empty. LOCK_FILM_UPLOAD_DATE (YYYY-MM-DD) goes into the VideoObject
+// structured data.
 export const LOCK_FILM_VIMEO_ID: string = '1242461464'
 export const LOCK_FILM_UPLOAD_DATE: string = '2026-11-02'
 

@@ -1,0 +1,346 @@
+/* The Launchpad. Sits on the homepage's `.root` tokens (CitizenHome.module.css).
+   A doubled class (.title.title) means the element also has a class from there: it wins
+   whichever stylesheet the build loads last. */
+
+.content > * + * {
+  margin-top: clamp(3.5rem, 7vw, 6.5rem);
+}
+
+.section {
+  scroll-margin-top: 5.5rem;
+}
+
+.sectionTitle.sectionTitle {
+  margin-bottom: 1.25rem;
+}
+
+.note {
+  max-width: 64ch;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.cta {
+  margin-top: 1.5rem;
+}
+
+/* Missions, each opening its page from anywhere on it. */
+.missions {
+  display: grid;
+  gap: 2.5rem clamp(1.5rem, 3vw, 3rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mission {
+  position: relative;
+  display: grid;
+  grid-template-columns: clamp(5.5rem, 26vw, 12rem) minmax(0, 1fr);
+  gap: 1rem clamp(1rem, 2.5vw, 2rem);
+  align-items: start;
+}
+
+.picture {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  aspect-ratio: 1;
+  border-radius: 0.9rem;
+  background: rgb(255 255 255 / 0.08);
+}
+
+.picture img {
+  object-fit: cover;
+}
+
+.missionName.missionName {
+  font-size: clamp(1.375rem, 2.1vw, 2rem);
+  overflow-wrap: anywhere;
+}
+
+.missionName a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.missionName a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 0.9rem;
+}
+
+.missionName a:focus-visible {
+  outline: none;
+}
+
+.missionName a:focus-visible::after {
+  outline: 2px solid var(--sun);
+  outline-offset: 4px;
+}
+
+@media (min-width: 640px) {
+  .mission {
+    align-items: center;
+  }
+}
+
+@media (min-width: 900px) {
+  .missions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* One mission on its own, picture beside the words. */
+.featured {
+  display: grid;
+  gap: 1.75rem clamp(2rem, 5vw, 5rem);
+}
+
+.featured > * {
+  min-width: 0;
+}
+
+.featuredText {
+  display: grid;
+  gap: 1.5rem;
+  align-content: center;
+}
+
+.featuredText.featuredText > dl {
+  font-size: 1rem;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 1rem 1.5rem;
+  margin: 0;
+}
+
+.stats dt {
+  color: var(--muted);
+}
+
+.stats dd {
+  margin: 0.15rem 0 0;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: clamp(1.5rem, 2.2vw, 2rem);
+  font-weight: 540;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.track {
+  overflow: hidden;
+  height: 0.75rem;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.16);
+}
+
+.track > div {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ink);
+}
+
+.trackHead {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.6rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 900px) {
+  .featured {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  }
+}
+
+/* How it works */
+.steps {
+  display: grid;
+  gap: clamp(3.5rem, 7vw, 6.5rem);
+}
+
+.explain {
+  display: grid;
+  gap: 1.75rem clamp(2.5rem, 6vw, 6rem);
+  scroll-margin-top: 5.5rem;
+}
+
+.explain > * {
+  min-width: 0;
+}
+
+.explain > :first-child p {
+  max-width: 48ch;
+  color: var(--muted);
+  font-size: 1.125rem;
+  text-wrap: pretty;
+}
+
+.explain > :first-child p + p {
+  margin-top: 0.9rem;
+}
+
+.explain > :first-child .step {
+  margin-bottom: 0.35rem;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.explainTitle.explainTitle {
+  margin-bottom: 0.9rem;
+}
+
+@media (min-width: 900px) {
+  .explain {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+  }
+
+  .explain:nth-of-type(even) > :first-child {
+    order: 2;
+  }
+}
+
+.choices {
+  display: grid;
+  gap: 2rem clamp(2rem, 5vw, 5rem);
+}
+
+.choices h3 {
+  font-size: 1.375rem;
+  font-weight: 600;
+}
+
+.choices ul {
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.choices li {
+  padding-block: 0.8rem;
+  border-bottom: 1px solid var(--rule);
+  color: var(--muted);
+}
+
+@media (min-width: 768px) {
+  .choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.record {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.75rem 1.5rem;
+  margin: 0 0 1.75rem;
+}
+
+.record > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.record dt {
+  color: var(--muted);
+}
+
+.record dd {
+  margin: 0;
+  font-size: clamp(2.75rem, 5.5vw, 5rem);
+}
+
+@media (min-width: 900px) {
+  .record {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Questions */
+.faq {
+  border-top: 1px solid var(--rule);
+}
+
+.faq details {
+  border-bottom: 1px solid var(--rule);
+}
+
+.faq summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2.75rem;
+  padding-block: 1rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+
+.faq summary:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 3px;
+}
+
+.faq summary svg {
+  flex: none;
+  transition: transform 200ms ease;
+}
+
+.faq details[open] > summary svg {
+  transform: rotate(180deg);
+}
+
+.answer {
+  max-width: 68ch;
+  padding-bottom: 1.25rem;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.answer a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .picture img {
+    transition: transform 500ms var(--ease-ui);
+  }
+
+  .mission:hover .picture img {
+    transform: scale(1.03);
+  }
+
+  .mission:hover .missionName a {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.15em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .picture img,
+  .faq summary svg {
+    transition: none;
+  }
+}
