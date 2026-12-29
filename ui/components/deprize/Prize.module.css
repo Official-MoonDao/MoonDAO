@@ -35,6 +35,11 @@
   padding-block: clamp(0.9rem, 2vw, 1.75rem) clamp(2.75rem, 5vw, 4.75rem);
 }
 
+/* The grain fades out with the artwork, so no line shows where the page starts. */
+.header::before {
+  mask-image: linear-gradient(to bottom, #000 62%, transparent 98%);
+}
+
 .shade {
   position: absolute;
   inset: 0;
@@ -63,15 +68,14 @@
 }
 
 .content {
-  padding-top: 0.75rem;
-  padding-bottom: clamp(3.5rem, 7vw, 6.5rem);
+  padding-block: clamp(1.25rem, 2.4vw, 2.25rem) clamp(3.5rem, 7vw, 6.5rem);
 }
 
 /* Search, category and "my positions" above the list. */
 .controls {
   display: grid;
   gap: 0.75rem;
-  padding-block: 0.25rem clamp(2rem, 4vw, 3.25rem);
+  padding-bottom: clamp(2rem, 4vw, 3.25rem);
 }
 
 /* The boxes fill their cells here, not the widths they have on other lists. */
