@@ -42,6 +42,8 @@ export const FULLSCREEN_PATHS: string[] = [
   '/lock',
   '/dashboard',
   '/bridge',
+  '/townhall',
+  '/resources',
   '/roadmap',
   '/moonbase',
   '/moonbase/[projectId]',

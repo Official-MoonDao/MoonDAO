@@ -69,44 +69,40 @@ function isTownHallSummary(broadcast: ConvertKitBroadcast): boolean {
   return false
 }
 
+/** Throws when Kit can't be reached, so callers can tell that from having no summaries. */
 export async function getTownHallBroadcasts(): Promise<ConvertKitBroadcast[]> {
-  try {
-    const apiKey = process.env.CONVERT_KIT_V4_API_KEY || process.env.CONVERT_KIT_API_KEY
-    if (!apiKey) {
-      throw new Error('ConvertKit API key not found')
-    }
-
-    // Fetch all broadcasts
-    const endpoint = 'https://api.convertkit.com/v4/broadcasts'
-
-    const response = await fetch(endpoint, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Kit-Api-Key': apiKey,
-      },
-    })
-
-    if (!response.ok) {
-      throw new Error(`ConvertKit API error: ${response.status}`)
-    }
-
-    const data = await response.json()
-    const allBroadcasts = data.broadcasts || []
-
-    // Filter broadcasts to only include town hall summaries
-    // We identify them by content markers, not tags (since ConvertKit doesn't support tagging broadcasts)
-    const filtered = allBroadcasts.filter(isTownHallSummary)
-
-    console.log(
-      `[getTownHallBroadcasts] Found ${allBroadcasts.length} total broadcasts, ${filtered.length} town hall summaries`
-    )
-
-    return filtered
-  } catch (error) {
-    console.error('Error fetching ConvertKit broadcasts:', error)
-    return []
+  const apiKey = process.env.CONVERT_KIT_V4_API_KEY || process.env.CONVERT_KIT_API_KEY
+  if (!apiKey) {
+    throw new Error('ConvertKit API key not found')
   }
+
+  // Fetch all broadcasts
+  const endpoint = 'https://api.convertkit.com/v4/broadcasts'
+
+  const response = await fetch(endpoint, {
+    method: 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Kit-Api-Key': apiKey,
+    },
+  })
+
+  if (!response.ok) {
+    throw new Error(`ConvertKit API error: ${response.status}`)
+  }
+
+  const data = await response.json()
+  const allBroadcasts = data.broadcasts || []
+
+  // Filter broadcasts to only include town hall summaries
+  // We identify them by content markers, not tags (since ConvertKit doesn't support tagging broadcasts)
+  const filtered = allBroadcasts.filter(isTownHallSummary)
+
+  console.log(
+    `[getTownHallBroadcasts] Found ${allBroadcasts.length} total broadcasts, ${filtered.length} town hall summaries`
+  )
+
+  return filtered
 }
 
 export async function findBroadcastByVideoId(videoId: string): Promise<ConvertKitBroadcast | null> {
