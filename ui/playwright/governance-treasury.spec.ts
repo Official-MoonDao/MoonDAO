@@ -83,6 +83,19 @@ test('treasury says so when the wallet data fails', async ({ page }) => {
 })
 
 for (const path of ['/governance', '/treasury']) {
+  test(`${path} leaves a gap between the header and the first heading`, async ({ page }) => {
+    await mockWallet(page)
+    await page.goto(path, { waitUntil: 'domcontentloaded' })
+    await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible()
+    const gap = await page.evaluate(() => {
+      const header = document.querySelector('header')
+      const heading = document.querySelector('h2')
+      if (!header || !heading) return -1
+      return heading.getBoundingClientRect().top - header.getBoundingClientRect().bottom
+    })
+    expect(gap).toBeGreaterThanOrEqual(8)
+  })
+
   test(`${path} fits a phone and keeps its links real`, async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 780 })
     await mockWallet(page)

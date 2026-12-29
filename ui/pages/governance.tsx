@@ -1,5 +1,6 @@
 import { usePrivy } from '@privy-io/react-auth'
 import toast from 'react-hot-toast'
+import directory from '@/components/directory/Directory.module.css'
 import DirectoryShell from '@/components/directory/DirectoryShell'
 import LinkList from '@/components/directory/LinkList'
 import list from '@/components/directory/LinkList.module.css'
@@ -66,32 +67,34 @@ export default function Governance() {
         artwork="/assets/home-print/city-dusk.webp"
         focus="50% 91%"
       >
-        <LinkList heading="Vote" items={VOTE} />
-        <LinkList
-          heading="Get voting power"
-          note="Votes come from locked MOONEY."
-          items={VOTING_POWER}
-        >
-          {authenticated && (
-            <li>
-              <button
-                type="button"
-                className={list.row}
-                onClick={() =>
-                  exportWallet().catch(() =>
-                    toast.error('No Privy wallet found. Select one before exporting.')
-                  )
-                }
-              >
-                <h3 className={list.title}>Export your wallet</h3>
-                <p className={list.note}>
-                  Use the wallet MoonDAO made for you in another wallet app.
-                </p>
-              </button>
-            </li>
-          )}
-        </LinkList>
-        <LinkList heading="How it works" items={HOW_IT_WORKS} />
+        <div className={directory.belowHeader}>
+          <LinkList heading="Vote" items={VOTE} />
+          <LinkList
+            heading="Get voting power"
+            note="Votes come from locked MOONEY."
+            items={VOTING_POWER}
+          >
+            {authenticated && (
+              <li>
+                <button
+                  type="button"
+                  className={list.row}
+                  onClick={() =>
+                    exportWallet().catch(() =>
+                      toast.error('No Privy wallet found. Select one before exporting.')
+                    )
+                  }
+                >
+                  <h3 className={list.title}>Export your wallet</h3>
+                  <p className={list.note}>
+                    Use the wallet MoonDAO made for you in another wallet app.
+                  </p>
+                </button>
+              </li>
+            )}
+          </LinkList>
+          <LinkList heading="How it works" items={HOW_IT_WORKS} />
+        </div>
       </DirectoryShell>
       <NoticeFooter
         defaultTitle="Need Help?"

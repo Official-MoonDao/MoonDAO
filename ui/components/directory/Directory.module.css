@@ -308,6 +308,11 @@
   padding-bottom: clamp(3.5rem, 7vw, 6.5rem);
 }
 
+/* Governance and Treasury start with a heading, so they need a little air under the artwork. */
+.belowHeader {
+  padding-top: 0.75rem;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .segment:hover:not([aria-pressed='true']) {
     color: var(--ink);
