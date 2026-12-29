@@ -4,22 +4,19 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 3rem 4.5rem;
-  align-items: start;
   margin-bottom: clamp(3rem, 6vw, 5rem);
 }
 
-.heading {
-  margin-bottom: 1rem;
-  font-size: clamp(1.5rem, 2.4vw, 2rem);
+/* The total sits on the heading's line, above the values it adds up. */
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1.5rem;
+  margin-bottom: 0.75rem;
+  font-size: clamp(1.625rem, 2.6vw, 2.25rem);
   font-weight: 600;
   line-height: 1.15;
-}
-
-.total {
-  margin-bottom: 0.5rem;
-  font-size: clamp(2.5rem, 5vw, 4rem);
-  font-weight: 600;
-  line-height: 1.05;
   font-variant-numeric: tabular-nums;
 }
 
@@ -34,26 +31,15 @@
   border-top: 1px solid var(--rule);
 }
 
-/* Same block as the dollar total, so the two lists start on one line. */
-.leadSpace {
-  display: none;
-}
-
-.row,
-.holding {
+.row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.15rem 1.5rem;
   align-items: center;
-  /* Transfer rows carry a date under the amount. Holdings use the same height so the rows line up. */
-  min-height: 5.25rem;
+  min-height: 4rem;
   padding-block: 0.85rem;
   border-bottom: 1px solid var(--rule);
   font-variant-numeric: tabular-nums;
-}
-
-.transfersFooter {
-  min-width: 0;
 }
 
 .main {
@@ -63,13 +49,9 @@
 }
 
 .amount {
-  margin-left: 0.65rem;
+  margin-left: 0.35rem;
   font-weight: 500;
   color: var(--muted);
-}
-
-.spamToggle {
-  margin-top: 1rem;
 }
 
 .list[aria-busy='true'] {
@@ -78,7 +60,7 @@
 
 /* Grows the tap area to 44px without making the row taller. */
 .link {
-  margin-block: -0.6rem;
+  margin: -0.6rem -0.25rem;
   padding: 0.6rem 0.25rem;
   text-decoration: underline;
   text-underline-offset: 0.2em;
@@ -98,8 +80,14 @@
 
 .pages {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 0.75rem;
   margin-block: 1.5rem 1rem;
+}
+
+.pages .link {
+  margin: 0 -0.25rem;
 }
 
 .pages button:disabled {
@@ -110,15 +98,24 @@
 @media (min-width: 900px) {
   .columns {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    row-gap: 0;
   }
 
-  .leadSpace {
-    display: block;
-    height: calc(clamp(2.5rem, 5vw, 4rem) * 1.05);
-    margin-bottom: 0.5rem;
+  /* Heading, note and list share rows, so both lists start on one line. */
+  .column {
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
   }
+}
 
-  .transfersFooter {
-    grid-column: 1 / -1;
+/* One line each once there is room, so rows are as tall as the holdings beside them. */
+@media (min-width: 1200px) {
+  .transfer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 0.9rem;
   }
 }

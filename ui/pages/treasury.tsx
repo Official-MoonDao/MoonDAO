@@ -2,7 +2,6 @@ import type { InferGetStaticPropsType } from 'next'
 import { COUNTED_SAFES } from '@/lib/treasury/aum-onchain'
 import { shortAddress } from '@/lib/treasury/walletActivity'
 import TreasuryPage from '@/components/dashboard/treasury/TreasuryPage'
-import directory from '@/components/directory/Directory.module.css'
 import DirectoryShell from '@/components/directory/DirectoryShell'
 import LinkList from '@/components/directory/LinkList'
 import Head from '@/components/layout/Head'
@@ -29,14 +28,12 @@ export default function Treasury({ wallets }: InferGetStaticPropsType<typeof get
         artwork="/assets/home-print/runway-lights.webp"
         focus="50% 24%"
       >
-        <div className={directory.belowHeader}>
-          <TreasuryPage />
-          <LinkList
-            heading="All wallets"
-            note="Every wallet is public, so anyone can check it."
-            items={wallets}
-          />
-        </div>
+        <TreasuryPage />
+        <LinkList
+          heading="All wallets"
+          note="Every wallet is public, so anyone can check it."
+          items={wallets}
+        />
       </DirectoryShell>
       <NoticeFooter
         defaultTitle="Need Help?"

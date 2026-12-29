@@ -43,30 +43,39 @@ function Holdings() {
   const { tokens, balanceSum, isLoading, error } = useAssets()
   const rows = useMemo(() => knownHoldings(tokens), [tokens])
 
-  if (error) return <Failed>The balance didn&apos;t load.</Failed>
-  if (isLoading || !balanceSum) return <Waiting rows={6} />
+  const loaded = !error && !isLoading && balanceSum
   return (
-    <>
-      <p className={styles.total}>${balanceSum.split('.')[0]}</p>
+    <section className={styles.column}>
+      <div className={styles.head}>
+        <h2>Holdings</h2>
+        {loaded && <p>${balanceSum.split('.')[0]}</p>}
+      </div>
       <p className={styles.note}>
         In the main Ethereum wallet. MOONEY and the other wallets below aren&apos;t counted.
       </p>
-      <ul className={styles.list}>
-        {rows.map(({ symbol, amount, value }) => (
-          <li key={symbol} className={styles.holding}>
-            <p className={styles.main}>
-              {symbol}
-              <span className={styles.amount}>{amount}</span>
-            </p>
-            <p className={styles.main}>{value}</p>
-          </li>
-        ))}
-      </ul>
-    </>
+      <div className={styles.body}>
+        {error ? (
+          <Failed>The balance didn&apos;t load.</Failed>
+        ) : !loaded ? (
+          <Waiting rows={6} />
+        ) : (
+          <ul className={styles.list}>
+            {rows.map(({ symbol, amount, value }) => (
+              <li key={symbol} className={styles.row}>
+                <p className={styles.main}>
+                  {symbol} <span className={styles.amount}>{amount}</span>
+                </p>
+                <p className={styles.main}>{value}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
   )
 }
 
-function TransfersBoard() {
+function Transfers() {
   const [page, setPage] = useState(1)
   const [showSpam, setShowSpam] = useState(false)
   const { transactions, isLoading, error, retry } = useTransactions(page)
@@ -78,14 +87,15 @@ function TransfersBoard() {
   const visible = showSpam ? rows : rows.filter((row) => row.known)
 
   return (
-    <>
-      <section>
-        <h2 className={styles.heading}>Transfers</h2>
-        <div className={styles.leadSpace} aria-hidden />
-        <p className={styles.note}>
-          Tokens moved in and out of the main Ethereum wallet. Transfers of ETH itself aren&apos;t
-          listed.
-        </p>
+    <section className={styles.column}>
+      <div className={styles.head}>
+        <h2>Transfers</h2>
+      </div>
+      <p className={styles.note}>
+        Tokens moved in and out of the main Ethereum wallet. Transfers of ETH itself aren&apos;t
+        listed.
+      </p>
+      <div className={styles.body}>
         {error ? (
           <Failed onRetry={retry}>The transfers didn&apos;t load.</Failed>
         ) : !transactions ? (
@@ -96,9 +106,12 @@ function TransfersBoard() {
           <ul className={styles.list} aria-busy={isLoading}>
             {visible.map((row: ReturnType<typeof transferRow>, i: number) => (
               <li key={row.hash + i} className={styles.row}>
-                <p className={row.known ? styles.main : styles.note}>
-                  {row.sent ? 'Sent' : 'Received'} {row.amount}
-                </p>
+                <div className={styles.transfer}>
+                  <p className={row.known ? styles.main : styles.note}>
+                    {row.sent ? 'Sent' : 'Received'} {row.amount}
+                  </p>
+                  <p className={styles.note}>{row.date}</p>
+                </div>
                 {row.known ? (
                   <a
                     className={styles.link}
@@ -112,21 +125,9 @@ function TransfersBoard() {
                 ) : (
                   <p className={styles.note}>Likely spam</p>
                 )}
-                <p className={styles.note}>{row.date}</p>
               </li>
             ))}
           </ul>
-        )}
-      </section>
-      <div className={styles.transfersFooter}>
-        {spamCount > 0 && !error && transactions && (
-          <div className={styles.spamToggle}>
-            <button type="button" className={home.ghost} onClick={() => setShowSpam((on) => !on)}>
-              {showSpam
-                ? 'Hide likely spam'
-                : `Show ${spamCount} likely spam transfer${spamCount === 1 ? '' : 's'}`}
-            </button>
-          </div>
         )}
         <nav className={styles.pages} aria-label="Transfers">
           <button
@@ -151,24 +152,28 @@ function TransfersBoard() {
           >
             Older
           </button>
+          {spamCount > 0 && !error && transactions && (
+            <button type="button" className={styles.link} onClick={() => setShowSpam((on) => !on)}>
+              {showSpam
+                ? 'Hide likely spam'
+                : `Show ${spamCount} likely spam transfer${spamCount === 1 ? '' : 's'}`}
+            </button>
+          )}
         </nav>
         <p className={styles.note}>
           Scammers send tokens to public wallets, hoping someone will interact with them. Those stay
           hidden until you ask to see them.
         </p>
       </div>
-    </>
+    </section>
   )
 }
 
 export default function TreasuryPage() {
   return (
     <div className={styles.columns}>
-      <section>
-        <h2 className={styles.heading}>Holdings</h2>
-        <Holdings />
-      </section>
-      <TransfersBoard />
+      <Holdings />
+      <Transfers />
     </div>
   )
 }
