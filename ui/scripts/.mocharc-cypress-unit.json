@@ -2,9 +2,13 @@
   "require": ["tsconfig-paths/register", "ts-node/register", "scripts/mocha-cypress-setup.cjs"],
   "extensions": ["ts", "tsx"],
   "spec": [
+    "lib/citizen/privateProfile/privateProfile.test.ts",
+    "scripts/private-profile-api.test.ts",
     "scripts/attribution.test.ts",
     "scripts/component-specs.test.ts",
     "lib/analytics/ga4.test.ts",
+    "scripts/proposal-text.test.ts",
+    "scripts/final-report.test.ts",
     "lib/analytics/metaPixel.test.ts",
     "lib/moonpay/signWidgetUrl.test.ts",
     "lib/oracle/hsmBalance.test.ts",
@@ -14,12 +18,16 @@
     "lib/utils/inAppBrowser.test.ts",
     "lib/forecasts/forecastShare.test.ts",
     "lib/analytics/moonbaseEngagement.test.ts",
+    "scripts/jobs-board.test.ts",
+    "scripts/apply-link.test.ts",
     "lib/analytics/ga4DataApi.test.ts",
     "lib/analytics/ga4Admin.test.ts",
     "scripts/join-benefits.test.ts",
     "scripts/newsletter-subscribe.test.ts",
     "scripts/typeform-parse-body.test.ts",
     "scripts/typeform-access.test.ts",
+    "scripts/proposal-feed.test.ts",
+    "scripts/proposal-text.test.ts",
     "scripts/gift-purchase-validation.test.ts",
     "scripts/marketplace-vendor-email.test.ts",
     "scripts/usdc-bridge.test.ts",
@@ -130,6 +138,7 @@
     "cypress/integration/unit/safe-tx-service-proxy.cy.ts",
     "scripts/safe-api-kit-lazy.test.ts",
     "scripts/profile-links.test.ts",
-    "scripts/citizen-links.test.ts"
+    "scripts/citizen-links.test.ts",
+    "scripts/lock-form.test.ts"
   ]
 }

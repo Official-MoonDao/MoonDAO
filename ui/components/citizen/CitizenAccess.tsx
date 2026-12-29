@@ -2,6 +2,7 @@ import { useRouter } from 'next/router'
 import { ReactNode, useContext, useEffect, useState } from 'react'
 import { useActiveAccount } from 'thirdweb/react'
 import CitizenContext from '@/lib/citizen/citizen-context'
+import { isOffchainCitizen } from '@/lib/citizen/privateProfile/client'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
 import FlowButton from '@/components/onboarding/flow/FlowButton'
 import FlowHeading from '@/components/onboarding/flow/FlowHeading'
@@ -9,6 +10,7 @@ import OnboardingShell from '@/components/onboarding/flow/OnboardingShell'
 import SignInStep from '@/components/onboarding/flow/SignInStep'
 import Spinner from '@/components/onboarding/flow/Spinner'
 import StepTransition from '@/components/onboarding/flow/StepTransition'
+import PrivateSettings from './PrivateSettings'
 
 /** Citizenship is looked up a moment after sign-in, so "no" has to hold this long. */
 const SETTLE_MS = 1500
@@ -24,7 +26,10 @@ type CitizenAccessProps = {
 /** The signed-in citizen's own pages. Everyone else gets the one step they are missing. */
 export default function CitizenAccess({ signInTitle, onClose, children }: CitizenAccessProps) {
   const router = useRouter()
-  const { citizen, isExpired, isLoading, lookupFailed, retryLookup } = useContext(CitizenContext)
+  const { citizen, expiredCitizen, isExpired, isLoading, lookupFailed, retryLookup } =
+    useContext(CitizenContext)
+  // We still hold their data after it ends, so they can still get at it.
+  const keepsPrivateData = isOffchainCitizen(expiredCitizen)
   const { ready, authenticated } = usePrivyAccount()
   const address = useActiveAccount()?.address
 
@@ -72,11 +77,18 @@ export default function CitizenAccess({ signInTitle, onClose, children }: Citize
         ) : screen === 'expired' ? (
           <div className="text-center">
             <FlowHeading title="Your citizenship has ended">
-              Renew it to get your profile back. Nothing was deleted.
+              {keepsPrivateData
+                ? 'Renew it any time. You can still manage the data we store about you.'
+                : 'Renew it to get your profile back. Nothing was deleted.'}
             </FlowHeading>
             <FlowButton onClick={() => void router.push('/dashboard')}>
               Renew your citizenship
             </FlowButton>
+            {keepsPrivateData && (
+              <div className="mt-8 text-left">
+                <PrivateSettings />
+              </div>
+            )}
           </div>
         ) : screen === 'not-citizen' ? (
           <div className="text-center">

@@ -95,7 +95,7 @@ const searchMappings = [
       'token details', 'multi-chain token', 'mooney overview', 'quadratic voting token',
     ],
     title: 'MOONEY Token',
-    description: 'Learn about MOONEY — fixed supply of 2.53B, quadratic voting, multi-chain',
+    description: 'Learn about MOONEY — how to buy it, lock it and vote',
     link: '/mooney',
     category: 'Token',
   },
