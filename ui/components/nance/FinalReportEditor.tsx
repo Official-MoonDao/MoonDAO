@@ -229,7 +229,7 @@ export default function FinalReportEditor({ projects }: FinalReportEditorProps) 
     : null
 
   return (
-    <form className={styles.form} onSubmit={handleSubmit(onSubmit)}>
+    <form onSubmit={handleSubmit(onSubmit)}>
       <div className={styles.start}>
         <div className={styles.project}>
           <p className={styles.label} aria-hidden>

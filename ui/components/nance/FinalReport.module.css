@@ -12,10 +12,6 @@
   text-underline-offset: 0.2em;
 }
 
-.form {
-  width: 100%;
-}
-
 .start {
   display: grid;
   gap: 1.75rem 3rem;
