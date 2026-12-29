@@ -66,7 +66,7 @@ function Holdings() {
   )
 }
 
-function Transfers() {
+function TransfersBoard() {
   const [page, setPage] = useState(1)
   const [showSpam, setShowSpam] = useState(false)
   const { transactions, isLoading, error, retry } = useTransactions(page)
@@ -79,78 +79,84 @@ function Transfers() {
 
   return (
     <>
-      <p className={styles.note}>
-        Tokens moved in and out of the main Ethereum wallet. Transfers of ETH itself aren&apos;t
-        listed.
-      </p>
-      {error ? (
-        <Failed onRetry={retry}>The transfers didn&apos;t load.</Failed>
-      ) : !transactions ? (
-        <Waiting rows={8} />
-      ) : visible.length === 0 ? (
-        <p className={styles.note}>No known token transfers on this page.</p>
-      ) : (
-        <ul className={styles.list} aria-busy={isLoading}>
-          {visible.map((row: ReturnType<typeof transferRow>, i: number) => (
-            <li key={row.hash + i} className={styles.row}>
-              <p className={row.known ? styles.main : styles.note}>
-                {row.sent ? 'Sent' : 'Received'} {row.amount}
-              </p>
-              {row.known ? (
-                <a
-                  className={styles.link}
-                  href={`https://etherscan.io/tx/${row.hash}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={`Details of ${row.sent ? 'sent' : 'received'} ${row.amount}`}
-                >
-                  Details
-                </a>
-              ) : (
-                <p className={styles.note}>Likely spam</p>
-              )}
-              <p className={styles.note}>{row.date}</p>
-            </li>
-          ))}
-        </ul>
-      )}
-      {spamCount > 0 && !error && transactions && (
-        <div className={styles.spamToggle}>
-          <button type="button" className={home.ghost} onClick={() => setShowSpam((on) => !on)}>
-            {showSpam
-              ? 'Hide likely spam'
-              : `Show ${spamCount} likely spam transfer${spamCount === 1 ? '' : 's'}`}
+      <section>
+        <h2 className={styles.heading}>Transfers</h2>
+        <div className={styles.leadSpace} aria-hidden />
+        <p className={styles.note}>
+          Tokens moved in and out of the main Ethereum wallet. Transfers of ETH itself aren&apos;t
+          listed.
+        </p>
+        {error ? (
+          <Failed onRetry={retry}>The transfers didn&apos;t load.</Failed>
+        ) : !transactions ? (
+          <Waiting rows={8} />
+        ) : visible.length === 0 ? (
+          <p className={styles.note}>No known token transfers on this page.</p>
+        ) : (
+          <ul className={styles.list} aria-busy={isLoading}>
+            {visible.map((row: ReturnType<typeof transferRow>, i: number) => (
+              <li key={row.hash + i} className={styles.row}>
+                <p className={row.known ? styles.main : styles.note}>
+                  {row.sent ? 'Sent' : 'Received'} {row.amount}
+                </p>
+                {row.known ? (
+                  <a
+                    className={styles.link}
+                    href={`https://etherscan.io/tx/${row.hash}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Details of ${row.sent ? 'sent' : 'received'} ${row.amount}`}
+                  >
+                    Details
+                  </a>
+                ) : (
+                  <p className={styles.note}>Likely spam</p>
+                )}
+                <p className={styles.note}>{row.date}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <div className={styles.transfersFooter}>
+        {spamCount > 0 && !error && transactions && (
+          <div className={styles.spamToggle}>
+            <button type="button" className={home.ghost} onClick={() => setShowSpam((on) => !on)}>
+              {showSpam
+                ? 'Hide likely spam'
+                : `Show ${spamCount} likely spam transfer${spamCount === 1 ? '' : 's'}`}
+            </button>
+          </div>
+        )}
+        <nav className={styles.pages} aria-label="Transfers">
+          <button
+            type="button"
+            className={home.ghost}
+            disabled={page === 1 || isLoading}
+            onClick={() => {
+              setShowSpam(false)
+              setPage(page - 1)
+            }}
+          >
+            Newer
           </button>
-        </div>
-      )}
-      <nav className={styles.pages} aria-label="Transfers">
-        <button
-          type="button"
-          className={home.ghost}
-          disabled={page === 1 || isLoading}
-          onClick={() => {
-            setShowSpam(false)
-            setPage(page - 1)
-          }}
-        >
-          Newer
-        </button>
-        <button
-          type="button"
-          className={home.ghost}
-          disabled={isLoading || Boolean(error) || rows.length < PER_PAGE}
-          onClick={() => {
-            setShowSpam(false)
-            setPage(page + 1)
-          }}
-        >
-          Older
-        </button>
-      </nav>
-      <p className={styles.note}>
-        Scammers send tokens to public wallets, hoping someone will interact with them. Those stay
-        hidden until you ask to see them.
-      </p>
+          <button
+            type="button"
+            className={home.ghost}
+            disabled={isLoading || Boolean(error) || rows.length < PER_PAGE}
+            onClick={() => {
+              setShowSpam(false)
+              setPage(page + 1)
+            }}
+          >
+            Older
+          </button>
+        </nav>
+        <p className={styles.note}>
+          Scammers send tokens to public wallets, hoping someone will interact with them. Those stay
+          hidden until you ask to see them.
+        </p>
+      </div>
     </>
   )
 }
@@ -162,10 +168,7 @@ export default function TreasuryPage() {
         <h2 className={styles.heading}>Holdings</h2>
         <Holdings />
       </section>
-      <section>
-        <h2 className={styles.heading}>Transfers</h2>
-        <Transfers />
-      </section>
+      <TransfersBoard />
     </div>
   )
 }

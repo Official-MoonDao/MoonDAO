@@ -34,18 +34,26 @@
   border-top: 1px solid var(--rule);
 }
 
+/* Same block as the dollar total, so the two lists start on one line. */
+.leadSpace {
+  display: none;
+}
+
 .row,
 .holding {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.15rem 1.5rem;
+  align-items: center;
+  /* Transfer rows carry a date under the amount. Holdings use the same height so the rows line up. */
+  min-height: 5.25rem;
   padding-block: 0.85rem;
   border-bottom: 1px solid var(--rule);
   font-variant-numeric: tabular-nums;
 }
 
-.holding {
-  align-items: baseline;
+.transfersFooter {
+  min-width: 0;
 }
 
 .main {
@@ -102,5 +110,15 @@
 @media (min-width: 900px) {
   .columns {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .leadSpace {
+    display: block;
+    height: calc(clamp(2.5rem, 5vw, 4rem) * 1.05);
+    margin-bottom: 0.5rem;
+  }
+
+  .transfersFooter {
+    grid-column: 1 / -1;
   }
 }

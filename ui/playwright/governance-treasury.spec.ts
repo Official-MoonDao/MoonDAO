@@ -82,6 +82,24 @@ test('treasury says so when the wallet data fails', async ({ page }) => {
   await expect(page.getByText("The transfers didn't load.")).toBeVisible()
 })
 
+test('treasury holdings and transfers start on the same line on a wide screen', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await mockWallet(page)
+  await page.goto('/treasury', { waitUntil: 'domcontentloaded' })
+  await expect(page.getByText('$20,500', { exact: true })).toBeVisible()
+  await expect(page.locator('ul').nth(1)).toBeVisible()
+  const tops = await page.evaluate(() => {
+    const lists = [...document.querySelectorAll('ul')]
+    if (lists.length < 2) return null
+    return {
+      holdings: lists[0].getBoundingClientRect().top,
+      transfers: lists[1].getBoundingClientRect().top,
+    }
+  })
+  expect(tops).not.toBeNull()
+  expect(Math.abs((tops?.holdings ?? 0) - (tops?.transfers ?? 0))).toBeLessThanOrEqual(4)
+})
+
 for (const path of ['/governance', '/treasury']) {
   test(`${path} leaves a gap between the header and the first heading`, async ({ page }) => {
     await mockWallet(page)
