@@ -1,0 +1,71 @@
+/* A number with a button on each side. Sits on the homepage's `.root` tokens. */
+
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: 0.85rem;
+  background: rgb(255 255 255 / 0.1);
+}
+
+.step {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.65rem;
+  place-items: center;
+  touch-action: manipulation;
+}
+
+.step:disabled {
+  color: rgb(255 255 255 / 0.4);
+  cursor: not-allowed;
+}
+
+.field {
+  position: relative;
+  display: block;
+}
+
+.field input {
+  width: 4.75rem;
+  height: 2.75rem;
+  padding: 0 1.6rem 0 0.4rem;
+  border: 0;
+  border-radius: 0.65rem;
+  appearance: textfield;
+  background: rgb(7 11 52 / 0.7);
+  color: var(--ink);
+  font-size: 1.1875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.field input::-webkit-inner-spin-button,
+.field input::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
+}
+
+.field span {
+  position: absolute;
+  top: 50%;
+  right: 0.5rem;
+  color: var(--faint);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.stepper :is(button, input):focus-visible {
+  box-shadow: none;
+  outline: 2px solid var(--sun);
+  outline-offset: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .step:hover:not(:disabled) {
+    background: rgb(255 255 255 / 0.14);
+  }
+}

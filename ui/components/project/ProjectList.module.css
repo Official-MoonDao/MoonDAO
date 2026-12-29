@@ -7,10 +7,12 @@
   border-top: 1px solid var(--rule);
 }
 
-/* The title's link covers the row; the other links sit above it. */
+/* The title's link covers the row; the other links sit above it. A row with its own controls is
+   `data-plain`: there, only the title is the link. */
 .row {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.35rem;
   padding-block: 1.4rem;
   border-bottom: 1px solid var(--rule);
@@ -35,10 +37,15 @@
   inset: 0;
 }
 
+.row[data-plain] .title a::after {
+  content: none;
+}
+
 .title a:focus-visible {
   outline: none;
 }
 
+.row[data-plain] .title a:focus-visible,
 .title a:focus-visible::after,
 .links a:focus-visible,
 .more:focus-visible,
@@ -177,7 +184,8 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .row:hover .title {
+  .row:not([data-plain]):hover .title,
+  .title a:hover {
     text-decoration: underline;
     text-decoration-thickness: 1px;
     text-underline-offset: 0.2em;

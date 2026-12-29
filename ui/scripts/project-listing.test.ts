@@ -66,7 +66,7 @@ describe('project listing', () => {
   it('never prints an unknown budget as a number', () => {
     expect(budgetLabel(2125)).to.equal('Budget: $2,125')
     expect(budgetLabel('2125')).to.equal('Budget: $2,125')
-    for (const missing of [undefined, null, '', 'TBD']) {
+    for (const missing of [undefined, null, '', 'TBD', 0, '0']) {
       expect(budgetLabel(missing)).to.equal('Budget not listed')
     }
   })
