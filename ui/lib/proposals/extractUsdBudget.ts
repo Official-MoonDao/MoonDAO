@@ -60,6 +60,68 @@ function parseAmount(cell: string): number {
 
 type TableRowPair = { desc: string; value: string }
 
+const TOTAL_LABEL = /\btotals?\b/i
+
+/**
+ * Google Docs markdown puts each table cell on its own line:
+ *
+ *   | Description
+ *                          | Amount (USD)
+ *                          |
+ *   | Earth and Space Experience | A
+ *                          | $2500
+ *                          | Two tickets...
+ *   (Full price is $1500.)
+ *                          |
+ *
+ * `extractTableRowPairs` only reads a row that starts and ends with `|` on
+ * one line, so join those split rows before scanning. A single-line markdown
+ * row is left unchanged.
+ *
+ * Every row opens with a `|` at column 0 and every later cell is indented, so
+ * a row runs to the last cell pipe before the next row or heading. Text after
+ * that pipe is prose, not part of the table.
+ *
+ * `unreadable` holds the labels of rows that never close. Their amounts can't
+ * be read, so a sum over the remaining rows would be too low.
+ */
+function joinMultilineTableRows(text: string): { text: string; unreadable: string[] } {
+  const lines = text.split('\n')
+  const out: string[] = []
+  const unreadable: string[] = []
+  let i = 0
+  while (i < lines.length) {
+    const first = lines[i].trim()
+    const opensSplitRow = lines[i].startsWith('|') && (first === '|' || !first.endsWith('|'))
+    if (!opensSplitRow) {
+      out.push(lines[i])
+      i++
+      continue
+    }
+
+    let last = i
+    for (let j = i + 1; j < lines.length; j++) {
+      if (lines[j].startsWith('|') || /^#{1,3}\s/.test(lines[j])) break
+      const cell = lines[j].trim()
+      if (cell.startsWith('|') || cell.endsWith('|')) last = j
+    }
+
+    const row = lines
+      .slice(i, last + 1)
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .join(' ')
+    if (row.endsWith('|')) {
+      out.push(row)
+    } else {
+      unreadable.push(row.split('|').find((cell) => cell.trim()) ?? '')
+      out.push(...lines.slice(i, last + 1))
+    }
+    i = last + 1
+  }
+  return { text: out.join('\n'), unreadable }
+}
+
 /**
  * Extract `{ desc, value }` pairs from markdown table rows, scanning line
  * by line and splitting on pipes.
@@ -81,7 +143,7 @@ type TableRowPair = { desc: string; value: string }
  */
 function extractTableRowPairs(text: string): TableRowPair[] {
   const pairs: TableRowPair[] = []
-  for (const line of text.split('\n')) {
+  for (const line of joinMultilineTableRows(text).text.split('\n')) {
     if (line.indexOf('|') === -1) continue
     if (/---/.test(line)) continue
     const interior = line
@@ -116,11 +178,14 @@ function findGrandTotal(text: string): number {
 }
 
 function sumUsdTotals(text: string): number {
+  // A total we can see but not read must not be left out of the sum.
+  if (joinMultilineTableRows(text).unreadable.some((label) => TOTAL_LABEL.test(label))) return 0
+
   let sum = 0
   let count = 0
   for (const { desc, value } of extractTableRowPairs(text)) {
     // Match both "Total" and "Totals" (plural used by some budget templates).
-    if (!/\btotals?\b/i.test(desc)) continue
+    if (!TOTAL_LABEL.test(desc)) continue
     if (!isUsdValue(value)) continue
     sum += parseAmount(value)
     count++
@@ -209,6 +274,10 @@ function parseBudgetFromSection(text: string): number {
   const totals = sumUsdTotals(text)
   if (totals > 0) return totals
 
+  // Adding up line items needs all of them. With a row missing, $0 gets
+  // noticed; a sum that is too low does not.
+  if (joinMultilineTableRows(text).unreadable.length > 0) return 0
+
   let sum = 0
   for (const { value } of extractTableRowPairs(text)) {
     if (!isUsdValue(value)) continue
@@ -265,6 +334,15 @@ function parseInlineUsdBudget(body: string): number {
 const BUDGET_SECTION_TERMINATOR =
   /^#{1,3}\s+(?:abstract|problem|solution|benefits|risks|objectives|non-goals|team|intellectual property|timeline|transactions|pre-submit(?:\s+checklist)?|checklist|revenue|appendix)\b/im
 
+// Google Docs can export "Transactions (Table D)" as plain text instead of a
+// heading. Its rows repeat the ask, so counting them would double it.
+const TRANSACTIONS_LABEL = /^[ \t]*(?:#{1,6}[ \t]+)?[*_]*Transactions\s*\(Table D\)[*_:#\s]*$/im
+
+function beforeTransactions(section: string): string {
+  const index = section.search(TRANSACTIONS_LABEL)
+  return index === -1 ? section : section.slice(0, index)
+}
+
 const NEXT_HEADING = /^#{1,2}\s+(?!#)/m
 
 function headingOffset(text: string, from: number, pattern: RegExp): number {
@@ -292,7 +370,7 @@ export function parseUsdBudgetFromBody(body: string | undefined | null): number 
       nextHeading !== -1
         ? sanitized.slice(sectionStart, nextHeading)
         : sanitized.slice(sectionStart)
-    const result = parseBudgetFromSection(section)
+    const result = parseBudgetFromSection(beforeTransactions(section))
     if (result > 0) return result
 
     // The next heading can be a category inside Table C rather than the
@@ -305,7 +383,7 @@ export function parseUsdBudgetFromBody(body: string | undefined | null): number 
     const extendedEnd = terminator !== -1 ? terminator : sanitized.length
     if (nextHeading !== -1 && extendedEnd > nextHeading) {
       const extended = sanitized.slice(sectionStart, extendedEnd)
-      const extendedResult = parseBudgetFromSection(extended)
+      const extendedResult = parseBudgetFromSection(beforeTransactions(extended))
       if (extendedResult > 0) return extendedResult
     }
     return 0
