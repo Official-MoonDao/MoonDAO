@@ -1,5 +1,5 @@
 import React from 'react'
-import { NumberType, transformNumber } from '../lib/utils/numbers'
+import { NumberType, transformNumber } from '../lib/utils/bigNumbers'
 
 type BalanceProps = {
   id?: string

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { wadToFloat } from '../utils/numbers'
+import { wadToFloat } from '../utils/bigNumbers'
 import { minutesToMS } from '../utils/timestamp'
 import { projectQuery, suckerGroupMomentsQuery } from './subgraph'
 import { useJBProjectTimelineRange } from './useJBProjectTimelineRange'

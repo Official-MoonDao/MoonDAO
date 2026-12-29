@@ -161,6 +161,7 @@ import { answerByFieldId } from '@/lib/typeform/answerByFieldId'
 import { formatCitizenFormData, formatCitizenShortFormData } from '@/lib/typeform/citizenFormData'
 import formatTeamFormData from '@/lib/typeform/teamFormData'
 import { getBlocksInTimeframe } from '@/lib/utils/blocks'
+import { fromWad, NumberType, transformNumber, wadToFloat } from '@/lib/utils/bigNumbers'
 import {
   daysUntilDay,
   endOfConfigDeadline,
@@ -176,12 +177,8 @@ import {
   formatContributionOutput,
   formatNumberWithCommas,
   formatNumberWithCommasAndDecimals,
-  fromWad,
-  NumberType,
   stringToNumber,
-  transformNumber,
   truncateTokenValue,
-  wadToFloat,
 } from '@/lib/utils/numbers'
 import { getBudget, normalizeJsonString } from '@/lib/utils/rewards'
 import {

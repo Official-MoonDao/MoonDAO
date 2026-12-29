@@ -13,7 +13,8 @@ import {
   YAxis,
 } from 'recharts'
 import useJBTrendingProjects from '@/lib/juicebox/useJBTrendingProjects'
-import { truncateTokenValue, wadToFloat } from '@/lib/utils/numbers'
+import { wadToFloat } from '@/lib/utils/bigNumbers'
+import { truncateTokenValue } from '@/lib/utils/numbers'
 import { LoadingSpinner } from '../layout/LoadingSpinner'
 import RangeSelector from '../layout/RangeSelector'
 

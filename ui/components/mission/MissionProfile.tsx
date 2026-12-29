@@ -21,6 +21,7 @@ import {
   OVERVIEW_FLIGHT_RAISE_CLOSED,
   TEAM_ADDRESSES,
 } from 'const/config'
+import dynamic from 'next/dynamic'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
@@ -61,16 +62,28 @@ import ContentLayout from '@/components/layout/ContentLayoutMission'
 import { ExpandedFooter } from '@/components/layout/ExpandedFooter'
 import Modal from '@/components/layout/Modal'
 import { Mission } from '@/components/mission/MissionCard'
-import MissionContributeModal from '@/components/mission/MissionContributeModal'
-import MissionDeployTokenModal from '@/components/mission/MissionDeployTokenModal'
 import MissionInfo from '@/components/mission/MissionInfo'
 import MissionJuiceboxFooter from '@/components/mission/MissionJuiceboxFooter'
-import MissionMetadataModal from '@/components/mission/MissionMetadataModal'
 import MissionMobileContributeButton from '@/components/mission/MissionMobileContributeButton'
 import MissionPayRedeem from '@/components/mission/MissionPayRedeem'
 import MissionProfileHeader from '@/components/mission/MissionProfileHeader'
 import MissionTeamSection from '@/components/mission/MissionTeamSection'
 import TeamMembers from '@/components/subscription/TeamMembers'
+
+// Loaded after the page itself. The contribute dialog brings every way to pay with it.
+// It is always mounted, so it loads right away and is ready for a click or a return from
+// a card payment. The other two are for the mission's own team.
+const MissionContributeModal = dynamic(
+  () => import('@/components/mission/MissionContributeModal'),
+  { ssr: false }
+)
+const MissionDeployTokenModal = dynamic(
+  () => import('@/components/mission/MissionDeployTokenModal'),
+  { ssr: false }
+)
+const MissionMetadataModal = dynamic(() => import('@/components/mission/MissionMetadataModal'), {
+  ssr: false,
+})
 
 const CHAIN = DEFAULT_CHAIN_V5
 const CHAIN_SLUG = getChainSlug(CHAIN)

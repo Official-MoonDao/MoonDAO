@@ -702,10 +702,18 @@ module.exports = withBundleAnalyzer(
                   priority: 40,
                 },
                 web3: {
-                  test: /[\\/]node_modules[\\/](ethers|viem|wagmi|@safe-global|ox)[\\/]/,
+                  test: /[\\/]node_modules[\\/](viem|wagmi|@safe-global|ox)[\\/]/,
                   name: 'web3',
                   chunks: 'async',
                   priority: 40,
+                },
+                // One file for every page that uses ethers. Out of `web3`, so a wallet
+                // connecting on a page without it fetches this and nothing else.
+                ethers: {
+                  test: /[\\/]node_modules[\\/](ethers|@ethersproject)[\\/]/,
+                  name: 'ethers',
+                  chunks: 'all',
+                  priority: 45,
                 },
                 // Globe/Three.js - load async (heavy 3D library)
                 globe: {
@@ -714,12 +722,15 @@ module.exports = withBundleAnalyzer(
                   chunks: 'async',
                   priority: 40,
                 },
-                // Common chunk for shared code between pages
+                // Code that several pages use. `all` puts it in files the pages share,
+                // so moving between them doesn't download it again. Smaller pieces
+                // stay in each page: a request apiece would cost more than it saves.
                 common: {
                   minChunks: 2,
+                  minSize: 20000,
                   priority: 10,
                   reuseExistingChunk: true,
-                  chunks: 'async',
+                  chunks: 'all',
                 },
               },
             },
