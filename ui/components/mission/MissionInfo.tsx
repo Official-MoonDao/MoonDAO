@@ -10,6 +10,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { LeaderboardEntry } from '@/lib/overview-delegate/leaderboard'
 import { useShallowQueryRoute } from '@/lib/utils/hooks'
 import MissionActivityList from './MissionActivityList'
+import MissionDescription from './MissionDescription'
 import MissionPayRedeem from './MissionPayRedeem'
 import MissionSocialLinks from './MissionSocialLinks'
 import MissionTokenInfo from './MissionTokenInfo'
@@ -228,11 +229,9 @@ export default function MissionInfo({
                   </div>
                 </div>
               )}
-              <div
+              <MissionDescription
                 className="prose prose-invert prose-lg max-w-none [&>p]:text-gray-300 [&>p]:leading-relaxed [&>h1]:text-white [&>h2]:text-white [&>h3]:text-white [&>ul]:text-gray-300 [&>ol]:text-gray-300 [&>a]:text-indigo-400"
-                dangerouslySetInnerHTML={{
-                  __html: getMissionDescription(mission?.id, mission?.metadata?.description),
-                }}
+                html={getMissionDescription(mission?.id, mission?.metadata?.description)}
               />
               {mission?.projectId != null && mission?.projectId !== '' && (
                 <div className="mt-8 flex flex-col items-center gap-3 rounded-2xl border border-indigo-500/20 bg-gradient-to-br from-indigo-500/10 to-purple-500/5 p-6 text-center">

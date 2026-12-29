@@ -1,8 +1,8 @@
 import { TABLELAND_ENDPOINT, CITIZEN_TABLE_NAMES } from 'const/config'
 import { useEffect, useState } from 'react'
+import { labelPlaceholderRows } from '@/lib/citizen/privateProfile/shared'
 
-const chainSlug =
-  process.env.NEXT_PUBLIC_CHAIN === 'mainnet' ? 'arbitrum' : 'sepolia'
+const chainSlug = process.env.NEXT_PUBLIC_CHAIN === 'mainnet' ? 'arbitrum' : 'sepolia'
 
 /**
  * Look up a MoonDAO citizen name for a given wallet address.
@@ -20,12 +20,13 @@ export function useCitizenNameByAddress(address: string | undefined): string | n
     const tableName = CITIZEN_TABLE_NAMES[chainSlug]
     if (!tableName) return
 
-    const stmt = `SELECT name FROM ${tableName} WHERE LOWER(owner) = '${address.toLowerCase()}' LIMIT 1`
+    const stmt = `SELECT id, name, formId FROM ${tableName} WHERE LOWER(owner) = '${address.toLowerCase()}' LIMIT 1`
     const url = `${TABLELAND_ENDPOINT}?statement=${encodeURIComponent(stmt)}`
 
     fetch(url)
       .then((res) => (res.ok ? res.json() : null))
-      .then((data: any) => {
+      .then((rows: any) => {
+        const data = labelPlaceholderRows(rows)
         if (!cancelled && Array.isArray(data) && data.length > 0 && data[0]?.name) {
           setCitizenName(data[0].name)
         }

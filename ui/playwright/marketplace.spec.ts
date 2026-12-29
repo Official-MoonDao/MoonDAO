@@ -65,3 +65,21 @@ test.describe('marketplace on a desktop', () => {
   test.use(DESKTOP)
   shared()
 })
+
+test.describe("an item's page", () => {
+  test('shows the price and the way to buy on the first screen', async ({ page }) => {
+    await openMarketplace(page)
+    const href = await items(page).first().locator('h2 a').getAttribute('href')
+    await page.goto(href!, { waitUntil: 'domcontentloaded' })
+    await expect(page.locator('#listing-price')).toBeInViewport()
+    await expect(page.getByRole('button', { name: 'Buy now' })).toHaveCount(1)
+    await expect(page.getByRole('button', { name: 'Buy now' })).toBeInViewport()
+  })
+
+  test('an ended sale has no way to buy', async ({ page }) => {
+    // Tickets to a 2025 event.
+    await page.goto('/marketplace/17', { waitUntil: 'domcontentloaded' })
+    await expect(page.getByText('This item is no longer for sale.')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Buy now' })).toHaveCount(0)
+  })
+})
