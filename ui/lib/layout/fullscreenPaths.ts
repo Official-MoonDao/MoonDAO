@@ -6,7 +6,6 @@
 export const FULLSCREEN_PATHS: string[] = [
   '/launch',
   '/home',
-  '/404',
   '/about',
   '/faq',
   '/constitution',
@@ -43,6 +42,7 @@ export const FULLSCREEN_PATHS: string[] = [
   '/moonbase/mine',
   '/moonbase/base/[id]',
   '/moonbase/touchdown',
+  '/404',
   '/touchdown',
   '/starship',
   '/rover',
