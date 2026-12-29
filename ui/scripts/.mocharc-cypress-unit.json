@@ -42,6 +42,7 @@
     "scripts/citizen-profile.test.ts",
     "scripts/short-place.test.ts",
     "scripts/browse-listings.test.ts",
+    "scripts/wallet-activity.test.ts",
     "scripts/citizen-contact-api.test.ts",
     "scripts/citizen-trial-invite.test.ts",
     "scripts/citizen-referral-trial.test.ts",
