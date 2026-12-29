@@ -1,6 +1,6 @@
 import { VMOONEY_ADDRESSES } from 'const/config'
 import { ethers } from 'ethers'
-import * as ThirdwebReact from 'thirdweb/react'
+import * as WalletHooks from '@/lib/wallet/hooks'
 import TestnetProviders from '../../mock/TestnetProviders'
 import { CYPRESS_CHAIN_SLUG } from '../../mock/config'
 import { mockModule, settlePrivyButton } from '../../mock/mockModule'
@@ -10,11 +10,10 @@ const ACCOUNT = { address: '0x1234567890123456789012345678901234567890' }
 const calls: { spender: string }[] = []
 let allowance = 0n
 
-// `require.resolve` finds thirdweb's CommonJS build, but the app imports the ESM one.
-const thirdwebReactId = Object.keys(require.cache).find(
-  (id) => require.cache[id]?.exports === ThirdwebReact
-)
-mockModule(thirdwebReactId as string, { ...ThirdwebReact, useActiveAccount: () => ACCOUNT })
+mockModule(require.resolve('@/lib/wallet/hooks'), {
+  ...WalletHooks,
+  useActiveAccount: () => ACCOUNT,
+})
 mockModule(require.resolve('@/lib/tokens/approve'), {
   approveToken: async () => ({}),
   revokeAllowance: async ({ spender }: { spender: string }) => {
