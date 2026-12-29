@@ -60,6 +60,10 @@ copying it.
   width. Aim for WCAG AA contrast, 4.5:1 for normal text.
 - Two long numbers side by side need room to stack at 320px.
 - Reserve space for things that load late, so nothing moves under a tap.
+- Leave space between the header artwork and the first thing under it, whatever that is:
+  text, a picture, tabs, a form. The shared headers do this in their `.content` rule, so
+  don't add it again on a page. A page with its own header needs the same rule, and its
+  grain has to fade out with the artwork or it ends on a visible line. (#2057)
 
 ## Artwork and pictures
 
