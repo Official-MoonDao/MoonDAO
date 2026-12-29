@@ -42,6 +42,18 @@ function shared() {
     await expect(tab(page, 'About')).toHaveAttribute('aria-pressed', 'true')
   })
 
+  test('page content sits a few pixels below the site header', async ({ page }) => {
+    await open(page)
+    const header = page.locator('nav').filter({ visible: true }).first()
+    const hero = page.locator('main header').first()
+    await expect(hero).toBeVisible()
+    const headerBox = await header.boundingBox()
+    const heroBox = await hero.boundingBox()
+    expect(headerBox).toBeTruthy()
+    expect(heroBox).toBeTruthy()
+    expect(heroBox!.y - (headerBox!.y + headerBox!.height)).toBeGreaterThanOrEqual(8)
+  })
+
   test('nothing runs off the side on any tab', async ({ page }) => {
     await open(page)
     for (const name of ['About', 'Activity', 'Token']) {
