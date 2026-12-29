@@ -1,0 +1,291 @@
+/* The Senate's and the members' vote beside a proposal. Sits on `.root` tokens. */
+
+.card {
+  padding: clamp(1.1rem, 2vw, 1.4rem);
+  border-radius: 1rem;
+  background: var(--tile);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.15rem 1rem;
+}
+
+.outcome {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.big {
+  margin-top: 0.7rem;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: 2.5rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.big span {
+  font-size: 1.25rem;
+  letter-spacing: -0.01em;
+}
+
+/* The notch is the share needed to pass. */
+.bar {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  height: 0.65rem;
+  margin-block: 0.9rem 1rem;
+}
+
+.bar > span {
+  min-width: 0;
+  border-radius: 3px;
+}
+
+.for {
+  background: #00a888;
+}
+
+.against {
+  background: #eb6263;
+}
+
+.abstain {
+  background: rgb(255 255 255 / 0.45);
+}
+
+.notch {
+  position: absolute;
+  top: -0.25rem;
+  bottom: -0.25rem;
+  width: 2px;
+  background: var(--ink);
+}
+
+.counts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.3rem 0.6rem;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.counts li {
+  display: contents;
+}
+
+.counts b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.dot {
+  flex: none;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 0.2rem;
+}
+
+.note {
+  margin-top: 0.8rem;
+  color: var(--muted);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.how summary {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.sub {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rule);
+  font-weight: 600;
+}
+
+.voters {
+  margin: 0.35rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.voters li {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 2.75rem;
+}
+
+.voters li + li {
+  border-top: 1px solid var(--rule);
+}
+
+/* A short list first, so the proposal stays close on phones. */
+.voters[data-short] li:nth-child(n + 4) {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .voters[data-short] li:nth-child(n + 4) {
+    display: flex;
+  }
+
+  .voters[data-short] li:nth-child(n + 9) {
+    display: none;
+  }
+}
+
+.voter {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+a.voter {
+  padding-block: 0.6rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.choice {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--muted);
+}
+
+.power {
+  flex: none;
+  min-width: 3.4rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.more {
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  border-top: 1px solid var(--rule);
+  font-weight: 600;
+  text-align: left;
+  touch-action: manipulation;
+}
+
+.how {
+  margin-top: 0.4rem;
+  border-top: 1px solid var(--rule);
+}
+
+.how summary {
+  padding-block: 0.7rem;
+  cursor: pointer;
+}
+
+.how p {
+  padding-bottom: 0.5rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.footer:empty {
+  display: none;
+}
+
+.footer {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rule);
+}
+
+.action {
+  margin-top: 1rem;
+}
+
+.casts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+  margin-top: 0.7rem;
+}
+
+/* Doubled to outrank the utility classes the wallet button brings. */
+.cast.cast {
+  display: inline-flex;
+  min-height: 3.25rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  border-radius: 0.75rem;
+  background: rgb(255 255 255 / 0.12);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  touch-action: manipulation;
+}
+
+.cast.castMine {
+  box-shadow: inset 0 0 0 2px var(--ink);
+  opacity: 1;
+}
+
+.ops {
+  font-weight: 600;
+}
+
+.ops + p {
+  color: var(--muted);
+}
+
+.opsButton {
+  width: 100%;
+  min-height: 2.75rem;
+  margin-top: 0.75rem;
+  padding: 0.6rem 1rem;
+  border-radius: 0.7rem;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.55);
+  font-weight: 600;
+  touch-action: manipulation;
+}
+
+.opsButton:disabled {
+  color: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--rule);
+  cursor: not-allowed;
+}
+
+.card :is(a, button, summary):focus-visible {
+  border-radius: 0.3rem;
+  outline: 2px solid var(--sun);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .cast.cast:hover:not(:disabled) {
+    background: rgb(255 255 255 / 0.2);
+  }
+
+  .opsButton:hover:not(:disabled) {
+    background: rgb(255 255 255 / 0.12);
+  }
+
+  a.voter:hover,
+  .more:hover,
+  .how summary:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+  }
+}

@@ -31,7 +31,7 @@ describe('citizen profile page metadata', () => {
   })
 
   it('hands the raw metadata image to Head so it gets normalized', () => {
-    expect(source).to.include('image={nft?.metadata?.image}')
+    expect(source).to.include('image={publicNft?.metadata?.image}')
   })
 
   // A citizen with no portrait used to yield `https://ipfs.io/ipfs/undefined`.

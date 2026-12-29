@@ -30,6 +30,7 @@ function Moon({ size, hidden, focus }: MoonProps) {
         width={size}
         height={size}
         backgroundColor="#00000000"
+        // 8192px wide: at 4096 the craters go soft at the closest zoom.
         globeImageUrl="/react-globe/lunar_surface.webp"
         bumpImageUrl="/react-globe/lunar_bumpmap.jpg"
         showAtmosphere={false}

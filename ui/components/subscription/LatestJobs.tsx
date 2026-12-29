@@ -2,6 +2,7 @@ import ProjectABI from 'const/abis/Project.json'
 import { JOBS_TABLE_NAMES, PROJECT_ADDRESSES } from 'const/config'
 import { useContext, useEffect, useMemo, useState } from 'react'
 import { readContract } from 'thirdweb'
+import { openJobsWhere } from '@/lib/jobs/jobMetadata'
 import { openRoles } from '@/lib/jobs/roleSummary'
 import { isOwnerActive } from '@/lib/project/isOwnerActive'
 import { isProjectOwnerId } from '@/lib/project/projectOwnerId'
@@ -60,7 +61,7 @@ export default function LatestJobs({ teamContract, jobTableContract }: LatestJob
 
   // Build statement with memoized timestamp
   const statement = tableName
-    ? `SELECT * FROM ${tableName} WHERE (endTime = 0 OR endTime >= ${now}) ORDER BY id DESC LIMIT 25`
+    ? `SELECT * FROM ${tableName} WHERE ${openJobsWhere(now)} ORDER BY id DESC LIMIT 25`
     : null
 
   // If tableName resolved to null (no contract + no fallback), stop skeleton

@@ -1,6 +1,7 @@
 import { COIN_ICONS } from 'const/icons'
 import Image from 'next/image'
 import { formatUnits } from 'ethers/lib/utils'
+import styles from './SafeBalances.module.css'
 
 // Helper function to format balance with max 5 decimals, removing trailing zeros
 function formatBalance(balance: string): string {
@@ -13,15 +14,14 @@ function formatBalance(balance: string): string {
   return formatted.replace(/\.?0+$/, '') || '0'
 }
 
-export function SafeAsset({ label, balance }: { label: string; balance: string }) {
-  // Format large numbers with commas
-  const formattedBalance = formatBalance(balance)
-  const numBalance = parseFloat(formattedBalance)
-  const displayBalance = numBalance.toLocaleString('en-US', {
+function displayBalance(balance: string): string {
+  return parseFloat(formatBalance(balance)).toLocaleString('en-US', {
     minimumFractionDigits: 0,
     maximumFractionDigits: 5,
   })
+}
 
+export function SafeAsset({ label, balance }: { label: string; balance: string }) {
   return (
     <div className="flex items-center justify-between p-4 bg-slate-600/20 rounded-xl hover:bg-slate-600/30 transition-colors">
       <div className="flex items-center gap-3">
@@ -39,7 +39,7 @@ export function SafeAsset({ label, balance }: { label: string; balance: string }
         </div>
       </div>
       <div className="text-right">
-        <p className="font-heading font-semibold text-white text-lg">{displayBalance}</p>
+        <p className="font-heading font-semibold text-white text-lg">{displayBalance(balance)}</p>
         <p className="text-xs text-slate-400">{label}</p>
       </div>
     </div>
@@ -50,36 +50,41 @@ export default function SafeBalances({
   safeBalances,
   isLoading,
 }: {
+  /** Undefined when they didn't load. */
   safeBalances: any
   isLoading: boolean
 }) {
-  if (isLoading) {
+  if (isLoading || !Array.isArray(safeBalances) || safeBalances.length === 0) {
     return (
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {[1, 2, 3].map((i) => (
-          <div key={i} className="p-4 bg-slate-600/20 rounded-xl animate-pulse h-20" />
-        ))}
-      </div>
-    )
-  }
-
-  if (!safeBalances || !Array.isArray(safeBalances) || safeBalances.length === 0) {
-    return (
-      <div className="text-center py-8 text-slate-400">
-        <p>No balances found</p>
-      </div>
+      <p className={styles.message} role="status">
+        {isLoading
+          ? 'Loading the balances…'
+          : Array.isArray(safeBalances)
+          ? 'It holds no tokens.'
+          : "The balances didn't load. They will show here once they do."}
+      </p>
     )
   }
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-      {safeBalances.map((balance: any) => (
-        <SafeAsset
-          key={balance.tokenAddress || 'native'}
-          label={balance.token?.symbol || 'ETH'}
-          balance={formatUnits(balance.balance, balance.token?.decimals || 18)}
-        />
-      ))}
-    </div>
+    <ul className={styles.balances}>
+      {safeBalances.map((balance: any) => {
+        const symbol = balance.token?.symbol || 'ETH'
+        const icon = COIN_ICONS[symbol as keyof typeof COIN_ICONS]
+        return (
+          <li key={balance.tokenAddress || 'native'}>
+            <span className={styles.icon} aria-hidden>
+              {icon ? (
+                <Image src={icon} alt="" width={24} height={24} />
+              ) : (
+                Array.from(String(symbol))[0]
+              )}
+            </span>
+            {symbol}
+            <b>{displayBalance(formatUnits(balance.balance, balance.token?.decimals ?? 18))}</b>
+          </li>
+        )
+      })}
+    </ul>
   )
 }

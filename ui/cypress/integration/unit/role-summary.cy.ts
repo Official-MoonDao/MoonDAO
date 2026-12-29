@@ -37,7 +37,7 @@ describe('role summaries', () => {
     const roles = openRoles(
       [
         job({ id: 1 }),
-        job({ id: 2, endTime: NOW - 1 }),
+        job({ id: 2, endTime: NOW - DAY }),
         job({ id: 3, metadata: JSON.stringify({ deadline: NOW - DAY }) }),
         job({ id: 4, endTime: 0 }),
       ],
