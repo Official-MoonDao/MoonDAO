@@ -84,12 +84,12 @@ describe('<LatestJobs />', () => {
 
   it('Renders the component and jobs', () => {
     // Verify the component renders with the title
-    cy.get('h2.font-heading').contains('Latest Jobs')
+    cy.get('h2').contains('Latest Jobs')
 
     // Verify the container exists
     cy.get('#latest-jobs-container').should('exist')
 
-    // Verify the "See More" button exists
-    cy.contains('See More').should('exist')
+    // Verify the link to every job exists
+    cy.contains('a', 'See all jobs').should('have.attr', 'href', '/jobs')
   })
 })

@@ -203,7 +203,7 @@ import {
 } from '@/lib/xp/staged-quest-info'
 import { payoutMultiple } from '@/components/deprize/MarketOutcomeRow'
 import { ordinal } from '@/components/elections/RankedBallot'
-import { hasFinalReport } from '@/components/project/PastProjects'
+import { hasFinalReport } from '@/lib/project/projectListing'
 
 const DAY = 24 * 60 * 60 * 1000
 const ADDRESS = '0x' + 'ab'.repeat(20)
