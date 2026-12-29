@@ -11,8 +11,6 @@
 
 .featured {
   gap: 1.25rem 3rem;
-  /* The header artwork ends just above this picture, especially on a phone. */
-  margin-top: 0.75rem;
   margin-bottom: clamp(1.75rem, 4vw, 3rem);
 }
 
