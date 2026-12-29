@@ -2,6 +2,8 @@ import { setCDNCacheHeaders } from 'middleware/cacheHeaders'
 import { rateLimit } from 'middleware/rateLimit'
 import withMiddleware from 'middleware/withMiddleware'
 import { NextApiRequest, NextApiResponse } from 'next'
+import { mergePrivateProfiles } from '@/lib/citizen/privateProfile/read'
+import { isCitizenTableQuery } from '@/lib/tableland/isCitizenTableQuery'
 import queryTable from '@/lib/tableland/queryTable'
 import { resolveTablelandQueryChain } from '@/lib/tableland/resolveQueryChain'
 
@@ -34,7 +36,9 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     return res.status(500).json({ message: 'Error querying tableland table' })
   }
 
-  return res.status(200).json(data)
+  return res
+    .status(200)
+    .json(isCitizenTableQuery(statement) ? await mergePrivateProfiles(data) : data)
 }
 
 export default withMiddleware(handler, rateLimit)

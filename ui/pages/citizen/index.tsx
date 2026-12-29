@@ -1,14 +1,18 @@
 import type { GetStaticProps } from 'next'
 import { useRouter } from 'next/router'
-import { useContext } from 'react'
-import useRegionRestriction from '@/lib/geo/useRegionRestriction'
+import { useContext, useState } from 'react'
+import { europeSignupFlag } from '@/lib/citizen/privateProfile/shared'
+import useCitizenSignupMode from '@/lib/geo/useCitizenSignupMode'
 import { yearQuote, type YearQuote } from '@/lib/subscription/publicYearPrice'
 import useYearQuote from '@/lib/subscription/useYearQuote'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import { useChainDefault } from '@/lib/thirdweb/hooks/useChainDefault'
 import Head from '@/components/layout/Head'
+import CountryStep from '@/components/onboarding/CountryStep'
 import CreateCitizen from '@/components/onboarding/CreateCitizen'
 import RegionRestrictedNotice from '@/components/onboarding/RegionRestrictedNotice'
+import OnboardingShell from '@/components/onboarding/flow/OnboardingShell'
+import Spinner from '@/components/onboarding/flow/Spinner'
 
 type CitizenPageProps = {
   serverQuote?: YearQuote
@@ -25,7 +29,14 @@ export default function Join({ serverQuote }: CitizenPageProps) {
   // restricted used to block people elsewhere whose request had simply failed.
   // The server enforces the rule either way (see enforceRegionNotRestricted).
   // The screen shows while the lookup runs, but nothing can be paid until it ends.
-  const { isRestricted, isLoading: isResolvingRegion } = useRegionRestriction()
+  //
+  // With NEXT_PUBLIC_EUROPE_SIGNUP on, EU, EEA and UK visitors get the same flow
+  // with their profile kept off-chain, and an unknown country is asked for. Then
+  // nothing shows until the lookup ends: the regular flow saves what people type
+  // to places a European's details must not go.
+  const [statedCountry, setStatedCountry] = useState<string | null>(null)
+  const signupMode = useCitizenSignupMode(statedCountry)
+  const isPrivate = signupMode === 'private'
 
   useChainDefault()
 
@@ -34,6 +45,7 @@ export default function Join({ serverQuote }: CitizenPageProps) {
   // discounts stay paid, so the token alone must not mark the page as free.
   const inviteToken = typeof router.query.invite === 'string' ? router.query.invite : undefined
   const freeMint = router.query.freeMint === 'true'
+  const leave = () => void router.push('/')
 
   return (
     <>
@@ -44,18 +56,29 @@ export default function Join({ serverQuote }: CitizenPageProps) {
         }
         image="https://ipfs.io/ipfs/QmUG1fcYnnzkhTFwSvMAy1gcFcq99VCk3Eps1L9g6qkt49"
       />
-      {isRestricted ? (
+      {signupMode === 'restricted' ? (
         <RegionRestrictedNotice type="citizen" />
+      ) : signupMode === 'ask' ? (
+        <CountryStep onSelect={setStatedCountry} onClose={leave} />
+      ) : signupMode === null && europeSignupFlag() ? (
+        <OnboardingShell onClose={leave}>
+          <div role="status" aria-label="Loading" className="flex justify-center py-24">
+            <Spinner className="h-6 w-6 text-slate-300" />
+          </div>
+        </OnboardingShell>
       ) : (
         <CreateCitizen
           selectedChain={selectedChain}
-          onClose={() => router.push('/')}
-          freeMintProp={freeMint}
-          inviteToken={inviteToken}
+          onClose={leave}
+          freeMintProp={freeMint && !isPrivate}
+          inviteToken={isPrivate ? undefined : inviteToken}
+          isPrivate={isPrivate}
+          statedCountry={statedCountry}
+          inviteUnavailable={isPrivate && (freeMint || Boolean(inviteToken))}
           priceEth={quote.yearEth}
           priceUsd={quote.yearUsd}
           pricePending={quote.pending}
-          holdPayment={isResolvingRegion}
+          holdPayment={signupMode === null}
         />
       )}
     </>

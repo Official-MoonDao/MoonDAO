@@ -20,7 +20,7 @@ export function getIPFSGateway(ipfsString: string) {
   }
 
   // Return known local asset paths as-is (e.g., /assets/, /images/, etc.)
-  const localAssetPaths = ['/assets/', '/images/', '/public/']
+  const localAssetPaths = ['/assets/', '/images/', '/public/', '/api/citizen/private-photo/']
   if (
     ipfsString.startsWith('/') &&
     localAssetPaths.some((path) => ipfsString.startsWith(path))
