@@ -38,6 +38,7 @@
     "scripts/project-author-avatar.test.ts",
     "scripts/new-team-discord-notification-source.test.ts",
     "scripts/contribution-discord-notification.test.ts",
+    "scripts/contribution-lists.test.ts",
     "scripts/owner-display-name.test.ts",
     "scripts/table-nft.test.ts",
     "scripts/citizen-profile.test.ts",

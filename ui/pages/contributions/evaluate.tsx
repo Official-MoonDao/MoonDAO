@@ -5,51 +5,33 @@ import { EVALUATIONS_BEFORE_SUBMIT, SUBMIT_PATH } from '@/lib/contributions/eval
 import ContributionMatchups, {
   type MatchupProgress,
 } from '@/components/contribution/ContributionMatchups'
-import Container from '@/components/layout/Container'
-import ContentLayout from '@/components/layout/ContentLayout'
+import styles from '@/components/contribution/Contributions.module.css'
+import EvaluationMeter from '@/components/contribution/EvaluationMeter'
+import DirectoryShell from '@/components/directory/DirectoryShell'
+import home from '@/components/home/citizen/CitizenHome.module.css'
 import WebsiteHead from '@/components/layout/Head'
 import { NoticeFooter } from '@/components/layout/NoticeFooter'
 
 /** The step before a submission: how far along they are, and the way through. */
 function ThenSubmit({ done }: { done: number }) {
   const total = EVALUATIONS_BEFORE_SUBMIT
-  const shown = Math.min(done, total)
   const ready = done >= total
   return (
-    <div className="flex flex-col gap-4 rounded-2xl border border-blue-500/25 bg-blue-500/10 px-5 py-4 sm:flex-row sm:items-center">
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold text-white">
-          {ready
-            ? 'Thank you. Your turn.'
-            : `Before you submit, evaluate ${total} of your peers' contributions`}
-        </p>
-        <div
-          className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10"
-          role="progressbar"
-          aria-label="Evaluations done"
-          aria-valuemin={0}
-          aria-valuemax={total}
-          aria-valuenow={shown}
-        >
-          <div
-            className="h-full rounded-full bg-blue-400 transition-all"
-            style={{ width: `${(shown / total) * 100}%` }}
-          />
+    <div className={styles.actions}>
+      <div className={styles.action}>
+        <div>
+          <h2>{ready ? 'Thank you. Your turn.' : `First, compare ${total} pairs`}</h2>
+          <p>
+            {ready
+              ? `You compared ${total} pairs. Now tell us about your own work.`
+              : `You've done ${done} of ${total}. Other Citizens will do the same for your work.`}
+          </p>
+          <EvaluationMeter done={done} total={total} />
         </div>
-        <p className="mt-1 text-xs tabular-nums text-white/50">
-          {shown} of {total}
-        </p>
+        <Link href={SUBMIT_PATH} className={ready ? home.button : home.ghost}>
+          {ready ? 'Submit your work' : 'Skip for now'}
+        </Link>
       </div>
-      <Link
-        href={SUBMIT_PATH}
-        className={
-          ready
-            ? 'flex-shrink-0 rounded-xl bg-blue-500 px-5 py-3 text-center text-sm font-semibold text-white hover:bg-blue-400'
-            : 'flex-shrink-0 text-center text-sm text-white/60 underline underline-offset-4 hover:text-white'
-        }
-      >
-        {ready ? 'Continue to your submission' : 'Skip for now'}
-      </Link>
     </div>
   )
 }
@@ -62,38 +44,25 @@ export default function EvaluateContributionsPage() {
   return (
     <>
       <WebsiteHead
-        title="Evaluate Your Peers"
-        description="Compare Citizen contributions two at a time and pick the one that had more impact."
+        title="Compare Contributions"
+        description="Compare Citizens' space work two at a time and pick the one that had more impact."
       />
-      <section className="mt-5 flex w-full animate-fadeIn flex-col items-start justify-start">
-        <Container>
-          <ContentLayout
-            header="Evaluate Your Peers"
-            description={
-              <p className="text-sm md:text-base text-white/60">
-                Pick the contribution that had more impact. Your picks help decide how the
-                quarter&apos;s rewards are shared. Authors stay hidden until you choose.
-              </p>
-            }
-            back={
-              <Link
-                href="/contributions"
-                className="text-sm text-white/60 hover:text-white transition-colors"
-              >
-                ← Citizen Contributions
-              </Link>
-            }
-            preFooter={<NoticeFooter />}
-          >
-            <div className="flex flex-col gap-6">
-              {router.query.next === 'submit' && (
-                <ThenSubmit done={progress.sinceSubmission ?? 0} />
-              )}
-              <ContributionMatchups onProgress={onProgress} />
-            </div>
-          </ContentLayout>
-        </Container>
-      </section>
+      <DirectoryShell
+        title="Compare work"
+        intro="Your picks help share out the quarter's rewards. You see who did the work after you choose."
+        details={
+          <p className={styles.back}>
+            <Link href="/contributions" className={home.link}>
+              All contributions
+            </Link>
+          </p>
+        }
+        artwork="/assets/home-print/control-land.webp"
+      >
+        {router.query.next === 'submit' && <ThenSubmit done={progress.sinceSubmission ?? 0} />}
+        <ContributionMatchups onProgress={onProgress} />
+      </DirectoryShell>
+      <NoticeFooter isFullwidth />
     </>
   )
 }

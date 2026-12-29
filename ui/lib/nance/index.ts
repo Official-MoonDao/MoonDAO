@@ -183,15 +183,14 @@ ${maxChecklist}
 export const TEMPLATE = getProposalTemplate()
 
 export const FINAL_REPORT_TEMPLATE = `
-*The title of the project will be included at the top of the file."
-
-*\\*Please read [Projects System v6: Completion](/docs/Projects/Project-System#completion) before submitting to understand the process of submitting a project final report. When ready, download this doc as a markdown file (File \\> Download \\> Markdown (.md)) and then upload and submit it at [https://moondao.com/report](https://moondao.com/report)*
+*Read [how to complete a project](/docs/Projects/Project-System#completion) first. The project's name is added at the top for you.*
 
 ## Original Proposal
 
 *To be filled out by the Project Lead.*
 
-**Link to Original Proposal:** *Link to the original proposal*  
+**Link to Original Proposal:** *Link to the original proposal*
+
 **Original Abstract:** *Please include the original abstract from the project proposal.*
 
 ## Results
@@ -202,16 +201,24 @@ export const FINAL_REPORT_TEMPLATE = `
 
 1. **Objective:** *Original objective as it appears in your initial proposal.*
 
-   **Summary:** *Overall discussion of the objective and how it went.*  
-   **Learnings**: *What went well? What went wrong? How could it be improved?*  
-   **Maintenance**: *Create documentation if there is long-term operation of the work that you created so that our operations team can continue supporting the work.*  
-   **Results:** *Please provide the actual results for each key objective.*  
-   1. **Key Result**: *Original key result as it appears in your initial proposal.*  
-      **Results**: *The actual quantitative result or a link to the work completed.*  
-   2. **Key Result**: *Original key result as it appears in your initial proposal.*  
+   **Summary:** *Overall discussion of the objective and how it went.*
+
+   **Learnings**: *What went well? What went wrong? How could it be improved?*
+
+   **Maintenance**: *Create documentation if there is long-term operation of the work that you created so that our operations team can continue supporting the work.*
+
+   **Results:** *Please provide the actual results for each key objective.*
+
+   1. **Key Result**: *Original key result as it appears in your initial proposal.*
+
       **Results**: *The actual quantitative result or a link to the work completed.*
 
-   **Grade (Do not fill out \\- Exec Leads will review):** *Overall Grade For The Objective*  
+   2. **Key Result**: *Original key result as it appears in your initial proposal.*
+
+      **Results**: *The actual quantitative result or a link to the work completed.*
+
+   **Grade (Do not fill out \\- Exec Leads will review):** *Overall Grade For The Objective*
+
       *Superb \\= This is reserved for if the project went incredibly well without any flaws and vastly surpassed all original metrics. Very few projects will meet this grade.*
 
    *Exceeds Expectations \\= Did better than expected. The team surpassed expectations and went above and beyond the original scope of the project.*
@@ -244,7 +251,8 @@ export const FINAL_REPORT_TEMPLATE = `
 
 *Link to Treasury with **unused funds returned to the [MoonDAO Treasury](https://app.safe.global/home?safe=eth:0xce4a1E86a5c47CD677338f53DA22A91d85cab2c9).***
 
-*Arbitrum Address: arb1:${MOONDAO_ARBITRUM_TREASURY}*  
+*Arbitrum Address: arb1:${MOONDAO_ARBITRUM_TREASURY}*
+
 *Ethereum Address: eth:${MOONDAO_TREASURY}*
 
 | Txn Title | Reason | Amount | Recipient | Etherscan Link or Gnosis Link | Deliverable |

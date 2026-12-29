@@ -59,7 +59,7 @@ export default function ContributionReport({ html, footnote }: ContributionRepor
         category = category === chip.dataset.category ? null : chip.dataset.category || null
         chips.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.category === category)))
         apply()
-        root.querySelector('#contributors')?.scrollIntoView({ behavior: 'smooth' })
+        root.querySelector('#contributors')?.scrollIntoView()
       })
     }
 
@@ -92,13 +92,13 @@ export default function ContributionReport({ html, footnote }: ContributionRepor
           --surface: rgba(255, 255, 255, 0.05);
           --surface-2: rgba(255, 255, 255, 0.04);
           --surface-hover: rgba(255, 255, 255, 0.1);
-          --border: rgba(255, 255, 255, 0.1);
+          --border: rgba(255, 255, 255, 0.22);
           --text: #ffffff;
-          --muted: rgba(255, 255, 255, 0.6);
-          --accent: #60a5fa;
-          --accent-hover: #93c5fd;
+          --muted: rgba(255, 255, 255, 0.84);
+          --accent: #ffffff;
+          --accent-hover: #ffce5c;
           --amber-bg: rgba(245, 158, 11, 0.12);
-          --amber-text: #fcd34d;
+          --amber-text: #ffce5c;
           --amber-border: rgba(245, 158, 11, 0.35);
           --ev-up-bg: rgba(16, 185, 129, 0.15);
           --ev-up-text: #6ee7b7;
@@ -114,9 +114,8 @@ export default function ContributionReport({ html, footnote }: ContributionRepor
           --c-other: #a1a1aa;
           --c-unreviewed: #64748b;
           color: var(--text);
-          font-size: 15px;
-          line-height: 1.6;
-          padding-bottom: 64px;
+          font-size: 1.0625rem;
+          line-height: 1.5;
           min-width: 0;
         }
         .contribution-report a {
@@ -127,21 +126,23 @@ export default function ContributionReport({ html, footnote }: ContributionRepor
         }
         .contribution-report h2,
         .contribution-report h3 {
-          font-family: Archivo, sans-serif;
-          font-weight: 600;
+          font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+          font-weight: 560;
+          letter-spacing: -0.02em;
+          line-height: 1.15;
           color: #fff;
           text-wrap: balance;
         }
         .contribution-report h2 {
-          font-size: 20px;
-          margin: 0 0 12px;
+          font-size: clamp(1.5rem, 2.4vw, 2rem);
+          margin: 0 0 1rem;
         }
         .contribution-report h3 {
-          font-size: 18px;
+          font-size: 1.375rem;
           margin: 0;
         }
         .contribution-report section {
-          margin-top: 24px;
+          margin-top: clamp(2.5rem, 5vw, 4rem);
         }
         .contribution-report section:first-child {
           margin-top: 0;
@@ -151,57 +152,38 @@ export default function ContributionReport({ html, footnote }: ContributionRepor
         }
 
         .contribution-report .pool {
-          background: linear-gradient(135deg, rgba(37, 99, 235, 0.22), rgba(147, 51, 234, 0.22));
-          border: 1px solid var(--border);
-          border-radius: 12px;
-          padding: 20px;
-          text-align: center;
+          padding-bottom: 1.5rem;
+          border-bottom: 1px solid var(--border);
         }
         .contribution-report .pool-label {
-          font-size: 12px;
+          font-size: 1rem;
           font-weight: 700;
-          letter-spacing: 0.08em;
-          text-transform: uppercase;
           color: var(--muted);
         }
         .contribution-report .pool-amounts {
           display: flex;
-          justify-content: center;
           flex-wrap: wrap;
           gap: 8px 40px;
           margin: 6px 0;
         }
         .contribution-report .pool-amount {
-          font-family: Archivo, sans-serif;
+          font-family: 'Bricolage Grotesque', system-ui, sans-serif;
           font-size: 30px;
           font-weight: 600;
         }
         .contribution-report .pool-amount span {
-          font-family: Lato, sans-serif;
-          font-size: 14px;
+          font-family: inherit;
+          font-size: 1rem;
           font-weight: 500;
           margin-left: 6px;
           color: var(--muted);
         }
         .contribution-report .pool p {
           margin: 0;
-          font-size: 13px;
+          font-size: 1rem;
           color: var(--muted);
         }
 
-        .contribution-report .guide,
-        .contribution-report .breakdown,
-        .contribution-report .person,
-        .contribution-report .person-detail,
-        .contribution-report .stat {
-          background: var(--surface);
-          border: 1px solid var(--border);
-          border-radius: 12px;
-        }
-        .contribution-report .guide,
-        .contribution-report .breakdown {
-          padding: 20px;
-        }
         .contribution-report .guide ol {
           margin: 0 0 12px;
           padding-left: 20px;
@@ -213,21 +195,20 @@ export default function ContributionReport({ html, footnote }: ContributionRepor
         .contribution-report .policy {
           display: grid;
           gap: 8px;
-          background: var(--surface-2);
-          border: 1px solid var(--border);
-          border-radius: 10px;
-          padding: 12px 14px;
-          font-size: 14px;
+          border-top: 1px solid var(--border);
+          padding-top: 1rem;
+          font-size: 1rem;
           color: rgba(255, 255, 255, 0.8);
         }
         .contribution-report .ai-note {
-          font-size: 13px;
+          font-size: 1rem;
           color: var(--muted);
           margin: 12px 0 0;
         }
         .contribution-report .legend {
+          overflow-x: auto;
           margin-top: 12px;
-          font-size: 14px;
+          font-size: 1rem;
         }
         .contribution-report .legend summary {
           cursor: pointer;
@@ -255,13 +236,13 @@ export default function ContributionReport({ html, footnote }: ContributionRepor
           border-radius: 0;
           box-shadow: none;
         }
-        .contribution-report .stat {
+        .contribution-report .stats > .stat {
           display: block;
-          padding: 16px;
-          text-align: center;
+          padding: 0;
+          border: 0;
         }
         .contribution-report .stat-value {
-          font-family: Archivo, sans-serif;
+          font-family: 'Bricolage Grotesque', system-ui, sans-serif;
           font-size: 26px;
           font-weight: 600;
           line-height: 1.3;
@@ -269,10 +250,8 @@ export default function ContributionReport({ html, footnote }: ContributionRepor
           font-variant-numeric: tabular-nums;
         }
         .contribution-report .stat-label {
-          font-size: 12px;
+          font-size: 1rem;
           color: var(--muted);
-          text-transform: uppercase;
-          letter-spacing: 0.05em;
         }
 
         .contribution-report .bar {
@@ -295,9 +274,9 @@ export default function ContributionReport({ html, footnote }: ContributionRepor
           display: inline-flex;
           align-items: center;
           gap: 6px;
-          font-size: 12.5px;
+          font-size: 1rem;
           line-height: 1;
-          padding: 6px 10px;
+          padding: 0.5rem 0.75rem;
           border-radius: 999px;
           border: 1px solid var(--border);
           background: var(--surface);
@@ -350,20 +329,20 @@ export default function ContributionReport({ html, footnote }: ContributionRepor
         .contribution-report button.filter-chip {
           cursor: pointer;
           font: inherit;
-          font-size: 12.5px;
+          font-size: 1rem;
           transition: background 0.15s;
         }
         .contribution-report button.filter-chip:hover {
           background: var(--surface-hover);
         }
         .contribution-report button.filter-chip[aria-pressed='true'] {
-          background: rgba(59, 130, 246, 0.2);
-          border-color: #3b82f6;
+          background: rgba(255, 206, 92, 0.16);
+          border-color: #ffce5c;
           color: #fff;
         }
         .contribution-report .breakdown > p {
           margin: 12px 0 0;
-          font-size: 14px;
+          font-size: 1rem;
         }
 
         .contribution-report #contributors,
@@ -378,7 +357,7 @@ export default function ContributionReport({ html, footnote }: ContributionRepor
           align-items: center;
           gap: 10px 16px;
           margin-bottom: 12px;
-          font-size: 14px;
+          font-size: 1rem;
           color: rgba(255, 255, 255, 0.8);
         }
         .contribution-report .toolbar label {
@@ -388,16 +367,17 @@ export default function ContributionReport({ html, footnote }: ContributionRepor
           cursor: pointer;
         }
         .contribution-report .toolbar input[type='checkbox'] {
-          accent-color: #3b82f6;
-          width: 16px;
-          height: 16px;
+          accent-color: #ffce5c;
+          width: 1.5rem;
+          height: 1.5rem;
         }
         .contribution-report .toolbar input[type='search'] {
           flex: 1 1 240px;
           min-width: 0;
-          padding: 10px 14px;
-          border: 1px solid var(--border);
-          border-radius: 12px;
+          min-height: 3.25rem;
+          padding: 0.6rem 1rem;
+          border: 0;
+          border-radius: 0.8rem;
           background: var(--surface);
           color: #fff;
           font: inherit;
@@ -405,21 +385,17 @@ export default function ContributionReport({ html, footnote }: ContributionRepor
           transition: border-color 0.15s;
         }
         .contribution-report .toolbar input[type='search']::placeholder {
-          color: rgba(255, 255, 255, 0.4);
+          color: rgba(255, 255, 255, 0.74);
         }
         .contribution-report .toolbar input[type='search']:focus {
-          border-color: #3b82f6;
+          border-color: #ffce5c;
         }
         .contribution-report #people {
           display: grid;
-          gap: 10px;
         }
         .contribution-report .person {
-          padding: 16px 18px;
-          transition: border-color 0.15s;
-        }
-        .contribution-report .person:hover {
-          border-color: rgba(255, 255, 255, 0.2);
+          border-top: 1px solid var(--border);
+          padding: 1.25rem 0;
         }
         .contribution-report .person[hidden] {
           display: none;
@@ -435,9 +411,9 @@ export default function ContributionReport({ html, footnote }: ContributionRepor
           justify-content: space-between;
         }
         .contribution-report .person-name {
-          font-family: Archivo, sans-serif;
+          font-family: 'Bricolage Grotesque', system-ui, sans-serif;
           font-weight: 600;
-          font-size: 17px;
+          font-size: 1.25rem;
           color: #fff;
           text-decoration: none;
         }
@@ -446,7 +422,7 @@ export default function ContributionReport({ html, footnote }: ContributionRepor
         }
         .contribution-report .person-head .muted,
         .contribution-report .detail-head .muted {
-          font-size: 13px;
+          font-size: 1rem;
         }
         .contribution-report .summary {
           margin: 6px 0 10px;
@@ -469,9 +445,10 @@ export default function ContributionReport({ html, footnote }: ContributionRepor
         }
         .contribution-report .buttons button {
           font: inherit;
-          font-size: 13px;
+          font-size: 1rem;
           font-weight: 600;
-          padding: 7px 14px;
+          min-height: 2.75rem;
+          padding: 0.5rem 1rem;
           border-radius: 10px;
           border: 1px solid var(--border);
           background: var(--surface);
@@ -484,12 +461,12 @@ export default function ContributionReport({ html, footnote }: ContributionRepor
         }
 
         .contribution-report .person-detail {
-          padding: 18px;
-          margin-bottom: 16px;
+          border-top: 1px solid var(--border);
+          padding: 1.5rem 0;
         }
         .contribution-report .detail-head .back {
           margin-left: auto;
-          font-size: 13px;
+          font-size: 1rem;
         }
         .contribution-report .entry {
           border-top: 1px solid var(--border);
@@ -507,7 +484,7 @@ export default function ContributionReport({ html, footnote }: ContributionRepor
           flex-wrap: wrap;
           align-items: center;
           gap: 6px 10px;
-          font-size: 13px;
+          font-size: 1rem;
         }
         .contribution-report .entry-top::before {
           content: '▸';
@@ -524,7 +501,7 @@ export default function ContributionReport({ html, footnote }: ContributionRepor
           margin-left: auto;
           cursor: pointer;
           color: var(--accent);
-          font-size: 13px;
+          font-size: 1rem;
           white-space: nowrap;
         }
         .contribution-report .toggle::after {
@@ -551,11 +528,11 @@ export default function ContributionReport({ html, footnote }: ContributionRepor
           padding-bottom: 8px;
         }
         .contribution-report .also {
-          font-size: 13px;
+          font-size: 1rem;
           color: var(--muted);
         }
         .contribution-report .note {
-          font-size: 14px;
+          font-size: 1rem;
           background: var(--amber-bg);
           color: var(--amber-text);
           border-radius: 8px;
@@ -563,9 +540,7 @@ export default function ContributionReport({ html, footnote }: ContributionRepor
           margin: 6px 0;
         }
         .contribution-report .original-label {
-          font-size: 12px;
-          text-transform: uppercase;
-          letter-spacing: 0.05em;
+          font-size: 1rem;
           color: var(--muted);
           margin-top: 10px;
         }
@@ -573,7 +548,6 @@ export default function ContributionReport({ html, footnote }: ContributionRepor
           white-space: pre-wrap;
           overflow-wrap: anywhere;
           background: rgba(0, 0, 0, 0.25);
-          border-left: 3px solid rgba(96, 165, 250, 0.5);
           border-radius: 6px;
           padding: 10px 12px;
           margin-top: 4px;
@@ -584,10 +558,10 @@ export default function ContributionReport({ html, footnote }: ContributionRepor
           grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
           gap: 8px 16px;
           margin: 10px 0 0;
-          font-size: 13.5px;
+          font-size: 1rem;
         }
         .contribution-report .meta dt {
-          font-size: 12px;
+          font-size: 1rem;
           color: var(--muted);
         }
         .contribution-report .meta dd {
@@ -596,12 +570,11 @@ export default function ContributionReport({ html, footnote }: ContributionRepor
         }
         .contribution-report .report-footnote {
           margin-top: 32px;
-          font-size: 13px;
+          font-size: 1rem;
           color: var(--muted);
-          text-align: center;
         }
         .contribution-report :focus-visible {
-          outline: 2px solid var(--accent);
+          outline: 2px solid #ffce5c;
           outline-offset: 2px;
         }
 
