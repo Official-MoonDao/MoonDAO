@@ -1,7 +1,6 @@
-import { usePrivy } from '@privy-io/react-auth'
 import Image from 'next/image'
-import { useActiveAccount } from 'thirdweb/react'
 import { yearPriceLabel } from '@/lib/subscription/publicYearPrice'
+import { useActiveAccount, usePrivy } from '@/lib/wallet/hooks'
 
 type TierProps = {
   label: string

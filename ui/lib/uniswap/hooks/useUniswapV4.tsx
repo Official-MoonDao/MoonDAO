@@ -1,4 +1,3 @@
-import { useWallets } from '@privy-io/react-auth'
 import { CommandType, RoutePlanner } from '@uniswap/universal-router-sdk'
 import { Actions, V4Planner, SwapExactInSingle } from '@uniswap/v4-sdk'
 import QUOTER_ABI from 'const/abis/V4Quoter.json'
@@ -14,6 +13,7 @@ import PrivyWalletContext from '@/lib/privy/privy-wallet-context'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import { estimateGasWithAPI } from '@/lib/onboarding/shared-utils'
+import { useWallets } from '@/lib/wallet/hooks'
 
 const UNIVERSAL_ROUTER_ABI = [
   {

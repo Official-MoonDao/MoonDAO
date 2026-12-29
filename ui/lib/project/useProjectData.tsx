@@ -1,6 +1,5 @@
 //This hook fetches all project data based on a project tableland entry (not an NFT)
 import { useEffect, useMemo, useState } from 'react'
-import { useActiveAccount } from 'thirdweb/react'
 import { PROJECT_ACTIVE } from '@/lib/nance/types'
 import ProjectABI from 'const/abis/Project.json'
 import HatsABI from 'const/abis/Hats.json'
@@ -8,6 +7,7 @@ import { fetchProposalJsonCached } from '@/lib/ipfs/fetchProposalJsonCached'
 import { loadFinalReport } from '@/lib/project/finalReport'
 import type { EngineReadParams } from '@/lib/thirdweb/engine'
 import { readContracts } from '@/lib/thirdweb/readContracts'
+import { useActiveAccount } from '@/lib/wallet/hooks'
 
 export type Project = {
   MDP: number

@@ -1,5 +1,4 @@
 import { CheckBadgeIcon } from '@heroicons/react/24/outline'
-import { getAccessToken, usePrivy } from '@privy-io/react-auth'
 import ERC20ABI from 'const/abis/ERC20.json'
 import StagedXPVerifierABI from 'const/abis/StagedXPVerifier.json'
 import XPVerifierABI from 'const/abis/XPVerifier.json'
@@ -17,6 +16,7 @@ import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import client from '@/lib/thirdweb/client'
 import useContract from '@/lib/thirdweb/hooks/useContract'
+import { getAccessToken, usePrivy } from '@/lib/wallet/hooks'
 import {
   getStagedQuestProgress,
   getNextUnclamedThreshold,

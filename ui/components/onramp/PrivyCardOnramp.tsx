@@ -1,4 +1,3 @@
-import { getAccessToken, usePrivy, useWallets } from '@privy-io/react-auth'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { estimateOnrampFiatUsd, OnrampAsset } from '@/lib/onramp/assets'
 import {
@@ -21,6 +20,7 @@ import {
 } from '@/lib/onramp/onrampReturn'
 import { useCardDeposit } from '@/lib/privy/hooks/useCardDeposit'
 import { getChainSlug } from '@/lib/thirdweb/chain'
+import { getAccessToken, usePrivy, useWallets } from '@/lib/wallet/hooks'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
 import {
   OnrampAlert,

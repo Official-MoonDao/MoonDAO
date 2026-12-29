@@ -3,7 +3,6 @@ import { useOnchainContributionsEnabled } from 'const/flags'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { Fragment, useEffect, useState } from 'react'
-import { useActiveAccount } from 'thirdweb/react'
 import { usePrizeChainCitizen } from '@/lib/citizen/usePrizeChainCitizen'
 import {
   EVALUATE_PATH,
@@ -20,6 +19,7 @@ import {
 } from '@/lib/contributions/submissionGate'
 import { useEvaluationProgress } from '@/lib/contributions/useEvaluationProgress'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
+import { useActiveAccount } from '@/lib/wallet/hooks'
 import ContributionStandings from '../components/contribution/ContributionStandings'
 import ContributionSubmitModal, {
   ContributionRemoveModal,

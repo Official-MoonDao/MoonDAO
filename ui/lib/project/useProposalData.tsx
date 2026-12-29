@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { useActiveAccount } from 'thirdweb/react'
 import ProposalsABI from 'const/abis/Proposals.json'
 import { SENATORS_LIST, Senator, DEFAULT_CHAIN_V5 } from 'const/config'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import type { EngineReadParams } from '@/lib/thirdweb/engine'
 import { readContracts } from '@/lib/thirdweb/readContracts'
+import { useActiveAccount } from '@/lib/wallet/hooks'
 
 export interface SenatorVoteStatus extends Senator {
   hasVoted: boolean

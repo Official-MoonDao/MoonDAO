@@ -1,4 +1,3 @@
-import { getAccessToken, useWallets } from '@privy-io/react-auth'
 import confetti from 'canvas-confetti'
 import ContributionsABI from 'const/abis/Contributions.json'
 import { DEFAULT_CHAIN_V5 } from 'const/config'
@@ -10,7 +9,6 @@ import {
   sendTransaction,
   waitForReceipt,
 } from 'thirdweb'
-import { useActiveAccount } from 'thirdweb/react'
 import { usePrizeChainCitizen } from '@/lib/citizen/usePrizeChainCitizen'
 import type { Contribution } from '@/lib/contributions/getSheetContributions'
 import {
@@ -31,6 +29,7 @@ import { RECEIPT_WAIT_BLOCKS, ensureWalletOnChain } from '@/lib/contributions/wa
 import { waitForRowById } from '@/lib/tableland/waitForRow'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import useContract from '@/lib/thirdweb/hooks/useContract'
+import { getAccessToken, useActiveAccount, useWallets } from '@/lib/wallet/hooks'
 import home from '@/components/home/citizen/CitizenHome.module.css'
 import SiteDialog from '@/components/layout/SiteDialog'
 import styles from './Contributions.module.css'

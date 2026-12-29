@@ -1,9 +1,9 @@
 import useSWR, { mutate } from 'swr'
-import { useActiveAccount } from 'thirdweb/react'
 import { waitForPrivyAccessToken } from '@/lib/onboarding/citizenProfile'
 import { keepNameOutOfLinks } from '@/lib/subscription/pretty-links'
 import { compressImageForStorage } from '@/lib/utils/images'
 import { getAttribute } from '@/lib/utils/nft'
+import { useActiveAccount } from '@/lib/wallet/hooks'
 import {
   PRIVATE_SIGNUP_STORAGE_KEY,
   type OwnPrivateProfile,

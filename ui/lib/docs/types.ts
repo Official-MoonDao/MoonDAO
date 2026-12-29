@@ -1,3 +1,5 @@
+import type { Root } from 'hast'
+
 export type DocsPageKind = 'doc' | 'folder' | 'tag'
 
 export type DocsFrontmatter = {
@@ -50,11 +52,15 @@ export type DocsPageProps = {
   description: string
   keywords: string[]
   tags: string[]
-  body: string
+  /** The parsed Markdown. */
+  content: Root
   breadcrumbs: { title: string; href: string }[]
   toc: DocsTocItem[]
   backlinks: DocsBacklink[]
 }
+
+/** A page before its Markdown is parsed. */
+export type DocsPageSource = Omit<DocsPageProps, 'content'> & { body: string }
 
 export type DocsSearchEntry = {
   title: string

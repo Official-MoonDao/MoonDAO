@@ -1,4 +1,3 @@
-import { useLogin, useWallets } from '@privy-io/react-auth'
 import confetti from 'canvas-confetti'
 import ConditionalTokensABI from 'const/abis/ConditionalTokens.json'
 import DePrizeRedeemABI from 'const/abis/DePrizeRedeem.json'
@@ -26,11 +25,11 @@ import {
   readContract,
   sendAndConfirmTransaction,
 } from 'thirdweb'
-import { useActiveAccount } from 'thirdweb/react'
 import { eth_getBalance, getRpcClient } from 'thirdweb/rpc'
 import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
 import { getChainById, getChainSlug } from '@/lib/thirdweb/chain'
 import useContract from '@/lib/thirdweb/hooks/useContract'
+import { useActiveAccount, useLogin, useWallets } from '@/lib/wallet/hooks'
 import type { OddsSample } from '@/components/deprize/OddsHistoryChart'
 import Container from '@/components/layout/Container'
 import ContentLayout from '@/components/layout/ContentLayout'

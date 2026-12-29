@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useActiveAccount } from 'thirdweb/react'
+import { useActiveAccount } from '@/lib/wallet/hooks'
 import { MOONEY_ADDRESSES } from '../../const/config'
 
 type SubmitInfoModalProps = {

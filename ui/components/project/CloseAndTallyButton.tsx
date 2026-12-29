@@ -9,8 +9,8 @@ import { OPERATORS } from 'const/config'
 import { useRouter } from 'next/router'
 import { useEffect, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
-import { useActiveAccount } from 'thirdweb/react'
 import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
+import { useActiveAccount } from '@/lib/wallet/hooks'
 import styles from './VoteCard.module.css'
 
 const VOTING_WINDOW_SECONDS = 60 * 60 * 24 * 5

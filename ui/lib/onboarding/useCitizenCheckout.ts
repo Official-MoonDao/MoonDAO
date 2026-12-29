@@ -1,6 +1,5 @@
 import { Options } from '@layerzerolabs/lz-v2-utilities'
 import { waitForMessageReceived } from '@layerzerolabs/scan-client'
-import { getAccessToken, useConnectWallet, useWallets } from '@privy-io/react-auth'
 import {
   CITIZEN_ADDRESSES,
   CITIZEN_CROSS_CHAIN_MINT_ADDRESSES,
@@ -21,7 +20,6 @@ import {
   sendTransaction,
   waitForReceipt,
 } from 'thirdweb'
-import { useActiveAccount } from 'thirdweb/react'
 import { getRpcClient } from 'thirdweb/rpc'
 import {
   classifyMintError,
@@ -134,6 +132,7 @@ import {
 import { useClientHydrated } from '@/lib/utils/hooks/useClientHydrated'
 import { useFormCache } from '@/lib/utils/hooks/useFormCache'
 import { compressImageForStorage } from '@/lib/utils/images'
+import { getAccessToken, useActiveAccount, useConnectWallet, useWallets } from '@/lib/wallet/hooks'
 import CitizenABI from '../../const/abis/Citizen.json'
 import CrossChainMinterABI from '../../const/abis/CrossChainMinter.json'
 

@@ -5,13 +5,13 @@ import { type FormEvent, useContext, useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import { useLocalStorage } from 'react-use'
 import remarkGfm from 'remark-gfm'
-import { useActiveAccount } from 'thirdweb/react'
 import { pinBlobOrFile } from '@/lib/ipfs/pinBlobOrFile'
 import PrivyWalletContext from '@/lib/privy/privy-wallet-context'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
 import { Project } from '@/lib/project/useProjectData'
 import type { ProposalAIReviewResult } from '@/lib/proposals/aiReview'
 import { extractUsdBudget } from '@/lib/proposals/extractUsdBudget'
+import { getAccessToken, useActiveAccount } from '@/lib/wallet/hooks'
 import GoogleDocsImport from './GoogleDocsImport'
 import ProposalAIReview from './ProposalAIReview'
 import ProposalSubmissionCTA from './ProposalSubmissionCTA'
@@ -165,7 +165,6 @@ export default function ProposalEditor({ project, maxAskUsd }: ProposalEditorPro
 
   async function announce(proposalId: number | string, proposalTitle: string) {
     try {
-      const { getAccessToken } = await import('@privy-io/react-auth')
       const accessToken = await getAccessToken()
       await fetch('/api/proposal/new-proposal-notification', {
         method: 'POST',

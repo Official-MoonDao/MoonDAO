@@ -13,6 +13,8 @@ import styles from './CitizenHome.module.css'
 const LANDSCAPE = '(min-width: 768px) and (min-aspect-ratio: 4/5)'
 const PORTRAIT = 'not all and (min-width: 768px) and (min-aspect-ratio: 4/5)'
 const LAND_SIZES = 'max(100vw, 134vh)'
+// React 18 only accepts this in lowercase, and its types only in camel case.
+const LOAD_FIRST = { fetchpriority: 'high' } as object
 
 export default function CitizenHero({ offer }: { offer: CitizenOffer }) {
   const [filmOpen, setFilmOpen] = useState(false)
@@ -27,8 +29,16 @@ export default function CitizenHero({ offer }: { offer: CitizenOffer }) {
           media={LANDSCAPE}
           imageSrcSet={HERO_SCENE.landSrcSet}
           imageSizes={LAND_SIZES}
+          {...LOAD_FIRST}
         />
-        <link key="hero-tall" rel="preload" as="image" media={PORTRAIT} href={HERO_SCENE.tall} />
+        <link
+          key="hero-tall"
+          rel="preload"
+          as="image"
+          media={PORTRAIT}
+          href={HERO_SCENE.tall}
+          {...LOAD_FIRST}
+        />
       </Head>
       <div className={`${hero.scene} ${styles.enterPicture}`}>
         <picture>
@@ -40,6 +50,7 @@ export default function CitizenHero({ offer }: { offer: CitizenOffer }) {
             alt="An astronaut on the Moon looks out over an empty plain, with Earth above the horizon in a blue and orange dusk sky"
             decoding="async"
             className={hero.sceneImg}
+            {...LOAD_FIRST}
           />
         </picture>
       </div>

@@ -255,6 +255,23 @@ module.exports = withBundleAnalyzer(
               },
             ],
           },
+          // Without these, browsers ask about every font and image again on each
+          // visit. A replaced font needs a new file name to reach people who have
+          // the old one. Images do get replaced under the same name, so they are
+          // checked again in the background after an hour.
+          {
+            source: '/fonts/:path*',
+            headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+          },
+          {
+            source: '/:dir(assets|coins|icons|logos)/:path*',
+            headers: [
+              {
+                key: 'Cache-Control',
+                value: 'public, max-age=3600, stale-while-revalidate=604800',
+              },
+            ],
+          },
           // The quarterly contribution reports (pages/contributions/[cycle])
           // carry contributor names and claims; keep them out of search
           // engines. `:path+` leaves /contributions itself (the submission
@@ -678,31 +695,40 @@ module.exports = withBundleAnalyzer(
                   chunks: 'async',
                   priority: 40,
                 },
-                privy: {
-                  test: /[\\/]node_modules[\\/](@privy-io)[\\/]/,
-                  name: 'privy',
-                  chunks: 'async',
-                  priority: 40,
-                },
+                // Privy has no group. A named one would put its rarely opened windows in
+                // the file everyone signing in downloads, and more than double it. Its own
+                // copy of viem stays out of here for the same reason.
                 web3: {
-                  test: /[\\/]node_modules[\\/](ethers|viem|wagmi|@safe-global|ox)[\\/]/,
+                  test: /^(?!.*[\\/]@privy-io[\\/]).*[\\/]node_modules[\\/](viem|wagmi|@safe-global|ox)[\\/]/,
                   name: 'web3',
                   chunks: 'async',
                   priority: 40,
                 },
-                // Globe/Three.js - load async (heavy 3D library)
+                // One file for every page that uses ethers. Out of `web3`, so a wallet
+                // connecting on a page without it fetches this and nothing else.
+                ethers: {
+                  test: /[\\/]node_modules[\\/](ethers|@ethersproject)[\\/]/,
+                  name: 'ethers',
+                  chunks: 'all',
+                  priority: 45,
+                },
+                // Globe/Three.js - load async (heavy 3D library). Not gsap: tooltips use
+                // it, so every page would fetch the 3D code along with it.
                 globe: {
-                  test: /[\\/]node_modules[\\/](react-globe\.gl|three|gsap)[\\/]/,
+                  test: /[\\/]node_modules[\\/](react-globe\.gl|three)[\\/]/,
                   name: 'globe',
                   chunks: 'async',
                   priority: 40,
                 },
-                // Common chunk for shared code between pages
+                // Code that several pages use. `all` puts it in files the pages share,
+                // so moving between them doesn't download it again. Smaller pieces
+                // stay in each page: a request apiece would cost more than it saves.
                 common: {
                   minChunks: 2,
+                  minSize: 20000,
                   priority: 10,
                   reuseExistingChunk: true,
-                  chunks: 'async',
+                  chunks: 'all',
                 },
               },
             },

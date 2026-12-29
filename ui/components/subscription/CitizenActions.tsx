@@ -8,9 +8,9 @@ import {
   RocketLaunchIcon,
   UserIcon,
 } from '@heroicons/react/24/outline'
-import { usePrivy } from '@privy-io/react-auth'
 import Link from 'next/link'
 import { ReactNode, useCallback, useEffect, useState } from 'react'
+import { usePrivy } from '@/lib/wallet/hooks'
 import { TwitterIcon } from '../assets'
 import ProfileSection from '../profile/ProfileSection'
 import profile from '../profile/Profile.module.css'

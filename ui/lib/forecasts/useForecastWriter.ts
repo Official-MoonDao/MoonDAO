@@ -1,18 +1,8 @@
-import {
-  useCreateWallet,
-  useGuestAccounts,
-  useLogin,
-  useLogout,
-  usePrivy,
-  useSendTransaction,
-  useWallets,
-} from '@privy-io/react-auth'
 import ForecastsTableABI from 'const/abis/Forecasts.json'
 import { FORECASTS_TABLE_ADDRESSES, FORECASTS_TABLE_NAMES } from 'const/config'
 import { useCallback, useMemo, useRef } from 'react'
 import toast from 'react-hot-toast'
 import { getContract } from 'thirdweb'
-import { useActiveAccount } from 'thirdweb/react'
 import type { Account } from 'thirdweb/wallets'
 import { clearForecastVote } from '@/lib/deprize/writeForecastVote'
 import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
@@ -20,6 +10,16 @@ import { withClientFeeOverrides } from '@/lib/rpc/eip1559Fees'
 import { tablelandQueryEndpoint } from '@/lib/tableland/endpoint'
 import { v4SlugToV5Chain } from '@/lib/thirdweb/chain'
 import client from '@/lib/thirdweb/client'
+import {
+  useActiveAccount,
+  useCreateWallet,
+  useGuestAccounts,
+  useLogin,
+  useLogout,
+  usePrivy,
+  useSendTransaction,
+  useWallets,
+} from '@/lib/wallet/hooks'
 import { guestForecastAccount } from './guestAccount'
 import {
   handoffRows,

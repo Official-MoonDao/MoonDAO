@@ -9,7 +9,6 @@ import {
 import { ReactNode, useContext, useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import { prepareContractCall, sendAndConfirmTransaction } from 'thirdweb'
-import { useActiveAccount } from 'thirdweb/react'
 import sendDiscordMessage from '@/lib/discord/sendDiscordMessage'
 import {
   JOB_CATEGORIES,
@@ -40,6 +39,7 @@ import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import useContract from '@/lib/thirdweb/hooks/useContract'
 import useCurrUnixTime from '@/lib/utils/hooks/useCurrUnixTime'
 import { daysFromNowTimestamp } from '@/lib/utils/timestamp'
+import { useActiveAccount } from '@/lib/wallet/hooks'
 import { Job } from '../jobs/Job'
 import Input from '../layout/Input'
 import Modal from '../layout/Modal'

@@ -161,6 +161,7 @@ import { answerByFieldId } from '@/lib/typeform/answerByFieldId'
 import { formatCitizenFormData, formatCitizenShortFormData } from '@/lib/typeform/citizenFormData'
 import formatTeamFormData from '@/lib/typeform/teamFormData'
 import { getBlocksInTimeframe } from '@/lib/utils/blocks'
+import { fromWad, NumberType, transformNumber, wadToFloat } from '@/lib/utils/bigNumbers'
 import {
   daysUntilDay,
   endOfConfigDeadline,
@@ -176,12 +177,8 @@ import {
   formatContributionOutput,
   formatNumberWithCommas,
   formatNumberWithCommasAndDecimals,
-  fromWad,
-  NumberType,
   stringToNumber,
-  transformNumber,
   truncateTokenValue,
-  wadToFloat,
 } from '@/lib/utils/numbers'
 import { getBudget, normalizeJsonString } from '@/lib/utils/rewards'
 import {
@@ -1253,7 +1250,7 @@ describe('Citizen sign-up screen', () => {
     expect(needsEmbeddedWallet({ isGuest: true, linkedAccounts: [] })).to.equal(false)
     expect(needsEmbeddedWallet(null)).to.equal(false)
     // Privy only creates wallets in its own window, so the app must do it.
-    expect(read('pages/_app.tsx')).to.include('<EmbeddedWalletWatcher />')
+    expect(read('components/wallet/WalletRuntime.tsx')).to.include('<EmbeddedWalletWatcher />')
   })
 
   it('waits for a condition, then gives up', async () => {

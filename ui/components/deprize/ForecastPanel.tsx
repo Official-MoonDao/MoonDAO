@@ -1,4 +1,3 @@
-import { getAccessToken, useLogin, usePrivy, useWallets } from '@privy-io/react-auth'
 import ForecastsTableABI from 'const/abis/Forecasts.json'
 import { FORECASTS_TABLE_ADDRESSES, FORECASTS_TABLE_NAMES } from 'const/config'
 import Link from 'next/link'
@@ -12,7 +11,6 @@ import {
   type ReactNode,
 } from 'react'
 import toast from 'react-hot-toast'
-import { useActiveAccount } from 'thirdweb/react'
 import { usePrizeChainCitizen } from '@/lib/citizen/usePrizeChainCitizen'
 import { deprizePrefixedHref, isCompetitorClaimed } from '@/lib/deprize/competitions'
 import { fireDePrizeConfetti } from '@/lib/deprize/confetti'
@@ -53,6 +51,13 @@ import { sepolia } from '@/lib/rpc/chains'
 import { v4SlugToV5Chain } from '@/lib/thirdweb/chain'
 import useContract from '@/lib/thirdweb/hooks/useContract'
 import { useTotalVMOONEY } from '@/lib/tokens/hooks/useTotalVMOONEY'
+import {
+  getAccessToken,
+  useActiveAccount,
+  useLogin,
+  usePrivy,
+  useWallets,
+} from '@/lib/wallet/hooks'
 import CitizenPredictNotice from '@/components/deprize/CitizenPredictNotice'
 import DePrizeTeamCard from '@/components/deprize/DePrizeTeamCard'
 import ForecastSharePrompt from '@/components/deprize/ForecastSharePrompt'

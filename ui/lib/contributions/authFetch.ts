@@ -1,4 +1,4 @@
-import { getAccessToken } from '@privy-io/react-auth'
+import { getAccessToken } from '@/lib/wallet/hooks'
 
 /** fetch with the Privy session attached, so the server can check who is asking. */
 export async function authFetch(url: string, init: RequestInit = {}): Promise<Response> {

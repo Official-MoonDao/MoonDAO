@@ -1,6 +1,6 @@
 import React, { useContext } from 'react'
-import { useActiveWalletChain } from 'thirdweb/react'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
+import { useActiveWalletChain } from '@/lib/wallet/hooks'
 import SwitchNetworkBanner from './SwitchNetworkBanner'
 
 export default function PreferredNetworkWrapper({ children, address }: any) {

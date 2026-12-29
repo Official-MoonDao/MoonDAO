@@ -1,5 +1,5 @@
-import { usePrivy } from '@privy-io/react-auth'
 import toast from 'react-hot-toast'
+import { usePrivy } from '@/lib/wallet/hooks'
 import DirectoryShell from '@/components/directory/DirectoryShell'
 import LinkList from '@/components/directory/LinkList'
 import list from '@/components/directory/LinkList.module.css'

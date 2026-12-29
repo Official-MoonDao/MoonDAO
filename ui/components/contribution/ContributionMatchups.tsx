@@ -1,7 +1,5 @@
-import { usePrivy } from '@privy-io/react-auth'
 import Link from 'next/link'
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
-import { useActiveAccount } from 'thirdweb/react'
 import { authFetch } from '@/lib/contributions/authFetch'
 import { cardTitle } from '@/lib/contributions/cardTitle'
 import type { MatchupAuthor } from '@/lib/contributions/matchupAuthors'
@@ -15,6 +13,7 @@ import {
   type FlagReason,
   type MatchupCard,
 } from '@/lib/contributions/matchups'
+import { useActiveAccount, usePrivy } from '@/lib/wallet/hooks'
 import type { MatchupResponse, PickResponse } from '@/pages/api/contributions/matchup'
 import WorkLinks from './WorkLinks'
 import home from '../home/citizen/CitizenHome.module.css'

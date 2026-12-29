@@ -1,9 +1,9 @@
 import { mockModule } from '@/cypress/mock/mockModule'
 import { DEFAULT_CHAIN_V5 } from 'const/config'
 import { useContext } from 'react'
-import * as ThirdwebReact from 'thirdweb/react'
 import CitizenContext from '@/lib/citizen/citizen-context'
 import * as CitizenSubscription from '@/lib/citizen/citizenSubscription'
+import * as WalletHooks from '@/lib/wallet/hooks'
 
 const DAY = 24 * 60 * 60
 const ADDRESS = '0x1234567890123456789012345678901234567890'
@@ -11,12 +11,8 @@ const TOKEN_ID = '270'
 
 const chain = { read: async (): Promise<number | null> => null }
 
-// `require.resolve` finds thirdweb's CommonJS build, but the app imports the ESM one.
-const thirdwebReactId = Object.keys(require.cache).find(
-  (id) => require.cache[id]?.exports === ThirdwebReact
-)
-mockModule(thirdwebReactId as string, {
-  ...ThirdwebReact,
+mockModule(require.resolve('@/lib/wallet/hooks'), {
+  ...WalletHooks,
   useActiveAccount: () => ({ address: ADDRESS }),
 })
 const user = { id: 'did:privy:test' }

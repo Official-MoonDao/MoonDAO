@@ -14,7 +14,6 @@ import { BigNumber, utils } from 'ethers'
 import { useContext, useState, useEffect, useCallback } from 'react'
 import toast from 'react-hot-toast'
 import { prepareContractCall, sendAndConfirmTransaction } from 'thirdweb'
-import { useActiveAccount } from 'thirdweb/react'
 import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
@@ -24,6 +23,7 @@ import { approveToken } from '@/lib/tokens/approve'
 import { createLock, increaseLock } from '@/lib/tokens/ve-token'
 import { dateOut } from '@/lib/utils/dates'
 import useWithdrawAmount from '@/lib/utils/hooks/useWithdrawAmount'
+import { useActiveAccount } from '@/lib/wallet/hooks'
 
 export type UseRetroactiveRewardsReturn = {
   withdrawable: BigNumber

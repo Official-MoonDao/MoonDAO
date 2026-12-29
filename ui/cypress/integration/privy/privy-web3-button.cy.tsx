@@ -1,12 +1,25 @@
 import TestnetProviders from '@/cypress/mock/TestnetProviders'
-import { PrivyProvider } from '@privy-io/react-auth'
+import { mockModule } from '@/cypress/mock/mockModule'
 import * as NextRouter from 'next/router'
 import React from 'react'
 import { ethereum } from 'thirdweb/chains'
-import { PrivyWeb3Button } from '../../../components/privy/PrivyWeb3Button'
+import * as WalletHooks from '@/lib/wallet/hooks'
+
+// Set by a test that needs a particular wallet. Otherwise the button sees the real hook.
+let mockWallets: any[] | undefined
+mockModule(require.resolve('@/lib/wallet/hooks'), {
+  ...WalletHooks,
+  useWallets: () => {
+    const real = WalletHooks.useWallets()
+    return mockWallets ? { wallets: mockWallets, ready: true } : real
+  },
+})
+const { PrivyWeb3Button } = require('../../../components/privy/PrivyWeb3Button')
 
 describe('<PrivyWeb3Button />', () => {
   beforeEach(() => {
+    mockWallets = undefined
+
     // Mock router with all required methods (including replace for Connect Wallet state)
     const push = cy.stub().resolves()
     const replace = cy.stub().resolves()
@@ -28,11 +41,7 @@ describe('<PrivyWeb3Button />', () => {
   })
 
   it('Renders Privy Web3 Button', () => {
-    cy.mount(
-      <PrivyProvider appId={process.env.NEXT_PUBLIC_PRIVY_APP_ID as string}>
-        <PrivyWeb3Button label="test" action={() => console.log('test')} />
-      </PrivyProvider>
-    )
+    cy.mount(<PrivyWeb3Button label="test" action={() => console.log('test')} />)
 
     cy.get('button').should('exist')
   })
@@ -147,16 +156,12 @@ describe('<PrivyWeb3Button />', () => {
       const errorSpy = cy.stub().as('errorSpy')
       let mockWalletChainId = 11155111 // sepolia (not ethereum)
 
-      cy.window().then(() => {
-        cy.stub(require('@privy-io/react-auth'), 'useWallets').returns({
-          wallets: [
-            {
-              chainId: `eip155:${mockWalletChainId}`,
-              switchChain: cy.stub(),
-            },
-          ],
-        })
-      })
+      mockWallets = [
+        {
+          chainId: `eip155:${mockWalletChainId}`,
+          switchChain: cy.stub(),
+        },
+      ]
 
       cy.mount(
         <TestnetProviders>
@@ -195,19 +200,15 @@ describe('<PrivyWeb3Button />', () => {
       const pollSpy = cy.stub().as('pollSpy')
 
       // Mock wallet with switchable chain
-      cy.window().then(() => {
-        cy.stub(require('@privy-io/react-auth'), 'useWallets').returns({
-          wallets: [
-            {
-              chainId: `eip155:${currentChainId}`,
-              switchChain: cy.stub().callsFake(async (chainId: number) => {
-                await new Promise((resolve) => setTimeout(resolve, 200))
-                currentChainId = chainId
-              }),
-            },
-          ],
-        })
-      })
+      mockWallets = [
+        {
+          chainId: `eip155:${currentChainId}`,
+          switchChain: cy.stub().callsFake(async (chainId: number) => {
+            await new Promise((resolve) => setTimeout(resolve, 200))
+            currentChainId = chainId
+          }),
+        },
+      ]
 
       cy.mount(
         <TestnetProviders>

@@ -1,8 +1,7 @@
-import { useLogin, usePrivy } from '@privy-io/react-auth'
 import { useRouter } from 'next/router'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useActiveAccount } from 'thirdweb/react'
 import { useShallowQueryRoute } from '@/lib/utils/hooks'
+import { useActiveAccount, useLogin, usePrivy } from '@/lib/wallet/hooks'
 import { LaunchStatus, LaunchStatusResult, UserTeam } from './types'
 
 export function useLaunchStatus(userTeamsAsManager: UserTeam[] | undefined): LaunchStatusResult {

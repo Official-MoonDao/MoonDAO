@@ -1,10 +1,8 @@
-import { useFundWallet } from '@privy-io/react-auth'
 import { DEFAULT_CHAIN_V5 } from 'const/config'
-import { ethers } from 'ethers'
 import Image from 'next/image'
 import { useRouter } from 'next/router'
 import { useEffect, useState } from 'react'
-import { readContract } from 'thirdweb'
+import { readContract, toEther } from 'thirdweb'
 import { trackJoinCtaClick } from '@/lib/analytics/ga4'
 import { L2_GAS_BUDGET_ETH } from '@/lib/rpc/gasBudget'
 import {
@@ -12,6 +10,7 @@ import {
   walletPaymentForTreasury,
 } from '@/lib/subscription/citizenCheckout'
 import viemChains from '@/lib/viem/viemChains'
+import { useFundWallet } from '@/lib/wallet/hooks'
 import Frame from '@/components/layout/Frame'
 import Action from './Action'
 
@@ -35,9 +34,8 @@ export default function GuestActions({ address, nativeBalance, citizenContract }
         citizenContract.chain ?? DEFAULT_CHAIN_V5,
         BigInt(cost.toString())
       )
-      const formattedCost = ethers.utils.formatEther(pay.toString()).toString()
       const estimatedMaxGas = L2_GAS_BUDGET_ETH
-      const totalCost = Number(formattedCost) + estimatedMaxGas
+      const totalCost = Number(toEther(pay)) + estimatedMaxGas
 
       if (nativeBalance >= totalCost) {
         setCanBuyCitizen(true)

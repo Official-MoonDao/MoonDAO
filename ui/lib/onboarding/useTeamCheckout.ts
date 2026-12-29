@@ -1,4 +1,3 @@
-import { useConnectWallet, useWallets } from '@privy-io/react-auth'
 import {
   DEFAULT_CHAIN_V5,
   DEFAULT_TEAM_MULTISIG_SIGNERS,
@@ -10,7 +9,6 @@ import { useRouter } from 'next/router'
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { prepareContractCall, readContract, sendTransaction, waitForReceipt } from 'thirdweb'
 import { arbitrum, arbitrumSepolia } from 'thirdweb/chains'
-import { useActiveAccount } from 'thirdweb/react'
 import {
   classifyMintError,
   trackBeginCheckout,
@@ -91,6 +89,7 @@ import {
 import { useClientHydrated } from '@/lib/utils/hooks/useClientHydrated'
 import { useFormCache } from '@/lib/utils/hooks/useFormCache'
 import { compressImageForStorage } from '@/lib/utils/images'
+import { useActiveAccount, useConnectWallet, useWallets } from '@/lib/wallet/hooks'
 import MoonDAOTeamCreatorABI from '../../const/abis/MoonDAOTeamCreator.json'
 import TeamABI from '../../const/abis/Team.json'
 

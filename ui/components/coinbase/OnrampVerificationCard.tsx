@@ -1,9 +1,9 @@
 import { CheckIcon } from '@heroicons/react/24/outline'
-import { useLinkEmail, useLinkPhone, useLoginWithSms } from '@privy-io/react-auth'
 import { FormEvent, useEffect, useId, useRef, useState } from 'react'
 import { sameGuestCheckoutPhone, toGuestCheckoutPhone } from '@/lib/coinbase/guestCheckoutPhone'
 import { OnrampOtpKind, OnrampOtpStep, privyOtpErrorMessage } from '@/lib/coinbase/onrampErrors'
 import { OnrampVerification } from '@/lib/coinbase/useOnrampVerification'
+import { useLinkEmail, useLinkPhone, useLoginWithSms } from '@/lib/wallet/hooks'
 import { inputClass, primaryButtonClass } from '../onramp/OnrampLayout'
 
 const CODE_LENGTH = 6

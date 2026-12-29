@@ -21,11 +21,11 @@ import {
   TEAM_ADDRESSES,
   ZERO_ADDRESS,
 } from 'const/config'
+import dynamic from 'next/dynamic'
 import { useRouter } from 'next/router'
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { getContract } from 'thirdweb'
-import { useActiveAccount } from 'thirdweb/react'
 import useJBProjectTimeline from '@/lib/juicebox/useJBProjectTimeline'
 import useTotalFunding from '@/lib/juicebox/useTotalFunding'
 import {
@@ -50,20 +50,33 @@ import useContract from '@/lib/thirdweb/hooks/useContract'
 import { serverClient } from '@/lib/thirdweb/serverClient'
 import { useElementVisibility } from '@/lib/utils/hooks/useElementVisibility'
 import { getAttribute } from '@/lib/utils/nft'
+import { useActiveAccount } from '@/lib/wallet/hooks'
 import home from '@/components/home/citizen/CitizenHome.module.css'
 import Modal from '@/components/layout/Modal'
 import { NoticeFooter } from '@/components/layout/NoticeFooter'
 import styles from '@/components/mission/Mission.module.css'
 import { Mission } from '@/components/mission/MissionCard'
-import MissionContributeModal from '@/components/mission/MissionContributeModal'
-import MissionDeployTokenModal from '@/components/mission/MissionDeployTokenModal'
 import MissionInfo from '@/components/mission/MissionInfo'
 import MissionJuiceboxFooter from '@/components/mission/MissionJuiceboxFooter'
-import MissionMetadataModal from '@/components/mission/MissionMetadataModal'
 import MissionMobileContributeButton from '@/components/mission/MissionMobileContributeButton'
 import MissionPayRedeem from '@/components/mission/MissionPayRedeem'
 import MissionProfileHeader from '@/components/mission/MissionProfileHeader'
 import MissionTeamSection from '@/components/mission/MissionTeamSection'
+
+// Loaded after the page itself. The contribute dialog brings every way to pay with it.
+// It is always mounted, so it loads right away and is ready for a click or a return from
+// a card payment. The other two are for the mission's own team.
+const MissionContributeModal = dynamic(
+  () => import('@/components/mission/MissionContributeModal'),
+  { ssr: false }
+)
+const MissionDeployTokenModal = dynamic(
+  () => import('@/components/mission/MissionDeployTokenModal'),
+  { ssr: false }
+)
+const MissionMetadataModal = dynamic(() => import('@/components/mission/MissionMetadataModal'), {
+  ssr: false,
+})
 
 const CHAIN = DEFAULT_CHAIN_V5
 const CHAIN_SLUG = getChainSlug(CHAIN)

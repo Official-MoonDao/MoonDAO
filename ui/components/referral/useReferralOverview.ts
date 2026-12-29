@@ -1,5 +1,5 @@
-import { utils } from 'ethers'
 import { useCallback, useEffect, useState } from 'react'
+import { toEther } from 'thirdweb'
 import { fetchReferralOverview, type ReferralOverview } from '@/lib/citizen/referralClient'
 import useETHPrice from '@/lib/etherscan/useETHPrice'
 
@@ -29,7 +29,7 @@ export default function useReferralOverview() {
 
   function toUsd(wei: string | null | undefined): string | null {
     if (!wei || !ethPrice) return null
-    return `$${Math.round(Number(utils.formatEther(wei)) * ethPrice).toLocaleString('en-US')}`
+    return `$${Math.round(Number(toEther(BigInt(wei))) * ethPrice).toLocaleString('en-US')}`
   }
 
   return { overview, loading, reload, toUsd, reward: toUsd(overview?.rewardWei) }
