@@ -42,6 +42,16 @@
   }
 }
 
+.kicker {
+  margin-bottom: 0.7rem;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: clamp(1.0625rem, 1.4vw, 1.25rem);
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  line-height: 1.2;
+  color: var(--sun);
+}
+
 .title {
   font-size: clamp(2.375rem, 5.4vw, 5rem);
 }

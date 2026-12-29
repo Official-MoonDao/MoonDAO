@@ -10,6 +10,8 @@ type DirectoryShellProps = {
   title: string
   /** For names people typed, which can run long. */
   longTitle?: boolean
+  /** Short line above the title, in the homepage's sun color. */
+  kicker?: string
   intro?: string
   /** Sits under the title and intro. */
   details?: ReactNode
@@ -25,6 +27,7 @@ type DirectoryShellProps = {
 export default function DirectoryShell({
   title,
   longTitle,
+  kicker,
   intro,
   details,
   artwork,
@@ -53,6 +56,7 @@ export default function DirectoryShell({
           </Backdrop>
           <div className={`${home.wrap} ${styles.headerRow}`}>
             <div>
+              {kicker && <p className={styles.kicker}>{kicker}</p>}
               <h1 className={`${home.display} ${longTitle ? styles.longTitle : styles.title}`}>
                 {title}
               </h1>

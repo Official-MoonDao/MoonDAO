@@ -222,6 +222,7 @@ export default function Roadmap() {
       />
       <DirectoryShell
         title="Roadmap"
+        kicker="How we help"
         intro="We're not building our own Moon base. We fund and reward the teams whose work will make a permanent one possible."
         artwork="/assets/home-print/earthrise.webp"
         focus="50% 38%"

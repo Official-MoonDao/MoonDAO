@@ -25,8 +25,10 @@ export default function Mooney({ reward }: MooneyProps) {
       />
       <DirectoryShell
         title="MOONEY"
+        kicker="Voting token"
         intro="The token members use to decide where MoonDAO's money goes."
         artwork="/assets/home-print/rainbow-dusk.webp"
+        focus="78% 22%"
         details={
           <div className={styles.cta}>
             <Link href="/get-mooney" className={home.button} data-cta-location="mooney_hero">
