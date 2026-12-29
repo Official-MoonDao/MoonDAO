@@ -44,9 +44,14 @@ function shared() {
 
   test('the page starts a little below the header artwork', async ({ page }) => {
     await open(page)
-    const header = await page.locator('main header').first().boundingBox()
-    const tabs = await tab(page, 'About').boundingBox()
-    expect(tabs!.y - (header!.y + header!.height)).toBeGreaterThanOrEqual(16)
+    const gap = () =>
+      page.evaluate(() => {
+        const header = document.querySelector('main header')
+        const first = header?.nextElementSibling?.querySelector('button, input, form')
+        if (!header || !first) return -1
+        return first.getBoundingClientRect().top - header.getBoundingClientRect().bottom
+      })
+    await expect.poll(gap).toBeGreaterThanOrEqual(16)
   })
 
   test('nothing runs off the side on any tab', async ({ page }) => {
