@@ -1,5 +1,5 @@
 import toast from 'react-hot-toast'
-import { useActiveAccount } from 'thirdweb/react'
+import { useActiveAccount } from '@/lib/wallet/hooks'
 import { revokeAllowance } from '../../lib/tokens/approve'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
 import styles from '../lock/Lock.module.css'

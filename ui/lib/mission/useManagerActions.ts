@@ -12,7 +12,7 @@ import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import { getContract, prepareContractCall, readContract, sendAndConfirmTransaction } from 'thirdweb'
 import type { Chain } from 'thirdweb/chains'
-import { useActiveAccount } from 'thirdweb/react'
+import { useActiveAccount } from '@/lib/wallet/hooks'
 import { serverClient } from '../thirdweb/serverClient'
 
 type Mission = {

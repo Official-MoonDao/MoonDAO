@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useActiveAccount } from 'thirdweb/react'
+import { useActiveAccount } from '@/lib/wallet/hooks'
 import fetchEmail from '../typeform/fetchEmail'
 import { isOffchainCitizen, readOwnProfile } from './privateProfile/client'
 import { getAttribute } from '../utils/nft'

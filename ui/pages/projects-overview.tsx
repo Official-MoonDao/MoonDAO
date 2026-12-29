@@ -1,6 +1,6 @@
 import { PROJECT_SYSTEM_CONFIG } from 'const/config'
 import { PROPOSALS_FILM_VIMEO_ID } from 'const/proposalsPageContent'
-import { GetServerSideProps } from 'next'
+import { GetStaticProps } from 'next'
 import Link from 'next/link'
 import { PROJECT_ACTIVE } from '@/lib/nance/types'
 import { enrichProjectNames } from '@/lib/project/enrichProjectNames'
@@ -189,7 +189,7 @@ export default function ProjectsOverview({ currentProjects }: ProjectsOverviewPr
   )
 }
 
-export const getServerSideProps: GetServerSideProps = async () => {
+export const getStaticProps: GetStaticProps = async () => {
   try {
     const { DEFAULT_CHAIN_V5, PROJECT_TABLE_NAMES } = await import('const/config')
     const { getChainSlug } = await import('@/lib/thirdweb/chain')
@@ -222,6 +222,7 @@ export const getServerSideProps: GetServerSideProps = async () => {
       props: {
         currentProjects: fundedProjects.reverse().slice(0, MAX_ACTIVE_SHOWN),
       },
+      revalidate: 60,
     }
   } catch (error) {
     console.error('Error fetching projects:', error)
@@ -229,6 +230,8 @@ export const getServerSideProps: GetServerSideProps = async () => {
       props: {
         currentProjects: null,
       },
+      // The page hides the list when it's empty, so a failed read shouldn't stick.
+      revalidate: 10,
     }
   }
 }

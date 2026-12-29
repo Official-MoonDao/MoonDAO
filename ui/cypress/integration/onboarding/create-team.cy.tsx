@@ -1,10 +1,8 @@
 // The screen is driven through its `checkout` prop. Local modules cannot be
 // stubbed under this webpack build, so the money rules are covered in
 // scripts/feature-logic.test.ts.
-import { PrivyProvider } from '@privy-io/react-auth'
 import * as NextRouter from 'next/router'
 import { useState } from 'react'
-import { ThirdwebProvider } from 'thirdweb/react'
 import { DEFAULT_TEAM_IMAGE_PATH } from '@/lib/onboarding/shared-utils'
 import { buildTeamCheckoutProgressView } from '@/lib/onboarding/teamCheckoutState'
 import PrivyWalletContext from '@/lib/privy/privy-wallet-context'
@@ -130,16 +128,9 @@ describe('<CreateTeam />', () => {
     cy.intercept('https://auth.privy.io/**', { forceNetworkError: true })
     cy.stub(NextRouter, 'useRouter').returns({ query: {}, push: cy.stub(), replace: cy.stub() })
     cy.mount(
-      <PrivyProvider
-        appId="clxxxxxxxxxxxxxxxxxxxxxxx"
-        config={{ loginMethods: ['email', 'google', 'wallet'] }}
-      >
-        <ThirdwebProvider>
-          <PrivyWalletContext.Provider value={{ selectedWallet: 0, setSelectedWallet: () => {} }}>
-            <CreateTeam selectedChain={{ id: 11155111 }} priceEth={0.36} priceUsd={1260} />
-          </PrivyWalletContext.Provider>
-        </ThirdwebProvider>
-      </PrivyProvider>
+      <PrivyWalletContext.Provider value={{ selectedWallet: 0, setSelectedWallet: () => {} }}>
+        <CreateTeam selectedChain={{ id: 11155111 }} priceEth={0.36} priceUsd={1260} />
+      </PrivyWalletContext.Provider>
     )
     cy.contains('h1', 'Create your team').should('be.visible')
     cy.contains('button', 'Continue with Google').should('be.visible')

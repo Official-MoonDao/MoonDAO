@@ -1,6 +1,6 @@
 import { DEFAULT_CHAIN_V5 } from 'const/config'
 import { useRouter } from 'next/router'
-import { useActiveAccount } from 'thirdweb/react'
+import { useActiveAccount } from '@/lib/wallet/hooks'
 import home from '@/components/home/citizen/CitizenHome.module.css'
 import { PrivyWeb3Button } from '@/components/privy/PrivyWeb3Button'
 import styles from './ProjectVote.module.css'

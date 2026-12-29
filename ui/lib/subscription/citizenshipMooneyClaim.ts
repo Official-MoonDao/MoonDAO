@@ -1,4 +1,4 @@
-import { ethers } from 'ethers'
+import { decodeAbiParameters, keccakId } from 'thirdweb/utils'
 
 export type CitizenshipMooneyLog = {
   amount: bigint
@@ -171,13 +171,16 @@ export function decodeStakeLog(log: {
   logIndex?: number
 }): CitizenshipMooneyLog | null {
   const topic = log.topics?.[0]
-  if (topic?.toLowerCase() !== ethers.utils.id('Stake(address,uint256,bool)').toLowerCase()) {
+  if (topic?.toLowerCase() !== keccakId('Stake(address,uint256,bool)').toLowerCase()) {
     return null
   }
-  const decoded = ethers.utils.defaultAbiCoder.decode(['uint256', 'bool'], log.data)
+  const [amount, locked] = decodeAbiParameters(
+    [{ type: 'uint256' }, { type: 'bool' }],
+    log.data as `0x${string}`
+  )
   return {
-    amount: BigInt(decoded[0].toString()),
-    locked: Boolean(decoded[1]),
+    amount,
+    locked,
     txHash: log.transactionHash ?? '',
     blockNumber: Number(log.blockNumber ?? 0),
     logIndex: Number(log.logIndex ?? 0),
@@ -194,13 +197,16 @@ export function decodeDepositLog(log: {
   const topic = log.topics?.[0]
   if (
     topic?.toLowerCase() !==
-    ethers.utils.id('Deposit(address,uint256,uint256,int128,uint256)').toLowerCase()
+    keccakId('Deposit(address,uint256,uint256,int128,uint256)').toLowerCase()
   ) {
     return null
   }
-  const decoded = ethers.utils.defaultAbiCoder.decode(['uint256', 'int128', 'uint256'], log.data)
+  const [amount] = decodeAbiParameters(
+    [{ type: 'uint256' }, { type: 'int128' }, { type: 'uint256' }],
+    log.data as `0x${string}`
+  )
   return {
-    amount: BigInt(decoded[0].toString()),
+    amount,
     txHash: log.transactionHash ?? '',
     blockNumber: Number(log.blockNumber ?? 0),
     logIndex: Number(log.logIndex ?? 0),

@@ -2,7 +2,6 @@ import { CYPRESS_CHAIN_SLUG, CYPRESS_CHAIN_V5 } from '@/cypress/mock/config'
 import JobTableABI from 'const/abis/JobBoardTable.json'
 import { JOBS_TABLE_ADDRESSES } from 'const/config'
 import { getContract } from 'thirdweb'
-import { ThirdwebProvider } from 'thirdweb/react'
 import CitizenContext from '@/lib/citizen/citizen-context'
 import { serverClient } from '@/lib/thirdweb/serverClient'
 import { daysFromNowTimestamp } from '@/lib/utils/timestamp'
@@ -16,24 +15,22 @@ function JobProviders({
   children: React.ReactNode
 }) {
   return (
-    <ThirdwebProvider>
-      <CitizenContext.Provider
-        value={{
-          citizen: citizen ? { metadata: { id: '1' } } : undefined,
-          expiredCitizen: undefined,
-          isExpired: false,
-          setCitizen: () => {},
-          seedCitizen: () => {},
-          updateCitizen: () => {},
-          isLoading: false,
-          isRenewalModalOpen: false,
-          openRenewalModal: () => {},
-          closeRenewalModal: () => {},
-        }}
-      >
-        {children}
-      </CitizenContext.Provider>
-    </ThirdwebProvider>
+    <CitizenContext.Provider
+      value={{
+        citizen: citizen ? { metadata: { id: '1' } } : undefined,
+        expiredCitizen: undefined,
+        isExpired: false,
+        setCitizen: () => {},
+        seedCitizen: () => {},
+        updateCitizen: () => {},
+        isLoading: false,
+        isRenewalModalOpen: false,
+        openRenewalModal: () => {},
+        closeRenewalModal: () => {},
+      }}
+    >
+      {children}
+    </CitizenContext.Provider>
   )
 }
 

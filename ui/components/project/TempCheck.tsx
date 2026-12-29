@@ -1,6 +1,5 @@
 import { prepareContractCall, sendAndConfirmTransaction } from 'thirdweb'
 import { getChainSlug } from '@/lib/thirdweb/chain'
-import { useActiveAccount } from 'thirdweb/react'
 import ProposalsABI from 'const/abis/Proposals.json'
 import useContract from '@/lib/thirdweb/hooks/useContract'
 import { DEFAULT_CHAIN_V5 } from 'const/config'
@@ -8,6 +7,7 @@ import { PrivyWeb3Button } from '@/components/privy/PrivyWeb3Button'
 import useProposalData from '@/lib/project/useProposalData'
 import { PROPOSALS_ADDRESSES } from 'const/config'
 import { useIsSenator } from '@/lib/thirdweb/hooks/useIsSenator'
+import { useActiveAccount } from '@/lib/wallet/hooks'
 
 type TempCheckProps = {
   mdp: number

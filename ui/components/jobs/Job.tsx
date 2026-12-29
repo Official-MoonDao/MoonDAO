@@ -3,7 +3,6 @@ import Link from 'next/link'
 import { useContext, useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import { prepareContractCall, sendAndConfirmTransaction } from 'thirdweb'
-import { useActiveAccount } from 'thirdweb/react'
 import CitizenContext from '@/lib/citizen/citizen-context'
 import {
   formatDeadlineCountdown,
@@ -17,6 +16,7 @@ import { writeProjectTable } from '@/lib/project/projectTableWrite'
 import useOwnerNFT from '@/lib/project/useOwnerNFT'
 import useCurrUnixTime from '@/lib/utils/hooks/useCurrUnixTime'
 import { daysSinceTimestamp } from '@/lib/utils/timestamp'
+import { useActiveAccount } from '@/lib/wallet/hooks'
 import { LoadingSpinner } from '../layout/LoadingSpinner'
 import StandardButton from '../layout/StandardButton'
 import TeamJobModal from '../subscription/TeamJobModal'
@@ -77,7 +77,7 @@ export default function Job({
     teamContract,
   })
 
-  const currTime = useCurrUnixTime()
+  const currTime = useCurrUnixTime(60_000)
 
   const daysSincePosting = daysSinceTimestamp(job?.timestamp)
   const metadata = parseJobMetadata(job?.metadata)

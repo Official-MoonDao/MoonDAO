@@ -1,9 +1,9 @@
 import { DEFAULT_CHAIN_V5 } from 'const/config'
 import { useRouter } from 'next/router'
 import { useEffect } from 'react'
-import { useActiveAccount } from 'thirdweb/react'
 import { matchesOnrampReturnIntent, readOnrampReturnIntent } from '@/lib/onramp/onrampReturn'
 import { getChainSlug } from '@/lib/thirdweb/chain'
+import { useActiveAccount } from '@/lib/wallet/hooks'
 
 /**
  * Which renewal a card / MoonPay / Coinbase checkout was funding. A 3-D Secure

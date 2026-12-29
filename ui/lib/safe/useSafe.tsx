@@ -2,7 +2,6 @@
  * Hook for interacting with a Gnosis Safe.
  * The Safe is initialized with the chain specified in the ChainContextV5 context aka "selectedChain", this ensures that the app and the safe are always on the same chain.
  */
-import { useWallets } from '@privy-io/react-auth'
 import type { SafeMultisigTransactionListResponse } from '@safe-global/api-kit'
 import type Safe from '@safe-global/protocol-kit'
 import type {
@@ -15,7 +14,7 @@ import { ethers } from 'ethers'
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { getContract, readContract } from 'thirdweb'
 import { Chain } from 'thirdweb/chains'
-import { useActiveAccount } from 'thirdweb/react'
+import { useActiveAccount, useWallets } from '@/lib/wallet/hooks'
 import { getWalletEthersProvider } from '../privy/getWalletEthersProvider'
 import PrivyWalletContext from '../privy/privy-wallet-context'
 import ChainContextV5 from '../thirdweb/chain-context-v5'

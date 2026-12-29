@@ -1,6 +1,6 @@
-import { useLogin } from '@privy-io/react-auth'
 import { useRef } from 'react'
 import { useForecastWriter } from '@/lib/forecasts/useForecastWriter'
+import { useLogin } from '@/lib/wallet/hooks'
 
 /**
  * Sign in from a guest session upgrades the guest. When the login the guest

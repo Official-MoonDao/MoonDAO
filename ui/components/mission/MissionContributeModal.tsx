@@ -1,4 +1,3 @@
-import { getAccessToken, useWallets } from '@privy-io/react-auth'
 import confetti from 'canvas-confetti'
 import { formatUnits } from 'ethers/lib/utils'
 import MISSION_CROSS_CHAIN_PAY_ABI from 'const/abis/CrossChainPay.json'
@@ -34,11 +33,6 @@ import {
   readContract,
   waitForReceipt,
 } from 'thirdweb'
-import {
-  useActiveAccount,
-  useActiveWallet,
-  useActiveWalletChain,
-} from 'thirdweb/react'
 import { useCitizen } from '@/lib/citizen/useCitizen'
 import { useOnrampAutoTransaction } from '@/lib/coinbase/useOnrampAutoTransaction'
 import useOnrampJWT from '@/lib/coinbase/useOnrampJWT'
@@ -69,6 +63,13 @@ import {
   trackMintError,
   trackMissionContribution,
 } from '@/lib/analytics/ga4'
+import {
+  getAccessToken,
+  useActiveAccount,
+  useActiveWallet,
+  useActiveWalletChain,
+  useWallets,
+} from '@/lib/wallet/hooks'
 import DirectoryImage from '@/components/directory/DirectoryImage'
 import home from '@/components/home/citizen/CitizenHome.module.css'
 import Modal from '@/components/layout/Modal'

@@ -2,13 +2,13 @@ import { SUPER_MANAGERS } from 'const/config'
 import { BLOCKED_MISSIONS } from 'const/whitelist'
 import { useEffect, useMemo, useState } from 'react'
 import { readContract } from 'thirdweb'
-import { useActiveAccount } from 'thirdweb/react'
 import { useTablelandQuery } from '@/lib/swr/useTablelandQuery'
 import { Job } from '@/components/jobs/Job'
 import { Mission } from '@/components/mission/MissionCard'
 import { TeamListing } from '@/components/subscription/TeamListing'
 import { getAttribute } from '../utils/nft'
 import { socialLink, webHref } from '@/lib/utils/profileLinks'
+import { useActiveAccount } from '@/lib/wallet/hooks'
 
 export function useTeamData(
   teamContract: any,

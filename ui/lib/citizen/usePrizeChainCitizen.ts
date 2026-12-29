@@ -1,7 +1,6 @@
-import { usePrivy, useWallets } from '@privy-io/react-auth'
 import { useEffect, useState } from 'react'
-import { useActiveAccount } from 'thirdweb/react'
 import { getLinkedEvmAddresses } from '@/lib/privy/linkedEvmAddresses'
+import { useActiveAccount, usePrivy, useWallets } from '@/lib/wallet/hooks'
 import { classifyCitizenProbes } from './citizenGate'
 import { probeCitizen } from './probeCitizen'
 

@@ -1,4 +1,4 @@
-import { getAccessToken } from '@privy-io/react-auth'
+import { getAccessToken } from '@/lib/wallet/hooks'
 
 export default async function fetchEmail(formId: string, responseId: string) {
   const accessToken = await getAccessToken()

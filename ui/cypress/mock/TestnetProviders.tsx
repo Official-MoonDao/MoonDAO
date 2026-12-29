@@ -7,6 +7,8 @@ import JuiceProviders from '@/lib/juicebox/JuiceProviders'
 import { PrivyThirdwebV5Provider } from '@/lib/privy/PrivyThirdwebV5Provider'
 import PrivyWalletContext from '@/lib/privy/privy-wallet-context'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
+import WalletBridge from '@/lib/wallet/WalletBridge'
+import { WalletStateProvider } from '@/lib/wallet/WalletStateProvider'
 import { CYPRESS_CHAIN_V5 } from './config'
 
 const queryClient = new QueryClient()
@@ -57,13 +59,16 @@ export default function TestnetProviders({ citizen = false, children }: any) {
               }}
             >
               <ThirdwebProvider>
+                <WalletBridge />
                 <PrivyThirdwebV5Provider selectedChain={CYPRESS_CHAIN_V5}>
-                  <CitizenProvider
-                    selectedChain={CYPRESS_CHAIN_V5}
-                    mock={citizen}
-                  >
-                    {children}
-                  </CitizenProvider>
+                  <WalletStateProvider>
+                    <CitizenProvider
+                      selectedChain={CYPRESS_CHAIN_V5}
+                      mock={citizen}
+                    >
+                      {children}
+                    </CitizenProvider>
+                  </WalletStateProvider>
                 </PrivyThirdwebV5Provider>
               </ThirdwebProvider>
             </PrivyProvider>

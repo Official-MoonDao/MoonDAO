@@ -1,4 +1,3 @@
-import { useWallets } from '@privy-io/react-auth'
 import { useContext, useMemo } from 'react'
 import toast from 'react-hot-toast'
 import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
@@ -8,6 +7,7 @@ import type { Chain } from '@/lib/rpc/chains'
 import { addNetworkToWallet } from '@/lib/thirdweb/addNetworkToWallet'
 import { getChainById } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
+import { useWallets } from '@/lib/wallet/hooks'
 import styles from './Mission.module.css'
 
 type MissionFundingChainBannerProps = {

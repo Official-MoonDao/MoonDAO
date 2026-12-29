@@ -109,6 +109,7 @@
     "graphql": "^16.8.1",
     "graphql-request": "^6.1.0",
     "gsap": "^3.12.7",
+    "hast-util-to-jsx-runtime": "^2.0.0",
     "html2canvas-pro": "^1.5.8",
     "jose": "^4.15.4",
     "juice-sdk-core": "2.1.0",
