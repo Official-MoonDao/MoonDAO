@@ -273,16 +273,17 @@ function CitizenDetailPageContent({ nft: publicNft, tokenId, teams }: CitizenDet
               </button>
             )}
             {isOwner && subIsValid && (
-              <>
-                <Link href="/citizen/edit?from=profile" className={profile.chip}>
-                  <PencilIcon />
-                  Edit profile
-                </Link>
-                <Link href="/citizen/settings?from=profile" className={profile.chip}>
-                  <Cog6ToothIcon />
-                  Settings
-                </Link>
-              </>
+              <Link href="/citizen/edit?from=profile" className={profile.chip}>
+                <PencilIcon />
+                Edit profile
+              </Link>
+            )}
+            {/* Private data stays within its owner's reach after citizenship ends. */}
+            {isOwner && (subIsValid || isOffchainCitizen(publicNft)) && (
+              <Link href="/citizen/settings?from=profile" className={profile.chip}>
+                <Cog6ToothIcon />
+                Settings
+              </Link>
             )}
             {isOwner && subIsValid && !isDeleted && expiresAt !== undefined && (
               <CitizenRenewalStatusView

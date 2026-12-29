@@ -5,7 +5,8 @@ import { useActiveAccount } from 'thirdweb/react'
 import CitizenContext from '@/lib/citizen/citizen-context'
 import { ownerView } from '@/lib/citizen/privateProfile/client'
 import { joinHref } from '@/lib/layout/joinHref'
-import { ACCOUNT_ACTIONS, CITIZEN_ACTIONS } from '@/lib/navigation/nav-config'
+import { citizenActions } from '@/lib/navigation/citizenActions'
+import { ACCOUNT_ACTIONS } from '@/lib/navigation/nav-config'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
 import { generatePrettyLinkWithId } from '@/lib/subscription/pretty-links'
 import IPFSRenderer from '../IPFSRenderer'
@@ -32,7 +33,7 @@ export default function AccountMenu() {
   const [open, setOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
 
-  const { citizen, isExpired } = useContext(CitizenContext)
+  const { citizen, expiredCitizen, isExpired } = useContext(CitizenContext)
   const account = useActiveAccount()
   const { authenticated } = usePrivyAccount()
 
@@ -90,13 +91,7 @@ export default function AccountMenu() {
       >
         {photo ? (
           <span className="rounded-full w-[40px] h-[40px] overflow-hidden flex items-center justify-center animate-fadeIn">
-            <IPFSRenderer
-              className="object-cover"
-              src={photo}
-              width={40}
-              height={40}
-              alt=""
-            />
+            <IPFSRenderer className="object-cover" src={photo} width={40} height={40} alt="" />
           </span>
         ) : (
           <UserCircleIcon className="w-[34px] h-[34px]" />
@@ -128,17 +123,16 @@ export default function AccountMenu() {
             </NavLink>
           )}
 
-          {citizen &&
-            CITIZEN_ACTIONS.map((action) => (
-              <NavLink
-                key={action.href}
-                href={action.href}
-                className={ITEM_CLASS}
-                onClick={() => setOpen(false)}
-              >
-                {action.name}
-              </NavLink>
-            ))}
+          {citizenActions(citizen, expiredCitizen).map((action) => (
+            <NavLink
+              key={action.href}
+              href={action.href}
+              className={ITEM_CLASS}
+              onClick={() => setOpen(false)}
+            >
+              {action.name}
+            </NavLink>
+          ))}
 
           <div className={SECTION_LABEL}>Your Teams</div>
           <UserTeamsList variant="desktop" onNavigate={() => setOpen(false)} />

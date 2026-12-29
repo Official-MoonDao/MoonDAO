@@ -33,8 +33,7 @@ export default function PrivateSettings() {
               data-testid="private-profile-empty"
               className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-[13px] leading-relaxed text-slate-300"
             >
-              We don’t store a profile for you. You’re still a citizen, and you can add a profile
-              any time.
+              We don’t store a profile for you. This doesn’t change your citizenship.
             </p>
           )}
           {leftover && (
@@ -234,7 +233,11 @@ function ActiveSettings({ profile, refresh, onLeftover }: ActiveSettingsProps) {
       <SettingCard
         testId="private-delete-setting"
         title="Delete my profile"
-        detail={confirming ? undefined : 'Removes your profile and your email. You stay a citizen.'}
+        detail={
+          confirming
+            ? undefined
+            : 'Removes your profile and your email. Your citizenship doesn’t change.'
+        }
         error={errorIn('erase')}
         action={
           !confirming && (
@@ -251,8 +254,9 @@ function ActiveSettings({ profile, refresh, onLeftover }: ActiveSettingsProps) {
         {confirming && (
           <div className="space-y-4">
             <p className="text-[13px] leading-relaxed text-slate-300">
-              This permanently deletes your name, email, photo, and profile details. You stay a
-              citizen, and your wallet address, NFT, and payment stay on the blockchain.
+              This permanently deletes your name, email, photo, and profile details. Your
+              citizenship doesn’t change, and your wallet address, NFT, and payment stay on the
+              blockchain.
             </p>
             <div className="space-y-2">
               <FlowButton

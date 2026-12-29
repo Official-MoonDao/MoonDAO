@@ -1,7 +1,8 @@
 import TestnetProviders from '@/cypress/mock/TestnetProviders'
 import { citizenRow } from '@/cypress/mock/citizenRow'
 import { mockModule } from '@/cypress/mock/mockModule'
-import { useCallback, useEffect, useState } from 'react'
+import { ReactNode, useCallback, useContext, useEffect, useState } from 'react'
+import CitizenContext from '@/lib/citizen/citizen-context'
 import { labelPlaceholderRows } from '@/lib/citizen/privateProfile/shared'
 import { citizenRowToNFT } from '@/lib/tableland/convertRow'
 import type CitizenAccessComponent from '@/components/citizen/CitizenAccess'
@@ -28,11 +29,27 @@ mockModule(require.resolve('@/lib/citizen/privateProfile/client'), {
     return { own, error: undefined, refresh }
   },
 })
+// Sign-in can't start in a component test, and these pages ask for it first.
+mockModule(require.resolve('@/lib/privy/usePrivyAccount'), {
+  usePrivyAccount: () => ({ ready: true, authenticated: true }),
+})
 const CitizenAccess: typeof CitizenAccessComponent =
   require('@/components/citizen/CitizenAccess').default
 const EditProfile: typeof EditProfileComponent = require('@/components/citizen/EditProfile').default
 const CitizenSettings: typeof CitizenSettingsComponent =
   require('@/components/citizen/CitizenSettings').default
+
+/** Moves the mock citizen to where the provider puts someone whose citizenship ended. */
+function Lapsed({ children }: { children: ReactNode }) {
+  const value = useContext(CitizenContext)
+  return (
+    <CitizenContext.Provider
+      value={{ ...value, citizen: undefined, expiredCitizen: value.citizen, isExpired: true }}
+    >
+      {children}
+    </CitizenContext.Provider>
+  )
+}
 
 const API = '/api/citizen/private-profile'
 const stored = {
@@ -80,16 +97,20 @@ describe('Private profile pages', () => {
     }
   })
 
-  const mount = (page: JSX.Element) => {
-    const [row] = labelPlaceholderRows([
-      citizenRow({ id: 271, name: 'MoonDAO Citizen', formId: '' }),
-    ])
+  const mount = (
+    page: JSX.Element,
+    { lapsed = false, row = { id: 271, name: 'MoonDAO Citizen', formId: '' } } = {}
+  ) => {
+    const [citizen] = labelPlaceholderRows([citizenRow(row)])
+    const access = (
+      <CitizenAccess signInTitle="Sign in" onClose={() => {}}>
+        {page}
+      </CitizenAccess>
+    )
     cy.mountNextRouter('/citizen/settings')
     cy.mount(
-      <TestnetProviders citizen={citizenRowToNFT(row as any)}>
-        <CitizenAccess signInTitle="Sign in" onClose={() => {}}>
-          {page}
-        </CitizenAccess>
+      <TestnetProviders citizen={citizenRowToNFT(citizen as any)}>
+        {lapsed ? <Lapsed>{access}</Lapsed> : access}
       </TestnetProviders>
     )
   }
@@ -152,5 +173,34 @@ describe('Private profile pages', () => {
     cy.contains('button', 'Delete permanently').click()
     cy.wait('@erase')
     cy.get('[data-testid="private-profile-empty"]').should('be.visible')
+  })
+
+  for (const [name, page] of [
+    ['settings', <CitizenSettings key="settings" />],
+    ['edit', <EditProfile key="edit" />],
+  ] as const) {
+    it(`lets someone whose citizenship ended take or delete their data from the ${name} page`, () => {
+      mount(page, { lapsed: true })
+      cy.contains('h1', 'Your citizenship has ended', { timeout: 15000 }).should('be.visible')
+      cy.contains('button', 'Renew your citizenship').should('be.visible')
+      cy.get('#citizen-name-input').should('not.exist')
+
+      cy.intercept('GET', `${API}?download=1`, { tokenId: 271, name: stored.name }).as('download')
+      cy.window().then((win) => cy.stub(win.HTMLAnchorElement.prototype, 'click').as('saveFile'))
+      cy.contains('button', 'Download').click()
+      cy.wait('@download')
+      cy.get('@saveFile').should('have.been.calledOnce')
+
+      cy.contains('button', 'Delete').click()
+      cy.contains('button', 'Delete permanently').click()
+      cy.wait('@erase')
+      cy.get('[data-testid="private-profile-empty"]').should('be.visible')
+    })
+  }
+
+  it('shows everyone else whose citizenship ended only how to renew', () => {
+    mount(<CitizenSettings />, { lapsed: true, row: { id: 7, name: 'Ada', formId: 'nat_1' } })
+    cy.contains('Nothing was deleted.', { timeout: 15000 }).should('be.visible')
+    cy.contains('button', 'Delete').should('not.exist')
   })
 })

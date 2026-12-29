@@ -5,6 +5,7 @@ import { inviteLink } from '@/lib/citizen/referralTrial'
 import { EU_EEA_COUNTRIES } from '@/lib/geo'
 import { citizenSignupMode, resolveSignupCountry } from '@/lib/geo/citizenSignup'
 import { ISO_COUNTRY_CODES } from '@/lib/geo/countryCodes'
+import { citizenActions } from '@/lib/navigation/citizenActions'
 import { buildCitizenSearchClause } from '@/lib/network/utils'
 import { generatePrettyLinkWithId } from '@/lib/subscription/pretty-links'
 import { citizenRowToNFT } from '@/lib/tableland/convertRow'
@@ -419,6 +420,17 @@ describe('Private citizen profiles', () => {
       const [r] = shared.labelPlaceholderRows([row(5, { formId: 'abc' })]) as any[]
       expect(r.offchain).to.equal(undefined)
     })
+  })
+
+  it('keeps Settings in the account menu after a private citizenship ends', () => {
+    const row = { id: 900, name: shared.PLACEHOLDER_CITIZEN_NAME, formId: '', owner: '0x1' }
+    const lapsed = citizenRowToNFT(shared.labelPlaceholderRows([row])[0] as any)
+    const regular = citizenRowToNFT({ ...row, name: 'Ada', formId: 'nat_1' } as any)
+    const links = (...who: [any, any]) => citizenActions(...who).map(({ href }) => href)
+    expect(links(undefined, lapsed)).to.deep.equal(['/citizen/settings'])
+    expect(links(undefined, regular)).to.deep.equal([])
+    expect(links(undefined, undefined)).to.deep.equal([])
+    expect(links(lapsed, undefined)).to.deep.equal(['/citizen/edit', '/citizen/settings'])
   })
 
   describe('production safety', () => {

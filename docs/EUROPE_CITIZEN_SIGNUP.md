@@ -13,7 +13,7 @@ People in the EU, the EEA, and the UK (with Gibraltar, Jersey, Guernsey, and the
 | Email, newsletter choice, signup country | No | Yes |
 
 - Profiles start hidden. A hidden citizen appears as `Citizen #<id>`, also in what the owner posts or links while signed in.
-- Owners use the same pages as everyone: `/citizen/edit` for the profile, `/citizen/settings` for the email, visibility, newsletter, download, and deletion. Neither needs a transaction.
+- Owners use the same pages as everyone: `/citizen/edit` for the profile, `/citizen/settings` for the email, visibility, newsletter, download, and deletion. Neither needs a transaction. After citizenship ends, both pages still offer everything in settings, until the profile is erased.
 - The newsletter box starts unticked. There is no Discord announcement and no AI portrait.
 - An email that was already on the newsletter is only unsubscribed for its owner: someone who signs in with that address. Otherwise anyone could type in another person's address and unsubscribe them. When we can't unsubscribe an address, the settings page says so and points to the link in the newsletter.
 - Invite links and free months are not offered.
