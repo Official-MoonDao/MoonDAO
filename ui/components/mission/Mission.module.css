@@ -2,8 +2,6 @@
 
 .page {
   min-height: 100vh;
-  /* A few pixels under the site header, so the hero does not sit on it. */
-  padding-top: 12px;
   --tile: rgb(255 255 255 / 0.07);
   --well: rgb(7 11 52 / 0.55);
 }
@@ -13,6 +11,11 @@
 .header {
   position: relative;
   padding-block: clamp(1.5rem, 3.5vw, 3.5rem) clamp(2.25rem, 4vw, 4rem);
+}
+
+/* The grain fades out with the artwork, so no line shows where the page starts. */
+.header::before {
+  mask-image: linear-gradient(to bottom, #000 62%, transparent 98%);
 }
 
 .shade {
@@ -259,7 +262,7 @@
 /* Body: the story on the left, the form staying in view on the right. */
 
 .content {
-  padding-bottom: clamp(3rem, 6vw, 6rem);
+  padding-block: clamp(1.25rem, 2.4vw, 2.25rem) clamp(3rem, 6vw, 6rem);
 }
 
 .layout {
