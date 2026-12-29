@@ -27,7 +27,7 @@ const ProjectBanner = dynamic(() => import('./ProjectBanner'), {
 const ElectionBanner = dynamic(() => import('./ElectionBanner'), {
   ssr: false,
 })
-const CookieBanner = dynamic(() => import('./CookieBanner'), {
+const AnalyticsConsent = dynamic(() => import('@/components/analytics/AnalyticsConsent'), {
   ssr: false,
 })
 const CitizenExpiredModal = dynamic(() => import('@/components/subscription/CitizenExpiredModal'), {
@@ -77,7 +77,7 @@ export default function Layout({ children, lightMode, setLightMode }: Layout) {
   const isFullscreen = FULLSCREEN_PATHS.includes(router.pathname)
   const isHomepage = router.pathname === '/' || router.pathname === '/moonbase/tour'
   // The games (Touchdown, Catch, First Tracks) own the whole viewport: no nav, search
-  // button or campaign banners over the canvas. Only the cookie banner (consent) stays.
+  // button or campaign banners over the canvas. Only the analytics choice stays.
   const isChromeless =
     router.pathname === '/touchdown' ||
     router.pathname === '/moonbase/touchdown' ||
@@ -153,7 +153,7 @@ export default function Layout({ children, lightMode, setLightMode }: Layout) {
               <ElectionBanner />
             </>
           )}
-          <CookieBanner />
+          <AnalyticsConsent />
           {!isChromeless && <CitizenExpiredModal />}
         </ClientOnly>
       </>

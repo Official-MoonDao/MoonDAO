@@ -68,9 +68,7 @@ export default function ForecastPredictModal(props: {
       citizenLoading={session.votingPowerLoading}
       isCitizen
       citizenNotice={
-        session.votingPowerLoading ? (
-          <p className="text-sm text-gray-300">Checking your voting power…</p>
-        ) : null
+        session.votingPowerLoading ? <p role="status">Checking your voting power…</p> : null
       }
       saved={session.savedPick === index}
       offerShare={session.shareOffer && session.savedPick === index}

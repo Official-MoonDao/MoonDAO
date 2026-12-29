@@ -7,6 +7,17 @@ export function isUsableDocTitle(title: string | undefined | null): boolean {
   return !UNTITLED_PATTERN.test(trimmed)
 }
 
+/** Combining marks, for names such as "Pr&eacute;sident". */
+const ACCENTS: Record<string, string> = {
+  acute: '\u0301',
+  grave: '\u0300',
+  circ: '\u0302',
+  uml: '\u0308',
+  tilde: '\u0303',
+  cedil: '\u0327',
+  ring: '\u030a',
+}
+
 export function decodeHtmlEntities(value: string): string {
   return value
     .replace(/&nbsp;/g, ' ')
@@ -22,6 +33,9 @@ export function decodeHtmlEntities(value: string): string {
     .replace(/&mdash;/g, '—')
     .replace(/&ndash;/g, '–')
     .replace(/&hellip;/g, '...')
+    .replace(/&([a-z])(acute|grave|circ|uml|tilde|cedil|ring);/gi, (_, letter, accent) =>
+      `${letter}${ACCENTS[accent.toLowerCase()]}`.normalize('NFC')
+    )
     .replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)))
     .replace(/&#x([0-9a-fA-F]+);/g, (_, code) => String.fromCharCode(parseInt(code, 16)))
 }

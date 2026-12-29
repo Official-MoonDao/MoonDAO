@@ -1,11 +1,11 @@
 import type { KeyboardEvent, ReactNode } from 'react'
 import { DEPRIZE_PREDICT_CTA } from '@/lib/deprize/constants'
-import { fmt } from '@/lib/deprize/format'
+import { fmt, payoutMultiple } from '@/lib/deprize/format'
 import type { Outcome } from '@/lib/deprize/useDePrizeMarket'
 import DePrizeTeamLink from '@/components/deprize/DePrizeTeamLink'
 import EthUsd from '@/components/deprize/EthUsd'
-import { payoutMultiple } from '@/components/deprize/MarketOutcomeRow'
 import { TOUCH } from '@/components/deprize/detail/primitives'
+import p from './Prize.module.css'
 
 type DePrizeTeamCardProps = {
   outcome: Outcome
@@ -41,12 +41,14 @@ type DePrizeTeamCardProps = {
   highlighted?: boolean
   /** Short status under the name, such as "Your Prediction". */
   badge?: string
-  /** Colored Bet/Predict pill. The race list omits it; the row itself is the control. */
+  /** Bet/Predict label. The race list omits it; the row itself is the control. */
   showCta?: boolean
   /** Caption under the percent. ETH odds say "chance"; MOONEY ranking says "share". */
   chanceLabel?: string
   /** ETH bet into this outcome on the market. Shown above the voting-power line. */
   stakedEth?: number
+  /** The bets are still being read ('loading') or could not be ('failed'): no zero yet. */
+  stakedState?: 'loading' | 'failed'
   /**
    * Citizen-prediction voting power behind this option. Omit while consensus
    * is still loading so the card does not flash a fake zero.
@@ -54,6 +56,8 @@ type DePrizeTeamCardProps = {
   citizenVotingPower?: number
   /** Citizens with any allocation on this option. Omit while consensus is loading. */
   predictionCount?: number
+  /** The predictions could not be read: dashes instead of loading marks. */
+  predictionsFailed?: boolean
   /**
    * Citizen forecast controls for this competitor. Stop their clicks from
    * also placing a bet, since the card itself is the bet control.
@@ -65,8 +69,8 @@ type DePrizeTeamCardProps = {
   withdrawn?: boolean
   /**
    * Link target for a bound competitor (e.g. `/moonbase/{projectId}`), for
-   * organizations that will never hold a Team NFT. Ignored for field slots,
-   * which keep their own target. Defaults to `/team/{id}`.
+   * organizations that will never hold a Team NFT. Defaults to `/team/{id}`.
+   * A field slot is not a team, so it never links.
    */
   hrefOverride?: string
   /** Atlas org display name, for competitors with no Team NFT. */
@@ -94,7 +98,7 @@ type DePrizeTeamCardProps = {
 const FIELD_AVATAR =
   'data:image/svg+xml,' +
   encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40"><rect width="40" height="40" rx="8" fill="#1e293b"/><circle cx="20" cy="20" r="10" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4 3"/></svg>`
+    `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40"><rect width="40" height="40" fill="#3a4069"/><circle cx="20" cy="20" r="10" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-dasharray="4 3"/></svg>`
   )
 
 /** Same grouping the callers list uses for a citizen's voting power. */
@@ -106,9 +110,9 @@ function formatVotingPower(vp: number): string {
 function PnlSuffix({ pnl }: { pnl: number | undefined }) {
   if (pnl === undefined) return null
   return (
-    <span className={`ml-1.5 font-medium ${pnl >= 0 ? 'text-emerald-400/80' : 'text-rose-400/80'}`}>
-      (
-      <EthUsd eth={pnl} signed usdClassName="opacity-80 font-normal" />)
+    <span className={pnl >= 0 ? p.up : p.down}>
+      {' '}
+      (<EthUsd eth={pnl} signed usdClassName="font-normal" />)
     </span>
   )
 }
@@ -136,8 +140,10 @@ export default function DePrizeTeamCard({
   showCta = true,
   chanceLabel = 'chance',
   stakedEth,
+  stakedState,
   citizenVotingPower,
   predictionCount,
+  predictionsFailed = false,
   actions,
   onCashOut,
   isField = false,
@@ -152,7 +158,8 @@ export default function DePrizeTeamCard({
   const holding = Number.isFinite(outcome.balance) && outcome.balance > 0
   const showHoldings = !!onCashOut && holding
   const headline = !isField && vehicleLabel ? vehicleLabel : nameOverride
-  const orgSubtitle = !isField && vehicleLabel ? nameOverride : undefined
+  const orgSubtitle =
+    !isField && vehicleLabel && vehicleLabel !== nameOverride ? nameOverride : undefined
   const realizedValue = resolved ? redeemValueEth : sellQuoteEth
   const pnl =
     realizedValue !== undefined && investedEth > 0 ? realizedValue - investedEth : undefined
@@ -184,190 +191,134 @@ export default function DePrizeTeamCard({
     predict()
   }
 
+  const showPill = showCta && canPredict && !actions && !highlighted
+  const showArrow = !showCta && cardIsButton
+  const chance = Number.isNaN(outcome.probability) ? '—' : `${fmt(outcome.probability, 0)}%`
+  const pending = <span className={p.pulse} role="img" aria-label="Loading" />
+  const noPredictions = predictionsFailed ? '—' : pending
+  const noStake = stakedState === 'failed' ? '—' : stakedState === 'loading' ? pending : null
+
   return (
     <div
       role={cardIsButton ? 'button' : undefined}
       tabIndex={cardIsButton ? 0 : undefined}
       aria-label={predictAria}
       aria-pressed={cardIsButton ? highlighted : undefined}
-      className={`relative w-full overflow-hidden px-3 py-3 sm:px-4 rounded-xl border border-transparent transition-colors ${
-        resolved && isWinningSlot
-          ? 'border-emerald-400/40 bg-emerald-500/[0.06]'
-          : highlighted
-          ? 'border-amber-300/70 bg-amber-300/[0.05]'
-          : ''
-      } ${
-        canPredict
-          ? `group cursor-pointer hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/50 ${
-              highlighted ? 'hover:border-amber-300' : ''
-            }`
-          : ''
-      }`}
+      className={`relative w-full ${p.team} ${stakedEth !== undefined ? p.teamStats : ''} ${
+        showPill || showArrow ? p.teamOpens : ''
+      } ${resolved && isWinningSlot ? p.teamWon : highlighted ? p.teamPicked : ''}`}
       onClick={canPredict ? predict : undefined}
       onKeyDown={canPredict ? onCardKeyDown : undefined}
     >
-      {/* Polymarket-style row: team · chance · payout · predict pill. The
-          whole row is the predict control; the pill is only its label. */}
-      <div className="flex items-center gap-3 sm:gap-4">
-        <div className="flex-1 min-w-0 sm:min-w-[150px] flex flex-col gap-0.5">
-          <div className="flex items-center gap-2 flex-wrap">
-            <DePrizeTeamLink
-              teamId={teamId}
-              teamContract={teamContract}
-              color={color}
-              size={32}
-              className="text-base font-semibold text-white"
-              nameOverride={isField ? 'Other' : headline}
-              imageOverride={isField ? FIELD_AVATAR : imageOverride}
-              hrefOverride={isField ? '/deprize#open-field' : hrefOverride}
-              // The field slot is not an organization, so its own placeholder mark
-              // must survive the unclaimed logo suppression.
-              unclaimed={!isField && unclaimed}
-              plain={canPredict}
-            />
-          </div>
-          {isField && <p className="text-xs leading-tight text-gray-400 pl-10">Any other team</p>}
-          {orgSubtitle && (
-            <p className="text-xs leading-tight text-gray-400 pl-10">{orgSubtitle}</p>
-          )}
-          {badge && <p className="text-xs leading-tight text-amber-200 pl-10">{badge}</p>}
-          {withdrawn && !isField && (
-            <p className="text-xs leading-tight text-amber-400/90 pl-10">Withdrawn — sell only</p>
-          )}
-          {showHoldings && !resolved && (
-            <p
-              className="text-xs leading-tight text-gray-500 pl-10"
-              title="Each share you hold pays 1 ETH if this competitor is selected as the winner. Paid from the betting market, not from the prize pool."
-            >
-              Your payout if wins ·{' '}
-              <span className="text-emerald-400/90 font-medium tabular-nums">
-                <EthUsd eth={outcome.balance} usdClassName="text-emerald-400/70 font-normal" />
-              </span>
-            </p>
-          )}
-        </div>
-
-        {stakedEth !== undefined && (
-          <>
-            <div className="hidden w-24 shrink-0 text-right md:block" data-staked-eth={stakedEth}>
-              <p className="text-sm font-semibold leading-none tabular-nums text-white">
-                <EthUsd
-                  eth={stakedEth}
-                  layout="below"
-                  usdClassName="text-[11px] font-normal text-gray-500"
-                />
-              </p>
-            </div>
-            <div
-              className="hidden w-28 shrink-0 text-right md:block"
-              data-citizen-voting-power={citizenVotingPower}
-            >
-              <p className="text-sm font-semibold leading-none tabular-nums text-white">
-                {votingPowerText ?? '…'}
-              </p>
-            </div>
-            <div
-              className="hidden w-[5.5rem] shrink-0 text-right md:block"
-              data-prediction-count={predictionCount}
-            >
-              <p className="text-sm font-semibold leading-none tabular-nums text-white">
-                {predictionCount ?? '…'}
-              </p>
-            </div>
-          </>
-        )}
-
-        <div className="shrink-0 w-16 sm:w-20 text-right">
+      <div className={p.who}>
+        <DePrizeTeamLink
+          teamId={teamId}
+          teamContract={teamContract}
+          color={color}
+          size={36}
+          nameOverride={isField ? 'Other' : headline}
+          imageOverride={isField ? FIELD_AVATAR : imageOverride}
+          hrefOverride={hrefOverride}
+          // The field slot is not an organization, so its own placeholder mark
+          // must survive the unclaimed logo suppression.
+          unclaimed={!isField && unclaimed}
+          plain={canPredict || isField}
+        />
+        {isField && <p className={p.whoNote}>Any other team</p>}
+        {orgSubtitle && <p className={p.whoNote}>{orgSubtitle}</p>}
+        {badge && <p className={`${p.whoNote} ${p.whoPicked}`}>{badge}</p>}
+        {withdrawn && !isField && <p className={p.whoNote}>Withdrawn. You can only sell.</p>}
+        {showHoldings && !resolved && (
           <p
-            className={`text-xl sm:text-2xl font-bold leading-none tabular-nums ${
-              resolved
-                ? isWinningSlot
-                  ? 'text-emerald-400'
-                  : isRefundVector
-                  ? 'text-white'
-                  : 'text-gray-500'
-                : 'text-white'
-            }`}
+            className={p.whoNote}
+            title="Each share you hold pays 1 ETH if this competitor is selected as the winner. Paid from the betting market, not from the prize pool."
           >
-            {resolved
-              ? isWinningSlot
-                ? 'WON'
-                : isRefundVector
-                ? 'Refund'
-                : 'Lost'
-              : Number.isNaN(outcome.probability)
-              ? loading
-                ? '…'
-                : '—'
-              : `${fmt(outcome.probability, 0)}%`}
+            Pays you <EthUsd eth={outcome.balance} /> if it wins
           </p>
-          {!resolved && (
-            <p className="text-gray-500 text-[10px] mt-1 uppercase tracking-wide">{chanceLabel}</p>
-          )}
-        </div>
-
-        {!resolved && (
-          <span
-            className="hidden sm:block shrink-0 w-12 text-right text-xs tabular-nums text-gray-400"
-            title="ETH paid per 1 ETH predicted if this wins, at the current price"
-          >
-            {payoutMultiple(outcome.probability) ?? ''}
-          </span>
         )}
-
-        {showCta && canPredict && !actions && (
-          <span
-            aria-hidden
-            className="shrink-0 rounded-lg px-3 sm:px-5 py-2 text-sm font-semibold text-white shadow-sm transition-[filter] group-hover:brightness-110"
-            style={{ background: color }}
-          >
-            {ctaLabel}
-          </span>
-        )}
-
-        {actions ? (
-          <div
-            className="flex flex-wrap items-center gap-2 w-full sm:w-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {actions}
-          </div>
-        ) : null}
       </div>
 
       {stakedEth !== undefined && (
-        <div className="mt-2 grid grid-cols-3 gap-2 pl-10 md:hidden">
-          <div data-staked-eth={stakedEth}>
-            <p className="text-[10px] uppercase tracking-wide text-gray-500">ETH bet</p>
-            <p className="text-sm font-semibold tabular-nums text-white">
-              <EthUsd eth={stakedEth} />
-            </p>
+        <>
+          <div className={`${p.num} ${p.wide}`} data-staked-eth={stakedEth}>
+            {noStake ?? <EthUsd eth={stakedEth} layout="below" usdClassName={p.sub} />}
           </div>
-          <div data-citizen-voting-power={citizenVotingPower}>
-            <p className="text-[10px] uppercase tracking-wide text-gray-500">Voting power</p>
-            <p className="text-sm font-semibold tabular-nums text-white">
-              {votingPowerText ?? '…'}
-            </p>
+          <div className={`${p.num} ${p.wide}`} data-citizen-voting-power={citizenVotingPower}>
+            {votingPowerText ?? noPredictions}
           </div>
-          <div data-prediction-count={predictionCount}>
-            <p className="text-[10px] uppercase tracking-wide text-gray-500"># predictions</p>
-            <p className="text-sm font-semibold tabular-nums text-white">
-              {predictionCount ?? '…'}
-            </p>
+          <div className={`${p.num} ${p.wide}`} data-prediction-count={predictionCount}>
+            {predictionCount ?? noPredictions}
           </div>
+        </>
+      )}
+
+      <div className={p.num}>
+        {resolved ? (
+          <span className={isWinningSlot ? p.up : isRefundVector ? undefined : p.lost}>
+            {isWinningSlot ? 'Won' : isRefundVector ? 'No winner' : 'Lost'}
+          </span>
+        ) : showCta && canPredict && Number.isNaN(outcome.probability) && !loading ? null : (
+          <>
+            <span className={p.chance}>
+              {Number.isNaN(outcome.probability) && loading ? pending : chance}
+            </span>
+            <span className={`${p.sub} ${stakedEth !== undefined ? p.narrow : ''}`}>
+              {chanceLabel}
+            </span>
+          </>
+        )}
+      </div>
+
+      {stakedEth !== undefined && !resolved && (
+        <div
+          className={`${p.num} ${p.wide} ${p.lost}`}
+          title="ETH paid per 1 ETH predicted if this wins, at the current price"
+        >
+          {payoutMultiple(outcome.probability) ?? '—'}
         </div>
       )}
 
-      {showHoldings && (
-        <div
-          className="mt-2.5 flex items-center justify-between gap-3 flex-wrap rounded-xl bg-white/[0.03] border border-white/[0.06] px-3 py-2"
-          onClick={(e) => e.stopPropagation()}
+      {showPill && (
+        <span aria-hidden className={`${p.small} ${p.pick}`}>
+          {ctaLabel}
+        </span>
+      )}
+      {showArrow && (
+        <svg
+          aria-hidden
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          className={`${p.pick} ${stakedEth !== undefined ? p.narrow : ''}`}
         >
-          <div className="min-w-0">
-            <p className="text-[10px] uppercase tracking-wide text-gray-500">
-              {resolved ? 'Claimable' : 'Cash out'}
-            </p>
-            <p className="text-sm font-semibold text-white tabular-nums mt-0.5">
+          <path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" strokeWidth="2.6" />
+        </svg>
+      )}
+
+      {actions ? <div onClick={(e) => e.stopPropagation()}>{actions}</div> : null}
+
+      {stakedEth !== undefined && (
+        <dl className={p.stats}>
+          <div data-staked-eth={stakedEth}>
+            <dt>ETH bet</dt>
+            <dd>{noStake ?? <EthUsd eth={stakedEth} usdClassName={p.sub} />}</dd>
+          </div>
+          <div data-citizen-voting-power={citizenVotingPower}>
+            <dt>Voting power</dt>
+            <dd>{votingPowerText ?? noPredictions}</dd>
+          </div>
+          <div data-prediction-count={predictionCount}>
+            <dt># predictions</dt>
+            <dd>{predictionCount ?? noPredictions}</dd>
+          </div>
+        </dl>
+      )}
+
+      {showHoldings && (
+        <div className={`${p.teamFoot} ${p.held}`} onClick={(e) => e.stopPropagation()}>
+          <div>
+            <p className={p.sub}>{resolved ? 'You can claim' : 'Cash out now for'}</p>
+            <p className={p.heldValue}>
               {resolved ? (
                 redeemValueEth !== undefined ? (
                   <>
@@ -385,7 +336,7 @@ export default function DePrizeTeamCard({
                   <PnlSuffix pnl={pnl} />
                 </>
               ) : (
-                '…'
+                pending
               )}
             </p>
           </div>
@@ -394,9 +345,7 @@ export default function DePrizeTeamCard({
               type="button"
               onClick={() => onCashOut?.(outcome.index)}
               disabled={busy || !userConnected || sellQuoteEth === undefined}
-              className={`shrink-0 px-4 py-2 rounded-lg text-xs font-semibold uppercase tracking-wide
-                bg-white/5 hover:bg-indigo-500/15 text-white border border-white/10 hover:border-indigo-400/35
-                transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed ${TOUCH}`}
+              className={`${p.small} ${TOUCH}`}
             >
               Cash out
             </button>

@@ -1,14 +1,10 @@
 import confetti from 'canvas-confetti'
 import DistributionTableABI from 'const/abis/DistributionTable.json'
-import HatsABI from 'const/abis/Hats.json'
-import ProjectABI from 'const/abis/Project.json'
 import ProposalsABI from 'const/abis/Proposals.json'
 import {
   DEFAULT_CHAIN_V5,
   DISTRIBUTION_TABLE_ADDRESSES,
   DISTRIBUTION_TABLE_NAMES,
-  HATS_ADDRESS,
-  PROJECT_ADDRESSES,
   PROPOSALS_ADDRESSES,
   PROPOSALS_TABLE_NAMES,
   ARBITRUM_ASSETS_URL,
@@ -25,7 +21,6 @@ import type { ProjectCyclePhase } from 'const/config'
 import useStakedEth from 'lib/utils/hooks/useStakedEth'
 import lodashIsEqual from 'lodash/isEqual'
 import lodashSum from 'lodash/sum'
-import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import toast from 'react-hot-toast'
@@ -37,6 +32,7 @@ import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
 import { sendOnchainNotification } from '@/lib/notifications/sendOnchainNotification'
 import { wasCompleted } from '@/lib/project/projectListing'
 import { Project } from '@/lib/project/useProjectData'
+import { formatMooney, formatReward, formatUsd } from '@/lib/project/voteAmounts'
 import { getProposalCycle, getRetroCohort, shiftQuarter } from '@/lib/projectCycle/cycleQuarters'
 import { visibleCycleProposals } from '@/lib/proposals/visibleCycleProposals'
 import { ethereum } from '@/lib/rpc/chains'
@@ -54,22 +50,30 @@ import Segmented from '@/components/directory/Segmented'
 import CitizenButton from '@/components/home/citizen/CitizenButton'
 import home from '@/components/home/citizen/CitizenHome.module.css'
 import Head from '@/components/layout/Head'
-import { LoadingSpinner } from '@/components/layout/LoadingSpinner'
-import Modal from '@/components/layout/Modal'
 import { NoticeFooter } from '@/components/layout/NoticeFooter'
-import SectionCard from '@/components/layout/SectionCard'
-import StandardButtonRight from '@/components/layout/StandardButtonRight'
-import Tooltip from '@/components/layout/Tooltip'
+import SiteDialog from '@/components/layout/SiteDialog'
 import MemberVoteResults from '@/components/nance/MemberVoteResults'
 import ProjectSystemFlow from '@/components/nance/ProjectSystemFlow'
 import RetroactiveResults from '@/components/nance/RetroactiveResults'
 import OperatorPanel from '@/components/operator/OperatorPanel'
-import { PrivyWeb3Button } from '@/components/privy/PrivyWeb3Button'
 import PastProjects from '@/components/project/PastProjects'
 import ProjectCard from '@/components/project/ProjectCard'
 import ProjectList from '@/components/project/ProjectList'
 import styles from '@/components/project/ProjectList.module.css'
-import RewardAsset from '@/components/project/RewardAsset'
+import vote from '@/components/project/ProjectVote.module.css'
+import VotePanel from '@/components/project/VotePanel'
+
+/** "MDP-1, MDP-2 and MDP-3" */
+const listOf = (names: string[]) =>
+  names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+
+/** The shares given to projects that are still in the round. */
+const totalOf = (shares: Record<string, number>, valid: Set<string>) =>
+  lodashSum(
+    Object.entries(shares)
+      .filter(([id]) => valid.has(id))
+      .map(([, share]) => share)
+  )
 
 const PROJECT_TABS = ['proposals', 'active', 'retroactive', 'past'] as const
 type ProjectTab = (typeof PROJECT_TABS)[number]
@@ -346,6 +350,7 @@ export function ProjectRewards({
   // Derive the retro cohort from livePhase synchronously so we don't lag a
   // render behind the rewardVotingActive effect when the poll flips to member.
   const { quarter, year } = getRetroCohort()
+  const previousCohort = shiftQuarter({ quarter, year }, -1)
   // Proposal cohort matches PROJECT_CYCLE (and advance-phase / getStaticProps),
   // not the calendar quarter — keeps distribute keys aligned with listed MDPs.
   const { quarter: proposalQuarter, year: proposalYear } = getProposalCycle()
@@ -709,11 +714,6 @@ export function ProjectRewards({
   }
 
   //Contracts
-  const projectContract = useContract({
-    address: PROJECT_ADDRESSES[chainSlug],
-    chain: chain,
-    abi: ProjectABI as any,
-  })
   const distributionTableContract = useContract({
     address: DISTRIBUTION_TABLE_ADDRESSES[chainSlug],
     chain: chain,
@@ -757,12 +757,6 @@ export function ProjectRewards({
     !!proposalsContractOwner &&
     userAddress.toLowerCase() === proposalsContractOwner
 
-  const hatsContract = useContract({
-    address: HATS_ADDRESS,
-    chain: chain,
-    abi: HatsABI as any,
-  })
-
   const addresses = useMemo(() => {
     return distributions ? distributions.map((d) => d.address) : []
   }, [distributions])
@@ -772,7 +766,7 @@ export function ProjectRewards({
     addresses.map((address, index) => [address, _vps[index]])
   )
   const votingPowerSumIsNonZero = lodashSum(Object.values(addressToQuadraticVotingPower)) > 0
-  const { walletVP: userVotingPower } = useTotalVP(userAddress || '')
+  const { walletVP: userVotingPower, isError: votingPowerFailed } = useTotalVP(userAddress || '')
   const userHasVotingPower = useMemo(() => {
     return userAddress && (userVotingPower ?? 0) > 0
   }, [userVotingPower, userAddress])
@@ -945,13 +939,13 @@ export function ProjectRewards({
     const scopedOriginalDistribution = filterToKeys(originalDistribution, validEligibleIds)
     const totalPercentage = Object.values(scopedDistribution).reduce((sum, value) => sum + value, 0)
     if (totalPercentage !== 100) {
-      toast.error('Total distribution must equal 100%.', {
+      toast.error('Your shares need to add up to 100%.', {
         style: toastStyle,
       })
       return
     }
     if (edit && lodashIsEqual(scopedDistribution, scopedOriginalDistribution)) {
-      toast.error('No changes detected. Please modify your distribution before resubmitting.', {
+      toast.error("You haven't changed your vote yet.", {
         style: toastStyle,
       })
       return
@@ -986,7 +980,7 @@ export function ProjectRewards({
         client: contract.client,
       })
       if (receipt) {
-        toast.success('Distribution submitted successfully!', {
+        toast.success('Your vote is in.', {
           style: toastStyle,
         })
         confetti({
@@ -1041,7 +1035,7 @@ export function ProjectRewards({
       0
     )
     if (totalPercentage !== 100) {
-      toast.error('Total distribution must equal 100%.', {
+      toast.error('Your shares need to add up to 100%.', {
         style: toastStyle,
       })
       return
@@ -1050,7 +1044,7 @@ export function ProjectRewards({
       proposalEdit &&
       lodashIsEqual(scopedProposalDistribution, scopedOriginalProposalDistribution)
     ) {
-      toast.error('No changes detected. Please modify your distribution before resubmitting.', {
+      toast.error("You haven't changed your vote yet.", {
         style: toastStyle,
       })
       return
@@ -1122,7 +1116,7 @@ export function ProjectRewards({
         client: contract.client,
       })
       if (receipt) {
-        toast.success('Distribution submitted successfully!', {
+        toast.success('Your vote is in.', {
           style: toastStyle,
         })
         confetti({
@@ -1215,259 +1209,110 @@ export function ProjectRewards({
 
         {!loadFailed && activeTab === 'proposals' && (
           <div id="proposals-container">
-            {/* Upcoming-quarter rewards summary. Q2 2026 proposals are
-                    funded in USDC from `USD_BUDGET`; the retroactive ETH pool
-                    lives in the Retroactive Rewards tab. */}
-            <div className="mb-4 sm:mb-6 px-1 sm:px-0">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 sm:gap-4 mb-2 sm:mb-4">
-                <h2 className={home.title}>{`Q${proposalQuarter} ${proposalYear} budget`}</h2>
-                {/* "Close voting" triggers the Member Vote tally
-                        (`POST /api/proposals/vote`), which is the call that
-                        flips approved proposals to PROJECT_ACTIVE on the
-                        Project table. So it has to be visible during the
-                        Member Vote phase, not the Senate phase — Senate
-                        closes happen on-chain per-MDP via
-                        `Proposals.tallyVotes(mdp)` and don't need a UI
-                        button. Only the Proposals contract owner sees it
-                        either way; everyday users never render this branch.
-                        The permission error is still logged to the console
-                        for the EB if their wallet doesn't match. */}
-                {isMemberVote && isProposalsContractOwner && (
-                  <button
-                    onClick={tallyVotes}
-                    className="px-4 py-2 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white font-RobotoMono rounded-lg transition-all duration-200 shadow-lg hover:shadow-xl border-0 text-sm flex items-center justify-center gap-2 w-fit"
-                  >
-                    Close voting.
-                  </button>
+            <div className={vote.round}>
+              <div>
+                <h2 className={home.title}>{`Q${proposalQuarter} ${proposalYear} proposals`}</h2>
+                {visibleProposals.length > 0 && (
+                  <p>
+                    {isSenateVote
+                      ? 'The Senate is voting now on which of these go on to the member vote.'
+                      : !isMemberVote
+                      ? 'These are in for the next round. The Senate reviews them first, then members vote.'
+                      : memberVoteSubmissionsOpen
+                      ? 'These passed the Senate. Split 100% of your voting power between them, and give more to the projects with the bigger impact.'
+                      : 'Voting has closed for this round.'}
+                  </p>
                 )}
               </div>
-              <div
-                className={`grid grid-cols-1 gap-1.5 sm:gap-4 ${
-                  ANNOUNCE_PROJECT_BUDGET ? 'md:grid-cols-2' : ''
-                }`}
-              >
+              <dl className={vote.facts}>
                 {ANNOUNCE_PROJECT_BUDGET && (
-                  <div className="bg-black/20 rounded-lg p-2 sm:p-3 border border-white/10">
-                    <RewardAsset
-                      name="USDC"
-                      value={`$${USD_BUDGET.toLocaleString()}`}
-                      usdValue={0}
-                    />
+                  <div>
+                    <dt>Budget</dt>
+                    <dd>{`$${USD_BUDGET.toLocaleString('en-US')} USDC`}</dd>
                   </div>
                 )}
                 {proposalsMooneyBudget > 0 && (
-                  <div className="bg-black/20 rounded-lg p-2 sm:p-3 border border-white/10">
-                    <RewardAsset
-                      name="MOONEY"
-                      value={Number(proposalsMooneyBudget.toPrecision(3)).toLocaleString()}
-                      usdValue={proposalsMooneyBudgetUSD.toFixed(2)}
-                      approximateUSD
-                    />
+                  <div>
+                    <dt>Plus</dt>
+                    <dd>
+                      {formatMooney(proposalsMooneyBudget)}{' '}
+                      {proposalsMooneyBudgetUSD > 0 && (
+                        <span>{`about ${formatUsd(proposalsMooneyBudgetUSD)}`}</span>
+                      )}
+                    </dd>
                   </div>
                 )}
-              </div>
+              </dl>
+              {/* Counts the member vote and funds the projects that won
+                  (`POST /api/proposals/vote`), so it shows during that vote, and only to the
+                  owner of the Proposals contract. Senate votes close per proposal instead. */}
+              {isMemberVote && isProposalsContractOwner && (
+                <button type="button" onClick={tallyVotes} className={home.ghost}>
+                  Close voting
+                </button>
+              )}
             </div>
 
-            <h2 className={`${home.title} mb-3 sm:mb-6`}>
-              {isSenateVote ? (
-                <>
-                  Project Proposals
-                  <span className="ml-2 text-sm font-normal text-orange-400">(Senate Vote)</span>
-                </>
-              ) : isMemberVote ? (
-                <Tooltip text="Distribute voting power among the proposals by percentage." wrap>
-                  Project Proposals
-                  <span className="ml-2 text-sm font-normal text-emerald-400">(Member Vote)</span>
-                </Tooltip>
-              ) : (
-                <>
-                  Pending Proposals
-                  <span className="ml-2 text-sm font-normal text-blue-400">
-                    ({visibleProposals.length})
-                  </span>
-                </>
-              )}
-            </h2>
-            {isMemberVote && !isSenateVote && memberVoteSubmissionsOpen && (
-              <p className="mb-4">
-                Member Vote: Distribute 100% of your voting power between eligible projects that
-                have passed the Senate vote. Give a higher percent to the projects with a bigger
-                impact, and click Submit Distribution.
+            {memberVoteSubmissionsOpen && isMemberVote && userOwnProposals.length > 0 && (
+              <p data-testid="author-vote-note" className={vote.note}>
+                <b>
+                  {`You wrote or work on ${listOf(
+                    userOwnProposals.map((p: any) => (p.MDP ? `MDP-${p.MDP}` : p.name))
+                  )}`}
+                </b>
+                You can&apos;t vote for your own project, and voting won&apos;t count against it.
+                When the votes are counted, your share for it is set to the average that every other
+                voter gave it, and your other shares are scaled down to make room. So split 100%
+                between the other projects as usual. Once voting closes, the audit page linked from
+                the results shows how your vote was counted.
               </p>
             )}
-            {isMemberVote &&
-              !isSenateVote &&
-              memberVoteSubmissionsOpen &&
-              userOwnProposals.length > 0 &&
-              (() => {
-                const labels = userOwnProposals.map((p: any) => (p.MDP ? `MDP-${p.MDP}` : p.name))
-                const ownList =
-                  labels.length === 1
-                    ? labels[0]
-                    : `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`
-                const plural = labels.length > 1
-                return (
-                  <div
-                    data-testid="author-vote-note"
-                    className="mb-4 rounded-lg border border-blue-400/30 bg-blue-500/10 px-4 py-3 text-sm text-blue-100"
-                  >
-                    <p className="font-semibold text-white">
-                      Voting as the author or a team member of {ownList}
-                    </p>
-                    <p className="mt-1">
-                      You can&apos;t allocate to your own {plural ? 'projects' : 'project'}, but
-                      voting won&apos;t count against {plural ? 'them' : 'it'}. When votes are
-                      tallied, your share for {plural ? 'each of your projects' : ownList} is set to
-                      the average that every other voter gave it, and the percentages you give other
-                      projects are scaled down to make room.
-                    </p>
-                    <p className="mt-1 text-blue-200/80">
-                      Distribute 100% across the other projects as you normally would. Once voting
-                      closes, you can check exactly how your vote was counted on the audit page
-                      linked from the results.
-                    </p>
-                  </div>
-                )
-              })()}
-            {isMemberVote && !isSenateVote && !memberVoteSubmissionsOpen && (
-              <p className="mb-4 text-gray-400 text-sm">
-                Member Vote submissions are closed for this cycle. Final results are tallied below.
-              </p>
-            )}
-            {!isSenateVote && !isMemberVote && (
-              <p className="mb-4 text-gray-400 text-sm">
-                These proposals have been submitted and are awaiting the next voting cycle.
-              </p>
-            )}
-            {/* Member Vote results panel — kept hidden while member-vote
-                    submissions are still open so voters can't see running
-                    Approved/Failed tallies mid-vote. It appears only once the
-                    voting phase is closed (`memberVoteSubmissionsOpen` false,
-                    which is also the case outside the member phase). The
-                    component still self-hides during loading / error and when
-                    there are no votes for the quarter, and sources the pool
-                    budget from the API response itself so the header can't
-                    drift from the budget cap the tally actually used. */}
+
+            {/* Hidden while members can still vote, so nobody votes with the running count in view. */}
             {!memberVoteSubmissionsOpen && (
               <MemberVoteResults quarter={proposalQuarter} year={proposalYear} />
             )}
-            <div className="flex flex-col gap-1.5 sm:gap-6">
-              {visibleProposals.length > 0 ? (
-                visibleProposals.map((project: any, i) => (
-                  <div
-                    key={`project-card-${i}`}
-                    className="bg-black/20 rounded-lg sm:rounded-xl border border-white/10 overflow-hidden mx-0"
-                  >
-                    <ProjectCard
-                      key={`project-card-${i}`}
-                      project={project}
-                      projectContract={projectContract}
-                      hatsContract={hatsContract}
-                      distribute={isSenateVote || memberVoteSubmissionsOpen}
-                      distribution={
-                        userHasVotingPower && (isSenateVote || memberVoteSubmissionsOpen)
-                          ? proposalDistribution
-                          : undefined
-                      }
-                      handleDistributionChange={
-                        userHasVotingPower && (isSenateVote || memberVoteSubmissionsOpen)
-                          ? handleProposalDistributionChange
-                          : undefined
-                      }
-                      userHasVotingPower={userHasVotingPower}
-                      isVotingPeriod={isSenateVote || memberVoteSubmissionsOpen}
-                      active={false}
-                      isSenateVote={isSenateVote}
-                      isProjectTeamMember={
-                        !isSenateVote &&
-                        (projectIdToTeamWallets[String(project.id)] || []).includes(
-                          userAddress?.toLowerCase() || ''
-                        )
-                      }
-                    />
-                  </div>
-                ))
-              ) : (
-                <p>
-                  No proposals yet for this cycle.{' '}
-                  <Link href="/proposals" className="underline underline-offset-4">
-                    Submit the first one
-                  </Link>
-                  .
-                </p>
-              )}
-              {memberVoteSubmissionsOpen &&
-                visibleProposals.length > 0 &&
-                (() => {
-                  const proposalAllocatedPct = lodashSum(
-                    Object.entries(proposalDistribution)
-                      .filter(([id]) => validProposalIds.has(id))
-                      .map(([, v]) => v)
-                  )
-                  return (
-                    <div className="mt-6 w-full bg-gradient-to-br from-slate-700/20 to-slate-800/30 backdrop-blur-xl border border-white/10 rounded-lg sm:rounded-xl shadow-lg p-3 sm:p-5">
-                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
-                        <div className="grid grid-cols-2 gap-2 sm:gap-3 flex-1 min-w-0">
-                          <div className="bg-slate-800/40 border border-white/10 rounded-lg px-3 py-2 sm:px-4 sm:py-3 min-w-0">
-                            <div className="text-[10px] sm:text-xs uppercase tracking-wider text-gray-400 font-RobotoMono truncate">
-                              Allocated
-                            </div>
-                            <div
-                              className={`mt-0.5 sm:mt-1 font-heading font-semibold text-lg sm:text-xl tracking-wider ${
-                                proposalAllocatedPct === 100 ? 'text-green-400' : 'text-white'
-                              }`}
-                            >
-                              {proposalAllocatedPct}%
-                            </div>
-                          </div>
-                          <div className="bg-slate-800/40 border border-white/10 rounded-lg px-3 py-2 sm:px-4 sm:py-3 min-w-0">
-                            <div className="text-[10px] sm:text-xs uppercase tracking-wider text-gray-400 font-RobotoMono truncate">
-                              Voting Power
-                            </div>
-                            <div className="mt-0.5 sm:mt-1 font-heading font-semibold text-lg sm:text-xl tracking-wider text-white truncate">
-                              {Math.round(userVotingPower ?? 0)}
-                            </div>
-                          </div>
-                        </div>
-                        <div className="w-full sm:w-auto sm:shrink-0">
-                          {userHasVotingPower ? (
-                            proposalSubmitting ? (
-                              <button
-                                type="button"
-                                disabled
-                                className="w-full sm:w-auto px-4 py-2.5 bg-gradient-to-r from-blue-500 to-purple-600 text-white font-RobotoMono rounded-lg shadow-lg border-0 text-sm min-w-[180px] opacity-80 cursor-wait"
-                              >
-                                <span className="w-full flex justify-center items-center gap-2">
-                                  <LoadingSpinner width="w-5" height="h-5" />
-                                  <span className="text-sm font-medium leading-snug">
-                                    Check your wallet…
-                                  </span>
-                                </span>
-                              </button>
-                            ) : (
-                              <PrivyWeb3Button
-                                action={() => handleProposalSubmit(proposalContract)}
-                                requiredChain={chain}
-                                className="w-full sm:w-auto px-4 py-2.5 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white font-RobotoMono rounded-lg transition-all duration-200 shadow-lg hover:shadow-xl border-0 text-sm min-w-[180px]"
-                                label={proposalEdit ? 'Edit Distribution' : 'Submit Distribution'}
-                                loadingLabel="Check your wallet…"
-                              />
-                            )
-                          ) : (
-                            <PrivyWeb3Button
-                              v5
-                              requiredChain={DEFAULT_CHAIN_V5}
-                              label="Get Voting Power"
-                              action={() => router.push('/lock')}
-                              className="w-full sm:w-auto px-4 py-2.5 bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white font-RobotoMono rounded-lg transition-all duration-200 shadow-lg hover:shadow-xl border-0 text-sm min-w-[180px]"
-                            />
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  )
-                })()}
-            </div>
+
+            {visibleProposals.length > 0 ? (
+              <ul className={styles.list}>
+                {visibleProposals.map((project: any) => (
+                  <ProjectCard
+                    key={project.id}
+                    project={project}
+                    distribute={isSenateVote || memberVoteSubmissionsOpen}
+                    distribution={
+                      userHasVotingPower && (isSenateVote || memberVoteSubmissionsOpen)
+                        ? proposalDistribution
+                        : undefined
+                    }
+                    handleDistributionChange={handleProposalDistributionChange}
+                    isSenateVote={isSenateVote}
+                    isProjectTeamMember={
+                      !isSenateVote &&
+                      (projectIdToTeamWallets[String(project.id)] || []).includes(
+                        userAddress?.toLowerCase() || ''
+                      )
+                    }
+                  />
+                ))}
+              </ul>
+            ) : (
+              <DirectoryEmpty
+                message="No proposals yet for this round."
+                action={{ label: 'Propose a project', onClick: () => router.push('/proposals') }}
+              />
+            )}
+
+            {memberVoteSubmissionsOpen && visibleProposals.length > 0 && (
+              <VotePanel
+                allocated={totalOf(proposalDistribution, validProposalIds)}
+                votingPower={userVotingPower}
+                powerFailed={votingPowerFailed}
+                isEdit={proposalEdit}
+                isSending={proposalSubmitting}
+                onSubmit={() => handleProposalSubmit(proposalContract)}
+              />
+            )}
           </div>
         )}
 
@@ -1485,241 +1330,81 @@ export function ProjectRewards({
         )}
         {!loadFailed && activeTab === 'retroactive' && (
           <div id="retroactive-rewards-container">
-            <div className="px-1 sm:px-0 mb-3 sm:mb-5 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+            <div className={vote.round}>
               <div>
-                <h2 className={home.title}>
-                  Retroactive rewards
-                  <span className="ml-2 text-sm font-normal text-emerald-400">
-                    Q{quarter} {year}
-                  </span>
-                </h2>
-                <p className="text-xs sm:text-sm text-gray-400 mt-1 max-w-prose">
-                  Projects eligible for this cycle’s retroactive rewards. The pool is split
-                  proportionally based on Citizen and Voting Member allocations.
+                <h2 className={home.title}>{`Q${quarter} ${year} rewards`}</h2>
+                <p>
+                  {eligibleProjects.length === 0
+                    ? 'Projects join once their final report is approved. Citizens and voting members then decide how much each one gets.'
+                    : rewardVotingActive
+                    ? 'These projects share the rewards. Split 100% of your voting power between them, and give more to the projects with the bigger impact.'
+                    : 'These projects share the rewards. Citizens and voting members decide how much each one gets.'}
                 </p>
               </div>
-              <div className="flex flex-wrap gap-2 text-xs">
-                <span className="bg-blue-500/10 text-blue-200 border border-blue-400/30 px-3 py-1.5 rounded-full font-RobotoMono">
-                  Pool:{' '}
-                  {retroPrimaryBudget.toLocaleString(undefined, {
-                    maximumFractionDigits: 4,
-                  })}{' '}
-                  {retroPrimaryAssetName}
-                  {isEthPayoutCycle &&
-                    retroPrimaryBudgetUsdValue > 0 &&
-                    ` (~$${retroPrimaryBudgetUsdValue.toLocaleString(undefined, {
-                      maximumFractionDigits: 0,
-                    })})`}
-                </span>
+              <dl className={vote.facts}>
+                <div>
+                  <dt>To share</dt>
+                  <dd>
+                    {formatReward(retroPrimaryBudget, retroPrimaryAssetName)}
+                    {isEthPayoutCycle
+                      ? retroPrimaryBudgetUsdValue > 0 && (
+                          <span>{` about ${formatUsd(retroPrimaryBudgetUsdValue)}`}</span>
+                        )
+                      : ' USDC'}
+                  </dd>
+                </div>
                 {mooneyBudget > 0 && (
-                  <span className="bg-purple-500/10 text-purple-200 border border-purple-400/30 px-3 py-1.5 rounded-full font-RobotoMono">
-                    + {Number(mooneyBudget.toPrecision(3)).toLocaleString()} MOONEY
-                  </span>
+                  <div>
+                    <dt>Plus</dt>
+                    <dd>{formatMooney(mooneyBudget)}</dd>
+                  </div>
                 )}
-              </div>
+              </dl>
             </div>
 
-            {eligibleProjects && eligibleProjects.length > 0 ? (
-              <div className="flex flex-col gap-1.5 sm:gap-6">
+            {eligibleProjects.length > 0 ? (
+              <>
+                <ul className={styles.list}>
+                  {eligibleProjects.map((project) => (
+                    <ProjectCard
+                      key={project.id}
+                      project={project}
+                      distribute={
+                        !!(
+                          rewardVotingActive &&
+                          (project.finalReportLink || project.finalReportIPFS)
+                        )
+                      }
+                      distribution={
+                        rewardVotingActive && userHasVotingPower ? distribution : undefined
+                      }
+                      handleDistributionChange={handleDistributionChange}
+                      isSenateVote={isSenateVote}
+                      hideStatus
+                    />
+                  ))}
+                </ul>
                 {rewardVotingActive && (
-                  <p className="text-xs sm:text-sm text-emerald-300/90 px-1 sm:px-0">
-                    Distribute 100% of your voting power across the eligible projects below — give a
-                    higher percentage to higher-impact projects, then click{' '}
-                    <em>Submit Distribution</em>.
-                  </p>
+                  <VotePanel
+                    allocated={totalOf(distribution, validEligibleIds)}
+                    votingPower={userVotingPower}
+                    powerFailed={votingPowerFailed}
+                    isEdit={edit}
+                    onSubmit={() => handleSubmit(distributionTableContract)}
+                  />
                 )}
-
-                {eligibleProjects.map((project, i) => {
-                  const pct = projectIdToEstimatedPercentage[project.id]
-                  const hasPct = typeof pct === 'number' && pct > 0
-                  const primaryShare = hasPct ? (pct / 100) * retroPrimaryBudget : null
-                  const mooneyShare = hasPct ? (pct / 100) * mooneyBudget : null
-                  return (
-                    <div key={`retro-card-${project.id}`} className="flex flex-col gap-1">
-                      <ProjectCard
-                        project={project}
-                        projectContract={projectContract}
-                        hatsContract={hatsContract}
-                        distribute={
-                          !!(
-                            rewardVotingActive &&
-                            (project.finalReportLink || project.finalReportIPFS)
-                          )
-                        }
-                        distribution={userHasVotingPower ? distribution : undefined}
-                        handleDistributionChange={
-                          userHasVotingPower ? handleDistributionChange : undefined
-                        }
-                        userHasVotingPower={userHasVotingPower}
-                        isVotingPeriod={rewardVotingActive}
-                        active={true}
-                        isSenateVote={isSenateVote}
-                        hideStatusBadge={true}
-                        // Wrap the whole card in a project-page link only
-                        // when the user *isn't* actively allocating. While
-                        // distribution is open and the user has voting
-                        // power, stray clicks near (or bubbling out of)
-                        // the NumberStepper would otherwise navigate
-                        // them away mid-vote. The project name itself
-                        // remains a link via ProjectCardContent so
-                        // intentional navigation still works.
-                        linkToProjectPage={!(rewardVotingActive && userHasVotingPower)}
-                      />
-                      {/* Per-project share preview — only render when we
-                              have a real tally; otherwise the row is a no-op
-                              and the project card alone is plenty. */}
-                      {hasPct && (
-                        <div className="flex flex-wrap items-center justify-end gap-3 px-2 sm:px-3 pb-2 text-[11px] font-RobotoMono">
-                          <span className="text-gray-500">
-                            Estimated payout @ {pct.toFixed(1)}% of pool:
-                          </span>
-                          <span className="text-white">
-                            {primaryShare!.toLocaleString(undefined, {
-                              maximumFractionDigits: isEthPayoutCycle ? 4 : 0,
-                            })}{' '}
-                            {retroPrimaryAssetName}
-                          </span>
-                          <span className="text-purple-200">
-                            {Number(mooneyShare!.toPrecision(3)).toLocaleString()} MOONEY
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                  )
-                })}
-
-                {!readyToRunVoting && (
-                  <p className="text-[11px] text-gray-500 mt-2 px-1 sm:px-0">
-                    Per-project amounts populate once Citizen and Voting Member distributions are
-                    submitted and tallied. Until then this lists the eligible cohort and the total
-                    pool.
-                  </p>
-                )}
-
-                {rewardVotingActive &&
-                  (() => {
-                    const retroAllocatedPct = lodashSum(
-                      Object.entries(distribution)
-                        .filter(([id]) => validEligibleIds.has(id))
-                        .map(([, v]) => v)
-                    )
-                    return (
-                      <div className="mt-4 sm:mt-6 w-full bg-gradient-to-br from-slate-700/20 to-slate-800/30 backdrop-blur-xl border border-white/10 rounded-lg sm:rounded-xl shadow-lg p-3 sm:p-5">
-                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
-                          {userHasVotingPower ? (
-                            <div className="grid grid-cols-2 gap-2 sm:gap-3 flex-1 min-w-0">
-                              <div className="bg-slate-800/40 border border-white/10 rounded-lg px-3 py-2 sm:px-4 sm:py-3 min-w-0">
-                                <div className="text-[10px] sm:text-xs uppercase tracking-wider text-gray-400 font-RobotoMono truncate">
-                                  Allocated
-                                </div>
-                                <div
-                                  className={`mt-0.5 sm:mt-1 font-heading font-semibold text-lg sm:text-xl tracking-wider ${
-                                    retroAllocatedPct === 100 ? 'text-green-400' : 'text-white'
-                                  }`}
-                                >
-                                  {retroAllocatedPct}%
-                                </div>
-                              </div>
-                              <div className="bg-slate-800/40 border border-white/10 rounded-lg px-3 py-2 sm:px-4 sm:py-3 min-w-0">
-                                <div className="text-[10px] sm:text-xs uppercase tracking-wider text-gray-400 font-RobotoMono truncate">
-                                  Voting Power
-                                </div>
-                                <div className="mt-0.5 sm:mt-1 font-heading font-semibold text-lg sm:text-xl tracking-wider text-white truncate">
-                                  {Math.round(userVotingPower ?? 0)}
-                                </div>
-                              </div>
-                            </div>
-                          ) : (
-                            <p className="flex-1 min-w-0 text-xs sm:text-sm text-gray-300 leading-relaxed">
-                              You need vMOONEY voting power to weigh in on retroactive rewards. Lock
-                              MOONEY to participate.
-                            </p>
-                          )}
-                          <div className="w-full sm:w-auto sm:shrink-0">
-                            {userHasVotingPower ? (
-                              <PrivyWeb3Button
-                                action={() => handleSubmit(distributionTableContract)}
-                                requiredChain={chain}
-                                className="w-full sm:w-auto px-4 py-2.5 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white font-RobotoMono rounded-lg transition-all duration-200 shadow-lg hover:shadow-xl border-0 text-sm min-w-[180px]"
-                                label={edit ? 'Edit Distribution' : 'Submit Distribution'}
-                                loadingLabel="Check your wallet…"
-                              />
-                            ) : (
-                              <PrivyWeb3Button
-                                v5
-                                requiredChain={DEFAULT_CHAIN_V5}
-                                label="Get Voting Power"
-                                action={() => router.push('/lock')}
-                                className="w-full sm:w-auto px-4 py-2.5 bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white font-RobotoMono rounded-lg transition-all duration-200 shadow-lg hover:shadow-xl border-0 text-sm min-w-[180px]"
-                              />
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    )
-                  })()}
-              </div>
+              </>
             ) : (
-              <div className="bg-gradient-to-br from-slate-700/20 to-slate-800/30 border border-white/10 rounded-lg sm:rounded-xl p-4 sm:p-6 text-sm text-gray-300 space-y-3">
-                <h3 className="font-semibold text-base sm:text-lg text-white">
-                  No projects in the current cycle yet
-                </h3>
-                <p>
-                  Q{quarter} {year} retroactives don&apos;t have any projects yet — no team has
-                  submitted a final report for this cohort, so there&apos;s nothing for Citizens and
-                  Voting Members to allocate against.
-                </p>
-                <div className="bg-black/30 border border-white/10 rounded-md p-3 sm:p-4 space-y-2 text-xs sm:text-sm text-gray-300">
-                  <p className="font-RobotoMono uppercase tracking-wider text-[11px] text-gray-400">
-                    How retroactive rewards work
-                  </p>
-                  <ol className="list-decimal pl-5 space-y-1">
-                    <li>
-                      Project teams complete their funded work during the quarter and submit a final
-                      report.
-                    </li>
-                    <li>The Executive Branch reviews the report and marks the project eligible.</li>
-                    <li>
-                      Once the cycle&apos;s voting window opens, Citizens and Voting Members
-                      distribute 100% of their voting power across the eligible cohort.
-                    </li>
-                    <li>
-                      A quadratic tally splits the cycle&apos;s ETH/USDC + MOONEY pool between
-                      projects in proportion to the weighted vote.
-                    </li>
-                  </ol>
-                  <p className="text-[11px] text-gray-500 pt-1">
-                    Read the full mechanism in the{' '}
-                    <a
-                      href="/docs/Projects/Project-System#retroactive-rewards"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="underline text-blue-300 hover:text-blue-200"
-                    >
-                      docs
-                    </a>
-                    .
-                  </p>
-                </div>
-              </div>
+              <DirectoryEmpty
+                message="No projects are up for these rewards yet."
+                action={{ label: 'See active projects', onClick: () => selectTab('active') }}
+              />
             )}
 
-            {/* Previous cycle results — always rendered below the
-                    current-cycle block, regardless of whether the current
-                    cycle has any projects yet. Self-hides on loading /
-                    error / empty so it doesn't flicker on cold cache.
-                    The (quarter, year) is one cohort behind the live
-                    retro cohort (`getRetroCohort()`).
-                    `RetroactiveResults` already links out to the public
-                    audit page (`/projects/retro-audit`). */}
-            {(() => {
-              const prev = shiftQuarter(getRetroCohort(), -1)
-              return (
-                <div className="mt-6 sm:mt-8">
-                  <RetroactiveResults quarter={prev.quarter} year={prev.year} />
-                </div>
-              )
-            })()}
+            {/* The quarter before, which has been counted. */}
+            <div className={vote.previous}>
+              <RetroactiveResults quarter={previousCohort.quarter} year={previousCohort.year} />
+            </div>
           </div>
         )}
         {!loadFailed && activeTab === 'past' && <PastProjects projects={pastProjects} />}
@@ -1727,8 +1412,8 @@ export function ProjectRewards({
         <section className={styles.explainer}>
           <h2 className={home.title}>How projects get funded</h2>
           <p>
-            A new round starts every quarter. Funded projects are paid up front, and can earn more once
-            they finish.
+            A new round starts every quarter. Funded projects are paid up front, and can earn more
+            once they finish.
           </p>
           <ProjectSystemFlow
             isSenateVote={isSenateVote}
@@ -1747,52 +1432,42 @@ export function ProjectRewards({
       <NoticeFooter isFullwidth />
 
       {equalWarningOpen && (
-        <Modal
+        <SiteDialog
           id="equal-weight-warning-modal"
-          setEnabled={(open) => {
-            if (!open) setEqualWarningOpen(false)
-          }}
-          size="md"
+          title="The same share for each?"
+          onClose={() => setEqualWarningOpen(false)}
         >
-          <div className="flex flex-col gap-5 text-sm p-1 sm:p-2">
-            <div className="flex flex-col gap-2">
-              <h2 className="text-lg sm:text-xl font-heading font-semibold text-white tracking-wider">
-                Hey! A quick gut-check
-              </h2>
-              <p className="text-gray-300 leading-relaxed">
-                Try to really think about your allocation for proposals. We noticed you gave the
-                same weight to each project — this is the same as not voting at all. Try to really
-                consider where MoonDAO&apos;s funds are best spent!
-              </p>
-            </div>
-            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setEqualWarningOpen(false)}
-                className="px-4 py-2 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 text-white text-sm font-RobotoMono transition-colors"
-              >
-                Adjust My Vote
-              </button>
-              <button
-                type="button"
-                onClick={async () => {
-                  setEqualWarningOpen(false)
-                  setProposalSubmitting(true)
-                  try {
-                    await handleProposalSubmit(proposalContract, {
-                      bypassEqualCheck: true,
-                    })
-                  } finally {
-                    setProposalSubmitting(false)
-                  }
-                }}
-                className="px-4 py-2 rounded-lg bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white text-sm font-RobotoMono shadow"
-              >
-                Continue Anyway
-              </button>
-            </div>
+          <p>
+            You gave the same share to every project you picked. If MoonDAO&apos;s money is better
+            spent on some of them than on others, give those a bigger share.
+          </p>
+          <div className={`${home.actions} ${vote.choices}`}>
+            <button
+              type="button"
+              className={home.button}
+              onClick={() => setEqualWarningOpen(false)}
+            >
+              Change my shares
+            </button>
+            <button
+              type="button"
+              className={home.ghost}
+              onClick={async () => {
+                setEqualWarningOpen(false)
+                setProposalSubmitting(true)
+                try {
+                  await handleProposalSubmit(proposalContract, {
+                    bypassEqualCheck: true,
+                  })
+                } finally {
+                  setProposalSubmitting(false)
+                }
+              }}
+            >
+              Send it anyway
+            </button>
           </div>
-        </Modal>
+        </SiteDialog>
       )}
     </>
   )

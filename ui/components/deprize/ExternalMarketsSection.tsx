@@ -8,6 +8,8 @@ import {
   marketIdFromUrl,
 } from '@/lib/externalMarkets/types'
 import fetcher from '@/lib/swr/fetcher'
+import home from '@/components/home/citizen/CitizenHome.module.css'
+import p from './Prize.module.css'
 
 const MAX_OUTCOME_ROWS = 4
 const SOURCE_ORDER: ExternalMarketSource[] = ['polymarket', 'kalshi', 'manifold']
@@ -29,64 +31,47 @@ function joinNames(names: string[]): string {
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
 }
 
-/** Footer stat: USD volume for real-money venues, trader count for Manifold. */
-function footerStat(event: ExternalEvent): string {
+/** USD volume for real-money venues, trader count for Manifold. */
+function activity(event: ExternalEvent): string {
   if (event.source === 'manifold') {
     return `play money · ${(event.traders ?? 0).toLocaleString('en-US')} traders`
   }
-  return `${formatUsd(event.volume24hr)} 24h vol`
+  return `${formatUsd(event.volume24hr)} traded in 24 hours`
 }
 
 function ExternalMarketCard({ event, position }: { event: ExternalEvent; position: number }) {
   const source = EXTERNAL_SOURCE_LABEL[event.source]
   return (
-    <a
-      href={event.url}
-      target="_blank"
-      rel="noopener noreferrer"
-      onClick={() =>
-        trackExternalMarketClick({
-          market_source: event.source,
-          market_id: marketIdFromUrl(event.url),
-          position,
-        })
-      }
-      aria-label={`${event.title} (opens ${source} in a new tab)`}
-      className="group flex h-full flex-col gap-3 rounded-xl border border-white/[0.08] bg-white/[0.035] p-4 transition-colors hover:border-white/20 hover:bg-white/[0.05] focus-visible:border-white/40 focus-visible:outline-none"
-    >
-      <h3 className="flex items-start justify-between gap-2 text-sm font-semibold leading-snug text-white">
-        <span>{event.title}</span>
-        <span
-          aria-hidden
-          className="shrink-0 text-gray-500 transition-colors group-hover:text-white"
+    <article className={p.plan}>
+      <h3 className={p.externalTitle}>
+        <a
+          href={event.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={() =>
+            trackExternalMarketClick({
+              market_source: event.source,
+              market_id: marketIdFromUrl(event.url),
+              position,
+            })
+          }
+          aria-label={`${event.title} (opens ${source} in a new tab)`}
         >
-          ↗
-        </span>
+          {event.title} <span aria-hidden>↗</span>
+        </a>
       </h3>
-
-      <ul className="flex flex-col gap-2">
+      <dl className={p.lines}>
         {event.outcomes.slice(0, MAX_OUTCOME_ROWS).map((o, i) => (
-          <li key={`${o.label}-${i}`} className="flex flex-col gap-1">
-            <div className="flex items-center justify-between gap-3 text-xs">
-              <span className="min-w-0 truncate text-gray-300">{o.label}</span>
-              <span className="shrink-0 font-semibold tabular-nums text-white">
-                {formatPercent(o.yes)}
-              </span>
-            </div>
-            <div className="h-1 w-full overflow-hidden rounded-full bg-white/[0.06]">
-              <div
-                className="h-full rounded-full bg-white/40"
-                style={{ width: `${Math.max(0, Math.min(100, o.yes * 100))}%` }}
-              />
-            </div>
-          </li>
+          <div key={`${o.label}-${i}`} className={p.line}>
+            <dt>{o.label}</dt>
+            <dd>{formatPercent(o.yes)}</dd>
+          </div>
         ))}
-      </ul>
-
-      <span className="mt-auto pt-1 text-xs text-gray-500">
-        {source} · {footerStat(event)}
-      </span>
-    </a>
+      </dl>
+      <p>
+        {source} · {activity(event)}
+      </p>
+    </article>
   )
 }
 
@@ -140,17 +125,17 @@ export default function ExternalMarketsSection() {
   )
 
   return (
-    <section aria-labelledby="deprize-external-markets-heading" className="flex flex-col gap-3">
-      <div ref={headerRef} className="flex flex-col gap-1">
-        <h2 id="deprize-external-markets-heading" className="text-lg font-semibold text-white">
-          External Markets
+    <section aria-labelledby="deprize-external-markets-heading" className={p.section}>
+      <div ref={headerRef}>
+        <h2 id="deprize-external-markets-heading" className={`${home.title} ${p.sectionTitle}`}>
+          Space odds elsewhere
         </h2>
-        <p className="text-xs text-gray-500">
-          Live space odds from {sources}. Cards open the source site; MoonDAO doesn&apos;t operate
-          these markets.
+        <p className={p.sectionNote}>
+          Live odds from {sources}. Each one opens on its own site; MoonDAO doesn&apos;t run these
+          markets.
         </p>
       </div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+      <div className={`${p.grid} ${p.gridOfThree}`}>
         {events.map((event, i) => (
           <ExternalMarketCard key={event.id} event={event} position={i + 1} />
         ))}

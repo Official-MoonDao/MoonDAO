@@ -26,6 +26,7 @@ import MarketOutcomeRow from '@/components/deprize/MarketOutcomeRow'
 import PredictLink from '@/components/deprize/PredictLink'
 import PrizeAvailable from '@/components/deprize/PrizeAvailable'
 import { TOUCH } from '@/components/deprize/detail/primitives'
+import p from './Prize.module.css'
 
 type Props = {
   deprizeId: number
@@ -55,7 +56,7 @@ export default function LiveDePrizeHero({
   active = true,
 }: Props) {
   const competition = getDePrizeCompetition(chainSlug, deprizeId)
-  const { deprize, loading: registryLoading } = useDePrize(deprizeId, chain)
+  const { deprize, error: registryError } = useDePrize(deprizeId, chain)
   const numOutcomes = deprize?.teamIds.length ?? 0
 
   const market = useDePrizeMarket({
@@ -134,52 +135,49 @@ export default function LiveDePrizeHero({
   return (
     <>
       <MarketHero
-        eyebrow={
+        meta={
           <>
-            <span className="inline-flex items-center gap-1.5 font-semibold text-red-400">
-              <span className="h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse" />
-              Live
-            </span>
-            <span className="text-gray-600">·</span>
+            <span className={p.live}>Live</span>
             <span>{chain.name ?? 'On-chain'}</span>
           </>
         }
         title={competition.title}
         subtitle={competition.tagline}
         href={detailHref}
-        rows={
+        pool={<PrizeAvailable eth={poolEth} loading={poolLoading} />}
+        action={
+          showFreePrediction && (
+            <PredictLink deprizeId={deprizeId} chainSlug={chainSlug} title={competition.title} />
+          )
+        }
+        rows={ranked.slice(0, HERO_ROWS).map((o) => (
+          <MarketOutcomeRow
+            key={o.index}
+            name={teamNames[o.index] ?? `Team #${o.teamId.toString()}`}
+            color={o.color}
+            probability={o.probability}
+            showOdds
+            loading={!Number.isFinite(market.outcomes[o.index]?.probability)}
+            heldQty={
+              (market.outcomes[o.index]?.balance ?? 0) > 0
+                ? market.outcomes[o.index]?.balance
+                : undefined
+            }
+            onBet={bettingEnabled ? () => setBetIndex(o.index) : undefined}
+          />
+        ))}
+        more={
           <>
-            {showFreePrediction && (
-              <PredictLink deprizeId={deprizeId} chainSlug={chainSlug} title={competition.title} />
-            )}
-            {ranked.slice(0, HERO_ROWS).map((o) => (
-              <MarketOutcomeRow
-                key={o.index}
-                size="hero"
-                name={teamNames[o.index] ?? `Team #${o.teamId.toString()}`}
-                color={o.color}
-                probability={o.probability}
-                showOdds
-                loading={!Number.isFinite(market.outcomes[o.index]?.probability)}
-                heldQty={
-                  (market.outcomes[o.index]?.balance ?? 0) > 0
-                    ? market.outcomes[o.index]?.balance
-                    : undefined
-                }
-                onBet={bettingEnabled ? () => setBetIndex(o.index) : undefined}
-              />
-            ))}
             {more > 0 && (
-              <a
-                href={detailHref}
-                className={`mt-1 inline-flex items-center text-sm text-gray-400 hover:text-white ${TOUCH}`}
-              >
-                +{more} more
+              <a href={detailHref} className={`${p.link} ${TOUCH}`}>
+                {more} more
               </a>
             )}
-            {!registryLoading && ranked.length === 0 && (
-              <p className="py-2 text-sm text-gray-500">
-                Loading market… or switch your wallet to Arbitrum.
+            {ranked.length === 0 && (
+              <p className={p.note} role="status">
+                {registryError
+                  ? 'The competitors did not load. Refresh the page to try again.'
+                  : 'Loading the competitors…'}
               </p>
             )}
           </>
@@ -195,24 +193,17 @@ export default function LiveDePrizeHero({
             />
           ) : null
         }
-        pool={<PrizeAvailable eth={poolEth} loading={poolLoading} />}
-        footer={
-          <div className="flex flex-wrap items-center gap-3">
+        links={
+          <>
+            <a href={detailHref} className={`${p.link} ${TOUCH}`}>
+              See the prize
+            </a>
             {competition.articleHref && (
-              <Link
-                href={competition.articleHref}
-                className={`inline-flex items-center text-sm text-indigo-300/90 hover:text-indigo-200 transition-colors ${TOUCH}`}
-              >
-                Read guide
+              <Link href={competition.articleHref} className={`${p.link} ${TOUCH}`}>
+                Read the guide
               </Link>
             )}
-            <a
-              href={detailHref}
-              className={`inline-flex items-center text-sm text-indigo-300 hover:text-indigo-200 transition-colors ${TOUCH}`}
-            >
-              Open market →
-            </a>
-          </div>
+          </>
         }
       />
 

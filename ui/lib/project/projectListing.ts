@@ -62,11 +62,9 @@ export function projectSummary(description: string | undefined): string {
     .trim()
 }
 
-/** Stored as a number or a string; missing until the proposal loads, and on some old ones. */
+/** Stored as a number or a string. Zero is what reading a proposal without a clear total gives. */
 export function budgetLabel(usd: number | string | null | undefined): string {
   const amount = Number(usd)
-  if (usd === null || usd === undefined || usd === '' || !Number.isFinite(amount)) {
-    return 'Budget not listed'
-  }
+  if (!Number.isFinite(amount) || amount <= 0) return 'Budget not listed'
   return `Budget: $${amount.toLocaleString('en-US')}`
 }

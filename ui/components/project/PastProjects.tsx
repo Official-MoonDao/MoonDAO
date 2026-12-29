@@ -7,6 +7,7 @@ import {
   wasCompleted,
 } from '@/lib/project/projectListing'
 import { Project } from '@/lib/project/useProjectData'
+import { hasMemberVoteAudit } from '@/lib/project/voteAudits'
 import DirectoryEmpty from '../directory/DirectoryEmpty'
 import DirectorySearch from '../directory/DirectorySearch'
 import DirectorySelect from '../directory/DirectorySelect'
@@ -19,17 +20,6 @@ type Outcome = 'completed' | 'not-approved'
 
 const ALL = 'all'
 const PAGE_SIZE = 12
-
-// Member Vote tallies only live in the Proposals table from Q2 2026 on;
-// earlier quarters have no member vote audit to link to.
-const FIRST_MEMBER_VOTE_AUDIT = { year: 2026, quarter: 2 }
-
-function hasMemberVoteAudit({ year, quarter }: Quarter): boolean {
-  return (
-    year > FIRST_MEMBER_VOTE_AUDIT.year ||
-    (year === FIRST_MEMBER_VOTE_AUDIT.year && quarter >= FIRST_MEMBER_VOTE_AUDIT.quarter)
-  )
-}
 
 const label = ({ quarter, year }: Quarter) => `Q${quarter || '?'} ${year || ''}`.trim()
 

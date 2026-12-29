@@ -65,6 +65,7 @@
     "cypress/integration/unit/mission-page.cy.ts",
     "scripts/og-rasterize.test.ts",
     "scripts/project-listing.test.ts",
+    "scripts/vote-audits.test.ts",
     "cypress/integration/unit/voting.cy.tsx",
     "cypress/integration/unit/vmooney-snapshots.cy.tsx",
     "cypress/integration/unit/vmooney-at-timestamp.cy.ts",

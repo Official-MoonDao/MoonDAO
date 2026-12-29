@@ -24,6 +24,7 @@ import useContract from '@/lib/thirdweb/hooks/useContract'
 import { useIsSenator } from '@/lib/thirdweb/hooks/useIsSenator'
 import { useActiveAccount } from '@/lib/wallet/hooks'
 import { PrivyWeb3Button } from '@/components/privy/PrivyWeb3Button'
+import row from './ProjectVote.module.css'
 import { LoadingSpinner } from '../layout/LoadingSpinner'
 import home from '../home/citizen/CitizenHome.module.css'
 import styles from './VoteCard.module.css'
@@ -39,172 +40,126 @@ const VOTE_CONFETTI = (pass: boolean) =>
       : ['#ef4444', '#f87171', '#fca5a5', '#ffffff', '#FFD700'],
   })
 
-// Senators Status Display – used by ProjectCard's compact right-rail variant.
+// Which senators have voted on a proposal in the list, and who is still to come.
 export const SenatorsStatus = memo(
   ({ senatorVotes, isLoading }: { senatorVotes: any[]; isLoading: boolean }) => {
-    const votedSenators = senatorVotes.filter((s) => s.hasVoted)
-    const pendingSenators = senatorVotes.filter((s) => !s.hasVoted)
-
     if (isLoading) {
       return (
-        <div data-testid="senators-loading" className="flex items-center gap-2">
-          <LoadingSpinner width="w-4" height="h-4" />
-          <span className="text-[11px] text-white/60">Loading senators...</span>
-        </div>
+        <p data-testid="senators-loading" className={row.senators}>
+          Loading the senators…
+        </p>
       )
     }
-
     if (senatorVotes.length === 0) return null
 
+    const voted = senatorVotes.filter((senator) => senator.hasVoted)
+    const waiting = senatorVotes.filter((senator) => !senator.hasVoted)
+    const names = (senators: any[], state: string) =>
+      senators.map((senator, i) => (
+        <span key={senator.address}>
+          {i > 0 && ', '}
+          <span data-testid={`senator-${state}-${senator.name}`}>{senator.name}</span>
+        </span>
+      ))
+
     return (
-      <div
-        data-testid="senators-status"
-        className="p-2 rounded-lg bg-slate-800/40 border border-white/10 w-fit"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div data-testid="senators-count" className="text-[11px] text-white/60 mb-1.5">
-          Senators ({votedSenators.length}/{senatorVotes.length} voted)
-        </div>
-        <div className="flex flex-wrap gap-1">
-          {votedSenators.map((senator) => (
-            <div
-              key={senator.address}
-              data-testid={`senator-voted-${senator.name}`}
-              className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-green-500/20 border border-green-500/30"
-              title={`${senator.name} has voted`}
-            >
-              <span className="text-[10px]">✓</span>
-              <span className="text-[10px] text-white/90">{senator.name}</span>
-            </div>
-          ))}
-          {pendingSenators.map((senator) => (
-            <div
-              key={senator.address}
-              data-testid={`senator-pending-${senator.name}`}
-              className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-gray-500/20 border border-gray-500/30"
-              title={`${senator.name} has not voted yet`}
-            >
-              <span className="text-[10px]">○</span>
-              <span className="text-[10px] text-white/50">{senator.name}</span>
-            </div>
-          ))}
-        </div>
+      <div data-testid="senators-status" className={row.senators}>
+        <p data-testid="senators-count">
+          {voted.length} of {senatorVotes.length} senators have voted
+        </p>
+        {voted.length > 0 && (
+          <p>
+            <b>Voted:</b> {names(voted, 'voted')}
+          </p>
+        )}
+        {waiting.length > 0 && (
+          <p>
+            <b>Not yet:</b> {names(waiting, 'pending')}
+          </p>
+        )}
       </div>
     )
   }
 )
 SenatorsStatus.displayName = 'SenatorsStatus'
 
-// Compact vote-button cluster used by ProjectCard.
-export const SenateVoteButtons = memo(
-  ({
-    mdp,
-    budgetLabel,
-    onSenatorVotesChange,
-  }: {
-    mdp: number
-    budgetLabel?: string
-    onSenatorVotesChange?: (votes: any[], loading: boolean) => void
-  }) => {
-    const chain = DEFAULT_CHAIN_V5
-    const chainSlug = getChainSlug(chain)
-    const account = useActiveAccount()
-    const { authenticated } = usePrivyAccount()
-    const { isSenator, isLoading: isSenatorLoading } = useIsSenator()
+// The Senate's vote on a proposal in the list: the count, the buttons for a senator, and who voted.
+export const SenateVoteButtons = memo(({ mdp }: { mdp: number }) => {
+  const chain = DEFAULT_CHAIN_V5
+  const chainSlug = getChainSlug(chain)
+  const account = useActiveAccount()
+  const { authenticated } = usePrivyAccount()
+  const { isSenator, isLoading: isSenatorLoading } = useIsSenator()
 
-    const proposalContract = useContract({
-      address: PROPOSALS_ADDRESSES[chainSlug],
-      chain: chain,
-      abi: ProposalsABI.abi as any,
-    })
+  const proposalContract = useContract({
+    address: PROPOSALS_ADDRESSES[chainSlug],
+    chain: chain,
+    abi: ProposalsABI.abi as any,
+  })
 
-    const { proposalData, senatorVotes, isLoading, refetch } = useProposalData(
+  const { proposalData, senatorVotes, isLoading, refetch } = useProposalData(proposalContract, mdp)
+
+  const handleVote = (pass: boolean) => async () => {
+    if (!account) return
+    await castSenateTempCheckVote({
+      account,
       proposalContract,
-      mdp
-    )
-
-    useEffect(() => {
-      if (onSenatorVotesChange) {
-        onSenatorVotesChange(senatorVotes, isLoading)
-      }
-    }, [senatorVotes, isLoading, onSenatorVotesChange])
-
-    const handleVote = (pass: boolean) => {
-      return async () => {
-        if (!account) return
-        await castSenateTempCheckVote({
-          account,
-          proposalContract,
-          mdp,
-          pass,
-          surface: 'projects_list',
-        })
-        VOTE_CONFETTI(pass)
-        refetch()
-      }
-    }
-
-    const approvalCount =
-      'tempCheckApprovalCount' in proposalData
-        ? Number(proposalData?.tempCheckApprovalCount || 0).toString()
-        : '0'
-    const rejectionCount =
-      'tempCheckVoteCount' in proposalData
-        ? (
-            Number(proposalData?.tempCheckVoteCount || 0) -
-            Number(proposalData?.tempCheckApprovalCount || 0)
-          ).toString()
-        : '0'
-
-    if (isSenatorLoading) {
-      return (
-        <div className="flex items-center gap-2 flex-shrink-0">
-          <LoadingSpinner width="w-5" height="h-5" />
-        </div>
-      )
-    }
-
-    const VoteButtons =
-      isSenator && account && authenticated ? (
-        <div className="flex items-center gap-2">
-          <PrivyWeb3Button
-            action={handleVote(true)}
-            requiredChain={DEFAULT_CHAIN_V5}
-            className="!px-3 !py-2 !min-w-0 !h-[36px] rounded-lg bg-green-600 hover:bg-green-700 text-white font-medium text-sm transition-all"
-            label={`👍 ${approvalCount}`}
-          />
-          <PrivyWeb3Button
-            action={handleVote(false)}
-            requiredChain={DEFAULT_CHAIN_V5}
-            className="!px-3 !py-2 !min-w-0 !h-[36px] rounded-lg bg-red-600 hover:bg-red-700 text-white font-medium text-sm transition-all"
-            label={`👎 ${rejectionCount}`}
-          />
-        </div>
-      ) : (
-        <div className="flex items-center gap-2">
-          <div className="px-3 py-2 h-[36px] rounded-lg bg-green-600/50 text-white font-medium text-sm flex items-center">
-            👍 {approvalCount}
-          </div>
-          <div className="px-3 py-2 h-[36px] rounded-lg bg-red-600/50 text-white font-medium text-sm flex items-center">
-            👎 {rejectionCount}
-          </div>
-        </div>
-      )
-
-    return (
-      <div className="flex flex-col items-start sm:items-end gap-2 w-full sm:w-auto sm:flex-shrink-0">
-        <div className="flex flex-wrap items-center gap-2">
-          {budgetLabel && (
-            <span className="px-3 py-1.5 h-[36px] flex items-center rounded-lg text-sm font-medium bg-blue-500/20 text-blue-300 border border-blue-500/30">
-              {budgetLabel}
-            </span>
-          )}
-          {VoteButtons}
-        </div>
-      </div>
-    )
+      mdp,
+      pass,
+      surface: 'projects_list',
+    })
+    VOTE_CONFETTI(pass)
+    refetch()
   }
-)
+
+  // Until the counts arrive, "0 for, 0 against" would be a guess.
+  const known = 'tempCheckVoteCount' in proposalData
+  const approvalCount = Number(proposalData?.tempCheckApprovalCount || 0)
+  const rejectionCount = Math.max(
+    Number(proposalData?.tempCheckVoteCount || 0) - approvalCount,
+    0
+  )
+
+  const voteButton = (pass: boolean) => (
+    <PrivyWeb3Button
+      action={handleVote(pass)}
+      requiredChain={DEFAULT_CHAIN_V5}
+      onError={() =>
+        toast.error("Your vote wasn't confirmed. Check your wallet, then try again.", {
+          style: toastStyle,
+        })
+      }
+      noGradient
+      noPadding
+      className={row.cast}
+      label={
+        <>
+          <span className={`${row.dot} ${pass ? row.for : row.against}`} aria-hidden />
+          {pass ? 'Approve' : 'Reject'}
+        </>
+      }
+    />
+  )
+
+  if (isSenatorLoading) return <LoadingSpinner width="w-5" height="h-5" />
+
+  return (
+    <div className={row.senate}>
+      {known && (
+        <p className={row.tally}>
+          {approvalCount} <span>for</span> {rejectionCount} <span>against</span>
+        </p>
+      )}
+      {isSenator && account && authenticated && (
+        <div className={row.casts}>
+          {voteButton(true)}
+          {voteButton(false)}
+        </div>
+      )}
+      {(known || isLoading) && <SenatorsStatus senatorVotes={senatorVotes} isLoading={!known} />}
+    </div>
+  )
+})
 SenateVoteButtons.displayName = 'SenateVoteButtons'
 
 // ---------------------------------------------------------------------------

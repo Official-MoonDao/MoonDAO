@@ -77,6 +77,31 @@ function shared() {
     await page.getByLabel('Outcome').selectOption('not-approved')
     await expect(page.getByText(/^MDP-\d+, not approved$/).first()).toBeVisible()
   })
+
+  test('an audit opens per project, and its votes add up to the result', async ({ page }) => {
+    await page.goto('/projects/audit?quarter=2&year=2026', { waitUntil: 'domcontentloaded' })
+    const winner = page.getByRole('button', { name: /^1 / })
+    await expect(winner).toContainText('Approved', { timeout: 30_000 })
+    const share = (await winner.textContent())!.match(/\d+\.\d\d%/)![0]
+    await winner.click()
+    await expect(winner).toHaveAttribute('aria-expanded', 'true')
+    await expect(page.getByText(/^That adds up to/)).toContainText(`it gives ${share}`)
+
+    await page.getByLabel('Quarter').selectOption('Q3 2026')
+    await expect(page).toHaveURL(/quarter=3&year=2026/)
+    await expect(page.getByRole('heading', { name: 'Q3 2026 results' })).toBeVisible({
+      timeout: 30_000,
+    })
+  })
+
+  test('a rewards audit shows amounts only where they are on record', async ({ page }) => {
+    const amounts = page.getByText('Shared by the projects', { exact: true })
+    await page.goto('/projects/retro-audit?quarter=2&year=2026', { waitUntil: 'domcontentloaded' })
+    await expect(amounts).toBeVisible({ timeout: 30_000 })
+    await page.goto('/projects/retro-audit?quarter=4&year=2025', { waitUntil: 'domcontentloaded' })
+    await expect(page.getByText(/not on record here/)).toBeVisible({ timeout: 30_000 })
+    await expect(amounts).toHaveCount(0)
+  })
 }
 
 test.describe('phone', () => {

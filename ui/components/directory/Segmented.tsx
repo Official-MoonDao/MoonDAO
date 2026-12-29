@@ -5,7 +5,8 @@ type Option<T extends string> = { value: T; label: string; count?: number }
 type SegmentedProps<T extends string> = {
   label: string
   options: Option<T>[]
-  value: T
+  /** null when nothing is chosen yet. */
+  value: T | null
   onChange: (value: T) => void
   className?: string
 }
@@ -18,19 +19,16 @@ export default function Segmented<T extends string>({
   onChange,
   className = '',
 }: SegmentedProps<T>) {
-  const index = Math.max(
-    0,
-    options.findIndex((option) => option.value === value)
-  )
+  const index = options.findIndex((option) => option.value === value)
 
   return (
     <div
       role="group"
       aria-label={label}
       className={`${styles.segmented} ${className}`}
-      style={{ ['--n' as string]: options.length, ['--i' as string]: index }}
+      style={{ ['--n' as string]: options.length, ['--i' as string]: Math.max(0, index) }}
     >
-      <span className={styles.lit} aria-hidden />
+      {index >= 0 && <span className={styles.lit} aria-hidden />}
       {options.map((option) => (
         <button
           key={option.value}
