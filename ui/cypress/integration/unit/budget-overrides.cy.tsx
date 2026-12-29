@@ -324,5 +324,60 @@ describe('budget overrides', () => {
       ].join('\n')
       expect(parseUsdBudgetFromBody(body)).to.equal(4000)
     })
+
+    // MDP-1001 shape: Google Docs markdown splits each cell onto its own
+    // line, and a justification can continue at column 0. The proposal
+    // stores totalBudgetUSDC 0 and no budget[], so a failed body parse
+    // makes the member-vote grant $0 even though the table asks $2,500.
+    it('reads a Google Docs table whose cells are split across lines (MDP-1001 shape)', () => {
+      const body = [
+        '# Budget (Table C)',
+        '',
+        '|                         Description',
+        '',
+        '                         |                         Class (A–E)',
+        '',
+        '                         |                         Amount (USD)',
+        '',
+        '                         |                         Justification',
+        '',
+        '                         |',
+        '| --- | --- | --- | --- |',
+        '|                         Earth and Space Experience                 |                                 A',
+        '',
+        '                         |                                 $2500',
+        '',
+        '                         |                         Two tickets at special MoonDAO educator discount of $1250 each.',
+        '',
+        '(Full price is $1500.)',
+        '',
+        '                         |',
+        '|                                 Total',
+        '',
+        '                         |',
+        '',
+        '',
+        '                         |                                 $2,500',
+        '',
+        '                         |',
+        '',
+        '',
+        '                         |',
+        '',
+        'Transactions (Table D)',
+        '',
+        '|                                 Send',
+        '',
+        '                         |                                 $2500',
+        '',
+        '                         |                                 ETH',
+        '',
+        '                         |                         0x4eBf236cE123f4EB9cDa4d7D5Fb79047F67b730c',
+        '',
+        '                         |',
+      ].join('\n')
+      expect(parseUsdBudgetFromBody(body)).to.equal(2500)
+      expect(extractUsdBudget({ body, totalBudgetUSDC: 0 }, { MDP: 1001 })).to.equal(2500)
+    })
   })
 })

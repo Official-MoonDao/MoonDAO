@@ -60,6 +60,74 @@ function parseAmount(cell: string): number {
 
 type TableRowPair = { desc: string; value: string }
 
+const MAX_MULTILINE_TABLE_ROW_LINES = 40
+
+/**
+ * Google Docs markdown puts each table cell on its own line:
+ *
+ *   | Description
+ *                          | Amount (USD)
+ *                          |
+ *   | Earth and Space Experience | A
+ *                          | $2500
+ *                          | Two tickets...
+ *   (Full price is $1500.)
+ *                          |
+ *
+ * `extractTableRowPairs` only reads a row that starts and ends with `|` on
+ * one line, so a pasted Docs table used to yield no pairs and a $0 ask.
+ * Join those split rows before scanning. A single-line markdown row is
+ * left unchanged.
+ */
+function joinMultilineTableRows(text: string): string {
+  const lines = text.split('\n')
+  const out: string[] = []
+  let i = 0
+  while (i < lines.length) {
+    const line = lines[i]
+    if (!(line.startsWith('|') && !line.trimEnd().endsWith('|'))) {
+      out.push(line)
+      i++
+      continue
+    }
+
+    const start = i
+    const parts = [line.trim()]
+    i++
+    let closed = false
+    while (i < lines.length && i - start <= MAX_MULTILINE_TABLE_ROW_LINES) {
+      const next = lines[i]
+      if (next.startsWith('|') || /^#{1,3}\s/.test(next)) break
+      parts.push(next.trim())
+      i++
+      if (next.trim() !== '|') continue
+
+      let peekAt = i
+      while (peekAt < lines.length && lines[peekAt].trim() === '') peekAt++
+      if (peekAt >= lines.length) {
+        closed = true
+        break
+      }
+      const peek = lines[peekAt]
+      // Next row, or a new section, means this closing pipe ended the row.
+      // An indented line is the next cell (including an empty cell).
+      if (peek.startsWith('|') || /^#{1,3}\s/.test(peek) || !/^\s/.test(peek)) {
+        closed = true
+        break
+      }
+    }
+
+    if (!closed) {
+      // The split never finished. Keep the original lines so a stray `|`
+      // cannot swallow the rest of the proposal.
+      for (let j = start; j < i; j++) out.push(lines[j])
+      continue
+    }
+    out.push(parts.filter(Boolean).join(' '))
+  }
+  return out.join('\n')
+}
+
 /**
  * Extract `{ desc, value }` pairs from markdown table rows, scanning line
  * by line and splitting on pipes.
@@ -81,7 +149,7 @@ type TableRowPair = { desc: string; value: string }
  */
 function extractTableRowPairs(text: string): TableRowPair[] {
   const pairs: TableRowPair[] = []
-  for (const line of text.split('\n')) {
+  for (const line of joinMultilineTableRows(text).split('\n')) {
     if (line.indexOf('|') === -1) continue
     if (/---/.test(line)) continue
     const interior = line
