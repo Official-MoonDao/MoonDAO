@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react'
+import { VERIFIED_TOTALS } from '@/lib/home/homeTotals'
 import home from '@/components/home/citizen/CitizenHome.module.css'
 import { CampaignScene, ContributeScene, PayoutScene, RefundScene, VestingScene } from './scenes'
 import styles from '../Launchpad.module.css'
 
 const TRACK_RECORD = [
   { value: '$8M', label: 'raised through community funding' },
-  { value: '12,000', label: 'MOONEY holders' },
-  { value: '80', label: 'projects funded' },
+  { value: '12,000+', label: 'MOONEY holders' },
+  { value: `${VERIFIED_TOTALS.projects}+`, label: 'projects funded' },
   { value: '2', label: 'people sent to space' },
 ]
 
