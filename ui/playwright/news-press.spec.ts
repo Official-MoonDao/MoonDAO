@@ -36,6 +36,24 @@ test('press keeps newsletter links on the site and opens the full lists', async 
   await expect(coverage.locator('a').nth(8)).toBeFocused()
 })
 
+for (const path of ['/news', '/updates']) {
+  test(`${path} featured picture sits below the header`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 780 })
+    await page.goto(path, { waitUntil: 'domcontentloaded' })
+    const featured = page.getByRole('heading', { level: 2 })
+    await expect(featured).toBeVisible()
+    const picture = featured.locator('xpath=ancestor::a[1]//img')
+    await expect(picture).toBeVisible()
+    const gap = await page.evaluate(() => {
+      const header = document.querySelector('header')
+      const img = document.querySelector('h2')?.closest('a')?.querySelector('img')
+      if (!header || !img) return -1
+      return img.getBoundingClientRect().top - header.getBoundingClientRect().bottom
+    })
+    expect(gap).toBeGreaterThanOrEqual(12)
+  })
+}
+
 for (const path of ['/news', '/updates', '/press']) {
   test(`${path} fits a phone`, async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 780 })
