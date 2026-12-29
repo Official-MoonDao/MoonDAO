@@ -26,6 +26,8 @@ export type CitizenRow = {
   view: string
   formId: string
   owner: string
+  /** Set on read when the profile lives in private storage. */
+  offchain?: boolean
 }
 
 export function teamRowToNFT(row: TeamRow | Record<string, unknown>) {
@@ -98,6 +100,8 @@ export function citizenRowToNFT(row: CitizenRow | Record<string, unknown>) {
         { trait_type: 'linkedin', value: linkedin || '' },
         { trait_type: 'view', value: view || '' },
         { trait_type: 'formId', value: formId || '' },
+        // Their profile is stored privately, so it is edited through our API.
+        ...(row.offchain ? [{ trait_type: 'offchain', value: 'true' }] : []),
       ] as unknown as Record<string, unknown>,
     },
     owner: owner || '',

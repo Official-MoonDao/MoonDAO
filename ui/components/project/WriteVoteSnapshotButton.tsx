@@ -7,6 +7,7 @@ import { useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 import { useActiveAccount } from 'thirdweb/react'
 import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
+import styles from './VoteCard.module.css'
 
 export default function WriteVoteSnapshotButton({ mdp }: { mdp: number }) {
   const router = useRouter()
@@ -53,21 +54,17 @@ export default function WriteVoteSnapshotButton({ mdp }: { mdp: number }) {
   }
 
   return (
-    <div className="flex flex-col items-start gap-2 mt-4 p-3 rounded-lg border border-yellow-500/30 bg-yellow-500/5">
-      <div className="text-[11px] uppercase tracking-wider text-yellow-300/80">
-        Executive Lead Controls
-      </div>
-      <p className="text-[11px] text-white/60">
-        No vote snapshot was saved, so this tally uses live voting power.
-      </p>
+    <>
+      <p className={styles.ops}>For Executive Leads</p>
+      <p>The final count wasn&apos;t saved, so these numbers can still move.</p>
       <button
         type="button"
         onClick={handleWrite}
         disabled={submitting}
-        className="px-4 py-2 rounded-lg text-sm font-semibold transition-all bg-gradient-to-r from-yellow-500 to-orange-500 hover:from-yellow-400 hover:to-orange-400 text-black disabled:from-gray-600 disabled:to-gray-700 disabled:text-white/60 disabled:cursor-not-allowed"
+        className={styles.opsButton}
       >
-        {submitting ? 'Writing...' : 'Write vote snapshot'}
+        {submitting ? 'Saving…' : 'Save the final count'}
       </button>
-    </div>
+    </>
   )
 }

@@ -10,7 +10,9 @@ describe('isJobOpen', () => {
   })
 
   it('leaves out expired posts', () => {
-    expect(isJobOpen({ endTime: NOW - 1 }, NOW)).to.equal(false)
+    // The date itself still counts: it is stored as the start of that day.
+    expect(isJobOpen({ endTime: NOW - 86399 }, NOW)).to.equal(true)
+    expect(isJobOpen({ endTime: NOW - 86400 }, NOW)).to.equal(false)
   })
 })
 
