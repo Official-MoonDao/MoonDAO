@@ -4,6 +4,51 @@
   margin-top: 1.4rem;
 }
 
+.glance {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem clamp(1.75rem, 3.5vw, 3rem);
+  margin: 1.6rem 0 0;
+}
+
+.glance dt {
+  color: var(--faint);
+}
+
+.glance dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* The token as wallets show it: the MoonDAO mark on a pale coin. Beside the title on a phone. */
+.coin {
+  position: absolute;
+  top: clamp(1.25rem, 3.4vw, 2rem);
+  right: var(--gutter);
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 3.5rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 26%, #ffffff 12%, #dfe5fa 52%, #9fb0e4 100%);
+  box-shadow: 0 0.3rem 0.8rem rgb(7 11 52 / 0.4);
+}
+
+@media (min-width: 900px) {
+  .coin {
+    position: static;
+    align-self: center;
+    width: clamp(11rem, 17.5vw, 16rem);
+    box-shadow: 0 1.25rem 3rem rgb(7 11 52 / 0.5);
+  }
+}
+
+.coin img {
+  width: 61%;
+  height: auto;
+}
+
 .steps {
   display: grid;
   gap: clamp(3rem, 7vw, 6rem);
