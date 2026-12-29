@@ -22,8 +22,11 @@ import { generatePrettyLinkWithId } from '@/lib/subscription/pretty-links'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import useContract from '@/lib/thirdweb/hooks/useContract'
 import useWatchTokenBalance from '@/lib/tokens/hooks/useWatchTokenBalance'
-import IPFSRenderer from '@/components/layout/IPFSRenderer'
+import DirectoryImage from '@/components/directory/DirectoryImage'
+import CitizenButton from '@/components/home/citizen/CitizenButton'
+import home from '@/components/home/citizen/CitizenHome.module.css'
 import { PrivyWeb3Button } from '@/components/privy/PrivyWeb3Button'
+import styles from './Mission.module.css'
 
 type Citizen = {
   id: string
@@ -36,9 +39,15 @@ type Citizen = {
 type OverviewDelegateProps = {
   leaderboard: LeaderboardEntry[]
   tokenAddress: string
+  /** Opens the contribution form. Missing once the mission stops taking money. */
+  onContribute?: () => void
 }
 
-export default function OverviewDelegateVote({ leaderboard, tokenAddress }: OverviewDelegateProps) {
+export default function OverviewDelegateVote({
+  leaderboard,
+  tokenAddress,
+  onContribute,
+}: OverviewDelegateProps) {
   const router = useRouter()
   const overviewChain = arbitrum
   const overviewChainSlug = getChainSlug(overviewChain)
@@ -52,6 +61,7 @@ export default function OverviewDelegateVote({ leaderboard, tokenAddress }: Over
   const [isSearching, setIsSearching] = useState(false)
   const [showDropdown, setShowDropdown] = useState(false)
   const [selectedCitizen, setSelectedCitizen] = useState<Citizen | null>(null)
+  const chosenRef = useRef<HTMLParagraphElement>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [hasExistingDelegation, setHasExistingDelegation] = useState(false)
   const [previousDelegation, setPreviousDelegation] = useState<{
@@ -166,9 +176,7 @@ export default function OverviewDelegateVote({ leaderboard, tokenAddress }: Over
                     if (citizenTableName) {
                       const citizenStmt = `SELECT id, name, image FROM ${citizenTableName} WHERE LOWER(owner) = '${delegateeLower}'`
                       const citizenRes = await fetch(
-                        `${TABLELAND_ENDPOINT}/api/v1/query?statement=${encodeURIComponent(
-                          citizenStmt
-                        )}`
+                        `${TABLELAND_ENDPOINT}?statement=${encodeURIComponent(citizenStmt)}`
                       )
                       if (citizenRes.ok) {
                         const citizenData = await citizenRes.json()
@@ -468,374 +476,228 @@ export default function OverviewDelegateVote({ leaderboard, tokenAddress }: Over
   const fromMission = from === 'mission'
   const isOverviewMission = missionId === '4'
 
+  const citizenHref = (name: string | undefined, id: string | number) =>
+    `/citizen/${name ? generatePrettyLinkWithId(name, String(id)) : id}`
+  const tokens = (amount: number) => amount.toLocaleString('en-US', { maximumFractionDigits: 2 })
+  const balanceKnown = userBalance != null && Number.isFinite(userBalance)
+
+  // The form can be far from the row that was tapped, so bring it back into view
+  // and move focus there: a screen reader then reads who was chosen.
+  const backFromList = (entry: LeaderboardEntry) => {
+    const name = entry.citizenName || `Citizen #${entry.citizenId}`
+    handleCitizenSelect({
+      id: String(entry.citizenId),
+      name,
+      owner: entry.delegateeAddress,
+      image: entry.citizenImage,
+      displayName: name,
+    })
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const form = document.getElementById('back-a-candidate')
+    form?.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' })
+    // The line that names them is only on the page after this render.
+    requestAnimationFrame(() => chosenRef.current?.focus({ preventScroll: true }))
+  }
+
   return (
-    <div className="flex flex-col gap-6 md:gap-8 w-full max-w-[900px]">
-      {/* Contextual banner when arriving from Overview mission (mission 4) contribution */}
-      {fromMission && isOverviewMission && (
-        <div className="bg-indigo-500/10 border border-indigo-500/30 rounded-xl p-4 sm:p-5 flex items-start gap-4">
-          <div className="flex-shrink-0 w-10 h-10 rounded-full bg-indigo-500/20 flex items-center justify-center">
-            <span className="text-xl">✓</span>
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-indigo-200 font-medium">
-              You contributed! Back a candidate to support the community.
-            </p>
-            <p className="text-indigo-300/80 text-sm mt-1">
-              Pledge your $OVERVIEW balance to your chosen candidate. Your tokens stay in your
-              wallet — only your voting power is recorded.
-            </p>
-            {missionId && (
-              <Link
-                href={`/mission/${missionId}`}
-                className="inline-block mt-3 text-sm text-indigo-300 hover:text-indigo-200 underline underline-offset-2"
-              >
-                ← Back to mission
-              </Link>
-            )}
-          </div>
-        </div>
-      )}
+    <div className={styles.vote}>
+      <div id="back-a-candidate" className={styles.voteForm}>
+        {fromMission && isOverviewMission && (
+          <p className={styles.notice} role="status">
+            <strong>You contributed.</strong> Now choose who your $OVERVIEW should support.
+          </p>
+        )}
 
-      {/* Delegation Form */}
-      <div className="relative z-10 p-4 sm:p-6 md:p-8 bg-gradient-to-br from-gray-900 via-blue-900/30 to-purple-900/20 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl overflow-visible">
-        <h2 className="text-lg sm:text-xl font-heading font-semibold text-white mb-2 sm:mb-3">
-          Back a Candidate
-        </h2>
-        <p className="text-gray-400 text-xs sm:text-sm mb-4 sm:mb-6 leading-relaxed">
-          Pledge your $OVERVIEW balance to your chosen candidate. Your tokens remain securely in
-          your wallet. Only your voting power is recorded. You can only back one candidate, but you
-          can change your vote at any time until the voting period ends or accrue more voting power.
-        </p>
-
-        {/* Balance */}
-        <div className="mb-4 sm:mb-6 bg-black/20 border border-white/10 rounded-lg p-3 sm:p-4 flex items-center justify-between gap-3">
+        <div className={styles.panel}>
           <div>
-            <p className="text-gray-400 text-xs sm:text-sm">Your $OVERVIEW Balance</p>
-            <p className="text-white text-xl sm:text-2xl font-semibold">
-              {userAddress
-                ? userBalance != null && Number.isFinite(userBalance)
-                  ? userBalance.toLocaleString(undefined, {
-                      maximumFractionDigits: 2,
-                    })
-                  : '...'
-                : 'Sign in to view'}
+            <h2 className={home.title}>Back a Candidate</h2>
+            <p className={styles.fieldNote}>
+              Pledge your $OVERVIEW to one candidate. Your tokens stay in your wallet, only your
+              voting power is recorded. You can change your vote until voting ends.
             </p>
           </div>
-          <Link
-            href="/mission/4"
-            className="flex-shrink-0 px-3 sm:px-4 py-2 bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 hover:text-indigo-200 text-xs sm:text-sm font-medium rounded-lg transition-colors"
-          >
-            Get $OVERVIEW
-          </Link>
-        </div>
 
-        {/* Current Vote */}
-        {previousDelegation && (
-          <div className="mb-4 sm:mb-6 bg-indigo-500/10 border border-indigo-500/30 rounded-xl p-3 sm:p-4">
-            <p className="text-indigo-300 text-xs sm:text-sm font-medium mb-2">Your Current Vote</p>
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full overflow-hidden flex-shrink-0">
-                {previousDelegation.citizenImage ? (
-                  <IPFSRenderer
-                    src={previousDelegation.citizenImage}
-                    alt={previousDelegation.citizenName || 'Citizen'}
-                    width={40}
-                    height={40}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <div className="w-full h-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white font-bold text-xs sm:text-sm">
-                    {previousDelegation.citizenName?.[0]?.toUpperCase() || '?'}
-                  </div>
-                )}
-              </div>
-              <div className="flex-1 min-w-0">
-                {previousDelegation.citizenName ? (
+          <p className={styles.line}>
+            <span>Your $OVERVIEW</span>
+            <strong>
+              {!userAddress
+                ? 'Sign in to view'
+                : balanceKnown
+                ? tokens(userBalance as number)
+                : 'Loading…'}
+            </strong>
+          </p>
+
+          {previousDelegation && (
+            <div className={styles.line}>
+              <span>You back now</span>
+              <strong>
+                {previousDelegation.citizenName && previousDelegation.citizenId ? (
                   <Link
-                    href={
-                      previousDelegation.citizenId
-                        ? `/citizen/${generatePrettyLinkWithId(
-                            previousDelegation.citizenName,
-                            String(previousDelegation.citizenId)
-                          )}`
-                        : '#'
-                    }
-                    className="text-white text-sm sm:text-base font-medium hover:underline truncate block"
+                    href={citizenHref(previousDelegation.citizenName, previousDelegation.citizenId)}
+                    className={styles.inlineLink}
                   >
                     {previousDelegation.citizenName}
                   </Link>
                 ) : (
-                  <p className="text-white text-sm sm:text-base font-medium truncate">
-                    {previousDelegation.delegatee.slice(0, 6)}...
-                    {previousDelegation.delegatee.slice(-4)}
-                  </p>
+                  previousDelegation.citizenName ||
+                  `${previousDelegation.delegatee.slice(0, 6)}…${previousDelegation.delegatee.slice(
+                    -4
+                  )}`
                 )}
-                <p className="text-gray-400 text-xs sm:text-sm">
-                  {(userBalance != null && Number.isFinite(userBalance)
-                    ? userBalance
-                    : previousDelegation.amount
-                  ).toLocaleString(undefined, {
-                    maximumFractionDigits: 2,
-                  })}{' '}
-                  $OVERVIEW delegated
-                </p>
-              </div>
+              </strong>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Citizen Search */}
-        <div className="mb-4 relative z-10" ref={dropdownRef}>
-          <div className="flex items-center justify-between mb-1.5 sm:mb-2">
-            <label className="text-xs sm:text-sm font-medium text-white">Find a Citizen</label>
-            <Link
-              href="/network"
-              className="text-xs sm:text-sm text-indigo-400 hover:text-indigo-300 transition-colors"
-            >
-              Browse Directory →
-            </Link>
-          </div>
-          <div className="relative">
+          <div className={styles.finder} ref={dropdownRef}>
+            <label htmlFor="candidate-search" className={styles.label}>
+              Find a citizen
+            </label>
             <input
-              type="text"
+              id="candidate-search"
+              type="search"
+              autoComplete="off"
               value={searchQuery}
               onChange={(e) => handleSearchChange(e.target.value)}
-              placeholder="Search by name or citizen ID..."
-              className="w-full px-3 sm:px-4 py-2.5 sm:py-3 bg-white/5 border border-white/20 rounded-xl text-sm sm:text-base text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              placeholder="Name or citizen number"
+              className={styles.field}
             />
             {isSearching && (
-              <div className="absolute inset-y-0 right-0 pr-3 flex items-center">
-                <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-              </div>
+              <p className={styles.fieldNote} role="status">
+                Searching…
+              </p>
             )}
+            {showDropdown && searchResults.length > 0 && (
+              <ul className={styles.results}>
+                {searchResults.map((citizen) => (
+                  <li key={citizen.id}>
+                    <button type="button" onClick={() => handleCitizenSelect(citizen)}>
+                      <strong>{citizen.displayName}</strong>
+                      <span>
+                        {citizen.owner?.slice(0, 6)}…{citizen.owner?.slice(-4)}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {showDropdown &&
+              searchResults.length === 0 &&
+              searchQuery.trim().length >= 2 &&
+              !isSearching && (
+                <p className={styles.fieldNote} role="status">
+                  No citizen found by that name.
+                </p>
+              )}
           </div>
 
-          {showDropdown && searchResults.length > 0 && (
-            <div className="absolute z-50 w-full mt-1 bg-gray-800 border border-white/20 rounded-xl shadow-lg max-h-60 overflow-y-auto">
-              {searchResults.map((citizen) => (
-                <button
-                  key={citizen.id}
-                  onClick={() => handleCitizenSelect(citizen)}
-                  className="w-full px-3 sm:px-4 py-2.5 sm:py-3 text-left hover:bg-white/10 transition-colors border-b border-white/10 last:border-b-0"
-                >
-                  <div className="text-white text-sm sm:text-base font-medium">
-                    {citizen.displayName}
-                  </div>
-                  <div className="text-gray-400 text-xs sm:text-sm truncate">{citizen.owner}</div>
-                </button>
-              ))}
-            </div>
+          {selectedCitizen && (
+            <p ref={chosenRef} tabIndex={-1} className={`${styles.line} ${styles.chosen}`}>
+              <span>
+                Chosen: <strong>{selectedCitizen.displayName}</strong>
+              </span>
+              <button
+                type="button"
+                className={styles.small}
+                onClick={() => {
+                  setSelectedCitizen(null)
+                  setSearchQuery('')
+                }}
+              >
+                Clear
+              </button>
+            </p>
           )}
 
-          {showDropdown &&
-            searchResults.length === 0 &&
-            searchQuery.trim().length >= 2 &&
-            !isSearching && (
-              <div className="absolute z-50 w-full mt-1 bg-gray-800 border border-white/20 rounded-xl shadow-lg p-4">
-                <div className="text-gray-400 text-sm text-center">No citizens found</div>
-              </div>
-            )}
-        </div>
+          <PrivyWeb3Button
+            label={isSubmitting ? 'Submitting...' : 'Back This Candidate'}
+            action={handleSubmit}
+            requiredChain={overviewChain}
+            isDisabled={isSubmitting || !selectedCitizen || !userBalance || userBalance <= 0}
+            noGradient
+            noPadding
+            className={`${home.button} ${styles.action}`}
+          />
 
-        {/* Selected Citizen */}
-        {selectedCitizen && (
-          <div className="mb-4 bg-white/5 border border-white/20 rounded-xl p-3 sm:p-4 flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <div className="text-white text-sm sm:text-base font-medium truncate">
-                {selectedCitizen.displayName}
-              </div>
-              <div className="text-gray-400 text-xs sm:text-sm truncate">
-                {selectedCitizen.owner}
-              </div>
-            </div>
-            <button
-              onClick={() => {
-                setSelectedCitizen(null)
-                setSearchQuery('')
-              }}
-              className="flex-shrink-0 text-gray-400 hover:text-white transition-colors text-xl leading-none"
-            >
-              &times;
+          {userAddress && balanceKnown && (userBalance as number) <= 0 && (
+            <p className={styles.fieldNote}>
+              You have no $OVERVIEW yet.
+              {onContribute && ' Contributing to the mission gets you some.'}
+            </p>
+          )}
+          {onContribute && userAddress && balanceKnown && (userBalance as number) <= 0 && (
+            <button type="button" className={home.ghost} onClick={onContribute}>
+              Contribute
             </button>
-          </div>
-        )}
-
-        {/* Submit */}
-        <PrivyWeb3Button
-          label={isSubmitting ? 'Submitting...' : 'Back This Candidate'}
-          action={handleSubmit}
-          requiredChain={overviewChain}
-          isDisabled={isSubmitting || !selectedCitizen || !userBalance || userBalance <= 0}
-          className="w-full px-4 sm:px-6 py-2.5 sm:py-3 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white text-sm sm:text-base font-semibold rounded-xl transition-all duration-300 shadow-lg hover:shadow-xl border-0 disabled:opacity-50"
-        />
+          )}
+        </div>
       </div>
 
-      {/* Leaderboard */}
-      <div className="p-4 sm:p-6 md:p-8 bg-gradient-to-br from-gray-900 via-blue-900/30 to-purple-900/20 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl">
-        <div className="flex items-center justify-between mb-2 sm:mb-3">
-          <h2 className="text-lg sm:text-xl font-heading font-semibold text-white">
-            Overview Flight Leaderboard
-          </h2>
+      <section className={styles.voteList} aria-label="Leaderboard">
+        <div className={styles.teamHead}>
+          <h2 className={home.title}>Leaderboard</h2>
           {isRefreshing && (
-            <div className="flex items-center gap-2 text-indigo-400 text-xs sm:text-sm">
-              <div className="w-3 h-3 border-2 border-indigo-400/30 border-t-indigo-400 rounded-full animate-spin" />
-              Updating...
-            </div>
+            <p className={styles.when} role="status">
+              Updating…
+            </p>
           )}
         </div>
-        <p className="text-gray-400 text-xs sm:text-sm mb-4 sm:mb-6 leading-relaxed">
-          The 25 citizens with the most $OVERVIEW support advance to Round 2.
+        <p className={`${styles.fieldNote} ${styles.sectionTitle}`}>
+          The 25 citizens with the most $OVERVIEW behind them go to Round 2.
         </p>
 
         {visibleLeaderboard.length === 0 ? (
-          <p className="text-gray-400 text-center py-6 sm:py-8 text-sm">
-            No delegations yet. Be the first to back a candidate!
-          </p>
+          <p className={styles.notice}>No one has backed a candidate yet. Be the first.</p>
         ) : (
-          <div className="space-y-2 sm:space-y-3">
+          <ol className={styles.rows}>
             {visibleLeaderboard.map((entry, index) => {
-              const citizenLink = entry.citizenName
-                ? `/citizen/${generatePrettyLinkWithId(entry.citizenName, entry.citizenId)}`
-                : `/citizen/${entry.citizenId}`
-              const isQualifying = index < 25
-              const isCutoffBoundary = index === 25
-
+              const name = entry.citizenName || `Citizen #${entry.citizenId}`
               return (
-                <div key={entry.delegateeAddress}>
-                  {isCutoffBoundary && (
-                    <div className="flex items-center gap-3 py-3 sm:py-4 my-1">
-                      <div className="flex-1 h-px bg-gradient-to-r from-transparent via-amber-500/40 to-transparent" />
-                      <span className="text-amber-400/80 text-xs font-medium tracking-wide uppercase whitespace-nowrap">
-                        Round 2 cutoff
-                      </span>
-                      <div className="flex-1 h-px bg-gradient-to-r from-transparent via-amber-500/40 to-transparent" />
-                    </div>
-                  )}
-                  <div
-                    className={`flex items-center gap-2.5 sm:gap-4 p-3 sm:p-4 rounded-xl transition-opacity ${
-                      isQualifying
-                        ? 'bg-black/20 border border-white/10'
-                        : 'bg-black/10 border border-white/5 opacity-90'
-                    }`}
-                  >
-                    <div
-                      className={`flex-shrink-0 w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center rounded-full font-bold text-xs sm:text-sm ${
-                        isQualifying ? 'bg-white/10 text-white' : 'bg-white/5 text-gray-500'
-                      }`}
-                    >
-                      {index + 1}
-                    </div>
-
-                    <div
-                      className={`w-8 h-8 sm:w-10 sm:h-10 rounded-full overflow-hidden flex-shrink-0 ${
-                        isQualifying ? '' : 'grayscale'
-                      }`}
-                    >
-                      {entry.citizenImage ? (
-                        <IPFSRenderer
-                          src={entry.citizenImage}
-                          alt={entry.citizenName || 'Citizen'}
-                          width={40}
-                          height={40}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <div
-                          className={`w-full h-full flex items-center justify-center font-bold text-xs sm:text-sm ${
-                            isQualifying
-                              ? 'bg-gradient-to-br from-blue-500 to-purple-600 text-white'
-                              : 'bg-gray-700 text-gray-400'
-                          }`}
-                        >
-                          {entry.citizenName?.[0]?.toUpperCase() || 'C'}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="flex-1 min-w-0">
+                <li key={entry.delegateeAddress}>
+                  {index === 25 && <p className={styles.cutoff}>Round 2 cutoff</p>}
+                  <div className={styles.candidate}>
+                    <span className={styles.rank}>{index + 1}</span>
+                    <span className={styles.avatar}>
+                      <DirectoryImage src={entry.citizenImage} name={name} sizes="44px" />
+                    </span>
+                    <div className="min-w-0">
                       <Link
-                        href={citizenLink}
-                        className={`text-sm sm:text-base font-medium hover:underline truncate block ${
-                          isQualifying ? 'text-white' : 'text-gray-400'
-                        }`}
+                        href={citizenHref(entry.citizenName, entry.citizenId)}
+                        className={styles.who}
                       >
-                        {entry.citizenName || `Citizen #${entry.citizenId}`}
+                        {name}
                       </Link>
-                      <p
-                        className={`text-xs sm:text-sm ${
-                          isQualifying ? 'text-gray-400' : 'text-gray-500'
-                        }`}
-                      >
-                        {entry.delegatorCount} backer
-                        {entry.delegatorCount !== 1 ? 's' : ''}
+                      <p className={styles.what}>
+                        {tokens(entry.totalDelegated)} $OVERVIEW from {entry.delegatorCount}{' '}
+                        {entry.delegatorCount === 1 ? 'backer' : 'backers'}
                       </p>
                     </div>
-
-                    <div className="text-right flex-shrink-0">
-                      <p
-                        className={`text-sm sm:text-base font-semibold ${
-                          isQualifying ? 'text-white' : 'text-gray-400'
-                        }`}
-                      >
-                        {entry.totalDelegated.toLocaleString(undefined, {
-                          maximumFractionDigits: 2,
-                        })}
-                      </p>
-                      <p
-                        className={`text-xs sm:text-sm ${
-                          isQualifying ? 'text-gray-400' : 'text-gray-500'
-                        }`}
-                      >
-                        $OVERVIEW
-                      </p>
-                    </div>
+                    <button
+                      type="button"
+                      className={styles.small}
+                      aria-label={`Back ${name}`}
+                      onClick={() => backFromList(entry)}
+                    >
+                      Back
+                    </button>
                   </div>
-                </div>
+                </li>
               )
             })}
-          </div>
+          </ol>
         )}
-      </div>
 
-      {/* CTAs */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
-        {/* Get $OVERVIEW CTA */}
-        <Link
-          href="/mission/4"
-          className="group p-4 sm:p-6 bg-gradient-to-br from-indigo-900/40 to-purple-900/30 border border-indigo-500/20 hover:border-indigo-400/40 rounded-2xl transition-all duration-300 hover:shadow-lg hover:shadow-indigo-500/10"
-        >
-          <div className="text-2xl sm:text-3xl mb-3">🚀</div>
-          <h3 className="font-heading font-semibold text-white text-sm sm:text-base mb-2">
-            Get $OVERVIEW Tokens
-          </h3>
-          <p className="text-gray-400 text-xs sm:text-sm leading-relaxed">
-            Contribute to the spaceflight mission. Every contribution grants you $OVERVIEW so you
-            can back a candidate. Contributions of $100 or more include one sponsored year of
-            MoonDAO citizenship; the yearly passport on Join is otherwise paid.
+        <div className={styles.section}>
+          <h2 className={`${home.title} ${styles.compete}`}>Want to compete?</h2>
+          <p className={styles.fieldNote}>
+            Only MoonDAO Citizens can be on the leaderboard. Join, then ask your network to back
+            you.
           </p>
-          <span className="inline-block mt-3 text-indigo-400 text-xs sm:text-sm font-medium group-hover:text-indigo-300 transition-colors">
-            Go to Mission &rarr;
-          </span>
-        </Link>
-
-        {/* Want to Compete CTA */}
-        <Link
-          href="/citizen"
-          className="group p-4 sm:p-6 bg-gradient-to-br from-emerald-900/40 to-teal-900/30 border border-emerald-500/20 hover:border-emerald-400/40 rounded-2xl transition-all duration-300 hover:shadow-lg hover:shadow-emerald-500/10"
-        >
-          <div className="text-2xl sm:text-3xl mb-3">🌍</div>
-          <h3 className="font-heading font-semibold text-white text-sm sm:text-base mb-2">
-            Want to Compete?
-          </h3>
-          <p className="text-gray-400 text-xs sm:text-sm leading-relaxed">
-            Only MoonDAO Citizens are eligible for the leaderboard. Rally your network to back you
-            and secure your spot in the top 25.
-          </p>
-          <span className="inline-block mt-3 text-emerald-400 text-xs sm:text-sm font-medium group-hover:text-emerald-300 transition-colors">
-            Become a Citizen &rarr;
-          </span>
-        </Link>
-      </div>
+          <CitizenButton href="/join" variant="link">
+            Become a citizen
+          </CitizenButton>
+        </div>
+      </section>
     </div>
   )
 }

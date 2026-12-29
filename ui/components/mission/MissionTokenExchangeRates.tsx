@@ -1,49 +1,23 @@
-function Rate({
-  title,
-  rate,
-  tokenSymbol,
-  active,
-}: {
-  title: string
-  rate: number
-  tokenSymbol: string
-  active?: boolean
-}) {
-  return (
-    <div
-      className={`${
-        active ? '' : ' opacity-30'
-      } flex items-center gap-2 rounded-full`}
-    >
-      <div>
-        <h3 className="opacity-60 text-sm">{title}</h3>
-        <p>
-          {`1 ETH = `}
-          {rate && tokenSymbol && (
-            <span className="font-bold">
-              {rate.toLocaleString()} ${tokenSymbol}
-            </span>
-          )}
-        </p>
-      </div>
-    </div>
-  )
-}
+import { tokensPerEth } from '@/lib/mission/tokensPerEth'
+import styles from './Mission.module.css'
 
 export default function MissionTokenExchangeRates({
   tokenSymbol,
+  ruleset,
 }: {
-  currentStage: number
   tokenSymbol: string
+  ruleset?: readonly any[]
 }) {
+  const rate = tokensPerEth(ruleset)
+  if (rate == null) return null
+
   return (
-    <div id="mission-token-exchange-rates">
-      <Rate
-        title={`Exchange Rate`}
-        rate={1000}
-        tokenSymbol={tokenSymbol}
-        active
-      />
-    </div>
+    <p id="mission-token-exchange-rates" className={styles.line}>
+      <span>Exchange Rate</span>
+      <strong>
+        {`1 ETH = ${rate.toLocaleString('en-US', { maximumFractionDigits: 2 })} `}
+        {tokenSymbol ? `$${tokenSymbol}` : 'tokens'}
+      </strong>
+    </p>
   )
 }

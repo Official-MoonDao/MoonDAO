@@ -1,12 +1,10 @@
 import JBV5MultiTerminal from 'const/abis/JBV5MultiTerminal.json'
 import { DEFAULT_CHAIN_V5, JB_NATIVE_TOKEN_ADDRESS } from 'const/config'
+import { reachedContributorTier } from 'const/missionContributorTiers'
 import { getMissionTokenSymbol } from 'const/missionMilestones'
 import { JBRuleset } from 'juice-sdk-core'
-import Image from 'next/image'
-import Link from 'next/link'
 import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
-import { formatUnits } from 'ethers/lib/utils'
 import { prepareContractCall, sendAndConfirmTransaction, simulateTransaction } from 'thirdweb'
 import { TransactionReceipt } from 'thirdweb/dist/types/transaction/types'
 import { useActiveAccount } from 'thirdweb/react'
@@ -15,16 +13,17 @@ import { calculateTokensFromPayment } from '@/lib/juicebox/tokenCalculations'
 import { useMissionParticipantVolume } from '@/lib/juicebox/useMissionParticipantVolume'
 import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
 import { formatContributionOutput } from '@/lib/mission'
+import { computeContributionMaxUsd } from '@/lib/mission/computeContributionMaxUsd'
 import {
   CONTRIBUTE_PAYMENT_HINT,
   CONTRIBUTE_SIGN_IN_LABEL,
   contributeOpenButtonLabel,
   hasPositiveContributionUsd,
+  parseContributionUsd,
 } from '@/lib/mission/contributionAmount'
 import { formatEthFiveSigFigs } from '@/lib/mission/formatEthFiveSigFigs'
-import { computeContributionMaxUsd } from '@/lib/mission/computeContributionMaxUsd'
-import useMissionFundingStage from '@/lib/mission/useMissionFundingStage'
 import type { FundingChainBalanceEntry } from '@/lib/mission/useMissionDefaultFundingChain'
+import useMissionFundingStage from '@/lib/mission/useMissionFundingStage'
 import type { Chain } from '@/lib/rpc/chains'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
@@ -32,15 +31,13 @@ import useContract from '@/lib/thirdweb/hooks/useContract'
 import { useNativeBalance } from '@/lib/thirdweb/hooks/useNativeBalance'
 import useRead from '@/lib/thirdweb/hooks/useRead'
 import useWatchTokenBalance from '@/lib/tokens/hooks/useWatchTokenBalance'
+import { formatUnits } from 'ethers/lib/utils'
+import home from '@/components/home/citizen/CitizenHome.module.css'
 import MissionTokenSwapV4 from '@/components/uniswap/MissionTokenSwapV4'
-import { LoadingSpinner } from '../layout/LoadingSpinner'
 import Modal from '../layout/Modal'
-import AcceptedPaymentMethods from '../privy/AcceptedPaymentMethods'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
-import MissionActivityList from './MissionActivityList'
-import MissionContributorTiersPanel from './MissionContributorTiersPanel'
-import MissionFlyWithFrankExplainer from './MissionFlyWithFrankExplainer'
 import MissionTokenExchangeRates from './MissionTokenExchangeRates'
+import styles from './Mission.module.css'
 
 /**
  * User holds more ETH on the recommended funding chain than on the chain their wallet is using
@@ -96,7 +93,6 @@ function MissionPayRedeemContent({
   onOpenModal,
   tokenBalance,
   jbTokenBalance,
-  currentStage,
   stage,
   deadline,
   tokenCredit,
@@ -109,28 +105,22 @@ function MissionPayRedeemContent({
   isLoadingEthUsdPrice,
   isLoadingBalances,
   usdInput,
-  setUsdInput,
   address,
   contributedEthWei,
   isLoadingContributedEth,
   ethUsdPrice,
   applyMaxContribution,
-  hideRecentContributions = false,
   contributionBalanceEth,
   contributionBalanceChain,
   isQuoteLoading = false,
-  overviewTop25Threshold,
-  overviewRankedCount,
+  ruleset,
 }: any) {
   const resolvedSymbol = getMissionTokenSymbol(mission?.id, token?.tokenSymbol)
   const isRefundable = Number(stage) === 3
   const deadlineHasPassed = deadline ? deadline < Date.now() : false
   const shouldShowSwapOnly = deadlineHasPassed && Number(stage) === 2
-  const contributedEth =
-    contributedEthWei != null ? Number(contributedEthWei) / 1e18 : 0
-  const showContributedRow =
-    Boolean(address) &&
-    (isLoadingContributedEth || contributedEth > 1e-12)
+  const contributedEth = contributedEthWei != null ? Number(contributedEthWei) / 1e18 : 0
+  const showContributedRow = Boolean(address) && (isLoadingContributedEth || contributedEth > 1e-12)
   const contributedUsdApprox =
     ethUsdPrice && contributedEth > 0 ? contributedEth * ethUsdPrice : null
 
@@ -161,401 +151,262 @@ function MissionPayRedeemContent({
     return null
   }
 
+  const symbolText = resolvedSymbol ? `$${resolvedSymbol}` : 'tokens'
+  const ethAmount = calculateEthAmount()
+  const tier = reachedContributorTier(mission?.id, parseContributionUsd(usdInput))
+  const balanceEth = Number(contributionBalanceEth)
+  const hasBalance =
+    contributionBalanceEth != null && Number.isFinite(balanceEth) && balanceEth >= 0
+  const tokenName = (token?.tokenName || '').trim()
+  const showTokenName =
+    tokenName !== '' && tokenName.toLowerCase() !== (resolvedSymbol || '').trim().toLowerCase()
+
   return (
-    <div
-      id="mission-pay-redeem-container"
-      className="bg-gradient-to-br from-slate-900/90 via-slate-900/70 to-indigo-950/40 backdrop-blur-xl border border-white/[0.08] rounded-2xl w-full flex flex-col gap-4 lg:items-stretch shadow-2xl"
-    >
+    <div id="mission-pay-redeem-container" className={styles.panel}>
       {shouldShowSwapOnly ? (
         <MissionTokenSwapV4 token={token} />
       ) : (
         !isRefundable && (
-          <div id="mission-pay-container" className="p-4 sm:p-5 flex flex-col">
-            {/* You contribute — primary input; darker card so it reads as the main action */}
-            <div className="space-y-2">
-              <label
-                htmlFor="usd-contribution-input"
-                className="flex items-center gap-2 text-white font-semibold text-xs uppercase tracking-wider"
-              >
-                <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-cyan-500/25 text-cyan-200 text-[11px] font-bold ring-1 ring-cyan-400/40">
-                  1
-                </span>
+          <div id="mission-pay-container" className={styles.form}>
+            <div>
+              <label htmlFor="usd-contribution-input" className={styles.label}>
                 Enter contribution amount
               </label>
-              <p className="text-gray-400 text-xs">
-                Type the amount of USD you want to contribute. We&apos;ll convert it to ETH for
-                you.
-              </p>
-              <div className="bg-slate-950/90 border-2 border-cyan-500/40 ring-2 ring-cyan-500/15 shadow-lg shadow-cyan-500/10 rounded-xl p-4 sm:p-5 min-w-0 transition-all focus-within:border-cyan-400/70 focus-within:ring-cyan-400/30 focus-within:shadow-cyan-500/25">
-                <label
-                  htmlFor="usd-contribution-input"
-                  className="block cursor-text"
-                >
-                  <div className="flex items-baseline justify-center gap-1 sm:gap-2 min-w-0">
-                    <span className="text-cyan-200/80 text-3xl sm:text-5xl font-bold shrink-0 select-none">
-                      $
-                    </span>
-                    <input
-                      id="usd-contribution-input"
-                      type="text"
-                      inputMode="decimal"
-                      autoComplete="off"
-                      aria-label="Contribution amount in USD"
-                      className="min-w-0 flex-1 max-w-[14ch] bg-transparent border-none outline-none text-white text-center text-4xl sm:text-6xl font-bold tracking-tight placeholder-white/25 focus:placeholder-white/40 focus:ring-0 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                      value={usdInput}
-                      onChange={handleUsdInputChange}
-                      placeholder="Amount"
-                      maxLength={15}
-                    />
-                    <span className="text-gray-300 text-xl sm:text-2xl font-bold shrink-0 select-none">
-                      USD
-                    </span>
-                  </div>
-                  <div className="mt-2 flex items-center justify-center gap-1.5">
-                    <Image
-                      src="/coins/ETH.svg"
-                      alt=""
-                      width={14}
-                      height={14}
-                      className="w-3.5 h-3.5 opacity-60"
-                    />
-                    {hasPositiveContributionUsd(usdInput) ? (
-                      calculateEthAmount() ? (
-                        <p className="text-gray-400 text-xs sm:text-sm tabular-nums">
-                          ≈ {calculateEthAmount()} ETH
-                        </p>
-                      ) : (
-                        <p className="text-gray-400 text-xs sm:text-sm">Calculating ETH…</p>
-                      )
-                    ) : (
-                      <p className="text-gray-500 text-xs sm:text-sm">
-                        Enter an amount to see ETH
-                      </p>
-                    )}
-                  </div>
+              <div className={styles.amountBox}>
+                <label htmlFor="usd-contribution-input" className={styles.amountRow}>
+                  <span aria-hidden>$</span>
+                  <input
+                    id="usd-contribution-input"
+                    type="text"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    aria-label="Contribution amount in USD"
+                    value={usdInput}
+                    onChange={handleUsdInputChange}
+                    placeholder="Amount"
+                    maxLength={15}
+                  />
+                  <span className={styles.unit} aria-hidden>
+                    USD
+                  </span>
                 </label>
-
-                {/* Quick amount presets — power-of-ten ladder so users can
-                    jump from a small "try it" contribution to a serious one
-                    in a single tap. Keep in sync with MissionContributeModal. */}
-                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                  {[10, 100, 1000, 10000].map((preset) => {
-                    const isActive =
-                      parseFloat((usdInput || '').replace(/,/g, '')) === preset
-                    return (
-                      <button
-                        key={preset}
-                        type="button"
-                        onClick={() => {
-                          handleUsdInputChange({
-                            target: { value: String(preset) },
-                          } as React.ChangeEvent<HTMLInputElement>)
-                        }}
-                        className={`px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors border ${
-                          isActive
-                            ? 'bg-cyan-500/25 border-cyan-400/60 text-cyan-100'
-                            : 'bg-white/5 hover:bg-white/15 border-white/15 text-white'
-                        }`}
-                      >
-                        ${preset.toLocaleString('en-US')}
-                      </button>
-                    )
-                  })}
-                </div>
-
-                <div className="mt-4 pt-3 border-t border-white/[0.08] min-w-0 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                    <p className="text-gray-400 text-xs sm:text-sm leading-relaxed break-words min-w-0">
-                      <span className="text-gray-500 uppercase tracking-wide mr-1">Balance</span>
-                      <span className="text-white font-medium tabular-nums">
-                        {contributionBalanceEth != null &&
-                        Number.isFinite(contributionBalanceEth) &&
-                        contributionBalanceEth >= 0
-                          ? `${formatEthFiveSigFigs(Number(contributionBalanceEth))} ETH`
-                          : '—'}
-                      </span>
-                      {contributionBalanceEth != null &&
-                        Number.isFinite(contributionBalanceEth) &&
-                        contributionBalanceEth > 0 &&
-                        ethUsdPrice != null &&
-                        ethUsdPrice > 0 && (
-                          <span className="text-gray-400 tabular-nums ml-1">
-                            (~$
-                            {(Number(contributionBalanceEth) * ethUsdPrice).toLocaleString(
-                              'en-US',
-                              {
-                                maximumFractionDigits: 2,
-                                minimumFractionDigits: 2,
-                              }
-                            )}
-                            )
-                          </span>
-                        )}
-                      <span className="text-gray-500 text-[11px] sm:text-xs ml-1">
-                        on{' '}
-                        {contributionBalanceChain?.name?.replace(' One', '') ?? 'network'}
-                      </span>
-                    </p>
-                    <button
-                      type="button"
-                      onClick={applyMaxContribution}
-                      disabled={
-                        !address ||
-                        contributionBalanceEth == null ||
-                        !Number.isFinite(Number(contributionBalanceEth)) ||
-                        Number(contributionBalanceEth) <= 0 ||
-                        !ethUsdPrice ||
-                        isLoadingEthUsdPrice
-                      }
-                      className="shrink-0 self-start sm:self-auto px-3 py-1.5 rounded-lg text-xs font-semibold uppercase tracking-wide bg-white/10 hover:bg-white/15 border border-white/15 text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                    >
-                      Max
-                    </button>
-                </div>
+                <p className={styles.conversion}>
+                  {!hasPositiveContributionUsd(usdInput)
+                    ? 'Enter an amount to see ETH'
+                    : ethAmount
+                    ? `≈ ${ethAmount} ETH`
+                    : 'Calculating ETH…'}
+                </p>
               </div>
             </div>
 
-            {/* You receive — read-only quote; avoid bordered “field” so it doesn’t mirror the USD input */}
-            <div className="mt-3 space-y-2">
-              <p className="text-gray-500 font-medium text-xs uppercase tracking-wider">
-                You receive
-              </p>
-              <div className="bg-white/[0.02] border border-white/[0.06] rounded-xl p-3 sm:p-4 min-w-0">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 bg-gradient-to-br from-orange-500/20 to-amber-600/20 rounded-full flex items-center justify-center ring-1 ring-orange-500/20">
-                    <Image
-                      src="/assets/icon-star.svg"
-                      alt="Token"
-                      width={16}
-                      height={16}
-                    />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div
-                      className="flex items-baseline gap-1.5 flex-wrap"
-                      role="status"
-                      aria-live="polite"
-                      aria-label={
-                        isQuoteLoading
-                          ? `Calculating ${resolvedSymbol || 'tokens'} quote`
-                          : `${resolvedSymbol || 'tokens'}: ${formatContributionOutput(output)}`
-                      }
-                    >
-                      {isQuoteLoading ? (
-                        // Distinguish "we don't have the price/ruleset yet" from
-                        // "your contribution legitimately rounds to 0 tokens".
-                        // Without this users would see "0 $OVERVIEW" during
-                        // a transient ETH-price hiccup and assume the calc is
-                        // broken (it's just the upstream price API being slow).
-                        <div className="flex items-center gap-2">
-                          <LoadingSpinner className="scale-50" />
-                          <p className="text-white/60 text-sm">
-                            Calculating {resolvedSymbol ? `$${resolvedSymbol}` : 'tokens'}…
-                          </p>
-                        </div>
-                      ) : (
-                        <>
-                          <p
-                            id="token-output"
-                            className="text-lg sm:text-xl font-bold text-emerald-200/95 tabular-nums tracking-tight"
-                          >
-                            {formatContributionOutput(output)}
-                          </p>
-                          <p className="font-bold text-white/70 text-sm leading-tight">
-                            {resolvedSymbol ? `$${resolvedSymbol}` : 'tokens'}
-                          </p>
-                        </>
-                      )}
-                    </div>
-                    {(() => {
-                      const sym = (resolvedSymbol || '').trim()
-                      const name = (token?.tokenName || '').trim()
-                      if (!name || name.toLowerCase() === sym.toLowerCase()) return null
-                      return <p className="text-gray-500 text-xs mt-0.5">{name}</p>
-                    })()}
-                  </div>
-                </div>
-              </div>
+            {/* Keep in sync with MissionContributeModal. */}
+            <div className={styles.presets} role="group" aria-label="Suggested amounts">
+              {[10, 100, 1000, 10000].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  aria-pressed={parseContributionUsd(usdInput) === preset}
+                  className={styles.preset}
+                  onClick={() => {
+                    handleUsdInputChange({
+                      target: { value: String(preset) },
+                    } as React.ChangeEvent<HTMLInputElement>)
+                  }}
+                >
+                  ${preset.toLocaleString('en-US')}
+                </button>
+              ))}
             </div>
 
-            <div className="flex flex-col items-center justify-center mt-3">
+            {address && (
+              <div className={styles.line}>
+                <p>
+                  Balance:{' '}
+                  <strong>
+                    {hasBalance ? `${formatEthFiveSigFigs(balanceEth)} ETH` : '\u2014'}
+                  </strong>
+                  {hasBalance &&
+                    balanceEth > 0 &&
+                    ethUsdPrice > 0 &&
+                    ` (~$${(balanceEth * ethUsdPrice).toLocaleString('en-US', {
+                      maximumFractionDigits: 2,
+                      minimumFractionDigits: 2,
+                    })})`}
+                  {contributionBalanceChain?.name &&
+                    ` on ${contributionBalanceChain.name.replace(' One', '')}`}
+                </p>
+                <button
+                  type="button"
+                  className={styles.small}
+                  onClick={applyMaxContribution}
+                  disabled={
+                    !address ||
+                    contributionBalanceEth == null ||
+                    !Number.isFinite(Number(contributionBalanceEth)) ||
+                    Number(contributionBalanceEth) <= 0 ||
+                    !ethUsdPrice ||
+                    isLoadingEthUsdPrice
+                  }
+                >
+                  Use max
+                </button>
+              </div>
+            )}
+
+            <div className={styles.receive}>
+              <div className={styles.line}>
+                <p>You receive</p>
+                <p
+                  className={styles.output}
+                  role="status"
+                  aria-live="polite"
+                  aria-label={
+                    isQuoteLoading
+                      ? `Calculating ${resolvedSymbol || 'tokens'} quote`
+                      : `${resolvedSymbol || 'tokens'}: ${formatContributionOutput(output)}`
+                  }
+                >
+                  {isQuoteLoading ? (
+                    // A slow price must not read as "your contribution buys 0 tokens".
+                    <span className={styles.unit}>Calculating…</span>
+                  ) : (
+                    <>
+                      <span id="token-output">{formatContributionOutput(output)}</span>{' '}
+                      <span className={styles.unit}>{symbolText}</span>
+                    </>
+                  )}
+                </p>
+              </div>
+              {showTokenName && (
+                <p className={styles.line}>
+                  <span>Token</span>
+                  <span>{tokenName}</span>
+                </p>
+              )}
+              {tier && (
+                <p className={styles.perk}>
+                  <strong>{tier.title}:</strong> {tier.description}
+                </p>
+              )}
+            </div>
+
+            <div>
               <PrivyWeb3Button
                 label={contributeOpenButtonLabel(usdInput)}
                 signInLabel={
                   hasPositiveContributionUsd(usdInput) ? CONTRIBUTE_SIGN_IN_LABEL : undefined
                 }
                 id="open-contribute-modal"
-                className="rounded-xl gradient-2 w-full py-4 sm:py-5 text-xl sm:text-2xl font-bold tracking-wide uppercase shadow-lg shadow-blue-500/30 ring-1 ring-white/10 hover:shadow-xl hover:shadow-blue-500/50 hover:brightness-110 hover:scale-[1.02] active:scale-[0.99] transition-all duration-200"
+                noGradient
+                noPadding
+                className={`${home.button} ${styles.action}`}
                 action={() => onOpenModal?.(usdInput)}
                 isDisabled={!hasPositiveContributionUsd(usdInput)}
               />
-              <p className="pt-2 pb-0.5 text-xs text-gray-500">{CONTRIBUTE_PAYMENT_HINT}</p>
-              <div className="w-full flex justify-center pt-0.5">
-                <AcceptedPaymentMethods />
-              </div>
+              <p className={styles.hint}>{CONTRIBUTE_PAYMENT_HINT}</p>
             </div>
 
-            <MissionContributorTiersPanel missionId={mission?.id} />
-            {overviewTop25Threshold !== undefined &&
-              (mission?.id === 4 || String(mission?.id) === '4') && (
-                <MissionFlyWithFrankExplainer
-                  top25Threshold={overviewTop25Threshold}
-                  rankedCount={overviewRankedCount}
-                />
-              )}
             {resolvedSymbol && +tokenCredit?.toString() > 0 && (
               <PrivyWeb3Button
                 requiredChain={DEFAULT_CHAIN_V5}
                 id="claim-button"
-                label={`Claim ${formatTokenAmount(tokenCredit.toString() / 1e18, 0)} $${
-                  resolvedSymbol
-                }`}
-                className="rounded-xl gradient-2 w-full py-2 font-medium"
+                label={`Claim ${formatTokenAmount(
+                  tokenCredit.toString() / 1e18,
+                  0
+                )} $${resolvedSymbol}`}
+                noGradient
+                noPadding
+                className={`${home.ghost} ${styles.secondary}`}
                 action={claimTokenCredit}
               />
             )}
           </div>
         )
       )}
-      {/* Token Section - Consolidated */}
-      {(token?.tokenSupply > 0 ||
-        tokenBalance > 0 ||
-        isRefundable ||
-        showContributedRow) && (
-        <div id="mission-token-section" className="px-5 py-5 space-y-3">
 
-          {/* Your contribution & balance */}
-          {(showContributedRow || tokenBalance > 0) && (
-            <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-4 space-y-4">
-              {showContributedRow && (
-                <div>
-                  <p className="text-gray-500 text-xs uppercase tracking-wider font-medium mb-1">
-                    You contributed
-                  </p>
-                  {isLoadingContributedEth ? (
-                    <LoadingSpinner className="scale-50 ml-0" />
-                  ) : (
-                    <div className="flex items-baseline gap-2 flex-wrap">
-                      <span className="font-semibold text-white text-lg">
-                        Ξ {formatContributedEth(contributedEth)} ETH
-                      </span>
-                      {contributedUsdApprox != null && contributedUsdApprox > 0 && (
-                        <span className="text-gray-400 text-sm">
-                          (~$
-                          {contributedUsdApprox.toLocaleString('en-US', {
-                            maximumFractionDigits: 2,
-                            minimumFractionDigits: 2,
-                          })}
-                          )
-                        </span>
-                      )}
-                    </div>
-                  )}
-                </div>
+      {(token?.tokenSupply > 0 || tokenBalance > 0 || isRefundable || showContributedRow) && (
+        <div id="mission-token-section" className={styles.holdings}>
+          {showContributedRow && (
+            <p className={styles.line}>
+              <span>You contributed</span>
+              {isLoadingContributedEth ? (
+                <span role="status">Loading…</span>
+              ) : (
+                <strong>
+                  {formatContributedEth(contributedEth)} ETH
+                  {contributedUsdApprox != null &&
+                    contributedUsdApprox > 0 &&
+                    ` (~$${contributedUsdApprox.toLocaleString('en-US', {
+                      maximumFractionDigits: 2,
+                      minimumFractionDigits: 2,
+                    })})`}
+                </strong>
               )}
-              {showContributedRow && tokenBalance > 0 && (
-                <div className="border-t border-white/[0.06] pt-4" />
-              )}
-              {tokenBalance > 0 && (
-                <div>
-                  <p className="text-gray-500 text-xs uppercase tracking-wider font-medium mb-1">
-                    Your Balance
-                  </p>
-                  <div className="flex items-baseline gap-2 flex-wrap">
-                    <span className="font-semibold text-white text-lg">
-                      {formatTokenAmount(tokenBalance, 2)}
-                    </span>
-                    <span className="text-gray-400 text-sm font-medium">${resolvedSymbol}</span>
-                    {token?.tokenSupply > 0 && (
-                      <span className="text-gray-600 text-xs">
-                        (
-                        {(
-                          (tokenBalance / (+token?.tokenSupply.toString() / 1e18)) *
-                          100
-                        ).toFixed(1)}
-                        % of Supply)
-                      </span>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
+            </p>
           )}
-
-          {/* Current Supply and Exchange Rate */}
+          {tokenBalance > 0 && (
+            <p className={styles.line}>
+              <span>Your balance</span>
+              <strong>
+                {formatTokenAmount(tokenBalance, 2)} {symbolText}
+                {token?.tokenSupply > 0 &&
+                  ` (${((tokenBalance / (+token?.tokenSupply.toString() / 1e18)) * 100).toFixed(
+                    1
+                  )}% of supply)`}
+              </strong>
+            </p>
+          )}
           {token?.tokenSupply > 0 && !isRefundable && (
-            <div className="grid grid-cols-2 gap-3">
-              <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-3">
-                <p className="text-gray-500 text-xs uppercase tracking-wider font-medium mb-1">Supply</p>
-                <p className="font-semibold text-white text-sm">
-                  {formatTokenAmount(+token?.tokenSupply.toString() / 1e18, 2)}{' '}
-                  <span className="text-gray-400 text-xs">${resolvedSymbol}</span>
-                </p>
-              </div>
-              <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-3">
-                <MissionTokenExchangeRates
-                  currentStage={currentStage}
-                  tokenSymbol={resolvedSymbol ?? ''}
-                />
-              </div>
-            </div>
+            <>
+              <p className={styles.line}>
+                <span>Supply</span>
+                <strong>
+                  {formatTokenAmount(+token?.tokenSupply.toString() / 1e18, 2)} {symbolText}
+                </strong>
+              </p>
+              {!shouldShowSwapOnly && (
+                <MissionTokenExchangeRates tokenSymbol={resolvedSymbol ?? ''} ruleset={ruleset} />
+              )}
+            </>
           )}
 
-          {/* Refund Section */}
           {isRefundable && (
-            <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-4 space-y-3">
+            <div className={styles.refund}>
               {hasTokensToRedeem ? (
                 <>
                   <PrivyWeb3Button
                     requiredChain={DEFAULT_CHAIN_V5}
                     id="redeem-button"
-                    className="w-full rounded-xl py-2.5 gradient-2 font-medium"
+                    noGradient
+                    noPadding
+                    className={`${home.button} ${styles.action}`}
                     label={
-                      isLoadingRedeemAmount ? (
-                        <LoadingSpinner />
-                      ) : (
-                        `Redeem ${formatTokenAmount(redeemAmount, 4)} ETH`
-                      )
+                      isLoadingRedeemAmount
+                        ? 'Calculating refund…'
+                        : `Redeem ${formatTokenAmount(redeemAmount, 4)} ETH`
                     }
                     isDisabled={isLoadingRedeemAmount}
                     action={redeem}
-                    noPadding
                   />
-                  <p className="text-xs text-gray-500 text-center leading-relaxed">
+                  <p className={styles.hint}>
                     This mission did not reach its funding goal. You can claim your refund here.
                   </p>
                 </>
               ) : address && isLoadingBalances ? (
-                <div className="flex items-center justify-center py-2">
-                  <LoadingSpinner />
-                </div>
+                <p role="status">Checking your tokens…</p>
               ) : address ? (
-                <p className="text-xs text-gray-400 text-center leading-relaxed">
-                  You have no tokens to redeem for this mission.
-                </p>
+                <p>You have no tokens to redeem for this mission.</p>
               ) : (
-                <p className="text-xs text-gray-400 text-center leading-relaxed">
-                  This mission did not reach its funding goal. Sign in to check if you have tokens to redeem.
+                <p>
+                  This mission did not reach its funding goal. Sign in to check if you have tokens
+                  to redeem.
                 </p>
               )}
             </div>
           )}
         </div>
       )}
-
-      {!hideRecentContributions &&
-        mission?.projectId != null &&
-        mission?.projectId !== '' && (
-          <div className="px-5 pb-5 pt-2 border-t border-white/[0.08] space-y-3">
-            <h3 className="text-gray-400 font-medium text-xs uppercase tracking-wider">
-              Recent contributions
-            </h3>
-            <MissionActivityList
-              selectedChain={DEFAULT_CHAIN_V5}
-              tokenSymbol={resolvedSymbol ?? ''}
-              projectId={mission?.projectId}
-            />
-          </div>
-        )}
     </div>
   )
 }
@@ -580,23 +431,14 @@ export type MissionPayRedeemProps = {
   visibleButton?: boolean
   buttonMode?: 'fixed' | 'standard'
   buttonClassName?: string
-  /** Hide “Recent contributions” (e.g. shown under About on mobile instead). */
-  hideRecentContributions?: boolean
   /** Mission page: compare ETH on funding chains via RPC (no wallet switch). */
   fundingCompareEnabled?: boolean
   fundingPickReady?: boolean
   fundingChainBalances?: FundingChainBalanceEntry[] | null
   recommendedFundingChain?: Chain | null
-  /** Live minimum $OVERVIEW required to crack the top 25 on the Fly with
-   *  Frank leaderboard. `null` means fewer than 25 ranked candidates exist
-   *  yet; `undefined` means we're not on the Overview Mission and the
-   *  explainer card should not render at all. */
-  overviewTop25Threshold?: number | null
-  /** Total ranked candidates on the $OVERVIEW leaderboard. Lets the
-   *  explainer's empty-state copy reflect reality (e.g. "X of 25 slots
-   *  filled") instead of falsely claiming "fewer than 25" when a fetch
-   *  hiccup truncates results. */
-  overviewRankedCount?: number
+  /** For the lone button: what to do when no amount is typed yet, instead of
+   *  leaving a dead "Enter an amount" button next to no field. */
+  onNeedAmount?: () => void
 }
 
 function MissionPayRedeemComponent({
@@ -619,13 +461,11 @@ function MissionPayRedeemComponent({
   visibleButton = true,
   buttonMode = 'standard',
   buttonClassName = '',
-  hideRecentContributions = false,
   fundingCompareEnabled = false,
   fundingPickReady = false,
   fundingChainBalances = null,
   recommendedFundingChain = null,
-  overviewTop25Threshold,
-  overviewRankedCount,
+  onNeedAmount,
 }: MissionPayRedeemProps) {
   const { selectedChain } = useContext(ChainContextV5)
   const defaultChainSlug = getChainSlug(DEFAULT_CHAIN_V5)
@@ -636,9 +476,7 @@ function MissionPayRedeemComponent({
 
   const { nativeBalance, nativeBalanceWei, walletChain: nativeBalanceChain } = useNativeBalance()
   /** Slug for the chain the wallet is actually on (matches `nativeBalance`). */
-  const walletConnectedChainSlug = nativeBalanceChain
-    ? getChainSlug(nativeBalanceChain)
-    : chainSlug
+  const walletConnectedChainSlug = nativeBalanceChain ? getChainSlug(nativeBalanceChain) : chainSlug
 
   const richestVersusWallet = useMemo(
     () =>
@@ -669,13 +507,7 @@ function MissionPayRedeemComponent({
       }
     }
     return { eth: nativeBalance ?? undefined, chain: nativeBalanceChain }
-  }, [
-    address,
-    fundingCompareEnabled,
-    richestVersusWallet,
-    nativeBalance,
-    nativeBalanceChain,
-  ])
+  }, [address, fundingCompareEnabled, richestVersusWallet, nativeBalance, nativeBalanceChain])
 
   const requestOpenContributeModal = useCallback(
     async (usd: string) => {
@@ -753,12 +585,7 @@ function MissionPayRedeemComponent({
     if (!hasPositiveContributionUsd(usdInput)) return ''
     const numericValue = usdInput.replace(/,/g, '')
 
-    if (isLoadingEthUsdPrice) {
-      return <LoadingSpinner className="scale-50" />
-    }
-    if (!ethUsdPrice) {
-      return ''
-    }
+    if (isLoadingEthUsdPrice || !ethUsdPrice) return
     const eth = Number(numericValue) / ethUsdPrice
     return formatEthFiveSigFigs(eth)
   }, [usdInput, ethUsdPrice, isLoadingEthUsdPrice])
@@ -1103,18 +930,14 @@ function MissionPayRedeemComponent({
    * at 0, the input gating would skip, and the user would just see "0
    * $OVERVIEW" with no signal that anything was wrong.
    */
-  const cleanUsdInput =
-    typeof usdInput === 'string' ? usdInput.replace(/,/g, '') : ''
+  const cleanUsdInput = typeof usdInput === 'string' ? usdInput.replace(/,/g, '') : ''
   const numericUsdInput = parseFloat(cleanUsdInput)
   const userTypedAmount = Number.isFinite(numericUsdInput) && numericUsdInput > 0
   const ruleSetReady = !!(ruleset && ruleset[0] && ruleset[1])
   const isQuoteLoading =
     userTypedAmount &&
     output === 0 &&
-    (isLoadingEthUsdPrice ||
-      !ethUsdPrice ||
-      !ruleSetReady ||
-      parseFloat(input) <= 0)
+    (isLoadingEthUsdPrice || !ethUsdPrice || !ruleSetReady || parseFloat(input) <= 0)
 
   useEffect(() => {
     if (
@@ -1130,95 +953,86 @@ function MissionPayRedeemComponent({
 
   if (Number(effectiveStage) === 4) return null
 
+  if (onlyModal) return null
+
+  if (onlyButton) {
+    if (Number(effectiveStage) === 3) return null
+
+    const hasAmount = hasPositiveContributionUsd(usdInput)
+    const button =
+      !hasAmount && onNeedAmount ? (
+        <button
+          type="button"
+          className={`${home.button} ${styles.action} ${buttonClassName}`}
+          onClick={onNeedAmount}
+        >
+          Contribute
+        </button>
+      ) : (
+        <PrivyWeb3Button
+          label={contributeOpenButtonLabel(usdInput)}
+          signInLabel={hasAmount ? CONTRIBUTE_SIGN_IN_LABEL : undefined}
+          id="open-contribute-modal"
+          noGradient
+          noPadding
+          className={`${home.button} ${styles.action} ${buttonClassName}`}
+          action={() => requestOpenContributeModal(usdInput)}
+          isDisabled={!hasAmount}
+        />
+      )
+
+    if (buttonMode === 'standard') {
+      return <div className={visibleButton ? '' : 'hidden'}>{button}</div>
+    }
+
+    return (
+      <Modal
+        id="fixed-contribute-button"
+        setEnabled={() => {}}
+        showCloseButton={false}
+        showToaster={false}
+        className={`${home.root} ${
+          styles.stickyBar
+        } fixed bottom-0 left-0 z-[100] transition-opacity duration-300 ${
+          visibleButton ? 'opacity-100' : 'opacity-0 pointer-events-none invisible'
+        }`}
+      >
+        {button}
+      </Modal>
+    )
+  }
+
   return (
-    <>
-      {!onlyModal && (
-        <>
-          {onlyButton && buttonMode === 'fixed' ? (
-            <Modal
-              id="fixed-contribute-button"
-              setEnabled={() => {}}
-              showCloseButton={false}
-              className={`fixed bottom-0 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-4 z-[100] w-full flex items-center justify-center border-t border-white/10 bg-[#090d21] ${
-                visibleButton ? 'opacity-100' : 'opacity-0 pointer-events-none'
-              } transition-opacity duration-300 animate-fadeIn`}
-            >
-              <div className="flex flex-col items-center justify-center">
-                <PrivyWeb3Button
-                  label={contributeOpenButtonLabel(usdInput)}
-                  signInLabel={
-                    hasPositiveContributionUsd(usdInput) ? CONTRIBUTE_SIGN_IN_LABEL : undefined
-                  }
-                  id="open-contribute-modal"
-                  className={`rounded-full gradient-2 w-[85vw] py-3.5 text-lg font-bold uppercase tracking-wide shadow-xl shadow-blue-500/40 ring-1 ring-white/15 hover:brightness-110 hover:shadow-blue-500/60 active:scale-[0.99] transition-all duration-200 ${buttonClassName}`}
-                  action={() => requestOpenContributeModal(usdInput)}
-                  isDisabled={!hasPositiveContributionUsd(usdInput)}
-                />
-                <p className="text-sm text-gray-300 italic mt-2">{CONTRIBUTE_PAYMENT_HINT}</p>
-              </div>
-            </Modal>
-          ) : onlyButton && buttonMode === 'standard' ? (
-            Number(effectiveStage) === 3 ? null : (
-            <div
-              className={`${
-                visibleButton ? 'opacity-100' : 'opacity-0 hidden'
-              } transition-opacity duration-300 animate-fadeIn`}
-            >
-              <PrivyWeb3Button
-                label={contributeOpenButtonLabel(usdInput)}
-                signInLabel={
-                  hasPositiveContributionUsd(usdInput) ? CONTRIBUTE_SIGN_IN_LABEL : undefined
-                }
-                id="open-contribute-modal"
-                className={
-                  buttonClassName ? buttonClassName : 'rounded-full gradient-2 rounded-full'
-                }
-                action={() => requestOpenContributeModal(usdInput)}
-                isDisabled={!hasPositiveContributionUsd(usdInput)}
-              />
-            </div>
-            )
-          ) : (
-            <div className="mt-2">
-              <MissionPayRedeemContent
-                mission={mission}
-                token={token}
-                output={output}
-                redeem={redeemMissionToken}
-                onOpenModal={requestOpenContributeModal}
-                tokenBalance={tokenBalance}
-                jbTokenBalance={jbTokenBalance}
-                tokenCredit={tokenCredit !== undefined ? tokenCredit : 0}
-                claimTokenCredit={claimTokenCredit}
-                currentStage={currentStage}
-                stage={effectiveStage}
-                deadline={deadline}
-                handleUsdInputChange={handleUsdInputChange}
-                calculateEthAmount={calculateEthAmount}
-                formatTokenAmount={formatTokenAmount}
-                redeemAmount={redeemAmount}
-                isLoadingRedeemAmount={isLoadingRedeemAmount}
-                isLoadingEthUsdPrice={isLoadingEthUsdPrice}
-                isLoadingBalances={isLoadingBalances}
-                setUsdInput={setUsdInput}
-                usdInput={usdInput}
-                address={address}
-                contributedEthWei={contributedEthWei}
-                isLoadingContributedEth={isLoadingContributedEth}
-                ethUsdPrice={ethUsdPrice}
-                applyMaxContribution={applyMaxContribution}
-                hideRecentContributions={hideRecentContributions}
-                contributionBalanceEth={contributionBalance.eth}
-                contributionBalanceChain={contributionBalance.chain}
-                isQuoteLoading={isQuoteLoading}
-                overviewTop25Threshold={overviewTop25Threshold}
-                overviewRankedCount={overviewRankedCount}
-              />
-            </div>
-          )}
-        </>
-      )}
-    </>
+    <MissionPayRedeemContent
+      mission={mission}
+      token={token}
+      output={output}
+      redeem={redeemMissionToken}
+      onOpenModal={requestOpenContributeModal}
+      tokenBalance={tokenBalance}
+      jbTokenBalance={jbTokenBalance}
+      tokenCredit={tokenCredit !== undefined ? tokenCredit : 0}
+      claimTokenCredit={claimTokenCredit}
+      stage={effectiveStage}
+      deadline={deadline}
+      handleUsdInputChange={handleUsdInputChange}
+      calculateEthAmount={calculateEthAmount}
+      formatTokenAmount={formatTokenAmount}
+      redeemAmount={redeemAmount}
+      isLoadingRedeemAmount={isLoadingRedeemAmount}
+      isLoadingEthUsdPrice={isLoadingEthUsdPrice}
+      isLoadingBalances={isLoadingBalances}
+      usdInput={usdInput}
+      address={address}
+      contributedEthWei={contributedEthWei}
+      isLoadingContributedEth={isLoadingContributedEth}
+      ethUsdPrice={ethUsdPrice}
+      applyMaxContribution={applyMaxContribution}
+      contributionBalanceEth={contributionBalance.eth}
+      contributionBalanceChain={contributionBalance.chain}
+      isQuoteLoading={isQuoteLoading}
+      ruleset={ruleset}
+    />
   )
 }
 

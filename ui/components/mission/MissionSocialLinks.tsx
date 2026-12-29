@@ -1,8 +1,11 @@
 import { GlobeAltIcon } from '@heroicons/react/24/outline'
-import Link from 'next/link'
+import { ReactNode } from 'react'
+import { socialLink, webHref } from '@/lib/utils/profileLinks'
 import { getLinkLabel } from '@/lib/utils/socialLinks'
+import ProfileLink from '@/components/profile/ProfileLink'
 import { TwitterIcon } from '../assets'
 import CommunicationsIcon from '../layout/CommunicationsIcon'
+import styles from './Mission.module.css'
 
 type SocialLinksProps = {
   socials: {
@@ -14,84 +17,44 @@ type SocialLinksProps = {
     infoUri?: string
   }
   className?: string
-  iconSize?: number
 }
 
-export default function MissionSocialLinks({
-  socials,
-  className = '',
-  iconSize = 18,
-}: SocialLinksProps) {
-  const hasAnyLink =
-    socials.communications ||
-    socials.twitter ||
-    socials.website ||
-    socials.discord ||
-    socials.socialLink ||
-    socials.infoUri
+const SERVICES = ['Discord', 'LinkedIn', 'Twitter', 'Telegram', 'GitHub', 'Medium', 'YouTube']
 
-  if (!hasAnyLink) return null
+/** Known services go by name, the rest by their address: "frankwhiteauthor.com". */
+function linkName(href: string) {
+  const label = getLinkLabel(href)
+  return SERVICES.includes(label) ? label : new URL(href).hostname.replace(/^www\./, '')
+}
 
-  const linkClass =
-    'flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white/[0.04] border border-white/[0.08] text-gray-400 hover:text-white hover:bg-white/[0.08] hover:border-white/[0.15] transition-all duration-200 text-sm'
+/** Links a team added. People typed these, so only real web addresses are shown. */
+export default function MissionSocialLinks({ socials, className = '' }: SocialLinksProps) {
+  const links: { href: string; label: string; icon: ReactNode }[] = []
+
+  const add = (stored: string | undefined, icon: (href: string) => ReactNode) => {
+    const href = webHref(stored)
+    // Teams often paste the same address into two fields.
+    if (!href || links.some((link) => link.href === href)) return
+    links.push({ href, label: linkName(href), icon: icon(href) })
+  }
+  const talk = (href: string) => <CommunicationsIcon url={href} size={18} />
+  const globe = () => <GlobeAltIcon height={18} width={18} />
+
+  add(socials.communications, talk)
+  add(socials.discord, talk)
+  const x = socialLink('twitter', socials.twitter)
+  if (x) links.push({ ...x, icon: <TwitterIcon /> })
+  add(socials.website, globe)
+  add(socials.socialLink, talk)
+  add(socials.infoUri, globe)
+
+  if (links.length === 0) return null
 
   return (
-    <div className={`flex items-center gap-2 flex-wrap ${className}`}>
-      {socials.communications && (
-        <Link
-          className={linkClass}
-          href={socials.communications}
-          target="_blank"
-          passHref
-        >
-          <CommunicationsIcon url={socials.communications} size={iconSize} />
-          <span>{getLinkLabel(socials.communications)}</span>
-        </Link>
-      )}
-      {socials.twitter && (
-        <Link
-          className={linkClass}
-          href={socials.twitter}
-          target="_blank"
-          passHref
-        >
-          <TwitterIcon />
-          <span>Twitter</span>
-        </Link>
-      )}
-      {socials.website && (
-        <Link
-          className={linkClass}
-          href={socials.website}
-          target="_blank"
-          passHref
-        >
-          <GlobeAltIcon height={iconSize} width={iconSize} />
-          <span>{getLinkLabel(socials.website)}</span>
-        </Link>
-      )}
-      {socials.socialLink && (
-        <Link
-          className={linkClass}
-          href={socials.socialLink}
-          target="_blank"
-          passHref
-        >
-          <CommunicationsIcon url={socials.socialLink} size={iconSize} />
-          <span>{getLinkLabel(socials.socialLink)}</span>
-        </Link>
-      )}
-      {socials.infoUri && (
-        <Link
-          className={linkClass}
-          href={socials.infoUri}
-          target="_blank"
-          passHref
-        >
-          <GlobeAltIcon height={iconSize} width={iconSize} />
-          <span>{getLinkLabel(socials.infoUri)}</span>
-        </Link>
-      )}
+    <div className={`${styles.links} ${className}`}>
+      {links.map((link) => (
+        <ProfileLink key={link.href} {...link} />
+      ))}
     </div>
   )
 }

@@ -47,8 +47,8 @@ describe('MissionTeamSection', () => {
     )
 
     cy.contains('Meet the Team').should('be.visible')
-    cy.get('a[href="https://twitter.com/test"]').should('exist')
-    cy.get('a[href="https://example.com"]').should('exist')
+    cy.get('a[href="https://x.com/test"]').should('exist')
+    cy.get('a[href="https://example.com/"]').should('exist')
   })
 
   it('renders TeamMembers when teamHats provided', () => {

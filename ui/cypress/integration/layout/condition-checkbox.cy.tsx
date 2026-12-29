@@ -24,4 +24,15 @@ describe('<ConditionCheckbox />', () => {
     cy.mount(<ConditionCheckbox {...props} agreedToCondition={true} />)
     cy.get('input[type="checkbox"]').should('be.checked')
   })
+
+  it('Ticks when the words are clicked', () => {
+    cy.contains('Test Condition').click()
+    cy.get('@setAgreedToCondition').should('have.been.calledOnceWith', true)
+  })
+
+  it('Stays unticked while disabled', () => {
+    cy.mount(<ConditionCheckbox {...props} disabled />)
+    cy.contains('Test Condition').click()
+    cy.get('@setAgreedToCondition').should('not.have.been.called')
+  })
 })

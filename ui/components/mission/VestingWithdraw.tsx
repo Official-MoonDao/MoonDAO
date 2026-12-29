@@ -6,7 +6,9 @@ import { useActiveAccount } from 'thirdweb/react'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import useContract from '@/lib/thirdweb/hooks/useContract'
+import home from '@/components/home/citizen/CitizenHome.module.css'
 import VestingCard from './VestingCard'
+import styles from './Mission.module.css'
 
 export default function VestingWithdraw({
   missionId,
@@ -57,25 +59,28 @@ export default function VestingWithdraw({
     fetchVestingAddress()
   }, [missionCreatorContract, address, missionId, selectedChain])
 
-  if (!hasToken) return null
+  if (!hasToken || (!teamAddress && !daoAddress)) return null
 
   return (
-    <>
-      {teamAddress && (
-        <VestingCard
-          address={teamAddress}
-          chain={selectedChain}
-          isTeam={true}
-          tokenSymbol={token?.tokenSymbol || ''}
-        />
-      )}
-      {daoAddress && (
-        <VestingCard
-          address={daoAddress}
-          chain={selectedChain}
-          tokenSymbol={token?.tokenSymbol || ''}
-        />
-      )}
-    </>
+    <section className={styles.section}>
+      <h2 className={`${home.title} ${styles.sectionTitle}`}>Withdraw released tokens</h2>
+      <div className={styles.cards}>
+        {teamAddress && (
+          <VestingCard
+            address={teamAddress}
+            chain={selectedChain}
+            isTeam={true}
+            tokenSymbol={token?.tokenSymbol || ''}
+          />
+        )}
+        {daoAddress && (
+          <VestingCard
+            address={daoAddress}
+            chain={selectedChain}
+            tokenSymbol={token?.tokenSymbol || ''}
+          />
+        )}
+      </div>
+    </section>
   )
 }

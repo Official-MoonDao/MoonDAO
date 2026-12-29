@@ -10,7 +10,8 @@ import { useTablelandQuery } from '@/lib/swr/useTablelandQuery'
 import { citizenRowToNFT } from '@/lib/tableland/convertRow'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
-import IPFSRenderer from '../layout/IPFSRenderer'
+import DirectoryImage from '../directory/DirectoryImage'
+import styles from './TeamMembers.module.css'
 
 type TeamMemberProps = {
   address: string
@@ -32,28 +33,19 @@ type Wearer = {
   hatIds: string[]
 }
 
-function TeamMemberSkeleton() {
+function TeamMembersLoading({ count }: { count: number }) {
   return (
-    <div className="w-full p-4 bg-slate-600/20 rounded-xl animate-pulse">
-      <div className="flex flex-row items-start gap-4 w-full">
-        <div className="w-[60px] h-[60px] bg-slate-700/50 rounded-xl flex-shrink-0" />
-        <div className="flex-1 min-w-0">
-          <div className="h-4 bg-slate-700/50 rounded w-3/4 mb-2" />
-          <div className="h-3 bg-slate-700/50 rounded w-1/2 mb-2" />
-          <div className="h-3 bg-slate-700/50 rounded w-full" />
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function TeamMembersLoadingSkeleton({ count = 3 }: { count?: number }) {
-  return (
-    <>
+    <ul className={styles.members} role="status" aria-label="Loading the team">
       {Array.from({ length: count }).map((_, i) => (
-        <TeamMemberSkeleton key={`skeleton-${i}`} />
+        <li key={i} className={`${styles.member}`} aria-hidden>
+          <span className={styles.face} />
+          <div className={styles.about}>
+            <span className={styles.bone} />
+            <span className={styles.bone} />
+          </div>
+        </li>
       ))}
-    </>
+    </ul>
   )
 }
 
@@ -61,8 +53,8 @@ function TeamMember({ address, hatIds, hatsContract, citizenNft, managerHatId }:
   const hatNames = useHatNames(hatsContract, hatIds)
 
   const metadata = citizenNft?.metadata
-  const citizenName = metadata?.name || 'Anon'
-  const citizenDescription = metadata?.description || 'This citizen has yet to add a profile'
+  // Without a Citizen profile the wallet address is the only thing that tells people apart.
+  const name = metadata?.name || `${address.slice(0, 6)}…${address.slice(-4)}`
   // Label roles deterministically: the manager hat is always shown as "Manager"
   // (via getRoleLabel) even if its IPFS metadata is missing/slow, so managers are
   // never silently downgraded to a generic member label.
@@ -80,41 +72,30 @@ function TeamMember({ address, hatIds, hatsContract, citizenNft, managerHatId }:
     ? `/citizen/${generatePrettyLinkWithId(metadata.name, metadata?.id || citizenNft?.id)}`
     : null
 
-  const card = (
-    <div className="w-full p-4 bg-slate-600/20 rounded-xl hover:bg-slate-600/30 transition-colors group">
-      <div className="flex flex-row items-start gap-4 w-full">
-        <div className="w-[60px] h-[60px] flex-shrink-0">
-          <IPFSRenderer
-            className="w-full h-full object-cover rounded-xl border-2 border-slate-500/50"
-            src={metadata?.image || '/assets/citizen-default.png'}
-            width={60}
-            height={60}
-            alt={citizenName}
-            fallback="/assets/citizen-default.png"
-          />
-        </div>
-        <div className="flex-1 min-w-0">
-          <h3 className="font-bold text-white text-sm mb-1 group-hover:text-slate-200 transition-colors truncate">
-            {citizenName}
-          </h3>
-          <p className="text-xs text-slate-400 mb-2 truncate">{roles}</p>
-          <p className="text-xs text-slate-300 leading-relaxed line-clamp-2">
-            {citizenDescription.length > 100
-              ? citizenDescription.slice(0, 100) + '...'
-              : citizenDescription}
-          </p>
-        </div>
+  const details = (
+    <>
+      <span className={styles.face}>
+        <DirectoryImage src={metadata?.image} name={metadata?.name || '•'} sizes="64px" />
+      </span>
+      <div className={styles.about}>
+        <h3 className={styles.name}>{name}</h3>
+        <p className={styles.role}>{roles}</p>
+        {metadata?.description && <p className={styles.bio}>{metadata.description}</p>}
       </div>
-    </div>
+    </>
   )
 
   // Someone without a Citizen profile has no page to open.
-  return link ? (
-    <Link href={link} className="block w-full">
-      {card}
-    </Link>
-  ) : (
-    card
+  return (
+    <li>
+      {link ? (
+        <Link href={link} className={styles.member}>
+          {details}
+        </Link>
+      ) : (
+        <div className={styles.member}>{details}</div>
+      )}
+    </li>
   )
 }
 
@@ -173,11 +154,7 @@ export default function TeamMembers({
   }, [citizenRows])
 
   if (wearers === undefined) {
-    return (
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <TeamMembersLoadingSkeleton count={hats?.length || 3} />
-      </div>
-    )
+    return <TeamMembersLoading count={hats?.length || 3} />
   }
 
   if (validWearers.length === 0) {
@@ -185,15 +162,11 @@ export default function TeamMembers({
   }
 
   if (isLoadingCitizens && !citizenRows) {
-    return (
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <TeamMembersLoadingSkeleton count={validWearers.length} />
-      </div>
-    )
+    return <TeamMembersLoading count={validWearers.length} />
   }
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <ul className={styles.members}>
       {validWearers.map((w: Wearer, i: number) => (
         <TeamMember
           key={`${w.address}-wearer-${i}`}
@@ -204,6 +177,6 @@ export default function TeamMembers({
           managerHatId={managerHatId}
         />
       ))}
-    </div>
+    </ul>
   )
 }
