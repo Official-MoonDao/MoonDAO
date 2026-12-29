@@ -23,6 +23,9 @@ export function useLaunchStatus(userTeamsAsManager: UserTeam[] | undefined): Lau
   const statusRef = useRef(status)
   statusRef.current = status
 
+  const urlStatusRef = useRef(router.query.status)
+  urlStatusRef.current = router.query.status
+
   const { login } = useLogin()
 
   const handleCreateMission = useCallback(async () => {
@@ -43,7 +46,9 @@ export function useLaunchStatus(userTeamsAsManager: UserTeam[] | undefined): Lau
   // Use ref for shallowQuery to avoid re-firing every render
   // (useShallowQueryRoute returns a new function reference each render)
   useEffect(() => {
-    if (status) {
+    // Nothing to write when the URL already says it. Opening the page would otherwise add a
+    // second history entry, and the first Back would stay on the page.
+    if (status && status !== (urlStatusRef.current || 'idle')) {
       shallowQueryRef.current({
         status: status,
       })
