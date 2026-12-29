@@ -19,6 +19,7 @@ export const FULLSCREEN_PATHS: string[] = [
   '/project/[tokenId]',
   '/marketplace',
   '/jobs',
+  '/jobs/[id]',
   '/network',
   '/join',
   '/citizenship/[[...angle]]',

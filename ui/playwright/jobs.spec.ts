@@ -53,3 +53,31 @@ test.describe('jobs on a desktop', () => {
   test.use(DESKTOP)
   shared()
 })
+
+test.describe("a role's page", () => {
+  test('shows the way to apply on the first screen, not the details', async ({ page }) => {
+    await openJobs(page)
+    await page.goto((await roles(page).first().getByRole('link').getAttribute('href'))!, {
+      waitUntil: 'domcontentloaded',
+    })
+    const join = page.getByRole('link', { name: 'Become a Citizen to apply' })
+    await expect(join).toBeInViewport()
+    await expect(join).toHaveAttribute('href', '/join')
+    const data = JSON.parse((await page.locator('#__NEXT_DATA__').textContent())!)
+    expect(data.props.pageProps.job.contactInfo).toBe('')
+    expect(data.props.pageProps.doc?.applyUrl).toBeUndefined()
+  })
+
+  test('a closed role says so', async ({ page }) => {
+    // Posted in 2024.
+    await page.goto('/jobs/12', { waitUntil: 'domcontentloaded' })
+    await expect(page.getByText('Applications have closed.')).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Become a Citizen to apply' })).toHaveCount(0)
+  })
+
+  test("an address that isn't a role is not found", async ({ page }) => {
+    for (const path of ['/jobs/28abc', '/jobs/99999999']) {
+      expect((await page.goto(path, { waitUntil: 'domcontentloaded' }))!.status(), path).toBe(404)
+    }
+  })
+})

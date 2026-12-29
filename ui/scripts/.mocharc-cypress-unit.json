@@ -17,6 +17,7 @@
     "lib/forecasts/forecastShare.test.ts",
     "lib/analytics/moonbaseEngagement.test.ts",
     "scripts/jobs-board.test.ts",
+    "scripts/apply-link.test.ts",
     "lib/analytics/ga4DataApi.test.ts",
     "lib/analytics/ga4Admin.test.ts",
     "scripts/join-benefits.test.ts",
