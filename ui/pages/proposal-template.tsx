@@ -1,37 +1,44 @@
 import { ANNOUNCE_PROJECT_BUDGET, MAX_BUDGET_USD } from 'const/config'
-import { useMemo, useState } from 'react'
-import toast from 'react-hot-toast'
+import { useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
 import { getProposalTemplate } from '@/lib/nance'
-import Container from '@/components/layout/Container'
+import DirectoryShell from '@/components/directory/DirectoryShell'
+import CitizenButton from '@/components/home/citizen/CitizenButton'
+import home from '@/components/home/citizen/CitizenHome.module.css'
 import WebsiteHead from '@/components/layout/Head'
-import StandardButton from '@/components/layout/StandardButton'
+import { NoticeFooter } from '@/components/layout/NoticeFooter'
+import styles from '@/components/project/ProjectSystem.module.css'
+
+const TEMPLATE = getProposalTemplate(MAX_BUDGET_USD)
+
+// The page has the only h1, so the template's headings show one level down.
+const HEADINGS = { h1: 'h2', h2: 'h3', h3: 'h4', h4: 'h5' } as const
 
 export default function ProposalTemplatePage() {
-  const template = useMemo(() => getProposalTemplate(MAX_BUDGET_USD), [])
-  const [copied, setCopied] = useState(false)
+  const article = useRef<HTMLElement>(null)
+  const [status, setStatus] = useState('')
 
+  /** Copies it formatted, so headings and tables survive the paste into Google Docs. */
   async function copyTemplate() {
+    const html = (article.current?.innerHTML ?? '').replace(
+      /(<\/?h)([2-5])\b/g,
+      (_, tag, level) => tag + (Number(level) - 1)
+    )
     try {
-      await navigator.clipboard.writeText(template)
-      setCopied(true)
-      toast.success('Template copied to clipboard.', { style: toastStyle })
-      setTimeout(() => setCopied(false), 2000)
-    } catch {
-      toast.error('Could not copy. Select the text below instead.', { style: toastStyle })
+      if (typeof ClipboardItem === 'undefined') await navigator.clipboard.writeText(TEMPLATE)
+      else
+        await navigator.clipboard.write([
+          new ClipboardItem({
+            'text/html': new Blob([html], { type: 'text/html' }),
+            'text/plain': new Blob([TEMPLATE], { type: 'text/plain' }),
+          }),
+        ])
+      setStatus('Copied. Now paste it into a new Google Doc.')
+    } catch (error) {
+      console.error('Copying the template failed:', error)
+      setStatus("Your browser didn't let us copy it. Select the text below and copy it instead.")
     }
-  }
-
-  function downloadTemplate() {
-    const blob = new Blob([template], { type: 'text/markdown;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = 'moondao-project-proposal-template.md'
-    a.click()
-    URL.revokeObjectURL(url)
   }
 
   return (
@@ -40,67 +47,47 @@ export default function ProposalTemplatePage() {
         title="Project Proposal Template"
         description="Canonical MoonDAO project proposal template: novelty & prior art, lunar bridge, budget classes, IP disclosure, and pre-submit checklist."
       />
-      <section className="w-full px-0 py-10 sm:px-4 md:px-8 md:py-16">
-        <Container>
-          <div className="mx-auto max-w-4xl">
-            <p className="mb-3 font-heading font-semibold text-sm tracking-[0.2em] text-blue-300/80">
-              PROJECT SYSTEM
-            </p>
-            <h1 className="mb-3 font-heading font-semibold text-2xl text-white md:text-3xl">
-              Proposal Template
-            </h1>
-            <p className="mb-8 max-w-2xl text-lg text-gray-300">
-              Copy this markdown into a Google Doc or editor, fill every required section, then
-              import it on the propose page. Includes Novelty &amp; Prior Art, Lunar Bridge,
-              Community Standing, budget classes, IP, COTS (for hardware), and a pre-submit
-              checklist.
-              {ANNOUNCE_PROJECT_BUDGET && (
-                <>
-                  {' '}
-                  Current max ask:{' '}
-                  <span className="font-semibold text-white">
-                    ${MAX_BUDGET_USD.toLocaleString()}
-                  </span>
-                  .
-                </>
-              )}
-            </p>
-
-            <div className="mb-8 flex flex-col gap-3 sm:flex-row">
-              <button
-                type="button"
-                onClick={copyTemplate}
-                className="rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 px-5 py-3 font-medium text-white shadow-lg transition hover:opacity-90"
-              >
-                {copied ? 'Copied' : 'Copy markdown'}
+      <DirectoryShell
+        title="Proposal template"
+        intro="Copy it into a Google Doc, fill in every section, then import it on the proposal page."
+        details={
+          <>
+            <div className={styles.cta}>
+              <button type="button" className={home.button} onClick={copyTemplate}>
+                Copy the template
               </button>
-              <button
-                type="button"
-                onClick={downloadTemplate}
-                className="rounded-xl border border-white/20 bg-white/5 px-5 py-3 font-medium text-white transition hover:bg-white/10"
-              >
-                Download .md
-              </button>
-              <StandardButton
-                backgroundColor="bg-white/10"
-                textColor="text-white"
-                borderRadius="rounded-xl"
-                hoverEffect={false}
-                link="/propose"
-                className="border border-white/20"
-              >
-                Go to Propose
-              </StandardButton>
+              <CitizenButton href="/proposals" variant="ghost">
+                Send a proposal
+              </CitizenButton>
             </div>
-
-            <div className="rounded-2xl border border-white/10 bg-black/40 p-5 md:p-8">
-              <article className="prose prose-invert max-w-none prose-headings:font-heading prose-headings:font-semibold prose-a:text-blue-300">
-                <ReactMarkdown remarkPlugins={[remarkGfm]}>{template}</ReactMarkdown>
-              </article>
-            </div>
-          </div>
-        </Container>
-      </section>
+            <p role="status" className={styles.copied}>
+              {status}
+            </p>
+          </>
+        }
+        artwork="/assets/home-print/control-land.webp"
+      >
+        <div className={styles.template}>
+          {ANNOUNCE_PROJECT_BUDGET && (
+            <p className={styles.closing}>
+              This round, one project can get up to ${MAX_BUDGET_USD.toLocaleString('en-US')}.
+            </p>
+          )}
+          <article ref={article} className={`${styles.paper} prose prose-invert max-w-none`}>
+            <ReactMarkdown remarkPlugins={[remarkGfm]} components={HEADINGS}>
+              {TEMPLATE}
+            </ReactMarkdown>
+          </article>
+          <a
+            className={home.link}
+            href={`data:text/markdown;charset=utf-8,${encodeURIComponent(TEMPLATE)}`}
+            download="moondao-project-proposal-template.md"
+          >
+            Download it as a text file
+          </a>
+        </div>
+      </DirectoryShell>
+      <NoticeFooter isFullwidth />
     </>
   )
 }

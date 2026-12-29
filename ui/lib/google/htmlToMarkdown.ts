@@ -1,3 +1,7 @@
+// An item can hold its text in a paragraph on its own line. Untrimmed, that
+// leaves an empty bullet with the text below it.
+const bullet = (_item: string, body: string) => `- ${body.trim()}\n`
+
 // Convert HTML to Markdown
 export function htmlToMarkdown(html: string): string {
   let markdown = html
@@ -17,13 +21,13 @@ export function htmlToMarkdown(html: string): string {
   markdown = markdown.replace(/<h6[^>]*>([\s\S]*?)<\/h6>/gi, '\n###### $1\n\n')
 
   // Handle bold
-  markdown = markdown.replace(/<(strong|b)[^>]*>([\s\S]*?)<\/(strong|b)>/gi, '**$2**')
+  markdown = markdown.replace(/<(strong|b)\b[^>]*>([\s\S]*?)<\/(strong|b)>/gi, '**$2**')
 
   // Handle italic
-  markdown = markdown.replace(/<(em|i)[^>]*>([\s\S]*?)<\/(em|i)>/gi, '*$2*')
+  markdown = markdown.replace(/<(em|i)\b[^>]*>([\s\S]*?)<\/(em|i)>/gi, '*$2*')
 
   // Handle strikethrough
-  markdown = markdown.replace(/<(del|s|strike)[^>]*>([\s\S]*?)<\/(del|s|strike)>/gi, '~~$2~~')
+  markdown = markdown.replace(/<(del|s|strike)\b[^>]*>([\s\S]*?)<\/(del|s|strike)>/gi, '~~$2~~')
 
   // Handle links
   markdown = markdown.replace(/<a[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi, '[$2]($1)')
@@ -34,7 +38,7 @@ export function htmlToMarkdown(html: string): string {
 
   // Handle unordered lists
   markdown = markdown.replace(/<ul[^>]*>([\s\S]*?)<\/ul>/gi, (match, content) => {
-    return content.replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, '- $1\n') + '\n'
+    return content.replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, bullet) + '\n'
   })
 
   // Handle ordered lists. The item body has to be kept: Google Docs exports
@@ -52,7 +56,7 @@ export function htmlToMarkdown(html: string): string {
   })
 
   // Handle list items that might still be there
-  markdown = markdown.replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, '- $1\n')
+  markdown = markdown.replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, bullet)
 
   // Handle paragraphs
   markdown = markdown.replace(/<p[^>]*>([\s\S]*?)<\/p>/gi, '$1\n\n')
@@ -91,7 +95,13 @@ export function htmlToMarkdown(html: string): string {
     rows.forEach((row: string, rowIndex: number) => {
       const cells = row.match(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi) || []
       const cellContents = cells.map((cell: string) => {
-        return cell.replace(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/i, '$1').trim()
+        // A row is one line of markdown. A line break inside a cell ends the
+        // table there, and the budget total below it is no longer found.
+        return cell
+          .replace(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/i, '$1')
+          .replace(/(?:\s|&nbsp;)+/g, ' ')
+          .replace(/\|/g, '\\|')
+          .trim()
       })
 
       tableMarkdown += '| ' + cellContents.join(' | ') + ' |\n'
