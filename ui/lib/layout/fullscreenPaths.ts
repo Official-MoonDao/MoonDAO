@@ -4,8 +4,10 @@
  * here must not add their own side padding on top of it.
  */
 export const FULLSCREEN_PATHS: string[] = [
+  '/marketplace/[id]',
   '/launch',
   '/home',
+  '/governance-proposals',
   '/about',
   '/faq',
   '/constitution',
@@ -16,7 +18,10 @@ export const FULLSCREEN_PATHS: string[] = [
   '/documentation/[...slug]',
   '/news',
   '/mission/[tokenId]',
+  '/project/[tokenId]',
   '/marketplace',
+  '/jobs',
+  '/jobs/[id]',
   '/network',
   '/join',
   '/citizenship/[[...angle]]',

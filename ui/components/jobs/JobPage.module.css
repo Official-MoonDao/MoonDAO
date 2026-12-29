@@ -1,0 +1,148 @@
+/* A role's page. Sits on the homepage's `.root` tokens (CitizenHome.module.css). */
+
+.details {
+  display: grid;
+  justify-items: start;
+  gap: 1.25rem;
+  margin-top: 1rem;
+}
+
+.team {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 2.75rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.team img {
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.5rem;
+  object-fit: cover;
+}
+
+.apply {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+}
+
+.note {
+  max-width: 44ch;
+  color: rgb(255 255 255 / 0.85);
+  overflow-wrap: anywhere;
+}
+
+/* Holds the button's place, so nothing jumps when it arrives. */
+.waiting {
+  min-height: 3.25rem;
+}
+
+.columns {
+  display: grid;
+  gap: 2.5rem;
+}
+
+.text {
+  min-width: 0;
+  max-width: 72ch;
+}
+
+.summary {
+  font-size: 1.1875rem;
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.summary + * {
+  margin-top: 2rem;
+}
+
+.aside {
+  display: grid;
+  align-content: start;
+  gap: 1.5rem;
+}
+
+.facts {
+  display: grid;
+  gap: 0.9rem;
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.section {
+  margin-top: 2.5rem;
+}
+
+.section h2 {
+  margin-bottom: 0.9rem;
+}
+
+.list {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding-left: 1.25rem;
+  list-style: disc;
+}
+
+.steps {
+  list-style: decimal;
+}
+
+.steps p {
+  color: var(--muted);
+}
+
+.links {
+  display: grid;
+  justify-items: start;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.more {
+  display: grid;
+  justify-items: start;
+  gap: 1.25rem;
+  margin-top: clamp(3.5rem, 7vw, 6rem);
+}
+
+.more > ul {
+  width: 100%;
+}
+
+/* On phones the facts come before the long text. */
+@media (min-width: 1024px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr) 19rem;
+    gap: 5rem;
+  }
+
+  .aside {
+    order: 2;
+  }
+}
+
+@media (max-width: 1023px) {
+  .facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem 1.25rem;
+  }
+}

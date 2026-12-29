@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto'
 import CitizenABI from 'const/abis/Citizen.json'
 import ProjectABI from 'const/abis/Project.json'
 import TeamABI from 'const/abis/Team.json'
@@ -42,6 +43,7 @@ import {
   resolveVendorTeamId,
   safeTransactionApiUrl,
 } from '@/lib/marketplace/vendorEmail'
+import { profileStorageReady, readProfile } from '@/lib/citizen/privateProfile/store'
 import { getMoonDaoGmailTransport, opEmail } from '@/lib/nodemailer/nodemailer'
 import { getPrivyUserData } from '@/lib/privy'
 import { parseOwnerId } from '@/lib/project/projectOwnerId'
@@ -88,8 +90,21 @@ const citizenContract = getContract({
   abi: CitizenABI as any,
 })
 
+// Stands in for a form id when a citizen's email is in the private profile store.
+// Random, because form ids come from a public table and must not be able to match.
+const PRIVATE_PROFILE_PREFIX = `private-profile:${randomUUID()}:`
+
+async function readPrivateEmail(tokenId: number): Promise<string | null> {
+  if (!profileStorageReady()) return null
+  const record = await readProfile(tokenId)
+  return record?.status === 'active' ? record.email : null
+}
+
 async function fetchTypeformEmail(formIds: string[], responseId: string): Promise<string | null> {
   if (!responseId) return null
+  if (responseId.startsWith(PRIVATE_PROFILE_PREFIX)) {
+    return readPrivateEmail(Number(responseId.slice(PRIVATE_PROFILE_PREFIX.length)))
+  }
   if (isNativeContactId(responseId)) {
     const contact = await readCitizenContact(responseId)
     return contact?.email ?? null
@@ -154,6 +169,7 @@ async function getCitizenFormId(wallet: string): Promise<string | null> {
     })
     const id = tokenId?.toString()
     if (!id || !/^\d+$/.test(id)) return null
+    if (await readPrivateEmail(Number(id))) return `${PRIVATE_PROFILE_PREFIX}${id}`
     const rows = await queryTable(
       DEFAULT_CHAIN_V5,
       `SELECT formId FROM ${CITIZEN_TABLE_NAMES[chainSlug]} WHERE id = '${id}'`

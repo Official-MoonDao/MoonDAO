@@ -1,5 +1,5 @@
 import type { Job } from '@/components/jobs/Job'
-import { getApplicationDeadline, isJobOpen, parseJobMetadata } from './jobMetadata'
+import { deadlinePassed, getApplicationDeadline, isJobOpen, parseJobMetadata } from './jobMetadata'
 
 /** What a list of roles shows. Leaves out how to apply, which is for Citizens. */
 export type RoleSummary = {
@@ -27,5 +27,5 @@ export function openRoles(jobs: Job[], now = Math.floor(Date.now() / 1000)): Rol
   return jobs
     .filter((job) => isJobOpen(job, now))
     .map(toRoleSummary)
-    .filter(({ deadline }) => !deadline || deadline > now)
+    .filter(({ deadline }) => !deadline || !deadlinePassed(deadline, now))
 }

@@ -366,6 +366,14 @@ describe('formatDeadlineCountdown', () => {
     expect(formatDeadlineCountdown(now - DAY, now)).to.equal('Closed')
   })
 
+  it('stays open until the last day is over', () => {
+    expect(formatDeadlineCountdown(now - DAY + 1, now)).to.equal('Closes today')
+  })
+
+  it('gives the date when it is far away', () => {
+    expect(formatDeadlineCountdown(now + 368 * DAY, now)).to.match(/^Closes [A-Z][a-z]{2} \d+, \d{4}$/)
+  })
+
   it('says nothing when there is no deadline', () => {
     expect(formatDeadlineCountdown(undefined, now)).to.equal(null)
     expect(formatDeadlineCountdown(0, now)).to.equal(null)
