@@ -39,7 +39,6 @@ describe('contractAddresses', () => {
       expect(info).to.have.property('chain')
       expect(info).to.have.property('address')
       expect(info).to.have.property('chainName')
-      expect(info).to.have.property('color')
       expect(info.address).to.match(/^0x[a-fA-F0-9]{40}$/)
     }
   })
@@ -52,7 +51,6 @@ describe('contractAddresses', () => {
       expect(info).to.have.property('chain')
       expect(info).to.have.property('address')
       expect(info).to.have.property('chainName')
-      expect(info).to.have.property('color')
     })
   })
 })

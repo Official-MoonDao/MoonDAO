@@ -190,4 +190,36 @@ describe('<CreateCitizen />', () => {
     cy.contains('You already paid.').should('be.visible')
     cy.get('#citizen-checkout-button').should('not.exist')
   })
+
+  describe('with the profile kept off-chain', () => {
+    it('asks both questions, starts them off, and offers no invite', () => {
+      signInAsMock('Ada Lovelace')
+      mountFlow({ isPrivate: true, inviteUnavailable: true })
+      cy.get('#show-profile-switch', { timeout: 15000 }).should(
+        'have.attr',
+        'aria-checked',
+        'false'
+      )
+      cy.get('#newsletter-opt-in').should('not.be.checked')
+      cy.get('#private-signup-notice').should('contain', 'Under GDPR')
+      cy.get('#free-signup-unavailable').should('contain', 'you pay the regular price')
+      cy.get('#show-profile-switch').click()
+      cy.contains('Anyone can see your name').should('be.visible')
+    })
+
+    it('sends nothing to the contact list or Kit when paying', () => {
+      cy.intercept('POST', '/api/citizen/contact', cy.spy().as('contact'))
+      cy.intercept('POST', '/api/convertkit/**', cy.spy().as('kit'))
+      signInAsMock('Ada Lovelace')
+      mountFlow({ isPrivate: true })
+      cy.get('#citizen-name-input', { timeout: 15000 }).should('have.value', 'Ada Lovelace')
+      cy.get('#citizen-checkout-button').click()
+      cy.get('#citizen-checkout-button').should('have.attr', 'aria-busy', 'true')
+      cy.window().its('localStorage.moondao_private_signup').should('equal', '1')
+      // Without a wallet the wait ends in an error, long after anything would have been sent.
+      cy.get('[data-testid="onboarding-pay-error"]', { timeout: 30000 }).should('be.visible')
+      cy.get('@contact').should('not.have.been.called')
+      cy.get('@kit').should('not.have.been.called')
+    })
+  })
 })

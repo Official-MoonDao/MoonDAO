@@ -53,13 +53,19 @@ export function buildSearchClauseForCount(search: string, column: string = 'name
  * and location so that queries like "engineer", "Brazil", or "satellite" return
  * relevant results from the full citizen profile, not just the name field.
  */
-export function buildCitizenSearchClause(search: string): string {
+export function buildCitizenSearchClause(
+  search: string,
+  /** Citizens whose matching profile is stored off-chain, so SQL cannot find them. */
+  alsoIds: number[] = []
+): string {
   if (!search || search.trim() === '') {
     return ''
   }
   const sanitized = search.trim().replace(/'/g, "''")
   const term = `'%${sanitized}%'`
-  return `WHERE (LOWER(name) LIKE LOWER(${term}) OR LOWER(description) LIKE LOWER(${term}) OR LOWER(location) LIKE LOWER(${term}))`
+  const ids = alsoIds.filter((id) => Number.isSafeInteger(id))
+  const byId = ids.length > 0 ? ` OR id IN (${ids.join(',')})` : ''
+  return `WHERE (LOWER(name) LIKE LOWER(${term}) OR LOWER(description) LIKE LOWER(${term}) OR LOWER(location) LIKE LOWER(${term})${byId})`
 }
 
 export function buildPaginationClause(page: number, pageSize: number): string {
