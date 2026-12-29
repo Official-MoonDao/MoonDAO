@@ -1,4 +1,3 @@
-import Safe from '@safe-global/protocol-kit'
 import CitizenABI from 'const/abis/Citizen.json'
 import HatsABI from 'const/abis/Hats.json'
 import ProjectABI from 'const/abis/Project.json'
@@ -18,7 +17,6 @@ import { GetServerSideProps } from 'next'
 import { useRouter } from 'next/router'
 import { useContext, useEffect, useState } from 'react'
 import { getContract, readContract } from 'thirdweb'
-import { getRpcUrlForChain } from 'thirdweb/chains'
 import { useActiveAccount } from 'thirdweb/react'
 import { buildCitizenOwnerLookupStatement } from '@/lib/citizen/citizenLookup'
 import { useSubHats } from '@/lib/hats/useSubHats'
@@ -46,6 +44,7 @@ import {
   resolveSnapshotVMooney,
   snapshotHasDistributions,
 } from '@/lib/proposals/vMooneySnapshots'
+import { readSafeOwners } from '@/lib/safe/readSafeOwners'
 import useSafe from '@/lib/safe/useSafe'
 import queryTable from '@/lib/tableland/queryTable'
 import { DistributionVote } from '@/lib/tableland/types'
@@ -496,6 +495,36 @@ export default function ProjectProfile({
   )
 }
 
+/** The Safe that holds a project and its signers. Empty when they can't be read. */
+async function loadProjectSafe(
+  chain: typeof DEFAULT_CHAIN_V5,
+  projectId: Project['id']
+): Promise<{ safeAddress: string; safeOwners: string[] }> {
+  let safeAddress = ''
+  try {
+    safeAddress = await readContract({
+      contract: getContract({
+        client: serverClient,
+        address: PROJECT_ADDRESSES[getChainSlug(chain)],
+        abi: ProjectABI as any,
+        chain,
+      }),
+      method: 'ownerOf' as string,
+      params: [projectId],
+    })
+  } catch (error) {
+    console.error(`Failed to read ownerOf for project ${projectId}:`, error)
+  }
+  if (!safeAddress) return { safeAddress: '', safeOwners: [] }
+
+  try {
+    return { safeAddress, safeOwners: await readSafeOwners(chain, safeAddress) }
+  } catch (error) {
+    console.error(`Failed to read Safe owners for project ${projectId}:`, error)
+    return { safeAddress, safeOwners: [] }
+  }
+}
+
 export const getServerSideProps: GetServerSideProps = async ({ params, query: pageQuery }) => {
   try {
     const rawTokenId = params?.tokenId
@@ -570,32 +599,33 @@ export const getServerSideProps: GetServerSideProps = async ({ params, query: pa
 
     const mdp = project?.MDP
 
-    let tempCheckApproved: any = false
-    let tempCheckFailed: any = false
-    let tempCheckApprovedTimestamp: any = '0'
-    try {
-      tempCheckApproved = await readContract({
+    // Everything from here to the proposal text is started now and awaited where it's
+    // used, so the page takes as long as the slowest read and not all of them added up.
+    // None of these reject: each falls back on its own.
+    const readTempCheck = (method: string, fallback: any): Promise<any> =>
+      readContract({
         contract: proposalContract,
-        method: 'tempCheckApproved' as string,
+        method,
         params: [mdp],
+      }).catch((error) => {
+        console.error(`Failed to read ${method} for MDP ${mdp}:`, error)
+        return fallback
       })
-      tempCheckFailed = await readContract({
-        contract: proposalContract,
-        method: 'tempCheckFailed' as string,
-        params: [mdp],
-      })
-      tempCheckApprovedTimestamp = await readContract({
-        contract: proposalContract,
-        method: 'tempCheckApprovedTimestamp' as string,
-        params: [mdp],
-      })
-    } catch (error) {
-      console.error(`Failed to read proposal contract for MDP ${mdp}:`, error)
-    }
-
-    let proposalStatus = getProposalStatus(project.active, tempCheckApproved, tempCheckFailed)
-
-    // Started here and awaited last, so the page doesn't wait for one after the other.
+    const tempCheck = Promise.all([
+      readTempCheck('tempCheckApproved', false),
+      readTempCheck('tempCheckFailed', false),
+      readTempCheck('tempCheckApprovedTimestamp', '0'),
+    ])
+    const safe = loadProjectSafe(chain, project.id)
+    // Unknown reads as "yes": an empty tab is better than a hidden role.
+    const ownerId = toProjectOwnerId(project.id)
+    const openPosts = Promise.all(
+      [JOBS_TABLE_NAMES, MARKETPLACE_TABLE_NAMES].map((tables) =>
+        queryTable(chain, `SELECT id FROM ${tables[chainSlug]} WHERE teamId = ${ownerId} LIMIT 1`)
+          .then((rows: any[]) => rows.length > 0)
+          .catch(() => true)
+      )
+    )
     const finalReportText = project.finalReportIPFS
       ? loadFinalReport(project.finalReportIPFS, 4000).catch((error) => {
           console.error('Error fetching the final report:', error)
@@ -617,6 +647,9 @@ export const getServerSideProps: GetServerSideProps = async ({ params, query: pa
         console.error('Error fetching proposal IPFS:', error)
       }
     }
+
+    const [tempCheckApproved, tempCheckFailed, tempCheckApprovedTimestamp] = await tempCheck
+    let proposalStatus = getProposalStatus(project.active, tempCheckApproved, tempCheckFailed)
 
     // Author-deleted proposals are treated as gone — 404 so a direct link
     // can't resurface a proposal the author removed.
@@ -804,51 +837,6 @@ export const getServerSideProps: GetServerSideProps = async ({ params, query: pa
       }
     }
 
-    let safeAddress = ''
-    try {
-      const projectContract = getContract({
-        client: serverClient,
-        address: PROJECT_ADDRESSES[chainSlug],
-        abi: ProjectABI as any,
-        chain: chain,
-      })
-
-      safeAddress = await readContract({
-        contract: projectContract,
-        method: 'ownerOf' as string,
-        params: [project.id],
-      })
-    } catch (error) {
-      console.error(`Failed to read ownerOf for project ${project.id}:`, error)
-    }
-
-    // Unknown reads as "yes": an empty tab is better than a hidden role.
-    const ownerId = toProjectOwnerId(project.id)
-    const [hasJobs, hasListings] = await Promise.all(
-      [JOBS_TABLE_NAMES, MARKETPLACE_TABLE_NAMES].map((tables) =>
-        queryTable(chain, `SELECT id FROM ${tables[chainSlug]} WHERE teamId = ${ownerId} LIMIT 1`)
-          .then((rows: any[]) => rows.length > 0)
-          .catch(() => true)
-      )
-    )
-
-    let safeOwners: string[] = []
-    if (safeAddress) {
-      try {
-        const rpcUrl = getRpcUrlForChain({
-          client: serverClient,
-          chain: chain,
-        })
-        const safe = await Safe.init({
-          provider: rpcUrl,
-          safeAddress: safeAddress,
-        })
-        safeOwners = await safe.getOwners()
-      } catch (error) {
-        console.error('Error initializing Safe:', error)
-      }
-    }
-
     // Voters who are Citizens show by name. Without this list they show by address.
     const votersStatement = buildCitizenOwnerLookupStatement(
       chainSlug,
@@ -863,7 +851,11 @@ export const getServerSideProps: GetServerSideProps = async ({ params, query: pa
         .map(({ id, name, owner }) => [String(owner).toLowerCase(), { id, name }])
     )
 
-    const finalReport = await finalReportText
+    const [{ safeAddress, safeOwners }, [hasJobs, hasListings], finalReport] = await Promise.all([
+      safe,
+      openPosts,
+      finalReportText,
+    ])
 
     return {
       props: {

@@ -6,7 +6,6 @@ import {
   GlobeAltIcon,
   PencilIcon,
 } from '@heroicons/react/24/outline'
-import Safe from '@safe-global/protocol-kit'
 import CitizenABI from 'const/abis/Citizen.json'
 import HatsABI from 'const/abis/Hats.json'
 import JBV5Controller from 'const/abis/JBV5Controller.json'
@@ -35,7 +34,6 @@ import { BLOCKED_TEAMS } from 'const/whitelist'
 import { GetServerSideProps } from 'next'
 import { useRouter } from 'next/router'
 import { useContext, useMemo, useState } from 'react'
-import { getRpcUrlForChain } from 'thirdweb/chains'
 import { useActiveAccount } from 'thirdweb/react'
 import CitizenContext from '@/lib/citizen/citizen-context'
 import { useSubHats } from '@/lib/hats/useSubHats'
@@ -44,6 +42,7 @@ import { getIPFSGateway } from '@/lib/ipfs/gateway'
 import { formatDate, getJobHref } from '@/lib/jobs/jobMetadata'
 import { openRoles, RoleSummary } from '@/lib/jobs/roleSummary'
 import { getListingAvailability, getListingHref } from '@/lib/marketplace/listing'
+import { readSafeOwners } from '@/lib/safe/readSafeOwners'
 import useSafe from '@/lib/safe/useSafe'
 import { useReopenRenewalAfterOnramp } from '@/lib/subscription/renewalOnrampResume'
 import { fetchTeamActivity } from '@/lib/team/teamActivity'
@@ -54,7 +53,6 @@ import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import { useChainDefault } from '@/lib/thirdweb/hooks/useChainDefault'
 import useContract from '@/lib/thirdweb/hooks/useContract'
 import useRead from '@/lib/thirdweb/hooks/useRead'
-import { serverClient } from '@/lib/thirdweb/serverClient'
 import { getLinkLabel } from '@/lib/utils/socialLinks'
 import { TwitterIcon } from '@/components/assets'
 import CitizenButton from '@/components/home/citizen/CitizenButton'
@@ -580,7 +578,7 @@ export const getServerSideProps: GetServerSideProps = async ({ params, query }) 
 
   const [activity, safeOwners] = await Promise.all([
     fetchTeamActivity(chain, Number(tokenId)),
-    readSafeOwners(tokenId, nft.owner),
+    loadSafeOwners(tokenId, nft.owner),
   ])
 
   // Shared links used to be `/team/x?job=1`. Roles and items now have their own pages.
@@ -615,14 +613,10 @@ export const getServerSideProps: GetServerSideProps = async ({ params, query }) 
  * Best-effort: if the address isn't a Safe yet, or the RPC is degraded, the page
  * renders with an empty signer list rather than failing the whole route.
  */
-async function readSafeOwners(tokenId: string | number, owner?: string): Promise<string[]> {
+async function loadSafeOwners(tokenId: string | number, owner?: string): Promise<string[]> {
   if (!owner) return []
   try {
-    const teamSafe = await Safe.init({
-      provider: getRpcUrlForChain({ client: serverClient, chain: DEFAULT_CHAIN_V5 }),
-      safeAddress: owner,
-    })
-    return await teamSafe.getOwners()
+    return await readSafeOwners(DEFAULT_CHAIN_V5, owner)
   } catch (error) {
     console.error(
       `Failed to load Safe owners for team ${tokenId} (${owner}):`,

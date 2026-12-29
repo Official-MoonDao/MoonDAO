@@ -1,7 +1,7 @@
 import { ANNOUNCE_PROJECT_BUDGET, PROJECT_SYSTEM_CONFIG, NEXT_QUARTER_BUDGET_USD } from 'const/config'
 import { PROPOSALS_FILM_VIMEO_ID, proposalsFilm } from 'const/proposalsPageContent'
 import { motion, useReducedMotion } from 'framer-motion'
-import { GetServerSideProps } from 'next'
+import { GetStaticProps } from 'next'
 import useTranslation from 'next-translate/useTranslation'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -382,7 +382,7 @@ const ProjectsOverview: React.FC<{
 
 export default ProjectsOverview
 
-export const getServerSideProps: GetServerSideProps = async () => {
+export const getStaticProps: GetStaticProps = async () => {
   try {
     const { DEFAULT_CHAIN_V5, PROJECT_TABLE_NAMES } = await import('const/config')
     const { getChainSlug } = await import('@/lib/thirdweb/chain')
@@ -415,6 +415,7 @@ export const getServerSideProps: GetServerSideProps = async () => {
       props: {
         currentProjects: fundedProjects.reverse(),
       },
+      revalidate: 60,
     }
   } catch (error) {
     console.error('Error fetching projects:', error)
@@ -422,6 +423,8 @@ export const getServerSideProps: GetServerSideProps = async () => {
       props: {
         currentProjects: [],
       },
+      // The page hides the list when it's empty, so a failed read shouldn't stick.
+      revalidate: 10,
     }
   }
 }
