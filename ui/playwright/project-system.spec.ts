@@ -25,29 +25,16 @@ test.describe('without JavaScript', () => {
   })
 })
 
-test('page artwork starts a few pixels below the site header', async ({ page }) => {
-  const gapBelowHeader = () =>
-    page.evaluate(() => {
-      const nav = [...document.querySelectorAll('nav')].find(
-        (node) => node.getBoundingClientRect().height > 0
-      )
-      const artwork = document.querySelector('header')
-      if (!nav || !artwork) return -1
-      return artwork.getBoundingClientRect().top - nav.getBoundingClientRect().bottom
-    })
-
-  for (const size of [
-    { width: 390, height: 844 },
-    { width: 1440, height: 900 },
-  ]) {
-    await page.setViewportSize(size)
+test('the page starts a little below the header artwork', async ({ page }) => {
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
     for (const path of ['/projects-overview', '/proposals', '/proposal-template', '/partnerships']) {
-      await page.goto(path)
-      await expect(page.locator('header').first()).toBeVisible()
-      await expect
-        .poll(async () => gapBelowHeader(), { message: `${path} at ${size.width}px` })
-        .toBeGreaterThanOrEqual(6)
-      expect(await gapBelowHeader(), `${path} at ${size.width}px`).toBeLessThanOrEqual(16)
+      await page.goto(path, { waitUntil: 'domcontentloaded' })
+      const gap = await page.locator('header + div > :first-child').evaluate((first) => {
+        const header = document.querySelector('header')!
+        return first.getBoundingClientRect().top - header.getBoundingClientRect().bottom
+      })
+      expect(gap, `${path} at ${width}px`).toBeGreaterThanOrEqual(16)
     }
   }
 })
