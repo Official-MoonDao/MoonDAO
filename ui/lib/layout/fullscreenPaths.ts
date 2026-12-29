@@ -7,6 +7,7 @@ export const FULLSCREEN_PATHS: string[] = [
   '/marketplace/[id]',
   '/launch',
   '/home',
+  '/governance-proposals',
   '/about',
   '/faq',
   '/constitution',
