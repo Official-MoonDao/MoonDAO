@@ -1,5 +1,6 @@
 //server-side function only
 import { Database } from '@tableland/sdk'
+import { labelPlaceholderRows } from '@/lib/citizen/privateProfile/shared'
 import { Chain } from '@/lib/rpc/chains'
 import { tablelandGateway } from '@/lib/tableland/endpoint'
 
@@ -33,7 +34,7 @@ export default async function queryTable(
   for (let attempt = 0; attempt < retries; attempt++) {
     try {
       const result = await stmt.all()
-      return result?.results
+      return labelPlaceholderRows(result?.results)
     } catch (error: any) {
       const isRateLimit =
         error?.message?.includes('Too Many Requests') ||

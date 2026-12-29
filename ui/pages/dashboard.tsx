@@ -462,9 +462,10 @@ export async function getStaticProps() {
       }
     }
     citizensCount = contractResult.value.citizensCount
+    const { mergePrivateProfiles } = await import('@/lib/citizen/privateProfile/read')
     posts.push(
       ...citizenPosts(
-        citizens
+        (await mergePrivateProfiles(citizens as any[]))
           .filter((c: any) => !BLOCKED_CITIZENS.has(c.id) && c.view !== '' && c.view !== 'private')
           .map((c: any) => ({ ...c, mintTimestamp: mintTsMap[String(c.id)] }))
       ),
