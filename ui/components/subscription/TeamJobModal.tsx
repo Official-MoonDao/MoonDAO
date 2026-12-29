@@ -22,6 +22,7 @@ import {
   JobPostingDoc,
   MAX_SUMMARY_CHARS,
   buildJobMetadata,
+  isJobOpen,
   locationTypeLabel,
   normalizeJobPostingDoc,
   parseJobMetadata,
@@ -404,11 +405,7 @@ export default function TeamJobModal({
   }, [edit, existingMetadata.cid])
 
   useEffect(() => {
-    if (job?.endTime !== undefined && job.endTime !== 0 && job.endTime < currTime) {
-      setIsExpired(true)
-    } else {
-      setIsExpired(false)
-    }
+    setIsExpired(Boolean(job) && !isJobOpen({ endTime: job?.endTime }, currTime))
   }, [currTime, job?.endTime])
 
   function buildPostingDoc(expiry: number): JobPostingDoc | null {

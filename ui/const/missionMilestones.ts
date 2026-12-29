@@ -65,8 +65,8 @@ export function getMissionTagline(
  * semantics as {@link MISSION_TAGLINE_OVERRIDES}: takes priority over the
  * on-chain metadata description so the mission "About" section reflects the
  * Frank re-open campaign until the on-chain metadata is refreshed. Remove a
- * mission's entry once its on-chain description is updated. Rendered via
- * dangerouslySetInnerHTML, so this must stay trusted, author-controlled markup.
+ * mission's entry once its on-chain description is updated. Shown by
+ * MissionDescription, which keeps plain formatting, pictures and videos.
  */
 export const MISSION_DESCRIPTION_OVERRIDES: Partial<Record<number, string>> = {
   4: `

@@ -40,6 +40,11 @@
     align-items: baseline;
   }
 
+  .owner,
+  .details {
+    grid-column: 1;
+  }
+
   .deadline {
     grid-area: 1 / 2;
   }

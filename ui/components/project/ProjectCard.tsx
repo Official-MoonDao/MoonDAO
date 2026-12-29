@@ -15,6 +15,7 @@ import useProposalJSON from '@/lib/nance/useProposalJSON'
 import { useLivePhase } from '@/lib/operator/useLivePhase'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
 import { getProjectDisplayName } from '@/lib/project/getProjectDisplayName'
+import { budgetLabel } from '@/lib/project/projectListing'
 import { Project } from '@/lib/project/useProjectData'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
@@ -40,19 +41,19 @@ const ProposalMarkdown = ({ body }: { body: string }) => (
       remarkPlugins={[remarkGfm]}
       components={{
         h1: ({ node, ...props }) => (
-          <h1
+          <h4
             className="font-heading font-semibold text-2xl md:text-3xl mt-6 mb-4 text-white"
             {...props}
           />
         ),
         h2: ({ node, ...props }) => (
-          <h2
+          <h4
             className="font-heading font-semibold text-xl md:text-2xl mt-6 mb-3 text-white"
             {...props}
           />
         ),
         h3: ({ node, ...props }) => (
-          <h3
+          <h4
             className="font-heading font-semibold text-lg md:text-xl mt-5 mb-2 text-white"
             {...props}
           />
@@ -277,21 +278,21 @@ const ProjectCardContent = memo(
                   </div>
                   {onToggleExpand ? (
                     // Invert the nesting so the anchor lives inside the
-                    // heading (`<h1><a/></h1>`) instead of wrapping it
-                    // (`<a><h1/></a>`). The latter is "transparent content"
+                    // heading (`<h3><a/></h3>`) instead of wrapping it
+                    // (`<a><h3/></a>`). The latter is "transparent content"
                     // per HTML5 but browsers' parsers re-arrange block
                     // children of an inline `<a>` during parse, which causes
                     // a hydration mismatch ("Expected server HTML to contain
                     // a matching <div> in <a>") in dev mode.
-                    <h1 className="font-heading font-semibold text-white text-lg sm:text-xl hover:text-moon-gold transition-colors cursor-pointer break-words">
+                    <h3 className="font-heading font-semibold text-white text-lg sm:text-xl hover:text-moon-gold transition-colors cursor-pointer break-words">
                       <Link href={`/project/${project?.MDP}`} onClick={(e) => e.stopPropagation()}>
                         {displayName}
                       </Link>
-                    </h1>
+                    </h3>
                   ) : (
-                    <h1 className="font-heading font-semibold text-white text-lg sm:text-xl hover:text-moon-gold transition-colors cursor-pointer break-words">
+                    <h3 className="font-heading font-semibold text-white text-lg sm:text-xl hover:text-moon-gold transition-colors cursor-pointer break-words">
                       {displayName}
-                    </h1>
+                    </h3>
                   )}
                 </div>
                 {/* Only show status badge inline when NOT in Senate Vote mode
@@ -312,7 +313,7 @@ const ProjectCardContent = memo(
                       : project.active == PROJECT_ACTIVE
                       ? 'Active'
                       : project.active == PROJECT_PENDING
-                      ? `Budget: $${proposalJSON?.usdBudget?.toLocaleString()}`
+                      ? budgetLabel(proposalJSON?.usdBudget)
                       : 'Inactive'}
                   </span>
                 )}
@@ -366,7 +367,7 @@ const ProjectCardContent = memo(
                 budgetLabel={
                   proposalJSON?.nonProjectProposal
                     ? 'Non-project Proposal'
-                    : `Budget: $${proposalJSON?.usdBudget?.toLocaleString()}`
+                    : budgetLabel(proposalJSON?.usdBudget)
                 }
                 onSenatorVotesChange={handleSenatorVotesChange}
               />
@@ -442,7 +443,7 @@ const ProjectCardContent = memo(
                 </>
               )
             ) : (
-              'Click to view details →'
+              'View project →'
             )}
           </div>
         </div>

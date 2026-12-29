@@ -1,0 +1,42 @@
+/* One row per token. Works on any dark page. */
+
+.balances {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: #fff;
+}
+
+.balances li {
+  display: flex;
+  min-height: 3.5rem;
+  align-items: center;
+  gap: 0.8rem;
+  border-top: 1px solid rgb(255 255 255 / 0.24);
+}
+
+.balances li:last-child {
+  border-bottom: 1px solid rgb(255 255 255 / 0.24);
+}
+
+.icon {
+  display: grid;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.12);
+  font-weight: 600;
+  place-items: center;
+}
+
+.balances b {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.message {
+  color: rgb(255 255 255 / 0.84);
+}
