@@ -4,7 +4,6 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import React, { useEffect, useState } from 'react'
-import { useActiveAccount } from 'thirdweb/react'
 import { usePrizeChainCitizen } from '@/lib/citizen/usePrizeChainCitizen'
 import {
   EVALUATE_PATH,
@@ -22,6 +21,7 @@ import {
 import { useEvaluationProgress } from '@/lib/contributions/useEvaluationProgress'
 import { getIPFSGateway } from '@/lib/ipfs/gateway'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
+import { useActiveAccount } from '@/lib/wallet/hooks'
 import { ContributionStandings, RewardPool } from '../components/contribution/ContributionMatchups'
 import ContributionSubmitModal, {
   ContributionRemoveModal,

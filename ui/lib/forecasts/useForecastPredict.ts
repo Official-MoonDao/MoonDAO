@@ -1,10 +1,8 @@
-import { getAccessToken, useLogin } from '@privy-io/react-auth'
 import ForecastsTableABI from 'const/abis/Forecasts.json'
 import { FORECASTS_TABLE_ADDRESSES, FORECASTS_TABLE_NAMES } from 'const/config'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import type { Chain } from 'thirdweb'
-import { useActiveAccount } from 'thirdweb/react'
 import { resolveLiveDePrizeId } from '@/lib/deprize/competitions'
 import { fireDePrizeConfetti } from '@/lib/deprize/confetti'
 import { deprizeForecastVoteId, encodeForecastVote } from '@/lib/deprize/forecastVote'
@@ -39,6 +37,7 @@ import { forecastRosterKey, useGuestForecastHandoff } from '@/lib/forecasts/useG
 import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
 import useContract from '@/lib/thirdweb/hooks/useContract'
 import { useTotalVMOONEY } from '@/lib/tokens/hooks/useTotalVMOONEY'
+import { getAccessToken, useActiveAccount, useLogin } from '@/lib/wallet/hooks'
 
 export type ForecastPredictController = {
   connected: boolean

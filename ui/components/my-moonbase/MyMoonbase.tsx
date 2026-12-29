@@ -1,7 +1,6 @@
 import {
   ChevronLeftIcon,
 } from '@heroicons/react/24/outline'
-import { getAccessToken, useLogin } from '@privy-io/react-auth'
 import Link from 'next/link'
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
@@ -53,6 +52,7 @@ import { useMoonbasePicks } from '@/lib/my-moonbase/useMoonbasePicks'
 import { useMoonbaseSync } from '@/lib/my-moonbase/useMoonbaseSync'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
+import { getAccessToken, useLogin } from '@/lib/wallet/hooks'
 import ForecastPredictModal from '@/components/deprize/ForecastPredictModal'
 import { HUD_LINK, HUD_PANEL, HUD_PRIMARY, HUD_SECONDARY } from '@/components/lunar-atlas/hud'
 import BuildBar, { type SelectedSummary } from './BuildBar'

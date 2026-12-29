@@ -1,4 +1,3 @@
-import { usePrivy } from '@privy-io/react-auth'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { coinbaseEventErrorMessage, coinbaseOrderErrorMessage } from '@/lib/coinbase/onrampErrors'
 import useOnrampVerification from '@/lib/coinbase/useOnrampVerification'
@@ -10,6 +9,7 @@ import {
   IN_APP_BROWSER_NAMES,
   openExternallySteps,
 } from '@/lib/utils/inAppBrowser'
+import { usePrivy } from '@/lib/wallet/hooks'
 import {
   OnrampAlert,
   OnrampBody,

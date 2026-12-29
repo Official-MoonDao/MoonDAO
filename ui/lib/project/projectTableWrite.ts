@@ -1,4 +1,4 @@
-import { getAccessToken } from '@privy-io/react-auth'
+import { getAccessToken } from '@/lib/wallet/hooks'
 
 type ProjectTableWrite = {
   table: 'jobs' | 'marketplace'

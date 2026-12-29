@@ -1,10 +1,10 @@
-import { getAccessToken } from '@privy-io/react-auth'
 import XPManagerABI from 'const/abis/XPManager.json'
 import { XP_MANAGER_ADDRESSES, XP_ORACLE_CHAIN, XP_ORACLE_CHAIN_ID } from 'const/config'
 import { useEffect, useState } from 'react'
 import { getContract, readContract } from 'thirdweb'
 import { getChainById } from '@/lib/thirdweb/chain'
 import client from '@/lib/thirdweb/client'
+import { getAccessToken } from '@/lib/wallet/hooks'
 import { XP_VERIFIERS } from './config'
 
 export type QuestStatus = 'claimed' | 'claimable' | 'open' | 'unknown'

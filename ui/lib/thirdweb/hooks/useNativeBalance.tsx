@@ -1,9 +1,9 @@
-import { useWallets } from '@privy-io/react-auth'
 import { useContext, useEffect, useState, useCallback } from 'react'
 import { loadWalletAdapter } from '@/lib/privy/loadWalletAdapter'
 import PrivyWalletContext from '@/lib/privy/privy-wallet-context'
 import { getChainById } from '@/lib/thirdweb/chain'
 import { Chain } from '@/lib/rpc/chains'
+import { useWallets } from '@/lib/wallet/hooks'
 
 export type NativeBalanceSnapshot = {
   wei: bigint

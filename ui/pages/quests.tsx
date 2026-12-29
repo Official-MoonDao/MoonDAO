@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { useContext } from 'react'
-import { useActiveAccount } from 'thirdweb/react'
 import CitizenContext from '@/lib/citizen/citizen-context'
+import { useActiveAccount } from '@/lib/wallet/hooks'
 import Head from '../components/layout/Head'
 import Container from '@/components/layout/Container'
 import ContentLayout from '@/components/layout/ContentLayout'

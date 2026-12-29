@@ -1,5 +1,4 @@
 import { ChevronDownIcon } from '@heroicons/react/24/outline'
-import { useWallets } from '@privy-io/react-auth'
 import Image from 'next/image'
 import { useContext, useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
@@ -17,6 +16,7 @@ import PrivyWalletContext from '@/lib/privy/privy-wallet-context'
 import { addNetworkToWallet } from '@/lib/thirdweb/addNetworkToWallet'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
+import { useWallets } from '@/lib/wallet/hooks'
 
 type NetworkOptionProps = {
   chain: any

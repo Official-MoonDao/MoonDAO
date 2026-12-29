@@ -1,4 +1,3 @@
-import { usePrivy, useWallets } from '@privy-io/react-auth'
 import { DEFAULT_CHAIN_V5, USDC_ADDRESSES } from 'const/config'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
@@ -11,7 +10,6 @@ import {
   sendAndConfirmTransaction,
   toEther,
 } from 'thirdweb'
-import { useActiveAccount } from 'thirdweb/react'
 import { eth_getBalance, getRpcClient } from 'thirdweb/rpc'
 import {
   classifyMintError,
@@ -48,6 +46,7 @@ import {
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import client from '@/lib/thirdweb/client'
 import useRead from '@/lib/thirdweb/hooks/useRead'
+import { useActiveAccount, usePrivy, useWallets } from '@/lib/wallet/hooks'
 import Input from '../layout/Input'
 import { LoadingSpinner } from '../layout/LoadingSpinner'
 import Modal from '../layout/Modal'

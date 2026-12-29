@@ -6,8 +6,8 @@ import {
   readContract,
   sendAndConfirmTransaction,
 } from 'thirdweb'
-import { useActiveAccount } from 'thirdweb/react'
 import useContract from '@/lib/thirdweb/hooks/useContract'
+import { useActiveAccount } from '@/lib/wallet/hooks'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
 
 function formatTokenAmount(

@@ -1,18 +1,30 @@
 import TestnetProviders from '@/cypress/mock/TestnetProviders'
-import * as PrivyAuth from '@privy-io/react-auth'
-import * as ThirdwebReact from 'thirdweb/react'
+import { mockModule } from '@/cypress/mock/mockModule'
 import * as TotalVPHook from '@/lib/tokens/hooks/useTotalVP'
-import WeeklyRewardPool from '@/components/tokens/WeeklyRewardPool'
+import * as WalletHooks from '@/lib/wallet/hooks'
+
+const mockAddress = '0x1234567890123456789012345678901234567890'
+let mockWallets: any[] = []
+mockModule(require.resolve('@/lib/wallet/hooks'), {
+  ...WalletHooks,
+  useWallets: () => ({ wallets: mockWallets, ready: true }),
+  useActiveAccount: () => ({ address: mockAddress }),
+})
+let mockVotingPower: number | undefined
+mockModule(require.resolve('@/lib/tokens/hooks/useTotalVP'), {
+  ...TotalVPHook,
+  useTotalVP: () => ({ walletVP: mockVotingPower, isLoading: false, isError: false }),
+})
+const WeeklyRewardPool = require('@/components/tokens/WeeklyRewardPool').default
 
 describe('<WeeklyRewardPool />', () => {
-  const mockAddress = '0x1234567890123456789012345678901234567890'
-  let mockWallets: any[]
   let mockChainId: number
 
   beforeEach(() => {
     cy.mountNextRouter('/')
 
     // Initialize mock wallet state
+    mockVotingPower = undefined
     mockChainId = 11155111 // sepolia
     mockWallets = [
       {
@@ -24,16 +36,6 @@ describe('<WeeklyRewardPool />', () => {
         }),
       },
     ]
-
-    // Mock useWallets
-    cy.stub(PrivyAuth, 'useWallets').returns({
-      wallets: mockWallets,
-    })
-
-    // Mock useActiveAccount
-    cy.stub(ThirdwebReact, 'useActiveAccount').returns({
-      address: mockAddress,
-    } as any)
 
     // Mock window.ethereum for network switching
     cy.window().then((win) => {
@@ -148,11 +150,7 @@ describe('<WeeklyRewardPool />', () => {
 
   it('Shows "Lock MOONEY to earn" when user has no vMOONEY', () => {
     // Mock useTotalVP to return 0 balance
-    cy.stub(TotalVPHook, 'useTotalVP').returns({
-      walletVP: 0,
-      isLoading: false,
-      isError: false,
-    })
+    mockVotingPower = 0
 
     cy.mount(
       <TestnetProviders>
@@ -167,11 +165,7 @@ describe('<WeeklyRewardPool />', () => {
   describe('Check-in Flow', () => {
     it('Should show check-in button when user has vMOONEY', () => {
       // Mock user with vMOONEY
-      cy.stub(TotalVPHook, 'useTotalVP').returns({
-        walletVP: 100,
-        isLoading: false,
-        isError: false,
-      })
+      mockVotingPower = 100
 
       cy.mount(
         <TestnetProviders>
@@ -196,11 +190,7 @@ describe('<WeeklyRewardPool />', () => {
 
     it('Should show "Already Checked In" when user has checked in', () => {
       // Mock user with vMOONEY
-      cy.stub(TotalVPHook, 'useTotalVP').returns({
-        walletVP: 100,
-        isLoading: false,
-        isError: false,
-      })
+      mockVotingPower = 100
 
       // Mock contract calls to indicate user is checked in
       let callCount = 0
@@ -256,11 +246,7 @@ describe('<WeeklyRewardPool />', () => {
 
   describe('UI States', () => {
     it('Should display Your Reward when user has vMOONEY', () => {
-      cy.stub(TotalVPHook, 'useTotalVP').returns({
-        walletVP: 100,
-        isLoading: false,
-        isError: false,
-      })
+      mockVotingPower = 100
 
       let ethCallCount = 0
       cy.intercept('POST', '**/rpc**', (req) => {
@@ -317,11 +303,7 @@ describe('<WeeklyRewardPool />', () => {
 
     it('Should display estimated reward section', () => {
       // Mock user with vMOONEY
-      cy.stub(TotalVPHook, 'useTotalVP').returns({
-        walletVP: 100,
-        isLoading: false,
-        isError: false,
-      })
+      mockVotingPower = 100
 
       // Mock estimateFees calls (these come first, one per chain)
       let ethCallCount = 0
@@ -399,11 +381,7 @@ describe('<WeeklyRewardPool />', () => {
 
     it('Should show check-in button when user has vMOONEY balance', () => {
       // Mock user with vMOONEY
-      cy.stub(TotalVPHook, 'useTotalVP').returns({
-        walletVP: 50,
-        isLoading: false,
-        isError: false,
-      })
+      mockVotingPower = 50
 
       cy.mount(
         <TestnetProviders>
@@ -419,11 +397,7 @@ describe('<WeeklyRewardPool />', () => {
 
     it('Should show link to lock page when user needs vMOONEY', () => {
       // Mock useTotalVP to return 0 (no vMOONEY)
-      cy.stub(TotalVPHook, 'useTotalVP').returns({
-        walletVP: 0, // 0 is falsy, which should trigger the link
-        isLoading: false,
-        isError: false,
-      })
+      mockVotingPower = 0 // 0 is falsy, which should trigger the link
 
       // Mock RPC calls - return 0 for balanceOf calls from useTotalVP
       cy.intercept('POST', '**/rpc**', (req) => {

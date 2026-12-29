@@ -1,4 +1,3 @@
-import { useLogin } from '@privy-io/react-auth'
 import {
   CITIZEN_TABLE_ADDRESSES,
   CITIZEN_TABLE_NAMES,
@@ -55,6 +54,7 @@ import { serverClient } from '@/lib/thirdweb/serverClient'
 import { getUpcomingLumaEvents } from '@/lib/townhall/luma'
 import { getSummaries } from '@/lib/townhall/summaries'
 import { loadFeedProps } from '@/lib/updates/loadFeed'
+import { useLogin } from '@/lib/wallet/hooks'
 import Container from '../components/layout/Container'
 import WebsiteHead from '../components/layout/Head'
 import { LoadingSpinner } from '../components/layout/LoadingSpinner'

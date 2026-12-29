@@ -1,8 +1,6 @@
-import { usePrivy } from '@privy-io/react-auth'
 import { PROJECT_CYCLE } from 'const/config'
 import Link from 'next/link'
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
-import { useActiveAccount } from 'thirdweb/react'
 import { authFetch } from '@/lib/contributions/authFetch'
 import type { MatchupAuthor } from '@/lib/contributions/matchupAuthors'
 import {
@@ -17,6 +15,7 @@ import {
 } from '@/lib/contributions/matchups'
 import { cycleLabel } from '@/lib/contributions/onchain'
 import { communityRewardPool, type CommunityRewardPool } from '@/lib/contributions/rewardPool'
+import { useActiveAccount, usePrivy } from '@/lib/wallet/hooks'
 import type { MatchupResponse, PickResponse } from '@/pages/api/contributions/matchup'
 import type { ContributorRow, StandingsResponse } from '@/pages/api/contributions/matchup-standings'
 

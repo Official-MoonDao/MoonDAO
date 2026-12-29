@@ -1,10 +1,10 @@
-import { useAddFunds, useWallets } from '@privy-io/react-auth'
 import { useContext } from 'react'
 import { destinationAssetFor, OnrampAsset } from '@/lib/onramp/assets'
 import {
   defaultFiatCurrencyForCountry,
   isStripeCryptoOnrampRegion,
 } from '@/lib/onramp/fiatCurrency'
+import { useAddFunds, useWallets } from '@/lib/wallet/hooks'
 import PrivyWalletContext from '../privy-wallet-context'
 
 export interface CardDepositParams {

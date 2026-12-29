@@ -1,4 +1,3 @@
-import { useWallets } from '@privy-io/react-auth'
 import { useContext, useMemo } from 'react'
 import toast from 'react-hot-toast'
 import PrivyWalletContext from '@/lib/privy/privy-wallet-context'
@@ -9,6 +8,7 @@ import { getChainById } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import StandardButton from '@/components/layout/StandardButton'
 import type { FundingChainBalanceEntry } from '@/lib/mission/useMissionDefaultFundingChain'
+import { useWallets } from '@/lib/wallet/hooks'
 
 type MissionFundingChainBannerProps = {
   enabled: boolean

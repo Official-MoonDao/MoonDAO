@@ -1,5 +1,4 @@
 import { WalletIcon } from '@heroicons/react/24/outline'
-import { useLoginWithEmail, useLoginWithOAuth } from '@privy-io/react-auth'
 import { FormEvent, ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { isValidEmail } from '@/lib/marketplace/vendorEmail'
 import {
@@ -9,6 +8,7 @@ import {
 } from '@/lib/onboarding/accountPrefill'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
 import { detectInAppBrowser } from '@/lib/utils/inAppBrowser'
+import { useLoginWithEmail, useLoginWithOAuth } from '@/lib/wallet/hooks'
 import FlowButton from './FlowButton'
 import FlowField from './FlowField'
 import LegalLine from './LegalLine'

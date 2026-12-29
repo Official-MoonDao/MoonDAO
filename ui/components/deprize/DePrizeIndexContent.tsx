@@ -4,7 +4,6 @@ import {
   GlobeAltIcon,
   MagnifyingGlassIcon,
 } from '@heroicons/react/24/outline'
-import { useLogin } from '@privy-io/react-auth'
 import Link from 'next/link'
 import {
   Children,
@@ -16,7 +15,6 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { useActiveAccount } from 'thirdweb/react'
 import { eth_getBalance, getRpcClient } from 'thirdweb/rpc'
 import { CAPABILITY_LADDER } from '@/lib/deprize/capabilityLadder'
 import { getFeaturedLiveDePrizeId, isDePrizeGoalMarketBound } from '@/lib/deprize/competitions'
@@ -33,6 +31,7 @@ import {
 import type { ProjectType } from '@/lib/lunar-atlas/types'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
+import { useActiveAccount, useLogin } from '@/lib/wallet/hooks'
 import CategoryIcon from '@/components/deprize/CategoryIcon'
 import HeroCarousel, { type HeroSlide } from '@/components/deprize/HeroCarousel'
 import LiveDePrizeHero from '@/components/deprize/LiveDePrizeHero'

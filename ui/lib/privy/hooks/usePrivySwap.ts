@@ -1,6 +1,6 @@
-import { getAccessToken } from '@privy-io/react-auth'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { SwapTokenKey } from '@/lib/privy/swapTokens'
+import { getAccessToken } from '@/lib/wallet/hooks'
 
 // Client-side lifecycle for a single Privy swap: fetch a quote, execute after
 // the user confirms, then poll the wallet action until it reaches a terminal

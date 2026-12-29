@@ -1,4 +1,3 @@
-import { useWallets } from '@privy-io/react-auth'
 import { useContext, useState } from 'react'
 import { toast } from 'react-hot-toast'
 import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
@@ -17,6 +16,7 @@ import {
 import { SafeData } from '@/lib/safe/useSafe'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import useNetworkMismatch from '@/lib/thirdweb/hooks/useNetworkMismatch'
+import { useWallets } from '@/lib/wallet/hooks'
 import StandardButton from '../layout/StandardButton'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
 import SafeExecutionDisclaimer from './SafeExecutionDisclaimer'

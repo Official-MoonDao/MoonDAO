@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import { getContract, readContract } from 'thirdweb'
 import { ethers5Adapter } from 'thirdweb/adapters/ethers5'
-import { useActiveAccount } from 'thirdweb/react'
 import {
   citizenCheckoutIsLive,
   citizenCheckoutLogAddresses,
@@ -25,6 +24,7 @@ import {
 import { lockCitizenshipMooney } from '@/lib/subscription/lockCitizenshipMooney'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import client from '@/lib/thirdweb/client'
+import { useActiveAccount } from '@/lib/wallet/hooks'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
 
 const BALANCE_ABI = [

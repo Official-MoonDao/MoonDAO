@@ -1,4 +1,3 @@
-import { useFundWallet } from '@privy-io/react-auth'
 import { DEFAULT_CHAIN_V5 } from 'const/config'
 import Image from 'next/image'
 import { useRouter } from 'next/router'
@@ -11,6 +10,7 @@ import {
   walletPaymentForTreasury,
 } from '@/lib/subscription/citizenCheckout'
 import viemChains from '@/lib/viem/viemChains'
+import { useFundWallet } from '@/lib/wallet/hooks'
 import Frame from '@/components/layout/Frame'
 import Action from './Action'
 

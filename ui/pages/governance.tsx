@@ -1,6 +1,6 @@
-import { usePrivy } from '@privy-io/react-auth'
 import React, { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
+import { usePrivy } from '@/lib/wallet/hooks'
 import { NANCE_API_URL } from '../lib/nance/constants'
 import Container from '../components/layout/Container'
 import WebsiteHead from '../components/layout/Head'

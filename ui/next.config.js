@@ -695,14 +695,11 @@ module.exports = withBundleAnalyzer(
                   chunks: 'async',
                   priority: 40,
                 },
-                privy: {
-                  test: /[\\/]node_modules[\\/](@privy-io)[\\/]/,
-                  name: 'privy',
-                  chunks: 'async',
-                  priority: 40,
-                },
+                // Privy has no group. A named one would put its rarely opened windows in
+                // the file everyone signing in downloads, and more than double it. Its own
+                // copy of viem stays out of here for the same reason.
                 web3: {
-                  test: /[\\/]node_modules[\\/](viem|wagmi|@safe-global|ox)[\\/]/,
+                  test: /^(?!.*[\\/]@privy-io[\\/]).*[\\/]node_modules[\\/](viem|wagmi|@safe-global|ox)[\\/]/,
                   name: 'web3',
                   chunks: 'async',
                   priority: 40,

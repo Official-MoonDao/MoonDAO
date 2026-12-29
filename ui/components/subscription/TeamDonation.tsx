@@ -1,10 +1,9 @@
-import { useWallets } from '@privy-io/react-auth'
 import { DEFAULT_CHAIN_V5 } from 'const/config'
 import { useContext, useState } from 'react'
 import toast from 'react-hot-toast'
-import { useActiveAccount } from 'thirdweb/react'
 import PrivyWalletContext from '@/lib/privy/privy-wallet-context'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
+import { useActiveAccount, useWallets } from '@/lib/wallet/hooks'
 import StandardButton from '../layout/StandardButton'
 import Card from './Card'
 

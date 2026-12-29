@@ -1,4 +1,3 @@
-import { usePrivy } from '@privy-io/react-auth'
 import { useState, useMemo } from 'react'
 import useAccountAddress from '../../lib/nance/useAccountAddress'
 import { ProposalStatus, STATUS_DISPLAY_LABELS } from '@/lib/nance/useProposalStatus'
@@ -6,6 +5,7 @@ import { Project } from '@/lib/project/useProjectData'
 import { voteChoice } from '@/lib/proposals/voteChoice'
 import { useTotalLockedMooney } from '@/lib/tokens/hooks/useTotalLockedMooney'
 import { useTotalVMOONEY } from '@/lib/tokens/hooks/useTotalVMOONEY'
+import { usePrivy } from '@/lib/wallet/hooks'
 import VotingModal from './VotingModal'
 import styles from './ProposalActions.module.css'
 

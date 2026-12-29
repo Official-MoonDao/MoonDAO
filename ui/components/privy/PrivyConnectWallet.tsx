@@ -8,7 +8,6 @@ import {
   WalletIcon,
   XMarkIcon,
 } from '@heroicons/react/24/outline'
-import { useLogin, useWallets } from '@privy-io/react-auth'
 import { OVERVIEW_TOKEN_ADDRESS } from 'const/config'
 import dynamic from 'next/dynamic'
 import Image from 'next/image'
@@ -16,7 +15,6 @@ import { useRouter } from 'next/router'
 import { useContext, useEffect, useState, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import toast from 'react-hot-toast'
-import { useActiveAccount, useActiveWallet, useDisconnect } from 'thirdweb/react'
 import { clearAllCitizenCache } from '../../lib/citizen/CitizenProvider'
 import PrivyWalletContext from '../../lib/privy/privy-wallet-context'
 import { useNativeBalance } from '../../lib/thirdweb/hooks/useNativeBalance'
@@ -37,6 +35,14 @@ import { getChainById, getChainSlug } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import { useWalletTokens } from '@/lib/tokens/hooks/useWalletTokens'
 import useWatchTokenBalance from '@/lib/tokens/hooks/useWatchTokenBalance'
+import {
+  useActiveAccount,
+  useActiveWallet,
+  useDisconnect,
+  useLogin,
+  useWallets,
+} from '@/lib/wallet/hooks'
+import { warmUpWallet } from '@/lib/wallet/loadWalletRuntime'
 import CitizenProfileLink from '../subscription/CitizenProfileLink'
 import { LinkAccounts } from './LinkAccounts'
 import WalletAction from './WalletAction'
@@ -817,6 +823,8 @@ export function PrivyConnectWallet({ citizenContract, type }: PrivyConnectWallet
           <button
             type="button"
             id={type === 'mobile' ? 'sign-in-button-mobile' : 'sign-in-button'}
+            onPointerEnter={warmUpWallet}
+            onFocus={warmUpWallet}
             onClick={() => {
               void openLogin()
             }}

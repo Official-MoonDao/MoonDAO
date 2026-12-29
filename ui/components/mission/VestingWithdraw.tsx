@@ -2,10 +2,10 @@ import MissionCreator from 'const/abis/MissionCreator.json'
 import { MISSION_CREATOR_ADDRESSES, ZERO_ADDRESS } from 'const/config'
 import { useContext, useEffect, useState } from 'react'
 import { readContract } from 'thirdweb'
-import { useActiveAccount } from 'thirdweb/react'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import useContract from '@/lib/thirdweb/hooks/useContract'
+import { useActiveAccount } from '@/lib/wallet/hooks'
 import VestingCard from './VestingCard'
 
 export default function VestingWithdraw({

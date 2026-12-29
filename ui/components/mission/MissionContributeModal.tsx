@@ -1,5 +1,4 @@
 import { XMarkIcon } from '@heroicons/react/20/solid'
-import { getAccessToken, useWallets } from '@privy-io/react-auth'
 import confetti from 'canvas-confetti'
 import { formatUnits } from 'ethers/lib/utils'
 import MISSION_CROSS_CHAIN_PAY_ABI from 'const/abis/CrossChainPay.json'
@@ -36,11 +35,6 @@ import {
   readContract,
   waitForReceipt,
 } from 'thirdweb'
-import {
-  useActiveAccount,
-  useActiveWallet,
-  useActiveWalletChain,
-} from 'thirdweb/react'
 import { useCitizen } from '@/lib/citizen/useCitizen'
 import { getIPFSGateway } from '@/lib/ipfs/gateway'
 import { useOnrampAutoTransaction } from '@/lib/coinbase/useOnrampAutoTransaction'
@@ -72,6 +66,13 @@ import {
   trackMintError,
   trackMissionContribution,
 } from '@/lib/analytics/ga4'
+import {
+  getAccessToken,
+  useActiveAccount,
+  useActiveWallet,
+  useActiveWalletChain,
+  useWallets,
+} from '@/lib/wallet/hooks'
 import StandardButton from '@/components/layout/StandardButton'
 import Modal from '@/components/layout/Modal'
 import Tooltip from '@/components/layout/Tooltip'

@@ -15,7 +15,6 @@ import toast from 'react-hot-toast'
 import ReactMarkdown from 'react-markdown'
 import { useLocalStorage } from 'react-use'
 import remarkGfm from 'remark-gfm'
-import { useActiveAccount } from 'thirdweb/react'
 import { pinBlobOrFile } from '@/lib/ipfs/pinBlobOrFile'
 import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
 import useAccount from '@/lib/nance/useAccountAddress'
@@ -25,6 +24,7 @@ import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
 import { Project } from '@/lib/project/useProjectData'
 import type { ProposalAIReviewResult } from '@/lib/proposals/aiReview'
 import { classNames } from '@/lib/utils/tailwind'
+import { getAccessToken, useActiveAccount } from '@/lib/wallet/hooks'
 import ProposalTitleInput from '@/components/nance/ProposalTitleInput'
 import GoogleDocsImport from './GoogleDocsImport'
 import ProposalAIReview from './ProposalAIReview'
@@ -321,7 +321,6 @@ export default function ProposalEditor({ project }: { project: Project }) {
       setSigningStatus('success')
       setShowSubmissionCTA(true)
       try {
-        const { getAccessToken } = await import('@privy-io/react-auth')
         const accessToken = await getAccessToken()
 
         const notificationResponse = await fetch('/api/proposal/new-proposal-notification', {
