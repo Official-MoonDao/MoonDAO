@@ -59,6 +59,11 @@ async function fetchTotalMooneyBalance(address: string): Promise<number> {
     }),
   ])
 
+  // One slow chain shouldn't hide the rest, but no answer at all isn't a balance of zero.
+  if (results.every((result) => result.status === 'rejected')) {
+    throw new Error('Failed to read MOONEY balances')
+  }
+
   const [ethMooney, polygonMooney, arbMooney, baseMooney] = results.map(
     (result) => (result.status === 'fulfilled' ? result.value : 0)
   )
@@ -88,6 +93,8 @@ export function useTotalMooneyBalance(address: string | undefined) {
 
   return {
     balance: data ?? 0,
+    /** False while loading, and when the balance couldn't be read. */
+    isKnown: data !== undefined,
     isLoading,
   }
 }

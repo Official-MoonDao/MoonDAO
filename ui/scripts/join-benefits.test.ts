@@ -23,7 +23,7 @@ describe('/join benefits', () => {
       [
         job(6, paid),
         job(5, ''),
-        job(4, paid, NOW - 1),
+        job(4, paid, NOW - 86400),
         job(3, { v: 1, compensation: '$20 / hour' }),
         job(2, paid),
         job(1, paid),

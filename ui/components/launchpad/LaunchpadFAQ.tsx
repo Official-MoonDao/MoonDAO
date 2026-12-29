@@ -1,59 +1,87 @@
-import LaunchpadFAQs from './LaunchpadFAQs'
+import Link from 'next/link'
+import home from '../home/citizen/CitizenHome.module.css'
+import styles from './Launchpad.module.css'
+
+const FAQS = [
+  {
+    question: 'Who can use the Launchpad?',
+    answer: (
+      <>
+        Teams in the <Link href="/join">Space Acceleration Network</Link> can create Missions
+        directly and permissionlessly, but anyone with a space-related project can apply to create
+        their mission with the Launchpad—whether it's a research initiative, satellite deployment,
+        lunar lander payload, or even a human spaceflight mission—in order to start raising funds.
+        Apply now to tell us more about your objectives, fundraising goals, existing network, and
+        how we can help.
+      </>
+    ),
+  },
+  {
+    question: 'Why crowdfund a space mission with MoonDAO?',
+    answer:
+      'The Launchpad is built for transparency, security, and trust in fundraising, and it is open to a global audience without borders. Every transaction is publicly recorded, meaning full visibility for contributors as to how funds are used, and offers unique opportunities for contributors to continue interacting with the project, including through governance decision making via tokens, ongoing stakeholding, or even revenue share opportunities in some cases, all through transparent and auditable computer code.',
+  },
+  {
+    question: 'Is this platform only for space startups?',
+    answer:
+      "The Launchpad is primarily designed for space-related ventures, but any high-tech, hard-science, or deep-tech project aligned with MoonDAO's mission to help create or advance a lunar settlement could potentially launch a campaign.",
+  },
+  {
+    question: 'How much does it cost to launch a campaign?',
+    answer:
+      'There is no upfront cost to create a Mission, but standard Ethereum network (gas) fees apply when deploying smart contracts. The payout example above shows how a successful campaign can allocate funds. Check the specific mission’s terms for applicable fees and whether they are refundable. The MoonDAO treasury’s 17.5% token allocation has a 1-year cliff and vests through year four. Outlays from the MoonDAO treasury require a vote.',
+  },
+  {
+    question: 'How does the cliff and streaming work?',
+    answer:
+      "The tokens reserved for the Mission team (30% of the supply) and for MoonDAO (17.5%) are subject to a 1-year cliff, meaning none of them can be claimed during the first year. At the cliff a quarter unlocks, and the rest unlocks steadily until the end of year four. This prevents immediate sell-offs and keeps the team invested in the Mission's long-term success.",
+  },
+  {
+    question: 'Should I create an ERC-20 token for my campaign?',
+    answer:
+      "It depends on your project's goals. An ERC-20 token can provide liquidity, community ownership, and governance features, but it also introduces risks like speculation and regulatory concerns. Tokens allow for tradability on decentralized exchanges, enabling supporters to buy, sell, or hold them as part of the project's ecosystem. They can also incentivize engagement through governance rights or utility within the project. However, speculative trading can create volatility, potentially impacting long-term sustainability.",
+  },
+  {
+    question: 'Do I need to manage liquidity for my token?',
+    answer:
+      'If a mission launches successfully using an ERC-20 token, a liquidity pool (LP) will be created on Uniswap after the funding period ends. 5% of the raised ETH and 2.5% of the token supply will be added to the pool. Trading fees from the DEX will accrue to vMOONEY holders.',
+  },
+  {
+    question: 'Which payment networks are supported?',
+    answer:
+      'Fundraising will be limited to the Ethereum Virtual Machine (EVM), but contributors can participate across Ethereum mainnet and Layer 2 networks, including Arbitrum, Base, and Polygon. This ensures broad accessibility while keeping transactions efficient and cost-effective while also tying into the existing Space Acceleration Network and MoonDAO infrastructure, and the wider EVM ecosystem.',
+  },
+  {
+    question: 'Can contributors withdraw their funds if they change their minds?',
+    answer:
+      'Do not assume you can withdraw a contribution. Teams can disable refunds. If a mission misses its goal and opens a refund window, eligible contributors must redeem their tokens during that window. The amount may be less than the original contribution. Check the mission’s terms or ask the team about eligibility, timing and fees before you contribute.',
+  },
+  {
+    question: 'What are the tax and regulatory implications of fundraising?',
+    answer:
+      'Tax and regulatory requirements vary by jurisdiction, and funds raised through the Launchpad may be considered taxable income. Depending on local laws, you may need to report contributions, pay capital gains tax on held digital assets, or comply with securities regulations if your token is classified as an investment. Some regions also require KYC/AML compliance for fundraising. Since regulations are constantly evolving, we strongly recommend consulting a qualified legal or tax professional to ensure compliance. MoonDAO does not provide legal or tax advice, and responsibility for compliance rests with campaign creators.',
+  },
+]
 
 export default function LaunchpadFAQ() {
   return (
-    <section className="relative min-h-screen overflow-hidden bg-gradient-to-b from-[#0A0A0A] via-[#1A1A2E] to-[#16213E]">
-      {/* Decorative background elements */}
-      <div className="absolute inset-0">
-        {/* Animated gradient orbs with pulse effect */}
-        <div className="absolute top-1/4 left-1/4 w-32 h-32 bg-gradient-to-r from-[#6C407D] to-[#5F4BA2] rounded-full opacity-20 blur-xl animate-pulse" />
-        <div className="absolute bottom-1/3 right-1/4 w-24 h-24 bg-gradient-to-r from-[#5159CC] to-[#4660E7] rounded-full opacity-30 blur-lg animate-pulse delay-1000" />
-        <div className="absolute top-1/2 right-1/3 w-20 h-20 bg-gradient-to-r from-[#4660E7] to-[#6C407D] rounded-full opacity-25 blur-lg animate-pulse delay-2000" />
-        <div className="absolute top-3/4 left-1/3 w-16 h-16 bg-gradient-to-r from-[#5F4BA2] to-[#5159CC] rounded-full opacity-15 blur-lg animate-pulse delay-1500" />
-
-        {/* Large ambient blur backgrounds for depth */}
-        <div className="absolute top-1/4 right-1/4 w-96 h-96 bg-gradient-to-r from-[#6C407D]/10 to-[#5F4BA2]/10 rounded-full blur-3xl" />
-        <div className="absolute bottom-1/4 left-1/4 w-80 h-80 bg-gradient-to-r from-[#5159CC]/10 to-[#4660E7]/10 rounded-full blur-3xl" />
-        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-64 h-64 bg-gradient-to-br from-[#4660E7]/5 to-[#6C407D]/5 rounded-full blur-3xl" />
-
-        {/* Star point accents */}
-        <div className="absolute top-1/5 right-1/3 w-1 h-1 bg-white/30 rounded-full" />
-        <div className="absolute top-2/5 left-1/5 w-1 h-1 bg-cyan-400/40 rounded-full" />
-        <div className="absolute top-3/5 right-1/4 w-1 h-1 bg-purple-400/30 rounded-full" />
-        <div className="absolute bottom-1/3 left-1/3 w-1 h-1 bg-pink-400/40 rounded-full" />
-        <div className="absolute bottom-1/4 right-1/5 w-1 h-1 bg-blue-400/30 rounded-full" />
+    <section aria-labelledby="questions">
+      <h2 id="questions" className={`${home.title} ${styles.sectionTitle}`}>
+        Questions
+      </h2>
+      <div className={styles.faq}>
+        {FAQS.map(({ question, answer }) => (
+          <details key={question}>
+            <summary>
+              {question}
+              <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden>
+                <path d="m5 9 7 7 7-7" fill="none" stroke="currentColor" strokeWidth="2.6" />
+              </svg>
+            </summary>
+            <p className={styles.answer}>{answer}</p>
+          </details>
+        ))}
       </div>
-
-      <div className="relative z-10 container mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-24">
-        <div className="text-center mb-12 md:mb-16 lg:mb-20">
-          <h2 className="text-2xl md:text-3xl lg:text-4xl font-heading font-semibold text-white mb-6 md:mb-8">
-            Frequently Asked Questions
-          </h2>
-          <p className="text-white/80 text-base md:text-lg lg:text-xl xl:text-2xl text-center max-w-3xl mx-auto leading-relaxed">
-            Everything you need to know about launching your space mission.
-          </p>
-        </div>
-
-        <div className="max-w-5xl mx-auto">
-          <div className="bg-black/40 backdrop-blur-sm rounded-2xl md:rounded-3xl p-4 md:p-8 lg:p-12 border border-white/20 shadow-2xl">
-            <div className="relative">
-              {/* Subtle gradient background overlay */}
-              <div className="absolute inset-0 bg-gradient-to-br from-[#6C407D]/5 to-[#5F4BA2]/5 rounded-3xl" />
-              {/* Top accent border */}
-              <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-[#6C407D] to-[#5F4BA2] rounded-t-3xl" />
-
-              <div className="relative z-10">
-                <LaunchpadFAQs />
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Bottom fade gradient */}
-      <div className="absolute bottom-0 left-0 w-full h-32 bg-gradient-to-t from-black/50 to-transparent" />
-      {/* Top fade gradient */}
-      <div className="absolute top-0 right-0 w-full h-32 bg-gradient-to-b from-black/50 to-transparent" />
     </section>
   )
 }

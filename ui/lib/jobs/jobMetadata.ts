@@ -22,13 +22,6 @@ import { bytesOfString } from '@/lib/utils/strings'
 
 export const JOB_METADATA_VERSION = 1
 
-/**
- * Role descriptions are public so a link shared on X is not a dead end.
- * Application details (apply URL, how-to-apply, hiring process) stay a
- * Citizen perk. Flip this to `false` to also hide the description body.
- */
-export const JOB_DETAIL_PUBLIC = true
-
 export const MAX_METADATA_BYTES = 1024
 export const MAX_SUMMARY_CHARS = 280
 export const MAX_ENVELOPE_SKILLS = 8
@@ -557,6 +550,34 @@ export function getJobShareUrl(job: { id: number | string }): string {
   return `${DEPLOYED_ORIGIN}${getJobHref(job)}`
 }
 
+const DAY = 86400
+
+/** `endTime` 0 means the post never expires. */
+export function isJobOpen(
+  job: { endTime?: number },
+  now = Math.floor(Date.now() / 1000)
+): boolean {
+  return !job.endTime || !deadlinePassed(job.endTime, now)
+}
+
+/** The same rule as `isJobOpen`, for a jobs table query. */
+export function openJobsWhere(now = Math.floor(Date.now() / 1000)): string {
+  return `(endTime = 0 OR endTime > ${now - DAY})`
+}
+
+/** `query` must already be trimmed and lower case. */
+export function jobMatchesSearch(
+  job: { title?: string; description?: string; tag?: string; teamName?: string },
+  metadata: Pick<JobMetadataEnvelope, 'skills'>,
+  query: string
+): boolean {
+  return [job.title, job.description, job.tag, job.teamName, ...(metadata.skills || [])]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase()
+    .includes(query)
+}
+
 /** The date applications close: an explicit deadline, else the listing's expiry. */
 export function getApplicationDeadline(
   envelope: JobMetadataEnvelope,
@@ -564,6 +585,14 @@ export function getApplicationDeadline(
 ): number | undefined {
   if (envelope.deadline) return envelope.deadline
   return endTime && endTime > 0 ? endTime : undefined
+}
+
+/**
+ * A closing date is stored as the start of its day where the author is, and counts
+ * until that day is over.
+ */
+export function deadlinePassed(deadline: number, now = Math.floor(Date.now() / 1000)): boolean {
+  return deadline + DAY <= now
 }
 
 /**
@@ -586,9 +615,12 @@ export function formatDeadlineCountdown(
 ): string | null {
   const days = daysUntil(timestamp, now)
   if (days === null) return null
-  if (days < 0) return 'Closed'
-  if (days === 0) return 'Closes today'
+  if (deadlinePassed(timestamp!, now)) return 'Closed'
+  // The day can be over for the reader while it still runs for the author.
+  if (days <= 0) return 'Closes today'
   if (days === 1) return 'Closes tomorrow'
+  // Nobody counts in hundreds of days.
+  if (days > 60) return `Closes ${formatDate(timestamp)}`
   return `Closes in ${days} days`
 }
 
