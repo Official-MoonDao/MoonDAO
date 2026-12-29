@@ -80,7 +80,7 @@ function Transfers() {
   const [showSpam, setShowSpam] = useState(false)
   const { transactions, isLoading, error, retry } = useTransactions(page)
   const rows = useMemo(
-    () => (transactions ?? []).map((t: RawTransfer) => transferRow(t, MAIN_WALLET)),
+    () => ((transactions ?? []) as RawTransfer[]).map((t) => transferRow(t, MAIN_WALLET)),
     [transactions]
   )
   const spamCount = rows.filter((row) => !row.known).length
@@ -104,7 +104,7 @@ function Transfers() {
           <p className={styles.note}>No known token transfers on this page.</p>
         ) : (
           <ul className={styles.list} aria-busy={isLoading}>
-            {visible.map((row: ReturnType<typeof transferRow>, i: number) => (
+            {visible.map((row, i) => (
               <li key={row.hash + i} className={styles.row}>
                 <div className={styles.transfer}>
                   <p className={row.known ? styles.main : styles.note}>
