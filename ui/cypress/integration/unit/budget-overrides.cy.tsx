@@ -379,5 +379,110 @@ describe('budget overrides', () => {
       expect(parseUsdBudgetFromBody(body)).to.equal(2500)
       expect(extractUsdBudget({ body, totalBudgetUSDC: 0 }, { MDP: 1001 })).to.equal(2500)
     })
+
+    describe('Google Docs split-cell tables', () => {
+      const INDENT = ' '.repeat(25)
+      const row = (...cells: string[]) => [
+        `| ${cells[0]}`,
+        ...cells.slice(1).flatMap((cell) => ['', `${INDENT}| ${cell}`]),
+        '',
+        `${INDENT}|`,
+      ]
+      const budget = (...lines: string[]) =>
+        [
+          '# Budget (Table C)',
+          '',
+          ...row('Description', 'Amount (USD)', 'Justification'),
+          '| --- | --- | --- |',
+          ...lines,
+        ].join('\n')
+      const tickets = row('Tickets', '$2,000', 'Seats')
+
+      it('reads a Total row with an empty last cell when indented text follows', () => {
+        const body = budget(
+          ...tickets,
+          ...row('Total', '$2,500', ''),
+          '',
+          '    Paid in USDC.',
+          '',
+          'Thanks'
+        )
+        expect(parseUsdBudgetFromBody(body)).to.equal(2500)
+      })
+
+      it('reads a row with a very long justification', () => {
+        const long = ['| Tickets', '', `${INDENT}| $2,000`, '', `${INDENT}| Why`]
+        const body = budget(
+          ...long,
+          ...Array(60).fill('detail'),
+          `${INDENT}|`,
+          ...row('Food', '$500', 'Lunch')
+        )
+        expect(parseUsdBudgetFromBody(body)).to.equal(2500)
+      })
+
+      it('reads a row whose last cell closes on its own line', () => {
+        const body = budget(...tickets, '| Total', '', `${INDENT}| $2,500 |`)
+        expect(parseUsdBudgetFromBody(body)).to.equal(2500)
+      })
+
+      it('returns 0 rather than the line-item sum when the Total row never closes', () => {
+        const body = budget(...tickets, '| Total', '', `${INDENT}| $2,500`, '', 'Thanks')
+        expect(parseUsdBudgetFromBody(body)).to.equal(0)
+      })
+
+      it('returns 0 rather than a partial sum when a line item never closes', () => {
+        const body = budget(
+          '| Tickets',
+          '',
+          `${INDENT}| $2,000`,
+          '',
+          ...row('Food', '$500', 'Lunch')
+        )
+        expect(parseUsdBudgetFromBody(body)).to.equal(0)
+      })
+
+      it('still uses a readable Total when a line item never closes', () => {
+        const body = budget(
+          '| Tickets',
+          '',
+          `${INDENT}| $2,000 in total`,
+          '',
+          ...row('Total', '$2,500', '')
+        )
+        expect(parseUsdBudgetFromBody(body)).to.equal(2500)
+      })
+
+      for (const label of [
+        'Transactions (Table D)',
+        '**Transactions (Table D)**',
+        '### Transactions (Table D)',
+      ]) {
+        it(`does not add the transactions table to the ask: ${label}`, () => {
+          const split = budget(
+            ...tickets,
+            ...row('Food', '$500', 'Lunch'),
+            '',
+            label,
+            '',
+            ...row('Send', '$2,500', 'USDC')
+          )
+          expect(parseUsdBudgetFromBody(split)).to.equal(2500)
+
+          const singleLine = [
+            '# Budget (Table C)',
+            '| Item | Amount |',
+            '| --- | --- |',
+            '| Tickets | $2,000 |',
+            '| Food | $500 |',
+            '',
+            label,
+            '',
+            '| Send | $2,500 | USDC |',
+          ].join('\n')
+          expect(parseUsdBudgetFromBody(singleLine)).to.equal(2500)
+        })
+      }
+    })
   })
 })
