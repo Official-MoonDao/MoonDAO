@@ -1,59 +1,30 @@
-import { MinusIcon, PlusIcon } from '@heroicons/react/20/solid'
-import { useState } from 'react'
+import { PlusIcon } from '@heroicons/react/20/solid'
+import { ReactNode } from 'react'
 
-export default function FAQs({
-  faqs,
-}: {
-  faqs: {
-    question: any
-    answer: any
-  }[]
-}) {
-  const [faqExpanded, setFaqExpanded] = useState<boolean[]>(
-    Array.from({ length: faqs.length }, () => false)
-  )
+type FAQsProps = {
+  faqs: { question: ReactNode; answer: ReactNode }[]
+}
 
-  function toggleFAQ(index: number) {
-    setFaqExpanded((prev) => {
-      const newState = prev.map((value, i) => (i === index ? !value : false))
-      return newState
-    })
-  }
-
+/** Questions that open one at a time where the browser supports it. Works without JavaScript. */
+export default function FAQs({ faqs }: FAQsProps) {
   return (
-    <div>
+    <div className="border-t border-white/25">
       {faqs.map(({ question, answer }, i) => (
-        <div className="flex flex-col" key={`faq-${i}`}>
-          <div className="flex gap-4 mt-[5vw] md:mt-[2vw] items-center">
-            <button
-              type="button"
-              className="flex items-center justify-center gap-2 gradient-2 rounded-full h-9 w-9 aspect-square"
-              onClick={() => toggleFAQ(i)}
-            >
-              {faqExpanded[i] ? (
-                <MinusIcon className="w-5 h-5" color="white" />
-              ) : (
-                <PlusIcon className="w-5 h-5" color="white" />
-              )}
-            </button>
-            <h3
-              className="md:text-[max(1.5vw,20px)] 2xl:text-[22px] cursor-pointer"
-              onClick={() => toggleFAQ(i)}
-            >
-              {question}
-            </h3>
-          </div>
-          <div
-            className={`overflow-hidden transition-all duration-300 ease-in-out ${
-              faqExpanded[i] ? 'max-h-96 opacity-100' : 'max-h-0 opacity-0'
-            }`}
-          >
-            <div className="md:text-[max(1.2vw,16px)] 2xl:text-[18px] h-full pt-2 pb-5">
-              {answer}
-            </div>
-          </div>
-          <hr className="mt-4 w-full border-t border-gray-300" />
-        </div>
+        // `name` closes the open answer when another one opens. React 18's types don't know it yet.
+        <details
+          key={i}
+          {...{ name: 'faqs' }}
+          className="group border-b border-white/25 text-base md:text-lg"
+        >
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-6 rounded py-4 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-moon-gold [&::-webkit-details-marker]:hidden">
+            <h3 className="text-balance">{question}</h3>
+            <PlusIcon
+              aria-hidden
+              className="h-6 w-6 shrink-0 transition-transform duration-200 group-open:rotate-45 motion-reduce:transition-none"
+            />
+          </summary>
+          <div className="max-w-[65ch] pb-5 leading-relaxed text-white/80">{answer}</div>
+        </details>
       ))}
     </div>
   )

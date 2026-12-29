@@ -6,6 +6,7 @@
 export const FULLSCREEN_PATHS: string[] = [
   '/launch',
   '/home',
+  '/404',
   '/about',
   '/faq',
   '/constitution',
