@@ -15,6 +15,8 @@ type TeamMarketplaceProps = {
   isManager: boolean
   isCitizen: any
   listings?: TeamListingType[] // Optional: can be provided externally to avoid fetching
+  /** Re-reads `listings` when they are provided externally. */
+  onRefresh?: () => void
 }
 
 export default function TeamMarketplace({
@@ -25,6 +27,7 @@ export default function TeamMarketplace({
   isManager,
   isCitizen,
   listings: externalListings,
+  onRefresh,
 }: TeamMarketplaceProps) {
   const router = useRouter()
 
@@ -69,7 +72,8 @@ export default function TeamMarketplace({
   const listings = externalListings || internalListings
 
   const getEntityMarketplaceListings = () => {
-    mutate()
+    if (externalListings) onRefresh?.()
+    else mutate()
   }
 
   useEffect(() => {

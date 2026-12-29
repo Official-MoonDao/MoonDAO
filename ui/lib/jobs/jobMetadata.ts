@@ -557,6 +557,27 @@ export function getJobShareUrl(job: { id: number | string }): string {
   return `${DEPLOYED_ORIGIN}${getJobHref(job)}`
 }
 
+/** Same rule the jobs board queries by: `endTime` 0 means the post never expires. */
+export function isJobOpen(
+  job: { endTime?: number },
+  now = Math.floor(Date.now() / 1000)
+): boolean {
+  return !job.endTime || job.endTime >= now
+}
+
+/** `query` must already be trimmed and lower case. */
+export function jobMatchesSearch(
+  job: { title?: string; description?: string; tag?: string; teamName?: string },
+  metadata: Pick<JobMetadataEnvelope, 'skills'>,
+  query: string
+): boolean {
+  return [job.title, job.description, job.tag, job.teamName, ...(metadata.skills || [])]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase()
+    .includes(query)
+}
+
 /** The date applications close: an explicit deadline, else the listing's expiry. */
 export function getApplicationDeadline(
   envelope: JobMetadataEnvelope,

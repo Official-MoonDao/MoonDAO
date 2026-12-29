@@ -46,7 +46,7 @@ export default function Bridge() {
                   Lock for Voting Power
                 </Link>
                 <Link
-                  href="/projects"
+                  href="/governance"
                   className="flex-1 min-w-[140px] sm:min-w-0 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white py-2.5 sm:py-3 px-4 rounded-lg font-semibold text-sm transition-all duration-200 transform hover:scale-105 text-center"
                 >
                   View Governance

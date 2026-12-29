@@ -6,9 +6,11 @@ import {
   JOB_LOCATION_TYPES,
   JobMetadataEnvelope,
   getApplicationDeadline,
+  jobMatchesSearch,
   parseJobMetadata,
 } from '@/lib/jobs/jobMetadata'
 import { fetchActiveJobs } from '@/lib/jobs/jobsTable'
+import { attachTeamNames } from '@/lib/marketplace/marketplaceTable'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import { useChainDefault } from '@/lib/thirdweb/hooks/useChainDefault'
@@ -117,13 +119,7 @@ export default function Jobs({ jobs }: JobsProps) {
     const query = input.trim().toLowerCase()
 
     const matches = decorated.filter(({ job, metadata }) => {
-      if (query) {
-        const haystack = [job.title, job.description, job.tag, ...(metadata.skills || [])]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase()
-        if (!haystack.includes(query)) return false
-      }
+      if (query && !jobMatchesSearch(job, metadata, query)) return false
       if (category !== ALL && job.tag !== category) return false
       if (commitment !== ALL && metadata.commitmentType !== commitment) return false
       if (location !== ALL && metadata.locationType !== location) return false
@@ -304,7 +300,7 @@ export default function Jobs({ jobs }: JobsProps) {
 
 export async function getStaticProps() {
   try {
-    const jobs = await fetchActiveJobs(DEFAULT_CHAIN_V5)
+    const jobs = await attachTeamNames(DEFAULT_CHAIN_V5, await fetchActiveJobs(DEFAULT_CHAIN_V5))
 
     return {
       props: { jobs },
