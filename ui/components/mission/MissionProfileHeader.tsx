@@ -1,16 +1,10 @@
-import { PencilIcon } from '@heroicons/react/24/outline'
 import { DEFAULT_CHAIN_V5, OVERVIEW_FLIGHT_TERMS_AND_CONDITIONS_DOCS_URL } from 'const/config'
-import {
-  getMissionMinimumUsdGoal,
-  getMissionTagline,
-  MISSION_MINIMUM_GOAL_TOOLTIP,
-} from 'const/missionMilestones'
-import Image from 'next/image'
+import { getMissionMinimumUsdGoal, getMissionTagline } from 'const/missionMilestones'
 import Link from 'next/link'
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { ReactNode, useEffect, useMemo, useState } from 'react'
 import useETHPrice from '@/lib/etherscan/useETHPrice'
 import type { MissionFundingStats } from '@/lib/mission/fetchMissionFundingStats'
-import { getMissionMilestoneFunding } from '@/lib/mission/milestoneProgress'
+import { formatUsdCompact, getMissionMilestoneFunding } from '@/lib/mission/milestoneProgress'
 import {
   jbSubgraphVolumeToBigIntWei,
   weiBigintToEthNumber,
@@ -18,38 +12,50 @@ import {
 import { generatePrettyLink } from '@/lib/subscription/pretty-links'
 import { truncateTokenValue } from '@/lib/utils/numbers'
 import { useActiveAccount } from '@/lib/wallet/hooks'
-import IPFSRenderer from '../layout/IPFSRenderer'
-import StandardButton from '../layout/StandardButton'
-import Tooltip from '../layout/Tooltip'
+import home from '@/components/home/citizen/CitizenHome.module.css'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
 import MissionDeadlineCountdown from './MissionDeadlineCountdown'
-import MissionFundingBreakdown from './MissionFundingBreakdown'
-import MissionFundingMilestonesList from './MissionFundingMilestonesList'
-import MissionFundingProgressBar from './MissionFundingProgressBar'
+import MissionHero from './MissionHero'
 import MissionRefundNotice from './MissionRefundNotice'
-import MissionSingleLineTitle from './MissionSingleLineTitle'
+import styles from './Mission.module.css'
 
-// Loading skeleton components
-const TextSkeleton = ({ width, height = 'h-4' }: { width: string; height?: string }) => (
-  <div className={`animate-pulse bg-gray-300 rounded ${height} ${width}`} />
-)
+const usd = (amount: number) => `$${Math.round(amount).toLocaleString('en-US')}`
 
-function exactClosingTooltipText(deadline: number | undefined): string {
-  if (deadline == null || deadline === 0) {
-    return 'No closing date is set for this mission.'
-  }
-  return `Exact closing (UTC): ${new Date(deadline).toLocaleString('en-US', {
-    weekday: 'long',
-    month: 'long',
+const shortDate = (ms: number) =>
+  new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+
+const closingTime = (ms: number) =>
+  new Date(ms).toLocaleString('en-US', {
+    month: 'short',
     day: 'numeric',
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
-    second: '2-digit',
     hour12: false,
     timeZone: 'UTC',
     timeZoneName: 'short',
-  })}`
+  })
+
+function Fact({
+  label,
+  note,
+  testId,
+  children,
+}: {
+  label: string
+  note?: ReactNode
+  testId?: string
+  children: ReactNode
+}) {
+  return (
+    <div data-testid={testId}>
+      <dt>{label}</dt>
+      <dd>
+        {children}
+        {note && <span className={styles.factNote}>{note}</span>}
+      </dd>
+    </div>
+  )
 }
 
 interface MissionProfileHeaderProps {
@@ -57,7 +63,10 @@ interface MissionProfileHeaderProps {
   teamNFT: any
   ruleset: any
   fundingGoal: number
-  paymentsCount: number
+  /** Undefined until the count is known, so an unread count never shows as zero. */
+  paymentsCount?: number
+  /** When the project was created, in unix seconds. */
+  launchedAt?: number
   deadline: number | undefined
   duration: any
   deadlinePassed: boolean
@@ -80,17 +89,10 @@ interface MissionProfileHeaderProps {
   setMissionMetadataModalEnabled?: (enabled: boolean) => void
   setDeployTokenModalEnabled?: (enabled: boolean) => void
   contributeButton: React.ReactNode
-  /** SSR-aggregated funding stats (median contribution, unique backers,
-   *  total contributions). Provided only for the Overview Flight mission
-   *  (id 4). When the raise is closed (see `overviewRaiseClosed`) the header
-   *  uses these to render the "campaign success" stat row plus a 30-day seat
-   *  procurement countdown. */
+  /** SSR-aggregated funding stats, only for the Overview Flight (mission 4). */
   overviewStats?: MissionFundingStats | null
-  /** True only for the Overview Flight mission (id 4) while its raise is
-   *  wrapped up. When true the header swaps the live progress bar / milestones
-   *  / Goal + Deadline tiles for the success-stats + Seat Procurement layout.
-   *  When false (raise re-opened) the header renders the standard live funding
-   *  UI while keeping the Overview-specific page layout. */
+  /** True only while the Overview Flight raise is wrapped up: the live bar, goal and
+   *  deadline make way for the final counts and the seat procurement countdown. */
   overviewRaiseClosed?: boolean
 }
 
@@ -102,9 +104,9 @@ const MissionProfileHeader = React.memo(
   ({
     mission,
     teamNFT,
-    ruleset,
     fundingGoal,
     paymentsCount,
+    launchedAt,
     deadline,
     duration,
     deadlinePassed,
@@ -131,31 +133,26 @@ const MissionProfileHeader = React.memo(
   }: MissionProfileHeaderProps) => {
     const account = useActiveAccount()
     const { ethPrice } = useETHPrice(1, 'ETH_TO_USD')
+    const hasPrice = !!ethPrice && ethPrice > 0
 
-    const missionTagline = getMissionTagline(mission?.id, mission?.metadata?.tagline)
+    const tagline = getMissionTagline(mission?.id, mission?.metadata?.tagline)
     const minUsdGoal = getMissionMinimumUsdGoal(mission?.id)
     const milestone = getMissionMilestoneFunding(mission?.id, balanceWei, ethPrice)
     const terminalWei = totalFunding ?? BigInt(0)
     const subgraphWei = jbSubgraphVolumeToBigIntWei(subgraphVolume)
     const onChainRaisedWei = terminalWei >= subgraphWei ? terminalWei : subgraphWei
     const onChainEthRaised = weiBigintToEthNumber(onChainRaisedWei)
+    /** Neither the terminal nor the subgraph answered, so there is no amount to show. */
+    const raisedUnknown = balanceWei === null && onChainRaisedWei === BigInt(0)
 
-    /** Mission 4 (Frank's Overview Flight) gets a special header layout where
-     *  the title + tagline span the full content width, with the image and
-     *  funding card sitting side-by-side underneath. Other missions keep the
-     *  original side-by-side title/image arrangement. */
-    const isOverviewMission = mission?.id === 4 || String(mission?.id) === '4'
-
-    /** The Overview Flight (mission 4) raise being wrapped up. Only this drives
-     *  the "closed" funding UI (success stats + Seat Procurement panel);
-     *  `isOverviewMission` alone drives the page layout so the special layout
-     *  is preserved whether the raise is open or closed. */
+    const isOverviewMission = String(mission?.id) === '4'
     const isOverviewRaiseClosed = isOverviewMission && !!overviewRaiseClosed
 
-    /** Now-anchored values for the seat procurement countdown. We avoid
-     *  rendering anything until after the first client commit so the SSR
-     *  HTML doesn't bake in a wall-clock that immediately disagrees with
-     *  the user's local Date. */
+    const stageNumber = Number(stage)
+    const isOpen = !deadlinePassed && stageNumber !== 3 && stageNumber !== 4
+    const hasDeadline = deadline != null && deadline > 0
+
+    /** Set after mount, so the server's clock never ends up in the page. */
     const [now, setNow] = useState<number | null>(null)
     useEffect(() => {
       if (!isOverviewRaiseClosed || deadline == null || deadline <= 0) return
@@ -166,729 +163,348 @@ const MissionProfileHeader = React.memo(
 
     const seatProcurement = useMemo(() => {
       if (!isOverviewRaiseClosed || deadline == null || deadline <= 0) return null
-      const procurementEndMs = deadline + SEAT_PROCUREMENT_MS
-      const procurementEndDate = new Date(procurementEndMs)
-      const procurementEndLabel = procurementEndDate.toLocaleDateString('en-US', {
+      const endMs = deadline + SEAT_PROCUREMENT_MS
+      const endLabel = new Date(endMs).toLocaleDateString('en-US', {
         month: 'long',
         day: 'numeric',
         year: 'numeric',
       })
-      const periodElapsed = now != null && now >= procurementEndMs
+      const periodElapsed = now != null && now >= endMs
       let countdownLabel: string | null = null
       if (now != null && !periodElapsed) {
-        const msLeft = Math.max(0, procurementEndMs - now)
-        const totalMinutes = Math.floor(msLeft / 60_000)
+        const totalMinutes = Math.floor(Math.max(0, endMs - now) / 60_000)
         const days = Math.floor(totalMinutes / (60 * 24))
         const hours = Math.floor((totalMinutes % (60 * 24)) / 60)
         const minutes = totalMinutes % 60
         countdownLabel =
           days >= 1 ? `${days}d ${hours}h` : hours >= 1 ? `${hours}h ${minutes}m` : `${minutes}m`
       }
-      return {
-        procurementEndMs,
-        procurementEndLabel,
-        periodElapsed,
-        countdownLabel,
-      }
+      return { endLabel, periodElapsed, countdownLabel }
     }, [isOverviewRaiseClosed, deadline, now])
 
+    /** The median pay-in at today's ETH price, like the other USD figures here. */
     const overviewMedianUsd = useMemo(() => {
       if (!overviewStats || !ethPrice || ethPrice <= 0) return null
-      const wei = (() => {
-        try {
-          return BigInt(overviewStats.medianAmountWei || '0')
-        } catch {
-          return BigInt(0)
-        }
-      })()
-      if (wei === BigInt(0)) return 0
-      // Convert wei → ETH → USD using the current ETH price. The raise
-      // spanned a price range so this is an approximation, but it's the
-      // same convention the headline "raised" number uses, which keeps
-      // the on-page numbers internally consistent.
-      const eth = weiBigintToEthNumber(wei)
-      return eth * ethPrice
+      try {
+        return weiBigintToEthNumber(BigInt(overviewStats.medianAmountWei || '0')) * ethPrice
+      } catch {
+        return 0
+      }
     }, [overviewStats, ethPrice])
 
-    const titleBlock = (
-      <div className="space-y-2">
-        <div className="flex items-start gap-2">
-          {mission?.metadata?.name && (
-            <MissionSingleLineTitle
-              text={mission.metadata.name}
-              minPx={22}
-              // Allow the title to scale up when it has the full content
-              // width to itself (Overview Mission layout); cap at the
-              // standard size otherwise.
-              maxPx={isOverviewMission ? 64 : 42}
-              data-testid="mission-profile-title"
-            />
-          )}
-          {isManager && setMissionMetadataModalEnabled && (
-            <button
-              className="shrink-0 mt-1 p-2 bg-white/5 hover:bg-white/10 backdrop-blur-sm rounded-xl transition-all duration-200 border border-white/10 hover:border-white/20"
-              onClick={() => setMissionMetadataModalEnabled(true)}
-              title="Edit Mission"
-            >
-              <PencilIcon width={16} height={16} className="text-white/70 hover:text-white" />
-            </button>
-          )}
-        </div>
-        {missionTagline && (
-          <p
-            className={
-              isOverviewMission
-                ? 'text-base sm:text-lg md:text-xl text-gray-300 leading-relaxed max-w-3xl'
-                : 'text-base sm:text-lg text-gray-400 leading-relaxed max-w-2xl'
-            }
-          >
-            {missionTagline}
-          </p>
+    const contributions =
+      isOverviewRaiseClosed && overviewStats?.totalContributions != null
+        ? overviewStats.totalContributions
+        : paymentsCount
+
+    const goalEth = fundingGoal / 1e18
+    const rawProgress = milestone
+      ? milestone.segment?.progressPercent
+      : raisedUnknown || !fundingGoal
+      ? undefined
+      : (onChainEthRaised / goalEth) * 100
+    const progress =
+      rawProgress != null && Number.isFinite(rawProgress)
+        ? Math.min(100, Math.max(0, rawProgress))
+        : null
+    const progressLabel =
+      progress == null
+        ? null
+        : `${progress > 0 && progress < 1 ? progress.toFixed(2) : Math.floor(progress)}%`
+
+    const teamName = teamNFT?.metadata?.name
+    const headline = isLoadingTotalFunding ? (
+      <span className={styles.skeleton} role="status" aria-label="Loading the amount raised" />
+    ) : milestone ? (
+      <>
+        <strong>
+          {milestone.combinedUsd == null
+            ? 'Estimate unavailable'
+            : `≈${usd(milestone.combinedUsd)}`}
+        </strong>
+        {minUsdGoal != null && !isOverviewRaiseClosed ? (
+          <span>toward the {usd(minUsdGoal)} milestone</span>
+        ) : (
+          <span>raised and committed</span>
         )}
-        {/* Team Attribution sits with the title in the Overview layout so it
-            reads as part of the full-width header block. */}
-        {isOverviewMission && ruleset && teamNFT?.metadata?.name && (
-          <div className="flex flex-wrap items-center gap-1.5 text-sm text-gray-500 pt-1">
-            <span>
-              Launched{' '}
-              {new Date(ruleset?.[0]?.start * 1000).toLocaleDateString('en-US', {
-                month: 'short',
-                day: 'numeric',
-                year: 'numeric',
-              })}
-            </span>
-            <span>·</span>
-            <Link
-              href={`/team/${generatePrettyLink(teamNFT?.metadata?.name)}`}
-              className="text-indigo-400 hover:text-indigo-300 transition-colors duration-200"
-            >
-              {teamNFT?.metadata?.name}
-            </Link>
-          </div>
-        )}
-      </div>
+      </>
+    ) : raisedUnknown ? (
+      <span>The amount raised is unavailable right now.</span>
+    ) : (
+      <>
+        <strong>
+          {hasPrice
+            ? usd(onChainEthRaised * ethPrice)
+            : `${truncateTokenValue(onChainEthRaised, 'ETH')} ETH`}
+        </strong>
+        <span>
+          raised
+          {hasPrice && ` (${truncateTokenValue(onChainEthRaised, 'ETH')} ETH)`}
+        </span>
+      </>
     )
 
-    /** The Overview Mission's artwork is essentially square, so stretching it
-     *  to fill the funding card's height on `lg+` (the default behaviour) was
-     *  cropping the top and bottom via `object-cover`. For mission 4 we lock
-     *  the image to `aspect-square` at every breakpoint and let it fill its
-     *  column (the grid below splits 1:1 for Overview, so the column width
-     *  ≈580px on a 1200px layout — the resulting square is balanced against
-     *  the funding card height-wise). We use `object-contain` so any minor
-     *  source-aspect mismatch shows thin matching-color letterboxing instead
-     *  of cropping subject matter.
-     *
-     *  Other missions keep the existing fill-to-match behaviour so wider
-     *  mission images can still match the copy column. */
-    const imageAspectClass = isOverviewMission
-      ? 'h-40 sm:h-52 w-full lg:aspect-square lg:h-auto'
-      : 'h-40 sm:h-56 w-full lg:aspect-auto lg:h-full lg:min-h-[220px]'
-    const imageWrapperClass = isOverviewMission
-      ? 'w-full min-w-0 flex flex-col'
-      : 'w-full min-w-0 lg:h-full lg:min-h-0 flex flex-col'
-    const imageObjectFitClass = isOverviewMission
-      ? // matches the page bg so any letterbox bars look intentional, not boxed
-        'object-contain bg-[#090d21]'
-      : 'object-cover'
-
-    const imageBlock = (
-      <div className={imageWrapperClass}>
-        <div className="relative group w-full flex-1 min-h-0">
-          {mission?.metadata?.logoUri ? (
-            <div
-              className={`relative ${imageAspectClass} rounded-2xl shadow-2xl border border-white/10 overflow-hidden`}
-            >
-              <IPFSRenderer
-                src={mission?.metadata?.logoUri}
-                fillContainer
-                className={`${imageObjectFitClass} transition-transform duration-500 group-hover:scale-[1.02]`}
-                height={640}
-                width={640}
-                alt="Mission Image"
-                sizes="(max-width: 1024px) 100vw, 480px"
-              />
-              {teamNFT?.metadata?.image && (
-                <div className="absolute bottom-3 right-3 sm:bottom-4 sm:right-4">
-                  <IPFSRenderer
-                    src={teamNFT?.metadata?.image}
-                    className="w-16 h-16 sm:w-[4.5rem] sm:h-[4.5rem] rounded-full border-2 border-[#090d21] shadow-lg ring-2 ring-white/10"
-                    height={72}
-                    width={72}
-                    alt="Team Image"
-                  />
-                </div>
-              )}
-            </div>
-          ) : (
-            <div
-              className={`${imageAspectClass} rounded-2xl border border-white/10 bg-gradient-to-br from-slate-800 to-slate-900 flex items-center justify-center shadow-2xl`}
-            >
-              <div className="text-center px-4">
-                <div className="w-12 h-12 mx-auto mb-3 bg-indigo-500/20 rounded-xl flex items-center justify-center">
-                  <Image src="/assets/icon-star-blue.svg" alt="Mission" width={24} height={24} />
-                </div>
-                <p className="text-gray-500 text-sm">Mission Image</p>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-    )
+    const managerButton = `${home.ghost} !text-white !text-base !min-h-[2.75rem]`
 
     return (
-      <div className="w-full bg-[#090d21] relative">
-        {/* Background */}
-        <div className="absolute inset-0 bg-gradient-to-b from-indigo-950/20 via-transparent to-transparent pointer-events-none" />
-
-        <div className="relative z-10 w-full px-5 md:px-8 lg:px-12 pt-6 pb-4 lg:pt-8 lg:pb-6">
-          <div
-            className={`w-full max-w-[1200px] mx-auto ${
-              isOverviewMission
-                ? // Overview Mission layout: title spans full width up top,
-                  //   then image + funding card side-by-side below.
-                  'flex flex-col gap-6 lg:gap-8'
-                : ''
-            }`}
-          >
-            {isOverviewMission && titleBlock}
-            <div
-              className={`w-full grid grid-cols-1 gap-8 lg:gap-10 items-start lg:items-stretch ${
-                isOverviewMission
-                  ? // 2:3 split: shrinks the (square) artwork column so the
-                    //   image height — which drives the row height — is
-                    //   smaller, while the funding card claims more
-                    //   horizontal real-estate. Net effect: less empty
-                    //   vertical space inside the contribute card.
-                    'lg:grid-cols-[2fr_3fr]'
-                  : 'lg:grid-cols-[3fr_2fr] max-w-[1200px] mx-auto'
-              }`}
-            >
-              {/* Mission image — square on mobile; on lg stretches to match copy column height (object-cover) */}
-              {imageBlock}
-
-              {/* Mission copy + funding (same column width as image on lg) */}
-              <div className="flex flex-col justify-center lg:justify-start min-w-0 mt-1 lg:mt-0 lg:h-full lg:min-h-0 space-y-4">
-                {/* Title & Tagline (only in the default layout — the Overview
-                    layout renders these full-width above this grid). */}
-                {!isOverviewMission && titleBlock}
-
-                {/* Team Attribution (only in the default layout — Overview puts
-                    this with the title block). */}
-                {!isOverviewMission && ruleset && teamNFT?.metadata?.name && (
-                  <div className="flex flex-wrap items-center gap-1.5 text-sm text-gray-500">
-                    <span>
-                      Launched{' '}
-                      {new Date(ruleset?.[0]?.start * 1000).toLocaleDateString('en-US', {
-                        month: 'short',
-                        day: 'numeric',
-                        year: 'numeric',
-                      })}
-                    </span>
-                    <span>·</span>
-                    <Link
-                      href={`/team/${generatePrettyLink(teamNFT?.metadata?.name)}`}
-                      className="text-indigo-400 hover:text-indigo-300 transition-colors duration-200"
-                    >
-                      {teamNFT?.metadata?.name}
-                    </Link>
-                  </div>
-                )}
-
-                {/* Funding Card. For the Overview Mission we stretch this
-                    card to fill the full height of the row so its bottom
-                    edge aligns with the square hero image. The content
-                    inside stays top-aligned and the bottom (Stats Row) is
-                    pushed to the card's bottom via mt-auto, which gives a
-                    balanced look without big midsection gaps. */}
-                <div
-                  className={`bg-white/[0.03] backdrop-blur-sm rounded-2xl p-3 sm:p-5 border border-white/[0.06] w-full ${
-                    isOverviewMission ? 'lg:flex-1 lg:min-h-0 lg:flex lg:flex-col' : ''
-                  }`}
-                >
-                  {/* Amount Raised + CTA Row */}
-                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-4">
-                    {milestone ? (
-                      <div className="min-w-0 w-full">
-                        <MissionFundingBreakdown funding={milestone} />
-                      </div>
-                    ) : (
-                      <div className="flex items-baseline gap-2 flex-wrap">
-                        {isLoadingTotalFunding || !ethPrice || ethPrice <= 0 ? (
-                          <TextSkeleton width="w-24" height="h-8" />
-                        ) : (
-                          <span className="text-2xl sm:text-3xl font-heading font-semibold text-white">
-                            {`$${Math.round(onChainEthRaised * ethPrice).toLocaleString()}`}
-                          </span>
-                        )}
-                        <div className="flex items-center gap-1 flex-shrink-0">
-                          <span className="text-xs sm:text-sm font-medium text-indigo-400 uppercase tracking-wider">
-                            raised
-                          </span>
-                          <Tooltip
-                            compact
-                            text={
-                              isLoadingTotalFunding
-                                ? 'Loading...'
-                                : `${truncateTokenValue(
-                                    onChainEthRaised,
-                                    'ETH'
-                                  ).toLocaleString()} ETH has been raised. The USD equivalent fluctuates based on the current price of Ethereum.`
-                            }
-                            buttonClassName="!h-3.5 !w-3.5 !text-[8px] !pl-0 -ml-0.5"
-                          >
-                            ?
-                          </Tooltip>
-                        </div>
-                      </div>
-                    )}
-                    <div className="flex flex-col items-stretch sm:items-end gap-2">
-                      {contributeButton}
-                      {/* Manager Actions */}
-                      {account && isManager && (
-                        <div className="flex flex-wrap gap-2">
-                          {deadlinePassed && Number(stage) !== 3 && (
-                            <>
-                              <PrivyWeb3Button
-                                requiredChain={DEFAULT_CHAIN_V5}
-                                className="group bg-white/5 hover:bg-indigo-500/10 text-white py-1.5 px-3 rounded-lg transition-all duration-200 border border-white/10 hover:border-indigo-400/30 disabled:opacity-30 disabled:cursor-not-allowed text-xs"
-                                label={
-                                  <div className="flex items-center gap-1.5">
-                                    <Image
-                                      src="/assets/icon-raised-tokens.svg"
-                                      alt="Tokens"
-                                      width={12}
-                                      height={12}
-                                      className="opacity-60 group-hover:opacity-100"
-                                    />
-                                    <span>Tokens</span>
-                                  </div>
-                                }
-                                action={sendReservedTokens}
-                                isDisabled={!availableTokens}
-                              />
-                              <PrivyWeb3Button
-                                requiredChain={DEFAULT_CHAIN_V5}
-                                className="group bg-white/5 hover:bg-blue-500/10 text-white py-1.5 px-3 rounded-lg transition-all duration-200 border border-white/10 hover:border-blue-400/30 disabled:opacity-30 disabled:cursor-not-allowed text-xs"
-                                label={
-                                  <div className="flex items-center gap-1.5">
-                                    <Image
-                                      src="/assets/icon-crowdfunding.svg"
-                                      alt="Payouts"
-                                      width={12}
-                                      height={12}
-                                      className="opacity-60 group-hover:opacity-100"
-                                    />
-                                    <span>Payouts</span>
-                                  </div>
-                                }
-                                action={sendPayouts}
-                                isDisabled={!availablePayouts}
-                              />
-                              {stage === 2 && (
-                                <PrivyWeb3Button
-                                  requiredChain={DEFAULT_CHAIN_V5}
-                                  className="group bg-white/5 hover:bg-emerald-500/10 text-white py-1.5 px-3 rounded-lg transition-all duration-200 border border-white/10 hover:border-emerald-400/30 disabled:opacity-30 disabled:cursor-not-allowed text-xs"
-                                  label={
-                                    <div className="flex items-center gap-1.5">
-                                      <Image
-                                        src="/assets/icon-ethereum.svg"
-                                        alt="Liquidity"
-                                        width={12}
-                                        height={12}
-                                        className="opacity-60 group-hover:opacity-100"
-                                      />
-                                      <span>Liquidity</span>
-                                    </div>
-                                  }
-                                  action={deployLiquidityPool}
-                                  isDisabled={!poolDeployerAddress}
-                                />
-                              )}
-                            </>
-                          )}
-                          {setDeployTokenModalEnabled && !token?.tokenAddress && (
-                            <StandardButton
-                              id="deploy-token-button"
-                              className="bg-white/5 hover:bg-indigo-500/10 text-white py-1.5 px-3 rounded-lg transition-all duration-200 border border-white/10 hover:border-indigo-400/30 text-xs"
-                              borderRadius="rounded-lg"
-                              onClick={() => setDeployTokenModalEnabled(true)}
-                            >
-                              Deploy Token
-                            </StandardButton>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Progress Bar — hidden while the Overview Flight raise is
-                    wrapped up (mission 4). All other missions, and mission 4
-                    once its raise re-opens, get the live bar + milestone list. */}
-                  {!isOverviewRaiseClosed && (!milestone || milestone.segment) && (
-                    <div className="mb-4">
-                      <MissionFundingProgressBar
-                        fundingGoal={fundingGoal}
-                        volume={onChainEthRaised}
-                        compact={true}
-                        progressOverride={milestone?.segment?.progressPercent}
-                        caption={milestone?.caption ?? undefined}
-                      />
-                      {milestone?.segment && milestone.combinedUsd != null ? (
-                        <MissionFundingMilestonesList
-                          milestones={milestone.steps}
-                          raisedUsd={milestone.combinedUsd}
-                          nextMilestoneIndex={milestone.segment.nextMilestoneIndex}
-                        />
-                      ) : null}
-                    </div>
-                  )}
-
-                  {!isOverviewRaiseClosed && !deadlinePassed && Number(stage) !== 3 && Number(stage) !== 4 && (
-                    <div className="mb-4">
-                      <MissionRefundNotice
-                        refundPeriod={refundPeriod}
-                        isOverviewMission={isOverviewMission}
-                      />
-                      {isOverviewMission && (
-                        <Link
-                          href={OVERVIEW_FLIGHT_TERMS_AND_CONDITIONS_DOCS_URL}
-                          className="text-sm text-indigo-300 underline"
-                        >
-                          Overview Flight Terms and Conditions
-                        </Link>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Contributions-closed banner — Overview Flight only. Sits
-                    directly above the Seat Procurement panel so the reader
-                    immediately understands why the live progress / pay UI
-                    is gone before reading about the 30-day procurement period. */}
-                  {isOverviewRaiseClosed && (
-                    <div
-                      data-testid="overview-contributions-closed-banner"
-                      className="mb-3 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 flex items-start gap-3"
-                    >
-                      <span
-                        aria-hidden="true"
-                        className="mt-1 inline-block h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_0_3px_rgba(52,211,153,0.18)]"
-                      />
-                      <div className="min-w-0">
-                        <p className="text-white text-sm font-semibold leading-snug">
-                          Contributions are now closed
-                        </p>
-                        <p className="text-gray-400 text-xs sm:text-[13px] leading-relaxed mt-0.5">
-                          The Overview Flight raise has wrapped up — no further contributions are
-                          being accepted.
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Seat Procurement Period — Overview Flight only. Replaces
-                    the milestone progress UI now that the raise has wrapped
-                    up. Anchored to the on-chain deadline, hydrated client
-                    side so SSR doesn't bake a stale countdown into HTML. */}
-                  {isOverviewRaiseClosed && seatProcurement && (
-                    <div
-                      data-testid="overview-seat-procurement-panel"
-                      className="mb-4 rounded-2xl border border-indigo-400/20 bg-gradient-to-br from-indigo-500/10 via-indigo-500/5 to-transparent p-4 sm:p-5"
-                    >
-                      <div className="flex items-start justify-between gap-3 flex-wrap">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="text-[10px] sm:text-[11px] uppercase tracking-wider font-medium text-indigo-300/90">
-                              Seat Procurement Period
-                            </span>
-                            <Tooltip
-                              compact
-                              text="The seat procurement period is separate from any refund window."
-                              buttonClassName="!h-3.5 !w-3.5 !text-[8px] !pl-0 -ml-0.5"
-                            >
-                              ?
-                            </Tooltip>
-                          </div>
-                          <p className="text-white font-heading font-semibold text-base sm:text-lg leading-tight mt-1">
-                            {seatProcurement.periodElapsed
-                              ? 'Period Closed'
-                              : `Ends ${seatProcurement.procurementEndLabel}`}
-                          </p>
-                        </div>
-                        {!seatProcurement.periodElapsed && (
-                          <div className="text-right">
-                            <span className="text-[10px] sm:text-[11px] uppercase tracking-wider font-medium text-gray-400">
-                              Time Remaining
-                            </span>
-                            <p
-                              data-testid="overview-seat-procurement-countdown"
-                              className="text-white font-heading font-semibold text-base sm:text-lg leading-tight mt-1"
-                            >
-                              {seatProcurement.countdownLabel ?? '\u2014'}
-                            </p>
-                          </div>
-                        )}
-                      </div>
-                      <p className="text-gray-300/90 text-xs sm:text-sm leading-relaxed mt-3">
-                        {seatProcurement.periodElapsed
-                          ? `The ${SEAT_PROCUREMENT_DAYS}-day seat procurement period has ended.`
-                          : `Frank's team has ${SEAT_PROCUREMENT_DAYS} days from the close of the raise to secure a confirmed seat to space.`}{' '}
-                        If a seat cannot be secured, check the{' '}
-                        <Link href={OVERVIEW_FLIGHT_TERMS_AND_CONDITIONS_DOCS_URL} className="underline">
-                          Overview Flight Terms and Conditions
-                        </Link>{' '}
-                        for refund eligibility and timing.
-                      </p>
-                    </div>
-                  )}
-
-                  {/* Stats Row. On the Overview layout the funding card is
-                    stretched to match the hero image; mt-auto pushes this
-                    row to the card's bottom so the extra height shows up
-                    as breathing room above the stats rather than a gap
-                    below them.
-
-                    Mission 4 (Overview Flight, wrapped up) swaps the Goal
-                    tile for "Unique Backers" + "Median Contribution"
-                    success metrics, drops the Deadline tile (the Seat
-                    Procurement Period panel above already contains the
-                    relevant date), and keeps the Contributions tile. */}
-                  <div
-                    className={`grid gap-2 sm:gap-3 ${
-                      isOverviewMission ? 'grid-cols-3' : 'grid-cols-3'
-                    } ${isOverviewMission ? 'lg:mt-auto' : ''}`}
-                    data-testid={isOverviewRaiseClosed ? 'overview-stats-row' : undefined}
+      <MissionHero
+        name={mission?.metadata?.name}
+        tagline={tagline}
+        image={mission?.metadata?.logoUri}
+        meta={
+          teamName || isManager ? (
+            <>
+              {teamName && (
+                <p>
+                  {launchedAt ? `Launched ${shortDate(launchedAt * 1000)} by ` : 'By '}
+                  <Link
+                    href={`/team/${generatePrettyLink(teamName)}`}
+                    className={styles.inlineLink}
                   >
-                    {/* Goal — hidden only while the Overview raise is wrapped up
-                      (goal/progress not relevant then); shown for every other
-                      mission and for mission 4 once the raise re-opens. */}
-                    {!isOverviewRaiseClosed && (
-                      <div className="bg-white/[0.03] rounded-xl p-2 sm:p-3 border border-white/[0.05] min-w-0">
-                        <div className="flex items-center gap-1 sm:gap-1.5 mb-1.5 min-w-0">
-                          <Image
-                            src="/assets/launchpad/target.svg"
-                            alt="Goal"
-                            width={14}
-                            height={14}
-                            className="opacity-60 flex-shrink-0"
-                          />
-                          <span className="text-gray-500 text-[11px] uppercase tracking-wider font-medium truncate">
-                            {minUsdGoal != null ? 'Milestone' : 'Goal'}
-                          </span>
-                          <span className="flex-shrink-0">
-                            <Tooltip
-                              compact
-                              text={
-                                minUsdGoal != null
-                                  ? MISSION_MINIMUM_GOAL_TOOLTIP
-                                  : 'The on-chain funding goal. Refunds depend on this mission’s settings and terms.'
-                              }
-                              buttonClassName="!h-3.5 !w-3.5 !text-[8px] !pl-0 -ml-0.5"
-                            >
-                              ?
-                            </Tooltip>
-                          </span>
-                        </div>
-                        {minUsdGoal != null ? (
-                          <p className="text-white font-heading font-semibold text-[11px] sm:text-sm truncate">
-                            ${minUsdGoal.toLocaleString('en-US')}
-                          </p>
-                        ) : (
-                          <Tooltip
-                            text={
-                              !isLoadingTotalFunding && ethPrice && ethPrice > 0
-                                ? `$${Math.round((fundingGoal / 1e18) * ethPrice).toLocaleString()}`
-                                : `Loading...`
-                            }
-                            wrap
-                          >
-                            <p className="text-white font-heading font-semibold text-[11px] sm:text-sm truncate">
-                              {+(fundingGoal / 1e18).toFixed(3)} ETH
-                            </p>
-                          </Tooltip>
-                        )}
-                      </div>
-                    )}
-
-                    {/* Deadline — hidden only while the Overview raise is wrapped
-                      up (the Seat Procurement Period panel renders the relevant
-                      closing context then). Shown again once it re-opens. */}
-                    {!isOverviewRaiseClosed && (
-                      <div className="bg-white/[0.03] rounded-xl p-2 sm:p-3 border border-white/[0.05] min-w-0">
-                        <div className="flex items-center gap-1 sm:gap-1.5 mb-1.5 min-w-0">
-                          <Image
-                            src="/assets/launchpad/clock.svg"
-                            alt="Deadline"
-                            width={14}
-                            height={14}
-                            className="opacity-60 flex-shrink-0"
-                          />
-                          <span className="text-gray-500 text-[11px] uppercase tracking-wider font-medium truncate">
-                            {refundPeriodPassed || Number(stage) === 3
-                              ? 'Status'
-                              : deadlinePassed
-                              ? 'Closed'
-                              : 'Deadline'}
-                          </span>
-                          {/* Hide the exact-closing tooltip for the Overview
-                            mission while it's open — the tile reads "Open"
-                            (no meaningful closing date), so surfacing the
-                            far-out on-chain deadline would contradict it. */}
-                          {deadline != null &&
-                          deadline > 0 &&
-                          (!isOverviewMission || deadlinePassed) ? (
-                            <span className="flex-shrink-0">
-                              <Tooltip
-                                text={exactClosingTooltipText(deadline)}
-                                compact
-                                buttonClassName="!h-3.5 !w-3.5 !text-[8px] !pl-0 -ml-0.5"
-                              >
-                                ?
-                              </Tooltip>
-                            </span>
-                          ) : null}
-                        </div>
-                        {refundPeriodPassed || deadlinePassed ? (
-                          <p className="text-white font-heading font-semibold text-[10px] sm:text-sm break-words leading-tight">
-                            {deadlinePassed
-                              ? `${new Date(deadline || 0).toLocaleDateString('en-US', {
-                                  month: 'short',
-                                  day: 'numeric',
-                                  year: 'numeric',
-                                })}`
-                              : 'REFUNDED'}
-                          </p>
-                        ) : Number(stage) === 3 ? (
-                          <p className="text-white font-heading font-semibold text-[10px] sm:text-sm break-words leading-tight">
-                            REFUND
-                          </p>
-                        ) : isOverviewMission ? (
-                          // The Overview Flight re-open runs without a meaningful
-                          // closing date (the on-chain deadline is set far out),
-                          // so a day-countdown would read as noise. Show a simple
-                          // open status instead.
-                          <p className="text-white font-heading font-semibold text-[10px] sm:text-sm break-words leading-tight">
-                            Open
-                          </p>
-                        ) : deadline != null && deadline > 0 ? (
-                          <MissionDeadlineCountdown deadline={deadline} />
-                        ) : (
-                          <p className="text-white font-heading font-semibold text-[10px] sm:text-sm break-words leading-tight">
-                            {duration}
-                          </p>
-                        )}
-                      </div>
-                    )}
-
-                    {/* Contributions */}
-                    <div className="bg-white/[0.03] rounded-xl p-2 sm:p-3 border border-white/[0.05] min-w-0">
-                      <div className="flex items-center gap-1 sm:gap-1.5 mb-1.5 min-w-0">
-                        <Image
-                          src="/assets/icon-backers.svg"
-                          alt="Contributions"
-                          width={14}
-                          height={14}
-                          className="opacity-60 flex-shrink-0"
-                        />
-                        <span className="text-gray-500 text-[11px] uppercase tracking-wider font-medium truncate">
-                          Contributions
-                        </span>
-                      </div>
-                      <p className="text-white font-heading font-semibold text-[11px] sm:text-sm">
-                        {(isOverviewRaiseClosed && overviewStats?.totalContributions != null
-                          ? overviewStats.totalContributions
-                          : paymentsCount) || 0}
-                      </p>
-                    </div>
-
-                    {/* Unique Backers — Overview Flight, wrapped-up raise only */}
-                    {isOverviewRaiseClosed && (
-                      <div
-                        className="bg-white/[0.03] rounded-xl p-2 sm:p-3 border border-white/[0.05] min-w-0"
-                        data-testid="overview-unique-backers"
-                      >
-                        <div className="flex items-center gap-1 sm:gap-1.5 mb-1.5 min-w-0">
-                          <Image
-                            src="/assets/icon-backers.svg"
-                            alt="Unique backers"
-                            width={14}
-                            height={14}
-                            className="opacity-60 flex-shrink-0"
-                          />
-                          <span className="text-gray-500 text-[11px] uppercase tracking-wider font-medium truncate">
-                            Unique Backers
-                          </span>
-                          <span className="flex-shrink-0">
-                            <Tooltip
-                              compact
-                              text="Distinct wallets that contributed to this raise (counted by pay-event beneficiary on the Juicebox subgraph)."
-                              buttonClassName="!h-3.5 !w-3.5 !text-[8px] !pl-0 -ml-0.5"
-                            >
-                              ?
-                            </Tooltip>
-                          </span>
-                        </div>
-                        <p className="text-white font-heading font-semibold text-[11px] sm:text-sm">
-                          {overviewStats?.uniqueBackers != null
-                            ? overviewStats.uniqueBackers.toLocaleString('en-US')
-                            : '—'}
-                        </p>
-                      </div>
-                    )}
-
-                    {/* Median Contribution — Overview Flight, wrapped-up raise only */}
-                    {isOverviewRaiseClosed && (
-                      <div
-                        className="bg-white/[0.03] rounded-xl p-2 sm:p-3 border border-white/[0.05] min-w-0"
-                        data-testid="overview-median-contribution"
-                      >
-                        <div className="flex items-center gap-1 sm:gap-1.5 mb-1.5 min-w-0">
-                          <Image
-                            src="/assets/launchpad/target.svg"
-                            alt="Median"
-                            width={14}
-                            height={14}
-                            className="opacity-60 flex-shrink-0"
-                          />
-                          <span className="text-gray-500 text-[11px] uppercase tracking-wider font-medium truncate">
-                            Median Contribution
-                          </span>
-                          <span className="flex-shrink-0">
-                            <Tooltip
-                              compact
-                              text="Median on-chain pay event amount. Converted to USD using the current ETH/USD rate, so it's an approximation across the raise's price range."
-                              buttonClassName="!h-3.5 !w-3.5 !text-[8px] !pl-0 -ml-0.5"
-                            >
-                              ?
-                            </Tooltip>
-                          </span>
-                        </div>
-                        {overviewMedianUsd == null ? (
-                          <p className="text-white font-heading font-semibold text-[11px] sm:text-sm">
-                            —
-                          </p>
-                        ) : overviewMedianUsd <= 0 ? (
-                          <p className="text-white font-heading font-semibold text-[11px] sm:text-sm">
-                            $0
-                          </p>
-                        ) : overviewMedianUsd >= 1 ? (
-                          <p className="text-white font-heading font-semibold text-[11px] sm:text-sm">
-                            ${Math.round(overviewMedianUsd).toLocaleString('en-US')}
-                          </p>
-                        ) : (
-                          <p className="text-white font-heading font-semibold text-[11px] sm:text-sm">
-                            ${overviewMedianUsd.toFixed(2)}
-                          </p>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </div>
+                    {teamName}
+                  </Link>
+                </p>
+              )}
+              {isManager && setMissionMetadataModalEnabled && (
+                <button
+                  type="button"
+                  className={styles.small}
+                  onClick={() => setMissionMetadataModalEnabled(true)}
+                >
+                  Edit mission
+                </button>
+              )}
+            </>
+          ) : undefined
+        }
+      >
+        <div>
+          <p className={styles.raised}>{headline}</p>
+          {!isOverviewRaiseClosed && progress != null && (
+            <div className="mt-3">
+              <div
+                className={styles.bar}
+                role="progressbar"
+                aria-label={
+                  milestone ? 'Progress toward the milestone' : 'Progress toward the goal'
+                }
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.floor(progress)}
+              >
+                <div className={styles.barFill} style={{ width: `${progress}%` }} />
               </div>
+              <p className={styles.barNote}>
+                <strong>{progressLabel}</strong>
+                {milestone?.caption && <span>{milestone.caption}</span>}
+              </p>
             </div>
-          </div>
+          )}
+          {!isOverviewRaiseClosed && milestone && (
+            <ul className={styles.steps} aria-label="Milestones">
+              {[...milestone.steps]
+                .sort((a, b) => a.usd - b.usd)
+                .map((step) => (
+                  <li key={`${step.usd}-${step.label}`}>
+                    <strong>{formatUsdCompact(step.usd)}</strong>
+                    {milestone.combinedUsd != null && milestone.combinedUsd >= step.usd
+                      ? ' reached: '
+                      : ': '}
+                    {step.label}
+                  </li>
+                ))}
+            </ul>
+          )}
         </div>
-      </div>
+
+        {isOverviewRaiseClosed && (
+          <div data-testid="overview-contributions-closed-banner" className={styles.notice}>
+            <p>
+              <strong>Contributions are now closed.</strong> The Overview Flight raise has wrapped
+              up, so no further contributions are being accepted.
+            </p>
+          </div>
+        )}
+
+        {isOverviewRaiseClosed && seatProcurement && (
+          <div data-testid="overview-seat-procurement-panel" className={styles.notice}>
+            <dl className={`${styles.facts} mb-3`}>
+              <Fact label="Seat Procurement Period">
+                {seatProcurement.periodElapsed
+                  ? 'Period Closed'
+                  : `Ends ${seatProcurement.endLabel}`}
+              </Fact>
+              {!seatProcurement.periodElapsed && (
+                <Fact label="Time remaining">
+                  <span data-testid="overview-seat-procurement-countdown">
+                    {seatProcurement.countdownLabel ?? '\u2014'}
+                  </span>
+                </Fact>
+              )}
+            </dl>
+            <p>
+              {seatProcurement.periodElapsed
+                ? `The ${SEAT_PROCUREMENT_DAYS}-day seat procurement period has ended.`
+                : `Frank's team has ${SEAT_PROCUREMENT_DAYS} days from the close of the raise to secure a confirmed seat to space.`}{' '}
+              This period is separate from any refund window. If a seat cannot be secured, check the{' '}
+              <Link
+                href={OVERVIEW_FLIGHT_TERMS_AND_CONDITIONS_DOCS_URL}
+                className={styles.inlineLink}
+              >
+                Overview Flight Terms and Conditions
+              </Link>{' '}
+              for refund eligibility and timing.
+            </p>
+          </div>
+        )}
+
+        <dl
+          className={styles.facts}
+          data-testid={isOverviewRaiseClosed ? 'overview-stats-row' : undefined}
+        >
+          {milestone && (
+            <>
+              <Fact label="Held on-chain">
+                {milestone.heldEth == null
+                  ? 'Balance unavailable'
+                  : `${milestone.heldEth.toLocaleString('en-US', {
+                      maximumSignificantDigits: 6,
+                    })} ETH${milestone.heldUsd == null ? '' : ` (≈${usd(milestone.heldUsd)})`}`}
+              </Fact>
+              <Fact label="Off-chain commitments">{usd(milestone.committedUsd)}</Fact>
+            </>
+          )}
+
+          {!isOverviewRaiseClosed && !milestone && !!fundingGoal && (
+            <Fact label="Goal" note={hasPrice ? `≈${usd(goalEth * ethPrice)}` : undefined}>
+              {+goalEth.toFixed(3)} ETH
+            </Fact>
+          )}
+
+          {!isOverviewRaiseClosed &&
+            (stageNumber === 3 ? (
+              <Fact
+                label="Status"
+                note={
+                  deadlinePassed && hasDeadline ? `Raise closed ${shortDate(deadline)}` : undefined
+                }
+              >
+                Refunds open
+              </Fact>
+            ) : refundPeriodPassed || stageNumber === 4 ? (
+              <Fact label="Status" note={hasDeadline ? shortDate(deadline) : undefined}>
+                Closed
+              </Fact>
+            ) : deadlinePassed ? (
+              <Fact label="Closed">{hasDeadline ? shortDate(deadline) : '\u2014'}</Fact>
+            ) : isOverviewMission ? (
+              // This raise runs without a meaningful closing date, so a countdown would mislead.
+              <Fact label="Deadline">Open</Fact>
+            ) : hasDeadline ? (
+              <Fact label="Deadline" note={closingTime(deadline)}>
+                <MissionDeadlineCountdown deadline={deadline} />
+              </Fact>
+            ) : (
+              <Fact label="Deadline">{duration || 'None set'}</Fact>
+            ))}
+
+          <Fact label="Contributions">
+            {contributions == null ? (
+              <span aria-label="Not available yet">{'\u2014'}</span>
+            ) : (
+              contributions.toLocaleString('en-US')
+            )}
+          </Fact>
+
+          {isOverviewRaiseClosed && (
+            <Fact label="Unique Backers" testId="overview-unique-backers">
+              {overviewStats?.uniqueBackers != null
+                ? overviewStats.uniqueBackers.toLocaleString('en-US')
+                : '\u2014'}
+            </Fact>
+          )}
+
+          {isOverviewRaiseClosed && (
+            <Fact label="Median Contribution" testId="overview-median-contribution">
+              {overviewMedianUsd == null
+                ? '\u2014'
+                : overviewMedianUsd > 0 && overviewMedianUsd < 1
+                ? `$${overviewMedianUsd.toFixed(2)}`
+                : usd(overviewMedianUsd)}
+            </Fact>
+          )}
+        </dl>
+
+        {(contributeButton || (account && isManager)) && (
+          <div className={styles.heroActions}>
+            {contributeButton}
+            {account && isManager && (
+              <>
+                {deadlinePassed && stageNumber !== 3 && (
+                  <>
+                    <PrivyWeb3Button
+                      requiredChain={DEFAULT_CHAIN_V5}
+                      noGradient
+                      noPadding
+                      className={managerButton}
+                      label="Send reserved tokens"
+                      action={sendReservedTokens}
+                      isDisabled={!availableTokens}
+                    />
+                    <PrivyWeb3Button
+                      requiredChain={DEFAULT_CHAIN_V5}
+                      noGradient
+                      noPadding
+                      className={managerButton}
+                      label="Send payouts"
+                      action={sendPayouts}
+                      isDisabled={!availablePayouts}
+                    />
+                    {stage === 2 && (
+                      <PrivyWeb3Button
+                        requiredChain={DEFAULT_CHAIN_V5}
+                        noGradient
+                        noPadding
+                        className={managerButton}
+                        label="Deploy liquidity"
+                        action={deployLiquidityPool}
+                        isDisabled={!poolDeployerAddress}
+                      />
+                    )}
+                  </>
+                )}
+                {setDeployTokenModalEnabled && !token?.tokenAddress && (
+                  <button
+                    type="button"
+                    id="deploy-token-button"
+                    className={managerButton}
+                    onClick={() => setDeployTokenModalEnabled(true)}
+                  >
+                    Deploy token
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        )}
+
+        {!isOverviewRaiseClosed && isOpen && (
+          <div className={styles.terms}>
+            <MissionRefundNotice
+              refundPeriod={refundPeriod}
+              isOverviewMission={isOverviewMission}
+            />
+            {isOverviewMission && (
+              <Link
+                href={OVERVIEW_FLIGHT_TERMS_AND_CONDITIONS_DOCS_URL}
+                className={`${styles.inlineLink} inline-flex min-h-[2.75rem] items-center`}
+              >
+                Overview Flight Terms and Conditions
+              </Link>
+            )}
+          </div>
+        )}
+      </MissionHero>
     )
   }
 )

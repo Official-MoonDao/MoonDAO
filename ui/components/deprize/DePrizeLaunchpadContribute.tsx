@@ -109,7 +109,6 @@ export default function DePrizeLaunchpadContribute(props: {
       }}
       primaryTerminalAddress={payload.primaryTerminalAddress}
       paymentChain={getChainById(props.chainId)}
-      compact
       ruleset={payload.ruleset as any}
       usdInput={usdInput}
       setUsdInput={setUsdInput}

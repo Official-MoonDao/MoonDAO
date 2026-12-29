@@ -1,4 +1,6 @@
-import Link from 'next/link'
+import CitizenButton from '@/components/home/citizen/CitizenButton'
+import home from '@/components/home/citizen/CitizenHome.module.css'
+import styles from './Mission.module.css'
 
 type MissionFlyWithFrankExplainerProps = {
   /** Total $OVERVIEW backing the candidate currently sitting in 25th place
@@ -20,14 +22,14 @@ const STEPS: {
 }[] = [
   {
     title: 'Contribute to the campaign',
-    description: 'Every contribution earns $OVERVIEW — your voting power for who flies with Frank.',
+    description: 'Every contribution earns $OVERVIEW, your voting power for who flies with Frank.',
   },
   {
     title: 'Become a citizen',
     description:
       'A contribution of $100 or more includes one sponsored year of citizenship. You can also buy the yearly passport on Join. An active Citizen NFT is required to be backed.',
     href: '/join',
-    cta: 'Become a citizen \u2192',
+    cta: 'Become a citizen',
   },
   {
     title: 'Back a citizen\u2019s candidacy',
@@ -40,10 +42,8 @@ function formatThreshold(amount: number): string {
 }
 
 /**
- * Compact 3-step explainer surfaced on the Overview Mission page directly
- * under the support tiers. Walks contributors through what it takes to put
- * a citizen on the "Fly with Frank" leaderboard, and shows the live
- * minimum $OVERVIEW backing required to crack the top 25.
+ * What it takes to put a citizen on the "Fly with Frank" leaderboard, with the
+ * live $OVERVIEW backing needed to reach the top 25.
  */
 export default function MissionFlyWithFrankExplainer({
   top25Threshold,
@@ -69,103 +69,54 @@ export default function MissionFlyWithFrankExplainer({
   // can't bake this into the static STEPS array because it depends on the
   // mission ID prop.
   const steps = STEPS.map((step, index) =>
-    index === 2 ? { ...step, href: leaderboardHref, cta: 'Back a candidate \u2192' } : step
+    index === 2 ? { ...step, href: leaderboardHref, cta: 'Back a candidate' } : step
   )
 
   return (
     <section
       data-testid="mission-fly-with-frank-explainer"
-      className="mt-4 pt-4 border-t border-white/[0.08] space-y-4"
+      className={styles.section}
       aria-label="How to fly with Frank"
     >
-      <div className="flex items-center justify-between gap-3">
-        <h3 className="text-gray-400 font-medium text-xs uppercase tracking-wider">
-          How to fly with Frank
-        </h3>
-        <span className="text-[10px] uppercase tracking-wider text-indigo-300/80">3 steps</span>
-      </div>
+      <h2 className={`${home.title} ${styles.sectionTitle}`}>How to fly with Frank</h2>
 
-      <ol className="flex flex-col gap-2.5 list-none m-0 p-0">
+      <ol className={styles.rows}>
         {steps.map((step, index) => (
-          <li
-            key={step.title}
-            className="relative w-full rounded-lg border border-white/[0.08] bg-white/[0.02] px-3 py-2.5 flex items-start gap-3"
-          >
-            <div className="flex-shrink-0 w-6 h-6 rounded-full bg-gradient-to-br from-indigo-500/30 to-purple-500/30 ring-1 ring-indigo-300/30 flex items-center justify-center text-indigo-100 text-[11px] font-bold leading-none">
-              {index + 1}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-white font-medium text-xs sm:text-sm leading-snug">{step.title}</p>
-              <p className="text-gray-500 text-[11px] sm:text-xs leading-relaxed mt-0.5">
-                {step.description}
-              </p>
-              {step.href && step.cta ? (
-                <Link
-                  href={step.href}
-                  className="inline-block mt-1.5 text-[11px] sm:text-xs font-semibold text-indigo-300 hover:text-indigo-200 transition-colors"
-                >
+          <li key={step.title} className={`${styles.row} ${styles.numbered}`}>
+            <span className={styles.rowKey}>{index + 1}</span>
+            <div>
+              <h3 className={styles.rowTitle}>{step.title}</h3>
+              <p className={styles.rowText}>{step.description}</p>
+              {step.href && step.cta && (
+                <CitizenButton href={step.href} variant="link">
                   {step.cta}
-                </Link>
-              ) : null}
+                </CitizenButton>
+              )}
             </div>
           </li>
         ))}
       </ol>
 
-      <div className="rounded-lg border border-indigo-400/20 bg-gradient-to-br from-indigo-500/10 via-purple-500/5 to-transparent px-3 py-2.5">
-        <p className="text-[10px] uppercase tracking-wider text-indigo-200/80 font-semibold">
-          Top 25 threshold
-        </p>
+      <p className={styles.note}>
         {hasThreshold ? (
           <>
-            <p className="mt-1 text-white font-heading font-semibold text-base sm:text-lg tabular-nums leading-tight">
-              {formatThreshold(top25Threshold as number)}
-              <span className="ml-1.5 text-[11px] sm:text-xs uppercase tracking-wide text-indigo-200/80">
-                $OVERVIEW
-              </span>
-            </p>
-            <p className="text-gray-500 text-[11px] sm:text-xs leading-relaxed mt-1">
-              {knowsCount
-                ? `${rankedCount} citizens ranked. Your candidate needs more than this to crack the top 25 and advance to Round 2.`
-                : 'Your candidate needs more than this to crack the top 25 and advance to Round 2.'}
-            </p>
+            <strong>
+              It takes more than {formatThreshold(top25Threshold as number)} $OVERVIEW to reach the
+              top 25.
+            </strong>{' '}
+            {knowsCount && `${rankedCount} citizens are ranked. `}
+            The top 25 advance to Round 2.
           </>
-        ) : top25Full ? (
-          // We know the top 25 is filled but couldn't compute a numeric
-          // threshold (e.g. RPC hiccup). Be neutral instead of claiming
-          // "Open" which would be misleading.
-          <>
-            <p className="mt-1 text-white font-heading font-semibold text-base sm:text-lg leading-tight">
-              {rankedCount} ranked
-            </p>
-            <p className="text-gray-500 text-[11px] sm:text-xs leading-relaxed mt-1">
-              Top 25 is contested. Check the leaderboard for the live minimum backing required to
-              crack it.
-            </p>
-          </>
-        ) : knowsCount ? (
-          // Genuinely fewer than 25 ranked candidates.
-          <>
-            <p className="mt-1 text-white font-heading font-semibold text-base sm:text-lg leading-tight">
-              Open
-            </p>
-            <p className="text-gray-500 text-[11px] sm:text-xs leading-relaxed mt-1">
-              {`${rankedCount} of 25 slots filled — any $OVERVIEW backing currently puts your candidate in the top 25.`}
-            </p>
-          </>
+        ) : top25Full || !knowsCount ? (
+          // The count or the cutoff didn't load, so say where to look instead of guessing.
+          'The top 25 advance to Round 2. The leaderboard shows the backing it takes to get in.'
         ) : (
-          // We don't know the count at all. Stay neutral.
           <>
-            <p className="mt-1 text-white font-heading font-semibold text-base sm:text-lg leading-tight">
-              Live
-            </p>
-            <p className="text-gray-500 text-[11px] sm:text-xs leading-relaxed mt-1">
-              Check the leaderboard for the current top 25 and the minimum backing required to break
-              in.
-            </p>
+            <strong>{rankedCount} of 25 places are filled.</strong> Any $OVERVIEW backing puts your
+            candidate in the top 25 for now.
           </>
         )}
-      </div>
+      </p>
     </section>
   )
 }

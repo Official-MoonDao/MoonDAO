@@ -58,12 +58,12 @@ export const PRESS_FACTS: Fact[] = [
   { label: 'Governance token', value: '$MOONEY' },
 ]
 
-// Major announcements only. The full newsletter archive lives at news.moondao.com.
+// Major announcements only. `/updates` has every newsletter.
 export const PRESS_RELEASES: PressRelease[] = [
   {
     title: 'Send Frank White to Space',
     date: '2026-03-18',
-    url: 'https://news.moondao.com/posts/send-frank-white-to-space',
+    url: '/updates/send-frank-white-to-space',
     source: 'MoonDAO Newsletter',
     summary:
       'MoonDAO opens a community fundraise to fly Frank White, author of The Overview Effect, on a suborbital flight so he can experience first-hand the phenomenon he spent four decades documenting.',
@@ -79,7 +79,7 @@ export const PRESS_RELEASES: PressRelease[] = [
   {
     title: 'A New Era Begins: Decoding the Lunar Decade',
     date: '2026-02-13',
-    url: 'https://news.moondao.com/posts/shifting-timelines-how-the-moon-became-the-priority',
+    url: '/updates/shifting-timelines-how-the-moon-became-the-priority',
     source: 'MoonDAO Newsletter',
     summary:
       'MoonDAO lays out how national and commercial timelines converged on the Moon, and what that shift means for its settlement roadmap.',
@@ -87,7 +87,7 @@ export const PRESS_RELEASES: PressRelease[] = [
   {
     title: '2025 Year in Review',
     date: '2025-12-18',
-    url: 'https://news.moondao.com/posts/2025-year-in-review',
+    url: '/updates/2025-year-in-review',
     source: 'MoonDAO Newsletter',
     summary:
       "A full accounting of MoonDAO's 2025: projects funded, governance changes, the lunar bounty, and the launch of the Launchpad.",
@@ -95,7 +95,7 @@ export const PRESS_RELEASES: PressRelease[] = [
   {
     title: 'Support the Inspiration4 Complex at Space Camp',
     date: '2025-10-16',
-    url: 'https://news.moondao.com/posts/support-the-inspiration4-complex-at-space-camp',
+    url: '/updates/support-the-inspiration4-complex-at-space-camp',
     source: 'MoonDAO Newsletter',
     summary:
       'The first mission to run on the MoonDAO Launchpad, raising funds for the Inspiration4 Complex at Space Camp.',
@@ -103,7 +103,7 @@ export const PRESS_RELEASES: PressRelease[] = [
   {
     title: 'The Constitution of the Moon Reaches the Lunar Surface',
     date: '2025-03-11',
-    url: 'https://news.moondao.com/posts/lunar-bounty-has-landed-on-moon',
+    url: '/updates/lunar-bounty-has-landed-on-moon',
     source: 'MoonDAO Newsletter',
     summary:
       "MoonDAO's Constitution of the Moon and a lunar bounty wallet land in Mare Crisium aboard Firefly Aerospace's Blue Ghost, carried in the LifeShip payload.",
@@ -111,7 +111,7 @@ export const PRESS_RELEASES: PressRelease[] = [
   {
     title: 'Launching Today: The Space Acceleration Network',
     date: '2024-10-10',
-    url: 'https://news.moondao.com/posts/launching-today-the-space-acceleration-network',
+    url: '/updates/launching-today-the-space-acceleration-network',
     source: 'MoonDAO Newsletter',
     summary:
       'MoonDAO launches the Space Acceleration Network, an open directory connecting space companies, teams, and citizens working off-world.',
@@ -119,15 +119,14 @@ export const PRESS_RELEASES: PressRelease[] = [
   {
     title: 'We did it, MoonDAO!',
     date: '2024-09-10',
-    url: 'https://news.moondao.com/posts/we-did-it-moondao',
+    url: '/updates/we-did-it-moondao',
     source: 'MoonDAO Newsletter',
-    summary:
-      'Dr. Eiman Jahangir returns from New Shepard NS-26, making him the second astronaut sent to space by a decentralized community vote.',
+    summary: "Dr. Eiman Jahangir returns from New Shepard NS-26 as MoonDAO's second astronaut.",
   },
   {
     title: "Back to Space: MoonDAO's 2nd Astronaut Takes Off This Week!",
     date: '2024-08-27',
-    url: 'https://news.moondao.com/posts/back-to-space-moondao-s-2nd-astronaut-takes-off-this-week',
+    url: '/updates/back-to-space-moondao-s-2nd-astronaut-takes-off-this-week',
     source: 'MoonDAO Newsletter',
     summary:
       'Announcement of Dr. Eiman Jahangir launching aboard Blue Origin New Shepard NS-26 on August 29, 2024.',
@@ -135,7 +134,7 @@ export const PRESS_RELEASES: PressRelease[] = [
   {
     title: 'Prepare to Launch: The Ticket to Space Sweepstakes',
     date: '2023-12-06',
-    url: 'https://news.moondao.com/posts/prepare-to-launch',
+    url: '/updates/prepare-to-launch',
     source: 'MoonDAO Newsletter',
     summary:
       "MoonDAO reopens the sweepstakes for its second Blue Origin seat, giving the community a free path to becoming MoonDAO's next astronaut.",

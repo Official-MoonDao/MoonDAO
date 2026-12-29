@@ -1,14 +1,14 @@
 import { useContext, useMemo } from 'react'
 import toast from 'react-hot-toast'
+import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
+import type { FundingChainBalanceEntry } from '@/lib/mission/useMissionDefaultFundingChain'
 import PrivyWalletContext from '@/lib/privy/privy-wallet-context'
 import type { Chain } from '@/lib/rpc/chains'
-import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
 import { addNetworkToWallet } from '@/lib/thirdweb/addNetworkToWallet'
 import { getChainById } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
-import StandardButton from '@/components/layout/StandardButton'
-import type { FundingChainBalanceEntry } from '@/lib/mission/useMissionDefaultFundingChain'
 import { useWallets } from '@/lib/wallet/hooks'
+import styles from './Mission.module.css'
 
 type MissionFundingChainBannerProps = {
   enabled: boolean
@@ -65,14 +65,10 @@ export default function MissionFundingChainBanner({
 
   const wallet = wallets?.[selectedWallet]
 
-  const walletOnFundingList =
-    walletChainId !== null && chains.some((c) => c.id === walletChainId)
+  const walletOnFundingList = walletChainId !== null && chains.some((c) => c.id === walletChainId)
 
   const walletBalanceWei =
-    fundingPickReady &&
-    fundingChainBalances &&
-    walletChainId !== null &&
-    walletOnFundingList
+    fundingPickReady && fundingChainBalances && walletChainId !== null && walletOnFundingList
       ? fundingChainBalances.find((e) => e.chain.id === walletChainId)?.wei ?? BigInt(0)
       : null
 
@@ -94,19 +90,15 @@ export default function MissionFundingChainBanner({
     strictlyMoreOnRecommended
 
   const suggestWalletMatchAppSelection =
-    walletChainId !== null &&
-    walletChainId !== selectedChain.id &&
-    !suggestSwitchToRichestChain
+    walletChainId !== null && walletChainId !== selectedChain.id && !suggestSwitchToRichestChain
 
   if (!suggestSwitchToRichestChain && !suggestWalletMatchAppSelection) {
     return null
   }
 
-  const walletChainMeta =
-    walletChainId != null ? getChainById(walletChainId) : undefined
+  const walletChainMeta = walletChainId != null ? getChainById(walletChainId) : undefined
   const walletNetworkLabel = (
-    walletChainMeta?.name ??
-    (walletChainId != null ? `Chain ${walletChainId}` : 'your wallet')
+    walletChainMeta?.name ?? (walletChainId != null ? `Chain ${walletChainId}` : 'your wallet')
   ).replace(' One', '')
 
   const targetChain = suggestSwitchToRichestChain ? recommendedChain! : selectedChain
@@ -134,66 +126,37 @@ export default function MissionFundingChainBanner({
     }
   }
 
+  const selectedName = (selectedChain.name ?? 'network').replace(' One', '')
+
   return (
-    <div className="mb-4 rounded-xl border border-cyan-500/35 bg-gradient-to-r from-cyan-950/50 to-slate-900/60 px-4 py-3.5">
+    <div className={styles.notice} role="status">
       {suggestSwitchToRichestChain ? (
-        <>
-          <p className="text-sm text-gray-200 leading-relaxed">
-            You hold the most ETH on{' '}
-            <span className="font-semibold text-cyan-200">{targetName}</span>. Switch to{' '}
-            <span className="font-semibold text-cyan-200">{targetName}</span> if you&apos;d like to
-            contribute on that network.
-          </p>
-          <div className="mt-3 flex flex-wrap items-center gap-3">
-            <StandardButton
-              className="gradient-2 rounded-full text-sm px-5 py-2.5"
-              onClick={async () => {
-                await switchWalletTo(recommendedChain!)
-              }}
-            >
-              {`Pay from ${targetName}`}
-            </StandardButton>
-            {onDismiss != null && (
-              <button
-                type="button"
-                className="text-sm font-medium text-gray-400 hover:text-white transition-colors"
-                onClick={onDismiss}
-              >
-                Close
-              </button>
-            )}
-          </div>
-        </>
+        <p>
+          Most of your ETH is on <strong>{targetName}</strong>. Switch your wallet to pay from
+          there.
+        </p>
       ) : (
-        <>
-          <p className="text-sm text-gray-200 leading-relaxed">
-            The app is set to{' '}
-            <span className="font-medium text-gray-100">
-              {(selectedChain.name ?? 'a network').replace(' One', '')}
-            </span>
-            , but your wallet is on{' '}
-            <span className="font-medium text-gray-100">{walletNetworkLabel}</span>. Switch your
-            wallet to match, or change the network in the selector.
-          </p>
-          <div className="mt-3 flex flex-wrap items-center gap-3">
-            <StandardButton
-              className="gradient-2 rounded-full text-sm px-5 py-2.5"
-              onClick={() => switchWalletTo(selectedChain)}
-            >
-              {`Switch wallet to ${(selectedChain.name ?? 'network').replace(' One', '')}`}
-            </StandardButton>
-            {onDismiss != null && (
-              <button
-                type="button"
-                className="text-sm font-medium text-gray-400 hover:text-white transition-colors"
-                onClick={onDismiss}
-              >
-                Close
-              </button>
-            )}
-          </div>
-        </>
+        <p>
+          The app is set to <strong>{selectedName}</strong>, but your wallet is on{' '}
+          <strong>{walletNetworkLabel}</strong>. Switch your wallet, or pick another network below.
+        </p>
       )}
+      <div className={styles.more}>
+        <button
+          type="button"
+          className={styles.small}
+          onClick={() => void switchWalletTo(targetChain)}
+        >
+          {suggestSwitchToRichestChain
+            ? `Pay from ${targetName}`
+            : `Switch wallet to ${selectedName}`}
+        </button>
+        {onDismiss != null && (
+          <button type="button" className={styles.small} onClick={onDismiss}>
+            Close
+          </button>
+        )}
+      </div>
     </div>
   )
 }

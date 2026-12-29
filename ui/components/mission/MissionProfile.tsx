@@ -3,7 +3,6 @@ import HatsABI from 'const/abis/Hats.json'
 import JBV5Controller from 'const/abis/JBV5Controller.json'
 import JBV5Directory from 'const/abis/JBV5Directory.json'
 import JBV5MultiTerminal from 'const/abis/JBV5MultiTerminal.json'
-import JBV5Token from 'const/abis/JBV5Token.json'
 import JBV5Tokens from 'const/abis/JBV5Tokens.json'
 import MissionCreator from 'const/abis/MissionCreator.json'
 import MissionTableABI from 'const/abis/MissionTable.json'
@@ -20,14 +19,12 @@ import {
   MISSION_TABLE_ADDRESSES,
   OVERVIEW_FLIGHT_RAISE_CLOSED,
   TEAM_ADDRESSES,
+  ZERO_ADDRESS,
 } from 'const/config'
 import dynamic from 'next/dynamic'
-import Image from 'next/image'
-import Link from 'next/link'
 import { useRouter } from 'next/router'
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { useWindowSize } from 'react-use'
 import { getContract } from 'thirdweb'
 import useJBProjectTimeline from '@/lib/juicebox/useJBProjectTimeline'
 import useTotalFunding from '@/lib/juicebox/useTotalFunding'
@@ -50,17 +47,14 @@ import { useTeamData } from '@/lib/team/useTeamData'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import useContract from '@/lib/thirdweb/hooks/useContract'
-import useRead from '@/lib/thirdweb/hooks/useRead'
 import { serverClient } from '@/lib/thirdweb/serverClient'
 import { useElementVisibility } from '@/lib/utils/hooks/useElementVisibility'
 import { getAttribute } from '@/lib/utils/nft'
 import { useActiveAccount } from '@/lib/wallet/hooks'
-import { TwitterIcon } from '@/components/assets'
-import CommunicationsIcon from '@/components/layout/CommunicationsIcon'
-import Container from '@/components/layout/Container'
-import ContentLayout from '@/components/layout/ContentLayoutMission'
-import { ExpandedFooter } from '@/components/layout/ExpandedFooter'
+import home from '@/components/home/citizen/CitizenHome.module.css'
 import Modal from '@/components/layout/Modal'
+import { NoticeFooter } from '@/components/layout/NoticeFooter'
+import styles from '@/components/mission/Mission.module.css'
 import { Mission } from '@/components/mission/MissionCard'
 import MissionInfo from '@/components/mission/MissionInfo'
 import MissionJuiceboxFooter from '@/components/mission/MissionJuiceboxFooter'
@@ -68,7 +62,6 @@ import MissionMobileContributeButton from '@/components/mission/MissionMobileCon
 import MissionPayRedeem from '@/components/mission/MissionPayRedeem'
 import MissionProfileHeader from '@/components/mission/MissionProfileHeader'
 import MissionTeamSection from '@/components/mission/MissionTeamSection'
-import TeamMembers from '@/components/subscription/TeamMembers'
 
 // Loaded after the page itself. The contribute dialog brings every way to pay with it.
 // It is always mounted, so it loads right away and is ready for a click or a return from
@@ -101,6 +94,13 @@ const jbControllerContract = getContract({
   abi: JBV5Controller.abi as any,
   chain: CHAIN,
 })
+
+/** How much of the contribution form has to be on screen to hide the phone's bottom bar. */
+const FORM_IN_VIEW = {
+  visibilityThreshold: 0.4,
+  threshold: [0, 0.2, 0.4, 0.6, 0.8, 1],
+  rootMargin: '0px',
+}
 
 type MissionProfileProps = {
   mission: Mission
@@ -155,14 +155,6 @@ export default function MissionProfile({
   const walletAddress = account?.address
 
   const payRedeemContainerRef = useRef<HTMLDivElement>(null)
-
-  const [isMounted, setIsMounted] = useState(false)
-
-  const { width: windowWidth } = useWindowSize()
-
-  useEffect(() => {
-    setIsMounted(true)
-  }, [])
 
   const [payChainGate, setPayChainGate] = useState<{
     target: Chain
@@ -243,10 +235,23 @@ export default function MissionProfile({
     ]
   )
 
-  const { isVisible: isPayRedeemContainerVisible } = useElementVisibility(payRedeemContainerRef, {
-    visibilityThreshold: 0.75,
-    rootMargin: '-100px 0px 0px 0px',
-  })
+  // Take people to the amount field. When the form isn't on screen, as on the
+  // leaderboard tab, the pop-up has a field of its own.
+  const askForAmount = useCallback(() => {
+    const field = document.getElementById('usd-contribution-input')
+    if (!field?.offsetParent) {
+      void handleOpenContributeModal()
+      return
+    }
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    field.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' })
+    field.focus({ preventScroll: true })
+  }, [handleOpenContributeModal])
+
+  const { isVisible: isPayRedeemContainerVisible } = useElementVisibility(
+    payRedeemContainerRef,
+    FORM_IN_VIEW
+  )
 
   const {
     totalFunding,
@@ -337,10 +342,10 @@ export default function MissionProfile({
   )
   const effectiveStage = currentStage ?? stage
 
-  const missionDefaultFundingChainEnabled =
-    !!primaryTerminalAddress &&
-    primaryTerminalAddress !== '0x0000000000000000000000000000000000000000' &&
-    Number(effectiveStage) !== 4
+  // Without an address to pay into there is nothing to contribute to or refund from.
+  const hasTerminal = !!primaryTerminalAddress && primaryTerminalAddress !== ZERO_ADDRESS
+
+  const missionDefaultFundingChainEnabled = hasTerminal && Number(effectiveStage) !== 4
 
   const fundingBannerEnabled = fundingChainCompareEnabled || missionDefaultFundingChainEnabled
 
@@ -351,13 +356,19 @@ export default function MissionProfile({
     refreshStage
   )
 
-  const { adminHatId, isManager } = useTeamData(teamContract, hatsContract, teamNFT)
+  const raiseIsOpen =
+    !deadlinePassed && Number(effectiveStage) !== 3 && Number(effectiveStage) !== 4
+  const canContribute = raiseIsOpen && hasTerminal
+  const isOverview = String(mission?.id) === '4'
+
+  const { isManager } = useTeamData(teamContract, hatsContract, teamNFT)
 
   const teamHats = _teamHats || []
 
   const {
     points,
     isLoading: isLoadingPoints,
+    failed: pointsFailed,
     range,
     setRange,
   } = useJBProjectTimeline(
@@ -366,18 +377,6 @@ export default function MissionProfile({
     subgraphData?.suckerGroupId,
     mission?.projectId
   )
-
-  const missionTokenContract = useContract({
-    address: token.tokenAddress,
-    abi: JBV5Token as any,
-    chain: selectedChain,
-  })
-
-  const { data: userMissionTokenBalance, isLoading: userMissionTokenBalanceLoading } = useRead({
-    contract: missionTokenContract,
-    method: 'balanceOf',
-    params: [account?.address],
-  })
 
   const {
     availableTokens,
@@ -407,9 +406,35 @@ export default function MissionProfile({
     }
   }, [selectedChain, mission?.teamId, _teamNFT])
 
+  const payRedeemProps = {
+    mission,
+    teamNFT,
+    token,
+    stage: effectiveStage,
+    deadline: deadline || 0,
+    primaryTerminalAddress,
+    jbControllerContract,
+    jbTokensContract,
+    refreshTotalFunding,
+    ruleset: ruleset as any,
+    onOpenModal: handleOpenContributeModal,
+    usdInput: usdInput || '',
+    setUsdInput,
+    fundingCompareEnabled: fundingChainCompareEnabled,
+    fundingPickReady,
+    fundingChainBalances,
+    recommendedFundingChain: recommendedChain,
+    onNeedAmount: askForAmount,
+  }
+
+  const hasTeamDetails =
+    !!teamHats[0]?.id || Object.values(teamSocials).some(Boolean) || !!teamNFT?.metadata?.name
+
+  const closePayChainGate = () => setPayChainGate(null)
+  const chainName = (chain: { name?: string }) => (chain.name ?? 'network').replace(' One', '')
+
   return (
-    <>
-      {/* Mission Metadata Modal */}
+    <div className={`${home.root} ${styles.page}`}>
       {missionMetadataModalEnabled && (
         <MissionMetadataModal
           mission={mission}
@@ -420,7 +445,6 @@ export default function MissionProfile({
         />
       )}
 
-      {/* Deploy Token Modal */}
       {deployTokenModalEnabled && (
         <MissionDeployTokenModal
           setEnabled={setDeployTokenModalEnabled}
@@ -433,13 +457,13 @@ export default function MissionProfile({
         />
       )}
 
-      {/* Full-width Mission Header outside Container */}
       <MissionProfileHeader
         mission={mission}
         teamNFT={teamNFT}
         ruleset={ruleset}
         fundingGoal={fundingGoal}
-        paymentsCount={subgraphData?.paymentsCount || 0}
+        paymentsCount={subgraphData?.paymentsCount}
+        launchedAt={subgraphData?.createdAt}
         deadline={deadline}
         duration={duration}
         deadlinePassed={deadlinePassed}
@@ -460,334 +484,130 @@ export default function MissionProfile({
         setMissionMetadataModalEnabled={setMissionMetadataModalEnabled}
         setDeployTokenModalEnabled={setDeployTokenModalEnabled}
         token={token}
-        overviewStats={
-          mission?.id === 4 || String(mission?.id) === '4' ? _overviewStats ?? null : undefined
-        }
-        overviewRaiseClosed={
-          (mission?.id === 4 || String(mission?.id) === '4') && OVERVIEW_FLIGHT_RAISE_CLOSED
-        }
+        overviewStats={isOverview ? _overviewStats ?? null : undefined}
+        overviewRaiseClosed={isOverview && OVERVIEW_FLIGHT_RAISE_CLOSED}
         contributeButton={
-          !deadlinePassed &&
-          Number(effectiveStage) !== 3 && (
-            <MissionPayRedeem
-              mission={mission}
-              teamNFT={teamNFT}
-              token={token}
-              stage={effectiveStage}
-              deadline={deadline || 0}
-              primaryTerminalAddress={primaryTerminalAddress}
-              jbControllerContract={jbControllerContract}
-              jbTokensContract={jbTokensContract}
-              refreshTotalFunding={refreshTotalFunding}
-              ruleset={ruleset}
-              onOpenModal={handleOpenContributeModal}
-              usdInput={usdInput || ''}
-              setUsdInput={setUsdInput}
-              fundingCompareEnabled={fundingChainCompareEnabled}
-              fundingPickReady={fundingPickReady}
-              fundingChainBalances={fundingChainBalances}
-              recommendedFundingChain={recommendedChain}
-              onlyButton
-              visibleButton={windowWidth > 0 && windowWidth > 768}
-              buttonClassName={
-                mission?.id === 4 || String(mission?.id) === '4'
-                  ? // Overview Mission CTA: prominent but sized to avoid colliding
-                    // with the amount-raised text on sm/md or the manager-actions
-                    // row below. No hover-scale (keeps the button inside its slot).
-                    'w-full sm:w-auto sm:min-w-[200px] sm:max-w-[260px] rounded-full gradient-2 px-5 sm:px-7 py-2.5 sm:py-3 text-sm sm:text-base font-bold uppercase tracking-wide shadow-lg shadow-blue-500/30 ring-1 ring-white/15 hover:brightness-110 hover:shadow-blue-500/50 active:scale-[0.99] transition-all duration-200 flex justify-center items-center'
-                  : 'max-h-1/2 w-full  rounded-full text-sm flex justify-center items-center'
-              }
-            />
+          canContribute && (
+            <div className={styles.heroCta}>
+              <MissionPayRedeem {...payRedeemProps} onlyButton />
+            </div>
           )
         }
       />
 
-      <Container containerwidth={true}>
-        <ContentLayout
-          header={''}
-          headerSize="max(20px, 3vw)"
-          description={''}
-          mainPadding
-          mode="compact"
-          popOverEffect={false}
-          isProfile
-          preFooter={
-            <ExpandedFooter
-              callToActionTitle="Join the Network"
-              callToActionBody="Be part of the space acceleration network and play a role in establishing a permanent human presence on the moon and beyond!"
-              callToActionButtonText="Join the Network"
-              callToActionButtonLink="/join"
-              hasCallToAction={true}
-            />
+      <div className={`${home.wrap} ${styles.content}`}>
+        <MissionInfo
+          selectedChain={selectedChain}
+          mission={mission}
+          payRedeemProps={payRedeemProps}
+          panelRef={payRedeemContainerRef}
+          panelNotice={
+            !hasTerminal && (raiseIsOpen || Number(effectiveStage) === 3) ? (
+              <p className={styles.notice} role="status">
+                {raiseIsOpen ? 'Contributions' : 'Refunds'} can’t be loaded right now. Refresh the
+                page to try again.
+              </p>
+            ) : undefined
           }
-        >
-          {/* Fixed contribute button for mobile with fade effect */}
-          <MissionMobileContributeButton
-            mission={mission}
+          canContribute={canContribute}
+          points={points}
+          isLoadingPoints={isLoadingPoints}
+          pointsFailed={pointsFailed}
+          range={range}
+          setRange={setRange}
+          subgraphData={subgraphData}
+          token={token}
+          // Only the Overview Flight has a leaderboard, so only it gets that tab.
+          _overviewLeaderboard={isOverview ? _overviewLeaderboard ?? [] : undefined}
+          _overviewTop25Threshold={isOverview ? _overviewTop25Threshold ?? null : undefined}
+          _overviewRankedCount={isOverview ? _overviewRankedCount : undefined}
+        />
+
+        {hasTeamDetails && (
+          <MissionTeamSection
             teamNFT={teamNFT}
-            token={token}
-            stage={stage}
-            deadline={deadline || 0}
-            primaryTerminalAddress={primaryTerminalAddress}
-            jbControllerContract={jbControllerContract}
-            jbTokensContract={jbTokensContract}
-            refreshTotalFunding={refreshTotalFunding}
-            ruleset={ruleset}
-            onOpenModal={handleOpenContributeModal}
-            usdInput={usdInput || ''}
-            setUsdInput={setUsdInput}
-            fundingCompareEnabled={fundingChainCompareEnabled}
-            fundingPickReady={fundingPickReady}
-            fundingChainBalances={fundingChainBalances}
-            recommendedFundingChain={recommendedChain}
+            teamSocials={teamSocials}
+            teamHats={teamHats}
+            hatsContract={hatsContract}
+            citizenContract={citizenContract}
+          />
+        )}
+
+        {mission?.projectId != null && (
+          <MissionJuiceboxFooter projectId={mission.projectId} isManager={isManager} />
+        )}
+      </div>
+
+      <NoticeFooter isFullwidth />
+
+      {canContribute && (
+        <>
+          <div className={styles.barSpace} aria-hidden />
+          <MissionMobileContributeButton
+            {...payRedeemProps}
             isPayRedeemContainerVisible={isPayRedeemContainerVisible}
             deadlinePassed={deadlinePassed}
           />
-          <div
-            id="page-container"
-            className="bg-[#090d21] animate-fadeIn flex flex-col items-center w-full"
-          >
-            {/* Pay/Redeem Panel - mobile only */}
-            <div
-              ref={payRedeemContainerRef}
-              className="flex z-20 lg:hidden w-full justify-center px-5 md:px-8 lg:px-12"
-            >
-              {primaryTerminalAddress &&
-              primaryTerminalAddress !== '0x0000000000000000000000000000000000000000' ? (
-                <div
-                  id="mission-pay-redeem-container"
-                  className="w-full max-w-[1200px] mt-6 md:mt-4 rounded-2xl"
-                >
-                  <MissionPayRedeem
-                    mission={mission}
-                    teamNFT={teamNFT}
-                    token={token}
-                    stage={stage}
-                    deadline={deadline || 0}
-                    primaryTerminalAddress={primaryTerminalAddress}
-                    jbControllerContract={jbControllerContract}
-                    jbTokensContract={jbTokensContract}
-                    refreshTotalFunding={refreshTotalFunding}
-                    ruleset={ruleset}
-                    onOpenModal={handleOpenContributeModal}
-                    usdInput={usdInput || ''}
-                    setUsdInput={setUsdInput}
-                    fundingCompareEnabled={fundingChainCompareEnabled}
-                    fundingPickReady={fundingPickReady}
-                    fundingChainBalances={fundingChainBalances}
-                    recommendedFundingChain={recommendedChain}
-                    overviewTop25Threshold={
-                      mission?.id === 4 || String(mission?.id) === '4'
-                        ? _overviewTop25Threshold ?? null
-                        : undefined
-                    }
-                    overviewRankedCount={
-                      mission?.id === 4 || String(mission?.id) === '4'
-                        ? _overviewRankedCount
-                        : undefined
-                    }
-                    hideRecentContributions
-                  />
-                </div>
-              ) : (
-                <div className="p-6 text-center text-gray-400">
-                  <p>Loading payment terminal...</p>
-                </div>
-              )}
-            </div>
-
-            {/* Project Overview */}
-            <div className="w-full px-5 md:px-8 lg:px-12 flex justify-center mt-6 md:mt-8">
-              <div className="w-full max-w-[1200px]">
-                <MissionInfo
-                  selectedChain={selectedChain}
-                  mission={mission}
-                  stage={stage}
-                  teamNFT={teamNFT}
-                  ruleset={ruleset}
-                  jbDirectoryContract={jbDirectoryContract}
-                  jbTokensContract={jbTokensContract}
-                  jbControllerContract={jbControllerContract}
-                  points={points}
-                  isLoadingPoints={isLoadingPoints}
-                  range={range}
-                  setRange={setRange}
-                  subgraphData={subgraphData}
-                  token={token}
-                  primaryTerminalAddress={primaryTerminalAddress}
-                  refreshStage={refreshStage}
-                  refreshTotalFunding={refreshTotalFunding}
-                  deadline={deadline}
-                  openContributeModal={handleOpenContributeModal}
-                  usdInput={usdInput || ''}
-                  setUsdInput={setUsdInput}
-                  fundingPickReady={fundingPickReady}
-                  recommendedChain={recommendedChain}
-                  fundingChainBalances={fundingChainBalances}
-                  fundingCompareEnabled={fundingChainCompareEnabled}
-                  // Only thread the leaderboard through for missions that
-                  // actually have one (today: just mission 4). MissionInfo
-                  // uses the presence of this array to decide whether to
-                  // render the dedicated "Fly with Frank" tab.
-                  _overviewLeaderboard={
-                    mission?.id === 4 || String(mission?.id) === '4'
-                      ? _overviewLeaderboard ?? []
-                      : undefined
-                  }
-                  _overviewTop25Threshold={
-                    mission?.id === 4 || String(mission?.id) === '4'
-                      ? _overviewTop25Threshold ?? null
-                      : undefined
-                  }
-                  _overviewRankedCount={
-                    mission?.id === 4 || String(mission?.id) === '4'
-                      ? _overviewRankedCount
-                      : undefined
-                  }
-                />
-              </div>
-            </div>
-
-            {/* Meet the Team Section */}
-            <div className="w-full px-5 md:px-8 lg:px-12 flex justify-center mt-8 md:mt-10">
-              <div className="w-full max-w-[1200px] bg-gradient-to-br from-slate-900/80 to-slate-800/40 border border-white/[0.06] rounded-2xl overflow-hidden">
-                <div className="px-6 md:px-8 pt-6 pb-2 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-indigo-500/10 flex items-center justify-center">
-                      <Image
-                        src={'/assets/icon-star-blue.svg'}
-                        alt="Team icon"
-                        width={18}
-                        height={18}
-                      />
-                    </div>
-                    <h2 className="text-xl md:text-2xl font-heading font-semibold text-white">
-                      Meet the Team
-                    </h2>
-                  </div>
-                  <div className="flex items-center gap-3 text-white/70">
-                    {teamSocials.communications && (
-                      <Link
-                        className="hover:text-white transition-colors duration-200 p-1.5 rounded-lg hover:bg-white/5"
-                        href={teamSocials.communications}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label="Team communications"
-                        passHref
-                      >
-                        <CommunicationsIcon url={teamSocials.communications} />
-                      </Link>
-                    )}
-                    {teamSocials.twitter && (
-                      <Link
-                        className="hover:text-white transition-colors duration-200 p-1.5 rounded-lg hover:bg-white/5"
-                        href={teamSocials.twitter}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label="Team Twitter"
-                        passHref
-                      >
-                        <TwitterIcon />
-                      </Link>
-                    )}
-                  </div>
-                </div>
-                <div className="px-6 md:px-8 pb-6">
-                  {teamHats?.[0]?.id && (
-                    <TeamMembers
-                      hats={teamHats}
-                      hatsContract={hatsContract}
-                      citizenContract={citizenContract}
-                    />
-                  )}
-                </div>
-              </div>
-            </div>
-            {/* The Fly with Frank Leaderboard now lives inside MissionInfo
-                as a dedicated tab so it surfaces above the fold instead of
-                being hidden at the bottom of the page. See MissionInfo's
-                `_overviewLeaderboard` prop wiring above. */}
-            <MissionJuiceboxFooter projectId={mission?.projectId ?? 0} isManager={isManager} />
-          </div>
-        </ContentLayout>
-      </Container>
+        </>
+      )}
 
       {payChainGate != null && (
         <Modal
           id="mission-pay-chain-alignment-gate"
           setEnabled={(open) => {
-            if (!open) setPayChainGate(null)
+            if (!open) closePayChainGate()
           }}
           title="Switch app network"
           size="sm"
         >
-          <div className="p-6 space-y-4">
-            <p className="text-gray-300 text-sm leading-relaxed">
-              Your largest mission funding balance is on{' '}
-              <span className="font-semibold text-white">
-                {(payChainGate.target.name ?? 'network').replace(' One', '')}
-              </span>
-              , but the app network is set to{' '}
-              <span className="font-semibold text-white">
-                {(selectedChain.name ?? 'network').replace(' One', '')}
-              </span>
-              . Switch the app to use that balance, or stay on your current app network and
-              contribute from there.
+          <div className={`${home.root} ${styles.sheet}`}>
+            <p>
+              Most of your ETH is on <strong>{chainName(payChainGate.target)}</strong>, but the app
+              is set to <strong>{chainName(selectedChain)}</strong>. Switch to pay from{' '}
+              {chainName(payChainGate.target)}, or stay and pay from {chainName(selectedChain)}.
             </p>
-            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-end">
-              <button
-                type="button"
-                className="px-4 py-2.5 rounded-lg text-sm text-gray-300 border border-white/15 hover:bg-white/5 sm:order-1"
-                onClick={() => setPayChainGate(null)}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="px-4 py-2.5 rounded-lg text-sm text-gray-300 border border-white/15 hover:bg-white/5 sm:order-2"
-                onClick={() => {
-                  const g = payChainGate
-                  if (!g) return
-                  stayOnSelectedAppChainForContributeRef.current = true
-                  if (g.nextUsd !== undefined) {
-                    setUsdInput(g.nextUsd)
-                  }
-                  setPayChainGate(null)
-                  setContributeModalEnabled(true)
-                }}
-              >
-                {`Stay on ${(selectedChain.name ?? 'network').replace(' One', '')} and continue`}
-              </button>
-              <button
-                type="button"
-                className="px-4 py-2.5 rounded-lg text-sm font-semibold gradient-2 text-white sm:order-3"
-                onClick={() => {
-                  const g = payChainGate
-                  if (!g) return
-                  flushSync(() => {
-                    setSelectedChain(g.target)
-                  })
-                  // Mark this as an explicit user choice so the contribute
-                  // modal pins the pay network to the chain we just switched
-                  // to (the richest / best-balance chain). Without this, the
-                  // modal's `syncContextToRecommendedFunding` can silently
-                  // override the user's selection with a stale/different
-                  // async `recommendedFundingChain`, dropping them onto the
-                  // wrong pay network.
-                  stayOnSelectedAppChainForContributeRef.current = true
-                  if (g.nextUsd !== undefined) {
-                    setUsdInput(g.nextUsd)
-                  }
-                  setPayChainGate(null)
-                  setContributeModalEnabled(true)
-                }}
-              >
-                {`Switch to ${(payChainGate.target.name ?? 'network').replace(
-                  ' One',
-                  ''
-                )} and continue`}
-              </button>
-            </div>
+            <button
+              type="button"
+              className={`${home.button} ${styles.full}`}
+              onClick={() => {
+                const g = payChainGate
+                if (!g) return
+                flushSync(() => {
+                  setSelectedChain(g.target)
+                })
+                // Mark this as an explicit user choice so the contribute
+                // modal pins the pay network to the chain we just switched
+                // to (the richest / best-balance chain). Without this, the
+                // modal's `syncContextToRecommendedFunding` can silently
+                // override the user's selection with a stale/different
+                // async `recommendedFundingChain`, dropping them onto the
+                // wrong pay network.
+                stayOnSelectedAppChainForContributeRef.current = true
+                if (g.nextUsd !== undefined) {
+                  setUsdInput(g.nextUsd)
+                }
+                setPayChainGate(null)
+                setContributeModalEnabled(true)
+              }}
+            >
+              {`Switch to ${chainName(payChainGate.target)} and continue`}
+            </button>
+            <button
+              type="button"
+              className={`${home.ghost} ${styles.full}`}
+              onClick={() => {
+                const g = payChainGate
+                if (!g) return
+                stayOnSelectedAppChainForContributeRef.current = true
+                if (g.nextUsd !== undefined) {
+                  setUsdInput(g.nextUsd)
+                }
+                setPayChainGate(null)
+                setContributeModalEnabled(true)
+              }}
+            >
+              {`Stay on ${chainName(selectedChain)} and continue`}
+            </button>
           </div>
         </Modal>
       )}
@@ -812,6 +632,6 @@ export default function MissionProfile({
         fundingChainBalances={fundingChainBalances}
         stayOnSelectedAppChainRef={stayOnSelectedAppChainForContributeRef}
       />
-    </>
+    </div>
   )
 }

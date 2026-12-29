@@ -123,10 +123,8 @@ describe('MissionProfileHeader — Overview Flight (mission 4) wrapped-up layout
         <MissionProfileHeader {...buildOverviewProps()} />
       </TestnetProviders>
     )
-    // The progress bar wrapper carries a distinctive gradient class on its
-    // fill element. None should appear inside the funding card.
     cy.get('[data-testid="overview-stats-row"]').should('exist')
-    cy.get('.from-blue-500.via-purple-600.to-blue-500').should('not.exist')
+    cy.get('[role="progressbar"]').should('not.exist')
   })
 
   it('does not render the milestones list or "Goal" tile', () => {
@@ -258,13 +256,13 @@ describe('MissionProfileHeader — Overview Flight (mission 4) re-opened raise',
       </TestnetProviders>
     )
     // Only the 2 ETH balance counts as held, not the 5 ETH total or 9 ETH lifetime volume.
-    cy.get('.from-blue-500.via-purple-600.to-blue-500').should('exist')
+    cy.get('[role="progressbar"]').should('exist')
     cy.contains('2 ETH (≈$6,000)').should('be.visible')
     cy.contains('$116,500').should('be.visible')
     cy.contains('≈$122,500').should('be.visible')
     cy.contains('49%').should('be.visible')
     cy.contains('28-day refund window configured').should('be.visible')
-    cy.contains('Milestone').should('be.visible')
+    cy.contains('toward the $250,000 milestone').should('be.visible')
     // The single re-open milestone renders (the $500k Virgin Galactic
     // stretch milestone was dropped from the campaign).
     cy.contains('Target for a second stratospheric seat').should('exist')

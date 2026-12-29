@@ -1,0 +1,168 @@
+/* Sits on the homepage's `.root` tokens (CitizenHome.module.css). */
+
+.jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  margin-bottom: clamp(2rem, 4vw, 3.25rem);
+}
+
+.jump a {
+  padding-block: 0.5rem;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+
+.section {
+  scroll-margin-top: 6rem;
+}
+
+.section + .section {
+  margin-top: clamp(2.75rem, 5vw, 4.5rem);
+}
+
+.boilerplate {
+  margin-bottom: 1.25rem;
+  max-width: 68ch;
+  color: var(--muted);
+}
+
+.facts {
+  margin: 2rem 0 0;
+  border-top: 1px solid var(--rule);
+}
+
+.facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.75rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+
+.photos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem 1rem;
+  margin: 0 0 2rem;
+  padding: 0;
+  list-style: none;
+}
+
+.photos a {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.photos h3 {
+  margin-top: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.photos p {
+  color: var(--faint);
+}
+
+.photo {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 1;
+  border-radius: 0.9rem;
+  background: rgb(255 255 255 / 0.08);
+}
+
+.photo img {
+  padding: 0.75rem;
+  object-fit: contain;
+}
+
+.people {
+  display: grid;
+  gap: 2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.people li {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  gap: 1rem 1.25rem;
+}
+
+.people h3 {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.people p {
+  margin-top: 0.5rem;
+  max-width: 64ch;
+  color: var(--muted);
+}
+
+.people .role {
+  margin-top: 0;
+  color: var(--faint);
+}
+
+.face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  aspect-ratio: 1;
+  align-self: start;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.1);
+  font-size: 1.75rem;
+  font-weight: 600;
+}
+
+.face img {
+  object-fit: cover;
+}
+
+.contact a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.contact p + p {
+  margin-top: 0.75rem;
+}
+
+.jump a:focus-visible,
+.photos a:focus-visible,
+.contact a:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 3px;
+  border-radius: 0.4rem;
+}
+
+@media (min-width: 640px) {
+  .photos {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .people li {
+    grid-template-columns: 6rem minmax(0, 1fr);
+  }
+}

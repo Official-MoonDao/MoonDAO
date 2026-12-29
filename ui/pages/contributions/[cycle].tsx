@@ -6,8 +6,9 @@ import {
   type ContributionReport as Report,
 } from '@/lib/contributions/reports'
 import ContributionReport from '@/components/contribution/ContributionReport'
-import Container from '@/components/layout/Container'
-import ContentLayout from '@/components/layout/ContentLayout'
+import styles from '@/components/contribution/Contributions.module.css'
+import DirectoryShell from '@/components/directory/DirectoryShell'
+import home from '@/components/home/citizen/CitizenHome.module.css'
 import WebsiteHead from '@/components/layout/Head'
 import { NoticeFooter } from '@/components/layout/NoticeFooter'
 
@@ -21,36 +22,28 @@ export default function ContributionReportPage({ report }: ContributionReportPag
       {/* Reports name contributors and quote their claims: keep them out of
           search. next.config.js also sends X-Robots-Tag for /contributions/*. */}
       <WebsiteHead title={report.title} description={report.lede} robots="noindex, nofollow" />
-      <section className="mt-5 flex w-full animate-fadeIn flex-col items-start justify-start">
-        <Container>
-          <ContentLayout
-            header={report.title}
-            subHeader={report.eyebrow || undefined}
-            description={report.lede || undefined}
-            maxWidth="1040px"
-            back={
-              <Link
-                href="/contributions"
-                className="text-sm text-white/60 hover:text-white transition-colors"
-              >
-                ← Citizen Contributions
-              </Link>
-            }
-            preFooter={
-              <NoticeFooter
-                defaultTitle="Need Help?"
-                defaultDescription="Submit a ticket in the support channel on MoonDAO's Discord!"
-                defaultButtonText="Submit a Ticket"
-                defaultButtonLink="https://moondao.com/discord"
-                imageWidth={200}
-                imageHeight={200}
-              />
-            }
-          >
-            <ContributionReport html={report.bodyHtml} footnote={report.footnote} />
-          </ContentLayout>
-        </Container>
-      </section>
+      <DirectoryShell
+        title={report.title}
+        longTitle
+        intro={report.lede || undefined}
+        details={
+          <p className={styles.back}>
+            <Link href="/contributions" className={home.link}>
+              All contributions
+            </Link>
+          </p>
+        }
+        artwork="/assets/home-print/control-land.webp"
+      >
+        <ContributionReport html={report.bodyHtml} footnote={report.footnote} />
+      </DirectoryShell>
+      <NoticeFooter
+        defaultTitle="Need Help?"
+        defaultDescription="Submit a ticket in the support channel on MoonDAO's Discord!"
+        defaultButtonText="Submit a Ticket"
+        defaultButtonLink="https://moondao.com/discord"
+        isFullwidth
+      />
     </>
   )
 }

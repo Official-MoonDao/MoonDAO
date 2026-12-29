@@ -1,20 +1,14 @@
 import VestingABI from 'const/abis/Vesting.json'
 import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
-import {
-  prepareContractCall,
-  readContract,
-  sendAndConfirmTransaction,
-} from 'thirdweb'
+import { prepareContractCall, readContract, sendAndConfirmTransaction } from 'thirdweb'
 import useContract from '@/lib/thirdweb/hooks/useContract'
 import { useActiveAccount } from '@/lib/wallet/hooks'
+import home from '@/components/home/citizen/CitizenHome.module.css'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
+import styles from './Mission.module.css'
 
-function formatTokenAmount(
-  amount: bigint,
-  decimals: number,
-  maxFractionDigits: number,
-): string {
+function formatTokenAmount(amount: bigint, decimals: number, maxFractionDigits: number): string {
   if (amount === 0n) return '0'
 
   const negative = amount < 0n
@@ -39,28 +33,7 @@ function formatTokenAmount(
   }
 
   return (
-    (negative ? '-' : '') +
-    integerPart.toString() +
-    (trimmedFraction ? '.' + trimmedFraction : '')
-  )
-}
-
-function VestingCardSkeleton({ isTeam = false }: { isTeam?: boolean }) {
-  return (
-    <div className="bg-gradient-to-br from-slate-900/90 via-slate-900/70 to-indigo-950/40 border border-white/[0.08] rounded-2xl p-5 space-y-4 animate-pulse">
-      <div className="h-5 bg-white/[0.06] rounded-lg w-36" />
-      <div className="grid grid-cols-2 gap-3">
-        <div className="bg-white/[0.03] rounded-xl p-3 border border-white/[0.05] space-y-2">
-          <div className="h-3 bg-white/[0.06] rounded w-20" />
-          <div className="h-5 bg-white/[0.06] rounded w-28" />
-        </div>
-        <div className="bg-white/[0.03] rounded-xl p-3 border border-white/[0.05] space-y-2">
-          <div className="h-3 bg-white/[0.06] rounded w-20" />
-          <div className="h-5 bg-white/[0.06] rounded w-24" />
-        </div>
-      </div>
-      <div className="h-10 bg-white/[0.06] rounded-xl w-28" />
-    </div>
+    (negative ? '-' : '') + integerPart.toString() + (trimmedFraction ? '.' + trimmedFraction : '')
   )
 }
 
@@ -84,46 +57,45 @@ export default function VestingCard({
   const [withdrawable, setWithdrawable] = useState<string>('0')
   const [total, setTotal] = useState<string>('0')
   const [isLoading, setIsLoading] = useState<boolean>(true)
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [reloads, setReloads] = useState(0)
+  const refresh = () => setReloads((n) => n + 1)
 
   useEffect(() => {
     async function fetchData() {
       if (!address || !vestingContract) return
       setIsLoading(true)
+      setLoadFailed(false)
       try {
-        const [vested, withdrawn, totalReceived, beneficiary] =
-          await Promise.all([
-            readContract({
-              contract: vestingContract,
-              method: 'vestedAmount' as string,
-              params: [],
-            }),
-            readContract({
-              contract: vestingContract,
-              method: 'totalWithdrawn' as string,
-              params: [],
-            }),
-            readContract({
-              contract: vestingContract,
-              method: 'totalReceived' as string,
-              params: [],
-            }),
-            readContract({
-              contract: vestingContract,
-              method: 'beneficiary' as string,
-              params: [],
-            }),
-          ])
+        const [vested, withdrawn, totalReceived] = await Promise.all([
+          readContract({
+            contract: vestingContract,
+            method: 'vestedAmount' as string,
+            params: [],
+          }),
+          readContract({
+            contract: vestingContract,
+            method: 'totalWithdrawn' as string,
+            params: [],
+          }),
+          readContract({
+            contract: vestingContract,
+            method: 'totalReceived' as string,
+            params: [],
+          }),
+        ])
         const available = BigInt(String(vested)) - BigInt(String(withdrawn))
         setWithdrawable(formatTokenAmount(available, 18, 6))
         setTotal(formatTokenAmount(BigInt(String(totalReceived)), 18, 4))
       } catch (error) {
         console.error('Error fetching vesting data:', error)
+        setLoadFailed(true)
       } finally {
         setIsLoading(false)
       }
     }
     fetchData()
-  }, [address, chain, vestingContract])
+  }, [address, chain, vestingContract, reloads])
 
   const handleWithdraw = async () => {
     if (!vestingContract || !account) return
@@ -141,50 +113,42 @@ export default function VestingCard({
     }
   }
 
-  // Show skeleton while loading
-  if (isLoading) {
-    return <VestingCardSkeleton isTeam={isTeam} />
+  const name = isTeam ? 'Mission team' : 'MoonDAO treasury'
+
+  if (isLoading || loadFailed) {
+    return (
+      <p className={styles.notice} role="status">
+        {isLoading ? 'Loading the' : 'We couldn’t load the'} {name} tokens
+        {isLoading ? '…' : '. Refresh the page to try again.'}
+      </p>
+    )
   }
 
   return (
-    <div className="bg-gradient-to-br from-slate-900/90 via-slate-900/70 to-indigo-950/40 border border-white/[0.08] rounded-2xl p-5 space-y-4">
-      {/* Header */}
-      <h2 className="text-base font-semibold text-white">
-        {isTeam ? 'Team' : 'MoonDAO'} Vesting
-      </h2>
-
-      {/* Stats Grid */}
-      <div className="grid grid-cols-2 gap-3">
-        <div className="bg-white/[0.03] rounded-xl p-3 border border-white/[0.05]">
-          <p className="text-gray-500 text-xs uppercase tracking-wider font-medium mb-1">
-            Withdrawable
-          </p>
-          <p className="text-white font-semibold text-sm truncate">
-            {withdrawable}{' '}
-            <span className="text-gray-400 font-normal">{tokenSymbol}</span>
-          </p>
-        </div>
-        <div className="bg-white/[0.03] rounded-xl p-3 border border-white/[0.05]">
-          <p className="text-gray-500 text-xs uppercase tracking-wider font-medium mb-1">
-            Total Vesting
-          </p>
-          <p className="text-white font-semibold text-sm truncate">
-            {total}{' '}
-            <span className="text-gray-400 font-normal">{tokenSymbol}</span>
-          </p>
-        </div>
+    <div className={styles.panel}>
+      <h3 className={styles.rowTitle}>{name}</h3>
+      <div>
+        <p className={styles.line}>
+          <span>Released, not withdrawn yet</span>
+          <strong>
+            {withdrawable} {tokenSymbol}
+          </strong>
+        </p>
+        <p className={styles.line}>
+          <span>Total</span>
+          <strong>
+            {total} {tokenSymbol}
+          </strong>
+        </p>
       </div>
-
-      {/* Withdraw Button */}
       <PrivyWeb3Button
         action={handleWithdraw}
         label="Withdraw"
-        className="gradient-2 rounded-xl py-2 px-5 text-sm font-medium w-fit"
+        noGradient
+        noPadding
+        className={`${home.ghost} ${styles.full}`}
         isDisabled={!vestingContract || Number(withdrawable) === 0}
-        onSuccess={() => {
-          setWithdrawable('0')
-          setIsLoading(true)
-        }}
+        onSuccess={refresh}
       />
     </div>
   )

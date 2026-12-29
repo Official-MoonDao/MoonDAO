@@ -33,7 +33,10 @@ often with purple gradients. That is the old look to replace, not to extend.
 | Search, sort or filter, paging | `DirectorySearch`, `DirectorySelect`, `DirectoryPages` |
 | Nothing found or failed to load, with a way out | `DirectoryEmpty` |
 | Picture that falls back to an initial | `DirectoryImage` |
+| Rows of links, each with a note | `components/directory/LinkList` |
 | Main button | `components/home/citizen/CitizenButton` |
+| Pop-up | `components/layout/SiteDialog` |
+| Small animated example of a step | `components/explainer/scene`, showing its finished state with reduced motion |
 | Section artwork | `components/home/citizen/Backdrop`, inside an element with `print` |
 | Fonts and motion flag on other pages | `components/home/citizen/PrintHead` |
 | Fade in on scroll | `components/home/citizen/Reveal` |
@@ -55,7 +58,12 @@ copying it.
 - Avoid boxes inside boxes. Space and type separate things well enough.
 - Text over artwork needs a dark gradient or a solid label behind it, at every
   width. Aim for WCAG AA contrast, 4.5:1 for normal text.
+- Two long numbers side by side need room to stack at 320px.
 - Reserve space for things that load late, so nothing moves under a tap.
+- Leave space between the header artwork and the first thing under it, whatever that is:
+  text, a picture, tabs, a form. The shared headers do this in their `.content` rule, so
+  don't add it again on a page. A page with its own header needs the same rule, and its
+  grain has to fade out with the artwork or it ends on a visible line. (#2057)
 
 ## Artwork and pictures
 
@@ -67,6 +75,8 @@ copying it.
 - Photos and textures as WebP, at the size they are shown. Before shrinking one,
   look at it at the closest zoom the page allows.
 - Load the header artwork with `priority`, and nothing below the fold.
+- On a phone the header artwork sits behind the words. Pick a picture that stays quiet
+  there: Earth ended up under the intro text. (#2064)
 
 ## Words and numbers
 

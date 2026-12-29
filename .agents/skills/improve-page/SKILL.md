@@ -10,9 +10,11 @@ still works for the visitor with a slow phone, no 3D graphics or an old link.
 Redesigns and bug hunts are one job: past redesigns kept turning up bugs, and
 opening the page as different visitors finds ones that reading the code misses.
 
-Two references, read when you reach the step that needs them:
+Three references, read when you reach the step that needs them:
 
 - `references/design-system.md`: the look, shared parts and wording. Before designing.
+- `references/page-patterns.md`: the four page shapes, the frame and what nearly every
+  page needed. Before designing a whole page.
 - `references/bug-checks.md`: bugs this site has really had, and how to find each. Before the bug hunt.
 
 ## 1. Find the right page and its history
@@ -60,7 +62,8 @@ came for, what is in the way, what is false, what is missing.
 
 ## 3. Design it
 
-Read `references/design-system.md`. The short version:
+Read `references/design-system.md`, and `references/page-patterns.md` for a whole page.
+The short version:
 
 - **Use the house style, not a new one.** Start from the homepage's tokens and the
   shared directory parts. Consistency across pages is the goal.
@@ -85,6 +88,12 @@ on the page you are changing. Report, but don't fix, problems elsewhere, and
 problems whose fix has side effects: repairing one shared price reader would also
 have switched on automated Discord posts.
 
+When you find a kind of bug that isn't in the checklist, add it there with the pull
+request's number, in the same plain style.
+
+When one page has a bug, look for it on the pages like it. Team, Citizen, Job and
+Item pages shared most of theirs.
+
 Changing a shared component changes every page that uses it. Find its users with
 `git grep`, add an optional prop whose default keeps the old behavior, and look at
 one of those pages afterwards.
@@ -94,7 +103,8 @@ one of those pages afterwards.
 - **Write a test that fails without the fix.** Behavior in a browser goes in
   `playwright/<page>.spec.ts`, for phone and desktop. Pure logic goes in
   `scripts/<name>.test.ts`, which also has to be listed in
-  `scripts/.mocharc-cypress-unit.json` or it never runs.
+  `scripts/.mocharc-cypress-unit.json` or it never runs. A `.tsx` test goes in the
+  `test:feature-logic` script in `package.json` instead.
 - **Run what covers the change**, from `ui/`:
   `yarn lint`, `yarn test:cypress-unit`, `npx tsc --noEmit`,
   `npx cypress run --component --spec "<paths>"`, and the Playwright spec with
@@ -106,6 +116,9 @@ one of those pages afterwards.
 - **When a check fails, find out whether the page or the check is wrong.** Eight
   missed clicks on the globe once turned out to be a script that measured it
   before the page scrolled. Don't dismiss it, and don't "fix" a working page.
+- **See the signed-in states anyway.** In a throwaway copy, hardcode an address and mock the
+  APIs, then walk through sending, failing and editing. Take it out again before you
+  commit.
 - For 3D, code splitting or anything that behaves differently once built, test a
   production build. Stop the dev server first (they share `.next`), run
   `preview.sh --build`, then `preview.sh 3100 --prod`. Only there does the
@@ -119,6 +132,8 @@ task, one pull request, always into `main`. Merging is the person's call.
 
 Describe it for someone who has not seen the work:
 
+- **A link to every page you changed, on the preview**, as the first line, so one click
+  opens the page to review. See "Link the changed pages" below.
 - **What changes**, for visitors first.
 - **Worth checking**: anything that behaves differently now, such as a moved
   button, a changed link or a trimmed address.
@@ -133,3 +148,24 @@ scripts with a security checkpoint (a 403 with `x-vercel-mitigated: challenge`).
 That is not a broken page, and it is not something to get around: test a local
 production build and ask the person to open the live one. Say which of the two you
 saw.
+
+### Link the changed pages
+
+```markdown
+**Preview:** [`/jobs`](https://<preview host>/jobs) · [`/jobs/28`](https://<preview host>/jobs/28)
+```
+
+- **The host** is the "Preview" link in Vercel's comment on the pull request, which
+  appears a few minutes after it opens. Open the pull request, wait for that comment,
+  then add the line. Don't guess the address: it is usually
+  `moondao-git-<branch>-moondao.vercel.app`, but not always.
+- **If the host has no `-git-` in it**, it shows one commit only. Update the line after
+  each push.
+- **Link the page itself, not the homepage.** For a page such as `/team/[id]`, choose a
+  real one that shows the change, and check that it opens on moondao.com.
+- **For a shared part**, link one or two pages that use it.
+- **Say so in brackets** when a page needs a sign-in, a role or a setting, or when nothing
+  looks different.
+- **Leave the line out** when no page changes, such as for docs or a skill.
+- **To add it to an existing description**, read the description again first and change
+  nothing else in it. Other tools write there too.

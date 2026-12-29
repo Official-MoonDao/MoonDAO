@@ -15,6 +15,7 @@ export default function useJBProjectTimeline(
     range: { items: any[] }
   }>()
   const [isLoading, setIsLoading] = useState(false)
+  const [failed, setFailed] = useState(false)
 
   const [range, setRange] = useJBProjectTimelineRange({
     createdAt: projectCreatedAt,
@@ -96,81 +97,52 @@ export default function useJBProjectTimeline(
       }
     })
 
-    setIsLoading(false)
     return points
   }, [suckerGroupTimelineData, startTimestamp, endTimestamp, projectCreatedAt])
 
   useEffect(() => {
-    async function getTimelinePoints() {
-      if (!suckerGroupTimelineData) setIsLoading(true)
-      if (
-        !startTimestamp ||
-        !endTimestamp ||
-        !selectedChain ||
-        projectId === undefined
-      )
-        return
+    if (!startTimestamp || !endTimestamp || !selectedChain || projectId === undefined) return
+    // A slow answer for the last range must not replace the current one.
+    let cancelled = false
 
-      let sgId
-
-      if (suckerGroupId === undefined) {
-        const pQ = projectQuery(+projectId)
-        const res = await fetch('/api/juicebox/query', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ query: pQ }),
-        })
-
-        const data = await res.json()
-        sgId = data?.projects?.items[0]?.suckerGroupId
-      } else {
-        sgId = suckerGroupId
-      }
-
-      try {
-        const query = suckerGroupMomentsQuery(
-          sgId,
-          startTimestamp,
-          endTimestamp
-        )
-        const requestBody = {
-          query,
-        }
-
-        const res = await fetch('/api/juicebox/query', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(requestBody),
-        })
-
-        if (res.ok) {
-          const data = await res.json()
-
-          setSuckerGroupTimelineData({
-            previous: data?.previous || { items: [] },
-            range: data?.range || { items: [] },
-          })
-        } else {
-          console.error('API request failed:', res.status, res.statusText)
-        }
-      } catch (error) {
-        console.error('Error fetching timeline data:', error)
-      }
+    async function runQuery(query: string) {
+      const res = await fetch('/api/juicebox/query', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ query }),
+      })
+      if (!res.ok) throw new Error(`Juicebox query failed: ${res.status}`)
+      return res.json()
     }
 
-    if (
-      startTimestamp &&
-      endTimestamp &&
-      selectedChain &&
-      projectId !== undefined
-    ) {
-      getTimelinePoints()
+    async function getTimelinePoints(id: number) {
+      setIsLoading(true)
+      setFailed(false)
+      try {
+        const sgId =
+          suckerGroupId ?? (await runQuery(projectQuery(id)))?.projects?.items?.[0]?.suckerGroupId
+        const data = await runQuery(suckerGroupMomentsQuery(sgId, startTimestamp, endTimestamp))
+        if (cancelled) return
+        setSuckerGroupTimelineData({
+          previous: data?.previous || { items: [] },
+          range: data?.range || { items: [] },
+        })
+        setFailed(!data?.range)
+      } catch (error) {
+        console.error('Error fetching timeline data:', error)
+        if (!cancelled) setFailed(true)
+      } finally {
+        if (!cancelled) setIsLoading(false)
+      }
+    }
+    getTimelinePoints(+projectId)
+
+    return () => {
+      cancelled = true
     }
   }, [suckerGroupId, startTimestamp, endTimestamp, selectedChain, projectId])
 
-  return { points, isLoading, range, setRange }
+  return { points, isLoading, failed, range, setRange }
 }

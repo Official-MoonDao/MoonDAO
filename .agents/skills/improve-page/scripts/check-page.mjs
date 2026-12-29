@@ -123,7 +123,26 @@ for (const [name, visitor] of Object.entries(VISITORS)) {
         )
           .trim()
           .slice(0, 30)}"`
+      // The first text or box under the header artwork must not sit against it.
+      const header = [...document.querySelectorAll('main header, header')].find(
+        (el) => !el.closest('nav') && el.offsetHeight > 60
+      )
+      const isShown = (el) => {
+        const { backgroundColor, borderTopWidth, visibility } = getComputedStyle(el)
+        const { width, height } = el.getBoundingClientRect()
+        if (visibility === 'hidden' || width < 8 || height < 8) return false
+        return (
+          [...el.childNodes].some((node) => node.nodeType === 3 && node.textContent.trim()) ||
+          el.matches('img, video, iframe, input, select, button') ||
+          backgroundColor !== 'rgba(0, 0, 0, 0)' ||
+          borderTopWidth !== '0px'
+        )
+      }
+      const tops = [...(header?.nextElementSibling?.querySelectorAll('*') ?? [])]
+        .filter(isShown)
+        .map((el) => el.getBoundingClientRect().top)
       return {
+        gap: tops.length ? Math.min(...tops) - header.getBoundingClientRect().bottom : null,
         over,
         wide:
           over > 0
@@ -154,6 +173,8 @@ for (const [name, visitor] of Object.entries(VISITORS)) {
     if (unstyled) notes.push('unstyled on a dev server: judge the text here, the look on --prod')
     if (found.over > 0 && !unstyled)
       problems.push(`scrolls sideways by ${found.over}px: ${found.wide.join(', ')}`)
+    if (found.gap !== null && found.gap < 16 && !unstyled)
+      problems.push(`the page starts ${Math.round(found.gap)}px under its header, not 16px or more`)
     if (found.headings !== 1) problems.push(`${found.headings} h1 headings`)
     const ours = found.images.filter((src) => src.startsWith(base))
     if (ours.length && !slow) problems.push(`broken images: ${ours.slice(0, 3).join(', ')}`)

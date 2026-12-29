@@ -33,3 +33,16 @@ export function getMissionContributorTiers(missionId: unknown): MissionContribut
   if (!Number.isFinite(id)) return []
   return MISSION_CONTRIBUTOR_TIERS[id] ?? []
 }
+
+/** The highest tier a contribution of this size reaches. */
+export function reachedContributorTier(
+  missionId: unknown,
+  amountUsd: number
+): MissionContributorTier | null {
+  if (!Number.isFinite(amountUsd)) return null
+  return getMissionContributorTiers(missionId).reduce<MissionContributorTier | null>(
+    (best, tier) =>
+      amountUsd >= tier.amountUsd && (!best || tier.amountUsd > best.amountUsd) ? tier : best,
+    null
+  )
+}

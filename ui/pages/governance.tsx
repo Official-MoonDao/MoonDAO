@@ -1,264 +1,105 @@
-import React, { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import { usePrivy } from '@/lib/wallet/hooks'
-import { NANCE_API_URL } from '../lib/nance/constants'
-import Container from '../components/layout/Container'
-import WebsiteHead from '../components/layout/Head'
-import PageHeader from '../components/layout/PageHeader'
-import StandardButton from '../components/layout/StandardButton'
+import DirectoryShell from '@/components/directory/DirectoryShell'
+import LinkList from '@/components/directory/LinkList'
+import list from '@/components/directory/LinkList.module.css'
+import WebsiteHead from '@/components/layout/Head'
 import { NoticeFooter } from '@/components/layout/NoticeFooter'
 
-// Define a new governance card component with the new styling
-const GovernanceCard = ({
-  icon,
-  iconAlt,
-  header,
-  paragraph,
-  link,
-  onClick,
-  hovertext,
-}: {
-  icon?: string
-  iconAlt?: string
-  header?: string
-  paragraph?: React.ReactNode
-  link?: string
-  onClick?: () => void
-  hovertext?: string
-}) => {
-  const handleClick = () => {
-    if (onClick) {
-      onClick()
-    } else if (link) {
-      if (link.startsWith('http')) {
-        window.open(link, '_blank')
-      } else {
-        window.location.href = link
-      }
-    }
-  }
+const VOTE = [
+  {
+    title: 'Projects',
+    note: 'Which space projects MoonDAO funds each quarter.',
+    href: '/projects',
+  },
+  {
+    title: 'Proposals',
+    note: 'How MoonDAO runs: budgets, rules and policy.',
+    href: '/governance-proposals',
+  },
+  { title: 'Submit a proposal', note: 'Ask for funding or suggest a change.', href: '/proposals' },
+]
 
-  return (
-    <button
-      onClick={handleClick}
-      className="w-full h-full min-h-[140px] p-4 bg-black/20 backdrop-blur-sm rounded-2xl border border-white/10 hover:border-white/20 transition-all duration-200 hover:scale-[1.02] group"
-    >
-      <div className="flex flex-row items-start gap-4 w-full h-full">
-        {icon && (
-          <div className="w-[60px] h-[60px] flex-shrink-0">
-            <img className="w-full h-full object-contain" src={icon} alt={iconAlt || ''} />
-          </div>
-        )}
-        <div className="flex-1 min-w-0 text-left flex flex-col justify-start">
-          <h3 className="font-bold font-heading text-lg text-white mb-2 break-words group-hover:text-slate-200 transition-colors">
-            {header}
-          </h3>
-          <div className="text-sm text-slate-300 leading-relaxed break-words">{paragraph}</div>
-        </div>
-      </div>
-    </button>
-  )
-}
+const VOTING_POWER = [
+  { title: 'Get MOONEY', note: "Swap for MoonDAO's governance token.", href: '/get-mooney' },
+  { title: 'Lock MOONEY', note: 'Turns MOONEY into voting power.', href: '/lock' },
+  {
+    title: 'Bridge to Arbitrum',
+    note: 'Move MOONEY from Ethereum to Arbitrum, where fees are lower.',
+    href: '/bridge',
+  },
+]
 
-const Governance: React.FC = () => {
-  const { exportWallet } = usePrivy()
+const HOW_IT_WORKS = [
+  {
+    title: 'Constitution',
+    note: 'How decisions get made, and who makes them.',
+    href: '/constitution',
+  },
+  { title: 'Treasury', note: 'What MoonDAO holds and where it goes.', href: '/treasury' },
+  { title: 'Town Hall', note: 'A live call every week.', href: '/townhall' },
+  {
+    title: 'City Hall',
+    note: 'Where proposals are discussed, on Discord.',
+    href: 'https://discord.com/channels/914720248140279868/1175882517149130892',
+  },
+  {
+    title: 'Discord roles',
+    note: 'Connect your wallet through Guild.xyz to unlock channels.',
+    href: 'https://discord.com/channels/914720248140279868/945284940721975356',
+  },
+]
 
-  const [isClient, setIsClient] = useState(false)
-
-  // Ensure code only runs on the client-side after hydration
-  useEffect(() => {
-    setIsClient(true)
-  }, [])
-
-  const governanceCards = [
-    {
-      icon: '/assets/icon-vote.svg',
-      iconAlt: 'Vote on Project Proposals',
-      header: 'Project Proposals',
-      link: '/projects',
-      hovertext: 'Vote on Project Proposals',
-      paragraph: 'Vote on project proposals requesting funding from MoonDAO.',
-    },
-    {
-      icon: '/assets/icon-governance.svg',
-      iconAlt: 'Governance Proposals',
-      header: 'Governance Proposals',
-      link: '/governance-proposals',
-      hovertext: 'Governance Proposals',
-      paragraph:
-        'View and vote on non-project governance proposals — amendments, policy changes, and more.',
-    },
-    {
-      icon: '/assets/icon-constitution.svg',
-      iconAlt: 'Constitution',
-      header: 'Constitution',
-      link: '/constitution',
-      hovertext: 'Constitution',
-      paragraph: "Read MoonDAO's Constitution to understand our governance.",
-    },
-    {
-      icon: '/assets/icon-wallet.svg',
-      iconAlt: 'Get $MOONEY',
-      header: 'Get $MOONEY',
-      link: 'https://app.uniswap.org/#/swap?inputCurrency=ETH&outputCurrency=0x20d4DB1946859E2Adb0e5ACC2eac58047aD41395&chain=mainnet',
-      hovertext: 'Get $MOONEY',
-      paragraph: 'Join the MoonDAO community by acquiring our governance token $MOONEY on UniSwap.',
-    },
-    {
-      icon: '/assets/icon-power.svg',
-      iconAlt: 'Get Voting Power',
-      header: 'Get Voting Power',
-      link: '/lock',
-      hovertext: 'Get Voting Power',
-      paragraph:
-        'Voting power is granted to stakeholders, stake $MOONEY to fully participate in co-governance and co-creation.',
-    },
-    {
-      icon: '/assets/icon-bridge.svg',
-      iconAlt: 'Bridge $MOONEY',
-      header: 'Bridge $MOONEY',
-      link: 'https://www.youtube.com/watch?v=oQtHjbcbAio',
-      hovertext: 'Bridge $MOONEY',
-      paragraph: 'Learn how you can reduce onchain gas fees by bridging $MOONEY from L1 to L2.',
-    },
-    {
-      icon: '/assets/icon-wallet.svg',
-      iconAlt: 'Export Wallet',
-      header: 'Export Wallet',
-      hovertext: 'Export Wallet',
-      paragraph: 'Export your embedded wallet to an external wallet.',
-      onClick: () => {
-        if (isClient) {
-          exportWallet().catch(() =>
-            toast.error('No Privy wallet found. Select one before exporting.')
-          )
-        }
-      },
-    },
-    {
-      icon: '/assets/icon-governance.svg',
-      iconAlt: 'City Hall',
-      header: 'City Hall',
-      link: 'https://discord.com/channels/914720248140279868/1175882517149130892',
-      hovertext: 'Visit City Hall',
-      paragraph:
-        "City Hall channels are home to MoonDAO's governance processes, where decisions regarding proposals and our internal operations are addressed.",
-    },
-    {
-      icon: '/assets/icon-role.svg',
-      iconAlt: 'Guild.xyz',
-      header: 'Guild.xyz',
-      link: 'https://discord.com/channels/914720248140279868/945284940721975356',
-      hovertext: 'Connect with Guild.xyz',
-      paragraph:
-        'Connect your Discord and wallet to Guild.xyz to unlock new roles and permissions based on your holdings to see everything that is happening with projects and governance.',
-    },
-  ]
-
-  const title = 'Governance'
-  const description =
-    "MoonDAO's Treasury is governed by its Citizens. If you don't have voting power, become a Citizen by joining our community. You can read MoonDAO's Constitution to understand more about how our governance works."
+export default function Governance() {
+  const { authenticated, exportWallet } = usePrivy()
 
   return (
     <>
-      <WebsiteHead title={title} description={description} image="/assets/MoonDAO-OG.png" />
-
-      <section className="relative px-4 sm:px-6 lg:px-8 pb-12">
-        <Container>
-          <div className="max-w-6xl mx-auto">
-            <PageHeader
-              title="Governance"
-              description="MoonDAO is governed by its Citizens. Vote on proposals, or read the constitution to see how decisions get made."
-              actions={
-                <StandardButton
-                  className="gradient-2 hover:opacity-90 transition-opacity"
-                  textColor="text-white"
-                  borderRadius="rounded-xl"
-                  hoverEffect={false}
-                  link="/projects"
-                >
-                  Vote on Proposals
-                </StandardButton>
-              }
-            />
-
-            {/* Glassmorphism container with cards */}
-            <div className="relative">
-              <div className="p-4 md:p-8 bg-gradient-to-br from-gray-900 via-blue-900/30 to-purple-900/20 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
-                  {governanceCards.map((card, index) => (
-                    <GovernanceCard
-                      key={`governance-card-${index}`}
-                      icon={card.icon}
-                      iconAlt={card.iconAlt}
-                      header={card.header}
-                      paragraph={card.paragraph}
-                      link={card.link}
-                      onClick={card.onClick}
-                      hovertext={card.hovertext}
-                    />
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* Latest Proposals Section */}
-            <div className="mt-10 mb-10">
-              <div className="mb-6">
-                <h2 className="text-lg md:text-xl font-heading font-semibold text-white mb-2">
-                  Latest Proposals
-                </h2>
-                <p className="text-sm md:text-base text-gray-300 max-w-3xl">
-                  Recent proposals from the community.
+      <WebsiteHead
+        title="Governance"
+        description="MoonDAO is run by its members. Vote on projects and proposals, get voting power, and read how decisions are made."
+        image="/assets/MoonDAO-OG.png"
+      />
+      <DirectoryShell
+        title="Governance"
+        intro="MoonDAO is run by its members. They vote on projects, budgets and rules."
+        artwork="/assets/home-print/city-dusk.webp"
+        focus="50% 91%"
+      >
+        <LinkList heading="Vote" items={VOTE} />
+        <LinkList
+          heading="Get voting power"
+          note="Votes come from locked MOONEY."
+          items={VOTING_POWER}
+        >
+          {authenticated && (
+            <li>
+              <button
+                type="button"
+                className={list.row}
+                onClick={() =>
+                  exportWallet().catch(() =>
+                    toast.error('No Privy wallet found. Select one before exporting.')
+                  )
+                }
+              >
+                <h3 className={list.title}>Export your wallet</h3>
+                <p className={list.note}>
+                  Use the wallet MoonDAO made for you in another wallet app.
                 </p>
-                <div className="mt-4 flex flex-col sm:flex-row gap-3">
-                  <StandardButton
-                    backgroundColor="bg-gradient-to-r from-blue-600 to-purple-600"
-                    textColor="text-white"
-                    borderRadius="rounded-full"
-                    hoverEffect={false}
-                    link="/projects"
-                  >
-                    Project Proposals
-                  </StandardButton>
-                  <StandardButton
-                    backgroundColor="bg-gradient-to-r from-indigo-600 to-violet-600"
-                    textColor="text-white"
-                    borderRadius="rounded-full"
-                    hoverEffect={false}
-                    link="/governance-proposals"
-                  >
-                    Governance Proposals
-                  </StandardButton>
-                  <StandardButton
-                    backgroundColor="bg-gradient-to-r from-green-600 to-teal-600"
-                    textColor="text-white"
-                    borderRadius="rounded-full"
-                    hoverEffect={false}
-                    link="/proposals"
-                  >
-                    Submit Proposal
-                  </StandardButton>
-                </div>
-              </div>
-            </div>
-
-            {/* Notice Footer */}
-            <div className="mt-16">
-              <NoticeFooter
-                defaultTitle="Need Help?"
-                defaultDescription="Submit a ticket in the support channel on MoonDAO's Discord!"
-                defaultButtonText="Submit a Ticket"
-                defaultButtonLink="https://moondao.com/discord"
-                imageWidth={200}
-                imageHeight={200}
-              />
-            </div>
-          </div>
-        </Container>
-      </section>
+              </button>
+            </li>
+          )}
+        </LinkList>
+        <LinkList heading="How it works" items={HOW_IT_WORKS} />
+      </DirectoryShell>
+      <NoticeFooter
+        defaultTitle="Need Help?"
+        defaultDescription="Submit a ticket in the support channel on MoonDAO's Discord!"
+        defaultButtonText="Submit a Ticket"
+        defaultButtonLink="https://moondao.com/discord"
+        isFullwidth
+      />
     </>
   )
 }
-
-export default Governance

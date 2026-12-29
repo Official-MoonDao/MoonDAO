@@ -1,7 +1,7 @@
 import confetti from 'canvas-confetti'
 import ContributionsABI from 'const/abis/Contributions.json'
 import { DEFAULT_CHAIN_V5 } from 'const/config'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   parseEventLogs,
   prepareContractCall,
@@ -30,7 +30,9 @@ import { waitForRowById } from '@/lib/tableland/waitForRow'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import useContract from '@/lib/thirdweb/hooks/useContract'
 import { getAccessToken, useActiveAccount, useWallets } from '@/lib/wallet/hooks'
-import Modal from '@/components/layout/Modal'
+import home from '@/components/home/citizen/CitizenHome.module.css'
+import SiteDialog from '@/components/layout/SiteDialog'
+import styles from './Contributions.module.css'
 
 const submittedEvent = prepareEvent({
   signature:
@@ -104,9 +106,8 @@ function fireSubmitConfetti() {
 
 function ByteCounter({ used, max }: { used: number; max: number }) {
   const left = max - used
-  const tone = left < 0 ? 'text-red-400' : left < max * 0.1 ? 'text-amber-300' : 'text-white/40'
   return (
-    <span className={`text-xs tabular-nums ${tone}`}>
+    <span className={styles.counter} data-tight={left < max * 0.1 || undefined}>
       {left < 0 ? `${-left} over` : `${left.toLocaleString()} left`}
     </span>
   )
@@ -121,8 +122,31 @@ Good: "Published open-source research on lunar timekeeping: <link>"
 Good: "Made an original post explaining why people should become Citizens: <link>"
 Not enough on its own: "Attended town hall", "Voted on proposals"`
 
-const inputClass =
-  'w-full rounded-lg bg-white/5 border border-white/15 px-3 py-2 text-sm text-white placeholder-white/30 focus:outline-none focus:border-blue-400'
+type Draft = { title: string; area: string; description: string; links: string[] }
+
+const EMPTY: Draft = { title: '', area: '', description: '', links: [''] }
+
+/** Survives closing the form, by accident or to go and look something up. */
+let unsent = EMPTY
+
+function savedDraft(entry: Contribution): Draft {
+  const links = entry.linkList?.length ? entry.linkList : entry.links ? [entry.links] : ['']
+  return {
+    title: entry.title ?? '',
+    area: areaCode(entry.area),
+    description: entry.description ?? '',
+    links,
+  }
+}
+
+function FieldError({ id, children }: { id: string; children?: string }) {
+  if (!children) return null
+  return (
+    <p id={id} className={styles.fieldError}>
+      {children}
+    </p>
+  )
+}
 
 type ContributionSubmitModalProps = {
   setEnabled: (enabled: boolean) => void
@@ -146,17 +170,9 @@ export default function ContributionSubmitModal({
   const citizen = usePrizeChainCitizen(chain)
   const isEdit = editing?.id != null
 
-  const [title, setTitle] = useState(editing?.title ?? '')
-  const [area, setArea] = useState(editing ? areaCode(editing.area) : '')
-  const [description, setDescription] = useState(editing?.description ?? '')
-  const [links, setLinks] = useState<string[]>(() => {
-    const existing = editing?.linkList?.length
-      ? editing.linkList
-      : editing?.links
-      ? [editing.links]
-      : []
-    return existing.length ? existing : ['']
-  })
+  const [draft, setDraft] = useState(editing ? savedDraft(editing) : unsent)
+  const { title, area, description, links } = draft
+  const change = (values: Partial<Draft>) => setDraft((last) => ({ ...last, ...values }))
   const [errors, setErrors] = useState<ContributionFieldErrors>({})
   const [status, setStatus] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
@@ -164,6 +180,10 @@ export default function ContributionSubmitModal({
   const [done, setDone] = useState(false)
   const [acknowledged, setAcknowledged] = useState(false)
   const [ackError, setAckError] = useState(false)
+
+  useEffect(() => {
+    if (!isEdit) unsent = done ? EMPTY : draft
+  }, [isEdit, done, draft])
 
   const titleBytes = utf8Bytes(title.trim())
   const descriptionBytes = sqlTextBytes(description.trim())
@@ -174,7 +194,12 @@ export default function ContributionSubmitModal({
     const checked = validateContribution({ title, description, area, links })
     setErrors(checked.errors)
     setAckError(!acknowledged)
-    if (Object.keys(checked.errors).length || !acknowledged) return
+    const fields = ['title', 'area', 'description', 'links'] as const
+    const invalid = fields.find((field) => checked.errors[field])
+    if (invalid || !acknowledged) {
+      document.getElementById(`contribution-${invalid ?? 'agree'}`)?.focus()
+      return
+    }
     if (!account || !contract || !table) return
 
     setError(null)
@@ -185,11 +210,11 @@ export default function ContributionSubmitModal({
 
       await ensureWalletOnChain(wallets, account.address, chain)
       setStatus('Waiting for your confirmation…')
-      const fields = [title.trim(), description.trim(), area, encodeLinks(checked.links), '']
+      const values = [title.trim(), description.trim(), area, encodeLinks(checked.links), '']
       const transaction = prepareContractCall({
         contract,
         method: (isEdit ? 'update' : 'submit') as string,
-        params: isEdit ? [BigInt(editing!.id!), ...fields] : fields,
+        params: isEdit ? [BigInt(editing!.id!), ...values] : values,
       })
       const sent = await sendTransaction({ transaction, account })
       const receipt = await waitForReceipt({ ...sent, maxBlocksWaitTime: RECEIPT_WAIT_BLOCKS })
@@ -235,25 +260,23 @@ export default function ContributionSubmitModal({
 
   let gate: React.ReactNode = null
   if (!table) {
-    gate = (
-      <p className="text-sm text-white/60">Contributions are not available on this network yet.</p>
-    )
+    gate = <p>Contributions aren’t available on this network yet.</p>
   } else if (!account) {
-    gate = <p className="text-sm text-white/60">Sign in to submit a contribution.</p>
+    gate = <p>Sign in to submit a contribution.</p>
   } else if (citizen.isLoading) {
-    gate = <p className="text-sm text-white/60">Checking your Citizenship…</p>
+    gate = <p role="status">Checking your Citizenship…</p>
   } else if (citizen.lookupFailed) {
     gate = (
-      <div className="flex items-center gap-3 text-sm text-white/60">
-        Could not confirm your Citizenship.
-        <button type="button" onClick={citizen.retry} className="text-blue-400 underline">
+      <>
+        <p>We couldn’t check your Citizenship.</p>
+        <button type="button" onClick={citizen.retry} className={home.ghost}>
           Try again
         </button>
-      </div>
+      </>
     )
   } else if (!citizen.isCitizen) {
     gate = (
-      <p className="text-sm text-white/60">
+      <p>
         {citizen.linkedCitizenAddress
           ? `Your Citizen is held by ${citizen.linkedCitizenAddress.slice(
               0,
@@ -267,158 +290,159 @@ export default function ContributionSubmitModal({
   }
 
   return (
-    <Modal
+    <SiteDialog
       id="contribution-submit"
-      setEnabled={setEnabled}
-      title={isEdit ? 'Edit your contribution' : 'Submit a contribution'}
-      size="2xl"
+      title={
+        done
+          ? isEdit
+            ? 'Your changes are saved'
+            : 'Your work is in'
+          : isEdit
+          ? 'Edit your submission'
+          : 'Submit your work'
+      }
+      onClose={() => setEnabled(false)}
     >
-      <div className="p-6">
-        {done ? (
-          <div className="flex flex-col gap-4">
-            <p className="text-white font-semibold">Saved.</p>
-            <p className="text-sm text-white/60">
-              {isEdit
-                ? 'Your changes are saved. Others may see the old version for a few minutes while the feed refreshes.'
-                : 'Your contribution is recorded under your Citizen profile. Citizens evaluate submissions through the quarter, and rewards are distributed after it closes. You can edit it or submit more work any time before then.'}
+      {done ? (
+        <div className={styles.dialogText}>
+          <p>
+            {isEdit
+              ? 'Other people may see the old version for a few minutes.'
+              : 'Citizens compare submissions through the quarter, and rewards go out after it closes. You can edit yours or submit more until then.'}
+          </p>
+          {!isEdit && onEvaluate ? (
+            <>
+              <p>Now do the same for others: compare two submissions at a time.</p>
+              <div className={styles.dialogActions}>
+                <button type="button" onClick={onEvaluate} className={home.button}>
+                  Start comparing
+                </button>
+                <button type="button" onClick={() => setEnabled(false)} className={home.ghost}>
+                  Not now
+                </button>
+              </div>
+            </>
+          ) : (
+            <button type="button" onClick={() => setEnabled(false)} className={home.button}>
+              Done
+            </button>
+          )}
+        </div>
+      ) : gate ? (
+        <div className={styles.dialogText}>{gate}</div>
+      ) : (
+        <form onSubmit={submit} className={styles.form} noValidate>
+          <div>
+            <div className={styles.fieldHead}>
+              <label htmlFor="contribution-title">Title</label>
+              <ByteCounter used={titleBytes} max={TITLE_MAX_BYTES} />
+            </div>
+            <input
+              id="contribution-title"
+              className={styles.field}
+              value={title}
+              onChange={(e) => change({ title: e.target.value })}
+              placeholder="Ran the October onboarding call"
+              aria-invalid={!!errors.title}
+              aria-describedby="contribution-title-error"
+            />
+            <FieldError id="contribution-title-error">{errors.title}</FieldError>
+          </div>
+
+          <div>
+            <div className={styles.fieldHead}>
+              <label htmlFor="contribution-area">Area</label>
+            </div>
+            <select
+              id="contribution-area"
+              className={styles.field}
+              value={area}
+              onChange={(e) => change({ area: e.target.value })}
+              aria-invalid={!!errors.area}
+              aria-describedby="contribution-area-error"
+            >
+              <option value="" disabled>
+                Pick the main area
+              </option>
+              {CONTRIBUTION_AREAS.map((a) => (
+                <option key={a.code} value={a.code}>
+                  {a.label} ({a.hint})
+                </option>
+              ))}
+            </select>
+            <FieldError id="contribution-area-error">{errors.area}</FieldError>
+          </div>
+
+          <div>
+            <div className={styles.fieldHead}>
+              <label htmlFor="contribution-description">What did you do?</label>
+              <ByteCounter used={descriptionBytes} max={DESCRIPTION_FORM_MAX_BYTES} />
+            </div>
+            <textarea
+              id="contribution-description"
+              className={styles.field}
+              value={description}
+              onChange={(e) => change({ description: e.target.value })}
+              placeholder={DESCRIPTION_PLACEHOLDER}
+              aria-invalid={!!errors.description}
+              aria-describedby="contribution-description-error"
+            />
+            <FieldError id="contribution-description-error">{errors.description}</FieldError>
+          </div>
+
+          <fieldset>
+            <legend>Where can people see it?</legend>
+            <p id="contribution-links-note" className={styles.fieldNote}>
+              Link to posts, documents, code, recordings or photos that open without signing in. For
+              Google Docs, set sharing to &quot;Anyone with the link&quot;.
             </p>
-            {!isEdit && onEvaluate ? (
-              <>
-                <div className="rounded-xl border border-blue-500/25 bg-blue-500/10 px-4 py-3">
-                  <p className="text-white font-semibold text-sm">Now evaluate your peers</p>
-                  <p className="text-sm text-white/60 mt-1">
-                    Compare other Citizens&apos; contributions two at a time. Your picks help shape
-                    how the reward pool is shared.
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-4">
+            {links.map((link, i) => (
+              <div key={i} className={styles.linkRow}>
+                <input
+                  id={i === 0 ? 'contribution-links' : undefined}
+                  className={styles.field}
+                  value={link}
+                  inputMode="url"
+                  aria-label={links.length > 1 ? `Link ${i + 1}` : 'Link'}
+                  aria-invalid={!!errors.links}
+                  aria-describedby="contribution-links-error contribution-links-note"
+                  onChange={(e) =>
+                    change({ links: links.map((l, j) => (j === i ? e.target.value : l)) })
+                  }
+                  placeholder="https://"
+                />
+                {links.length > 1 && (
                   <button
                     type="button"
-                    onClick={onEvaluate}
-                    className="rounded-xl bg-blue-500 hover:bg-blue-400 px-5 py-2 text-sm font-semibold text-white"
+                    className={styles.quiet}
+                    aria-label={`Remove link ${i + 1}`}
+                    onClick={() => change({ links: links.filter((_, j) => j !== i) })}
                   >
-                    Evaluate contributions
+                    Remove
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setEnabled(false)}
-                    className="text-sm text-white/60 hover:text-white underline"
-                  >
-                    Not now
-                  </button>
-                </div>
-              </>
-            ) : (
+                )}
+              </div>
+            ))}
+            <FieldError id="contribution-links-error">{errors.links}</FieldError>
+            {links.length < MAX_LINKS && (
               <button
                 type="button"
-                onClick={() => setEnabled(false)}
-                className="self-start rounded-xl bg-blue-500 hover:bg-blue-400 px-5 py-2 text-sm font-semibold text-white"
+                className={styles.quiet}
+                onClick={() => change({ links: [...links, ''] })}
               >
-                Done
+                Add another link
               </button>
             )}
-          </div>
-        ) : gate ? (
-          gate
-        ) : (
-          <form onSubmit={submit} className="flex flex-col gap-5" noValidate>
-            <label className="flex flex-col gap-1.5">
-              <span className="flex items-center justify-between text-sm font-semibold text-white">
-                Title
-                <ByteCounter used={titleBytes} max={TITLE_MAX_BYTES} />
-              </span>
+          </fieldset>
+
+          <div>
+            <label className={styles.agree}>
               <input
-                className={inputClass}
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. Ran the October onboarding call"
-              />
-              {errors.title && <span className="text-xs text-red-400">{errors.title}</span>}
-            </label>
-
-            <label className="flex flex-col gap-1.5">
-              <span className="text-sm font-semibold text-white">Area</span>
-              <select className={inputClass} value={area} onChange={(e) => setArea(e.target.value)}>
-                <option value="" disabled>
-                  Pick the main area
-                </option>
-                {CONTRIBUTION_AREAS.map((a) => (
-                  <option key={a.code} value={a.code} className="bg-[#1d1f2b]">
-                    {a.label} ({a.hint})
-                  </option>
-                ))}
-              </select>
-              {errors.area && <span className="text-xs text-red-400">{errors.area}</span>}
-            </label>
-
-            <label className="flex flex-col gap-1.5">
-              <span className="flex items-center justify-between text-sm font-semibold text-white">
-                What did you do?
-                <ByteCounter used={descriptionBytes} max={DESCRIPTION_FORM_MAX_BYTES} />
-              </span>
-              <textarea
-                className={`${inputClass} min-h-[180px]`}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder={DESCRIPTION_PLACEHOLDER}
-              />
-              {errors.description && (
-                <span className="text-xs text-red-400">{errors.description}</span>
-              )}
-            </label>
-
-            <div className="flex flex-col gap-1.5">
-              <span className="text-sm font-semibold text-white">
-                Proof of work{' '}
-                <span className="font-normal text-white/40">
-                  (links to publicly viewable content, recommended)
-                </span>
-              </span>
-              {links.map((link, i) => (
-                <div key={i} className="flex gap-2">
-                  <input
-                    className={inputClass}
-                    value={link}
-                    inputMode="url"
-                    onChange={(e) =>
-                      setLinks((prev) => prev.map((l, j) => (j === i ? e.target.value : l)))
-                    }
-                    placeholder="https://"
-                  />
-                  {links.length > 1 && (
-                    <button
-                      type="button"
-                      aria-label="Remove link"
-                      onClick={() => setLinks((prev) => prev.filter((_, j) => j !== i))}
-                      className="px-2 text-white/40 hover:text-white"
-                    >
-                      ×
-                    </button>
-                  )}
-                </div>
-              ))}
-              {links.length < MAX_LINKS && (
-                <button
-                  type="button"
-                  onClick={() => setLinks((prev) => [...prev, ''])}
-                  className="self-start text-xs text-blue-400 hover:text-blue-300"
-                >
-                  + Add another link
-                </button>
-              )}
-              <span className="text-xs text-white/40">
-                Posts, docs, repos, recordings or photos that anyone can open without signing in.
-                For several pieces of work, a Google Doc or Drive folder that collects them works
-                well; set sharing to &quot;Anyone with the link&quot;.
-              </span>
-              {errors.links && <span className="text-xs text-red-400">{errors.links}</span>}
-            </div>
-
-            <label className="flex items-start gap-3 rounded-lg border border-white/15 bg-white/5 p-3 text-xs text-white/70">
-              <input
+                id="contribution-agree"
                 type="checkbox"
-                className="mt-0.5"
                 checked={acknowledged}
+                aria-invalid={ackError}
+                aria-describedby="contribution-agree-error"
                 onChange={(e) => {
                   setAcknowledged(e.target.checked)
                   if (e.target.checked) setAckError(false)
@@ -429,23 +453,26 @@ export default function ContributionSubmitModal({
                 changes what the site shows, but earlier versions stay in the public record.
               </span>
             </label>
-            {ackError && (
-              <span className="-mt-3 text-xs text-red-400">Check the box above to continue.</span>
-            )}
+            <FieldError id="contribution-agree-error">
+              {ackError ? 'Check the box above to continue.' : undefined}
+            </FieldError>
+          </div>
 
-            {error && <p className="text-sm text-red-400">{error}</p>}
+          {error && (
+            <p role="alert" className={styles.fieldError}>
+              {error}
+            </p>
+          )}
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className="self-start rounded-xl bg-blue-500 hover:bg-blue-400 disabled:bg-blue-500/50 disabled:cursor-not-allowed px-6 py-3 text-sm font-semibold text-white"
-            >
-              {status ?? (isEdit ? 'Save changes' : 'Submit contribution')}
-            </button>
-          </form>
-        )}
-      </div>
-    </Modal>
+          <p role="status" className="sr-only">
+            {status}
+          </p>
+          <button type="submit" disabled={submitting} className={home.button}>
+            {status ?? (isEdit ? 'Save changes' : 'Submit')}
+          </button>
+        </form>
+      )}
+    </SiteDialog>
   )
 }
 
@@ -493,33 +520,40 @@ export function ContributionRemoveModal({
   }
 
   return (
-    <Modal id="contribution-remove" setEnabled={setEnabled} title="Remove contribution" size="md">
-      <div className="p-6 flex flex-col gap-4">
-        <p className="text-sm text-white/70">
-          Remove <span className="font-semibold text-white">{contribution.title}</span>? It is
-          deleted from the table and frees one of this quarter&apos;s submission slots. This
-          can&apos;t be undone. The original stays in the chain&apos;s public transaction history.
+    <SiteDialog
+      id="contribution-remove"
+      title="Remove this submission?"
+      onClose={() => setEnabled(false)}
+    >
+      <div className={styles.dialogText}>
+        <p>
+          <strong>{contribution.title}</strong> comes off the site, and you can submit something
+          else in its place this quarter. You can&apos;t undo this. The original stays in the public
+          transaction history.
         </p>
-        {!account && <p className="text-sm text-white/60">Sign in to remove it.</p>}
-        {error && <p className="text-sm text-red-400">{error}</p>}
-        <div className="flex gap-3">
+        {!account && <p>Sign in to remove it.</p>}
+        {error && (
+          <p role="alert" className={styles.fieldError}>
+            {error}
+          </p>
+        )}
+        <p role="status" className="sr-only">
+          {status}
+        </p>
+        <div className={styles.dialogActions}>
           <button
             type="button"
             onClick={remove}
             disabled={!!status || !account}
-            className="rounded-xl bg-red-500 hover:bg-red-400 disabled:bg-red-500/50 disabled:cursor-not-allowed px-5 py-2 text-sm font-semibold text-white"
+            className={home.button}
           >
             {status ?? 'Remove'}
           </button>
-          <button
-            type="button"
-            onClick={() => setEnabled(false)}
-            className="rounded-xl border border-white/20 px-5 py-2 text-sm text-white/70 hover:text-white"
-          >
-            Cancel
+          <button type="button" onClick={() => setEnabled(false)} className={home.ghost}>
+            Keep it
           </button>
         </div>
       </div>
-    </Modal>
+    </SiteDialog>
   )
 }

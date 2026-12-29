@@ -1,120 +1,108 @@
-import Image from 'next/image'
-import Link from 'next/link'
+import { ZERO_ADDRESS } from 'const/config'
+import home from '@/components/home/citizen/CitizenHome.module.css'
 import VestingWithdraw from './VestingWithdraw'
+import styles from './Mission.module.css'
+
+const SHARES = [
+  { share: '50%', text: 'Goes to contributors when they fund the mission.' },
+  {
+    share: '30%',
+    text: 'Held by the mission team. Locked for 1 year, then released over 3 years.',
+  },
+  {
+    share: '17.5%',
+    text: 'Held by the MoonDAO treasury. Locked for 1 year, then released over 3 years.',
+  },
+  { share: '2.5%', text: 'Locked for good in a public trading pool, so the token can be traded.' },
+]
+
+/** Mirrors Vesting.sol: nothing for a year, a quarter at once, then a steady climb to year four. */
+function ReleaseChart() {
+  return (
+    <figure className={styles.release}>
+      <div className={styles.releasePlot} aria-hidden>
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+          <path className={styles.releaseGrid} d="M0 0H100M0 75H100M0 100H100" />
+          <path className={styles.releaseLine} d="M0 100H25V75L100 0" />
+        </svg>
+        <span style={{ top: 0 }}>100%</span>
+        <span style={{ top: '75%' }}>25%</span>
+        <span style={{ top: '100%' }}>0%</span>
+      </div>
+      <p className={styles.releaseYears} aria-hidden>
+        <span>Start</span>
+        <span>Year 1</span>
+        <span>Year 4</span>
+      </p>
+      <figcaption className={styles.note}>
+        Nothing is released in the first year. A quarter is released at the end of it, and the rest
+        a little at a time until the end of year 4.
+      </figcaption>
+    </figure>
+  )
+}
+
+const isMainnet = process.env.NEXT_PUBLIC_CHAIN === 'mainnet'
 
 export default function MissionTokenInfo({ mission, token }: { mission: any; token: any }) {
+  const hasToken = !!token?.tokenAddress && token.tokenAddress !== ZERO_ADDRESS
+  const hasProject = mission?.projectId != null && mission?.projectId !== ''
+
   return (
-    <div className="flex flex-col gap-6">
-      {/* Token Distribution */}
-      <div className="bg-white/[0.02] border border-white/[0.06] rounded-2xl p-6">
-        <h3 className="text-xl font-bold text-white mb-4">Token Distribution</h3>
-        <p className="text-gray-400 leading-relaxed mb-5">
-          50% of the total tokens go to contributors when funding the project. The other 50% are
-          locked for at least one year, allocated as follows:
-        </p>
-        <div className="space-y-3">
-          {[
-            {
-              pct: '2.5%',
-              label: 'Locked indefinitely on an Automated Market Maker (AMM)',
-              color: 'from-blue-500/20 to-blue-600/10',
-              border: 'border-blue-500/20',
-            },
-            {
-              pct: '17.5%',
-              label: "Locked 1 year, vested 3 years — held by MoonDAO's Treasury",
-              color: 'from-indigo-500/20 to-indigo-600/10',
-              border: 'border-indigo-500/20',
-            },
-            {
-              pct: '30%',
-              label: 'Locked 1 year, vested 3 years — held by the Mission Team',
-              color: 'from-purple-500/20 to-purple-600/10',
-              border: 'border-purple-500/20',
-            },
-          ].map((item, index) => (
-            <div
-              key={index}
-              className={`flex items-start gap-4 bg-gradient-to-r ${item.color} border ${item.border} rounded-xl p-4`}
-            >
-              <span className="text-white font-heading font-semibold text-sm whitespace-nowrap mt-0.5">
-                {item.pct}
-              </span>
-              <p className="text-gray-300 text-sm leading-relaxed">{item.label}</p>
+    <>
+      <section className={styles.section}>
+        <h2 className={`${home.title} ${styles.sectionTitle}`}>Who gets the tokens</h2>
+        <dl className={styles.rows}>
+          {SHARES.map(({ share, text }) => (
+            <div key={share} className={styles.row}>
+              <dt className={styles.rowKey}>{share}</dt>
+              <dd className={`${styles.rowText} m-0`}>{text}</dd>
             </div>
           ))}
-        </div>
-        <p className="text-gray-500 text-sm mt-4 leading-relaxed">
+        </dl>
+        <p className={styles.note}>
           A missed goal does not automatically trigger a refund. If this mission opens a refund
           window, eligible contributors must redeem their tokens before it closes. Check the
           mission’s terms for conditions and fees before you contribute.
         </p>
-      </div>
+      </section>
 
-      {/* Vesting Schedule */}
-      <div className="bg-white/[0.02] border border-white/[0.06] rounded-2xl p-6">
-        <h3 className="text-xl font-bold text-white mb-4">Vesting Schedule</h3>
-        <div className="rounded-xl overflow-hidden border border-white/[0.06]">
-          <Image
-            src="/assets/launchpad/mission-locked-token-vesting.svg"
-            alt="Token Vesting Schedule"
-            width={500}
-            height={300}
-            className="w-full"
-          />
-        </div>
-      </div>
+      <section className={styles.section}>
+        <h2 className={`${home.title} ${styles.sectionTitle}`}>When locked tokens are released</h2>
+        <ReleaseChart />
+      </section>
 
-      {/* Auditing Resources */}
-      <div className="bg-white/[0.02] border border-white/[0.06] rounded-2xl p-6">
-        <h3 className="text-xl font-bold text-white mb-4">Auditing Resources</h3>
-        <div className="flex flex-col gap-3">
-          {token?.tokenSymbol && (
-            <Link
-              className="flex items-center gap-3 text-indigo-400 hover:text-indigo-300 transition-colors duration-200 group"
-              href={`https://${
-                process.env.NEXT_PUBLIC_CHAIN === 'mainnet'
-                  ? 'etherscan.io'
-                  : 'sepolia.etherscan.io'
-              }/address/${token.tokenAddress}`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <div className="w-8 h-8 rounded-lg bg-indigo-500/10 flex items-center justify-center group-hover:bg-indigo-500/20 transition-colors">
-                <Image
-                  src="/assets/launchpad/star-icon-indigo.svg"
-                  alt="Etherscan"
-                  width={16}
-                  height={16}
-                />
-              </div>
-              <span className="font-medium">View on Etherscan ↗</span>
-            </Link>
-          )}
-          <Link
-            className="flex items-center gap-3 text-indigo-400 hover:text-indigo-300 transition-colors duration-200 group"
-            href={`https://${
-              process.env.NEXT_PUBLIC_CHAIN === 'mainnet'
-                ? 'juicebox.money'
-                : 'sepolia.juicebox.money'
-            }/v4/p/${mission?.projectId}`}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <div className="w-8 h-8 rounded-lg bg-indigo-500/10 flex items-center justify-center group-hover:bg-indigo-500/20 transition-colors">
-              <Image
-                src="/assets/launchpad/star-icon-indigo.svg"
-                alt="Juicebox"
-                width={16}
-                height={16}
-              />
-            </div>
-            <span className="font-medium">View on Juicebox ↗</span>
-          </Link>
-        </div>
-      </div>
+      {(hasToken || hasProject) && (
+        <section className={styles.section}>
+          <h2 className={`${home.title} ${styles.sectionTitle}`}>Check it yourself</h2>
+          <div className={styles.more}>
+            {hasToken && (
+              <a
+                className={home.ghost}
+                href={`https://${isMainnet ? 'arbiscan.io' : 'sepolia.arbiscan.io'}/address/${
+                  token.tokenAddress
+                }`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                View the token on Arbiscan
+              </a>
+            )}
+            {hasProject && (
+              <a
+                className={home.ghost}
+                href={`https://juicebox.money/v5/arb:${mission.projectId}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                View the raise on Juicebox
+              </a>
+            )}
+          </div>
+        </section>
+      )}
 
       <VestingWithdraw missionId={mission?.id} token={token} />
-    </div>
+    </>
   )
 }

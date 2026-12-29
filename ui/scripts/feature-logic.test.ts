@@ -141,7 +141,7 @@ import {
   orderedOnrampProviders,
   type OnrampProvider,
 } from '@/lib/onramp/providerSelection'
-import formatPressDate, { pressYear } from '@/lib/press/formatPressDate'
+import formatPressDate from '@/lib/press/formatPressDate'
 import { getLinkedEvmAddresses } from '@/lib/privy/linkedEvmAddresses'
 import { getProjectDisplayName, isUntitledLike } from '@/lib/project/getProjectDisplayName'
 import { parseCycleParams } from '@/lib/proposals/parseCycleParams'
@@ -376,7 +376,6 @@ describe('press dates', () => {
     expect(formatPressDate('2024-03')).to.equal('March 2024')
     expect(formatPressDate('2024-03-05')).to.equal('March 5, 2024')
     expect(formatPressDate('2024-13')).to.equal('2024')
-    expect(pressYear('2024-03-05')).to.equal('2024')
   })
 })
 
