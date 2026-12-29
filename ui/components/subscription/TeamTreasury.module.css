@@ -1,0 +1,116 @@
+/* What a team or project holds and who can spend it. Works on any dark page. */
+
+.treasury {
+  width: 100%;
+  color: #fff;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  margin-bottom: 1rem;
+}
+
+.title {
+  font-family: 'Bricolage Grotesque', Lato, system-ui, sans-serif;
+  font-size: 1.625rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.address {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.25rem;
+}
+
+.address :is(a, button),
+.signers a {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  font-weight: 560;
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 0.4);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.actions button {
+  min-height: 2.75rem;
+  padding: 0.5rem 1.2rem;
+  border-radius: 0.7rem;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.55);
+  font-weight: 600;
+  touch-action: manipulation;
+}
+
+.notice {
+  margin-bottom: 1.25rem;
+  padding-left: 0.9rem;
+  border-left: 3px solid #ffce5c;
+  line-height: 1.45;
+}
+
+.subtitle {
+  margin-top: 1.75rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.signers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  column-gap: 2rem;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.signers li {
+  min-width: 0;
+  border-top: 1px solid rgb(255 255 255 / 0.24);
+}
+
+.signers a {
+  max-width: 100%;
+}
+
+.signers span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.queue {
+  margin-top: 1.75rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid rgb(255 255 255 / 0.24);
+}
+
+.treasury :is(a, button):focus-visible {
+  border-radius: 0.4rem;
+  outline: 2px solid #ffce5c;
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .address :is(a, button):hover,
+  .signers a:hover {
+    text-decoration-color: currentColor;
+  }
+
+  .actions button:hover {
+    background: rgb(255 255 255 / 0.12);
+  }
+}
