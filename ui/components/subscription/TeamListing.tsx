@@ -74,7 +74,7 @@ export default function TeamListing({
     queriedListingId !== undefined && queriedListingId === listing?.id
   )
 
-  const currTime = useCurrUnixTime()
+  const currTime = useCurrUnixTime(60_000)
 
   const [isActive, setIsActive] = useState(false)
   const [isExpired, setIsExpired] = useState(false)

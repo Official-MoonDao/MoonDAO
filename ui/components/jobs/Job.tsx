@@ -77,7 +77,7 @@ export default function Job({
     teamContract,
   })
 
-  const currTime = useCurrUnixTime()
+  const currTime = useCurrUnixTime(60_000)
 
   const daysSincePosting = daysSinceTimestamp(job?.timestamp)
   const metadata = parseJobMetadata(job?.metadata)
