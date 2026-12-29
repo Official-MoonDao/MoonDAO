@@ -25,16 +25,42 @@ test.describe('without JavaScript', () => {
   })
 })
 
-test('a step someone chooses stays open', async ({ page }) => {
-  await page.goto('/projects-overview', { waitUntil: 'domcontentloaded' })
-  const step = page.getByRole('button', { name: /Present & vote/ })
-  await step.scrollIntoViewIfNeeded()
+test('a proposal says what is missing, and reads its budget back', async ({ page }) => {
+  let table = '| Item | Cost |\n| --- | --- |\n| Parts | $400 |'
+  await page.route('**/api/google/docs/fetch', (route) =>
+    route.fulfill({
+      json: { title: 'Seal test rig', content: `# Abstract\n\nA rig.\n\n# Budget\n\n${table}` },
+    })
+  )
+  await page.goto('/proposals')
+  const importDocument = async () => {
+    await expect(async () => {
+      await page
+        .getByLabel('Import from Google Docs')
+        .fill('https://docs.google.com/document/d/example/edit')
+      await page.getByRole('button', { name: 'Import', exact: true }).click({ timeout: 1000 })
+    }).toPass()
+  }
+
   await expect(async () => {
-    await step.click()
-    await expect(step).toHaveAttribute('aria-current', 'step', { timeout: 500 })
+    await page.getByRole('button', { name: 'Check my proposal' }).click()
+    await expect(page.getByText('Import your document first.')).toBeVisible({ timeout: 1000 })
   }).toPass()
-  await page.waitForTimeout(9000)
-  await expect(step).toHaveAttribute('aria-current', 'step')
+
+  await importDocument()
+  await expect(page.getByLabel('Title')).toHaveValue('Seal test rig')
+  await expect(page.getByRole('region', { name: 'How it will look' })).toContainText('A rig.')
+  await expect(page.getByText('$400', { exact: true }).last()).toBeVisible()
+
+  table = '| Item | Cost |\n| --- | --- |\n| Total | not sure yet |'
+  await importDocument()
+  await expect(page.getByText('voters would see $0')).toBeVisible()
+
+  // It is still there after a reload.
+  await page.reload()
+  await page.getByRole('button', { name: 'Continue with it' }).click()
+  await expect(page.getByLabel('Title')).toHaveValue('Seal test rig')
+  await expect(page.getByRole('region', { name: 'How it will look' })).toContainText('A rig.')
 })
 
 test('a broken edit link is not a blank new proposal', async ({ page }) => {
@@ -44,4 +70,22 @@ test('a broken edit link is not a blank new proposal', async ({ page }) => {
     })
     expect(response!.status()).toBe(404)
   }
+})
+
+test('the template copies with its headings and tables', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.goto('/proposal-template')
+
+  const status = page.getByRole('status').filter({ hasText: 'Copied' })
+  await expect(async () => {
+    await page.getByRole('button', { name: 'Copy the template' }).click()
+    await expect(status).toBeVisible({ timeout: 1000 })
+  }).toPass()
+
+  const html = await page.evaluate(async () => {
+    const [item] = await navigator.clipboard.read()
+    return (await item.getType('text/html')).text()
+  })
+  expect(html).toContain('<h1>Budget (Table C)</h1>')
+  expect(html).toContain('<table>')
 })

@@ -1,70 +1,49 @@
 import {
-  DocumentDuplicateIcon,
-  ArrowTopRightOnSquareIcon,
-  QuestionMarkCircleIcon,
-} from '@heroicons/react/24/outline'
-import { PROJECT_TABLE_NAMES, DEFAULT_CHAIN_V5, DEPLOYED_ORIGIN, PROJECT_CYCLE } from 'const/config'
+  DEFAULT_CHAIN_V5,
+  DEPLOYED_ORIGIN,
+  MAX_BUDGET_USD,
+  PROJECT_CYCLE,
+  PROJECT_SYSTEM_CONFIG,
+  PROJECT_TABLE_NAMES,
+} from 'const/config'
 import {
   PROPOSALS_FILM_UPLOAD_DATE,
   PROPOSALS_FILM_VIMEO_ID,
   proposalsFilm,
 } from 'const/proposalsPageContent'
 import { GetServerSideProps } from 'next'
-import { StringParam, useQueryParams } from 'next-query-params'
-import Link from 'next/link'
-import React from 'react'
 import { useLivePhase } from '@/lib/operator/useLivePhase'
 import { Project } from '@/lib/project/useProjectData'
 import queryTable from '@/lib/tableland/queryTable'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import { useChainDefault } from '@/lib/thirdweb/hooks/useChainDefault'
-import {
-  daysUntilDate,
-  formatSubmissionWindowClose,
-  getSubmissionWindowClose,
-} from '@/lib/utils/dates'
+import { getSubmissionWindowClose } from '@/lib/utils/dates'
 import { serializeJsonLd } from '@/lib/utils/jsonLd'
-import Container from '../components/layout/Container'
-import ContentLayout from '../components/layout/ContentLayout'
-import WebsiteHead from '../components/layout/Head'
-import { NoticeFooter } from '../components/layout/NoticeFooter'
-import ProposalEditor from '../components/nance/ProposalEditor'
-import { ProposalBudgetTiles, ProposalCycleStatus } from '@/components/project/ProposalCycleStats'
-import ProposalsHero from '@/components/project/ProposalsHero'
+import DirectoryShell from '@/components/directory/DirectoryShell'
+import CitizenButton from '@/components/home/citizen/CitizenButton'
+import home from '@/components/home/citizen/CitizenHome.module.css'
+import WebsiteHead from '@/components/layout/Head'
+import { NoticeFooter } from '@/components/layout/NoticeFooter'
+import ProposalEditor from '@/components/nance/ProposalEditor'
+import ProjectFilm from '@/components/project/ProjectFilm'
+import styles from '@/components/project/ProjectSystem.module.css'
+import ProposalCycleStats from '@/components/project/ProposalCycleStats'
 
-export default function ProposalsPage({ project }: { project: Project }) {
-  const title = 'Propose Project'
-
+export default function ProposalsPage({ project }: { project?: Project }) {
   useChainDefault()
   const { phase, isIntake } = useLivePhase()
-  const submissionDeadline = getSubmissionWindowClose()
-  const submissionCloseLabel = formatSubmissionWindowClose(submissionDeadline).label
-  const daysLeft = daysUntilDate(submissionDeadline)
   const submissionsClosed =
     PROJECT_CYCLE.enforceSubmissionDeadline &&
     isIntake &&
-    Date.now() >= submissionDeadline.getTime()
-  const isEditingExisting = Boolean(project)
-  // Authors back to edit a proposal land straight on the editor, not the film.
-  const showHero = Boolean(PROPOSALS_FILM_VIMEO_ID) && !isEditingExisting
-
-  const cycleStats = (
-    <>
-      <ProposalCycleStatus
-        phase={phase}
-        isIntake={isIntake}
-        submissionsClosed={submissionsClosed}
-        submissionCloseLabel={submissionCloseLabel}
-        daysLeft={daysLeft}
-      />
-      <ProposalBudgetTiles />
-    </>
-  )
+    Date.now() >= getSubmissionWindowClose().getTime()
+  // Once voting starts, a new proposal joins the next round, and its budget isn't set yet.
+  const maxAskUsd = phase === 'senate' || phase === 'member' ? undefined : MAX_BUDGET_USD
+  const editor = <ProposalEditor project={project} maxAskUsd={maxAskUsd} />
 
   return (
     <>
       <WebsiteHead
-        title={title}
+        title={project ? 'Edit your proposal' : 'Propose a project'}
         description="Submit a proposal to receive financing or special permissions from the MoonDAO community. Get your project funded and bring your space-related ideas to life."
       >
         {PROPOSALS_FILM_VIMEO_ID && (
@@ -86,134 +65,87 @@ export default function ProposalsPage({ project }: { project: Project }) {
           />
         )}
       </WebsiteHead>
-      {showHero && <ProposalsHero title={title} stats={cycleStats} />}
-      <section className="mt-3 flex w-full animate-fadeIn flex-col items-start justify-start md:mt-5">
-        <Container>
-          <ContentLayout
-            header={showHero ? undefined : 'Propose Project'}
-            mainPadding
-            mode="compact"
-            isProfile={true}
-          >
-            {/* Main Content Area */}
-            <div className="flex flex-col gap-5 md:gap-8 max-w-[1200px] md:mb-[5vw] 2xl:mb-[2vw]">
-              {!showHero && cycleStats}
+      <DirectoryShell
+        title={project ? 'Edit your proposal' : 'Propose a project'}
+        intro={
+          project
+            ? 'Change your document in Google Docs, import it again, then save.'
+            : 'Go from an idea to funding in weeks. Write it up, send it in, and present it to the community.'
+        }
+        artwork="/assets/home-print/control-land.webp"
+      >
+        {/* Authors back to change a proposal land straight on the form. */}
+        {project ? (
+          <div className={styles.form}>{editor}</div>
+        ) : (
+          <div className={styles.sections}>
+            <section className={PROPOSALS_FILM_VIMEO_ID ? styles.intro : undefined}>
+              <ProposalCycleStats phase={phase} submissionsClosed={submissionsClosed} />
+              <ProjectFilm
+                eventPrefix="proposals_film"
+                next={{ label: 'Get the template', href: '/proposal-template' }}
+              />
+            </section>
 
-              {/* Step 1: Get the Template - Most Prominent */}
-              <div
-                id="get-template"
-                className="scroll-mt-24 bg-gradient-to-br from-slate-900/80 via-blue-950/40 to-slate-900/80 backdrop-blur-xl border border-blue-500/25 rounded-2xl p-4 md:p-8 shadow-xl"
-              >
-                <div className="flex items-start gap-3 md:gap-4 mb-4 md:mb-6">
-                  <div className="flex-shrink-0 w-10 h-10 rounded-full bg-gradient-to-r from-blue-500 to-cyan-600 flex items-center justify-center text-white font-bold text-lg">
-                    1
-                  </div>
-                  <div className="flex-1">
-                    <h2 className="text-xl md:text-2xl font-bold text-white mb-2">
-                      Get the Proposal Template
-                    </h2>
-                    <p className="text-gray-300">
-                      It asks what you&apos;ll make, how it helps settle the Moon, what it costs,
-                      and who is doing it. Fill in every section.
-                    </p>
-                  </div>
+            <section id="get-template" className={styles.group}>
+              <div>
+                <p className={styles.stepLabel}>Step 1</p>
+                <h2 className={home.title}>Write your proposal</h2>
+              </div>
+              <div>
+                <p className={styles.closing}>
+                  The template asks what you&apos;ll make, how it helps settle the Moon, what it
+                  costs and who is doing it. Copy it into a Google Doc and fill in every section.
+                </p>
+                <div className={styles.cta}>
+                  <CitizenButton href="/proposal-template">Get the template</CitizenButton>
+                  <CitizenButton href={PROJECT_SYSTEM_CONFIG.docsUrl} variant="ghost">
+                    Read the rules
+                  </CitizenButton>
                 </div>
+              </div>
+            </section>
 
-                <div className="flex flex-col sm:flex-row gap-3 md:gap-4">
-                  <Link
-                    href="/proposal-template"
-                    className="flex-1 inline-flex items-center justify-center gap-2 md:gap-3 px-4 md:px-6 py-3 md:py-4 bg-gradient-to-r from-blue-600 to-cyan-600 hover:opacity-90 text-white rounded-xl transition-all duration-300 shadow-lg text-sm md:text-base font-semibold group"
-                  >
-                    <DocumentDuplicateIcon className="w-6 h-6 group-hover:scale-110 transition-transform" />
-                    Open template &amp; copy
-                  </Link>
-
-                  <Link
-                    href="https://docs.google.com/document/d/1p8rV9RlvFk6nAJzWh-tvroyPvasjjrvgKpyX8ibGX3I/edit?usp=sharing"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center justify-center gap-2 px-4 md:px-5 py-3 md:py-4 bg-white/10 hover:bg-white/20 text-white rounded-xl transition-all duration-200 text-sm font-medium border border-white/20"
-                  >
-                    Google Doc
-                    <ArrowTopRightOnSquareIcon className="w-4 h-4 opacity-70" />
-                  </Link>
-
-                  <Link
-                    href="/project-system-docs"
-                    className="inline-flex items-center justify-center gap-2 px-4 md:px-5 py-3 md:py-4 bg-white/10 hover:bg-white/20 text-white rounded-xl transition-all duration-200 text-sm font-medium border border-white/20"
-                  >
-                    <QuestionMarkCircleIcon className="w-5 h-5" />
-                    Docs
-                  </Link>
-                </div>
-
-                <p className="mt-4 md:mt-5 text-gray-300">
-                  Write it in a Google Doc and set sharing to &quot;Anyone with the link can
-                  view&quot;, so it can be imported below.
+            <section className={styles.group}>
+              <div>
+                <p className={styles.stepLabel}>Step 2</p>
+                <h2 className={home.title}>Import it and send it</h2>
+                <p>
+                  When you send it, we also set up a shared wallet for your project. MoonDAO&apos;s
+                  signers hold it with you, and moving money takes three signatures.
                 </p>
               </div>
+              {submissionsClosed ? (
+                <p className={styles.closed}>
+                  This round is closed to new proposals. You can send one for the next round as soon
+                  as the Senate starts voting on this one.
+                </p>
+              ) : (
+                <div className={styles.form}>{editor}</div>
+              )}
+            </section>
 
-              {/* Step 2: Import Your Document */}
-              <div className="bg-gradient-to-br from-gray-900/60 via-gray-800/40 to-gray-900/60 backdrop-blur-xl border border-white/10 rounded-2xl p-4 md:p-8 shadow-xl">
-                <div className="flex items-start gap-3 md:gap-4 mb-4 md:mb-6">
-                  <div className="flex-shrink-0 w-10 h-10 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 flex items-center justify-center text-white font-bold text-lg">
-                    2
-                  </div>
-                  <div className="flex-1">
-                    <h2 className="text-xl md:text-2xl font-bold text-white mb-2">
-                      Import & Submit Your Proposal
-                    </h2>
-                    <p className="text-gray-300">
-                      Paste your Google Doc link below to import your proposal, then submit it for
-                      review.
-                    </p>
-                  </div>
-                </div>
-
-                {submissionsClosed && !isEditingExisting ? (
-                  <p className="text-sm text-amber-200">
-                    New submissions are closed for this cycle. Come back after Senate Vote opens to
-                    file for the next quarter.
-                  </p>
-                ) : (
-                  <ProposalEditor project={project} />
-                )}
+            <section className={styles.group}>
+              <div>
+                <p className={styles.stepLabel}>Step 3</p>
+                <h2 className={home.title}>Present it at Town Hall</h2>
               </div>
-
-              {/* Step 3: Present at Town Hall - Compact */}
-              <div className="bg-gradient-to-r from-purple-900/30 to-indigo-900/30 backdrop-blur-xl border border-purple-500/20 rounded-2xl p-4 md:p-6">
-                <div className="flex flex-col sm:flex-row sm:items-center gap-3 md:gap-4">
-                  <div className="flex items-center gap-3 flex-1">
-                    <div className="flex-shrink-0 w-10 h-10 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 flex items-center justify-center text-white font-bold text-lg">
-                      3
-                    </div>
-                    <div className="flex-1">
-                      <h2 className="text-lg font-semibold text-white">Present at Town Hall</h2>
-                      <p className="text-sm text-gray-400">
-                        After submitting, present your proposal at our weekly Town Hall meeting.
-                      </p>
-                    </div>
-                  </div>
-                  <Link
-                    href="/townhall"
-                    className="flex-shrink-0 inline-flex items-center justify-center min-h-[44px] px-4 py-2 bg-white/10 hover:bg-white/20 text-white rounded-lg transition-colors border border-white/10 w-full sm:w-auto"
-                  >
-                    See when it&apos;s on
-                  </Link>
+              <div>
+                <p className={styles.closing}>
+                  Town Hall is our weekly live call. Someone from your team has to be there to
+                  present the proposal and answer questions.
+                </p>
+                <div className={styles.cta}>
+                  <CitizenButton href="/townhall" variant="ghost">
+                    See when the next one is
+                  </CitizenButton>
                 </div>
               </div>
-            </div>
-          </ContentLayout>
-          <NoticeFooter
-            defaultTitle="Need Help?"
-            defaultDescription="Submit a ticket in the support channel on MoonDAO's Discord!"
-            defaultButtonText="Submit a Ticket"
-            defaultButtonLink="https://moondao.com/discord"
-            imageWidth={200}
-            imageHeight={200}
-          />
-        </Container>
-      </section>
+            </section>
+          </div>
+        )}
+      </DirectoryShell>
+      <NoticeFooter isFullwidth />
     </>
   )
 }

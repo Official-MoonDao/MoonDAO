@@ -1,380 +1,193 @@
 import { PROJECT_SYSTEM_CONFIG } from 'const/config'
-import { PROPOSALS_FILM_VIMEO_ID, proposalsFilm } from 'const/proposalsPageContent'
+import { PROPOSALS_FILM_VIMEO_ID } from 'const/proposalsPageContent'
 import { GetServerSideProps } from 'next'
-import useTranslation from 'next-translate/useTranslation'
-import Image from 'next/image'
 import Link from 'next/link'
-import React from 'react'
 import { PROJECT_ACTIVE } from '@/lib/nance/types'
 import { enrichProjectNames } from '@/lib/project/enrichProjectNames'
 import { excludeNonProjectProposals } from '@/lib/project/excludeNonProjectProposals'
 import { Project } from '@/lib/project/useProjectData'
 import queryTable from '@/lib/tableland/queryTable'
-import Container from '../components/layout/Container'
-import WebsiteHead from '../components/layout/Head'
-import StandardButton from '../components/layout/StandardButton'
-import FilmPlayer from '@/components/layout/FilmPlayer'
+import DirectoryShell from '@/components/directory/DirectoryShell'
+import CitizenButton from '@/components/home/citizen/CitizenButton'
+import home from '@/components/home/citizen/CitizenHome.module.css'
+import WebsiteHead from '@/components/layout/Head'
 import { NoticeFooter } from '@/components/layout/NoticeFooter'
 import DashboardActiveProjects from '@/components/project/DashboardActiveProjects'
+import ProjectFilm from '@/components/project/ProjectFilm'
+import styles from '@/components/project/ProjectSystem.module.css'
 import ProposalJourney from '@/components/project/ProposalJourney'
 
-// Recurring rules only. Dates and amounts change every quarter and live on
-// /proposals and /projects, driven by PROJECT_CYCLE in const/config.
-const CADENCE = [
-  { label: 'Every quarter', value: 'A new funding round' },
-  { label: 'Second Thursday of the quarter', value: 'Proposals due' },
-  { label: 'Third Thursday of the quarter', value: 'Member vote' },
+// Rules that hold every quarter. Dates and amounts change, so they live on
+// /proposals, driven by PROJECT_CYCLE in const/config.
+const SCHEDULE = [
+  { when: 'Every quarter', what: 'A new round of funding' },
+  { when: 'Second Thursday', what: 'Proposals are due' },
+  { when: 'Third Thursday', what: 'The Senate votes, then members do' },
 ]
 
 const FUND = [
   {
-    title: 'Research & open data',
-    body: 'Studies, simulations and datasets that move lunar settlement forward and that anyone can build on.',
+    title: 'Research and open data',
+    body: 'Studies, simulations and datasets that anyone can build on.',
   },
   {
-    title: 'Tools & software',
-    body: 'Code, protocols and designs that other MoonDAO projects can reuse.',
+    title: 'Tools and software',
+    body: 'Code, protocols and designs that other projects can reuse.',
   },
   {
-    title: 'Hardware & tests',
-    body: 'Prototypes and experiments that turn ideas into results you can inspect.',
+    title: 'Hardware and tests',
+    body: 'Prototypes and experiments with results people can inspect.',
   },
 ]
 
 const FUNDING = [
   {
-    title: 'A quarterly pot',
-    body: 'Each round is funded from the treasury, currently 3% of its liquid assets, so the pot grows with the DAO.',
+    title: 'A pot that grows with the treasury',
+    body: "Each round's pot is 3% of MoonDAO's liquid funds. As the treasury grows, so does the pot.",
   },
   {
-    title: 'Shared across projects',
-    body: 'Each funded project can receive up to a quarter of the pot, so no single project takes it all.',
+    title: 'Up to a quarter of the pot for each winner',
+    body: 'A funded project gets what it asked for, up to a quarter of the pot. It arrives at the start, in USDC.',
   },
   {
-    title: 'Rewards for shipping',
-    body: 'Completed projects can earn retroactive rewards each quarter, including vMOONEY locked for four years.',
+    title: 'A reward for finishing',
+    body: 'At the end of the quarter, members share out the rest of the pot between completed projects. They also earn MOONEY, locked for four years.',
   },
 ]
 
 const MAX_ACTIVE_SHOWN = 6
 
-const ProjectsOverview: React.FC<{
+type ProjectsOverviewProps = {
   /** Null when they couldn't be loaded. */
   currentProjects: Project[] | null
-}> = ({ currentProjects }) => {
-  const title = 'MoonDAO Project System'
-  const description =
-    'Quarterly community grants for work that helps settle the Moon. See how projects are proposed, voted on and funded.'
+}
 
-  const { t } = useTranslation('common')
-  // With the film live, the hero splits: copy on the left, the "Idea to
-  // funded" film on the right (stacked under the CTAs on mobile).
-  const hasFilm = !!PROPOSALS_FILM_VIMEO_ID
-
+export default function ProjectsOverview({ currentProjects }: ProjectsOverviewProps) {
   return (
     <>
-      <WebsiteHead title={title} description={description} image="/assets/MoonDAO-OG.png" />
-
-      <Container>
-        <div className="bg-[#010208]">
-          {/* Full-bleed image. Copy and film use the same max-w-6xl column as the page. */}
-          <section className="relative min-h-[60svh] w-full overflow-hidden bg-[#010208] px-4 md:px-8">
-            <div className="absolute inset-0">
-              <Image
-                src="/assets/projects-hero.png"
-                alt=""
-                fill
-                className="object-cover object-center"
-                priority
-                sizes="100vw"
-              />
-            </div>
-            <div className="absolute inset-0 bg-gradient-to-b from-[#010208]/75 via-[#010208]/40 to-[#010208]" />
-            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_30%_20%,rgba(34,211,238,0.18),transparent_50%)]" />
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#010208] to-transparent" />
-            <div
-              className={`relative z-10 mx-auto flex min-h-[60svh] w-full max-w-6xl flex-col justify-end pb-10 pt-20 md:justify-center md:pb-12 md:pt-16 ${
-                hasFilm
-                  ? 'gap-10 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-center lg:gap-14'
-                  : ''
-              }`}
-            >
-              <div>
-                <p className="mb-5 font-heading font-semibold text-xs tracking-[0.4em] text-cyan-200/80 md:text-sm">
-                  MOONDAO
-                </p>
-                <h1 className="max-w-4xl font-heading font-semibold text-3xl leading-[1.05] text-white md:text-5xl">
-                  Fund the work
-                  <span className="mt-2 block bg-gradient-to-r from-cyan-200 to-sky-400 bg-clip-text text-transparent">
-                    that settles the Moon
-                  </span>
-                </h1>
-                <p className="mt-6 max-w-lg text-lg leading-relaxed text-white/80 md:text-xl">
-                  Every quarter, the MoonDAO community funds open research, tools and hardware that
-                  bring a lunar settlement closer.
-                </p>
-                <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">
-                  <StandardButton
-                    className="!px-7 !py-3.5"
-                    backgroundColor="bg-white"
-                    textColor="text-black"
-                    borderRadius="rounded-xl"
-                    hoverEffect={false}
-                    link="/propose"
-                  >
-                    Submit a proposal
-                  </StandardButton>
-                  <StandardButton
-                    className="!px-7 !py-3.5 border border-white/30"
-                    backgroundColor="bg-white/5"
-                    textColor="text-white"
-                    borderRadius="rounded-xl"
-                    hoverEffect={false}
-                    link="/projects"
-                  >
-                    Explore projects
-                  </StandardButton>
-                </div>
-              </div>
-              {hasFilm && (
-                <div>
-                  <FilmPlayer
-                    vimeoId={PROPOSALS_FILM_VIMEO_ID}
-                    film={proposalsFilm}
-                    playLabel={t('proposalsFilmPlay')}
-                    eventPrefix="projects_overview_film"
-                    endCard={{
-                      title: t('proposalsFilmEndTitle'),
-                      ctaLabel: t('projectsOverviewFilmEndCta'),
-                      ctaHref: '/proposals',
-                      replayLabel: t('filmReplay'),
-                    }}
-                    caption={
-                      <>
-                        <span className="font-semibold text-white/85">
-                          {t('proposalsFilmTitle')}
-                        </span>{' '}
-                        · {t('proposalsFilmSub')}
-                      </>
-                    }
-                  />
-                </div>
-              )}
-            </div>
-          </section>
-
-          {/* Cadence — the recurring schedule; this quarter's dates live on /proposals */}
-          <section className="border-y border-white/10 bg-[#050810] px-4 py-12 md:px-8">
+      <WebsiteHead
+        title="MoonDAO Project System"
+        description="Quarterly community grants for work that helps settle the Moon. See how projects are proposed, voted on and funded."
+        image="/assets/MoonDAO-OG.png"
+      />
+      <DirectoryShell
+        title="Fund the work that settles the Moon"
+        longTitle
+        intro="Every quarter, MoonDAO members choose up to three projects to fund: research, tools and hardware that bring a lunar settlement closer."
+        details={
+          <div className={styles.cta}>
+            <CitizenButton href="/proposals">Propose a project</CitizenButton>
+            <CitizenButton href="/projects" variant="ghost">
+              See all projects
+            </CitizenButton>
+          </div>
+        }
+        artwork="/assets/home-print/launch-land.webp"
+      >
+        <div className={styles.sections}>
+          <section className={PROPOSALS_FILM_VIMEO_ID ? styles.intro : undefined}>
             <div>
-              <div className="mx-auto max-w-6xl">
-                <div className="grid gap-10 md:grid-cols-3">
-                  {CADENCE.map((item) => (
-                    <div key={item.label}>
-                      <p className="text-xs uppercase tracking-[0.2em] text-white/45">
-                        {item.label}
-                      </p>
-                      <p className="mt-2 font-heading font-semibold text-2xl text-white md:text-3xl">
-                        {item.value}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-                <Link
-                  href="/proposals"
-                  className="mt-8 inline-block text-cyan-300 transition-colors hover:text-cyan-200"
-                >
-                  See this quarter&apos;s dates →
-                </Link>
-              </div>
-            </div>
-          </section>
-
-          {/* Mission line */}
-          <section className="px-4 py-20 md:px-8 md:py-28">
-            <div className="mx-auto max-w-3xl text-center">
-              <h2 className="font-heading font-semibold text-2xl leading-tight text-white md:text-3xl">
-                Self-sustaining lunar settlement by 2030
-              </h2>
-              <p className="mt-6 text-lg leading-relaxed text-gray-300">
-                Every funded project leaves something other members can use on that path: protocols,
-                simulations, hardware tests and open research.
-              </p>
-            </div>
-          </section>
-
-          {/* What we fund */}
-          <section className="relative overflow-hidden bg-[#050810] px-4 py-20 md:px-8 md:py-28">
-            <div className="pointer-events-none absolute -right-24 top-0 h-72 w-72 rounded-full bg-cyan-500/10 blur-3xl" />
-            <div className="mx-auto max-w-6xl">
-              <div>
-                <h2 className="font-heading font-semibold text-2xl text-white md:text-3xl">
-                  What we fund
-                </h2>
-                <p className="mt-4 max-w-2xl text-lg text-gray-300">
-                  Work that produces something the community can see, use and build on.
-                </p>
-              </div>
-              <div className="mt-14 grid gap-10 md:grid-cols-3">
-                {FUND.map((item, i) => (
-                  <div key={item.title}>
-                    <div className="border-l border-cyan-400/50 pl-6">
-                      <p className="font-heading font-semibold text-xs tracking-widest text-cyan-300/70">
-                        0{i + 1}
-                      </p>
-                      <h3 className="mt-2 font-heading font-semibold text-xl text-white">
-                        {item.title}
-                      </h3>
-                      <p className="mt-2 text-gray-400">{item.body}</p>
-                    </div>
+              <h2 className={home.title}>From idea to funding in weeks</h2>
+              <dl className={`${styles.facts} ${styles.more}`}>
+                {SCHEDULE.map(({ when, what }) => (
+                  <div key={when}>
+                    <dt>{when}</dt>
+                    <dd>{what}</dd>
                   </div>
                 ))}
-              </div>
-            </div>
-          </section>
-
-          {/* How it works */}
-          <section className="px-4 py-20 md:px-8 md:py-28">
-            <div className="mx-auto max-w-6xl">
-              <div>
-                <h2 className="font-heading font-semibold text-2xl text-white md:text-3xl">
-                  How it works
-                </h2>
-              </div>
-              <ProposalJourney />
-            </div>
-          </section>
-
-          {/* How funding works */}
-          <section className="bg-[#050810] px-4 py-20 md:px-8 md:py-28">
-            <div className="mx-auto max-w-6xl">
-              <div>
-                <h2 className="font-heading font-semibold text-2xl text-white md:text-3xl">
-                  How funding works
-                </h2>
-              </div>
-              <div className="mt-12 grid gap-6 md:grid-cols-3">
-                {FUNDING.map((item, i) => (
-                  <div key={item.title}>
-                    <div className="h-full rounded-2xl border border-white/10 bg-white/[0.03] p-6">
-                      <h3 className="font-heading font-semibold text-lg text-white">
-                        {item.title}
-                      </h3>
-                      <p className="mt-2 text-sm leading-relaxed text-gray-400">{item.body}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <div>
-                <div className="mt-10 flex flex-col gap-3 sm:flex-row">
-                  <StandardButton
-                    backgroundColor="bg-white"
-                    textColor="text-black"
-                    borderRadius="rounded-xl"
-                    hoverEffect={false}
-                    link="/proposal-template"
-                  >
-                    Open the template
-                  </StandardButton>
-                  <StandardButton
-                    backgroundColor="bg-transparent"
-                    textColor="text-white"
-                    borderRadius="rounded-xl"
-                    hoverEffect={false}
-                    link={PROJECT_SYSTEM_CONFIG.docsUrl}
-                    className="border border-white/20"
-                  >
-                    Full documentation
-                  </StandardButton>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* Active projects */}
-          <section className="px-4 py-20 md:px-8 md:py-28">
-            <div className="mx-auto max-w-6xl">
-              <div>
-                <div className="mb-12 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-                  <div>
-                    <h2 className="font-heading font-semibold text-2xl text-white md:text-3xl">
-                      Active projects
-                    </h2>
-                    <p className="mt-3 text-gray-400">Work the community is funding right now.</p>
-                  </div>
-                  <Link
-                    href="/projects"
-                    className="text-cyan-300 transition-colors hover:text-cyan-200"
-                  >
-                    View all projects →
-                  </Link>
-                </div>
-              </div>
-              {currentProjects ? (
-                <DashboardActiveProjects projects={currentProjects} />
-              ) : (
-                <p className="text-gray-300">
-                  Active projects didn&apos;t load. Reload the page, or{' '}
-                  <Link href="/projects" className="underline underline-offset-4">
-                    see every project
-                  </Link>
-                  .
-                </p>
-              )}
-            </div>
-          </section>
-
-          {/* Final CTA */}
-          <section className="relative overflow-hidden px-4 py-24 md:px-8 md:py-32">
-            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_40%,rgba(34,211,238,0.12),transparent_55%)]" />
-            <div className="relative z-10 mx-auto max-w-3xl text-center">
-              <h2 className="font-heading font-semibold text-3xl text-white md:text-5xl">
-                Bring a lunar-ready idea
-              </h2>
-              <p className="mx-auto mt-6 max-w-xl text-lg text-gray-300">
-                Share it in Discord, write it up, and pitch it to the community at Town Hall.
+              </dl>
+              <p className={styles.more}>
+                <CitizenButton href="/proposals" variant="link">
+                  See this round&apos;s dates and budget
+                </CitizenButton>
               </p>
-              <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
-                <StandardButton
-                  className="!px-7 !py-3.5"
-                  backgroundColor="bg-white"
-                  textColor="text-black"
-                  borderRadius="rounded-xl"
-                  hoverEffect={false}
-                  link="/propose"
-                >
-                  Submit proposal
-                </StandardButton>
-                <StandardButton
-                  className="!px-7 !py-3.5 border border-white/25"
-                  backgroundColor="bg-transparent"
-                  textColor="text-white"
-                  borderRadius="rounded-xl"
-                  hoverEffect={false}
-                  link="https://moondao.com/discord"
-                >
-                  Ideate in Discord
-                </StandardButton>
-              </div>
             </div>
-          </section>
-
-          <section className="px-4 pb-16">
-            <NoticeFooter
-              defaultTitle="Questions about projects?"
-              defaultDescription="Ask in Discord before you submit. Strong proposals start with community feedback."
-              defaultButtonText="Join Discord"
-              defaultButtonLink="https://moondao.com/discord"
-              imageWidth={200}
-              imageHeight={200}
+            <ProjectFilm
+              eventPrefix="projects_overview_film"
+              next={{ label: 'Propose a project', href: '/proposals' }}
             />
           </section>
+
+          <section className={styles.group}>
+            <div>
+              <h2 className={home.title}>What we fund</h2>
+              <p>Work that leaves something others can see, use and build on.</p>
+            </div>
+            <ul className={styles.rows}>
+              {FUND.map(({ title, body }) => (
+                <li key={title}>
+                  <h3>{title}</h3>
+                  <p>{body}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section>
+            <h2 className={`${home.title} ${styles.sectionTitle}`}>How it works</h2>
+            <ProposalJourney />
+          </section>
+
+          <section className={styles.group}>
+            <div>
+              <h2 className={home.title}>How funding works</h2>
+              <p>
+                <CitizenButton href={PROJECT_SYSTEM_CONFIG.docsUrl} variant="link">
+                  Read the full rules
+                </CitizenButton>
+              </p>
+            </div>
+            <ul className={styles.rows}>
+              {FUNDING.map(({ title, body }) => (
+                <li key={title}>
+                  <h3>{title}</h3>
+                  <p>{body}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className={styles.group}>
+            <div>
+              <h2 className={home.title}>Active projects</h2>
+              <p>
+                <CitizenButton href="/projects" variant="link">
+                  See all projects
+                </CitizenButton>
+              </p>
+            </div>
+            {currentProjects ? (
+              <DashboardActiveProjects projects={currentProjects} />
+            ) : (
+              <p>
+                Active projects didn&apos;t load. Reload the page, or{' '}
+                <Link href="/projects" className={styles.inlineLink}>
+                  see every project
+                </Link>
+                .
+              </p>
+            )}
+          </section>
+
+          <section>
+            <h2 className={home.title}>Have an idea?</h2>
+            <p className={`${styles.closing} ${styles.more}`}>
+              It doesn&apos;t have to be finished. Talk it over in Discord first, or start on the
+              template.
+            </p>
+            <div className={styles.cta}>
+              <CitizenButton href="/proposal-template">Open the template</CitizenButton>
+              <CitizenButton href="https://moondao.com/discord" variant="ghost">
+                Join Discord
+              </CitizenButton>
+            </div>
+          </section>
         </div>
-      </Container>
+      </DirectoryShell>
+      <NoticeFooter isFullwidth />
     </>
   )
 }
-
-export default ProjectsOverview
 
 export const getServerSideProps: GetServerSideProps = async () => {
   try {

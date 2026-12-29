@@ -23,8 +23,11 @@ export function getProposalTemplate(maxBudgetUsd: number = MAX_BUDGET_USD): stri
   return `\n*Note: Please remove the italicized instructions before submitting. Incomplete Key Results, missing Novelty & Prior Art, or asks above the quarterly max will be returned for rewrite.*\n
 
 **Author:**
+
 **Discord:**
+
 **Date:**
+
 **Other proposals from this Lead this quarter:** *None / list titles — one primary ask per Lead per quarter is strongly preferred.*
 
 # Abstract
