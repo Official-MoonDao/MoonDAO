@@ -35,6 +35,19 @@ function shared() {
     }
   })
 
+  test('the first block sits a little below the header artwork', async ({ page }) => {
+    for (const path of ['/deprize', PLANNED, '/deprize/how-it-works']) {
+      await open(page, path)
+      const gap = await page.evaluate(() => {
+        const header = document.querySelector('header')
+        const first = header?.nextElementSibling?.firstElementChild
+        if (!header || !first) return -1
+        return first.getBoundingClientRect().top - header.getBoundingClientRect().bottom
+      })
+      expect(gap, path).toBeGreaterThanOrEqual(8)
+    }
+  })
+
   test('an address with no prize says so and leads back', async ({ page }) => {
     const response = await page.goto('/deprize/no-such-prize', { waitUntil: 'domcontentloaded' })
     expect(response?.status()).toBe(404)

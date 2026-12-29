@@ -63,6 +63,7 @@
 }
 
 .content {
+  padding-top: 0.75rem;
   padding-bottom: clamp(3.5rem, 7vw, 6.5rem);
 }
 
