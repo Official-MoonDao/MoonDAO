@@ -48,6 +48,23 @@ function shared() {
     }
   })
 
+  test('prize pages leave a few pixels between the site header and the hero', async ({ page }) => {
+    for (const path of ['/deprize', PLANNED, '/deprize/how-it-works']) {
+      await open(page, path)
+      const gap = await page.evaluate(() => {
+        const nav = [...document.querySelectorAll('nav')].find(
+          (el) => el.getBoundingClientRect().height > 0
+        )
+        const hero = document.querySelector('header')
+        if (!nav || !hero) return null
+        return hero.getBoundingClientRect().top - nav.getBoundingClientRect().bottom
+      })
+      expect(gap, path).not.toBeNull()
+      expect(gap!, path).toBeGreaterThanOrEqual(6)
+      expect(gap!, path).toBeLessThanOrEqual(16)
+    }
+  })
+
   test('an address with no prize says so and leads back', async ({ page }) => {
     const response = await page.goto('/deprize/no-such-prize', { waitUntil: 'domcontentloaded' })
     expect(response?.status()).toBe(404)
