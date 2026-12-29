@@ -712,9 +712,10 @@ module.exports = withBundleAnalyzer(
                   chunks: 'all',
                   priority: 45,
                 },
-                // Globe/Three.js - load async (heavy 3D library)
+                // Globe/Three.js - load async (heavy 3D library). Not gsap: tooltips use
+                // it, so every page would fetch the 3D code along with it.
                 globe: {
-                  test: /[\\/]node_modules[\\/](react-globe\.gl|three|gsap)[\\/]/,
+                  test: /[\\/]node_modules[\\/](react-globe\.gl|three)[\\/]/,
                   name: 'globe',
                   chunks: 'async',
                   priority: 40,
