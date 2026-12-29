@@ -1,6 +1,7 @@
 import { PencilIcon, TrashIcon } from '@heroicons/react/24/outline'
 import Link from 'next/link'
 import { useContext, useEffect, useState } from 'react'
+import toast from 'react-hot-toast'
 import { prepareContractCall, sendAndConfirmTransaction } from 'thirdweb'
 import { useActiveAccount } from 'thirdweb/react'
 import CitizenContext from '@/lib/citizen/citizen-context'
@@ -8,6 +9,7 @@ import {
   formatDeadlineCountdown,
   getApplicationDeadline,
   getJobHref,
+  isJobOpen,
   parseJobMetadata,
 } from '@/lib/jobs/jobMetadata'
 import { isProjectOwnerId, parseOwnerId } from '@/lib/project/projectOwnerId'
@@ -30,6 +32,8 @@ export type Job = {
   /** JSON string or already-parsed object — Tableland returns TEXT JSON as either. */
   metadata: string | Record<string, unknown>
   contactInfo: string
+  /** Set by the jobs board so search can match the team or project. */
+  teamName?: string
 }
 
 type JobProps = {
@@ -82,17 +86,9 @@ export default function Job({
   const href = getJobHref(job)
 
   useEffect(() => {
-    if (currTime <= job.endTime || job.endTime === 0 || editable) {
-      setIsActive(true)
-    } else {
-      setIsActive(false)
-    }
-
-    if (currTime > job.endTime && job.endTime !== 0 && job.endTime !== undefined) {
-      setIsExpired(true)
-    } else {
-      setIsExpired(false)
-    }
+    const open = isJobOpen(job, currTime)
+    setIsActive(open || Boolean(editable))
+    setIsExpired(!open)
   }, [currTime, job.endTime, editable])
 
   if (!isActive) return null
@@ -161,6 +157,7 @@ export default function Job({
                   }
                 } catch (err) {
                   console.log(err)
+                  toast.error('Could not delete this job. Please try again.')
                   setIsDeleting(false)
                 }
               }}

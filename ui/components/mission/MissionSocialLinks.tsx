@@ -1,6 +1,8 @@
-import { ChatBubbleLeftIcon, GlobeAltIcon } from '@heroicons/react/24/outline'
+import { GlobeAltIcon } from '@heroicons/react/24/outline'
 import Link from 'next/link'
+import { getLinkLabel } from '@/lib/utils/socialLinks'
 import { TwitterIcon } from '../assets'
+import CommunicationsIcon from '../layout/CommunicationsIcon'
 
 type SocialLinksProps = {
   socials: {
@@ -13,29 +15,6 @@ type SocialLinksProps = {
   }
   className?: string
   iconSize?: number
-}
-
-function getLinkLabel(url: string): string {
-  try {
-    const parsed = new URL(url)
-    const hostname = parsed.hostname.replace(/^www\./, '')
-    const path = parsed.pathname.replace(/\/$/, '')
-    if (
-      hostname.includes('discord') ||
-      (hostname === 'moondao.com' && path === '/discord')
-    ) {
-      return 'Discord'
-    }
-    if (hostname.includes('twitter') || hostname.includes('x.com')) return 'Twitter'
-    if (hostname.includes('telegram')) return 'Telegram'
-    if (hostname.includes('github')) return 'GitHub'
-    if (hostname.includes('medium')) return 'Medium'
-    if (hostname.includes('youtube')) return 'YouTube'
-    // Capitalize first letter of hostname
-    return hostname.charAt(0).toUpperCase() + hostname.split('.')[0].slice(1)
-  } catch {
-    return 'Link'
-  }
 }
 
 export default function MissionSocialLinks({
@@ -65,7 +44,7 @@ export default function MissionSocialLinks({
           target="_blank"
           passHref
         >
-          <ChatBubbleLeftIcon height={iconSize} width={iconSize} />
+          <CommunicationsIcon url={socials.communications} size={iconSize} />
           <span>{getLinkLabel(socials.communications)}</span>
         </Link>
       )}
@@ -98,7 +77,7 @@ export default function MissionSocialLinks({
           target="_blank"
           passHref
         >
-          <ChatBubbleLeftIcon height={iconSize} width={iconSize} />
+          <CommunicationsIcon url={socials.socialLink} size={iconSize} />
           <span>{getLinkLabel(socials.socialLink)}</span>
         </Link>
       )}

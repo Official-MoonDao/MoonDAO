@@ -56,7 +56,7 @@ const attribute = (nft: any, trait: string): string => {
   return typeof value === 'string' ? value.trim() : ''
 }
 
-const LINK_HOSTS: Record<'twitter' | 'instagram' | 'linkedin', RegExp> = {
+export const LINK_HOSTS: Record<'twitter' | 'instagram' | 'linkedin', RegExp> = {
   twitter: /^(?:https?:\/\/)?(?:(?:www|mobile)\.)?(?:x|twitter)\.com\//i,
   instagram: /^(?:https?:\/\/)?(?:www\.)?instagram\.com\//i,
   linkedin: /^(?:https?:\/\/)?(?:[a-z]{2,3}\.)?linkedin\.com\//i,

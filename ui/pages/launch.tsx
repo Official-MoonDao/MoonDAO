@@ -1,3 +1,4 @@
+import { usePrivy } from '@privy-io/react-auth'
 import HatsABI from 'const/abis/Hats.json'
 import JBV5Controller from 'const/abis/JBV5Controller.json'
 import MissionCreator from 'const/abis/MissionCreator.json'
@@ -11,26 +12,29 @@ import {
   TEAM_ADDRESSES,
 } from 'const/config'
 import { GetStaticProps, GetStaticPropsResult } from 'next'
-import { usePrivy } from '@privy-io/react-auth'
 import { useContext, useMemo } from 'react'
 import { useActiveAccount } from 'thirdweb/react'
 import { useTeamWearer } from '@/lib/hats/useTeamWearer'
-import { getLinkedEvmAddresses } from '@/lib/privy/linkedEvmAddresses'
 import { fetchFeaturedMissionData } from '@/lib/launchpad/fetchFeaturedMission'
 import { fetchMissions } from '@/lib/launchpad/fetchMissions'
 import { FeaturedMissionData, Mission } from '@/lib/launchpad/types'
 import { useLaunchStatus } from '@/lib/launchpad/useLaunchStatus'
 import { useLaunchpadAccess } from '@/lib/launchpad/useLaunchpadAccess'
 import { useTeamManagerCheck } from '@/lib/launchpad/useTeamManagerCheck'
+import { getLinkedEvmAddresses } from '@/lib/privy/linkedEvmAddresses'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import useContract from '@/lib/thirdweb/hooks/useContract'
+import DirectoryShell from '@/components/directory/DirectoryShell'
 import FeaturedMissionSection from '@/components/home/FeaturedMissionSection'
-import LaunchHero from '@/components/launchpad/LaunchHero'
+import home from '@/components/home/citizen/CitizenHome.module.css'
+import LaunchCta from '@/components/launchpad/LaunchCta'
+import styles from '@/components/launchpad/Launchpad.module.css'
 import LaunchpadFAQ from '@/components/launchpad/LaunchpadFAQ'
+import LaunchpadMissions from '@/components/launchpad/LaunchpadMissions'
 import LaunchpadHowItWorks from '@/components/launchpad/howItWorks/LaunchpadHowItWorks'
-import { ExpandedFooter } from '@/components/layout/ExpandedFooter'
 import Head from '@/components/layout/Head'
+import { NoticeFooter } from '@/components/layout/NoticeFooter'
 import CreateMission from '@/components/mission/CreateMission'
 
 type LaunchProps = {
@@ -101,26 +105,40 @@ export default function Launch({ missions, featuredMissionData }: LaunchProps) {
     )
   }
 
+  const launchCta = (
+    <LaunchCta citizenHasAccess={citizenHasAccess} onLaunchClick={handleCreateMission} />
+  )
+
   return (
     <>
       <Head
         title="Launchpad"
         description="Crowdfund a space mission. Set a goal and a deadline, take contributions by card or digital wallet, and choose whether to enable refunds."
       />
-      <LaunchHero citizenHasAccess={citizenHasAccess} onLaunchClick={handleCreateMission} />
-      <LaunchpadHowItWorks
-        citizenHasAccess={citizenHasAccess}
-        onLaunchClick={handleCreateMission}
-      />
-      <FeaturedMissionSection missions={missions} featuredMissionData={featuredMissionData} />
-      <LaunchpadFAQ />
-      <ExpandedFooter
-        callToActionTitle="Join the Network"
-        callToActionBody="Be part of the space acceleration network and play a role in establishing a permanent human presence on the moon and beyond!"
-        callToActionButtonText="Join the Network"
-        callToActionButtonLink="/join"
-        hasCallToAction={true}
-      />
+      <DirectoryShell
+        title="Launchpad"
+        intro="Crowdfund a space mission, in the open."
+        artwork="/assets/home-print/launch-land.webp"
+        focus="50% 88%"
+        details={<div className={styles.cta}>{launchCta}</div>}
+      >
+        <div className={styles.content}>
+          <FeaturedMissionSection missions={missions} featuredMissionData={featuredMissionData} />
+          <LaunchpadMissions missions={missions} />
+          <LaunchpadHowItWorks />
+          <LaunchpadFAQ />
+          <section aria-labelledby="launch-yours">
+            <h2 id="launch-yours" className={`${home.title} ${styles.sectionTitle}`}>
+              Have a mission in mind?
+            </h2>
+            <p className={`${styles.note} mb-6`}>
+              Teams in the Space Acceleration Network can launch a mission today.
+            </p>
+            {launchCta}
+          </section>
+        </div>
+      </DirectoryShell>
+      <NoticeFooter isFullwidth />
     </>
   )
 }
@@ -159,21 +177,10 @@ export const getStaticProps: GetStaticProps = async (): Promise<
 
     return {
       props: {
-        missions: [
-          {
-            id: 'fallback-1',
-            teamId: null,
-            projectId: null,
-            metadata: {
-              name: 'MoonDAO Launchpad',
-              description: 'Welcome to the MoonDAO Launchpad. Mission data is being loaded.',
-              image: '/Original.png',
-            },
-          },
-        ],
+        missions: [],
         featuredMissionData: null,
       },
-      revalidate: 60,
+      revalidate: 10,
     }
   }
 }

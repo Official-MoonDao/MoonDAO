@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { readContract } from 'thirdweb'
 import useDiscordUserSearch from '../nance/DiscordUserSearch'
 import { getAttribute } from '../utils/nft'
-import { addHttpsIfMissing } from '../utils/strings'
+import { socialLink, webHref } from '../utils/profileLinks'
+import { discordProfileHref, discordUsername } from './citizenLinks'
 import { isProfileComplete, locationName } from './profile'
 
 export function useCitizenData(nft: any, citizenContract: any) {
@@ -19,26 +20,12 @@ export function useCitizenData(nft: any, citizenContract: any) {
   }, [attributes])
 
   const socials = useMemo(() => {
-    const citizenTwitter = getAttribute(attributes, 'twitter')?.value
-    const citizenDiscord = getAttribute(attributes, 'discord')?.value
-    const citizenWebsite = getAttribute(attributes, 'website')?.value
-    const citizenInstagram = getAttribute(attributes, 'instagram')?.value
-    const citizenLinkedin = getAttribute(attributes, 'linkedin')?.value
-
-    const formattedTwitter =
-      !citizenTwitter || citizenTwitter === ''
-        ? ''
-        : citizenTwitter?.startsWith('https://x.com/') ||
-          citizenTwitter?.startsWith('https://twitter.com/')
-        ? citizenTwitter
-        : `https://x.com/${citizenTwitter?.replace('https://', '')}`
-
+    const stored = (trait: string) => getAttribute(attributes, trait)?.value
     return {
-      twitter: formattedTwitter,
-      discord: citizenDiscord?.replace('@', ''),
-      website: citizenWebsite ? addHttpsIfMissing(citizenWebsite) : '',
-      instagram: citizenInstagram ? addHttpsIfMissing(citizenInstagram) : '',
-      linkedin: citizenLinkedin ? addHttpsIfMissing(citizenLinkedin) : '',
+      twitter: socialLink('twitter', stored('twitter')),
+      instagram: socialLink('instagram', stored('instagram')),
+      linkedin: socialLink('linkedin', stored('linkedin')),
+      website: webHref(stored('website')),
     }
   }, [attributes])
 
@@ -49,7 +36,11 @@ export function useCitizenData(nft: any, citizenContract: any) {
 
   const incompleteProfile = useMemo(() => !isProfileComplete(nft), [nft])
 
-  const discordUser = useDiscordUserSearch(socials?.discord, true)
+  const discordName = discordUsername(getAttribute(attributes, 'discord')?.value)
+  const { data: discordMembers } = useDiscordUserSearch(
+    encodeURIComponent(discordName),
+    Boolean(discordName)
+  )
 
   useEffect(() => {
     async function checkSubscription() {
@@ -75,7 +66,7 @@ export function useCitizenData(nft: any, citizenContract: any) {
   return {
     socials,
     location,
-    discordLink: `https://discord.com/users/${discordUser?.data?.[0]?.user?.id}`,
+    discordLink: discordProfileHref(discordMembers, discordName),
     isDeleted,
     subIsValid,
     incompleteProfile,

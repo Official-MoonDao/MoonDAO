@@ -3,6 +3,7 @@ import Image from 'next/image'
 import { useRouter } from 'next/router'
 import { useEffect, useState } from 'react'
 import { readContract } from 'thirdweb'
+import { isJobOpen } from '@/lib/jobs/jobMetadata'
 import { useTablelandQuery } from '@/lib/swr/useTablelandQuery'
 import Job, { Job as JobType } from '../jobs/Job'
 import JobCitizenUpsell from '../jobs/JobCitizenUpsell'
@@ -17,6 +18,8 @@ type TeamJobsProps = {
   isCitizen: any
   hasFullAccess?: boolean
   jobs?: JobType[] // Optional: can be provided externally to avoid fetching
+  /** Re-reads `jobs` when they are provided externally. */
+  onRefresh?: () => void
   /** Render for managers even with no jobs, so they can post the first one. */
   showWhenEmpty?: boolean
 }
@@ -28,6 +31,7 @@ export default function TeamJobs({
   isCitizen,
   hasFullAccess = false,
   jobs: externalJobs,
+  onRefresh,
   showWhenEmpty = false,
 }: TeamJobsProps) {
   const router = useRouter()
@@ -69,10 +73,12 @@ export default function TeamJobs({
     }
   }, [data])
 
-  const jobs = externalJobs || internalJobs
+  // Managers still need to see expired posts so they can renew or remove them.
+  const jobs = (externalJobs || internalJobs)?.filter((job) => isManager || isJobOpen(job))
 
   const getEntityJobs = () => {
-    mutate()
+    if (externalJobs) onRefresh?.()
+    else mutate()
   }
 
   useEffect(() => {

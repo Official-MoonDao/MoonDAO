@@ -1,4 +1,9 @@
-import { getApplicationDeadline, parseJobMetadata } from '@/lib/jobs/jobMetadata'
+import {
+  deadlinePassed,
+  getApplicationDeadline,
+  isJobOpen,
+  parseJobMetadata,
+} from '@/lib/jobs/jobMetadata'
 import type { Job } from '@/components/jobs/Job'
 
 export type OpenRole = { id: number; title: string; pay: string | null }
@@ -15,7 +20,7 @@ export function paidRoles(jobs: Job[], now = Math.floor(Date.now() / 1000)): Ope
         id: Number(job.id),
         title: job.title,
         pay: metadata.compensation?.trim() || null,
-        open: !deadline || deadline > now,
+        open: isJobOpen(job, now) && (!deadline || !deadlinePassed(deadline, now)),
       }
     })
     .filter(({ pay, open }) => pay && open)

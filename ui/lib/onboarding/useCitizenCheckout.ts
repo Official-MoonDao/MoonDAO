@@ -42,6 +42,17 @@ import {
 } from '@/lib/analytics/ga4'
 import CitizenContext from '@/lib/citizen/citizen-context'
 import type { CitizenProbe } from '@/lib/citizen/citizenGate'
+import {
+  refreshOwnProfile,
+  rememberPrivateSignup,
+  saveSignup,
+  waitForLinkedProfile,
+} from '@/lib/citizen/privateProfile/client'
+import {
+  citizenLabel,
+  PLACEHOLDER_IMAGE_FILENAME,
+  placeholderMintFields,
+} from '@/lib/citizen/privateProfile/shared'
 import { probeCitizen } from '@/lib/citizen/probeCitizen'
 import { peekCitizenReferral, takeCitizenReferral } from '@/lib/citizen/referral'
 import { useOnrampAutoTransaction } from '@/lib/coinbase/useOnrampAutoTransaction'
@@ -68,7 +79,10 @@ import {
   type SavedDiscountPayment,
   type UnresolvedCheckoutPayment,
 } from '@/lib/onboarding/citizenCheckoutState'
-import { submitNativeCitizenProfile } from '@/lib/onboarding/citizenProfile'
+import {
+  submitNativeCitizenProfile,
+  validateCitizenProfileInput,
+} from '@/lib/onboarding/citizenProfile'
 import { friendlyMintError, WALLET_NOT_READY } from '@/lib/onboarding/mintErrors'
 import {
   applyGasBuffer,
@@ -102,7 +116,7 @@ import {
   walletPaymentForTreasury,
 } from '@/lib/subscription/citizenCheckout'
 import { rememberUnlockedCitizenshipMooney } from '@/lib/subscription/citizenshipMooneyClaim'
-import { generatePrettyLinkWithId } from '@/lib/subscription/pretty-links'
+import { generatePrettyLinkWithId, keepNameOutOfLinks } from '@/lib/subscription/pretty-links'
 import cleanData, { escapeSingleQuotes } from '@/lib/tableland/cleanData'
 import { getChainSlug, v4SlugToV5Chain } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
@@ -149,6 +163,10 @@ const EMPTY_CITIZEN: CitizenData = {
   formResponseId: '',
 }
 
+/** What a private signup asks. Both start off, and only a real yes counts. */
+export type PrivateChoices = { isPublic: boolean; newsletter: boolean }
+const NO_CHOICES: PrivateChoices = { isPublic: false, newsletter: false }
+
 type CachedForm = {
   citizenData: CitizenData
   citizenImage: SerializedFile | null
@@ -156,6 +174,7 @@ type CachedForm = {
   croppedInputImage: SerializedFile | null
   agreedToCondition: boolean
   selectedChainSlug: string
+  privateChoices?: PrivateChoices
 }
 
 /** Privy's own record of a session, readable before Privy itself has loaded. */
@@ -318,6 +337,14 @@ type UseCitizenCheckoutOptions = {
   inviteToken?: string
   /** True while something outside this hook, such as the region check, is unsettled. */
   holdPayment?: boolean
+  /**
+   * Europe: the profile goes to private storage and the NFT gets a placeholder.
+   * Nothing typed here may reach a contract, an RPC provider, IPFS, Kit, the
+   * geocoder or Discord.
+   */
+  isPrivate?: boolean
+  /** The country they picked when we could not detect one. */
+  statedCountry?: string | null
 }
 
 /**
@@ -333,6 +360,8 @@ export function useCitizenCheckout({
   freeMintProp = false,
   inviteToken,
   holdPayment = false,
+  isPrivate = false,
+  statedCountry = null,
 }: UseCitizenCheckoutOptions) {
   // ===== Context =====
   const router = useRouter()
@@ -414,6 +443,34 @@ export function useCitizenCheckout({
     [setCitizenData]
   )
 
+  const [privateChoices, setPrivateChoicesState] = useState<PrivateChoices>(NO_CHOICES)
+  const privateChoicesRef = useRef(privateChoices)
+  const setPrivateChoices = useCallback((choices: Partial<PrivateChoices>) => {
+    privateChoicesRef.current = { ...privateChoicesRef.current, ...choices }
+    setPrivateChoicesState(privateChoicesRef.current)
+  }, [])
+
+  // The only name, form id and profile text that may leave through a mint.
+  const mintName = isPrivate ? placeholderMintFields().name : citizenData.name
+  const mintFormId = isPrivate ? placeholderMintFields().formId : citizenData.formResponseId
+  const buildMintProfile = useCallback(async (): Promise<CitizenProfileMintFields> => {
+    if (isPrivate) return placeholderMintFields()
+    return buildCitizenProfileMintFields(citizenData)
+  }, [isPrivate, citizenData])
+  /** For after the mint, when a failed location lookup must not get in the way. */
+  const buildMintedProfile = useCallback(
+    () =>
+      buildMintProfile().catch(() => ({
+        bio: cleanData(citizenData.description),
+        location: '',
+        discord: cleanData(citizenData.discord),
+        twitter: cleanData(citizenData.twitter),
+        website: cleanData(citizenData.website),
+        view: citizenData.view || 'public',
+      })),
+    [buildMintProfile, citizenData]
+  )
+
   /** The email that came with the sign-in. Empty for a wallet. */
   const accountEmail = useMemo(() => prefillFromPrivyUser(privyUser).email, [privyUser])
 
@@ -446,6 +503,8 @@ export function useCitizenCheckout({
   const [mintedImageFile, setMintedImageFile] = useState<File | null>(null)
   const [mintedImageUri, setMintedImageUri] = useState<string | null>(null)
   const [stakeToClaim, setStakeToClaim] = useState(false)
+  // A private profile that the server had not linked to the new token yet.
+  const [profileDelayed, setProfileDelayed] = useState(false)
 
   // ===== Card funding =====
   const [onrampModalOpen, setOnrampModalOpen] = useState(false)
@@ -458,6 +517,8 @@ export function useCitizenCheckout({
   // Set for a free-trial invite. The trial mint needs a one-time approval for
   // `operator` (MoonDAO's relayer) so it can shorten the first year.
   const [trialInvite, setTrialInvite] = useState<{ days: number; operator: string } | null>(null)
+  // A wallet that would mint for free, except that private signups can't yet.
+  const [freeMintUnavailable, setFreeMintUnavailable] = useState(false)
   const [discountQuote, setDiscountQuote] = useState<DiscountQuote | null>(null)
   const [resolvedInviteToken, setResolvedInviteToken] = useState<string | null>(null)
   const invitePending = Boolean(inviteToken) && resolvedInviteToken !== inviteToken
@@ -670,6 +731,7 @@ export function useCitizenCheckout({
         croppedInputImage: null,
         agreedToCondition: agreedToConditionRef.current,
         selectedChainSlug: selectedChainSlugRef.current,
+        privateChoices: privateChoicesRef.current,
       },
       CHECKOUT_STAGE
     )
@@ -682,6 +744,7 @@ export function useCitizenCheckout({
       paymentTxHash?: string,
       inviteTokenOverride?: string
     ) => {
+      if (isPrivate) throw new Error('Free citizenship is not available in your region yet.')
       // Invite-sponsored mints must prove the signed-in Privy user owns this
       // wallet, so the one-time token can only be redeemed by its recipient.
       const tokenToSend = inviteToken ?? inviteTokenOverride
@@ -695,7 +758,7 @@ export function useCitizenCheckout({
           },
           body: JSON.stringify({
             address: address,
-            name: citizenData.name,
+            name: mintName,
             image: `ipfs://${imageIpfsHash}`,
             bio: profile.bio,
             location: profile.location,
@@ -703,7 +766,7 @@ export function useCitizenCheckout({
             twitter: profile.twitter,
             website: profile.website,
             privacy: profile.view,
-            formId: citizenData.formResponseId,
+            formId: mintFormId,
             ...(tokenToSend ? { inviteToken: tokenToSend, accessToken } : {}),
             ...(paymentTxHash ? { paymentTxHash } : {}),
           }),
@@ -780,7 +843,7 @@ export function useCitizenCheckout({
       }
       return await res.json()
     },
-    [account, address, citizenContract, citizenData.name, citizenData.formResponseId, inviteToken]
+    [account, address, citizenContract, mintName, mintFormId, inviteToken, isPrivate]
   )
 
   const executeCrossChainMint = useCallback(
@@ -813,7 +876,7 @@ export function useCitizenCheckout({
           // malformed SQL the Tableland validator silently rejects. `location` is
           // already escaped upstream (resolveLocationField -> cleanData) and
           // `view` is a fixed enum, so neither needs re-escaping here.
-          escapeSingleQuotes(citizenData.name),
+          escapeSingleQuotes(mintName),
           escapeSingleQuotes(profile.bio),
           `ipfs://${imageIpfsHash}`,
           profile.location,
@@ -821,7 +884,7 @@ export function useCitizenCheckout({
           escapeSingleQuotes(profile.twitter),
           escapeSingleQuotes(profile.website),
           profile.view,
-          escapeSingleQuotes(citizenData.formResponseId),
+          escapeSingleQuotes(mintFormId),
         ],
         value: MSG_VALUE + LAYER_ZERO_TRANSFER_COST,
       })
@@ -851,8 +914,8 @@ export function useCitizenCheckout({
       crossChainMintContract,
       selectedChainSlug,
       address,
-      citizenData.name,
-      citizenData.formResponseId,
+      mintName,
+      mintFormId,
       LAYER_ZERO_TRANSFER_COST,
       isTestnet,
       destinationChain,
@@ -881,7 +944,7 @@ export function useCitizenCheckout({
         // malformed SQL the Tableland validator silently rejects. `location` is
         // already escaped upstream (resolveLocationField -> cleanData) and
         // `view` is a fixed enum, so neither needs re-escaping here.
-        name: escapeSingleQuotes(citizenData.name),
+        name: escapeSingleQuotes(mintName),
         bio: escapeSingleQuotes(profile.bio),
         image: `ipfs://${imageIpfsHash}`,
         location: profile.location,
@@ -889,7 +952,7 @@ export function useCitizenCheckout({
         twitter: escapeSingleQuotes(profile.twitter),
         website: escapeSingleQuotes(profile.website),
         viewData: profile.view,
-        formId: escapeSingleQuotes(citizenData.formResponseId),
+        formId: escapeSingleQuotes(mintFormId),
       })
       // A referral link pays the referrer from the MOONEY quarter, so the
       // slippage floor is quoted on the smaller swap. If the contract rejects
@@ -933,7 +996,7 @@ export function useCitizenCheckout({
       }
       return { receipt, memberWei: pay }
     },
-    [account, citizenContract, address, citizenData.name, citizenData.formResponseId, selectedChain]
+    [account, citizenContract, address, mintName, mintFormId, selectedChain]
   )
 
   const handlePostMint = useCallback(
@@ -943,7 +1006,10 @@ export function useCitizenCheckout({
       imageURI: string,
       mintedImage?: File | null
     ) => {
-      const citizenName = citizenData.name
+      // Seeded exactly as everyone else will see it. The owner's own profile is
+      // added once the server has linked it.
+      const citizenName = isPrivate ? citizenLabel(mintedTokenId) : citizenData.name
+      if (isPrivate) keepNameOutOfLinks(mintedTokenId)
       const citizenPrettyLink = generatePrettyLinkWithId(citizenName, mintedTokenId)
 
       // Clear unresolved payment state immediately once the on-chain mint is
@@ -990,7 +1056,8 @@ export function useCitizenCheckout({
             { trait_type: 'instagram', value: '' },
             { trait_type: 'linkedin', value: '' },
             { trait_type: 'view', value: profile.view },
-            { trait_type: 'formId', value: citizenData.formResponseId || '' },
+            { trait_type: 'formId', value: mintFormId || '' },
+            ...(isPrivate ? [{ trait_type: 'offchain', value: 'true' }] : []),
           ],
         },
         owner: address || '',
@@ -1026,6 +1093,15 @@ export function useCitizenCheckout({
       // The checkout already paid any referrer. Forget them, so a second mint in
       // this tab is not credited too.
       takeCitizenReferral(address)
+      if (isPrivate) {
+        // No announcement and no mailing-list tag. The server moves the saved
+        // profile onto the new token; if that lags, the daily job finishes it.
+        void waitForLinkedProfile().then((linked) => {
+          if (linked) return refreshOwnProfile(address)
+          setProfileDelayed(true)
+        })
+        return
+      }
       void (async () => {
         const accessToken = await getAccessToken().catch(() => null)
         const summary = await runPostMintNonCriticalTasks([
@@ -1065,7 +1141,8 @@ export function useCitizenCheckout({
       tagToNetworkSignup,
       citizenData.email,
       citizenData.name,
-      citizenData.formResponseId,
+      mintFormId,
+      isPrivate,
       address,
       clearCache,
       seedCitizen,
@@ -1082,9 +1159,10 @@ export function useCitizenCheckout({
       return undefined
     }
 
-    const { name, formResponseId } = citizenDataRef.current
-    const estimateName = name.trim() || GAS_ESTIMATE_NAME
-    const estimateFormId = formResponseId || '0000'
+    const typed = citizenDataRef.current
+    const placeholder = placeholderMintFields()
+    const estimateName = isPrivate ? placeholder.name : typed.name.trim() || GAS_ESTIMATE_NAME
+    const estimateFormId = isPrivate ? placeholder.formId : typed.formResponseId || '0000'
     setIsLoadingGasEstimate(true)
 
     try {
@@ -1232,6 +1310,7 @@ export function useCitizenCheckout({
     LAYER_ZERO_TRANSFER_COST,
     selectedChainSlug,
     defaultChainSlug,
+    isPrivate,
   ])
 
   const restoredForRef = useRef<string | null>(null)
@@ -1251,12 +1330,18 @@ export function useCitizenCheckout({
       )
       if (image && !photoRef.current) setPhoto(base64ToFile(image))
       if (formData.agreedToCondition) setAgreedToCondition(true)
+      if (formData.privateChoices) {
+        setPrivateChoices({
+          isPublic: formData.privateChoices.isPublic === true,
+          newsletter: formData.privateChoices.newsletter === true,
+        })
+      }
       if (formData.selectedChainSlug) {
         const chain = v4SlugToV5Chain(formData.selectedChainSlug)
         if (chain) setSelectedChain(chain)
       }
     },
-    [setAgreedToCondition, setCitizenData, setPhoto, setSelectedChain]
+    [setAgreedToCondition, setCitizenData, setPhoto, setPrivateChoices, setSelectedChain]
   )
 
   useEffect(() => {
@@ -1289,6 +1374,7 @@ export function useCitizenCheckout({
       setCitizenData(() => EMPTY_CITIZEN)
       setPhoto(null)
       setAgreedToCondition(false)
+      setPrivateChoices(NO_CHOICES)
       setPayError(null)
       setMembership('checking')
       setMintComplete(false)
@@ -1303,13 +1389,22 @@ export function useCitizenCheckout({
       name: nameTouchedRef.current ? prev.name : prev.name || prefill.name,
       email: prefill.email || prev.email,
     }))
-  }, [privyUserId, privyUser, setAgreedToCondition, setCitizenData, setPhoto])
+  }, [privyUserId, privyUser, setAgreedToCondition, setCitizenData, setPhoto, setPrivateChoices])
 
   useEffect(() => {
     if (!address || restoredForRef.current !== address || mintComplete || !citizenData.name) return
     const timer = setTimeout(() => void saveProgress(), 400)
     return () => clearTimeout(timer)
-  }, [address, citizenData, photo, agreedToCondition, onrampChainSlug, mintComplete, saveProgress])
+  }, [
+    address,
+    citizenData,
+    photo,
+    agreedToCondition,
+    privateChoices,
+    onrampChainSlug,
+    mintComplete,
+    saveProgress,
+  ])
 
   // Mint Handler
   const callMint = useCallback(async () => {
@@ -1466,6 +1561,27 @@ export function useCitizenCheckout({
             setIsLoadingMint(false)
             return void settleRef.current()
           }
+          if (isPrivate) {
+            // Before the balance check, so nobody buys ETH for a signup we can't store.
+            const typed = citizenDataRef.current
+            await saveSignup({
+              wallet: address,
+              statedCountry,
+              photo: selectedImage,
+              profile: {
+                name: typed.name,
+                email: typed.email,
+                bio: '',
+                city: '',
+                discord: '',
+                twitter: '',
+                instagram: '',
+                linkedin: '',
+                website: '',
+                ...privateChoicesRef.current,
+              },
+            })
+          }
           const currentBalanceWei = fresh?.wei ?? nativeBalanceWei ?? BigInt(0)
           const currentWalletChain = fresh?.chain ?? walletChain
 
@@ -1546,8 +1662,11 @@ export function useCitizenCheckout({
         const imageToUse =
           selectedImage ??
           (await loadDefaultImageFile(DEFAULT_CITIZEN_IMAGE_PATH, 'citizen-default.png'))
-        const renamedCitizenImage = renameFile(imageToUse, `${citizenData.name} Citizen Image`)
-        const { cid: newImageIpfsHash } = await pinBlobOrFile(renamedCitizenImage)
+        // IPFS files are permanent, so a private signup only ever pins the badge.
+        const imageToPin = isPrivate
+          ? await loadDefaultImageFile(DEFAULT_CITIZEN_IMAGE_PATH, PLACEHOLDER_IMAGE_FILENAME)
+          : renameFile(imageToUse, `${citizenData.name} Citizen Image`)
+        const { cid: newImageIpfsHash } = await pinBlobOrFile(imageToPin)
 
         if (!newImageIpfsHash) {
           trackMintError({
@@ -1592,7 +1711,7 @@ export function useCitizenCheckout({
         // Resolve the optional profile fields once (this geocodes the location via
         // a network call) and reuse the result for both the mint and the local
         // cache seed so they can never drift apart.
-        const profile = await buildCitizenProfileMintFields(citizenData)
+        const profile = await buildMintProfile()
 
         trackSignupStep('mint_submitted', { mint_type: mintType, payment_method: paymentMethod })
 
@@ -1834,14 +1953,7 @@ export function useCitizenCheckout({
         if ((confirmedTxHash || freeMint) && !err?.refunded) {
           const probe = await probeCitizen(DEFAULT_CHAIN_V5, address).catch(() => null)
           if (probe?.status === 'citizen' && probe.tokenId) {
-            const fallbackProfile = await buildCitizenProfileMintFields(citizenData).catch(() => ({
-              bio: cleanData(citizenData.description),
-              location: '',
-              discord: cleanData(citizenData.discord),
-              twitter: cleanData(citizenData.twitter),
-              website: cleanData(citizenData.website),
-              view: citizenData.view || 'public',
-            }))
+            const fallbackProfile = await buildMintedProfile()
             setIsCitizen(true)
             mintReported = true
             await handlePostMint(
@@ -1911,7 +2023,11 @@ export function useCitizenCheckout({
     walletChain,
     fetchFreshBalance,
     selectedChain,
-    citizenData,
+    citizenData.name,
+    buildMintProfile,
+    buildMintedProfile,
+    isPrivate,
+    statedCountry,
     account,
     inviteToken,
     executeFreeMint,
@@ -1927,14 +2043,7 @@ export function useCitizenCheckout({
     try {
       const probe = await probeCitizen(DEFAULT_CHAIN_V5, address)
       if (probe.status === 'citizen' && probe.tokenId) {
-        const profile = await buildCitizenProfileMintFields(citizenData).catch(() => ({
-          bio: cleanData(citizenData.description),
-          location: '',
-          discord: cleanData(citizenData.discord),
-          twitter: cleanData(citizenData.twitter),
-          website: cleanData(citizenData.website),
-          view: citizenData.view || 'public',
-        }))
+        const profile = await buildMintedProfile()
         setIsCitizen(true)
         const mintedForAddress = getMintedImageForAddress(address)
         const activeUnresolved =
@@ -1976,7 +2085,7 @@ export function useCitizenCheckout({
   }, [
     address,
     isCheckingMembershipStatus,
-    citizenData,
+    buildMintedProfile,
     getMintedImageForAddress,
     handlePostMint,
     destinationChain.name,
@@ -2451,6 +2560,10 @@ export function useCitizenCheckout({
         }
         if (cancelled) return
         if (inviteToken) setResolvedInviteToken(inviteToken)
+        if (isPrivate) {
+          setFreeMintUnavailable(Boolean(data.eligible))
+          return
+        }
         if (data.sponsored === false && data.dueWei && data.payTo) {
           setFreeMint(false)
           setDiscountQuote({
@@ -2481,7 +2594,7 @@ export function useCitizenCheckout({
       clearTimeout(timeout)
       controller.abort()
     }
-  }, [address, inviteToken, inviteCheckNonce])
+  }, [address, inviteToken, inviteCheckNonce, isPrivate])
 
   // The check above needs a wallet. If none turns up, say so instead of showing
   // "Checking your invite" forever. The check clears this once it can run.
@@ -2641,6 +2754,14 @@ export function useCitizenCheckout({
     const name = citizenDataRef.current.name.trim()
     const email = citizenDataRef.current.email.trim().toLowerCase()
     const saved = savedProfileRef.current
+    if (isPrivate) {
+      // Stays in this browser until `callMint` sends it to private storage.
+      const checked = validateCitizenProfileInput({ name, email })
+      if (!checked.ok) throw new Error(checked.error)
+      rememberPrivateSignup()
+      trackCitizenProfileSubmitted({ signed_in: true })
+      return { name: checked.name, email: checked.email, contactId: '' }
+    }
     if (saved && saved.name === name && saved.email === email) return saved
     try {
       const stored = await submitNativeCitizenProfile({ name, email })
@@ -2654,7 +2775,7 @@ export function useCitizenCheckout({
       trackCitizenProfileError({ error_type: classifyProfileError(err) })
       throw err
     }
-  }, [subscribeToNetworkSignup])
+  }, [isPrivate, subscribeToNetworkSignup])
 
   const pay = useCallback(async () => {
     if (payRunningRef.current || mintInFlightRef.current) return
@@ -2822,6 +2943,12 @@ export function useCitizenCheckout({
     membership,
     trackSignupStep,
     form: { citizenData, accountEmail, photo, setName, setEmail, setPhoto },
+    privacy: {
+      isPrivate,
+      choices: privateChoices,
+      setChoices: setPrivateChoices,
+      freeMintUnavailable,
+    },
     price: {
       invitePending,
       inviteCheckError,
@@ -2856,7 +2983,13 @@ export function useCitizenCheckout({
       onRetryInviteCheck: invitePending && inviteCheckError ? retryInviteCheck : undefined,
     },
     result: mintComplete
-      ? { name: citizenData.name, tokenId: mintedTokenId, imageUrl: mintedImageUrl, stakeToClaim }
+      ? {
+          name: citizenData.name,
+          tokenId: mintedTokenId,
+          imageUrl: mintedImageUrl,
+          stakeToClaim,
+          profileDelayed,
+        }
       : null,
     fundingModal: {
       enabled: onrampModalOpen,
