@@ -428,8 +428,9 @@ export default function Lock() {
                 )}
                 <AllowanceWarning
                   tokenContract={mooneyContract}
-                  spender={VMOONEY_ADDRESSES[selectedChain.slug]}
+                  spender={VMOONEY_ADDRESSES[chainSlug]}
                   tokenAllowance={tokenAllowance}
+                  onRevoked={() => setRefresh((prev) => !prev)}
                 />
               </LockForm>
             ) : (

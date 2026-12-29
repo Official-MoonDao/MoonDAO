@@ -8,7 +8,7 @@ import { getContract, prepareContractCall, type Chain } from 'thirdweb'
 import { fireDePrizeConfetti } from '@/lib/deprize/confetti'
 import { UNIT } from '@/lib/deprize/constants'
 import { fmtEthWithUsd } from '@/lib/deprize/format'
-import { buildAmounts } from '@/lib/deprize/quote'
+import { buildAmounts, quoteSale, saleLimit } from '@/lib/deprize/quote'
 import { deprizeReadChain, deprizeReadClient, rpcRead } from '@/lib/deprize/read'
 import { sendDePrizeTx } from '@/lib/deprize/tx'
 import { useDePrizeChainGuard } from '@/lib/deprize/useDePrizeChainGuard'
@@ -99,19 +99,13 @@ export default function ExitPositionModal({
     [chain.id, ctfAddress],
   )
 
-  // Live quote of what selling the full position returns right now: calcNetCost
-  // with a negative amount returns negative collateral (what the LMSR pays back).
+  // Live quote of what selling the full position pays right now, after the fee.
   useEffect(() => {
     let cancelled = false
     ;(async () => {
       try {
-        const amounts = buildAmounts(outcomeIndex, -balanceWei, numOutcomes)
-        const net = await rpcRead<bigint>({
-          contract: lmsrRead,
-          method: 'calcNetCost' as string,
-          params: [amounts],
-        })
-        if (!cancelled) setQuoteEth(Number(-net) / Number(UNIT))
+        const proceeds = await quoteSale(lmsrRead, outcomeIndex, balanceWei, numOutcomes)
+        if (!cancelled) setQuoteEth(Number(proceeds) / Number(UNIT))
       } catch {
         if (!cancelled) setQuoteEth(undefined)
       }
@@ -155,29 +149,26 @@ export default function ExitPositionModal({
         )
         toast.dismiss('approve')
       }
-      const amounts = buildAmounts(outcomeIndex, -bal, numOutcomes)
-      const net = await rpcRead<bigint>({
-        contract: lmsrRead,
-        method: 'calcNetCost' as string,
-        params: [amounts],
-      }) // negative: collateral returned
-      const limit = (net * 99n) / 100n // 1% slippage floor
+      const proceeds = await quoteSale(lmsrRead, outcomeIndex, bal, numOutcomes)
+      if (proceeds <= 0n) {
+        toast.error('This position is too small to cash out.', { style: toastStyle })
+        return
+      }
       toast.loading('Cashing out…', { id: 'sell', style: toastStyle })
       await sendDePrizeTx(
         account,
         prepareContractCall({
           contract: lmsr,
           method: 'trade' as string,
-          params: [amounts, limit],
+          params: [buildAmounts(outcomeIndex, -bal, numOutcomes), saleLimit(proceeds)],
         }),
       )
       toast.dismiss('sell')
       fireDePrizeConfetti()
       toast.success(
-        `Cashed out ${teamName} for ${fmtEthWithUsd(Number(-net) / Number(UNIT), ethPrice)}.`,
-        {
-        style: toastStyle,
-      })
+        `Cashed out ${teamName} for ${fmtEthWithUsd(Number(proceeds) / Number(UNIT), ethPrice)}.`,
+        { style: toastStyle }
+      )
       // Best-effort: sweep the sell's market fee via the v1 fee router
       // (bets sweep on-chain via DePrizeMint; sells hit the LMSR directly,
       // so the sweep is triggered here). sweepFees is permissionless — a
@@ -254,8 +245,8 @@ export default function ExitPositionModal({
       }
     >
       <p>
-        This sells everything you hold on {teamName} at the current price. You get ETH now instead
-        of waiting for the result.
+        This sells everything you hold on {teamName} at the current price. You&apos;re paid now, in
+        wrapped ETH (WETH), instead of waiting for the result.
       </p>
       <div className={p.panel}>
         <div>
@@ -268,7 +259,10 @@ export default function ExitPositionModal({
             )}
           </p>
         </div>
-        <p className={p.note}>The price can move while you confirm, by up to 1%.</p>
+        <p className={p.note}>
+          That&apos;s after the market fee. If the price drops more than 1% while you confirm, nothing
+          is sold.
+        </p>
       </div>
     </PrizeDialog>
   )
