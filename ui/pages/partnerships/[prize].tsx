@@ -15,7 +15,10 @@ import type { GetStaticPaths, GetStaticProps } from 'next'
 import Image from 'next/image'
 import Link from 'next/link'
 import { trackSponsorCtaClick } from '@/lib/analytics/ga4'
+import home from '@/components/home/citizen/CitizenHome.module.css'
 import WebsiteHead from '@/components/layout/Head'
+import { NoticeFooter } from '@/components/layout/NoticeFooter'
+import styles from '@/components/project/Partnerships.module.css'
 
 type Props = { slug: string }
 
@@ -43,52 +46,49 @@ export default function PrizeBrief({ slug }: Props) {
           prize
         )} One page on how a team wins, the sponsorships and the terms.`}
       />
-      <div className="mx-auto w-full max-w-[816px] py-6">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <Link
-            href="/partnerships"
-            className="py-2 text-white underline underline-offset-4 focus-visible:outline focus-visible:outline-moon-gold"
-          >
-            Back to sponsorship
-          </Link>
-          <button
-            type="button"
-            className="min-h-[44px] rounded-full bg-moon-gold px-5 py-2 font-semibold text-black hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-moon-gold"
-            onClick={() => {
-              trackSponsorCtaClick({ action: 'print_brief', cta_location: `brief_${prize.slug}` })
-              window.print()
-            }}
-          >
-            Print or save as PDF
-          </button>
-        </div>
-
-        <article className="brief">
-          <header>
-            <div>
-              <h1>{prize.name}</h1>
-              <p className="sub">Sponsor brief</p>
+      <div className={`${home.root} ${styles.briefPage}`}>
+        <div className={styles.briefWrap}>
+          <div className={styles.briefTop}>
+            <div className={styles.links}>
+              <Link href="/partnerships">All prizes to sponsor</Link>
             </div>
-            <Image src="/Original_Black.png" alt="MoonDAO" width={150} height={42} priority />
-          </header>
+            <button
+              type="button"
+              className={home.button}
+              onClick={() => {
+                trackSponsorCtaClick({ action: 'print_brief', cta_location: `brief_${prize.slug}` })
+                window.print()
+              }}
+            >
+              Print or save as PDF
+            </button>
+          </div>
 
-          <p className="lead">{prizeSummary(prize)}</p>
-
-          <h2>The problem</h2>
-          <p>{prize.problem.join(' ')}</p>
-
-          <h2>How a team wins</h2>
-          <dl className="grid2">
-            {prize.requirements.map(({ title, detail }) => (
-              <div key={title}>
-                <dt>{title}</dt>
-                <dd>{detail}</dd>
+          <article className="brief">
+            <header>
+              <div>
+                <h1>{prize.name}</h1>
+                <p className="sub">Sponsor brief</p>
               </div>
-            ))}
-          </dl>
+              <Image src="/Original_Black.png" alt="MoonDAO" width={150} height={42} priority />
+            </header>
 
-          <h2>Ways to sponsor</h2>
-          <div className="table">
+            <p className="lead">{prizeSummary(prize)}</p>
+
+            <h2>The problem</h2>
+            <p>{prize.problem.join(' ')}</p>
+
+            <h2>How a team wins</h2>
+            <dl className="grid2">
+              {prize.requirements.map(({ title, detail }) => (
+                <div key={title}>
+                  <dt>{title}</dt>
+                  <dd>{detail}</dd>
+                </div>
+              ))}
+            </dl>
+
+            <h2>Ways to sponsor</h2>
             <table>
               <thead>
                 <tr>
@@ -112,52 +112,60 @@ export default function PrizeBrief({ slug }: Props) {
                       {item.name}
                       <span>{item.availability}</span>
                     </th>
-                    <td className="num">{formatUSD(item.priceUSD)}</td>
-                    <td className="num">{formatUSD(item.purseUSD)}</td>
-                    <td className="num">{formatUSD(item.operationsUSD)}</td>
+                    <td className="num" data-label="Price">
+                      {formatUSD(item.priceUSD)}
+                    </td>
+                    <td className="num" data-label="To the purse">
+                      {formatUSD(item.purseUSD)}
+                    </td>
+                    <td className="num" data-label="To run it">
+                      {formatUSD(item.operationsUSD)}
+                    </td>
                     <td>{item.includes.join('. ')}.</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
-          <p className="note">
-            {isNightShift ? `${OPERATIONS_COVERS} ${NIGHT_SHIFT_OPERATIONS}` : OPERATIONS_COVERS}
-          </p>
-
-          <h2>Terms</h2>
-          <dl className="grid2">
-            {SPONSOR_TERMS.map(({ question, answer, nightShiftNote }) => (
-              <div key={question}>
-                <dt>{question}</dt>
-                <dd>{isNightShift && nightShiftNote ? `${answer} ${nightShiftNote}` : answer}</dd>
-              </div>
-            ))}
-          </dl>
-
-          <h2>About MoonDAO</h2>
-          <p>
-            An open community working toward a lasting human presence on the Moon.{' '}
-            {MOONDAO_PROOF.map(({ value, label }) => `${value} ${label}`).join('. ')}.
-          </p>
-
-          <footer>
-            <p>
-              <strong>Next step:</strong> book a call with Pablo, MoonDAO’s founder, at{' '}
-              <a href={SPONSOR_CALL_URL}>{SPONSOR_CALL_URL.replace('https://', '')}</a>, or write to{' '}
-              <a href={`mailto:${PARTNERSHIPS_EMAIL}`}>{PARTNERSHIPS_EMAIL}</a>.
+            <p className="note">
+              {isNightShift ? `${OPERATIONS_COVERS} ${NIGHT_SHIFT_OPERATIONS}` : OPERATIONS_COVERS}
             </p>
-            <p className="note">{PRIZE_STATUS_NOTE[prize.status]}</p>
-          </footer>
-        </article>
+
+            <h2>Terms</h2>
+            <dl className="grid2">
+              {SPONSOR_TERMS.map(({ question, answer, nightShiftNote }) => (
+                <div key={question}>
+                  <dt>{question}</dt>
+                  <dd>{isNightShift && nightShiftNote ? `${answer} ${nightShiftNote}` : answer}</dd>
+                </div>
+              ))}
+            </dl>
+
+            <h2>About MoonDAO</h2>
+            <p>
+              An open community working toward a lasting human presence on the Moon.{' '}
+              {MOONDAO_PROOF.map(({ value, label }) => `${value} ${label}`).join('. ')}.
+            </p>
+
+            <footer>
+              <p>
+                <strong>Next step:</strong> book a call with Pablo, MoonDAO’s founder, at{' '}
+                <a href={SPONSOR_CALL_URL}>{SPONSOR_CALL_URL.replace('https://', '')}</a>, or write
+                to <a href={`mailto:${PARTNERSHIPS_EMAIL}`}>{PARTNERSHIPS_EMAIL}</a>.
+              </p>
+              <p className="note">{PRIZE_STATUS_NOTE[prize.status]}</p>
+            </footer>
+          </article>
+        </div>
       </div>
+      <NoticeFooter isFullwidth />
 
       <style jsx>{`
         .brief {
           background: #fff;
           color: #1c1f2b;
           padding: 40px 44px;
-          font-size: 14px;
+          border-radius: 12px;
+          font-size: 16px;
           line-height: 1.5;
         }
         header {
@@ -169,7 +177,7 @@ export default function PrizeBrief({ slug }: Props) {
           padding-bottom: 14px;
         }
         h1 {
-          font-size: 34px;
+          font-size: 38px;
           font-weight: 700;
           line-height: 1.1;
           color: #1c1f2b;
@@ -180,12 +188,12 @@ export default function PrizeBrief({ slug }: Props) {
         }
         .lead {
           margin-top: 16px;
-          font-size: 17px;
+          font-size: 19px;
           line-height: 1.45;
         }
         h2 {
-          margin: 20px 0 6px;
-          font-size: 16px;
+          margin: 24px 0 6px;
+          font-size: 18px;
           font-weight: 700;
           color: #1c1f2b;
         }
@@ -200,13 +208,9 @@ export default function PrizeBrief({ slug }: Props) {
         dd {
           color: #3c4254;
         }
-        .table {
-          overflow-x: auto;
-        }
         table {
           width: 100%;
           border-collapse: collapse;
-          font-size: inherit;
         }
         th,
         td {
@@ -250,11 +254,52 @@ export default function PrizeBrief({ slug }: Props) {
           .brief {
             padding: 24px 20px;
           }
+          h1 {
+            font-size: 30px;
+          }
+          header {
+            flex-wrap: wrap;
+            gap: 8px 16px;
+          }
+          header :global(img) {
+            width: 110px;
+            height: auto;
+          }
           .grid2 {
             grid-template-columns: 1fr;
           }
-          table {
-            min-width: 560px;
+        }
+        /* No room for five columns: each sponsorship becomes a block of its own. */
+        @media screen and (max-width: 720px) {
+          thead {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+          }
+          tbody tr {
+            display: grid;
+            grid-template-columns: repeat(3, auto);
+            justify-content: space-between;
+            gap: 8px 12px;
+            padding: 14px 0;
+            border-bottom: 1px solid #d5d8e0;
+          }
+          tbody th,
+          tbody td {
+            padding: 0;
+            border: 0;
+            text-align: left;
+          }
+          tbody th,
+          tbody td:last-child {
+            grid-column: 1 / -1;
+          }
+          td[data-label]::before {
+            content: attr(data-label);
+            display: block;
+            color: #555b6e;
           }
         }
       `}</style>
@@ -284,6 +329,7 @@ export default function PrizeBrief({ slug }: Props) {
           }
           .brief {
             padding: 0 !important;
+            border-radius: 0 !important;
             font-size: 11.5px !important;
             line-height: 1.4 !important;
           }
@@ -291,8 +337,19 @@ export default function PrizeBrief({ slug }: Props) {
             font-size: 11.5px !important;
             line-height: 1.4 !important;
           }
+          .brief h1 {
+            font-size: 28px !important;
+          }
+          .brief .lead {
+            margin-top: 10px !important;
+            font-size: 15px !important;
+          }
           .brief h2 {
-            margin-top: 11px !important;
+            margin: 10px 0 4px !important;
+            font-size: 14px !important;
+          }
+          .brief .grid2 {
+            gap: 6px 28px !important;
           }
           .brief th,
           .brief td {

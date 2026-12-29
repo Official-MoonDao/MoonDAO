@@ -21,8 +21,7 @@ export default function ProposalSubmissionCTA({ aiReview, onClose }: ProposalSub
         <li>
           <h3>Present it at Town Hall</h3>
           <p>
-            Someone from your team has to be there. Take three to five minutes, and leave time for
-            questions.{' '}
+            Someone from your team has to be there to present it and answer questions.{' '}
             <Link href="/townhall" target="_blank">
               See when the next one is
             </Link>

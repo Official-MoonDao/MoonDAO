@@ -34,6 +34,8 @@ export const FULLSCREEN_PATHS: string[] = [
   '/projects',
   '/proposals',
   '/proposal-template',
+  '/partnerships',
+  '/partnerships/[prize]',
   '/get-mooney',
   '/lock',
   '/dashboard',
