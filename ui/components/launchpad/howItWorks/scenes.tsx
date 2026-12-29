@@ -1,38 +1,68 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { useRef } from 'react'
+import { ReactNode, useRef } from 'react'
 import {
   SPRING,
   SceneFrame,
   StepCaption,
+  useReplay,
   useSceneStep,
-  type SceneProps,
   type SceneTag,
 } from '@/components/explainer/scene'
 
 // Illustrative campaign, with an alternate outcome for a missed goal.
 const MISSION = { name: 'Lunar Seed Vault', token: '$SEED', goal: 50 }
 
-const CAMPAIGN: SceneTag = {
-  label: 'Mission campaign',
-  text: 'text-violet-200',
-  bg: 'bg-violet-400/15',
-}
-const TOKENS: SceneTag = { label: 'Mission tokens', text: 'text-sky-200', bg: 'bg-sky-400/15' }
-const PAYOUT: SceneTag = {
-  label: 'Goal reached',
-  text: 'text-emerald-300',
-  bg: 'bg-emerald-400/15',
-}
-const REFUND: SceneTag = { label: 'Goal missed', text: 'text-amber-200', bg: 'bg-amber-400/15' }
-const VESTING: SceneTag = { label: 'Vesting', text: 'text-indigo-200', bg: 'bg-indigo-400/15' }
+const tag = (label: string): SceneTag => ({ label, text: 'text-white', bg: 'bg-white/15' })
+const eth = (amount: number) =>
+  `${amount.toLocaleString('en-US', { maximumFractionDigits: 1 })} ETH`
 
-const BRAND = 'linear-gradient(90deg, #6C407D, #5F4BA2 40%, #4660E7)'
+// One color each, in every scene. Checked against the scene's background.
+const COLORS = {
+  you: '#338ced',
+  team: '#e76624',
+  moondao: '#00a888',
+  pool: '#d28e05',
+  juicebox: '#e24d8b',
+}
+
+/** Runs through the steps once, with a button to see them again. */
+function Scene({
+  name,
+  label,
+  captions,
+  children,
+}: {
+  name: string
+  label: string
+  captions: string[]
+  children: (step: number) => ReactNode
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  const { key, replay } = useReplay()
+  const { step, done } = useSceneStep(ref, captions.length, undefined, key)
+  return (
+    <SceneFrame
+      sceneRef={ref}
+      tag={tag(name)}
+      title={MISSION.name}
+      label={label}
+      caption={<StepCaption step={step} lines={captions} />}
+      onReplay={done ? replay : undefined}
+    >
+      {children(step)}
+    </SceneFrame>
+  )
+}
+
+const Dot = ({ color }: { color: string }) => (
+  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color }} />
+)
 
 function Lock({ open = false }: { open?: boolean }) {
   return (
     <svg
       viewBox="0 0 16 16"
-      className="h-3 w-3 shrink-0"
+      className="h-4 w-4 shrink-0"
       fill="none"
       stroke="currentColor"
       strokeWidth={1.6}
@@ -45,30 +75,29 @@ function Lock({ open = false }: { open?: boolean }) {
 }
 
 /** Funding bar with a goal marker. The track runs to 120% of the goal so overshoot shows. */
-function FundingBar({
-  raised,
-  goal,
-  color = BRAND,
-}: {
-  raised: number
-  goal: number
-  color?: string
-}) {
+function FundingBar({ raised, goal }: { raised: number; goal: number }) {
   const max = goal * 1.2
   return (
-    <div className="relative h-3 w-full rounded-full bg-white/[0.06]">
+    <div className="relative h-3 w-full rounded-full bg-white/[0.12]">
       <motion.div
-        className="absolute inset-y-0 left-0 rounded-full"
-        style={{ background: color }}
+        className="absolute inset-y-0 left-0 rounded-full bg-white"
         initial={false}
         animate={{ width: `${Math.min(100, (raised / max) * 100)}%` }}
         transition={SPRING}
       />
       <span
-        className="absolute -top-1 bottom-[-4px] w-0.5 rounded bg-white/70"
+        className="absolute -bottom-1.5 -top-1.5 w-[3px] rounded bg-[#ffce5c]"
         style={{ left: `${(goal / max) * 100}%` }}
-        aria-hidden
       />
+    </div>
+  )
+}
+
+function Raised({ raised }: { raised: number }) {
+  return (
+    <div className="mb-3 flex items-baseline justify-between gap-3">
+      <span className="text-3xl font-semibold tabular-nums">{raised} ETH</span>
+      <span className="text-white/80">Goal {MISSION.goal} ETH</span>
     </div>
   )
 }
@@ -79,11 +108,11 @@ const RAISED = [0, 9, 22, 37, 51, 60]
 const DAYS_LEFT = [28, 24, 19, 13, 9, 0]
 const CONTRIBUTIONS = [
   null,
-  { who: 'ada.eth', eth: '2.0' },
-  { who: 'Card payment', eth: '0.4' },
-  { who: 'orbit.eth', eth: '5.0' },
-  { who: 'Card payment', eth: '1.0' },
-  { who: 'You', eth: '1.0' },
+  { who: 'ada.eth', eth: 2 },
+  { who: 'Card', eth: 0.4 },
+  { who: 'orbit.eth', eth: 5 },
+  { who: 'Card', eth: 1 },
+  { who: 'You', eth: 1 },
 ]
 const CAMPAIGN_CAPTIONS = [
   'A team posts a mission: a 50 ETH goal and 28 days to reach it.',
@@ -94,110 +123,73 @@ const CAMPAIGN_CAPTIONS = [
   'The campaign closes at 60 ETH, and the funds go to work.',
 ]
 
-export function CampaignScene({ variant, active }: SceneProps) {
-  const ref = useRef<HTMLDivElement>(null)
-  const { step } = useSceneStep(ref, RAISED.length, active, 0, true)
-  const raised = RAISED[step]
-  const funded = raised >= MISSION.goal
-  const ticker = CONTRIBUTIONS.slice(0, step + 1)
-    .flatMap((c, id) => (c ? [{ ...c, id }] : []))
-    .reverse()
-
+export function CampaignScene() {
   return (
-    <SceneFrame
-      sceneRef={ref}
-      variant={variant}
-      tag={CAMPAIGN}
-      title={MISSION.name}
+    <Scene
+      name="The campaign"
       label="A mission with a 50 ETH goal and 28 days collects contributions in ETH and by card, passes its goal, and closes at 60 ETH"
-      caption={<StepCaption step={step} lines={CAMPAIGN_CAPTIONS} />}
+      captions={CAMPAIGN_CAPTIONS}
     >
-      <div className="grid h-full grid-cols-[minmax(0,1fr)_7.5rem] gap-4">
-        <div className="flex flex-col justify-center gap-3">
-          <div className="flex items-center gap-3">
-            <span
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl font-heading text-lg font-bold text-white"
-              style={{ background: BRAND }}
-              aria-hidden
-            >
-              S
-            </span>
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-white">{MISSION.name}</p>
-              <p className="text-[11px] text-gray-400">
-                Seed library for the first lunar greenhouse
-              </p>
-            </div>
-          </div>
-
-          <div>
-            <div className="mb-1.5 flex items-baseline justify-between">
-              <motion.span
-                key={raised}
-                initial={{ opacity: 0.4, y: 3 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="text-2xl font-bold tabular-nums text-white"
-              >
-                {raised} <span className="text-sm font-medium text-gray-400">ETH</span>
-              </motion.span>
-              <span className="text-[11px] text-gray-400">Goal {MISSION.goal} ETH</span>
-            </div>
-            <FundingBar raised={raised} goal={MISSION.goal} />
-          </div>
-
-          <div className="flex items-center justify-between text-[11px]">
-            <span className="tabular-nums text-gray-400">
-              {DAYS_LEFT[step] > 0 ? `${DAYS_LEFT[step]} days left` : 'Campaign closed'}
-            </span>
-            <motion.span
-              initial={false}
-              animate={{ opacity: funded ? 1 : 0, scale: funded ? 1 : 0.9 }}
-              className="rounded-full bg-emerald-400/15 px-2 py-0.5 font-semibold text-emerald-300"
-            >
-              Goal reached
-            </motion.span>
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-1.5 overflow-hidden border-l border-white/[0.06] pl-3">
-          <p className="text-[10px] uppercase tracking-wider text-gray-500">Contributions</p>
-          <AnimatePresence initial={false}>
-            {ticker.slice(0, 4).map((c, i) => (
-              <motion.div
-                key={c.id}
-                layout
-                initial={{ opacity: 0, x: 12 }}
-                animate={{ opacity: i === 0 ? 1 : 0.55, x: 0 }}
-                exit={{ opacity: 0 }}
-                className="flex items-center gap-1.5 text-[11px]"
-              >
-                <span
-                  className={`truncate ${
-                    c.who === 'You' ? 'font-semibold text-white' : 'text-gray-300'
-                  }`}
-                >
-                  {c.who}
+      {(step) => {
+        const latest = CONTRIBUTIONS.slice(0, step + 1)
+          .flatMap((c, id) => (c ? [{ ...c, id }] : []))
+          .reverse()
+          .slice(0, 4)
+        return (
+          <div className="grid gap-7 sm:grid-cols-[minmax(0,1fr)_10rem]">
+            <div>
+              <p className="text-lg font-semibold">{MISSION.name}</p>
+              <p className="mb-5 text-white/80">Seeds for the first lunar greenhouse</p>
+              <Raised raised={RAISED[step]} />
+              <FundingBar raised={RAISED[step]} goal={MISSION.goal} />
+              <div className="mt-3 flex justify-between gap-3">
+                <span className="tabular-nums text-white/80">
+                  {DAYS_LEFT[step] > 0 ? `${DAYS_LEFT[step]} days left` : 'Closed'}
                 </span>
-                <span className="ml-auto tabular-nums text-violet-200">{c.eth}</span>
-              </motion.div>
-            ))}
-          </AnimatePresence>
-          {ticker.length === 0 && <p className="text-[11px] text-gray-600">None yet</p>}
-        </div>
-      </div>
-    </SceneFrame>
+                <motion.span
+                  initial={false}
+                  animate={{ opacity: RAISED[step] >= MISSION.goal ? 1 : 0 }}
+                  className="font-semibold"
+                >
+                  Goal reached
+                </motion.span>
+              </div>
+            </div>
+            {/* No room beside the bar on a phone. The caption says what happened. */}
+            <div className="hidden h-40 flex-col gap-2 overflow-hidden border-l border-white/25 pl-5 sm:flex">
+              <p className="font-semibold">Contributions</p>
+              <AnimatePresence initial={false}>
+                {latest.map((c, i) => (
+                  <motion.div
+                    key={c.id}
+                    layout
+                    initial={{ opacity: 0, x: 12 }}
+                    animate={{ opacity: i === 0 ? 1 : 0.8, x: 0 }}
+                    exit={{ opacity: 0 }}
+                    className="flex justify-between gap-2"
+                  >
+                    <span className="truncate">{c.who}</span>
+                    <span className="font-semibold tabular-nums">{c.eth}</span>
+                  </motion.div>
+                ))}
+              </AnimatePresence>
+              {latest.length === 0 && <p className="text-white/80">None yet</p>}
+            </div>
+          </div>
+        )
+      }}
+    </Scene>
   )
 }
 
 // ── 2. Contribute → tokens ────────────────────────────────────────────────
 
 const SPLIT = [
-  { who: 'You', tokens: 1000, pct: '50%', color: '#38bdf8', locked: false },
-  { who: 'Team', tokens: 600, pct: '30%', color: '#a78bfa', locked: true },
-  { who: 'MoonDAO', tokens: 350, pct: '17.5%', color: '#818cf8', locked: true },
-  { who: 'Trading pool', tokens: 50, pct: '2.5%', color: '#34d399', locked: true },
+  { who: 'You', tokens: 1000, pct: '50%', color: COLORS.you, locked: false },
+  { who: 'Team', tokens: 600, pct: '30%', color: COLORS.team, locked: true },
+  { who: 'MoonDAO', tokens: 350, pct: '17.5%', color: COLORS.moondao, locked: true },
+  { who: 'Trading pool', tokens: 50, pct: '2.5%', color: COLORS.pool, locked: true },
 ]
-const CONTRIBUTE_STEPS = 6
 const CONTRIBUTE_CAPTIONS = [
   'You contribute 1 ETH to the mission.',
   `At the standard rate, 1 ETH mints 2,000 ${MISSION.token}.`,
@@ -207,102 +199,73 @@ const CONTRIBUTE_CAPTIONS = [
   'Your tokens give you a stake in the mission and a voice in where it goes.',
 ]
 
-export function ContributeScene({ variant, active }: SceneProps) {
-  const ref = useRef<HTMLDivElement>(null)
-  const { step } = useSceneStep(ref, CONTRIBUTE_STEPS, active, 0, true)
-  const minted = step >= 1
-  const shownRows = step >= 3 ? SPLIT.length : step >= 2 ? 1 : 0
-
+export function ContributeScene() {
   return (
-    <SceneFrame
-      sceneRef={ref}
-      variant={variant}
-      tag={TOKENS}
-      title={MISSION.name}
+    <Scene
+      name="Mission tokens"
       label={`1 ETH mints 2,000 ${MISSION.token}: 1,000 to you, 600 to the team, 350 to MoonDAO and 50 to a trading pool, with the reserved tokens locked`}
-      caption={<StepCaption step={step} lines={CONTRIBUTE_CAPTIONS} />}
+      captions={CONTRIBUTE_CAPTIONS}
     >
-      <div className="grid h-full grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-4">
-        <div className="flex flex-col items-center gap-2">
-          <motion.span
-            className="flex h-14 w-14 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-sm font-bold text-white"
-            initial={false}
-            animate={{ scale: step === 0 ? [1, 1.08, 1] : 1, opacity: minted ? 0.5 : 1 }}
-            transition={{ duration: 0.6 }}
-          >
-            1 ETH
-          </motion.span>
-          <motion.span
-            initial={false}
-            animate={{ opacity: minted ? 1 : 0.2 }}
-            className="text-gray-500"
-            aria-hidden
-          >
-            ↓
-          </motion.span>
-          <motion.div
-            className="rounded-xl px-2.5 py-1.5 text-center"
-            style={{ background: BRAND }}
-            initial={false}
-            animate={{ opacity: minted ? 1 : 0.25, scale: step === 1 ? 1.06 : 1 }}
-            transition={SPRING}
-          >
-            <p className="text-sm font-bold tabular-nums text-white">{minted ? '2,000' : '0'}</p>
-            <p className="text-[10px] text-white/80">{MISSION.token} minted</p>
-          </motion.div>
-        </div>
-
-        <div className="flex flex-col gap-2">
-          {SPLIT.map((row, i) => {
-            const shown = i < shownRows
-            const highlightLock = step >= 4 && row.locked
-            return (
-              <motion.div
-                key={row.who}
+      {(step) => {
+        const rows = step >= 3 ? SPLIT.length : step >= 2 ? 1 : 0
+        return (
+          <div className="grid gap-5">
+            <div className="flex items-center gap-4">
+              <span className="text-3xl font-semibold">1 ETH</span>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden>
+                <path
+                  d="M5 12h14m-6-6 6 6-6 6"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              <motion.span
                 initial={false}
-                animate={{ opacity: shown ? 1 : 0.15, x: shown ? 0 : 10 }}
-                transition={SPRING}
-                className={`rounded-lg border px-2.5 py-1.5 transition-colors duration-300 ${
-                  highlightLock
-                    ? 'border-indigo-400/40 bg-indigo-400/[0.07]'
-                    : step >= 5 && !row.locked
-                    ? 'border-sky-400/50 bg-sky-400/[0.08]'
-                    : 'border-white/[0.06] bg-white/[0.02]'
-                }`}
+                animate={{ opacity: step >= 1 ? 1 : 0.35 }}
+                className="text-3xl font-semibold tabular-nums"
               >
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="flex min-w-0 items-center gap-1.5 text-white">
-                    <span
-                      className="h-2 w-2 shrink-0 rounded-full"
+                {step >= 1 ? '2,000' : '0'} <span className="text-base">{MISSION.token}</span>
+              </motion.span>
+            </div>
+            <div className="grid gap-3.5">
+              {SPLIT.map((row, i) => (
+                <motion.div
+                  key={row.who}
+                  initial={false}
+                  animate={{ opacity: i < rows ? 1 : 0.25 }}
+                  transition={SPRING}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <Dot color={row.color} />
+                      <span className="truncate">{row.who}</span>
+                      {row.locked && step >= 4 && <Lock />}
+                    </span>
+                    <span className="shrink-0 tabular-nums">
+                      <span className="font-semibold">
+                        {i < rows ? row.tokens.toLocaleString('en-US') : '–'}
+                      </span>{' '}
+                      <span className="text-white/80">{row.pct}</span>
+                    </span>
+                  </div>
+                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.12]">
+                    <motion.div
+                      className="h-full rounded-full"
                       style={{ background: row.color }}
+                      initial={false}
+                      animate={{ width: i < rows ? `${(row.tokens / 1000) * 100}%` : '0%' }}
+                      transition={SPRING}
                     />
-                    <span className="truncate">{row.who}</span>
-                    {row.locked && (
-                      <span className={highlightLock ? 'text-indigo-200' : 'text-gray-500'}>
-                        <Lock />
-                      </span>
-                    )}
-                  </span>
-                  <span className="shrink-0 tabular-nums text-gray-300">
-                    {shown ? row.tokens.toLocaleString('en-US') : '—'}{' '}
-                    <span className="text-gray-500">· {row.pct}</span>
-                  </span>
-                </div>
-                <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-white/[0.05]">
-                  <motion.div
-                    className="h-full rounded-full"
-                    style={{ background: row.color }}
-                    initial={false}
-                    animate={{ width: shown ? `${(row.tokens / 1000) * 100}%` : '0%' }}
-                    transition={SPRING}
-                  />
-                </div>
-              </motion.div>
-            )
-          })}
-        </div>
-      </div>
-    </SceneFrame>
+                  </div>
+                </motion.div>
+              ))}
+            </div>
+          </div>
+        )
+      }}
+    </Scene>
   )
 }
 
@@ -310,108 +273,79 @@ export function ContributeScene({ variant, active }: SceneProps) {
 
 const RAISED_TOTAL = RAISED[RAISED.length - 1]
 const PAYOUTS = [
-  { to: 'Mission team', pct: 90, color: '#8b5cf6', note: 'Team multisig, to build the mission' },
-  {
-    to: 'Trading pool',
-    pct: 5,
-    color: '#34d399',
-    note: `With 2.5% of tokens, so ${MISSION.token} can trade`,
-  },
-  {
-    to: 'MoonDAO treasury',
-    pct: 2.5,
-    color: '#818cf8',
-    note: 'Example treasury allocation',
-  },
-  { to: 'Juicebox', pct: 2.5, color: '#94a3b8', note: 'The audited protocol under the hood' },
+  { to: 'Mission team', pct: 90, color: COLORS.team },
+  { to: 'MoonDAO treasury', pct: 2.5, color: COLORS.moondao },
+  { to: 'Trading pool', pct: 5, color: COLORS.pool },
+  { to: 'Juicebox', pct: 2.5, color: COLORS.juicebox },
 ]
 const PAYOUT_CAPTIONS = [
   `The mission closed at ${RAISED_TOTAL} ETH, past its ${MISSION.goal} ETH goal.`,
-  `90%, ${(RAISED_TOTAL * 0.9).toFixed(0)} ETH, goes to the team to build the mission.`,
-  `5% seeds a Uniswap pool with 2.5% of the tokens, so ${MISSION.token} can be traded.`,
+  `90%, ${RAISED_TOTAL * 0.9} ETH, goes to the team to build the mission.`,
   'In this example, 2.5% goes to the MoonDAO treasury.',
+  `5% seeds a Uniswap pool with 2.5% of the tokens, so ${MISSION.token} can be traded.`,
   '2.5% goes to Juicebox, the audited protocol that holds the funds.',
   'Every payout is public, so anyone can trace where the money went.',
 ]
 
-export function PayoutScene({ variant, active }: SceneProps) {
-  const ref = useRef<HTMLDivElement>(null)
-  const { step } = useSceneStep(ref, PAYOUT_CAPTIONS.length, active, 0, true)
-  const paid = Math.min(step, PAYOUTS.length)
-
+export function PayoutScene() {
   return (
-    <SceneFrame
-      sceneRef={ref}
-      variant={variant}
-      tag={PAYOUT}
-      title={MISSION.name}
+    <Scene
+      name="Goal reached"
       label={`Example: ${RAISED_TOTAL} ETH raised is split 90% to the team, 5% to a trading pool, 2.5% to the MoonDAO treasury and 2.5% to Juicebox`}
-      caption={<StepCaption step={step} lines={PAYOUT_CAPTIONS} />}
+      captions={PAYOUT_CAPTIONS}
     >
-      <div className="flex h-full flex-col justify-center gap-3">
-        <div className="flex items-baseline justify-between">
-          <span className="text-[10px] uppercase tracking-wider text-gray-500">Raised</span>
-          <span className="text-sm font-bold tabular-nums text-white">{RAISED_TOTAL} ETH</span>
-        </div>
-        <div className="flex h-4 w-full overflow-hidden rounded-full bg-white/[0.06]">
-          {PAYOUTS.map((p, i) => (
-            <motion.div
-              key={p.to}
-              className="h-full"
-              style={{ background: p.color }}
-              initial={false}
-              animate={{ width: i < paid ? `${p.pct}%` : '0%' }}
-              transition={SPRING}
-            />
-          ))}
-        </div>
-        <div className="flex flex-col gap-1.5">
-          {PAYOUTS.map((p, i) => {
-            const shown = i < paid
-            const current = i === step - 1
-            return (
+      {(step) => (
+        <div className="grid gap-5">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="text-3xl font-semibold tabular-nums">{RAISED_TOTAL} ETH</span>
+            <span className="text-white/80">raised</span>
+          </div>
+          <div className="flex h-5 w-full gap-0.5 overflow-hidden rounded-md bg-white/[0.12]">
+            {PAYOUTS.map((p, i) => (
+              <motion.div
+                key={p.to}
+                className="h-full"
+                style={{ background: p.color }}
+                initial={false}
+                animate={{ width: i < step ? `${p.pct}%` : '0%' }}
+                transition={SPRING}
+              />
+            ))}
+          </div>
+          <div className="grid gap-2.5">
+            {PAYOUTS.map((p, i) => (
               <motion.div
                 key={p.to}
                 initial={false}
-                animate={{ opacity: shown ? 1 : 0.25 }}
-                className={`flex items-center gap-2.5 rounded-lg border px-2.5 py-1.5 text-xs transition-colors duration-300 ${
-                  current
-                    ? 'border-white/20 bg-white/[0.05]'
-                    : 'border-white/[0.05] bg-white/[0.015]'
-                }`}
+                animate={{ opacity: i < step ? 1 : 0.35 }}
+                className="flex items-center gap-2"
               >
-                <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: p.color }} />
-                <span className="w-28 shrink-0 truncate font-medium text-white sm:w-32">
-                  {p.to}
+                <Dot color={p.color} />
+                <span className="min-w-0 truncate">{p.to}</span>
+                <span className="ml-auto shrink-0 font-semibold tabular-nums">
+                  {eth((RAISED_TOTAL * p.pct) / 100)}
                 </span>
-                <span className="hidden min-w-0 flex-1 truncate text-[11px] text-gray-400 sm:block">
-                  {p.note}
-                </span>
-                <span className="ml-auto shrink-0 tabular-nums text-gray-200">
-                  {p.pct}% ·{' '}
-                  {((RAISED_TOTAL * p.pct) / 100).toLocaleString('en-US', {
-                    maximumFractionDigits: 1,
-                  })}{' '}
-                  ETH
+                <span className="w-14 shrink-0 text-right tabular-nums text-white/80">
+                  {p.pct}%
                 </span>
               </motion.div>
-            )
-          })}
+            ))}
+          </div>
         </div>
-      </div>
-    </SceneFrame>
+      )}
+    </Scene>
   )
 }
 
 // ── 4. Goal missed → refunds ──────────────────────────────────────────────
 
 const MISSED = [
-  { raised: 30, days: '3 days left', status: 'Funding' },
-  { raised: 32, days: 'Deadline', status: 'Funding' },
-  { raised: 32, days: 'Deadline passed', status: 'Goal missed' },
-  { raised: 32, days: 'Refunds open · 28 days', status: 'Refunds open' },
-  { raised: 32, days: 'Refunds open · 27 days', status: 'Refunds open' },
-  { raised: 32, days: 'Refunds open · 27 days', status: 'Refunds open' },
+  { raised: 30, days: '3 days left' },
+  { raised: 32, days: 'Deadline' },
+  { raised: 32, days: 'Goal missed' },
+  { raised: 32, days: '28 days to redeem' },
+  { raised: 32, days: '27 days to redeem' },
+  { raised: 32, days: '27 days to redeem' },
 ]
 const REFUND_CAPTIONS = [
   'In this example the team enabled refunds. Other teams may not.',
@@ -422,76 +356,38 @@ const REFUND_CAPTIONS = [
   'The amount may be less than you contributed. Check the terms before backing a mission.',
 ]
 
-export function RefundScene({ variant, active }: SceneProps) {
-  const ref = useRef<HTMLDivElement>(null)
-  const { step } = useSceneStep(ref, MISSED.length, active, 0, true)
-  const now = MISSED[step]
-  const canRedeem = step >= 3
-  const missed = step >= 2
-
+export function RefundScene() {
   return (
-    <SceneFrame
-      sceneRef={ref}
-      variant={variant}
-      tag={REFUND}
-      title="Example: refunds enabled"
+    <Scene
+      name="Goal missed"
       label="Example only: a mission with refunds enabled misses its goal. Eligible contributors can redeem tokens within 28 days. The amount depends on the mission’s terms."
-      caption={<StepCaption step={step} lines={REFUND_CAPTIONS} />}
+      captions={REFUND_CAPTIONS}
     >
-      <div className="flex h-full flex-col justify-center gap-4">
-        <div>
-          <div className="mb-1.5 flex items-baseline justify-between">
-            <span className="text-xl font-bold tabular-nums text-white">
-              {now.raised}{' '}
-              <span className="text-sm font-medium text-gray-400">/ {MISSION.goal} ETH</span>
-            </span>
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.span
-                key={now.status}
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                  missed ? 'bg-amber-400/15 text-amber-200' : 'bg-white/[0.06] text-gray-300'
+      {(step) => {
+        const now = MISSED[step]
+        return (
+          <div>
+            <Raised raised={now.raised} />
+            <FundingBar raised={now.raised} goal={MISSION.goal} />
+            <p className="mt-3 tabular-nums text-white/80">{now.days}</p>
+            <dl className="mt-6 grid grid-cols-2 gap-4">
+              <div className="rounded-xl bg-white/[0.07] px-4 py-3">
+                <dt className="text-white/80">Your {MISSION.token}</dt>
+                <dd className="text-xl font-semibold tabular-nums">1,000</dd>
+              </div>
+              <div
+                className={`rounded-xl px-4 py-3 transition-colors duration-300 ${
+                  step >= 3 ? 'bg-white text-[#0a0e45]' : 'bg-white/[0.07]'
                 }`}
               >
-                {now.status}
-              </motion.span>
-            </AnimatePresence>
+                <dt className={step >= 3 ? '' : 'text-white/80'}>Refunds</dt>
+                <dd className="text-xl font-semibold">{step >= 3 ? 'Open' : 'Closed'}</dd>
+              </div>
+            </dl>
           </div>
-          <FundingBar raised={now.raised} goal={MISSION.goal} color={missed ? '#f59e0b' : BRAND} />
-          <p className="mt-1.5 text-[11px] tabular-nums text-gray-400">{now.days}</p>
-        </div>
-
-        <div className="grid grid-cols-2 gap-2">
-          <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2">
-            <p className="text-[10px] uppercase tracking-wider text-gray-500">
-              Your {MISSION.token}
-            </p>
-            <p className="text-lg font-bold tabular-nums text-white">1,000</p>
-          </div>
-          <div
-            className={`rounded-lg border px-3 py-2 transition-colors duration-300 ${
-              canRedeem
-                ? 'border-emerald-400/40 bg-emerald-400/[0.07]'
-                : 'border-white/[0.06] bg-white/[0.02]'
-            }`}
-          >
-            <p className="text-[10px] uppercase tracking-wider text-gray-500">Token redemption</p>
-            <motion.p
-              key={canRedeem ? 'open' : 'closed'}
-              initial={{ opacity: 0.4 }}
-              animate={{ opacity: 1 }}
-              className={`text-lg font-bold tabular-nums ${
-                canRedeem ? 'text-emerald-300' : 'text-gray-500'
-              }`}
-            >
-              {canRedeem ? 'Open' : 'Closed'}
-            </motion.p>
-          </div>
-        </div>
-      </div>
-    </SceneFrame>
+        )
+      }}
+    </Scene>
   )
 }
 
@@ -502,100 +398,79 @@ export function RefundScene({ variant, active }: SceneProps) {
 const VEST_YEAR = [0, 0.6, 1, 2, 3, 4]
 const unlockedAt = (year: number) => (year < 1 ? 0 : Math.min(100, (year / 4) * 100))
 const VEST_HOLDERS = [
-  { who: 'Mission team', share: '30% of tokens', color: '#a78bfa' },
-  { who: 'MoonDAO', share: '17.5% of tokens', color: '#818cf8' },
+  { who: 'Mission team', color: COLORS.team },
+  { who: 'MoonDAO', color: COLORS.moondao },
 ]
 const VESTING_CAPTIONS = [
   'At launch, the team’s and MoonDAO’s tokens are locked.',
   'Nothing unlocks during the first year.',
-  'At one year, the cliff passes and a quarter unlocks at once.',
+  'After one year, a quarter unlocks at once.',
   'After that, the rest unlocks a little every day.',
   'Three quarters unlocked by year three.',
   'Fully unlocked after four years, so the team stays invested the whole way.',
 ]
 
-export function VestingScene({ variant, active }: SceneProps) {
-  const ref = useRef<HTMLDivElement>(null)
-  const { step } = useSceneStep(ref, VEST_YEAR.length, active, 0, true)
-  const year = VEST_YEAR[step]
-  const unlocked = unlockedAt(year)
-
+export function VestingScene() {
   return (
-    <SceneFrame
-      sceneRef={ref}
-      variant={variant}
-      tag={VESTING}
-      title={MISSION.name}
-      label="Team and MoonDAO tokens stay locked for one year, a quarter unlocks at the cliff, and the rest unlocks steadily until year four"
-      caption={<StepCaption step={step} lines={VESTING_CAPTIONS} />}
+    <Scene
+      name="Locked tokens"
+      label="Team and MoonDAO tokens stay locked for one year, a quarter unlocks after that year, and the rest unlocks steadily until year four"
+      captions={VESTING_CAPTIONS}
     >
-      <div className="flex h-full flex-col justify-center gap-4">
-        <div className="relative pt-5">
-          <motion.span
-            className="absolute top-0 whitespace-nowrap rounded-full bg-white px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-black"
-            initial={false}
-            animate={{ left: `${(year / 4) * 100}%`, x: `${-(year / 4) * 100}%` }}
-            transition={SPRING}
-          >
-            {year === 0 ? 'Launch' : `Year ${Number.isInteger(year) ? year : year.toFixed(1)}`}
-          </motion.span>
-          <div className="relative h-1 w-full rounded-full bg-white/10">
-            <span
-              className="absolute inset-y-0 left-0 w-1/4 rounded-l-full bg-amber-400/30"
-              aria-hidden
-            />
-            <motion.span
-              className="absolute inset-y-0 left-0 rounded-full bg-white/60"
-              initial={false}
-              animate={{ width: `${(year / 4) * 100}%` }}
-              transition={SPRING}
-            />
-          </div>
-          <div className="mt-1.5 flex justify-between text-[10px] text-gray-500">
-            {[0, 1, 2, 3, 4].map((y) => (
-              <span key={y} className={y === 1 ? 'text-amber-200/80' : undefined}>
-                {y === 0 ? 'Launch' : y === 1 ? '1y cliff' : `${y}y`}
-              </span>
-            ))}
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-2">
-          {VEST_HOLDERS.map((h) => (
-            <div
-              key={h.who}
-              className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2"
-            >
-              <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
-                <span className="flex min-w-0 items-center gap-1.5 text-white">
-                  <span className={unlocked >= 100 ? 'text-emerald-300' : 'text-gray-400'}>
-                    <Lock open={unlocked >= 100} />
-                  </span>
-                  <span className="truncate font-medium">{h.who}</span>
-                  <span className="hidden text-[11px] text-gray-500 sm:inline">· {h.share}</span>
-                </span>
+      {(step) => {
+        const year = VEST_YEAR[step]
+        const unlocked = unlockedAt(year)
+        return (
+          <div className="grid gap-7">
+            <div>
+              <div className="relative h-1.5 w-full rounded-full bg-white/[0.15]">
                 <motion.span
-                  key={unlocked}
-                  initial={{ opacity: 0.4, y: 3 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="shrink-0 font-semibold tabular-nums text-gray-200"
-                >
-                  {unlocked}% unlocked
-                </motion.span>
-              </div>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
-                <motion.div
-                  className="h-full rounded-full"
-                  style={{ background: h.color }}
+                  className="absolute inset-y-0 left-0 rounded-full bg-white"
                   initial={false}
-                  animate={{ width: `${unlocked}%` }}
+                  animate={{ width: `${(year / 4) * 100}%` }}
                   transition={SPRING}
                 />
               </div>
+              <div className="relative mt-2 h-6 text-white/80">
+                {['Launch', '1 year', '2', '3', '4 years'].map((mark, i) => (
+                  <span
+                    key={mark}
+                    className="absolute whitespace-nowrap"
+                    style={{ left: `${i * 25}%`, transform: `translateX(-${i * 25}%)` }}
+                  >
+                    {mark}
+                  </span>
+                ))}
+              </div>
             </div>
-          ))}
-        </div>
-      </div>
-    </SceneFrame>
+            <div className="grid gap-5">
+              {VEST_HOLDERS.map((h) => (
+                <div key={h.who}>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <Dot color={h.color} />
+                      <span className="truncate">{h.who}</span>
+                      <Lock open={unlocked >= 100} />
+                    </span>
+                    <span className="shrink-0 font-semibold tabular-nums">
+                      {unlocked}% unlocked
+                    </span>
+                  </div>
+                  <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-white/[0.12]">
+                    <motion.div
+                      className="h-full rounded-full"
+                      style={{ background: h.color }}
+                      initial={false}
+                      animate={{ width: `${unlocked}%` }}
+                      transition={SPRING}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )
+      }}
+    </Scene>
   )
 }

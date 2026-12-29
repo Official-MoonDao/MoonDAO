@@ -3,6 +3,7 @@ import JobsABI from 'const/abis/JobBoardTable.json'
 import TeamABI from 'const/abis/Team.json'
 import { JOBS_TABLE_ADDRESSES, TEAM_ADDRESSES } from 'const/config'
 import { getContract, readContract } from 'thirdweb'
+import { openJobsWhere } from '@/lib/jobs/jobMetadata'
 import { PROJECT_ACTIVE } from '@/lib/nance/types'
 import { fetchProjectSummaries } from '@/lib/project/projectAccess'
 import { isProjectOwnerId, parseOwnerId } from '@/lib/project/projectOwnerId'
@@ -110,7 +111,7 @@ export async function fetchActiveJobs(
   now = Math.floor(Date.now() / 1000)
 ): Promise<Job[]> {
   const tableName = await getJobsTableName(chain)
-  const statement = `SELECT * FROM ${tableName} WHERE (endTime = 0 OR endTime >= ${now}) ORDER BY id DESC`
+  const statement = `SELECT * FROM ${tableName} WHERE ${openJobsWhere(now)} ORDER BY id DESC`
   const jobs: Job[] = (await queryTable(chain, statement)) || []
   return filterJobsByActiveTeam(chain, jobs, now)
 }
@@ -128,9 +129,9 @@ export async function fetchRelatedJobs(
   job: Job,
   limit = 4,
   now = Math.floor(Date.now() / 1000)
-): Promise<{ jobs: Job[]; otherCount: number }> {
+): Promise<Job[]> {
   const tableName = await getJobsTableName(chain)
-  const statement = `SELECT * FROM ${tableName} WHERE id != ${job.id} AND (endTime = 0 OR endTime >= ${now}) ORDER BY id DESC`
+  const statement = `SELECT * FROM ${tableName} WHERE id != ${job.id} AND ${openJobsWhere(now)} ORDER BY id DESC`
   const jobs: Job[] = (await queryTable(chain, statement)) || []
   const active = await filterJobsByActiveTeam(chain, jobs, now)
 
@@ -138,6 +139,5 @@ export async function fetchRelatedJobs(
   const score = (candidate: Job) =>
     (candidate.teamId === job.teamId ? 2 : 0) + (job.tag && candidate.tag === job.tag ? 1 : 0)
 
-  const ranked = active.sort((a, b) => score(b) - score(a))
-  return { jobs: ranked.slice(0, limit), otherCount: ranked.length }
+  return active.sort((a, b) => score(b) - score(a)).slice(0, limit)
 }

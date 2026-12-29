@@ -1,16 +1,20 @@
 import {
-  ArrowUpRightIcon,
+  CheckCircleIcon,
+  CircleStackIcon,
+  DocumentPlusIcon,
   GlobeAmericasIcon,
   LockClosedIcon,
   PlusIcon,
+  RocketLaunchIcon,
   UserIcon,
-  CheckCircleIcon,
 } from '@heroicons/react/24/outline'
 import { usePrivy } from '@privy-io/react-auth'
-import Image from 'next/image'
-import { useRouter } from 'next/router'
-import { useEffect, useState, useCallback } from 'react'
+import Link from 'next/link'
+import { ReactNode, useCallback, useEffect, useState } from 'react'
 import { TwitterIcon } from '../assets'
+import ProfileSection from '../profile/ProfileSection'
+import profile from '../profile/Profile.module.css'
+import styles from '../profile/Records.module.css'
 
 type CitizenActionsProps = {
   nft: any
@@ -29,7 +33,6 @@ export default function CitizenActions({
   mooneyBalance,
   vmooneyBalance,
 }: CitizenActionsProps) {
-  const router = useRouter()
   const { getAccessToken, linkDiscord, user } = usePrivy()
 
   const [hasMooney, setHasMooney] = useState<boolean>(false)
@@ -196,242 +199,152 @@ export default function CitizenActions({
     }
   }, [user?.linkedAccounts, hasDiscordLinked, performRoleCheck])
 
+  const isOwner = address.toLowerCase() === nft?.owner?.toLowerCase()
+  // Undefined until the balances are read. Suggest neither step before then.
+  const balancesKnown = mooneyBalance !== undefined && vmooneyBalance !== undefined
+
+  const share = () => {
+    // Without the query string, which can hold leftovers such as `?edit=1`.
+    const intent = new URLSearchParams({
+      url: `${window.location.origin}${window.location.pathname}`,
+      text: 'I’m a Citizen of the Space Acceleration Network @OfficialMoonDAO',
+    })
+    window.open(`https://x.com/intent/tweet?${intent}`, '_blank', 'noopener')
+  }
+
   return (
-    <div id="citizen-actions-container">
-      {address.toLowerCase() === nft?.owner?.toLowerCase() && (
-        <>
-          <div className="bg-gradient-to-b from-slate-700/20 to-slate-800/30 rounded-2xl border border-slate-600/30 p-6">
-            <h2 className="font-heading font-semibold text-2xl text-white mb-6">Next Steps</h2>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-              {incompleteProfile && (
-                <div
-                  className="bg-slate-600/20 rounded-xl p-4 hover:bg-slate-600/30 transition-colors cursor-pointer group h-full flex flex-col"
-                  onClick={() => router.push('/citizen/edit?from=profile')}
-                >
-                  <div className="flex items-center gap-3 mb-3">
-                    <div className="p-2 bg-slate-700/50 rounded-lg group-hover:bg-slate-600/50 transition-colors">
-                      <UserIcon height={24} width={24} className="text-white" />
-                    </div>
-                    <h3 className="font-bold text-white text-sm">Introduce Yourself</h3>
-                  </div>
-                  <p className="text-xs text-slate-300 leading-relaxed">
-                    Add a line about you and where you’re based, so other members can find you.
-                  </p>
-                </div>
-              )}
-
-              {!hasMooney && !hasVmooney && (
-                <div
-                  className="bg-slate-600/20 rounded-xl p-4 hover:bg-slate-600/30 transition-colors cursor-pointer group h-full flex flex-col"
-                  onClick={() => router.push('/get-mooney')}
-                >
-                  <div className="flex items-center gap-3 mb-3">
-                    <div className="p-2 bg-slate-700/50 rounded-lg group-hover:bg-slate-600/50 transition-colors">
-                      <Image src="/assets/icon-job.svg" alt="Get Mooney" height={24} width={24} />
-                    </div>
-                    <h3 className="font-bold text-white text-sm">Get Mooney</h3>
-                  </div>
-                  <p className="text-xs text-slate-300 leading-relaxed">
-                    $MOONEY is our governance token, swap directly from within the website.
-                  </p>
-                </div>
-              )}
-
-              {hasMooney && !hasVmooney && (
-                <div
-                  className="bg-slate-600/20 rounded-xl p-4 hover:bg-slate-600/30 transition-colors cursor-pointer group h-full flex flex-col"
-                  onClick={() => router.push('/lock')}
-                >
-                  <div className="flex items-center gap-3 mb-3">
-                    <div className="p-2 bg-slate-700/50 rounded-lg group-hover:bg-slate-600/50 transition-colors">
-                      <LockClosedIcon height={24} width={24} className="text-white" />
-                    </div>
-                    <h3 className="font-bold text-white text-sm">Lock to Vote</h3>
-                  </div>
-                  <p className="text-xs text-slate-300 leading-relaxed">
-                    Lock your MOONEY to acquire voting power and vote on proposals.
-                  </p>
-                </div>
-              )}
-
-              <div
-                className="bg-slate-600/20 rounded-xl p-4 hover:bg-slate-600/30 transition-colors cursor-pointer group h-full flex flex-col"
-                onClick={() => {
-                  window.open(
-                    `https://x.com/intent/tweet?url=${window.location.href}&text=I%20just%20became%20a%20Citizen%20of%20the%20Space%20Acceleration%20Network%20%40OfficialMoonDAO`
-                  )
-                }}
-              >
-                <div className="flex items-center gap-3 mb-3">
-                  <div className="p-2 bg-slate-700/50 rounded-lg group-hover:bg-slate-600/50 transition-colors">
-                    <TwitterIcon />
-                  </div>
-                  <h3 className="font-bold text-white text-sm">Share on X</h3>
-                </div>
-                <p className="text-xs text-slate-300 leading-relaxed">
-                  Share your citizen profile on X!
-                </p>
-              </div>
-
-              <div
-                className="bg-slate-600/20 rounded-xl p-4 hover:bg-slate-600/30 transition-colors cursor-pointer group h-full flex flex-col"
-                onClick={() => router.push('/proposals')}
-              >
-                <div className="flex items-center gap-3 mb-3">
-                  <div className="p-2 bg-slate-700/50 rounded-lg group-hover:bg-slate-600/50 transition-colors">
-                    <Image
-                      src="/assets/icon-project.svg"
-                      alt="Create Project"
-                      height={24}
-                      width={24}
-                    />
-                  </div>
-                  <h3 className="font-bold text-white text-sm">Create Project</h3>
-                </div>
-                <p className="text-xs text-slate-300 leading-relaxed">
-                  Submit a proposal to secure funding for your space project.
-                </p>
-              </div>
-
-              <div
-                className="bg-slate-600/20 rounded-xl p-4 hover:bg-slate-600/30 transition-colors cursor-pointer group h-full flex flex-col"
-                onClick={() => router.push('/contributions')}
-              >
-                <div className="flex items-center gap-3 mb-3">
-                  <div className="p-2 bg-slate-700/50 rounded-lg group-hover:bg-slate-600/50 transition-colors">
-                    <Image
-                      src="/assets/icon-submit.svg"
-                      alt="Submit Contribution"
-                      height={24}
-                      width={24}
-                    />
-                  </div>
-                  <h3 className="font-bold text-white text-sm">Submit Contribution</h3>
-                </div>
-                <p className="text-xs text-slate-300 leading-relaxed">
-                  Participate in quarterly retroactive rewards and earn from a shared ETH and
-                  vMOONEY pool.
-                </p>
-              </div>
-
-              <div
-                className="bg-slate-600/20 rounded-xl p-4 hover:bg-slate-600/30 transition-colors cursor-pointer group h-full flex flex-col"
-                onClick={() => router.push('/network?tab=map')}
-              >
-                <div className="flex items-center gap-3 mb-3">
-                  <div className="p-2 bg-slate-700/50 rounded-lg group-hover:bg-slate-600/50 transition-colors">
-                    <GlobeAmericasIcon height={24} width={24} className="text-white" />
-                  </div>
-                  <h3 className="font-bold text-white text-sm">Explore Map</h3>
-                </div>
-                <p className="text-xs text-slate-300 leading-relaxed">
-                  Connect with fellow members of the Network both locally and globally.
-                </p>
-              </div>
-
-              <div
-                id="check-roles-action"
-                className="bg-slate-600/20 rounded-xl p-4 hover:bg-slate-600/30 transition-colors cursor-pointer group h-full flex flex-col"
-                onClick={isCheckingRoles ? undefined : checkDiscordRoles}
-              >
-                <div className="flex items-center gap-3 mb-3">
-                  <div className="p-2 bg-slate-700/50 rounded-lg group-hover:bg-slate-600/50 transition-colors">
-                    {isCheckingRoles ? (
-                      <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-white"></div>
-                    ) : (
-                      <CheckCircleIcon height={24} width={24} className="text-white" />
-                    )}
-                  </div>
-                  <h3 className="font-bold text-white text-sm">
-                    {!hasDiscordLinked ? 'Link Discord' : 'Check Roles'}
-                  </h3>
-                </div>
-                <div className="text-xs text-slate-300 leading-relaxed">
-                  {isCheckingRoles ? (
-                    !hasDiscordLinked ? (
-                      'Linking Discord...'
-                    ) : (
-                      'Checking eligibility...'
+    <div id="citizen-actions-container" className={profile.section}>
+      {isOwner && (
+        <ProfileSection title="Next Steps">
+          <ul className={styles.tiles}>
+            {incompleteProfile && (
+              <NextStep
+                href="/citizen/edit?from=profile"
+                icon={<UserIcon />}
+                title="Introduce Yourself"
+                text="Add a line about you and where you’re based, so other members can find you."
+              />
+            )}
+            {balancesKnown && !hasMooney && !hasVmooney && (
+              <NextStep
+                href="/get-mooney"
+                icon={<CircleStackIcon />}
+                title="Get Mooney"
+                text="$MOONEY is our governance token. Swap for it right here on the website."
+              />
+            )}
+            {balancesKnown && hasMooney && !hasVmooney && (
+              <NextStep
+                href="/lock"
+                icon={<LockClosedIcon />}
+                title="Lock to Vote"
+                text="Lock your MOONEY to get voting power and vote on proposals."
+              />
+            )}
+            <NextStep
+              onClick={share}
+              icon={<TwitterIcon />}
+              title="Share on X"
+              text="Post a link to your Citizen profile."
+            />
+            <NextStep
+              href="/proposals"
+              icon={<RocketLaunchIcon />}
+              title="Create Project"
+              text="Submit a proposal to fund your space project."
+            />
+            <NextStep
+              href="/contributions"
+              icon={<DocumentPlusIcon />}
+              title="Submit Contribution"
+              text="Earn from a quarterly pool of ETH and vMOONEY for work you’ve done."
+            />
+            <NextStep
+              href="/network?tab=map"
+              icon={<GlobeAmericasIcon />}
+              title="Explore Map"
+              text="Find other members near you and around the world."
+            />
+            <NextStep
+              id="check-roles-action"
+              onClick={checkDiscordRoles}
+              disabled={isCheckingRoles}
+              icon={<CheckCircleIcon />}
+              title={hasDiscordLinked ? 'Check Roles' : 'Link Discord'}
+              text={
+                isCheckingRoles
+                  ? hasDiscordLinked
+                    ? 'Checking eligibility…'
+                    : 'Linking Discord…'
+                  : roleCheckResult ||
+                    (hasDiscordLinked
+                      ? 'Get Discord roles for your citizenship and vMOONEY.'
+                      : 'Link your Discord account to get roles for your citizenship and vMOONEY.')
+              }
+            >
+              {!isCheckingRoles &&
+                [
+                  [citizenRoleStatus, citizenErrorMessage],
+                  [voterRoleStatus, voterErrorMessage],
+                ].map(
+                  ([status, message]) =>
+                    status && (
+                      <span key={status} className={styles.tileText}>
+                        {message ? `${status}: ${message}` : `${status}: assigned`}
+                      </span>
                     )
-                  ) : roleCheckResult ? (
-                    <div className="space-y-2">
-                      <div
-                        className={`font-medium text-xs ${
-                          roleCheckResult === 'All Discord roles assigned!'
-                            ? 'text-green-400'
-                            : roleCheckResult === 'Some roles assigned'
-                            ? 'text-yellow-400'
-                            : roleCheckResult.includes('Discord linked!')
-                            ? 'text-blue-400'
-                            : 'text-red-400'
-                        }`}
-                      >
-                        {roleCheckResult}
-                      </div>
-                      <div className="flex flex-col gap-1">
-                        {citizenRoleStatus && (
-                          <div
-                            className={`flex flex-col gap-1 px-2 py-1 rounded border text-xs ${
-                              citizenRoleStatus.includes('Not Eligible')
-                                ? 'bg-red-900/20 border-red-500/30 text-red-400'
-                                : 'bg-green-900/20 border-green-500/30 text-green-400'
-                            }`}
-                          >
-                            <span className="font-medium">{citizenRoleStatus}</span>
-                            {citizenErrorMessage && (
-                              <span className="text-xs text-gray-400 leading-tight">
-                                {citizenErrorMessage}
-                              </span>
-                            )}
-                          </div>
-                        )}
-                        {voterRoleStatus && (
-                          <div
-                            className={`flex flex-col gap-1 px-2 py-1 rounded border text-xs ${
-                              voterRoleStatus.includes('Not Eligible')
-                                ? 'bg-red-900/20 border-red-500/30 text-red-400'
-                                : 'bg-green-900/20 border-green-500/30 text-green-400'
-                            }`}
-                          >
-                            <span className="font-medium">{voterRoleStatus}</span>
-                            {voterErrorMessage && (
-                              <span className="text-xs text-gray-400 leading-tight">
-                                {voterErrorMessage}
-                              </span>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ) : !hasDiscordLinked ? (
-                    'Link your Discord account to get roles based on your Citizen NFT and vMOONEY.'
-                  ) : (
-                    'Verify your Citizen NFT and vMOONEY to get Discord roles automatically.'
-                  )}
-                </div>
-              </div>
-
-              {!isTeamMember && (
-                <div
-                  className="bg-slate-600/20 rounded-xl p-4 hover:bg-slate-600/30 transition-colors cursor-pointer group h-full flex flex-col"
-                  onClick={() => router.push('/team')}
-                >
-                  <div className="flex items-center gap-3 mb-3">
-                    <div className="p-2 bg-slate-700/50 rounded-lg group-hover:bg-slate-600/50 transition-colors">
-                      <PlusIcon height={24} width={24} className="text-white" />
-                    </div>
-                    <h3 className="font-bold text-white text-sm">Create a Team</h3>
-                  </div>
-                  <p className="text-xs text-slate-300 leading-relaxed">
-                    Join a team or create your own to work together on accelerating space.
-                  </p>
-                </div>
-              )}
-            </div>
-          </div>
-        </>
+                )}
+            </NextStep>
+            {!isTeamMember && (
+              <NextStep
+                href="/team"
+                icon={<PlusIcon />}
+                title="Create a Team"
+                text="Bring your organization in to post jobs, sell and raise funds."
+              />
+            )}
+          </ul>
+        </ProfileSection>
       )}
     </div>
+  )
+}
+
+type NextStepProps = {
+  id?: string
+  icon: ReactNode
+  title: string
+  text: string
+  href?: string
+  onClick?: () => void
+  disabled?: boolean
+  children?: ReactNode
+}
+
+function NextStep({ id, icon, title, text, href, onClick, disabled, children }: NextStepProps) {
+  const content = (
+    <>
+      {icon}
+      <span>
+        <span className={styles.tileTitle}>{title}</span>
+        <span className={styles.tileText} role={onClick ? 'status' : undefined}>
+          {text}
+        </span>
+        {children}
+      </span>
+    </>
+  )
+  return (
+    <li id={id}>
+      {href ? (
+        <Link href={href} className={styles.tile}>
+          {content}
+        </Link>
+      ) : (
+        <button type="button" className={styles.tile} onClick={onClick} disabled={disabled}>
+          {content}
+        </button>
+      )}
+    </li>
   )
 }

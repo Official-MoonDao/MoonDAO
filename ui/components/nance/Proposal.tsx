@@ -11,7 +11,6 @@ import {
 import { useLivePhase } from '@/lib/operator/useLivePhase'
 import ProposalInfo from './ProposalInfo'
 import RequestingTokensOfProposal from './RequestingTokensOfProposal'
-import VoteResultBar from './VoteResultBar'
 
 type ProposalProps = {
   project: any
@@ -19,25 +18,6 @@ type ProposalProps = {
   feedStyle?: boolean
   /** Disable internal links (use when Proposal is already wrapped in a Link) */
   linkDisabled?: boolean
-  /** Show a small Senate vote tally preview under the description. */
-  showResults?: boolean
-}
-
-function SenateResultsPreview({ project }: { project: any }) {
-  const total = Number(project?.tempCheckVoteCount ?? 0)
-  const approvals = Number(project?.tempCheckApprovalCount ?? 0)
-  if (!Number.isFinite(total) || !Number.isFinite(approvals) || total <= 0) return null
-  const denials = Math.max(0, total - approvals)
-
-  return (
-    <div className="mt-3 space-y-1.5" data-testid="senate-results-preview">
-      <VoteResultBar choice="Approve" score={approvals} total={total} />
-      <VoteResultBar choice="Deny" score={denials} total={total} />
-      <p className="text-xs text-gray-500 font-RobotoMono">
-        Senate vote · {total} vote{total !== 1 ? 's' : ''}
-      </p>
-    </div>
-  )
 }
 
 function StatusDot({
@@ -108,7 +88,6 @@ export default function Proposal({
   project,
   feedStyle = false,
   linkDisabled = false,
-  showResults = false,
 }: ProposalProps) {
   const { isMemberVote, isSenateVote } = useLivePhase()
   const proposalStatus = (useProposalStatus(project) || project?.status) as ProposalStatus
@@ -195,7 +174,6 @@ export default function Proposal({
             {descriptionPreview}
           </p>
         )}
-        {showResults && <SenateResultsPreview project={project} />}
       </div>
       <div className="flex justify-between items-center mt-4 gap-3 flex-wrap">
         <div className="flex flex-col items-start gap-2">

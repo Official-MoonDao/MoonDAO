@@ -1,7 +1,7 @@
 import { ChevronDownIcon } from '@heroicons/react/24/outline'
 import { useWallets } from '@privy-io/react-auth'
 import Image from 'next/image'
-import { useContext, useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import {
   arbitrum,
@@ -22,17 +22,24 @@ type NetworkOptionProps = {
   chain: any
   selectChain: (chain: any) => void
   recommended?: boolean
+  plain?: boolean
 }
 
 function NetworkOption({
   chain,
   selectChain,
   recommended,
+  plain,
 }: NetworkOptionProps) {
   const name = chain.name.replace('Testnet', '').replace('Mainnet', '')
   return (
     <button
-      className="w-full flex items-center gap-3 bg-black/20 hover:bg-black/30 p-3 rounded-2xl border border-white/5 hover:border-white/10 transition-all duration-200"
+      type="button"
+      className={
+        plain
+          ? 'w-full flex items-center gap-3 p-3 rounded-[0.7rem] bg-white/10 hover:bg-white/15 transition-colors duration-200'
+          : 'w-full flex items-center gap-3 bg-black/20 hover:bg-black/30 p-3 rounded-2xl border border-white/5 hover:border-white/10 transition-all duration-200'
+      }
       onClick={() => selectChain(chain)}
     >
       <Image
@@ -59,11 +66,21 @@ function NetworkOption({
           }
         }}
       />
-      <span className="text-white text-sm font-medium text-left flex flex-col">
+      <span
+        className={`text-white font-medium text-left flex flex-col ${
+          plain ? 'text-base' : 'text-sm'
+        }`}
+      >
         {name}
-        <span className="text-gray-400 text-xs font-medium uppercase tracking-wide">
-          {chain === arbitrum ? '(Recommended)' : ''}
-        </span>
+        {chain === arbitrum && (
+          <span
+            className={
+              plain ? 'text-white/75' : 'text-gray-400 text-xs font-medium uppercase tracking-wide'
+            }
+          >
+            {plain ? 'Recommended' : '(Recommended)'}
+          </span>
+        )}
       </span>
     </button>
   )
@@ -81,6 +98,8 @@ type NetworkSelectorProps = {
   displayChain?: any | null
   /** Called after the user picks a network from the dropdown (not for programmatic context updates). */
   onUserSelectChain?: (chain: any) => void
+  /** Directory pages use the homepage tiles instead of the glass card. */
+  tone?: 'default' | 'plain'
 }
 
 export default function NetworkSelector({
@@ -90,13 +109,14 @@ export default function NetworkSelector({
   align = 'right',
   displayChain = null,
   onUserSelectChain,
+  tone = 'default',
 }: NetworkSelectorProps) {
+  const plain = tone === 'plain'
   const { selectedChain, setSelectedChain } = useContext(ChainContextV5)
   const shownChain = displayChain ?? selectedChain
   const { selectedWallet } = useContext(PrivyWalletContext)
   const { wallets } = useWallets()
   const [dropdown, setDropdown] = useState(false)
-  const triggerRef = useRef<HTMLDivElement>(null)
 
   async function selectChain(chain: any) {
     setSelectedChain(chain)
@@ -132,20 +152,33 @@ export default function NetworkSelector({
   }
 
   useEffect(() => {
+    const closeOnEscape = (event: KeyboardEvent) => event.key === 'Escape' && setDropdown(false)
     document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
   }, [])
 
   const dropdownContent = dropdown && (
     <div
       id="network-selector-dropdown"
-      className={`absolute top-full mt-2 flex flex-col gap-2 bg-gradient-to-br from-gray-900 via-blue-900/30 to-purple-900/20 backdrop-blur-xl border border-white/10 rounded-2xl p-3 shadow-2xl z-[9999] animate-fadeIn min-w-[250px] md:w-auto max-w-[calc(100vw-2rem)] ${
-        align === 'right' ? 'right-0' : 'left-0'
-      }`}
+      className={`${
+        plain
+          ? 'absolute top-full mt-2 flex flex-col gap-2 rounded-[0.8rem] p-3 z-[9999] min-w-[250px] md:w-auto max-w-[calc(100vw-2rem)] bg-[#070b34] shadow-[inset_0_0_0_1px_rgb(255_255_255_/_0.24),0_0.8rem_1.6rem_rgb(0_0_0_/_0.35)]'
+          : 'absolute top-full mt-2 flex flex-col gap-2 bg-gradient-to-br from-gray-900 via-blue-900/30 to-purple-900/20 backdrop-blur-xl border border-white/10 rounded-2xl p-3 shadow-2xl z-[9999] animate-fadeIn min-w-[250px] md:w-auto max-w-[calc(100vw-2rem)]'
+      } ${align === 'right' ? 'right-0' : 'left-0'}`}
     >
-      <div className="px-1 pb-2 border-b border-white/10 mb-1">
-        <span className="text-white/80 text-xs font-medium uppercase tracking-wide">
-          Choose Your Network
+      <div className={`px-1 pb-2 mb-1 ${plain ? 'border-b border-white/20' : 'border-b border-white/10'}`}>
+        <span
+          className={
+            plain
+              ? 'text-white/80 text-base font-semibold'
+              : 'text-white/80 text-xs font-medium uppercase tracking-wide'
+          }
+        >
+          {plain ? 'Choose a network' : 'Choose Your Network'}
         </span>
       </div>
       {chains && chains.length > 0 ? (
@@ -154,25 +187,28 @@ export default function NetworkSelector({
             key={chain.id}
             chain={chain}
             selectChain={selectChain}
+            plain={plain}
           />
         ))
       ) : (
         <>
-          <NetworkOption chain={arbitrum} selectChain={selectChain} />
-          <NetworkOption chain={ethereum} selectChain={selectChain} />
-          <NetworkOption chain={base} selectChain={selectChain} />
-          <NetworkOption chain={polygon} selectChain={selectChain} />
+          <NetworkOption chain={arbitrum} selectChain={selectChain} plain={plain} />
+          <NetworkOption chain={ethereum} selectChain={selectChain} plain={plain} />
+          <NetworkOption chain={base} selectChain={selectChain} plain={plain} />
+          <NetworkOption chain={polygon} selectChain={selectChain} plain={plain} />
           {process.env.NEXT_PUBLIC_CHAIN === 'testnet' && (
             <>
-              <NetworkOption chain={sepolia} selectChain={selectChain} />
-              <NetworkOption chain={baseSepolia} selectChain={selectChain} />
+              <NetworkOption chain={sepolia} selectChain={selectChain} plain={plain} />
+              <NetworkOption chain={baseSepolia} selectChain={selectChain} plain={plain} />
               <NetworkOption
                 chain={arbitrumSepolia}
                 selectChain={selectChain}
+                plain={plain}
               />
               <NetworkOption
                 chain={optimismSepolia}
                 selectChain={selectChain}
+                plain={plain}
               />
             </>
           )}
@@ -186,36 +222,48 @@ export default function NetworkSelector({
       id="network-selector"
       className={`${!compact && 'w-full sm:w-[250px]'} flex flex-col relative`}
     >
-      <div
-        ref={triggerRef}
+      <button
+        type="button"
         id="network-selector-dropdown-button"
-        className="flex items-center gap-3 p-3 bg-black/20 rounded-2xl border border-white/5 hover:bg-black/30 hover:border-white/10 transition-all duration-200 cursor-pointer"
+        aria-label={`Network: ${shownChain.name || 'choose one'}`}
+        aria-expanded={dropdown}
+        aria-controls="network-selector-dropdown"
+        className={
+          plain
+            ? 'flex items-center gap-2 min-h-11 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffce5c] px-3 py-1.5 rounded-[0.7rem] bg-white/10 hover:bg-white/15 transition-colors duration-200 cursor-pointer'
+            : 'flex items-center gap-3 text-left p-3 bg-black/20 rounded-2xl border border-white/5 hover:bg-black/30 hover:border-white/10 transition-all duration-200 cursor-pointer'
+        }
         onClick={() => {
           setDropdown((prev) => !prev)
         }}
       >
         <Image
-          className="h-6 w-6"
+          className={plain ? 'h-5 w-5' : 'h-6 w-6'}
           src={`/icons/networks/${getChainSlug(shownChain)}.svg`}
-          width={24}
-          height={24}
-          alt={shownChain.name || ''}
+          width={plain ? 20 : 24}
+          height={plain ? 20 : 24}
+          alt=""
         />
         {!iconsOnly && (
-          <span className="text-white text-sm font-medium flex-1">
+          <span
+            className={`text-white font-medium flex-1 ${
+              plain ? 'text-base whitespace-nowrap' : 'text-sm'
+            }`}
+          >
             {shownChain.name}
           </span>
         )}
         {!iconsOnly && (
-          <button
-            className={`transition-transform duration-200 ${
-              dropdown && 'rotate-180'
+          <ChevronDownIcon
+            height={16}
+            width={16}
+            aria-hidden
+            className={`text-white transition-transform duration-200 ${
+              dropdown ? 'rotate-180' : ''
             }`}
-          >
-            <ChevronDownIcon height={16} width={16} className="text-white" />
-          </button>
+          />
         )}
-      </div>
+      </button>
       {dropdownContent}
     </div>
   )

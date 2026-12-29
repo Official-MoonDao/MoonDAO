@@ -1,13 +1,13 @@
 import { BLOCKED_MISSIONS } from 'const/whitelist'
-import Image from 'next/image'
-import { useRouter } from 'next/router'
+import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { readContract } from 'thirdweb'
 import { getIPFSGateway } from '@/lib/ipfs/gateway'
 import { useTablelandQuery } from '@/lib/swr/useTablelandQuery'
-import StandardButton from '../layout/StandardButton'
 import StandardDetailCard from '../layout/StandardDetailCard'
 import { Mission } from '../mission/MissionCard'
+import ProfileSection from '../profile/ProfileSection'
+import home from '../home/citizen/CitizenHome.module.css'
 
 type TeamMissionsProps = {
   teamId: number
@@ -24,7 +24,6 @@ export default function TeamMissions({
   jbControllerContract,
   missions: externalMissions,
 }: TeamMissionsProps) {
-  const router = useRouter()
   const [internalMissions, setInternalMissions] = useState<Mission[]>()
   const [tableName, setTableName] = useState<string | null>(null)
 
@@ -91,29 +90,17 @@ export default function TeamMissions({
   if (!missions?.[0]) return null
 
   return (
-    <section id="team-missions" className="p-4 sm:p-6">
-      <div className="flex flex-col lg:flex-row gap-5 justify-between items-start lg:items-center mb-6">
-        <div className="flex gap-5 items-center">
-          <Image
-            src={'/assets/icon-marketplace.svg'}
-            alt="Missions icon"
-            width={30}
-            height={30}
-            className="opacity-70 flex-shrink-0"
-          />
-          <h2 className="font-heading font-semibold text-2xl text-white">
-            {missions.length > 1 ? 'Missions' : 'Mission'}
-          </h2>
-        </div>
-        {isManager && (
-          <StandardButton
-            className="min-w-[200px] gradient-2 rounded-[2vmax] rounded-bl-[10px] transition-all duration-200 hover:scale-105"
-            onClick={() => router.push('/launch')}
-          >
-            Create a Mission
-          </StandardButton>
-        )}
-      </div>
+    <ProfileSection
+      id="team-missions"
+      title={missions.length > 1 ? 'Missions' : 'Mission'}
+      action={
+        isManager && (
+          <Link href="/launch" className={home.ghost}>
+            Create a mission
+          </Link>
+        )
+      }
+    >
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {missions.map((mission) => (
           <StandardDetailCard
@@ -125,6 +112,6 @@ export default function TeamMissions({
           />
         ))}
       </div>
-    </section>
+    </ProfileSection>
   )
 }
