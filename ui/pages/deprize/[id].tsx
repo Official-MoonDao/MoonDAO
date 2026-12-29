@@ -9,7 +9,7 @@ import {
 } from 'const/config'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
-import { useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { getContract } from 'thirdweb'
 import { useActiveAccount } from 'thirdweb/react'
 import { eth_getBalance, getRpcClient } from 'thirdweb/rpc'
@@ -17,12 +17,12 @@ import {
   ROSTER_DISCLAIMER,
   deprizeChainLabel,
   deprizeChainSlugFromPrefix,
+  deprizeIndexHref,
   deprizePrefixedHref,
   findDePrizeChainSlugs,
   findDePrizeIdForGoal,
   getDePrizeCompetition,
   getDePrizeRaceBinding,
-  isCompetitorClaimed,
   isKnownDePrizeCompetition,
   isRaceBindingComplete,
   resolveLiveDePrizeId,
@@ -38,16 +38,17 @@ import ForecastShareMeta from '@/components/deprize/ForecastShareMeta'
 import GoalDePrizeDetail from '@/components/deprize/GoalDePrizeDetail'
 import FirstTracksTeaser, { FIRST_TRACKS_RACE_GOAL_ID } from '@/components/first-tracks/FirstTracksTeaser'
 import TouchdownTeaser, { TOUCHDOWN_RACE_GOAL_ID } from '@/components/touchdown/TouchdownTeaser'
-import { orgColor } from '@/lib/lunar-atlas/display'
+import { goalIndexCategory } from '@/lib/lunar-atlas/display'
 import {
   DePrizeState,
   MarketStage,
-  OUTCOME_COLORS,
   positionRedeemValue,
   shouldSurfaceResolution,
   UNIT,
   deprizeOgDescription,
 } from '@/lib/deprize/constants'
+import { outcomeColors as colorsForOutcomes } from '@/lib/deprize/outcomeColors'
+import { BASE_ARTWORK, prizeArtwork, type PrizeArtwork } from '@/lib/deprize/presentation'
 import { spendableFromBalanceEth } from '@/lib/deprize/gas-reserve'
 import { marketAcceptsBets } from '@/lib/deprize/marketGates'
 import { parseOnrampReturn } from '@/lib/deprize/onrampReturn'
@@ -67,14 +68,13 @@ import { useDePrizePrizePool } from '@/lib/deprize/useDePrizePrizePool'
 import { getChainSlug, v4SlugToV5Chain } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import client from '@/lib/thirdweb/client'
-import Container from '@/components/layout/Container'
+import CitizenButton from '@/components/home/citizen/CitizenButton'
+import home from '@/components/home/citizen/CitizenHome.module.css'
 import Head from '@/components/layout/Head'
-import { NoticeFooter } from '@/components/layout/NoticeFooter'
 import BetModal from '@/components/deprize/BetModal'
 import DePrizeQuestionCard from '@/components/deprize/DePrizeQuestionCard'
 import ClaimPanel from '@/components/deprize/ClaimPanel'
 import AdminSection from '@/components/deprize/detail/AdminSection'
-import ClaimSection from '@/components/deprize/detail/ClaimSection'
 import ForecastSlot from '@/components/deprize/detail/ForecastSlot'
 import OddsSection from '@/components/deprize/detail/OddsSection'
 import PositionSection from '@/components/deprize/detail/PositionSection'
@@ -83,12 +83,15 @@ import PrizePoolSlot from '@/components/deprize/detail/PrizePoolSlot'
 import StickyRail from '@/components/deprize/detail/StickyRail'
 import TradeTicket from '@/components/deprize/detail/TradeTicket'
 import ProvenanceFooter from '@/components/deprize/detail/ProvenanceFooter'
-import { Notice, NoticeStack, type NoticeItem } from '@/components/deprize/detail/primitives'
+import { NoticeStack, type NoticeItem } from '@/components/deprize/detail/primitives'
 import {
   useDePrizeTeamName,
   useDePrizeTeamNames,
 } from '@/components/deprize/DePrizeTeamLink'
 import ExitPositionModal from '@/components/deprize/ExitPositionModal'
+import p from '@/components/deprize/Prize.module.css'
+import PrizeAvailable from '@/components/deprize/PrizeAvailable'
+import PrizeShell from '@/components/deprize/PrizeShell'
 
 const EXPLORER_TX: Record<string, string> = {
   sepolia: 'https://sepolia.etherscan.io/tx/',
@@ -156,6 +159,7 @@ export const getServerSideProps: GetServerSideProps<DePrizeDetailProps> = async 
   const destination = unprefixedDePrizeRedirect(resolvedUrl)
   if (destination) return { redirect: { destination, permanent: false } }
   const id = typeof params?.id === 'string' ? params.id : undefined
+  if (id && !/^\d+$/.test(id) && !sharedGoalById(SEED_ATLAS, id)) res.statusCode = 404
   const share = forecastSharePickFromQuery(raceIdForPrizeUrl(resolvedUrl, id), query.pick)
   const { props } = resolveDePrizePageProps(req, res)
   return {
@@ -196,7 +200,10 @@ function DePrizeDetailContent({ restricted }: DePrizePageProps) {
 
   // Prefixed routes pin the registry. Otherwise follow the wallet / header chain.
   const competition = getDePrizeCompetition(chainSlug, deprizeId)
-  const raceBinding = getDePrizeRaceBinding(chainSlug, deprizeId)
+  const raceBinding = useMemo(
+    () => getDePrizeRaceBinding(chainSlug, deprizeId),
+    [chainSlug, deprizeId]
+  )
   const raceGoal = raceBinding ? sharedGoalById(SEED_ATLAS, raceBinding.sharedGoalId) : undefined
   const knownCompetition = isKnownDePrizeCompetition(chainSlug, deprizeId)
   const account = useActiveAccount()
@@ -426,9 +433,11 @@ function DePrizeDetailContent({ restricted }: DePrizePageProps) {
   // ETH form only when this visitor can stake. Otherwise the window stays a prediction.
   const canPlaceBet = bettingAllowed && !tradingHalted
 
+  // Say nothing until the market has answered, or an open one reads as closed.
+  const marketAnswered = market.stage !== undefined || marketBound === false
   const betUnavailableReason = tradingHalted
     ? 'Trading is paused on this market'
-    : !acceptsBets
+    : !acceptsBets && marketAnswered
     ? 'This market is not taking bets right now'
     : undefined
   const onrampReturn = useDePrizeOnrampReturn({
@@ -535,28 +544,40 @@ function DePrizeDetailContent({ restricted }: DePrizePageProps) {
     teamContract,
   )
   const rosterNames = useDePrizeTeamNames(deprize?.teamIds, teamContract)
-  const predictionLabels = market.outcomes.map((o) => {
-    const bound = outcomeDisplayName(o.index, raceBinding)
-    if (!bound.startsWith('Team #')) return bound
-    return rosterNames[o.index] || bound
-  })
-
-  // One color per outcome, shared by cards, chart lines and the position panel.
-  // Claimed listings get their brand color; everything else gets a distinct
-  // palette color (consent gates branding, not legibility — the cards are the
-  // chart's legend).
-  const outcomeColors = useMemo(
+  // Kept stable between renders: the competitor list reloads the predictions
+  // whenever its labels change.
+  const outcomeCount = market.outcomes.length
+  const predictionLabels = useMemo(
     () =>
-      Array.from({ length: numOutcomes }, (_, i) => {
-        const binding = raceBinding?.outcomes[i]
-        const fallback = OUTCOME_COLORS[i % OUTCOME_COLORS.length]
-        if (binding?.field || !binding || !isCompetitorClaimed(binding)) return fallback
-        const project = binding.projectId ? projectById(SEED_ATLAS, binding.projectId) : undefined
-        const org = project ? orgById(SEED_ATLAS, project.orgId) : undefined
-        return orgColor(org) || fallback
+      Array.from({ length: outcomeCount }, (_, i) => {
+        const bound = outcomeDisplayName(i, raceBinding)
+        if (!bound.startsWith('Team #')) return bound
+        return rosterNames[i] || bound
       }),
-    [numOutcomes, raceBinding],
+    [outcomeCount, raceBinding, rosterNames]
   )
+
+  const outcomeColors = useMemo(
+    () => colorsForOutcomes(numOutcomes, raceBinding),
+    [numOutcomes, raceBinding]
+  )
+
+  // The winner, named the way the rest of the page names it. A race bound to
+  // the atlas knows its teams by lander, not by the id of their Team NFT.
+  const winner = useMemo(() => {
+    if (winningTeamId <= 0n) return undefined
+    const index = deprize?.teamIds.findIndex((id) => id === winningTeamId) ?? -1
+    const bound = index >= 0 ? raceBinding?.outcomes[index] : undefined
+    const label = index >= 0 ? predictionLabels[index] : undefined
+    return {
+      name: (bound && label) || winningTeamName || label || `Team #${winningTeamId}`,
+      href: bound?.field
+        ? undefined
+        : bound?.projectId
+        ? `/moonbase/${bound.projectId}`
+        : `/team/${winningTeamId}`,
+    }
+  }, [deprize?.teamIds, predictionLabels, raceBinding, winningTeamId, winningTeamName])
 
   // Display order only — `market.outcomes` stays contract-index aligned.
   const rankedOutcomes = useMemo(
@@ -629,7 +650,7 @@ function DePrizeDetailContent({ restricted }: DePrizePageProps) {
         id: 'market-error',
         tone: 'red',
         priority: 0,
-        body: "Couldn't load market data — reload.",
+        body: 'The market did not load. Refresh the page to try again.',
       })
     }
     const notice = onrampReturn.notice
@@ -671,60 +692,55 @@ function DePrizeDetailContent({ restricted }: DePrizePageProps) {
     return items
   }, [market.error, onrampReturn.notice, activity.priorBets, market.marketStartMs])
 
-  const shellTitle =
-    knownCompetition && deprizeId !== undefined
-      ? `DePrize #${deprizeId} — ${competition.title}`
-      : deprizeId !== undefined
-        ? `DePrize #${deprizeId}`
-        : competition.title
+  const heading = knownCompetition ? competition.title : `DePrize #${deprizeId}`
+  const category = raceGoal ? goalIndexCategory(raceGoal) : undefined
+  const frame = {
+    title: knownCompetition ? `${competition.title} DePrize` : heading,
+    description: competition.metaDescription,
+    artwork: prizeArtwork(raceGoal?.id, category),
+  }
+  const headerProps = {
+    title: heading,
+    question: knownCompetition ? prizeQuestion(competition.tagline) : undefined,
+    raceGoal,
+    chainSlug,
+    articleHref: competition.articleHref,
+  }
 
   // --- Render states ---
-  if (!router.isReady) {
-    return (
-      <Shell title={shellTitle} description={competition.metaDescription}>
-        <div className="p-8 text-center text-gray-400">Loading DePrize…</div>
-      </Shell>
-    )
-  }
   if (goalFromSlug && boundFromSlug === undefined) {
     return <GoalDePrizeDetail goal={goalFromSlug} chainSlug={chainSlug} />
   }
-  if (!registryConfigured) {
+  // Prize numbers start at 1, so 0 can never load.
+  if (router.isReady && !deprizeId) {
     return (
-      <Shell title={shellTitle} description={competition.metaDescription}>
-        <Notice tone="amber">
-          The DePrize registry isn&apos;t configured on{' '}
-          <span className="font-mono">{chainSlug}</span> yet.
-        </Notice>
-      </Shell>
+      <PrizeMessage heading="We can’t find that prize" chainSlug={chainSlug}>
+        It may have moved, or the link may be wrong.
+      </PrizeMessage>
     )
   }
-  if (typeof rawId === 'string' && !numericId && !goalFromSlug) {
+  if (router.isReady && !registryConfigured) {
     return (
-      <Shell title={shellTitle} description={competition.metaDescription}>
-        <Notice tone="amber">This prize doesn&apos;t exist.</Notice>
-      </Shell>
+      <PrizeMessage heading="No prizes here yet" chainSlug={chainSlug}>
+        DePrize isn’t set up on {deprizeChainLabel(chainSlug)} yet.
+      </PrizeMessage>
     )
   }
-  if (deprizeId === undefined) {
+  // One failed refresh must not take away a page that already loaded.
+  if (error && !deprize) {
     return (
-      <Shell title={shellTitle} description={competition.metaDescription}>
-        <Notice tone="amber">Invalid DePrize id.</Notice>
-      </Shell>
+      <PrizeMessage heading="This prize did not load" chainSlug={chainSlug}>
+        Refresh the page to try again.
+      </PrizeMessage>
     )
   }
-  if (error) {
+  if (deprizeId === undefined || !deprize || deprize.deprizeId !== deprizeId) {
     return (
-      <Shell title={shellTitle} description={competition.metaDescription}>
-        <Notice tone="red">Couldn&apos;t load this DePrize: {error}</Notice>
-      </Shell>
-    )
-  }
-  if (!deprize || (deprizeId !== undefined && deprize.deprizeId !== deprizeId)) {
-    return (
-      <Shell title={shellTitle} description={competition.metaDescription}>
-        <div className="p-8 text-center text-gray-400">Loading DePrize…</div>
-      </Shell>
+      <PrizeFrame {...frame} header={<PrizeHeader {...headerProps} />}>
+        <div className={p.chartEmpty} style={{ minHeight: '24rem' }} role="status">
+          Loading the prize…
+        </div>
+      </PrizeFrame>
     )
   }
   if (deprize.state === DePrizeState.NONE) {
@@ -733,29 +749,24 @@ function DePrizeDetailContent({ restricted }: DePrizePageProps) {
       (slug) => slug !== chainSlug && slug !== 'sepolia'
     )
     return (
-      <Shell title={shellTitle} description={competition.metaDescription}>
-        <Notice tone="amber">
-          {elsewhere.length === 0 ? (
-            <>DePrize #{deprizeId} does not exist.</>
-          ) : (
-            <>
-              DePrize #{deprizeId} is on{' '}
-              {elsewhere.map((slug, i) => (
-                <span key={slug}>
-                  {i > 0 ? ' and ' : ''}
-                  <Link
-                    href={deprizePrefixedHref(slug, deprizeId)}
-                    className="underline underline-offset-2 hover:text-amber-100"
-                  >
-                    {deprizeChainLabel(slug)}
-                  </Link>
-                </span>
-              ))}
-              .
-            </>
-          )}
-        </Notice>
-      </Shell>
+      <PrizeMessage heading="We can’t find that prize" chainSlug={chainSlug}>
+        {elsewhere.length === 0 ? (
+          <>There is no DePrize #{deprizeId}.</>
+        ) : (
+          <>
+            DePrize #{deprizeId} is on{' '}
+            {elsewhere.map((slug, i) => (
+              <span key={slug}>
+                {i > 0 ? ' and ' : ''}
+                <Link href={deprizePrefixedHref(slug, deprizeId)} className={p.inline}>
+                  {deprizeChainLabel(slug)}
+                </Link>
+              </span>
+            ))}
+            .
+          </>
+        )}
+      </PrizeMessage>
     )
   }
 
@@ -770,36 +781,57 @@ function DePrizeDetailContent({ restricted }: DePrizePageProps) {
     numOutcomes > 0 && !showResolved && !reported && !hasLineage && liveTipId === deprizeId
 
   return (
-    <Shell title={shellTitle} description={competition.metaDescription}>
-      <div className="flex flex-col gap-6 w-full lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-x-8 lg:items-start">
-        <div className="flex flex-col gap-6 min-w-0 lg:col-start-1 lg:row-start-1">
+    <PrizeFrame
+      {...frame}
+      header={
         <PrizeHeader
-          knownCompetition={knownCompetition}
-          title={competition.title}
-          deprizeId={deprizeId}
+          {...headerProps}
           showBadge={showBadge}
           state={deprize.state}
           statusLabelOverride={statusLabelOverride}
           badgeTitle={abnormalStatus ? bettingBlockedReason : undefined}
           abnormalStatus={abnormalStatus}
-          raceGoal={raceGoal}
-          winningTeamId={winningTeamId}
-          teamContract={teamContract}
+          winner={winner}
           showResolved={showResolved}
+        >
+          {jbProjectId !== undefined && (
+            <PrizeAvailable eth={poolEth} loading={prizePool.loading} />
+          )}
+          {showFreePrediction && (
+            <a href="#deprize-forecast" className={`${home.button} ${p.cta}`}>
+              Predict for free
+            </a>
+          )}
+        </PrizeHeader>
+      }
+    >
+      <div className={p.layout}>
+        <div className={p.main}>
+        <ProvenanceFooter
+          hasLineage={hasLineage}
           chainSlug={chainSlug}
-          articleHref={competition.articleHref}
+          state={deprize.state}
+          supersededBy={competition.supersededBy}
         />
-        {showFreePrediction && (
-          <a
-            href="#deprize-forecast"
-            className="inline-flex min-h-[44px] items-center justify-center self-start rounded-full bg-indigo-500/20 px-5 text-sm font-semibold text-white hover:bg-indigo-500/40 focus-visible:ring-2 focus-visible:ring-indigo-300"
-          >
-            Predict for free ↓
-          </a>
+        {showResolved && (
+          <ClaimPanel
+            deprizeId={deprizeId}
+            chain={chain}
+            account={account}
+            resolved={showResolved}
+            isRefundVector={showRefundVector}
+            winningTeamName={winner?.name}
+            jbProjectId={deprize.jbProjectId}
+            refreshNonce={refreshNonce}
+            onDone={refreshAll}
+          />
+        )}
+        <NoticeStack items={pageNotices} />
+        {betUnavailableReason && !showResolved && (
+          <p className={`${p.note} ${p.noTicket}`}>{betUnavailableReason}.</p>
         )}
         <OddsSection
           numOutcomes={numOutcomes}
-          question={prizeQuestion(competition.tagline)}
           activityLoading={activity.loading}
           activityError={activity.error}
           betsLength={activity.bets.length}
@@ -810,7 +842,6 @@ function DePrizeDetailContent({ restricted }: DePrizePageProps) {
           markers={odds.markers}
           oddsLoading={odds.loading}
         />
-        <NoticeStack items={pageNotices} />
         <PositionSection
           userAddress={userAddress}
           numOutcomes={numOutcomes}
@@ -856,6 +887,15 @@ function DePrizeDetailContent({ restricted }: DePrizePageProps) {
           withdrawnByTeamId={withdrawnByTeamId}
           onBet={openPredict}
           stakedEthByOutcome={stakedEthByOutcome}
+          stakedState={
+            activity.bets.length > 0
+              ? undefined
+              : activity.error
+              ? 'failed'
+              : activity.loading
+              ? 'loading'
+              : undefined
+          }
           mode={windowMode === 'bet' && canPlaceBet ? 'bet' : 'predict'}
           onModeChange={setWindowMode}
           modalIndex={betIndex}
@@ -891,19 +931,16 @@ function DePrizeDetailContent({ restricted }: DePrizePageProps) {
         <DePrizeQuestionCard
           description={raceGoal?.description}
           criteria={raceGoal?.criteria}
-          articleHref={competition.articleHref}
-          title={knownCompetition ? competition.title : undefined}
         />
         {raceBinding?.sharedGoalId === TOUCHDOWN_RACE_GOAL_ID && <TouchdownTeaser variant="prize" />}
         {raceBinding?.sharedGoalId === FIRST_TRACKS_RACE_GOAL_ID && <FirstTracksTeaser variant="prize" />}
         {isRaceBindingComplete(raceBinding?.outcomes) && (
-          <p className="text-[11px] text-gray-600 leading-relaxed px-1">{ROSTER_DISCLAIMER}</p>
+          <p className={p.note}>{ROSTER_DISCLAIMER}</p>
         )}
         </div>
         <StickyRail>
-        <div className="flex flex-col gap-4">
+        <div className={p.stack}>
         <TradeTicket
-          title={knownCompetition ? competition.title : `DePrize #${deprizeId}`}
           labels={predictionLabels}
           colors={outcomeColors}
           probabilities={market.outcomes.map((o) => o.probability)}
@@ -939,22 +976,7 @@ function DePrizeDetailContent({ restricted }: DePrizePageProps) {
         />
         </div>
         </StickyRail>
-        <div className="flex flex-col gap-4 min-w-0 lg:col-start-1 lg:row-start-2">
-        <ClaimSection>
-          {showResolved && (
-            <ClaimPanel
-              deprizeId={deprizeId}
-              chain={chain}
-              account={account}
-              resolved={showResolved}
-              isRefundVector={showRefundVector}
-              winningTeamName={winningTeamName || undefined}
-              jbProjectId={deprize.jbProjectId}
-              refreshNonce={refreshNonce}
-              onDone={refreshAll}
-            />
-          )}
-        </ClaimSection>
+        <div className={p.after}>
         <AdminSection
           deprizeId={deprizeId as number}
           chain={chain}
@@ -969,12 +991,6 @@ function DePrizeDetailContent({ restricted }: DePrizePageProps) {
           marketFeesWei={market.marketFeesWei}
           jbProjectId={deprize.jbProjectId}
           onDone={refreshAll}
-        />
-        <ProvenanceFooter
-          hasLineage={hasLineage}
-          chainSlug={chainSlug}
-          state={deprize.state}
-          supersededBy={competition.supersededBy}
         />
         </div>
       </div>
@@ -995,30 +1011,56 @@ function DePrizeDetailContent({ restricted }: DePrizePageProps) {
           onDone={refreshAll}
         />
       )}
-    </Shell>
+    </PrizeFrame>
   )
 }
 
-// --- Small presentational helpers ---
-function Shell({
-  children,
+function PrizeFrame({
   title,
   description,
+  artwork,
+  header,
+  children,
 }: {
-  children: React.ReactNode
   title: string
-  description: string
+  description?: string
+  artwork: PrizeArtwork
+  header: ReactNode
+  children?: ReactNode
 }) {
   return (
-    <div className="animate-fadeIn flex flex-col items-center">
+    <>
       <Head title={title} description={deprizeOgDescription(description)} />
-      <Container>
-        <div className="w-full max-w-6xl mx-auto pt-6 sm:pt-8 pb-10 px-0 sm:px-5 md:px-0">
-          {children}
-        </div>
-        <NoticeFooter />
-      </Container>
-    </div>
+      <PrizeShell artwork={artwork} header={header}>
+        {children}
+      </PrizeShell>
+    </>
   )
 }
 
+/** Nothing to show: say why, and lead back to the prizes there are. */
+function PrizeMessage({
+  heading,
+  chainSlug,
+  children,
+}: {
+  heading: string
+  chainSlug: string
+  children: ReactNode
+}) {
+  return (
+    <PrizeFrame
+      title={heading}
+      artwork={BASE_ARTWORK}
+      header={
+        <>
+          <h1 className={`${home.display} ${p.name}`}>{heading}</h1>
+          <p className={p.question}>{children}</p>
+          <div className={p.headActions}>
+            <CitizenButton href={deprizeIndexHref(chainSlug)}>See all prizes</CitizenButton>
+          </div>
+        </>
+      }
+    />
+  )
+}

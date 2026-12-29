@@ -1,6 +1,6 @@
 import DePrizeRegistryABI from 'const/abis/DePrizeRegistry.json'
 import { DEPRIZE_REGISTRY_ADDRESSES } from 'const/config'
-import { startTransition, useCallback, useEffect, useMemo, useState } from 'react'
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { getContract, type Chain } from 'thirdweb'
 import { DePrizeState, deriveDePrizeFlags, ZERO_BYTES32 } from './constants'
 import { deprizeReadChain, deprizeReadClient, rpcRead } from './read'
@@ -58,6 +58,7 @@ export function useDePrize(deprizeId: number | string | undefined, chain: Chain)
   const [deprize, setDePrize] = useState<DePrizeRecord | undefined>()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | undefined>()
+  const loadedFrom = useRef(registry)
 
   const idValid =
     deprizeId !== undefined && /^\d+$/.test(String(deprizeId)) && Number(deprizeId) > 0
@@ -68,8 +69,11 @@ export function useDePrize(deprizeId: number | string | undefined, chain: Chain)
     setLoading(true)
     setError(undefined)
     // Drop a prior DePrize immediately on id change so consumers never render
-    // the old lifecycle/teams/odds against the new route id mid-fetch.
-    setDePrize((prev) => (prev?.deprizeId === requestedId ? prev : undefined))
+    // the old lifecycle/teams/odds against the new route id mid-fetch. The same
+    // id on another network is another DePrize.
+    const sameRegistry = loadedFrom.current === registry
+    loadedFrom.current = registry
+    setDePrize((prev) => (sameRegistry && prev?.deprizeId === requestedId ? prev : undefined))
     try {
       // `getDePrize` REVERTS with UnknownDePrize for unregistered ids, so probe
       // the non-reverting `state()` first and surface NONE as a real record

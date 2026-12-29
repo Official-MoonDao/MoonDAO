@@ -46,13 +46,13 @@ const TYPED_SURFACES = [
 ]
 
 describe('deprize responsive layout', () => {
-  it('defines one 44px touch floor that relaxes on pointer devices', () => {
+  it('defines one 44px touch floor that holds at every width', () => {
     const src = readUi(PRIMITIVES)
     const match = src.match(/export const TOUCH =\s*'([^']+)'/)
     expect(match, 'primitives must export a TOUCH token').to.not.equal(null)
     const touch = (match as RegExpMatchArray)[1]
     expect(touch).to.match(/min-h-\[44px\]/)
-    expect(touch, 'a 44px row would read as loose with a cursor').to.match(/sm:min-h-0/)
+    expect(touch, 'a tablet is wide and still a touch screen').to.not.match(/\w+:min-h/)
   })
 
   it('defines a scroll ceiling for lists that grow without bound', () => {
@@ -100,13 +100,15 @@ describe('deprize responsive layout', () => {
 
   it('never makes a competitor card wider than a phone before sm', () => {
     const src = readUi('components/deprize/DePrizeTeamCard.tsx')
-    const mins = src.match(/[\w:-]*min-w-\[\d+px\]/g) ?? []
-    expect(mins.length, 'the card still wants pixel minimums').to.be.greaterThan(0)
-    for (const min of mins) {
-      expect(min, `${min} must wait for sm: or it wraps the name under the odds`).to.match(
-        /^sm:min-w-\[/
-      )
-    }
+    expect(
+      src.match(/[\w:-]*min-w-\[\d+px\]/g) ?? [],
+      'a pixel minimum wraps the name under the odds'
+    ).to.have.length(0)
+    // The columns live in the stylesheet, and only where there is room for them.
+    const css = readUi('components/deprize/Prize.module.css')
+    const phone = css.slice(css.indexOf('.team {'), css.indexOf('/* Columns need room'))
+    expect(phone).to.include('grid-template-columns: minmax(0, 1fr) auto;')
+    expect(phone).to.not.include('var(--columns)')
   })
 
   it('makes the competitor card the full-width predict control', () => {
@@ -154,16 +156,13 @@ describe('deprize responsive layout', () => {
     }
   })
 
-  it('never shrinks the bet disclosures below 12px on a phone', () => {
+  it('never shows the bet disclosures below 16px', () => {
     const src = readUi('components/deprize/BetModal.tsx')
-    const tiny = src.match(/[\w:/-]*text-\[11px\]/g) ?? []
-    expect(tiny.length, 'the modal still uses 11px somewhere').to.be.greaterThan(0)
-    for (const cls of tiny) {
-      expect(cls, `${cls} must wait for sm: — this is the risk copy`).to.match(/^sm:text-\[11px\]/)
-    }
+    const tiny = src.match(/[\w:/-]*text-(\[\d+px\]|xs|sm)(?![\w-])/g) ?? []
+    expect(tiny, 'this is the risk copy').to.have.length(0)
     for (const tag of inputTags(src)) {
       if (!/type="checkbox"/.test(tag)) continue
-      expect(tag, `a checkbox is under 20px:\n${tag}`).to.match(/h-5 w-5/)
+      expect(tag, `a checkbox is under 24px:\n${tag}`).to.match(/h-6 w-6/)
     }
   })
 

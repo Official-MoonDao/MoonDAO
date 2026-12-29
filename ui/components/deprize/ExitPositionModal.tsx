@@ -17,8 +17,9 @@ import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
 import EthUsd from '@/components/deprize/EthUsd'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import client from '@/lib/thirdweb/client'
-import Modal from '@/components/layout/Modal'
-import StandardButton from '@/components/layout/StandardButton'
+import PrizeDialog from '@/components/deprize/PrizeDialog'
+import home from '@/components/home/citizen/CitizenHome.module.css'
+import p from './Prize.module.css'
 
 type ExitPositionModalProps = {
   deprizeId: number
@@ -226,47 +227,49 @@ export default function ExitPositionModal({
   }
 
   return (
-    <Modal id="deprize-exit" setEnabled={(v) => !v && onClose()} title={`Cash out ${teamName}`}>
-      <div className="flex flex-col gap-4 w-full">
-        <p className="text-gray-300 text-sm">
-          Sell your full position back to the market at the current price. You get ETH now instead
-          of waiting for the DePrize to settle.
-        </p>
-        <div className="p-4 rounded-xl bg-black/30 border border-white/10">
-          <div className="flex items-center justify-between">
-            <span className="text-gray-400 text-sm">You receive (est.)</span>
-            <span className="text-moon-green text-lg font-bold">
-              {quoteEth !== undefined ? (
-                <EthUsd eth={quoteEth} usdClassName="text-moon-green/70 font-normal text-sm" />
-              ) : (
-                '…'
-              )}
-            </span>
-          </div>
-          <p className="text-gray-500 text-[11px] mt-1">
-            Final amount may vary slightly with price movement (1% slippage allowed).
-          </p>
-        </div>
-        {wrongNetwork ? (
-          <StandardButton
+    <PrizeDialog
+      id="deprize-exit"
+      title={`Cash out ${teamName}`}
+      onClose={onClose}
+      footer={
+        wrongNetwork ? (
+          <button
+            type="button"
             onClick={switchToChain}
             disabled={switching}
-            className="rounded-full w-full"
-            backgroundColor="bg-moon-orange"
+            className={`${home.button} ${p.full}`}
           >
             {switching ? 'Switching…' : `Switch wallet to ${chainLabel}`}
-          </StandardButton>
+          </button>
         ) : (
-          <StandardButton
+          <button
+            type="button"
             onClick={cashOut}
             disabled={busy || balanceWei <= 0n || !positionId}
-            className="rounded-full w-full"
-            backgroundColor="bg-moon-orange"
+            className={`${home.button} ${p.full}`}
           >
             {busy ? 'Cashing out…' : 'Cash out'}
-          </StandardButton>
-        )}
+          </button>
+        )
+      }
+    >
+      <p>
+        This sells everything you hold on {teamName} at the current price. You get ETH now instead
+        of waiting for the result.
+      </p>
+      <div className={p.panel}>
+        <div>
+          <p className={p.sub}>You receive about</p>
+          <p className={p.claimSum}>
+            {quoteEth !== undefined ? (
+              <EthUsd eth={quoteEth} usdClassName={p.sub} />
+            ) : (
+              <span className={p.pulse} role="img" aria-label="Loading" />
+            )}
+          </p>
+        </div>
+        <p className={p.note}>The price can move while you confirm, by up to 1%.</p>
       </div>
-    </Modal>
+    </PrizeDialog>
   )
 }

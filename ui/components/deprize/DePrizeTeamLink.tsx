@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { useEffect, useState, type MouseEvent } from 'react'
 import { getIPFSGateway } from '@/lib/ipfs/gateway'
 import { loadOwnerNft, loadTeamNames } from '@/lib/tableland/tableNft'
+import p from './Prize.module.css'
 
 type DePrizeTeamLinkProps = {
   teamId: bigint
@@ -50,7 +51,7 @@ function initials(name: string, teamId: bigint): string {
 }
 
 /**
- * Circular team avatar with a graceful fallback. Unlike the generic IPFS
+ * Square team avatar with a graceful fallback. Unlike the generic IPFS
  * renderer, a missing/broken image collapses to an initials monogram (never the
  * raw team name), and the container is a fixed square so rows stay aligned.
  */
@@ -76,8 +77,9 @@ function TeamAvatar({
 
   return (
     <span
-      className="relative shrink-0 rounded-full overflow-hidden border border-white/10 flex items-center justify-center"
-      style={{ width: size, height: size, background: `${color}33` }}
+      className={p.avatar}
+      style={{ width: size, height: size, background: `${color}59` }}
+      aria-hidden
     >
       {showImage ? (
         // Plain <img>: avatars are tiny and IPFS-hosted; next/image's optimizer
@@ -85,18 +87,14 @@ function TeamAvatar({
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={src}
-          alt={name}
+          alt=""
           width={size}
           height={size}
-          className="w-full h-full object-cover"
           loading="lazy"
           onError={() => setErrored(true)}
         />
       ) : (
-        <span
-          className="font-semibold text-white/90 leading-none select-none"
-          style={{ fontSize: Math.max(9, Math.round(size * 0.38)) }}
-        >
+        <span style={{ fontSize: Math.max(14, Math.round(size * 0.4)) }}>
           {initials(name, teamId)}
         </span>
       )}
@@ -129,8 +127,7 @@ function TeamIdentity({
   href: string
   plain?: boolean
 }) {
-  const linkClassName = `group inline-flex items-center gap-2 min-w-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/50 transition-opacity hover:opacity-90 ${className}`
-  const title = `View ${name} profile`
+  const identityClassName = `${p.identity} ${className}`
   const onClick = (e: MouseEvent) => e.stopPropagation()
 
   const body = (
@@ -138,30 +135,22 @@ function TeamIdentity({
       {!nameOnly && (
         <TeamAvatar name={name} image={image} color={color} size={size} teamId={teamId} />
       )}
-      <span
-        className={`text-sm font-medium truncate text-white/90 ${
-          plain ? '' : 'underline-offset-2 group-hover:underline group-hover:text-indigo-200'
-        }`}
-      >
-        {name}
-      </span>
+      <span>{name}</span>
     </>
   )
 
-  if (plain) {
-    return <span className={`inline-flex items-center gap-2 min-w-0 ${className}`}>{body}</span>
-  }
+  if (plain) return <span className={identityClassName}>{body}</span>
 
   if (isInternalHref(href)) {
     return (
-      <Link href={href} className={linkClassName} title={title} onClick={onClick}>
+      <Link href={href} className={identityClassName} onClick={onClick}>
         {body}
       </Link>
     )
   }
 
   return (
-    <a href={href} className={linkClassName} title={title} onClick={onClick}>
+    <a href={href} className={identityClassName} onClick={onClick}>
       {body}
     </a>
   )
