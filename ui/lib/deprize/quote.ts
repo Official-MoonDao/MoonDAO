@@ -1,4 +1,10 @@
-import { acceptSpotQuote, costIsClose, lmsrSpotBuyQty, quoteQtyByProbing } from './quote-math'
+import {
+  acceptSpotQuote,
+  costIsClose,
+  lmsrSpotBuyQty,
+  quoteQtyByProbing,
+  saleProceeds,
+} from './quote-math'
 import { rpcRead } from './read'
 
 // Re-export the pure math so existing imports from '@/lib/deprize/quote' keep
@@ -16,6 +22,8 @@ export {
   lmsrSpotBuyQty,
   quoteQtyByProbing,
   qtyUnderMeasuredCost,
+  saleLimit,
+  saleProceeds,
   searchMaxQtyWithinCost,
 } from './quote-math'
 
@@ -110,6 +118,19 @@ export async function measureTradeCost(
   if (net <= 0n) return 0n
   const fee = await lmsrMarketFee(lmsr, net)
   return net + fee
+}
+
+// What selling `qty` pays the seller, after the market fee.
+export async function quoteSale(
+  lmsr: any,
+  index: number,
+  qty: bigint,
+  numOutcomes: number
+): Promise<bigint> {
+  if (qty <= 0n) return 0n
+  const net = await lmsrNetCost(lmsr, index, -qty, numOutcomes)
+  if (net >= 0n) return 0n
+  return saleProceeds(net, await lmsrMarketFee(lmsr, -net))
 }
 
 // One hung eth_call is 15s, and the old probe repeated that about ten times

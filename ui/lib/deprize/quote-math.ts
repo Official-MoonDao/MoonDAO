@@ -52,6 +52,28 @@ export async function fitQtyToBudget(
   return 0n
 }
 
+// How far the price may drop between quoting a cash-out and the sale landing.
+export const CASH_OUT_FLOOR_NUM = 99n
+export const CASH_OUT_FLOOR_DEN = 100n
+
+// What a sale pays the seller. `calcNetCost` is negative for a sale and leaves
+// out the market fee, which the market keeps from the proceeds.
+export function saleProceeds(netCostWei: bigint, feeWei: bigint): bigint {
+  const proceeds = -netCostWei - feeWei
+  return proceeds > 0n ? proceeds : 0n
+}
+
+// The `collateralLimit` for a sale: the least the seller accepts, as a negative
+// number. `trade` checks it against the amount AFTER the fee, so it has to come
+// from `saleProceeds`. Taken from the price before the fee, a 2% fee alone
+// breaks a 1% floor and every sale reverts. Rounded up, because the market
+// reads a limit of 0 as "no limit".
+export function saleLimit(proceedsWei: bigint): bigint {
+  if (proceedsWei <= 0n) return 0n
+  const floor = proceedsWei * CASH_OUT_FLOOR_NUM + CASH_OUT_FLOOR_DEN - 1n
+  return -(floor / CASH_OUT_FLOOR_DEN)
+}
+
 // Build the LMSR trade `amounts` vector for buying/selling `qty` of one outcome.
 export function buildAmounts(
   index: number,
