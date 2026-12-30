@@ -147,6 +147,7 @@
     "scripts/safe-api-kit-lazy.test.ts",
     "scripts/profile-links.test.ts",
     "scripts/citizen-links.test.ts",
-    "scripts/lock-form.test.ts"
+    "scripts/lock-form.test.ts",
+    "scripts/hero-intro.test.ts"
   ]
 }

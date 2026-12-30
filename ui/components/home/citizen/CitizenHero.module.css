@@ -25,6 +25,36 @@
   object-position: 42% 0%;
 }
 
+/* ---- the opening, see HeroIntro ---- */
+.intro {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+
+.scene[data-intro='playing'] .intro,
+.scene[data-intro='done'] .intro {
+  opacity: 1;
+}
+
+/* The opening paints the picture itself, so the still waits, and comes up on its
+   own if the opening never starts. Without motion or JavaScript none of this applies. */
+:global(html.ch-motion) .scene[data-intro='pending'] .sceneImg {
+  animation: stillArrives 600ms ease 3.5s both;
+}
+
+:global(html.ch-motion) .scene[data-intro='off'] .sceneImg {
+  animation: stillArrives 600ms ease both;
+}
+
+@keyframes stillArrives {
+  from {
+    opacity: 0;
+  }
+}
+
 .heroWords {
   position: relative;
   z-index: 2;
