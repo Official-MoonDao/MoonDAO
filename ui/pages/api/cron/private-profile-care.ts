@@ -5,7 +5,7 @@ import { queryPlaceholderRow } from '@/lib/citizen/privateProfile/placeholderRow
 import { errorMessage } from '@/lib/citizen/privateProfile/read'
 import { citizenExpiry, ownedCitizenId } from '@/lib/citizen/privateProfile/request'
 import { profileStorageReady } from '@/lib/citizen/privateProfile/store'
-import { authorizeCronRequest, cronSecretFromRequest } from '@/lib/deprize/reconcile'
+import { authorizeCronRequest, cronSecretFromRequest } from '@/lib/cron/auth'
 import { createMoonDaoGmailTransport, opEmail } from '@/lib/nodemailer/nodemailer'
 
 export const config = { maxDuration: 300 }
