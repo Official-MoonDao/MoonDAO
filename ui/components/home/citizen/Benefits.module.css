@@ -147,10 +147,3 @@
   font-size: 0.875rem;
   color: var(--faint);
 }
-
-.verdict {
-  margin-top: 1.5rem;
-  font-size: 1.0625rem;
-  font-weight: 600;
-  text-wrap: balance;
-}

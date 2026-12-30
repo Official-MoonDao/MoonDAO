@@ -39,8 +39,7 @@ export default function MoonBaseGame() {
             Now build your own base.
           </h2>
           <p className={`${styles.body} mt-4`}>
-            Moon Base Zero is free to play, on real NASA terrain, with the machines being built for
-            the Moon today.
+            Play free on real NASA terrain, with the machines being built for the Moon today.
           </p>
           <div className="mt-6">
             <CitizenButton href="/moonbase" variant="ghost">

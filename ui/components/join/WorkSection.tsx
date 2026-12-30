@@ -1,3 +1,4 @@
+import { MARKETPLACE_SAVING_ID } from 'const/joinBenefits'
 import Link from 'next/link'
 import type { OpenRole } from '@/lib/home/openRoles'
 import CitizenButton, { Arrow } from '@/components/home/citizen/CitizenButton'
@@ -23,7 +24,7 @@ export default function WorkSection({
       <div className={`${styles.wrap} ${j.work}`}>
         <Reveal>
           <h2 id="work-title" className={styles.heading} style={{ maxWidth: '11ch' }}>
-            Find work in space.
+            Find space-related jobs.
           </h2>
           <p className={`${styles.lead} mt-5`}>
             Anyone can browse the jobs board. Only Citizens see how to apply.
@@ -48,12 +49,23 @@ export default function WorkSection({
               ))}
             </Reveal>
           )}
-          {trainingSaving && (
-            <Reveal className={j.training} data-testid="training-saving">
-              <p className={`${styles.figure} ${j.trainingFigure}`}>${trainingSaving}</p>
-              <p>off spaceflight training with The Inspired 24</p>
+          <div id={MARKETPLACE_SAVING_ID} className={j.anchor}>
+            <Reveal className={j.training} data-testid="marketplace-saving">
+              <p className={`${styles.figure} ${j.trainingFigure}`}>
+                {trainingSaving ? `$${trainingSaving}` : '10%'}
+              </p>
+              <div>
+                <p>
+                  {trainingSaving
+                    ? 'off spaceflight training with The Inspired 24. Citizens skip the 10% non-citizen fee on the Marketplace.'
+                    : 'is what others pay on top of Marketplace prices. Citizens skip it.'}
+                </p>
+                <CitizenButton href="/marketplace" variant="link">
+                  See the Marketplace
+                </CitizenButton>
+              </div>
             </Reveal>
-          )}
+          </div>
         </div>
       </div>
     </section>

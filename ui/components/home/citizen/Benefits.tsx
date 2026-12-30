@@ -43,9 +43,7 @@ export function FundingBlock({
     <div className={b.block}>
       <Reveal>
         <h3 className={styles.title}>Get your space project funded.</h3>
-        <p className={`${styles.body} mt-4`}>
-          Any Citizen can pitch. Members vote on what gets funded.
-        </p>
+        <p className={`${styles.body} mt-4`}>Any Citizen can pitch. Members vote.</p>
         <div className="mt-6">
           <CitizenButton href={ctaHref} testId="pitch-cta">
             {pitchDeadline ? `Join and pitch by ${pitchDeadline}` : 'Join and pitch your project'}
@@ -87,9 +85,10 @@ export function RewardsBlock({ offer }: { offer: CitizenOffer }) {
   return (
     <div className={`${b.block} mt-10 md:mt-20`}>
       <Reveal>
-        <h3 className={styles.title}>Get paid for the work you already do.</h3>
+        <h3 className={styles.title}>Get paid for space work.</h3>
         <p className={`${styles.body} mt-4`}>
-          Citizens share a pool of cash and voting power every quarter, no pitch needed.
+          Submit your work. Each quarter, a pool of cash and voting power is split based on reviews
+          by other Citizens.
         </p>
       </Reveal>
 
@@ -100,7 +99,7 @@ export function RewardsBlock({ offer }: { offer: CitizenOffer }) {
               <p className={`${styles.figure} ${b.versusFigure}`}>{usd(reward)}</p>
               <p className={b.potLabel}>average cash reward in one quarter</p>
               <p className={b.versusNote}>
-                {label}, {contributors} people
+                {label}, among the {contributors} people paid
               </p>
             </div>
             {price && (
@@ -111,14 +110,11 @@ export function RewardsBlock({ offer }: { offer: CitizenOffer }) {
                 >
                   {price}
                 </p>
-                <p className={b.potLabel}>for a whole year as a Citizen</p>
+                <p className={b.potLabel}>for a year as a Citizen</p>
                 {offer.quotedUsd && <p className={b.versusNote}>At today&apos;s ETH price</p>}
               </div>
             )}
           </div>
-          {offer.quotedUsd && reward > offer.quotedUsd && (
-            <p className={b.verdict}>One average reward more than covers your year.</p>
-          )}
         </div>
       </Reveal>
     </div>
@@ -144,9 +140,9 @@ export default function Benefits({
       <div className={styles.wrap}>
         <Reveal>
           <h2 id="benefits-title" className={styles.heading} style={{ maxWidth: '12ch' }}>
-            What you get as a Citizen.
+            What you get by becoming a Citizen.
           </h2>
-          <p className={`${styles.lead} mt-5`}>Real ways to help build a home on the Moon.</p>
+          <p className={`${styles.lead} mt-5`}>Funding for your projects. Rewards for your work.</p>
         </Reveal>
         <FundingBlock ctaHref={offer.ctaHref} pitchDeadline={pitchDeadline} />
         <BuiltBlock />

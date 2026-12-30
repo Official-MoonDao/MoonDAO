@@ -34,11 +34,10 @@ export default function CloseSection({
       <div className={`${styles.wrap} ${s.closeWords}`}>
         <Reveal>
           <h2 id="close-title" className={`${styles.display} ${s.closeHeading}`}>
-            The next piece is yours.
+            Help build a home on the Moon.
           </h2>
           <p className={`${styles.lead} mt-6`}>
-            Join {citizenCount} Citizens in {COUNTRY_COUNT} countries helping humanity make its
-            first permanent home on the Moon.
+            Join {citizenCount} Citizens in {COUNTRY_COUNT} countries.
           </p>
           <div className="mt-8">
             <CitizenButton href={offer.ctaHref} testId="close-cta">

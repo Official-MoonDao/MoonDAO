@@ -86,7 +86,7 @@ export default function Home({
       </Head>
       <WebsiteHead
         title="Your First Step to the Moon"
-        description="Become a MoonDAO Citizen and help humanity make a permanent home on the Moon. Get your space project funded, get paid for your work and compete for seats to space."
+        description="Become a MoonDAO Citizen and help humanity make a permanent home on the Moon. Get your space project funded, get paid for space work and get a chance to fly to near space."
       />
       <div className={styles.root}>
         <CitizenHero offer={offer} />

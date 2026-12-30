@@ -27,10 +27,10 @@ export default function TeamSection() {
         <div className={s.team}>
           <Reveal className={s.teamIntro}>
             <h2 id="team-title" className={styles.heading} style={{ maxWidth: '11ch' }}>
-              Bring your organization.
+              Join as a company or nonprofit.
             </h2>
             <p className={`${styles.body} mt-5 md:text-lg`}>
-              Companies and nonprofits join as a Team, with their own page in the network.
+              You&apos;ll be a Team, with your own page in the network.
             </p>
             <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
               <CitizenButton href="/team">Create your Team</CitizenButton>
