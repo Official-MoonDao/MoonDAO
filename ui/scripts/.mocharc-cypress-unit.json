@@ -8,6 +8,7 @@
     "scripts/component-specs.test.ts",
     "lib/analytics/ga4.test.ts",
     "scripts/proposal-text.test.ts",
+    "scripts/split-table-rows.test.ts",
     "scripts/final-report.test.ts",
     "lib/analytics/metaPixel.test.ts",
     "lib/moonpay/signWidgetUrl.test.ts",
@@ -147,6 +148,7 @@
     "scripts/safe-api-kit-lazy.test.ts",
     "scripts/profile-links.test.ts",
     "scripts/citizen-links.test.ts",
-    "scripts/lock-form.test.ts"
+    "scripts/lock-form.test.ts",
+    "scripts/hero-intro.test.ts"
   ]
 }

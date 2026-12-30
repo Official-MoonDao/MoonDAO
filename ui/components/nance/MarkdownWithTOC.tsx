@@ -4,10 +4,13 @@ import ReactMarkdown from 'react-markdown'
 import rehypeAutolinkHeadings from 'rehype-autolink-headings'
 import rehypeSlug from 'rehype-slug'
 import remarkGfm from 'remark-gfm'
-import { userHtml, userUrl } from '@/lib/utils/userMarkdown'
+import { joinSplitTableRows } from '@/lib/utils/splitTableRows'
+import { dropEmptyHeadings, userHtml, userUrl } from '@/lib/utils/userMarkdown'
 import styles from './MarkdownWithTOC.module.css'
 
 export default function MarkdownWithTOC({ body }: { body: string }) {
+  // Text saved before the importer kept each table row on one line.
+  const text = joinSplitTableRows(trimActionsFromBody(body), '<br>').text
   return (
     <article className={styles.body}>
       <ReactMarkdown
@@ -15,6 +18,7 @@ export default function MarkdownWithTOC({ body }: { body: string }) {
         urlTransform={userUrl}
         rehypePlugins={[
           ...userHtml,
+          dropEmptyHeadings,
           rehypeSlug,
           [
             rehypeAutolinkHeadings,
@@ -52,7 +56,7 @@ export default function MarkdownWithTOC({ body }: { body: string }) {
             ) : null,
         }}
       >
-        {trimActionsFromBody(body)}
+        {text}
       </ReactMarkdown>
     </article>
   )
