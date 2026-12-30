@@ -8,17 +8,19 @@ import styles from './CitizenHome.module.css'
 import s from './Sections.module.css'
 
 const included = (trainingSaving: number | null) => [
-  'Enter the selection to fly beside Frank White',
-  'MOONEY to lock for voting power',
-  'Space jobs across the network',
-  trainingSaving ? `Save $${trainingSaving} on spaceflight training` : '10% Marketplace discount',
+  'A chance to go to near space with Frank White',
+  'MOONEY to vote on community decisions',
+  'Space-related jobs to apply for',
+  trainingSaving
+    ? `Save $${trainingSaving} on spaceflight training`
+    : 'No 10% non-citizen fee on the Marketplace',
 ]
 
 const nextSteps = (pitchDeadline: string | null) => [
   { name: 'Say hello', detail: 'Meet everyone at Town Hall, live every Thursday.' },
   {
     name: 'Submit your work',
-    detail: 'Send in space work you already do, for a share of the quarterly rewards.',
+    detail: 'Space work can earn a share of the quarterly rewards.',
   },
   {
     name: 'Pitch a project',

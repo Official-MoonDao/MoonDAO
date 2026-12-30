@@ -157,7 +157,7 @@ export default function MoonBase({ standings }: { standings: LadderStandings }) 
           We&apos;re going back to the Moon. This time, to stay.
         </h2>
         <p className={`${styles.lead} ${m.sub}`}>
-          Four things have to work first. We&apos;re making each one a race.
+          Four things have to work first. We&apos;re turning each into a prize race.
         </p>
       </div>
 

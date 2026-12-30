@@ -71,8 +71,8 @@ export default function CitizenHero({ offer }: { offer: CitizenOffer }) {
             className={`${styles.lead} ${styles.enterText} ${hero.sub}`}
             style={{ ['--d' as string]: '180ms' }}
           >
-            We&apos;re working toward a permanent human presence on the Moon. Help choose the next
-            steps, and build them.
+            Join a global community that funds space projects, votes on what&apos;s next and sends
+            people to space.
           </p>
         </div>
         <div className={`${styles.enterText} ${hero.ask}`} style={{ ['--d' as string]: '260ms' }}>

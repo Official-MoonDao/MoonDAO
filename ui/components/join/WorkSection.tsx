@@ -24,7 +24,7 @@ export default function WorkSection({
       <div className={`${styles.wrap} ${j.work}`}>
         <Reveal>
           <h2 id="work-title" className={styles.heading} style={{ maxWidth: '11ch' }}>
-            Find work in space.
+            Find space-related jobs.
           </h2>
           <p className={`${styles.lead} mt-5`}>
             Anyone can browse the jobs board. Only Citizens see how to apply.
@@ -57,8 +57,8 @@ export default function WorkSection({
               <div>
                 <p>
                   {trainingSaving
-                    ? 'saved on spaceflight training with The Inspired 24. Citizens skip the 10% fee others pay on the Marketplace.'
-                    : 'is the fee others pay on top of Marketplace prices. Citizens skip it.'}
+                    ? 'off spaceflight training with The Inspired 24. Citizens skip the 10% non-citizen fee on the Marketplace.'
+                    : 'is what others pay on top of Marketplace prices. Citizens skip it.'}
                 </p>
                 <CitizenButton href="/marketplace" variant="link">
                   See the Marketplace

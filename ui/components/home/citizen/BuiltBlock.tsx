@@ -14,7 +14,7 @@ export default function BuiltBlock() {
     <div className={s.built} data-testid="built">
       <Reveal>
         <h3 className={styles.heading} style={{ maxWidth: '12ch' }}>
-          What the money built.
+          Projects our members funded.
         </h3>
         <p className={`${styles.body} mt-4`}>
           Members have approved ${MEMBER_APPROVED_USD / 1_000_000}M+ for projects and contributors.

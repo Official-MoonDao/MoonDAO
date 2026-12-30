@@ -43,8 +43,7 @@ export default function BenefitsHero({ offer }: { offer: CitizenOffer }) {
     {
       href: `#${VOTE_QUESTION_ID}`,
       name: 'Have a say in community decisions',
-      // The Votes quest pays MOONEY (XP_VERIFIERS in lib/xp/config.ts).
-      detail: 'Earn MOONEY by voting',
+      detail: offer.mooneyUsd ? `About $${offer.mooneyUsd} in MOONEY included` : 'Vote with MOONEY',
     },
   ]
 
