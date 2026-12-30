@@ -1,6 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { listPendingTrials, settleTrial } from '@/lib/citizen/trialSettlement'
-import { authorizeCronRequest, cronSecretFromRequest } from '@/lib/deprize/reconcile'
+import { authorizeCronRequest, cronSecretFromRequest } from '@/lib/cron/auth'
 import { createHSMWallet } from '@/lib/google/hsm-signer'
 
 export const config = {
