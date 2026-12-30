@@ -40,29 +40,6 @@ export function etherscanApiKey(): string | undefined {
   )
 }
 
-const RATE_LIMIT_RETRIES = 4
-const RATE_LIMIT_WAIT_MS = 1100
-
-function isRateLimited(json: any): boolean {
-  return [json?.result, json?.message].some(
-    (text) => typeof text === 'string' && /rate limit/i.test(text)
-  )
-}
-
-/**
- * GET the explorer, waiting out its per-second limit. The limit belongs to the
- * key, so pages reading logs can use it up while the reconcile job is running.
- */
-async function explorerGet(params: URLSearchParams): Promise<any> {
-  const url = `https://api.etherscan.io/v2/api?${params.toString()}`
-  for (let attempt = 0; ; attempt++) {
-    const response = await fetch(url)
-    const json: any = await response.json()
-    if (!isRateLimited(json) || attempt >= RATE_LIMIT_RETRIES) return json
-    await new Promise((resolve) => setTimeout(resolve, RATE_LIMIT_WAIT_MS))
-  }
-}
-
 export async function fetchEtherscanV2Logs(args: {
   chainId: number
   address: string
@@ -91,7 +68,8 @@ export async function fetchEtherscanV2Logs(args: {
       params.set('topic0_1_opr', 'and')
       params.set('topic1', args.topic1)
     }
-    const json: any = await explorerGet(params)
+    const response = await fetch(`https://api.etherscan.io/v2/api?${params.toString()}`)
+    const json: any = await response.json()
     if (json?.status !== '1') {
       if (typeof json?.message === 'string' && /no records/i.test(json.message)) break
       throw new Error(json?.result || json?.message || 'Explorer error')
@@ -104,14 +82,18 @@ export async function fetchEtherscanV2Logs(args: {
   return { logs, truncated }
 }
 
-export async function fetchEtherscanBlockNumber(chainId: number, apiKey: string): Promise<number> {
+export async function fetchEtherscanBlockNumber(
+  chainId: number,
+  apiKey: string
+): Promise<number> {
   const params = new URLSearchParams({
     chainid: String(chainId),
     module: 'proxy',
     action: 'eth_blockNumber',
     apikey: apiKey,
   })
-  const json: any = await explorerGet(params)
+  const response = await fetch(`https://api.etherscan.io/v2/api?${params.toString()}`)
+  const json: any = await response.json()
   const hex = json?.result
   if (typeof hex !== 'string' || !/^0x[0-9a-fA-F]+$/.test(hex)) {
     throw new Error(json?.message || 'block number unavailable')
