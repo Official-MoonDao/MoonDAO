@@ -5,6 +5,7 @@ import { useState } from 'react'
 import type { CitizenOffer } from '@/lib/citizen/useCitizenOffer'
 import CitizenButton from './CitizenButton'
 import FilmModal from './FilmModal'
+import HeroIntro from './HeroIntro'
 import { yearPrice } from './yearPrice'
 import hero from './CitizenHero.module.css'
 import styles from './CitizenHome.module.css'
@@ -40,22 +41,23 @@ export default function CitizenHero({ offer }: { offer: CitizenOffer }) {
           {...LOAD_FIRST}
         />
       </Head>
-      <div className={`${hero.scene} ${styles.enterPicture}`}>
+      <div className={hero.scene} data-intro="pending">
         <picture>
           <source media={LANDSCAPE} srcSet={HERO_SCENE.landSrcSet} sizes={LAND_SIZES} />
           {/* next/image cannot swap crops by aspect ratio; these files are pre-sized WebP. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={HERO_SCENE.tall}
-            alt="An astronaut on the Moon looks out over an empty plain, with Earth above the horizon in a blue and orange dusk sky"
+            alt="An astronaut on the Moon looks out at Earth as the first light of sunrise comes over the ridge"
             decoding="async"
             className={hero.sceneImg}
             {...LOAD_FIRST}
           />
         </picture>
+        <HeroIntro landscape={LANDSCAPE} />
       </div>
 
-      <div className={`${styles.wrap} ${hero.heroWords}`}>
+      <div className={`${styles.wrap} ${hero.heroWords}`} data-hero-words>
         <div>
           <p className={`${styles.enterText} ${hero.slogan}`}>The Internet&apos;s Space Program</p>
           <h1

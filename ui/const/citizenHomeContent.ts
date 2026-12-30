@@ -14,7 +14,7 @@ const heroScene = (name: string) => ({
   landSrcSet: `/assets/home-hero/${name}-land-1440.webp 1440w, /assets/home-hero/${name}-land-2304.webp 2304w`,
 })
 
-export const HERO_SCENE = heroScene('arrival')
+export const HERO_SCENE = heroScene('firstlight')
 
 export type MoonBaseStep = {
   /** The race that settles this step. The last step has none: it is the base itself. */
