@@ -31,6 +31,28 @@ export function complianceAlertPayload(alert: ComplianceAlert): ComplianceAlert 
   }
 }
 
+const ALERT_TITLES: Record<ComplianceAlertKind, string> = {
+  'wallet-denied': 'Wallet denied for new bets',
+  'unmatched-bet': 'Bet with no matching permit',
+  'direct-buy-review-required': 'Buy that bypassed DePrizeMint, needs review',
+  'reconcile-failed': 'On-chain bet check failed',
+}
+
+const DISCORD_CONTENT_MAX = 2000
+
+/** The alert as text. Discord refuses a message without `content`. */
+export function complianceAlertText(alert: ComplianceAlert): string {
+  const { kind, ...details } = complianceAlertPayload(alert)
+  return [
+    ALERT_TITLES[kind],
+    ...Object.entries(details)
+      .filter(([, value]) => value !== null && value !== '')
+      .map(([field, value]) => `${field}: ${value}`),
+  ]
+    .join('\n')
+    .slice(0, DISCORD_CONTENT_MAX)
+}
+
 /**
  * POST an operator alert. Webhook failure must never change eligibility:
  * log and return false so reconciliation can retry. A missing URL is a
@@ -47,7 +69,11 @@ export async function sendComplianceAlert(alert: ComplianceAlert): Promise<boole
     const response = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        ...payload,
+        content: complianceAlertText(alert),
+        allowed_mentions: { parse: [] },
+      }),
       signal: AbortSignal.timeout(8000),
     })
     if (!response.ok) {

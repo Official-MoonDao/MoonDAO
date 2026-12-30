@@ -13,11 +13,13 @@ import { mintAddressForChain } from './compliancePermit'
 import { getComplianceRedis } from './complianceStore'
 import { BET_EVENT_SIGNATURE, TRADE_EVENT_SIGNATURE } from './events'
 import {
+  createPacedExplorerGet,
   ETHERSCAN_SUPPORTED_CHAINS,
   etherscanApiKey,
   fetchEtherscanBlockNumber,
   fetchEtherscanV2Logs,
   type EtherscanLog,
+  type ExplorerGet,
 } from './etherscanLogs'
 import { getPermitRecordsForWallet } from './permitLog'
 import { deprizeReadChain, deprizeReadClient, rpcRead } from './read'
@@ -161,7 +163,9 @@ async function listMarkets(chainId: number, mintAddress: string): Promise<Market
   return markets
 }
 
-export async function runDePrizeReconcile(): Promise<ReconcileResult> {
+export async function runDePrizeReconcile(
+  get: ExplorerGet = createPacedExplorerGet()
+): Promise<ReconcileResult> {
   const chain = DEFAULT_CHAIN_V5
   const chainId = chain.id
   const redis = getComplianceRedis()
@@ -208,7 +212,7 @@ export async function runDePrizeReconcile(): Promise<ReconcileResult> {
 
   let latestBlock: number
   try {
-    latestBlock = await fetchEtherscanBlockNumber(chainId, apiKey)
+    latestBlock = await fetchEtherscanBlockNumber(chainId, apiKey, get)
   } catch (err: any) {
     return fail(err?.message || 'latest block is unavailable')
   }
@@ -232,7 +236,8 @@ export async function runDePrizeReconcile(): Promise<ReconcileResult> {
   }
 
   const { fromBlock, toBlock } = window
-  let succeeded = true
+  let failedLookups = 0
+  let failedAlerts = 0
   let unmatchedBets = 0
   let directBuys = 0
   let bets = 0
@@ -246,6 +251,7 @@ export async function runDePrizeReconcile(): Promise<ReconcileResult> {
       toBlock,
       topic0: BET_TOPIC0,
       apiKey,
+      get,
     })
     if (betPage.truncated) {
       return fail('bet logs truncated before the window was fully read', {
@@ -261,7 +267,7 @@ export async function runDePrizeReconcile(): Promise<ReconcileResult> {
       bets += 1
       const permits = await getPermitRecordsForWallet(bet.wallet)
       if (permits.failed) {
-        succeeded = false
+        failedLookups += 1
         continue
       }
       if (
@@ -284,7 +290,7 @@ export async function runDePrizeReconcile(): Promise<ReconcileResult> {
         reason: 'no matching permit issuance record',
         timestamp: new Date(bet.blockTimestampSec * 1000).toISOString(),
       })
-      if (!sent) succeeded = false
+      if (!sent) failedAlerts += 1
     }
 
     const markets = await listMarkets(chainId, mintAddress)
@@ -296,6 +302,7 @@ export async function runDePrizeReconcile(): Promise<ReconcileResult> {
         toBlock,
         topic0: TRADE_TOPIC0,
         apiKey,
+        get,
       })
       if (tradePage.truncated) {
         return fail('trade logs truncated before the window was fully read', {
@@ -328,7 +335,7 @@ export async function runDePrizeReconcile(): Promise<ReconcileResult> {
           reason: 'non-mint LMSR buy bypassed DePrizeMint',
           timestamp: new Date().toISOString(),
         })
-        if (!sent) succeeded = false
+        if (!sent) failedAlerts += 1
       }
     }
   } catch (err: any) {
@@ -343,6 +350,9 @@ export async function runDePrizeReconcile(): Promise<ReconcileResult> {
       directBuys,
     })
   }
+
+  const succeeded = failedLookups === 0 && failedAlerts === 0
+  const failure = `${failedAlerts} alerts not delivered, ${failedLookups} permit lookups failed; cursor unchanged`
 
   const processedThrough = nextReconcileCursor({
     lastProcessedBlock,
@@ -369,7 +379,7 @@ export async function runDePrizeReconcile(): Promise<ReconcileResult> {
   } else {
     await sendComplianceAlert({
       kind: 'reconcile-failed',
-      reason: 'alert delivery or permit lookup failed; cursor unchanged',
+      reason: failure,
       chainId,
       timestamp: new Date().toISOString(),
     })
@@ -385,6 +395,6 @@ export async function runDePrizeReconcile(): Promise<ReconcileResult> {
     unmatchedBets,
     trades,
     directBuys,
-    ...(succeeded ? {} : { error: 'alert delivery or permit lookup failed; cursor unchanged' }),
+    ...(succeeded ? {} : { error: failure }),
   }
 }

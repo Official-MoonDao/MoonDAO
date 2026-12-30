@@ -40,6 +40,54 @@ export function etherscanApiKey(): string | undefined {
   )
 }
 
+export type ExplorerGet = (params: URLSearchParams) => Promise<any>
+
+const explorerGet: ExplorerGet = async (params) => {
+  const response = await fetch(`https://api.etherscan.io/v2/api?${params.toString()}`)
+  return response.json()
+}
+
+// Etherscan's free plan allows 3 calls a second, and the rest of the site
+// spends the same key, so spacing alone cannot rule out a refusal.
+const CALL_GAP_MS = 400
+const RETRY_WAITS_MS = [1000, 2000, 4000, 8000]
+// All waits of one run together. The cron route is cut off after 60 seconds.
+const RETRY_BUDGET_MS = 25_000
+
+// Not the daily limit: waiting a few seconds does not lift that one.
+function isShortRateLimit(json: any): boolean {
+  return typeof json?.result === 'string' && /calls per sec|max rate limit/i.test(json.result)
+}
+
+/**
+ * For a job that makes several calls in a row: leaves a gap between them, and
+ * waits and tries again when Etherscan refuses one for coming too fast.
+ */
+export function createPacedExplorerGet({
+  get = explorerGet,
+  sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
+  now = Date.now,
+}: {
+  get?: ExplorerGet
+  sleep?: (ms: number) => Promise<void>
+  now?: () => number
+} = {}): ExplorerGet {
+  let nextCallAt = 0
+  let waited = 0
+  return async (params) => {
+    for (let attempt = 0; ; attempt++) {
+      const gap = nextCallAt - now()
+      if (gap > 0) await sleep(gap)
+      nextCallAt = now() + CALL_GAP_MS
+      const json = await get(params)
+      const wait = RETRY_WAITS_MS[attempt]
+      if (!isShortRateLimit(json) || !wait || waited + wait > RETRY_BUDGET_MS) return json
+      waited += wait
+      await sleep(wait)
+    }
+  }
+}
+
 export async function fetchEtherscanV2Logs(args: {
   chainId: number
   address: string
@@ -48,7 +96,9 @@ export async function fetchEtherscanV2Logs(args: {
   topic0: string
   topic1?: string
   apiKey: string
+  get?: ExplorerGet
 }): Promise<{ logs: EtherscanLog[]; truncated: boolean }> {
+  const get = args.get ?? explorerGet
   const logs: EtherscanLog[] = []
   let truncated = false
   for (let page = 1; page <= ETHERSCAN_LOGS_MAX_PAGES; page++) {
@@ -68,8 +118,7 @@ export async function fetchEtherscanV2Logs(args: {
       params.set('topic0_1_opr', 'and')
       params.set('topic1', args.topic1)
     }
-    const response = await fetch(`https://api.etherscan.io/v2/api?${params.toString()}`)
-    const json: any = await response.json()
+    const json = await get(params)
     if (json?.status !== '1') {
       if (typeof json?.message === 'string' && /no records/i.test(json.message)) break
       throw new Error(json?.result || json?.message || 'Explorer error')
@@ -84,7 +133,8 @@ export async function fetchEtherscanV2Logs(args: {
 
 export async function fetchEtherscanBlockNumber(
   chainId: number,
-  apiKey: string
+  apiKey: string,
+  get: ExplorerGet = explorerGet
 ): Promise<number> {
   const params = new URLSearchParams({
     chainid: String(chainId),
@@ -92,11 +142,11 @@ export async function fetchEtherscanBlockNumber(
     action: 'eth_blockNumber',
     apikey: apiKey,
   })
-  const response = await fetch(`https://api.etherscan.io/v2/api?${params.toString()}`)
-  const json: any = await response.json()
+  const json = await get(params)
   const hex = json?.result
   if (typeof hex !== 'string' || !/^0x[0-9a-fA-F]+$/.test(hex)) {
-    throw new Error(json?.message || 'block number unavailable')
+    // A refusal puts its reason in `result` and only "NOTOK" in `message`.
+    throw new Error((typeof hex === 'string' && hex) || json?.message || 'block number unavailable')
   }
   const block = Number(BigInt(hex))
   if (!Number.isInteger(block) || block < 0) {

@@ -51,6 +51,7 @@ position.
 | Redis, VPN provider, or sanctions provider outage | New bets are refused (`screening-unavailable`). The system does not fail open. |
 | Permit-record write failure | No signature is returned (HTTP 503). |
 | `CRON_SECRET` unset in production | `/api/cron/deprize-reconcile` returns 503 and does not run. |
+| Block explorer refuses reconciliation for calling too fast | The job leaves a gap between calls and retries with longer waits. If it is still refused, the run fails as below. |
 | Reconciliation fetch or alert-delivery failure | The block cursor is not advanced. The next scheduled run retries the same range. |
 | Compliance webhook failure during eligibility | Eligibility is unchanged. The denial is still stored. Reconciliation can re-report related on-chain activity. |
 
@@ -59,7 +60,8 @@ Raw IP addresses are not stored or logged. Records keep an IP hash only.
 ## Alerts
 
 Recipient: the channel configured as `DEPRIZE_COMPLIANCE_WEBHOOK_URL`
-(typically an operations Discord webhook).
+(typically an operations Discord webhook). Each alert carries the text Discord
+requires in `content`, plus the same details as separate fields.
 
 The job posts when:
 
