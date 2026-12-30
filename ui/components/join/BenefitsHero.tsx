@@ -1,6 +1,5 @@
-import { LAST_CONTRIBUTION_ROUND } from 'const/citizenHomeContent'
 import { MAX_BUDGET_USD } from 'const/config'
-import { VOTE_QUESTION_ID } from 'const/joinBenefits'
+import { MARKETPLACE_SAVING_ID, VOTE_QUESTION_ID } from 'const/joinBenefits'
 import { JOIN_FILM_VIMEO_ID } from 'const/joinPageContent'
 import Image from 'next/image'
 import { useState } from 'react'
@@ -13,20 +12,13 @@ import { yearPrice } from '@/components/home/citizen/yearPrice'
 import j from './JoinPage.module.css'
 
 /** The whole answer on one screen; each line leads to its section. */
-export default function BenefitsHero({
-  offer,
-  trainingSaving,
-}: {
-  offer: CitizenOffer
-  trainingSaving: number | null
-}) {
+export default function BenefitsHero({ offer }: { offer: CitizenOffer }) {
   const [filmOpen, setFilmOpen] = useState(false)
-  const { label, usdc, contributors } = LAST_CONTRIBUTION_ROUND
   const benefits = [
     {
       href: '#paid',
       name: 'Get paid for space work',
-      detail: `$${Math.round(usdc / contributors)} on average in ${label}`,
+      detail: 'By sharing in community rewards',
     },
     {
       href: '#pitch',
@@ -35,25 +27,25 @@ export default function BenefitsHero({
     },
     {
       href: '#frank',
-      name: 'Try for a seat to near space',
+      name: 'A chance to go to near space',
       detail: 'Beside Frank White',
     },
     {
       href: '#work',
-      name: 'Apply for space jobs',
-      detail: trainingSaving
-        ? `And save $${trainingSaving} on training`
-        : 'From Teams in the network',
+      name: 'Apply for space-related jobs',
+      detail: 'On the MoonDAO jobs board',
     },
-    ...(offer.mooneyUsd
-      ? [
-          {
-            href: `#${VOTE_QUESTION_ID}`,
-            name: 'Get a vote',
-            detail: `About $${offer.mooneyUsd} comes back as MOONEY`,
-          },
-        ]
-      : []),
+    {
+      href: `#${MARKETPLACE_SAVING_ID}`,
+      name: 'Save money on the Marketplace',
+      detail: 'Skip the 10% non-citizen fee',
+    },
+    {
+      href: `#${VOTE_QUESTION_ID}`,
+      name: 'Have a say in community decisions',
+      // The Votes quest pays MOONEY (XP_VERIFIERS in lib/xp/config.ts).
+      detail: 'Earn MOONEY by voting',
+    },
   ]
 
   return (
@@ -68,9 +60,7 @@ export default function BenefitsHero({
       <div className={`${styles.wrap} ${j.heroGrid}`}>
         <div className={styles.enterText}>
           <h1 id="join-hero-title" className={`${styles.display} ${j.h1}`}>
-            {offer.quotedUsd
-              ? `What you get for about $${offer.quotedUsd}.`
-              : 'What you get as a Citizen.'}
+            What you get by becoming a Citizen.
           </h1>
           <ul className={j.glance} data-testid="benefits-glance">
             {benefits.map((benefit) => (

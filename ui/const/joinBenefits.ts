@@ -17,6 +17,7 @@ export const PEOPLE_TO_MEET: { id: number; name?: string }[] = [
 
 /** The first screen links to this answer. */
 export const VOTE_QUESTION_ID = 'vote'
+export const MARKETPLACE_SAVING_ID = 'marketplace'
 
 export const JOIN_FAQ: FaqItem[] = [
   {
@@ -28,7 +29,7 @@ export const JOIN_FAQ: FaqItem[] = [
     id: VOTE_QUESTION_ID,
     question: 'Does Citizenship give me a vote?',
     answer:
-      "Yes, after one more step. Part of what you pay buys you MOONEY, MoonDAO's token. Lock it for a year, right after you join or later from your dashboard, and you have voting power. The more you lock, the more your vote counts.",
+      "Yes, after one more step. Part of what you pay buys you MOONEY, MoonDAO's token. Lock it for a year, right after you join or later from your dashboard, and you have voting power. The more you lock, the more your vote counts. Voting on proposals also completes a quest that pays a little more MOONEY.",
   },
   {
     question: 'Is that the full cost?',

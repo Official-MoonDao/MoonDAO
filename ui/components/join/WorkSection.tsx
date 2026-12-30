@@ -1,3 +1,4 @@
+import { MARKETPLACE_SAVING_ID } from 'const/joinBenefits'
 import Link from 'next/link'
 import type { OpenRole } from '@/lib/home/openRoles'
 import CitizenButton, { Arrow } from '@/components/home/citizen/CitizenButton'
@@ -48,12 +49,23 @@ export default function WorkSection({
               ))}
             </Reveal>
           )}
-          {trainingSaving && (
-            <Reveal className={j.training} data-testid="training-saving">
-              <p className={`${styles.figure} ${j.trainingFigure}`}>${trainingSaving}</p>
-              <p>off spaceflight training with The Inspired 24</p>
+          <div id={MARKETPLACE_SAVING_ID} className={j.anchor}>
+            <Reveal className={j.training} data-testid="marketplace-saving">
+              <p className={`${styles.figure} ${j.trainingFigure}`}>
+                {trainingSaving ? `$${trainingSaving}` : '10%'}
+              </p>
+              <div>
+                <p>
+                  {trainingSaving
+                    ? 'saved on spaceflight training with The Inspired 24. Citizens skip the 10% fee others pay on the Marketplace.'
+                    : 'is the fee others pay on top of Marketplace prices. Citizens skip it.'}
+                </p>
+                <CitizenButton href="/marketplace" variant="link">
+                  See the Marketplace
+                </CitizenButton>
+              </div>
             </Reveal>
-          )}
+          </div>
         </div>
       </div>
     </section>

@@ -87,7 +87,7 @@ export default function Join({
         image="https://ipfs.io/ipfs/QmbExwDgVoDYpThFaVRRxUkusHnXxMj3Go8DdWrXg1phxi"
       />
       <div className={styles.root}>
-        <BenefitsHero offer={offer} trainingSaving={trainingSaving} />
+        <BenefitsHero offer={offer} />
         <div className={`${styles.print} ${j.money}`} data-cta-location="benefits">
           <div className={styles.wrap}>
             <div id="paid" className={j.anchor}>
