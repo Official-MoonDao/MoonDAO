@@ -1,14 +1,15 @@
 import { glyphTiming, type GlyphKind } from './timeline'
+import { CODE, fillRing, PROPOSALS, reader, SLOGAN, TEXTS } from './words'
 
-/** The words the picture is written with: what MoonDAO says it is and does. */
-export const WORDS =
-  "THE INTERNET'S SPACE PROGRAM · PROPOSE · VOTE · FUND · BUILD · LAUNCH · LAND · " +
-  'A PERMANENT HUMAN PRESENCE ON THE MOON · YOUR FIRST STEP · '
+/** Every character the glyph atlas holds: the ones in the words, and the ones drawn with. */
+export const CHARSET = Array.from(
+  new Set([...SLOGAN, ...CODE, ...PROPOSALS, ...TEXTS, '·.+*=~-_/\\()'].join(''))
+).filter((c) => c !== ' ')
 
-/** Every character the glyph atlas holds. */
-export const CHARSET = Array.from(new Set(Array.from(WORDS + "·.+*=~-_/\\|()'0123456789"))).filter(
-  (c) => c !== ' '
-)
+/** What each ring round the Earth says, from the inside out; the first is the gold one. */
+const RINGS = [SLOGAN, CODE, PROPOSALS, TEXTS, PROPOSALS, CODE, TEXTS]
+/** What the rows of the ground say, in turn from the horizon down. */
+const ROWS = [PROPOSALS, CODE, TEXTS]
 
 export type Box = { x: number; y: number; w: number; h: number }
 
@@ -93,9 +94,11 @@ export function buildGlyphs(options: LayoutOptions): { data: Float32Array; count
     return buf[(r * cols + c) * 4 + channel] / 255
   }
   const out: number[] = []
-  let word = 0
-  /** The next letter of the words, spaces included, so they can be read. */
-  const next = () => WORDS[word++ % WORDS.length]
+  // The Earth is written with what people wrote, the ground with a row of each kind
+  // in turn, and the suit with the code.
+  const onEarth = reader(TEXTS)
+  const onGround = ROWS.map(reader)
+  const onSuit = reader(CODE)
 
   const push = (
     kind: GlyphKind,
@@ -121,7 +124,9 @@ export function buildGlyphs(options: LayoutOptions): { data: Float32Array; count
 
   // ---- sky, Earth, ridge and ground, row by row ----
   const horizon = box.y + sun.y * box.h
-  for (let top = 0, height = line.far; top < size.h; top += height) {
+  for (let top = 0, height = line.far, row = 0; top < size.h; top += height, row++) {
+    const words = onGround[row % onGround.length]
+    words.fresh()
     const below = Math.min(1, Math.max(0, (top - horizon) / Math.max(1, size.h - horizon)))
     height = line.far + (line.near - line.far) * Math.pow(below, 1.15)
     const width = height * 0.63
@@ -140,7 +145,7 @@ export function buildGlyphs(options: LayoutOptions): { data: Float32Array; count
         const g = at(poster, px, py, 1)
         const b = at(poster, px, py, 2)
         const lum = 0.299 * r + 0.587 * g + 0.114 * b
-        const letter = next()
+        const letter = onEarth.next()
         const alpha = 0.6 + 0.4 * smooth(0.05, 0.6, lum)
         const char = letter === ' ' ? '·' : letter
         push('earth', px, py, height, char, r * 1.15 + 0.1, g * 1.15 + 0.16, b * 1.15 + 0.28, alpha)
@@ -166,16 +171,18 @@ export function buildGlyphs(options: LayoutOptions): { data: Float32Array; count
           1
         )
       } else if (at(maps, px, py, 2) > 0.5) {
-        // Words on the lit rock, dots in half shadow, nothing in the dark.
-        if (tone <= 0.12) continue
-        const char = tone > 0.34 ? next() : '·'
+        // Words on the lit rock, dots in half shadow, nothing in the dark. A speck of
+        // shadow takes its light from the letters beside it, so it cannot break a word.
+        const lit = (at(figure, px - width, py, 1) + tone + at(figure, px + width, py, 1)) / 3
+        if (lit <= 0.12) continue
+        const char = lit > 0.34 ? words.next() : '·'
         const hills = 1 - smooth(0.17, 0.3, depth)
         const rocks = smooth(0.45, 0.7, depth)
         const layer = 0.5 + 0.62 * hills + 0.35 * rocks
-        let alpha = Math.min(1, (0.06 + 0.94 * Math.pow(smooth(0.22, 0.92, tone), 1.5)) * layer)
+        let alpha = Math.min(1, (0.06 + 0.94 * Math.pow(smooth(0.22, 0.92, lit), 1.5)) * layer)
         if (v > 0.82) alpha *= 1 - smooth(0.82, 1, v)
         const near = Math.exp(-(((u - sun.x) / 0.2) ** 2) - ((v - sun.y - 0.05) / 0.12) ** 2)
-        const light = smooth(0.25, 0.95, tone) * (0.55 + 0.45 * Math.max(hills, rocks))
+        const light = smooth(0.25, 0.95, lit) * (0.55 + 0.45 * Math.max(hills, rocks))
         const r = 0.3 + 0.62 * light + 0.5 * near
         const g = 0.42 + 0.52 * light + 0.16 * near
         const b = 0.95 + 0.05 * light - 0.42 * near
@@ -211,7 +218,7 @@ export function buildGlyphs(options: LayoutOptions): { data: Float32Array; count
         push('astronaut', px, py, height, char, 1, right ? 0.8 : 0.92, right ? 0.42 : 0.86, 1)
       } else {
         const tone = at(figure, px, py, 1)
-        const letter = next()
+        const letter = onSuit.next()
         const char = letter === ' ' ? '·' : letter
         const alpha = 0.55 + 0.45 * tone
         push('astronaut', px, py, height, char, 0.8 + 0.2 * tone, 0.86 + 0.14 * tone, 1, alpha)
@@ -236,17 +243,22 @@ export function setOrbits(
     (a, b) => data[b * FLOATS_PER_GLYPH + 8] - data[a * FLOATS_PER_GLYPH + 8]
   )
   let next = 0
-  let letter = 0
+  /** How far each set of entries has been read out, so a second ring of a kind goes on. */
+  const said = new Map<string[], number>()
   const inner = earthPx * 1.62
-  const gap = Math.max(charWidth * 3.1, (reach - inner) / 7)
-  for (let ring = 0; ring < 7 && next < count; ring++) {
+  // Far enough apart to read one from the next; a small screen has room for fewer.
+  const gap = Math.max(charWidth * 4.8, (reach - inner) / RINGS.length)
+  for (let ring = 0; ring < RINGS.length && next < count; ring++) {
     const radius = inner + ring * gap
+    if (radius > reach) break
     // How far round a flat ellipse of this size is.
     const slots = Math.floor((radius * 4.386) / charWidth)
     const turns = (0.052 - ring * 0.0045) * (ring % 3 === 2 ? 0.7 : 1)
-    for (let slot = 0; slot < slots && next < count; slot++, letter++) {
-      const char = WORDS[letter % WORDS.length]
-      const glyph = index.get(char)
+    const from = said.get(RINGS[ring]) ?? 0
+    const words = fillRing(RINGS[ring], from, slots)
+    said.set(RINGS[ring], from + words.count)
+    for (let slot = 0; slot < slots && next < count; slot++) {
+      const glyph = index.get(words.text[slot])
       if (glyph === undefined) continue
       // Reading order runs backwards round the ellipse, so the near side reads left to right.
       data.set([radius, 1 - slot / slots, turns, glyph], latest[next] * FLOATS_PER_GLYPH + 12)

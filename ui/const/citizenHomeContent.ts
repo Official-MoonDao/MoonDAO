@@ -3,6 +3,7 @@
 // White seat update, the contribution reviews and the /citizenship FAQ.
 import type { DePrizeLadderKey } from '@/lib/deprize/capabilityLadder'
 import type { HomeTotals } from '@/lib/home/homeTotals'
+import type { StepName } from '@/components/home/citizen/StepIcon'
 
 export const MOON_IMAGES = {
   gibbous: { sm: '/assets/home-moon/moon-gibbous-sm.webp' },
@@ -19,8 +20,8 @@ export const HERO_SCENE = heroScene('firstlight')
 export type MoonBaseStep = {
   /** The race that settles this step. The last step has none: it is the base itself. */
   race?: DePrizeLadderKey
-  /** One word for the tab, so five of them fit a phone. */
-  tab: string
+  /** One word for the tab, so five of them fit a phone. StepIcon has a drawing for each. */
+  tab: StepName
   /** Under the tab on wide screens. */
   name: string
   /** The big number beside the question. Left out, it is how many teams are racing. */
