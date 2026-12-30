@@ -1,4 +1,7 @@
 import { expect } from 'chai'
+import { readdirSync, readFileSync } from 'fs'
+import { join } from 'path'
+import { PROJECT_BUDGETS } from '../lib/home/fundingLedger'
 import { HERO_ART } from '../components/home/citizen/heroIntro/art'
 import {
   buildGlyphs,
@@ -8,7 +11,6 @@ import {
   KINDS,
   parsePosition,
   setOrbits,
-  WORDS,
   type Samples,
 } from '../components/home/citizen/heroIntro/layout'
 import {
@@ -18,6 +20,23 @@ import {
   REVEAL_START,
   SHORT_END,
 } from '../components/home/citizen/heroIntro/timeline'
+import {
+  CODE,
+  fillRing,
+  PROPOSALS,
+  reader,
+  TEXTS,
+} from '../components/home/citizen/heroIntro/words'
+
+/** Every file under `folder` (from `ui/`) with one of these endings, on one line, evenly spaced. */
+function readAll(folder: string, ending: string) {
+  const files = readdirSync(join(process.cwd(), folder), { recursive: true }) as string[]
+  return files
+    .filter((file) => file.endsWith(ending))
+    .map((file) => readFileSync(join(process.cwd(), folder, file), 'utf8'))
+    .join(' ')
+    .replace(/\s+/g, ' ')
+}
 
 /** A flat Moon under an empty sky: ground below the middle, lit on the left half only. */
 function flatMoon(width = 600, height = 450, unit = 3): Samples {
@@ -114,6 +133,21 @@ describe('hero opening', () => {
     expect(letters.some((l) => l.kind === KINDS.earth)).to.equal(true)
   })
 
+  it('starts every row of the ground with the start of an entry', () => {
+    const { letters } = layOut()
+    const rows = new Map<number, string>()
+    for (const l of letters)
+      if (l.kind === KINDS.ground) rows.set(l.y, (rows.get(l.y) ?? '') + l.char)
+    const starts = [...rows.values()].map((row) =>
+      [PROPOSALS, CODE, TEXTS].findIndex((entries) =>
+        entries.some((entry) => entry.replace(/ /g, '').startsWith(row.slice(0, 12)))
+      )
+    )
+    expect(starts).to.not.include(-1)
+    // Proposals, code and texts all get their turn.
+    expect(new Set(starts).size).to.equal(3)
+  })
+
   it('runs the words round the Earth in reading order', () => {
     const { data, count, random } = layOut()
     setOrbits(data, count, { earthPx: 36, reach: 250, charWidth: 9, random })
@@ -128,7 +162,69 @@ describe('hero opening', () => {
       .sort((a, b) => b.place - a.place)
       .map((o) => CHARSET[o.glyph])
       .join('')
-    expect(ring.startsWith(WORDS.replace(/ /g, '').slice(0, 20))).to.equal(true)
+    expect(ring.startsWith("THEINTERNET'SSPACE")).to.equal(true)
+  })
+
+  it('gives a small screen fewer rings, with room to read each one', () => {
+    const radii = (reach: number) => {
+      const { data, count, random } = layOut()
+      setOrbits(data, count, { earthPx: 36, reach, charWidth: 7, random })
+      const all = Array.from({ length: count }, (_, i) => i * FLOATS_PER_GLYPH)
+        .filter((i) => data[i + 15] >= 0)
+        .map((i) => Math.round(data[i + 12]))
+      return [...new Set(all)].sort((a, b) => a - b)
+    }
+    const small = radii(200)
+    expect(small.length).to.be.within(3, 5)
+    for (let i = 1; i < small.length; i++) expect(small[i] - small[i - 1]).to.be.at.least(33)
+    expect(radii(400).length).to.be.greaterThan(small.length)
+  })
+
+  it('fills a ring with whole entries, all the way round', () => {
+    for (const slots of [40, 97, 230]) {
+      const { text, count } = fillRing(PROPOSALS, 3, slots)
+      expect(text.length).to.equal(slots)
+      const said = text.split('·').map((part) => part.trim())
+      expect(said.filter(Boolean)).to.deep.equal(PROPOSALS.slice(3, 3 + count))
+    }
+    // Shorter than any entry: what fits of one, rather than nothing.
+    expect(fillRing(['LAUNCH'], 0, 4)).to.deep.equal({ text: 'LAUN', count: 1 })
+  })
+
+  it('reads entries out in order and can move on to the next', () => {
+    const words = reader(['AB', 'C'])
+    const read = (n: number) => Array.from({ length: n }, () => words.next()).join('')
+    expect(read(10)).to.equal('AB · C · A')
+    words.fresh()
+    expect(read(1)).to.equal('C')
+  })
+
+  describe('is written with what is really MoonDAO’s', () => {
+    it('code that is in the contracts', () => {
+      const contracts = readAll('../subscription-contracts/src', '.sol')
+      const gone = CODE.filter((line) => !contracts.includes(line))
+      expect(gone, 'no longer in the contracts: replace in heroIntro/words.ts').to.deep.equal([])
+    })
+
+    it('lines that are in the Constitution or a published update', () => {
+      const plain = (text: string) => text.replace(/’/g, "'").toUpperCase()
+      const published = plain(
+        readAll('content/docs/Governance', '.md') + readAll('content/updates', '.md')
+      )
+      const gone = TEXTS.filter((line) => !published.includes(line))
+      expect(gone, 'no longer published: replace in heroIntro/words.ts').to.deep.equal([])
+    })
+
+    it('proposals with their numbers, each once', () => {
+      const numbers = PROPOSALS.map((entry) => Number(/^MDP-(\d+) \S/.exec(entry)?.[1]))
+      expect(numbers.every((n) => n > 0)).to.equal(true)
+      expect(new Set(numbers).size).to.equal(numbers.length)
+      // The ledger lists what members approved by name up to the end of 2024.
+      const approved = PROJECT_BUDGETS.flatMap((entry) => entry.mdps ?? [])
+      const early = numbers.filter((n) => n <= Math.max(...approved))
+      expect(early.length).to.be.greaterThan(0)
+      expect(approved).to.include.members(early)
+    })
   })
 
   it('keeps the Earth and the sunrise inside both paintings', () => {

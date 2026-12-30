@@ -98,3 +98,31 @@ for (const { name, ...screen } of SCREENS) {
     })
   })
 }
+
+test.describe('homepage hero opening, beside the headline', () => {
+  test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 })
+
+  test('dims the letters behind the headline, not the ones next to it', async ({ page }) => {
+    await allowSoftwareDrawing(page)
+    await page.goto('/?intro=1')
+    await expect(canvas(page)).toHaveAttribute('data-time', '1.0', { timeout: 60000 })
+    // The rings in front of the Earth, level with the last line of the headline.
+    const clip = { x: 940, y: 370, width: 440, height: 90 }
+    const picture = (await page.screenshot({ clip })).toString('base64')
+    const bright = await page.evaluate(async (data) => {
+      const image = new Image()
+      image.src = `data:image/png;base64,${data}`
+      await image.decode()
+      const sheet = document.createElement('canvas')
+      sheet.width = image.width
+      sheet.height = image.height
+      const ctx = sheet.getContext('2d')!
+      ctx.drawImage(image, 0, 0)
+      const { data: rgba } = ctx.getImageData(0, 0, sheet.width, sheet.height)
+      let count = 0
+      for (let i = 0; i < rgba.length; i += 4) if (rgba[i] > 200) count++
+      return count
+    }, picture)
+    expect(bright).toBeGreaterThan(800)
+  })
+})

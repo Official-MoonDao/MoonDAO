@@ -186,7 +186,9 @@ void main() {
   // ---- in orbit: words running round tilted rings about the Earth ----
   bool dust = aOrbit.w < 0.0;
   float s = fract(aOrbit.y + aOrbit.z * t);
-  float theta = TAU * s + 0.26 * sin(2.0 * TAU * s);   // even spacing round a flat ellipse
+  // Even spacing round a flat ellipse, so words do not bunch up where they pass in front.
+  float theta = TAU * s + 0.2306 * sin(2.0 * TAU * s) + 0.0648 * sin(4.0 * TAU * s) +
+                0.0279 * sin(6.0 * TAU * s);
   float flat_ = dust ? 0.40 : 0.30;
   vec2 local = vec2(cos(theta), sin(theta) * flat_) * aOrbit.x;
   float tilt = -0.23;

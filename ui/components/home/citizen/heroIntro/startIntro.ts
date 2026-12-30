@@ -132,9 +132,15 @@ export function startIntro(
       // The headline and, apart from it, the buttons: letters dim behind both.
       const origin = canvas.getBoundingClientRect()
       quiet = [0, 1].map((i) => {
+        // Text is measured by its letters: the box of a heading is as wide as its column.
         const rects = Array.from(
           words?.children[i]?.querySelectorAll('h1, p, a, button') ?? []
-        ).map((el) => el.getBoundingClientRect())
+        ).map((el) => {
+          if (el.matches('a, button')) return el.getBoundingClientRect()
+          const text = document.createRange()
+          text.selectNodeContents(el)
+          return text.getBoundingClientRect()
+        })
         return rects.length
           ? [
               (Math.min(...rects.map((r) => r.left)) - origin.left) * dpr,
