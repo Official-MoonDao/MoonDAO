@@ -2,6 +2,7 @@
   "require": [
     "tsconfig-paths/register",
     "ts-node/register",
+    "scripts/mocha-test-env.cjs",
     "scripts/mocha-cypress-setup.cjs"
   ],
   "timeout": 10000,
