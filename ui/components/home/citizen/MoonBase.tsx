@@ -4,6 +4,7 @@ import Image from 'next/image'
 import { useEffect, useRef, useState } from 'react'
 import type { LadderStandings, RaceStanding } from '@/lib/home/readLadderStandings'
 import CitizenButton from './CitizenButton'
+import StepIcon from './StepIcon'
 import styles from './CitizenHome.module.css'
 import m from './MoonBase.module.css'
 
@@ -46,19 +47,28 @@ const list = (names: string[]) => {
 /** One line on who is in it: the favorites while the market has any, else the field. */
 function Field({ standing }: { standing: RaceStanding }) {
   const { leaders, contenders, open } = standing
-  const label = leaders ? 'Best chances today: ' : open ? 'In the race: ' : 'Working on it: '
+  const label = leaders ? 'Best chances today' : open ? 'In the race' : 'Working on it'
   if (!contenders.length) return null
   return (
+    // One sentence to a screen reader, a small chart to everyone else.
     <p className={m.field}>
-      <span className={m.fieldLabel}>{label}</span>
-      {leaders
-        ? leaders.map((leader, i) => (
-            <span key={leader.name}>
-              {i > 0 && ', '}
-              {leader.name} <b>{leader.percent}%</b>
+      <span className={m.fieldLabel}>
+        {label}
+        <span className="sr-only">: </span>
+      </span>
+      {leaders ? (
+        leaders.map((leader, i) => (
+          <span key={leader.name} className={m.chance}>
+            {i > 0 && <span className="sr-only">, </span>}
+            <span>{leader.name}</span> <b>{leader.percent}%</b>
+            <span className={m.bar} aria-hidden>
+              <span style={{ transform: `scaleX(${leader.percent / 100})` }} />
             </span>
-          ))
-        : list(contenders)}
+          </span>
+        ))
+      ) : (
+        <span className={m.names}>{list(contenders)}</span>
+      )}
     </p>
   )
 }
@@ -80,18 +90,20 @@ function Detail({
   return (
     <div className={m.detail} data-on={shown}>
       <p className={`${styles.figure} ${m.figure}`}>
-        {figure.before && <span className={m.before}>{figure.before}</span>}
+        {figure.before && <span className={m.unit}>{figure.before}</span>}
         {figure.value}
         {figure.unit && <span className={m.unit}>{figure.unit}</span>}
       </p>
-      <div>
-        <h3 className={m.name}>{step.title}</h3>
-        <p className={`${styles.body} mt-1`}>{step.detail}</p>
-        {standing && <Field standing={standing} />}
+      <div className={m.question}>
+        <h3 className={styles.title}>{step.title}</h3>
+        <p className={`${styles.body} ${m.detailText}`}>{step.detail}</p>
       </div>
-      <CitizenButton href={(standing ?? standings.touchdown).href} variant="ghost">
-        {standing ? 'Predict for free' : 'Predict who lands next'}
-      </CitizenButton>
+      {standing && <Field standing={standing} />}
+      <div className={m.action}>
+        <CitizenButton href={(standing ?? standings.touchdown).href} variant="ghost">
+          {standing ? 'Predict for free' : 'Predict who lands next'}
+        </CitizenButton>
+      </div>
     </div>
   )
 }
@@ -140,11 +152,13 @@ export default function MoonBase({ standings }: { standings: LadderStandings }) 
 
   const nextReady = LAYERS.every((layer) => layer.step > step + 1 || loaded.has(layer.name))
 
+  const running = autoplay && inView && nextReady && step < LAST
+
   useEffect(() => {
-    if (!autoplay || !inView || !nextReady || step >= LAST) return
+    if (!running) return
     const timer = setTimeout(() => setStep(step + 1), HOLD_MS[step])
     return () => clearTimeout(timer)
-  }, [autoplay, inView, nextReady, step])
+  }, [running, step])
 
   return (
     <section
@@ -215,7 +229,13 @@ export default function MoonBase({ standings }: { standings: LadderStandings }) 
       </div>
 
       <div className={`${styles.wrap} ${m.panel}`}>
-        <div className={m.tabs} role="group" aria-label="Steps to a Moon base">
+        <div
+          className={m.tabs}
+          role="group"
+          aria-label="Steps to a Moon base"
+          data-running={running}
+          style={{ ['--hold' as string]: `${HOLD_MS[step] ?? 0}ms` }}
+        >
           {MOON_BASE_STEPS.map((item, i) => (
             <button
               key={item.tab}
@@ -229,6 +249,9 @@ export default function MoonBase({ standings }: { standings: LadderStandings }) 
                 setStep(i + 1)
               }}
             >
+              <span className={m.stop}>
+                <StepIcon name={item.tab} />
+              </span>
               <span className={m.tabName}>{item.tab}</span>
               <span className={m.tabRace}>{item.name}</span>
             </button>
