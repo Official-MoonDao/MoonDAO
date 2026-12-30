@@ -87,6 +87,51 @@ describe('proposal and job text', () => {
     })
   })
 
+  it('shows a table that was stored with its cells on separate lines', () => {
+    const indent = ' '.repeat(25)
+    render(
+      [
+        '# Team (Table A)',
+        '',
+        '| Project Lead: Dr. Mark Wagner',
+        '',
+        `${indent}| @markdwanger`,
+        '',
+        `${indent}|`,
+        '| --- | --- |',
+        '| Initial Team',
+        '',
+        `${indent}| Dr. Kirby Runyon, Planetary Scientist`,
+        'Co-host of The Earth and Space Experience',
+        '',
+        `${indent}|`,
+        '| Multi-sig signers*',
+        '',
+        `${indent}|`,
+        '',
+        '',
+        `${indent}|`,
+        '',
+        'Text after the table.',
+      ].join('\n')
+    ).should((html) => {
+      expect(html).not.to.match(/<pre|<code/)
+      expect(html).to.contain('Scientist<br>Co-host')
+    })
+    cy.get('table').should('have.length', 1)
+    cy.get('th').should('have.length', 2).last().should('have.text', '@markdwanger')
+    cy.get('tbody tr').should('have.length', 2)
+    cy.get('tbody tr').last().find('td').last().should('have.text', '')
+    cy.contains('p', 'Text after the table.').should('not.contain.text', '|')
+  })
+
+  it('drops a heading with no words, and keeps one that is a picture', () => {
+    render('#\n\n## <b> </b>\n\n# ![logo](data:image/png;base64,AAAA)\n\n# Team')
+    cy.get('h2, h3, h4').should('have.length', 2)
+    cy.get('h2 img').should('exist')
+    cy.contains('h2', 'Team')
+  })
+
   it('leaves the main heading to the page', () => {
     render('# One\n\n## Two\n\n###### Six')
     cy.contains('h2', 'One')

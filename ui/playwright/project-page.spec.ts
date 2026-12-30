@@ -14,6 +14,8 @@ const DESKTOP = {
 const OLD_PROJECT = '/project/28'
 // A governance proposal, with a member vote and the most tabs.
 const VOTED = '/project/271'
+// Stored when importing a document put a table cell with several lines on several lines.
+const SPLIT_ROWS = '/project/275'
 
 const open = (page: Page, path: string) => page.goto(path, { waitUntil: 'domcontentloaded' })
 const tab = (page: Page, name: string) =>
@@ -42,6 +44,20 @@ function shared() {
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth
     )
     expect(over).toBeLessThanOrEqual(0)
+  })
+
+  test('a table row stored on several lines is one row', async ({ page }) => {
+    await open(page, SPLIT_ROWS)
+    const text = page.locator('article')
+    await expect(text.getByRole('row', { name: /TSL2591/ }).getByRole('cell')).toHaveText([
+      /^Adafruit\s*TSL2591 High Dynamic Range Light Sensor$/,
+      '$6.95',
+      '8',
+      '$55.60',
+      /^Core FlatSat component/,
+    ])
+    // A row that fell out of its table used to follow it as text with its pipes.
+    await expect(text.locator('p', { hasText: /\|\s*\$/ })).toHaveCount(0)
   })
 
   test('the address keeps the tab', async ({ page }) => {
