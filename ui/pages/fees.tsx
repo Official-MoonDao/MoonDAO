@@ -30,6 +30,7 @@ import { getChainSlug } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import client from '@/lib/thirdweb/client'
 import { useTotalVP } from '@/lib/tokens/hooks/useTotalVP'
+import { nextFeeDistribution } from '@/lib/tokens/nextFeeDistribution'
 import { useActiveAccount, usePrivy, useWallets } from '@/lib/wallet/hooks'
 import Container from '../components/layout/Container'
 import ContentLayout from '../components/layout/ContentLayout'
@@ -49,8 +50,6 @@ type FeeChainData = {
   hasVMooney: boolean
   checkedInOnChain: boolean
 }
-
-const WEEK = 7 * 24 * 60 * 60
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
@@ -271,13 +270,7 @@ export default function Fees() {
   }, [chains])
 
   useEffect(() => {
-    if (!feeData.length) {
-      setWeekEnd(null)
-      return
-    }
-    const starts = feeData.map((d) => Number(d.start))
-    const earliest = Math.min(...starts)
-    setWeekEnd((earliest + WEEK) * 1000)
+    setWeekEnd(nextFeeDistribution(feeData, Date.now()))
   }, [feeData])
 
   useEffect(() => {
@@ -728,14 +721,14 @@ export default function Fees() {
   return (
     <>
       <WebsiteHead
-        title="Liquidity Rewards"
-        description="Liquidity providers can claim a share of the weekly trading-fee reward pool by checking in. Rewards are distributed automatically each week."
+        title="Weekly Rewards"
+        description="vMOONEY holders who check in each week share the trading fees from MoonDAO's own MOONEY pools. Rewards are sent automatically."
       />
       <section id="fees-container" className="overflow-hidden">
         <Container>
           <ContentLayout
-            header="Liquidity Rewards"
-            description="Earn a share of MoonDAO's weekly trading-fee reward pool by checking in."
+            header="Weekly Rewards"
+            description="Hold vMOONEY and check in each week for a share of MoonDAO's trading fees."
             preFooter={
               <NoticeFooter
                 defaultTitle="Need Help?"
@@ -758,13 +751,13 @@ export default function Fees() {
                 <div className="flex flex-col gap-4">
                   <div>
                     <h2 className="font-heading font-semibold text-white text-base sm:text-lg">
-                      How Liquidity Rewards Work
+                      How Weekly Rewards Work
                     </h2>
                     <p className="mt-2 text-sm sm:text-base text-gray-300 leading-relaxed">
-                      MoonDAO captures trading fees from MOONEY/ETH liquidity pools on Ethereum,
-                      Arbitrum, and Base. Each week the collected ETH is split pro-rata among
-                      vMOONEY holders who checked in for that week — your share is proportional to
-                      your vMOONEY balance.
+                      MoonDAO owns MOONEY/ETH pools on Ethereum, Arbitrum and Base that collect
+                      trading fees. Each week, the ETH collected on a chain is split among the
+                      vMOONEY holders who checked in there, in proportion to their vMOONEY.
+                      Providing liquidity yourself does not earn these rewards.
                     </p>
                   </div>
 
@@ -784,7 +777,7 @@ export default function Fees() {
                     <HowItWorksStep
                       step={3}
                       title="Receive ETH Automatically"
-                      description="Every Thursday a cron calls distributeFees() on each chain. ETH is sent directly to checked-in wallets — no claim required."
+                      description="After the week ends, ETH is sent straight to the wallets that checked in. There is nothing to claim."
                       icon={<GiftIcon className="w-5 h-5" />}
                     />
                   </div>
@@ -792,7 +785,7 @@ export default function Fees() {
                   <div className="mt-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs sm:text-sm text-gray-400 border-t border-white/10 pt-4">
                     <div className="flex items-center gap-2">
                       <ClockIcon className="w-4 h-4" />
-                      <span>Distribution runs every Thursday at 1pm Pacific</span>
+                      <span>Each chain pays out about a week after its last payout</span>
                     </div>
                     <Link
                       href="/docs"
@@ -856,6 +849,10 @@ export default function Fees() {
                           month: 'short',
                           day: 'numeric',
                         })
+                      : weekEnd === 0
+                      ? 'Due now'
+                      : feeData.length
+                      ? 'After a check-in'
                       : 'TBD'
                   }
                   subValue={
@@ -866,7 +863,7 @@ export default function Fees() {
                         })
                       : undefined
                   }
-                  loading={weekEnd === null && !!address}
+                  loading={weekEnd === null && !!address && !feeData.length}
                   accent="bg-gradient-to-br from-amber-500/40 to-orange-600/40"
                 />
               </div>
@@ -919,7 +916,7 @@ export default function Fees() {
                       </h2>
                       <p className="mt-1 text-sm text-gray-300">
                         {isCheckedIn
-                          ? 'Your share will be sent to your wallet automatically when distribution runs on Thursday.'
+                          ? 'Your share will be sent to your wallet automatically after the week ends.'
                           : 'Sign one transaction per chain where you hold vMOONEY to register for this week. The wallet may prompt you to switch networks.'}
                       </p>
                     </div>
