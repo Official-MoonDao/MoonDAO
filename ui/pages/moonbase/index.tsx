@@ -15,15 +15,20 @@ import { mergeLiveMarketInto } from '@/lib/deprize/goal-market'
 import { useDePrizeGoalOdds } from '@/lib/deprize/useDePrizeGoalOdds'
 import useTotalFunding from '@/lib/juicebox/useTotalFunding'
 import { SEED_ATLAS } from '@/lib/lunar-atlas'
-import { CREWED_PAD_PROJECT_ID } from '@/lib/lunar-atlas/baseplan'
-import { useSitedColony } from '@/lib/lunar-atlas/colonyLayout'
+import { BEST_SIDE_DEG, crewedPadOf } from '@/lib/lunar-atlas/baseplan'
+import { racePlan, raceShot, useSitedColony } from '@/lib/lunar-atlas/colonyLayout'
 import {
   PROJECT_TYPE_LABEL,
   TIME_STATUS_OPACITY,
   earthSideVenue,
   orgColor,
 } from '@/lib/lunar-atlas/display'
-import { centroidDirection, vector3ToLatLon } from '@/lib/lunar-atlas/geo'
+import {
+  CLEAR_PHONE,
+  CLEAR_WIDE,
+  centroidDirection,
+  vector3ToLatLon,
+} from '@/lib/lunar-atlas/geo'
 import type { Vec3 } from '@/lib/lunar-atlas/geo'
 import {
   atlasNowYear,
@@ -42,7 +47,6 @@ import {
   marketShowsOdds,
 } from '@/lib/lunar-atlas/selectors'
 import { SKY_STATIONS, stationLatLon } from '@/lib/lunar-atlas/skyplan'
-import { buriedVault, vaultAxisBearingDeg } from '@/lib/lunar-atlas/subplan'
 import type { Project, SharedGoal } from '@/lib/lunar-atlas/types'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
@@ -330,28 +334,22 @@ export default function MoonBaseZeroIndex() {
 
   // Which competitors stay lit while a race is open.
   //
-  // Selecting a race dims every district but its own, which is right until the
-  // open race has no district — and two of them never will. Water Ice is a
-  // question about publishing ice data, not a hardware type, so it loses the
-  // lander zone to Touchdown and stands nowhere. Yet it is plainly on the base:
-  // Chang'e-7 is out there in Touchdown's lander row, and VIPER is beside MK1
-  // in the same row. Without this set, opening Water Ice greyed the whole
-  // settlement to 0.28 and lit nothing at all — the one interaction that should
-  // have pointed at its hardware instead hid it.
+  // Selecting a race dims every district but its own, and a race's field is not always
+  // all on its own ground. Two of Water Ice's rovers are, but Chang'e-7 stands in
+  // Touchdown's lander row, VIPER beside the MK1 there, and IM-4 is the Nova-C in the
+  // same row.
   //
   // So light a race's members wherever they happen to stand, plus whoever is
-  // carrying them and whichever vehicle they share. VIPER has no plot of its
-  // own and is drawn inside MK1, so MK1 is what has to stay lit for the rover
-  // to be visible. IM-4 is the Nova-C already in the same row.
+  // carrying them and whichever vehicle they share. VIPER is drawn with MK1, so MK1 is
+  // what has to stay lit for the rover to be visible.
   const litProjectIds = useMemo(() => {
     const lit = new Set<string>()
     if (!selectedRaceId) return lit
     const open = surfaceTrees.find((t) => t.raceId === selectedRaceId)
     for (const p of open?.projects ?? []) {
       lit.add(p.id)
-      // VIPER is drawn on MK1, and IM-4 is the Nova-C already in the landing
-      // zone. Either way the thing on screen is not the roster id, and that
-      // thing is what has to stay lit.
+      // The thing on screen is not always the roster id, and the thing on screen is
+      // what has to stay lit.
       const shownWith = CARRIED_BY[p.id] ?? SAME_VEHICLE[p.id]
       if (shownWith) lit.add(shownWith)
     }
@@ -475,9 +473,7 @@ export default function MoonBaseZeroIndex() {
   const siteDir = (raceId: string | undefined) =>
     raceId ? layout.districts.get(raceId) : undefined
 
-  // The plots a race with no district of its own can still be seen from.
-  // Water Ice never gets the lander zone. Chang'e-7 has a pad in it, VIPER is
-  // drawn on MK1's deck, and IM-4 is the Nova-C already parked there — see
+  // The plots a race with no district of its own can still be seen from: see
   // standIdsForRace.
   const standDirs = (raceId: string): Vec3[] => {
     const tree = surfaceTrees.find((t) => t.raceId === raceId)
@@ -506,29 +502,6 @@ export default function MoonBaseZeroIndex() {
       setFocus({ lat, lon, view: 'sky', heightM: stations[0].altM })
       return
     }
-    // A competitor whose pressure shell is UNDER the surface is framed inside
-    // its vault instead. Same logic as the orbital case above and for the same
-    // reason: it keeps its plot, and the mound, head house and radiator wall on
-    // it are real hardware on real regolith — but the habitat itself cannot be
-    // seen from any above-ground viewpoint, because four meters of regolith is
-    // the entire point of it (see lib/lunar-atlas/subplan).
-    const vault = buriedVault(project.id)
-    const vaultPlot = vault && layout.plots.get(project.id)
-    if (vault && vaultPlot) {
-      const ll = vector3ToLatLon(vaultPlot.dir)
-      setFocus({
-        lat: ll.lat,
-        lon: ll.lon,
-        view: 'sub',
-        sub: {
-          subjectDepthM: vault.subjectDepthM,
-          eyeDepthM: vault.eyeDepthM,
-          standoffM: vault.standoffM,
-          axisBearingDeg: vaultAxisBearingDeg(vaultPlot.slot),
-        },
-      })
-      return
-    }
     const race = siteRaceId ?? selectedRaceId ?? undefined
     // Always the competitor's own plot, including for a rover — the vehicle
     // lapping the spine is a second, scenery copy of a machine that is also
@@ -537,10 +510,8 @@ export default function MoonBaseZeroIndex() {
     // option, because the lot really was empty; it also meant the camera's
     // subject was somewhere different every time you clicked it.
     // A rider has no plot of its own, and neither does a later flight of a
-    // vehicle already standing. VIPER is drawn on MK1's deck; IM-4 is the
-    // Nova-C in the landing zone. Without this, picking either out of the
-    // Water Ice list found neither a plot nor a district and the camera
-    // stayed where it was.
+    // vehicle already standing. VIPER is drawn beside MK1; IM-4 is the Nova-C on the
+    // landing ground.
     const plot =
       layout.plots.get(project.id) ??
       layout.plots.get(CARRIED_BY[project.id] ?? '') ??
@@ -567,6 +538,7 @@ export default function MoonBaseZeroIndex() {
       lon: ll.lon,
       view: 'surface',
       subjectM: displaySizeM(project),
+      fromDeg: race ? racePlan(race, layout)?.viewFromDeg : undefined,
     })
   }
 
@@ -581,11 +553,14 @@ export default function MoonBaseZeroIndex() {
     // that lists the project, and for Starship that is the crewed landing,
     // which switches off the live Touchdown market. A dimmed asset still
     // opens the district it stands in. One the layout kept off that district
-    // is selected on its own plot instead.
+    // is selected on its own plot instead. Of two races that both have ground,
+    // it belongs to the one that stands it there.
+    const owner = layout.plots.get(id)?.raceId
     const tree = treeForProjectClick(id, surfaceTrees, trees, {
       openRaceId: selectedRaceId,
       fromDeepLink: opts?.fromDeepLink,
-      hasDistrict: (raceId) => layout.districts.has(raceId),
+      hasDistrict: (raceId) =>
+        layout.districts.has(raceId) && (!owner || owner === raceId),
     })
     const raceId = tree?.raceId ?? `type:${project.type}`
 
@@ -603,7 +578,7 @@ export default function MoonBaseZeroIndex() {
         openRaceId: selectedRaceId,
         fromDeepLink: opts?.fromDeepLink,
         hasDistrict: (districtRaceId) => layout.districts.has(districtRaceId),
-        keptOffDistrict: (projectId) => projectId === CREWED_PAD_PROJECT_ID,
+        keptOffDistrict: (projectId) => Boolean(crewedPadOf(projectId)),
       })
     ) {
       // Same as the hovering district pin: fill this cluster, dim the rest,
@@ -692,20 +667,20 @@ export default function MoonBaseZeroIndex() {
   //
   // A race with a district is framed on that district. A race without one is
   // framed on the hardware it can actually be seen on: the midpoint of those
-  // plots, so the landing-zone machines Water Ice is won on — Chang'e-7,
-  // VIPER on MK1, and the Nova-C that flies IM-4 — all land in the shot
-  // instead of the camera picking the first and leaving the others at the
-  // edge. No subject size is passed, because this is a roster
-  // shot — the same wide framing a district gets — not a drill-in on one
-  // machine.
+  // plots, so they all land in the shot instead of the camera picking the first and
+  // leaving the others at the edge. No subject size is passed, because this is a roster
+  // shot, not a drill-in on one machine; where it stands and aims is raceShot's.
   const flyToSite = (raceId: string) => {
+    const clear = window.innerWidth < 768 ? CLEAR_PHONE : CLEAR_WIDE
+    const shot = raceShot(raceId, layout, dataset.projects, clear)
+    if (shot) {
+      setFocus(shot)
+      return
+    }
     const dirs = standDirs(raceId)
-    const dir =
-      siteDir(raceId) ??
-      (dirs.length ? centroidDirection(dirs.map((d) => vector3ToLatLon(d))) : undefined)
-    if (!dir) return
-    const ll = vector3ToLatLon(dir)
-    setFocus({ lat: ll.lat, lon: ll.lon, view: 'surface' })
+    if (!dirs.length) return
+    const ll = vector3ToLatLon(centroidDirection(dirs.map((d) => vector3ToLatLon(d))))
+    setFocus({ lat: ll.lat, lon: ll.lon, view: 'surface', fromDeg: BEST_SIDE_DEG })
   }
 
   // Clicking a site opens its tech tree: the prediction-market race view when
@@ -734,14 +709,12 @@ export default function MoonBaseZeroIndex() {
     // A goal IS a race now, so its id is the race key — no category detour.
     setSelectedRaceId(g ? g.id : null)
     if (g && (siteDir(g.id) || standDirs(g.id).length)) {
-      // District races frame their own ground. A race standing in someone
-      // else's district — Water Ice — frames that hardware instead. The
-      // legend reaches this through handleSelectTree; a ?race= link and the
+      // The legend reaches this through handleSelectTree; a ?race= link and the
       // project panel reach it here, and the two have to land in the same
       // place.
       flyToSite(g.id)
     } else if (g?.location) {
-      // A race with no ground on the base (the crewed landing) has only a
+      // A race with no ground on the base has only a
       // catalogue location far off the terrain patch. Hold the base view.
       setFocus(null)
     }

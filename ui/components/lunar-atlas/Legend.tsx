@@ -2,6 +2,7 @@ import { useLayoutEffect, useState } from 'react'
 import { AdjustmentsHorizontalIcon } from '@heroicons/react/24/outline'
 import {
   PROJECT_TYPE_GLYPH,
+  LAYOUT_NOTE,
   SCALE_NOTE,
   orgColor,
 } from '@/lib/lunar-atlas/display'
@@ -30,10 +31,8 @@ export type RaceEntry = {
   onLadder?: boolean
   /**
    * Set when this race is decided somewhere other than the Moon, and carries
-   * the short label for it. Night Shift is the only one: it is won in a
-   * thermal-vacuum chamber, so it has no district and never will. Marked
-   * rather than left blank, because a race missing from the globe otherwise
-   * reads as one whose models have simply not been built yet.
+   * the short label for it. Night Shift is the only one: its machines stand on
+   * the base to be compared, but it is won in a thermal-vacuum chamber on Earth.
    * See EARTH_SIDE_VENUE.
    */
   venueChip?: string
@@ -310,9 +309,10 @@ export default function Legend({
 
           {/* The base is 1:1 except for the smallest hardware, and a viewer
               comparing two machines on screen deserves to know which of the
-              two facts they are reading. See SCALE_NOTE. */}
+              two facts they are reading, and what in the layout is NASA's. See
+              SCALE_NOTE and LAYOUT_NOTE. */}
           <p className="border-t border-white/10 pt-3 text-[10px] leading-snug text-white/35">
-            {SCALE_NOTE}{' '}
+            {LAYOUT_NOTE} {SCALE_NOTE}{' '}
             <a
               href="/moonbase/ATTRIBUTION.md"
               target="_blank"

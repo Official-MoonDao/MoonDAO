@@ -572,6 +572,13 @@ export const DETAIL_OCTAVES: [number, number][] = [
 // decodes to exactly zero, which 0.5 would not.
 const GROUND_MAP_GLSL = `vec2 groundUv = (vUv - groundMapFrame.xy) * groundMapFrame.z + 0.5;
 vec4 groundTexel = texture2D(groundMap, groundUv);
+// The outposts' maps lie side by side in one texture. Only the nearer one can reach this
+// pixel, and both are neutral where they meet.
+float outpostSide = step(distance(vUv, outpostFrame[1].xy), distance(vUv, outpostFrame[0].xy));
+vec3 outpostHere = mix(outpostFrame[0], outpostFrame[1], outpostSide);
+vec2 outpostUv = clamp((vUv - outpostHere.xy) * outpostHere.z + 0.5, 0.0, 1.0);
+vec4 outpostTexel = texture2D(outpostMap, vec2((outpostUv.x + outpostSide) * 0.5, outpostUv.y));
+groundTexel += outpostTexel - vec4(vec3(128.0 / 255.0), 0.0);
 float trackHere = texture2D(trackMap, groundUv).r * trackPresence;
 diffuseColor.rgb *= 1.0 + (groundTexel.b * 255.0 - 128.0) / 127.0;
 diffuseColor.rgb *= 1.0 - 0.46 * trackHere;`
@@ -664,6 +671,8 @@ uniform vec3 mapXDir;
 uniform sampler2D groundMap;
 uniform sampler2D trackMap;
 uniform vec3 groundMapFrame;
+uniform sampler2D outpostMap;
+uniform vec3 outpostFrame[2];
 uniform float trackPresence;
 uniform vec2 trackTexel;
 `),

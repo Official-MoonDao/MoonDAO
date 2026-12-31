@@ -1,41 +1,39 @@
 // The site plan for Moon Base Zero.
 //
-// The base is laid out as eight DISTRICTS, one per capability race, on a CITY
-// GRID on the ridge crest rather than at the projects' (approximate, heavily
-// overlapping) real coordinates — so the patch reads as one town instead of
-// scattered hardware. Offsets are REAL METERS in the terrain's map frame
-// [+east, +north]; the base is true to scale.
+// Offsets are REAL METERS in the terrain's map frame [+east, +north]; the base is
+// true to scale, on the ridge crest between Shackleton and de Gerlache.
 //
-// A district is a lot shared by everyone competing to do one thing: all three
-// fission bids stand in the power district, all four comms bids in the comms
-// district. That is not how a real base would be built — nobody erects three
-// competing reactors side by side — but it is what the scene is FOR. This is a
-// prediction market rendered as ground truth, and the thing being predicted is
-// which of these machines ends up on the Moon. Standing the rivals on the same
-// lot is what lets you see the bet: press a race and its whole field lights up
-// in one place, at one scale, on the same regolith.
+// WHAT IS NASA'S AND WHAT IS OURS
+//
+// NASA has published no site, street plan, pad size or building layout for its Moon
+// Base. What it has published is a principle and one figure of distances ("Notional
+// Site and Layout", Human Exploration Architecture Vol. 02: Moon Base, December 2026,
+// p. 12, "to be refined by future analyses"): a central habitat complex holding
+// habitation, logistics and solar power, landers more than a kilometre away from it,
+// fission power a kilometre from the crew, and science further out still, joined by
+// traverse paths. "Less like a sprawling city on Earth than a series of towns".
+//
+// So the plan is three places:
+//
+//   the TOWN, on the crest: habitats, oxygen, rovers, comms, pad builders, night
+//   power, the solar masts, and the launcher at its northeast end;
+//   the LANDING GROUND, a kilometre southwest along the same crest (OUTPOST_MIN_M);
+//   the REACTORS, a kilometre east, on a bench 50 m below the crest.
+//
+// The distances are NASA's. The street grid in town, and rivals standing side by side
+// on one lot, are this site's own arrangement: nobody erects three competing reactors
+// next to each other, but standing the rivals together is what lets you see the race.
 //
 // THE STREET PLAN IS A GRID
 //
-// Three AVENUES run northeast along the ridge and CROSS STREETS run square
-// across them, all on one 55 m grid. Every district is zoned onto a CITY BLOCK
-// of one or more grid cells, and its competitors are seated round the inside of
-// that block facing the streets that bound it, every one of them the same
-// setback off the pavement. The middle avenue is MAIN AVENUE: it runs the whole
-// length of the base, out past the town at both ends to the landing zone and
-// the mass driver, and it is the street the rovers drive.
+// Three AVENUES run northeast along the ridge and CROSS STREETS run square across
+// them, all on one 55 m grid. Every district in town is zoned onto a CITY BLOCK of one
+// or more grid cells, and its competitors are seated round the inside of that block
+// facing the streets that bound it, every one the same setback off the road. The
+// middle avenue is MAIN AVENUE, the street the rovers drive.
 //
-// The grid is as TIGHT as the rosters allow. 55 m is the smallest cell the
-// one-cell races fit at full setback, and every cell in town is taken: a race
-// that needs more ground takes more cells as one block, rather than every block
-// being sized for the largest race and standing half empty. The town is a 4 x 3
-// rectangle of cells with no gaps in it, so every district has neighbours
-// across the street on every side it has a street.
-//
-// The plan this replaces was one straight spine with a dead-end branch out to
-// each district. It was correct and it read as a road with things hung off it:
-// one line across the frame, with eight clusters at the ends of eight stubs and
-// open regolith between all of them.
+// 55 m is the smallest cell the one-cell races fit at full setback, and every cell in
+// town is taken: a race that needs more ground takes more cells as one block.
 //
 // WHERE THE TOWN STANDS
 //
@@ -51,48 +49,28 @@
 //       130       2.9 m       6.4%
 //       240       1.5 m       5.1%
 //
-// And North and South Avenue, end to end: 7.8 m and 6.3 m of relief, worst
-// steps 10.6% and 6.0%. Starting the town at 0 instead puts the first cross
-// street at 14.6%; starting it further northeast buys nothing and moves the
-// whole base away from the centre of the patch.
-//
 // WHY THE AVENUES RUN ON 40 DEGREES
 //
-// Main Avenue is the old spine, on the old spine's bearing, and the reasons it
-// was chosen still hold. A long straight road has nowhere to hide from grade,
-// so the bearing was measured off the same height field the terrain draws
-// from: profiled over the old spine's 730 m, every whole bearing, at 5 m
-// stations, 40 deg comes out at 12.7 m of relief end to end (24th of 180) and
-// never pitches past 8.0% (14th of 180) — the only bearing in the top 15% on
-// both. It is also the mass driver guideway's heading (TRACK_HEADING_DEG, see
-// trackplan), levelled against the same field for its own reasons, so the
-// launcher reads as the street continuing out of town. And it lies ~79 deg off
-// the home camera's view axis, so the avenues run ACROSS the frame and the
-// cross streets recede into it, which is the view of a grid that reads as one.
-//
-// WHAT IS HERE THAT IS NOT A RACE
-//
-// The SOLAR FARM (see SOLAR_ARRAYS, below the district keep-out). Nobody is
-// competing to build the colony's own generation, so it is not a district and
-// has no roster. It takes a two-cell block of its own in the south row, and a
-// strip behind North Avenue facing the habitats.
+// Because the crest does. Carried on southwest past the town, the same line stays on
+// top of the ridge for 1.4 km, which is what makes Main Avenue the haul road to the
+// landing ground as well. It is also the mass driver guideway's heading
+// (TRACK_HEADING_DEG, see trackplan), and it lies ~79 deg off the home camera's view
+// axis, so the avenues run ACROSS the frame and the cross streets recede into it.
 //
 // Nothing here is hand-authored twice. The districts name their block, and the
 // district's position, its plot packing (districtSlots), the ground it keeps and
-// the street network (BASE_STREETS) are all derived from that: a block that is
-// zoned brings its four streets with it, and a race that gains a competitor gets
-// another lot round its block without a road being drawn for it.
+// the street network (BASE_STREETS) are all derived from that.
 //
-// This lives in lib because three unrelated parts of the scene need the same
-// plan: the page places the sites from it, the model layer takes each site's
-// heading from it, and the roads are laid out against it.
+// This lives in lib because unrelated parts of the scene need the same plan: the page
+// places the sites from it, the model layer takes each site's heading from it, and the
+// roads are laid out against it.
 
-// The solar farm is surveyed to the light rather than to the ridge, so it needs
-// the one place the sun's bearing is written down. Taking it from here rather
-// than repeating the number is the same discipline sun.ts's own comment asks
-// for: a hand-copied azimuth is how the 40/50 degree confusion started.
-import { SUN_LOCAL_BEARING_DEG, SUN_LOCAL_ELEV_DEG } from './sun'
+import { SUN_LOCAL_ELEV_DEG } from './sun'
 import type { ProjectType } from './types'
+
+// The least distance NASA's layout figure puts between the habitats and either a
+// lander or a reactor.
+export const OUTPOST_MIN_M = 1000
 
 // Heading of Main Avenue, and so of every avenue, degrees CCW from east (see
 // `dirFor`). The cross streets run square to it. Still called the SPINE because
@@ -179,12 +157,13 @@ export function spineCoords(p: { east: number; north: number }): {
   }
 }
 
-// Where Main Avenue starts and stops, in meters along: far enough past the
-// districts at each end — the landing zone to the southwest, the mass driver's
-// breach works to the northeast — to run clear of both, and asserted against
-// them rather than eyeballed.
-export const SPINE_START_M = -90
+// Where Main Avenue stops at the northeast end, in meters along: past the mass
+// driver's breach works. Its other end is SPINE_START_M, out at the landing ground.
 export const SPINE_END_M = 320
+
+// How far southwest the TOWN reaches along Main Avenue. Beyond this it is a haul road:
+// no lighting, no staged cargo, no patrol.
+export const TOWN_EDGE_ALONG_M = -90
 
 // ---------------------------------------------------------------------------
 // The grid
@@ -244,13 +223,13 @@ function cityBlock(col0: number, col1: number, row0: number, row1: number): City
 //   north 2  construction     rovers       habitat
 //   north 1  (two cells)      ISRU        (four cells)
 //   ---------------------- Main Avenue --------------------
-//   south 1    power          comms        solar farm (two cells)
+//   south 1  night power      comms        solar masts (two cells)
 export const CITY_BLOCKS = {
   construction: cityBlock(0, 1, 0, 2),
   isru: cityBlock(1, 2, 0, 1),
   rover: cityBlock(1, 2, 1, 2),
   habitat: cityBlock(2, 4, 0, 2),
-  power: cityBlock(0, 1, -1, 0),
+  night: cityBlock(0, 1, -1, 0),
   comms: cityBlock(1, 2, -1, 0),
   solar: cityBlock(2, 4, -1, 0),
 }
@@ -283,7 +262,8 @@ export type Spur = {
 }
 
 // A district's BRANCH: a dead-end road off Main Avenue, for a district that
-// stands off the grid. The mass driver is the one that does.
+// stands off the grid. The mass driver's is a short drive; the reactors' is the
+// kilometre out to them.
 export type Branch = {
   // Absolute compass bearing, degrees CCW from east.
   bearingDeg: number
@@ -305,8 +285,8 @@ export type Frontage =
   // approach, alternating sides. The default for anything with a `branch`.
   | 'terminus'
   // Flanking Main Avenue itself, one plot each side, with no block or branch.
-  // For the landing zone, whose pads must not be boxed in by streets or put at
-  // the end of a dead end — see BASE_PLAN.lander.
+  // For the landing ground, which the haul road runs through — see
+  // BASE_PLAN.lander.
   | 'flank'
   // No road through the lot at all, assets standing in a line along one shared
   // axis. For the unzoned races standing past the end of town (see
@@ -348,12 +328,23 @@ export type SitePlan = {
   // from its roads — its keep-out, used to hold base-wide filler off it. A
   // block district keeps its whole block instead and does not use this.
   block?: number
+  // For a district at the end of a road: how many meters of that road, back from its end,
+  // are the district's own ground. Absent, all of it. The reactors' track runs the length
+  // of a town through open country before it reaches them.
+  frontageM?: number
   // For a 'lot' district only: the compass bearing, degrees CCW from east, that
   // its assets stand along, largest to smallest.
   lotAxis?: number
   // For a 'flank' district only: which side of the spine the largest plot
   // takes, +1 for left of the outbound (northeast) direction.
   flankSide?: 1 | -1
+  // The one side its machines can be seen from, as a bearing out from the district,
+  // degrees CCW from east. Absent, the race opens from one of GOOD_SIDES_DEG and a
+  // single machine from whichever side the camera is already on.
+  viewFromDeg?: number
+  // The bearing every machine here holds its front along, degrees CCW from east,
+  // for hardware whose heading matters. Absent, it shows the visitor its front.
+  noseDeg?: number
 }
 
 // One competitor's plot within its district: an absolute position in the same
@@ -749,8 +740,7 @@ export function districtAlongM(plan: SitePlan): number {
 //
 // Read off the point rather than stored per project because lots are assigned
 // by roster rank: changing any competitor's footprint can move it to another
-// side of its block, and a stored bearing would then be silently stale. The
-// buried habitats lay their vaults square to this street (see subplan.ts).
+// side of its block, and a stored bearing would then be silently stale.
 export function frontingRoad(
   plan: SitePlan,
   p: { east: number; north: number }
@@ -801,37 +791,44 @@ export function frontingRoad(
 // Where the districts stand
 // ---------------------------------------------------------------------------
 
-// Eight districts, six of them in town. Which race gets which block is function
-// first and composition second.
-//
-// The landing zone and the launcher are the two things on the plan that throw
-// mass, so they stand off the grid at opposite ends of Main Avenue, just out of
-// town. Construction takes the first column, on the corner the pads and the
-// haul road come in by, and ISRU the Main Avenue cell next to it, because the
-// whole argument for making oxygen on the Moon is pumping it into a lander.
-// The habitat race takes the far end of the north side, the quietest address
-// on the plan; power takes the opposite corner of town, across Main Avenue and
-// two cells down from it. Fission plants go where the crew isn't.
+// Seven districts in town and two outposts. Construction takes the first column, on the
+// corner the haul road comes in by, and ISRU the Main Avenue cell next to it. The
+// habitat race takes the far end of the north side.
+export const LANDING_ALONG_M = -1012
+
+// The side a race is looked at from, as a bearing out from its ground, degrees CCW from
+// east. From the southeast the sun rakes across the machines from the right, and Earth and
+// the Milky Way stand behind them. It is the side the home view is on, so opening a race
+// from there zooms straight in. A race may be opened from a little to either side of it.
+export const BEST_SIDE_DEG = 305
+export const GOOD_SIDES_DEG: readonly number[] = [305, 315, 325, 335, 345, 295, 285]
+
+// Where the reactors' track leaves Main Avenue, and where it goes. Every line from the
+// end of town to the bench was profiled; this one never pitches past 15%.
+export const REACTOR_TRACK_ALONG_M = 300
+export const REACTOR_TRACK_BEARING_DEG = 1.7
+export const REACTOR_TRACK_M = 990
+
 export const BASE_PLAN: Partial<Record<ProjectType, SitePlan>> = {
-  // LANDING ZONE, just southwest of town. The pads FLANK Main Avenue rather
-  // than taking a block, and this is the one district that must not be boxed in
-  // by streets.
+  // LANDING GROUND, a kilometre southwest down the crest.
   //
-  // With no air to slow it, plume-thrown regolith travels ballistic arcs, so
-  // what a pad wants is a clear sightline and two ways out of it, not four
-  // streets of neighbours. So the pads stand either side of Main Avenue, 55 m
-  // short of the first cross street, and the haul road runs BETWEEN them and
-  // carries straight on into town.
-  lander: offGrid(-35, {
+  // Exhaust in a vacuum is not stopped by air: Apollo's blew soil off at kilometres a
+  // second, in a sheet only a degree or three off the ground. Distance and terrain are
+  // the two protections there are, and this spot has both. It is over 1,000 m from the
+  // nearest thing in town, and the crest between the two rises 14 m, which stands in
+  // the way of anything leaving here at less than about two and a half degrees.
+  //
+  // Six small landers stand either side of the haul road, each on its own 15 m patch
+  // of bare soil with a berm on the side facing town (see groundworks.ts). They are not
+  // on built pads, because nobody plans one for a lander this size.
+  lander: offGrid(LANDING_ALONG_M, {
     turn: 0,
     front: 'flank',
     flankSide: 1,
-    // Blue Moon MK1's 4.8 m pad plus its frontage off the avenue, with the other
-    // Touchdown pads packed down both flanks.
-    block: 20,
+    block: 28,
   }),
 
-  // ISRU YARD, on Main Avenue in the second column, a block from the pads.
+  // ISRU YARD, on Main Avenue in the second column.
   isru_plant: onBlock(CITY_BLOCKS.isru, { turn: 8 }),
 
   // CONSTRUCTION, the first column, two cells deep: the ground these machines
@@ -841,24 +838,17 @@ export const BASE_PLAN: Partial<Record<ProjectType, SitePlan>> = {
 
   // THE HABITAT RACE, a four-cell superblock at the far end of the north side:
   // Artemis Base Camp and China/Russia's ILRS against Thales' MPH, Sierra's
-  // LIFE and Toyota's Lunar Cruiser. Five plots up to 38 m across need about
-  // 90 m of block each way, which is why this is the one race on more than two
-  // cells.
+  // LIFE and Toyota's Lunar Cruiser.
   //
-  // Faces North Avenue first, so the two largest lots — Artemis Base Camp and a
-  // buried module — front the back street rather than the haul road every
-  // tanker and paving machine on the base uses; the smaller ones fill in round
-  // the block.
+  // Faces North Avenue first, so the largest lot, Artemis Base Camp, fronts the back
+  // street rather than the haul road every tanker and paving machine on the base uses;
+  // the smaller ones fill in round the block.
   habitat: onBlock(CITY_BLOCKS.habitat, {
     turn: 0,
     faces: ['northwest', 'southwest', 'northeast', 'southeast'],
   }),
 
-  // ROVER DEPOT, behind ISRU on the lane. This is the one district that shows
-  // its field TWICE, and the duplication is deliberate: each rover stands on its
-  // own lot here, exactly as every other race's hardware stands on its, and a
-  // SECOND copy of the same field drives Main Avenue (see PATROL), which is what
-  // makes rovers the only moving things on the base.
+  // THE SMALL ROVERS, behind ISRU on the lane, each on its own lot.
   rover: onBlock(CITY_BLOCKS.rover, { turn: -6 }),
 
   // COMMS AND NAVIGATION, the middle of the south row. Ground stations want
@@ -872,9 +862,26 @@ export const BASE_PLAN: Partial<Record<ProjectType, SitePlan>> = {
     faces: ['southeast', 'southwest', 'northeast', 'northwest'],
   }),
 
-  // POWER, the first cell of the south row, on the corner across Main Avenue
-  // from construction and as far from the habitats as the town allows.
-  power: onBlock(CITY_BLOCKS.power, { turn: 6 }),
+  // REACTORS, a kilometre east of town at the end of their own track.
+  //
+  // NASA's layout figure draws a one-kilometre safety radius round fission power. Every
+  // reactor here stands at least that far from every habitat, on a bench 50 m below the
+  // crest, so the ridge itself is between them and the crew.
+  power: offGrid(REACTOR_TRACK_ALONG_M, {
+    turn: 6,
+    branch: { bearingDeg: REACTOR_TRACK_BEARING_DEG, lengthM: REACTOR_TRACK_M, width: 0.72 },
+    block: 34,
+    frontageM: 30,
+    // Fronts away from town, so the bank of soil behind each core is between it and the
+    // crew. Seen from the southeast, with the sun on them.
+    noseDeg: REACTOR_TRACK_BEARING_DEG,
+    viewFromDeg: BEST_SIDE_DEG,
+  }),
+
+  // NIGHT POWER, the first cell of the south row: the small heat sources and batteries
+  // that carry a machine through a lunar night. They go on the machine they keep alive,
+  // so unlike the reactors they belong in among everything else.
+  other: onBlock(CITY_BLOCKS.night, { turn: 6 }),
 
   // LUNAR MASS DRIVER, just past the end of town at the head of Main Avenue,
   // on a short drive square off it to the northwest.
@@ -895,32 +902,74 @@ export const BASE_PLAN: Partial<Record<ProjectType, SitePlan>> = {
 }
 
 // ---------------------------------------------------------------------------
-// The crewed pad
+// The crewed pads
 // ---------------------------------------------------------------------------
 
-// Starship HLS, on a pad of its own at the southwest end of North Avenue.
+// The two landers that carry crew, each on a built pad off the haul road, past the small
+// landers and more than a kilometre from town.
 //
-// A pad rather than a district. The landing zone is Touchdown's, and a 52 m
-// vehicle packed in among its CLPS-class pads would set the spacing for all of
-// them, so Starship stands here even when it races in Touchdown. With no
-// standing race behind it (see buildColonyLayout) it is scenery: no beacon,
-// name card or click target.
+// Pads rather than plots, whichever races field them, because these are the landers here
+// that need one: at tens of tonnes their engines would dig into bare soil. One that no
+// standing race fields (see buildColonyLayout) is scenery: no beacon, name card or click
+// target.
 //
-// The ground picks the spot. A 64 m deck seats on the highest point under it,
-// so relief across the footprint is skirt standing proud of the regolith. At
-// the head of Main Avenue that is 8.8 m; here, on North Avenue's own line, it
-// is 1.5 m, 65 m clear of every district. North Avenue runs on out of town onto
-// the deck (see avenueLine), and that stretch never pitches past 2.9%.
-export const CREWED_PAD_PROJECT_ID = 'spacex-starship-hls'
+// The ground picks the spots. Relief under a pad is fill that has to be hauled in, and
+// these are the flattest 54 m circles beyond the landing ground: 2.3 and 2.6 m across.
+export type CrewedPad = {
+  projectId: string
+  alongM: number
+  acrossM: number
+  east: number
+  north: number
+}
+const crewedPad = (projectId: string, alongM: number, acrossM: number): CrewedPad => ({
+  projectId,
+  alongM,
+  acrossM,
+  ...at(alongM, acrossM),
+})
+export const STARSHIP_PAD = crewedPad('spacex-starship-hls', -1372, 58)
+export const MK2_PAD = crewedPad('blue-origin-blue-moon-mk2', -1186, -86)
+export const CREWED_PADS: readonly CrewedPad[] = [STARSHIP_PAD, MK2_PAD]
+export const crewedPadOf = (projectId: string) =>
+  CREWED_PADS.find((p) => p.projectId === projectId)
 
-// Radius of the pad's graded deck. The model layer's own deck for a 52 m
-// lander is 31.2 m (GRADED_DECK_FRACTION in ProjectModel); this is that,
-// rounded up, because this module must not depend on what the assets look like.
-export const CREWED_PAD_R_M = 32
+// Metzger & Autry size a pad for a 40-tonne lander in two zones: thick paving under the
+// engines and a thinner apron out to where the exhaust can no longer lift soil ("The
+// Cost of Lunar Landing Pads with a Trade Study of Construction Methods", 2022).
+export const CREWED_PAD_CORE_R_M = 12
+export const CREWED_PAD_R_M = 27
+// Their paving is 7.6 cm thick in the middle and 2.5 cm outside it.
+export const CREWED_PAD_CORE_RISE_M = 0.051
 
-export const CREWED_PAD_ALONG_M = -85
+// ---------------------------------------------------------------------------
+// Races that share their hardware type with another
+// ---------------------------------------------------------------------------
 
-export const CREWED_PAD = at(CREWED_PAD_ALONG_M, NORTH_AVENUE_ACROSS_M)
+// A district is drawn per hardware type, so when two races run the same hardware one of
+// them needs ground of its own. By race id, with the name its marker goes by. Only
+// competitors that stand nowhere else are placed here: Chang'e 7 is in Water Ice too, and
+// stays where it landed.
+export const RACE_PLAN: Record<string, SitePlan & { name: string }> = {
+  // THE CREWED LANDING: the two pads. Its centre is the haul road between them.
+  'shared-crewed-lander': {
+    name: 'Crewed landers',
+    ...offGrid((STARSHIP_PAD.alongM + MK2_PAD.alongM) / 2, { turn: 0, front: 'flank', block: 10 }),
+  },
+  // THE CREWED ROVERS, parked where the haul road comes into town. Copies of the same
+  // field drive Main Avenue (see PATROL), which makes them the only moving things on the
+  // base.
+  'shared-lunar-rover': {
+    name: 'Crewed rovers',
+    ...offGrid(-74, { turn: -10, front: 'flank', flankSide: -1, block: 14 }),
+  },
+  // WATER ICE: the rovers that go looking, at the town end of the landing ground, on
+  // their way off it. The ice itself is in shadow, down off the crest.
+  'shared-ice': {
+    name: 'Ice prospectors',
+    ...offGrid(-950, { turn: 8, front: 'flank', flankSide: 1, block: 10 }),
+  },
+}
 
 // ---------------------------------------------------------------------------
 // The streets
@@ -985,7 +1034,8 @@ function street(
   }
 }
 
-// MAIN AVENUE, the whole length of the base.
+// MAIN AVENUE, the whole length of the base, and the haul road it becomes southwest of
+// town.
 function mainAvenue(): Street {
   const a = at(SPINE_START_M)
   const b = at(SPINE_END_M)
@@ -995,11 +1045,25 @@ function mainAvenue(): Street {
   }
 }
 
+// The drive from the haul road onto a crewed pad.
+function padDrive(pad: CrewedPad): Street {
+  return street(
+    RANK_STREET,
+    CROSS_STREET_WIDTH,
+    at(pad.alongM),
+    at(pad.alongM, pad.acrossM - Math.sign(pad.acrossM) * CREWED_PAD_R_M),
+    ['lander']
+  )
+}
+
 // How far an outer avenue runs on past its last cross street. Longer than the
 // sweep a cross street's junction grades back along the avenue (its lane plus
 // JUNCTION_FILLET_M, about 8 m), or the stub is all junction apron and its end
 // can never fade out on its own.
 const AVENUE_TAIL_M = 20
+
+// Main Avenue's southwest end, a tail past the farther crewed pad's drive.
+export const SPINE_START_M = Math.min(...CREWED_PADS.map((p) => p.alongM)) - AVENUE_TAIL_M
 
 // A street running with the avenues at `acrossM`, along the full run of
 // blocks that front it. On the edge of town it is an OUTER AVENUE, with a tail
@@ -1012,10 +1076,7 @@ function avenueLine(acrossM: number): Street | null {
   const outer =
     acrossM === NORTH_AVENUE_ACROSS_M || acrossM === SOUTH_AVENUE_ACROSS_M
   const tail = outer ? AVENUE_TAIL_M : 0
-  // North Avenue runs on southwest out of town to the crewed pad's deck.
-  const padEnd =
-    acrossM === NORTH_AVENUE_ACROSS_M ? CREWED_PAD_ALONG_M + CREWED_PAD_R_M : Infinity
-  const from = Math.min(padEnd, Math.min(...fronting.map((b) => b.alongM[0])) - tail)
+  const from = Math.min(...fronting.map((b) => b.alongM[0])) - tail
   const to = Math.max(...fronting.map((b) => b.alongM[1])) + tail
   return street(
     outer ? RANK_AVENUE : RANK_LANE,
@@ -1089,6 +1150,7 @@ export const BASE_STREETS: Street[] = [
   mainAvenue(),
   ...AVENUE_LINES_M.map(avenueLine),
   ...CROSS_STREET_ALONG_M.map(crossStreet),
+  ...CREWED_PADS.map(padDrive),
   ...BRANCHED.flatMap((k) =>
     districtRoads(BASE_PLAN[k]!).map((road) => districtStreet(k, road))
   ),
@@ -1180,17 +1242,19 @@ export function districtGround(plan: SitePlan): Zone[] {
 
   return roads.map((r) => {
     const [de, dn] = dirFor(r.bearingDeg)
+    const runM = Math.hypot(r.to.east - r.from.east, r.to.north - r.from.north)
+    const ownM = Math.min(runM, plan.frontageM ?? runM)
     return {
-      a: [r.from.east, r.from.north] as [number, number],
+      a: [r.to.east - de * ownM, r.to.north - dn * ownM] as [number, number],
       b: [r.to.east + de * halfM, r.to.north + dn * halfM] as [number, number],
       halfM,
     }
   })
 }
 
-// Every district's ground, read straight from BASE_PLAN rather than duplicated,
+// Every district's ground, read straight from the plans rather than duplicated,
 // so a district that moves or grows can never leave this stale.
-const DISTRICT_ZONES: Zone[] = Object.values(BASE_PLAN)
+const DISTRICT_ZONES: Zone[] = [...Object.values(BASE_PLAN), ...Object.values(RACE_PLAN)]
   .filter((p): p is SitePlan => !!p)
   .flatMap(districtGround)
 
@@ -1202,214 +1266,65 @@ function onRaceGround(east: number, north: number, marginM: number): boolean {
 }
 
 // ---------------------------------------------------------------------------
-// The solar farm
+// The solar masts
 // ---------------------------------------------------------------------------
 
-// Base-wide generation, and the one installation on the whole plan that belongs
-// to no race: nobody is competing to build the colony's own switchyard, so this
-// is the last piece of shared infrastructure standing.
+// The town's own generation, and the one installation that belongs to no race. NASA's
+// layout keeps solar power inside the habitat complex; the reactors are what covers the
+// weeks when the sun is behind a ridge.
 //
-// It exists for two reasons that happen to agree. A settlement with a mass
-// driver, an ISRU plant and a construction yard needs power on the order of
-// hundreds of kilowatts, and the reactors in the power district are only part
-// of that answer — a real base pairs fission with photovoltaics, because at the
-// pole PV is nearly continuous and fission is what covers the rest. And it is
-// what a town of this size zones a block for: generation, beside the district
-// that draws on it.
+// WHY THEY ARE ON MASTS
 //
-// WHY THE ARRAYS ARE TILTED RATHER THAN LAID FLAT
-//
-// Because of where the sun is. At this latitude it circles low and never climbs
-// overhead, so a panel laid flat sees it at a grazing angle and earns almost
-// nothing for its area, while a panel raked back to face it sees it square.
-// Every array on this base already follows that argument (see
-// SUN_LOCAL_BEARING_DEG in sun.ts, and the relay wings in skyplan): each one
-// here stands at the sun's own elevation, which at 20 deg is nearly
-// upright, and turns on its azimuth.
-//
-// They are ground-mounted, on a torque tube carried by two raked A-frames. An
-// earlier pass stood them on ten-meter masts instead, on the argument that
-// NASA's south-pole array work is a program about tall masts. That argument is
-// sound for a lander's own array, where the mast is buying HORIZON — a few
-// meters of height is the difference between seeing the sun and sitting in the
-// shadow of a crater rim. It buys a field nothing: a farm forty arrays wide
-// gets its horizon from the site, and a mast per array only adds structure,
-// shadow, and a pole in front of every panel.
-export const SOLAR_PANEL_HALF_W_M = 3.2
-export const SOLAR_PANEL_HALF_H_M = 2.8
+// Because of where the sun is. From this ridge it never climbs more than about two
+// degrees, so it comes in sideways and every hill, berm and building between a panel and
+// the horizon throws a shadow kilometres long. NASA's Vertical Solar Array Technology
+// project answers that with panels hung upright on a mast, set to make 10 kW with their
+// LOWER edge about 10 m off the ground. These are that: two upright blankets either side
+// of a boom, 10 m clear of the soil.
+export const SOLAR_BOTTOM_M = 10
+export const SOLAR_BLANKET_H_M = 7
+export const SOLAR_BLANKET_W_M = 2.1
+// Between the two blankets, for the boom.
+export const SOLAR_GAP_M = 0.5
+export const SOLAR_TOP_M = SOLAR_BOTTOM_M + SOLAR_BLANKET_H_M
 
-// Ground clearance under the assembly's lower edge. Enough to keep the
-// laminate out of the worst of the disturbed dust without raising the whole
-// frame's centre of mass for nothing.
-export const SOLAR_PANEL_BOTTOM_M = 0.7
+// Ground each mast needs to itself: the reach of its leveling legs.
+export const SOLAR_ARRAY_R_M = 2.6
 
-// How tall a standing array actually is, which is the number the row spacing
-// comes off. Derived rather than declared: the assembly is raked back at the
-// sun's elevation, so a unit of its length up the slope rises by that angle's
-// COSINE, and writing the height down separately would let it drift out of
-// agreement with the model that gets rendered.
-export const SOLAR_TOP_H_M =
-  SOLAR_PANEL_BOTTOM_M +
-  2 * SOLAR_PANEL_HALF_H_M * Math.cos((SUN_LOCAL_ELEV_DEG * Math.PI) / 180)
-
-// Ground each array needs to itself, which is what the seating and the keep-out
-// are both measured on: half the assembly's width, plus the reach of the
-// A-frame feet behind it.
-export const SOLAR_ARRAY_R_M = 4
-
-// Horizontal reach of one array's footprint either side of its own centre. The
-// assembly is raked back at the sun's elevation, so its top edge overhangs
-// behind the centre and its lower edge in front of it by the slope's SINE.
-const SOLAR_SLOPE_REACH_M =
-  SOLAR_PANEL_HALF_H_M * Math.sin((SUN_LOCAL_ELEV_DEG * Math.PI) / 180)
-
-// The closest two rows can stand before one shades the other, measured the way
-// the shadow actually lands: from the TOP edge of the casting array, which is
-// the part of it that overhangs furthest anti-sunward, to the LOWER edge of the
-// receiving one, which is the part that reaches furthest sunward.
-//
-// Centre-to-centre against the array's height is the tempting version of this
-// and it is wrong by two panel reaches — about 4 m here, which is half the
-// answer. A field pitched off that number looks correctly spaced and clips the
-// bottom of every row behind, which is the one failure a screenshot cannot show.
+// How far apart the masts stand. At the sun the base is drawn under, a blanket's shadow
+// falls its own height over the tangent of the sun's elevation before it reaches the
+// bottom of the next blanket, and this clears that with room to spare. Under the real
+// sun, two degrees up at most, any two masts in line with it shade each other whatever
+// the spacing, so what a field can do is stand few of them well apart.
 export const SOLAR_SHADOW_PITCH_M =
-  SOLAR_TOP_H_M / Math.tan((SUN_LOCAL_ELEV_DEG * Math.PI) / 180) +
-  2 * SOLAR_SLOPE_REACH_M
+  SOLAR_BLANKET_H_M / Math.tan((SUN_LOCAL_ELEV_DEG * Math.PI) / 180)
+export const SOLAR_PITCH_M = 30
 
-// Clear ground left between rows on top of that, so the field can be worked.
-// Blanket dust is the standing problem with lunar PV and the arrays are the one
-// installation here that needs regular physical attention, so a farm with no
-// way in is a farm that degrades. Wide enough for a suited crew with a cart.
-export const SOLAR_SERVICE_LANE_M = 4
+// One field of masts, in the spine's own frame: the middle of its lattice, and how many
+// stand along the avenues and across them.
+type SolarField = { alongM: number; acrossM: number; rows: number; bays: number }
 
-// How far apart the arrays stand: row to row along the lattice's own bearing,
-// and array to array across it within a row.
-//
-// Derived rather than declared, because every input is already written down and
-// a hand-set pitch is free to fall quietly inside the shadow figure the moment
-// the panel size or the sun changes. The bay pitch only has to stop two
-// neighbours' assemblies touching, with a lane between them: side by side they
-// are coplanar, facing the same way, and shadow each other not at all.
-export const SOLAR_ROW_PITCH_M = Math.ceil(
-  SOLAR_SHADOW_PITCH_M + SOLAR_SERVICE_LANE_M
-)
-export const SOLAR_BAY_PITCH_M = Math.ceil(
-  2 * SOLAR_PANEL_HALF_W_M + SOLAR_SERVICE_LANE_M
-)
-
-// Where one array's parts sit, in the model's own frame: +X is the direction
-// the face looks, +Y is up, +Z is across the assembly's width.
-//
-// Here rather than in the model, and returning plain numbers rather than
-// drawing anything, for one reason: the ONE thing about this hardware that has
-// to be true is that no part of the structure stands in front of the face, and
-// a claim like that is worth nothing unless something checks it. An earlier
-// version of this array hung the assembly off a ten-meter mast on a yoke, and
-// because the yoke offset the panel to -X while the mast stayed at 0, the mast
-// stood in front of the face and ran on two and a half meters past the top of
-// it — a pole through the middle of every panel in the field, in a render that
-// otherwise looked entirely plausible. The spec asserts against this.
-export function solarArrayFrame(elevRad: number) {
-  const sin = Math.sin(elevRad)
-  const cos = Math.cos(elevRad)
-  const halfW = SOLAR_PANEL_HALF_W_M
-  const halfH = SOLAR_PANEL_HALF_H_M
-
-  // The face, laid out from its LOWER EDGE, so its ground clearance is the
-  // number actually controlled rather than one that falls out. The centre lies
-  // back along -X and up along +Y from there by the slope's own components.
-  const lowX = sin * halfH
-  const centre: [number, number, number] = [0, SOLAR_PANEL_BOTTOM_M + cos * halfH, 0]
-  // The face's outward normal, which is what "in front of" is measured along.
-  const normal: [number, number, number] = [cos, sin, 0]
-
-  // The torque tube, behind the face's middle, and the A-frame that carries it:
-  // a raked back leg and a forward brace to each side, each on a bedded pad.
-  const tube: [number, number, number] = [centre[0] - 0.34, centre[1], 0]
-  const rakeZ = halfW * 0.56
-  const legs = [-1, 1].map((s) => ({
-    z: s * rakeZ,
-    back: [tube[0] - 1.15, 0, s * rakeZ] as [number, number, number],
-    fore: [lowX - 0.42, 0, s * rakeZ] as [number, number, number],
-  }))
-
-  return { halfW, halfH, centre, normal, tube, legs, tubeSpan: halfW * 1.9 }
-}
-
-// One field of the farm: where its lattice is centred, in the spine's own
-// frame, how many stations to try in each direction, and which way it is
-// surveyed.
-type SolarField = {
-  alongM: number
-  acrossM: number
-  rows: number
-  bays: number
-  // Bearing the rows STACK along — so the row LINES, which are what the eye
-  // actually reads a field by, run across this. Defaults to the sun's own
-  // bearing, which is the orientation that costs the least shadow. Set it to
-  // survey a field to something on the ground instead.
-  bearingDeg?: number
-}
-
-// The farm is TWO fields rather than one, either side of town.
-//
-// Split for the reason any real installation splits its generation: a single
-// field is a single point of failure, and losing all of it to one impact, one
-// bad dust event or one blown switchyard is the outcome the whole plant exists
-// to avoid. Distributing it is also how a base actually grows — you build the
-// field you need, and when you need more you build another one where there is
-// room, rather than going back and widening the first.
-//
-// Both are SURVEYED TO THE GRID rather than to the sun: on a town of square
-// blocks, a lattice at its own angle reads as debris rather than as plant. It
-// costs them almost nothing, because the sun's bearing is about as far off the
-// avenues' (40 degrees) as off the cross streets' — the rows are pitched for that sun (above), and the spec checks
-// every PAIR of arrays against its shadow rather than arguing from the pitch,
-// because a lattice off the sun's axis is the case where pitch alone stops being
-// proof. Each array still turns onto the sun individually; the lattice and the
-// panel aim are separate decisions.
-//
-// Both are also hundreds of meters from the landing pads. Ejecta off an airless
-// body leaves at orbital speed and does not come back down, so a field of glass
-// is close to the worst thing to put near a pad.
+// Two fields, either side of the habitats, so that losing one does not lose both: a
+// two-cell block in the south row, and the open ground behind North Avenue.
 const SOLAR_FIELDS: SolarField[] = [
-  // The main field, on its own two-cell block in the south row, so it fills a
-  // block like any district does. Rows square across Main Avenue, parallel to
-  // the cross streets either side of the block. 7 x 3 is the whole block: one
-  // more bay in either direction puts an array inside a street's setback.
   {
     alongM: (CITY_BLOCKS.solar.alongM[0] + CITY_BLOCKS.solar.alongM[1]) / 2,
     acrossM: (CITY_BLOCKS.solar.acrossM[0] + CITY_BLOCKS.solar.acrossM[1]) / 2,
-    rows: 7,
-    bays: 3,
-    bearingDeg: SPINE_BEARING_DEG,
+    rows: 3,
+    bays: 2,
   },
-  // The second, on the edge of town behind North Avenue, backing onto the
-  // habitat superblock across the street.
-  //
-  // Here because of what it is near. The habitats are the one district with a
-  // continuous, non-negotiable load, and generation built near the demand is how
-  // any real plant is sited. And the far side of North Avenue is the flattest
-  // open ground on the plan.
-  //
-  // Rows parallel to North Avenue, which it fronts, a setback off the pavement,
-  // and exactly as long as the habitat block it faces.
   {
     alongM: (CITY_BLOCKS.habitat.alongM[0] + CITY_BLOCKS.habitat.alongM[1]) / 2,
-    acrossM: NORTH_AVENUE_ACROSS_M + 32,
+    acrossM: NORTH_AVENUE_ACROSS_M + 34,
     rows: 4,
-    bays: 9,
-    bearingDeg: CROSS_STREET_BEARING_DEG,
+    bays: 2,
   },
 ]
 
-// One array's standing position.
+// One mast's standing position, with its station in its own field's lattice.
 export type SolarArray = {
   east: number
   north: number
-  // Which field it belongs to, and its station in that field's lattice — so
-  // the model can vary without being random, and so a row means a row of ONE
-  // field rather than of the farm as a whole.
   field: number
   row: number
   bay: number
@@ -1420,73 +1335,46 @@ export function solarArrayKey(a: SolarArray): string {
   return `${a.field}:${a.row}:${a.bay}`
 }
 
-// The fields, as strict lattices with the fouled stations dropped.
-//
-// STRICT, because a farm is surveyed and a scattered one reads as litter rather
-// than as plant. DROPPED rather than nudged, because a row that bends round an
-// obstacle reads as a mistake, where a row that simply stops at one is how
-// every real site is built out — you plant the bays that fit and leave the rest
-// of the coupon for later.
-export const SOLAR_ARRAYS: SolarArray[] = (() => {
+// Every mast that fits: a station too close to a road or to a race's ground is dropped
+// rather than nudged.
+export const SOLAR_ARRAYS: SolarArray[] = SOLAR_FIELDS.flatMap((f, field) => {
   const out: SolarArray[] = []
-  SOLAR_FIELDS.forEach((f, field) => {
-    const origin = at(f.alongM, f.acrossM)
-    // Along the lattice's stacking bearing, and across it.
-    const [se, sn] = dirFor(f.bearingDeg ?? SUN_LOCAL_BEARING_DEG)
-    const [ce, cn] = [-sn, se]
-    for (let row = 0; row < f.rows; row++) {
-      for (let bay = 0; bay < f.bays; bay++) {
-        const u = (row - (f.rows - 1) / 2) * SOLAR_ROW_PITCH_M
-        const v = (bay - (f.bays - 1) / 2) * SOLAR_BAY_PITCH_M
-        const east = origin.east + se * u + ce * v
-        const north = origin.north + sn * u + cn * v
-        // Clear of the pavement by an array's own ground, and clear of every
-        // race's ground by enough that a roster change can never reach it.
-        if (
-          distToRoadM(east, north) <
-          ROAD_HALF_M + SETBACK_M + SOLAR_ARRAY_R_M
-        ) {
-          continue
-        }
-        if (onRaceGround(east, north, SOLAR_ARRAY_R_M + DISTRICT_GAP_M)) continue
-        out.push({ east, north, field, row, bay })
-      }
+  for (let row = 0; row < f.rows; row++) {
+    for (let bay = 0; bay < f.bays; bay++) {
+      const p = at(
+        f.alongM + (row - (f.rows - 1) / 2) * SOLAR_PITCH_M,
+        f.acrossM + (bay - (f.bays - 1) / 2) * SOLAR_PITCH_M
+      )
+      if (distToRoadM(p.east, p.north) < ROAD_HALF_M + SETBACK_M + SOLAR_ARRAY_R_M) continue
+      if (onRaceGround(p.east, p.north, SOLAR_ARRAY_R_M + DISTRICT_GAP_M)) continue
+      out.push({ ...p, field, row, bay })
     }
-  })
+  }
   return out
-})()
+})
 
-// The ground the farm keeps, as one capsule per planted row rather than a box
-// round each field.
-//
-// Per row because the rows are what is actually built, so the rows are what is
-// reserved — and a row that lost bays to the checks above reserves only as far
-// as its own last standing array.
-//
-// The clear ground BETWEEN two rows is deliberately left unreserved. It is a
-// shadow gap, not a yard: a boulder standing in it is fine and costs the field
-// nothing, where a farm that claimed its own gaps would sterilize most of the
-// flank it stands on and undo the point of putting it there.
-export const SOLAR_FARM_ZONES: Zone[] = (() => {
-  const out: Zone[] = []
-  SOLAR_FIELDS.forEach((f, field) => {
-    for (let row = 0; row < f.rows; row++) {
-      const bays = SOLAR_ARRAYS.filter((a) => a.field === field && a.row === row)
-      if (!bays.length) continue
-      const first = bays[0]
-      const last = bays[bays.length - 1]
-      out.push({
-        a: [first.east, first.north],
-        b: [last.east, last.north],
-        halfM: SOLAR_ARRAY_R_M,
-      })
-    }
-  })
-  return out
-})()
+// The ground the masts keep: a circle round each. The open ground between them is left
+// free, so a boulder can lie in it.
+export const SOLAR_FARM_ZONES: Zone[] = SOLAR_ARRAYS.map((a) => ({
+  a: [a.east, a.north],
+  b: [a.east, a.north],
+  halfM: SOLAR_ARRAY_R_M,
+}))
+
+// True if a point is in town, as opposed to out on the haul road, the reactors' track or
+// either outpost. Street lighting, staged cargo and the grading crew stay inside it.
+export function inTown(east: number, north: number): boolean {
+  const { alongM, acrossM } = spineCoords({ east, north })
+  return (
+    alongM >= TOWN_EDGE_ALONG_M &&
+    alongM <= SPINE_END_M + 5 &&
+    acrossM >= SOUTH_AVENUE_ACROSS_M - 30 &&
+    acrossM <= NORTH_AVENUE_ACROSS_M + 80
+  )
+}
 
 // True if a map-frame point can plausibly stand on ground the base has already
-// built on — any district's own ground, the solar farm's, or the crewed pad.
+// built on — any district's own ground, the solar masts', or a crewed pad.
 //
 // Used to keep base-wide filler (a boulder field, roadside lighting) off it
 // without that filler needing to know the roster, or that the farm exists.
@@ -1497,8 +1385,9 @@ export function withinDistrictGround(
 ): boolean {
   if (onRaceGround(east, north, marginM)) return true
   if (
-    Math.hypot(east - CREWED_PAD.east, north - CREWED_PAD.north) - CREWED_PAD_R_M <=
-    marginM
+    CREWED_PADS.some(
+      (p) => Math.hypot(east - p.east, north - p.north) - CREWED_PAD_R_M <= marginM
+    )
   ) {
     return true
   }
@@ -1579,8 +1468,10 @@ export function onRoad(east: number, north: number): boolean {
 // Traffic
 // ---------------------------------------------------------------------------
 
-// Races whose hardware is UNDER WAY: the run the field drives and how fast.
-// Absent means the race stands on its lots.
+// Races whose hardware is UNDER WAY, by race id: the run the field drives and how fast.
+// Absent means the race stands on its lots. The crewed rovers are the ones that drive:
+// they are built for a base's worth of distance, where a First Tracks scout the size of
+// a shoebox covers a few hundred meters in its life.
 //
 // Traffic is worth a great deal here. Everything else on the plan is stationary
 // by nature, so a settlement full of immaculate hardware reads as an
@@ -1589,15 +1480,15 @@ export function onRoad(east: number, north: number): boolean {
 // the run, so Main Avenue carries movement wherever you look rather than one
 // vehicle doing laps for an audience.
 //
-// NASA specifies the LTV around 15 km/h, and a little under half of that is
+// NASA specifies the LTV around 15 km/h, and three quarters of that is
 // what reads as purposeful at this scale: fast enough to be plainly driving,
 // slow enough that it never looks sped up. One speed for the whole field, which
 // is what guarantees the field never closes up on itself — see the run in
 // MarkerLayer.
 //
-// A SHUTTLE along Main Avenue, out past town to the landing zone at one end and
-// the launcher at the other, and back: the one street that reaches every end of
-// the base, and the one the whole town fronts.
+// A SHUTTLE along Main Avenue, from the southwest edge of town to the launcher and back:
+// the street the whole town fronts. The haul road runs on for another kilometre, but a
+// field spread over that is a field nobody sees.
 export type ShuttleRun = {
   speedMps: number
   fromAlongM: number
@@ -1609,12 +1500,12 @@ export type ShuttleRun = {
   acrossM: number
 }
 
-export const PATROL: Partial<Record<ProjectType, ShuttleRun>> = {
-  rover: {
+export const PATROL: Record<string, ShuttleRun | undefined> = {
+  'shared-lunar-rover': {
     speedMps: 3.2,
-    // Short of each end of the spine by a turning circle, so the fleet turns
-    // around ON the road rather than at the exact point it stops existing.
-    fromAlongM: SPINE_START_M + 24,
+    // Short of the road's end by a turning circle, so the fleet turns around ON
+    // the road rather than at the exact point it stops existing.
+    fromAlongM: TOWN_EDGE_ALONG_M + 24,
     toAlongM: SPINE_END_M - 24,
     acrossM: 2.2,
   },
@@ -1649,11 +1540,9 @@ export function shuttleAt(
   }
 }
 
-// Where a category the plan doesn't zone explicitly stands: past the head of
-// Main Avenue, so a race added to the dataset lands on open regolith beyond the
-// built plan instead of inside somebody's block. Fanned out ACROSS the avenue
-// from there, centred south of it: the guideway leaves town one grid cell
-// north of Main Avenue and runs on through here.
+// Where a category the plan doesn't zone explicitly stands: past the head of Main Avenue
+// on the north side of the guideway, so a race added to the dataset lands on open regolith
+// beyond the built plan, clear of the launcher's corridor and of the reactors' track.
 export const FALLBACK_ALONG_M = SPINE_END_M + 70
-export const FALLBACK_ACROSS_M = -40
-export const FALLBACK_SPREAD_M = 60
+export const FALLBACK_ACROSS_M = 90
+export const FALLBACK_SPREAD_M = 25

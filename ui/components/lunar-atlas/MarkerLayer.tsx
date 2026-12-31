@@ -22,8 +22,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import {
   BASE_PLAN,
-  CREWED_PAD_PROJECT_ID,
   PATROL,
+  RACE_PLAN,
+  crewedPadOf,
   ROAD_HALF_M,
   ROAD_RUNS,
   SOLAR_ARRAYS,
@@ -31,6 +32,7 @@ import {
   SPINE_BEARING_DEG,
   at,
   distToRoadM,
+  inTown,
   onRoad,
   shuttleAt,
   shuttleLapM,
@@ -55,13 +57,13 @@ import {
   capLocalDirection,
   capOffsetLatLon,
 } from '@/lib/lunar-atlas/southpole'
-import { buriedSite, vaultAxis } from '@/lib/lunar-atlas/subplan'
+import { HOME_GROUND } from '@/lib/lunar-atlas/homeview'
 import {
   MASS_DRIVER_ID,
   trackAxis,
   trackBentOffsets,
 } from '@/lib/lunar-atlas/trackplan'
-import { SUN_DIR, SUN_LOCAL_ELEV_DEG } from '@/lib/lunar-atlas/sun'
+import { SUN_DIR } from '@/lib/lunar-atlas/sun'
 import { GLOBE_RADIUS } from '@/lib/lunar-atlas/textures'
 import {
   marketShowsOdds,
@@ -79,16 +81,16 @@ import ProjectModel, {
   CargoCrate,
   CrateCluster,
   Excavator,
-  gradedDeckRadiusM,
   displaySizeM,
-  padNoseBearingDeg,
   SparePartsPallet,
   DistrictFloodPool,
   StreetLight,
   SurfaceAnchor,
   UndergroundConstructionSite,
-  VerticalSolarArray,
 } from './ProjectModel'
+import { SolarMast } from './models/site'
+import { padCoreRadius } from './planSeat'
+import OutpostSign from './OutpostSign'
 import type { RadiusAt } from './useTerrainSampler'
 
 // The competitors of a race, best-placed first. Order matters because the
@@ -108,9 +110,6 @@ export function rankedMembers(tree: TechTree): Project[] {
 // Scratch quaternion for the shuttle's per-frame rotation, so driving the fleet
 // allocates nothing.
 const TURN = new THREE.Quaternion()
-
-// The crewed pad's road is North Avenue, leaving it northeast along the grid.
-const CREWED_PAD_NOSE = capLocalDirection(padNoseBearingDeg(SPINE_BEARING_DEG), 0)
 
 // Seconds-ish for a patrolling vehicle to reach speed, or to come to a stand
 // when its race is opened. A vehicle that stops dead reads as a paused
@@ -150,11 +149,15 @@ export type ColonyLayout = {
   // is where its MOVING copy sets off from on the patrol run. The competitor
   // itself still stands on `dir`, its own plot, which is what the camera aims
   // at.
-  plots: Map<string, { dir: Vec3; slot: Slot; standDir?: Vec3 }>
+  //
+  // `raceId` is the race that stands it there. A competitor entered in two races
+  // has one plot, and is drawn and named by that race alone.
+  plots: Map<string, { dir: Vec3; slot: Slot; standDir?: Vec3; raceId: string }>
   // Hardware standing on the base with no district behind it, and so no beacon,
-  // name card or click target: the crewed pad's Starship (see CREWED_PAD) while
-  // no standing race fields it.
-  scenery: { project: Project; dir: Vec3; slot: Slot }[]
+  // name card or click target: a crewed lander on its pad (see CREWED_PADS) while
+  // no standing race fields it. `alone` leaves out what a machine normally has
+  // standing beside it.
+  scenery: { project: Project; dir: Vec3; slot: Slot; alone?: boolean }[]
 }
 
 type MarkerLayerProps = {
@@ -195,13 +198,12 @@ const SEAT_LIFT = 0.5 * M_TO_UNITS // clears z-fighting with the terrain
 // Every district's reticle floats at the SAME height above its own ground, so
 // the beacons read as one instrument scale laid over the base. Sizing each pin
 // to the tallest model on its lot made a beacon's altitude a fact about the
-// hardware under it, which is not what a map marker says: the rover depot's
-// ~25 m pin and the landing zone's ~68 m one sat a district apart in the sky
-// and read as a ranking of the races rather than as markers on the same map.
+// hardware under it, which is not what a map marker says, and the pins read as a
+// ranking of the races rather than as markers on the same map.
 //
 // Set to clear the tallest thing standing on the base — the 52 m Starship on
-// the landing zone — with room to spare, so no reticle is ever buried in the
-// models it points at. The mass driver is not the exception it looks like:
+// its pad — with room to spare, so no reticle is ever buried in the models it
+// points at. The mass driver is not the exception it looks like:
 // almost all of its 600 m is guideway running away from its lot, and its deck
 // stands only a few meters over the breach works the pin actually marks.
 const PIN_HEIGHT_UNITS = 70 * M_TO_UNITS
@@ -220,39 +222,6 @@ const STEM_RADIUS = 0.16 * M_TO_UNITS
 // to see.
 const FADE_NEAR = 80 * M_TO_UNITS
 const FADE_FAR = 150 * M_TO_UNITS
-
-// The highest rendered ground within a footprint. Only the padded lander uses
-// this: a rigid pad cannot sink into a slope, so it rests on the high point and
-// its skirt covers the gap on the downhill side. Everything else seats on the
-// ground directly beneath it — taking the footprint maximum there just lifts
-// the model by the terrain's relief, with no skirt to hide the daylight.
-function footprintSeatRadius(
-  d: THREE.Vector3,
-  radiusAt: RadiusAt,
-  footprintM: number
-): number {
-  const ll = vector3ToLatLon([d.x, d.y, d.z])
-  let seat = radiusAt(ll.lat, ll.lon)
-  // Tangent basis at d (d is never at the equator here, but guard anyway).
-  const ref =
-    Math.abs(d.y) > 0.9 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0)
-  const u = new THREE.Vector3().crossVectors(ref, d).normalize()
-  const w = new THREE.Vector3().crossVectors(d, u)
-  const ang = footprintM / MOON_RADIUS_M
-  const cosA = Math.cos(ang)
-  const sinA = Math.sin(ang)
-  for (let i = 0; i < 8; i++) {
-    const az = (i / 8) * Math.PI * 2
-    const p = d
-      .clone()
-      .multiplyScalar(cosA)
-      .addScaledVector(u, Math.cos(az) * sinA)
-      .addScaledVector(w, Math.sin(az) * sinA)
-    const pll = vector3ToLatLon([p.x, p.y, p.z])
-    seat = Math.max(seat, radiusAt(pll.lat, pll.lon))
-  }
-  return seat
-}
 
 // ---------------------------------------------------------------------------
 // One competitor's plot
@@ -276,6 +245,7 @@ function CompetitorPlot({
   radiusAt,
   cinematic,
   scenery,
+  alone,
   noseAlong,
 }: {
   project: Project
@@ -316,6 +286,8 @@ function CompetitorPlot({
   // below), and two name cards or two hit targets for one machine is a bug the
   // user reads as duplicated data rather than as one fleet in two places.
   scenery?: boolean
+  // Without what stands beside it. See ColonyLayout's scenery.
+  alone?: boolean
 }) {
   const groupRef = useRef<THREE.Group>(null)
 
@@ -344,19 +316,18 @@ function CompetitorPlot({
       standAt[2]
     ).normalize()
     const ll = vector3ToLatLon([d.x, d.y, d.z])
-    // A model on a graded deck (a lander's pad, the construction apron) seats
-    // on the highest ground under that deck, whose skirt then grades down over
-    // the downhill side. Anything else has nothing to hide a gap with, so it
-    // seats on the ground directly beneath it: the footprint maximum would
-    // lift it by the terrain's relief across the footprint, which is exactly
-    // the "slightly floating" look. Bedding an edge a centimeter into regolith
-    // is invisible; hovering is not.
+    // A crewed lander stands on its pad (see Groundworks), which is level whatever the
+    // ground does. Anything else has nothing to hide a gap with, so it seats on the
+    // ground directly beneath it: the footprint maximum would lift it by the
+    // terrain's relief across the footprint, which is exactly the "slightly
+    // floating" look. Bedding an edge a centimeter into regolith is invisible;
+    // hovering is not.
     // Until the height maps decode, fall back to the analytic sphere.
-    const deckR = gradedDeckRadiusM(project)
+    const pad = crewedPadOf(project.id)
     const ground = !radiusAt
       ? GLOBE_RADIUS
-      : deckR !== null
-      ? footprintSeatRadius(d, radiusAt, deckR)
+      : pad
+      ? padCoreRadius(pad, radiusAt)
       : radiusAt(ll.lat, ll.lon)
     return {
       ndir: d,
@@ -369,21 +340,11 @@ function CompetitorPlot({
     }
   }, [standAt, radiusAt, project])
 
-  // A buried habitat's vault runs along a KNOWN bearing rather than on the
-  // base's camera-facing heading, because the cutaway camera has to stand at one
-  // end of it (see vaultAxis, and `sub` in flyToProject). Read off the plot's
-  // own slot so the model and the camera derive the axis from one value.
-  const vaultAlong = useMemo(
-    () => (buriedSite(project.id) ? vaultAxis(slot) : undefined),
-    [project.id, slot]
-  )
-
   // The mass driver needs two things no other competitor does, both because it
   // is the only asset that is long rather than compact.
   //
   // Its AXIS is a fixed compass heading rather than the base's camera-facing
-  // one, chosen for the ground it has to stay level over (see trackplan) — the
-  // same reason a buried vault gets its axis handed down rather than derived.
+  // one, chosen for the ground it has to stay level over (see trackplan).
   //
   // And it needs the GROUND UNDER EVERY BENT, not just under its own anchor.
   // One seat radius is a fair description of where a 10 m reactor stands and a
@@ -491,12 +452,13 @@ function CompetitorPlot({
         dir={[ndir.x, ndir.y, ndir.z]}
         accent={accent}
         turn={THREE.MathUtils.degToRad(slot.turn)}
-        noseAlong={driveAlong ?? vaultAlong ?? track?.along ?? noseAlong}
+        noseAlong={driveAlong ?? track?.along ?? noseAlong}
         dim={dim}
         onSelect={scenery ? undefined : onSelect}
         onHover={scenery ? undefined : (id) => onHover?.(Boolean(id))}
         surfaceRadius={seatRadius}
         trackGround={track?.ground}
+        alone={alone}
       />
 
       {/* The asset's own name. Shown on hover, and for the whole field while
@@ -619,10 +581,9 @@ const EXCAVATOR_SHOULDER_MAX_M = 6.5
 // Fixed spot for the base's own dig: across North Avenue from the rover
 // depot, on the corner diagonal from the habitat superblock.
 //
-// What this is digging is the vaults the buried habitats stand in, and the
-// next vault along is exactly what a cut-and-cover excavation just up the
-// street from them would be. Nobody's lot is on that side of the avenue there —
-// the second solar field starts across the cross street, behind the habitats.
+// Soil is what everything here is made from or shielded with: feed for the oxygen
+// plants and the pavers, and the bank a crew needs round a habitat for a long stay.
+// Nobody's lot is on that side of the avenue there.
 //
 // Offset far enough off the centreline to clear the windrow, so it works beside
 // its road rather than in it. The composite itself (ConstructionPit +
@@ -670,7 +631,7 @@ function UndergroundConstructionSiteMarker({
   // work — but its caption goes, like every other floating name.
   cinematic?: boolean
   // Fades with the construction fleet: this is that fleet at work, so it cannot
-  // be digging the vault years before anything that could dig it is on the Moon.
+  // be digging years before anything that could dig is on the Moon.
   presence?: number
 }) {
   // The caption is shown on hover only, like every other name on the base (see
@@ -694,7 +655,7 @@ function UndergroundConstructionSiteMarker({
     return { dir: d, seat, labelAt }
   }, [radiusAt])
 
-  // Nothing is digging the vault until the fleet that digs it is here.
+  // Nothing is digging until the fleet that digs is here.
   if (presence <= MODEL_PRESENCE) return null
 
   return (
@@ -734,7 +695,7 @@ function UndergroundConstructionSiteMarker({
           style={{ pointerEvents: 'none' }}
         >
           <div className="whitespace-nowrap rounded border border-white/15 bg-black/75 px-1.5 py-0.5 text-center text-[9px] font-medium leading-tight text-white shadow-md backdrop-blur-sm">
-            Underground base construction
+            Digging soil
           </div>
         </Html>
       )}
@@ -750,72 +711,53 @@ function UndergroundConstructionSiteMarker({
 // streets and idle diggers in a year whose Moon holds a single dead lander is
 // exactly as wrong as standing a habitat there.
 // ---------------------------------------------------------------------------
-// The solar farm
+// The solar masts
 // ---------------------------------------------------------------------------
 
-// The base's own generation: the fields of sun-tracking arrays whose siting,
-// lattices
-// and keep-out all live in baseplan.ts (see SOLAR_ARRAYS there for why they
-// stand where they do and why the rows are pitched as far apart as they are).
-// This only has to seat each array on the rendered ground and aim it.
+// The town's own generation (see SOLAR_ARRAYS in baseplan.ts for where the masts stand and
+// why they are masts). Each is seated on the ground directly under it, and turned onto the
+// sun: `SUN_DIR` handed to SurfaceAnchor as `noseAlong` points the cells' side at it.
 //
-// AIMED AT THE SUN, and aimed off the one place the sun is written down.
-// `SUN_DIR` is the world direction to the sun, so handing it to SurfaceAnchor
-// as `noseAlong` turns each array's blanket normal (its own +X) onto the sun's
-// azimuth; the model then lifts that normal by SUN_LOCAL_ELEV_DEG to catch the
-// sun's elevation. Both come from lib/sun.ts, which is what makes it impossible
-// for the farm to face somewhere the light is not — the failure that would
-// otherwise be invisible to write and glaring to look at.
-//
-// Not interactive and never dimmed: this belongs to the settlement rather than
-// to any race, so it neither swallows a click meant for the ground nor fades
-// when a competitor's district is opened.
-function SolarFarmSite({
+// Not interactive and never dimmed: this belongs to the settlement rather than to any
+// race, so it neither swallows a click meant for the ground nor fades when a
+// competitor's district is opened.
+function SolarMasts({
   radiusAt,
   presence = 1,
 }: {
   radiusAt?: RadiusAt | null
   presence?: number
 }) {
-  const arrays = useMemo(() => {
-    return SOLAR_ARRAYS.map((a) => {
-      const ll = capOffsetLatLon(a.east, a.north)
-      const d = new THREE.Vector3(
-        ...latLonToVector3(ll.lat, ll.lon, 1)
-      ).normalize()
-      // Seats on the ground directly under the mast rather than on the highest
-      // point of a footprint: a mast on a planted footing is not a rigid apron,
-      // so it follows the terrain instead of needing a skirt to hide a gap.
-      const ground = radiusAt ? radiusAt(ll.lat, ll.lon) : GLOBE_RADIUS
-      return {
-        key: solarArrayKey(a),
-        dir: [d.x, d.y, d.z] as Vec3,
-        seat: ground + SEAT_LIFT,
-        seed: a.row * 131 + a.bay * 17,
-      }
-    })
-  }, [radiusAt])
+  const masts = useMemo(
+    () =>
+      SOLAR_ARRAYS.map((a) => {
+        const ll = capOffsetLatLon(a.east, a.north)
+        const d = new THREE.Vector3(...latLonToVector3(ll.lat, ll.lon, 1)).normalize()
+        return {
+          key: solarArrayKey(a),
+          dir: [d.x, d.y, d.z] as Vec3,
+          seat: radiusAt ? radiusAt(ll.lat, ll.lon) : GLOBE_RADIUS,
+        }
+      }),
+    [radiusAt]
+  )
 
-  // Same threshold the street furniture uses: below it the farm is gone rather
-  // than faint, because a ghost solar array is still an array standing on a
-  // Moon that has none.
+  // Same threshold the street furniture uses: below it the masts are gone rather than
+  // faint, because a ghost mast is still a mast standing on a Moon that has none.
   if (presence <= MODEL_PRESENCE) return null
 
   return (
     <>
-      {arrays.map((a) => (
+      {masts.map((m) => (
         <SurfaceAnchor
-          key={a.key}
-          dir={a.dir}
-          surfaceRadius={a.seat}
+          key={m.key}
+          dir={m.dir}
+          surfaceRadius={m.seat}
           scale={M_TO_UNITS}
           noseAlong={SUN_DIR}
           interactive={false}
         >
-          <VerticalSolarArray
-            elevRad={(SUN_LOCAL_ELEV_DEG * Math.PI) / 180}
-            seed={a.seed}
-          />
+          <SolarMast />
         </SurfaceAnchor>
       ))}
     </>
@@ -861,6 +803,7 @@ function InterDistrictFiller({
         if (lastAt !== null && d - lastAt < STREET_LIGHT_SPACING_M) continue
         const side = placed % 2 ? -1 : 1
         const post = run.at(d, side * (ROAD_HALF_M + 1.4))
+        if (!inTown(post.east, post.north)) continue
         // A thin post just needs to clear a district's own ground, not stand
         // well back from it. A block's ground starts a setback off its streets,
         // just outside the post, so the avenues stay lit the length of town.
@@ -919,6 +862,7 @@ function InterDistrictFiller({
           side * (ROAD_HALF_M + 3.2 + hash1(seed + 2) * 3)
         )
         if (
+          !inTown(spot.east, spot.north) ||
           onRoad(spot.east, spot.north) ||
           withinDistrictGround(spot.east, spot.north, 8)
         ) {
@@ -968,16 +912,16 @@ function InterDistrictFiller({
     const out: { dir: Vec3; seat: number; radiusM: number; key: string }[] = []
     if (!built) return out
     for (const [site, plan] of Object.entries(BASE_PLAN)) {
-      if (!plan) continue
+      // The outposts have no street lighting, only what stands on the machines.
+      if (!plan || !inTown(plan.east, plan.north)) continue
       const ll = capOffsetLatLon(plan.east, plan.north)
       const dir = latLonToVector3(ll.lat, ll.lon, 1)
       out.push({
         dir,
         seat: radiusAt ? radiusAt(ll.lat, ll.lon) : GLOBE_RADIUS,
         // A block district's lots line all four sides of its block, so its
-        // pool reaches the block's edges; the landing zone's pads string out
-        // down Main Avenue. Both are wider than a district whose plots line one
-        // short drive.
+        // pool reaches the block's edges. That is wider than a district whose plots
+        // line one short drive.
         radiusM: plan.cityBlock
           ? Math.max(
               plan.cityBlock.alongM[1] - plan.cityBlock.alongM[0],
@@ -985,9 +929,7 @@ function InterDistrictFiller({
             ) /
               2 +
             4
-          : site === 'lander'
-            ? 46
-            : 28,
+          : 28,
         key: site,
       })
     }
@@ -1011,6 +953,7 @@ function InterDistrictFiller({
       // every district): this fleet works right up against a district's
       // own edge, not out in open regolith.
       if (
+        !inTown(spot.east, spot.north) ||
         onRoad(spot.east, spot.north) ||
         withinDistrictGround(spot.east, spot.north, 9)
       ) {
@@ -1387,6 +1330,44 @@ export function siteOpacity(
   return opacity
 }
 
+// Districts whose machines all hold one heading (see SitePlan.noseDeg).
+const DISTRICT_NOSE = new Map(
+  (Object.keys(BASE_PLAN) as ProjectType[]).flatMap((type) => {
+    const deg = BASE_PLAN[type]!.noseDeg
+    return deg === undefined ? [] : [[type, capLocalDirection(deg, 0)] as const]
+  })
+)
+
+// The districts that stand out of town, and what their signposts call them.
+const OUTPOST_NAME: Partial<Record<ProjectType, string>> = {
+  lander: 'Landing ground',
+  power: 'Reactors',
+}
+
+function DistrictSign({
+  dir,
+  radiusAt,
+  ...sign
+}: {
+  dir: Vec3
+  name: string
+  opacity: number
+  onSelect: () => void
+  onHover: (hovered: boolean) => void
+  radiusAt?: RadiusAt | null
+}) {
+  const { at: spot, distanceKm } = useMemo(() => {
+    const d = new THREE.Vector3(dir[0], dir[1], dir[2]).normalize()
+    const ll = vector3ToLatLon([d.x, d.y, d.z])
+    const town = new THREE.Vector3(...HOME_GROUND).normalize()
+    return {
+      at: d.clone().multiplyScalar(radiusAt ? radiusAt(ll.lat, ll.lon) : GLOBE_RADIUS),
+      distanceKm: ((d.angleTo(town) * MOON_RADIUS_M) / 1000).toFixed(1),
+    }
+  }, [dir, radiusAt])
+  return <OutpostSign at={spot} distanceKm={distanceKm} {...sign} />
+}
+
 export default function MarkerLayer({
   trees,
   organizations,
@@ -1429,18 +1410,24 @@ export default function MarkerLayer({
         const dim = raceOpen && !isOpen ? DIM_FACTOR : 1
         // Whether any competitor on THIS district belongs to the open race.
         // Normally none do unless the district is itself open, but a race can
-        // have no ground of its own and still have hardware standing here —
-        // Water Ice owns nothing and yet Chang'e-7, VIPER and the Nova-C that
-        // flies IM-4 are all in the lander row. Those lots stay lit and named
-        // while everything around them dims, which is the whole of the highlight.
+        // have hardware standing here as well as on its own ground — Water Ice's
+        // Chang'e-7, VIPER and the Nova-C that flies IM-4 are all in the lander
+        // row. Those lots stay lit and named while everything around them dims,
+        // which is the whole of the highlight.
         const litHere = (id: string) => Boolean(litProjectIds?.has(id))
 
         const count = members.length
         const priced = marketShowsOdds(tree.goal?.market?.status)
+        const place = RACE_PLAN[tree.raceId]?.name ?? PROJECT_TYPE_LABEL[tree.category]
+        // Only the owner of an outpost's district carries its signpost.
+        const outpost =
+          layout.districtOwner.get(tree.category) === tree.raceId
+            ? OUTPOST_NAME[tree.category]
+            : undefined
         const label =
           priced && tree.goal && leaderOrg
-            ? `${PROJECT_TYPE_LABEL[tree.category]} · ${leaderOrg.name} leading`
-            : `${PROJECT_TYPE_LABEL[tree.category]} · ${count} ${
+            ? `${place} · ${leaderOrg.name} leading`
+            : `${place} · ${count} ${
                 tree.goal ? 'competitor' : 'project'
               }${count === 1 ? '' : 's'}`
 
@@ -1457,13 +1444,17 @@ export default function MarkerLayer({
         // convoy: four rovers nose to tail is one moving object, where a
         // quarter of a run apart puts traffic somewhere on the street whichever
         // way the camera is pointing.
-        const patrol = PATROL[tree.category]
+        const patrol = PATROL[tree.raceId]
+        const noseAlong =
+          layout.districtOwner.get(tree.category) === tree.raceId
+            ? DISTRICT_NOSE.get(tree.category)
+            : undefined
 
         return (
           <group key={tree.raceId}>
             {members.map((project, i) => {
               const plot = layout.plots.get(project.id)
-              if (!plot) return null
+              if (!plot || plot.raceId !== tree.raceId) return null
               const style = getProjectStyle?.(project) ?? {
                 opacity: 1,
                 visible: true,
@@ -1498,9 +1489,7 @@ export default function MarkerLayer({
                     onHover={(h) => onHoverTree?.(h ? tree.raceId : null)}
                     radiusAt={radiusAt}
                     cinematic={cinematic}
-                    noseAlong={
-                      project.id === CREWED_PAD_PROJECT_ID ? CREWED_PAD_NOSE : undefined
-                    }
+                    noseAlong={noseAlong}
                   />
 
                   {patrol && (
@@ -1543,11 +1532,21 @@ export default function MarkerLayer({
                 radiusAt={radiusAt}
               />
             )}
+            {!cinematic && !raceOpen && outpost && (
+              <DistrictSign
+                dir={districtDir}
+                name={outpost}
+                opacity={districtOpacity}
+                onSelect={() => onSelectTree?.(tree.raceId)}
+                onHover={(h) => onHoverTree?.(h ? tree.raceId : null)}
+                radiusAt={radiusAt}
+              />
+            )}
           </group>
         )
       })}
 
-      {layout.scenery.map(({ project, dir, slot }) => {
+      {layout.scenery.map(({ project, dir, slot, alone }) => {
         const style = getProjectStyle?.(project) ?? { opacity: 1, visible: true }
         if (!style.visible) return null
         return (
@@ -1563,13 +1562,13 @@ export default function MarkerLayer({
             called={false}
             radiusAt={radiusAt}
             cinematic={cinematic}
+            alone={alone}
             scenery
-            noseAlong={CREWED_PAD_NOSE}
           />
         )
       })}
 
-      <SolarFarmSite radiusAt={radiusAt} presence={infraPresence} />
+      <SolarMasts radiusAt={radiusAt} presence={infraPresence} />
       <InterDistrictFiller radiusAt={radiusAt} presence={infraPresence} />
       <UndergroundConstructionSiteMarker
         radiusAt={radiusAt}

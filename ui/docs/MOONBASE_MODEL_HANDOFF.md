@@ -9,13 +9,34 @@ one per capability race. Every declared competitor in a race stands on its own
 lot, so a race is something you can *see* rather than read — which is why two
 competitors sharing one model is a real bug, not a cosmetic one.
 
+> **Read this first (December 2026).** Every competitor now has a model built from what
+> its team or agency has published, so the queue in section 2 is history, kept for its
+> notes on each machine. Three things changed:
+>
+> - **Models live in `ui/components/lunar-atlas/models/`**, one file per kind of hardware,
+>   built with the kit in `hardwareKit.tsx` (meters, +Y up, +X forward). A model is a
+>   function that adds parts to the kit and an entry such as
+>   `'im-nova-c': { build: novaC, sizeM: 5.7 }`. The kit merges the parts, so a machine is a
+>   handful of draw calls. `MACHINE_FOOTPRINT_M` in `models/index.tsx` is how much ground
+>   it needs. `ProjectModel.tsx` keeps the mass driver, the town's furniture and the
+>   generic shapes for a project nobody has modeled yet. `PROJECT_MODEL` and
+>   `FOOTPRINT_FRACTION`, which section 3 mentions, are gone.
+> - **The layout follows NASA's Moon Base plan** (Human Exploration Architecture, Volume 02,
+>   December 2026): landers and reactors stand about a kilometer from the crew, joined to
+>   the town by a road. The reasons and page numbers are in `baseplan.ts`.
+> - **The underground view of the LIFE habitat is gone.** No published design buries it, and
+>   NASA lists regolith shielding as an open question. LIFE stands on the surface.
+
 ---
 
 ## 1. Where things live
 
 | What | File |
 |---|---|
-| Every procedural model, and the per-project registry | `ui/components/lunar-atlas/ProjectModel.tsx` |
+| Every competitor's model, and the registry | `ui/components/lunar-atlas/models/` |
+| The parts they are built from | `ui/components/lunar-atlas/hardwareKit.tsx` |
+| The mass driver, town furniture and generic shapes | `ui/components/lunar-atlas/ProjectModel.tsx` |
+| Berms, foundations and tracks around each machine | `ui/lib/lunar-atlas/groundworks.ts` |
 | City layout: districts, lots, streets | `ui/lib/lunar-atlas/baseplan.ts` |
 | Orbital stations (the sky) | `ui/lib/lunar-atlas/skyplan.ts` |
 | Ground models + beacons on the surface | `ui/components/lunar-atlas/MarkerLayer.tsx` |
@@ -27,10 +48,7 @@ competitors sharing one model is a real bug, not a cosmetic one.
 | Projects, orgs, races, odds | `ui/lib/lunar-atlas/seed/atlas.dataset.json` |
 | Layout unit tests | `ui/cypress/integration/unit/lunar-atlas-baseplan.cy.ts` |
 
-`ProjectModel.tsx` is ~5,700 lines and is *the* file for this work. Read the
-model nearest to what you are building before starting — `IxFsp`, `SierraLife`,
-`Habitat` (the Thales MPH) and `RelaySat` are the most recent and the most
-representative of the current standard.
+Read the model nearest to what you are building before starting.
 
 ---
 

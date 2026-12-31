@@ -30,7 +30,9 @@
 
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
+import { crewedPadOf } from '@/lib/lunar-atlas/baseplan'
 import { MOON_RADIUS_M, vector3ToLatLon } from '@/lib/lunar-atlas/geo'
+import { HALO_R_M } from '@/lib/lunar-atlas/groundworks'
 import type { Vec3 } from '@/lib/lunar-atlas/geo'
 import type { TechTree } from '@/lib/lunar-atlas/selectors'
 import { M_TO_UNITS, capCenterDirection } from '@/lib/lunar-atlas/southpole'
@@ -39,6 +41,7 @@ import type { ProjectType } from '@/lib/lunar-atlas/types'
 import { STAIN_FRAGMENT_PATCHES, applyShaderPatches } from '@/lib/lunar-atlas/regolithShader'
 import { MODEL_PRESENCE, type ColonyLayout } from './MarkerLayer'
 import { displayFootprintRadiusM } from './ProjectModel'
+import { planDir } from './planSeat'
 import type { RadiusAt } from './useTerrainSampler'
 
 // How far the churn reaches past the hardware's own footprint, as a multiple
@@ -82,24 +85,15 @@ const TONE = new THREE.Color('#5f584f')
 // It also reaches much further than a stain does, and it is streaked. Exhaust
 // leaves the nozzle radially and scours in rays, so the halo fades outward
 // through fingers rather than a smooth ramp — which is the detail that stops it
-// reading as a soft airbrushed circle under the pad.
-const SCOUR_SPREAD = 2.6
-// ...but not without limit. A halo's extent is set by the exhaust's own energy
-// against the cohesion of the ground, and LRO measures the real ones in TENS of
-// meters — around an LM whose own footprint is about 9 m, so the ~2.6 multiple
-// above is that observation, taken at LM scale. It does not keep scaling: a
-// vehicle with a wider stance does not push the far edge of the scoured zone
-// proportionally further out, and applying the multiple straight to the 31.2 m
-// footprint of a Starship-class lander asks for an 81 m halo — wider than the
-// 57 m to the next pad in the zone, so the neighbour's own halo would sit
-// entirely inside it and the two would blend into one bright blob rather than
-// reading as two landings. Capped, they overlap by 23 m instead, and the
-// heaviest the two ever compound anywhere a pad's own deck isn't already
-// covering the ground is 0.35, against a single halo's own peak of 0.34 —
-// so the overlap reads as one continuous, unevenly scoured apron running
-// between two pads rather than as a hotspot, which is what a working landing
-// zone actually looks like. Both figures measured, not assumed.
-const SCOUR_MAX_R = 55
+// reading as a soft airbrushed circle under the lander.
+//
+// Its size is set by the engine and the soil, not by how wide the lander stands, so it is
+// a distance and not a multiple of a footprint (HALO_R_M in lib/lunar-atlas/groundworks).
+// Landers close enough together for their halos to merge get ONE patch over the whole
+// field: soil that has been swept once has no more fines to lose, so a second landing
+// beside it does not brighten it again.
+//
+// Starship gets none. Its pad is there precisely so that there is nothing loose to blow.
 const SCOUR_TONE = new THREE.Color('#c0b7a8')
 const SCOUR_PROFILE: { t: number; a: number }[] = [
   { t: 0, a: 0.34 },
@@ -156,9 +150,6 @@ type PatchStyle = {
   profile: { t: number; a: number }[]
   // Outer radius as a multiple of the installation's own footprint.
   spread: number
-  // Absolute ceiling on that radius, in meters, where the multiple stops being
-  // physical past a certain size.
-  maxR?: number
   streak: number
 }
 
@@ -174,8 +165,7 @@ const SCOUR_STYLE: PatchStyle = {
   tone: SCOUR_TONE,
   ratio: albedoRatio(SCOUR_TONE),
   profile: SCOUR_PROFILE,
-  spread: SCOUR_SPREAD,
-  maxR: SCOUR_MAX_R,
+  spread: 1,
   streak: SCOUR_STREAK,
 }
 
@@ -316,10 +306,7 @@ function addPatch(
   const u = new THREE.Vector3().crossVectors(ref, d).normalize()
   const w = new THREE.Vector3().crossVectors(d, u)
 
-  const outerR = Math.min(
-    patch.radiusM * style.spread,
-    style.maxR ?? Infinity
-  )
+  const outerR = patch.radiusM * style.spread
   const rings = Math.max(MIN_RINGS, Math.round(outerR / STATION_M)) + 1
   const spokes = Math.max(
     MIN_SPOKES,
@@ -407,27 +394,44 @@ export default function GroundDisturbance({
     for (const tree of trees) {
       const buffers: Buffers = { positions: [], colors: [], index: [] }
 
-      // What a lander leaves is a bright, streaked blast halo, not the dark
-      // churn everything else leaves — see SCOUR_SPREAD.
-      const style = tree.category === 'lander' ? SCOUR_STYLE : CHURN_STYLE
-      let n = 0
-      for (const project of tree.projects) {
+      const plotted = tree.projects.flatMap((project) => {
         const plot = layout.plots.get(project.id)
-        if (!plot) continue
+        return plot?.raceId === tree.raceId && !crewedPadOf(project.id) ? [{ project, plot }] : []
+      })
+      const n = plotted.length
+      const landings = tree.category === 'lander'
+      const style = landings ? SCOUR_STYLE : CHURN_STYLE
+      if (landings && n) {
+        const mean = (f: (p: (typeof plotted)[number]) => number) =>
+          plotted.reduce((sum, p) => sum + f(p), 0) / n
+        const east = mean((p) => p.plot.slot.east)
+        const north = mean((p) => p.plot.slot.north)
+        const reach = Math.max(
+          ...plotted.map((p) => Math.hypot(p.plot.slot.east - east, p.plot.slot.north - north))
+        )
         addPatch(
-          {
-            dir: plot.dir,
-            radiusM: displayFootprintRadiusM(project),
-            // Seeded off the project id so a patch's outline is stable across
-            // reloads and no two installations share a shape.
-            seed: project.id.length * 31 + project.id.charCodeAt(0),
-          },
+          { dir: planDir(east, north).toArray() as Vec3, radiusM: reach + HALO_R_M, seed: 71 },
           style,
           radiusAt,
           origin,
           buffers
         )
-        n++
+      } else {
+        for (const { project, plot } of plotted) {
+          addPatch(
+            {
+              dir: plot.dir,
+              radiusM: displayFootprintRadiusM(project),
+              // Seeded off the project id so a patch's outline is stable across
+              // reloads and no two installations share a shape.
+              seed: project.id.length * 31 + project.id.charCodeAt(0),
+            },
+            style,
+            radiusAt,
+            origin,
+            buffers
+          )
+        }
       }
       if (!n) continue
 
@@ -446,6 +450,7 @@ export default function GroundDisturbance({
 
     // Scenery has no race, so its patch is keyed by project id instead.
     for (const { project, dir } of layout.scenery) {
+      if (crewedPadOf(project.id)) continue
       const buffers: Buffers = { positions: [], colors: [], index: [] }
       addPatch(
         {
@@ -453,7 +458,7 @@ export default function GroundDisturbance({
           radiusM: displayFootprintRadiusM(project),
           seed: project.id.length * 31 + project.id.charCodeAt(0),
         },
-        SCOUR_STYLE,
+        CHURN_STYLE,
         radiusAt,
         origin,
         buffers
@@ -468,7 +473,7 @@ export default function GroundDisturbance({
         new THREE.Float32BufferAttribute(buffers.colors, 4)
       )
       geometry.setIndex(buffers.index)
-      out.push({ raceId: project.id, geometry, style: SCOUR_STYLE })
+      out.push({ raceId: project.id, geometry, style: CHURN_STYLE })
     }
     return out
   }, [trees, layout, radiusAt, origin])

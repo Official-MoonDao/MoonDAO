@@ -22,14 +22,14 @@ import {
   heroFraming,
   heroMinDistanceM,
   MOON_RADIUS_M,
+  latLonToVector3,
   orbitUpVector,
   skyViewFraming,
-  subViewFraming,
   surfaceNormal,
   surfaceViewFraming,
   vector3ToLatLon,
 } from '@/lib/lunar-atlas/geo'
-import type { Vec3 } from '@/lib/lunar-atlas/geo'
+import type { HeroFraming, Vec3 } from '@/lib/lunar-atlas/geo'
 import {
   HOME_CAM as HOME_CAM_M,
   HOME_GROUND as HOME_GROUND_M,
@@ -65,9 +65,10 @@ import useFrameBudget from './useFrameBudget'
 import { setRegolithSun } from './regolithOcclusion'
 import EarthGlobe from './EarthGlobe'
 import GroundDisturbance from './GroundDisturbance'
+import Groundworks from './Groundworks'
 import MarkerLayer, { ColonyLayout, MarkerStyle, siteOpacity } from './MarkerLayer'
 import RockField from './RockField'
-import { displayFootprintRadiusM } from './ProjectModel'
+import { plotRadiusM } from './ProjectModel'
 import SkyLayer from './SkyLayer'
 import SouthPoleTerrain from './SouthPoleTerrain'
 import LunarGrade from './LunarGrade'
@@ -84,9 +85,8 @@ export type GlobeFocus = {
   distanceRadii?: number
   // 'orbit' (default) looks down from above; 'surface' does a cinematic low
   // pan to a from-the-ground vantage looking across at the model; 'sky' frames
-  // a subject that is off the ground entirely (see skyViewFraming); 'sub' drops
-  // the eye BELOW grade into a buried habitat's vault (see subViewFraming).
-  view?: 'orbit' | 'surface' | 'sky' | 'sub'
+  // a subject that is off the ground entirely (see skyViewFraming).
+  view?: 'orbit' | 'surface' | 'sky'
   // Meters above the base datum of the thing being looked at. Only 'sky' uses
   // it — every other framing takes its subject to be on the ground.
   heightM?: number
@@ -96,17 +96,12 @@ export type GlobeFocus = {
   // Set it when flying to a single competitor, so a shoebox is framed like a
   // shoebox. See heroFraming.
   subjectM?: number
-  // The cutaway framing, for 'sub' only: how far below local grade the subject
-  // and the eye sit, how far back along the vault's axis the eye stands, and
-  // which way that axis runs (degrees CCW from east, the district convention).
-  // All of it is derived from the vault itself by vaultGeometry, so the camera
-  // lands inside the structure the model layer drew rather than near it.
-  sub?: {
-    subjectDepthM: number
-    eyeDepthM: number
-    standoffM: number
-    axisBearingDeg: number
-  }
+  // How far back and how high to stand, for 'surface' only, when the subject is a whole
+  // race (see raceShot). Takes the place of `subjectM`.
+  framing?: HeroFraming
+  // Which side to stand on, for 'surface' only: a bearing out from the subject,
+  // degrees CCW from east. Absent, the camera closes in from the side it is on.
+  fromDeg?: number
 } | null
 
 export type MoonGlobeProps = {
@@ -203,6 +198,13 @@ const SKY_VIEW_OPTS = {
   standoff: 150 / MOON_RADIUS_M,
 }
 
+// A point one unit off a subject on a given bearing, for the camera to approach from.
+function aside(lat: number, lon: number, radius: number, bearingDeg: number): Vec3 {
+  const at = latLonToVector3(lat, lon, radius)
+  const out = capLocalDirection(bearingDeg, 0)
+  return [at[0] + out[0], at[1] + out[1], at[2] + out[2]]
+}
+
 // Animates the camera toward a lat/lon focus (or back to the home framing)
 // ONLY while a transition is active. It arcs the view direction and eases the
 // distance/target rather than sliding in a straight line. Once it arrives (or
@@ -250,19 +252,7 @@ function CameraRig({
       // this once the sampler arrives, refining the framing in-flight).
       const surfaceR = radiusAt ? radiusAt(focus.lat, focus.lon) : GLOBE_RADIUS
       const { position, target } =
-        focus.view === 'sub' && focus.sub
-          ? subViewFraming(
-              focus.lat,
-              focus.lon,
-              surfaceR - focus.sub.eyeDepthM * M_TO_UNITS,
-              surfaceR - focus.sub.subjectDepthM * M_TO_UNITS,
-              // Back along the vault's axis, which puts the eye at the inward
-              // service-bay end looking out over the module (see vaultAxis).
-              capLocalDirection(focus.sub.axisBearingDeg + 180, 0).map(
-                (c) => c * focus.sub!.standoffM * M_TO_UNITS
-              ) as [number, number, number]
-            )
-          : focus.view === 'sky'
+        focus.view === 'sky'
           ? skyViewFraming(
               focus.lat,
               focus.lon,
@@ -274,11 +264,15 @@ function CameraRig({
             )
           : focus.view === 'surface'
           ? surfaceViewFraming(focus.lat, focus.lon, surfaceR, {
-              ...heroFraming(focus.subjectM),
+              ...(focus.framing ?? heroFraming(focus.subjectM)),
               // Close in from whichever side the camera is already on, so a
               // site click zooms straight in rather than orbiting around to
-              // the subject's back.
-              approachFrom: [camera.position.x, camera.position.y, camera.position.z],
+              // the subject's back. A subject lit from its far side names the
+              // side it should be seen from.
+              approachFrom:
+                focus.fromDeg === undefined
+                  ? [camera.position.x, camera.position.y, camera.position.z]
+                  : aside(focus.lat, focus.lon, surfaceR, focus.fromDeg),
             })
           : drillInFraming(
               focus.lat,
@@ -287,16 +281,15 @@ function CameraRig({
               focus.distanceRadii ?? 1500 / MOON_RADIUS_M
             )
       // Pans onto a subject glide in slowly for a cinematic feel, whether that
-      // subject is on the ground, over it or under it; orbit moves snappier.
-      easeBase.current =
-        focus.view === 'surface' || focus.view === 'sky' || focus.view === 'sub' ? 0.05 : 0.0022
+      // subject is on the ground or over it; orbit moves snappier.
+      easeBase.current = focus.view === 'surface' || focus.view === 'sky' ? 0.05 : 0.0022
       desiredPos.current.set(position[0], position[1], position[2])
       desiredTarget.current.set(target[0], target[1], target[2])
-      // Surface, sky and cutaway views roll the camera so "up" is the local
+      // Surface and sky views roll the camera so "up" is the local
       // outward normal — otherwise the view is upside down at the pole. Orbit
       // views use a pole-safe up (raw world-Y is parallel to the view axis when
       // looking straight down at the pole).
-      if (focus.view === 'surface' || focus.view === 'sky' || focus.view === 'sub') {
+      if (focus.view === 'surface' || focus.view === 'sky') {
         const n = surfaceNormal(focus.lat, focus.lon)
         desiredUp.current.set(n[0], n[1], n[2])
       } else {
@@ -320,22 +313,11 @@ function CameraRig({
     // Hard floor: free zooming/tumbling must never put the camera under the
     // terrain. Sample the rendered ground below the camera every frame (a
     // handful of bilinear taps — cheap) and push the camera up if needed.
-    //
-    // Suspended for the one framing that is under the terrain ON PURPOSE. It has
-    // to stay suspended for as long as that view is open and not merely while
-    // the flight into it is running: re-arming on arrival would yank the eye
-    // out of the vault the instant it got there, and re-arming when the user
-    // takes the controls would do the same the instant they looked around. The
-    // consequence is that there is no floor at all while a cutaway is open,
-    // which is the right trade — the whole point of the view is to be beneath
-    // the ground, and deselecting restores the clamp on the way home.
-    if (focus?.view !== 'sub') {
-      const p = camera.position
-      const ll = vector3ToLatLon([p.x, p.y, p.z])
-      const ground = radiusAt ? radiusAt(ll.lat, ll.lon) : GLOBE_RADIUS
-      const floor = ground + CAMERA_CLEARANCE
-      if (p.lengthSq() < floor * floor) p.setLength(floor)
-    }
+    const p = camera.position
+    const ll = vector3ToLatLon([p.x, p.y, p.z])
+    const ground = radiusAt ? radiusAt(ll.lat, ll.lon) : GLOBE_RADIUS
+    const floor = ground + CAMERA_CLEARANCE
+    if (p.lengthSq() < floor * floor) p.setLength(floor)
 
     // Proximity-adaptive control feel: a rotate/zoom speed that feels right
     // from the base overview whips the camera around violently when it is
@@ -804,7 +786,7 @@ export default function MoonGlobe({
       (trees ?? []).flatMap((t) =>
         t.projects.flatMap((project) => {
           const plot = layout?.plots.get(project.id)
-          return plot ? [{ dir: plot.dir, radiusM: displayFootprintRadiusM(project) }] : []
+          return plot ? [{ dir: plot.dir, radiusM: plotRadiusM(project) }] : []
         })
       ),
     [trees, layout]
@@ -965,6 +947,15 @@ export default function MoonGlobe({
         />
       )}
 
+      {trees && layout && basePresence > 0 && (
+        <Groundworks
+          trees={trees}
+          layout={layout}
+          radiusAt={radiusAt}
+          presence={branchPresence}
+        />
+      )}
+
       {trees && organizations && layout && (
         <MarkerLayer
           trees={trees}
@@ -1040,15 +1031,10 @@ export default function MoonGlobe({
           enableDamping
           dampingFactor={0.1}
           // Keep the eye above the horizon on the surface (the terrain floor
-          // in CameraRig still catches the ground itself). The cutaway eye is
-          // underground on purpose, so it gets the full sweep.
-          maxPolarAngle={focus?.view === 'sub' ? Math.PI : Math.PI * 0.495}
+          // in CameraRig still catches the ground itself).
+          maxPolarAngle={Math.PI * 0.495}
           minDistance={
-            (focus?.view === 'sub'
-              ? 1.5
-              : focus?.view === 'surface'
-              ? heroMinDistanceM(focus.subjectM)
-              : 12) * M_TO_UNITS
+            (focus?.view === 'surface' ? heroMinDistanceM(focus.subjectM) : 12) * M_TO_UNITS
           }
           maxDistance={40000 * M_TO_UNITS}
           target={[HOME_TARGET.x, HOME_TARGET.y, HOME_TARGET.z]}

@@ -456,6 +456,14 @@
   margin-top: 0.25rem;
 }
 
+.note {
+  max-width: 44rem;
+  margin-top: 2.25rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--faint);
+}
+
 @media (min-width: 640px) and (max-width: 899px) {
   .detail {
     grid-template-columns: repeat(2, minmax(0, 1fr));
