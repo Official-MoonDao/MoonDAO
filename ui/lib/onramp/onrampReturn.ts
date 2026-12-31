@@ -23,6 +23,8 @@ const TTL_MS = 45 * 60 * 1000
 
 type OnrampReturn = { path: string; ts: number }
 
+export type CardSwapRequest = { idempotencyKey: string; usdcAmount: string }
+
 export type OnrampReturnIntent = {
   address: string
   chainSlug: string
@@ -32,6 +34,8 @@ export type OnrampReturnIntent = {
   autoSwap?: boolean
   baselineUsdc?: number
   targetUsdc?: number
+  /** The conversion already asked for. Repeating it exactly never converts twice. */
+  swap?: CardSwapRequest
   ts: number
 }
 
@@ -143,6 +147,17 @@ export function setOnrampReturnIntent(intent: Omit<OnrampReturnIntent, 'ts'>): v
   try {
     const payload: OnrampReturnIntent = { ...intent, ts: Date.now() }
     window.localStorage.setItem(INTENT_KEY, JSON.stringify(payload))
+  } catch {
+    // Storage may be unavailable — degrade gracefully.
+  }
+}
+
+/** Adds the conversion to the saved intent without extending how long it lasts. */
+export function rememberCardSwap(swap: CardSwapRequest | undefined): void {
+  const intent = readOnrampReturnIntent()
+  if (!intent) return
+  try {
+    window.localStorage.setItem(INTENT_KEY, JSON.stringify({ ...intent, swap }))
   } catch {
     // Storage may be unavailable — degrade gracefully.
   }
