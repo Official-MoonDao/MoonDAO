@@ -24,6 +24,7 @@ import { formatEthFiveSigFigs } from '@/lib/mission/formatEthFiveSigFigs'
 import type { FundingChainBalanceEntry } from '@/lib/mission/useMissionDefaultFundingChain'
 import useMissionFundingStage from '@/lib/mission/useMissionFundingStage'
 import type { Chain } from '@/lib/rpc/chains'
+import { assertTxSucceeded } from '@/lib/thirdweb/assertTxSucceeded'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import useContract from '@/lib/thirdweb/hooks/useContract'
@@ -832,10 +833,7 @@ function MissionPayRedeemComponent({
         gas: BigInt(500000),
       })
 
-      const receipt = await sendAndConfirmTransaction({
-        transaction,
-        account,
-      })
+      assertTxSucceeded(await sendAndConfirmTransaction({ transaction, account }))
 
       toast.success('Tokens redeemed successfully!', {
         style: toastStyle,
@@ -887,10 +885,7 @@ function MissionPayRedeemComponent({
         gas: BigInt(500000),
       })
 
-      const receipt = await sendAndConfirmTransaction({
-        transaction,
-        account,
-      })
+      assertTxSucceeded(await sendAndConfirmTransaction({ transaction, account }))
 
       toast.success('Token credit claimed successfully!', {
         style: toastStyle,

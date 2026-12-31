@@ -54,6 +54,7 @@ import { arbitrum, ethereum, sepolia, optimismSepolia } from '@/lib/rpc/chains'
 import { useGasPrice } from '@/lib/rpc/useGasPrice'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import { addNetworkToWallet } from '@/lib/thirdweb/addNetworkToWallet'
+import { assertTxSucceeded, TransactionRevertedError } from '@/lib/thirdweb/assertTxSucceeded'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import client from '@/lib/thirdweb/client'
 import useContract from '@/lib/thirdweb/hooks/useContract'
@@ -1402,7 +1403,7 @@ export default function MissionContributeModal({
     // user can retry instead of staring at a spinner.
     const awaitReceipt = async (submitted: any): Promise<any> =>
       Promise.race([
-        waitForReceipt(submitted),
+        waitForReceipt(submitted).then(assertTxSucceeded),
         new Promise<never>((_, reject) =>
           setTimeout(
             () =>
@@ -1810,6 +1811,8 @@ export default function MissionContributeModal({
           'Your transaction was sent and may still confirm. Check your wallet activity before retrying.',
           { style: toastStyle, icon: '⏳', duration: 8000 }
         )
+      } else if (error instanceof TransactionRevertedError) {
+        toast.error(error.message, { style: toastStyle, duration: 8000 })
       } else if (!autoContributionInFlightRef.current) {
         // Only surface the generic failure for a user-initiated attempt. The
         // automatic post-onramp flow retries and shows its own notice, so a
