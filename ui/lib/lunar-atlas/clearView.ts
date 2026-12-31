@@ -32,6 +32,30 @@ export function lensShift({ left, bottom }: Covered): { right: number; up: numbe
   return { right: left / 2, up: bottom / 2 }
 }
 
+type Lens = {
+  aspect: number
+  setViewOffset: (
+    fullWidth: number,
+    fullHeight: number,
+    x: number,
+    y: number,
+    width: number,
+    height: number
+  ) => void
+}
+
+/**
+ * Slide the picture without turning the camera, the way a view camera shifts its lens: the
+ * horizon stays level and the machines keep their shape.
+ *
+ * three takes the picture's shape from the first two numbers, so they have to be the
+ * window's own. As shares of it the offsets still hold after a resize.
+ */
+export function slideLens(camera: Lens, { right, up }: { right: number; up: number }) {
+  const { aspect } = camera
+  camera.setViewOffset(aspect, 1, -right * aspect, up, aspect, 1)
+}
+
 /** The free part as angles off its own middle, with room for the names above the machines. */
 export function clearOf(view: { width: number; height: number }, covered: Covered): ClearOfPanels {
   const freeHeight = 1 - covered.bottom

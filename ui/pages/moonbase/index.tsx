@@ -230,12 +230,14 @@ export default function MoonBaseZeroIndex({ standings }: MoonBaseZeroProps) {
   }, [selectedGoalId, selectedProjectId, dataset])
 
   const liveOdds = useDePrizeGoalOdds(chain, oddsGoalId, userAddress)
-  const { totalFunding, isLoading: isLoadingPrizePool } = useTotalFunding(
-    liveOdds.jbProjectId,
-    chain
-  )
+  const {
+    totalFunding,
+    balanceWei,
+    isLoading: isLoadingPrizePool,
+  } = useTotalFunding(liveOdds.jbProjectId, chain)
+  // The total is zero after a failed read too. Then the panel leaves the prize out.
   const prizePoolLabel =
-    liveOdds.jbProjectId !== undefined && !isLoadingPrizePool
+    liveOdds.jbProjectId !== undefined && !isLoadingPrizePool && balanceWei !== null
       ? `${fmtPrizeEth(Number(totalFunding) / Number(UNIT))} ETH`
       : undefined
 

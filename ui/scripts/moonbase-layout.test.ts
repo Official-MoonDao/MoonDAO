@@ -2,9 +2,10 @@
 /// <reference types="mocha" />
 /// <reference types="@react-three/fiber" />
 import assert from 'assert'
+import { PerspectiveCamera, Vector3 } from 'three'
 import { SEED_ATLAS, projectById } from '../lib/lunar-atlas'
 import { CREWED_PAD_R_M, crewedPadOf } from '../lib/lunar-atlas/baseplan'
-import { clearOf, coveredBy, lensShift } from '../lib/lunar-atlas/clearView'
+import { clearOf, coveredBy, lensShift, slideLens } from '../lib/lunar-atlas/clearView'
 import { buildColonyLayout, raceShot } from '../lib/lunar-atlas/colonyLayout'
 import { plotGroundM } from '../lib/lunar-atlas/footprints'
 import { latLonToVector3, MOON_RADIUS_M } from '../lib/lunar-atlas/geo'
@@ -90,7 +91,6 @@ describe('Moon Base Zero, as laid out', () => {
   ]
   for (const screen of SCREENS)
     it(`opens each race with every one of its machines clear of the panel, ${screen.name}`, () => {
-      const half = Math.tan((21 * Math.PI) / 180)
       const dot = (a: readonly number[], b: readonly number[]) =>
         a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
       const { width, height } = screen
@@ -104,8 +104,12 @@ describe('Moon Base Zero, as laid out', () => {
         const right = capLocalDirection(shot!.fromDeg + 90, 0)
         const aim = latLonToVector3(shot!.lat, shot!.lon, 1)
         const { standoffM, eyeHeight, targetLift } = shot!.framing!
-        const eyeM = eyeHeight * MOON_RADIUS_M
-        const axis = Math.atan2(eyeM - targetLift * MOON_RADIUS_M, standoffM)
+        // The scene's own lens, over the aim: right is +x and toward the camera is +z.
+        const camera = new PerspectiveCamera(42, width / height, 0.1, 5000)
+        camera.position.set(0, eyeHeight * MOON_RADIUS_M, standoffM)
+        camera.lookAt(0, targetLift * MOON_RADIUS_M, 0)
+        slideLens(camera, slide)
+        camera.updateMatrixWorld()
         const onlyCrewed = race.projects.every((p) => crewedPadOf(p.id))
         let seen = 0
         for (const p of race.projects) {
@@ -115,12 +119,9 @@ describe('Moon Base Zero, as laid out', () => {
           const off = plot.dir.map((v, i) => (v - aim[i]) * MOON_RADIUS_M)
           const awayM = standoffM - dot(off, near)
           assert.ok(awayM > 0, `${p.id} is behind the camera`)
-          const x =
-            width * (0.5 + slide.right) +
-            (dot(off, right) / Math.hypot(awayM, eyeM) / half) * (height / 2)
-          const y =
-            height * (0.5 - slide.up) +
-            (Math.tan(Math.atan2(eyeM, awayM) - axis) / half) * (height / 2)
+          const seenAt = new Vector3(dot(off, right), 0, dot(off, near)).project(camera)
+          const x = (width * (1 + seenAt.x)) / 2
+          const y = (height * (1 - seenAt.y)) / 2
           const at = `${p.id} is at ${x.toFixed(0)}, ${y.toFixed(0)} px, ${race.raceId}`
           assert.ok(x > covered.left * width && x < width, at)
           assert.ok(y > 0 && y < height * (1 - covered.bottom), at)
@@ -128,6 +129,23 @@ describe('Moon Base Zero, as laid out', () => {
         assert.ok(seen >= 2, `${race.raceId} opens on ${seen} of its machines`)
       }
     })
+
+  it('slides the lens without stretching the picture', () => {
+    for (const { width, height } of SCREENS) {
+      const across = (camera: PerspectiveCamera) => {
+        camera.updateMatrixWorld()
+        const [a, b] = [-1, 1].map((x) => new Vector3(x, 0, -20).project(camera))
+        return { wide: b.x - a.x, middle: (a.x + b.x) / 2, y: a.y }
+      }
+      const still = across(new PerspectiveCamera(42, width / height, 0.1, 5000))
+      const slid = new PerspectiveCamera(42, width / height, 0.1, 5000)
+      slideLens(slid, { right: 0.15, up: 0.2 })
+      const now = across(slid)
+      assert.ok(Math.abs(now.wide - still.wide) < 1e-9, `${width}x${height}: ${now.wide}`)
+      // Half a window is 1, so shares of the window count double.
+      assert.ok(Math.abs(now.middle - 0.3) < 1e-9 && Math.abs(now.y - 0.4) < 1e-9)
+    }
+  })
 
   it('keeps the crewed landers on their pads', () => {
     for (const id of ['spacex-starship-hls', 'blue-origin-blue-moon-mk2']) {

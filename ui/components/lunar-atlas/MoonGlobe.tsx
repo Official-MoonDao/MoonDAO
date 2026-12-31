@@ -30,7 +30,7 @@ import {
   vector3ToLatLon,
 } from '@/lib/lunar-atlas/geo'
 import type { HeroFraming, Vec3 } from '@/lib/lunar-atlas/geo'
-import { NOTHING_COVERED, lensShift, type Covered } from '@/lib/lunar-atlas/clearView'
+import { NOTHING_COVERED, lensShift, slideLens, type Covered } from '@/lib/lunar-atlas/clearView'
 import {
   HOME_CAM as HOME_CAM_M,
   HOME_GROUND as HOME_GROUND_M,
@@ -314,9 +314,6 @@ function CameraRig({
   }, [focus, radiusAt])
 
   useFrame((_, delta) => {
-    // An off-center crop of the picture, the way a view camera shifts its lens: nothing
-    // turns, so the horizon stays level and the machines keep their shape. A full window of
-    // 1 by 1 makes the offsets shares of the view, which hold when the window is resized.
     const shift = lensShift(covered)
     const opening = !lens.current
     const now = (lens.current ??= { ...shift })
@@ -326,7 +323,7 @@ function CameraRig({
         Math.abs(to - from) < 0.0005 ? to : from + (to - from) * step
       now.right = toward(now.right, shift.right)
       now.up = toward(now.up, shift.up)
-      ;(camera as THREE.PerspectiveCamera).setViewOffset(1, 1, -now.right, now.up, 1, 1)
+      slideLens(camera as THREE.PerspectiveCamera, now)
     }
 
     const controls = controlsRef.current

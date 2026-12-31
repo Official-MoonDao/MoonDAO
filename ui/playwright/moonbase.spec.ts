@@ -187,6 +187,24 @@ test('a machine with its own address opens on itself, with its race one step bac
   await expect(team(page, 'firefly-blue-ghost')).toHaveAttribute('aria-pressed', 'true')
 })
 
+// JBV5_TERMINAL_STORE_ADDRESS in const/config.ts, which holds what is in each prize.
+const PRIZE_POOLS = '0xfe33b439ec53748c87dcedacb83f05add5014744'
+test('a prize that cannot be read is left out, not shown as zero', async ({ page }) => {
+  await page.route('**/api/rpc/**', async (route) => {
+    const asked = route.request().postData() ?? ''
+    if (!asked.toLowerCase().includes(PRIZE_POOLS)) return route.fallback()
+    const error = { code: -32000, message: 'unavailable' }
+    const answer = ({ id }: { id: number }) => ({ jsonrpc: '2.0', id, error })
+    const calls = JSON.parse(asked)
+    await route.fulfill({ json: Array.isArray(calls) ? calls.map(answer) : answer(calls) })
+  })
+  await open(page, '&race=shared-next-landing')
+  const facts = page.locator('p').filter({ hasText: /^Touchdown ·/ })
+  await expect(facts).toBeVisible()
+  await page.waitForTimeout(5000)
+  await expect(facts).not.toContainText('ETH')
+})
+
 test('without JavaScript the start is still there to read', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false, viewport: PHONE })
   const page = await context.newPage()
