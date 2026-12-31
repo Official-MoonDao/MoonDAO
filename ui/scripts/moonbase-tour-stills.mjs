@@ -2,8 +2,8 @@
 // low-power machines and reduced motion, from the live 3D tour itself.
 //
 // Run against a dev server that serves the tour:
-//   node scripts/moonbase-tour-stills.mjs [baseUrl]
-// (default http://localhost:3000). Writes public/moonbase-tour/<shot>.webp.
+//   node scripts/moonbase-tour-stills.mjs [baseUrl] [shot...]
+// (default http://localhost:3000 and every shot). Writes public/moonbase-tour/<shot>.webp.
 // CHROMIUM_PATH points it at a browser Playwright did not install itself.
 //
 // Stops that share a camera shot share a frame, so this captures one per
@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 import sharp from 'sharp'
 
-const BASE = process.argv[2] ?? 'http://localhost:3000'
+const [BASE = 'http://localhost:3000', ...only] = process.argv.slice(2)
 const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'moonbase-tour')
 
 // shot file name -> a tour stop that frames it
@@ -35,9 +35,10 @@ const OUT_WIDTH = 1280
 // The camera glides for 2.5 s; terrain and models stream in behind it. On a machine without
 // a GPU the same glide takes minutes, so each stop is also watched until it stops moving:
 // two looks in a row, this far apart, that differ by less than this much grey per pixel.
+// Not zero: rovers drive through some of the shots.
 const SETTLE_MS = 9000
 const LOOK_EVERY_MS = 5000
-const STILL_BELOW = 0.3
+const STILL_BELOW = 0.8
 const GIVE_UP_AFTER = 60
 
 // Everything but the scene's canvas, so the frames carry no cards, rail,
@@ -92,6 +93,7 @@ async function holdStill(shot) {
 }
 
 for (const [shot, stop] of Object.entries(SHOTS)) {
+  if (only.length && !only.includes(shot)) continue
   await page.evaluate((id) => {
     window.location.hash = id === 'arrival' ? '' : id
     if (id === 'arrival') window.scrollTo({ top: 0, behavior: 'auto' })

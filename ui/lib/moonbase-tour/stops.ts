@@ -42,7 +42,9 @@ export type TourStop = {
   still?: string
 }
 
-export const TOUR_POSTER = '/assets/Lunar-Colony-Dark.webp'
+// What stands in for the 3D base until a phone or a low-power machine asks for it. It is a
+// frame of the scene itself: the painting it replaced had domes under a glowing blue sky.
+export const TOUR_POSTER = '/moonbase-tour/base.webp'
 
 export const TOUR_ACT_LABELS: Record<TourAct, string> = {
   base: 'The base',
@@ -85,7 +87,7 @@ const WHOLE_BASE: TourTarget = { kind: 'home' }
 // instead of the scene. Captured by scripts/moonbase-tour-stills.mjs; re-run
 // it when the base or the framing changes.
 const STILL = {
-  base: '/moonbase-tour/base.webp',
+  base: TOUR_POSTER,
   power: '/moonbase-tour/power.webp',
   comms: '/moonbase-tour/comms.webp',
   habitat: '/moonbase-tour/habitat.webp',
