@@ -14,7 +14,8 @@ setCitizenAddress is onlyOwner. If PRIVATE_KEY is not the minter owner, the scri
 only deploys and the owner calls `setCitizenAddress(adapter)` afterwards.
 */
 contract MyScript is Script {
-    address constant CHECKOUT = 0xdCad6AD8B576FbD113e17dDB50C924453DE1D04D;
+    // CitizenCheckoutV2. The first checkout is no longer allowed to mint.
+    address constant CHECKOUT = 0xf4C5B94d830A64fC05b314fEfD722d70d8C97DD2;
     address constant MINTER = 0x613B64AE4A5f5354bA15c9e5c988A6A32c14b6da;
 
     function run() external {
