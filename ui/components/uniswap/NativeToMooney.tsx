@@ -1,19 +1,26 @@
-import { CHAIN_TOKEN_NAMES, MOONEY_ADDRESSES, FEE_HOOK_ADDRESSES, TICK_SPACING } from 'const/config'
 import confetti from 'canvas-confetti'
+import { CHAIN_TOKEN_NAMES } from 'const/config'
+import { ethers } from 'ethers'
 import Image from 'next/image'
 import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
-import { useUniswapV4 } from '../../lib/uniswap/hooks/useUniswapV4'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import { useNativeBalance } from '@/lib/thirdweb/hooks/useNativeBalance'
 import useETHPrice from '@/lib/etherscan/useETHPrice'
 import { useGasPrice } from '@/lib/rpc/useGasPrice'
+import { useMooneySwap } from '@/lib/uniswap/hooks/useMooneySwap'
+import type { MooneyQuote } from '@/lib/uniswap/mooneyRoutes'
 import { useActiveAccount } from '@/lib/wallet/hooks'
 import GasIcon from '../assets/GasIcon'
 import Input from '../layout/Input'
 import styles from '../mooney/MooneyTrade.module.css'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
 import NetworkSelector from '@/components/thirdweb/NetworkSelector'
+
+// Percent less MOONEY than at the current price. Warn from the first figure, and
+// ask the buyer to accept it from the second.
+const WARN_IMPACT = 5
+const CONFIRM_IMPACT = 15
 
 function fireMooneyConfetti() {
   if (typeof window === 'undefined') return
@@ -41,19 +48,17 @@ export default function NativeToMooney({ selectedChain }: any) {
   const address = account?.address
 
   const [amount, setAmount] = useState<string>('')
-  const [output, setOutput] = useState<string>('0')
+  const [route, setRoute] = useState<MooneyQuote | null>(null)
   const [isGeneratingRoute, setIsGeneratingRoute] = useState(false)
   const [estimatedGasUsedUSD, setEstimatedGasUsedUSD] = useState<any>(0)
-  const [priceImpact, setPriceImpact] = useState<number | null>(null)
-  const [hasValidRoute, setHasValidRoute] = useState(false)
+  const [acceptedImpact, setAcceptedImpact] = useState(false)
 
-  const mooneyAddress = MOONEY_ADDRESSES[chainSlug]
-  const { quote, swap, estimateGas } = useUniswapV4(
-    mooneyAddress,
-    18,
-    TICK_SPACING,
-    FEE_HOOK_ADDRESSES[chainSlug]
-  )
+  const hasValidRoute = route !== null
+  const priceImpact = route?.priceImpact ?? null
+  const output = route ? ethers.utils.formatUnits(route.amountOut, 18) : '0'
+  const needsConfirmation = priceImpact !== null && priceImpact >= CONFIRM_IMPACT
+
+  const { quote, swap, estimateGas, isSupported } = useMooneySwap(selectedChain)
   const { effectiveGasPrice } = useGasPrice(selectedChain)
   const { ethPrice } = useETHPrice(1, 'ETH_TO_USD')
 
@@ -73,84 +78,61 @@ export default function NativeToMooney({ selectedChain }: any) {
     !!amount &&
     parseFloat(amount) > spendableBalance
 
+  // Kept out of the effect so a balance refresh doesn't start a new quote.
+  const canQuote =
+    parseFloat(amount) > 0 &&
+    isSupported &&
+    !(nativeBalance !== undefined && parseFloat(amount) > nativeBalance)
+
   useEffect(() => {
-    const numAmount = parseFloat(amount) || 0
-    const overBalance = nativeBalance !== undefined && numAmount > nativeBalance
-    if (numAmount > 0 && mooneyAddress && !overBalance) {
-      setIsGeneratingRoute(true)
-      quote(amount)
-        .then(async (quotedAmount) => {
-          setOutput(quotedAmount)
-          const validRoute = parseFloat(quotedAmount) > 0
-          setHasValidRoute(validRoute)
-
-          if (validRoute) {
-            try {
-              const spotQuoteAmount = await quote('0.0001')
-              const spotOutput = parseFloat(spotQuoteAmount) || 0
-              const actualOutput = parseFloat(quotedAmount) || 0
-              const numAmount = parseFloat(amount) || 0
-              if (spotOutput > 0 && numAmount > 0) {
-                const spotPrice = spotOutput / 0.0001
-                const expectedOutput = numAmount * spotPrice
-                if (expectedOutput > 0) {
-                  const impact = (1 - actualOutput / expectedOutput) * 100
-                  setPriceImpact(Math.max(0, impact))
-                } else {
-                  setPriceImpact(null)
-                }
-              } else {
-                setPriceImpact(null)
-              }
-            } catch {
-              setPriceImpact(null)
-            }
-          } else {
-            setPriceImpact(null)
-          }
-
-          if (validRoute && effectiveGasPrice && ethPrice) {
-            setEstimatedGasUsedUSD('...')
-            try {
-              const minOut = (parseFloat(quotedAmount) * 0.95).toString()
-              let gasEstimate: bigint
-              try {
-                gasEstimate = await estimateGas(amount, minOut)
-              } catch (estErr) {
-                console.warn('Gas API estimate failed, using fallback:', estErr)
-                gasEstimate = BigInt(200000)
-              }
-              const gasWithBuffer = (gasEstimate * BigInt(120)) / BigInt(100)
-              const gasCostWei = gasWithBuffer * effectiveGasPrice
-              const gasCostEth = Number(gasCostWei) / 1e18
-              const gasCostUsd = gasCostEth * ethPrice
-              setEstimatedGasUsedUSD(gasCostUsd.toFixed(2))
-            } catch (err) {
-              console.error('Gas estimation error:', err)
-              setEstimatedGasUsedUSD('—')
-            }
-          } else if (validRoute && (!effectiveGasPrice || !ethPrice)) {
-            setEstimatedGasUsedUSD('...')
-          } else {
-            setEstimatedGasUsedUSD('0.00')
-          }
-          setIsGeneratingRoute(false)
-        })
-        .catch((error) => {
-          console.error('Quote error:', error)
-          setOutput('0')
-          setHasValidRoute(false)
-          setEstimatedGasUsedUSD('0.00')
-          setPriceImpact(null)
-          setIsGeneratingRoute(false)
-        })
-    } else {
-      setOutput('0')
-      setHasValidRoute(false)
-      setEstimatedGasUsedUSD('0.00')
-      setPriceImpact(null)
+    // The route belongs to one amount on one network. Drop it at once, so an old
+    // quote can never be swapped or shown against a new amount.
+    setRoute(null)
+    setAcceptedImpact(false)
+    if (!canQuote) {
+      setIsGeneratingRoute(false)
+      return
     }
-  }, [amount, nativeBalance, mooneyAddress, quote, estimateGas, effectiveGasPrice, ethPrice])
+
+    let current = true
+    setIsGeneratingRoute(true)
+    const timer = setTimeout(() => {
+      quote(amount)
+        .then((best) => current && setRoute(best))
+        .catch((error) => console.error('Quote error:', error))
+        .finally(() => current && setIsGeneratingRoute(false))
+    }, 250)
+    return () => {
+      current = false
+      clearTimeout(timer)
+    }
+  }, [amount, canQuote, quote])
+
+  useEffect(() => {
+    if (!route) {
+      setEstimatedGasUsedUSD('0.00')
+      return
+    }
+    setEstimatedGasUsedUSD('...')
+    if (!effectiveGasPrice || !ethPrice) return
+
+    let current = true
+    estimateGas(amount, route.pool, route.amountOut)
+      .catch((error) => {
+        console.warn('Gas API estimate failed, using fallback:', error)
+        return BigInt(200000)
+      })
+      .then((gas) => {
+        if (!current) return
+        const gasCostWei = ((gas * BigInt(120)) / BigInt(100)) * effectiveGasPrice
+        setEstimatedGasUsedUSD(((Number(gasCostWei) / 1e18) * ethPrice).toFixed(2))
+      })
+    return () => {
+      current = false
+    }
+    // `amount` is left out: a new amount always brings a new route.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [route, estimateGas, effectiveGasPrice, ethPrice])
 
   return (
     <div className={styles.card}>
@@ -270,7 +252,7 @@ export default function NativeToMooney({ selectedChain }: any) {
               <p className={styles.statLabel}>Impact</p>
               <p
                 className={`${styles.statValue} ${
-                  priceImpact !== null && priceImpact > 5
+                  priceImpact !== null && priceImpact >= WARN_IMPACT
                     ? styles.impactHigh
                     : priceImpact !== null && priceImpact > 1
                     ? styles.impactMid
@@ -286,13 +268,28 @@ export default function NativeToMooney({ selectedChain }: any) {
             </div>
           </div>
 
-          {(selectedChain.slug === 'arbitrum' || selectedChain.slug === 'base') && (
-            <div className={styles.notice}>
+          {priceImpact !== null && priceImpact >= WARN_IMPACT && (
+            <div className={styles.notice} role="status">
               <p className={styles.noticeTitle}>
                 <span className={styles.dot} />
-                Low liquidity
+                This swap moves the price
               </p>
-              <p>Limited liquidity may affect swap output on {selectedChain.name}.</p>
+              <p>
+                You would get {priceImpact.toFixed(0)}% less MOONEY than at the current price.{' '}
+                {chainSlug === 'ethereum'
+                  ? 'A smaller amount loses less.'
+                  : 'A smaller amount loses less, and so does swapping on Ethereum, where the largest pool is.'}
+              </p>
+              {needsConfirmation && (
+                <label className={styles.accept}>
+                  <input
+                    type="checkbox"
+                    checked={acceptedImpact}
+                    onChange={(e) => setAcceptedImpact(e.target.checked)}
+                  />
+                  Swap at this price anyway
+                </label>
+              )}
             </div>
           )}
         </div>
@@ -313,12 +310,14 @@ export default function NativeToMooney({ selectedChain }: any) {
             ? `Not Enough ${CHAIN_TOKEN_NAMES[chainSlug] ?? 'ETH'}`
             : !hasValidRoute
             ? 'No Route Available'
+            : needsConfirmation && !acceptedImpact
+            ? 'Accept the Price to Swap'
             : 'Swap'
         }
         action={async () => {
           const numAmount = parseFloat(amount) || 0
           if (numAmount === 0) return toast.error('Please enter an amount greater than zero to swap.')
-          if (!hasValidRoute) return toast.error('No swap route available for this pair. Try a different amount.')
+          if (!route) return toast.error('No swap route available for this pair. Try a different amount.')
 
           // check native balance (skip while still loading)
           if (nativeBalance !== undefined && numAmount > +nativeBalance) {
@@ -326,8 +325,7 @@ export default function NativeToMooney({ selectedChain }: any) {
           }
 
           try {
-            const minOut = (parseFloat(output) * 0.95).toString() // 5% slippage
-            await swap(amount, minOut)
+            await swap(amount, route.pool, route.amountOut)
             toast.success('Swap completed! MOONEY incoming.')
             fireMooneyConfetti()
           } catch (error) {
@@ -340,11 +338,12 @@ export default function NativeToMooney({ selectedChain }: any) {
           !amount ||
           parseFloat(amount) === 0 ||
           isOverBalance ||
-          !hasValidRoute
+          !hasValidRoute ||
+          (needsConfirmation && !acceptedImpact)
         }
       />
 
-      <p className={styles.footnote}>Powered by Uniswap v4</p>
+      <p className={styles.footnote}>Powered by Uniswap</p>
     </div>
   )
 }
