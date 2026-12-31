@@ -9,6 +9,10 @@
 - vMOONEY holders must call `checkIn` each week to register for rewards.
 - After the week ends a single call to `distributeFees` pays out the accrued
   fees proportionally to the checked in holders' current balances.
+- The `weekly-fee-distribution` workflow makes that call. It checks every six hours
+  (`functions/dueChains.mjs`) and pays the chains whose week is over, that have
+  check-ins and that hold ETH (`functions/distribute.sh`). It fails when a chain
+  cannot be read or paid.
 
 ## Local Testing
 ```
