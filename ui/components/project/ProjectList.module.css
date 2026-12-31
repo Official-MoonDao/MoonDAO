@@ -1,0 +1,198 @@
+/* Lists on /projects. Sits on the homepage's `.root` tokens (CitizenHome.module.css). */
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+/* The title's link covers the row; the other links sit above it. A row with its own controls is
+   `data-plain`: there, only the title is the link. */
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.35rem;
+  padding-block: 1.4rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.title {
+  font-size: clamp(1.1875rem, 1.6vw, 1.4375rem);
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.title a {
+  color: inherit;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.title a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.row[data-plain] .title a::after {
+  content: none;
+}
+
+.title a:focus-visible {
+  outline: none;
+}
+
+.row[data-plain] .title a:focus-visible,
+.title a:focus-visible::after,
+.links a:focus-visible,
+.more:focus-visible,
+.audits a:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 3px;
+  border-radius: 0.3rem;
+}
+
+.meta {
+  color: var(--faint);
+}
+
+.about {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  max-width: 75ch;
+  color: var(--muted);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+}
+
+.links a,
+.audits a {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: rgb(255 255 255 / 0.4);
+  text-underline-offset: 0.25em;
+}
+
+@media (min-width: 900px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 3rem;
+  }
+
+  .title,
+  .about,
+  .links {
+    grid-column: 1;
+  }
+
+  .meta {
+    grid-area: 1 / 2;
+    align-self: baseline;
+  }
+}
+
+.group + .group {
+  margin-top: 3rem;
+}
+
+.groupTitle {
+  margin-bottom: 0.9rem;
+}
+
+.audits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+  margin: -0.75rem 0 1.25rem;
+}
+
+.more {
+  display: block;
+  margin: 2.5rem auto 0;
+}
+
+/* Four choices: counts only fit beside them on wider screens. */
+.tabs {
+  width: 100%;
+  margin-bottom: 1.75rem;
+}
+
+@media (max-width: 699px) {
+  .tabs button > span {
+    display: none;
+  }
+}
+
+@media (max-width: 359px) {
+  .tabs button {
+    font-size: 0.875rem;
+  }
+}
+
+@media (min-width: 700px) {
+  .tabs {
+    width: min(42rem, 100%);
+    margin-bottom: 2.25rem;
+  }
+}
+
+.explainer {
+  margin-top: clamp(3.5rem, 7vw, 6rem);
+}
+
+.explainer > p {
+  max-width: 68ch;
+  margin-block: 0.9rem 1.5rem;
+  color: var(--muted);
+}
+
+.explainerLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
+  align-items: center;
+  margin-top: clamp(1.75rem, 3vw, 2.75rem);
+}
+
+/* On phones the site's own bar and the list come first. */
+.headerAction {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .headerAction {
+    display: block;
+    flex: none;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .row:not([data-plain]):hover .title,
+  .title a:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+  }
+
+  .links a:hover,
+  .audits a:hover {
+    text-decoration-color: currentColor;
+  }
+}

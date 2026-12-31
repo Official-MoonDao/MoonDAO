@@ -7,14 +7,6 @@ export interface ChainAddressInfo {
   chain: Chain
   address: string
   chainName: string
-  color: string
-}
-
-const CHAIN_COLORS: Record<string, string> = {
-  ethereum: '#3B82F6',
-  arbitrum: '#8B5CF6',
-  polygon: '#10B981',
-  base: '#3B82F6',
 }
 
 const CHAIN_DISPLAY_NAMES: Record<string, string> = {
@@ -45,7 +37,6 @@ export function getChainAddressInfo(chain: Chain): ChainAddressInfo | null {
     chain,
     address,
     chainName: CHAIN_DISPLAY_NAMES[chainSlug] || chain.name || '',
-    color: CHAIN_COLORS[chainSlug] || '#3B82F6',
   }
 }
 

@@ -4,6 +4,7 @@ import { ReactNode, useEffect, useMemo, useState } from 'react'
 import { suggestEmailFix } from '@/lib/onboarding/accountPrefill'
 import type { TeamProfileField } from '@/lib/onboarding/teamProfile'
 import type { useTeamCheckout } from '@/lib/onboarding/useTeamCheckout'
+import InAppBrowserNotice from './InAppBrowserNotice'
 import TeamCard from './TeamCard'
 import TeamCheckoutProgress from './TeamCheckoutProgress'
 import TeamDetails from './TeamDetails'
@@ -117,6 +118,7 @@ export default function TeamCreationScreen({
         ) : undefined
       }
     >
+      {isEditing && <InAppBrowserNotice />}
       <StepTransition stepKey={signedIn ? 'team' : 'sign-in'}>
         {!signedIn ? (
           <SignInStep

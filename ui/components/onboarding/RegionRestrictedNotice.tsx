@@ -23,7 +23,8 @@ export default function RegionRestrictedNotice({ type = 'citizen' }: RegionRestr
         </h1>
         <p className="mt-3 text-[15px] leading-relaxed text-slate-300">
           Becoming a {type} writes your details to a public blockchain, where they can never be
-          deleted. EU and EEA privacy law (GDPR) does not allow that, so we cannot sign you up yet.
+          deleted. EU, EEA, and UK privacy law (GDPR) does not allow that, so we cannot sign you up
+          yet.
         </p>
         <p className="mt-3 text-[15px] leading-relaxed text-slate-400">
           You can still meet the citizens and teams, and follow what we are building.

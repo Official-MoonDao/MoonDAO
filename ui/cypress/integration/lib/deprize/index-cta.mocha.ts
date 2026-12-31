@@ -46,7 +46,13 @@ describe('deprize index predict CTA and pool USD', () => {
     expect(card).to.match(
       /const forecastLink =\s+showLiveMarket &&\s+live\.numOutcomes > 0 &&\s+!live\.resolved &&\s+!live\.payoutDen &&\s+deprizeId !== undefined/
     )
-    expect(card.match(/\{forecastLink\}\s+\{\w+\.map/g)).to.have.length(3)
+    // The featured view hands the link to the shared block, which puts it before its rows.
+    expect(card).to.include('action={forecastLink}')
+    const block = readUi('components/deprize/MarketHero.tsx')
+    expect(block.indexOf('{action}')).to.be.greaterThan(-1)
+    expect(block.indexOf('{action}')).to.be.lessThan(block.indexOf('{rows}'))
+    const list = card.slice(card.lastIndexOf('{forecastLink}'))
+    expect(list.indexOf('.map(')).to.be.greaterThan(-1)
     expect(hero).to.include('deprize?.state !== DePrizeState.SUPERSEDED')
     expect(hero).to.include('liveTipId === deprizeId')
     expect(hero.indexOf('<PredictLink')).to.be.greaterThan(-1)

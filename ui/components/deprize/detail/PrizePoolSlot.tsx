@@ -16,29 +16,16 @@ import {
 import { usePrizePatrons } from '@/lib/deprize/usePrizePatrons'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import DePrizeCallers from '@/components/deprize/DePrizeCallers'
+import DePrizeLaunchpadContribute from '@/components/deprize/DePrizeLaunchpadContribute'
 import DePrizePatrons from '@/components/deprize/DePrizePatrons'
 import EthUsd from '@/components/deprize/EthUsd'
-import DePrizeLaunchpadContribute from '@/components/deprize/DePrizeLaunchpadContribute'
+import home from '@/components/home/citizen/CitizenHome.module.css'
 import { TOUCH } from './primitives'
+import p from '../Prize.module.css'
 
 function PoolFigure({ eth, loading }: { eth?: number | null; loading?: boolean }) {
-  if (loading) {
-    return (
-      <span
-        className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white/25 border-t-white align-[-2px]"
-        role="status"
-        aria-label="Loading"
-      />
-    )
-  }
-  return (
-    <EthUsd
-      eth={eth}
-      prize
-      className="text-[17px] font-semibold tracking-tight text-white"
-      usdClassName="text-[15px] font-medium text-[#9aa3b2]"
-    />
-  )
+  if (loading) return <span className={p.pulse} role="img" aria-label="Loading" />
+  return <EthUsd eth={eth} prize usdClassName={p.sub} />
 }
 
 export default function PrizePoolSlot(props: {
@@ -107,54 +94,49 @@ export default function PrizePoolSlot(props: {
   return (
     <section
       id="deprize-prize-pool"
-      className="rounded-2xl border border-white/[0.08] bg-white/[0.035] p-4 sm:p-5"
+      aria-labelledby="deprize-prize-pool-heading"
+      className={`${p.panel} ${p.section}`}
     >
-      <div>
-        <div className="grid grid-cols-2 gap-4">
-          <div className="min-w-0">
-            <h3 className="text-[13px] font-medium text-[#c5cad3]">Prize pool</h3>
-            <p className="mt-1" title={props.asOf ? `As of ${props.asOf}` : undefined}>
-              <PoolFigure eth={props.poolEth} loading={props.poolLoading} />
-            </p>
-          </div>
-          <div className="min-w-0">
-            <h3 className="text-[13px] font-medium text-[#c5cad3]">Betting volume</h3>
-            <p
-              className="mt-1"
-              title="Sum of bets placed into this market. Separate from the prize pool."
-            >
-              <PoolFigure eth={props.volumeEth} loading={props.volumeLoading} />
-            </p>
-          </div>
+      <h2 id="deprize-prize-pool-heading" className={p.panelTitle}>
+        Prize money
+      </h2>
+      <dl className={p.pair}>
+        <div>
+          <dt>Prize pool</dt>
+          <dd title={props.asOf ? `Dollar price as of ${props.asOf}` : undefined}>
+            <PoolFigure eth={props.poolEth} loading={props.poolLoading} />
+          </dd>
         </div>
-        {showFund && (
-          <button
-            type="button"
-            className={`mt-4 w-full rounded-lg border border-white/15 bg-white/5 px-4 py-3 text-[15px] font-semibold text-white ${TOUCH}`}
-            onClick={onFund}
-          >
-            Fund the prize
-          </button>
-        )}
-      </div>
+        <div>
+          <dt>Betting volume</dt>
+          <dd title="Sum of bets placed into this market. Separate from the prize pool.">
+            <PoolFigure eth={props.volumeEth} loading={props.volumeLoading} />
+          </dd>
+        </div>
+      </dl>
+      {showFund && (
+        <button type="button" className={`${home.ghost} ${p.full} ${TOUCH}`} onClick={onFund}>
+          Fund the prize
+        </button>
+      )}
 
       {DEPRIZE_PATRONS_ENABLED && (
-        <div className="mt-4 border-t border-white/10 pt-4">
-        <DePrizePatrons
-          patrons={patrons}
-          pendingOwn={Boolean(pendingPayer)}
-          chainSlug={props.chain ? getChainSlug(props.chain) : undefined}
-        />
+        <div className={p.panelPart}>
+          <DePrizePatrons
+            patrons={patrons}
+            pendingOwn={Boolean(pendingPayer)}
+            chainSlug={props.chain ? getChainSlug(props.chain) : undefined}
+          />
         </div>
       )}
 
-      <div className="mt-4 border-t border-white/10 pt-4">
-      <DePrizeCallers
-        chainSlug={props.chain ? getChainSlug(props.chain) : 'arbitrum'}
-        deprizeId={props.deprizeId}
-        labels={props.labels ?? []}
-        bettorAddresses={props.bettorAddresses ?? []}
-      />
+      <div className={p.panelPart}>
+        <DePrizeCallers
+          chainSlug={props.chain ? getChainSlug(props.chain) : 'arbitrum'}
+          deprizeId={props.deprizeId}
+          labels={props.labels ?? []}
+          bettorAddresses={props.bettorAddresses ?? []}
+        />
       </div>
 
       {props.jbProjectId != null && props.chain && props.deprizeId != null && (

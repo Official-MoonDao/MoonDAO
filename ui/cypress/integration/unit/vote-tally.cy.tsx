@@ -783,8 +783,7 @@ describe('Vote tally / Layer 2 — full in-memory pipeline', () => {
  * exports under our webpack build. `cy.stub(mod, 'default')` mutates
  * the namespace object, but `computeMemberVoteOutcome` has already
  * captured the original binding at import time, so the real
- * `queryTable` runs anyway and explodes on a missing
- * `TABLELAND_PRIVATE_KEY` env var.
+ * `queryTable` runs anyway and goes to the live gateway.
  *
  * The orchestration is exercised end-to-end in production and the
  * Layer 1 + Layer 2 suites above cover all of the math. The

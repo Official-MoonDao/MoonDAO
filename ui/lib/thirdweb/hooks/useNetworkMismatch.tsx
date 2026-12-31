@@ -1,7 +1,7 @@
 //Check to see if the connected wallet is on the same network as the app
-import { useWallets } from '@privy-io/react-auth'
 import { useContext } from 'react'
 import PrivyWalletContext from '@/lib/privy/privy-wallet-context'
+import { useWallets } from '@/lib/wallet/hooks'
 import ChainContextV5 from '../chain-context-v5'
 
 export default function useNetworkMismatch() {

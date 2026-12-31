@@ -6,14 +6,19 @@ import { useProjectWearer } from '@/lib/hats/useProjectWearer'
 import { proposalIdPrefix } from '@/lib/nance/constants'
 import { PROJECT_ACTIVE, PROJECT_ENDED, PROJECT_PENDING } from '@/lib/nance/types'
 import { getProjectDisplayName } from '@/lib/project/getProjectDisplayName'
+import { isBlockedProject } from '@/lib/project/isBlockedProject'
 import { Project } from '@/lib/project/useProjectData'
 import { useTablelandQuery } from '@/lib/swr/useTablelandQuery'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import useContract from '@/lib/thirdweb/hooks/useContract'
+import ProfileSection from '../profile/ProfileSection'
+import styles from '../profile/Records.module.css'
 
 type CitizenProjectsProps = {
   ownerAddress: string
+  /** Called once it is known whether there is anything to show. */
+  onSettled?: (hasProjects: boolean) => void
 }
 
 function projectStatusLabel(active: number): string {
@@ -21,16 +26,6 @@ function projectStatusLabel(active: number): string {
   if (active === PROJECT_PENDING) return 'Pending'
   if (active === PROJECT_ENDED) return 'Completed'
   return 'Past'
-}
-
-function projectStatusClass(active: number): string {
-  if (active === PROJECT_ACTIVE) {
-    return 'bg-green-500/15 text-green-300 border-green-400/30'
-  }
-  if (active === PROJECT_PENDING) {
-    return 'bg-yellow-500/15 text-yellow-300 border-yellow-400/30'
-  }
-  return 'bg-slate-500/15 text-slate-300 border-slate-400/30'
 }
 
 function sortProjects(projects: Project[]): Project[] {
@@ -43,7 +38,7 @@ function sortProjects(projects: Project[]): Project[] {
   })
 }
 
-export default function CitizenProjects({ ownerAddress }: CitizenProjectsProps) {
+export default function CitizenProjects({ ownerAddress, onSettled }: CitizenProjectsProps) {
   const { selectedChain } = useContext(ChainContextV5)
   const chainSlug = getChainSlug(selectedChain)
 
@@ -73,7 +68,11 @@ export default function CitizenProjects({ ownerAddress }: CitizenProjectsProps) 
     return `SELECT * FROM ${tableName} WHERE id IN (${projectIds.join(',')})`
   }, [projectIds, chainSlug])
 
-  const { data: rows, isLoading: isLoadingRows } = useTablelandQuery(statement, {
+  const {
+    data: rows,
+    isLoading: isLoadingRows,
+    error: rowsError,
+  } = useTablelandQuery(statement, {
     revalidateOnFocus: false,
   })
 
@@ -81,7 +80,7 @@ export default function CitizenProjects({ ownerAddress }: CitizenProjectsProps) 
 
   const projects = useMemo(() => {
     if (!rows?.length) return []
-    return sortProjects(rows as Project[])
+    return sortProjects((rows as Project[]).filter((project) => !isBlockedProject(project)))
   }, [rows])
 
   useEffect(() => {
@@ -117,71 +116,47 @@ export default function CitizenProjects({ ownerAddress }: CitizenProjectsProps) 
   }, [projects])
 
   const isLoading =
-    isLoadingHats || (projectIds.length > 0 && (isLoadingRows || rows === undefined))
+    isLoadingHats ||
+    userProjects === undefined ||
+    (projectIds.length > 0 && !rowsError && (isLoadingRows || rows === undefined))
+  const hasProjects = projects.length > 0
+  const failed = !hasProjects && Boolean(rowsError)
 
-  if (isLoading) {
+  useEffect(() => {
+    if (!isLoading) onSettled?.(hasProjects || failed)
+  }, [isLoading, hasProjects, failed, onSettled])
+
+  if (isLoading) return null
+  if (failed) {
     return (
-      <div className="bg-gradient-to-b from-slate-700/20 to-slate-800/30 rounded-2xl border border-slate-600/30 p-4 sm:p-6">
-        <h2 className="font-heading font-semibold text-2xl text-white mb-6">Projects</h2>
-        <div className="flex flex-col gap-3">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <div
-              key={`project-skeleton-${i}`}
-              className="h-16 rounded-xl bg-slate-700/40 animate-pulse"
-            />
-          ))}
-        </div>
-      </div>
+      <ProfileSection id="projects" title="Projects">
+        <p className={styles.meta}>Projects couldn’t be loaded. Reload the page to try again.</p>
+      </ProfileSection>
     )
   }
-
-  if (!projects.length) {
-    return null
-  }
+  if (!hasProjects) return null
 
   return (
-    <div className="bg-gradient-to-b from-slate-700/20 to-slate-800/30 rounded-2xl border border-slate-600/30 p-4 sm:p-6">
-      <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2 mb-6">
-        <h2 className="font-heading font-semibold text-2xl text-white">Projects</h2>
-        <p className="text-sm text-slate-400">
-          Verified proof of work across {projects.length} project
-          {projects.length === 1 ? '' : 's'}
-        </p>
-      </div>
-      <div className="flex flex-col gap-3">
+    <ProfileSection id="projects" title="Projects">
+      <ul className={styles.records}>
         {projects.map((project) => {
           const displayName = resolvedNames[project.id] ?? getProjectDisplayName(project)
-          const href = project.MDP ? `/project/${project.MDP}` : `/project/${project.id}`
-          const quarterLabel =
-            project.year && project.quarter ? `Q${project.quarter} ${project.year}` : null
+          const details = [
+            project.MDP ? `${proposalIdPrefix}${project.MDP}` : null,
+            project.year && project.quarter ? `Q${project.quarter} ${project.year}` : null,
+            projectStatusLabel(project.active),
+          ]
 
           return (
-            <Link
-              key={`citizen-project-${project.id}`}
-              href={href}
-              className="bg-slate-600/20 rounded-xl p-4 hover:bg-slate-600/30 transition-colors border border-slate-500/20 hover:border-slate-400/30"
-            >
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="font-heading font-semibold text-white text-lg truncate">
-                    {project.MDP
-                      ? `${proposalIdPrefix}${project.MDP}: ${displayName}`
-                      : displayName}
-                  </p>
-                  {quarterLabel && <p className="text-sm text-slate-400 mt-1">{quarterLabel}</p>}
-                </div>
-                <span
-                  className={`inline-flex self-start sm:self-center shrink-0 items-center px-2.5 py-1 rounded-md text-xs font-RobotoMono uppercase tracking-wide border ${projectStatusClass(
-                    project.active
-                  )}`}
-                >
-                  {projectStatusLabel(project.active)}
-                </span>
-              </div>
-            </Link>
+            <li key={project.id}>
+              <Link href={`/project/${project.MDP || project.id}`} className={styles.record}>
+                <h3 className={styles.recordTitle}>{displayName}</h3>
+                <p className={styles.meta}>{details.filter(Boolean).join(' · ')}</p>
+              </Link>
+            </li>
           )
         })}
-      </div>
-    </div>
+      </ul>
+    </ProfileSection>
   )
 }

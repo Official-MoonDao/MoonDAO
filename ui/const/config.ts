@@ -143,13 +143,17 @@ export const CITIZEN_CHECKOUT_V2_ADDRESSES: Index = {
 
 export const UNISWAP_V3_QUOTER_V2_ADDRESSES: Index = {
   arbitrum: '0x61fFE014bA17989E743c5F6cB21bF9697530B21e',
+  ethereum: '0x61fFE014bA17989E743c5F6cB21bF9697530B21e',
+  base: '0x3d4e44Eb1374240CE5F1B871ab261CD16335B76a',
 }
 
 export const WETH_ADDRESSES: Index = {
   arbitrum: '0x82aF49447D8a07e3bd95BD0d56f35241523fBab1',
+  ethereum: '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2',
+  base: '0x4200000000000000000000000000000000000006',
 }
 
-// Uniswap v3 MOONEY/WETH 1% pool on Arbitrum.
+// Every MOONEY/ETH pool, v3 and v4, charges 1%.
 export const MOONEY_WETH_POOL_FEE = 10000
 
 export const CITIZEN_TABLE_ADDRESSES: Index = {
@@ -661,12 +665,14 @@ export const UNISWAP_V4_ROUTER_ADDRESSES: Index = {
   ethereum: '0x66a9893cC07D91D95644AEDD05D03f95e1dBA8Af',
   sepolia: sepoliaConfig.UniswapV4Router,
   arbitrum: arbitrumConfig.UniswapV4Router,
+  base: '0x6fF5693b99212Da76ad316178A184AB56D299b43',
 }
 
 export const UNISWAP_V4_QUOTER_ADDRESSES: Index = {
   ethereum: '0x52f0e24d1c21c8a0cb1e5a5dd6198556bd9e1203',
   sepolia: '0x61B3f2011A92d183C7dbaDBdA940a7555Ccf9227',
   arbitrum: '0x3972C00f7ed4885e145823eb7C655375d275A1C5',
+  base: '0x0d5e0F971ED27FBfF6c2837bf31316121532048D',
 }
 
 export const CITIZEN_CROSS_CHAIN_MINT_ADDRESSES: Index = {

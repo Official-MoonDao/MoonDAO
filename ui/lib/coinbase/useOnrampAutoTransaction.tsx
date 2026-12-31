@@ -28,6 +28,8 @@ interface UseOnrampAutoTransactionOptions {
   waitForReady?: () => boolean
   waitForReadyMaxAttempts?: number
   waitForReadyDelayMs?: number
+  /** The wait ended and the balance is still short. */
+  onFundsMissing?: () => void
 }
 
 export function useOnrampAutoTransaction({
@@ -48,6 +50,7 @@ export function useOnrampAutoTransaction({
   waitForReady,
   waitForReadyMaxAttempts = 30,
   waitForReadyDelayMs = 500,
+  onFundsMissing,
 }: UseOnrampAutoTransactionOptions) {
   const { isReturningFromOnramp, clearRedirectParams } = useOnrampRedirect()
   const { verifyJWT, getStoredJWT, clearJWT } = useOnrampJWT()
@@ -63,6 +66,24 @@ export function useOnrampAutoTransaction({
   useEffect(() => {
     onTransactionRef.current = onTransaction
   }, [onTransaction])
+
+  // The wait outlives the render it started in, so it reads these fresh. With
+  // the first render's copies it kept checking the balance from before the
+  // money arrived.
+  const latestRef = useRef({ refetchNativeBalance, checkBalanceSufficient, onFundsMissing })
+  useEffect(() => {
+    latestRef.current = { refetchNativeBalance, checkBalanceSufficient, onFundsMissing }
+  }, [refetchNativeBalance, checkBalanceSufficient, onFundsMissing])
+
+  // Closing the checkout drops `onrampSuccess`, and leaving the page unmounts it.
+  // Either way the buyer is gone, so money that lands later must not be spent.
+  const isReturningRef = useRef(isReturningFromOnramp)
+  useEffect(() => {
+    isReturningRef.current = isReturningFromOnramp
+    return () => {
+      isReturningRef.current = false
+    }
+  }, [isReturningFromOnramp])
 
   const waitForReadyRef = useRef(waitForReady)
   useEffect(() => {
@@ -120,28 +141,32 @@ export function useOnrampAutoTransaction({
         }
       }
 
-      await refetchNativeBalance()
+      await latestRef.current.refetchNativeBalance().catch((error) => {
+        console.error('[useOnrampAutoTransaction] Error refreshing balance:', error)
+      })
       await new Promise((resolve) => setTimeout(resolve, delayMs))
+      if (!isReturningRef.current) return
 
+      let isSufficient = false
       try {
-        const isSufficient = await checkBalanceSufficient()
-
-        if (isSufficient) {
-          try {
-            await onTransactionRef.current()
-            clearJWT()
-            clearOnrampReturnIntent()
-            clearExpectedAddress()
-            clearRedirectParams()
-          } catch (error) {
-            console.error('[useOnrampAutoTransaction] Transaction failed:', error)
-            hasProcessedRef.current = false
-            throw error
-          }
-          return
-        }
+        isSufficient = await latestRef.current.checkBalanceSufficient()
       } catch (error) {
         console.error('[useOnrampAutoTransaction] Error checking balance:', error)
+      }
+
+      if (isSufficient) {
+        try {
+          await onTransactionRef.current()
+        } catch (error) {
+          // Not repeated here: it may already have been sent, or the buyer may
+          // have declined it. They can press the button themselves.
+          console.error('[useOnrampAutoTransaction] Transaction failed:', error)
+        }
+        clearJWT()
+        clearOnrampReturnIntent()
+        clearExpectedAddress()
+        clearRedirectParams()
+        return
       }
     }
 
@@ -157,11 +182,10 @@ export function useOnrampAutoTransaction({
     clearExpectedAddress()
     clearRedirectParams()
     hasProcessedRef.current = false
+    latestRef.current.onFundsMissing?.()
   }, [
     maxAttempts,
     delayMs,
-    refetchNativeBalance,
-    checkBalanceSufficient,
     clearJWT,
     clearExpectedAddress,
     clearRedirectParams,
@@ -174,6 +198,8 @@ export function useOnrampAutoTransaction({
     }
 
     for (let attempt = 0; attempt < waitForReadyMaxAttempts; attempt++) {
+      if (!isReturningRef.current) return
+
       if (expectedAddressRef.current && addressRef.current) {
         if (addressRef.current.toLowerCase() !== expectedAddressRef.current.toLowerCase()) {
           console.error('Address changed while waiting for ready')

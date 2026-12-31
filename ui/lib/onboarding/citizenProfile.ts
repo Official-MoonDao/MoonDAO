@@ -1,5 +1,5 @@
-import { getAccessToken } from '@privy-io/react-auth'
 import { isValidEmail } from '@/lib/marketplace/vendorEmail'
+import { getAccessToken } from '@/lib/wallet/hooks'
 
 const MAX_NAME_LENGTH = 120
 const MAX_EMAIL_LENGTH = 320

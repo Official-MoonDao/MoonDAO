@@ -389,6 +389,39 @@ describe('my moonbase plot', () => {
     expect(restored.roads).to.deep.equal([cellKey(0, 0)])
   })
 
+  it('moves a machine that no longer fits to the nearest free ground, once', () => {
+    // A model grew from two cells to four since this was saved, over its neighbour.
+    const grown = (_kind: string, ref: string) => (ref === 'reactor' ? 4 : 1)
+    const restored = sanitizeLayout(
+      {
+        v: 1,
+        items: [
+          { id: 'a', kind: 'asset', ref: 'reactor', x: 10, z: 10, span: 2, rot: 0 },
+          { id: 'b', kind: 'asset', ref: 'rover', x: 12, z: 10, span: 1, rot: 1 },
+          // The same machine again is still one too many.
+          { id: 'c', kind: 'asset', ref: 'rover', x: 30, z: 30, span: 1, rot: 0 },
+          // Never on the plot at all.
+          { id: 'd', kind: 'asset', ref: 'lander', x: 999, z: 2, span: 1, rot: 0 },
+        ],
+        roads: [],
+      },
+      grown
+    )
+    expect(restored.items.map((item) => item.id)).to.deep.equal(['a', 'b'])
+    const [reactor, rover] = restored.items
+    expect(reactor).to.include({ x: 10, z: 10, span: 4 })
+    expect(rover, 'a step away, turned as it was').to.include({ x: 12, z: 9, rot: 1 })
+  })
+
+  it('pulls a machine that grew past the edge back onto the plot', () => {
+    const edge = GRID_CELLS - 1
+    const restored = sanitizeLayout(
+      { v: 1, items: [{ id: 'a', kind: 'asset', ref: 'reactor', x: edge, z: 5, span: 1, rot: 0 }] },
+      () => 4
+    )
+    expect(restored.items[0]).to.include({ x: GRID_CELLS - 4, z: 5, span: 4 })
+  })
+
   it('starts empty from anything that is not a layout', () => {
     for (const raw of [null, undefined, 'x', 3, [], { v: 2, items: [] }]) {
       expect(sanitizeLayout(raw, () => 1)).to.deep.equal(emptyLayout())

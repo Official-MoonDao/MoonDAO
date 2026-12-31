@@ -1,4 +1,4 @@
-import { getAccessToken } from '@privy-io/react-auth'
+import { getAccessToken } from '@/lib/wallet/hooks'
 
 const DEFAULT_MAX_RETRIES = 12
 const INITIAL_DELAY_MS = 600

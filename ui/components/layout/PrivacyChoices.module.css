@@ -1,0 +1,72 @@
+/* /privacy-choices. Sits on the homepage's `.root` tokens (CitizenHome.module.css). */
+
+.rows {
+  max-width: 62rem;
+}
+
+.row {
+  display: grid;
+  gap: 1.25rem;
+  padding-block: 2rem;
+  border-top: 1px solid var(--rule);
+}
+
+.rows > :last-child {
+  border-bottom: 1px solid var(--rule);
+}
+
+@media (min-width: 768px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr) 12rem;
+    align-items: start;
+    gap: 3rem;
+  }
+}
+
+.row h2 {
+  margin-bottom: 0.6rem;
+}
+
+.text {
+  max-width: 62ch;
+  color: rgb(255 255 255 / 0.88);
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.text + .text {
+  margin-top: 0.75rem;
+}
+
+/* Holds its height while the saved choice is read, so the row does not jump. */
+.control {
+  min-height: 3.25rem;
+}
+
+.fixed {
+  text-wrap: balance;
+  font-weight: 600;
+}
+
+.saved {
+  min-height: 1.6em;
+  margin-top: 0.75rem;
+  color: var(--sun);
+}
+
+.notes {
+  padding-block: 0.75rem clamp(2rem, 4vw, 4rem);
+}
+
+.notes a,
+.text a {
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+}
+
+.notes a:focus-visible,
+.text a:focus-visible {
+  border-radius: 0.2rem;
+  outline: 2px solid var(--sun);
+  outline-offset: 3px;
+}

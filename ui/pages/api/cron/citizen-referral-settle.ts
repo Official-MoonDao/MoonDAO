@@ -1,6 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { settleOpenReferrals } from '@/lib/citizen/referralSettlement'
-import { authorizeCronRequest, cronSecretFromRequest } from '@/lib/deprize/reconcile'
+import { authorizeCronRequest, cronSecretFromRequest } from '@/lib/cron/auth'
 
 export const config = { maxDuration: 300 }
 

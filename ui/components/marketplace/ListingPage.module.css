@@ -1,0 +1,136 @@
+/* An item's page. Sits on the homepage's `.root` tokens (CitizenHome.module.css). */
+
+.buy {
+  display: grid;
+  justify-items: start;
+  gap: 1.25rem;
+  margin-top: 1rem;
+}
+
+.seller {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 2.75rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.seller img {
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.5rem;
+  object-fit: cover;
+}
+
+.price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.9rem;
+  font-size: 1.75rem;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.price s,
+.price a {
+  font-size: 1.0625rem;
+  font-weight: 500;
+  color: rgb(255 255 255 / 0.85);
+}
+
+.price a {
+  padding-block: 0.4rem;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+
+.note {
+  max-width: 44ch;
+  color: rgb(255 255 255 / 0.85);
+}
+
+/* A light mat, as in the marketplace: many product shots are cut-outs. */
+.photo {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 1rem;
+  background: var(--print);
+  --faint: var(--print-ink);
+}
+
+.photo img {
+  object-fit: contain;
+}
+
+.wide {
+  display: none;
+}
+
+.columns {
+  display: grid;
+  gap: 2.5rem;
+}
+
+.text {
+  max-width: 68ch;
+  font-size: 1.125rem;
+  line-height: 1.6;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.aside {
+  display: grid;
+  align-content: start;
+  gap: 1.5rem;
+}
+
+.facts {
+  display: grid;
+  gap: 0.9rem;
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.more {
+  display: grid;
+  gap: 1.75rem;
+  margin-top: clamp(3.5rem, 7vw, 6rem);
+}
+
+.more > a {
+  justify-self: start;
+}
+
+@media (min-width: 768px) {
+  .wide {
+    display: block;
+    align-self: center;
+    width: clamp(17rem, 30vw, 27rem);
+  }
+
+  .narrow {
+    display: none;
+  }
+
+  .columns {
+    grid-template-columns: minmax(0, 1fr) 17rem;
+    gap: clamp(2.5rem, 6vw, 5rem);
+  }
+}

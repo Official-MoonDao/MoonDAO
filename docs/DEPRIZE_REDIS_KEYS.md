@@ -13,7 +13,6 @@ must never match a forecast, odds-wire, payload-opt-in, or rate-limit key.
 | `deprize:permit:*` | existing | `permitLog.ts` | Issued permits |
 | `deprize:observation:*` | existing | `walletObservations.ts` | Wallet observations |
 | `deprize:denied:*` | existing | `walletObservations.ts` | Permanent denials + audit |
-| `deprize:reconcile:*` | existing | `reconcile.ts` | Cursor |
 | `deprize:ofac:*` | existing | `sanctions.ts` | OFAC cache |
 | `deprize:compliance:*` | reserved | — | Do not invent new keys here without the compliance owner |
 | `forecast:*` | D1 | `getForecastRedis` (domain-local) | **Not** scanned by compliance export. Raw history retained 24 months after the book resolves, or until `DELETE /api/forecasts/me`. Profiles until erasure or 24 months after last submit. Aggregates (D2) may survive raw history. |

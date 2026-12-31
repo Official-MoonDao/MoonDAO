@@ -90,5 +90,23 @@ describe('deprize chain guard', () => {
       expect(result).to.equal('receipt')
       expect(calls).to.equal(3)
     })
+
+    it('fails when the network turned the transaction down, without sending it again', async () => {
+      let calls = 0
+      const send = async () => {
+        calls += 1
+        return { status: 'reverted' }
+      }
+
+      let threw: Error | null = null
+      try {
+        await sendDePrizeTx({} as any, {} as any, { send, delayMs: 0 })
+      } catch (err: any) {
+        threw = err
+      }
+
+      expect(threw?.name).to.equal('TransactionRevertedError')
+      expect(calls).to.equal(1)
+    })
   })
 })

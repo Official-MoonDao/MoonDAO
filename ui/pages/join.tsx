@@ -83,11 +83,11 @@ export default function Join({
       )}
       <Head
         title="What You Get as a Citizen"
-        description="Get paid for space work, pitch your project for funding, enter the selection to fly beside Frank White and apply for space jobs. One payment, 12 months."
+        description="Get paid for space work, pitch your project for funding, apply for space-related jobs and get a chance to go to near space with Frank White. One payment, 12 months."
         image="https://ipfs.io/ipfs/QmbExwDgVoDYpThFaVRRxUkusHnXxMj3Go8DdWrXg1phxi"
       />
       <div className={styles.root}>
-        <BenefitsHero offer={offer} trainingSaving={trainingSaving} />
+        <BenefitsHero offer={offer} />
         <div className={`${styles.print} ${j.money}`} data-cta-location="benefits">
           <div className={styles.wrap}>
             <div id="paid" className={j.anchor}>

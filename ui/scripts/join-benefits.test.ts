@@ -23,7 +23,7 @@ describe('/join benefits', () => {
       [
         job(6, paid),
         job(5, ''),
-        job(4, paid, NOW - 1),
+        job(4, paid, NOW - 86400),
         job(3, { v: 1, compensation: '$20 / hour' }),
         job(2, paid),
         job(1, paid),
@@ -47,8 +47,8 @@ describe('/join benefits', () => {
 
   it('is straight about rewards, votes and grants', () => {
     const answers = JOIN_FAQ.map(({ answer }) => answer).join(' ')
-    assert.match(answers, /Part of what you pay buys you MOONEY/)
-    assert.match(answers, /Membership does not guarantee a grant/)
-    assert.match(answers, /Some people get more than the average and some get less/)
+    assert.match(answers, /Part of your payment buys you MOONEY/)
+    assert.match(answers, /It is not guaranteed\. Citizens can pitch/)
+    assert.match(answers, /Some people get more than the average, some less/)
   })
 })

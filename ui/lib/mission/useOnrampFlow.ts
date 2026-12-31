@@ -1,7 +1,6 @@
-import { useWallets } from '@privy-io/react-auth'
 import type { NextRouter } from 'next/router'
 import { useContext, useEffect, useRef, useState } from 'react'
-import { useActiveAccount } from 'thirdweb/react'
+import { useActiveAccount, useWallets } from '@/lib/wallet/hooks'
 import useOnrampJWT from '../coinbase/useOnrampJWT'
 import { getChainSlug, v4SlugToV5Chain } from '../thirdweb/chain'
 import ChainContextV5 from '../thirdweb/chain-context-v5'

@@ -1,9 +1,11 @@
 import Link from 'next/link'
 import { useRouter } from 'next/router'
-import { useContext, useEffect, useMemo, useState } from 'react'
+import { ReactNode, useContext, useEffect, useMemo, useState } from 'react'
 import CitizenContext from '@/lib/citizen/citizen-context'
+import { isOffchainCitizen } from '@/lib/citizen/privateProfile/client'
 import {
   BIO_MAX_LENGTH,
+  type CitizenColumns,
   isProfileComplete,
   PROFILE_LINKS,
   profileChanges,
@@ -23,6 +25,7 @@ import FlowButton from '@/components/onboarding/flow/FlowButton'
 import FlowField from '@/components/onboarding/flow/FlowField'
 import FlowHeading from '@/components/onboarding/flow/FlowHeading'
 import StepTransition from '@/components/onboarding/flow/StepTransition'
+import PrivateEditProfile from './PrivateEditProfile'
 import ProfileLinks from './ProfileLinks'
 
 const DEFAULT_PHOTO = '/assets/citizen-default.webp'
@@ -37,10 +40,55 @@ type EditProfileProps = {
   onUnsavedChange?: (unsaved: boolean) => void
 }
 
-export default function EditProfile({ onUnsavedChange }: EditProfileProps) {
-  const router = useRouter()
-  const { citizen, subscriptionExpiresAt } = useContext(CitizenContext)
+/** Picks where the edits go: the public table, or private storage. */
+export default function EditProfile(props: EditProfileProps) {
+  const { citizen } = useContext(CitizenContext)
+  return isOffchainCitizen(citizen) ? (
+    <PrivateEditProfile {...props} />
+  ) : (
+    <PublicEditProfile {...props} />
+  )
+}
+
+function PublicEditProfile({ onUnsavedChange }: EditProfileProps) {
+  const { citizen } = useContext(CitizenContext)
   const { saveProfile, ready } = useUpdateCitizen()
+  return (
+    <EditProfileForm
+      citizen={citizen}
+      saveProfile={saveProfile}
+      ready={ready}
+      errorMessage={updateErrorMessage}
+      onUnsavedChange={onUnsavedChange}
+    />
+  )
+}
+
+type EditProfileFormProps = EditProfileProps & {
+  /** The profile being edited. */
+  citizen: any
+  saveProfile: (changes: CitizenColumns, photo?: File) => Promise<{ indexed: boolean }>
+  ready: boolean
+  errorMessage: (err: unknown) => string
+  /** Set when the profile is stored privately. */
+  privacy?: {
+    isPublic: boolean
+    onRemovePhoto?: () => Promise<void>
+    /** Anything else that has to be filled in first. */
+    children?: ReactNode
+  }
+}
+
+export function EditProfileForm({
+  citizen,
+  saveProfile,
+  ready,
+  errorMessage,
+  privacy,
+  onUnsavedChange,
+}: EditProfileFormProps) {
+  const router = useRouter()
+  const { subscriptionExpiresAt } = useContext(CitizenContext)
 
   // Edits sit on top of the saved profile, which can still refresh underneath.
   const saved = useMemo(() => profileFormFrom(citizen), [citizen])
@@ -53,8 +101,7 @@ export default function EditProfile({ onUnsavedChange }: EditProfileProps) {
   const [introducing] = useState(() => !isProfileComplete(citizen))
 
   const form: ProfileForm = { ...saved, ...edits }
-  const unsaved =
-    Boolean(photo) || FIELD_ORDER.some((field) => form[field].trim() !== saved[field])
+  const unsaved = Boolean(photo) || FIELD_ORDER.some((field) => form[field].trim() !== saved[field])
 
   useEffect(() => {
     onUnsavedChange?.(unsaved && !result)
@@ -83,7 +130,8 @@ export default function EditProfile({ onUnsavedChange }: EditProfileProps) {
       return
     }
     // Deleting a profile clears this, which hides it. Filling it in brings it back.
-    if (!getAttribute(citizen.metadata.attributes, 'view')?.value) changes.view = 'public'
+    if (!privacy && !getAttribute(citizen.metadata.attributes, 'view')?.value)
+      changes.view = 'public'
 
     setSaving(true)
     setSaveError(null)
@@ -98,15 +146,30 @@ export default function EditProfile({ onUnsavedChange }: EditProfileProps) {
         firstTime,
         indexed,
         firstName: name.split(' ')[0],
-        profileHref: `/citizen/${generatePrettyLinkWithId(name, tokenId)}`,
+        // A private name can be hidden at any time, so it stays out of the address.
+        profileHref: `/citizen/${privacy ? tokenId : generatePrettyLinkWithId(name, tokenId)}`,
       })
       window.scrollTo({ top: 0, behavior: 'smooth' })
       if (firstTime) celebrate()
     } catch (err) {
       console.error('Profile update failed:', err)
-      setSaveError(updateErrorMessage(err))
+      setSaveError(errorMessage(err))
     } finally {
       setSaving(false)
+    }
+  }
+
+  const [removing, setRemoving] = useState(false)
+  const removePhoto = async () => {
+    if (removing || !privacy?.onRemovePhoto) return
+    setRemoving(true)
+    setSaveError(null)
+    try {
+      await privacy.onRemovePhoto()
+    } catch (err) {
+      setSaveError(errorMessage(err))
+    } finally {
+      setRemoving(false)
     }
   }
 
@@ -127,7 +190,9 @@ export default function EditProfile({ onUnsavedChange }: EditProfileProps) {
     >
       {result ? (
         <FlowHeading title={result.firstTime ? `Nice to meet you, ${result.firstName}` : 'Saved'}>
-          {result.indexed
+          {privacy && !privacy.isPublic
+            ? 'Only you can see your profile.'
+            : result.indexed
             ? 'Your profile is live.'
             : 'It can take a few minutes to show up everywhere.'}
         </FlowHeading>
@@ -163,6 +228,19 @@ export default function EditProfile({ onUnsavedChange }: EditProfileProps) {
               photo={frame}
             />
             {!locked && controls && <div className="pt-3">{controls}</div>}
+            {!locked && !photo && image && privacy?.onRemovePhoto && (
+              <div className="pt-2 text-center">
+                <FlowButton
+                  variant="quiet"
+                  id="remove-photo-button"
+                  pending={removing}
+                  pendingLabel="Removing"
+                  onClick={() => void removePhoto()}
+                >
+                  Remove photo
+                </FlowButton>
+              </div>
+            )}
           </>
         )}
       </PhotoStudio>
@@ -174,15 +252,13 @@ export default function EditProfile({ onUnsavedChange }: EditProfileProps) {
               <FlowButton onClick={result.firstTime ? toDashboard : toProfile}>
                 {result.firstTime ? 'Go to your dashboard' : 'See your profile'}
               </FlowButton>
-              <FlowButton
-                variant="secondary"
-                onClick={result.firstTime ? toProfile : toDashboard}
-              >
+              <FlowButton variant="secondary" onClick={result.firstTime ? toProfile : toDashboard}>
                 {result.firstTime ? 'See your profile' : 'Go to your dashboard'}
               </FlowButton>
             </div>
           ) : (
             <div className="space-y-5">
+              {privacy?.children}
               <div>
                 <label
                   htmlFor="citizen-bio-input"
@@ -217,7 +293,7 @@ export default function EditProfile({ onUnsavedChange }: EditProfileProps) {
                 id="citizen-location-input"
                 label="Where you’re based"
                 placeholder="City or country"
-                hint="Puts you on the member map."
+                hint={privacy ? undefined : 'Puts you on the member map.'}
                 autoComplete="off"
                 maxLength={120}
                 value={form.location}
@@ -242,7 +318,11 @@ export default function EditProfile({ onUnsavedChange }: EditProfileProps) {
                   </p>
                 )}
                 <p className="mt-4 text-center text-xs leading-relaxed text-slate-400">
-                  Your profile is public, and past versions stay on the blockchain.
+                  {!privacy
+                    ? 'Your profile is public, and past versions stay on the blockchain.'
+                    : privacy.isPublic
+                    ? 'Your profile is public. It is stored privately, not on the blockchain.'
+                    : 'Only you can see your profile. It is stored privately, not on the blockchain.'}
                 </p>
                 <p className="mt-1 text-center text-xs leading-relaxed text-slate-400">
                   Looking for your email or privacy?{' '}

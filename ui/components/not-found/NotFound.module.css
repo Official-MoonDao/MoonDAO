@@ -1,0 +1,65 @@
+/* The page people land on when an address leads nowhere. Sits on the homepage's
+   `.root` tokens (CitizenHome.module.css). */
+
+.scene {
+  display: flex;
+  align-items: flex-end;
+  min-height: calc(100svh - 4.5rem);
+  padding-block: 4rem clamp(3rem, 7vw, 5.5rem);
+}
+
+/* Earth stays clear at the top; the words sit on the darkened lunar surface. */
+.shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, var(--night) 4%, rgb(7 11 52 / 0.72) 45%, transparent 72%);
+}
+
+.scene h1 {
+  max-width: 14ch;
+  font-size: clamp(2.5rem, 6vw, 5rem);
+}
+
+.lead {
+  max-width: 48ch;
+  text-wrap: pretty;
+  margin-top: 1rem;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.75rem;
+  margin-top: 1.75rem;
+}
+
+.links a:not(:first-child) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 0.4);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+
+.links a:not(:first-child):focus-visible {
+  border-radius: 0.3rem;
+  outline: 2px solid var(--sun);
+  outline-offset: 2px;
+}
+
+@media (max-width: 599px) {
+  .links > :first-child {
+    width: 100%;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .links a:not(:first-child):hover {
+    text-decoration-color: currentColor;
+  }
+}

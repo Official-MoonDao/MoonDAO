@@ -1,5 +1,5 @@
-import { getAccessToken } from '@privy-io/react-auth'
 import type { OnrampAsset } from '@/lib/onramp/assets'
+import { getAccessToken } from '@/lib/wallet/hooks'
 
 export interface MoonPayWidgetRequest {
   address: string

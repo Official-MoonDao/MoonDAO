@@ -1,24 +1,22 @@
 //server-side function only
 import { Database } from '@tableland/sdk'
-import { ethers } from 'ethers'
+import { labelPlaceholderRows } from '@/lib/citizen/privateProfile/shared'
 import { Chain } from '@/lib/rpc/chains'
 import { tablelandGateway } from '@/lib/tableland/endpoint'
 
-// Signer adapter for Tableland SDK
-function createTablelandSigner(wallet: ethers.Wallet, chainId: number) {
-  const signer = {
-    ...wallet,
-    chainId: chainId,
-    getChainId: () => Promise.resolve(chainId),
-    provider: {
-      ...wallet.provider,
-      network: Promise.resolve({ chainId: chainId }),
-      getNetwork: () => Promise.resolve({ chainId: chainId }),
-    },
-    getNetwork: () => Promise.resolve({ chainId: chainId }),
-  } as any
+const databases = new Map<string, Database>()
 
-  return signer
+// Reads need a gateway and nothing else, so one client per gateway is reused. It has
+// no signer on purpose: `/api/tableland/query` passes statements from the browser, and
+// the SDK sends anything that isn't a SELECT as a transaction from the signer it holds.
+function readOnlyDatabase(chainId: number): Database {
+  const baseUrl = `${tablelandGateway(chainId)}/api/v1`
+  let db = databases.get(baseUrl)
+  if (!db) {
+    db = new Database({ baseUrl })
+    databases.set(baseUrl, db)
+  }
+  return db
 }
 
 function sleep(ms: number): Promise<void> {
@@ -31,30 +29,12 @@ export default async function queryTable(
   retries = 3,
   delay = 1000
 ): Promise<any> {
-  const provider = new ethers.providers.JsonRpcProvider(chain.rpc)
-
-  // NOTE: ethers' Wallet.connect returns a NEW wallet rather than mutating
-  // the receiver, so we have to bind the provider via the constructor here.
-  // Without this, the Tableland SDK falls back to the public validator for
-  // every request, which is heavily rate limited.
-  const wallet = new ethers.Wallet(
-    process.env.TABLELAND_PRIVATE_KEY as string,
-    provider
-  )
-
-  const signer = createTablelandSigner(wallet, chain.id)
-
-  const db = new Database({
-    signer,
-    baseUrl: `${tablelandGateway(chain.id)}/api/v1`,
-  })
-
-  const stmt = db.prepare(statement)
+  const stmt = readOnlyDatabase(chain.id).prepare(statement)
 
   for (let attempt = 0; attempt < retries; attempt++) {
     try {
       const result = await stmt.all()
-      return result?.results
+      return labelPlaceholderRows(result?.results)
     } catch (error: any) {
       const isRateLimit =
         error?.message?.includes('Too Many Requests') ||

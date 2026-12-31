@@ -1,8 +1,6 @@
-import { usePrivy } from '@privy-io/react-auth'
 import { FORECASTS_TABLE_NAMES } from 'const/config'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Chain } from 'thirdweb'
-import { useActiveAccount } from 'thirdweb/react'
 import { deprizeForecastVoteId } from '@/lib/deprize/forecastVote'
 import { useDePrizeGoalOdds } from '@/lib/deprize/useDePrizeGoalOdds'
 import { readPendingHandoffs } from '@/lib/forecasts/guestHandoff'
@@ -11,6 +9,7 @@ import type { SharedGoal } from '@/lib/lunar-atlas/types'
 import { tablelandQueryEndpoint } from '@/lib/tableland/endpoint'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import { subscribeRoster } from '@/lib/forecasts/rosterRefresh'
+import { useActiveAccount, usePrivy } from '@/lib/wallet/hooks'
 import {
   mergePicks,
   overlayForecastRows,

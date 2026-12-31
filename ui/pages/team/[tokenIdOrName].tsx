@@ -2,25 +2,16 @@
 import {
   BanknotesIcon,
   BuildingStorefrontIcon,
-  CameraIcon,
-  ChatBubbleLeftIcon,
   ClipboardDocumentListIcon,
   GlobeAltIcon,
-  LockOpenIcon,
   PencilIcon,
-  UserGroupIcon,
-  BriefcaseIcon,
-  ShoppingBagIcon,
-  ChartBarIcon,
 } from '@heroicons/react/24/outline'
-import Safe from '@safe-global/protocol-kit'
 import CitizenABI from 'const/abis/Citizen.json'
 import HatsABI from 'const/abis/Hats.json'
 import JBV5Controller from 'const/abis/JBV5Controller.json'
 import JBV5Directory from 'const/abis/JBV5Directory.json'
 import JBV5Tokens from 'const/abis/JBV5Tokens.json'
 import JobTableABI from 'const/abis/JobBoardTable.json'
-import JobBoardTableABI from 'const/abis/JobBoardTable.json'
 import MarketplaceTableABI from 'const/abis/MarketplaceTable.json'
 import MissionCreator from 'const/abis/MissionCreator.json'
 import MissionTableABI from 'const/abis/MissionTable.json'
@@ -41,30 +32,19 @@ import {
 } from 'const/config'
 import { BLOCKED_TEAMS } from 'const/whitelist'
 import { GetServerSideProps } from 'next'
-import Image from 'next/image'
-import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { useContext, useMemo, useState } from 'react'
-import toast from 'react-hot-toast'
-import { getContract, readContract } from 'thirdweb'
-import { getRpcUrlForChain } from 'thirdweb/chains'
-import { useActiveAccount } from 'thirdweb/react'
-import { trackJoinCtaClick } from '@/lib/analytics/ga4'
 import CitizenContext from '@/lib/citizen/citizen-context'
 import { useSubHats } from '@/lib/hats/useSubHats'
 import useUniqueHatWearers from '@/lib/hats/useUniqueHatWearers'
-import { parseJobMetadata } from '@/lib/jobs/jobMetadata'
-import {
-  OG_IMAGE_HEIGHT,
-  OG_IMAGE_WIDTH,
-  buildJobOgImageUrl,
-  buildListingOgImageUrl,
-  jobOgFieldsFrom,
-  listingOgFieldsFrom,
-} from '@/lib/og/preview'
+import { getIPFSGateway } from '@/lib/ipfs/gateway'
+import { formatDate, getJobHref } from '@/lib/jobs/jobMetadata'
+import { openRoles, RoleSummary } from '@/lib/jobs/roleSummary'
+import { getListingAvailability, getListingHref } from '@/lib/marketplace/listing'
+import { readSafeOwners } from '@/lib/safe/readSafeOwners'
 import useSafe from '@/lib/safe/useSafe'
 import { useReopenRenewalAfterOnramp } from '@/lib/subscription/renewalOnrampResume'
-import queryTable from '@/lib/tableland/queryTable'
+import { fetchTeamActivity } from '@/lib/team/teamActivity'
 import { resolveTeamIdFromPrettyLink } from '@/lib/team/teamPrettyLinks'
 import { useTeamData } from '@/lib/team/useTeamData'
 import { getChainSlug } from '@/lib/thirdweb/chain'
@@ -72,22 +52,28 @@ import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import { useChainDefault } from '@/lib/thirdweb/hooks/useChainDefault'
 import useContract from '@/lib/thirdweb/hooks/useContract'
 import useRead from '@/lib/thirdweb/hooks/useRead'
-import { serverClient } from '@/lib/thirdweb/serverClient'
+import { getLinkLabel } from '@/lib/utils/socialLinks'
+import { useActiveAccount } from '@/lib/wallet/hooks'
 import { TwitterIcon } from '@/components/assets'
-import StatsCard from '@/components/dashboard/StatsCard'
-import Address from '@/components/layout/Address'
-import Container from '@/components/layout/Container'
-import ContentLayout from '@/components/layout/ContentLayout'
+import CitizenButton from '@/components/home/citizen/CitizenButton'
+import home from '@/components/home/citizen/CitizenHome.module.css'
+import RoleList from '@/components/jobs/RoleList'
+import CommunicationsIcon from '@/components/layout/CommunicationsIcon'
 import Head from '@/components/layout/Head'
-import IPFSRenderer from '@/components/layout/IPFSRenderer'
 import { NoticeFooter } from '@/components/layout/NoticeFooter'
-import ProfileHeaderFrame from '@/components/layout/ProfileHeaderFrame'
+import ListingCard from '@/components/marketplace/ListingCard'
+import marketplace from '@/components/marketplace/Marketplace.module.css'
+import profile from '@/components/profile/Profile.module.css'
+import ProfileLink from '@/components/profile/ProfileLink'
+import ProfileSection from '@/components/profile/ProfileSection'
+import ProfileShell, { type ProfileFact } from '@/components/profile/ProfileShell'
 import Action from '@/components/subscription/Action'
 import EBRewards from '@/components/subscription/EBRewards'
 import { SubscriptionModal } from '@/components/subscription/SubscriptionModal'
 import TeamRenewalNotice from '@/components/subscription/TeamRenewalNotice'
 import TeamJobModal from '@/components/subscription/TeamJobModal'
 import TeamJobs from '@/components/subscription/TeamJobs'
+import type { TeamListing } from '@/components/subscription/TeamListing'
 import TeamManageMembers from '@/components/subscription/TeamManageMembers'
 import TeamMarketplace from '@/components/subscription/TeamMarketplace'
 import TeamMarketplaceListingModal from '@/components/subscription/TeamMarketplaceListingModal'
@@ -96,14 +82,7 @@ import TeamMetadataModal from '@/components/subscription/TeamMetadataModal'
 import TeamMissions from '@/components/subscription/TeamMissions'
 import TeamTreasury from '@/components/subscription/TeamTreasury'
 
-function TeamDetailPageContent({
-  tokenId,
-  nft,
-  imageIpfsLink,
-  queriedJob,
-  queriedListing,
-  safeOwners,
-}: any) {
+function TeamDetailPageContent({ tokenId, nft, safeOwners, initialRoles, initialListings }: any) {
   const router = useRouter()
   const account = useActiveAccount()
   const address = account?.address
@@ -211,7 +190,8 @@ function TeamDetailPageContent({
     jobs,
     listings,
     missions,
-    isLoadingActivityData,
+    refreshJobs,
+    refreshListings,
   } = useTeamData(teamContract, hatsContract, nft, citizen, fetchActivityData)
 
   const hats = useSubHats(selectedChain, adminHatId, true)
@@ -255,202 +235,90 @@ function TeamDetailPageContent({
     params: [tokenId],
   })
 
-  // Calculate stats from fetched data
-  const teamStats = {
-    memberCount: wearers?.length || 0,
-    jobCount: jobs?.length || 0,
-    listingCount: listings?.length || 0,
-    missionCount: missions?.length || 0,
-    treasuryBalance: '0',
-  }
+  const isOwner = Boolean(address) && address === nft.owner
+  const canExtend = isManager || isOwner
+  const canEditProfile = subIsValid && isManager
+  // Managers and super managers get the lists they can edit, expired posts included.
+  const canEditPosts = isManager || isTableOperator
+  const isActive = subIsValid && !isDeleted
+
+  // The server's lists paint first. The browser's stand in when the server couldn't read them.
+  const roles: RoleSummary[] = initialRoles ?? openRoles(jobs || [])
+  const itemsForSale: TeamListing[] =
+    initialListings ??
+    (listings || []).filter((listing) => getListingAvailability(listing).status === 'live')
+  const canSeeMembers = isActive && canViewContent
+  const canManageMembers = (isManager || isSuperManager) && hats?.[0]?.id
+
+  const facts: ProfileFact[] = isActive
+    ? [
+        {
+          count: wearers?.length || 0,
+          one: 'member',
+          many: 'members',
+          href: canSeeMembers ? '#team-members' : undefined,
+        },
+        { count: roles.length, one: 'open role', many: 'open roles', href: '#team-jobs' },
+        {
+          count: itemsForSale.length,
+          one: 'item for sale',
+          many: 'items for sale',
+          href: '#team-marketplace',
+        },
+        {
+          count: missions?.length || 0,
+          one: 'mission',
+          many: 'missions',
+          href: canSeeMembers ? '#team-missions' : undefined,
+        },
+      ]
+    : []
 
   useChainDefault()
 
-  //Profile Header Section
-  const ProfileHeader = (
-    <ProfileHeaderFrame
-      id="teamheader-container"
-      image={
-        nft?.metadata?.image ? (
-          <div id="team-image-container" className="relative">
-            <div
-              className={`w-24 h-24 sm:w-32 sm:h-32 lg:w-36 lg:h-36 relative${
-                subIsValid && isManager ? ' group cursor-pointer' : ''
-              }`}
-              onClick={() => {
-                if (subIsValid && isManager) setTeamMetadataModalEnabled(true)
-              }}
-            >
-              <IPFSRenderer
-                src={nft?.metadata?.image}
-                className="w-full h-full object-cover rounded-2xl border-4 border-slate-500/50"
-                height={250}
-                width={250}
-                alt="Team Image"
-              />
-              {subIsValid && isManager && (
-                <div className="absolute inset-0 rounded-2xl bg-black/50 flex flex-col items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                  <CameraIcon width={36} height={36} className="text-white" />
-                  <span className="text-white text-xs font-medium">Edit Photo</span>
-                </div>
-              )}
-            </div>
-            <div id="star-asset-container" className="absolute -bottom-2 -right-2">
-              <div className="bg-gradient-to-r from-yellow-400 to-orange-500 rounded-full p-2">
-                <Image src="/../.././assets/icon-star.svg" alt="" width={18} height={18} />
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div
-            className={`w-24 h-24 sm:w-32 sm:h-32 lg:w-36 lg:h-36 bg-gradient-to-b from-slate-600/50 to-slate-700/50 rounded-2xl border-4 border-slate-500/50 flex flex-col items-center justify-center gap-2${
-              subIsValid && isManager
-                ? ' group cursor-pointer hover:border-slate-400/70 transition-colors'
-                : ''
-            }`}
-            onClick={() => {
-              if (subIsValid && isManager) setTeamMetadataModalEnabled(true)
-            }}
-          >
-            <div className="text-slate-400 text-3xl">🏢</div>
-            {subIsValid && isManager && (
-              <span className="text-slate-400 text-xs font-medium opacity-0 group-hover:opacity-100 transition-opacity">
-                Add Photo
-              </span>
-            )}
-          </div>
-        )
-      }
-    >
-      <div id="team-name" className="flex flex-col gap-4 w-full min-w-0">
-        <div id="team-name-container" className="relative flex flex-col w-full min-w-0">
-          {subIsValid && isManager && (
-            <button
-              className="absolute top-0 right-0 p-2 bg-slate-600/50 hover:bg-slate-500/50 rounded-xl transition-colors"
-              onClick={() => {
-                if (address === nft?.owner || isManager) setTeamMetadataModalEnabled(true)
-                else return toast.error('Sign in as a team admin to edit.')
-              }}
-            >
-              <PencilIcon width={24} height={24} className="text-white" />
-            </button>
-          )}
-          {nft ? (
-            <h1 className="font-heading text-white text-xl sm:text-2xl font-bold mb-2 w-full max-w-full break-words [overflow-wrap:anywhere]">
-              {nft?.metadata?.name}
-            </h1>
-          ) : (
-            <></>
-          )}
-          <div id="profile-container" className="w-full min-w-0">
-            {nft?.metadata?.description ? (
-              <p className="text-slate-300 text-base leading-relaxed mb-4 w-full max-w-full break-words">
-                {nft?.metadata.description || ''}
-              </p>
-            ) : (
-              <></>
-            )}
-          </div>
-        </div>
-
-        <div
-          id="interactions-container"
-          className="flex flex-col sm:flex-row flex-wrap items-start gap-4 w-full min-w-0"
+  const headerLinks = (
+    <>
+      {socials?.website && (
+        <ProfileLink href={socials.website} label="Website" icon={<GlobeAltIcon />} />
+      )}
+      {socials?.twitter && <ProfileLink {...socials.twitter} icon={<TwitterIcon />} />}
+      {socials?.communications && (
+        <ProfileLink
+          href={socials.communications}
+          label={getLinkLabel(socials.communications)}
+          icon={<CommunicationsIcon url={socials.communications} />}
+        />
+      )}
+      {canEditProfile && (
+        <button
+          type="button"
+          className={profile.chip}
+          onClick={() => setTeamMetadataModalEnabled(true)}
         >
-          {socials && (
-            <div className="flex flex-wrap gap-3">
-              {socials.communications && (
-                <Link
-                  className="bg-slate-600/30 backdrop-blur-sm border border-slate-500/50 rounded-xl px-4 py-3 h-12 flex items-center gap-2 hover:bg-slate-500/30 transition-colors"
-                  href={socials.communications}
-                  target="_blank"
-                  passHref
-                >
-                  <ChatBubbleLeftIcon height={20} width={20} className="text-slate-300" />
-                </Link>
-              )}
-              {socials.twitter && (
-                <Link
-                  className="bg-slate-600/30 backdrop-blur-sm border border-slate-500/50 rounded-xl px-4 py-3 h-12 flex items-center gap-2 hover:bg-slate-500/30 transition-colors"
-                  href={socials.twitter}
-                  target="_blank"
-                  passHref
-                >
-                  <TwitterIcon />
-                </Link>
-              )}
-              {socials.website && (
-                <Link
-                  className="bg-slate-600/30 backdrop-blur-sm border border-slate-500/50 rounded-xl px-4 py-3 h-12 flex items-center gap-2 hover:bg-slate-500/30 transition-colors"
-                  href={socials.website}
-                  target="_blank"
-                  passHref
-                >
-                  <GlobeAltIcon height={20} width={20} className="text-slate-300" />
-                </Link>
-              )}
-            </div>
-          )}
-          {/*Subscription Extension Container*/}
-          {isManager || address === nft.owner ? (
-            <div id="manager-container" className="relative">
-              {expiresAt && (
-                <div id="expires-container">
-                  <button
-                    id="extend-sub-button"
-                    onClick={() => setTeamSubscriptionModalEnabled(true)}
-                    className="gradient-2 h-12 px-4 rounded-xl text-sm font-semibold text-white hover:opacity-90 transition-opacity"
-                  >
-                    Extend Plan
-                  </button>
-                </div>
-              )}
-            </div>
-          ) : (
-            <></>
-          )}
-        </div>
-        {isManager || address === nft.owner ? (
-          <p className="opacity-50 mt-2 text-sm">
-            {'Exp: '}
-            {new Date(expiresAt?.toString() * 1000).toLocaleString()}
-          </p>
-        ) : (
-          <></>
-        )}
-        <div className="mt-4 min-w-0">
-          <Address address={nft.owner} />
-        </div>
-      </div>
-    </ProfileHeaderFrame>
+          <PencilIcon />
+          Edit profile
+        </button>
+      )}
+      {canExtend && expiresAt && (
+        <button
+          type="button"
+          id="extend-sub-button"
+          className={profile.chip}
+          onClick={() => setTeamSubscriptionModalEnabled(true)}
+        >
+          {Number(expiresAt) * 1000 > Date.now() ? 'Extend' : 'Renew'} plan (
+          {formatDate(Number(expiresAt))})
+        </button>
+      )}
+    </>
   )
 
-  const teamIcon = '/./assets/icon-team.svg'
-  const teamName = nft?.metadata?.name as string | undefined
-  const shareOgImage = queriedListing
-    ? buildListingOgImageUrl(listingOgFieldsFrom(queriedListing, teamName))
-    : queriedJob
-    ? buildJobOgImageUrl(
-        jobOgFieldsFrom({
-          job: queriedJob,
-          envelope: parseJobMetadata(queriedJob.metadata),
-          teamName,
-        })
-      )
-    : `https://ipfs.io/ipfs/${imageIpfsLink.split('ipfs://')[1]}`
-  const shareOgSized = Boolean(queriedListing || queriedJob)
-
   return (
-    <Container>
+    <>
       <Head
         title={nft.metadata.name}
-        secondaryTitle={queriedListing?.title || queriedJob?.title}
-        description={
-          queriedListing?.description || queriedJob?.description || nft.metadata.description
-        }
-        image={shareOgImage}
-        imageWidth={shareOgSized ? OG_IMAGE_WIDTH : undefined}
-        imageHeight={shareOgSized ? OG_IMAGE_HEIGHT : undefined}
+        description={nft.metadata.description || undefined}
+        image={nft.metadata.image ? getIPFSGateway(nft.metadata.image) : undefined}
       />
 
       {teamSubscriptionModalEnabled && (
@@ -489,240 +357,188 @@ function TeamDetailPageContent({
         />
       )}
 
-      {/*Subscription Extension Container*/}
-      {isManager || address === nft.owner ? (
-        <div className="fixed bottom-6 right-6 z-50">
-          <button
-            onClick={() => setTeamSubscriptionModalEnabled(true)}
-            className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white font-semibold px-6 py-3 rounded-full shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105 flex items-center gap-2"
-          >
-            <span>Extend Subscription</span>
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-              />
-            </svg>
-          </button>
-        </div>
-      ) : null}
-
-      <ContentLayout
-        description={ProfileHeader}
-        mainPadding
-        mode="compact"
-        popOverEffect={false}
-        branded={false}
-        isProfile
-        preFooter={<NoticeFooter darkBackground={true} />}
+      <ProfileShell
+        name={nft.metadata.name}
+        about={nft.metadata.description}
+        image={nft.metadata.image}
+        onEditImage={canEditProfile ? () => setTeamMetadataModalEnabled(true) : undefined}
+        artwork="/assets/home-print/map-lines.webp"
+        facts={facts}
+        links={headerLinks}
       >
-        <div
-          id="page-container"
-          className="animate-fadeIn flex flex-col gap-5 w-full max-w-[1080px] mx-auto pb-10"
-        >
-          {!isDeleted && (isManager || (address && address === nft.owner)) && expiresAt && (
-            <TeamRenewalNotice
-              tokenId={String(tokenId)}
-              expiresAt={Number(expiresAt.toString())}
-            />
-          )}
-          {/* Lock banner for non-citizens */}
-          {!canViewContent && subIsValid && !isDeleted && (
-            <Action
-              title="Unlock Full Profile"
-              description="Become a Citizen of the Space Acceleration Network to view the full team profile. Citizenship also unlocks access to the jobs board, marketplace discounts, and more benefits."
-              icon={<LockOpenIcon width={30} height={30} />}
-              onClick={() => {
-                trackJoinCtaClick({ cta_location: 'team_profile', plan: 'citizen' })
-                router.push('/citizen')
-              }}
-            />
-          )}
-
-          {/* Team Statistics Overview */}
-          {!isDeleted && subIsValid && (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              <StatsCard
-                title="Team Members"
-                value={teamStats.memberCount}
-                icon={<UserGroupIcon className="w-6 h-6 text-blue-400" />}
-                subtitle="Active members"
-              />
-              <StatsCard
-                title="Open Jobs"
-                value={teamStats.jobCount}
-                icon={<BriefcaseIcon className="w-6 h-6 text-green-400" />}
-                subtitle="Hiring opportunities"
-              />
-              <StatsCard
-                title="Marketplace Items"
-                value={teamStats.listingCount}
-                icon={<ShoppingBagIcon className="w-6 h-6 text-purple-400" />}
-                subtitle="Active listings"
-              />
-              <StatsCard
-                title="Active Missions"
-                value={teamStats.missionCount}
-                icon={<ChartBarIcon className="w-6 h-6 text-orange-400" />}
-                subtitle="Fundraising campaigns"
-              />
-            </div>
-          )}
-
-          {!isDeleted && subIsValid && (isManager || isTableOperator || address === nft.owner) && (
+        {/* Once it has ended, the header button and the section below say so instead. */}
+        {isActive && canExtend && expiresAt && (
+          <TeamRenewalNotice tokenId={String(tokenId)} expiresAt={Number(expiresAt)} />
+        )}
+        {isActive && (canEditPosts || isOwner) && (
+          <ProfileSection title="Manage your team">
             <div
               id="entity-actions-container"
-              className="bg-gradient-to-b from-slate-700/20 to-slate-800/30 rounded-2xl border border-slate-600/30 p-6"
+              className={`${profile.panel} ${profile.panelPadded} flex flex-col sm:flex-row gap-3`}
             >
-              <div className="flex flex-col sm:flex-row gap-3">
-                <Action
-                  title="Fund"
-                  description="Launch a mission to raise funds."
-                  icon={<BanknotesIcon height={24} width={24} className="text-white" />}
-                  onClick={() => router.push('/launch?status=create')}
-                />
-                <Action
-                  title="Hire"
-                  description="List job openings or contracts to a global talent pool."
-                  icon={<ClipboardDocumentListIcon height={24} width={24} className="text-white" />}
-                  onClick={() => setTeamJobModalEnabled(true)}
-                />
-                <Action
-                  title="Sell"
-                  description="List products, services, or ticketed events for sale."
-                  icon={<BuildingStorefrontIcon height={24} width={24} className="text-white" />}
-                  onClick={() => setTeamListingModalEnabled(true)}
-                />
-              </div>
-            </div>
-          )}
-
-          {subIsValid && canViewContent && (
-            <div className="bg-gradient-to-b from-slate-700/20 to-slate-800/30 rounded-2xl border border-slate-600/30">
-              <TeamTreasury
-                isSigner={isSigner}
-                safeData={safeData}
-                multisigAddress={nft.owner}
-                safeOwners={resolvedSafeOwners}
+              <Action
+                title="Fund"
+                description="Launch a mission to raise funds."
+                icon={<BanknotesIcon height={24} width={24} className="text-white" />}
+                onClick={() => router.push('/launch?status=create')}
+              />
+              <Action
+                title="Hire"
+                description="List job openings or contracts to a global talent pool."
+                icon={<ClipboardDocumentListIcon height={24} width={24} className="text-white" />}
+                onClick={() => setTeamJobModalEnabled(true)}
+              />
+              <Action
+                title="Sell"
+                description="List products, services, or ticketed events for sale."
+                icon={<BuildingStorefrontIcon height={24} width={24} className="text-white" />}
+                onClick={() => setTeamListingModalEnabled(true)}
               />
             </div>
-          )}
+          </ProfileSection>
+        )}
 
-          {subIsValid && canViewContent && (
-            <div className="bg-gradient-to-b from-slate-700/20 to-slate-800/30 rounded-2xl border border-slate-600/30">
-              <TeamMissions
-                isManager={isManager}
-                teamId={tokenId}
-                missionTableContract={missionTableContract}
-                jbControllerContract={jbControllerContract}
-                missions={missions}
-              />
-            </div>
-          )}
-          {subIsValid && !isDeleted && canViewContent && (
-            <div className="bg-gradient-to-b from-slate-700/20 to-slate-800/30 rounded-2xl border border-slate-600/30 p-6">
-              <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-5 mb-6">
-                <div className="flex gap-5 items-center">
-                  <Image
-                    src={teamIcon}
-                    alt="Team icon"
-                    width={30}
-                    height={30}
-                    className="opacity-70"
-                  />
-                  <h2 className="font-heading font-semibold text-2xl text-white">Meet the Team</h2>
-                </div>
-                {(isManager || isSuperManager) && hats?.[0]?.id && (
-                  <TeamManageMembers
-                    account={account}
-                    hats={hats}
-                    hatsContract={hatsContract}
-                    teamContract={teamContract}
-                    teamId={tokenId}
-                    selectedChain={selectedChain}
-                    multisigAddress={nft.owner}
-                    adminHatId={adminHatId}
-                    managerHatId={managerHatId}
-                    isSuperManager={isSuperManager}
-                  />
-                )}
-              </div>
-              {hats?.[0].id && (
-                <TeamMembers
-                  hats={hats}
-                  hatsContract={hatsContract}
-                  citizenContract={citizenContract}
-                  managerHatId={managerHatId}
-                />
-              )}
-            </div>
-          )}
-
-          {subIsValid && !isDeleted && (
-            <div className="bg-gradient-to-b from-slate-700/20 to-slate-800/30 rounded-2xl border border-slate-600/30">
+        {isActive && !canEditPosts && roles.length > 0 && (
+          <ProfileSection id="team-jobs" title="Open roles">
+            <RoleList roles={roles} />
+          </ProfileSection>
+        )}
+        {isActive && canEditPosts && (jobs || []).length > 0 && (
+          <ProfileSection id="team-jobs">
+            <div className={profile.panel}>
               <TeamJobs
                 teamId={tokenId}
                 jobTableContract={jobTableContract}
-                isManager={isManager || isTableOperator}
+                isManager
                 isCitizen={citizen}
                 hasFullAccess={hasFullAccess}
                 jobs={jobs}
+                onRefresh={refreshJobs}
               />
             </div>
-          )}
+          </ProfileSection>
+        )}
 
-          {subIsValid && !isDeleted && (
-            <div className="bg-gradient-to-b from-slate-700/20 to-slate-800/30 rounded-2xl border border-slate-600/30">
+        {isActive && !canEditPosts && itemsForSale.length > 0 && (
+          <ProfileSection id="team-marketplace" title="For sale">
+            <div className={marketplace.items}>
+              {itemsForSale.map((listing) => (
+                <ListingCard
+                  key={listing.id}
+                  listing={{ ...listing, teamName: nft.metadata.name }}
+                  isCitizen={!!citizen}
+                  showSeller={false}
+                  heading="h3"
+                />
+              ))}
+            </div>
+          </ProfileSection>
+        )}
+        {isActive && canEditPosts && (
+          <ProfileSection>
+            <div className={profile.panel}>
               <TeamMarketplace
                 selectedChain={selectedChain}
                 marketplaceTableContract={marketplaceTableContract}
                 teamContract={teamContract}
-                isManager={isManager || isTableOperator}
+                isManager
                 teamId={tokenId}
                 isCitizen={citizen}
                 listings={listings}
+                onRefresh={refreshListings}
               />
             </div>
+          </ProfileSection>
+        )}
+
+        {canSeeMembers && (
+          <TeamMissions
+            isManager={isManager}
+            teamId={tokenId}
+            missionTableContract={missionTableContract}
+            jbControllerContract={jbControllerContract}
+            missions={missions}
+          />
+        )}
+
+        {canSeeMembers && hats?.[0]?.id && (
+          <ProfileSection
+            id="team-members"
+            title="Meet the team"
+            action={
+              canManageMembers && (
+                <TeamManageMembers
+                  account={account}
+                  hats={hats}
+                  hatsContract={hatsContract}
+                  teamContract={teamContract}
+                  teamId={tokenId}
+                  selectedChain={selectedChain}
+                  multisigAddress={nft.owner}
+                  adminHatId={adminHatId}
+                  managerHatId={managerHatId}
+                  isSuperManager={isSuperManager}
+                />
+              )
+            }
+          >
+            <TeamMembers
+              hats={hats}
+              hatsContract={hatsContract}
+              citizenContract={citizenContract}
+              managerHatId={managerHatId}
+            />
+          </ProfileSection>
+        )}
+
+        {isActive && isManager && EB_TEAM_ID && String(tokenId) === String(EB_TEAM_ID) && (
+          <ProfileSection>
+            <EBRewards isManager={isManager} teamId={tokenId} />
+          </ProfileSection>
+        )}
+
+        {/* Only people who can act on it are told the subscription ended. */}
+        {!isActive && (canEditPosts || isOwner) && (
+          <ProfileSection title={isDeleted ? 'Profile deleted' : 'Subscription expired'}>
+            <p>
+              {isDeleted
+                ? 'This profile has been deleted. Submit new data as the owner or an admin to bring it back.'
+                : "Visitors can't see your roles, items or members until the subscription is renewed."}
+            </p>
+          </ProfileSection>
+        )}
+
+        {((subIsValid && canViewContent) || (!isActive && (canEditPosts || isOwner))) &&
+          nft.owner && (
+            <ProfileSection title="Treasury">
+              <div className={profile.panel}>
+                <TeamTreasury
+                  isSigner={isSigner}
+                  safeData={safeData}
+                  multisigAddress={nft.owner}
+                  safeOwners={resolvedSafeOwners}
+                  hideHeader
+                />
+              </div>
+            </ProfileSection>
           )}
 
-          {subIsValid &&
-            !isDeleted &&
-            isManager &&
-            EB_TEAM_ID &&
-            String(tokenId) === String(EB_TEAM_ID) && (
-              <EBRewards isManager={isManager} teamId={tokenId} />
-            )}
+        {isActive && !canViewContent && (
+          <section className={`${profile.section} ${profile.closing}`}>
+            <h2 className={home.title}>Meet the people behind {nft.metadata.name}.</h2>
+            <p>
+              Citizens can see every team&apos;s members, missions and treasury. They also apply for
+              roles here and pay less in the marketplace.
+            </p>
+            <div data-cta-location="team_profile">
+              <CitizenButton href="/join">Become a Citizen</CitizenButton>
+            </div>
+          </section>
+        )}
+      </ProfileShell>
 
-          {/* Subscription expired — only shown to managers/owners who can act on it */}
-          {(!subIsValid || isDeleted) &&
-            (isManager || isTableOperator || address === nft.owner) && (
-              <div className="bg-gradient-to-b from-red-900/20 to-red-800/30 rounded-2xl border border-red-600/30 p-6 mb-10">
-                <div className="text-center mb-6">
-                  <h3 className="text-xl font-heading font-semibold text-white mb-2">
-                    {isDeleted ? 'Profile Deleted' : 'Subscription Expired'}
-                  </h3>
-                  <p className="text-slate-300">
-                    {isDeleted
-                      ? `The profile has been deleted, please sign in as the owner or an admin to submit new data.`
-                      : `The profile has expired, please sign in as the owner or an admin to renew.`}
-                  </p>
-                </div>
-
-                <div className="bg-slate-600/20 rounded-xl border border-slate-500/30">
-                  <TeamTreasury
-                    isSigner={isSigner}
-                    safeData={safeData}
-                    multisigAddress={nft.owner}
-                    safeOwners={resolvedSafeOwners}
-                  />
-                </div>
-              </div>
-            )}
-        </div>
-      </ContentLayout>
-    </Container>
+      <NoticeFooter isFullwidth />
+    </>
   )
 }
 
@@ -734,7 +550,6 @@ export const getServerSideProps: GetServerSideProps = async ({ params, query }) 
   const tokenIdOrName: any = params?.tokenIdOrName
 
   const chain = DEFAULT_CHAIN_V5
-  const chainSlug = getChainSlug(chain)
 
   // Resolve the URL segment to a numeric token id. For numeric segments we
   // can skip the (expensive) full-team lookup entirely. For pretty-link
@@ -766,81 +581,19 @@ export const getServerSideProps: GetServerSideProps = async ({ params, query }) 
     return { notFound: true }
   }
 
-  // Safe owners are best-effort: if the address isn't a Safe yet, or the
-  // RPC is degraded, render the team page with an empty signer list rather
-  // than 500-ing the entire route.
-  let safeOwners: string[] = []
-  if (nft.owner) {
-    try {
-      const rpcUrl = getRpcUrlForChain({
-        client: serverClient,
-        chain: DEFAULT_CHAIN_V5,
-      })
-      const teamSafe = await Safe.init({
-        provider: rpcUrl,
-        safeAddress: nft.owner,
-      })
-      safeOwners = await teamSafe.getOwners()
-    } catch (error) {
-      console.error(
-        `Failed to load Safe owners for team ${tokenId} (${nft.owner}):`,
-        (error as Error)?.message || error
-      )
-    }
+  const [activity, safeOwners] = await Promise.all([
+    fetchTeamActivity(chain, Number(tokenId)),
+    loadSafeOwners(tokenId, nft.owner),
+  ])
+
+  // Shared links used to be `/team/x?job=1`. Roles and items now have their own pages.
+  const jobId = Number(query?.job)
+  if (query?.job && activity.jobIds.includes(jobId)) {
+    return { redirect: { destination: getJobHref({ id: jobId }), permanent: false } }
   }
-
-  const imageIpfsLink = nft.metadata.image
-
-  // Optional ?job= and ?listing= query params hydrate the page with metadata
-  // for a specific job/listing (used for OG previews when sharing). They are
-  // best-effort: a Tableland or RPC failure here should not break the team
-  // page itself.
-  const jobId = query?.job
-  let queriedJob = null
-  if (jobId !== undefined) {
-    try {
-      const jobTableContract = getContract({
-        client: serverClient,
-        address: JOBS_TABLE_ADDRESSES[chainSlug],
-        abi: JobBoardTableABI as any,
-        chain: chain,
-      })
-      const jobTableName = await readContract({
-        contract: jobTableContract,
-        method: 'getTableName' as string,
-        params: [],
-      })
-      const jobTableStatement = `SELECT * FROM ${jobTableName} WHERE id = ${jobId}`
-
-      const jobData = await queryTable(chain, jobTableStatement)
-      queriedJob = jobData?.[0] || null
-    } catch (error) {
-      console.error(`Failed to load queried job ${jobId}:`, error)
-    }
-  }
-
-  const listingId = query?.listing
-  let queriedListing = null
-  if (listingId !== undefined) {
-    try {
-      const marketplaceTableContract = getContract({
-        client: serverClient,
-        address: MARKETPLACE_TABLE_ADDRESSES[chainSlug],
-        abi: MarketplaceTableABI as any,
-        chain: chain,
-      })
-      const marketplaceTableName = await readContract({
-        contract: marketplaceTableContract,
-        method: 'getTableName' as string,
-        params: [],
-      })
-      const marketplaceTableStatement = `SELECT * FROM ${marketplaceTableName} WHERE id = ${listingId}`
-
-      const marketplaceData = await queryTable(chain, marketplaceTableStatement)
-      queriedListing = marketplaceData?.[0] || null
-    } catch (error) {
-      console.error(`Failed to load queried listing ${listingId}:`, error)
-    }
+  const listingId = Number(query?.listing)
+  if (query?.listing && activity.listingIds.includes(listingId)) {
+    return { redirect: { destination: getListingHref({ id: listingId }), permanent: false } }
   }
 
   return {
@@ -854,10 +607,26 @@ export const getServerSideProps: GetServerSideProps = async ({ params, query }) 
         },
       },
       tokenId,
-      imageIpfsLink,
-      queriedJob,
-      queriedListing,
       safeOwners,
+      initialRoles: activity.roles,
+      initialListings: activity.listings,
     },
+  }
+}
+
+/**
+ * Best-effort: if the address isn't a Safe yet, or the RPC is degraded, the page
+ * renders with an empty signer list rather than failing the whole route.
+ */
+async function loadSafeOwners(tokenId: string | number, owner?: string): Promise<string[]> {
+  if (!owner) return []
+  try {
+    return await readSafeOwners(DEFAULT_CHAIN_V5, owner)
+  } catch (error) {
+    console.error(
+      `Failed to load Safe owners for team ${tokenId} (${owner}):`,
+      (error as Error)?.message || error
+    )
+    return []
   }
 }

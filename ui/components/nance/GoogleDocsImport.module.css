@@ -1,0 +1,74 @@
+/* The Google Docs box on proposals and reports. Works on any dark page. */
+
+.import {
+  width: 100%;
+}
+
+.label {
+  display: block;
+  margin-bottom: 0.4rem;
+  color: #fff;
+  font-weight: 600;
+}
+
+.row {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.input {
+  width: 100%;
+  min-width: 0;
+  min-height: 3.25rem;
+  padding: 0.6rem 1rem;
+  border: 1px solid rgb(255 255 255 / 0.24);
+  border-radius: 0.75rem;
+  background: rgb(255 255 255 / 0.06);
+  color: #fff;
+  font-size: 1.0625rem;
+}
+
+.input::placeholder {
+  color: rgb(255 255 255 / 0.74);
+}
+
+.button {
+  min-height: 3.25rem;
+  padding: 0.6rem 1.4rem;
+  border-radius: 0.75rem;
+  background: #fff;
+  color: #0a0e45;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+
+.button:disabled {
+  background: rgb(255 255 255 / 0.14);
+  color: rgb(255 255 255 / 0.84);
+  cursor: not-allowed;
+}
+
+.input:focus-visible,
+.button:focus-visible {
+  outline: 2px solid #ffce5c;
+  outline-offset: 2px;
+}
+
+.hint {
+  margin-top: 0.5rem;
+  color: rgb(255 255 255 / 0.84);
+}
+
+@media (min-width: 640px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+@media (hover: hover) {
+  .button:hover:not(:disabled) {
+    background: #ffce5c;
+  }
+}

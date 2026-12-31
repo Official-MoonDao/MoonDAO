@@ -1,5 +1,4 @@
 import { GiftIcon } from '@heroicons/react/24/outline'
-import { useWallets } from '@privy-io/react-auth'
 import confetti from 'canvas-confetti'
 import ERC20ABI from 'const/abis/ERC20.json'
 import FeeHook from 'const/abis/FeeHook.json'
@@ -11,7 +10,6 @@ import { useContext, useState, useEffect, useMemo, useCallback } from 'react'
 import toast from 'react-hot-toast'
 import { getContract, readContract, prepareContractCall, sendAndConfirmTransaction } from 'thirdweb'
 import { ethers5Adapter } from 'thirdweb/adapters/ethers5'
-import { useActiveAccount } from 'thirdweb/react'
 import toastStyle from '../../lib/marketplace/marketplace-utils/toastConfig'
 import useETHPrice from '@/lib/etherscan/useETHPrice'
 import { getWalletEthersProvider } from '@/lib/privy/getWalletEthersProvider'
@@ -21,6 +19,7 @@ import { getChainSlug } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import client from '@/lib/thirdweb/client'
 import { useTotalVP } from '@/lib/tokens/hooks/useTotalVP'
+import { useActiveAccount, useWallets } from '@/lib/wallet/hooks'
 import Frame from '@/components/layout/Frame'
 import { LoadingSpinner } from '@/components/layout/LoadingSpinner'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
@@ -730,10 +729,10 @@ export default function WeeklyRewardPool() {
                 <p className="text-white font-semibold text-sm mb-2">How Weekly Rewards Work</p>
                 <ul className="text-white/70 text-xs space-y-1.5">
                   <li>• Lock MOONEY to earn vMOONEY voting power</li>
-                  <li>• Protocol fees are collected each week from MoonDAO activity</li>
-                  <li>• Rewards are distributed proportionally to vMOONEY holders</li>
+                  <li>• Trading fees come from MoonDAO&apos;s own MOONEY pools</li>
+                  <li>• Each week they are split among the vMOONEY holders who checked in</li>
                   <li>• More vMOONEY = a larger share of the weekly pool</li>
-                  <li>• Check in weekly to claim your portion</li>
+                  <li>• Rewards are sent to your wallet, with nothing to claim</li>
                 </ul>
               </div>
             </div>

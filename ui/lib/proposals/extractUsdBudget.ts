@@ -24,6 +24,7 @@
  * Returns `0` when nothing usable is found. Always non-negative.
  */
 import { getBudgetOverrideUSD } from '@/lib/proposals/budgetOverrides'
+import { joinSplitTableRows } from '@/lib/utils/splitTableRows'
 
 const STABLECOIN_SYMBOLS = new Set(['usd', 'usdc', 'usdt', 'dai'])
 
@@ -60,6 +61,8 @@ function parseAmount(cell: string): number {
 
 type TableRowPair = { desc: string; value: string }
 
+const TOTAL_LABEL = /\btotals?\b/i
+
 /**
  * Extract `{ desc, value }` pairs from markdown table rows, scanning line
  * by line and splitting on pipes.
@@ -81,7 +84,7 @@ type TableRowPair = { desc: string; value: string }
  */
 function extractTableRowPairs(text: string): TableRowPair[] {
   const pairs: TableRowPair[] = []
-  for (const line of text.split('\n')) {
+  for (const line of joinSplitTableRows(text).text.split('\n')) {
     if (line.indexOf('|') === -1) continue
     if (/---/.test(line)) continue
     const interior = line
@@ -116,11 +119,14 @@ function findGrandTotal(text: string): number {
 }
 
 function sumUsdTotals(text: string): number {
+  // A total we can see but not read must not be left out of the sum.
+  if (joinSplitTableRows(text).unreadable.some((label) => TOTAL_LABEL.test(label))) return 0
+
   let sum = 0
   let count = 0
   for (const { desc, value } of extractTableRowPairs(text)) {
     // Match both "Total" and "Totals" (plural used by some budget templates).
-    if (!/\btotals?\b/i.test(desc)) continue
+    if (!TOTAL_LABEL.test(desc)) continue
     if (!isUsdValue(value)) continue
     sum += parseAmount(value)
     count++
@@ -209,6 +215,10 @@ function parseBudgetFromSection(text: string): number {
   const totals = sumUsdTotals(text)
   if (totals > 0) return totals
 
+  // Adding up line items needs all of them. With a row missing, $0 gets
+  // noticed; a sum that is too low does not.
+  if (joinSplitTableRows(text).unreadable.length > 0) return 0
+
   let sum = 0
   for (const { value } of extractTableRowPairs(text)) {
     if (!isUsdValue(value)) continue
@@ -265,6 +275,15 @@ function parseInlineUsdBudget(body: string): number {
 const BUDGET_SECTION_TERMINATOR =
   /^#{1,3}\s+(?:abstract|problem|solution|benefits|risks|objectives|non-goals|team|intellectual property|timeline|transactions|pre-submit(?:\s+checklist)?|checklist|revenue|appendix)\b/im
 
+// Google Docs can export "Transactions (Table D)" as plain text instead of a
+// heading. Its rows repeat the ask, so counting them would double it.
+const TRANSACTIONS_LABEL = /^[ \t]*(?:#{1,6}[ \t]+)?[*_]*Transactions\s*\(Table D\)[*_:#\s]*$/im
+
+function beforeTransactions(section: string): string {
+  const index = section.search(TRANSACTIONS_LABEL)
+  return index === -1 ? section : section.slice(0, index)
+}
+
 const NEXT_HEADING = /^#{1,2}\s+(?!#)/m
 
 function headingOffset(text: string, from: number, pattern: RegExp): number {
@@ -292,7 +311,7 @@ export function parseUsdBudgetFromBody(body: string | undefined | null): number 
       nextHeading !== -1
         ? sanitized.slice(sectionStart, nextHeading)
         : sanitized.slice(sectionStart)
-    const result = parseBudgetFromSection(section)
+    const result = parseBudgetFromSection(beforeTransactions(section))
     if (result > 0) return result
 
     // The next heading can be a category inside Table C rather than the
@@ -305,7 +324,7 @@ export function parseUsdBudgetFromBody(body: string | undefined | null): number 
     const extendedEnd = terminator !== -1 ? terminator : sanitized.length
     if (nextHeading !== -1 && extendedEnd > nextHeading) {
       const extended = sanitized.slice(sectionStart, extendedEnd)
-      const extendedResult = parseBudgetFromSection(extended)
+      const extendedResult = parseBudgetFromSection(beforeTransactions(extended))
       if (extendedResult > 0) return extendedResult
     }
     return 0

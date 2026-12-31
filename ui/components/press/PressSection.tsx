@@ -1,32 +1,23 @@
-import React, { ReactNode } from 'react'
+import { ReactNode } from 'react'
+import list from '../directory/LinkList.module.css'
+import styles from './Press.module.css'
 
 type PressSectionProps = {
   id: string
   title: string
-  description?: string
-  action?: ReactNode
+  note?: string
   children: ReactNode
 }
 
-export default function PressSection({
-  id,
-  title,
-  description,
-  action,
-  children,
-}: PressSectionProps) {
+/** A titled block beside its content, laid out like `LinkList`. */
+export default function PressSection({ id, title, note, children }: PressSectionProps) {
   return (
-    <section id={id} className="scroll-mt-24">
-      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h2 className="font-heading font-semibold text-2xl text-white">{title}</h2>
-          {description && (
-            <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-300">{description}</p>
-          )}
-        </div>
-        {action}
+    <section id={id} className={`${list.group} ${styles.section}`}>
+      <div>
+        <h2 className={list.heading}>{title}</h2>
+        {note && <p className={list.groupNote}>{note}</p>}
       </div>
-      {children}
+      <div>{children}</div>
     </section>
   )
 }

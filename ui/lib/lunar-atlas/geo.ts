@@ -299,12 +299,13 @@ export const HERO_STANDOFF_FLOOR_M = 6
 // minimum distance or OrbitControls shoves the camera back out on the
 // first frame and undoes the framing — which is why heroMinDistanceM is
 // derived from this same function rather than written down twice.
-export function heroFraming(subjectM?: number): {
+export type HeroFraming = {
   standoffM: number
   eyeHeight: number
   standoff: number
   targetLift: number
-} {
+}
+export function heroFraming(subjectM?: number): HeroFraming {
   const k = Math.min(1, (subjectM ?? HERO_SUBJECT_M) / HERO_SUBJECT_M)
   const standoffM = Math.max(75 * k, HERO_STANDOFF_FLOOR_M)
   return {
@@ -315,6 +316,62 @@ export function heroFraming(subjectM?: number): {
     // small hardware: the distance only makes it small, the aim point moves it
     // out of shot altogether.
     targetLift: (10 * k) / MOON_RADIUS_M,
+  }
+}
+
+// One machine of a group, as the camera sees it: meters to the right of the middle of the
+// group's ground, meters nearer than it, the ground it covers and how tall it stands.
+export type InShot = { rightM: number; nearM: number; radiusM: number; heightM: number }
+
+// The part of the screen a race's machines have to stand in: the tangent of the angle off
+// the middle to each side, and degrees up and down. The lens is 42 degrees tall. On a wide
+// screen the race's card covers the left, the list of races the right and the timeline the
+// bottom fifth. On a phone the card covers the scene until it is closed.
+export type ClearOfPanels = { left: number; right: number; up: number; down: number }
+export const CLEAR_WIDE: ClearOfPanels = { left: 0.26, right: 0.37, up: 14, down: 10.5 }
+export const CLEAR_PHONE: ClearOfPanels = { left: 0.3, right: 0.3, up: 14, down: 10.5 }
+export const SHOT_NEAREST_M = 32
+const SHOT_FARTHEST_M = 600
+
+// The hero shot for a whole race: from the nearest place that has every machine in the
+// clear part of the screen, at the hero shot's own angle. A field of small rovers parked
+// close together is seen from half as far as a field of habitats. `asideM` is how far to
+// the right of the middle of the ground to aim, which is what keeps a machine out from
+// behind the wider panel.
+export function groupFraming(
+  group: readonly InShot[],
+  clear: ClearOfPanels = CLEAR_WIDE
+): HeroFraming & { asideM: number } {
+  const deg = (rad: number) => (rad * 180) / Math.PI
+  const liftM = Math.min(10, Math.max(1, ...group.map((g) => g.heightM / 2)))
+  const aimAt = (standoffM: number): number | undefined => {
+    const eyeM = 0.4 * standoffM
+    const axis = Math.atan2(eyeM - liftM, standoffM)
+    let least = -Infinity
+    let most = Infinity
+    for (const g of group) {
+      const awayM = standoffM - g.nearM
+      if (awayM <= g.radiusM + 5) return undefined
+      if (deg(Math.atan2(eyeM, awayM - g.radiusM) - axis) > clear.down) return undefined
+      if (deg(axis - Math.atan2(eyeM - g.heightM, awayM)) > clear.up) return undefined
+      const depthM = Math.hypot(awayM, eyeM)
+      least = Math.max(least, g.rightM + g.radiusM - clear.right * depthM)
+      most = Math.min(most, g.rightM - g.radiusM + clear.left * depthM)
+    }
+    return least <= most ? (least + most) / 2 : undefined
+  }
+  let standoffM = SHOT_NEAREST_M
+  let asideM = aimAt(standoffM)
+  while (asideM === undefined && standoffM < SHOT_FARTHEST_M) {
+    standoffM += 1
+    asideM = aimAt(standoffM)
+  }
+  return {
+    standoffM,
+    eyeHeight: (0.4 * standoffM) / MOON_RADIUS_M,
+    standoff: standoffM / MOON_RADIUS_M,
+    targetLift: liftM / MOON_RADIUS_M,
+    asideM: asideM ?? 0,
   }
 }
 
@@ -448,48 +505,6 @@ export function skyViewFraming(
       target[1] + n[1] * rise + away[1] * standoff,
       target[2] + n[2] * rise + away[2] * standoff,
     ],
-    target,
-  }
-}
-
-// A framing for a subject BELOW the surface rather than on or over it — the
-// buried habitats, the only such subject here (see lib/lunar-atlas/subplan).
-//
-// This is the one framing that puts the eye UNDER the ground, and it works
-// because of a property of the scene rather than in spite of it: the terrain
-// cap, the roads and the ground decals are all front-sided, so from beneath
-// they are back-face culled and simply are not there. Nothing has to be hidden,
-// faded or clipped. What the eye sees instead is the inside of the vault liner,
-// which is drawn back-sided for exactly this view.
-//
-// Unlike the framings above, the offsets here arrive as ABSOLUTE scene-space
-// distances rather than fractions of a radius: they come from a vault's authored
-// dimensions in meters, and re-expressing a 2 m inset off an end wall as a
-// fraction of the Moon's radius would hide the one thing about it that matters.
-export function subViewFraming(
-  lat: number,
-  lon: number,
-  // Distances from the sphere centre — both BELOW the local ground radius.
-  eyeRadius: number,
-  subjectRadius: number,
-  // Scene-space offset from the subject to the eye. Only its tangential part is
-  // used: the radial component is already carried by the two radii, and letting
-  // it through would move the eye off the depth its vault put it at.
-  standoff: Vec3
-): { position: Vec3; target: Vec3 } {
-  const target = latLonToVector3(lat, lon, subjectRadius)
-  const n = surfaceNormal(lat, lon)
-
-  const radial = dot3(standoff, n)
-  const along: Vec3 = [
-    standoff[0] - n[0] * radial,
-    standoff[1] - n[1] * radial,
-    standoff[2] - n[2] * radial,
-  ]
-
-  const eye = latLonToVector3(lat, lon, eyeRadius)
-  return {
-    position: [eye[0] + along[0], eye[1] + along[1], eye[2] + along[2]],
     target,
   }
 }

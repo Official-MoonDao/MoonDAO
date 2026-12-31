@@ -76,10 +76,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       safeTxHash: proposed.safeTxHash,
     })
   } catch (error) {
+    // The plan is sound, only the proposal failed, so send it back for a signer
+    // to import by hand.
+    const manual = { safeUrl: plan.safeUrl, transactionBuilder: plan.transactionBuilder }
     if (error instanceof CloseCycleRefusal) {
-      return res.status(409).json({ ok: false, error: refusalMessage(error) })
+      return res.status(409).json({ ok: false, error: refusalMessage(error), ...manual })
     }
     console.error('[cron/contributions-quarter-close]', error)
-    return res.status(502).json({ ok: false, error: 'Could not propose the close' })
+    return res.status(502).json({ ok: false, error: 'Could not propose the close', ...manual })
   }
 }

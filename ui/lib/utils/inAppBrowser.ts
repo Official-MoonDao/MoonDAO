@@ -10,6 +10,7 @@ export type InAppBrowserApp =
   | 'tiktok'
   | 'linkedin'
   | 'snapchat'
+  | 'x'
 
 export type MobileOs = 'ios' | 'android' | 'other'
 
@@ -26,6 +27,7 @@ const APP_PATTERNS: [InAppBrowserApp, RegExp][] = [
   ['tiktok', /musical_ly|BytedanceWebview|\bTikTok\b/i],
   ['linkedin', /LinkedInApp/i],
   ['snapchat', /Snapchat/i],
+  ['x', /TwitterAndroid|Twitter for (iPhone|iPad)/i],
 ]
 
 export const IN_APP_BROWSER_NAMES: Record<InAppBrowserApp, string> = {
@@ -35,6 +37,7 @@ export const IN_APP_BROWSER_NAMES: Record<InAppBrowserApp, string> = {
   tiktok: 'TikTok',
   linkedin: 'LinkedIn',
   snapchat: 'Snapchat',
+  x: 'X',
 }
 
 export function mobileOsFromUserAgent(userAgent: string): MobileOs {
@@ -81,6 +84,14 @@ export function externalBrowserUrl(url: string, os: MobileOs): string | null {
     return `x-safari-https://${rest}`
   }
   return null
+}
+
+const LOGIN_METHODS = ['wallet', 'sms', 'email', 'google', 'twitter', 'discord', 'github'] as const
+
+/** The ways to sign in that work here. Google refuses to run inside another app's browser. */
+export function loginMethodsFor(userAgent?: string | null) {
+  const inApp = detectInAppBrowser(userAgent)
+  return LOGIN_METHODS.filter((method) => method !== 'google' || !inApp)
 }
 
 // How to leave the in-app browser by hand, for the visitor's app and OS.

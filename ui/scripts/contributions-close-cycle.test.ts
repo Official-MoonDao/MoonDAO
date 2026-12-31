@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import path from 'path'
 import { authorizeRenewalCron } from '../lib/citizen/renewalCronAuth'
+import * as closeCycle from '../lib/contributions/closeCycle'
 import {
   ADMIN_SAFE,
   EXPECTED_HSM,
@@ -16,6 +17,7 @@ import {
   quarterEnd,
   resolveNext,
 } from '../lib/contributions/closeCycle'
+import handler from '../pages/api/cron/contributions-quarter-close'
 
 const CALLDATA = '0x3f6fff4e0000000000000000000000000000000000000000000000000000000000004f2f'
 
@@ -129,6 +131,38 @@ test('assertLiveProposer accepts the expected HSM only when it is a delegate', (
     })
   )
   assert.throws(() => assertLiveProposer({ available: true, address: EXPECTED_HSM, delegates: [] }))
+})
+
+test('a refused proposal returns the reason and a batch a signer can import', async () => {
+  const mutable = closeCycle as any
+  const { prepareClose, proposePrepared } = mutable
+  const secret = process.env.CRON_SECRET
+  const plan = planClose({ owner: ADMIN_SAFE, currentCycleId: 20264, pending: [] })
+  let status = 0
+  let body: any
+  const res: any = {
+    status: (code: number) => ((status = code), res),
+    json: (value: unknown) => ((body = value), res),
+  }
+  try {
+    process.env.CRON_SECRET = 'secret'
+    mutable.prepareClose = async () => plan
+    mutable.proposePrepared = async () => {
+      throw new closeCycle.CloseCycleRefusal('HSM is not an Admin Safe delegate')
+    }
+    await handler(
+      { method: 'POST', headers: { authorization: 'Bearer secret' }, query: { live: '1' } } as any,
+      res
+    )
+  } finally {
+    Object.assign(mutable, { prepareClose, proposePrepared })
+    if (secret === undefined) delete process.env.CRON_SECRET
+    else process.env.CRON_SECRET = secret
+  }
+  assert.equal(status, 409)
+  assert.equal(body.error, 'HSM is not an Admin Safe delegate')
+  assert.equal(body.safeUrl, QUEUE_URL)
+  assert.equal(body.transactionBuilder.transactions[0].data, CALLDATA)
 })
 
 test('cron auth fails closed when the secret is missing or wrong', () => {

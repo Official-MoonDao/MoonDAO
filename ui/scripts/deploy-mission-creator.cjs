@@ -56,9 +56,20 @@ function loadPk() {
   return pk
 }
 
-function artifact(rel) {
+/** `libraries` maps a library's contract name to its deployed address. */
+function artifact(rel, libraries = {}) {
   const json = JSON.parse(fs.readFileSync(path.join(ARTIFACTS, rel), 'utf8'))
-  const bytecode = json.bytecode && json.bytecode.object
+  let bytecode = json.bytecode && json.bytecode.object
+  for (const names of Object.values(json.bytecode?.linkReferences ?? {})) {
+    for (const [library, spots] of Object.entries(names)) {
+      if (!libraries[library]) throw new Error(`${rel} needs the address of ${library}`)
+      const address = ethers.utils.getAddress(libraries[library]).slice(2).toLowerCase()
+      for (const { start, length } of spots) {
+        const at = 2 + start * 2
+        bytecode = bytecode.slice(0, at) + address + bytecode.slice(at + length * 2)
+      }
+    }
+  }
   if (!bytecode || bytecode === '0x') throw new Error(`no bytecode in ${rel}`)
   if (bytecode.includes('__$')) throw new Error(`${rel} has unlinked libraries`)
   return { abi: json.abi, bytecode }
@@ -127,7 +138,15 @@ async function main() {
   const row = fs.existsSync(savedPath) ? JSON.parse(fs.readFileSync(savedPath, 'utf8')) : { chain: name }
 
   if (!row.missionCreator) {
-    const art = artifact('MissionCreator.sol/MissionCreator.json')
+    if (!row.poolDeployerFactory) {
+      const lib = artifact('MissionPoolDeployerFactory.sol/MissionPoolDeployerFactory.json')
+      const deployed = await deploy(wallet, 'MissionPoolDeployerFactory', lib.abi, lib.bytecode, [])
+      row.poolDeployerFactory = deployed.address
+      fs.writeFileSync(savedPath, JSON.stringify(row, null, 2))
+    }
+    const art = artifact('MissionCreator.sol/MissionCreator.json', {
+      MissionPoolDeployerFactory: row.poolDeployerFactory,
+    })
     const deployed = await deploy(wallet, 'MissionCreator', art.abi, art.bytecode, [
       JB.controller,
       JB.terminal,

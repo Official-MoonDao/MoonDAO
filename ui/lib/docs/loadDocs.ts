@@ -19,6 +19,7 @@ import type {
   DocsNavNode,
   DocsPageKind,
   DocsPageProps,
+  DocsPageSource,
   DocsTocItem,
 } from './types'
 
@@ -450,7 +451,7 @@ function resolveRequestedSlug(requested: string, corpus: Corpus): { kind: DocsPa
   return null
 }
 
-export function getDocPage(requestedSlug: string, root?: string): DocsPageProps | null {
+export function getDocPage(requestedSlug: string, root?: string): DocsPageSource | null {
   const corpus = loadCorpus(root)
   const resolved = resolveRequestedSlug(requestedSlug, corpus)
   if (!resolved) return null
@@ -503,8 +504,11 @@ export async function getDocStaticProps(requestedSlug: string, root?: string) {
   const normalized = requestedSlug.replace(/\/+$/, '')
   const destination = removedDocRedirectForPathname(`/docs/${normalized}`)
   if (destination) return { redirect: { destination, permanent: true } }
-  const page = getDocPage(requestedSlug, root)
-  if (!page) return { notFound: true as const }
+  const source = getDocPage(requestedSlug, root)
+  if (!source) return { notFound: true as const }
+  const { body, ...rest } = source
+  const { parseDocBody } = await import('./parseBody')
+  const page: DocsPageProps = { ...rest, content: parseDocBody(body) }
   return { props: { page } }
 }
 

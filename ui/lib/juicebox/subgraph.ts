@@ -179,33 +179,3 @@ export function missionParticipantVolumeQuery(
     }
   `
 }
-
-export function trendingProjectsQuery(
-  count: number,
-  orderBy: string = 'trendingScore'
-) {
-  return `
-    query {
-      projects(
-        where: {version: ${BENDYSTRAW_JB_VERSION}},
-        limit: ${count}
-        orderBy: "${orderBy}"
-        orderDirection: "desc"
-      ) {
-        items {
-          id
-          projectId
-          handle
-          createdAt
-          metadataUri
-          volume
-          trendingScore
-          paymentsCount
-          trendingPaymentsCount
-          trendingVolume
-          createdWithinTrendingWindow
-        }
-      }
-    }
-  `
-}

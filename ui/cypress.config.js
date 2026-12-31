@@ -344,6 +344,9 @@ module.exports = defineConfig({
         const port = Number(process.env.CYPRESS_WEBPACK_DEV_SERVER_PORT || process.env.PORT)
         return {
           plugins: process.env.CI ? [new DisableSourceMaps()] : [],
+          // Webpack saves its cache a few seconds after compiling, which freezes
+          // the dev server and fails tests in the first spec. CI never reuses it.
+          ...(process.env.CI ? { cache: false } : {}),
           devServer: port ? { port } : {},
         }
       },

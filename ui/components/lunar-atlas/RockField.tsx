@@ -30,20 +30,39 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { onRoad, withinDistrictGround } from '@/lib/lunar-atlas/baseplan'
 import { latLonToVector3 } from '@/lib/lunar-atlas/geo'
+import { OUTPOST_FIELDS } from '@/lib/lunar-atlas/groundMap'
 import { HOME_GROUND } from '@/lib/lunar-atlas/homeview'
 import { M_TO_UNITS, capLocalDirection, capOffsetLatLon } from '@/lib/lunar-atlas/southpole'
 import { ROCK_VARIANTS, makeRockMaterial, rockGeometry } from './rocks'
 import type { RadiusAt } from './useTerrainSampler'
 
-// Centre of the scatter in the plan frame — the colony centre (see homeview).
-const CENTRE_EAST_M = 85
-const CENTRE_NORTH_M = 65
-// Full density inside the first radius, thinning to nothing at the second, so
-// the field has no edge the eye can find.
-const FIELD_INNER_M = 520
-const FIELD_OUTER_M = 900
+// The scatters, in the plan frame: a wide one round the town, centred where the colony is
+// (see homeview), and one round each outpost. Full density inside the inner radius,
+// thinning to nothing at the outer, so a field has no edge the eye can find.
+type Field = {
+  east: number
+  north: number
+  innerM: number
+  outerM: number
+  count: number
+  clusters: number
+  seed: number
+}
+const outpost = ([east, north]: readonly [number, number], seed: number): Field => ({
+  east,
+  north,
+  innerM: 240,
+  outerM: 460,
+  count: 700,
+  clusters: 18,
+  seed,
+})
+const FIELDS: Field[] = [
+  { east: 85, north: 65, innerM: 520, outerM: 900, count: 2600, clusters: 70, seed: 1337 },
+  outpost(OUTPOST_FIELDS[0].centre, 4242),
+  outpost(OUTPOST_FIELDS[1].centre, 5150),
+]
 
-const ROCK_COUNT = 2600
 // Smallest and largest boulder, across the widest axis.
 const ROCK_MIN_M = 0.5
 const ROCK_MAX_M = 2.8
@@ -56,25 +75,24 @@ const BOULDER_MIN_M = 1
 
 // Share of the rocks that lie in strewn fields rather than at random.
 const CLUSTER_SHARE = 0.45
-const CLUSTER_COUNT = 70
 
 const NO_RAYCAST = () => {}
 
 type Rock = { east: number; north: number; size: number; variant: number; seed: number }
 
-function scatter(): Rock[] {
-  let s = 1337
+function scatter(field: Field): Rock[] {
+  let s = field.seed
   const rand = () => {
     s = (s * 1664525 + 1013904223) >>> 0
     return s / 0x100000000
   }
   const gauss = () => Math.sqrt(-2 * Math.log(1 - rand())) * Math.cos(rand() * Math.PI * 2)
-  const clusters = Array.from({ length: CLUSTER_COUNT }, () => {
+  const clusters = Array.from({ length: field.clusters }, () => {
     const a = rand() * Math.PI * 2
-    const r = Math.sqrt(rand()) * FIELD_OUTER_M * 0.85
+    const r = Math.sqrt(rand()) * field.outerM * 0.85
     return {
-      east: CENTRE_EAST_M + Math.cos(a) * r,
-      north: CENTRE_NORTH_M + Math.sin(a) * r,
+      east: field.east + Math.cos(a) * r,
+      north: field.north + Math.sin(a) * r,
       // A strewn field is a few metres to a few tens of metres across.
       spread: 5 + rand() * 22,
       // Fresh ejecta is blockier than the background population.
@@ -84,8 +102,8 @@ function scatter(): Rock[] {
   const lo = Math.pow(ROCK_MIN_M, -ROCK_ALPHA)
   const hi = Math.pow(ROCK_MAX_M, -ROCK_ALPHA)
   const out: Rock[] = []
-  let guard = ROCK_COUNT * 6
-  while (out.length < ROCK_COUNT && guard-- > 0) {
+  let guard = field.count * 6
+  while (out.length < field.count && guard-- > 0) {
     let east: number
     let north: number
     let coarse = 1
@@ -96,12 +114,12 @@ function scatter(): Rock[] {
       coarse = c.coarse
     } else {
       const a = rand() * Math.PI * 2
-      const r = Math.sqrt(rand()) * FIELD_OUTER_M
-      east = CENTRE_EAST_M + Math.cos(a) * r
-      north = CENTRE_NORTH_M + Math.sin(a) * r
+      const r = Math.sqrt(rand()) * field.outerM
+      east = field.east + Math.cos(a) * r
+      north = field.north + Math.sin(a) * r
     }
-    const dist = Math.hypot(east - CENTRE_EAST_M, north - CENTRE_NORTH_M)
-    const keep = 1 - THREE.MathUtils.smoothstep(dist, FIELD_INNER_M, FIELD_OUTER_M)
+    const dist = Math.hypot(east - field.east, north - field.north)
+    const keep = 1 - THREE.MathUtils.smoothstep(dist, field.innerM, field.outerM)
     if (rand() > keep) continue
     // Inverse-CDF sample of the truncated power law.
     const size = Math.min(ROCK_MAX_M, Math.pow(lo + rand() * (hi - lo), -1 / ROCK_ALPHA) * coarse)
@@ -116,7 +134,7 @@ function scatter(): Rock[] {
 
 function buildMeshes(radiusAt: RadiusAt, material: THREE.Material) {
   const origin = new THREE.Vector3(...HOME_GROUND)
-  const rocks = scatter()
+  const rocks = FIELDS.flatMap(scatter)
   const groups = new Map<string, Rock[]>()
   for (const r of rocks) {
     const detail = r.size >= BOULDER_MIN_M ? 3 : 2

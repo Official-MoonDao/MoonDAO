@@ -1,5 +1,5 @@
-import { getAccessToken } from '@privy-io/react-auth'
 import type { ReferralSummaryStatus } from '@/lib/citizen/referralTrial'
+import { getAccessToken } from '@/lib/wallet/hooks'
 
 /** Browser calls to the referral API. Each one sends the Privy bearer token. */
 

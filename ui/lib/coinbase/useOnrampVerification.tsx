@@ -1,5 +1,5 @@
-import { usePrivy } from '@privy-io/react-auth'
 import { useMemo } from 'react'
+import { usePrivy } from '@/lib/wallet/hooks'
 
 const SIXTY_DAYS_MS = 60 * 24 * 60 * 60 * 1000
 

@@ -1,5 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
-import { authorizeCronRequest, cronSecretFromRequest } from '@/lib/deprize/reconcile'
+import { authorizeCronRequest, cronSecretFromRequest } from '@/lib/cron/auth'
 import { checkHsmArbitrumBalance } from '@/lib/oracle/hsmBalance'
 
 export const config = {

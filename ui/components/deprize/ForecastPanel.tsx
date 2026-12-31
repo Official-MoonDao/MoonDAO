@@ -1,4 +1,3 @@
-import { getAccessToken, useLogin, usePrivy, useWallets } from '@privy-io/react-auth'
 import ForecastsTableABI from 'const/abis/Forecasts.json'
 import { FORECASTS_TABLE_ADDRESSES, FORECASTS_TABLE_NAMES } from 'const/config'
 import Link from 'next/link'
@@ -12,7 +11,6 @@ import {
   type ReactNode,
 } from 'react'
 import toast from 'react-hot-toast'
-import { useActiveAccount } from 'thirdweb/react'
 import { usePrizeChainCitizen } from '@/lib/citizen/usePrizeChainCitizen'
 import { deprizePrefixedHref, isCompetitorClaimed } from '@/lib/deprize/competitions'
 import { fireDePrizeConfetti } from '@/lib/deprize/confetti'
@@ -53,11 +51,20 @@ import { sepolia } from '@/lib/rpc/chains'
 import { v4SlugToV5Chain } from '@/lib/thirdweb/chain'
 import useContract from '@/lib/thirdweb/hooks/useContract'
 import { useTotalVMOONEY } from '@/lib/tokens/hooks/useTotalVMOONEY'
+import {
+  getAccessToken,
+  useActiveAccount,
+  useLogin,
+  usePrivy,
+  useWallets,
+} from '@/lib/wallet/hooks'
 import CitizenPredictNotice from '@/components/deprize/CitizenPredictNotice'
 import DePrizeTeamCard from '@/components/deprize/DePrizeTeamCard'
 import ForecastSharePrompt from '@/components/deprize/ForecastSharePrompt'
 import { GuestConsentLine, GuestSaveNotice } from '@/components/deprize/GuestForecastNotice'
 import PredictModal from '@/components/deprize/PredictModal'
+import home from '@/components/home/citizen/CitizenHome.module.css'
+import p from './Prize.module.css'
 
 export default function ForecastPanel(props: {
   chainSlug: string
@@ -97,6 +104,8 @@ export default function ForecastPanel(props: {
   }) => ReactNode
   /** ETH staked on each outcome, same order as `labels`. */
   stakedEthByOutcome?: number[]
+  /** Set while those bets are being read, or when they could not be. */
+  stakedState?: 'loading' | 'failed'
   /**
    * 'predict' explains the pick. 'bet' is the ETH form, opened from "Add ETH"
    * or from a deep link that already chose to stake.
@@ -130,6 +139,7 @@ export default function ForecastPanel(props: {
     onModalClose,
     renderBet,
     stakedEthByOutcome,
+    stakedState,
     mode,
     onModeChange,
   } = props
@@ -170,6 +180,8 @@ export default function ForecastPanel(props: {
   const [writing, setWriting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [consensus, setConsensus] = useState<ForecastConsensus | null>(null)
+  /** The first read failed: show dashes, not loading marks that never end. */
+  const [rosterFailed, setRosterFailed] = useState(false)
   const [rosterPrize, setRosterPrize] = useState<string | null>(null)
   const [overlays, setOverlays] = useState<RosterOverlay[]>([])
   // The writer, not the active account. A guest has no active account until
@@ -220,6 +232,7 @@ export default function ForecastPanel(props: {
   const applyConsensus = useCallback(
     (body: ForecastConsensus) => {
       setRosterPrize(prizeKey)
+      setRosterFailed(false)
       setConsensus(body)
       setOverlays((prev) => pruneRosterOverlays(prev, body.leaderboard ?? [], labels))
       const mine = writerAddress
@@ -289,21 +302,26 @@ export default function ForecastPanel(props: {
   }, [modalIndex])
 
   useEffect(() => {
+    // The competitors are still loading, so there is nothing to ask for yet.
+    if (n < 2) return
     let cancelled = false
+    setRosterFailed(false)
     void (async () => {
       try {
         const body = await loadConsensus()
         // A wallet switch cancels this read. Applying it would restore the previous pick.
-        if (cancelled || !body) return
-        applyConsensus(body)
+        if (cancelled) return
+        if (body) applyConsensus(body)
+        else setRosterFailed(true)
       } catch {
-        // A failed roster read leaves the share blank. The window still opens.
+        // The voting power column stays blank. The window still opens.
+        if (!cancelled) setRosterFailed(true)
       }
     })()
     return () => {
       cancelled = true
     }
-  }, [applyConsensus, loadConsensus])
+  }, [applyConsensus, loadConsensus, n])
 
   function rememberRow(allocation: number[], from: { address: string }) {
     setConsensus((prev) => {
@@ -550,128 +568,120 @@ export default function ForecastPanel(props: {
       id="deprize-forecast"
       aria-labelledby="forecast-heading"
       tabIndex={-1}
-      className="scroll-mt-24"
+      className={p.section}
     >
-      <h2 id="forecast-heading" className="text-white text-lg font-heading font-semibold">
-        {raceBinding?.raceLabel && (
-          <span className="block text-sm font-medium text-indigo-300">{raceBinding.raceLabel}</span>
-        )}
+      <h2 id="forecast-heading" className={home.title}>
         Competitors
       </h2>
       {isLive && !reported && !showResolved && (
-        <p className="mt-1 text-sm text-gray-300">{FORECAST_COPY.panelIntro}</p>
+        <p className={p.panelNote}>{FORECAST_COPY.panelIntro}</p>
       )}
-      {shareOffer && modalIndex == null ? (
-        <div className="mt-3">
+      {mine?.skill != null && (
+        <p className={p.panelNote}>Your skill score is {mine.skill.toFixed(2)}.</p>
+      )}
+      <div className={p.aboveTable}>
+        {shareOffer && modalIndex == null ? (
           <ForecastSharePrompt
             pick={savedPick != null ? labels[savedPick] : undefined}
             raceId={raceBinding?.sharedGoalId}
           />
+        ) : null}
+        {!isLive && (
+          <p className={`${p.notice} ${p.warn}`}>
+            Predictions have moved to the new version of this prize.{' '}
+            <Link href={deprizePrefixedHref(chainSlug, liveTipId)} className={p.inline}>
+              Go to DePrize #{liveTipId}
+            </Link>
+          </p>
+        )}
+        {reported && (
+          <p className={`${p.notice} ${p.warn}`}>The result is in, so predictions are closed.</p>
+        )}
+        {!showBet && account && !isCitizen ? renderCitizenNotice() : null}
+      </div>
+
+      <div className={p.table}>
+        <div aria-hidden className={p.tableHead}>
+          <span>Competitor</span>
+          <span>ETH bet</span>
+          <span>Voting power</span>
+          <span>Predictions</span>
+          <span>Chance</span>
+          <span>Pays</span>
         </div>
-      ) : null}
-
-      {!isLive && (
-        <p className="mt-3 text-sm text-amber-200">
-          Forecasts are on the live generation.{' '}
-          <Link
-            href={deprizePrefixedHref(chainSlug, liveTipId)}
-            className="text-indigo-300 underline"
-          >
-            Go to DePrize #{liveTipId}
-          </Link>
-        </p>
-      )}
-      {reported && (
-        <p className="mt-3 text-sm text-amber-200">
-          This prize has reported — forecasting is closed.
-        </p>
-      )}
-      {!showBet && account && !isCitizen ? (
-        <div className="mt-3">{renderCitizenNotice()}</div>
-      ) : null}
-      {mine?.skill != null && (
-        <p className="mt-3 text-sm text-gray-300">Your skill score is {mine.skill.toFixed(2)}.</p>
-      )}
-
-      <div
-        aria-hidden
-        className="mt-4 flex items-center gap-3 sm:gap-4 border-b border-white/[0.08] px-3 sm:px-4 pb-2 text-[11px] uppercase tracking-wide text-gray-500"
-      >
-        <span className="min-w-0 flex-1 sm:min-w-[150px]">Outcome</span>
-        <span className="hidden w-24 text-right md:block">ETH bet</span>
-        <span className="hidden w-28 text-right md:block">Voting power</span>
-        <span className="hidden w-[5.5rem] text-right md:block"># predictions</span>
-        <span className="w-16 text-right sm:w-20">Chance</span>
-        <span className="hidden w-12 text-right sm:block">Pays</span>
-      </div>
-      <div className="mt-1 flex flex-col gap-1" aria-live="polite">
-        {rankedOutcomes.map((o) => {
-          const teamId = teamIds[o.index] ?? 0n
-          const outcomeBinding = raceBinding?.outcomes[o.index]
-          const isField = !!outcomeBinding?.field
-          const atlasProject =
-            !isField && outcomeBinding?.projectId
-              ? projectById(SEED_ATLAS, outcomeBinding.projectId)
-              : undefined
-          const atlasOrg = atlasProject ? orgById(SEED_ATLAS, atlasProject.orgId) : undefined
-          const claimed = isCompetitorClaimed(outcomeBinding)
-          const isSaved = savedPick === o.index
-          return (
-            <div id={`deprize-outcome-${o.index}`} key={o.index}>
-              <DePrizeTeamCard
-                outcome={o as any}
-                teamId={teamId}
-                teamContract={teamContract}
-                color={outcomeColors[o.index]}
-                loading={marketLoading}
-                resolved={showResolved}
-                isRefundVector={isRefundVector}
-                isWinningSlot={showResolved && o.index === winningIndex}
-                mode="predict"
-                showCta={false}
-                bettingOpen={false}
-                selectable={!showResolved && !inputsLocked}
-                highlighted={isSaved}
-                badge={isSaved ? FORECAST_COPY.predicted : undefined}
-                chanceLabel="chance"
-                stakedEth={stakedEthByOutcome?.[o.index] ?? 0}
-                citizenVotingPower={
-                  citizenVotingPowerByOutcome
-                    ? citizenVotingPowerByOutcome[o.index] ?? 0
-                    : undefined
-                }
-                predictionCount={predictionCounts ? predictionCounts[o.index] ?? 0 : undefined}
-                tradingHalted={tradingHalted}
-                busy={writing}
-                userConnected={!!userAddress}
-                onBet={onBet}
-                isField={isField}
-                withdrawn={!!withdrawnByTeamId[teamId.toString()]}
-                hrefOverride={
-                  outcomeBinding?.projectId ? `/moonbase/${outcomeBinding.projectId}` : undefined
-                }
-                nameOverride={atlasOrg?.name || atlasProject?.name}
-                vehicleLabel={outcomeBinding?.vehicleLabel}
-                imageOverride={claimed ? atlasOrg?.logoURI : undefined}
-                unclaimed={!isField && !!outcomeBinding && !claimed}
-              />
-            </div>
-          )
-        })}
+        <div aria-live="polite">
+          {rankedOutcomes.map((o) => {
+            const teamId = teamIds[o.index] ?? 0n
+            const outcomeBinding = raceBinding?.outcomes[o.index]
+            const isField = !!outcomeBinding?.field
+            const atlasProject =
+              !isField && outcomeBinding?.projectId
+                ? projectById(SEED_ATLAS, outcomeBinding.projectId)
+                : undefined
+            const atlasOrg = atlasProject ? orgById(SEED_ATLAS, atlasProject.orgId) : undefined
+            const claimed = isCompetitorClaimed(outcomeBinding)
+            const isSaved = savedPick === o.index
+            return (
+              <div id={`deprize-outcome-${o.index}`} key={o.index}>
+                <DePrizeTeamCard
+                  outcome={o as any}
+                  teamId={teamId}
+                  teamContract={teamContract}
+                  color={outcomeColors[o.index]}
+                  loading={marketLoading}
+                  resolved={showResolved}
+                  isRefundVector={isRefundVector}
+                  isWinningSlot={showResolved && o.index === winningIndex}
+                  mode="predict"
+                  showCta={false}
+                  bettingOpen={false}
+                  selectable={!showResolved && !inputsLocked}
+                  highlighted={isSaved}
+                  badge={isSaved ? FORECAST_COPY.predicted : undefined}
+                  chanceLabel="chance"
+                  stakedEth={stakedEthByOutcome?.[o.index] ?? 0}
+                  stakedState={stakedState}
+                  citizenVotingPower={
+                    citizenVotingPowerByOutcome
+                      ? citizenVotingPowerByOutcome[o.index] ?? 0
+                      : undefined
+                  }
+                  predictionCount={predictionCounts ? predictionCounts[o.index] ?? 0 : undefined}
+                  predictionsFailed={rosterFailed && !consensus}
+                  tradingHalted={tradingHalted}
+                  busy={writing}
+                  userConnected={!!userAddress}
+                  onBet={onBet}
+                  isField={isField}
+                  withdrawn={!!withdrawnByTeamId[teamId.toString()]}
+                  hrefOverride={
+                    outcomeBinding?.projectId ? `/moonbase/${outcomeBinding.projectId}` : undefined
+                  }
+                  nameOverride={atlasOrg?.name || atlasProject?.name}
+                  vehicleLabel={outcomeBinding?.vehicleLabel}
+                  imageOverride={claimed ? atlasOrg?.logoURI : undefined}
+                  unclaimed={!isField && !!outcomeBinding && !claimed}
+                />
+              </div>
+            )
+          })}
+        </div>
       </div>
 
-      {savedPick != null && (
-        <p className="mt-2 text-xs text-gray-400">{FORECAST_COPY.singlePick}</p>
-      )}
+      {savedPick != null && <p className={p.belowTable}>{FORECAST_COPY.singlePick}</p>}
       {savedPick != null && forecastWriter.isGuest && modalIndex == null && (
-        <div className="mt-2">
+        <div className={p.belowTable}>
           <GuestSaveNotice
             onCreateAccount={login}
             onExistingAccount={() => void forecastWriter.switchToExistingAccount()}
           />
         </div>
       )}
-      {error && <p className="mt-2 text-xs text-amber-200">{error}</p>}
+      {error && modalIndex == null && (
+        <p role="alert" className={`${p.notice} ${p.alert} ${p.belowTable}`}>
+          {error}
+        </p>
+      )}
       {modalIndex != null && (
         <PredictModal
           mode={mode}

@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { useActiveAccount } from 'thirdweb/react'
 import ProposalsABI from 'const/abis/Proposals.json'
 import { SENATORS_LIST, Senator, DEFAULT_CHAIN_V5 } from 'const/config'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import type { EngineReadParams } from '@/lib/thirdweb/engine'
 import { readContracts } from '@/lib/thirdweb/readContracts'
+import { useActiveAccount } from '@/lib/wallet/hooks'
 
 export interface SenatorVoteStatus extends Senator {
   hasVoted: boolean
@@ -21,6 +21,7 @@ export default function useProposalData(proposalContract: any, mdp: any) {
   const defaultSenators = SENATORS_LIST[senatorsChainSlug] || []
 
   const [isLoading, setIsLoading] = useState<boolean>(false)
+  const [failed, setFailed] = useState<boolean>(false)
   const [proposalData, setProposalData] = useState<any>({})
   // Initialize with default senators (all showing as not voted)
   const [senatorVotes, setSenatorVotes] = useState<SenatorVoteStatus[]>(() => 
@@ -31,6 +32,7 @@ export default function useProposalData(proposalContract: any, mdp: any) {
     if (!proposalContract?.address || !proposalContract?.chain) return
 
     setIsLoading(true)
+    setFailed(false)
     try {
       const contractAddress = proposalContract.address
       const chain = proposalContract.chain
@@ -103,6 +105,9 @@ export default function useProposalData(proposalContract: any, mdp: any) {
       const params = [...baseParams, ...userParams, ...senatorVoteParams]
       const results = await readContracts(params, { chainId })
 
+      // One call can fail without the rest, and then its count would read as zero.
+      setFailed(results.slice(0, 4).some((result) => result?.result === undefined))
+
       const baseResultsCount = 4
       const userResultsCount = address ? 2 : 0
       const senatorResultsStart = baseResultsCount + userResultsCount
@@ -134,6 +139,7 @@ export default function useProposalData(proposalContract: any, mdp: any) {
       })
     } catch (error) {
       console.error('Failed to fetch proposal data:', error)
+      setFailed(true)
     } finally {
       setIsLoading(false)
     }
@@ -151,6 +157,7 @@ export default function useProposalData(proposalContract: any, mdp: any) {
     proposalData,
     senatorVotes,
     isLoading,
+    failed,
     refetch,
   }
 }

@@ -113,7 +113,7 @@ describe('<StandardDetailCard /> profile listings', () => {
         </div>
       )
 
-      cy.contains('h1', LONG_NAME).should(($el) => {
+      cy.contains('h3', LONG_NAME).should(($el) => {
         assertFitsBox($el[0] as HTMLElement, 'listing title does not overflow')
       })
     })

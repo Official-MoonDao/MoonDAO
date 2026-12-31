@@ -1,5 +1,5 @@
-import { useWallets } from '@privy-io/react-auth'
 import { useContext } from 'react'
+import { useWallets } from '@/lib/wallet/hooks'
 import PrivyWalletContext from '../privy/privy-wallet-context'
 
 export default function useAccount() {

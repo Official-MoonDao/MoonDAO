@@ -12,8 +12,9 @@ import {
   subscribeRoster,
   type RosterOverlay,
 } from '@/lib/forecasts/rosterRefresh'
-import { SCROLL_LIST } from '@/components/deprize/detail/primitives'
+import { SCROLL_LIST, TOUCH } from '@/components/deprize/detail/primitives'
 import CitizenIdentity from '@/components/layout/CitizenIdentity'
+import p from './Prize.module.css'
 
 /** `/api/voting-power` takes at most 100 addresses per call. */
 const MAX_ADDRESSES = 100
@@ -56,6 +57,7 @@ function DePrizeCallersList(props: {
   const [overlays, setOverlays] = useState<RosterOverlay[]>([])
   const [votingPowers, setVotingPowers] = useState<Record<string, number>>({})
   const [loading, setLoading] = useState(true)
+  const [failed, setFailed] = useState(false)
   const [noticeFresh, setNoticeFresh] = useState(false)
   const [rosterTick, setRosterTick] = useState(0)
 
@@ -102,12 +104,16 @@ function DePrizeCallersList(props: {
             fresh: needsFresh,
           })
         )
-        if (!res.ok || cancelled) return
+        if (!res.ok) throw new Error(`consensus ${res.status}`)
         const body = (await res.json()) as ForecastConsensus
         if (cancelled) return
         const server = body.leaderboard ?? []
+        setFailed(false)
         setLeaderboard(server)
         setOverlays((prev) => pruneRosterOverlays(prev, server, labelList))
+      } catch {
+        // Say so below. An empty list would read as "nobody predicted".
+        if (!cancelled) setFailed(true)
       } finally {
         if (!cancelled) setLoading(false)
       }
@@ -197,63 +203,78 @@ function DePrizeCallersList(props: {
       .sort((a, b) => b.votingPower - a.votingPower || a.address.localeCompare(b.address))
   }, [addresses, bettorKey, labels, merged, overlayPick, votingPowers])
 
-  if (loading && rows.length === 0) {
-    return (
-      <div className="space-y-2" aria-busy="true">
-        <div className="h-4 w-32 rounded bg-white/10" />
-        <div className="h-3 w-full rounded bg-white/5" />
-        <div className="h-3 w-5/6 rounded bg-white/5" />
-      </div>
-    )
-  }
+  const heading = <h3 className={p.listTitle}>{FORECAST_COPY.callersHeading}</h3>
 
   if (rows.length === 0) {
     return (
-      <div className="space-y-2">
-        <h3 className="text-[15px] font-semibold text-white">{FORECAST_COPY.callersHeading}</h3>
-        <p className="text-gray-400 text-sm">{FORECAST_COPY.callersEmpty}</p>
+      <div aria-busy={loading}>
+        {heading}
+        <p role="status" className={p.panelNote}>
+          {loading
+            ? 'Loading the predictions…'
+            : failed
+            ? 'The predictions did not load.'
+            : FORECAST_COPY.callersEmpty}
+        </p>
+        {failed && !loading && (
+          <button
+            type="button"
+            className={`${p.link} ${TOUCH}`}
+            onClick={() => setRosterTick((tick) => tick + 1)}
+          >
+            Try again
+          </button>
+        )}
       </div>
     )
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-baseline justify-between gap-3">
-        <h3 className="text-[15px] font-semibold text-white">{FORECAST_COPY.callersHeading}</h3>
-        <p className="text-xs text-[#8b93a7]">{FORECAST_COPY.callersCount(rows.length)}</p>
+    <div className={p.group}>
+      <div className={p.line}>
+        {heading}
+        <span>{FORECAST_COPY.callersCount(rows.length)}</span>
       </div>
-      <ul className={`space-y-1.5 ${SCROLL_LIST}`}>
+      <ul className={`${p.people} ${SCROLL_LIST}`}>
         {rows.map((row) => {
           const owner = citizens.get(row.address)
           const consensusCitizen = owner
             ? undefined
             : citizenFromCaller(callerByAddress.get(row.address))
           return (
-            <li
-              key={row.address}
-              className="flex items-center justify-between gap-2 sm:gap-3 text-sm"
-            >
+            <li key={row.address} className={p.person}>
               <span className="min-w-0 flex-1">
                 <CitizenIdentity
                   address={row.address}
                   citizen={owner ?? consensusCitizen?.citizen}
                   fallbackName={owner ? undefined : consensusCitizen?.fallbackName}
                 />
-                <span className="mt-0.5 block truncate text-xs text-gray-500">
+                <span className={p.personNote}>
                   {row.pick ? row.pick : FORECAST_COPY.backedWithEth}
-                  {row.pick && row.bet ? ' · ETH bet' : ''}
+                  {row.pick && row.bet ? ', and bet ETH' : ''}
                 </span>
               </span>
-              <span
-                className="shrink-0 text-[15px] font-semibold tabular-nums text-white"
-                title={FORECAST_COPY.votingPower}
-              >
+              <span className={`${p.num} shrink-0`}>
                 {formatVotingPower(row.votingPower)}
+                <span className="sr-only"> {FORECAST_COPY.votingPower}</span>
               </span>
             </li>
           )
         })}
       </ul>
+      <p className={p.panelNote}>The number is each person’s voting power.</p>
+      {failed && !loading && (
+        <p className={p.panelNote} role="status">
+          Some predictions did not load.{' '}
+          <button
+            type="button"
+            className={p.inline}
+            onClick={() => setRosterTick((tick) => tick + 1)}
+          >
+            Try again
+          </button>
+        </p>
+      )}
     </div>
   )
 }

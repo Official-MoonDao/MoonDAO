@@ -1,4 +1,5 @@
-import { BASE_PLAN } from '@/lib/lunar-atlas/baseplan'
+import { BASE_PLAN, BEST_SIDE_DEG } from '@/lib/lunar-atlas/baseplan'
+import type { RaceShot } from '@/lib/lunar-atlas/colonyLayout'
 import { latLonToVector3, MOON_RADIUS_M, vector3ToLatLon } from '@/lib/lunar-atlas/geo'
 import { SKY_STATIONS, stationLatLon } from '@/lib/lunar-atlas/skyplan'
 import { capCenterLatLon, capOffsetLatLon } from '@/lib/lunar-atlas/southpole'
@@ -41,7 +42,9 @@ export type TourStop = {
   still?: string
 }
 
-export const TOUR_POSTER = '/assets/Lunar-Colony-Dark.webp'
+// What stands in for the 3D base until a phone or a low-power machine asks for it. It is a
+// frame of the scene itself: the painting it replaced had domes under a glowing blue sky.
+export const TOUR_POSTER = '/moonbase-tour/base.webp'
 
 export const TOUR_ACT_LABELS: Record<TourAct, string> = {
   base: 'The base',
@@ -54,10 +57,10 @@ export const TOUR_ACT_LABELS: Record<TourAct, string> = {
 export const STORY_RACE = 'Touchdown'
 export const STORY_SITE = 'firefly-blue-ghost'
 
-// The first act walks the spine from the power fields at its east end to the
-// rover district, which ends beside the landing zone; the second act holds on
-// the landing zone, then closes in on one lander; the third pulls back out
-// over the whole base. The camera never returns to a place it has left.
+// The first act comes in from the reactors, a kilometer out, through the town to
+// the rover district; the second act goes out to the landing ground, a kilometer
+// the other way, then closes in on one lander; the third pulls back out over the
+// whole base. The camera never returns to a place it has left.
 export const TOUR_ORDER: TourStopId[] = [
   'arrival',
   'power',
@@ -84,7 +87,7 @@ const WHOLE_BASE: TourTarget = { kind: 'home' }
 // instead of the scene. Captured by scripts/moonbase-tour-stills.mjs; re-run
 // it when the base or the framing changes.
 const STILL = {
-  base: '/moonbase-tour/base.webp',
+  base: TOUR_POSTER,
   power: '/moonbase-tour/power.webp',
   comms: '/moonbase-tour/comms.webp',
   habitat: '/moonbase-tour/habitat.webp',
@@ -106,7 +109,7 @@ export const TOUR_STOPS: Record<TourStopId, TourStop> = {
     id: 'power',
     act: 'base',
     target: { kind: 'district', category: 'power' },
-    label: 'Power fields',
+    label: 'Reactors',
     still: STILL.power,
   },
   comms: {
@@ -134,7 +137,7 @@ export const TOUR_STOPS: Record<TourStopId, TourStop> = {
     id: 'race',
     act: 'race',
     target: LANDING_ZONE,
-    label: 'Landing zone',
+    label: 'Landing ground',
     still: STILL.landing,
   },
   market: {
@@ -189,15 +192,24 @@ function districtDir(category: ProjectType, layout: ColonyLayout) {
 // The camera framing for a stop, built the same way /moonbase builds it for
 // a legend click (flyToSite) or a satellite pick (flyToProject), so the tour
 // and the explorer frame a district identically.
-export function stopFocus(target: TourTarget, layout: ColonyLayout): GlobeFocus {
+// `shotOf` is raceShot, handed in so that this file, which the page's text also reads,
+// does not bring the models with it.
+export function stopFocus(
+  target: TourTarget,
+  layout: ColonyLayout,
+  shotOf?: (raceId: string) => RaceShot | undefined
+): GlobeFocus {
   switch (target.kind) {
     case 'home':
       return null
     case 'district': {
+      const raceId = layout.districtOwner.get(target.category)
+      const shot = raceId ? shotOf?.(raceId) : undefined
+      if (shot) return shot
       const dir = districtDir(target.category, layout)
       if (!dir) return null
       const ll = vector3ToLatLon(dir)
-      return { lat: ll.lat, lon: ll.lon, view: 'surface' }
+      return { lat: ll.lat, lon: ll.lon, view: 'surface', fromDeg: BEST_SIDE_DEG }
     }
     case 'site': {
       const dir = layout.plots.get(target.projectId)?.dir ?? districtDir(target.fallback, layout)
