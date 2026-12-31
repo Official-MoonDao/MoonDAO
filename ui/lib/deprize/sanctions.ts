@@ -3,9 +3,14 @@ import { getAddress } from 'viem'
 import { isHexAddress } from './eligibility'
 
 // The generated lists live on the repo's `lists` branch; `master` has no copy.
-const OFAC_ETH_URL =
-  'https://raw.githubusercontent.com/0xB10C/ofac-sanctioned-digital-currency-addresses/lists/sanctioned_addresses_ETH.txt'
-const OFAC_CACHE_KEY = 'deprize:ofac:eth'
+const OFAC_LISTS_URL =
+  'https://raw.githubusercontent.com/0xB10C/ofac-sanctioned-digital-currency-addresses/lists'
+// OFAC files an address under the asset it was listed for. The same EVM address
+// works on every EVM chain, so the other EVM assets' lists count too.
+const OFAC_OTHER_EVM_TICKERS = ['ARB', 'BSC', 'ETC', 'USDC', 'USDT'] as const
+/** The ETH list has over 100 entries. A much shorter one is a broken download. */
+export const OFAC_MIN_ETH_ADDRESSES = 50
+const OFAC_CACHE_KEY = 'deprize:ofac:evm'
 const OFAC_CACHE_TTL_SECONDS = 60 * 60 * 12
 
 export type SanctionsResult = {
@@ -40,24 +45,42 @@ function redis(): Redis | null {
   return new Redis({ url, token })
 }
 
+async function fetchOfacList(ticker: string): Promise<Set<string> | null> {
+  const res = await fetch(`${OFAC_LISTS_URL}/sanctioned_addresses_${ticker}.txt`, {
+    headers: { 'User-Agent': 'MoonDAO/1.0' },
+    signal: AbortSignal.timeout(8000),
+  })
+  // The publisher has no file for an asset without listed addresses.
+  if (res.status === 404) return null
+  if (!res.ok) throw new Error(`ofac ${ticker} list ${res.status}`)
+  return parseOfacEthList(await res.text())
+}
+
+/** Throws unless the ETH list is present and plausible, so screening fails closed. */
+export async function fetchOfacEvmSet(): Promise<Set<string>> {
+  const [eth, ...others] = await Promise.all(
+    ['ETH', ...OFAC_OTHER_EVM_TICKERS].map((ticker) => fetchOfacList(ticker))
+  )
+  if (!eth || eth.size < OFAC_MIN_ETH_ADDRESSES) {
+    throw new Error(`ofac ETH list has ${eth?.size ?? 0} addresses`)
+  }
+  const out = new Set(eth)
+  for (const list of others) list?.forEach((address) => out.add(address))
+  return out
+}
+
 async function loadOfacSet(): Promise<Set<string>> {
   const cache = redis()
   if (cache) {
     try {
       const cached = await cache.get<string[]>(OFAC_CACHE_KEY)
-      if (cached && cached.length > 0) return new Set(cached)
+      if (cached && cached.length >= OFAC_MIN_ETH_ADDRESSES) return new Set(cached)
     } catch (err) {
       console.error('[deprize] ofac cache read failed', err)
     }
   }
 
-  const res = await fetch(OFAC_ETH_URL, {
-    headers: { 'User-Agent': 'MoonDAO/1.0' },
-    signal: AbortSignal.timeout(8000),
-  })
-  if (!res.ok) throw new Error(`ofac list ${res.status}`)
-  const set = parseOfacEthList(await res.text())
-  if (set.size === 0) throw new Error('ofac list empty')
+  const set = await fetchOfacEvmSet()
 
   if (cache) {
     try {

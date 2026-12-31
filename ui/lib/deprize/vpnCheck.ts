@@ -138,6 +138,14 @@ function resultFromClassification(
   return { ...classified, failed: false }
 }
 
+/** ipinfo answers with all five flags. A reply without them checked nothing. */
+export function hasPrivacyFlags(body: PrivacyFlags | null | undefined): body is PrivacyFlags {
+  if (!body) return false
+  return [body.vpn, body.proxy, body.tor, body.relay, body.hosting].some(
+    (flag) => typeof flag === 'boolean'
+  )
+}
+
 async function checkIpinfo(ip: string): Promise<PrivacyFlags | null> {
   const token = process.env.IPINFO_TOKEN
   if (!token) return null
@@ -145,7 +153,9 @@ async function checkIpinfo(ip: string): Promise<PrivacyFlags | null> {
     signal: AbortSignal.timeout(3000),
   })
   if (!res.ok) throw new Error(`ipinfo ${res.status}`)
-  return (await res.json()) as PrivacyFlags
+  const body = (await res.json()) as PrivacyFlags
+  if (!hasPrivacyFlags(body)) throw new Error('ipinfo reply has no privacy flags')
+  return body
 }
 
 export type IpapiBody = {
@@ -164,7 +174,7 @@ export function vpnResultFromIpapiBody(data: IpapiBody): VpnCheckResult {
       failed: true,
     }
   }
-  if (data.security) {
+  if (hasPrivacyFlags(data.security)) {
     return resultFromClassification(classifyPrivacyFlags(data.security))
   }
   if (data.org || data.asn) {

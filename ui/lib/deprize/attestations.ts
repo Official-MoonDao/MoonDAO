@@ -4,6 +4,13 @@ export type DePrizeAttestations = {
   notInsiderOrProxy: boolean
 }
 
+/** The three accepted statements and nothing else the client sent, for storage. */
+export const ACCEPTED_ATTESTATIONS: DePrizeAttestations = {
+  notUsResident: true,
+  notUsEntityOrRepresentative: true,
+  notInsiderOrProxy: true,
+}
+
 export type AcceptanceSubmitState = 'idle' | 'saving' | 'saved' | 'error'
 
 export function areAttestationsAccepted(value: unknown): value is DePrizeAttestations {

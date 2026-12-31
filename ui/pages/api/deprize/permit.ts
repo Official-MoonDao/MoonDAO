@@ -1,10 +1,10 @@
 import { authMiddleware } from 'middleware/authMiddleware'
-import { rateLimit } from 'middleware/rateLimit'
+import { ipRateLimit, rateLimit } from 'middleware/rateLimit'
 import withMiddleware from 'middleware/withMiddleware'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import type { Hex } from 'viem'
 import { hashIp, recordTermsAcceptance } from '@/lib/deprize/acceptanceLog'
-import { areAttestationsAccepted } from '@/lib/deprize/attestations'
+import { ACCEPTED_ATTESTATIONS, areAttestationsAccepted } from '@/lib/deprize/attestations'
 import {
   complianceSignerAddress,
   mintAddressForChain,
@@ -12,12 +12,13 @@ import {
   signCompliancePermit,
 } from '@/lib/deprize/compliancePermit'
 import { DEPRIZE_TERMS_VERSION } from '@/lib/deprize/constants'
-import { eligibilityMessage, isNonProdBypassEnabled, shouldMockSepoliaEligibility } from '@/lib/deprize/eligibility'
+import { bypassAllowsChain, eligibilityMessage, isNonProdBypassEnabled, shouldMockSepoliaEligibility } from '@/lib/deprize/eligibility'
+import { deprizeCountryFromHeaders } from '@/lib/deprize/edgeGeo'
 import { countryForDePrize } from '@/lib/deprize/mockCountry'
 import { buildPermitIssuanceRecord, recordPermitIssuance } from '@/lib/deprize/permitLog'
 import { mockedEligibilityResult, runEligibilityChecks } from '@/lib/deprize/runEligibility'
 import { walletFromSession } from '@/lib/deprize/sessionWallet'
-import { getClientIp, getCountryFromHeaders } from '@/lib/geo'
+import { getClientIp } from '@/lib/geo'
 
 async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'POST') {
@@ -66,12 +67,20 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     })
   }
 
+  if (!bypassAllowsChain(chainId)) {
+    return res.status(503).json({
+      allowed: false,
+      reason: 'permit-unavailable',
+      message: 'This server skips eligibility checks, so it only authorizes Sepolia bets.',
+    })
+  }
+
   const mockSepolia = shouldMockSepoliaEligibility(chainId)
   const mockHeader = req.headers['x-deprize-mock-country']
   const decision = mockSepolia
     ? mockedEligibilityResult(
         countryForDePrize({
-          headerCountry: getCountryFromHeaders(req),
+          headerCountry: deprizeCountryFromHeaders(req),
           mockHeader: Array.isArray(mockHeader) ? mockHeader[0] : mockHeader,
         })
       )
@@ -89,11 +98,11 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     wallet,
     termsVersion,
     timestamp: new Date().toISOString(),
-    country: decision.country ?? getCountryFromHeaders(req),
+    country: decision.country ?? deprizeCountryFromHeaders(req),
     region: decision.region,
     userAgent: String(req.headers['user-agent'] || '').slice(0, 180),
     ipHash,
-    attestations: req.body.attestations,
+    attestations: ACCEPTED_ATTESTATIONS,
     surface: 'permit',
   })
   const bypass = isNonProdBypassEnabled() || mockSepolia
@@ -148,7 +157,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       connectionKind: decision.connectionKind,
       eligibilityReason: decision.reason,
       termsVersion,
-      attestations: req.body.attestations,
+      attestations: ACCEPTED_ATTESTATIONS,
     })
     const recorded = await recordPermitIssuance(issuance)
     if (!recorded && !bypass) {
@@ -177,4 +186,4 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
   }
 }
 
-export default withMiddleware(handler, authMiddleware, rateLimit)
+export default withMiddleware(handler, authMiddleware, rateLimit, ipRateLimit('deprize-permit', 30, '1 m'))

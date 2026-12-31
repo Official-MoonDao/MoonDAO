@@ -66,12 +66,15 @@ export async function recordObservation(value: WalletObservation): Promise<boole
 export async function getWalletDenial(wallet: string): Promise<{
   denied: boolean
   failed: boolean
+  reason?: WalletDenial['reason']
 }> {
   const cache = getComplianceRedis()
   if (!cache) return { denied: false, failed: true }
   try {
     const record = await cache.get<WalletDenial>(deniedWalletKey(wallet))
-    return { denied: Boolean(record), failed: false }
+    return record
+      ? { denied: true, failed: false, reason: record.reason }
+      : { denied: false, failed: false }
   } catch (err) {
     console.error('[deprize] wallet denial read failed', err)
     return { denied: false, failed: true }

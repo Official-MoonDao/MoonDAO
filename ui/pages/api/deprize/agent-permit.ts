@@ -1,4 +1,4 @@
-import { rateLimit } from 'middleware/rateLimit'
+import { ipRateLimit, rateLimit } from 'middleware/rateLimit'
 import withMiddleware from 'middleware/withMiddleware'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import type { Hex } from 'viem'
@@ -14,6 +14,7 @@ import { DEPRIZE_TERMS_VERSION } from '@/lib/deprize/constants'
 import { verifyHouseAgentRequest } from '@/lib/deprize/houseAgents'
 import { buildPermitIssuanceRecord, recordPermitIssuance } from '@/lib/deprize/permitLog'
 import { screenWallet } from '@/lib/deprize/sanctions'
+import { getWalletDenial } from '@/lib/deprize/walletObservations'
 import { getClientIp } from '@/lib/geo'
 
 // Permits for MoonDAO's labeled house agent wallets (lib/deprize/houseAgents.ts).
@@ -42,11 +43,16 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     return res.status(503).json({ allowed: false, error: 'Permit signer is not configured' })
   }
 
-  const sanctions = await screenWallet(wallet)
-  if (sanctions.failed) {
+  const [sanctions, denial] = await Promise.all([screenWallet(wallet), getWalletDenial(wallet)])
+  if (sanctions.failed || denial.failed) {
     return res.status(503).json({ allowed: false, error: 'Screening unavailable' })
   }
   if (sanctions.isSanctioned) {
+    return res.status(403).json({ allowed: false, error: 'This wallet cannot participate' })
+  }
+
+  // Agents run on servers, so a location-based denial does not apply to them.
+  if (denial.denied && denial.reason !== 'restricted-jurisdiction') {
     return res.status(403).json({ allowed: false, error: 'This wallet cannot participate' })
   }
 
@@ -90,4 +96,4 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
   }
 }
 
-export default withMiddleware(handler, rateLimit)
+export default withMiddleware(handler, rateLimit, ipRateLimit('deprize-agent-permit', 60, '1 m'))

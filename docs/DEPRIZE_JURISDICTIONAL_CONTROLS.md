@@ -75,10 +75,12 @@ operations confirm:
 4. On-chain `DePrizeMint.complianceSigner()` equals the address derived from
    `DEPRIZE_COMPLIANCE_SIGNER_KEY`.
 5. The monthly archive owner and destination below are still correct.
-6. A request with `x-vercel-ip-country: US` against a live `/deprize/[id]`
+6. A live `/deprize/[id]` opened from a connection in the United States
    returns `"restricted":true` in `__NEXT_DATA__`, renders the in-page region
-   banner, and does not render a Back CTA. Repeat for a permitted country
-   (Back CTA present) so the check cannot pass by rendering nothing.
+   banner, and does not render a Back CTA. Repeat from a connection in a
+   permitted country (Back CTA present) so the check cannot pass by rendering
+   nothing. Use real connections in both places: Vercel sets
+   `x-vercel-ip-country` itself, so sending that header by hand tests nothing.
 
 ## Monthly archive
 

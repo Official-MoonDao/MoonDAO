@@ -3,9 +3,9 @@ import { rateLimit } from 'middleware/rateLimit'
 import withMiddleware from 'middleware/withMiddleware'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { eligibilityMessage, shouldMockSepoliaEligibility } from '@/lib/deprize/eligibility'
+import { deprizeCountryFromHeaders } from '@/lib/deprize/edgeGeo'
 import { countryForDePrize } from '@/lib/deprize/mockCountry'
 import { mockedEligibilityResult, runEligibilityChecks } from '@/lib/deprize/runEligibility'
-import { getCountryFromHeaders } from '@/lib/geo'
 import { walletFromSession } from '@/lib/deprize/sessionWallet'
 
 async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -29,7 +29,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     const mockHeader = req.headers['x-deprize-mock-country']
     const decision = mockedEligibilityResult(
       countryForDePrize({
-        headerCountry: getCountryFromHeaders(req),
+        headerCountry: deprizeCountryFromHeaders(req),
         mockHeader: Array.isArray(mockHeader) ? mockHeader[0] : mockHeader,
       })
     )

@@ -1,4 +1,8 @@
-import { isRestrictedJurisdiction, normalizeCountry } from './restrictedJurisdictions'
+import {
+  isRegionMissing,
+  isRestrictedJurisdiction,
+  normalizeCountry,
+} from './restrictedJurisdictions'
 
 export type EligibilityReason =
   | 'ok'
@@ -56,6 +60,9 @@ export function evaluateEligibility(input: EligibilityInput): EligibilityDecisio
   }
   if (!country) {
     return { allowed: false, reason: 'country-unknown', country: null }
+  }
+  if (isRegionMissing(country, input.region)) {
+    return { allowed: false, reason: 'country-unknown', country }
   }
   if (isRestrictedJurisdiction(country, input.region)) {
     return { allowed: false, reason: 'restricted-jurisdiction', country }
@@ -131,4 +138,12 @@ export function isNonProdBypassEnabled(): boolean {
   return (
     process.env.DEPRIZE_ELIGIBILITY_BYPASS === '1' || process.env.NODE_ENV === 'development'
   )
+}
+
+/**
+ * The bypass skips every check, so it may only authorize bets on Sepolia. A
+ * server running with it must not sign a permit for a chain with real funds.
+ */
+export function bypassAllowsChain(chainId: number): boolean {
+  return !isNonProdBypassEnabled() || chainId === SEPOLIA_CHAIN_ID
 }

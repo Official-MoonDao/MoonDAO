@@ -32,16 +32,19 @@ export const COMPREHENSIVE_SANCTIONS: ReadonlySet<string> = new Set([
  */
 export const UKRAINE_OCCUPIED_REGIONS: ReadonlySet<string> = new Set([
   '43', // Crimea
+  '40', // Sevastopol
   '14', // Donetsk
   '09', // Luhansk
   '65', // Kherson
   '23', // Zaporizhzhia
   'UA-43',
+  'UA-40',
   'UA-14',
   'UA-09',
   'UA-65',
   'UA-23',
   'CRIMEA',
+  'SEVASTOPOL',
   'DONETSK',
   'LUHANSK',
   'KHERSON',
@@ -158,16 +161,35 @@ const ALL_RESTRICTED: ReadonlySet<string> = new Set([
   ...LOCAL_LICENCE_REQUIRED,
 ])
 
+/**
+ * A two-letter country code, or null when the value is not exactly one
+ * country. A repeated header ("CH, CH") is one country; a header holding two
+ * different countries is unknown, which every DePrize gate refuses.
+ */
 export function normalizeCountry(code: string | null | undefined): string | null {
   if (!code) return null
-  const upper = code.trim().toUpperCase()
-  if (!upper || upper === 'XX' || upper === 'T1') return null
-  return upper
+  const tokens = new Set(code.split(',').map((part) => part.trim().toUpperCase()))
+  if (tokens.size !== 1) return null
+  const [country] = [...tokens]
+  if (country === 'XX' || country === 'T1' || !/^[A-Z]{2}$/.test(country)) return null
+  return country
 }
 
 export function normalizeRegion(code: string | null | undefined): string | null {
   if (!code) return null
   return code.trim().toUpperCase()
+}
+
+/**
+ * True when the country alone cannot settle eligibility and the edge sent no
+ * region. Callers treat this as an unknown location, not as a restricted one:
+ * a restricted result denies the wallet permanently.
+ */
+export function isRegionMissing(
+  countryCode: string | null | undefined,
+  regionCode: string | null | undefined
+): boolean {
+  return normalizeCountry(countryCode) === 'UA' && !normalizeRegion(regionCode)
 }
 
 export function isRestrictedJurisdiction(

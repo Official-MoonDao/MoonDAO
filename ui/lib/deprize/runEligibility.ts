@@ -1,6 +1,7 @@
 import type { NextApiRequest } from 'next'
-import { getClientIp, getCountryFromHeaders, getRegionFromHeaders } from '@/lib/geo'
+import { getClientIp } from '@/lib/geo'
 import { hashIp } from './acceptanceLog'
+import { deprizeCountryFromHeaders, deprizeRegionFromHeaders } from './edgeGeo'
 import {
   evaluateEligibility,
   isHexAddress,
@@ -43,13 +44,13 @@ export async function runEligibilityChecks(
   wallet: string | null | undefined,
   options: { surface: EligibilitySurface }
 ): Promise<EligibilityRunResult> {
-  const headerCountry = getCountryFromHeaders(req)
+  const headerCountry = deprizeCountryFromHeaders(req)
   const mockHeader = req.headers['x-deprize-mock-country']
   const country = countryForDePrize({
     headerCountry,
     mockHeader: Array.isArray(mockHeader) ? mockHeader[0] : mockHeader,
   })
-  const region = getRegionFromHeaders(req)
+  const region = deprizeRegionFromHeaders(req)
 
   if (isNonProdBypassEnabled()) {
     return {

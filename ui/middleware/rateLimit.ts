@@ -31,11 +31,14 @@ function normalizeIp(ip?: string | null): string {
 
 export function getTrustedClientIp(req: NextApiRequest): string {
   const h = req.headers
+  // Vercel sets x-vercel-forwarded-for on every request, so it comes first.
+  const forwarded = (h['x-vercel-forwarded-for'] as string | undefined)?.split(',')[0]?.trim()
   const vercel = (h['x-vercel-proxied-for'] as string | undefined)?.trim()
   const real = (h['x-real-ip'] as string | undefined)?.trim()
   const cf = (h['cf-connecting-ip'] as string | undefined)?.trim()
 
   let ip =
+    forwarded ||
     vercel ||
     real ||
     cf ||

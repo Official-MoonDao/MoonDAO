@@ -93,6 +93,6 @@ export function hashCompliancePermit(args: {
 
 export function permitTtlSeconds(): number {
   const n = Number(process.env.DEPRIZE_PERMIT_TTL_SECONDS)
-  if (!Number.isFinite(n) || n <= 0 || n > 3600) return DEFAULT_PERMIT_TTL_SECONDS
+  if (!Number.isInteger(n) || n <= 0 || n > 3600) return DEFAULT_PERMIT_TTL_SECONDS
   return n
 }

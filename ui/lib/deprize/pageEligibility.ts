@@ -1,11 +1,12 @@
-import {
-  getCountryFromHeaders,
-  getRegionFromHeaders,
-  type GeoHeaderRequest,
-} from '@/lib/geo/headers'
+import type { GeoHeaderRequest } from '@/lib/geo/headers'
+import { deprizeCountryFromHeaders, deprizeRegionFromHeaders } from './edgeGeo'
 import { isNonProdBypassEnabled } from './eligibility'
 import { countryForDePrize } from './mockCountry'
-import { isRestrictedJurisdiction, normalizeCountry } from './restrictedJurisdictions'
+import {
+  isRegionMissing,
+  isRestrictedJurisdiction,
+  normalizeCountry,
+} from './restrictedJurisdictions'
 
 export type DePrizePageEligibility = {
   restricted: boolean
@@ -58,12 +59,12 @@ function devRestrictedPreview(url: string | undefined): boolean {
 }
 
 export function getDePrizePageEligibility(req: HeaderRequest): DePrizePageEligibility {
-  const headerCountry = normalizeCountry(getCountryFromHeaders(req))
+  const headerCountry = normalizeCountry(deprizeCountryFromHeaders(req))
   const mockHeader = Array.isArray(req.headers['x-deprize-mock-country'])
     ? req.headers['x-deprize-mock-country'][0]
     : req.headers['x-deprize-mock-country']
   const country = countryForDePrize({ headerCountry, mockHeader })
-  const region = getRegionFromHeaders(req)
+  const region = deprizeRegionFromHeaders(req)
 
   if (devRestrictedPreview(req.url)) {
     return { restricted: true, country: country || 'US' }
@@ -75,7 +76,7 @@ export function getDePrizePageEligibility(req: HeaderRequest): DePrizePageEligib
   if (!country) {
     return { restricted: true, country: null }
   }
-  if (isRestrictedJurisdiction(country, region)) {
+  if (isRegionMissing(country, region) || isRestrictedJurisdiction(country, region)) {
     return { restricted: true, country }
   }
   return { restricted: false, country }
