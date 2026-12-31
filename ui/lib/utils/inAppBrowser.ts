@@ -86,6 +86,14 @@ export function externalBrowserUrl(url: string, os: MobileOs): string | null {
   return null
 }
 
+const LOGIN_METHODS = ['wallet', 'sms', 'email', 'google', 'twitter', 'discord', 'github'] as const
+
+/** The ways to sign in that work here. Google refuses to run inside another app's browser. */
+export function loginMethodsFor(userAgent?: string | null) {
+  const inApp = detectInAppBrowser(userAgent)
+  return LOGIN_METHODS.filter((method) => method !== 'google' || !inApp)
+}
+
 // How to leave the in-app browser by hand, for the visitor's app and OS.
 export function openExternallySteps(info: InAppBrowserInfo): string {
   const browser = info.os === 'android' ? 'Chrome' : info.os === 'ios' ? 'Safari' : 'your browser'

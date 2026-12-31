@@ -74,6 +74,7 @@ import DirectoryImage from '@/components/directory/DirectoryImage'
 import home from '@/components/home/citizen/CitizenHome.module.css'
 import Modal from '@/components/layout/Modal'
 import NetworkSelector from '@/components/thirdweb/NetworkSelector'
+import InAppBrowserNotice from '../onboarding/InAppBrowserNotice'
 import { FundOnramp } from '../onramp/FundOnramp'
 import ConditionCheckbox from '../layout/ConditionCheckbox'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
@@ -2299,6 +2300,8 @@ export default function MissionContributeModal({
           missionName={prize?.title || mission?.metadata?.name}
           onClose={handleModalClose}
         />
+
+        {!showBackPrompt && <InAppBrowserNotice />}
 
         {showBackPrompt ? (
           <div className={styles.form}>
