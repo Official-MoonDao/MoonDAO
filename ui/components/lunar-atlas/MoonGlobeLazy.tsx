@@ -29,10 +29,11 @@ function GlobeFallback() {
 }
 
 function GlobePoster({ raceId, onOpen }: { raceId?: string | null; onOpen: () => void }) {
-  const still = raceStill(raceId) ?? TOUR_POSTER
+  const race = raceStill(raceId)
+  const still = race ?? TOUR_POSTER
   return (
-    <div className={styles.poster}>
-      <div className={styles.free}>
+    <div className={`${styles.poster} ${race ? styles.race : ''}`}>
+      <div className={styles.picture}>
         <Image
           key={still}
           src={still}
@@ -42,6 +43,8 @@ function GlobePoster({ raceId, onOpen }: { raceId?: string | null; onOpen: () =>
           sizes="100vw"
           className={styles.still}
         />
+      </div>
+      <div className={styles.free}>
         <button type="button" onClick={onOpen} className={styles.open}>
           <CubeTransparentIcon aria-hidden strokeWidth={1.75} />
           Open in 3D

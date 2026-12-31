@@ -194,3 +194,43 @@ test('without JavaScript the start is still there to read', async ({ browser }) 
   await expect(page.getByText('Who lands next?')).toBeAttached()
   await context.close()
 })
+
+// Without 3D the base is a picture. Reduced motion asks for it on any computer.
+test.describe('the picture before 3D', () => {
+  const sizes = {
+    phone: { width: 390, height: 844 },
+    'phone on its side': { width: 844, height: 390 },
+    'upright tablet': { width: 820, height: 1180 },
+    desktop: { width: 1440, height: 900 },
+  }
+  for (const [name, viewport] of Object.entries(sizes)) {
+    test(`${name}: shows the open race, clear of the panel`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await page.setViewportSize(viewport)
+      await page.goto('/moonbase?race=shared-next-landing', { waitUntil: 'domcontentloaded' })
+      const picture = page.locator('img[src*="next-landing"]')
+      await expect(picture).toBeVisible()
+      const start = page.getByRole('button', { name: 'Open in 3D' })
+      await expect(start).toBeVisible()
+
+      const sheet = viewport.width < 768
+      const panel = page.getByRole('region', { name: 'Races and predictions' })
+      await expect
+        .poll(async () => {
+          const [pic, box, button] = await Promise.all(
+            [picture, panel, start].map((part) => part.boundingBox())
+          )
+          if (!pic || !box || !button) return 'not drawn'
+          // The outermost team starts 8% in, and the picture is cut to fill its box.
+          const shown = Math.min(1, pic.width / pic.height / (4 / 3))
+          const team = pic.x + pic.width * ((0.08 - (1 - shown) / 2) / shown)
+          if (team < (sheet ? 0 : box.x + box.width)) return 'a team is hidden'
+          if (sheet && pic.y + pic.height < box.y) return 'a gap above the sheet'
+          if (sheet ? button.y + button.height > box.y : button.x < box.x + box.width)
+            return 'the button is under the panel'
+          return 'clear'
+        })
+        .toBe('clear')
+    })
+  }
+})

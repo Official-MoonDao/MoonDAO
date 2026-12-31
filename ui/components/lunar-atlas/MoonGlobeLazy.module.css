@@ -2,6 +2,7 @@
 
 .poster {
   position: relative;
+  overflow: hidden;
   width: 100%;
   height: 100%;
   background: #03040a;
@@ -13,8 +14,37 @@
 }
 
 /* The sheet of a phone has round corners, so the picture goes on a little way under it. */
-.free > img {
-  height: calc(100% + 1.25rem) !important;
+.picture {
+  position: absolute;
+  inset: 0 0 calc(var(--covered-bottom, 0px) - 1.25rem);
+}
+
+/* Beside a panel, the view of the whole base runs on behind it. A race's teams have to stay
+   clear of the panel, so that picture fades out under it. */
+@media (min-width: 768px) {
+  .picture {
+    bottom: 0;
+  }
+
+  .race .picture {
+    --under: min(3.3vw, 3rem);
+    left: max(0px, calc(var(--covered-left, 0px) - var(--under)));
+    mask-image: linear-gradient(to right, transparent, #000 var(--under));
+  }
+}
+
+/* An upright tablet leaves a tall strip, which would cut the picture down to one team. It
+   keeps its own shape there, under a black sky. */
+@media (min-width: 768px) and (orientation: portrait) {
+  .race .picture {
+    top: 50%;
+    bottom: auto;
+    aspect-ratio: 4 / 3;
+    transform: translateY(-50%);
+    mask-image: linear-gradient(to right, transparent, #000 var(--under)),
+      linear-gradient(transparent, #000 20%, #000 75%, transparent);
+    mask-composite: intersect;
+  }
 }
 
 .still {
@@ -48,6 +78,17 @@
 .open:focus-visible {
   outline: 2px solid var(--sun, #ffce5c);
   outline-offset: 2px;
+}
+
+/* The teams fill a small picture down to its edge, so the button goes up into the sky. */
+@media (max-width: 767px), (max-height: 540px) {
+  .race .open {
+    top: 0.75rem;
+    right: 0.75rem;
+    bottom: auto;
+    left: auto;
+    transform: none;
+  }
 }
 
 .waiting {
