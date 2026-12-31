@@ -7,14 +7,17 @@ import {
   executeAutoUsdcToEthSwap,
   MIN_AUTO_SWAP_USDC,
   readArbitrumUsdcBalance,
+  SwapRejectedError,
 } from '@/lib/onramp/autoSwapUsdcToEth'
 import { isStripeCryptoOnrampRegion } from '@/lib/onramp/fiatCurrency'
 import { formatUsd } from '@/lib/onramp/formatFiat'
 import {
+  type CardSwapRequest,
   clearOnrampReturn,
   clearOnrampReturnIntent,
   matchesOnrampReturnIntent,
   readOnrampReturnIntent,
+  rememberCardSwap,
   setOnrampReturn,
   setOnrampReturnIntent,
 } from '@/lib/onramp/onrampReturn'
@@ -189,7 +192,7 @@ export function PrivyCardOnramp({
   const swapAbortRef = useRef<AbortController | null>(null)
   const baselineUsdcRef = useRef<number>(0)
   const targetUsdcRef = useRef<number>(0)
-  const swapIdempotencyRef = useRef<string | null>(null)
+  const swapRequestRef = useRef<CardSwapRequest | null>(null)
 
   const onBalanceSufficientRef = useRef(onBalanceSufficient)
   const checkBalanceSufficientRef = useRef(checkBalanceSufficient)
@@ -262,11 +265,15 @@ export function PrivyCardOnramp({
 
   const runUsdcToEthSwap = useCallback(
     async (usdcBalance: number) => {
-      const amountToSwap = computeUsdcAmountToSwap({
-        usdcBalance,
-        baselineUsdc: baselineUsdcRef.current,
-        targetUsdc: targetUsdcRef.current || undefined,
-      })
+      // Repeat an unfinished conversion exactly. If it went through after we
+      // stopped watching, the balance no longer says what was converted.
+      const amountToSwap =
+        swapRequestRef.current?.usdcAmount ??
+        computeUsdcAmountToSwap({
+          usdcBalance,
+          baselineUsdc: baselineUsdcRef.current,
+          targetUsdc: targetUsdcRef.current || undefined,
+        })
 
       if (!amountToSwap) {
         setError({
@@ -280,7 +287,6 @@ export function PrivyCardOnramp({
       setFundingState('swapping')
       setPaymentReceived(true)
       setError(null)
-      clearOnrampReturnIntent()
 
       const accessToken = await getAccessToken()
       if (!accessToken) {
@@ -292,11 +298,15 @@ export function PrivyCardOnramp({
         return
       }
 
-      if (!swapIdempotencyRef.current) {
-        swapIdempotencyRef.current =
-          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-            ? crypto.randomUUID()
-            : `card-swap-${address.slice(2, 10)}-${Date.now()}`
+      if (!swapRequestRef.current) {
+        swapRequestRef.current = {
+          usdcAmount: amountToSwap,
+          idempotencyKey:
+            typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+              ? crypto.randomUUID()
+              : `card-swap-${address.slice(2, 10)}-${Date.now()}`,
+        }
+        rememberCardSwap(swapRequestRef.current)
       }
 
       swapAbortRef.current?.abort()
@@ -308,16 +318,21 @@ export function PrivyCardOnramp({
           address,
           usdcAmount: amountToSwap,
           accessToken,
-          idempotencyKey: swapIdempotencyRef.current,
+          idempotencyKey: swapRequestRef.current.idempotencyKey,
           signal: controller.signal,
         })
-        swapIdempotencyRef.current = null
+        swapRequestRef.current = null
+        clearOnrampReturnIntent()
         setFundingState('waiting_funds')
         startFinalBalancePolling()
       } catch (err: any) {
         if (controller.signal.aborted) return
-        // Keep the idempotency key so a retry hits the same swap instead of
-        // submitting a second conversion of the same USDC.
+        // Unless it was refused, keep the request so a retry hits the same swap
+        // instead of submitting a second conversion of the same USDC.
+        if (err instanceof SwapRejectedError) {
+          swapRequestRef.current = null
+          rememberCardSwap(undefined)
+        }
         console.error('[PrivyCardOnramp] conversion failed:', err)
         setError({ kind: 'convert', message: CONVERT_FAILED })
       }
@@ -346,6 +361,7 @@ export function PrivyCardOnramp({
           await refetchBalanceRef.current?.()
           if (await checkBalanceSufficientRef.current?.()) {
             stopPolling()
+            clearOnrampReturnIntent()
             setFundingState('sufficient')
             onBalanceSufficientRef.current?.()
             return
@@ -380,6 +396,7 @@ export function PrivyCardOnramp({
     resumedSwapRef.current = true
     baselineUsdcRef.current = intent.baselineUsdc
     targetUsdcRef.current = intent.targetUsdc ?? 0
+    swapRequestRef.current = intent.swap ?? null
     setFundingState('waiting_usdc')
     stopPolling()
     pollStartRef.current = Date.now()
@@ -425,7 +442,7 @@ export function PrivyCardOnramp({
           return
         }
         targetUsdcRef.current = estimatedUsd ?? 0
-        swapIdempotencyRef.current = null
+        swapRequestRef.current = null
       }
 
       const destinationAsset: OnrampAsset = shouldAutoSwap ? 'USDC' : asset
@@ -447,10 +464,15 @@ export function PrivyCardOnramp({
         asset: destinationAsset,
         country,
         preferCard: true,
+      }).catch((err) => {
+        // Privy gave up checking, which does not mean the payment failed.
+        if (/payment status/i.test(err?.message ?? '')) return { status: 'submitted' as const }
+        throw err
       })
 
       clearOnrampReturn()
-      clearOnrampReturnIntent()
+      // Until the USDC is converted, this is what resumes the checkout after a reload.
+      if (!shouldAutoSwap) clearOnrampReturnIntent()
       setPaymentReceived(result?.status === 'confirmed')
       onPurchaseSubmitted?.()
 
