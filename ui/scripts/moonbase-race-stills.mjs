@@ -55,7 +55,8 @@ await page.getByRole('button', { name: 'Hide panels' }).dispatchEvent('click')
 await page.addStyleTag({ content: '[class*="hide"]{visibility:hidden}' })
 
 // Settled once three pictures in a row are the same: the camera has arrived and nothing more
-// is streaming in.
+// is streaming in. "The same" is by area, because astronauts walk and diggers dig in some of
+// them. That changes a sliver of the picture, and a moving camera changes most of it.
 const shoot = (size) => page.screenshot({ clip: { x: 0, y: HEADER, ...size }, timeout: 240_000 })
 const small = (png) => sharp(png).resize(160, 120).greyscale().raw().toBuffer()
 async function settled() {
@@ -64,8 +65,8 @@ async function settled() {
   for (let i = 0; i < 60; i++) {
     await page.waitForTimeout(3000)
     const now = await small(await shoot(SMALL))
-    const moved = last ? now.reduce((sum, v, j) => sum + Math.abs(v - last[j]), 0) / now.length : 99
-    quiet = moved < 0.35 ? quiet + 1 : 0
+    const moved = last ? now.filter((v, j) => Math.abs(v - last[j]) > 6).length / now.length : 1
+    quiet = moved < 0.03 ? quiet + 1 : 0
     if (quiet >= 2) return
     last = now
   }
