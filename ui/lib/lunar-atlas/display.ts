@@ -24,22 +24,6 @@ export const PROJECT_TYPE_LABEL: Record<ProjectType, string> = {
   other: 'Other',
 }
 
-// A compact emoji glyph per type — cheap, legible iconography for markers and
-// legends without shipping an icon set.
-export const PROJECT_TYPE_GLYPH: Record<ProjectType, string> = {
-  habitat: '🛖',
-  lander: '🛬',
-  rover: '🚙',
-  isru_plant: '⚗️',
-  power: '⚡',
-  comms_pnt: '📡',
-  orbital: '🛰',
-  construction: '🧱',
-  mass_driver: '🧲',
-  prospecting: '🧊',
-  other: '◆',
-}
-
 // Accent color per tech-tree category. Sites on the globe are category-level
 // (one generic asset per tech tree), so they color by capability, not by
 // organization — org brand colors take over once a specific competitor is
@@ -92,15 +76,6 @@ export const MILESTONE_STATUS_LABEL: Record<MilestoneStatus, string> = {
   cancelled: 'Cancelled',
 }
 
-// Tailwind class fragments for status chips (text + subtle bg/border).
-export const MILESTONE_STATUS_CLASSES: Record<MilestoneStatus, string> = {
-  planned: 'text-sky-200 bg-sky-500/15 border-sky-400/30',
-  in_progress: 'text-amber-200 bg-amber-500/15 border-amber-400/30',
-  achieved: 'text-emerald-200 bg-emerald-500/15 border-emerald-400/30',
-  delayed: 'text-orange-200 bg-orange-500/15 border-orange-400/30',
-  cancelled: 'text-rose-200 bg-rose-500/15 border-rose-400/30',
-}
-
 // How a timeline state modulates marker appearance.
 export const TIME_STATUS_OPACITY: Record<ProjectTimeStatus, number> = {
   future: 0.12,
@@ -141,20 +116,14 @@ export function goalIndexCategory(goal: {
 //  - Nothing at or above the floor moves. The curve is continuous there, so
 //    this cannot quietly resize the rest of the base while fixing the rovers.
 //    VIPER sits exactly ON the floor and is therefore untouched, which matters
-//    because it rides on Blue Moon MK1's deck (see CARRIED_BY in ProjectModel)
-//    and magnifying one of a pair would drive it through the other.
+//    because it stands beside the Blue Moon MK1 that brings it (see BESIDE in
+//    models/index.tsx) and is drawn in that lander's own scale.
 //  - Order is preserved. An exponent rather than a clamp: FLIP still reads as
 //    the big one and Iris as the small one, where Math.max(size, floor) would
 //    have flattened the field to a single size and thrown away the most
 //    interesting thing about it.
 //  - The street plan stays honest. footprintRadiusM is deliberately NOT scaled
 //    by this, so lots are still spaced by the ground real hardware occupies.
-//    The floor is then the largest value at which the tightest clearance on the
-//    base is still set by real hardware — 6.16 m, between Blue Moon MK1 and
-//    Griffin — rather than by this enlargement. Checked across every roster
-//    with scripts/tmp-display-floor.ts; at 5 m the enlargement becomes the
-//    binding constraint, which is the point where a display cheat would start
-//    dictating the street plan.
 //
 // And the UI says so out loud rather than hoping nobody measures: SCALE_NOTE
 // below is shown in the legend.
@@ -176,9 +145,41 @@ export function drawnSizeM(trueSizeM: number): number {
 // numbers are still real — the panels quote true dimensions throughout.
 export const SCALE_NOTE = `Models are true scale above ${DISPLAY_FLOOR_M} m. Smaller hardware is drawn larger than life so it is visible from the street; relative sizes are kept, and all quoted dimensions are real.`
 
-// Projects whose model shows a future build-out rather than today's hardware.
+// What of the layout is NASA's and what is this scene's own. Shown beside SCALE_NOTE.
+export const LAYOUT_NOTE =
+  'NASA has not picked a site or published a street plan. The distances follow its December 2026 plan, with landers and reactors about a kilometer from the crew. The roads, and rivals standing side by side, are ours.'
+
+// Said on a competitor's own panel, where its model shows something its maker has not
+// published: a shape, a size, or a stage that is years away.
+const NO_DESIGN = 'We found no published design for this, so the model is our illustration.'
+
 export const MODEL_NOTE: Record<string, string> = {
-  ilrs: 'Shown in its planned 2040s configuration. Most of these modules exist only as concept designs.',
+  ilrs: 'Shown in its planned 2040s configuration. Most of these modules exist only as concept designs, and no dimensions are published.',
+  'nasa-artemis-base-camp':
+    "Drawn from NASA's Phase Three pictures. NASA has not published dimensions, so sizes are read off those pictures.",
+  'thales-mph':
+    "Drawn from NASA's picture of the module. No dimensions are published, so sizes are read off that picture.",
+  'sierra-space-life':
+    "The shell is the size of the ones Sierra has burst-tested: 27 feet across and three floors. Sierra has not shown how it would stand on the Moon, so the legs, lock and stair are our illustration. A long stay would also need shielding, such as a thick bank of soil; NASA's plan does not say yet how that will be done.",
+  'astroport-lunatron': NO_DESIGN,
+  'redwire-mason': NO_DESIGN,
+  'astrobotic-additive-construction': NO_DESIGN,
+  'lunar-resources-mre': NO_DESIGN,
+  'cislune-lunar-isru': NO_DESIGN,
+  'zeno-harmonia': NO_DESIGN,
+  'astrobotic-nite': NO_DESIGN,
+  'perpetual-atomics-endure': NO_DESIGN,
+  'rosatom-lunar-rtg': NO_DESIGN,
+  'isro-barc-rhu': NO_DESIGN,
+  'im-near-space-network':
+    'The service runs from satellites in lunar orbit. The ground station standing here is our illustration.',
+  'esa-lunar-pathfinder':
+    'Lunar Pathfinder is a satellite in lunar orbit. The user terminal standing here is our illustration.',
+  'crescent-parsec':
+    'Parsec runs from satellites in lunar orbit. The user terminal standing here is our illustration.',
+  'solstar-lunar-wifi': NO_DESIGN,
+  'lunar-mass-driver-concept':
+    'No design has been published. This is our illustration of the kind of launcher engineers have studied since the 1970s.',
 }
 
 // Races that are not settled on the Moon at all.
@@ -196,9 +197,9 @@ export const MODEL_NOTE: Record<string, string> = {
 // now · surface night 2028+"); this is the same fact, said where someone
 // looking at the Moon can see it.
 //
-// So Night Shift carries an explicit Earth-side venue note — even when its
-// entrants are staged on the outlier row for comparison, the panel still has
-// to say where the prize is actually decided.
+// So Night Shift carries an explicit Earth-side venue note — even though its
+// entrants stand on the base for comparison, the panel still has to say where
+// the prize is actually decided.
 export type EarthSideVenue = {
   /** Short enough for a legend row. */
   chip: string
@@ -213,9 +214,9 @@ export const EARTH_SIDE_VENUE: Record<string, EarthSideVenue> = {
       'This one is not won on the Moon. The bar is 354 hours — one lunar ' +
       'night — in a thermal-vacuum chamber below 100 K, with nothing crossing ' +
       'the chamber boundary but data. The verifier weighs and seals the ' +
-      'article on day 0 and collects the files on day 15. Entrants are ' +
-      'staged on the Moon Base Zero outlier row for comparison while they ' +
-      'qualify on Earth.',
+      'article on day 0 and collects the files on day 15. The entrants stand ' +
+      'together on the base so you can compare them while they qualify on ' +
+      'Earth.',
   },
 }
 

@@ -5,25 +5,37 @@
 // looks for the Moon: craters from two metres to fifty. Without them the plain
 // around the settlement reads as putty, whatever the light does.
 //
-// This fills the gap with one non-repeating map centred on the base, so a crater
-// can know what it is near. None is ever dug under a road, a competitor's lot, the
-// solar farm or the crewed pad.
+// This fills the gap with non-repeating maps, one centred on the town and one on each
+// outpost, so a crater can know what it is near. None is ever dug under a road, a
+// competitor's lot, a solar mast or the crewed pad.
 //
 // Shading only: the map carries slope, not height, exactly like the terrain's own
 // normals, so everything seated by useTerrainSampler still meets the ground.
 //
 // No three import: a pure array producer, like detailTile.ts, so it can be tested
 // without a GPU.
-import { ROAD_HALF_M, distToRoadM, withinDistrictGround } from './baseplan'
+import {
+  STARSHIP_PAD,
+  LANDING_ALONG_M,
+  REACTOR_TRACK_ALONG_M,
+  REACTOR_TRACK_BEARING_DEG,
+  REACTOR_TRACK_M,
+  ROAD_HALF_M,
+  at,
+  dirFor,
+  distToRoadM,
+  withinDistrictGround,
+} from './baseplan'
 
 // Map-frame metres (east, north of the ridge centre) of the middle of the map, and
-// its side. The base runs about 410 m along the spine; this holds it with open
+// its side. The town runs about 410 m along the spine; this holds it with open
 // ground on every side.
 export const GROUND_MAP_CENTRE: readonly [number, number] = [85, 65]
 export const GROUND_MAP_SIDE_M = 720
 export const GROUND_MAP_SIZE = 2048
 
-const CRATER_COUNT = 5200
+// Craters scattered per square metre, before any are turned away.
+const DENSITY = 5200 / (720 * 720)
 const MIN_R_M = 1.1
 const MAX_R_M = 27
 // Cumulative size-frequency slope. Small lunar craters run near -2 once a surface
@@ -31,9 +43,43 @@ const MAX_R_M = 27
 const SIZE_SLOPE = 1.95
 // How far an ejecta blanket reaches, in crater radii.
 const REACH = 2.3
-// Craters thin out toward the edge of the map, so the map has no edge.
-const THIN_FROM_M = 230
-const THIN_TO_M = 345
+// Craters thin out toward the edge of the map, so the map has no edge. In half-sides.
+const THIN_FROM = 0.64
+const THIN_TO = 0.96
+
+export type GroundField = { centre: readonly [number, number]; sideM: number; seed: number }
+
+export const TOWN_FIELD: GroundField = {
+  centre: GROUND_MAP_CENTRE,
+  sideM: GROUND_MAP_SIDE_M,
+  seed: 48271,
+}
+
+// The two outposts, each on a smaller map at a coarser grain: a visitor sees them for
+// one race at a time, not from every camera on the site.
+export const OUTPOST_MAP_SIDE_M = 560
+export const OUTPOST_MAP_SIZE = 1024
+const landingMiddle = at(LANDING_ALONG_M, 0)
+const trackStart = at(REACTOR_TRACK_ALONG_M, 0)
+const [trackE, trackN] = dirFor(REACTOR_TRACK_BEARING_DEG)
+export const OUTPOST_FIELDS: readonly [GroundField, GroundField] = [
+  {
+    centre: [
+      (landingMiddle.east + STARSHIP_PAD.east) / 2,
+      (landingMiddle.north + STARSHIP_PAD.north) / 2,
+    ],
+    sideM: OUTPOST_MAP_SIDE_M,
+    seed: 90001,
+  },
+  {
+    centre: [
+      trackStart.east + trackE * REACTOR_TRACK_M,
+      trackStart.north + trackN * REACTOR_TRACK_M,
+    ],
+    sideM: OUTPOST_MAP_SIDE_M,
+    seed: 31337,
+  },
+]
 
 export type Crater = {
   east: number
@@ -52,14 +98,17 @@ function lcg(seed: number) {
   }
 }
 
-export function scatterCraters(count = CRATER_COUNT): Crater[] {
-  const rand = lcg(48271)
+export function scatterCraters(field: GroundField = TOWN_FIELD): Crater[] {
+  const [cx, cy] = field.centre
+  const half = field.sideM / 2
+  const count = Math.round(DENSITY * field.sideM * field.sideM)
+  const rand = lcg(field.seed)
   const lo = Math.pow(MIN_R_M, -SIZE_SLOPE)
   const hi = Math.pow(MAX_R_M, -SIZE_SLOPE)
   const out: Crater[] = []
   for (let i = 0; i < count; i++) {
-    const east = GROUND_MAP_CENTRE[0] + (rand() - 0.5) * GROUND_MAP_SIDE_M
-    const north = GROUND_MAP_CENTRE[1] + (rand() - 0.5) * GROUND_MAP_SIDE_M
+    const east = cx + (rand() - 0.5) * field.sideM
+    const north = cy + (rand() - 0.5) * field.sideM
     const r = Math.pow(lo + rand() * (hi - lo), -1 / SIZE_SLOPE)
     // Most craters are old. The cube leaves a handful of sharp ones, which is what
     // makes them read as recent.
@@ -67,10 +116,10 @@ export function scatterCraters(count = CRATER_COUNT): Crater[] {
     const seed = rand()
     const keep = rand()
 
-    const off = Math.hypot(east - GROUND_MAP_CENTRE[0], north - GROUND_MAP_CENTRE[1])
-    const t = Math.min(1, Math.max(0, (off - THIN_FROM_M) / (THIN_TO_M - THIN_FROM_M)))
+    const off = Math.hypot(east - cx, north - cy)
+    const t = Math.min(1, Math.max(0, (off / half - THIN_FROM) / (THIN_TO - THIN_FROM)))
     if (keep < t * t * (3 - 2 * t)) continue
-    if (off + r * REACH > GROUND_MAP_SIDE_M / 2) continue
+    if (off + r * REACH > half) continue
     // The rim and the thick of the blanket stay off anything built; the thin outer
     // blanket may lap a verge.
     if (distToRoadM(east, north) < ROAD_HALF_M + r * 1.35) continue
@@ -101,12 +150,16 @@ export type GroundMap = {
 
 const clampByte = (v: number) => Math.max(0, Math.min(255, Math.round(v)))
 
-export function buildGroundMap(size = GROUND_MAP_SIZE, craters = scatterCraters()): GroundMap {
+export function buildGroundMap(
+  size = GROUND_MAP_SIZE,
+  craters = scatterCraters(),
+  field: GroundField = TOWN_FIELD
+): GroundMap {
   const height = new Float32Array(size * size)
   const albedo = new Float32Array(size * size)
-  const px = GROUND_MAP_SIDE_M / size
-  const west = GROUND_MAP_CENTRE[0] - GROUND_MAP_SIDE_M / 2
-  const south = GROUND_MAP_CENTRE[1] - GROUND_MAP_SIDE_M / 2
+  const px = field.sideM / size
+  const west = field.centre[0] - field.sideM / 2
+  const south = field.centre[1] - field.sideM / 2
 
   for (const c of craters) {
     const cx = (c.east - west) / px

@@ -6,6 +6,9 @@
  */
 import { expect } from 'chai'
 import {
+  BASE_PLAN,
+  CREWED_PADS,
+  CREWED_PAD_R_M,
   ROAD_HALF_M,
   SOLAR_ARRAYS,
   distToRoadM,
@@ -14,6 +17,8 @@ import {
 import {
   GROUND_MAP_CENTRE,
   GROUND_MAP_SIDE_M,
+  OUTPOST_FIELDS,
+  TOWN_FIELD,
   buildGroundMap,
   craterHeight,
   scatterCraters,
@@ -27,8 +32,8 @@ describe('moon base zero ground map', () => {
     expect(scatterCraters()).to.deep.equal(craters)
   })
 
-  it('digs no crater under a road, a district or a solar array', () => {
-    for (const c of craters) {
+  it('digs no crater under a road, a district or a solar mast, in town or out of it', () => {
+    for (const c of [TOWN_FIELD, ...OUTPOST_FIELDS].flatMap((field) => scatterCraters(field))) {
       const where = `crater at ${c.east.toFixed(0)}, ${c.north.toFixed(0)}`
       expect(distToRoadM(c.east, c.north), `${where} in the road`).to.be.greaterThan(
         ROAD_HALF_M + c.r
@@ -37,10 +42,34 @@ describe('moon base zero ground map', () => {
       for (const a of SOLAR_ARRAYS) {
         expect(
           Math.hypot(a.east - c.east, a.north - c.north),
-          `${where} under array ${a.field}/${a.row}:${a.bay}`
+          `${where} under mast ${a.field}/${a.row}:${a.bay}`
         ).to.be.greaterThan(c.r)
       }
     }
+  })
+
+  it('gives each outpost ground of its own, and digs none of it under a pad', () => {
+    for (const field of OUTPOST_FIELDS) {
+      const dug = scatterCraters(field)
+      expect(dug.length).to.be.greaterThan(300)
+      for (const c of dug) {
+        for (const pad of CREWED_PADS) {
+          expect(
+            Math.hypot(c.east - pad.east, c.north - pad.north),
+            `crater on ${pad.projectId}'s pad`
+          ).to.be.greaterThan(CREWED_PAD_R_M + c.r)
+        }
+      }
+    }
+    // Between them the maps hold everything that stands out there.
+    const held = (p: { east: number; north: number }) =>
+      OUTPOST_FIELDS.some(
+        ({ centre, sideM }) =>
+          Math.max(Math.abs(p.east - centre[0]), Math.abs(p.north - centre[1])) < sideM / 2
+      )
+    for (const site of [BASE_PLAN.lander!, ...CREWED_PADS]) expect(held(site)).to.equal(true)
+    const [, reactors] = OUTPOST_FIELDS
+    expect(held({ east: reactors.centre[0], north: reactors.centre[1] })).to.equal(true)
   })
 
   it('is mostly small craters, with a few large ones', () => {

@@ -516,7 +516,13 @@ export function CitizenSignUp({
                       actionLabel={action.label}
                       pending={payPending || checkingInvite}
                       disabled={checkout.repaymentBlocked}
-                      pendingLabel={checkingInvite ? 'Checking your invite' : 'One moment'}
+                      pendingLabel={
+                        checkout.awaitingFunds
+                          ? 'Waiting for your funds'
+                          : checkingInvite
+                          ? 'Checking your invite'
+                          : 'One moment'
+                      }
                       error={
                         checkout.payError ??
                         (checkout.connectWallet ? null : price.inviteCheckError)

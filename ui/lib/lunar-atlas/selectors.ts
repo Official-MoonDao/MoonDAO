@@ -221,8 +221,12 @@ export function projectStateAtYear(
   // The headline for the project at this year is the most recent Moon milestone
   // the year has passed, whether or not it delivered — a cancelled follow-on to
   // hardware that did arrive is the honest thing to show. Cancellations are
-  // ordered on their own date, since they have no arrival year.
+  // ordered on their own date, since they have no arrival year. While a landing is
+  // still to come, though, the programme has not stopped: ispace lost one 2030
+  // delivery, and that took the lander off the ground its 2028 flight had put it on.
+  const stillFlying = arrived.some((m) => m.status !== 'achieved')
   const passed = moon
+    .filter((m) => !stillFlying || m.status !== 'cancelled')
     .map((m) => ({
       m,
       y: milestoneArrivalYear(m, nowYear) ?? parseAtlasYear(m.targetDate),
@@ -304,15 +308,12 @@ export function indexRowsFromDataset(
 // Where a race's hardware can actually be looked at, when the race has no
 // district of its own.
 //
-// Water Ice loses the lander zone to Touchdown, so opening it has nothing of
-// its own to fly to. All three of its members are standing in that zone
-// anyway: Chang'e-7 on its own pad, VIPER drawn on Blue Moon MK1's deck, and
-// IM-4, which is a later flight of the Nova-C already parked there. The
-// camera has to go to those, or the race lights its hardware and then leaves
-// it off screen.
+// A member may stand on another race's ground, beside the machine that carries it, or be
+// a later flight of a vehicle already parked there. The camera has to go to those, or the
+// race lights its hardware and then leaves it off screen.
 //
 // A member with neither a plot, nor a host, nor a vehicle already on the base
-// contributes nothing. There is no such member in Water Ice.
+// contributes nothing.
 //
 // `hasPlot` is passed in so this stays pure. The colony layout is what knows
 // who was given ground, and this must not grow a dependency on it.
@@ -336,10 +337,8 @@ export function standIdsForRace(
 // Every race that can be opened from one district: its owner first, then each
 // district-less race whose hardware stands there, in the order given.
 //
-// Opening the lander zone opened Touchdown and nothing else, so Water Ice —
-// won on Chang'e-7, VIPER on MK1 and the Nova-C, all parked in that zone — was
-// unreachable from the place its hardware is. This is what lets the panel
-// offer both.
+// Without this a race with no ground of its own is unreachable from the place its
+// hardware is. This is what lets the panel offer both.
 //
 // A guest belongs to whichever district holds most of its stands. Returns an
 // empty list when only one race lives there, so there is nothing to switch.
