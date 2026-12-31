@@ -7,8 +7,8 @@ import { addNetworkToWallet } from '@/lib/thirdweb/addNetworkToWallet'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import { useLogin, useWallets } from '@/lib/wallet/hooks'
 import { warmUpWallet } from '@/lib/wallet/loadWalletRuntime'
-import home from '../home/citizen/CitizenHome.module.css'
 import { LoadingSpinner } from '../layout/LoadingSpinner'
+import home from '../home/citizen/CitizenHome.module.css'
 
 /*
 Button States:
@@ -250,7 +250,9 @@ export function PrivyWeb3Button({
             <div className="w-full flex justify-center items-center gap-2">
               <LoadingSpinner width="w-5" height="h-5" />
               {loadingLabel ? (
-                <span className="whitespace-normal text-center text-base font-medium leading-snug">{loadingLabel}</span>
+                <span className="whitespace-normal text-center text-base font-medium leading-snug">
+                  {loadingLabel}
+                </span>
               ) : null}
             </div>
           ) : (
@@ -293,7 +295,9 @@ export function PrivyWeb3Button({
             <div className="w-full flex justify-center items-center gap-2">
               <LoadingSpinner width="w-5" height="h-5" />
               {loadingLabel ? (
-                <span className="whitespace-normal text-center text-base font-medium leading-snug">{loadingLabel}</span>
+                <span className="whitespace-normal text-center text-base font-medium leading-snug">
+                  {loadingLabel}
+                </span>
               ) : null}
             </div>
           ) : (

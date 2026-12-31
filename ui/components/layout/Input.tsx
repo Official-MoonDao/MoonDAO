@@ -1,7 +1,7 @@
 import { ReactNode, useCallback, useId } from 'react'
 import { InputVariant, InputSize } from '@/lib/layout/variants'
-import form from './Form.module.css'
 import Tooltip from './Tooltip'
+import form from './Form.module.css'
 
 export interface InputProps {
   id?: string

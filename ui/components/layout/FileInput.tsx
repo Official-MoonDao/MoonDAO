@@ -2,8 +2,8 @@ import { useCallback, useId, useState } from 'react'
 import toast from 'react-hot-toast'
 import { isImageBlank } from '@/lib/utils/images'
 import { fitImage, cropImage } from '@/lib/utils/images'
-import form from './Form.module.css'
 import Tooltip from './Tooltip'
+import form from './Form.module.css'
 
 type FileInputProps = {
   id?: string
