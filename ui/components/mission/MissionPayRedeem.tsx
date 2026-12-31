@@ -21,6 +21,13 @@ import {
   parseContributionUsd,
 } from '@/lib/mission/contributionAmount'
 import { formatEthFiveSigFigs } from '@/lib/mission/formatEthFiveSigFigs'
+import {
+  refundButtonLabel,
+  refundMinimumWei,
+  refundTokenAmount,
+  type RefundQuote,
+  type RefundQuoteStatus,
+} from '@/lib/mission/refundQuote'
 import type { FundingChainBalanceEntry } from '@/lib/mission/useMissionDefaultFundingChain'
 import useMissionFundingStage from '@/lib/mission/useMissionFundingStage'
 import type { Chain } from '@/lib/rpc/chains'
@@ -85,6 +92,12 @@ function formatContributedEth(eth: number): string {
   return eth.toLocaleString('en-US', { maximumFractionDigits: 6 })
 }
 
+function formatRefundEth(refundWei: bigint): string {
+  const eth = Number(formatUnits(refundWei.toString(), 18))
+  if (eth > 0 && eth < 0.0001) return '<0.0001'
+  return eth.toLocaleString('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 4 })
+}
+
 function MissionPayRedeemContent({
   mission,
   token,
@@ -100,8 +113,9 @@ function MissionPayRedeemContent({
   handleUsdInputChange,
   calculateEthAmount,
   formatTokenAmount,
-  redeemAmount,
-  isLoadingRedeemAmount,
+  refundWei,
+  refundStatus,
+  onRetryRefundQuote,
   isLoadingEthUsdPrice,
   isLoadingBalances,
   usdInput,
@@ -381,17 +395,23 @@ function MissionPayRedeemContent({
                     noGradient
                     noPadding
                     className={`${home.button} ${styles.action}`}
-                    label={
-                      isLoadingRedeemAmount
-                        ? 'Calculating refund…'
-                        : `Redeem ${formatTokenAmount(redeemAmount, 4)} ETH`
-                    }
-                    isDisabled={isLoadingRedeemAmount}
+                    label={refundButtonLabel(refundStatus, formatRefundEth(refundWei))}
+                    actionDisabled={refundStatus !== 'ready'}
                     action={redeem}
                   />
-                  <p className={styles.hint}>
-                    This mission did not reach its funding goal. You can claim your refund here.
-                  </p>
+                  {refundStatus === 'unavailable' ? (
+                    <p className={styles.hint} role="status">
+                      We could not confirm a refund amount yet. Your tokens have not been
+                      touched.{' '}
+                      <button type="button" className="underline" onClick={onRetryRefundQuote}>
+                        Check again
+                      </button>
+                    </p>
+                  ) : (
+                    <p className={styles.hint}>
+                      This mission did not reach its funding goal. You can claim your refund here.
+                    </p>
+                  )}
                 </>
               ) : address && isLoadingBalances ? (
                 <p role="status">Checking your tokens…</p>
@@ -518,7 +538,7 @@ function MissionPayRedeemComponent({
 
   const [input, setInput] = useState('')
   const [output, setOutput] = useState(0)
-  const [redeemAmount, setRedeemAmount] = useState(0)
+  const [refundQuote, setRefundQuote] = useState<RefundQuote | null>(null)
   const [isLoadingRedeemAmount, setIsLoadingRedeemAmount] = useState(true)
 
   const { data: ethUsdPrice, isLoading: isLoadingEthUsdPrice } = useETHPrice(1, 'ETH_TO_USD')
@@ -737,32 +757,39 @@ function MissionPayRedeemComponent({
     }
   }, [input, ruleset])
 
+  const refundTokens = useMemo(
+    () => refundTokenAmount(jbTokenBalance, tokenCredit),
+    [jbTokenBalance, tokenCredit]
+  )
+  const refundMinimum = refundMinimumWei(refundQuote, address, refundTokens)
+  const refundStatus: RefundQuoteStatus = isLoadingRedeemAmount
+    ? 'loading'
+    : refundMinimum === null
+    ? 'unavailable'
+    : 'ready'
+
   const getRedeemQuote = useCallback(async () => {
     if (!address) return
     if (!primaryTerminalContract) {
       console.error('Primary terminal contract not initialized')
       return
     }
-    if (!jbTokenBalance && !tokenCredit) return
+    if (refundTokens <= 0n) return
     if (Number(effectiveStage) !== 3) {
-      setRedeemAmount(0)
+      setRefundQuote(null)
       setIsLoadingRedeemAmount(false)
       return
     }
 
     setIsLoadingRedeemAmount(true)
     try {
-      const tokenAmountWei = jbTokenBalance
-        ? BigInt(jbTokenBalance.toString())
-        : BigInt(tokenCredit.toString())
-
       const transaction = prepareContractCall({
         contract: primaryTerminalContract,
         method: 'cashOutTokensOf' as string,
         params: [
           address,
           mission?.projectId,
-          tokenAmountWei,
+          refundTokens,
           JB_NATIVE_TOKEN_ADDRESS,
           0,
           address,
@@ -774,10 +801,14 @@ function MissionPayRedeemComponent({
         transaction,
         account,
       })
-      setRedeemAmount(Number(result.toString()) / 1e18)
+      setRefundQuote({
+        owner: address,
+        tokenAmount: refundTokens,
+        refundWei: BigInt(result.toString()),
+      })
     } catch (error) {
       console.error('Error getting redeem quote:', error)
-      setRedeemAmount(0)
+      setRefundQuote(null)
     } finally {
       setIsLoadingRedeemAmount(false)
     }
@@ -785,8 +816,7 @@ function MissionPayRedeemComponent({
     primaryTerminalContract,
     address,
     mission?.projectId,
-    jbTokenBalance,
-    tokenCredit,
+    refundTokens,
     account,
     effectiveStage,
   ])
@@ -802,28 +832,31 @@ function MissionPayRedeemComponent({
       return
     }
 
-    if ((tokenBalance ?? 0) <= 0) {
+    if (refundTokens <= 0n) {
       toast.error('You have no tokens to redeem.', {
         style: toastStyle,
       })
       return
     }
 
+    // Cashing out burns the tokens even when no ETH comes back, so never send
+    // it without a refund amount confirmed for this wallet and balance.
+    const minAmountWei = refundMinimumWei(refundQuote, address, refundTokens)
+    if (minAmountWei === null) {
+      toast.error('We could not confirm your refund amount. Nothing was sent. Please try again.', {
+        style: toastStyle,
+      })
+      return
+    }
+
     try {
-      const tokenAmountWei = jbTokenBalance
-        ? BigInt(jbTokenBalance.toString())
-        : BigInt(tokenCredit.toString())
-
-      const expectedAmountWei = BigInt(Math.trunc(redeemAmount * 1e18))
-      const minAmountWei = (expectedAmountWei * BigInt(95)) / BigInt(100)
-
       const transaction = prepareContractCall({
         contract: primaryTerminalContract,
         method: 'cashOutTokensOf' as string,
         params: [
           address,
           mission?.projectId,
-          tokenAmountWei,
+          refundTokens,
           JB_NATIVE_TOKEN_ADDRESS,
           minAmountWei,
           address,
@@ -859,10 +892,8 @@ function MissionPayRedeemComponent({
     address,
     mission?.projectId,
     refreshMissionData,
-    tokenBalance,
-    jbTokenBalance,
-    tokenCredit,
-    redeemAmount,
+    refundTokens,
+    refundQuote,
   ])
 
   //Claim all token credit for the connected wallet
@@ -940,16 +971,13 @@ function MissionPayRedeemComponent({
     (isLoadingEthUsdPrice || !ethUsdPrice || !ruleSetReady || parseFloat(input) <= 0)
 
   useEffect(() => {
-    if (
-      Number(effectiveStage) === 3 &&
-      ((jbTokenBalance && jbTokenBalance > 0) || (tokenCredit && tokenCredit > 0))
-    ) {
+    if (Number(effectiveStage) === 3 && refundTokens > 0n) {
       getRedeemQuote()
     } else {
-      setRedeemAmount(0)
+      setRefundQuote(null)
       setIsLoadingRedeemAmount(false)
     }
-  }, [jbTokenBalance, tokenCredit, effectiveStage, getRedeemQuote])
+  }, [refundTokens, effectiveStage, getRedeemQuote])
 
   if (Number(effectiveStage) === 4) return null
 
@@ -1018,8 +1046,9 @@ function MissionPayRedeemComponent({
       handleUsdInputChange={handleUsdInputChange}
       calculateEthAmount={calculateEthAmount}
       formatTokenAmount={formatTokenAmount}
-      redeemAmount={redeemAmount}
-      isLoadingRedeemAmount={isLoadingRedeemAmount}
+      refundWei={refundQuote?.refundWei ?? 0n}
+      refundStatus={refundStatus}
+      onRetryRefundQuote={getRedeemQuote}
       isLoadingEthUsdPrice={isLoadingEthUsdPrice}
       isLoadingBalances={isLoadingBalances}
       usdInput={usdInput}
