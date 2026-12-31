@@ -1804,6 +1804,8 @@ export default function MissionContributeModal({
       if (isUserRejection) {
         // User dismissed the wallet prompt — not a failure.
         toast('Transaction cancelled.', { style: toastStyle })
+      } else if (error instanceof TransactionRevertedError) {
+        toast.error(error.message, { style: toastStyle, duration: 8000 })
       } else if (isReceiptTimeout) {
         // The tx was broadcast but we stopped waiting for the receipt; it may
         // still confirm. Don't call it a failure.
@@ -1811,8 +1813,6 @@ export default function MissionContributeModal({
           'Your transaction was sent and may still confirm. Check your wallet activity before retrying.',
           { style: toastStyle, icon: '⏳', duration: 8000 }
         )
-      } else if (error instanceof TransactionRevertedError) {
-        toast.error(error.message, { style: toastStyle, duration: 8000 })
       } else if (!autoContributionInFlightRef.current) {
         // Only surface the generic failure for a user-initiated attempt. The
         // automatic post-onramp flow retries and shows its own notice, so a
