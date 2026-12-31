@@ -1,0 +1,289 @@
+/* Fields, notes and buttons in a form. Uses the tokens on `:root` in styles/globals.css. */
+
+/* The form itself: one column, even gaps. */
+.form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  min-width: 0;
+}
+
+/* Fields that share a line when there is room. */
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem 1rem;
+}
+
+@media (min-width: 560px) {
+  .pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.label {
+  display: block;
+  margin-bottom: 0.4rem;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+/* "(optional)", or the unit. */
+.label span {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+/* 16px or more, or iOS zooms the page when the field is focused. */
+.field {
+  width: 100%;
+  min-width: 0;
+  min-height: 3.25rem;
+  padding: 0.6rem 1rem;
+  border: 1px solid var(--rule);
+  border-radius: 0.75rem;
+  background: rgb(255 255 255 / 0.06);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.0625rem;
+  line-height: 1.4;
+  color-scheme: dark;
+}
+
+textarea.field {
+  min-height: 7rem;
+  padding-block: 0.8rem;
+  resize: vertical;
+}
+
+select.field {
+  padding-right: 2.75rem;
+  background: rgb(255 255 255 / 0.06)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.4'%3E%3Cpath d='m5 9 7 7 7-7'/%3E%3C/svg%3E")
+    no-repeat right 1rem center;
+  text-overflow: ellipsis;
+  appearance: none;
+  cursor: pointer;
+}
+
+select.field option {
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.field::placeholder {
+  color: var(--faint);
+  opacity: 1;
+}
+
+.field:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.field[aria-invalid='true'] {
+  border-color: var(--bad);
+}
+
+.field:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 2px;
+}
+
+.hint,
+.error {
+  margin-top: 0.45rem;
+  max-width: 62ch;
+  color: var(--muted);
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.error {
+  color: var(--bad);
+}
+
+/* A boxed message. Plain by default. */
+.notice {
+  padding: 0.9rem 1rem;
+  border-radius: 0.8rem;
+  background: var(--tile);
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.notice strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.notice p + p {
+  margin-top: 0.4rem;
+}
+
+.notice[data-tone='warn'] {
+  background: rgb(255 206 92 / 0.12);
+  color: var(--ink);
+}
+
+.notice[data-tone='bad'] {
+  background: rgb(255 176 134 / 0.14);
+  color: var(--ink);
+}
+
+.notice[data-tone='good'] {
+  background: rgb(155 231 176 / 0.12);
+  color: var(--ink);
+}
+
+/* Name and value pairs, one per line. */
+.facts {
+  margin: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.1rem 1.5rem;
+  padding-block: 0.8rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  min-width: 0;
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* Buttons at the end: stacked on a phone, side by side when there is room. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.actions > * {
+  flex: 1 1 12rem;
+}
+
+/* A smaller button, for a row or beside a field. */
+.small {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45em;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.95rem;
+  border-radius: 0.6rem;
+  background: rgb(255 255 255 / 0.1);
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.2;
+  touch-action: manipulation;
+  transition: background-color 160ms ease, transform 160ms var(--ease-ui);
+}
+
+.small:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.small:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Words that act as a button. */
+.quiet {
+  min-height: 2.75rem;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 0.4);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+
+.small:focus-visible,
+.quiet:focus-visible,
+.upload:focus-within {
+  outline: 2px solid var(--sun);
+  outline-offset: 2px;
+}
+
+.quiet:focus-visible {
+  border-radius: 0.3rem;
+}
+
+/* Drop a file here, or press to choose one. */
+.upload {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 8.5rem;
+  padding: 1.25rem 1rem;
+  border: 1px dashed rgb(255 255 255 / 0.5);
+  border-radius: 0.9rem;
+  background: rgb(255 255 255 / 0.04);
+  color: var(--muted);
+  text-align: center;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.upload[data-over='true'] {
+  border-color: var(--sun);
+  background: rgb(255 206 92 / 0.1);
+}
+
+.upload strong {
+  max-width: 100%;
+  color: var(--ink);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.upload u {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .small:hover:not(:disabled) {
+    background: rgb(255 255 255 / 0.18);
+  }
+
+  .quiet:hover {
+    text-decoration-color: currentColor;
+  }
+
+  .upload:hover {
+    border-color: var(--ink);
+    background: rgb(255 255 255 / 0.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .small,
+  .upload {
+    transition: none;
+  }
+}

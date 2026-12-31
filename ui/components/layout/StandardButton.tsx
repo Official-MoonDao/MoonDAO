@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import home from '../home/citizen/CitizenHome.module.css'
 
 type StandardButtonProps = {
   id?: string
@@ -6,6 +7,7 @@ type StandardButtonProps = {
   children?: React.ReactNode
   onClick?: any
   disabled?: boolean
+  /** Setting this opts out of the site's button, for the few pages that still color their own. */
   backgroundColor?: string
   hoverColor?: string
   hoverEffect?: boolean
@@ -18,40 +20,37 @@ type StandardButtonProps = {
   type?: 'button' | 'submit' | 'reset'
 }
 
+/** The site's main button. For a plain link, use `CitizenButton`. */
 export default function StandardButton({
   id,
   className = '',
   children = 'ReactNode',
   onClick = () => {},
   disabled = false,
-  backgroundColor = 'bg-gradient-to-r from-blue-600 to-purple-600',
-  hoverColor = 'hover:from-blue-700 hover:to-purple-700',
-  hoverEffect = false, // Disabled by default to remove extension effect
+  backgroundColor,
+  hoverColor = '',
   borderRadius = 'rounded-lg',
   link = '#',
   target = '',
-  paddingOnHover = '',
   textColor = 'text-white',
   styleOnly = false,
   type = 'button',
 }: StandardButtonProps) {
-  const buttonStyles = `
-    px-4 py-2 font-medium transition-all duration-200 shadow-lg hover:shadow-xl
-    ${backgroundColor} 
-    ${hoverColor}
-    ${borderRadius} 
-    ${textColor}
-    ${className}
-    ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}
-  `
+  const look = backgroundColor
+    ? `px-4 py-2 font-medium transition-colors duration-200 ${backgroundColor} ${hoverColor} ${borderRadius} ${textColor}`
+    : home.button
+  const buttonStyles = `${look} ${className} ${
+    disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
+  }`
 
   // Use span instead of button when wrapped in Link - nesting <button> inside <a> is invalid HTML
   // and can prevent navigation from working (clicks don't reach the link)
   if (!styleOnly && link && link !== '#') {
     return (
       <Link
+        id={id}
         href={link}
-        target={target}
+        target={target || undefined}
         rel="noopener noreferrer"
         className={`inline-flex items-center justify-center ${buttonStyles}`}
         onClick={onClick}
@@ -66,7 +65,7 @@ export default function StandardButton({
       id={id}
       className={buttonStyles}
       onClick={onClick || undefined}
-      type={type as any}
+      type={type}
       disabled={disabled}
     >
       {children}

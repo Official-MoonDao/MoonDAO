@@ -18,7 +18,7 @@ module.exports = {
         navwide: '1650px',
       },
       fontFamily: {
-        heading: ['Archivo', 'sans-serif'],
+        heading: ['Bricolage Grotesque', 'system-ui', 'sans-serif'],
         RobotoMono: ['Roboto Mono', 'sans-serif'],
         Lato: ['Lato', 'sans-serif'],
       },

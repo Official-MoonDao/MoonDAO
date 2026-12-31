@@ -1,4 +1,4 @@
-/* Sits on the homepage's `.root` tokens (CitizenHome.module.css). */
+/* Uses the tokens on `:root` in styles/globals.css. */
 
 .overlay {
   position: fixed;
@@ -15,6 +15,10 @@
   width: min(100%, 40rem);
 }
 
+.wide > div {
+  width: min(100%, 60rem);
+}
+
 .dialog {
   display: flex;
   flex-direction: column;
@@ -23,7 +27,7 @@
 }
 
 .overlay .dialog {
-  background: #0f1550;
+  background: var(--panel);
 }
 
 .dialog:focus {
@@ -40,6 +44,13 @@
 }
 
 .head h2 {
+  overflow-wrap: anywhere;
+}
+
+.intro {
+  margin-top: 0.4rem;
+  max-width: 52ch;
+  color: var(--muted);
   overflow-wrap: anywhere;
 }
 
@@ -67,6 +78,13 @@
   overscroll-behavior: contain;
 }
 
+/* Clears the home bar on a phone, where the sheet reaches the bottom edge. */
+.footer {
+  flex: none;
+  padding: 1rem 1.25rem max(1rem, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--rule);
+}
+
 @media (min-width: 640px) {
   .overlay {
     align-items: center;
@@ -84,6 +102,10 @@
 
   .body {
     padding: 1.25rem 1.75rem 1.75rem;
+  }
+
+  .footer {
+    padding: 1.1rem 1.75rem 1.25rem;
   }
 }
 

@@ -2,7 +2,6 @@
 
 .page {
   min-height: 100vh;
-  --tile: rgb(255 255 255 / 0.07);
 }
 
 .header {
