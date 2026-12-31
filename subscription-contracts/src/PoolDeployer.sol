@@ -8,6 +8,9 @@ import {CurrencyLibrary, Currency} from "v4-core/src/types/Currency.sol";
 import {Actions} from "v4-periphery/src/libraries/Actions.sol";
 import {LiquidityAmounts} from "v4-core/test/utils/LiquidityAmounts.sol";
 import {TickMath} from "v4-core/src/libraries/TickMath.sol";
+import {StateLibrary} from "v4-core/src/libraries/StateLibrary.sol";
+import {IPoolManager} from "v4-core/src/interfaces/IPoolManager.sol";
+import {PoolIdLibrary} from "v4-core/src/types/PoolId.sol";
 import {IERC20} from "forge-std/interfaces/IERC20.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 
@@ -22,6 +25,8 @@ interface IAllowanceTransfer {
 
 contract PoolDeployer is Ownable {
     using CurrencyLibrary for Currency;
+    using PoolIdLibrary for PoolKey;
+    using StateLibrary for IPoolManager;
     IAllowanceTransfer constant PERMIT2 = IAllowanceTransfer(address(0x000000000022D473030F116dDEE9F6B43aC78BA3));
 
     PositionManager public posm;
@@ -32,6 +37,10 @@ contract PoolDeployer is Ownable {
     // the startingPrice is expressed as sqrtPriceX96: floor(sqrt(token / token0) * 2^96)
     // use 1000:1 as starting price based on jb price of 0.001 per token
     uint160 public startingPrice = 2505414483750479251915866636288;
+
+    // The pool to create. The site needs both values to route swaps.
+    uint24 public fee = 10000; // 1% fee
+    int24 public tickSpacing = 100;
 
     // set tickLower and tickUpper to give liquidity at all prices
 
@@ -54,6 +63,13 @@ contract PoolDeployer is Ownable {
         hookAddress = _hookAddress;
     }
 
+    /// @notice Choose another pool, for when the standard one already exists.
+    function setPool(uint24 _fee, int24 _tickSpacing) external onlyOwner {
+        fee = _fee;
+        tickSpacing = _tickSpacing;
+    }
+
+    /// @notice Create the pool and move everything held here into it.
     function createAndAddLiquidity() external {
         uint256 amount0 = address(this).balance - 1 wei;
         uint256 amount1 = token.balanceOf(address(this)) - 1 wei;
@@ -63,7 +79,6 @@ contract PoolDeployer is Ownable {
         token.approve(address(PERMIT2), type(uint256).max);
         PERMIT2.approve(address(token), address(posm), type(uint160).max, type(uint48).max);
 
-        int24 tickSpacing = 100;
         int24 tickLower = TickMath.minUsableTick(tickSpacing);
         int24 tickUpper = TickMath.maxUsableTick(tickSpacing);
         uint128 liquidity = LiquidityAmounts.getLiquidityForAmounts(
@@ -81,10 +96,13 @@ contract PoolDeployer is Ownable {
         PoolKey memory poolKey = PoolKey({
             currency0: CurrencyLibrary.ADDRESS_ZERO,
             currency1: Currency.wrap(address(token)),
-            fee: 10000, // 1% fee
+            fee: fee,
             tickSpacing: tickSpacing,
             hooks: IHooks(hookAddress)
         });
+        // Only ever start a new pool, so it opens at `startingPrice` and this is its first position.
+        (uint160 price,,,) = posm.poolManager().getSlot0(poolKey.toId());
+        require(price == 0, "pool already exists");
 
         (bytes memory actions, bytes[] memory mintParams) = _mintLiquidityParams(
             poolKey,
