@@ -6,8 +6,3 @@ export const DEPRIZE_MAX_BET_WEI = UNIT
 export function betExceedsCap(amountWei: bigint): boolean {
   return amountWei > DEPRIZE_MAX_BET_WEI
 }
-
-export function remainingBetCapWei(amountWei: bigint): bigint {
-  if (amountWei >= DEPRIZE_MAX_BET_WEI) return 0n
-  return DEPRIZE_MAX_BET_WEI - amountWei
-}

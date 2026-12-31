@@ -8,43 +8,6 @@ export interface ConvertKitBroadcast {
   public_url?: string
 }
 
-export async function getBroadcastTags(broadcastId: string): Promise<string[]> {
-  try {
-    const apiKey = process.env.CONVERT_KIT_V4_API_KEY || process.env.CONVERT_KIT_API_KEY
-    if (!apiKey) {
-      throw new Error('ConvertKit API key not found')
-    }
-
-    const tagEndpoint = `https://api.convertkit.com/v4/broadcasts/${broadcastId}/tags`
-
-    const response = await fetch(tagEndpoint, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Kit-Api-Key': apiKey,
-      },
-    })
-
-    if (!response.ok) {
-      // 404 means broadcast has no tags, which is fine
-      if (response.status === 404) {
-        return []
-      }
-      // 429 means rate limited, return empty and let caller handle retry
-      if (response.status === 429) {
-        return []
-      }
-      throw new Error(`ConvertKit API error: ${response.status}`)
-    }
-
-    const data = await response.json()
-    return (data.tags || []).map((tag: any) => tag.id?.toString() || tag.id)
-  } catch (error) {
-    // Silently return empty array for tag fetching errors
-    return []
-  }
-}
-
 /**
  * Checks if a broadcast is a town hall summary by looking for content markers.
  * Town hall summaries contain:

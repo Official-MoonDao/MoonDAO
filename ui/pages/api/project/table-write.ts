@@ -25,8 +25,6 @@ import { authOptions } from '../auth/[...nextauth]'
 // thing tying a row to a project: `teamId` is always derived from `projectId`.
 
 type Table = 'jobs' | 'marketplace'
-type Action = 'insert' | 'update' | 'delete'
-
 const MAX_FIELD_BYTES = 20_000
 
 const JOB_FIELDS = ['title', 'description', 'tag', 'metadata', 'contactInfo'] as const

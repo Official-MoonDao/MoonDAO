@@ -53,9 +53,6 @@ export const RENEWAL_SEQUENCE_EMAILS = [
   { id: 'plus14', sequenceDay: 44, daysToExpiry: -14 },
 ] as const
 
-/** Oct 2 list holds these stages only. Expiry day and +14 still send. */
-export const PRE_EXPIRY_EMAILS = ['minus30', 'minus7'] as const
-
 export function isPreExpiryEmail(id: SequenceEmailId | null): boolean {
   return id === 'minus30' || id === 'minus7'
 }

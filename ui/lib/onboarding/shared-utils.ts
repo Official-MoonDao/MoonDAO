@@ -136,26 +136,6 @@ export function applyGasBuffer(gasEstimate: bigint, bufferPercent: number): bigi
   return (gasEstimate * BigInt(bufferPercent)) / BigInt(100)
 }
 
-/**
- * Calculates total mint cost including gas and optional cross-chain fees
- */
-export function calculateTotalMintCost(
-  renewalCost: bigint,
-  gasEstimate: bigint,
-  gasPrice: bigint,
-  options?: { crossChainFee?: bigint }
-): number {
-  const gasCostWei = gasEstimate * gasPrice
-  const gasCostEth = Number(gasCostWei) / 1e18
-  let totalCost = Number(ethers.utils.formatEther(renewalCost)) + gasCostEth
-
-  if (options?.crossChainFee) {
-    totalCost += Number(options.crossChainFee) / 1e18
-  }
-
-  return totalCost
-}
-
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }

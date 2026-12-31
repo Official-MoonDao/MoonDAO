@@ -1,4 +1,3 @@
-import { GetMarkdown, SetMarkdown } from '@nance/nance-editor'
 import JBV5ControllerABI from 'const/abis/JBV5Controller.json'
 import TeamABI from 'const/abis/Team.json'
 import { DEFAULT_CHAIN_V5, IPFS_GATEWAY, TEAM_ADDRESSES } from 'const/config'
@@ -22,20 +21,14 @@ import { isValidYouTubeUrl } from '@/lib/utils/links'
 import { useActiveAccount } from '@/lib/wallet/hooks'
 import '@nance/nance-editor/lib/css/dark.css'
 import '@nance/nance-editor/lib/css/editor.css'
-import ConditionCheckbox from '../layout/ConditionCheckbox'
 import FileInput from '../layout/FileInput'
 import Input from '../layout/Input'
 import { LoadingSpinner } from '../layout/LoadingSpinner'
 import Modal from '../layout/Modal'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
 
-let getMarkdown: GetMarkdown
-let setMarkdown: SetMarkdown
-
 const NanceEditor = dynamic(
   async () => {
-    getMarkdown = (await import('@nance/nance-editor')).getMarkdown
-    setMarkdown = (await import('@nance/nance-editor')).setMarkdown
     return import('@nance/nance-editor').then((mod) => mod.NanceEditor)
   },
   {

@@ -3,7 +3,7 @@ import { getMissionTagline } from 'const/missionMilestones'
 import { BLOCKED_MISSIONS, GATED_MISSIONS } from 'const/whitelist'
 import { GetServerSideProps } from 'next'
 import dynamic from 'next/dynamic'
-import { fetchFromIPFSWithFallback, getIPFSGateway } from '@/lib/ipfs/gateway'
+import { fetchFromIPFSWithFallback } from '@/lib/ipfs/gateway'
 import {
   fetchMissionFundingStats,
   type MissionFundingStats,
@@ -22,8 +22,6 @@ const JuiceProviders = dynamic(() => import('@/lib/juicebox/JuiceProviders'), {
   ssr: false,
   loading: () => <MissionPreview />,
 })
-
-const CHAIN = DEFAULT_CHAIN_V5
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))

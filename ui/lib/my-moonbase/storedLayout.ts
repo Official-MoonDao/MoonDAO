@@ -17,9 +17,6 @@ import { isPredictableRace } from './picks'
 
 /** Longest item id kept. The builder's own are 36-character UUIDs. */
 export const MAX_ITEM_ID_LENGTH = 64
-/** Largest request body the save route reads. A full plot is about 40 KB. */
-export const MAX_LAYOUT_BYTES = 96 * 1024
-
 /** Atlas ids of every piece of hardware that stands in a race someone can predict. */
 export function placeableAssetIds(dataset: AtlasDataset): Set<string> {
   return new Set(dataset.sharedGoals.filter(isPredictableRace).flatMap((goal) => goal.projectIds))
