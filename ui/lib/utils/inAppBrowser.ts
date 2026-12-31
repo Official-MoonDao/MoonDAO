@@ -10,6 +10,7 @@ export type InAppBrowserApp =
   | 'tiktok'
   | 'linkedin'
   | 'snapchat'
+  | 'x'
 
 export type MobileOs = 'ios' | 'android' | 'other'
 
@@ -26,6 +27,7 @@ const APP_PATTERNS: [InAppBrowserApp, RegExp][] = [
   ['tiktok', /musical_ly|BytedanceWebview|\bTikTok\b/i],
   ['linkedin', /LinkedInApp/i],
   ['snapchat', /Snapchat/i],
+  ['x', /TwitterAndroid|Twitter for (iPhone|iPad)/i],
 ]
 
 export const IN_APP_BROWSER_NAMES: Record<InAppBrowserApp, string> = {
@@ -35,6 +37,7 @@ export const IN_APP_BROWSER_NAMES: Record<InAppBrowserApp, string> = {
   tiktok: 'TikTok',
   linkedin: 'LinkedIn',
   snapchat: 'Snapchat',
+  x: 'X',
 }
 
 export function mobileOsFromUserAgent(userAgent: string): MobileOs {
