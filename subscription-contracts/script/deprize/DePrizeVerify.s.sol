@@ -14,11 +14,28 @@ import "base/Config.sol";
 /// @notice Read-only "verify before announcing" checklist for a v2 DePrize.
 ///         Reverts on the first mismatch so a successful run is a green launch gate.
 ///
-/// Env: DEPRIZE_REGISTRY DEPRIZE_MINT DEPRIZE_ID DEPRIZE_MARKET DEPRIZE_OWNER (the Safe)
+/// Env: DEPRIZE_REGISTRY DEPRIZE_MINT DEPRIZE_ID DEPRIZE_MARKET DEPRIZE_OWNER (the owner Safe)
 ///      DEPRIZE_FEE (1e16 for an existing market, 2e16 for a market on the 2% schedule)
 ///      DEPRIZE_PAYHOOK (required — cashOut latch)
 ///      DEPRIZE_JB_PROJECT (optional; falls back to registry jbProjectId)
 contract DePrizeVerify is Script, Config {
+    /// @notice The fixed LMSRWithTWAP implementation behind the live markets
+    ///         (docs/DEPRIZE_ARBITRUM_ADDRESSES.md, H-01 factory).
+    address public constant LMSR_WITH_TWAP_IMPLEMENTATION = 0xF9a3A691dF3568B0822EdA56914C2165087831e5;
+
+    /// @notice A market is either stock Gnosis (no `getTWAP`) or a minimal proxy
+    ///         to the fixed LMSRWithTWAP. Any other market with a TWAP is not.
+    function isKnownMarket(address market) public view returns (bool) {
+        (bool hasTwap,) = market.staticcall(abi.encodeWithSignature("getTWAP()"));
+        if (!hasTwap) return true;
+        return market.codehash
+            == keccak256(
+                abi.encodePacked(
+                    hex"363d3d373d3d3d363d73", LMSR_WITH_TWAP_IMPLEMENTATION, hex"5af43d82803e903d91602b57fd5bf3"
+                )
+            );
+    }
+
     function run() external {
         DePrizeRegistry registry = DePrizeRegistry(vm.envAddress("DEPRIZE_REGISTRY"));
         DePrizeMint mint = DePrizeMint(vm.envAddress("DEPRIZE_MINT"));
@@ -66,9 +83,7 @@ contract DePrizeVerify is Script, Config {
         _ok("mint.weth == configured WETH", address(mint.weth()) == weth);
         _ok("mint.ctf == configured CTF", address(mint.ctf()) == ctfCfg);
 
-        // v2 has no TWAP subclass and no fee router: the market must be stock Gnosis.
-        (bool hasTwap,) = market.staticcall(abi.encodeWithSignature("getTWAP()"));
-        _ok("market has no getTWAP (stock LMSRMarketMaker)", !hasTwap);
+        _ok("market is stock LMSR or the fixed LMSRWithTWAP", isKnownMarket(market));
 
         address payHook = vm.envAddress("DEPRIZE_PAYHOOK");
         require(payHook != address(0), "DEPRIZE_PAYHOOK required (cashOut latch)");
