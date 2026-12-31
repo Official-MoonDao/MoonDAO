@@ -43,6 +43,7 @@ import {
   renewalOnrampContext,
   saveRenewalResume,
 } from '@/lib/subscription/renewalOnrampResume'
+import { assertTxSucceeded } from '@/lib/thirdweb/assertTxSucceeded'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import client from '@/lib/thirdweb/client'
 import useRead from '@/lib/thirdweb/hooks/useRead'
@@ -319,6 +320,7 @@ export function SubscriptionModal({
           account,
         })
       }
+      assertTxSucceeded(receipt)
       if (type === 'citizen') {
         const tokenId = nft?.metadata?.id ?? nft?.id
         if (tokenId != null && tokenId !== '') {

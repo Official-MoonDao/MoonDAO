@@ -1,4 +1,5 @@
 import { sendAndConfirmTransaction } from 'thirdweb'
+import { assertTxSucceeded } from '@/lib/thirdweb/assertTxSucceeded'
 
 const MAX_ATTEMPTS = 4
 const RETRY_DELAY_MS = 2500
@@ -35,7 +36,7 @@ export async function sendDePrizeTx(
 ) {
   for (let attempt = 0; ; attempt++) {
     try {
-      return await send({ account, transaction })
+      return assertTxSucceeded(await send({ account, transaction }))
     } catch (e: any) {
       const msg = `${e?.message || ''} ${e?.shortMessage || ''}`
       if (isRetryableSendError(msg) && attempt < MAX_ATTEMPTS - 1) {
