@@ -1,20 +1,18 @@
-import { XMarkIcon } from '@heroicons/react/20/solid'
 import JBV5Controller from 'const/abis/JBV5Controller.json'
 import { DEFAULT_CHAIN_V5, JBV5_CONTROLLER_ADDRESS } from 'const/config'
 import { ethers } from 'ethers'
-import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { useEffect, useState } from 'react'
-import toast from 'react-hot-toast'
 import { keccak256 } from 'thirdweb'
-import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
 import { DEFAULT_SAFE_TX_GAS } from '@/lib/safe/executionGas'
 import { useActiveAccount } from '@/lib/wallet/hooks'
 import { toUtf8Bytes } from 'ethers/lib/utils'
 import ConditionCheckbox from '../layout/ConditionCheckbox'
 import Input from '../layout/Input'
-import Modal from '../layout/Modal'
+import SiteDialog from '../layout/SiteDialog'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
+import home from '../home/citizen/CitizenHome.module.css'
+import form from '../layout/Form.module.css'
 
 export type MissionDeployTokenModalProps = {
   setEnabled: (enabled: boolean) => void
@@ -28,7 +26,6 @@ export type MissionDeployTokenModalProps = {
 
 export default function MissionDeployTokenModal({
   setEnabled,
-  chainSlug,
   isTeamSigner,
   queueSafeTx,
   lastSafeTxExecuted,
@@ -41,6 +38,7 @@ export default function MissionDeployTokenModal({
   const [agreedToTokenNotSecurity, setAgreedToTokenNotSecurity] = useState(false)
 
   const [sentTxToSafe, setSentTxToSafe] = useState(false)
+  const [error, setError] = useState('')
 
   const [token, setToken] = useState({
     name: '',
@@ -48,22 +46,19 @@ export default function MissionDeployTokenModal({
   })
 
   async function deployToken() {
+    setError('')
     if (!account) {
       console.error('No account available')
       return
     }
 
     if (!isTeamSigner) {
-      toast.error("You are not a signer of the team's multisig", {
-        style: toastStyle,
-      })
+      setError('Only a signer of your team’s Safe can do this. Ask one of them to add you.')
       return
     }
 
     if (!agreedToTokenNotSecurity) {
-      toast.error('Please accept the token security disclaimer', {
-        style: toastStyle,
-      })
+      setError('Tick the box above first.')
       return
     }
 
@@ -73,9 +68,7 @@ export default function MissionDeployTokenModal({
       token.name.trim().length === 0 ||
       token.symbol.trim().length === 0
     ) {
-      toast.error('Please enter a token name and symbol', {
-        style: toastStyle,
-      })
+      setError('Enter a name and a symbol for the token.')
       return
     }
 
@@ -95,9 +88,9 @@ export default function MissionDeployTokenModal({
       })
       setSentTxToSafe(true)
     } catch (error) {
-      toast.error('Token deployment failed. Check gas and try again.', {
-        style: toastStyle,
-      })
+      setError(
+        'The token request didn’t go through. Check that your wallet has ETH for the network fee, then try again.'
+      )
       console.error('Error deploying token:', error)
     }
   }
@@ -108,78 +101,98 @@ export default function MissionDeployTokenModal({
     }
   }, [lastSafeTxExecuted])
 
-  return (
-    <Modal id="mission-deploy-token-modal" setEnabled={setEnabled}>
-      <div className="mt-12 w-screen h-full rounded-[2vmax] max-w-full md:max-w-[800px] flex flex-col gap-4 items-start justify-start p-5 bg-gradient-to-b from-dark-cool to-darkest-cool">
-        <div className="w-full flex gap-4 items-start justify-between">
-          <h3 className="text- font-heading font-semibold">{`Deploy Token`}</h3>
-          <button
-            type="button"
-            className="flex h-10 w-10 border-2 items-center justify-center rounded-full focus:outline-none focus:ring-2 focus:ring-inset focus:ring-white"
-            onClick={() => setEnabled(false)}
+  const close = () => setEnabled(false)
+
+  if (sentTxToSafe) {
+    return (
+      <SiteDialog
+        id="mission-deploy-token-modal"
+        title="Create the mission’s token"
+        onClose={close}
+      >
+        <p role="status">
+          One more step: run the transaction from your team’s Safe. The token exists once it goes
+          through.
+        </p>
+        <div className={`${form.actions} mt-6`}>
+          <a
+            href={`https://app.safe.global/transactions/history?safe=${
+              process.env.NEXT_PUBLIC_CHAIN === 'mainnet' ? 'arb1' : 'sep'
+            }:${teamMutlisigAddress}`}
+            className={home.button}
+            target="_blank"
+            rel="noreferrer"
           >
-            <XMarkIcon className="h-6 w-6 text-white" aria-hidden="true" />
+            Open the Safe
+          </a>
+          <button type="button" className={home.ghost} onClick={close}>
+            Close
           </button>
         </div>
-        <p>{`Please enter the name and symbol for your mission token.`}</p>
-        <div>
-          <Input
-            id="mission-token-name"
-            label="Token Name"
-            placeholder="Enter a token name"
-            value={token.name}
-            onChange={(e: any) =>
-              setToken({
-                ...token,
-                name: e.target.value,
-              })
-            }
-            maxLength={32}
-            variant="dark"
-            tooltip="The name for your mission token (e.g.: Ethereum, Bitcoin)."
-          />
-        </div>
-        <div>
-          <Input
-            id="mission-token-symbol"
-            label="Token Symbol"
-            placeholder="Enter a token symbol"
-            value={token.symbol}
-            onChange={(e: any) =>
-              setToken({
-                ...token,
-                symbol: e.target.value.toUpperCase(),
-              })
-            }
-            maxLength={8}
-            variant="dark"
-            tooltip="The symbol for your mission token (e.g.: ETH, BTC)."
-          />
-        </div>
+      </SiteDialog>
+    )
+  }
+
+  return (
+    <SiteDialog
+      id="mission-deploy-token-modal"
+      title="Create the mission’s token"
+      intro="An ERC-20 token people can trade. Choose its name and symbol."
+      onClose={close}
+    >
+      <div className={form.form}>
+        <Input
+          id="mission-token-name"
+          label="Token name"
+          value={token.name}
+          onChange={(e) => {
+            const name = e.target.value
+            setToken((prev) => ({ ...prev, name }))
+          }}
+          maxLength={32}
+          formatNumbers={false}
+        />
+        <Input
+          id="mission-token-symbol"
+          label="Token symbol"
+          placeholder="Up to 8 characters"
+          value={token.symbol}
+          onChange={(e) => {
+            const symbol = e.target.value.toUpperCase()
+            setToken((prev) => ({ ...prev, symbol }))
+          }}
+          maxLength={8}
+          formatNumbers={false}
+        />
         <ConditionCheckbox
           id="token-security-checkbox"
           label={
-            <p>
-              I ACKNOWLEDGE THAT THIS TOKEN IS NOT A SECURITY, CARRIES NO PROFIT EXPECTATION, AND I
-              ACCEPT ALL{' '}
-              <Link
-                className="text-blue-500 hover:underline"
+            <>
+              I acknowledge that this token is not a security, carries no profit expectation, and I
+              accept all{' '}
+              <a
+                className="underline"
                 href="/docs/Launchpad/Launchpad-Disclaimer"
                 target="_blank"
                 rel="noreferrer"
               >
-                RISKS
-              </Link>{' '}
-              ASSOCIATED WITH PARTICIPATION IN THE MOONDAO LAUNCHPAD.
-            </p>
+                risks
+              </a>{' '}
+              associated with participation in the MoonDAO Launchpad.
+            </>
           }
           agreedToCondition={agreedToTokenNotSecurity}
           setAgreedToCondition={setAgreedToTokenNotSecurity}
         />
+        {error && (
+          <p role="alert" className={form.notice} data-tone="bad">
+            {error}
+          </p>
+        )}
         <PrivyWeb3Button
           requiredChain={DEFAULT_CHAIN_V5}
-          className="rounded-full"
-          label="Deploy Token"
+          className="w-full"
+          label="Send to the team’s Safe"
           action={deployToken}
           isDisabled={
             sentTxToSafe ||
@@ -188,23 +201,7 @@ export default function MissionDeployTokenModal({
             token.symbol.trim().length === 0
           }
         />
-        {sentTxToSafe && (
-          <p className="">
-            {"Please follow the link to execute the transaction from your team's "}
-            <Link
-              href={`https://app.safe.global/transactions/history?safe=${
-                process.env.NEXT_PUBLIC_CHAIN === 'mainnet' ? 'arb1' : 'sep'
-              }:${teamMutlisigAddress}`}
-              className="text-light-warm font-bold underline"
-              target="_blank"
-              rel="noreferrer"
-            >
-              Safe
-            </Link>
-            {'.'}
-          </p>
-        )}
       </div>
-    </Modal>
+    </SiteDialog>
   )
 }

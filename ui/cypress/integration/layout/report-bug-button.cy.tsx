@@ -57,10 +57,10 @@ describe('<ReportBugButton />', () => {
     cy.mount(<ReportBugButton />)
   })
 
-  it('renders a pill that opens the public GitHub bug form', () => {
+  it('renders a button that opens the public GitHub bug form', () => {
     cy.get('#report-bug-button')
       .should('be.visible')
-      .and('contain.text', 'Report a Bug')
+      .and('contain.text', 'Report a bug')
       .and('have.attr', 'target', '_blank')
       .and('have.attr', 'rel', 'noopener noreferrer')
       .and('have.attr', 'aria-label', 'Report a bug on GitHub')

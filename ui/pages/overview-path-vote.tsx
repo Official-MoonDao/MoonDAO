@@ -9,9 +9,8 @@ import {
   VOTES_TABLE_ADDRESSES,
   VOTES_TABLE_NAMES,
 } from 'const/config'
-import Link from 'next/link'
 import { useRouter } from 'next/router'
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 import { prepareContractCall, sendAndConfirmTransaction } from 'thirdweb'
 import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
@@ -25,65 +24,54 @@ import {
   PATH_VOTE_FINDINGS,
   PATH_VOTE_OPTIONS,
 } from '@/lib/overview-path-vote/options'
-import type { PathVoteOptionId } from '@/lib/overview-path-vote/options'
+import type { PathVoteOption, PathVoteOptionId } from '@/lib/overview-path-vote/options'
 import { getPathVoteSnapshot, hasPathVoteSnapshot } from '@/lib/overview-path-vote/snapshot'
-import { formatVoteClosedMessage } from '@/lib/overview-path-vote/tally'
 import { arbitrum } from '@/lib/rpc/chains'
-import { generatePrettyLinkWithId } from '@/lib/subscription/pretty-links'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import useContract from '@/lib/thirdweb/hooks/useContract'
 import useWatchTokenBalance from '@/lib/tokens/hooks/useWatchTokenBalance'
 import { useActiveAccount } from '@/lib/wallet/hooks'
-import Container from '@/components/layout/Container'
-import ContentLayout from '@/components/layout/ContentLayout'
+import DirectoryShell from '@/components/directory/DirectoryShell'
+import home from '@/components/home/citizen/CitizenHome.module.css'
 import Head from '@/components/layout/Head'
 import { NoticeFooter } from '@/components/layout/NoticeFooter'
-import Votes, { VoteItem, VoteItemHeader } from '@/components/layout/Votes'
-import { ShortAddressLink } from '@/components/nance/AddressLink'
+import Votes from '@/components/layout/Votes'
 import { PrivyWeb3Button } from '@/components/privy/PrivyWeb3Button'
 import YouTubeEmbed from '@/components/townhall/YouTubeEmbed'
+import More from '@/components/vote/More'
+import ResultBars from '@/components/vote/ResultBars'
+import styles from '@/components/vote/Vote.module.css'
+import VoterRow from '@/components/vote/VoterRow'
 
 type OverviewPathVoteProps = {
   voteResults: PathVoteResults
   tokenAddress: string
   /** ISO timestamp when results were frozen (from snapshot), if applicable. */
   voteClosedAt?: string | null
+  /** The votes could not be read, so an empty result is not "no votes". */
+  failed?: boolean
 }
 
-const OPTION_ACCENTS: Record<
-  PathVoteOptionId,
-  { border: string; bg: string; badge: string; bar: string }
-> = {
-  'option-a': {
-    border: 'border-blue-400/60',
-    bg: 'bg-blue-500/10',
-    badge: 'bg-blue-500/20 text-blue-300',
-    bar: 'bg-gradient-to-r from-blue-500 to-blue-400',
-  },
-  'option-b': {
-    border: 'border-purple-400/60',
-    bg: 'bg-purple-500/10',
-    badge: 'bg-purple-500/20 text-purple-300',
-    bar: 'bg-gradient-to-r from-purple-500 to-purple-400',
-  },
-  'option-c': {
-    border: 'border-amber-400/60',
-    bg: 'bg-amber-500/10',
-    badge: 'bg-amber-500/20 text-amber-300',
-    bar: 'bg-gradient-to-r from-amber-500 to-amber-400',
-  },
-  abstain: {
-    border: 'border-gray-400/60',
-    bg: 'bg-gray-500/10',
-    badge: 'bg-gray-500/20 text-gray-300',
-    bar: 'bg-gradient-to-r from-gray-500 to-gray-400',
-  },
+const whole = (amount: number) => amount.toLocaleString('en-US', { maximumFractionDigits: 0 })
+
+// Dates are in UTC, so the server and every reader see the same day.
+const longDate = (date: Date) =>
+  date.toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    timeZone: 'UTC',
+  })
+
+function optionName(option: PathVoteOption) {
+  return option.id === 'abstain' ? option.title : `Option ${option.letter}: ${option.title}`
 }
 
 export default function OverviewPathVote({
   voteResults,
   tokenAddress,
   voteClosedAt = null,
+  failed = false,
 }: OverviewPathVoteProps) {
   const router = useRouter()
   const overviewChain = arbitrum
@@ -94,7 +82,6 @@ export default function OverviewPathVote({
   const userBalance = useWatchTokenBalance(overviewChain, tokenAddress)
 
   const [selectedOption, setSelectedOption] = useState<PathVoteOptionId | null>(null)
-  const [expandedOption, setExpandedOption] = useState<PathVoteOptionId | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [hasExistingVote, setHasExistingVote] = useState(false)
   const [previousVote, setPreviousVote] = useState<{
@@ -212,20 +199,20 @@ export default function OverviewPathVote({
       return
     }
     if (!selectedOption) {
-      toast.error('Please select an option.', { style: toastStyle })
+      toast.error('Choose an option first.', { style: toastStyle })
       return
     }
     if (userBalance == null || !Number.isFinite(userBalance) || userBalance <= 0) {
       toast.error(
         userBalance == null || !Number.isFinite(userBalance)
-          ? 'Your $OVERVIEW balance is still loading. Please wait a moment and try again.'
-          : 'You need $OVERVIEW tokens to vote.',
+          ? 'Your $OVERVIEW balance is still loading. Try again in a moment.'
+          : 'You need $OVERVIEW to vote.',
         { style: toastStyle }
       )
       return
     }
     if (!votesContract) {
-      toast.error('Voting contract is not ready yet. Please wait a moment and try again.', {
+      toast.error('The vote is still loading. Try again in a moment.', {
         style: toastStyle,
       })
       return
@@ -233,7 +220,7 @@ export default function OverviewPathVote({
 
     const voteAmount = Math.floor(userBalance)
     if (!Number.isFinite(voteAmount) || voteAmount <= 0) {
-      toast.error('You do not have enough $OVERVIEW tokens to vote.', {
+      toast.error('You need at least 1 $OVERVIEW to vote.', {
         style: toastStyle,
       })
       return
@@ -272,17 +259,18 @@ export default function OverviewPathVote({
       setHasExistingVote(true)
 
       confetti({
+        disableForReducedMotion: true,
         particleCount: 150,
         spread: 100,
         origin: { y: 0.6 },
         shapes: ['circle', 'star'],
         colors: ['#ffffff', '#FFD700', '#00FFFF', '#ff69b4', '#8A2BE2'],
       })
-      const optionTitle = getPathVoteOption(selectedOption)?.title
+      const chosen = getPathVoteOption(selectedOption)
       toast.success(
-        `Vote submitted for Option ${getPathVoteOption(selectedOption)?.letter}${
-          optionTitle ? ` — ${optionTitle}` : ''
-        }.`,
+        chosen?.id === 'abstain'
+          ? 'Your vote to abstain is recorded.'
+          : `Your vote for option ${chosen?.letter} is recorded.`,
         { style: toastStyle }
       )
 
@@ -376,31 +364,29 @@ export default function OverviewPathVote({
         ''
       const lower = rawMessage.toLowerCase()
 
-      let toastMessage = 'Failed to submit vote. Please try again.'
+      let toastMessage = 'We could not record your vote. Please try again.'
       if (
         lower.includes('user rejected') ||
         lower.includes('user denied') ||
         lower.includes('rejected the request') ||
         lower.includes('action_rejected')
       ) {
-        toastMessage = 'Transaction cancelled in your wallet.'
+        toastMessage = 'You cancelled this in your wallet. Your vote was not sent.'
       } else if (lower.includes('insufficient funds') || lower.includes('insufficient balance')) {
         toastMessage =
-          'Not enough ETH on Arbitrum to cover gas. Add a small amount of ETH to your wallet on Arbitrum and try again.'
+          'You need a little ETH on Arbitrum to pay the network fee. Add some to your wallet and try again.'
       } else if (
         lower.includes('chain') &&
         (lower.includes('mismatch') || lower.includes('switch'))
       ) {
-        toastMessage = 'Wallet is on the wrong network. Please switch to Arbitrum and try again.'
+        toastMessage = 'Your wallet is on another network. Switch it to Arbitrum and try again.'
       } else if (
         lower.includes('invalid bignumber') ||
         lower.includes('value="nan"') ||
         lower.includes("value='nan'")
       ) {
         toastMessage =
-          'Your wallet returned an unexpected value. Please refresh the page (or disconnect + reconnect your wallet) and try again.'
-      } else if (rawMessage) {
-        toastMessage = `Failed to submit vote: ${rawMessage.slice(0, 160)}`
+          'Your wallet sent something we could not read. Refresh the page and try again.'
       }
 
       toast.error(toastMessage, { style: toastStyle, duration: 8000 })
@@ -411,522 +397,307 @@ export default function OverviewPathVote({
 
   const previousOption = previousVote ? getPathVoteOption(previousVote.optionId) : null
 
-  const voteClosedMessage = formatVoteClosedMessage(deadline, voteClosedAt)
+  const closedDate =
+    (deadlinePassed && deadline) || (voteClosedAt && new Date(voteClosedAt)) || null
+  const votersLabel =
+    visibleResults.totalVoters === 1 ? '1 person' : `${visibleResults.totalVoters} people`
 
   const winningOption = visibleResults.winningOptionId
     ? getPathVoteOption(visibleResults.winningOptionId)
     : null
-  const winningAccents = visibleResults.winningOptionId
-    ? OPTION_ACCENTS[visibleResults.winningOptionId]
-    : null
-  const winningResult = visibleResults.winningOptionId
-    ? visibleResults.results.find((r) => r.optionId === visibleResults.winningOptionId)
-    : null
+
+  const optionDetails = (option: PathVoteOption) =>
+    option.fundsImpact && (
+      <More title="Funds, risk and best case">
+        <dl className={styles.facts}>
+          <div>
+            <dt>Funds</dt>
+            <dd>{option.fundsImpact}</dd>
+          </div>
+          <div>
+            <dt>Candidate seat</dt>
+            <dd>{option.candidateImpact}</dd>
+          </div>
+          <div>
+            <dt>Real risk</dt>
+            <dd>{option.realRisk}</dd>
+          </div>
+          <div>
+            <dt>Best case</dt>
+            <dd>{option.bestCase}</dd>
+          </div>
+        </dl>
+      </More>
+    )
 
   return (
-    <div className="animate-fadeIn flex flex-col items-center">
+    <>
       <Head
-        title="Send Frank to Space — Choose the Path Forward"
-        description="A formal $OVERVIEW-weighted vote on the path forward for the Overview Effect Flight: commit to a stratospheric balloon now, keep options open and continue fundraising, or activate refunds."
+        title="Path forward vote: Send Frank to Space"
+        description="The $OVERVIEW-weighted vote on the path forward for the Overview Effect Flight: commit to a stratospheric balloon now, keep options open and continue fundraising, or activate refunds."
       />
-      <Container>
-        <ContentLayout
-          header="Choose the Path Forward"
-          mainPadding
-          mode="compact"
-          popOverEffect={false}
-          isProfile
-          maxWidth="900px"
-          description="Token holders choose the next step for the Overview Effect Flight. About $172k has been raised or pledged, and none of it has been spent."
-          preFooter={<NoticeFooter />}
-        >
-          <div className="flex w-full flex-col gap-6 md:gap-8">
-            {/* Community update video */}
-            <YouTubeEmbed videoId="YzecKAp9V8U" />
-
-            {/* Results (sealed until voting closes) */}
-            {resultsRevealed && (
-              <div className="p-4 sm:p-6 md:p-8 bg-gradient-to-br from-gray-900 via-blue-900/30 to-purple-900/20 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl">
-                <h2 className="text-lg sm:text-xl font-heading font-semibold text-white mb-2 sm:mb-3">
-                  Final Results
-                </h2>
-                <p className="text-gray-400 text-xs sm:text-sm mb-4 sm:mb-6 leading-relaxed">
-                  {visibleResults.totalVoted.toLocaleString(undefined, {
-                    maximumFractionDigits: 0,
-                  })}{' '}
-                  $OVERVIEW across {visibleResults.totalVoters} voter
-                  {visibleResults.totalVoters !== 1 ? 's' : ''}. These results are final.
-                </p>
-
-                {/* Winning option highlight */}
-                {winningOption && (
-                  <div
-                    className={`mb-5 sm:mb-6 rounded-xl border p-4 sm:p-5 ${winningAccents?.border} ${winningAccents?.bg}`}
-                  >
-                    <p className="text-xs sm:text-sm font-semibold uppercase tracking-wide text-white/70 mb-1.5">
-                      Winning Path
-                    </p>
-                    <div className="flex items-center gap-3">
-                      <span
-                        className={`flex-shrink-0 w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center font-bold text-base sm:text-lg ${winningAccents?.badge}`}
-                      >
-                        {winningOption.letter}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-white text-sm sm:text-base font-semibold">
-                          Option {winningOption.letter} — {winningOption.title}
-                        </p>
-                        <p className="text-gray-300 text-xs sm:text-sm">
-                          {winningResult?.totalVoted.toLocaleString(undefined, {
-                            maximumFractionDigits: 0,
-                          })}{' '}
-                          $OVERVIEW ({winningResult?.percentage}%) · {winningResult?.voterCount}{' '}
-                          voter
-                          {winningResult?.voterCount !== 1 ? 's' : ''}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                <div className="space-y-4 sm:space-y-5">
-                  {visibleResults.results.map((result) => {
-                    const option = getPathVoteOption(result.optionId)
-                    if (!option) return null
-                    const accents = OPTION_ACCENTS[result.optionId]
-                    const isWinner = result.optionId === visibleResults.winningOptionId
-                    return (
-                      <div key={result.optionId}>
-                        <div className="flex items-baseline justify-between gap-3 mb-1.5">
-                          <p className="text-white text-xs sm:text-sm font-medium truncate flex items-center gap-1.5">
-                            Option {option.letter} — {option.title}
-                            {isWinner && (
-                              <span className="flex-shrink-0 text-[10px] sm:text-xs font-semibold uppercase tracking-wide text-emerald-300">
-                                Winner
-                              </span>
-                            )}
-                          </p>
-                          <p className="text-gray-400 text-xs sm:text-sm flex-shrink-0">
-                            {result.totalVoted.toLocaleString(undefined, {
-                              maximumFractionDigits: 0,
-                            })}{' '}
-                            $OVERVIEW ({result.percentage}%)
-                          </p>
-                        </div>
-                        <div
-                          className={`h-2.5 sm:h-3 bg-white/5 rounded-full overflow-hidden ${
-                            isWinner ? 'ring-1 ring-emerald-400/40' : ''
-                          }`}
-                        >
-                          <div
-                            className={`h-full rounded-full transition-all duration-500 ${accents.bar}`}
-                            style={{
-                              width: `${Math.min(100, result.percentage)}%`,
-                            }}
-                          />
-                        </div>
-                        <p className="text-gray-500 text-xs mt-1">
-                          {result.voterCount} voter
-                          {result.voterCount !== 1 ? 's' : ''}
-                        </p>
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
+      <DirectoryShell
+        title={votingClosed ? 'Path forward vote' : 'Choose the path forward'}
+        intro={
+          votingClosed
+            ? '$OVERVIEW holders chose the next step for the Overview Effect Flight.'
+            : '$OVERVIEW holders choose the next step for the Overview Effect Flight.'
+        }
+        details={
+          <div className={styles.status}>
+            <p>
+              <b>{votingClosed ? 'Final results' : 'Voting is open'}</b>
+              {votingClosed
+                ? closedDate && `. Voting closed on ${longDate(closedDate)}.`
+                : deadline && `. Closes on ${longDate(deadline)}.`}
+            </p>
+            {!failed && visibleResults.totalVoters > 0 && (
+              <p>
+                {votersLabel} {votingClosed ? 'voted' : 'have voted'} with{' '}
+                {whole(visibleResults.totalVoted)} $OVERVIEW.
+              </p>
             )}
-
-            {/* Proposal */}
-            <div className="p-4 sm:p-6 md:p-8 bg-gradient-to-br from-gray-900 via-blue-900/30 to-purple-900/20 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl">
-              <h2 className="text-lg sm:text-xl font-heading font-semibold text-white mb-2 sm:mb-3">
-                The Proposal
-              </h2>
-              <div className="text-gray-300 text-xs sm:text-sm leading-relaxed space-y-3">
-                <p>
-                  After 30 days of post-fundraising carrier negotiation, we engaged 12 companies
-                  across the commercial space tourism industry and collected real quotes, draft
-                  contracts, flight profiles, and timelines. The findings below frame the decision.
-                  The community now chooses one of three paths: commit to a stratospheric balloon
-                  seat for Frank today, keep options open and continue fundraising toward two seats,
-                  or activate refunds.
-                </p>
-                <p>
-                  Voting weight is your live $OVERVIEW balance. Your tokens never leave your wallet
-                  — only your voting power is recorded. You can change your vote at any time
-                  {deadline
-                    ? ` until voting closes on ${deadline.toLocaleDateString(undefined, {
-                        year: 'numeric',
-                        month: 'long',
-                        day: 'numeric',
-                      })}`
-                    : ' until the vote is closed'}
-                  .
-                </p>
-              </div>
-
-              {/* At a glance */}
-              <div className="mt-4 sm:mt-6 bg-black/20 border border-white/10 rounded-xl p-3 sm:p-4">
-                <p className="text-white text-xs sm:text-sm font-semibold mb-2 sm:mb-3 uppercase tracking-wide">
-                  At a Glance
-                </p>
-                <dl className="space-y-2">
-                  {PATH_VOTE_AT_A_GLANCE.map((item) => (
-                    <div key={item.label} className="flex flex-col sm:flex-row sm:gap-4">
-                      <dt className="text-gray-400 text-xs sm:text-sm sm:w-56 flex-shrink-0">
-                        {item.label}
-                      </dt>
-                      <dd className="text-white text-xs sm:text-sm">{item.value}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </div>
-
-              {/* Key findings */}
-              <details className="mt-3 sm:mt-4 group bg-black/20 border border-white/10 rounded-xl">
-                <summary className="cursor-pointer select-none p-3 sm:p-4 text-white text-xs sm:text-sm font-semibold uppercase tracking-wide list-none flex items-center justify-between">
-                  Key Findings from the Last 30 Days
-                  <span className="text-gray-400 transition-transform group-open:rotate-180">
-                    ▾
-                  </span>
-                </summary>
-                <div className="px-3 sm:px-4 pb-3 sm:pb-4 space-y-3">
-                  {PATH_VOTE_FINDINGS.map((finding, i) => (
-                    <div key={finding.title}>
-                      <p className="text-white text-xs sm:text-sm font-medium">
-                        {i + 1}. {finding.title}
-                      </p>
-                      <p className="text-gray-400 text-xs sm:text-sm leading-relaxed mt-1">
-                        {finding.body}
-                      </p>
-                    </div>
-                  ))}
-                  <p className="text-gray-500 text-xs leading-relaxed pt-1">
-                    A portion of what we received is under NDA — specific quoted prices, draft
-                    contract language, and some technical details are not shared publicly.
-                    Provider-by-provider scoring (within NDA limits) will be published as NDAs
-                    allow.
-                  </p>
+          </div>
+        }
+        artwork="/assets/home-print/launch-land.webp"
+      >
+        <div className={styles.layout}>
+          {votingClosed ? (
+            <div>
+              {failed ? (
+                <div role="status">
+                  <h2 className={home.title}>The results didn’t load</h2>
+                  <p className={styles.lead}>Refresh the page to try again.</p>
                 </div>
-              </details>
-
-              {/* Diligence framework */}
-              <details className="mt-3 sm:mt-4 group bg-black/20 border border-white/10 rounded-xl">
-                <summary className="cursor-pointer select-none p-3 sm:p-4 text-white text-xs sm:text-sm font-semibold uppercase tracking-wide list-none flex items-center justify-between">
-                  How Providers Are Evaluated
-                  <span className="text-gray-400 transition-transform group-open:rotate-180">
-                    ▾
-                  </span>
-                </summary>
-                <div className="px-3 sm:px-4 pb-3 sm:pb-4">
-                  <div className="space-y-2">
-                    {PATH_VOTE_DILIGENCE_AXES.map((row) => (
-                      <div key={row.axis} className="flex flex-col sm:flex-row sm:gap-4">
-                        <p className="text-white text-xs sm:text-sm font-medium sm:w-56 flex-shrink-0">
-                          {row.axis}
-                        </p>
-                        <p className="text-gray-400 text-xs sm:text-sm">{row.criteria}</p>
-                      </div>
-                    ))}
-                  </div>
-                  <p className="text-gray-500 text-xs leading-relaxed mt-3">
-                    No provider scores top-of-class on every axis today. The job of the diligence is
-                    to surface the trade-offs honestly, not to declare a winner.
-                  </p>
-                </div>
-              </details>
-
-              {/* Candidate seat */}
-              <details className="mt-3 sm:mt-4 group bg-black/20 border border-white/10 rounded-xl">
-                <summary className="cursor-pointer select-none p-3 sm:p-4 text-white text-xs sm:text-sm font-semibold uppercase tracking-wide list-none flex items-center justify-between">
-                  What Happens to the Candidate Seat
-                  <span className="text-gray-400 transition-transform group-open:rotate-180">
-                    ▾
-                  </span>
-                </summary>
-                <div className="px-3 sm:px-4 pb-3 sm:pb-4 space-y-2">
-                  <p className="text-gray-400 text-xs sm:text-sm leading-relaxed">
-                    The original campaign promised a community-selected Candidate flying alongside
-                    Frank, chosen through a four-round merit-based process culminating in a $vMOONEY
-                    quadratic vote. That process is not cancelled — its status depends on the path
-                    chosen:
-                  </p>
-                  <ul className="text-gray-400 text-xs sm:text-sm leading-relaxed list-disc pl-5 space-y-1">
-                    <li>
-                      <span className="text-white">Option A:</span> the Candidate seat is deferred —
-                      either dropped or contingent on a second fundraise.
-                    </li>
-                    <li>
-                      <span className="text-white">Option B:</span> the Candidate seat remains an
-                      active goal.
-                    </li>
-                    <li>
-                      <span className="text-white">Option C:</span> the Candidate process is paused
-                      indefinitely.
-                    </li>
-                  </ul>
-                </div>
-              </details>
+              ) : (
+                <>
+                  <h2 className={home.title}>
+                    {winningOption
+                      ? `Option ${winningOption.letter} won: ${winningOption.title}`
+                      : 'No option won'}
+                  </h2>
+                  {previousOption && (
+                    <p className={styles.text}>
+                      {previousOption.id === 'abstain'
+                        ? 'You abstained.'
+                        : `You voted for option ${previousOption.letter}.`}
+                    </p>
+                  )}
+                  <ResultBars
+                    bars={visibleResults.results.flatMap((result) => {
+                      const option = getPathVoteOption(result.optionId)
+                      if (!option) return []
+                      return {
+                        key: result.optionId,
+                        name: optionName(option),
+                        percent: result.percentage,
+                        detail: `${whole(result.totalVoted)} $OVERVIEW, ${
+                          result.voterCount === 1 ? '1 voter' : `${result.voterCount} voters`
+                        }`,
+                        tone:
+                          result.optionId === visibleResults.winningOptionId ? 'for' : undefined,
+                      }
+                    })}
+                  />
+                </>
+              )}
             </div>
-
-            {/* Voters (who voted + voting power; choices stay sealed) */}
-            <div className="p-4 sm:p-6 md:p-8 bg-gradient-to-br from-gray-900 via-blue-900/30 to-purple-900/20 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl">
-              <div className="flex items-center justify-between mb-2 sm:mb-3">
-                <h2 className="text-lg sm:text-xl font-heading font-semibold text-white">Votes</h2>
-                {isRefreshing && (
-                  <div className="flex items-center gap-2 text-indigo-400 text-xs sm:text-sm">
-                    <div className="w-3 h-3 border-2 border-indigo-400/30 border-t-indigo-400 rounded-full animate-spin" />
-                    Updating...
-                  </div>
-                )}
-              </div>
-              <p className="text-gray-400 text-xs sm:text-sm mb-4 sm:mb-6 leading-relaxed">
-                {!resultsRevealed && (
-                  <span className="inline-flex items-center gap-1.5 mr-1 text-indigo-300">
-                    <span aria-hidden>🔒</span> Individual choices and the tally stay hidden until
-                    voting closes.
-                  </span>
-                )}
-                {visibleResults.totalVoters > 0
-                  ? `${visibleResults.totalVoters} voter${
-                      visibleResults.totalVoters !== 1 ? 's' : ''
-                    } so far, ${visibleResults.totalVoted.toLocaleString(undefined, {
-                      maximumFractionDigits: 0,
-                    })} $OVERVIEW of voting power committed.`
-                  : 'No votes yet. Be the first to choose a path.'}
+          ) : (
+            <div>
+              <h2 className={home.title}>Cast your vote</h2>
+              <p className={styles.lead}>
+                Your whole $OVERVIEW balance is your voting weight. Your tokens stay in your wallet,
+                and you can change your vote until voting closes.
               </p>
-
-              <Votes
-                emptyStateMessage="No votes yet. Be the first to choose a path."
-                voteItems={visibleResults.voters.map((voter) => (
-                  <VoteItem key={voter.address}>
-                    <VoteItemHeader
-                      leftContent={
-                        voter.citizenName && voter.citizenId != null ? (
-                          <Link
-                            href={`/citizen/${generatePrettyLinkWithId(
-                              voter.citizenName,
-                              String(voter.citizenId)
-                            )}`}
-                            className="text-white hover:underline break-all"
-                          >
-                            {voter.citizenName}
-                          </Link>
-                        ) : (
-                          <span className="text-gray-300">
-                            <ShortAddressLink address={voter.address} />
-                          </span>
-                        )
-                      }
-                      rightContent={
-                        <span className="flex items-center gap-2">
-                          {resultsRevealed &&
-                            (() => {
-                              const voterOption = getPathVoteOption(voter.optionId)
-                              if (!voterOption) return null
-                              const accents = OPTION_ACCENTS[voter.optionId]
-                              return (
-                                <span
-                                  className={`flex-shrink-0 rounded-full px-2 py-0.5 text-[10px] sm:text-xs font-semibold ${accents.badge}`}
-                                  title={voterOption.title}
-                                >
-                                  Option {voterOption.letter}
-                                </span>
-                              )
-                            })()}
-                          <span className="text-gray-400">
-                            {voter.votingPower.toLocaleString(undefined, {
-                              maximumFractionDigits: 0,
-                            })}{' '}
-                            $OVERVIEW
-                          </span>
-                        </span>
-                      }
+              <fieldset className={styles.options}>
+                <legend className="sr-only">Options</legend>
+                {PATH_VOTE_OPTIONS.map((option) => (
+                  <label key={option.id} className={styles.option}>
+                    <input
+                      type="radio"
+                      name="path-vote"
+                      checked={selectedOption === option.id}
+                      onChange={() => setSelectedOption(option.id)}
                     />
-                  </VoteItem>
+                    <span>
+                      <b>{optionName(option)}</b>
+                      <span>{option.subtitle}</span>
+                    </span>
+                  </label>
                 ))}
-              />
-            </div>
-
-            {/* Vote panel */}
-            <div className="relative z-10 p-4 sm:p-6 md:p-8 bg-gradient-to-br from-gray-900 via-blue-900/30 to-purple-900/20 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl">
-              <h2 className="text-lg sm:text-xl font-heading font-semibold text-white mb-2 sm:mb-3">
-                Cast Your Vote
-              </h2>
-              <p className="text-gray-400 text-xs sm:text-sm mb-4 sm:mb-6 leading-relaxed">
-                Select one of the three paths below and submit. Your full $OVERVIEW balance is
-                pledged as voting weight — tokens stay in your wallet. You can change your vote{' '}
-                {deadline ? 'until voting closes' : 'at any time while the vote is open'}.
-              </p>
-
-              {votingClosed && (
-                <div className="mb-4 sm:mb-6 bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 sm:p-4">
-                  <p className="text-amber-300 text-xs sm:text-sm font-medium">
-                    {voteClosedMessage}
+              </fieldset>
+              <div className={styles.cast}>
+                <div>
+                  <p className={styles.label}>Your $OVERVIEW</p>
+                  <p className={styles.power}>
+                    {userAddress
+                      ? userBalance != null && Number.isFinite(userBalance)
+                        ? userBalance.toLocaleString('en-US', { maximumFractionDigits: 2 })
+                        : 'Loading'
+                      : 'Sign in to see it'}
                   </p>
+                  {previousOption && (
+                    <p className={styles.good}>
+                      {previousOption.id === 'abstain'
+                        ? 'You abstained.'
+                        : `You voted for option ${previousOption.letter}.`}
+                    </p>
+                  )}
                 </div>
-              )}
-
-              {/* Balance */}
-              <div className="mb-4 sm:mb-6 bg-black/20 border border-white/10 rounded-lg p-3 sm:p-4">
-                <p className="text-gray-400 text-xs sm:text-sm">Your $OVERVIEW Balance</p>
-                <p className="text-white text-xl sm:text-2xl font-semibold">
-                  {userAddress
-                    ? userBalance != null && Number.isFinite(userBalance)
-                      ? userBalance.toLocaleString(undefined, {
-                          maximumFractionDigits: 2,
-                        })
-                      : '...'
-                    : 'Sign in to view'}
-                </p>
-              </div>
-
-              {/* Current vote */}
-              {previousVote && previousOption && (
-                <div className="mb-4 sm:mb-6 bg-indigo-500/10 border border-indigo-500/30 rounded-xl p-3 sm:p-4">
-                  <p className="text-indigo-300 text-xs sm:text-sm font-medium mb-1">
-                    Your Current Vote
-                  </p>
-                  <p className="text-white text-sm sm:text-base font-medium">
-                    Option {previousOption.letter} — {previousOption.title}
-                  </p>
-                  <p className="text-gray-400 text-xs sm:text-sm">
-                    {(userBalance != null && Number.isFinite(userBalance)
-                      ? userBalance
-                      : previousVote.amount
-                    ).toLocaleString(undefined, {
-                      maximumFractionDigits: 2,
-                    })}{' '}
-                    $OVERVIEW pledged
-                  </p>
-                </div>
-              )}
-
-              {/* Option cards */}
-              <div className="space-y-3 sm:space-y-4 mb-4 sm:mb-6">
-                {PATH_VOTE_OPTIONS.map((option) => {
-                  const accents = OPTION_ACCENTS[option.id]
-                  const isSelected = selectedOption === option.id
-                  const isExpanded = expandedOption === option.id
-                  const hasDetails = Boolean(
-                    option.fundsImpact ||
-                      option.candidateImpact ||
-                      option.realRisk ||
-                      option.bestCase
-                  )
-                  return (
-                    <div
-                      key={option.id}
-                      className={`rounded-xl border transition-all duration-200 ${
-                        isSelected
-                          ? `${accents.border} ${accents.bg} shadow-lg`
-                          : 'border-white/10 bg-black/20'
-                      } ${votingClosed ? 'opacity-80' : ''}`}
-                    >
-                      {/* Selectable row */}
-                      <button
-                        type="button"
-                        onClick={() => !votingClosed && setSelectedOption(option.id)}
-                        disabled={votingClosed}
-                        className="w-full text-left p-3 sm:p-5"
-                      >
-                        <div className="flex items-start gap-3">
-                          <span
-                            className={`flex-shrink-0 w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center font-bold text-sm sm:text-base ${accents.badge}`}
-                          >
-                            {option.letter}
-                          </span>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex flex-wrap items-baseline gap-x-2">
-                              <h3 className="text-white text-sm sm:text-base font-semibold">
-                                {option.title}
-                              </h3>
-                              <span className="text-gray-400 text-xs sm:text-sm">
-                                {option.subtitle}
-                              </span>
-                            </div>
-                            <p className="text-gray-400 text-xs sm:text-sm leading-relaxed mt-1.5">
-                              {option.summary}
-                            </p>
-                          </div>
-                          <span
-                            className={`flex-shrink-0 w-5 h-5 rounded-full border-2 mt-1 flex items-center justify-center ${
-                              isSelected ? 'border-white bg-white/90' : 'border-white/30'
-                            }`}
-                          >
-                            {isSelected && (
-                              <span className="w-2.5 h-2.5 rounded-full bg-gray-900" />
-                            )}
-                          </span>
-                        </div>
-                      </button>
-
-                      {/* Details accordion */}
-                      {hasDetails && (
-                        <div className="px-3 sm:px-5 pb-2">
-                          <button
-                            type="button"
-                            onClick={() => setExpandedOption(isExpanded ? null : option.id)}
-                            className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-gray-200 transition-colors pb-2"
-                          >
-                            <span
-                              className={`transition-transform duration-200 ${
-                                isExpanded ? 'rotate-90' : ''
-                              }`}
-                            >
-                              ▶
-                            </span>
-                            {isExpanded ? 'Hide details' : 'Show details'}
-                          </button>
-                          {isExpanded && (
-                            <div className="pb-3 sm:pb-4 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2">
-                              <p className="text-xs sm:text-sm text-gray-400">
-                                <span className="text-gray-300 font-medium">Funds: </span>
-                                {option.fundsImpact}
-                              </p>
-                              <p className="text-xs sm:text-sm text-gray-400">
-                                <span className="text-gray-300 font-medium">Candidate seat: </span>
-                                {option.candidateImpact}
-                              </p>
-                              <p className="text-xs sm:text-sm text-gray-400">
-                                <span className="text-red-300/80 font-medium">Real risk: </span>
-                                {option.realRisk}
-                              </p>
-                              <p className="text-xs sm:text-sm text-gray-400">
-                                <span className="text-emerald-300/80 font-medium">Best case: </span>
-                                {option.bestCase}
-                              </p>
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-
-              {/* Submit */}
-              {!votingClosed && (
                 <PrivyWeb3Button
                   label={
                     isSubmitting
-                      ? 'Submitting...'
+                      ? 'Sending your vote'
                       : previousVote
-                      ? 'Update Your Vote'
-                      : 'Submit Your Vote'
+                      ? 'Change your vote'
+                      : 'Submit your vote'
                   }
+                  signInLabel="Sign in to vote"
                   action={handleSubmit}
                   requiredChain={overviewChain}
                   isDisabled={
                     isSubmitting || !selectedOption || !userBalance || Math.floor(userBalance) <= 0
                   }
-                  className="w-full px-4 sm:px-6 py-2.5 sm:py-3 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white text-sm sm:text-base font-semibold rounded-xl transition-all duration-300 shadow-lg hover:shadow-xl border-0 disabled:opacity-50"
+                  className={styles.wide}
                 />
-              )}
+              </div>
             </div>
+          )}
+
+          {failed ? (
+            !votingClosed && (
+              <div role="status">
+                <h2 className={styles.sub}>Voters</h2>
+                <p className={styles.text}>
+                  The list of voters didn’t load. Refresh the page to try again.
+                </p>
+              </div>
+            )
+          ) : (
+            <div>
+              <h2 className={styles.sub}>Voters</h2>
+              <p className={styles.text} role={isRefreshing ? 'status' : undefined}>
+                {isRefreshing
+                  ? 'Updating the list'
+                  : resultsRevealed
+                  ? 'The number is each voter’s $OVERVIEW.'
+                  : 'Choices stay hidden until voting closes.'}
+              </p>
+              <Votes
+                emptyStateMessage={votingClosed ? 'No one voted.' : 'No one has voted yet.'}
+                voteItems={visibleResults.voters.map((voter) => {
+                  const option = getPathVoteOption(voter.optionId)
+                  return (
+                    <VoterRow
+                      key={voter.address}
+                      voter={voter}
+                      choice={
+                        resultsRevealed &&
+                        option &&
+                        (option.id === 'abstain' ? 'Abstained' : `Option ${option.letter}`)
+                      }
+                      power={whole(voter.votingPower)}
+                    />
+                  )
+                })}
+              />
+            </div>
+          )}
+        </div>
+
+        <section className={styles.section}>
+          <h2 className={home.title}>The options</h2>
+          <ul className={styles.entries}>
+            {PATH_VOTE_OPTIONS.map((option) => (
+              <li key={option.id} className={styles.entry}>
+                <h3 className={styles.entryName}>{optionName(option)}</h3>
+                <p>{option.subtitle}</p>
+                <p>{option.summary}</p>
+                {optionDetails(option)}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className={styles.section}>
+          <h2 className={home.title}>The proposal</h2>
+          {votingClosed && (
+            <p className={styles.text}>
+              This is what voters were given. It describes the flight as it was when the vote
+              opened.
+            </p>
+          )}
+          <p className={styles.text}>
+            After 30 days of post-fundraising carrier negotiation, we engaged 12 companies across
+            the commercial space tourism industry and collected real quotes, draft contracts, flight
+            profiles, and timelines. The community now chooses one of three paths: commit to a
+            stratospheric balloon seat for Frank today, keep options open and continue fundraising
+            toward two seats, or activate refunds.
+          </p>
+          <p className={styles.text}>
+            Voting weight is your live $OVERVIEW balance. Your tokens never leave your wallet. Only
+            your voting power is recorded.
+          </p>
+          <div className={styles.video}>
+            <YouTubeEmbed videoId="YzecKAp9V8U" title="Community update on the flight" />
           </div>
-        </ContentLayout>
-      </Container>
-    </div>
+          <dl className={styles.facts}>
+            {PATH_VOTE_AT_A_GLANCE.map((item) => (
+              <div key={item.label}>
+                <dt>{item.label}</dt>
+                <dd>{item.value}</dd>
+              </div>
+            ))}
+          </dl>
+
+          <More title="What we found in 30 days of talks">
+            {PATH_VOTE_FINDINGS.map((finding) => (
+              <Fragment key={finding.title}>
+                <h3>{finding.title}</h3>
+                <p>{finding.body}</p>
+              </Fragment>
+            ))}
+            <p>
+              A portion of what we received is under NDA: specific quoted prices, draft contract
+              language, and some technical details are not shared publicly. Provider-by-provider
+              scoring (within NDA limits) will be published as NDAs allow.
+            </p>
+          </More>
+
+          <More title="How flight providers are compared">
+            <dl className={styles.facts}>
+              {PATH_VOTE_DILIGENCE_AXES.map((row) => (
+                <div key={row.axis}>
+                  <dt>{row.axis}</dt>
+                  <dd>{row.criteria}</dd>
+                </div>
+              ))}
+            </dl>
+            <p>
+              No provider scores top-of-class on every axis today. The job of the diligence is to
+              surface the trade-offs honestly, not to declare a winner.
+            </p>
+          </More>
+
+          <More title="What happens to the Candidate seat">
+            <p>
+              The original campaign promised a community-selected Candidate flying alongside Frank,
+              chosen through a four-round merit-based process culminating in a $vMOONEY quadratic
+              vote. That process is not cancelled. Its status depends on the path chosen:
+            </p>
+            <ul>
+              <li>
+                Option A: the Candidate seat is deferred, either dropped or contingent on a second
+                fundraise.
+              </li>
+              <li>Option B: the Candidate seat remains an active goal.</li>
+              <li>Option C: the Candidate process is paused indefinitely.</li>
+            </ul>
+          </More>
+        </section>
+      </DirectoryShell>
+      <NoticeFooter isFullwidth />
+    </>
   )
 }
 
@@ -948,13 +719,15 @@ export async function getStaticProps() {
   }
 
   let voteResults: PathVoteResults
+  let failed = false
   try {
     voteResults = await fetchPathVoteResults()
   } catch {
     voteResults = emptyPathVoteResults()
+    failed = true
   }
   return {
-    props: { voteResults, tokenAddress: OVERVIEW_TOKEN_ADDRESS, voteClosedAt: null },
+    props: { voteResults, tokenAddress: OVERVIEW_TOKEN_ADDRESS, voteClosedAt: null, failed },
     revalidate: 60,
   }
 }

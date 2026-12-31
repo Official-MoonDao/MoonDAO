@@ -1,26 +1,14 @@
-import {
-  ArrowRightIcon,
-  ArrowTopRightOnSquareIcon,
-  CheckBadgeIcon,
-  ClockIcon,
-  CurrencyDollarIcon,
-  GiftIcon,
-  LockClosedIcon,
-  UserGroupIcon,
-} from '@heroicons/react/24/outline'
 import confetti from 'canvas-confetti'
 import ERC20ABI from 'const/abis/ERC20.json'
 import FeeHook from 'const/abis/FeeHook.json'
-import { FEE_HOOK_ADDRESSES, DEFAULT_CHAIN_V5 } from 'const/config'
-import { BigNumber } from 'ethers'
-import { ethers } from 'ethers'
-import Link from 'next/link'
-import { useRouter } from 'next/router'
-import React, { useState, useEffect, useContext, useMemo, useCallback } from 'react'
+import { FEE_HOOK_ADDRESSES } from 'const/config'
+import { useState, useEffect, useContext, useMemo, useCallback, useRef } from 'react'
 import toast from 'react-hot-toast'
+import { useSWRConfig } from 'swr'
 import { prepareContractCall, sendAndConfirmTransaction, readContract, getContract } from 'thirdweb'
 import { ethers5Adapter } from 'thirdweb/adapters/ethers5'
 import toastStyle from '../lib/marketplace/marketplace-utils/toastConfig'
+import { walletErrorMessage } from '@/lib/deprize/walletError'
 import useETHPrice from '@/lib/etherscan/useETHPrice'
 import { getWalletEthersProvider } from '@/lib/privy/getWalletEthersProvider'
 import PrivyWalletContext from '@/lib/privy/privy-wallet-context'
@@ -31,13 +19,12 @@ import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import client from '@/lib/thirdweb/client'
 import { useTotalVP } from '@/lib/tokens/hooks/useTotalVP'
 import { nextFeeDistribution } from '@/lib/tokens/nextFeeDistribution'
-import { useActiveAccount, usePrivy, useWallets } from '@/lib/wallet/hooks'
-import Container from '../components/layout/Container'
-import ContentLayout from '../components/layout/ContentLayout'
+import { addUp, formatVMooney, keepKnown, listNames, NetworkRead } from '@/lib/tokens/weeklyRewards'
+import { useActiveAccount, useWallets } from '@/lib/wallet/hooks'
+import DirectoryShell from '../components/directory/DirectoryShell'
+import WeeklyRewards, { WalletState } from '../components/fees/WeeklyRewards'
 import WebsiteHead from '../components/layout/Head'
-import { LoadingSpinner } from '@/components/layout/LoadingSpinner'
 import { NoticeFooter } from '@/components/layout/NoticeFooter'
-import { PrivyWeb3Button } from '@/components/privy/PrivyWeb3Button'
 
 type FeeChainData = {
   chain: Chain
@@ -49,9 +36,29 @@ type FeeChainData = {
   vMooneyBalance: bigint
   hasVMooney: boolean
   checkedInOnChain: boolean
+  /** The balance, or the last check-in, that could not be read. Shown, never counted as 0. */
+  balanceUnread: boolean
+  checkInUnread: boolean
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+/** A read that takes longer than this has failed, so nothing on the page waits forever. */
+const READ_TIMEOUT_MS = 15_000
+
+/** How long a signed-in visitor's wallet gets to connect before the page says it hasn't. */
+const WALLET_TIMEOUT_MS = 12_000
+
+function inTime<T>(read: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('Timed out')), READ_TIMEOUT_MS)
+  })
+  return Promise.race([read, timeout]).finally(() => clearTimeout(timer))
+}
+
+/** "Arbitrum One" is what a wallet calls it. The site says Arbitrum. */
+const networkName = (chain: Chain) => (chain.name ?? getChainSlug(chain)).replace(/ One$/, '')
 
 /**
  * `readContract` calls occasionally fail with
@@ -72,7 +79,7 @@ async function safeRead<T>(
 ): Promise<T | null> {
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
-      return await fn()
+      return await inTime(fn())
     } catch (err: any) {
       const isLast = attempt === retries
       const isBufferDecodeError =
@@ -88,105 +95,43 @@ async function safeRead<T>(
   return null
 }
 
-function formatEth(value: string | null, decimals = 4) {
-  if (value === null) return null
-  const num = Number(value)
-  if (Number.isNaN(num)) return null
-  return num.toFixed(decimals)
-}
-
-function formatUsd(value: string | null, ethPrice?: number) {
-  if (value === null || !ethPrice) return null
-  const num = Number(value) * ethPrice
-  if (Number.isNaN(num)) return null
-  return num.toLocaleString(undefined, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+const feeHook = (chain: Chain) =>
+  getContract({
+    client,
+    address: FEE_HOOK_ADDRESSES[getChainSlug(chain)],
+    abi: FeeHook.abi as any,
+    chain,
   })
-}
 
-function StatCard({
-  icon,
-  label,
-  value,
-  subValue,
-  loading,
-  accent,
-}: {
-  icon: React.ReactNode
-  label: string
-  value: React.ReactNode
-  subValue?: React.ReactNode
-  loading?: boolean
-  accent?: string
-}) {
-  return (
-    <div className="bg-black/20 rounded-none sm:rounded-xl px-3 py-4 sm:p-5 border-y sm:border border-white/10 flex flex-col gap-3 h-full">
-      <div className="flex items-center gap-3">
-        <div
-          className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 ${
-            accent ?? 'bg-gradient-to-br from-blue-500/40 to-purple-600/40'
-          }`}
-        >
-          {icon}
-        </div>
-        <span className="text-xs sm:text-sm uppercase tracking-wider text-gray-400 font-RobotoMono">
-          {label}
-        </span>
-      </div>
-      <div className="mt-auto">
-        {loading ? (
-          <div className="flex items-center gap-2 text-gray-300 text-sm">
-            <LoadingSpinner width="w-4" height="h-4" />
-            Loading...
-          </div>
-        ) : (
-          <>
-            <div className="text-white font-heading font-semibold text-xl sm:text-2xl break-words">
-              {value}
-            </div>
-            {subValue && <div className="text-gray-400 text-xs sm:text-sm mt-1">{subValue}</div>}
-          </>
-        )}
-      </div>
-    </div>
-  )
-}
-
-function HowItWorksStep({
-  step,
-  title,
-  description,
-  icon,
-}: {
-  step: number
-  title: string
-  description: string
-  icon: React.ReactNode
-}) {
-  return (
-    <div className="flex gap-3 sm:gap-4 items-start">
-      <div className="flex flex-col items-center flex-shrink-0">
-        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500/30 to-purple-600/30 border border-white/15 flex items-center justify-center text-white">
-          {icon}
-        </div>
-        <div className="mt-1 text-[10px] tracking-wider text-gray-500 font-RobotoMono uppercase">
-          Step {step}
-        </div>
-      </div>
-      <div className="flex-1 min-w-0">
-        <h3 className="font-heading font-semibold text-white text-sm sm:text-base">{title}</h3>
-        <p className="mt-1 text-sm text-gray-300 leading-relaxed">{description}</p>
-      </div>
-    </div>
-  )
+/**
+ * What `distributeFees` will pay out at the end of the week: the native ETH the
+ * hook holds.
+ */
+async function readHookBalance({ chain, address }: ReturnType<typeof feeHook>): Promise<bigint> {
+  const response = await fetch(chain.rpc, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      method: 'eth_getBalance',
+      params: [address, 'latest'],
+      id: 1,
+      jsonrpc: '2.0',
+    }),
+  })
+  if (!response.ok) throw new Error(`eth_getBalance: HTTP ${response.status}`)
+  const { result, error } = await response.json()
+  if (error) throw new Error(`eth_getBalance: ${error.message ?? 'RPC error'}`)
+  // '0x' or no result at all is a broken answer, not an empty pool.
+  if (typeof result !== 'string' || !/^0x[0-9a-fA-F]+$/.test(result)) {
+    throw new Error(`eth_getBalance: unexpected result ${result}`)
+  }
+  return BigInt(result)
 }
 
 export default function Fees() {
   const account = useActiveAccount()
   const address = account?.address
   const { authenticated } = usePrivyAccount()
-  const router = useRouter()
 
   const { wallets } = useWallets()
   const isTestnet = process.env.NEXT_PUBLIC_CHAIN !== 'mainnet'
@@ -197,123 +142,91 @@ export default function Fees() {
 
   const { selectedChain, setSelectedChain } = useContext(ChainContextV5)
   const { data: ethPrice } = useETHPrice(1, 'ETH_TO_USD')
+  const { mutate } = useSWRConfig()
 
+  // The same for everybody, signed in or not. null while loading.
+  const [pool, setPool] = useState<NetworkRead[] | null>(null)
+  const [weekStarts, setWeekStarts] = useState<NetworkRead[] | null>(null)
+  const [weekCounts, setWeekCounts] = useState<NetworkRead[] | null>(null)
+
+  // This wallet's own.
   const [isCheckedIn, setIsCheckedIn] = useState(false)
-  const [checkedInCount, setCheckedInCount] = useState<number | null>(null)
-  const [feesAvailable, setFeesAvailable] = useState<string | null>(null)
-  const [estimatedFees, setEstimatedFees] = useState<string | null>(null)
+  const [estimates, setEstimates] = useState<NetworkRead[] | null>(null)
   const [feeData, setFeeData] = useState<FeeChainData[]>([])
-  const [weekEnd, setWeekEnd] = useState<number | null>(null)
+  /** The networks left out of `feeData` because they could not be read. null while loading. */
+  const [missingChains, setMissingChains] = useState<string[] | null>(null)
+  const [walletIsLate, setWalletIsLate] = useState(false)
   const { selectedWallet } = useContext(PrivyWalletContext)
-  const { walletVP: VMOONEYBalance } = useTotalVP(address || '')
+  const { walletVP: VMOONEYBalance, isLoading: isVMooneyLoading } = useTotalVP(address || '')
 
-  // Fetch reward pool balance across chains. We hit each FeeHook's native ETH
-  // balance directly via JSON-RPC because that's what `distributeFees` will
-  // pay out from at the end of the week.
+  // A slow answer about the last wallet must not land on this one.
+  const currentAddress = useRef(address)
+  currentAddress.current = address
   useEffect(() => {
-    const fetchBalances = async () => {
-      try {
-        const totalFees = (
-          await Promise.all(
-            chains.map(async (chain) => {
-              const slug = getChainSlug(chain)
-              const hookAddress = FEE_HOOK_ADDRESSES[slug]
-              if (!hookAddress) return BigNumber.from(0)
-              try {
-                const response = await fetch(chain.rpc, {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({
-                    method: 'eth_getBalance',
-                    params: [hookAddress, 'latest'],
-                    id: 1,
-                    jsonrpc: '2.0',
-                  }),
-                })
-                if (!response.ok) {
-                  console.error(
-                    `RPC request failed for ${slug}: ${response.status} ${response.statusText}`
-                  )
-                  return BigNumber.from(0)
-                }
-                const data = await response.json()
-                if (data?.error) {
-                  console.error(`RPC error for ${slug}:`, data.error)
-                  return BigNumber.from(0)
-                }
-                const result = data?.result
-                // Guard against malformed responses like '0x' or non-hex strings
-                // that would otherwise throw inside BigNumber.from.
-                if (typeof result !== 'string' || !/^0x[0-9a-fA-F]+$/.test(result)) {
-                  if (result !== undefined && result !== null) {
-                    console.error(`Invalid eth_getBalance result for ${slug}:`, result)
-                  }
-                  return BigNumber.from(0)
-                }
-                return BigNumber.from(result)
-              } catch (error) {
-                console.error(`Error fetching balance for ${slug}:`, error)
-                return BigNumber.from(0)
-              }
+    setIsCheckedIn(false)
+    setEstimates(null)
+    setFeeData([])
+    setMissingChains(null)
+  }, [address])
+
+  useEffect(() => {
+    if (!authenticated || address) return setWalletIsLate(false)
+    const timer = setTimeout(() => setWalletIsLate(true), WALLET_TIMEOUT_MS)
+    return () => clearTimeout(timer)
+  }, [authenticated, address])
+
+  const readEach = useCallback(
+    (read: (contract: ReturnType<typeof feeHook>) => Promise<unknown>, label: string) =>
+      Promise.all(
+        chains
+          .filter((chain) => FEE_HOOK_ADDRESSES[getChainSlug(chain)])
+          .map(
+            async (chain): Promise<NetworkRead> => ({
+              network: networkName(chain),
+              value: await safeRead(
+                async () => BigInt((await read(feeHook(chain))) as bigint),
+                `${getChainSlug(chain)}.${label}`
+              ),
             })
           )
-        ).reduce((acc, bal) => acc.add(bal || BigNumber.from(0)), BigNumber.from(0))
+      ),
+    [chains]
+  )
 
-        setFeesAvailable(ethers.utils.formatEther(totalFees || BigNumber.from(0)))
-      } catch (e) {
-        console.error('Error fetching balances:', e)
-        setFeesAvailable('0')
-      }
-    }
+  const refreshWeek = useCallback(async () => {
+    const [balances, starts, counts] = await Promise.all([
+      readEach(readHookBalance, 'balance'),
+      readEach(
+        (contract) => readContract({ contract, method: 'weekStart', params: [] }),
+        'weekStart'
+      ),
+      readEach(
+        (contract) => readContract({ contract, method: 'getCheckedInCount', params: [] }),
+        'getCheckedInCount'
+      ),
+    ])
+    setPool((previous) => keepKnown(balances, previous))
+    setWeekStarts((previous) => keepKnown(starts, previous))
+    setWeekCounts((previous) => keepKnown(counts, previous))
+  }, [readEach])
 
-    fetchBalances()
-  }, [chains])
-
-  useEffect(() => {
-    setWeekEnd(nextFeeDistribution(feeData, Date.now()))
-  }, [feeData])
-
-  useEffect(() => {
+  const refreshEstimates = useCallback(async () => {
     if (!address) return
+    const reads = await readEach(
+      (contract) => readContract({ contract, method: 'estimateFees', params: [address] }),
+      'estimateFees'
+    )
+    if (currentAddress.current !== address) return
+    setEstimates((previous) => keepKnown(reads, previous))
+  }, [address, readEach])
 
-    const fetchEstimates = async () => {
-      try {
-        const totalEstimated = (
-          await Promise.all(
-            chains.map(async (chain) => {
-              const slug = getChainSlug(chain)
-              const hookAddress = FEE_HOOK_ADDRESSES[slug]
-              if (!hookAddress) return BigNumber.from(0)
+  useEffect(() => {
+    refreshWeek()
+  }, [refreshWeek])
 
-              const contract = getContract({
-                client,
-                address: hookAddress,
-                abi: FeeHook.abi as any,
-                chain,
-              })
-              const estimate = await safeRead(
-                () =>
-                  readContract({
-                    contract,
-                    method: 'estimateFees',
-                    params: [address],
-                  }),
-                `${slug}.estimateFees`
-              )
-              return BigNumber.from(estimate?.toString() || '0')
-            })
-          )
-        ).reduce((acc, est) => acc.add(est || BigNumber.from(0)), BigNumber.from(0))
-
-        setEstimatedFees(ethers.utils.formatEther(totalEstimated))
-      } catch (e) {
-        console.error('Error fetching estimates:', e)
-        setEstimatedFees('0')
-      }
-    }
-
-    fetchEstimates()
-  }, [address, chains])
+  useEffect(() => {
+    refreshEstimates()
+  }, [refreshEstimates])
 
   // Reusable on-chain status loader. Exposed as a callback so it can be
   // re-run after a check-in to reconcile the UI with the real on-chain state
@@ -422,6 +335,8 @@ export default function Fees() {
             vMooneyBalance: balance,
             hasVMooney,
             checkedInOnChain: safeLast === (start as bigint),
+            balanceUnread: vMooneyBalance == null,
+            checkInUnread: last == null,
           }
         } catch (err) {
           console.error(`Error fetching check-in status for ${slug}:`, err)
@@ -430,15 +345,13 @@ export default function Fees() {
       })
     )
 
-    const results = raw.filter((r) => r !== null) as FeeChainData[]
-    setFeeData(results)
-
-    // checkedInCount is the only thing derived here now. The button's
-    // isCheckedIn state is derived from feeData in a dedicated effect below,
-    // giving a single source of truth that also covers the optimistic
-    // update applied right after a check-in.
-    const totalCount = results.reduce((acc, { count }) => acc + Number(count || BigInt(0)), 0)
-    setCheckedInCount(totalCount)
+    if (currentAddress.current !== address) return
+    setFeeData(raw.filter((r) => r !== null) as FeeChainData[])
+    setMissingChains(
+      chains
+        .filter((chain, i) => !raw[i] && FEE_HOOK_ADDRESSES[getChainSlug(chain)])
+        .map(networkName)
+    )
   }, [address, chains])
 
   useEffect(() => {
@@ -461,7 +374,7 @@ export default function Fees() {
       if (!account) throw new Error('No account found')
 
       if (!feeData || feeData.length === 0) {
-        toast.error('Fee data is still loading. Please try again in a moment.', {
+        toast.error('Your check-in status is still loading. Try again in a moment.', {
           style: toastStyle,
         })
         return
@@ -525,7 +438,7 @@ export default function Fees() {
             return true
           }
         }
-        lastError = `Could not switch your wallet to ${chain.name}. Open your wallet, switch to ${chain.name} manually, then press Check In again.`
+        lastError = `Could not switch your wallet to ${chain.name}. Open your wallet, switch to ${chain.name} there, then check in again.`
         return false
       }
 
@@ -625,7 +538,7 @@ export default function Fees() {
             error?.message?.includes('nonce too low') ||
             error?.message?.includes('underlying network changed') ||
             error?.message?.includes('network changed')
-          lastError = error?.shortMessage || error?.message || 'Transaction failed'
+          lastError = walletErrorMessage(error, 'The transaction did not go through.')
           if (!isRecoverable) {
             console.error(`Check-in failed for ${data.slug}:`, error)
             continue
@@ -659,14 +572,22 @@ export default function Fees() {
 
       const finalWalletChainId = +wallets[selectedWallet]?.chainId?.split(':')[1]
       if (finalWalletChainId !== currentChain.id) {
-        await wallets[selectedWallet].switchChain(currentChain.id)
-        setSelectedChain(currentChain)
-        await waitForChainSwitch(currentChain.id)
+        try {
+          await wallets[selectedWallet].switchChain(currentChain.id)
+          setSelectedChain(currentChain)
+          await waitForChainSwitch(currentChain.id)
+        } catch (err) {
+          // Declining to switch back does not undo a check-in, so don't report one as failed.
+          console.warn('Could not switch back to the first network:', err)
+        }
       }
 
       if (transactionsSent > 0) {
+        const checkedIn = alreadyCheckedInCount + transactionsSent
         toast.success(
-          `Checked in on ${transactionsSent} chain${transactionsSent > 1 ? 's' : ''}!`,
+          checkedIn < eligibleChainsCount
+            ? `Checked in on ${checkedIn} of ${eligibleChainsCount} networks. Check in again for the rest.`
+            : 'You’re checked in for this week.',
           { style: toastStyle }
         )
         confetti({
@@ -675,26 +596,31 @@ export default function Fees() {
           origin: { y: 0.6 },
           shapes: ['circle', 'star'],
           colors: ['#ffffff', '#FFD700', '#00FFFF', '#ff69b4', '#8A2BE2'],
+          disableForReducedMotion: true,
         })
         if (alreadyCheckedInCount + transactionsSent === eligibleChainsCount) {
           setIsCheckedIn(true)
         }
       } else if (eligibleChainsCount === 0) {
+        const unread = [
+          ...(missingChains ?? []),
+          ...feeData.filter((d) => d.balanceUnread).map((d) => networkName(d.chain)),
+        ]
         toast.error(
-          'No vMOONEY detected on Ethereum, Arbitrum, or Base. Lock MOONEY to participate.',
+          unread.length
+            ? `Your vMOONEY could not be read on ${listNames(unread)}. Try again in a moment.`
+            : 'There is no vMOONEY in this wallet on Ethereum, Arbitrum or Base. Lock MOONEY to take part.',
           { style: toastStyle }
         )
       } else if (alreadyCheckedInCount === eligibleChainsCount) {
         toast(
-          "You're already checked in for this week. Rewards are distributed automatically every Thursday.",
+          "You're already checked in for this week. Your share is sent to your wallet after the week ends.",
           { style: toastStyle }
         )
         setIsCheckedIn(true)
       } else {
         toast.error(
-          lastError
-            ? `Check-in failed: ${lastError}`
-            : 'No check-ins were submitted. Please try again.',
+          lastError ? `Check-in failed: ${lastError}` : 'Nothing was sent. Try again in a moment.',
           { style: toastStyle }
         )
       }
@@ -708,314 +634,95 @@ export default function Fees() {
       // delay gives the RPC a moment to propagate before we re-read.
       setTimeout(() => {
         refreshFeeData()
+        refreshWeek()
+        refreshEstimates()
       }, 1500)
     }
   }
 
+  const retry = async () => {
+    await Promise.all([
+      refreshWeek(),
+      refreshEstimates(),
+      refreshFeeData(),
+      // The key `useTotalVP` reads under.
+      address && mutate(`vp-api-${address.toLowerCase()}`),
+    ])
+  }
+
   const hasVMooney = !!(VMOONEYBalance && VMOONEYBalance > 0)
-  const poolEth = formatEth(feesAvailable)
-  const poolUsd = formatUsd(feesAvailable, ethPrice)
-  const yourEth = formatEth(estimatedFees)
-  const yourUsd = formatUsd(estimatedFees, ethPrice)
+
+  const wallet = ((): WalletState => {
+    if (!authenticated) return 'signed-out'
+    if (!address) return walletIsLate ? 'no-wallet' : 'connecting'
+    if (hasVMooney) return 'ready'
+    if (isVMooneyLoading) return 'reading'
+    // No answer is not the same as an answer of 0.
+    return VMOONEYBalance == null ? 'unreadable' : 'no-vmooney'
+  })()
+
+  const payout = useMemo(() => {
+    if (!weekStarts || !weekCounts) return null
+    const weeks = weekStarts.map(({ network, value }, i) => ({
+      network,
+      start: value,
+      count: weekCounts[i].value,
+    }))
+    const known = weeks.flatMap(({ start, count }) =>
+      start === null || count === null ? [] : [{ start, count }]
+    )
+    return {
+      at: nextFeeDistribution(known, Date.now()),
+      missing: weeks
+        .filter(({ start, count }) => start === null || count === null)
+        .map(({ network }) => network),
+      unreadable: known.length === 0,
+    }
+  }, [weekStarts, weekCounts])
 
   return (
     <>
       <WebsiteHead
-        title="Weekly Rewards"
+        title="Weekly rewards"
         description="vMOONEY holders who check in each week share the trading fees from MoonDAO's own MOONEY pools. Rewards are sent automatically."
       />
-      <section id="fees-container" className="overflow-hidden">
-        <Container>
-          <ContentLayout
-            header="Weekly Rewards"
-            description="Hold vMOONEY and check in each week for a share of MoonDAO's trading fees."
-            preFooter={
-              <NoticeFooter
-                defaultTitle="Need Help?"
-                defaultDescription="Submit a ticket in the support channel on MoonDAO's Discord!"
-                defaultButtonText="Submit a Ticket"
-                defaultButtonLink="https://moondao.com/discord"
-                imageWidth={200}
-                imageHeight={200}
-              />
+      <div id="fees-container">
+        <DirectoryShell
+          title="Weekly rewards"
+          intro="Hold vMOONEY and check in each week for a share of MoonDAO’s trading fees."
+          artwork="/assets/home-print/rainbow-dusk.webp"
+        >
+          <WeeklyRewards
+            pool={pool && addUp(pool)}
+            checkIns={weekCounts && addUp(weekCounts)}
+            payout={payout}
+            estimate={estimates && addUp(estimates)}
+            ethPrice={ethPrice}
+            wallet={wallet}
+            rows={
+              missingChains &&
+              feeData.map((d) => ({
+                network: networkName(d.chain),
+                vMooney: d.balanceUnread ? null : formatVMooney(d.vMooneyBalance),
+                hasVMooney: d.hasVMooney,
+                checkedIn: d.checkInUnread && !d.checkedInOnChain ? null : d.checkedInOnChain,
+              }))
             }
-            mainPadding
-            isProfile
-            mode="compact"
-            popOverEffect={false}
-            branded={false}
-          >
-            <div className="flex flex-col gap-3 sm:gap-6">
-              {/* How it works */}
-              <div className="bg-black/20 rounded-none sm:rounded-xl px-3 py-4 sm:p-5 border-y sm:border border-white/10">
-                <div className="flex flex-col gap-4">
-                  <div>
-                    <h2 className="font-heading font-semibold text-white text-base sm:text-lg">
-                      How Weekly Rewards Work
-                    </h2>
-                    <p className="mt-2 text-sm sm:text-base text-gray-300 leading-relaxed">
-                      MoonDAO owns MOONEY/ETH pools on Ethereum, Arbitrum and Base that collect
-                      trading fees. Each week, the ETH collected on a chain is split among the
-                      vMOONEY holders who checked in there, in proportion to their vMOONEY.
-                      Providing liquidity yourself does not earn these rewards.
-                    </p>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-2">
-                    <HowItWorksStep
-                      step={1}
-                      title="Lock MOONEY"
-                      description="Lock MOONEY to receive vMOONEY. The longer and larger you lock, the more vMOONEY (and the larger your share)."
-                      icon={<LockClosedIcon className="w-5 h-5" />}
-                    />
-                    <HowItWorksStep
-                      step={2}
-                      title="Check In Weekly"
-                      description="Sign one transaction per chain where you hold vMOONEY. This registers you as a participant in this week's pool."
-                      icon={<CheckBadgeIcon className="w-5 h-5" />}
-                    />
-                    <HowItWorksStep
-                      step={3}
-                      title="Receive ETH Automatically"
-                      description="After the week ends, ETH is sent straight to the wallets that checked in. There is nothing to claim."
-                      icon={<GiftIcon className="w-5 h-5" />}
-                    />
-                  </div>
-
-                  <div className="mt-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs sm:text-sm text-gray-400 border-t border-white/10 pt-4">
-                    <div className="flex items-center gap-2">
-                      <ClockIcon className="w-4 h-4" />
-                      <span>Each chain pays out about a week after its last payout</span>
-                    </div>
-                    <Link
-                      href="/docs"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-blue-300 hover:text-blue-200 transition-colors"
-                    >
-                      Read the docs
-                      <ArrowTopRightOnSquareIcon className="w-3.5 h-3.5" />
-                    </Link>
-                  </div>
-                </div>
-              </div>
-
-              {/* Stats */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-                <StatCard
-                  icon={<CurrencyDollarIcon className="w-5 h-5 text-white" />}
-                  label="Reward Pool"
-                  value={poolEth ? `${poolEth} ETH` : 'Loading...'}
-                  subValue={poolUsd ? `~$${poolUsd}` : undefined}
-                  loading={feesAvailable === null}
-                  accent="bg-gradient-to-br from-emerald-500/40 to-teal-600/40"
-                />
-                <StatCard
-                  icon={<GiftIcon className="w-5 h-5 text-white" />}
-                  label="Your Estimated Reward"
-                  value={
-                    !address
-                      ? 'Sign in to view'
-                      : !hasVMooney
-                      ? 'Lock MOONEY'
-                      : yourEth
-                      ? `${yourEth} ETH`
-                      : 'Calculating...'
-                  }
-                  subValue={address && hasVMooney && yourUsd ? `~$${yourUsd}` : undefined}
-                  loading={!!address && hasVMooney && estimatedFees === null}
-                  accent="bg-gradient-to-br from-purple-500/40 to-pink-600/40"
-                />
-                <StatCard
-                  icon={<UserGroupIcon className="w-5 h-5 text-white" />}
-                  label="Participants This Week"
-                  value={checkedInCount === null ? 'Loading...' : checkedInCount.toLocaleString()}
-                  subValue={
-                    checkedInCount !== null
-                      ? checkedInCount === 1
-                        ? '1 check-in across all chains'
-                        : `${checkedInCount} check-ins across all chains`
-                      : undefined
-                  }
-                  loading={checkedInCount === null}
-                  accent="bg-gradient-to-br from-blue-500/40 to-indigo-600/40"
-                />
-                <StatCard
-                  icon={<ClockIcon className="w-5 h-5 text-white" />}
-                  label="Next Distribution"
-                  value={
-                    weekEnd
-                      ? new Date(weekEnd).toLocaleDateString(undefined, {
-                          month: 'short',
-                          day: 'numeric',
-                        })
-                      : weekEnd === 0
-                      ? 'Due now'
-                      : feeData.length
-                      ? 'After a check-in'
-                      : 'TBD'
-                  }
-                  subValue={
-                    weekEnd
-                      ? new Date(weekEnd).toLocaleTimeString(undefined, {
-                          hour: 'numeric',
-                          minute: '2-digit',
-                        })
-                      : undefined
-                  }
-                  loading={weekEnd === null && !!address && !feeData.length}
-                  accent="bg-gradient-to-br from-amber-500/40 to-orange-600/40"
-                />
-              </div>
-
-              {/* Action card */}
-              <div className="bg-black/20 rounded-none sm:rounded-xl px-3 py-4 sm:p-5 border-y sm:border border-white/10">
-                {!authenticated ? (
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                    <div>
-                      <h2 className="font-heading font-semibold text-white text-base sm:text-lg">
-                        Connect your wallet to check in
-                      </h2>
-                      <p className="mt-1 text-sm text-gray-300">
-                        Sign in with an account that holds vMOONEY to participate in this week's
-                        reward pool.
-                      </p>
-                    </div>
-                    <PrivyWeb3Button
-                      v5
-                      requiredChain={DEFAULT_CHAIN_V5}
-                      label="Sign In"
-                      action={() => {}}
-                      className="px-6 py-3 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white font-RobotoMono rounded-xl transition-all duration-300 shadow-lg whitespace-nowrap"
-                    />
-                  </div>
-                ) : !hasVMooney ? (
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                    <div>
-                      <h2 className="font-heading font-semibold text-white text-base sm:text-lg">
-                        Lock MOONEY to start earning
-                      </h2>
-                      <p className="mt-1 text-sm text-gray-300">
-                        Only vMOONEY holders qualify for the weekly reward pool. Lock MOONEY to
-                        receive vMOONEY.
-                      </p>
-                    </div>
-                    <PrivyWeb3Button
-                      v5
-                      requiredChain={DEFAULT_CHAIN_V5}
-                      label="Get vMOONEY"
-                      action={() => router.push('/lock')}
-                      className="px-6 py-3 bg-gradient-to-r from-orange-500 to-red-600 hover:from-orange-600 hover:to-red-700 text-white font-RobotoMono rounded-xl transition-all duration-300 shadow-lg whitespace-nowrap"
-                    />
-                  </div>
-                ) : (
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                    <div className="flex-1">
-                      <h2 className="font-heading font-semibold text-white text-base sm:text-lg">
-                        {isCheckedIn ? "You're checked in for this week" : 'Check in for this week'}
-                      </h2>
-                      <p className="mt-1 text-sm text-gray-300">
-                        {isCheckedIn
-                          ? 'Your share will be sent to your wallet automatically after the week ends.'
-                          : 'Sign one transaction per chain where you hold vMOONEY to register for this week. The wallet may prompt you to switch networks.'}
-                      </p>
-                    </div>
-                    <PrivyWeb3Button
-                      skipNetworkCheck
-                      action={handleCheckIn}
-                      label={isCheckedIn ? 'Checked In' : 'Check In Now'}
-                      className={`px-6 py-3 font-RobotoMono rounded-xl transition-all duration-300 shadow-lg whitespace-nowrap ${
-                        isCheckedIn
-                          ? 'bg-gradient-to-r from-green-500 to-emerald-600 cursor-not-allowed'
-                          : 'bg-gradient-to-r from-blue-500 via-purple-600 to-pink-600 hover:from-blue-600 hover:via-purple-700 hover:to-pink-700 text-white'
-                      }`}
-                      isDisabled={!address || isCheckedIn}
-                    />
-                  </div>
-                )}
-              </div>
-
-              {/* Per-chain breakdown */}
-              {address && hasVMooney && feeData.length > 0 && (
-                <div className="bg-black/20 rounded-none sm:rounded-xl px-3 py-4 sm:p-5 border-y sm:border border-white/10">
-                  <h2 className="font-heading font-semibold text-white text-base sm:text-lg mb-3">
-                    Your Status By Chain
-                  </h2>
-                  <div className="overflow-x-auto -mx-3 sm:mx-0">
-                    <table className="min-w-full text-sm">
-                      <thead>
-                        <tr className="text-left text-gray-400 border-b border-white/10">
-                          <th className="px-3 py-2 font-RobotoMono uppercase text-xs tracking-wider">
-                            Chain
-                          </th>
-                          <th className="px-3 py-2 font-RobotoMono uppercase text-xs tracking-wider">
-                            vMOONEY
-                          </th>
-                          <th className="px-3 py-2 font-RobotoMono uppercase text-xs tracking-wider">
-                            Status
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {feeData.map((d) => {
-                          const balance = Number(
-                            ethers.utils.formatEther(BigNumber.from(d.vMooneyBalance ?? 0))
-                          )
-                          let status: React.ReactNode = (
-                            <span className="text-gray-500">Not eligible</span>
-                          )
-                          if (d.hasVMooney) {
-                            status = d.checkedInOnChain ? (
-                              <span className="inline-flex items-center gap-1.5 text-emerald-300">
-                                <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                                Checked in
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1.5 text-amber-300">
-                                <span className="w-2 h-2 rounded-full bg-amber-400" />
-                                Needs check-in
-                              </span>
-                            )
-                          }
-                          return (
-                            <tr key={d.slug} className="border-b border-white/5 last:border-b-0">
-                              <td className="px-3 py-3 text-white capitalize">
-                                {d.chain.name ?? d.slug}
-                              </td>
-                              <td className="px-3 py-3 text-gray-200 font-RobotoMono">
-                                {balance.toLocaleString(undefined, {
-                                  minimumFractionDigits: 0,
-                                  maximumFractionDigits: 4,
-                                })}
-                              </td>
-                              <td className="px-3 py-3">{status}</td>
-                            </tr>
-                          )
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                  <p className="mt-3 text-xs text-gray-500">
-                    A check-in transaction is required on each chain where you hold vMOONEY. Chains
-                    where you have a 0 balance are skipped automatically.
-                  </p>
-                </div>
-              )}
-
-              {/* Footer link to in-app dashboard widget */}
-              <div className="text-center pt-2 pb-4">
-                <Link
-                  href="/dashboard"
-                  className="inline-flex items-center gap-2 text-sm text-blue-300 hover:text-blue-200 transition-colors"
-                >
-                  <span>Back to dashboard</span>
-                  <ArrowRightIcon className="w-4 h-4" />
-                </Link>
-              </div>
-            </div>
-          </ContentLayout>
-        </Container>
-      </section>
+            missingRows={missingChains ?? []}
+            isCheckedIn={isCheckedIn}
+            checkInDisabled={!address || isCheckedIn}
+            onCheckIn={handleCheckIn}
+            onRetry={retry}
+          />
+        </DirectoryShell>
+      </div>
+      <NoticeFooter
+        defaultTitle="Need Help?"
+        defaultDescription="Submit a ticket in the support channel on MoonDAO's Discord!"
+        defaultButtonText="Submit a Ticket"
+        defaultButtonLink="https://moondao.com/discord"
+        isFullwidth
+      />
     </>
   )
 }

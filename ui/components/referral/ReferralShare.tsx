@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import { inviteLink } from '@/lib/citizen/referralTrial'
+import home from '@/components/home/citizen/CitizenHome.module.css'
+import form from '@/components/layout/Form.module.css'
 import { SHARE_ICONS } from '@/components/referral/shareIcons'
+import styles from './Referral.module.css'
 
 const SHARE_TEXT =
   "I'm giving you a free month at MoonDAO, the Internet's Space Program. Come build the future of space with me."
@@ -42,37 +45,31 @@ export default function ReferralShare({ citizenId, name }: { citizenId: string; 
     }
   }
 
-  const buttonClass =
-    'flex aspect-square w-10 min-w-0 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white transition hover:scale-110 hover:bg-white/20'
-
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-2">
+    <div className={styles.share}>
+      <div className={styles.linkRow}>
         <input
           readOnly
           value={link}
           aria-label="Your invite link"
           onFocus={(event) => event.currentTarget.select()}
-          className="min-w-0 flex-1 truncate rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-xs text-slate-300"
+          className={form.field}
         />
-        <button
-          type="button"
-          onClick={copyLink}
-          className="gradient-2 referral-shine relative overflow-hidden whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold text-white"
-        >
+        <button type="button" onClick={copyLink} disabled={!link} className={home.button}>
           Copy link
         </button>
       </div>
-      <div className="flex gap-1.5" aria-label="Share your invite link" role="group">
+      <div className={styles.ways} aria-label="Share your invite link" role="group">
         {shareTargets(link).map(({ label, href }) => (
           <a
             key={label}
-            href={href}
+            // Until the link is known there is nothing to share.
+            href={link ? href : undefined}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label={`Share by ${label}`}
+            aria-label={label === 'Email' ? 'Share by email' : `Share on ${label}`}
             title={label}
-            className={buttonClass}
+            className={styles.way}
           >
             {SHARE_ICONS[label]}
           </a>
@@ -82,7 +79,7 @@ export default function ReferralShare({ citizenId, name }: { citizenId: string; 
             type="button"
             aria-label="More ways to share"
             title="More"
-            className={buttonClass}
+            className={styles.way}
             onClick={() => {
               // Rejects when the person closes the share sheet.
               navigator.share({ text: SHARE_TEXT, url: link }).catch(() => {})

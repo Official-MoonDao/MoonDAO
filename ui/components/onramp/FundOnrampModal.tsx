@@ -1,7 +1,6 @@
 import { DEPLOYED_ORIGIN } from 'const/config'
 import { useRouter } from 'next/router'
 import React, { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Toaster } from 'react-hot-toast'
 import useOnrampJWT from '@/lib/coinbase/useOnrampJWT'
 import { OnrampAsset } from '@/lib/onramp/assets'
 import { getChainSlug } from '@/lib/thirdweb/chain'
@@ -169,7 +168,6 @@ export const FundOnrampModal: React.FC<FundOnrampModalProps> = ({
       onExited={() => setPresent(false)}
       returnFocusRef={returnFocusRef}
     >
-      <Toaster />
       <FundOnramp
         key={opening}
         ref={fundOnrampRef}

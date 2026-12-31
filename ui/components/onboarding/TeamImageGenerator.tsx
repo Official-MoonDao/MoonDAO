@@ -1,13 +1,49 @@
 // Team Image Generator
 import html2canvas from 'html2canvas-pro'
-import Image from 'next/image'
 import { useEffect, useMemo, useState } from 'react'
+import toast from 'react-hot-toast'
 import FileInput from '../layout/FileInput'
 import IPFSRenderer from '../layout/IPFSRenderer'
+import home from '../home/citizen/CitizenHome.module.css'
+import form from '../layout/Form.module.css'
+import styles from './TeamImageGenerator.module.css'
 
-export function ImageGenerator({ currImage, setImage, nextStage, stage }: any) {
+/** Width and height of the saved picture. */
+const SIZE = 400
+
+/** The flag on screen, as a file. */
+async function takePicture(flag: HTMLElement): Promise<File> {
+  // The flag is narrower than the picture on a phone, so scale it up to fill it.
+  const width = flag.offsetWidth
+  const canvas = await html2canvas(flag, { width, height: width, scale: SIZE / width })
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
+  if (!blob) throw new Error('The picture came out empty')
+  return new File([blob], 'teamPic.png', { type: 'image/png' })
+}
+
+function Flag({ image }: { image: string }) {
+  return (
+    <div className={styles.picture}>
+      <div
+        id="teamPic"
+        className={styles.flag}
+        style={{ backgroundImage: "url('/moondao-team-flag.png')" }}
+      >
+        <div
+          id="user-image"
+          className={styles.print}
+          style={{ backgroundImage: `url('${image}')` }}
+        />
+      </div>
+    </div>
+  )
+}
+
+/** Picks a team's picture and hands it over as it will be shown. */
+export function ImageGenerator({ currImage, setImage, nextStage }: any) {
   const [inputImage, setInputImage] = useState<File>()
   const [isReplacing, setIsReplacing] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
 
   const inputImageUrl = useMemo(
     () => (inputImage ? URL.createObjectURL(inputImage) : undefined),
@@ -26,30 +62,20 @@ export function ImageGenerator({ currImage, setImage, nextStage, stage }: any) {
   }
 
   async function submitImage() {
-    if (!document.getElementById('teamPic'))
-      return console.error('teamPic is not defined')
+    if (inputImage) {
+      const flag = document.getElementById('teamPic')
+      if (!flag) return console.error('teamPic is not defined')
 
-    if (inputImage) {        // @ts-expect-error
-        await html2canvas(document.getElementById('teamPic'), {
-          width: 400,
-          height: 400,
-          scale: 1
-        }).then((canvas) => {
-        const img = canvas.toDataURL('image/png')
-
-        //Convert from base64 to file
-        const byteString = atob(img.split(',')[1])
-        const mimeString = img.split(',')[0].split(':')[1].split(';')[0]
-        const ab = new ArrayBuffer(byteString.length)
-        const ia = new Uint8Array(ab)
-        for (let i = 0; i < byteString.length; i++) {
-          ia[i] = byteString.charCodeAt(i)
-        }
-        const blob = new Blob([ab], { type: mimeString })
-        const file = new File([blob], 'teamPic.png', { type: mimeString })
-
-        setImage(file)
-      })
+      setIsSaving(true)
+      try {
+        setImage(await takePicture(flag))
+      } catch (error) {
+        console.error('Failed to make the team picture:', error)
+        toast.error("The picture didn't work. Try again, or choose another one.")
+        setIsSaving(false)
+        return
+      }
+      setIsSaving(false)
     }
     nextStage()
   }
@@ -57,112 +83,62 @@ export function ImageGenerator({ currImage, setImage, nextStage, stage }: any) {
   // Uploading a replacement for an existing image
   const showUploader = !inputImage && (!currImage || isReplacing)
 
+  if (showUploader) {
+    return (
+      <div className={styles.stack}>
+        <FileInput
+          file={inputImage}
+          setFile={handleNewFile}
+          noBlankImages
+          accept="image/png, image/jpeg, image/webp, image/gif"
+          acceptText="PNG, JPEG, WebP or GIF"
+        />
+        {currImage ? (
+          <button type="button" className={form.quiet} onClick={() => setIsReplacing(false)}>
+            Keep the current picture
+          </button>
+        ) : (
+          <Flag image="/assets/image-placeholder.svg" />
+        )}
+      </div>
+    )
+  }
+
   return (
-    <div className="animate-fadeIn flex flex-col gap-6">
-      {/* Upload zone */}
-      {showUploader && (
-        <div className="flex flex-col gap-4">
-          {currImage && isReplacing && (
-            <button
-              onClick={() => setIsReplacing(false)}
-              className="self-start text-xs text-slate-500 hover:text-white transition-colors"
-            >
-              ← Keep current image
-            </button>
-          )}
-          <FileInput
-            file={inputImage}
-            setFile={handleNewFile}
-            noBlankImages
-            accept="image/png, image/jpeg, image/webp, image/gif, image/svg"
-            acceptText="PNG, JPEG, WEBP, GIF, SVG"
-          />
-          {!currImage && (
-            <div className="rounded-2xl border border-white/[0.08] bg-slate-900/40 overflow-hidden">
-              <div
-                id="teamPic"
-                className="w-full aspect-square max-w-[400px] mx-auto bg-[url('/moondao-team-flag.png')] bg-cover relative flex overflow-hidden"
-              >
-                <div
-                  id="user-image"
-                  style={{
-                    backgroundImage: `url('/assets/image-placeholder.svg')`,
-                  }}
-                  className="h-[48%] w-[75%] mt-[29%] ml-[15%] bg-contain bg-no-repeat bg-center mix-blend-multiply"
-                />
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Preview of current or newly selected image */}
-      {!showUploader && (inputImage || currImage) && (
-        <div className="flex flex-col gap-3">
-          <p className="text-sm text-slate-400">
-            {inputImage ? 'New team image preview' : 'Current team image'}
-          </p>
-
-          <div className="rounded-2xl border border-white/[0.08] bg-slate-900/40 overflow-hidden">
-            {currImage && !inputImage && (
-              <div
-                id="teamPic"
-                className="w-full aspect-square max-w-[400px] mx-auto relative flex overflow-hidden"
-              >
-                <IPFSRenderer
-                  className="p-0 m-0"
-                  src={currImage}
-                  width={400}
-                  height={400}
-                  alt="Team Image"
-                />
-              </div>
-            )}
-
-            {inputImage && (
-              <div
-                id="teamPic"
-                className="w-full aspect-square max-w-[400px] mx-auto bg-[url('/moondao-team-flag.png')] bg-cover relative flex overflow-hidden"
-              >
-                <div
-                  id="user-image"
-                  style={{
-                    backgroundImage: `url(${inputImageUrl})`,
-                  }}
-                  className="h-[48%] w-[75%] mt-[29%] ml-[15%] bg-contain bg-no-repeat bg-center mix-blend-multiply"
-                />
-              </div>
-            )}
+    <div className={styles.stack}>
+      {inputImage && inputImageUrl ? (
+        <Flag image={inputImageUrl} />
+      ) : (
+        <div className={styles.picture}>
+          <div id="teamPic" className={styles.current}>
+            <IPFSRenderer
+              src={currImage}
+              width={SIZE}
+              height={SIZE}
+              alt="Your team's picture now"
+            />
           </div>
         </div>
       )}
-
-      {/* Continue — only when not mid-replace */}
-      {!isReplacing && (currImage || inputImage) && (
-        <div className="flex flex-col gap-3">
-          <button
-            className="w-full py-3 rounded-2xl border border-slate-500 hover:border-slate-300 text-slate-300 hover:text-white font-medium transition-colors"
-            onClick={() => {
-              if (inputImage) {
-                setInputImage(undefined)
-              } else {
-                setIsReplacing(true)
-              }
-            }}
-          >
-            Change image
-          </button>
-          <button
-            className="w-full py-3 gradient-2 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 rounded-2xl font-semibold text-white flex items-center justify-center gap-2"
-            onClick={submitImage}
-          >
-            Continue
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" />
-            </svg>
-          </button>
-        </div>
-      )}
+      <div className={`${form.actions} ${styles.actions}`}>
+        <button
+          type="button"
+          className={home.ghost}
+          disabled={isSaving}
+          onClick={() => {
+            if (inputImage) {
+              setInputImage(undefined)
+            } else {
+              setIsReplacing(true)
+            }
+          }}
+        >
+          Change picture
+        </button>
+        <button type="button" className={home.button} disabled={isSaving} onClick={submitImage}>
+          {isSaving ? 'Saving the picture…' : 'Continue'}
+        </button>
+      </div>
     </div>
   )
 }

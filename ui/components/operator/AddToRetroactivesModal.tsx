@@ -1,9 +1,12 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import toast from 'react-hot-toast'
 import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
 import { PROJECT_ACTIVE } from '@/lib/nance/types'
 import { Project } from '@/lib/project/useProjectData'
-import Modal from '@/components/layout/Modal'
+import tools from '@/components/admin/AdminTools.module.css'
+import home from '@/components/home/citizen/CitizenHome.module.css'
+import form from '@/components/layout/Form.module.css'
+import SiteDialog from '@/components/layout/SiteDialog'
 
 type Props = {
   project: Project
@@ -36,7 +39,57 @@ function tryParseJson(value: string): unknown | undefined | null {
   }
 }
 
+const plural = (n: number) => `${n} transaction${n === 1 ? '' : 's'}`
+
+const EXPLORER = process.env.NEXT_PUBLIC_CHAIN?.toLowerCase().includes('sepolia')
+  ? 'https://sepolia.arbiscan.io'
+  : 'https://arbiscan.io'
+
+function Choices<T extends string>({
+  legend,
+  current,
+  name,
+  value,
+  onChange,
+  disabled,
+  options,
+}: {
+  legend: string
+  /** What is on record now. */
+  current: string
+  name: string
+  value: T
+  onChange: (value: T) => void
+  disabled: boolean
+  options: { value: T; label: string; note?: string }[]
+}) {
+  return (
+    <fieldset className={tools.choices}>
+      <legend>
+        {legend} <span>(now {current})</span>
+      </legend>
+      {options.map((option) => (
+        <label key={option.value}>
+          <input
+            type="radio"
+            name={name}
+            value={option.value}
+            checked={value === option.value}
+            onChange={() => onChange(option.value)}
+            disabled={disabled}
+          />
+          <span>
+            {option.label}
+            {option.note && <small>{option.note}</small>}
+          </span>
+        </label>
+      ))}
+    </fieldset>
+  )
+}
+
 export default function AddToRetroactivesModal({ project, onClose, onSuccess }: Props) {
+  const id = useId()
   const [finalReportLink, setFinalReportLink] = useState(
     typeof project.finalReportLink === 'string' ? project.finalReportLink : ''
   )
@@ -70,11 +123,11 @@ export default function AddToRetroactivesModal({ project, onClose, onSuccess }: 
 
   const submit = async () => {
     if (distroInvalid) {
-      toast.error('Reward distribution must be valid JSON.', { style: toastStyle })
+      toast.error('The reward split must be valid JSON.', { style: toastStyle })
       return
     }
     if (upfrontInvalid) {
-      toast.error('Upfront payments must be valid JSON.', { style: toastStyle })
+      toast.error('The upfront payments must be valid JSON.', { style: toastStyle })
       return
     }
     if (
@@ -84,7 +137,7 @@ export default function AddToRetroactivesModal({ project, onClose, onSuccess }: 
       eligibleAction === 'noop' &&
       activeAction === 'noop'
     ) {
-      toast.error('Nothing to update — fill in at least one field or toggle.', {
+      toast.error('There is nothing to change. Fill in a field or choose an option first.', {
         style: toastStyle,
       })
       return
@@ -117,13 +170,19 @@ export default function AddToRetroactivesModal({ project, onClose, onSuccess }: 
         body: JSON.stringify(body),
         signal: controller.signal,
       })
-      const json = await res.json()
-      if (!res.ok) {
-        throw new Error(json?.error || `Request failed with status ${res.status}`)
+      // A gateway timeout answers with a web page, not JSON.
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json) {
+        // A batch that fails partway has already sent the ones before.
+        setResultTxs(json?.submittedTxs || [])
+        throw new Error(
+          json?.error ||
+            `The request failed (${res.status}). Some of it may have gone through, so check the block explorer before trying again.`
+        )
       }
       setResultTxs(json.txs || [])
       setStatus('success')
-      toast.success(`Submitted ${json.txs?.length || 0} transaction(s).`, {
+      toast.success(`${plural(json.txs?.length || 0)} sent.`, {
         style: toastStyle,
       })
       onSuccess?.()
@@ -131,8 +190,8 @@ export default function AddToRetroactivesModal({ project, onClose, onSuccess }: 
       console.error('AddToRetroactivesModal submit failed:', err)
       const message =
         err?.name === 'AbortError'
-          ? 'Request timed out. The transactions may still be processing — check the block explorer before retrying.'
-          : err?.message || 'Failed to submit operator transactions.'
+          ? 'This is taking too long. The transactions may still go through, so check the block explorer before trying again.'
+          : err?.message || 'The transactions were not sent. Try again.'
       toast.error(message, {
         style: toastStyle,
       })
@@ -145,247 +204,168 @@ export default function AddToRetroactivesModal({ project, onClose, onSuccess }: 
   const isSubmitting = status === 'submitting'
 
   return (
-    <Modal
+    <SiteDialog
       id="add-to-retroactives-modal"
-      setEnabled={(open) => {
-        if (!open) onClose()
-      }}
-      title={`Add Project #${project.id} to Retroactives`}
-      size="lg"
-    >
-      <div className="flex flex-col gap-5 text-sm">
-        <div className="bg-white/5 rounded-lg p-4 border border-white/10">
-          <p className="text-gray-300">
-            <span className="font-semibold text-white">{project.name}</span>
-          </p>
-          <p className="text-xs text-gray-400 mt-1">
-            Q{project.quarter} {project.year} • active={project.active} • eligible={project.eligible}
-          </p>
+      title="Report and rewards"
+      intro={`#${project.id} ${project.name}, Q${project.quarter} ${project.year}`}
+      onClose={onClose}
+      footer={
+        <div className={form.actions}>
+          <button type="button" onClick={submit} disabled={isSubmitting} className={home.button}>
+            {isSubmitting ? 'Sending…' : 'Sign and send'}
+          </button>
+          <button type="button" onClick={onClose} disabled={isSubmitting} className={home.ghost}>
+            Close
+          </button>
         </div>
+      }
+    >
+      <div className={form.form}>
+        <p className={form.notice}>
+          Sent on-chain by the owner wallet on our server (GCP HSM). A field left empty keeps what
+          is on record.
+        </p>
 
-        <label className="flex flex-col gap-1">
-          <span className="text-xs uppercase tracking-wider text-gray-400">
-            Final Report Link (Google Doc URL)
-          </span>
+        <div>
+          <label htmlFor={`${id}-report`} className={form.label}>
+            Final report <span>(Google Doc link)</span>
+          </label>
           <input
+            id={`${id}-report`}
             type="url"
             value={finalReportLink}
             onChange={(e) => setFinalReportLink(e.target.value)}
             placeholder="https://docs.google.com/document/d/..."
-            className="bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-white placeholder:text-gray-600 focus:outline-none focus:border-blue-400/40"
+            className={form.field}
             disabled={isSubmitting}
           />
           {project.finalReportLink && (
-            <span className="text-[11px] text-gray-500">
-              Existing: {project.finalReportLink}
-            </span>
+            <p className={form.hint}>On record: {project.finalReportLink}</p>
           )}
-        </label>
+        </div>
 
-        <label className="flex flex-col gap-1">
-          <span className="text-xs uppercase tracking-wider text-gray-400">
-            Reward Distribution JSON (optional)
-          </span>
+        <div>
+          <label htmlFor={`${id}-split`} className={form.label}>
+            Reward split <span>(JSON, optional)</span>
+          </label>
           <textarea
+            id={`${id}-split`}
             value={rewardDistribution}
             onChange={(e) => setRewardDistribution(e.target.value)}
             rows={3}
             placeholder={'{"0xabc...":60,"0xdef...":40}'}
-            className={`bg-black/40 border rounded-lg px-3 py-2 text-white placeholder:text-gray-600 focus:outline-none font-mono text-xs ${
-              distroInvalid ? 'border-red-400/60' : 'border-white/10 focus:border-blue-400/40'
-            }`}
+            className={form.field}
+            aria-invalid={distroInvalid}
+            aria-describedby={distroInvalid ? `${id}-split-error` : undefined}
             disabled={isSubmitting}
           />
           {distroInvalid && (
-            <span className="text-[11px] text-red-400">Invalid JSON</span>
+            <p id={`${id}-split-error`} className={form.error}>
+              This isn’t valid JSON.
+            </p>
           )}
-        </label>
+        </div>
 
-        <label className="flex flex-col gap-1">
-          <span className="text-xs uppercase tracking-wider text-gray-400">
-            Upfront Payments JSON (optional)
-          </span>
+        <div>
+          <label htmlFor={`${id}-upfront`} className={form.label}>
+            Upfront payments <span>(JSON, optional)</span>
+          </label>
           <textarea
+            id={`${id}-upfront`}
             value={upfrontPayments}
             onChange={(e) => setUpfrontPayments(e.target.value)}
             rows={3}
             placeholder={'{"0xabc...":10,"0xdef...":5,"vMOONEY":{"0xabc...":10000}}'}
-            className={`bg-black/40 border rounded-lg px-3 py-2 text-white placeholder:text-gray-600 focus:outline-none font-mono text-xs ${
-              upfrontInvalid ? 'border-red-400/60' : 'border-white/10 focus:border-blue-400/40'
-            }`}
+            className={form.field}
+            aria-invalid={upfrontInvalid}
+            aria-describedby={upfrontInvalid ? `${id}-upfront-error` : undefined}
             disabled={isSubmitting}
           />
           {upfrontInvalid && (
-            <span className="text-[11px] text-red-400">Invalid JSON</span>
+            <p id={`${id}-upfront-error`} className={form.error}>
+              This isn’t valid JSON.
+            </p>
           )}
-        </label>
-
-        <div className="flex flex-col gap-3 bg-white/5 rounded-lg p-4 border border-white/10">
-          <div className="flex flex-col gap-1">
-            <span className="text-xs uppercase tracking-wider text-gray-400 flex items-center gap-2">
-              Eligible flag
-              <span className="text-[11px] normal-case tracking-normal text-gray-500">
-                current: <code>{String(project.eligible)}</code>
-              </span>
-            </span>
-            <div className="flex flex-col gap-1 mt-1">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="radio"
-                  name="eligible-action"
-                  value="noop"
-                  checked={eligibleAction === 'noop'}
-                  onChange={() => setEligibleAction('noop')}
-                  disabled={isSubmitting}
-                />
-                <span className="text-gray-200">Leave unchanged</span>
-              </label>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="radio"
-                  name="eligible-action"
-                  value="set"
-                  checked={eligibleAction === 'set'}
-                  onChange={() => setEligibleAction('set')}
-                  disabled={isSubmitting}
-                />
-                <span className="text-gray-200">
-                  Add to retro cohort (<code>eligible = 1</code>)
-                </span>
-                {project.eligible === 1 && (
-                  <span className="text-[11px] text-green-400">already 1</span>
-                )}
-              </label>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="radio"
-                  name="eligible-action"
-                  value="clear"
-                  checked={eligibleAction === 'clear'}
-                  onChange={() => setEligibleAction('clear')}
-                  disabled={isSubmitting}
-                />
-                <span className="text-gray-200">
-                  Remove from retro cohort (<code>eligible = 0</code>)
-                </span>
-                {project.eligible !== 1 && (
-                  <span className="text-[11px] text-amber-400">
-                    not currently 1
-                  </span>
-                )}
-              </label>
-            </div>
-          </div>
-          <div className="flex flex-col gap-1">
-            <span className="text-xs uppercase tracking-wider text-gray-400 flex items-center gap-2">
-              Active flag
-              <span className="text-[11px] normal-case tracking-normal text-gray-500">
-                current: <code>{String(project.active)}</code>
-              </span>
-            </span>
-            <div className="flex flex-col gap-1 mt-1">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="radio"
-                  name="active-action"
-                  value="noop"
-                  checked={activeAction === 'noop'}
-                  onChange={() => setActiveAction('noop')}
-                  disabled={isSubmitting}
-                />
-                <span className="text-gray-200">Leave unchanged</span>
-              </label>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="radio"
-                  name="active-action"
-                  value="activate"
-                  checked={activeAction === 'activate'}
-                  onChange={() => setActiveAction('activate')}
-                  disabled={isSubmitting}
-                />
-                <span className="text-gray-200">
-                  Set <code>active = 2</code> (PROJECT_ACTIVE — required so it
-                  appears in the current pool)
-                </span>
-                {Number(project.active) === PROJECT_ACTIVE && (
-                  <span className="text-[11px] text-green-400">already active</span>
-                )}
-              </label>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="radio"
-                  name="active-action"
-                  value="deactivate"
-                  checked={activeAction === 'deactivate'}
-                  onChange={() => setActiveAction('deactivate')}
-                  disabled={isSubmitting}
-                />
-                <span className="text-gray-200">
-                  Set not active (<code>active = 0</code>) — no longer running,
-                  not a retro-reward candidate
-                </span>
-                {Number(project.active) !== PROJECT_ACTIVE && (
-                  <span className="text-[11px] text-amber-400">
-                    not currently active
-                  </span>
-                )}
-              </label>
-            </div>
-          </div>
         </div>
 
-        {(() => {
-          const explorerBaseUrl = process.env.NEXT_PUBLIC_CHAIN?.toLowerCase().includes(
-            'sepolia'
-          )
-            ? 'https://sepolia.arbiscan.io'
-            : 'https://arbiscan.io'
+        <Choices<EligibleAction>
+          legend="Retroactive rewards"
+          current={`eligible = ${project.eligible}`}
+          name="eligible-action"
+          value={eligibleAction}
+          onChange={setEligibleAction}
+          disabled={isSubmitting}
+          options={[
+            { value: 'noop', label: 'Leave as it is' },
+            {
+              value: 'set',
+              label: 'Put up for rewards (eligible = 1)',
+              note: project.eligible === 1 ? 'It already is.' : undefined,
+            },
+            {
+              value: 'clear',
+              label: 'Take off the rewards (eligible = 0)',
+              note: project.eligible !== 1 ? 'It isn’t up for rewards now.' : undefined,
+            },
+          ]}
+        />
 
-          return (
-            resultTxs.length > 0 && (
-              <div className="bg-green-500/10 border border-green-400/30 rounded-lg p-3">
-                <p className="text-green-300 text-xs font-semibold mb-2">
-                  Submitted {resultTxs.length} transaction(s):
-                </p>
-                <ul className="space-y-1 text-xs">
-                  {resultTxs.map((t) => (
-                    <li key={t.hash} className="text-gray-200">
-                      <span className="text-gray-400">{t.label}</span> →{' '}
-                      <a
-                        href={`${explorerBaseUrl}/tx/${t.hash}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-blue-400 hover:underline break-all"
-                      >
-                        {t.hash}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )
-          )
-        })()}
-        <div className="flex justify-end gap-2 pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 rounded-lg text-gray-300 hover:text-white transition"
-            disabled={isSubmitting}
+        <Choices<ActiveAction>
+          legend="Status"
+          current={`active = ${project.active}`}
+          name="active-action"
+          value={activeAction}
+          onChange={setActiveAction}
+          disabled={isSubmitting}
+          options={[
+            { value: 'noop', label: 'Leave as it is' },
+            {
+              value: 'activate',
+              label: 'Active (active = 2)',
+              note: `Needed for it to appear in the current pool.${
+                Number(project.active) === PROJECT_ACTIVE ? ' It already is.' : ''
+              }`,
+            },
+            {
+              value: 'deactivate',
+              label: 'Not active (active = 0)',
+              note: `No longer running, and not up for rewards.${
+                Number(project.active) !== PROJECT_ACTIVE ? ' It isn’t active now.' : ''
+              }`,
+            },
+          ]}
+        />
+
+        {resultTxs.length > 0 && (
+          <div
+            className={form.notice}
+            data-tone={status === 'error' ? 'bad' : 'good'}
+            role="status"
           >
-            Close
-          </button>
-          <button
-            type="button"
-            onClick={submit}
-            disabled={isSubmitting}
-            className="px-4 py-2 rounded-lg bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white font-RobotoMono shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {isSubmitting ? 'Sending…' : 'Sign & Submit (HSM)'}
-          </button>
-        </div>
+            <p>
+              <strong>
+                {status === 'error'
+                  ? `${plural(resultTxs.length)} sent before it failed`
+                  : `${plural(resultTxs.length)} sent`}
+              </strong>
+            </p>
+            <ul className={tools.list}>
+              {resultTxs.map((t) => (
+                <li key={t.hash}>
+                  <a
+                    href={`${EXPLORER}/tx/${t.hash}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={tools.link}
+                  >
+                    {t.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
-    </Modal>
+    </SiteDialog>
   )
 }

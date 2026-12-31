@@ -26,6 +26,8 @@ import { getChainSlug } from '@/lib/thirdweb/chain'
 import client from '@/lib/thirdweb/client'
 import { useActiveAccount } from '@/lib/wallet/hooks'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
+import home from '../home/citizen/CitizenHome.module.css'
+import styles from './Renewal.module.css'
 
 const BALANCE_ABI = [
   {
@@ -171,40 +173,20 @@ export default function ClaimCitizenshipMooney({
   if (view.kind === 'loading') {
     // Right after a purchase the claim is expected, so its space is held and
     // nothing below it moves under someone's finger.
-    return plain ? (
-      <div
-        aria-hidden
-        className="h-[176px] rounded-2xl border border-white/10 bg-white/[0.04] motion-safe:animate-pulse"
-      />
-    ) : null
+    return plain ? <div aria-hidden className={`${styles.claim} ${styles.holding}`} /> : null
   }
 
   return (
-    <div
-      id="claim-citizenship-mooney"
-      className={
-        plain
-          ? 'rounded-2xl border border-white/15 bg-white/[0.04] p-4'
-          : 'border-2 border-[#f7f4ff] bg-[#070b34] p-5'
-      }
-    >
-      <h3
-        className={
-          plain
-            ? 'mb-1 text-base font-semibold text-white'
-            : 'mb-1 text-lg font-semibold text-white'
-        }
-      >
-        Claim your voting power
-      </h3>
+    <div id="claim-citizenship-mooney" className={styles.claim}>
+      <h3 className={`${home.title} ${styles.claimTitle}`}>Claim your voting power</h3>
       {view.kind === 'missing' ? (
-        <p className="text-slate-300 text-sm leading-relaxed">
-          The MOONEY from your citizenship is no longer in this wallet, so it can&apos;t be locked
-          for voting power.
+        <p className={styles.text}>
+          The MOONEY from your citizenship is no longer in this wallet, so it can’t be locked for
+          voting power.
         </p>
       ) : (
         <>
-          <p className="text-slate-300 text-sm leading-relaxed mb-4">
+          <p className={styles.text}>
             Your citizenship bought {formatMooneyAmount(view.pending)} MOONEY. Lock it for one year
             to get vMOONEY voting power.
             {view.shortfall
@@ -216,13 +198,9 @@ export default function ClaimCitizenshipMooney({
           <PrivyWeb3Button
             id="claim-citizenship-mooney-button"
             label="Lock MOONEY"
-            loadingLabel="Locking..."
+            loadingLabel="Locking…"
             requiredChain={DEFAULT_CHAIN_V5}
-            className={
-              plain
-                ? 'w-full rounded-xl !bg-white/[0.12] !bg-none !text-[15px] font-semibold'
-                : 'rounded-xl text-sm'
-            }
+            className={plain ? 'w-full' : ''}
             action={async () => {
               if (!account || view.kind !== 'claim')
                 throw new Error('Connect a wallet to lock MOONEY')

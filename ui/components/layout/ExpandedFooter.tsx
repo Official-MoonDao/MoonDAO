@@ -14,6 +14,8 @@ import {
   CoinMarketCapIcon,
   LogoSidebar,
 } from '@/components/assets'
+import CitizenButton from '../home/citizen/CitizenButton'
+import Chevron from './Chevron'
 import Disclaimer from './Disclaimer'
 import ReportBugButton from './ReportBugButton'
 import styles from './ExpandedFooter.module.css'
@@ -43,8 +45,8 @@ const socialLinks: SocialLink[] = [
 ]
 
 const legalLinks = [
-  { text: 'Privacy Policy', href: '/privacy-policy' },
-  { text: 'Terms of Service', href: '/terms-of-service' },
+  { text: 'Privacy policy', href: '/privacy-policy' },
+  { text: 'Terms of service', href: '/terms-of-service' },
 ]
 
 /** The opt-out icon the California regulations pair with the "Your Privacy Choices" link. */
@@ -55,26 +57,6 @@ function PrivacyChoicesIcon() {
       <path d="M17.2 0.5h5.8a6.5 6.5 0 0 1 0 13h-9.2z" fill="#06f" />
       <path d="m6 7.2 2.3 2.4 4-5.2" fill="none" stroke="#06f" strokeWidth="1.6" />
       <path d="m19.8 4.6 4.8 4.8m0-4.8-4.8 4.8" stroke="#fff" strokeWidth="1.6" />
-    </svg>
-  )
-}
-
-function Arrow({ className }: { className?: string }) {
-  return (
-    <svg
-      className={className}
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      <path d="M5 12h14" />
-      <path d="m13 6 6 6-6 6" />
     </svg>
   )
 }
@@ -94,15 +76,7 @@ function FooterGroup({ group }: { group: NavGroup }) {
           onClick={() => setOpen(!open)}
         >
           {group.name}
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden>
-            <path
-              d="m6 9 6 6 6-6"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
+          <Chevron size={16} />
         </button>
         <span className={styles.columnName}>
           {group.href ? <Link href={group.href}>{group.name}</Link> : group.name}
@@ -136,8 +110,8 @@ type ExpandedFooterProps = {
 
 export function ExpandedFooter({
   callToActionBody,
-  callToActionTitle = 'Join the Network',
-  callToActionButtonText = 'Learn More',
+  callToActionTitle = 'Join the network',
+  callToActionButtonText = 'Learn more',
   callToActionButtonLink = '/join',
   hasCallToAction = true,
   isFullwidth = true,
@@ -173,9 +147,7 @@ export function ExpandedFooter({
         <div className={styles.top}>
           <div className={styles.brand}>
             <Link href="/" className={styles.logo} aria-label="MoonDAO home">
-              {/* LogoSidebar is scaled 120% and pulled left; the padding puts its
-                  mark back on the text edge. */}
-              <span className="block w-[162px] pl-[18px]">
+              <span className={styles.wordmark}>
                 <LogoSidebar />
               </span>
             </Link>
@@ -184,10 +156,9 @@ export function ExpandedFooter({
                 <p className={styles.statement}>{signoff.title}</p>
                 {signoff.body && <p className={styles.tagline}>{signoff.body}</p>}
                 {signoff.button && (
-                  <Link href={signoff.button.href} className={styles.button}>
+                  <CitizenButton href={signoff.button.href} className={styles.button}>
                     {signoff.button.text}
-                    <Arrow className={styles.buttonArrow} />
-                  </Link>
+                  </CitizenButton>
                 )}
               </div>
             )}
@@ -225,20 +196,20 @@ export function ExpandedFooter({
             <Disclaimer isCentered={false} />
           </div>
           <div className={styles.legal}>
-            <span className={styles.copyright}>© {new Date().getFullYear()} MoonDAO</span>
+            {/* A page built in December can be opened in January, so the browser's year wins. */}
+            <span className={styles.copyright} suppressHydrationWarning>
+              {`© ${new Date().getFullYear()} MoonDAO`}
+            </span>
             {legalLinks.map((link) => (
               <Link key={link.href} href={link.href} className={styles.legalLink}>
                 {link.text}
               </Link>
             ))}
-            <Link
-              href="/privacy-choices"
-              className={`${styles.legalLink} inline-flex items-center gap-2`}
-            >
+            <Link href="/privacy-choices" className={`${styles.legalLink} ${styles.privacyLink}`}>
               Your Privacy Choices
               <PrivacyChoicesIcon />
             </Link>
-            <ReportBugButton className={styles.bugLink} />
+            <ReportBugButton className={styles.legalLink} />
           </div>
         </div>
       </div>

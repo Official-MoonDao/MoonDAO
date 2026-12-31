@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { LoadingSpinner } from '../layout/LoadingSpinner'
 import { OnrampDialog } from '../onramp/OnrampDialog'
 import { CloseButton } from '../onramp/OnrampLayout'
+import home from '../home/citizen/CitizenHome.module.css'
+import styles from '../onramp/Onramp.module.css'
 
 interface MoonPayWidgetModalProps {
   /** Signed checkout link, usually requested before this opened. */
@@ -44,16 +46,13 @@ export function MoonPayWidgetModal({ url, onClose, onUnavailable }: MoonPayWidge
       onExited={onClose}
       className="flex h-[92vh] flex-col supports-[height:100dvh]:h-[92dvh] sm:!h-[min(720px,90vh)]"
     >
-      <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-5 py-2">
-        <h2 className="text-base font-semibold text-white">Pay with MoonPay</h2>
+      <div className={`${styles.head} shrink-0 pb-3`}>
+        <h2 className={home.title}>Pay with MoonPay</h2>
         <CloseButton onClick={() => setOpen(false)} testId="moonpay-widget-close" />
       </div>
       <div className="relative min-h-0 flex-1">
         {!loaded && (
-          <div
-            role="status"
-            className="absolute inset-0 flex items-center justify-center gap-2 text-sm text-neutral-400"
-          >
+          <div role="status" className={`${styles.wait} gap-2`}>
             <LoadingSpinner width="w-4" height="h-4" />
             Opening payment…
           </div>

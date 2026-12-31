@@ -1,12 +1,14 @@
 import { annualPaymentTerms, citizenVotingTerms } from 'const/joinPageContent'
 import { ReactNode } from 'react'
 import { formatEthAmount, type CitizenCheckout } from '@/lib/onboarding/useCitizenCheckout'
+import form from '@/components/layout/Form.module.css'
+import flow from './flow/Flow.module.css'
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex justify-between gap-4 py-1">
-      <dt className="text-slate-400">{label}</dt>
-      <dd className="text-right tabular-nums text-white">{children}</dd>
+    <div>
+      <dt>{label}</dt>
+      <dd>{children}</dd>
     </div>
   )
 }
@@ -52,23 +54,21 @@ export default function CitizenPriceDetails({
 
   return (
     <>
-      <dl>
+      <dl className={form.facts}>
         <Row label="12 months of citizenship">
           {price.discountPercent !== null && (
-            <span className="mr-2 text-slate-500 line-through">
-              {formatEthAmount(price.fullEth)} ETH
-            </span>
+            <s className={flow.was}>{formatEthAmount(price.fullEth)} ETH</s>
           )}
-          {membershipEth > 0 ? `${formatEthAmount(membershipEth)} ETH` : 'Checking'}
+          {membershipEth > 0 ? `${formatEthAmount(membershipEth)} ETH` : 'Not known yet'}
         </Row>
         <Row label="Network fee, about">
-          {feesEth > 0 ? `${formatEthAmount(feesEth)} ETH` : 'Checking'}
+          {feesEth > 0 ? `${formatEthAmount(feesEth)} ETH` : 'Not known yet'}
         </Row>
       </dl>
       {chains.length > 1 && price.discountPercent === null && (
-        <fieldset className="mt-3" disabled={locked}>
-          <legend className="text-slate-400">Pay from</legend>
-          <div className="mt-1.5 flex gap-2">
+        <fieldset className="mt-4" disabled={locked}>
+          <legend>Pay from</legend>
+          <div className={flow.choices}>
             {chains.map((option) => {
               const selected = option.id === chain?.id
               return (
@@ -77,11 +77,7 @@ export default function CitizenPriceDetails({
                   type="button"
                   aria-pressed={selected}
                   onClick={() => selectChain(option)}
-                  className={`min-h-[44px] flex-1 rounded-lg border px-2 text-[13px] font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${
-                    selected
-                      ? 'border-indigo-400 bg-indigo-400/15 text-white'
-                      : 'border-white/15 text-slate-300 hover:border-white/30 hover:text-white'
-                  }`}
+                  className={flow.choice}
                 >
                   {option.name?.replace(' One', '')}
                 </button>
@@ -90,7 +86,7 @@ export default function CitizenPriceDetails({
           </div>
         </fieldset>
       )}
-      <p className="mt-3 text-slate-400">
+      <p className="mt-4">
         {price.discountPercent !== null &&
           `Your invite takes ${price.discountPercent}% off the first year. Later years are full price. `}
         {annualPaymentTerms} {citizenVotingTerms(price.checkoutLive)}

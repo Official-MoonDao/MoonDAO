@@ -1,17 +1,3 @@
-import {
-  BriefcaseIcon,
-  CalendarDaysIcon,
-  CheckBadgeIcon,
-  HandRaisedIcon,
-  PlayCircleIcon,
-  SparklesIcon,
-  StarIcon,
-  TagIcon,
-  UserGroupIcon,
-  UserCircleIcon,
-  UserPlusIcon,
-} from '@heroicons/react/24/outline'
-import Image from 'next/image'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import useSWR from 'swr'
@@ -22,228 +8,109 @@ import type {
   SectionKind,
   SummaryLink,
 } from '@/lib/activity-summary/prompt'
-import { getIPFSGateway } from '@/lib/ipfs/gateway'
+import directory from '@/components/directory/Directory.module.css'
+import DirectoryImage from '@/components/directory/DirectoryImage'
+import CitizenButton from '@/components/home/citizen/CitizenButton'
+import home from '@/components/home/citizen/CitizenHome.module.css'
+import styles from './ActivitySummary.module.css'
 
-const SECTION_STYLES: Record<
-  SectionKind,
-  {
-    label: string
-    spotlightLabel?: string
-    icon: typeof SparklesIcon
-    gradient: string
-    text: string
+/** `featured` is for a section about something that isn't new this week. */
+const HEADINGS: Record<SectionKind, { new: string; featured?: string }> = {
+  governance: { new: 'Votes and proposals', featured: 'Project spotlight' },
+  events: { new: 'Coming up' },
+  townhall: { new: 'Town Hall' },
+  citizens: { new: 'New Citizens' },
+  citizenSpotlight: { new: 'Citizen spotlight' },
+  teams: { new: 'New Teams', featured: 'Team spotlight' },
+  jobs: { new: 'New jobs', featured: 'Job spotlight' },
+  marketplace: { new: 'New in the marketplace', featured: 'Marketplace spotlight' },
+  contributions: { new: 'Contributions' },
+}
+
+class RequestError extends Error {
+  constructor(readonly status: number) {
+    super(`Activity summary request failed: ${status}`)
   }
-> = {
-  governance: {
-    label: 'Governance',
-    spotlightLabel: 'Project Spotlight',
-    icon: CheckBadgeIcon,
-    gradient: 'from-emerald-500 to-green-600',
-    text: 'text-emerald-300',
-  },
-  events: {
-    label: 'Upcoming',
-    icon: CalendarDaysIcon,
-    gradient: 'from-pink-500 to-rose-600',
-    text: 'text-pink-300',
-  },
-  townhall: {
-    label: 'Town Hall',
-    icon: PlayCircleIcon,
-    gradient: 'from-blue-600 to-indigo-600',
-    text: 'text-blue-300',
-  },
-  citizens: {
-    label: 'New Citizens',
-    icon: UserPlusIcon,
-    gradient: 'from-green-500 to-teal-600',
-    text: 'text-teal-300',
-  },
-  citizenSpotlight: {
-    label: 'Citizen Spotlight',
-    spotlightLabel: 'Citizen Spotlight',
-    icon: UserCircleIcon,
-    gradient: 'from-sky-500 to-indigo-600',
-    text: 'text-sky-300',
-  },
-  teams: {
-    label: 'New Teams',
-    spotlightLabel: 'Team Spotlight',
-    icon: UserGroupIcon,
-    gradient: 'from-purple-500 to-indigo-600',
-    text: 'text-purple-300',
-  },
-  jobs: {
-    label: 'Jobs',
-    spotlightLabel: 'Job Spotlight',
-    icon: BriefcaseIcon,
-    gradient: 'from-blue-500 to-cyan-600',
-    text: 'text-cyan-300',
-  },
-  marketplace: {
-    label: 'Marketplace',
-    spotlightLabel: 'Marketplace Spotlight',
-    icon: TagIcon,
-    gradient: 'from-orange-500 to-amber-600',
-    text: 'text-amber-300',
-  },
-  contributions: {
-    label: 'Community Contributions',
-    icon: HandRaisedIcon,
-    gradient: 'from-fuchsia-500 to-purple-600',
-    text: 'text-fuchsia-300',
-  },
 }
 
 async function fetchSummary(url: string): Promise<ActivitySummary> {
   const res = await fetch(url)
-  if (!res.ok) throw new Error(`Activity summary request failed: ${res.status}`)
+  if (!res.ok) throw new RequestError(res.status)
   return res.json()
 }
 
-function formatDay(iso: string): string {
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return ''
-  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+function formatDate(iso: string, options: Intl.DateTimeFormatOptions): string {
+  const date = new Date(iso)
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleString('en-US', options)
 }
 
-function formatEventTime(iso: string): string {
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return ''
-  return d.toLocaleString(undefined, {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  })
+const DAY: Intl.DateTimeFormatOptions = { month: 'long', day: 'numeric' }
+const EVENT_TIME: Intl.DateTimeFormatOptions = {
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+  timeZoneName: 'short',
 }
 
-function SummarySkeleton() {
-  return (
-    <div className="animate-pulse space-y-2.5" aria-hidden="true">
-      <div className="h-4 bg-white/10 rounded w-3/4" />
-      <div className="h-3 bg-white/5 rounded w-full" />
-      <div className="h-3 bg-white/5 rounded w-5/6" />
-    </div>
+function Row({ link }: { link: SummaryLink }) {
+  const detail = [link.startAt && formatDate(link.startAt, EVENT_TIME), link.detail]
+    .filter(Boolean)
+    .join(', ')
+  const content: ReactNode = (
+    <>
+      {link.image && (
+        <span className={styles.picture}>
+          <DirectoryImage src={link.image} name={link.label} sizes="2.75rem" />
+        </span>
+      )}
+      <span className={styles.words}>
+        <span className={styles.name}>{link.label}</span>
+        {detail && <span className={styles.detail}>{detail}</span>}
+      </span>
+    </>
   )
-}
-
-function LinkTarget({
-  link,
-  className,
-  children,
-}: {
-  link: SummaryLink
-  className: string
-  children: ReactNode
-}) {
   if (link.href.startsWith('http')) {
     return (
-      <a href={link.href} target="_blank" rel="noreferrer" className={className}>
-        {children}
+      <a href={link.href} target="_blank" rel="noopener noreferrer" className={styles.link}>
+        {content}
       </a>
     )
   }
   return (
-    <Link href={link.href} className={className}>
-      {children}
+    <Link href={link.href} className={styles.link}>
+      {content}
     </Link>
   )
 }
 
-function LinkChip({ link, gradient }: { link: SummaryLink; gradient: string }) {
-  if (link.more) {
-    return (
-      <LinkTarget
-        link={link}
-        className="inline-flex items-center px-3 py-1.5 rounded-full text-xs text-white/55 hover:text-white bg-white/[0.04] hover:bg-white/[0.09] transition-colors"
-      >
-        {link.label}
-      </LinkTarget>
-    )
-  }
-  const isEvent = Boolean(link.startAt)
-  const detail = isEvent
-    ? [formatEventTime(link.startAt!), link.detail].filter(Boolean).join(' · ')
-    : link.detail
-
-  return (
-    <LinkTarget
-      link={link}
-      className="group inline-flex items-center gap-2 max-w-full pl-1 pr-3 py-1 rounded-full bg-white/[0.04] hover:bg-white/[0.09] transition-colors"
-    >
-      <span
-        className={`${
-          isEvent ? 'w-9' : 'w-6'
-        } h-6 rounded-full flex-shrink-0 overflow-hidden bg-gradient-to-br ${gradient} flex items-center justify-center`}
-      >
-        {link.image ? (
-          <Image
-            src={getIPFSGateway(link.image)}
-            alt=""
-            width={isEvent ? 36 : 24}
-            height={24}
-            className="w-full h-full object-cover"
-            unoptimized
-          />
-        ) : (
-          <span className="text-white text-[10px] font-bold">
-            {link.label?.[0]?.toUpperCase() ?? '?'}
-          </span>
-        )}
-      </span>
-      <span className="min-w-0 leading-tight">
-        <span className="block text-xs text-white/85 group-hover:text-white truncate">
-          {link.label}
-        </span>
-        {detail && <span className="block text-[10px] text-white/40 truncate">{detail}</span>}
-      </span>
-    </LinkTarget>
-  )
-}
-
-function SectionRow({ section }: { section: ActivitySummarySection }) {
-  const style = SECTION_STYLES[section.kind]
-  const Icon = style.icon
-  const label = (section.spotlight && style.spotlightLabel) || style.label
-  // The governance section links once to the vote page; show it as a button.
-  const voteLink =
+function Section({ section }: { section: ActivitySummarySection }) {
+  const heading = HEADINGS[section.kind]
+  // With proposals to vote on, the section links once, to the vote page.
+  const vote =
     section.kind === 'governance' && !section.spotlight && section.links[0]?.href === '/projects'
       ? section.links[0]
       : null
 
   return (
-    <li className="flex gap-3.5 py-4 first:pt-1">
-      <span className="w-8 h-8 rounded-full bg-white/[0.05] flex items-center justify-center flex-shrink-0">
-        <Icon className={`w-4 h-4 ${style.text}`} />
-      </span>
-      <div className="min-w-0 flex-1">
-        <p
-          className={`flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider leading-8 ${style.text}`}
-        >
-          {section.spotlight && <StarIcon className="w-3 h-3" />}
-          {label}
-        </p>
-        <p className="text-sm text-white/70 leading-relaxed">{section.summary}</p>
-        {voteLink ? (
-          <Link
-            href={voteLink.href}
-            className="inline-flex items-center gap-1.5 mt-3 px-3.5 py-1.5 text-xs font-semibold rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 transition-colors"
-          >
-            {voteLink.label} →
-          </Link>
+    <li className={styles.section}>
+      <h2 className={home.title}>{(section.spotlight && heading.featured) || heading.new}</h2>
+      <div>
+        <p className={styles.summary}>{section.summary}</p>
+        {vote ? (
+          <CitizenButton href={vote.href} className={styles.vote}>
+            {vote.label}
+          </CitizenButton>
         ) : (
           section.links.length > 0 && (
-            <div className="flex flex-wrap gap-2 mt-3">
+            <ul className={styles.links}>
               {section.links.map((link) => (
-                <LinkChip
-                  key={`${link.href}-${link.label}`}
-                  link={link}
-                  gradient={style.gradient}
-                />
+                <li key={`${link.href}-${link.label}`}>
+                  <Row link={link} />
+                </li>
               ))}
-            </div>
+            </ul>
           )
         )}
       </div>
@@ -251,48 +118,68 @@ function SectionRow({ section }: { section: ActivitySummarySection }) {
   )
 }
 
+function Waiting() {
+  return (
+    <div role="status">
+      <p className={styles.note}>Getting this week’s summary. This can take up to a minute.</p>
+      <div className={directory.waiting} aria-hidden>
+        {[0, 1, 2].map((row) => (
+          <div key={row} className={styles.section}>
+            <span className={styles.bar} />
+            <div>
+              <div className={styles.bar} />
+              <div className={styles.bar} />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 /** AI summary of the past week, section by section. The body of /this-week. */
 export default function ActivitySummaryCard() {
-  const { data, error, isLoading } = useSWR(
+  const { data, error, isLoading, mutate } = useSWR(
     `/api/activity-summary?v=${ACTIVITY_SUMMARY_VERSION}`,
     fetchSummary,
     { revalidateOnFocus: false, shouldRetryOnError: false }
   )
 
-  if (error || (!isLoading && !data)) {
+  if (isLoading) return <Waiting />
+
+  if (!data?.sections?.length) {
+    // 503 is the server saying there is no summary. Anything else is a failed read.
+    const failed = error && !(error instanceof RequestError && error.status === 503)
     return (
-      <p className="py-6 text-sm text-white/60">
-        This week&apos;s summary isn&apos;t ready yet. Check back soon, or read the{' '}
-        <Link href="/news" className="text-blue-300 underline underline-offset-4">
-          latest news
-        </Link>
-        .
-      </p>
+      <div className={styles.message} role="status">
+        <h2 className={home.title}>
+          {failed
+            ? 'We couldn’t load this week’s summary.'
+            : 'This week’s summary isn’t ready yet.'}
+        </h2>
+        <p className={home.body}>
+          {failed ? 'Check your connection and try again.' : 'Try again later today.'}
+        </p>
+        <button type="button" className={home.ghost} onClick={() => mutate()}>
+          Try again
+        </button>
+      </div>
     )
   }
 
+  const period = [data.periodStart, data.periodEnd].map((iso) => formatDate(iso, DAY))
+
   return (
-    <div>
-      {!data ? (
-        <SummarySkeleton />
-      ) : (
-        <>
-          <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mb-2 text-xs text-white/40">
-            <SparklesIcon className="w-3.5 h-3.5 text-purple-300/70" />
-            <span>
-              {formatDay(data.periodStart)} – {formatDay(data.periodEnd)}
-            </span>
-            <span className="ml-auto text-[10px] text-white/25">
-              AI summary · may contain mistakes
-            </span>
-          </p>
-          <ul className="divide-y divide-white/[0.06]">
-            {data.sections.map((section) => (
-              <SectionRow key={section.kind} section={section} />
-            ))}
-          </ul>
-        </>
-      )}
-    </div>
+    <>
+      <p className={styles.note}>
+        {period.every(Boolean) && `${period.join(' to ')}. `}Written by AI, so check anything that
+        matters.
+      </p>
+      <ul className={styles.list}>
+        {data.sections.map((section) => (
+          <Section key={section.kind} section={section} />
+        ))}
+      </ul>
+    </>
   )
 }

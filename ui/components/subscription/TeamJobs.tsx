@@ -1,15 +1,16 @@
-//EntityJobs.tsx
-import Image from 'next/image'
 import { useRouter } from 'next/router'
 import { useEffect, useState } from 'react'
 import { readContract } from 'thirdweb'
 import { isJobOpen } from '@/lib/jobs/jobMetadata'
+import { isProjectOwnerId } from '@/lib/project/projectOwnerId'
 import { useTablelandQuery } from '@/lib/swr/useTablelandQuery'
 import Job, { Job as JobType } from '../jobs/Job'
 import JobCitizenUpsell from '../jobs/JobCitizenUpsell'
-import StandardButton from '../layout/StandardButton'
-import Card from './Card'
 import TeamJobModal from './TeamJobModal'
+import home from '../home/citizen/CitizenHome.module.css'
+import form from '../layout/Form.module.css'
+import records from '../profile/Records.module.css'
+import styles from './TeamPosts.module.css'
 
 type TeamJobsProps = {
   teamId: string
@@ -20,8 +21,10 @@ type TeamJobsProps = {
   jobs?: JobType[] // Optional: can be provided externally to avoid fetching
   /** Re-reads `jobs` when they are provided externally. */
   onRefresh?: () => void
-  /** Render for managers even with no jobs, so they can post the first one. */
+  /** Say so when there are no jobs, instead of leaving the section out. */
   showWhenEmpty?: boolean
+  /** For a place that already has its own space around it. */
+  flush?: boolean
 }
 
 export default function TeamJobs({
@@ -33,13 +36,13 @@ export default function TeamJobs({
   jobs: externalJobs,
   onRefresh,
   showWhenEmpty = false,
+  flush = false,
 }: TeamJobsProps) {
   const router = useRouter()
   const [internalJobs, setInternalJobs] = useState<JobType[]>()
   const [teamJobModalEnabled, setTeamJobModalEnabled] = useState(false)
   const [tableName, setTableName] = useState<string | null>(null)
-
-  const jobIcon = '/./assets/icon-job.svg'
+  const [tableFailed, setTableFailed] = useState(false)
 
   const shouldFetch = !externalJobs
 
@@ -56,6 +59,7 @@ export default function TeamJobs({
         setTableName(name)
       } catch (error) {
         console.error('Error fetching table name:', error)
+        setTableFailed(true)
       }
     }
     getTableName()
@@ -63,7 +67,7 @@ export default function TeamJobs({
 
   const statement =
     shouldFetch && tableName ? `SELECT * FROM ${tableName} WHERE teamId = ${teamId}` : null
-  const { data, mutate } = useTablelandQuery(statement, {
+  const { data, error, mutate } = useTablelandQuery(statement, {
     revalidateOnFocus: false,
   })
 
@@ -113,62 +117,58 @@ export default function TeamJobs({
     }
   }, [router])
 
-  if (!jobs?.[0] && !(showWhenEmpty && isManager)) return null
+  const failed = !jobs && (tableFailed || !!error)
+  const count = jobs?.length ?? 0
+  if (count === 0 && !showWhenEmpty) return null
+
+  const owner = isProjectOwnerId(teamId) ? 'project' : 'team'
 
   return (
-    <section id="jobs section" className="p-4 sm:p-6">
-      <div className="w-full flex flex-col justify-between gap-5">
-        <div
-          id="job-title-container"
-          className="flex flex-col lg:flex-row gap-5 justify-between items-start lg:items-center mb-6"
-        >
-          <div className="flex gap-5 items-center">
-            <Image src={jobIcon} alt="Job icon" width={30} height={30} className="opacity-70" />
-            <h2 className="font-heading font-semibold text-2xl text-white">Open Job Board</h2>
-          </div>
-          {isManager && (
-            <StandardButton
-              className="min-w-[200px] gradient-2 rounded-[2vmax] rounded-bl-[10px] transition-all duration-200 hover:scale-105"
-              onClick={() => {
-                setTeamJobModalEnabled(true)
-              }}
-            >
-              Add a Job
-            </StandardButton>
-          )}
-        </div>
-        <div className="mt-4 flex flex-col gap-4">
-          {!isManager && !isCitizen && (
-            <JobCitizenUpsell
-              variant="banner"
-              headline="Read the roles. Apply as a Citizen."
-              body="This team's open opportunities are public. Citizenship unlocks the apply link and how-to-apply steps."
-            />
-          )}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {jobs?.map((job) => (
-              <Job
-                id={`team-job-${job.id}`}
-                key={`team-job-${job.id}`}
-                job={job}
-                jobTableContract={jobTableContract}
-                editable={isManager}
-                refreshJobs={getEntityJobs}
-                previewMode={false}
-              />
-            ))}
-          </div>
-        </div>
-
-        {teamJobModalEnabled && (
-          <TeamJobModal
-            setEnabled={setTeamJobModalEnabled}
-            teamId={teamId}
-            jobTableContract={jobTableContract}
-            refreshJobs={getEntityJobs}
-          />
+    <section id="jobs section" className={flush ? undefined : styles.padded}>
+      <div id="job-title-container" className={styles.head}>
+        <h2 className={home.title}>{isManager ? 'Jobs' : 'Open roles'}</h2>
+        {isManager && (
+          <button type="button" className={form.small} onClick={() => setTeamJobModalEnabled(true)}>
+            Add a job
+          </button>
         )}
       </div>
+
+      {count > 0 && !isManager && !isCitizen && <JobCitizenUpsell />}
+      {count > 0 ? (
+        <ul className={records.records}>
+          {jobs?.map((job) => (
+            <Job
+              id={`team-job-${job.id}`}
+              key={`team-job-${job.id}`}
+              job={job}
+              jobTableContract={jobTableContract}
+              editable={isManager}
+              refreshJobs={getEntityJobs}
+              previewMode={false}
+            />
+          ))}
+        </ul>
+      ) : (
+        <p className={styles.status} role="status">
+          {failed
+            ? "The jobs didn't load. Refresh the page to try again."
+            : !jobs
+            ? 'Loading the jobs…'
+            : isManager
+            ? `This ${owner} has no jobs yet. Add one to find people for the work.`
+            : `This ${owner} has no open roles.`}
+        </p>
+      )}
+
+      {teamJobModalEnabled && (
+        <TeamJobModal
+          setEnabled={setTeamJobModalEnabled}
+          teamId={teamId}
+          jobTableContract={jobTableContract}
+          refreshJobs={getEntityJobs}
+        />
+      )}
     </section>
   )
 }

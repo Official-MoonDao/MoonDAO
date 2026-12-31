@@ -7,8 +7,10 @@ import { unpinTeamImage } from '@/lib/ipfs/unpin'
 import deleteResponse from '@/lib/typeform/deleteResponse'
 import { getAttribute } from '@/lib/utils/nft'
 import { useActiveAccount } from '@/lib/wallet/hooks'
-import StandardButton from '../layout/StandardButton'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
+import home from '../home/citizen/CitizenHome.module.css'
+import form from '../layout/Form.module.css'
+import flow from '../onboarding/flow/Flow.module.css'
 
 type DeleteProfileDataProps = {
   nft: any
@@ -27,6 +29,7 @@ export default function DeleteProfileData({
   const router = useRouter()
   const [showConfirmation, setShowConfirmation] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
+  const [deleted, setDeleted] = useState(false)
 
   const handleDelete = async () => {
     setIsLoading(true)
@@ -34,14 +37,20 @@ export default function DeleteProfileData({
     const formResponseId = getAttribute(nft?.metadata?.attributes, 'formId')?.value
 
     try {
-      try { await unpinTeamImage(tokenId) } catch (e) { console.warn('Failed to unpin team image:', e) }
+      try {
+        await unpinTeamImage(tokenId)
+      } catch (e) {
+        console.warn('Failed to unpin team image:', e)
+      }
 
       try {
         await deleteResponse(
           process.env.NEXT_PUBLIC_TYPEFORM_TEAM_FORM_ID as string,
           formResponseId
         )
-      } catch (e) { console.warn('Failed to delete typeform response:', e) }
+      } catch (e) {
+        console.warn('Failed to delete typeform response:', e)
+      }
 
       const transaction = prepareContractCall({
         contract: tableContract,
@@ -65,8 +74,12 @@ export default function DeleteProfileData({
       })
 
       if (!transaction || !account) {
-        console.error('Delete failed: transaction or account is missing', { transaction: !!transaction, account: !!account, tableContract: !!tableContract })
-        toast.error('Unable to prepare delete transaction. Please try again.')
+        console.error('Delete failed: transaction or account is missing', {
+          transaction: !!transaction,
+          account: !!account,
+          tableContract: !!tableContract,
+        })
+        toast.error('Your wallet isn’t connected. Open it, then try again.')
         return
       }
 
@@ -76,9 +89,7 @@ export default function DeleteProfileData({
       })
 
       if (receipt) {
-        toast.success('Profile data deleted. Page will reload shortly.', {
-          duration: 10000,
-        })
+        setDeleted(true)
       }
 
       setTimeout(() => {
@@ -87,35 +98,46 @@ export default function DeleteProfileData({
       }, 15000)
     } catch (err: any) {
       console.error('Delete profile error:', err)
-      toast.error(err?.message || 'Failed to delete profile data.')
+      toast.error('We couldn’t delete the details. Check your wallet, then try again.')
+    } finally {
+      setIsLoading(false)
     }
-    setIsLoading(false)
+  }
+
+  if (deleted) {
+    return (
+      <p role="status" data-tone="good" className={form.notice}>
+        Your team’s details are deleted. This page reloads in a few seconds.
+      </p>
+    )
   }
 
   if (showConfirmation) {
     return (
-      <div className="w-full bg-red-500/10 border border-red-500/30 rounded-xl p-6">
-        <h3 className="text-lg font-semibold text-white mb-2">
-          Are you sure you want to delete this data?
-        </h3>
-        <p className="text-white/70 text-sm mb-4">
-          This action cannot be undone. All profile data will be permanently deleted.
-        </p>
-        <div className="flex gap-3">
-          <StandardButton
-            className="flex-1"
+      <div className={flow.stack}>
+        <div>
+          <h3 className={flow.question}>Delete your team’s details?</h3>
+          <p className={`${flow.text} pt-2`}>
+            This clears the name, picture, description and links from the team page. It can’t be
+            undone. Earlier versions stay in the blockchain’s history.
+          </p>
+        </div>
+        <div className={form.actions}>
+          <button
+            type="button"
             onClick={() => setShowConfirmation(false)}
             disabled={isLoading}
+            className={`${home.ghost} ${isLoading ? flow.off : ''}`}
           >
-            Cancel
-          </StandardButton>
+            Keep the details
+          </button>
           <PrivyWeb3Button
             v5
             requiredChain={DEFAULT_CHAIN_V5}
-            label={isLoading ? 'Deleting...' : 'Delete'}
+            label={isLoading ? 'Deleting' : 'Delete the details'}
             isDisabled={isLoading}
             action={handleDelete}
-            className="flex-1 !rounded-lg"
+            className={flow.danger}
           />
         </div>
       </div>
@@ -123,8 +145,8 @@ export default function DeleteProfileData({
   }
 
   return (
-    <StandardButton className="gradient-2 rounded-full" onClick={() => setShowConfirmation(true)}>
-      Delete Data
-    </StandardButton>
+    <button type="button" onClick={() => setShowConfirmation(true)} className={form.small}>
+      Delete the team’s details
+    </button>
   )
 }

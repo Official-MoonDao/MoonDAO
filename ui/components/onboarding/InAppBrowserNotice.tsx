@@ -8,6 +8,9 @@ import {
   InAppBrowserInfo,
   openExternallySteps,
 } from '@/lib/utils/inAppBrowser'
+import home from '@/components/home/citizen/CitizenHome.module.css'
+import form from '@/components/layout/Form.module.css'
+import styles from './InAppBrowserNotice.module.css'
 
 export type InAppBrowserAction = 'open_link' | 'copy_link' | 'continue_here'
 
@@ -59,16 +62,9 @@ export default function InAppBrowserNotice({ onDetected, onAction }: InAppBrowse
 
   if (collapsed) {
     return (
-      <div
-        className="mb-6 rounded-xl border border-amber-400/20 bg-amber-400/[0.06] px-4 py-3 text-xs text-amber-100/90"
-        role="status"
-      >
+      <div className={`${form.notice} ${styles.notice}`} data-tone="warn" role="status">
         {`Payment may not work in ${appName}'s browser. `}
-        <button
-          type="button"
-          onClick={() => setCollapsed(false)}
-          className="underline underline-offset-2 hover:text-white"
-        >
+        <button type="button" onClick={() => setCollapsed(false)} className={form.quiet}>
           {`Open in ${browserName}`}
         </button>
       </div>
@@ -77,32 +73,27 @@ export default function InAppBrowserNotice({ onDetected, onAction }: InAppBrowse
 
   return (
     <div
-      className="mb-6 rounded-2xl border border-amber-400/30 bg-amber-400/[0.08] p-4 sm:p-5"
+      className={`${form.notice} ${styles.notice}`}
+      data-tone="warn"
       role="alert"
       data-testid="in-app-browser-notice"
     >
-      <h3 className="text-base font-semibold text-white">{`Open this page in ${browserName}`}</h3>
-      <p className="mt-1 text-sm leading-relaxed text-slate-300">
+      <p>
+        <strong>{`Open this page in ${browserName}`}</strong>
+      </p>
+      <p>
         {`You're in ${appName}'s built-in browser, where Apple Pay and Google Pay often don't work. Switch to ${browserName} before you start so you can finish checkout.`}
       </p>
-      <p className="mt-2 text-sm leading-relaxed text-slate-300">{openExternallySteps(info)}</p>
-      <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+      <p>{openExternallySteps(info)}</p>
+      <div className={styles.actions}>
         {openUrl && (
-          <a
-            href={openUrl}
-            onClick={() => onAction?.('open_link', info)}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 hover:bg-slate-100"
-          >
-            <ArrowTopRightOnSquareIcon width={18} height={18} />
+          <a href={openUrl} onClick={() => onAction?.('open_link', info)} className={home.button}>
+            <ArrowTopRightOnSquareIcon width={18} height={18} aria-hidden />
             {`Open in ${browserName}`}
           </a>
         )}
-        <button
-          type="button"
-          onClick={copyLink}
-          className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/20 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/5"
-        >
-          <LinkIcon width={18} height={18} />
+        <button type="button" onClick={copyLink} className={home.ghost}>
+          <LinkIcon width={18} height={18} aria-hidden />
           Copy link
         </button>
         <button
@@ -111,7 +102,7 @@ export default function InAppBrowserNotice({ onDetected, onAction }: InAppBrowse
             onAction?.('continue_here', info)
             setCollapsed(true)
           }}
-          className="px-2 py-2.5 text-xs text-slate-400 underline underline-offset-2 hover:text-slate-200"
+          className={form.quiet}
         >
           Continue here anyway
         </button>

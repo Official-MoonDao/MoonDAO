@@ -1,15 +1,9 @@
-import { CheckBadgeIcon } from '@heroicons/react/24/outline'
 import ERC20ABI from 'const/abis/ERC20.json'
 import StagedXPVerifierABI from 'const/abis/StagedXPVerifier.json'
 import XPVerifierABI from 'const/abis/XPVerifier.json'
 import { DEFAULT_CHAIN_V5, MOONEY_ADDRESSES } from 'const/config'
-import React, {
-  ComponentType,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from 'react'
+import Link from 'next/link'
+import React, { ComponentType, useCallback, useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { Chain, getContract, readContract } from 'thirdweb'
 import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
@@ -17,15 +11,19 @@ import { getChainSlug } from '@/lib/thirdweb/chain'
 import client from '@/lib/thirdweb/client'
 import useContract from '@/lib/thirdweb/hooks/useContract'
 import { getAccessToken, usePrivy } from '@/lib/wallet/hooks'
+import { questErrorText } from '@/lib/xp/questErrorText'
 import {
   getStagedQuestProgress,
-  getNextUnclamedThreshold,
   getProgressThreshold,
   type StagedQuestProgress,
 } from '@/lib/xp/staged-quest-info'
-import StandardButton from '@/components/layout/StandardButton'
-import { LoadingSpinner } from '../layout/LoadingSpinner'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
+import home from '../home/citizen/CitizenHome.module.css'
+import form from '../layout/Form.module.css'
+import styles from './Quests.module.css'
+
+/** What the token contract says when the reward pool can't cover a claim. */
+const POOL_EMPTY = 'ERC20: transfer amount exceeds balance'
 
 export type QuestIcon = ComponentType<{ className?: string }>
 
@@ -41,11 +39,18 @@ export type QuestItem = {
   modalButton?: React.ComponentType<any>
 }
 
+function CheckIcon() {
+  return (
+    <svg viewBox="0 0 16 16" width="18" height="18" fill="none" aria-hidden="true">
+      <path d="M3 8.5 6.5 12 13 4.5" stroke="currentColor" strokeWidth="1.8" />
+    </svg>
+  )
+}
+
 type QuestProps = {
   selectedChain: Chain
   quest: QuestItem
   xpManagerContract: any
-  variant?: 'onboarding' | 'weekly'
   userAddress?: `0x${string}`
   onClaimConfirmed?: () => void
 }
@@ -53,7 +58,6 @@ type QuestProps = {
 export default function Quest({
   selectedChain,
   quest,
-  variant = 'onboarding',
   userAddress,
   xpManagerContract,
   onClaimConfirmed,
@@ -66,11 +70,9 @@ export default function Quest({
   })
 
   const [xpAmount, setXpAmount] = useState(0)
-  const [isLoadingXpAmount, setIsLoadingXpAmount] = useState(false)
 
   // Staged quest state
-  const [stagedProgress, setStagedProgress] =
-    useState<StagedQuestProgress | null>(null)
+  const [stagedProgress, setStagedProgress] = useState<StagedQuestProgress | null>(null)
   const [isLoadingStagedProgress, setIsLoadingStagedProgress] = useState(false)
   const [userMetric, setUserMetric] = useState(0)
 
@@ -78,9 +80,7 @@ export default function Quest({
   // requirement. `null` = not yet determined (don't show a Claim button until
   // we know), `false` = not eligible, `true` = eligible. This prevents showing
   // a "Claim" button for a quest the user hasn't completed.
-  const [singleQuestEligible, setSingleQuestEligible] = useState<
-    boolean | null
-  >(null)
+  const [singleQuestEligible, setSingleQuestEligible] = useState<boolean | null>(null)
 
   const [hasClaimed, setHasClaimed] = useState(false)
   const [isLoadingClaim, setIsLoadingClaim] = useState(false)
@@ -88,6 +88,11 @@ export default function Quest({
   const [isPollingClaim, setIsPollingClaim] = useState(false)
   const [needsGitHubLink, setNeedsGitHubLink] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // These only change the words on the page: a check that failed is not the
+  // same as a quest that isn't done.
+  const [progressFailed, setProgressFailed] = useState(false)
+  const [claimedCheckFailed, setClaimedCheckFailed] = useState(false)
+  const [isLinkingGitHub, setIsLinkingGitHub] = useState(false)
   const pollingTimeoutRef = useRef<NodeJS.Timeout | null>(null)
 
   // Retry utility function with exponential backoff
@@ -111,10 +116,7 @@ export default function Quest({
 
           // Exponential backoff with light jitter (capped so the worst case
           // stays bounded and a flaky quest can't hang the card for minutes).
-          const delay = Math.min(
-            4000,
-            baseDelay * Math.pow(2, attempt) + Math.random() * 300
-          )
+          const delay = Math.min(4000, baseDelay * Math.pow(2, attempt) + Math.random() * 300)
           await new Promise((resolve) => setTimeout(resolve, delay))
         }
       }
@@ -140,18 +142,6 @@ export default function Quest({
     []
   )
 
-  const formattedUserMetric = quest.verifier.metricFormatting
-    ? quest.verifier.metricFormatting(userMetric).toLocaleString()
-    : userMetric.toLocaleString()
-
-  const formattedNextUnclamedThreshold = quest.verifier.metricFormatting
-    ? quest.verifier
-        .metricFormatting(getNextUnclamedThreshold(stagedProgress))
-        .toLocaleString()
-    : stagedProgress
-    ? getNextUnclamedThreshold(stagedProgress).toLocaleString()
-    : 0
-
   const fetchHasClaimed = useCallback(
     async (polling = false) => {
       const verifierId = quest.verifier?.verifierId
@@ -159,16 +149,9 @@ export default function Quest({
       // address makes viem throw deep in its ABI encoder with messages like
       // "Cannot read properties of undefined (reading 'buffer')".
       const isValidAddress =
-        typeof userAddress === 'string' &&
-        userAddress.startsWith('0x') &&
-        userAddress.length === 42
+        typeof userAddress === 'string' && userAddress.startsWith('0x') && userAddress.length === 42
 
-      if (
-        xpManagerContract &&
-        isValidAddress &&
-        verifierId !== undefined &&
-        verifierId !== null
-      ) {
+      if (xpManagerContract && isValidAddress && verifierId !== undefined && verifierId !== null) {
         // Only show "Checking status..." if we're not already polling for confirmation
         if (!polling) {
           setIsCheckingClaimed(true)
@@ -182,6 +165,7 @@ export default function Quest({
           })
 
           setHasClaimed(Boolean(claimed))
+          setClaimedCheckFailed(false)
           if (!polling) {
             setIsCheckingClaimed(false)
           }
@@ -192,6 +176,7 @@ export default function Quest({
           // so the UI stays usable instead of crashing the page.
           console.error('Error reading hasClaimedFromVerifier:', err)
           setHasClaimed(false)
+          setClaimedCheckFailed(true)
           if (!polling) {
             setIsCheckingClaimed(false)
           }
@@ -240,9 +225,7 @@ export default function Quest({
           )
 
           if (!response.ok) {
-            throw new Error(
-              `Failed to fetch user metric: ${response.statusText}`
-            )
+            throw new Error(`Failed to fetch user metric: ${response.statusText}`)
           }
 
           const data = await response.json()
@@ -278,9 +261,9 @@ export default function Quest({
 
           // `null` when the route doesn't report eligibility (callers fall
           // back to the metric threshold in that case).
-          const eligible =
-            typeof data.eligible === 'boolean' ? data.eligible : null
+          const eligible = typeof data.eligible === 'boolean' ? data.eligible : null
 
+          setProgressFailed(false)
           return { metric, eligible }
         },
         3,
@@ -288,6 +271,7 @@ export default function Quest({
       ) // 3 retries with 1 second base delay
     } catch (error) {
       console.error('Error fetching user metric after retries:', error)
+      setProgressFailed(true)
       return { metric: 0, eligible: false }
     }
   }, [
@@ -307,10 +291,16 @@ export default function Quest({
     setSingleQuestEligible(eligible ?? metric >= 1)
   }, [fetchUserMetric])
 
+  // Goes back to "Checking…" first, as the first load does.
+  function retrySingleQuest() {
+    setProgressFailed(false)
+    setSingleQuestEligible(null)
+    refreshSingleQuestEligibility()
+  }
+
   // Simplified staged progress fetching with retry logic
   const fetchStagedProgress = useCallback(async () => {
-    if (quest.verifier.type !== 'staged' || !verifierContract || !userAddress)
-      return
+    if (quest.verifier.type !== 'staged' || !verifierContract || !userAddress) return
 
     setIsLoadingStagedProgress(true)
     try {
@@ -321,11 +311,7 @@ export default function Quest({
       // Get progress with real user metric, also with retry
       const progress = await retryWithBackoff(
         async () => {
-          return await getStagedQuestProgress(
-            verifierContract,
-            userAddress,
-            metric
-          )
+          return await getStagedQuestProgress(verifierContract, userAddress, metric)
         },
         3,
         1000
@@ -337,13 +323,7 @@ export default function Quest({
     } finally {
       setIsLoadingStagedProgress(false)
     }
-  }, [
-    verifierContract,
-    userAddress,
-    quest.verifier.type,
-    fetchUserMetric,
-    retryWithBackoff,
-  ])
+  }, [verifierContract, userAddress, quest.verifier.type, fetchUserMetric, retryWithBackoff])
 
   // Define pollForClaimConfirmation after fetchStagedProgress
   const pollForClaimConfirmation = useCallback(async () => {
@@ -366,7 +346,7 @@ export default function Quest({
         if (claimed) {
           setIsPollingClaim(false)
           pollingTimeoutRef.current = null
-          toast.success('Quest claim confirmed!', {
+          toast.success('Claim confirmed.', {
             duration: 3000,
             style: toastStyle,
           })
@@ -397,7 +377,7 @@ export default function Quest({
           try {
             const finalCheck = await fetchHasClaimed(true)
             if (finalCheck) {
-              toast.success('Quest claim confirmed!', {
+              toast.success('Claim confirmed.', {
                 duration: 3000,
                 style: toastStyle,
               })
@@ -414,7 +394,7 @@ export default function Quest({
           }
 
           toast.error(
-            'Claim confirmation timed out. The transaction may have succeeded - please refresh.',
+            "We couldn't confirm your claim yet. It may still have gone through. Refresh the page to check.",
             {
               duration: 8000,
               style: toastStyle,
@@ -425,25 +405,16 @@ export default function Quest({
         console.error('Error polling for claim confirmation:', error)
         setIsPollingClaim(false)
         pollingTimeoutRef.current = null
-        toast.error(
-          'Error checking claim status. Please refresh and try again.',
-          {
-            duration: 5000,
-            style: toastStyle,
-          }
-        )
+        toast.error("We couldn't check your claim. Refresh the page and try again.", {
+          duration: 5000,
+          style: toastStyle,
+        })
       }
     }
 
     // Start polling after initial delay - give blockchain more time
     pollingTimeoutRef.current = setTimeout(poll, 3000) // Start checking after 3 seconds
-  }, [
-    fetchHasClaimed,
-    isPollingClaim,
-    onClaimConfirmed,
-    quest.verifier.type,
-    fetchStagedProgress,
-  ])
+  }, [fetchHasClaimed, isPollingClaim, onClaimConfirmed, quest.verifier.type, fetchStagedProgress])
 
   const claimQuest = useCallback(async () => {
     if (!quest.verifier.route || !userAddress) return
@@ -467,12 +438,10 @@ export default function Quest({
       // For staged quests xpAmount stays 0 (set by xpPerClaim, not used for staged).
       // Use the actual claimable XP from staged progress so the check isn't a no-op.
       const isQuestStaged = quest.verifier.type === 'staged'
-      const balanceCheckAmount = isQuestStaged
-        ? (stagedProgress?.totalClaimableXP ?? 0)
-        : xpAmount
+      const balanceCheckAmount = isQuestStaged ? stagedProgress?.totalClaimableXP ?? 0 : xpAmount
 
       if (+xpManagerMooneyBalance.toString() / 1e18 < balanceCheckAmount) {
-        return toast.error('Insufficient rewards. Please contact support.', {
+        return toast.error(questErrorText(POOL_EMPTY), {
           duration: 5000,
           style: toastStyle,
         })
@@ -496,8 +465,7 @@ export default function Quest({
       }
 
       if (!response.ok) {
-        const serverError =
-          data?.error || `HTTP ${response.status}: ${response.statusText}`
+        const serverError = data?.error || `HTTP ${response.status}: ${response.statusText}`
         throw new Error(serverError)
       }
 
@@ -507,7 +475,7 @@ export default function Quest({
       if (error && error.includes('No GitHub account linked')) {
         setNeedsGitHubLink(true)
         setError(error) // Set the error so getErrorButton can use it
-        toast.error(error, {
+        toast.error(questErrorText(error), {
           duration: 5000,
           style: toastStyle,
         })
@@ -518,28 +486,25 @@ export default function Quest({
         if (txHash) {
           console.log('Quest claim successful, txHash:', txHash)
           setError(null) // Clear any previous errors
-          toast.success(
-            'Quest claimed successfully! Waiting for confirmation...',
-            {
-              duration: 3000,
-              style: toastStyle,
-            }
-          )
+          toast.success('Claim sent. Waiting for it to confirm.', {
+            duration: 3000,
+            style: toastStyle,
+          })
           pollForClaimConfirmation()
         } else {
-          console.warn(
-            'Quest claim was eligible but no transaction hash returned'
-          )
-          toast.error('Claim failed: No transaction hash returned')
+          console.warn('Quest claim was eligible but no transaction hash returned')
+          toast.error("We couldn't confirm your claim. Refresh the page to check.", {
+            style: toastStyle,
+          })
         }
       } else {
         if (error) {
           console.error('Quest claim error:', error)
 
           // Handle specific ERC20 balance error
-          if (error.includes('ERC20: transfer amount exceeds balance')) {
+          if (error.includes(POOL_EMPTY)) {
             setError(error) // Store the error for UI display
-            toast.error('Insufficient rewards. Please contact support.', {
+            toast.error(questErrorText(POOL_EMPTY), {
               duration: 5000,
               style: toastStyle,
             })
@@ -547,39 +512,32 @@ export default function Quest({
             setNeedsGitHubLink(false) // Reset this flag
           } else {
             setError(error) // Store the error for UI display
-            toast.error(error, {
+            toast.error(questErrorText(error), {
               duration: 3000,
               style: toastStyle,
             })
           }
         } else {
-          toast.error(
-            'You are not eligible for this quest, please meet the requirements and try again.',
-            {
-              duration: 3000,
-              style: toastStyle,
-            }
-          )
+          toast.error("This quest isn't done yet. Finish it, then claim.", {
+            duration: 3000,
+            style: toastStyle,
+          })
         }
       }
     } catch (error) {
       console.error('Quest claim error:', error)
 
       // Handle specific ERC20 balance error in catch block as well
-      const errorMessage =
-        error instanceof Error ? error.message : 'Unknown error'
-      if (errorMessage.includes('ERC20: transfer amount exceeds balance')) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error'
+      if (errorMessage.includes(POOL_EMPTY)) {
         setError(errorMessage) // Store the error for UI display
-        toast.error(
-          'Insufficient token balance to process claim. Please ensure you have enough tokens and try again.',
-          {
-            duration: 5000,
-            style: toastStyle,
-          }
-        )
+        toast.error(questErrorText(errorMessage), {
+          duration: 5000,
+          style: toastStyle,
+        })
       } else {
         setError(errorMessage) // Store the error for UI display
-        toast.error(`Claim failed: ${errorMessage}`, {
+        toast.error(questErrorText(errorMessage), {
           duration: 3000,
           style: toastStyle,
         })
@@ -591,8 +549,6 @@ export default function Quest({
 
   useEffect(() => {
     async function fetchXpAmount() {
-      setIsLoadingXpAmount(true)
-
       try {
         if (quest.verifier.type === 'staged') {
           // For staged quests, show total claimable XP instead of fixed amount
@@ -616,8 +572,6 @@ export default function Quest({
       } catch (err) {
         console.error('Error fetching XP amount:', err)
         setXpAmount(0)
-      } finally {
-        setIsLoadingXpAmount(false)
       }
     }
 
@@ -713,101 +667,45 @@ export default function Quest({
       ? Boolean(
           stagedProgress?.currentUserMetric &&
             stagedProgress?.currentUserMetric >=
-              stagedProgress?.stages[stagedProgress.stages.length - 1]
-                ?.threshold &&
+              stagedProgress?.stages[stagedProgress.stages.length - 1]?.threshold &&
             stagedProgress?.totalClaimableXP === 0
         )
       : Boolean(hasClaimed)
-
-  // Streamlined styling with better visual hierarchy
-  const getContainerClasses = () => {
-    if (isCheckingClaimed || isPollingClaim) {
-      return 'bg-white/5 border-white/10 animate-pulse backdrop-blur-sm'
-    }
-    if (isCompleted) {
-      return 'bg-gradient-to-br from-green-500/10 via-green-500/5 to-emerald-500/10 border-green-500/30 shadow-lg shadow-green-500/20'
-    }
-    return 'bg-gradient-to-br from-white/5 via-white/3 to-white/5 border-white/20 hover:bg-gradient-to-br hover:from-white/10 hover:via-white/5 hover:to-white/10 hover:border-white/30 hover:shadow-2xl hover:shadow-white/20 transition-all duration-500 backdrop-blur-sm hover:scale-[1.02]'
-  }
-
-  const getIconClasses = () => {
-    if (isCheckingClaimed || isPollingClaim) {
-      return variant === 'weekly'
-        ? 'bg-gradient-to-br from-purple-500/30 to-purple-600/20 text-purple-300 shadow-lg shadow-purple-500/20'
-        : 'bg-gradient-to-br from-blue-500/30 to-blue-600/20 text-blue-300 shadow-lg shadow-blue-500/20'
-    }
-    if (isCompleted) {
-      return 'bg-gradient-to-br from-green-500/30 to-emerald-500/20 text-green-300 shadow-lg shadow-green-500/20'
-    }
-    return variant === 'weekly'
-      ? 'bg-gradient-to-br from-purple-500/30 to-purple-600/20 text-purple-300 shadow-lg shadow-purple-500/20 hover:scale-110 transition-transform duration-300'
-      : 'bg-gradient-to-br from-blue-500/30 to-blue-600/20 text-blue-300 shadow-lg shadow-blue-500/20 hover:scale-110 transition-transform duration-300'
-  }
-
-  // Consistent secondary (navigation / action) button styling used in the
-  // unified footer action row.
-  const getSecondaryButtonClasses = () => {
-    const base =
-      'w-full sm:flex-1 px-4 py-2.5 rounded-lg font-medium text-sm transition-all duration-300 shadow-lg hover:shadow-xl flex items-center justify-center'
-    return variant === 'weekly'
-      ? `${base} bg-gradient-to-r from-purple-600 to-purple-500 hover:from-purple-700 hover:to-purple-600 text-white`
-      : `${base} bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-700 hover:to-blue-600 text-white`
-  }
-
-  // Base classes for different error button types
-  const getBaseErrorButtonClasses = useCallback((type: string) => {
-    const baseClasses =
-      'w-full sm:w-auto sm:min-w-[120px] md:min-w-[130px] bg-gradient-to-r text-white font-medium py-2.5 px-4 rounded-lg transition-all duration-300 shadow-lg hover:shadow-xl text-sm transform hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center'
-
-    switch (type) {
-      case 'github_link':
-        return `${baseClasses} from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700`
-      case 'info':
-        return `${baseClasses} from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700`
-      case 'warning':
-        return `${baseClasses} from-yellow-600 to-orange-600 hover:from-yellow-700 hover:to-orange-700`
-      case 'error':
-        return `${baseClasses} from-red-600 to-pink-600 hover:from-red-700 hover:to-pink-700`
-      default:
-        return `${baseClasses} from-gray-600 to-slate-600 hover:from-gray-700 hover:to-slate-700`
-    }
-  }, [])
 
   const getErrorButton = useCallback(
     (errorMessage: string) => {
       if (!quest.verifier.errorButtons) return null
 
       // Find the first error button that matches the error message
-      const errorButtonConfig = Object.entries(
-        quest.verifier.errorButtons
-      ).find(([errorPattern]) => {
-        return errorMessage.includes(errorPattern)
-      })
+      const errorButtonConfig = Object.entries(quest.verifier.errorButtons).find(
+        ([errorPattern]) => {
+          return errorMessage.includes(errorPattern)
+        }
+      )
 
       if (!errorButtonConfig) return null
 
-      const [pattern, config]: any = errorButtonConfig
+      const config: any = errorButtonConfig[1]
 
-      // Merge base classes with custom classes if provided
-      const buttonClasses = config.className
-        ? `${getBaseErrorButtonClasses(config.type)} ${config.className}`
-        : getBaseErrorButtonClasses(config.type)
+      const buttonClasses = config.type === 'github_link' ? home.button : form.small
 
       switch (config.type) {
         case 'github_link':
           return (
             <button
+              type="button"
               onClick={async () => {
+                setIsLinkingGitHub(true)
                 try {
                   await linkGithub()
                   // Privy may take a moment to propagate the new GitHub link
                   // server-side. Retry the eligibility check with backoff so
                   // the quest card reflects the linked account without requiring
                   // a manual page refresh.
-                  toast.success(
-                    'GitHub linked! Verifying quest status…',
-                    { style: toastStyle, duration: 3000 }
-                  )
+                  toast.success('Checking your GitHub account. This can take a minute.', {
+                    style: toastStyle,
+                    duration: 3000,
+                  })
                   const maxAttempts = 5
                   for (let attempt = 0; attempt < maxAttempts; attempt++) {
                     const delay = 1500 * Math.pow(2, attempt) // 1.5s, 3s, 6s, 12s, 24s
@@ -838,20 +736,24 @@ export default function Quest({
                   }
                 } catch (error) {
                   console.error('Error linking GitHub:', error)
-                  toast.error(
-                    'Failed to link GitHub account. Please try again.'
-                  )
+                  toast.error("Your GitHub account wasn't linked. Try again.", {
+                    style: toastStyle,
+                  })
+                } finally {
+                  setIsLinkingGitHub(false)
                 }
               }}
+              disabled={isLinkingGitHub}
               className={buttonClasses}
             >
-              {config.text}
+              {isLinkingGitHub ? 'Checking…' : config.text}
             </button>
           )
 
         case 'retry':
           return (
             <button
+              type="button"
               onClick={() => {
                 setError(null) // Clear error before retry
                 claimQuest()
@@ -865,6 +767,7 @@ export default function Quest({
         case 'refresh':
           return (
             <button
+              type="button"
               onClick={() => {
                 setError(null) // Clear error before refresh
                 if (quest.verifier.type === 'staged') {
@@ -895,6 +798,7 @@ export default function Quest({
         case 'custom_action':
           return (
             <button
+              type="button"
               onClick={() => {
                 if (config.onClick) {
                   config.onClick(errorMessage)
@@ -909,6 +813,7 @@ export default function Quest({
         default:
           return (
             <button
+              type="button"
               onClick={() => {
                 // Default action
                 console.log('Default error button clicked')
@@ -922,7 +827,7 @@ export default function Quest({
     },
     [
       quest.verifier.errorButtons,
-      getBaseErrorButtonClasses,
+      isLinkingGitHub,
       linkGithub,
       quest.verifier.type,
       fetchStagedProgress,
@@ -933,26 +838,19 @@ export default function Quest({
   )
 
   const ModalButton = quest?.modalButton || null
-  const QuestIcon = quest.icon
 
-  // ---- Unified, consistent display values (shared by every quest type) ----
+  // ---- What to show, worked out the same way for every quest type ----
   const isStaged = quest.verifier.type === 'staged'
   const metricFmt = quest.verifier.metricFormatting
 
-  // Reward shown in the header badge: staged shows the next stage reward,
-  // single shows its fixed reward.
+  // A staged quest shows the next stage's reward, a single quest its only one.
   const rewardAmount = isStaged
     ? stagedProgress?.nextStageXP ??
-      Number(
-        stagedProgress?.stages?.[stagedProgress.stages.length - 1]?.xpAmount ??
-          0
-      )
+      Number(stagedProgress?.stages?.[stagedProgress.stages.length - 1]?.xpAmount ?? 0)
     : xpAmount
 
   // Amount currently claimable.
-  const claimAmount = isStaged
-    ? stagedProgress?.totalClaimableXP ?? 0
-    : xpAmount
+  const claimAmount = isStaged ? stagedProgress?.totalClaimableXP ?? 0 : xpAmount
 
   // Only show "Claim" when the user genuinely has something to claim:
   //  - staged: the contract reports claimable XP from thresholds they crossed
@@ -960,156 +858,81 @@ export default function Quest({
   const canClaim =
     !isCompleted &&
     !needsGitHubLink &&
-    (isStaged
-      ? (stagedProgress?.totalClaimableXP ?? 0) > 0
-      : singleQuestEligible === true)
+    (isStaged ? (stagedProgress?.totalClaimableXP ?? 0) > 0 : singleQuestEligible === true)
 
-  // Progress is unified: staged quests show real progress toward the relevant
-  // threshold, single quests show a simple binary (0% / 100%) bar so every
-  // card has the same visual structure. For staged quests with claimable XP,
-  // `getProgressThreshold` targets the COMPLETED-but-unclaimed stage so the bar
-  // shows e.g. 5 / 5 (100%) until the user claims, then advances to 5 / 10.
-  const singleQuestDone = isCompleted || singleQuestEligible === true
-  const hasClaimableStage =
-    isStaged && (stagedProgress?.totalClaimableXP ?? 0) > 0
-  const progressTargetRaw = isStaged
-    ? Number(getProgressThreshold(stagedProgress))
-    : 1
-  const progressTarget = Math.max(1, progressTargetRaw)
-  // When a stage is completed but unclaimed, cap the numerator at the stage
-  // threshold so it reads 5 / 5 rather than e.g. 7 / 5.
-  const stagedDisplayMetric = hasClaimableStage
-    ? Math.min(Number(userMetric), progressTargetRaw)
+  // `getProgressThreshold` targets the completed but unclaimed stage, so the bar
+  // shows 5 of 5 until the user claims, then moves on to 5 of 10.
+  const hasClaimableStage = isStaged && (stagedProgress?.totalClaimableXP ?? 0) > 0
+  const stageTarget = isStaged ? Number(getProgressThreshold(stagedProgress)) : 1
+  const stageMetric = hasClaimableStage
+    ? Math.min(Number(userMetric), stageTarget)
     : Number(userMetric)
-  const progressCurrent = isStaged
-    ? stagedDisplayMetric
-    : singleQuestDone
-    ? 1
-    : 0
   const progressPct = Math.min(
     100,
-    Math.max(0, Math.round((progressCurrent / progressTarget) * 100))
+    Math.max(0, Math.round((stageMetric / Math.max(1, stageTarget)) * 100))
   )
-  const progressLabelCurrent = isStaged
-    ? metricFmt
-      ? metricFmt(stagedDisplayMetric)
-      : stagedDisplayMetric.toLocaleString()
-    : isCompleted
-    ? 'Complete'
-    : singleQuestEligible === true
-    ? 'Ready to claim'
-    : singleQuestEligible === null
-    ? 'Checking...'
-    : 'Not started'
-  const progressLabelTarget = isStaged
-    ? metricFmt
-      ? metricFmt(progressTargetRaw)
-      : progressTargetRaw.toLocaleString()
-    : ''
+  const amount = (n: number) => (metricFmt ? metricFmt(n) : n.toLocaleString('en-US'))
+  const loadFailed =
+    !error &&
+    !canClaim &&
+    (isStaged ? !isLoadingStagedProgress && (!stagedProgress || progressFailed) : progressFailed)
+
+  const progress = isCompleted ? (
+    <p className={styles.done}>
+      <CheckIcon /> Done and claimed
+    </p>
+  ) : needsGitHubLink ? (
+    <p>Link your GitHub account so we can check this quest.</p>
+  ) : loadFailed ? (
+    <p>
+      We couldn&apos;t load your progress.{' '}
+      <button
+        type="button"
+        className={styles.retry}
+        onClick={() => (isStaged ? fetchStagedProgress() : retrySingleQuest())}
+      >
+        Try again
+      </button>
+    </p>
+  ) : isStaged ? (
+    !stagedProgress || (progressFailed && !canClaim) ? (
+      <p role="status">Loading your progress…</p>
+    ) : (
+      <>
+        <p>
+          {amount(stageMetric)} of {amount(stageTarget)}
+        </p>
+        <div className={styles.track} aria-hidden="true">
+          <div style={{ width: `${progressPct}%` }} />
+        </div>
+      </>
+    )
+  ) : singleQuestEligible === null ? (
+    <p role="status">Checking…</p>
+  ) : (
+    <p>{singleQuestEligible ? 'Done, ready to claim' : 'Not done yet'}</p>
+  )
 
   return (
-    <div
-      className={`w-full p-4 sm:p-5 rounded-xl border transition-all duration-300 group relative overflow-hidden flex flex-col ${getContainerClasses()}`}
-    >
-      {/* Body: header + progress (grows to keep footer aligned across cards) */}
-      <div className="flex flex-col gap-4 w-full relative z-10 min-w-0 flex-1">
-        {/* Header: icon + title/description + reward badge */}
-        <div className="flex items-start gap-3 w-full min-w-0">
-          <div
-            className={`p-2.5 rounded-xl flex-shrink-0 transition-all duration-300 ${getIconClasses()} h-10 w-10`}
-          >
-            <QuestIcon className="w-5 h-5" />
-          </div>
-
-          <div className="flex flex-col min-w-0 flex-1">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <h3
-                className={`font-semibold text-sm sm:text-base leading-tight break-words ${
-                  isCompleted ? 'text-green-300' : 'text-white'
-                }`}
-              >
-                {quest.title}
-              </h3>
-              {isCompleted && (
-                <CheckBadgeIcon className="w-4 h-4 text-green-400 flex-shrink-0" />
-              )}
-            </div>
-            <p className="text-gray-400 text-xs sm:text-sm leading-snug mt-0.5 break-words">
-              {quest.description}
-            </p>
-          </div>
-
-          <div className="flex-shrink-0">
-            <span className="inline-flex items-center text-green-300 text-xs font-semibold bg-green-500/15 px-2.5 py-1 rounded-full border border-green-400/25 whitespace-nowrap">
-              {(isStaged && (isLoadingStagedProgress || !stagedProgress)) ||
-              (!isStaged && isLoadingXpAmount) ? (
-                <LoadingSpinner height="h-3" width="w-3" />
-              ) : (
-                `+${rewardAmount.toLocaleString()}`
-              )}
-              <span className="ml-1 hidden sm:inline">MOONEY</span>
-            </span>
-          </div>
-        </div>
-
-        {/* Progress (consistent across all quest types) */}
-        <div className="w-full">
-          {isStaged && !stagedProgress ? (
-            isLoadingStagedProgress ? (
-              <div className="flex items-center gap-2 text-gray-400 text-xs">
-                <LoadingSpinner height="h-4" width="w-4" />
-                Loading progress...
-              </div>
-            ) : (
-              // Fetch finished without data (network/RPC hiccup). Don't sit on
-              // a fake "Loading..." forever — let the user retry immediately.
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="text-gray-400">Couldn't load progress.</span>
-                <button
-                  onClick={() => fetchStagedProgress()}
-                  className="text-blue-400 hover:text-blue-300 underline transition-colors flex-shrink-0"
-                >
-                  Retry
-                </button>
-              </div>
-            )
-          ) : (
-            <div className="flex flex-col gap-1.5 w-full min-w-0">
-              <div className="flex items-center justify-between text-xs gap-2">
-                <span className="text-gray-300 font-medium truncate min-w-0">
-                  {progressLabelCurrent}
-                  {progressLabelTarget ? ` / ${progressLabelTarget}` : ''}
-                </span>
-                <span className="text-gray-400 font-medium flex-shrink-0">
-                  {progressPct}%
-                </span>
-              </div>
-              <div className="w-full h-2 bg-white/10 rounded-full overflow-hidden">
-                <div
-                  className={`h-full rounded-full transition-all duration-500 ease-out ${
-                    isCompleted
-                      ? 'bg-gradient-to-r from-green-500 to-emerald-400'
-                      : variant === 'weekly'
-                      ? 'bg-gradient-to-r from-purple-500 to-purple-400'
-                      : 'bg-gradient-to-r from-blue-500 to-blue-400'
-                  }`}
-                  style={{ width: `${progressPct}%` }}
-                />
-              </div>
-            </div>
-          )}
-        </div>
+    <li className={styles.quest}>
+      <div>
+        <h2 className={styles.name}>{quest.title}</h2>
+        <p className={styles.description}>{quest.description}</p>
       </div>
 
-      {/* Footer: status + actions (consistent bottom row on every card) */}
-      <div className="mt-4 w-full relative z-10">
+      <div className={styles.progress}>
+        {progress}
+        {!isCompleted && !canClaim && rewardAmount > 0 && (
+          <p className={styles.reward}>Earns {rewardAmount.toLocaleString('en-US')} MOONEY</p>
+        )}
+      </div>
+
+      <div className={styles.actions}>
         {isPollingClaim ? (
-          <div className="flex items-center justify-between gap-3 flex-wrap">
-            <div className="flex items-center gap-2 text-yellow-400 text-sm">
-              <LoadingSpinner height="h-4" width="w-4" />
-              Confirming...
-            </div>
+          <>
+            <p role="status">Confirming your claim…</p>
             <button
+              type="button"
               onClick={async () => {
                 const claimed = await fetchHasClaimed(false)
                 if (claimed) {
@@ -1118,99 +941,81 @@ export default function Quest({
                     clearTimeout(pollingTimeoutRef.current)
                     pollingTimeoutRef.current = null
                   }
-                  toast.success('Quest claim confirmed!', {
+                  toast.success('Claim confirmed.', {
                     duration: 3000,
                     style: toastStyle,
                   })
+                  if (isStaged) await fetchStagedProgress()
                   if (onClaimConfirmed) onClaimConfirmed()
                 }
               }}
-              className="text-blue-400 hover:text-blue-300 text-sm underline transition-colors"
+              className={form.small}
             >
-              Refresh
+              Check now
             </button>
-          </div>
+          </>
         ) : isCheckingClaimed ? (
-          <div className="flex items-center gap-2 text-gray-400 text-sm">
-            <LoadingSpinner height="h-4" width="w-4" />
-            Checking status...
-          </div>
-        ) : isCompleted ? (
-          <div className="flex items-center gap-2 text-green-300 text-sm font-medium">
-            <CheckBadgeIcon className="w-5 h-5 text-green-400" />
-            Quest completed
-          </div>
-        ) : (
-          <div className="flex flex-col sm:flex-row gap-2 w-full">
-            {/* Primary action: claim */}
+          <p role="status">Checking your claims…</p>
+        ) : isCompleted ? null : (
+          <>
             {canClaim && (
               <PrivyWeb3Button
-                label={`Claim +${claimAmount.toLocaleString()} $MOONEY`}
+                label={`Claim ${claimAmount.toLocaleString('en-US')} MOONEY`}
+                loadingLabel="Claiming"
                 action={async () => {
                   await claimQuest()
                 }}
                 isDisabled={isLoadingClaim}
                 requiredChain={DEFAULT_CHAIN_V5}
-                className="w-full sm:flex-1 bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-white font-medium py-2.5 px-4 rounded-lg transition-all duration-300 shadow-lg hover:shadow-xl text-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
-                noPadding
-                noGradient
               />
             )}
 
             {/* Error-driven action (e.g. link GitHub) */}
             {getErrorButton(error || '')}
 
-            {/* Secondary: generic action */}
-            {quest.action &&
-              quest.actionText &&
-              !needsGitHubLink && (
-                <button
-                  onClick={quest.action}
-                  className={getSecondaryButtonClasses()}
+            {quest.action && quest.actionText && !needsGitHubLink && (
+              <button type="button" onClick={quest.action} className={form.small}>
+                {quest.actionText}
+              </button>
+            )}
+
+            {quest.link &&
+              quest.linkText &&
+              !needsGitHubLink &&
+              (quest.link.startsWith('/') ? (
+                <Link href={quest.link} className={form.small}>
+                  {quest.linkText}
+                </Link>
+              ) : (
+                <a
+                  href={quest.link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={form.small}
                 >
-                  {quest.actionText}
-                </button>
-              )}
+                  {quest.linkText}
+                </a>
+              ))}
 
-            {/* Secondary: navigation link */}
-            {quest.link && quest.linkText && !needsGitHubLink && (
-              <StandardButton
-                className={getSecondaryButtonClasses()}
-                link={quest.link}
-                target={quest.link.startsWith('/') ? '_self' : '_blank'}
-              >
-                {quest.linkText}
-              </StandardButton>
-            )}
-
-            {/* Secondary: modal (e.g. referral) */}
-            {ModalButton && (
-              <ModalButton className={getSecondaryButtonClasses()} />
-            )}
-          </div>
-        )}
-
-        {/* Error details */}
-        {!isCompleted && error && (
-          <div className="mt-2 w-full">
-            {error.includes('ERC20: transfer amount exceeds balance') ? (
-              <div className="bg-red-500/15 border border-red-400/30 rounded-lg p-3">
-                <p className="text-red-300 text-sm mb-1">
-                  ⚠️ Insufficient reward pool balance.
-                </p>
-                <p className="text-red-200 text-xs">
-                  The reward pool may be temporarily depleted. Please try again
-                  later or contact support.
-                </p>
-              </div>
-            ) : !getErrorButton(error) ? (
-              <div className="bg-red-500/15 border border-red-400/30 rounded-lg p-3">
-                <p className="text-red-300 text-sm">⚠️ {error}</p>
-              </div>
-            ) : null}
-          </div>
+            {/* Opens a pop-up (e.g. referral) */}
+            {ModalButton && <ModalButton className={form.small} />}
+          </>
         )}
       </div>
-    </div>
+
+      {!isCompleted && !isCheckingClaimed && !isPollingClaim && claimedCheckFailed && (
+        <p className={styles.note}>
+          We couldn&apos;t check if you already claimed this.{' '}
+          <button type="button" className={styles.retry} onClick={() => fetchHasClaimed()}>
+            Check again
+          </button>
+        </p>
+      )}
+      {!isCompleted && error && !needsGitHubLink && (
+        <p className={styles.problem} role="alert">
+          {questErrorText(error)}
+        </p>
+      )}
+    </li>
   )
 }

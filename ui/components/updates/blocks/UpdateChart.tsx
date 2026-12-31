@@ -8,6 +8,7 @@ import type {
   StackChart,
 } from '@/lib/updates/blocks'
 import Figure, { type LegendItem } from './Figure'
+import styles from './Blocks.module.css'
 
 /**
  * Every chart is drawn twice, at a wide and a narrow layout width, and CSS
@@ -17,13 +18,24 @@ import Figure, { type LegendItem } from './Figure'
 const WIDE = 720
 const NARROW = 400
 
-const AXIS = '#64748b'
-const GRID = 'rgba(255,255,255,0.07)'
-const LABEL = '#cbd5e1'
-const BG = '#070b18'
-const FALLBACK = ['#60a5fa', '#34d399', '#fbbf24', '#f472b6', '#a78bfa', '#22d3ee', '#94a3b8']
+const AXIS = 'var(--muted)'
+const GRID = 'rgb(255 255 255 / 0.14)'
+const LABEL = 'var(--ink)'
+const BG = 'var(--night)'
+const FALLBACK = ['#ffc65c', '#8ec5ff', '#5fdcae', '#f58fb8', '#c3b1ff', '#6fd9e8', '#c9cfdf']
+/** Axis text. The narrow chart is drawn a little smaller than its layout width on a phone. */
+const AXIS_SIZE = 14
 
-const color = (c: string | undefined, i: number) => c || FALLBACK[i % FALLBACK.length]
+/** Posts written for the old near-black page use these grays, which the navy one would swallow. */
+const LIGHTER: Record<string, string> = {
+  '#64748b': '#a7b1c9',
+  '#475569': '#939fbd',
+  '#334155': '#8792b4',
+  '#1e293b': '#7884a8',
+}
+
+const color = (c: string | undefined, i: number) =>
+  c ? LIGHTER[c.toLowerCase()] || c : FALLBACK[i % FALLBACK.length]
 const fmt = (v: number, unit = '') => `${Number.isInteger(v) ? v : v.toFixed(1)}${unit}`
 
 function ticks(min: number, max: number, target = 6): number[] {
@@ -47,13 +59,7 @@ function Svg({
   children: ReactNode
 }) {
   return (
-    <svg
-      viewBox={`0 0 ${w} ${height}`}
-      role="img"
-      aria-label={label}
-      className="h-auto w-full"
-      fontFamily="inherit"
-    >
+    <svg viewBox={`0 0 ${w} ${height}`} role="img" aria-label={label} fontFamily="inherit">
       {children}
     </svg>
   )
@@ -62,15 +68,15 @@ function Svg({
 function Responsive({ render }: { render: (w: number) => ReactNode }) {
   return (
     <>
-      <div className="hidden sm:block">{render(WIDE)}</div>
-      <div className="sm:hidden">{render(NARROW)}</div>
+      <div className={styles.wide}>{render(WIDE)}</div>
+      <div className={styles.narrow}>{render(NARROW)}</div>
     </>
   )
 }
 
 function Dots({ spec, w }: { spec: DotsChart; w: number }) {
   const narrow = w < 500
-  const left = narrow ? 112 : 168
+  const left = narrow ? 138 : 180
   const right = w - (narrow ? 12 : 24)
   const rowH = narrow ? 40 : 46
   const top = 28
@@ -84,7 +90,7 @@ function Dots({ spec, w }: { spec: DotsChart; w: number }) {
       {ticks(0, max, narrow ? 4 : 6).map((t) => (
         <g key={t}>
           <line x1={x(t)} x2={x(t)} y1={top - 6} y2={height - 8} stroke={GRID} />
-          <text x={x(t)} y={top - 12} fill={AXIS} fontSize={11} textAnchor="middle">
+          <text x={x(t)} y={top - 12} fill={AXIS} fontSize={AXIS_SIZE} textAnchor="middle">
             {fmt(t, unit)}
           </text>
         </g>
@@ -95,16 +101,8 @@ function Dots({ spec, w }: { spec: DotsChart; w: number }) {
         const hi = Math.max(...row.values)
         return (
           <g key={row.label}>
-            {r > 0 && (
-              <line
-                x1={0}
-                x2={w}
-                y1={cy - rowH / 2}
-                y2={cy - rowH / 2}
-                stroke="rgba(255,255,255,0.04)"
-              />
-            )}
-            <text x={0} y={cy + 4} fill={LABEL} fontSize={narrow ? 12.5 : 14} fontWeight={500}>
+            {r > 0 && <line x1={0} x2={w} y1={cy - rowH / 2} y2={cy - rowH / 2} stroke={GRID} />}
+            <text x={0} y={cy + 4} fill={LABEL} fontSize={narrow ? 14.5 : 15} fontWeight={500}>
               {row.label}
             </text>
             <rect
@@ -113,7 +111,7 @@ function Dots({ spec, w }: { spec: DotsChart; w: number }) {
               width={x(hi) - x(lo) + 2 * dot + 5}
               height={2 * dot + 5}
               rx={dot + 2.5}
-              fill="rgba(148,163,184,0.14)"
+              fill="rgb(255 255 255 / 0.12)"
             />
             {row.marker !== undefined && (
               <g>
@@ -123,7 +121,7 @@ function Dots({ spec, w }: { spec: DotsChart; w: number }) {
                   width={3}
                   height={30}
                   rx={1.5}
-                  fill="#ffffff"
+                  fill={LABEL}
                 />
                 <title>{`${spec.marker?.name || 'Marker'}: ${fmt(row.marker, unit)}`}</title>
               </g>
@@ -151,7 +149,7 @@ function Dots({ spec, w }: { spec: DotsChart; w: number }) {
 
 function Scatter({ spec, w }: { spec: ScatterChart; w: number }) {
   const narrow = w < 500
-  const l = narrow ? 46 : 64
+  const l = narrow ? 56 : 72
   const r = w - (narrow ? 14 : 30)
   const t = 20
   const b = narrow ? 280 : 330
@@ -180,7 +178,7 @@ function Scatter({ spec, w }: { spec: ScatterChart; w: number }) {
       {ticks(spec.y.min, spec.y.max, 5).map((v) => (
         <g key={`y${v}`}>
           <line x1={l} x2={r} y1={y(v)} y2={y(v)} stroke={GRID} />
-          <text x={l - 8} y={y(v) + 4} fill={AXIS} fontSize={11} textAnchor="end">
+          <text x={l - 8} y={y(v) + 4} fill={AXIS} fontSize={AXIS_SIZE} textAnchor="end">
             {fmt(v, unit)}
           </text>
         </g>
@@ -188,19 +186,19 @@ function Scatter({ spec, w }: { spec: ScatterChart; w: number }) {
       {ticks(spec.x.min, spec.x.max, narrow ? 3 : 6).map((v) => (
         <g key={`x${v}`}>
           <line x1={x(v)} x2={x(v)} y1={t} y2={b} stroke={GRID} />
-          <text x={x(v)} y={b + 18} fill={AXIS} fontSize={11} textAnchor="middle">
+          <text x={x(v)} y={b + 21} fill={AXIS} fontSize={AXIS_SIZE} textAnchor="middle">
             {fmt(v, unit)}
           </text>
         </g>
       ))}
-      <text x={(l + r) / 2} y={b + 42} fill={LABEL} fontSize={narrow ? 11 : 12} textAnchor="middle">
+      <text x={(l + r) / 2} y={b + 45} fill={LABEL} fontSize={AXIS_SIZE} textAnchor="middle">
         {spec.x.label} →
       </text>
       <text
         x={-((t + b) / 2)}
-        y={14}
+        y={15}
         fill={LABEL}
-        fontSize={12}
+        fontSize={AXIS_SIZE}
         textAnchor="middle"
         transform="rotate(-90)"
       >
@@ -212,7 +210,7 @@ function Scatter({ spec, w }: { spec: ScatterChart; w: number }) {
           y1={trend[1]}
           x2={trend[2]}
           y2={trend[3]}
-          stroke="rgba(255,255,255,0.35)"
+          stroke="rgb(255 255 255 / 0.6)"
           strokeDasharray="5 6"
           strokeWidth={1.5}
           clipPath={`url(#${clipId})`}
@@ -222,18 +220,11 @@ function Scatter({ spec, w }: { spec: ScatterChart; w: number }) {
         const cx = x(p.x)
         const cy = y(p.y)
         const anchor = p.anchor || 'right'
-        const dx = anchor === 'left' ? -20 : anchor === 'right' ? 20 : 0
-        const dy = anchor === 'top' ? -22 : anchor === 'bottom' ? 30 : 5
+        const dx = anchor === 'left' ? -14 : anchor === 'right' ? 14 : 0
+        const dy = anchor === 'top' ? -16 : anchor === 'bottom' ? 26 : 5
         const ta = anchor === 'left' ? 'end' : anchor === 'right' ? 'start' : 'middle'
         return (
           <g key={p.label}>
-            <circle
-              cx={cx}
-              cy={cy}
-              r={narrow ? 12 : 16}
-              fill={color(p.color, i)}
-              fillOpacity={0.15}
-            />
             <circle
               cx={cx}
               cy={cy}
@@ -245,8 +236,8 @@ function Scatter({ spec, w }: { spec: ScatterChart; w: number }) {
             <text
               x={cx + dx}
               y={cy + dy}
-              fill="#ffffff"
-              fontSize={13}
+              fill={LABEL}
+              fontSize={15}
               fontWeight={600}
               textAnchor={ta}
               stroke={BG}
@@ -271,7 +262,7 @@ function Scatter({ spec, w }: { spec: ScatterChart; w: number }) {
 
 function Bars({ spec, w }: { spec: BarsChart; w: number }) {
   const narrow = w < 500
-  const labelW = narrow ? 70 : 96
+  const labelW = narrow ? 82 : 108
   const gap = 36
   const rowH = narrow ? 34 : 40
   const head = 30
@@ -285,11 +276,11 @@ function Bars({ spec, w }: { spec: BarsChart; w: number }) {
         const x0 = labelW + (narrow ? 0 : p * (panelW + gap))
         const y0 = narrow ? p * (panelH + 14) : 0
         const max = Math.max(...panel.values)
-        const usable = panelW - 56
+        const usable = panelW - 64
         return (
           <g key={panel.name}>
-            <text x={narrow ? 0 : x0} y={y0 + 14} fill={AXIS} fontSize={11} letterSpacing={1.2}>
-              {panel.name.toUpperCase()}
+            <text x={narrow ? 0 : x0} y={y0 + 14} fill={AXIS} fontSize={AXIS_SIZE}>
+              {panel.name}
             </text>
             {panel.values.map((v, r) => {
               const bw = Math.max(2, (v / max) * usable)
@@ -297,13 +288,7 @@ function Bars({ spec, w }: { spec: BarsChart; w: number }) {
               return (
                 <g key={r}>
                   {(narrow || p === 0) && (
-                    <text
-                      x={0}
-                      y={cy + 5}
-                      fill={LABEL}
-                      fontSize={narrow ? 13 : 14}
-                      fontWeight={500}
-                    >
+                    <text x={0} y={cy + 5} fill={LABEL} fontSize={15} fontWeight={500}>
                       {spec.rows[r].label}
                     </text>
                   )}
@@ -313,7 +298,7 @@ function Bars({ spec, w }: { spec: BarsChart; w: number }) {
                     width={usable}
                     height={20}
                     rx={5}
-                    fill="rgba(255,255,255,0.03)"
+                    fill="rgb(255 255 255 / 0.07)"
                   />
                   <rect
                     x={x0}
@@ -322,9 +307,8 @@ function Bars({ spec, w }: { spec: BarsChart; w: number }) {
                     height={20}
                     rx={5}
                     fill={color(spec.rows[r].color, r)}
-                    fillOpacity={0.85}
                   />
-                  <text x={x0 + bw + 8} y={cy + 5} fill="#ffffff" fontSize={13} fontWeight={600}>
+                  <text x={x0 + bw + 8} y={cy + 5} fill={LABEL} fontSize={15} fontWeight={600}>
                     {v.toLocaleString('en-US')}
                     {spec.unit || ''}
                   </text>
@@ -340,8 +324,9 @@ function Bars({ spec, w }: { spec: BarsChart; w: number }) {
 
 function Line({ spec, w }: { spec: LineChart; w: number }) {
   const narrow = w < 500
-  const l = narrow ? 36 : 44
-  const r = w - (narrow ? 52 : 168)
+  const l = narrow ? 44 : 50
+  const longest = Math.max(...spec.series.map((s) => s.name.length))
+  const r = w - (narrow ? 60 : Math.min(190, 80 + longest * 7))
   const t = 34
   const b = narrow ? 270 : 320
   const height = b + 44
@@ -359,7 +344,7 @@ function Line({ spec, w }: { spec: LineChart; w: number }) {
     }))
     .sort((a, c) => a.y - c.y)
   for (let i = 1; i < ends.length; i++) {
-    if (ends[i].y - ends[i - 1].y < 15) ends[i].y = ends[i - 1].y + 15
+    if (ends[i].y - ends[i - 1].y < 17) ends[i].y = ends[i - 1].y + 17
   }
 
   return (
@@ -385,7 +370,7 @@ function Line({ spec, w }: { spec: LineChart; w: number }) {
             x={(x(band.from) + x(band.to)) / 2}
             y={t - 7}
             fill={color(band.color, i)}
-            fontSize={narrow ? 11 : 12}
+            fontSize={AXIS_SIZE}
             fontWeight={600}
             textAnchor="middle"
           >
@@ -396,7 +381,7 @@ function Line({ spec, w }: { spec: LineChart; w: number }) {
       {ticks(spec.y.min, spec.y.max, 5).map((v) => (
         <g key={v}>
           <line x1={l} x2={r} y1={y(v)} y2={y(v)} stroke={GRID} />
-          <text x={l - 8} y={y(v) + 4} fill={AXIS} fontSize={11} textAnchor="end">
+          <text x={l - 8} y={y(v) + 4} fill={AXIS} fontSize={AXIS_SIZE} textAnchor="end">
             {fmt(v, unit)}
           </text>
         </g>
@@ -408,12 +393,12 @@ function Line({ spec, w }: { spec: LineChart; w: number }) {
             : i % (narrow ? 6 : 2) === 0 || i === n - 1
         )
         .map((i) => (
-          <text key={i} x={x(i)} y={b + 18} fill={AXIS} fontSize={11} textAnchor="middle">
+          <text key={i} x={x(i)} y={b + 21} fill={AXIS} fontSize={AXIS_SIZE} textAnchor="middle">
             {spec.x.labels ? spec.x.labels[i] : i}
           </text>
         ))}
       {spec.x.label && (
-        <text x={(l + r) / 2} y={b + 38} fill={LABEL} fontSize={12} textAnchor="middle">
+        <text x={(l + r) / 2} y={b + 42} fill={LABEL} fontSize={AXIS_SIZE} textAnchor="middle">
           {spec.x.label}
         </text>
       )}
@@ -432,9 +417,9 @@ function Line({ spec, w }: { spec: LineChart; w: number }) {
         </g>
       ))}
       {ends.map((e) => (
-        <text key={e.name} x={r + 10} y={e.y + 4} fill={e.c} fontSize={12} fontWeight={600}>
+        <text key={e.name} x={r + 10} y={e.y + 4} fill={e.c} fontSize={AXIS_SIZE} fontWeight={600}>
           {narrow ? fmt(e.v, unit) : e.name}
-          {!narrow && <tspan fill="#ffffff" fontWeight={500}>{`  ${fmt(e.v, unit)}`}</tspan>}
+          {!narrow && <tspan fill={LABEL} fontWeight={500}>{`  ${fmt(e.v, unit)}`}</tspan>}
         </text>
       ))}
     </Svg>
@@ -461,7 +446,7 @@ function Stack({ spec, w }: { spec: StackChart; w: number }) {
               x={0}
               y={narrow ? r * rowH + 14 : barY + barH / 2 + 5}
               fill={LABEL}
-              fontSize={narrow ? 12.5 : 14}
+              fontSize={narrow ? 14.5 : 15}
               fontWeight={500}
             >
               {row.label}
@@ -484,12 +469,12 @@ function Stack({ spec, w }: { spec: StackChart; w: number }) {
                   >
                     <title>{`${seg.name}: ${fmt(v, unit)}`}</title>
                   </rect>
-                  {sw > (narrow ? 30 : 38) && (
+                  {sw > (narrow ? 36 : 40) && (
                     <text
                       x={x0 + (sw - 2) / 2}
                       y={barY + barH / 2 + 4}
-                      fill="#0b1020"
-                      fontSize={narrow ? 11 : 12}
+                      fill="#0a0e45"
+                      fontSize={AXIS_SIZE}
                       fontWeight={700}
                       textAnchor="middle"
                     >

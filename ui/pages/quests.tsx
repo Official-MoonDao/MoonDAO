@@ -1,61 +1,86 @@
-import Link from 'next/link'
 import { useContext } from 'react'
 import CitizenContext from '@/lib/citizen/citizen-context'
-import { useActiveAccount } from '@/lib/wallet/hooks'
-import Head from '../components/layout/Head'
-import Container from '@/components/layout/Container'
-import ContentLayout from '@/components/layout/ContentLayout'
+import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
+import { useActiveAccount, useLogin } from '@/lib/wallet/hooks'
+import { XP_VERIFIERS } from '@/lib/xp/config'
+import CitizenLookup from '@/components/dashboard/CitizenLookup'
+import DirectoryShell from '@/components/directory/DirectoryShell'
+import CitizenButton from '@/components/home/citizen/CitizenButton'
+import home from '@/components/home/citizen/CitizenHome.module.css'
+import Head from '@/components/layout/Head'
 import { NoticeFooter } from '@/components/layout/NoticeFooter'
-import CitizenTier from '@/components/onboarding/CitizenTier'
 import CitizenExpiredPanel from '@/components/subscription/CitizenExpiredPanel'
 import Quests from '@/components/xp/Quests'
+import styles from '@/components/xp/Quests.module.css'
 
-export default function QuestsPage() {
-  const { citizen, expiredCitizen } = useContext(CitizenContext)
+const HEADER = { title: 'Quests', artwork: '/assets/home-print/runway-lights.webp' }
+
+function QuestsContent() {
+  const { citizen, expiredCitizen, isLoading, lookupFailed } = useContext(CitizenContext)
+  const { ready, authenticated } = usePrivyAccount()
+  const { login } = useLogin()
   const account = useActiveAccount()
 
-  const descriptionSection = 'Earn XP and unlock rewards by completing quests.'
-
+  if (citizen && account?.address) {
+    return (
+      <DirectoryShell
+        {...HEADER}
+        intro="Do things that help MoonDAO, then claim MOONEY for each one you finish."
+      >
+        <Quests />
+      </DirectoryShell>
+    )
+  }
+  if (expiredCitizen) {
+    return (
+      <div className={`${home.root} ${styles.expired}`}>
+        <CitizenExpiredPanel feature="Quests" />
+      </div>
+    )
+  }
+  if (!ready || (authenticated && (citizen || isLoading || lookupFailed))) {
+    return <CitizenLookup {...HEADER} />
+  }
   return (
-    <section id="quests-container" className="overflow-hidden">
+    <DirectoryShell
+      {...HEADER}
+      intro="Citizens earn MOONEY for things that help MoonDAO, like voting, joining a team and contributing code."
+    >
+      <div className={styles.gate}>
+        <CitizenButton href="/citizen">Become a Citizen</CitizenButton>
+        {!authenticated && (
+          <button type="button" onClick={() => login()} className={home.ghost}>
+            Sign in
+          </button>
+        )}
+      </div>
+      <p className="mt-6 max-w-[46ch]">
+        {authenticated
+          ? "This account isn't a Citizen yet. If you joined with another email or wallet, sign in with that one."
+          : 'Already a Citizen? Sign in to see your quests.'}
+      </p>
+      <ul className={`${styles.list} ${styles.preview}`} aria-label="Quests">
+        {XP_VERIFIERS.map(({ verifierId, title, description }) => (
+          <li key={verifierId} className={styles.quest}>
+            <h2 className={styles.name}>{title}</h2>
+            <p>{description}</p>
+          </li>
+        ))}
+      </ul>
+    </DirectoryShell>
+  )
+}
+
+export default function QuestsPage() {
+  return (
+    <section id="quests-container">
       <Head
         title="Quests"
-        description={
-          "Complete quests to earn XP and unlock rewards in the Space Acceleration Network. Build your reputation as a contributor to humanity's multiplanetary future."
-        }
+        description="Do things that help MoonDAO, like voting, joining a team and contributing code, and claim MOONEY for them."
         image="https://ipfs.io/ipfs/QmXY1axN4tQGV7CQBFtoE4hMZM3TRGMqqg5DD5LG3dz1dA"
       />
-      <Container>
-        <ContentLayout
-          header="Quests"
-          headerSize="max(20px, 3vw)"
-          description={descriptionSection}
-          preFooter={<NoticeFooter />}
-          mainPadding
-          mode="compact"
-          popOverEffect={false}
-          isProfile
-        >
-          {citizen && account?.address ? (
-            <div className="mt-6">
-              <Quests />
-            </div>
-          ) : expiredCitizen ? (
-            <CitizenExpiredPanel feature="Quests" />
-          ) : (
-            <div className="md:mb-[5vw] 2xl:mb-[2vw]">
-              <p className="p-5 md:p-0">
-                {
-                  '⚠️ You must be a Citizen of the Space Acceleration Network and signed in to access quests. If you are already a Citizen, please sign in.'
-                }
-              </p>
-              <Link href="/citizen" passHref>
-                <CitizenTier setSelectedTier={() => {}} compact />
-              </Link>
-            </div>
-          )}
-        </ContentLayout>
-      </Container>
+      <QuestsContent />
+      <NoticeFooter isFullwidth />
     </section>
   )
 }

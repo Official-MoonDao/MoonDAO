@@ -14,7 +14,7 @@ export default function InviterAvatar({
 }) {
   return (
     <div
-      className="shrink-0 overflow-hidden rounded-full bg-gradient-to-br from-[#425EEB] to-[#6C407D] p-[3px]"
+      className="shrink-0 overflow-hidden rounded-full bg-white/10 ring-1 ring-white/40"
       style={{ width: size, height: size }}
     >
       <IPFSRenderer
@@ -24,7 +24,7 @@ export default function InviterAvatar({
         height={size}
         priority={priority}
         fallback="/assets/citizen-default.webp"
-        className="h-full w-full rounded-full object-cover"
+        className="h-full w-full object-cover"
       />
     </div>
   )

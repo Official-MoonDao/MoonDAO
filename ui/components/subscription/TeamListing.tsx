@@ -1,24 +1,26 @@
-import { LinkIcon, PencilIcon, ShoppingBagIcon, TrashIcon } from '@heroicons/react/24/outline'
-import { useRouter } from 'next/router'
-import { useContext, useEffect, useState } from 'react'
+import Link from 'next/link'
+import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { prepareContractCall, sendAndConfirmTransaction } from 'thirdweb'
-import { getListingHref } from '@/lib/marketplace/listing'
-import PrivyWalletContext from '@/lib/privy/privy-wallet-context'
-import { ownerFallbackName } from '@/lib/project/projectOwnerId'
+import {
+  formatListingDate,
+  formatListingPrice,
+  getListingAvailability,
+  getListingHref,
+} from '@/lib/marketplace/listing'
 import { writeProjectTable } from '@/lib/project/projectTableWrite'
 import useOwnerNFT from '@/lib/project/useOwnerNFT'
-import { addNetworkToWallet } from '@/lib/thirdweb/addNetworkToWallet'
-import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
+import { safeErrorText } from '@/lib/safe/transactionSummary'
 import useCurrUnixTime from '@/lib/utils/hooks/useCurrUnixTime'
-import { truncateTokenValue } from '@/lib/utils/numbers'
-import { daysUntilTimestamp } from '@/lib/utils/timestamp'
-import { useActiveAccount, useWallets } from '@/lib/wallet/hooks'
-import ExpandableText from '../layout/ExpandableText'
-import IPFSRenderer from '../layout/IPFSRenderer'
-import { LoadingSpinner } from '../layout/LoadingSpinner'
+import { useActiveAccount } from '@/lib/wallet/hooks'
+import DirectoryImage from '../directory/DirectoryImage'
 import BuyTeamListingModal from './BuyTeamListingModal'
+import DeleteConfirm from './DeleteConfirm'
 import TeamMarketplaceListingModal from './TeamMarketplaceListingModal'
+import form from '../layout/Form.module.css'
+import marketplace from '../marketplace/Marketplace.module.css'
+import records from '../profile/Records.module.css'
+import styles from './TeamPosts.module.css'
 
 export type TeamListing = {
   id: number
@@ -46,11 +48,13 @@ type TeamListingProps = {
   marketplaceTableContract?: any
   refreshListings?: any
   editable?: boolean
+  /** Still passed by NewMarketplaceListings, which is on its way out. */
   teamName?: boolean
   queriedListingId?: number
   isCitizen?: any
 }
 
+/** One item in a team's or project's own list, with what its managers can do to it. */
 export default function TeamListing({
   selectedChain,
   listing,
@@ -58,307 +62,193 @@ export default function TeamListing({
   teamContract,
   refreshListings,
   editable,
-  teamName,
   queriedListingId,
   isCitizen,
 }: TeamListingProps) {
   const account = useActiveAccount()
-  const router = useRouter()
-  const { wallets } = useWallets()
-  const { selectedWallet } = useContext(PrivyWalletContext)
-  const { setSelectedChain } = useContext(ChainContextV5)
 
   const [enabledMarketplaceListingModal, setEnabledMarketplaceListingModal] = useState(false)
-  const [enabledBuyListingModal, setEnabledBuyListingModal] = useState(
-    queriedListingId !== undefined && queriedListingId === listing?.id
-  )
-
-  const currTime = useCurrUnixTime(60_000)
-
-  const [isActive, setIsActive] = useState(false)
-  const [isExpired, setIsExpired] = useState(false)
-  const [isUpcoming, setIsUpcoming] = useState(false)
-  const [isDeleting, setIsDeleting] = useState(false)
+  const [enabledBuyListingModal, setEnabledBuyListingModal] = useState(false)
+  const [openedFor, setOpenedFor] = useState<number>()
+  const [isConfirming, setIsConfirming] = useState(false)
   const [isDeletedLocally, setIsDeletedLocally] = useState(false)
 
-  const daysUntilExpiry = daysUntilTimestamp(listing?.endTime || 0)
+  const currTime = useCurrUnixTime(60_000)
 
   const { nft: teamNFT, owner } = useOwnerNFT(listing ? listing.teamId : null, {
     includeOwner: true,
     teamContract,
   })
 
-  useEffect(() => {
-    if (!listing) return
+  if (!listing || isDeletedLocally) return null
 
-    if (currTime >= (listing.startTime || 0) && currTime <= (listing.endTime || 0)) {
-      setIsActive(true)
-    } else if ((listing.startTime || 0) === 0 && (listing.endTime || 0) === 0) {
-      setIsActive(true)
-    } else if (editable) {
-      setIsActive(true)
-    } else {
-      setIsActive(false)
+  const { status, label, isPurchasable } = getListingAvailability(listing, currTime)
+  if (status !== 'live' && !editable) return null
+
+  // A link to this listing opens it once, and only while it is for sale.
+  if (isPurchasable && queriedListingId === listing.id && openedFor !== listing.id) {
+    setOpenedFor(listing.id)
+    setEnabledBuyListingModal(true)
+  }
+
+  const price = formatListingPrice(listing, !!isCitizen)
+  const citizenPrice = formatListingPrice(listing, true).display
+
+  async function copyLink() {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard API unavailable')
+      await navigator.clipboard.writeText(`${window.location.origin}${getListingHref(listing!)}`)
+      toast.success('Link copied.')
+    } catch {
+      toast.error("The link didn't copy. Open the listing and copy its address.")
+    }
+  }
+
+  async function deleteListing() {
+    if (!account) {
+      toast.error('Connect your wallet first.')
+      return
     }
 
-    if (currTime < (listing.startTime || 0)) {
-      setIsUpcoming(true)
-    } else {
-      setIsUpcoming(false)
+    if (!marketplaceTableContract && owner?.kind !== 'project') {
+      toast.error('The marketplace is still loading. Try again in a moment.')
+      return
     }
 
-    if (
-      currTime > (listing.endTime || 0) &&
-      listing.endTime !== 0 &&
-      listing.endTime !== undefined
-    ) {
-      setIsExpired(true)
-    } else {
-      setIsExpired(false)
+    try {
+      if (owner && owner.kind === 'project') {
+        await writeProjectTable({
+          table: 'marketplace',
+          action: 'delete',
+          projectId: owner.id,
+          rowId: listing!.id,
+        })
+      } else {
+        const transaction = prepareContractCall({
+          contract: marketplaceTableContract,
+          method: 'deleteFromTable' as string,
+          params: [listing?.id, listing?.teamId],
+        })
+        await sendAndConfirmTransaction({ transaction, account })
+      }
+      toast.success('Listing deleted. It can take a minute to leave the marketplace.')
+      setIsDeletedLocally(true)
+      // Tableland takes ~20-30s to index; sync after the delay
+      setTimeout(() => refreshListings(), 25000)
+    } catch (err: any) {
+      console.error('Delete listing error:', err)
+      const reason = err?.message?.match(/reason: (.+)/)?.[1] || err?.shortMessage || err?.message
+      toast.error(
+        safeErrorText(err) ??
+          (reason
+            ? `The listing wasn't deleted: ${reason}`
+            : "The listing wasn't deleted. Try again.")
+      )
     }
-  }, [currTime, listing?.startTime, listing?.endTime, editable, listing])
-
-  useEffect(() => {
-    if (queriedListingId !== undefined && queriedListingId === listing?.id) {
-      setEnabledBuyListingModal(true)
-    }
-  }, [queriedListingId, listing?.id])
-
-  if (!listing) return null
-  if (!isActive) return null
-  if (isDeletedLocally) return null
-
-  const isPurchasable = !isUpcoming && !isExpired
+  }
 
   return (
     <>
-      <div
-        id="link-frame"
-        onClick={() => {
-          if (isPurchasable) setEnabledBuyListingModal(true)
-        }}
-        className={`flex-shrink-0 w-56 bg-white/[0.03] hover:bg-white/[0.06] border border-white/10 hover:border-white/20 rounded-2xl overflow-hidden transition-all duration-200 flex flex-col ${
-          isPurchasable ? 'cursor-pointer' : ''
-        }`}
-      >
-        {/* Image */}
-        <div className="relative w-full h-36 bg-white/5 flex-shrink-0 overflow-hidden">
-          {listing?.image ? (
-            <IPFSRenderer
-              src={listing.image}
-              alt={listing.title}
-              width={224}
-              height={144}
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            <div className="w-full h-full flex items-center justify-center">
-              <ShoppingBagIcon className="w-10 h-10 text-white/20" />
-            </div>
+      <article id="link-frame" className={marketplace.item}>
+        <span className={marketplace.photo}>
+          <DirectoryImage
+            src={listing.image}
+            name={listing.title}
+            sizes="(min-width: 1100px) 25vw, (min-width: 700px) 33vw, 50vw"
+          />
+        </span>
+        <h3 id="main-header" className={marketplace.name}>
+          <Link href={getListingHref(listing)} className={marketplace.itemLink}>
+            {listing.title}
+          </Link>
+        </h3>
+        <p className={marketplace.price}>
+          <span id="listing-price">{price.display}</span>
+          {price.display !== price.full && (
+            <s id="listing-original-price" className={marketplace.otherPrice}>
+              {price.full}
+            </s>
           )}
-          {/* Team badge */}
-          {(teamNFT?.metadata?.name || listing?.teamId) && (
-            <div className="absolute bottom-2 left-2 bg-black/60 backdrop-blur-sm rounded-lg px-2 py-1">
-              <span className="text-white/70 text-xs truncate max-w-[120px] block">
-                {teamNFT?.metadata?.name || ownerFallbackName(listing.teamId)}
-              </span>
-            </div>
+          {price.display !== citizenPrice && (
+            <span id="listing-savings" className={marketplace.otherPrice}>
+              {citizenPrice} for Citizens
+            </span>
           )}
-        </div>
+        </p>
+        {status === 'upcoming' && (
+          <p id="listing-status" className={styles.status}>
+            Goes on sale {formatListingDate(listing.startTime)}
+          </p>
+        )}
+        {status === 'ended' && (
+          <p id="listing-status" className={styles.status}>
+            Ended {formatListingDate(listing.endTime)}
+          </p>
+        )}
+        {status === 'live' && listing.endTime > 0 && (
+          <p id="listing-end-time" className={styles.status}>
+            {label}
+          </p>
+        )}
 
-        {/* Content */}
-        <div className="p-3 flex flex-col gap-2 flex-1">
-          <h4
-            id="main-header"
-            className="text-white font-semibold text-sm leading-tight line-clamp-2"
-          >
-            {listing?.title}
-          </h4>
-          <ExpandableText
-            className="text-white/40 text-xs leading-relaxed"
-            lines={2}
-            buttonClassName="mt-0.5 text-[11px] font-medium text-white/50 hover:text-white/80 transition-colors"
-          >
-            {listing?.description}
-          </ExpandableText>
-
-          {/* Footer: price + actions */}
-          <div className="mt-auto pt-2 flex items-center justify-between gap-2">
-            {listing?.price && listing?.currency ? (
-              <div>
-                <span id="listing-price" className="text-white font-bold text-sm">
-                  {`${
-                    isCitizen
-                      ? truncateTokenValue(listing.price, listing.currency)
-                      : truncateTokenValue(
-                          parseFloat(listing.price.replace(/,/g, '')) * 1.1,
-                          listing.currency
-                        )
-                  } ${listing.currency}`}
-                </span>
-                {isCitizen && (
-                  <span
-                    id="listing-original-price"
-                    className="text-white/30 text-xs line-through ml-1.5"
-                  >
-                    {`${truncateTokenValue(
-                      parseFloat(listing.price.replace(/,/g, '')) * 1.1,
-                      listing.currency
-                    )} ${listing.currency}`}
-                  </span>
-                )}
-                {!isCitizen && listing.price && (
-                  <p id="listing-savings" className="text-white/40 text-xs mt-0.5">
-                    {`Save ${truncateTokenValue(
-                      parseFloat(listing.price.replace(/,/g, '')) * 0.1,
-                      listing.currency
-                    )} ${listing.currency} with citizenship`}
-                  </p>
-                )}
-              </div>
-            ) : (
-              <span className="text-white/30 text-xs">—</span>
+        <div className={styles.itemActions}>
+          {isPurchasable && (
+            <button
+              type="button"
+              className={`${form.small} ${styles.buy}`}
+              onClick={() => setEnabledBuyListingModal(true)}
+            >
+              Buy
+              <span className="sr-only"> {listing.title}</span>
+            </button>
+          )}
+          <div className={styles.actions}>
+            <button
+              id="share-listing-button"
+              type="button"
+              className={records.textButton}
+              onClick={copyLink}
+            >
+              Copy link
+            </button>
+            {editable && (
+              <>
+                <button
+                  id="edit-listing-button"
+                  type="button"
+                  className={records.textButton}
+                  onClick={() => setEnabledMarketplaceListingModal(true)}
+                >
+                  Edit
+                  <span className="sr-only"> {listing.title}</span>
+                </button>
+                <button
+                  id="delete-listing-button"
+                  type="button"
+                  className={records.textButton}
+                  aria-expanded={isConfirming}
+                  onClick={() => setIsConfirming(!isConfirming)}
+                >
+                  Delete
+                  <span className="sr-only"> {listing.title}</span>
+                </button>
+              </>
             )}
-
-            <div className="flex items-center gap-2">
-              <button
-                id="share-listing-button"
-                onClick={async (e) => {
-                  e.stopPropagation()
-                  const origin =
-                    typeof window !== 'undefined'
-                      ? window.location.origin
-                      : 'https://www.moondao.com'
-                  const shareLink = `${origin}${getListingHref(listing)}`
-                  try {
-                    if (!navigator.clipboard?.writeText) {
-                      throw new Error('Clipboard API unavailable')
-                    }
-                    await navigator.clipboard.writeText(shareLink)
-                    toast.success('Link copied to clipboard.')
-                  } catch (err) {
-                    toast.error('Could not copy link. Please copy it manually.')
-                  }
-                }}
-                className="text-white/40 hover:text-white/80 transition-colors"
-                title="Copy link"
-              >
-                <LinkIcon className="w-4 h-4" />
-              </button>
-
-              {editable && (
-                <>
-                  <button
-                    id="edit-listing-button"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      setEnabledMarketplaceListingModal(true)
-                    }}
-                    className="text-white/40 hover:text-white/80 transition-colors"
-                  >
-                    <PencilIcon className="w-4 h-4" />
-                  </button>
-                  {isDeleting ? (
-                    <LoadingSpinner className="scale-75" />
-                  ) : (
-                    <button
-                      id="delete-listing-button"
-                      onClick={async (e) => {
-                        if (!account) return
-                        e.stopPropagation()
-                        setIsDeleting(true)
-
-                        // Ensure the wallet is on the correct chain before
-                        // sending the transaction, mirroring what PrivyWeb3Button
-                        // does with requiredChain. Without this, sendAndConfirm
-                        // fails when the wallet is on a different network.
-                        try {
-                          const walletChainId = +wallets[selectedWallet]?.chainId?.split(':')[1]
-                          if (walletChainId !== selectedChain?.id) {
-                            if (selectedChain) setSelectedChain(selectedChain)
-                            const success = await addNetworkToWallet(selectedChain)
-                            if (success) {
-                              await wallets[selectedWallet]?.switchChain(selectedChain?.id)
-                            }
-                          }
-                        } catch {
-                          toast.error(
-                            'Could not switch to the required network. Please switch manually and try again.'
-                          )
-                          setIsDeleting(false)
-                          return
-                        }
-
-                        if (!marketplaceTableContract && owner?.kind !== 'project') {
-                          toast.error('Marketplace contract not ready. Please try again.')
-                          setIsDeleting(false)
-                          return
-                        }
-
-                        try {
-                          if (owner && owner.kind === 'project') {
-                            await writeProjectTable({
-                              table: 'marketplace',
-                              action: 'delete',
-                              projectId: owner.id,
-                              rowId: listing.id,
-                            })
-                          } else {
-                            const transaction = prepareContractCall({
-                              contract: marketplaceTableContract,
-                              method: 'deleteFromTable' as string,
-                              params: [listing?.id, listing?.teamId],
-                            })
-                            await sendAndConfirmTransaction({ transaction, account })
-                          }
-                          toast.success('Listing deleted.')
-                          setIsDeleting(false)
-                          setIsDeletedLocally(true)
-                          // Tableland takes ~20-30s to index; sync after the delay
-                          setTimeout(() => refreshListings(), 25000)
-                        } catch (err: any) {
-                          console.error('Delete listing error:', err)
-                          const reason =
-                            err?.message?.match(/reason: (.+)/)?.[1] ||
-                            err?.data?.message ||
-                            err?.shortMessage ||
-                            err?.message ||
-                            null
-                          toast.error(
-                            reason
-                              ? `Failed to delete listing: ${reason}`
-                              : 'Failed to delete listing. Please try again.'
-                          )
-                          setIsDeleting(false)
-                        }
-                      }}
-                      className="text-white/40 hover:text-red-400 transition-colors"
-                    >
-                      <TrashIcon className="w-4 h-4" />
-                    </button>
-                  )}
-                </>
-              )}
-            </div>
           </div>
-
-          {isUpcoming && editable && (
-            <p id="listing-status" className="text-yellow-400/70 text-xs">
-              {`*This listing is not available for purchase until ${new Date(
-                listing.startTime * 1000
-              ).toLocaleDateString()} ${new Date(listing.startTime * 1000).toLocaleTimeString()}`}
-            </p>
-          )}
-
-          {!isExpired && !isUpcoming && listing?.endTime != 0 && (
-            <p id="listing-end-time" className="text-white/30 text-xs">
-              Offer ends in {daysUntilExpiry} {+daysUntilExpiry === 1 ? 'day' : 'days'}
-            </p>
+          {isConfirming && (
+            <DeleteConfirm
+              id="confirm-delete-listing-button"
+              text="Delete this listing? Its link stops working. You can't undo this."
+              label="Delete listing"
+              chain={selectedChain}
+              onDelete={deleteListing}
+              onKeep={() => setIsConfirming(false)}
+            />
           )}
         </div>
-      </div>
+      </article>
 
-      {enabledMarketplaceListingModal && listing && (
+      {enabledMarketplaceListingModal && (
         <TeamMarketplaceListingModal
           teamId={listing.teamId}
           setEnabled={setEnabledMarketplaceListingModal}
@@ -368,7 +258,7 @@ export default function TeamListing({
           refreshListings={refreshListings}
         />
       )}
-      {enabledBuyListingModal && listing && (
+      {enabledBuyListingModal && (
         <BuyTeamListingModal
           selectedChain={selectedChain}
           listing={listing}

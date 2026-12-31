@@ -192,7 +192,7 @@ export default function ImageCropper({ imageUrl, crop, onChange }: ImageCropperP
           }
         />
         <div
-          className="absolute shadow-[0_0_0_9999px_rgba(0,0,0,0.6)]"
+          className="absolute shadow-[0_0_0_9999px_rgba(3,5,26,0.72)]"
           style={{
             left: area.x * scale,
             top: area.y * scale,
@@ -204,7 +204,7 @@ export default function ImageCropper({ imageUrl, crop, onChange }: ImageCropperP
 
       {imageSize.width > 0 && (
         <div
-          className="crop-area absolute z-10 cursor-move touch-none border-2 border-white outline-none focus-visible:ring-4 focus-visible:ring-blue-400"
+          className="crop-area absolute z-10 cursor-move touch-none border-2 border-white outline-none focus-visible:ring-4 focus-visible:ring-[#ffce5c]"
           data-testid="crop-area"
           role="group"
           aria-roledescription="crop area"

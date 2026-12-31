@@ -1,0 +1,671 @@
+/* The header bar, its menus, the phone menu and search. Uses the tokens on `:root`. */
+
+.bar {
+  position: fixed;
+  z-index: 9999;
+  inset: 0 0 auto;
+  border-bottom: 1px solid var(--rule);
+  background: var(--night);
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 1.3;
+  transition: transform 260ms var(--ease-ui);
+}
+
+.bar[data-hidden='true'] {
+  transform: translateY(-100%);
+}
+
+/* An open menu, or a link reached with the keyboard, keeps the bar on screen. */
+.bar:focus-within,
+.bar:has([aria-expanded='true']) {
+  transform: none;
+}
+
+.row {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  max-width: var(--measure);
+  height: 4rem;
+  margin-inline: auto;
+  padding-inline: 1.25rem 1rem;
+}
+
+@media (min-width: 1280px) {
+  .row {
+    padding-inline: var(--gutter);
+  }
+}
+
+.logo {
+  display: flex;
+  flex: none;
+  align-items: center;
+  align-self: center;
+  min-height: 2.75rem;
+  border-radius: 0.4rem;
+}
+
+/* The drawing is 1.2 times its box and starts to the left of it. The padding puts its edge here. */
+.wordmark {
+  display: block;
+  width: 8.3rem;
+  padding-left: 1.04rem;
+}
+
+/* Cropped to the symbol where the name would crowd the buttons. */
+.crop {
+  display: block;
+  width: 1.7rem;
+  padding-block: 0.25rem;
+  overflow: hidden;
+}
+
+.crop .wordmark {
+  width: 6.9rem;
+  padding-left: 0.92rem;
+}
+
+@media (min-width: 400px) {
+  .crop[data-signed-in='false'] {
+    width: 7.4rem;
+  }
+}
+
+@media (min-width: 520px) {
+  .crop {
+    width: 7.4rem;
+  }
+}
+
+/* The five groups, each a link with a menu beside it. */
+
+.groups {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: stretch;
+  justify-content: center;
+  min-width: 0;
+  margin: 0;
+  padding: 0 0.75rem;
+  list-style: none;
+}
+
+.group {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+}
+
+.groupLink {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding-left: 0.75rem;
+  color: var(--muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.groupLink[data-active='true'] {
+  color: var(--ink);
+}
+
+.groupLink[data-active='true']::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0.75rem;
+  height: 2px;
+  background: var(--sun);
+}
+
+.chevron {
+  display: grid;
+  width: 1.85rem;
+  color: var(--faint);
+  cursor: pointer;
+  place-items: center;
+}
+
+.chevron svg,
+.avatar > svg,
+.fold svg,
+.foldRow svg {
+  transition: transform 180ms var(--ease-ui);
+}
+
+.chevron[aria-expanded='true'] {
+  color: var(--ink);
+}
+
+.chevron[aria-expanded='true'] svg,
+.avatar[aria-expanded='true'] > svg,
+.fold[aria-expanded='true'] svg,
+.foldRow[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+.end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.wallet {
+  min-width: 0;
+  max-width: 12rem;
+}
+
+/* The header's Join: the site's main button, sized for the bar. */
+.join.join {
+  min-height: 2.75rem;
+  padding: 0.5em 1.1em;
+  font-size: 1rem;
+}
+
+/* A menu that hangs from the bar. */
+
+.menu {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + 0.4rem);
+  left: 0;
+  min-width: 14.5rem;
+  padding: 0.4rem;
+  border-radius: 0.8rem;
+  background: var(--panel);
+  box-shadow: 0 0 0 1px var(--rule), 0 1rem 2.5rem rgb(0 0 0 / 0.45);
+}
+
+/* Lets the pointer cross from the bar to the menu without closing it. */
+.menu::before {
+  content: '';
+  position: absolute;
+  inset: -0.6rem 0 auto;
+  height: 0.6rem;
+}
+
+.menu ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.8rem;
+  border-radius: 0.55rem;
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 1.3;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.item[aria-current='page'] {
+  background: rgb(255 255 255 / 0.1);
+  font-weight: 600;
+}
+
+/* A long project name, on two lines at most. */
+.clamp {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.note {
+  padding: 0.45rem 0.8rem;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.subNote {
+  padding-block: 0.6rem;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.retry {
+  min-height: 2.75rem;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 0.4);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+
+.retry:disabled {
+  opacity: 0.6;
+}
+
+/* The account menu, behind the picture. */
+
+/* As tall as the bar, so its menu starts where the others do. */
+.account {
+  position: relative;
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+}
+
+.avatar {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border-radius: 2rem;
+  color: var(--ink);
+}
+
+.photo {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  overflow: hidden;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.1);
+}
+
+.photo svg {
+  position: absolute;
+  inset: 0;
+}
+
+.photo img {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.accountMenu {
+  right: 0;
+  left: auto;
+  width: 19rem;
+  max-height: calc(100dvh - 5.5rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.section {
+  margin-top: 0.4rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--rule);
+}
+
+.sectionTitle {
+  padding: 0.45rem 0.8rem 0.2rem;
+  color: var(--muted);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+/* Square buttons in the bar: search and the phone menu. */
+.icon {
+  display: grid;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.6rem;
+  color: var(--ink);
+  place-items: center;
+}
+
+.burger {
+  align-self: center;
+  margin-left: -0.75rem;
+}
+
+/* The phone menu. */
+
+.drawerLayer {
+  position: relative;
+  z-index: 10000;
+}
+
+.shade {
+  position: fixed;
+  inset: 0;
+  background: rgb(3 5 26 / 0.82);
+}
+
+.drawerFrame {
+  position: fixed;
+  inset: 0 auto 0 0;
+  display: flex;
+  width: min(23rem, 100%);
+}
+
+.drawer {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 1.0625rem;
+  line-height: 1.35;
+}
+
+.drawerHead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  height: 4rem;
+  padding-inline: 1.25rem 0.75rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.drawerBody {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0.5rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.drawerBody ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.drawerJoin.drawerJoin {
+  display: flex;
+  width: 100%;
+  margin-block: 0.75rem 0.5rem;
+}
+
+.entry {
+  border-bottom: 1px solid var(--rule);
+}
+
+.entryRow {
+  display: flex;
+  align-items: stretch;
+}
+
+.entryLink {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-width: 0;
+  min-height: 3.25rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.entryLink[data-active='true'] {
+  text-decoration: underline;
+  text-decoration-color: var(--sun);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.35em;
+}
+
+.fold {
+  display: grid;
+  flex: none;
+  width: 3.25rem;
+  min-height: 3.25rem;
+  margin-right: -0.9rem;
+  color: var(--ink);
+  place-items: center;
+}
+
+.foldRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 2.75rem;
+  color: var(--ink);
+  font-size: 1.0625rem;
+  text-align: left;
+}
+
+.drawerBody .sub {
+  padding-bottom: 0.6rem;
+}
+
+.subLink {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 2.75rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.subLink[aria-current='page'] {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.drawerAccount {
+  padding-block: 0.6rem 0.9rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.drawerAccount h2 {
+  margin: 0;
+  color: var(--muted);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.drawerAccount .subLink {
+  color: var(--ink);
+}
+
+.drawerBody .nested {
+  padding-left: 1rem;
+}
+
+.socials {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0.9rem 0 0 -0.6rem;
+}
+
+.socials svg {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+.socials svg path {
+  fill: currentColor;
+}
+
+/* Search: a sheet under the bar on a phone, a box at the end of it on a computer. */
+
+.search {
+  position: absolute;
+  top: calc(100% + 0.4rem);
+  right: 0.75rem;
+  left: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 5.5rem);
+  overflow: hidden;
+  border-radius: 0.8rem;
+  background: var(--panel);
+  box-shadow: 0 0 0 1px var(--rule), 0 1rem 2.5rem rgb(0 0 0 / 0.45);
+}
+
+@media (min-width: 640px) {
+  .search {
+    right: 1rem;
+    left: auto;
+    width: 28rem;
+  }
+}
+
+/* Ends where the bar's last button does. */
+@media (min-width: 1280px) {
+  .search {
+    right: calc(max(0px, (100% - var(--measure)) / 2) + var(--gutter));
+  }
+}
+
+.searchField {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding: 0.4rem 0.4rem 0.4rem 1rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.searchField > svg {
+  flex: none;
+  color: var(--faint);
+}
+
+/* 16px or more, or iOS zooms the page when the field is focused. */
+.searchField input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.0625rem;
+}
+
+.searchField input::placeholder {
+  color: var(--faint);
+  opacity: 1;
+}
+
+.searchField:focus-within {
+  box-shadow: inset 0 -2px 0 var(--sun);
+}
+
+.searchField input:focus,
+.searchField input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.results {
+  flex: 0 1 auto;
+  min-height: 0;
+  padding: 0.4rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.result {
+  display: block;
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.55rem;
+  line-height: 1.35;
+}
+
+.result[aria-selected='true'] {
+  background: rgb(255 255 255 / 0.12);
+}
+
+.result b {
+  display: block;
+  font-weight: 600;
+}
+
+.result span {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--muted);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.searchNote {
+  flex: none;
+  padding: 0.75rem 1.2rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.searchNote strong {
+  color: var(--ink);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.results + div .searchNote {
+  border-top: 1px solid var(--rule);
+}
+
+.searchTitle {
+  padding: 0.75rem 1.2rem 0;
+  color: var(--muted);
+}
+
+.bar :is(a, button):focus-visible,
+.drawer :is(a, button):focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: -2px;
+}
+
+.bar .join:focus-visible,
+.drawer .drawerJoin:focus-visible,
+.bar .avatar:focus-visible {
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .group:hover .groupLink,
+  .group:hover .chevron {
+    color: var(--ink);
+  }
+
+  .item:hover,
+  .result:hover {
+    background: rgb(255 255 255 / 0.08);
+  }
+
+  .item[aria-current='page']:hover,
+  .result[aria-selected='true']:hover {
+    background: rgb(255 255 255 / 0.16);
+  }
+
+  .icon:hover {
+    background: rgb(255 255 255 / 0.12);
+  }
+
+  .subLink:hover {
+    color: var(--ink);
+  }
+
+  .retry:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar,
+  .chevron svg,
+  .avatar > svg,
+  .fold svg,
+  .foldRow svg {
+    transition: none;
+  }
+}

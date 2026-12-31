@@ -28,6 +28,8 @@ import {
   LARGE_ONRAMP_FIAT_THRESHOLD_USD,
   LargeAmountExchangeOnrampNotice,
 } from './LargeAmountExchangeOnrampNotice'
+import form from '../layout/Form.module.css'
+import onramp from '../onramp/Onramp.module.css'
 
 interface CBOnrampProps {
   address: string
@@ -784,7 +786,7 @@ export const CBOnramp: React.FC<CBOnrampProps> = ({
           </p>
         </OnrampStatus>
         {showExchangeFundingGuide && (
-          <div className="px-5 pb-5">
+          <div className={onramp.below}>
             <CoinbaseQuoteUnavailableGuide
               walletAddress={address}
               networkName={selectedChain?.name}
@@ -818,10 +820,7 @@ export const CBOnramp: React.FC<CBOnrampProps> = ({
       <OnrampBody>
         {showCryptoInput && (
           <div>
-            <label
-              htmlFor="cbonramp-amount-input"
-              className="mb-2 block text-sm font-medium text-neutral-300"
-            >
+            <label htmlFor="cbonramp-amount-input" className={form.label}>
               Amount in {asset}
             </label>
             <input
@@ -877,7 +876,6 @@ export const CBOnramp: React.FC<CBOnrampProps> = ({
         {error && <OnrampAlert>{error.message}</OnrampAlert>}
 
         <PrivyWeb3Button
-          noGradient
           dataTestId="cbonramp-submit-button"
           label={
             isLoading ? (

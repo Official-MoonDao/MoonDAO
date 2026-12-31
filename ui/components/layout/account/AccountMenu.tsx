@@ -1,22 +1,20 @@
-import { ChevronDownIcon, UserCircleIcon } from '@heroicons/react/24/outline'
 import { useRouter } from 'next/router'
 import { useContext, useEffect, useRef, useState } from 'react'
 import CitizenContext from '@/lib/citizen/citizen-context'
 import { ownerView } from '@/lib/citizen/privateProfile/client'
 import { joinHref } from '@/lib/layout/joinHref'
-import { citizenActions } from '@/lib/navigation/citizenActions'
+import { moveMenuFocus } from '@/lib/layout/menuKeys'
 import { ACCOUNT_ACTIONS } from '@/lib/navigation/nav-config'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
-import { generatePrettyLinkWithId } from '@/lib/subscription/pretty-links'
 import { useActiveAccount } from '@/lib/wallet/hooks'
+import Chevron from '../Chevron'
 import IPFSRenderer from '../IPFSRenderer'
 import { NavLink } from '../NavLink'
+import MembershipLink from './MembershipLink'
 import { UserProjectsList } from './UserProjectsList'
 import { UserTeamsList } from './UserTeamsList'
-
-const SECTION_LABEL = 'px-4 py-2 mx-2 text-xs text-gray-400 font-medium uppercase tracking-wider'
-const ITEM_CLASS =
-  'block mx-1.5 rounded-sm px-3 py-2 text-[13px] text-white/70 hover:bg-white/[0.04] hover:text-white'
+import home from '../../home/citizen/CitizenHome.module.css'
+import styles from '../SiteNav.module.css'
 
 /**
  * Everything that belongs to the signed-in user: their profile, their teams,
@@ -31,9 +29,11 @@ const ITEM_CLASS =
 export default function AccountMenu() {
   const router = useRouter()
   const [open, setOpen] = useState(false)
-  const containerRef = useRef<HTMLDivElement>(null)
+  const container = useRef<HTMLDivElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
 
-  const { citizen, expiredCitizen, isExpired } = useContext(CitizenContext)
+  const { citizen } = useContext(CitizenContext)
   const account = useActiveAccount()
   const { authenticated } = usePrivyAccount()
 
@@ -42,118 +42,106 @@ export default function AccountMenu() {
   useEffect(() => {
     if (!open) return
 
-    const onPointerDown = (e: MouseEvent) => {
-      if (!containerRef.current?.contains(e.target as Node)) setOpen(false)
+    const onPointerDown = (event: PointerEvent) => {
+      if (!container.current?.contains(event.target as Node)) setOpen(false)
     }
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
+    const close = () => setOpen(false)
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      if (container.current?.contains(document.activeElement)) button.current?.focus()
+      setOpen(false)
     }
 
-    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('pointerdown', onPointerDown)
     document.addEventListener('keydown', onKeyDown)
+    router.events.on('routeChangeComplete', close)
     return () => {
-      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('pointerdown', onPointerDown)
       document.removeEventListener('keydown', onKeyDown)
+      router.events.off('routeChangeComplete', close)
     }
-  }, [open])
+  }, [open, router.events])
 
-  // Signed out, this is the bar's primary call to action. Sign in is the
-  // outline control for people who already belong; Join is solid gold so the
-  // two are not a matched pair. Hide it on /citizen so we don't send people
-  // backward out of the signup wizard.
+  // Signed out, this is the bar's primary call to action. Hide it on /citizen so
+  // we don't send people backward out of the signup wizard.
   if (!isSignedIn) {
     if (router.pathname === '/citizen') return null
     return (
-      <NavLink
-        href={joinHref(router.pathname)}
-        className="inline-flex h-9 items-center whitespace-nowrap rounded-full bg-moon-gold px-4 text-[13px] font-semibold text-[#1c1408] transition duration-150 hover:brightness-105"
-      >
+      <NavLink href={joinHref(router.pathname)} className={`${home.button} ${styles.join}`}>
         Join
       </NavLink>
     )
   }
 
-  const citizenName = citizen?.metadata?.name
   const photo = ownerView(citizen)?.metadata?.image
-  const profileHref = citizenName
-    ? `/citizen/${generatePrettyLinkWithId(citizenName, citizen.metadata.id)}`
-    : null
+  const close = () => setOpen(false)
 
   return (
-    <div className="relative" ref={containerRef}>
+    <div
+      className={styles.account}
+      ref={container}
+      onKeyDown={(event) => {
+        if (open && moveMenuFocus(menu.current, event.key)) event.preventDefault()
+      }}
+      onBlur={(event) => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node))
+          setOpen(false)
+      }}
+    >
       <button
+        ref={button}
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
-        aria-haspopup="menu"
+        aria-controls="account-menu"
         aria-label="Account menu"
-        className="flex items-center gap-1 rounded-full p-0.5 text-gray-300 hover:text-white transition-colors duration-200"
+        className={styles.avatar}
       >
-        {photo ? (
-          <span className="rounded-full w-[40px] h-[40px] overflow-hidden flex items-center justify-center animate-fadeIn">
-            <IPFSRenderer className="object-cover" src={photo} width={40} height={40} alt="" />
-          </span>
-        ) : (
-          <UserCircleIcon className="w-[34px] h-[34px]" />
-        )}
-        <ChevronDownIcon
-          className={`w-3 h-3 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
-        />
+        <span className={styles.photo}>
+          <PersonIcon />
+          {photo && <IPFSRenderer key={photo} src={photo} width={40} height={40} alt="" />}
+        </span>
+        <Chevron />
       </button>
 
       {open && (
         <div
-          role="menu"
-          className="absolute top-full right-0 z-50 mt-2 max-h-[70vh] w-64 overflow-y-auto rounded-md border border-white/[0.08] bg-[#0b1020] py-2 shadow-[0_16px_40px_rgba(0,0,0,0.45)]"
+          id="account-menu"
+          ref={menu}
+          className={`${styles.menu} ${styles.accountMenu}`}
+          data-testid="account-menu"
         >
-          {profileHref ? (
-            <NavLink href={profileHref} className={ITEM_CLASS} onClick={() => setOpen(false)}>
-              Your Profile
-            </NavLink>
-          ) : citizen ? null : (
-            // A lapsed subscription leaves `citizen` unset, but sending that
-            // wallet to the mint flow would be wrong — it already holds the
-            // token and needs the renewal prompt that /dashboard raises.
-            <NavLink
-              href={isExpired ? '/dashboard' : '/citizen'}
-              className={ITEM_CLASS}
-              onClick={() => setOpen(false)}
-            >
-              {isExpired ? 'Extend Citizenship' : 'Become a Citizen'}
-            </NavLink>
-          )}
+          <MembershipLink className={styles.item} noteClassName={styles.note} onNavigate={close} />
 
-          {citizenActions(citizen, expiredCitizen).map((action) => (
-            <NavLink
-              key={action.href}
-              href={action.href}
-              className={ITEM_CLASS}
-              onClick={() => setOpen(false)}
-            >
-              {action.name}
-            </NavLink>
-          ))}
+          <div className={styles.section}>
+            <h2 className={styles.sectionTitle}>Your teams</h2>
+            <UserTeamsList variant="desktop" onNavigate={close} />
+          </div>
 
-          <div className={SECTION_LABEL}>Your Teams</div>
-          <UserTeamsList variant="desktop" onNavigate={() => setOpen(false)} />
+          <div className={styles.section}>
+            <h2 className={styles.sectionTitle}>Your projects and proposals</h2>
+            <UserProjectsList variant="desktop" onNavigate={close} />
+          </div>
 
-          <div className={SECTION_LABEL}>Your Projects &amp; Proposals</div>
-          <UserProjectsList variant="desktop" onNavigate={() => setOpen(false)} />
-
-          <div className="my-2 border-t border-white/10" />
-
-          {ACCOUNT_ACTIONS.map((action) => (
-            <NavLink
-              key={action.href}
-              href={action.href}
-              className={ITEM_CLASS}
-              onClick={() => setOpen(false)}
-            >
-              {action.name}
-            </NavLink>
-          ))}
+          <div className={styles.section}>
+            {ACCOUNT_ACTIONS.map((action) => (
+              <NavLink key={action.href} href={action.href} className={styles.item} onClick={close}>
+                {action.name}
+              </NavLink>
+            ))}
+          </div>
         </div>
       )}
     </div>
+  )
+}
+
+/** Sits behind the picture, so it shows when there is none or it doesn't load. */
+function PersonIcon() {
+  return (
+    <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden>
+      <circle cx="20" cy="15.5" r="6" fill="currentColor" opacity="0.85" />
+      <path d="M8 36c1-8 6-11.5 12-11.5S31 28 32 36z" fill="currentColor" opacity="0.85" />
+    </svg>
   )
 }

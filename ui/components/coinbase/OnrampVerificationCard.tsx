@@ -5,6 +5,8 @@ import { OnrampOtpKind, OnrampOtpStep, privyOtpErrorMessage } from '@/lib/coinba
 import { OnrampVerification } from '@/lib/coinbase/useOnrampVerification'
 import { useLinkEmail, useLinkPhone, useLoginWithSms } from '@/lib/wallet/hooks'
 import { inputClass, primaryButtonClass } from '../onramp/OnrampLayout'
+import form from '../layout/Form.module.css'
+import styles from '../onramp/Onramp.module.css'
 
 const CODE_LENGTH = 6
 
@@ -109,7 +111,7 @@ function OtpFields({
   }
 
   const errorText = error && (
-    <p id={errorId} role="alert" className="text-sm leading-5 text-red-300">
+    <p id={errorId} role="alert" className={form.error}>
       {error}
     </p>
   )
@@ -121,9 +123,9 @@ function OtpFields({
           event.preventDefault()
           void verify(code)
         }}
-        className="space-y-2"
+        className={styles.choices}
       >
-        <label htmlFor={`${id}-code`} className="block text-sm text-neutral-300">
+        <label htmlFor={`${id}-code`} className={form.label}>
           Enter the code we sent to {value}
         </label>
         <input
@@ -149,7 +151,7 @@ function OtpFields({
         </button>
         <button
           type="button"
-          className="min-h-[44px] w-full rounded text-sm font-medium text-neutral-300 underline underline-offset-2 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400"
+          className={form.quiet}
           onClick={() => {
             setStep('details')
             setCode('')
@@ -163,8 +165,8 @@ function OtpFields({
   }
 
   return (
-    <form onSubmit={send} className="space-y-2">
-      <label htmlFor={id} className="block text-sm text-neutral-300">
+    <form onSubmit={send} className={styles.choices}>
+      <label htmlFor={id} className={form.label}>
         {label}
       </label>
       <input
@@ -242,10 +244,10 @@ export function OnrampVerificationCard({
   }
 
   return (
-    <div className="space-y-4">
+    <div className={form.form}>
       <div>
-        <p className="text-base font-semibold text-white">Verify your details</p>
-        <p className="mt-1 text-sm leading-5 text-neutral-400">
+        <p className={styles.said}>Verify your details</p>
+        <p className={styles.next}>
           Coinbase needs a US phone number and an email before you can use {payLabel}. You only do
           this once every 60 days.
         </p>
@@ -299,9 +301,9 @@ export function OnrampVerificationCard({
 
 function VerifiedDetail({ label, value }: { label: string; value: string | null }) {
   return (
-    <p className="flex items-center gap-2 text-sm text-neutral-300">
-      <CheckIcon aria-hidden className="h-4 w-4 shrink-0 text-emerald-400" />
-      <span className="min-w-0 truncate">
+    <p className={styles.verified}>
+      <CheckIcon aria-hidden width={20} height={20} strokeWidth={2.2} />
+      <span>
         {label} confirmed: {value}
       </span>
     </p>

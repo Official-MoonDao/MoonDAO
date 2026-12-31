@@ -74,7 +74,7 @@ describe('SafeTransactions', () => {
 
   it('renders transactions section', () => {
     cy.get('[data-testid="transactions-section"]').should('exist')
-    cy.get('[data-testid="transactions-title"]').should('contain', 'Transactions')
+    cy.get('[data-testid="transactions-title"]').should('contain', 'Pending transactions')
   })
 
   it('displays list of pending transactions', () => {
@@ -84,13 +84,13 @@ describe('SafeTransactions', () => {
 
   it('shows transaction details correctly', () => {
     cy.get('[data-testid="transaction-0x123"]').within(() => {
-      cy.get('[data-testid="transaction-nonce-1"]').should('contain', 'Nonce: 1')
+      cy.get('[data-testid="transaction-nonce-1"]').should('contain', 'Transaction 1')
       cy.get('[data-testid="transaction-to-0x123"]').should(
         'contain',
         '0x0724d0eb7b6d32AEDE6F9e492a5B1436b537262b'
       )
-      cy.get('[data-testid="transaction-value-0x123"]').should('contain', '1.0 ETH')
-      cy.get('[data-testid="transaction-confirmations-0x123"]').should('contain', '0/2')
+      cy.get('[data-testid="transaction-value-0x123"]').should('contain', '1 ETH')
+      cy.get('[data-testid="transaction-confirmations-0x123"]').should('contain', '0 of 2')
     })
   })
 
@@ -124,10 +124,7 @@ describe('SafeTransactions', () => {
       </TestnetProviders>
     )
     cy.get('[data-testid="transaction-0x123"]').within(() => {
-      cy.get('[data-testid="signed-status-0x123"]').should(
-        'contain',
-        'You have signed this transaction'
-      )
+      cy.get('[data-testid="signed-status-0x123"]').should('contain', 'You signed this')
     })
   })
 
@@ -209,10 +206,7 @@ describe('SafeTransactions', () => {
     )
 
     cy.get('[data-testid="transaction-0x123"]').within(() => {
-      cy.get('[data-testid="signed-status-0x123"]').should(
-        'contain',
-        'You have signed this transaction'
-      )
+      cy.get('[data-testid="signed-status-0x123"]').should('contain', 'You signed this')
       cy.get('[data-testid="reject-after-sign-0x123"]').should('exist')
     })
   })
@@ -266,7 +260,7 @@ describe('SafeTransactions', () => {
       </TestnetProviders>
     )
     cy.get('[data-testid="transaction-0x123"]').should('exist')
-    cy.get('[data-testid="transaction-confirmations-0x123"]').should('contain', '0/2')
+    cy.get('[data-testid="transaction-confirmations-0x123"]').should('contain', '0 of 2')
   })
 
   it('groups transactions by nonce', () => {
@@ -301,7 +295,7 @@ describe('SafeTransactions', () => {
     cy.get('[data-testid="duplicate-nonce-warning-2"]').should('not.exist')
   })
 
-  it('displays Transfer ETH method for ETH transfers', () => {
+  it('says what an ETH transfer sends', () => {
     const ethTransferData = {
       ...mockSafeData,
       pendingTransactions: [
@@ -317,7 +311,7 @@ describe('SafeTransactions', () => {
         <SafeTransactions address={mockAddress} safeData={ethTransferData} />
       </TestnetProviders>
     )
-    cy.get('[data-testid="transaction-method-0x123"]').should('contain', 'Transfer ETH')
+    cy.get('[data-testid="transaction-method-0x123"]').should('contain', 'Send 1 ETH')
   })
 
   it('shows a USDC send amount without expanding transaction details', () => {
@@ -345,7 +339,7 @@ describe('SafeTransactions', () => {
         <SafeTransactions address={mockAddress} safeData={usdcData} />
       </TestnetProviders>
     )
-    cy.get('[data-testid="transaction-method-0x123"]').should('contain', 'Transfer USDC')
+    cy.get('[data-testid="transaction-method-0x123"]').should('contain', 'Send 250.5 USDC')
     cy.get('[data-testid="transaction-to-0x123"]').should('contain', recipient)
     cy.get('[data-testid="transaction-value-0x123"]').should('contain', '250.5 USDC')
     cy.get('[data-testid="transaction-data-0x123"]').should('not.exist')
@@ -391,11 +385,11 @@ describe('SafeTransactions', () => {
       </TestnetProviders>
     )
     cy.get('[data-testid="transaction-value-0x123"]').should('contain', '1.5 WBTC')
-    cy.get('[data-testid="transaction-method-0x123"]').should('contain', 'Transfer WBTC')
+    cy.get('[data-testid="transaction-method-0x123"]').should('contain', 'Send 1.5 WBTC')
     cy.get('[data-testid="transaction-data-0x123"]').should('not.exist')
   })
 
-  it('displays Reject Transaction method for rejection transactions', () => {
+  it('says which transaction a rejection cancels', () => {
     const rejectionData = {
       ...mockSafeData,
       pendingTransactions: [
@@ -415,7 +409,7 @@ describe('SafeTransactions', () => {
         <SafeTransactions address={mockAddress} safeData={rejectionData} />
       </TestnetProviders>
     )
-    cy.get('[data-testid="transaction-method-0x123"]').should('contain', 'Reject Transaction')
+    cy.get('[data-testid="transaction-method-0x123"]').should('contain', 'Cancel transaction 1')
   })
 
   it('shows sign button when there is a rejection in the group', () => {
@@ -534,10 +528,13 @@ describe('SafeTransactions', () => {
     })
   })
 
-  it('calls rejectTransaction when Reject is clicked', () => {
+  it('calls rejectTransaction when Reject is clicked, then loads the new transaction', () => {
     cy.get('[data-testid="reject-transaction-0x123"]').click()
     cy.then(() => {
       expect(mockSafeData.rejectTransaction).to.have.been.calledWith('0x123')
+      expect(mockSafeData.fetchPendingTransactions).to.have.been.calledAfter(
+        mockSafeData.rejectTransaction
+      )
     })
   })
 
@@ -574,10 +571,11 @@ describe('SafeTransactions', () => {
 
     cy.get('[data-testid="execute-transaction-0x123"]').click()
     // The disclaimer modal should open.
-    cy.contains('Safe Execution Disclaimer').should('exist')
+    cy.contains('Execute this transaction').should('exist')
     // Agree, then execute.
+    cy.contains('button', 'Execute transaction').should('be.disabled')
     cy.get('input[type="checkbox"]').check({ force: true })
-    cy.contains('button', 'Execute Transaction').click()
+    cy.contains('button', 'Execute transaction').click()
     cy.then(() => {
       expect(executableSafeData.executeTransaction).to.have.been.calledWith('0x123')
     })

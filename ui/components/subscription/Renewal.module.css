@@ -1,0 +1,91 @@
+/* Citizenship running out, and the voting power that came with it. */
+
+.text {
+  max-width: 62ch;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.locked {
+  margin: 0.75rem 0 0;
+  padding: 0;
+  border-top: 1px solid var(--rule);
+  list-style: none;
+}
+
+.locked li {
+  padding-block: 0.75rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+/* In place of a page that is for citizens only. */
+.panel {
+  display: grid;
+  justify-items: start;
+  gap: 1.1rem;
+  width: 100%;
+  max-width: 42rem;
+  margin-inline: auto;
+  padding-block: clamp(3rem, 10vh, 7rem) 3.5rem;
+  color: var(--ink);
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+
+/* The date citizenship ends, with a button beside it. */
+.status {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.9rem;
+  max-width: 100%;
+  min-height: 2.75rem;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.3;
+}
+
+.status button {
+  flex: none;
+}
+
+.status[data-urgent='true'] {
+  padding: 0.55rem 0.55rem 0.55rem 0.95rem;
+  border-radius: 0.8rem;
+  background: rgb(255 176 134 / 0.16);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.status[data-urgent='true'] button {
+  background: var(--ink);
+  color: #0a0e45;
+}
+
+.claim {
+  display: grid;
+  justify-items: start;
+  gap: 0.4rem;
+  padding: 1.1rem 1.25rem 1.25rem;
+  border-radius: 0.9rem;
+  background: var(--tile);
+}
+
+.claim > p + * {
+  margin-top: 0.6rem;
+}
+
+.claimTitle.claimTitle {
+  font-size: 1.25rem;
+}
+
+/* Keeps the card's place until it is known whether there is anything to claim. */
+.holding {
+  min-height: 11rem;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .status[data-urgent='true'] button:hover {
+    background: #ffffff;
+  }
+}

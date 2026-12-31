@@ -1,13 +1,15 @@
 import dynamic from 'next/dynamic'
-import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { useContext } from 'react'
 import CitizenContext from '@/lib/citizen/citizen-context'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
 import { useLogin } from '@/lib/wallet/hooks'
+import CitizenLookup from '@/components/dashboard/CitizenLookup'
 import DashboardSignInPrompt from '@/components/dashboard/DashboardSignInPrompt'
+import DirectoryShell from '@/components/directory/DirectoryShell'
+import CitizenButton from '@/components/home/citizen/CitizenButton'
 import Head from '@/components/layout/Head'
-import { LoadingSpinner } from '@/components/layout/LoadingSpinner'
+import { NoticeFooter } from '@/components/layout/NoticeFooter'
 import InviteDashboard from '@/components/referral/InviteDashboard'
 
 // Local development only: /invite?sample=1 shows the page with made-up friends.
@@ -20,7 +22,7 @@ function InviteContent() {
   const router = useRouter()
   const { ready, authenticated } = usePrivyAccount()
   const { login } = useLogin()
-  const { citizen, expiredCitizen, isLoading } = useContext(CitizenContext)
+  const { citizen, expiredCitizen, isLoading, lookupFailed } = useContext(CitizenContext)
 
   if (SampleInviteDashboard && router.query.sample) return <SampleInviteDashboard />
 
@@ -34,33 +36,37 @@ function InviteContent() {
       />
     )
   }
-  if (!ready || (authenticated && isLoading)) {
+  if (!ready || (authenticated && (isLoading || lookupFailed))) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <LoadingSpinner width="w-12" height="h-12" />
-      </div>
+      <CitizenLookup
+        title="Your invites"
+        artwork="/assets/home-print/city-dusk.webp"
+        focus="50% 100%"
+      />
     )
   }
   if (!authenticated) {
     return (
       <DashboardSignInPrompt
         title="Sign in to see your invites"
-        body="Get your invite link and QR code, and see who has joined. Log in the same way you did when you joined MoonDAO."
+        body="Get your invite link and QR code, and see who has joined. Use the same email, Google account or wallet you joined with."
         onSignIn={() => login()}
       />
     )
   }
   return (
-    <div className="mx-auto my-16 flex w-full max-w-2xl flex-col items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.04] p-8 text-center">
-      <h1 className="font-heading text-2xl font-semibold text-white">Invites are for Citizens</h1>
-      <p className="max-w-md text-slate-300">
-        Once you join MoonDAO, you get your own link to give friends a free month, and you get paid
-        when they become members. If you already joined, sign in with the account you used then.
+    <DirectoryShell
+      title="Invites are for Citizens"
+      intro="Once you join MoonDAO, you get your own link to give friends a free month, and you get paid when they become members."
+      artwork="/assets/home-print/city-dusk.webp"
+      focus="50% 100%"
+    >
+      <CitizenButton href="/join">Become a Citizen</CitizenButton>
+      <p className="mt-6 max-w-[44ch]">
+        This account isn&apos;t a Citizen yet. If you joined with another email or wallet, sign in
+        with that one.
       </p>
-      <Link href="/join" className="gradient-2 rounded-full px-8 py-3 font-medium text-white">
-        Become a Citizen
-      </Link>
-    </div>
+    </DirectoryShell>
   )
 }
 
@@ -73,6 +79,7 @@ export default function InviteHome() {
         description="Give a friend a free month of MoonDAO, and get paid when they become a member."
       />
       <InviteContent />
+      <NoticeFooter isFullwidth />
     </>
   )
 }

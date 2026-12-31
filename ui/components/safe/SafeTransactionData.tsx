@@ -1,14 +1,9 @@
-import ERC20ABI from 'const/abis/ERC20.json'
-import { DEFAULT_CHAIN_V5 } from 'const/config'
 import { ethers } from 'ethers'
-import {
-  decodedTokenTransfer,
-  formatTokenAmount,
-  knownErc20Meta,
-} from '@/lib/safe/safeTransactionActions'
+import { isTokenTransfer } from '@/lib/safe/safeTransactionActions'
+import { transactionParameters } from '@/lib/safe/transactionSummary'
 import { PendingTransaction } from '@/lib/safe/useSafe'
-import useContract from '@/lib/thirdweb/hooks/useContract'
-import useRead from '@/lib/thirdweb/hooks/useRead'
+import form from '../layout/Form.module.css'
+import styles from './Safe.module.css'
 
 type SafeTransactionDataProps = {
   transaction: PendingTransaction
@@ -16,155 +11,50 @@ type SafeTransactionDataProps = {
   onToggle: () => void
 }
 
+/** The call as it is stored, for signers who check it against another source. */
 export default function SafeTransactionData({
   transaction,
   expanded,
   onToggle,
 }: SafeTransactionDataProps) {
-  const isEthTransfer =
-    (transaction.data === '0x' || transaction.data === null) &&
-    ethers.BigNumber.from(transaction.value).gt(0)
-
-  const isRejectionTx =
-    transaction.dataDecoded?.method === 'rejectTransaction' ||
-    transaction.dataDecoded?.method === 'Reject Transaction' ||
-    transaction.dataDecoded?.method?.toLowerCase().includes('reject') ||
-    ((transaction.data === '0x' || transaction.data === null) &&
-      ethers.BigNumber.from(transaction.value).eq(0))
-
-  const tokenContract = useContract({
-    address: transaction.to,
-    chain: DEFAULT_CHAIN_V5,
-    abi: ERC20ABI,
-  })
-
-  const { data: tokenSymbol } = useRead({
-    contract: tokenContract,
-    method: 'symbol',
-    params: [],
-  })
-
-  const { data: tokenDecimals } = useRead({
-    contract: tokenContract,
-    method: 'decimals',
-    params: [],
-  })
-
-  const renderTransactionDetails = () => {
-    if (isEthTransfer) {
-      return (
-        <div className="space-y-2">
-          <p className="text-slate-300">Type: ETH Transfer</p>
-          <p className="text-slate-300">
-            Amount: {ethers.utils.formatEther(transaction.value)} ETH
-          </p>
-        </div>
-      )
-    }
-
-    if (isRejectionTx) {
-      return (
-        <div className="space-y-2">
-          <p className="text-slate-300">Type: Transaction Rejection</p>
-          <p className="text-slate-300">Nonce: {transaction.nonce}</p>
-        </div>
-      )
-    }
-
-    if (transaction.dataDecoded?.method === 'addOwnerWithThreshold') {
-      const [newOwner, newThreshold] = transaction.dataDecoded.parameters || []
-      return (
-        <div className="space-y-2">
-          <p className="text-slate-300">Type: Add Signer</p>
-          <p className="text-slate-300">New Signer: {newOwner?.value}</p>
-          <p className="text-slate-300">New Threshold: {newThreshold?.value}</p>
-        </div>
-      )
-    }
-
-    if (transaction.dataDecoded?.method === 'removeOwner') {
-      const [prevOwner, ownerToRemove, newThreshold] = transaction.dataDecoded.parameters || []
-      return (
-        <div className="space-y-2">
-          <p className="text-slate-300">Type: Remove Signer</p>
-          <p className="text-slate-300">Signer to Remove: {ownerToRemove?.value}</p>
-          <p className="text-slate-300">New Threshold: {newThreshold?.value}</p>
-        </div>
-      )
-    }
-
-    if (transaction.dataDecoded?.method === 'changeThreshold') {
-      const [newThreshold] = transaction.dataDecoded.parameters || []
-      return (
-        <div className="space-y-2">
-          <p className="text-slate-300">Type: Change Threshold</p>
-          <p className="text-slate-300">New Threshold: {newThreshold?.value}</p>
-        </div>
-      )
-    }
-
-    const decodedTransfer = decodedTokenTransfer(transaction)
-    if (decodedTransfer) {
-      const known = knownErc20Meta(transaction.to)
-      const decimals = tokenDecimals != null ? Number(tokenDecimals) : known?.decimals
-      const symbol = (typeof tokenSymbol === 'string' && tokenSymbol) || known?.symbol
-
-      return (
-        <div className="space-y-2">
-          <p className="text-slate-300">Type: Token Transfer</p>
-          <p className="text-slate-300">Token: {symbol || '…'}</p>
-          <p className="text-slate-300">To: {decodedTransfer.recipient}</p>
-          <p className="text-slate-300">
-            Amount:{' '}
-            {decimals != null
-              ? `${formatTokenAmount(decodedTransfer.amount, decimals)}${
-                  symbol ? ` ${symbol}` : ''
-                }`
-              : '…'}
-          </p>
-        </div>
-      )
-    }
-
-    // For other transaction types, show the raw data
-    return (
-      <div className="space-y-2">
-        <p className="text-slate-300">Method: {transaction.dataDecoded?.method || 'Unknown'}</p>
-        {transaction.dataDecoded?.parameters && (
-          <div className="mt-2">
-            <p className="text-slate-300">Parameters:</p>
-            <pre className="text-xs text-slate-300 whitespace-pre-wrap mt-1">
-              {JSON.stringify(transaction.dataDecoded.parameters, null, 2)}
-            </pre>
-          </div>
-        )}
-      </div>
-    )
-  }
+  const { data, dataDecoded, safeTxHash, to, value } = transaction
+  const hasCall = !!data && data !== '0x'
+  const facts = [
+    ...(hasCall
+      ? [
+          {
+            label: isTokenTransfer(transaction) ? 'Token contract' : 'Contract',
+            value: to,
+          },
+          { label: 'Function', value: dataDecoded?.method || 'Unknown' },
+          ...transactionParameters(transaction),
+        ]
+      : [{ label: 'To', value: to }]),
+    { label: 'ETH sent', value: ethers.utils.formatEther(value ?? '0') },
+    ...(hasCall && !dataDecoded ? [{ label: 'Data', value: data }] : []),
+    { label: 'Safe transaction hash', value: safeTxHash },
+  ]
 
   return (
-    <div className="mb-3">
+    <div className={styles.details} data-open={expanded}>
       <button
+        type="button"
         onClick={onToggle}
-        className="text-sm text-slate-400 hover:text-slate-200 flex items-center gap-1.5 transition-colors"
-        data-testid={`toggle-data-${transaction.safeTxHash}`}
+        className={form.quiet}
+        aria-expanded={expanded}
+        data-testid={`toggle-data-${safeTxHash}`}
       >
-        <span
-          className={`inline-block transition-transform duration-200 text-[10px] ${
-            expanded ? 'rotate-90' : ''
-          }`}
-        >
-          ▶
-        </span>
-        Show Transaction Details
+        {expanded ? 'Hide technical details' : 'Show technical details'}
       </button>
       {expanded && (
-        <div
-          className="mt-2 p-3 bg-black/30 border border-white/10 rounded-xl overflow-x-auto"
-          data-testid={`transaction-data-${transaction.safeTxHash}`}
-        >
-          {renderTransactionDetails()}
-        </div>
+        <dl className={styles.facts} data-testid={`transaction-data-${safeTxHash}`}>
+          {facts.map((fact, i) => (
+            <div key={`${fact.label}-${i}`}>
+              <dt>{fact.label}</dt>
+              <dd className={styles.full}>{fact.value}</dd>
+            </div>
+          ))}
+        </dl>
       )}
     </div>
   )

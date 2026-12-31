@@ -4,15 +4,17 @@ import { trackCitizenPhotoUploaded } from '@/lib/analytics/ga4'
 import { AUTO_CROP_OBJECT_POSITION, type SquareCropArea } from '@/lib/onboarding/cropGeometry'
 import { createSquarePhoto } from '@/lib/onboarding/squarePhoto'
 import { useObjectUrl } from '@/lib/onboarding/useObjectUrl'
+import form from '@/components/layout/Form.module.css'
 import PhotoAdjustSheet from './PhotoAdjustSheet'
+import FlowButton from './flow/FlowButton'
+import styles from './Pass.module.css'
 
 /** iOS converts HEIC to JPEG only when HEIC is absent from the accepted types. */
 const ACCEPTED_TYPES = 'image/jpeg,image/png,image/webp'
 const UNREADABLE_PHOTO = 'We could not open that file. Try a JPEG, PNG or WebP photo.'
 
-const FOCUS_RING =
-  'outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 focus-visible:ring-offset-black'
-const QUIET_BUTTON = `min-h-[44px] rounded-full px-4 text-sm font-medium text-white/70 transition-colors hover:text-white disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS_RING}`
+/** Shown when a saved photo no longer loads. */
+const NO_PHOTO = '/assets/citizen-default.webp'
 
 type Studio = {
   /** The file as picked, kept so the crop can be adjusted without losing pixels. */
@@ -29,6 +31,8 @@ export interface PhotoStudioProps {
   onPhotoChange: (photo?: File) => void
   /** Shown while there is no photo. */
   fallbackUrl: string
+  /** The fallback is a photo they saved before. */
+  fallbackIsTheirs?: boolean
   size?: 'card' | 'panel'
   disabled?: boolean
   emptyLabel?: string
@@ -48,7 +52,7 @@ function PhotoLayer({ file }: { file: File }) {
       draggable={false}
       onLoad={() => setLoaded(true)}
       style={{ objectPosition: AUTO_CROP_OBJECT_POSITION }}
-      className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-150 motion-reduce:transition-none ${
+      className={`transition-opacity duration-150 motion-reduce:transition-none ${
         loaded ? 'opacity-100' : 'opacity-0'
       }`}
     />
@@ -63,6 +67,7 @@ export default function PhotoStudio({
   photo,
   onPhotoChange,
   fallbackUrl,
+  fallbackIsTheirs = false,
   size = 'panel',
   disabled = false,
   emptyLabel = 'Add photo',
@@ -74,6 +79,7 @@ export default function PhotoStudio({
   const [fileError, setFileError] = useState<string>()
   const [isAdjusting, setIsAdjusting] = useState(false)
   const [isDragOver, setIsDragOver] = useState(false)
+  const [brokenUrl, setBrokenUrl] = useState<string>()
 
   const inputRef = useRef<HTMLInputElement>(null)
   const frameRef = useRef<HTMLButtonElement>(null)
@@ -139,6 +145,8 @@ export default function PhotoStudio({
     setIsAdjusting(false)
     setStudio({})
     emit(undefined)
+    // The button that opened the pop-up is gone, so focus goes to the frame.
+    requestAnimationFrame(() => frameRef.current?.focus())
   }
 
   const acceptsPaste = !disabled && !isAdjusting
@@ -168,7 +176,7 @@ export default function PhotoStudio({
 
   const frame = (
     <div
-      className="relative aspect-square w-full"
+      className={styles.frame}
       onDragOver={(e) => {
         if (!e.dataTransfer.types.includes('Files')) return
         e.preventDefault()
@@ -207,28 +215,25 @@ export default function PhotoStudio({
         disabled={disabled}
         aria-label={hasImage ? 'Change photo' : emptyLabel}
         data-testid="photo-frame"
+        data-over={isDragOver || undefined}
         onClick={() => inputRef.current?.click()}
-        className={`group absolute inset-0 overflow-hidden bg-white/5 ring-1 transition-shadow disabled:cursor-not-allowed ${
-          size === 'card' ? 'rounded-xl' : 'rounded-2xl'
-        } ${
-          isDragOver ? 'ring-2 ring-blue-400' : 'ring-white/15 hover:ring-white/40'
-        } ${FOCUS_RING}`}
+        className={styles.pick}
       >
         <img
-          src={fallbackUrl}
+          src={brokenUrl === fallbackUrl ? NO_PHOTO : fallbackUrl}
           alt=""
           draggable={false}
-          className="absolute inset-0 h-full w-full object-cover"
+          onError={() => setBrokenUrl(fallbackUrl)}
         />
         {basePhoto && <PhotoLayer file={basePhoto} />}
 
-        {disabled ? null : hasImage ? (
-          <span className="absolute bottom-1.5 right-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-white">
-            <CameraIcon className="h-4 w-4" aria-hidden />
+        {disabled ? null : hasImage || fallbackIsTheirs ? (
+          <span className={styles.badge}>
+            <CameraIcon aria-hidden />
           </span>
         ) : (
-          <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1.5 bg-black/60 px-2 py-2 text-xs font-medium text-white">
-            <CameraIcon className="h-4 w-4 shrink-0" aria-hidden />
+          <span className={styles.tag}>
+            <CameraIcon aria-hidden />
             {emptyLabel}
           </span>
         )}
@@ -239,20 +244,16 @@ export default function PhotoStudio({
   const canAdjust = Boolean(studio.source)
   const controls =
     canAdjust || fileError ? (
-      <div
-        className="flex flex-wrap items-center justify-center gap-x-1 gap-y-2"
-        data-testid="photo-controls"
-      >
-        {fileError && <p className="px-2 text-center text-sm text-white/70">{fileError}</p>}
+      <div className={styles.controls} data-testid="photo-controls">
+        {fileError && (
+          <p data-tone="bad" className={`${form.notice} w-full`}>
+            {fileError}
+          </p>
+        )}
         {canAdjust && (
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={() => setIsAdjusting(true)}
-            className={QUIET_BUTTON}
-          >
+          <FlowButton variant="small" disabled={disabled} onClick={() => setIsAdjusting(true)}>
             Adjust photo
-          </button>
+          </FlowButton>
         )}
       </div>
     ) : null
@@ -262,11 +263,7 @@ export default function PhotoStudio({
       {children ? (
         children({ frame, controls })
       ) : (
-        <div
-          className={`mx-auto flex w-full flex-col gap-3 ${
-            size === 'card' ? 'max-w-[160px]' : 'max-w-xs'
-          }`}
-        >
+        <div className={`mx-auto w-full ${size === 'card' ? 'max-w-[160px]' : 'max-w-xs'}`}>
           {frame}
           {controls}
         </div>
@@ -278,7 +275,6 @@ export default function PhotoStudio({
         <PhotoAdjustSheet
           photo={studio.source}
           initialCrop={studio.crop}
-          fallbackFocusRef={frameRef}
           onDone={applyCrop}
           onRemove={removePhoto}
           onClose={() => setIsAdjusting(false)}

@@ -12,7 +12,7 @@ import CountryStep from '@/components/onboarding/CountryStep'
 import CreateCitizen from '@/components/onboarding/CreateCitizen'
 import RegionRestrictedNotice from '@/components/onboarding/RegionRestrictedNotice'
 import OnboardingShell from '@/components/onboarding/flow/OnboardingShell'
-import Spinner from '@/components/onboarding/flow/Spinner'
+import Waiting from '@/components/onboarding/flow/Waiting'
 
 type CitizenPageProps = {
   serverQuote?: YearQuote
@@ -52,7 +52,7 @@ export default function Join({ serverQuote }: CitizenPageProps) {
       <Head
         title={'Become a Citizen'}
         description={
-          'The Space Acceleration Network is a global startup society focused on building a permanent settlement on the Moon and beyond.'
+          'Join MoonDAO for 12 months. Share in rewards for your space work, pitch a project, and meet the other citizens.'
         }
         image="https://ipfs.io/ipfs/QmUG1fcYnnzkhTFwSvMAy1gcFcq99VCk3Eps1L9g6qkt49"
       />
@@ -62,9 +62,7 @@ export default function Join({ serverQuote }: CitizenPageProps) {
         <CountryStep onSelect={setStatedCountry} onClose={leave} />
       ) : signupMode === null && europeSignupFlag() ? (
         <OnboardingShell onClose={leave}>
-          <div role="status" aria-label="Loading" className="flex justify-center py-24">
-            <Spinner className="h-6 w-6 text-slate-300" />
-          </div>
+          <Waiting label="Loading" hidden />
         </OnboardingShell>
       ) : (
         <CreateCitizen

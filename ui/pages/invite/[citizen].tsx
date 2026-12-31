@@ -1,14 +1,23 @@
+import { COUNTRY_COUNT } from 'const/citizenHomeContent'
 import { DEFAULT_CHAIN_V5, DEPLOYED_ORIGIN } from 'const/config'
 import { JOIN_FILM_VIMEO_ID, joinFilm, type TestimonialWithPhoto } from 'const/joinPageContent'
 import type { GetStaticPaths, GetStaticProps } from 'next'
 import dynamic from 'next/dynamic'
 import Image from 'next/image'
-import Link from 'next/link'
 import { useRef } from 'react'
 import type { Inviter } from '@/lib/citizen/inviter'
 import { citizenIdFromSlug, inviteSlug, referralToken } from '@/lib/citizen/referralTrial'
+import CampaignFooter from '@/components/citizenship/CampaignFooter'
+import CheckIcon from '@/components/citizenship/CheckIcon'
 import StickyJoinBar from '@/components/citizenship/StickyJoinBar'
+import Backdrop from '@/components/home/citizen/Backdrop'
+import styles from '@/components/home/citizen/CitizenHome.module.css'
+import PrintHead from '@/components/home/citizen/PrintHead'
+import Reveal from '@/components/home/citizen/Reveal'
+import s from '@/components/home/citizen/Sections.module.css'
 import CtaButton from '@/components/home/landing/CtaButton'
+import c from '@/components/join/Campaign.module.css'
+import CampaignStats from '@/components/join/CampaignStats'
 import type { FeaturedCitizen } from '@/components/join/FeaturedCitizensMarquee'
 import type { FeaturedTeam } from '@/components/join/FeaturedTeamsMarquee'
 import FilmPlayer from '@/components/layout/FilmPlayer'
@@ -30,7 +39,7 @@ const CTA = 'Claim your free month'
 const BENEFITS = [
   'Meet astronauts, scientists, and space builders',
   'Pitch your space project for funding',
-  'See how to apply for open roles in space',
+  'See how to apply for space jobs',
   'Compete to fly with Frank White',
 ]
 
@@ -59,13 +68,16 @@ export default function InvitePage({
   const title = `${name} is giving you a free month at MoonDAO`
   const href = `/citizen?invite=${referralToken(inviter.wallet)}`
   const stats = [
-    ...(citizenCount ? [[citizenCount.toLocaleString('en-US'), 'Citizens have joined']] : []),
-    ['38+', 'Countries'],
-    ['2', 'Citizens sent to space'],
+    ...(citizenCount
+      ? [{ value: citizenCount.toLocaleString('en-US'), label: 'Citizens have joined' }]
+      : []),
+    { value: String(COUNTRY_COUNT), label: 'Countries they live in' },
+    { value: '2', label: 'Citizens sent to space' },
   ]
 
   return (
-    <div className="overflow-hidden bg-[#010208] pb-20 md:pb-0">
+    <div className={`${styles.root} ${c.page}`}>
+      <PrintHead />
       <Head
         title={title}
         description="Meet astronauts, scientists, and space builders. Free for 30 days, no payment needed."
@@ -79,117 +91,81 @@ export default function InvitePage({
       <section
         ref={heroRef}
         data-cta-location="invite_hero"
-        className="relative flex min-h-[88svh] w-full flex-col overflow-hidden"
+        className={`${styles.print} ${c.hero}`}
       >
-        <Image
-          src="/assets/NetworkHero.webp"
-          alt=""
-          fill
-          priority
-          sizes="100vw"
-          className="object-cover"
-        />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#010208]/80 via-[#010208]/55 to-[#010208]" />
-
-        <div className="relative z-10 mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center px-6 py-10 text-center">
-          <Image
-            src="/Original_White.png"
-            alt="MoonDAO"
-            width={1232}
-            height={345}
-            priority
-            className="mb-8 h-auto w-32 md:w-36"
-          />
-          <InviterAvatar name={name} image={image} size={136} priority />
-          <h1 className="mt-6 max-w-full break-words font-heading text-3xl font-semibold leading-[1.15] text-white md:text-5xl">
-            {title}
-          </h1>
-          <ul className="mt-6 space-y-2 text-left text-base text-white/85 md:text-lg">
-            {BENEFITS.map((benefit) => (
-              <li key={benefit} className="flex gap-3">
-                <span aria-hidden="true" className="text-moon-gold">
-                  ✓
-                </span>
-                {benefit}
-              </li>
-            ))}
-          </ul>
-          <div className="mt-8">
-            <CtaButton href={href} variant="primary">
-              {CTA}
-            </CtaButton>
+        <Backdrop src="/assets/home-print/city-dusk.webp" focus="50% 100%" priority>
+          <div className={c.heroShade} />
+        </Backdrop>
+        <div className={`${styles.wrap} ${JOIN_FILM_VIMEO_ID ? c.heroGrid : ''}`}>
+          <div className={styles.enterText}>
+            <Image
+              src="/Original_White.png"
+              alt="MoonDAO"
+              width={1232}
+              height={345}
+              priority
+              sizes="144px"
+              className={c.logo}
+            />
+            <InviterAvatar name={name} image={image} size={104} priority />
+            <h1 className={`${styles.display} ${c.h1} ${c.h1Long} mt-6`}>{title}</h1>
+            <ul className={`${s.included} ${c.benefits}`}>
+              {BENEFITS.map((benefit) => (
+                <li key={benefit} className={s.includedItem}>
+                  <CheckIcon />
+                  <span>{benefit}</span>
+                </li>
+              ))}
+            </ul>
+            <div className={c.cta}>
+              <CtaButton href={href}>{CTA}</CtaButton>
+            </div>
+            <p className={c.price}>Free for 30 days. No payment needed. Never renews on its own.</p>
           </div>
-          <p className="mt-4 text-sm font-medium text-white/85">
-            Free for 30 days. No payment needed. Never renews on its own.
-          </p>
+          {JOIN_FILM_VIMEO_ID && (
+            <div className={`${styles.enterPicture} ${c.film}`}>
+              <FilmPlayer
+                vimeoId={JOIN_FILM_VIMEO_ID}
+                film={joinFilm}
+                playLabel="Watch the film"
+                eventPrefix="invite_film"
+                endCard={{
+                  title: `${name} is giving you a free month`,
+                  ctaLabel: CTA,
+                  ctaHref: href,
+                  replayLabel: 'Watch again',
+                }}
+              />
+            </div>
+          )}
         </div>
       </section>
 
-      <div className="mx-auto flex w-full max-w-3xl divide-x divide-white/10 px-4 py-6">
-        {stats.map(([value, label]) => (
-          <div key={label} className="flex flex-1 flex-col items-center gap-1 px-2 text-center">
-            <span className="font-heading text-2xl font-semibold text-white md:text-4xl">
-              {value}
-            </span>
-            <span className="text-xs text-white/70 md:text-sm">{label}</span>
-          </div>
-        ))}
-      </div>
+      <CampaignStats stats={stats} />
 
       <FeaturedCitizensMarquee
         citizens={featuredCitizens}
         cardHref={href}
         ctaLocation="invite_citizens"
       />
-
-      {JOIN_FILM_VIMEO_ID && (
-        <div className="mx-auto w-full max-w-3xl px-6">
-          <FilmPlayer
-            vimeoId={JOIN_FILM_VIMEO_ID}
-            film={joinFilm}
-            playLabel="Watch the film"
-            eventPrefix="invite_film"
-            endCard={{
-              title: `${name} is giving you a free month`,
-              ctaLabel: CTA,
-              ctaHref: href,
-              replayLabel: 'Replay',
-            }}
-          />
-        </div>
-      )}
-
       <FeaturedTeamsMarquee teams={featuredTeams} cardHref={href} ctaLocation="invite_teams" />
       <TestimonialsCarousel testimonials={testimonials} />
 
       <section
         ref={footerRef}
         data-cta-location="invite_footer"
-        className="flex flex-col items-center gap-6 px-6 pb-16 pt-8 text-center"
+        className={`${s.section} ${styles.print} ${c.fromViolet}`}
       >
-        <InviterAvatar name={name} image={image} size={72} />
-        <h2 className="max-w-full break-words font-heading text-2xl font-semibold text-white md:text-4xl">
-          Join {name} at MoonDAO
-        </h2>
-        <CtaButton href={href} variant="primary">
-          {CTA}
-        </CtaButton>
+        <Reveal className={`${styles.wrap} ${c.closing}`}>
+          <InviterAvatar name={name} image={image} size={88} />
+          <h2 className={`${styles.heading} max-w-full break-words`}>Join {name} at MoonDAO</h2>
+          <CtaButton href={href}>{CTA}</CtaButton>
+        </Reveal>
       </section>
 
-      <footer className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 border-t border-white/10 px-6 py-6 text-center text-xs text-white/60">
-        <p className="w-full">
-          MoonDAO rewards {name} if you become a paying member. You never pay more because of it.
-        </p>
-        <Link href="/privacy-policy" className="hover:text-white">
-          Privacy Policy
-        </Link>
-        <Link href="/terms-of-service" className="hover:text-white">
-          Terms of Service
-        </Link>
-        <Link href="/privacy-choices" className="hover:text-white">
-          Do Not Sell or Share My Personal Information
-        </Link>
-      </footer>
+      <CampaignFooter>
+        MoonDAO rewards {name} if you become a paying member. You never pay more because of it.
+      </CampaignFooter>
 
       <StickyJoinBar
         price="Free for 30 days"

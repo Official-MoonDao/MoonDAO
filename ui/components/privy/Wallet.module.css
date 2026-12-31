@@ -1,0 +1,444 @@
+/* The header's wallet button, the menu behind it, and the send pop-up. */
+
+/* Sign in, sized for the header beside Join. */
+.signIn.signIn {
+  min-height: 2.75rem;
+  padding: 0.5em 1.1em;
+  font-size: 1rem;
+}
+
+/* The header may cut off anything outside its row, so the focus ring stays inside. */
+.signIn.signIn:focus-visible,
+.toggle:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: -2px;
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  max-width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.85rem 0.5rem 1rem;
+  border-radius: 0.7rem;
+  background: rgb(255 255 255 / 0.1);
+  color: var(--ink);
+  font-family: 'Instrument Sans', system-ui, sans-serif;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.2;
+  touch-action: manipulation;
+  transition: background-color 160ms ease;
+}
+
+.toggle > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.toggle svg,
+.foldButton svg {
+  flex: none;
+  transition: transform 180ms var(--ease-ui);
+}
+
+.toggle[aria-expanded='true'] svg,
+.foldButton[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+/* On the narrowest phones the address would push Join off the screen. */
+.toggle > .icon {
+  display: none;
+}
+
+@media (max-width: 369px) {
+  .toggle {
+    padding-inline: 0.7rem 0.55rem;
+  }
+
+  .toggle > span {
+    display: none;
+  }
+
+  .toggle > .icon {
+    display: block;
+  }
+}
+
+/* The menu. Hangs under the header, lined up with the end of it. */
+.menu {
+  position: fixed;
+  z-index: 9999;
+  top: 4.5rem;
+  right: 0.5rem;
+  left: 0.5rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  max-height: calc(100dvh - 5rem);
+  padding: 1.25rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 1.1rem;
+  box-shadow: 0 0 0 1px var(--rule), 0 1rem 2.5rem rgb(0 0 0 / 0.45);
+}
+
+.menu.menu {
+  background: var(--panel);
+}
+
+.menu:focus {
+  outline: none;
+}
+
+@media (min-width: 640px) {
+  .menu {
+    right: max(1rem, (100vw - var(--measure)) / 2 + var(--gutter));
+    left: auto;
+    width: 25rem;
+    padding: 1.5rem;
+  }
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.head > :first-child {
+  min-width: 0;
+}
+
+.name {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  max-width: 100%;
+  min-height: 2.75rem;
+  margin-bottom: -0.6rem;
+  color: var(--muted);
+  font-size: 1rem;
+  text-align: left;
+}
+
+.copy svg {
+  flex: none;
+}
+
+.close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: -0.35rem -0.35rem 0 0;
+  border-radius: 0.6rem;
+  background: rgb(255 255 255 / 0.1);
+  color: var(--ink);
+}
+
+.copy:focus-visible,
+.close:focus-visible,
+.foldButton:focus-visible,
+.action button:focus-visible,
+.pick:focus-within {
+  outline: 2px solid var(--sun);
+  outline-offset: 2px;
+}
+
+.copy:focus-visible,
+.foldButton:focus-visible {
+  border-radius: 0.3rem;
+}
+
+.section h3 {
+  margin-bottom: 0.25rem;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+/* One thing per line, with thin rules between. */
+.lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lines > li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.5rem;
+  padding-block: 0.4rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.lineName {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.lineNote {
+  flex: none;
+  max-width: 60%;
+  color: var(--muted);
+  font-size: 1rem;
+  text-align: right;
+}
+
+.amount {
+  flex: none;
+  max-width: 60%;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.balances {
+  margin-top: 0.75rem;
+}
+
+/* The network's own coin, which pays the fees. */
+.main .lineName,
+.main .amount {
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: 1.375rem;
+  font-weight: 560;
+  letter-spacing: -0.02em;
+}
+
+.main .lineNote {
+  font-size: 1rem;
+}
+
+.message {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 1rem;
+  padding-top: 0.75rem;
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+.coin {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.14);
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.coin img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* The network icons are drawn without a disc of their own. */
+.coin img[src*='networks'] {
+  padding: 0.2rem;
+}
+
+/* Add funds, Send, Swap. */
+.doing {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.action {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.action button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  width: 100%;
+  min-height: 4.75rem;
+  height: 100%;
+  padding: 0.6rem 0.25rem;
+  border-radius: 0.8rem;
+  background: rgb(255 255 255 / 0.1);
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.2;
+  touch-action: manipulation;
+  transition: background-color 160ms ease, transform 160ms var(--ease-ui);
+}
+
+.action button:active {
+  transform: scale(0.97);
+}
+
+.action svg {
+  width: 1.375rem;
+  height: 1.375rem;
+}
+
+/* The network's icon sits inside its select. */
+.network {
+  position: relative;
+}
+
+.network img {
+  position: absolute;
+  top: 50%;
+  left: 1rem;
+  width: 1.375rem;
+  height: 1.375rem;
+  object-fit: contain;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.network.network select {
+  padding-left: 3rem;
+}
+
+.pick {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  min-height: 2.75rem;
+  border-radius: 0.4rem;
+}
+
+label.pick {
+  cursor: pointer;
+}
+
+.pick input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--sun);
+  color-scheme: dark;
+}
+
+.pick input:focus-visible {
+  outline: none;
+}
+
+.pick span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pick small {
+  display: block;
+  color: var(--muted);
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+  padding-top: 0.4rem;
+}
+
+.fold {
+  margin-block: -0.5rem;
+}
+
+.foldButton {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 2.75rem;
+  color: var(--ink);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.logout {
+  width: 100%;
+}
+
+/* An amount with "Max" beside it. */
+.amountField {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.6rem;
+}
+
+.noticeHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.noticeHead .close {
+  margin: -0.45rem -0.5rem 0 0;
+}
+
+.noticeActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.75rem;
+}
+
+.noticeActions > button {
+  flex: 1 1 10rem;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .toggle:hover,
+  .action button:hover,
+  .close:hover {
+    background: rgb(255 255 255 / 0.18);
+  }
+
+  .copy:hover {
+    color: var(--ink);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toggle,
+  .toggle svg,
+  .foldButton svg,
+  .action button {
+    transition: none;
+  }
+}

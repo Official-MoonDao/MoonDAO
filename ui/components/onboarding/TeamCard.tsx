@@ -1,10 +1,14 @@
-import { PencilIcon, PhotoIcon } from '@heroicons/react/20/solid'
+import { PhotoIcon } from '@heroicons/react/20/solid'
 import Image from 'next/image'
 import { useEffect, useRef, useState } from 'react'
 import { DEFAULT_TEAM_IMAGE_PATH } from '@/lib/onboarding/shared-utils'
+import form from '@/components/layout/Form.module.css'
 import Spinner from './flow/Spinner'
+import styles from './Pass.module.css'
 
 const NAME_MAX_LENGTH = 120
+/** Longer than this, a name needs smaller type to stay a few lines. */
+const LONG_NAME = 22
 
 type TeamCardProps = {
   name: string
@@ -47,7 +51,7 @@ export default function TeamCard({
     setValidLabel(
       new Date(validTime).toLocaleDateString('en-US', {
         day: 'numeric',
-        month: 'long',
+        month: 'short',
         year: 'numeric',
       })
     )
@@ -71,27 +75,16 @@ export default function TeamCard({
       className="object-cover"
     />
   )
-  const frame =
-    'relative block aspect-square w-full overflow-hidden rounded-xl bg-black/25 ring-1 ring-white/15'
 
   return (
-    <div
-      data-testid="team-card"
-      className="relative overflow-hidden rounded-2xl border border-white/15 bg-gradient-to-br from-[#1b2450] via-[#141a38] to-[#0d1022] shadow-[0_20px_60px_-20px_rgba(66,94,235,0.45)]"
-    >
-      <Image
-        src="/Original_White.png"
-        alt=""
-        width={220}
-        height={220}
-        aria-hidden
-        className="pointer-events-none absolute -right-14 -top-14 select-none opacity-[0.05]"
-      />
-      <p className="relative px-4 pt-4 text-sm font-semibold text-white">MoonDAO team</p>
-      <div className="relative flex gap-4 px-4 pb-4 pt-3">
-        <div className="w-[112px] shrink-0 sm:w-[128px]">
+    <div data-testid="team-card" className={styles.pass}>
+      <div className={styles.foil} aria-hidden />
+      <div className={styles.earth} aria-hidden />
+      <p className={styles.mark}>MoonDAO team</p>
+      <div className={styles.row}>
+        <div className={styles.photo}>
           {editable && onLogoChange ? (
-            <>
+            <div className={styles.frame}>
               <button
                 type="button"
                 id="team-logo-button"
@@ -99,16 +92,12 @@ export default function TeamCard({
                 aria-label={hasLogo ? 'Change your team logo' : 'Add your team logo (optional)'}
                 aria-describedby={logoError ? 'team-logo-error' : undefined}
                 onClick={() => fileRef.current?.click()}
-                className={`${frame} group transition-shadow hover:ring-white/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400`}
+                className={styles.pick}
               >
                 {logo}
                 {!locked && (
-                  <span className="absolute inset-x-0 bottom-0 flex h-8 items-center justify-center gap-1.5 bg-black/70 text-[13px] font-medium text-white transition-colors group-hover:bg-black/85">
-                    {isPreparingLogo ? (
-                      <Spinner className="h-3.5 w-3.5" />
-                    ) : (
-                      <PhotoIcon className="h-3.5 w-3.5" aria-hidden />
-                    )}
+                  <span className={styles.tag}>
+                    {isPreparingLogo ? <Spinner /> : <PhotoIcon aria-hidden />}
                     {hasLogo ? 'Change' : 'Add logo'}
                   </span>
                 )}
@@ -128,77 +117,61 @@ export default function TeamCard({
                   if (file) onLogoChange(file)
                 }}
               />
-            </>
+            </div>
           ) : (
-            <span className={frame}>{logo}</span>
+            <span className={styles.picture}>{logo}</span>
           )}
         </div>
-        <div className="flex min-w-0 flex-1 flex-col justify-between gap-3">
+        <div className={styles.about}>
           {editable ? (
             <div>
-              <label htmlFor="team-name-input" className="block text-[13px] text-slate-300">
-                Team name
-              </label>
-              <div className="relative mt-1">
-                <input
-                  ref={nameRef}
-                  id="team-name-input"
-                  name="organization"
-                  type="text"
-                  autoComplete="organization"
-                  autoCapitalize="words"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  enterKeyHint="done"
-                  maxLength={NAME_MAX_LENGTH}
-                  placeholder="Your team"
-                  value={name}
-                  readOnly={locked}
-                  aria-invalid={nameError ? true : undefined}
-                  aria-describedby={nameError ? 'team-name-error' : undefined}
-                  onChange={(event) => onNameChange?.(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
-                    event.preventDefault()
-                    event.currentTarget.blur()
-                    onNameSubmit?.()
-                  }}
-                  className={`h-11 w-full rounded-lg border bg-black/25 pl-3 pr-9 text-base font-medium text-white placeholder:font-normal placeholder:text-slate-500 transition-colors duration-150 focus:outline-none focus:ring-2 ${
-                    nameError
-                      ? 'border-rose-400/70 focus:ring-rose-400/30'
-                      : 'border-white/15 hover:border-white/30 focus:border-indigo-400 focus:ring-indigo-400/30'
-                  }`}
-                />
-                {!locked && (
-                  <PencilIcon
-                    aria-hidden
-                    className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
-                  />
-                )}
-              </div>
+              <label htmlFor="team-name-input">Team name</label>
+              <input
+                ref={nameRef}
+                id="team-name-input"
+                name="organization"
+                type="text"
+                autoComplete="organization"
+                autoCapitalize="words"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="done"
+                maxLength={NAME_MAX_LENGTH}
+                placeholder="Your team"
+                value={name}
+                readOnly={locked}
+                aria-invalid={nameError ? true : undefined}
+                aria-describedby={nameError ? 'team-name-error' : undefined}
+                onChange={(event) => onNameChange?.(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+                  event.preventDefault()
+                  event.currentTarget.blur()
+                  onNameSubmit?.()
+                }}
+                className={`${form.field} ${styles.field}`}
+              />
               {nameError && (
-                <p id="team-name-error" role="alert" className="mt-1.5 text-[13px] text-rose-300">
+                <p id="team-name-error" role="alert" className={form.error}>
                   {nameError}
                 </p>
               )}
             </div>
           ) : (
-            <p className="line-clamp-3 break-words text-xl font-semibold leading-snug text-white">
+            <p className={styles.name} data-long={name.length > LONG_NAME || undefined}>
               {name || 'Your team'}
             </p>
           )}
-          <div className="text-[13px] leading-snug text-slate-300">
-            <p className="font-medium text-white">Team</p>
-            <p className="min-h-[18px]">{validLabel && `Until ${validLabel}`}</p>
+          <div className={styles.facts}>
+            <p>
+              <strong>Team</strong>
+            </p>
+            <p>{validLabel && `Until ${validLabel}`}</p>
           </div>
         </div>
       </div>
       {logoError && (
-        <p
-          id="team-logo-error"
-          role="alert"
-          className="relative px-4 pb-4 text-[13px] text-rose-300"
-        >
+        <p id="team-logo-error" role="alert" className={`${form.error} ${styles.problem}`}>
           {logoError}
         </p>
       )}

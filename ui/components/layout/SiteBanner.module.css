@@ -1,0 +1,84 @@
+/* Uses the tokens on `:root` in styles/globals.css. */
+
+.banner {
+  position: fixed;
+  z-index: 40;
+  inset: auto 0 0;
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid var(--rule);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 1.3;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  max-width: var(--measure);
+  min-height: 4rem;
+  margin-inline: auto;
+  padding: 0.6rem 1rem;
+}
+
+.close {
+  display: grid;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-left: -0.9rem;
+  border-radius: 0.6rem;
+  color: var(--muted);
+  place-items: center;
+}
+
+.close:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: -2px;
+}
+
+.words {
+  display: -webkit-box;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+}
+
+.words strong {
+  margin-right: 0.35em;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+@media (max-width: 639px) {
+  .words span {
+    display: none;
+  }
+}
+
+.action.action {
+  flex: none;
+  min-height: 2.75rem;
+  padding: 0.5em 1.1em;
+  font-size: 1rem;
+}
+
+@media (min-width: 640px) {
+  .row {
+    gap: 1rem;
+    padding-inline: var(--gutter);
+  }
+}
+
+@media (hover: hover) {
+  .close:hover {
+    background: rgb(255 255 255 / 0.12);
+    color: var(--ink);
+  }
+}

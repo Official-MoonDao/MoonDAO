@@ -1,0 +1,282 @@
+/* The citizen's passport and the team's card: the homepage's Citizen pass, as something you fill
+   in. Tokens are on `:root` in styles/globals.css. */
+
+.pass {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 6px solid var(--print);
+  background: linear-gradient(150deg, #1b2aa6, var(--night) 66%);
+  box-shadow: 0 34px 70px -34px rgb(2 4 30 / 0.95);
+  color: var(--ink);
+}
+
+/* Earthrise: NASA, Apollo 8 (AS08-14-2383). Only Earth shows, the black sky drops out. */
+.earth {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: -1;
+  width: 6rem;
+  height: 4rem;
+  background: url('/assets/home-print/earthrise.webp') -5.6rem -2.4rem / 15rem auto no-repeat;
+  mix-blend-mode: lighten;
+}
+
+/* The Moon's own contour lines, stamped in foil. They stay clear of the words. */
+.foil {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    115deg,
+    #ff5f8f,
+    #ffce5c 14%,
+    #6dffb0 28%,
+    #4fd8ff 42%,
+    #9a7bff 56%,
+    #ff5f8f 70%,
+    #ffce5c 84%,
+    #6dffb0
+  );
+  background-size: 260% 260%;
+  background-position: 55% 40%;
+  opacity: 0.4;
+  pointer-events: none;
+  -webkit-mask: url('/assets/home-print/foil-lines.webp') 60% 12% / 34rem auto;
+  mask: url('/assets/home-print/foil-lines.webp') 60% 12% / 34rem auto;
+}
+
+.mark {
+  padding: 1rem 1.1rem 0;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+
+.row {
+  display: flex;
+  gap: 1.1rem;
+  padding: 0.9rem 1.1rem 1.1rem;
+}
+
+.photo {
+  flex: none;
+  width: clamp(5.5rem, 36%, 9.5rem);
+}
+
+.photo img {
+  display: block;
+}
+
+/* The finished picture. While it can still change, `PhotoStudio` draws the frame. */
+.picture {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 0.5rem;
+  background: var(--night);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.4);
+  object-fit: cover;
+}
+
+.about {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.9rem;
+  min-width: 0;
+}
+
+.name {
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: 1.5rem;
+  font-weight: 560;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.name[data-long='true'] {
+  font-size: 1.125rem;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+/* Nobody has typed a name yet. */
+.name[data-empty='true'] {
+  color: var(--faint);
+}
+
+/* Doubled, to outrank the form's own field whichever stylesheet loads last. */
+.field.field {
+  min-height: 3rem;
+  padding-inline: 0.85rem;
+  background: rgb(3 6 38 / 0.72);
+  font-weight: 600;
+}
+
+.field.field::placeholder {
+  font-weight: 400;
+}
+
+.field.field[readonly] {
+  border-color: transparent;
+}
+
+.about label {
+  display: block;
+  margin-bottom: 0.3rem;
+  font-size: 1rem;
+  line-height: 1.35;
+}
+
+.facts {
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+.facts strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.facts p:last-child {
+  min-height: 1.4em;
+}
+
+/* The line a machine reads at the foot of a real passport. Decoration, so it may run out. */
+.line {
+  overflow: hidden;
+  padding: 0.55rem 1.1rem 0.6rem;
+  border-top: 1px solid rgb(255 255 255 / 0.2);
+  background: rgb(3 6 38 / 0.45);
+  color: var(--muted);
+  font-size: 0.875rem;
+  letter-spacing: 0.16em;
+  line-height: 1.4;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.problem {
+  padding: 0 1.1rem 1rem;
+}
+
+/* The picture as a button: press it, or drop a file on it. */
+.frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+}
+
+.pick {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 0.5rem;
+  background: rgb(255 255 255 / 0.07);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.5);
+  transition: box-shadow 160ms ease;
+}
+
+.pick img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pick[data-over='true'],
+.pick:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 2px;
+}
+
+.pick:disabled {
+  cursor: not-allowed;
+}
+
+.tag {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 2rem;
+  padding: 0.2rem 0.3rem;
+  background: rgb(3 6 38 / 0.86);
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.tag svg {
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+/* A photo of theirs is there already, so only a small mark covers it. */
+.badge {
+  position: absolute;
+  right: 0.4rem;
+  bottom: 0.4rem;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: rgb(3 6 38 / 0.86);
+  color: var(--ink);
+}
+
+.badge svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+@media (max-width: 429px) {
+  .tag svg {
+    display: none;
+  }
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding-top: 0.75rem;
+}
+
+/* The pop-up that moves and resizes the crop */
+.crop {
+  padding: 1.4rem 0;
+}
+
+.sheetActions {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.sheetActions > button:first-child {
+  min-height: 3.25rem;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pick:hover:not(:disabled) {
+    box-shadow: 0 0 0 2px var(--ink);
+  }
+}

@@ -1,15 +1,17 @@
 import { ethers } from 'ethers'
-import Link from 'next/link'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
-import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
+import { createdText, safeErrorText } from '@/lib/safe/transactionSummary'
 import { SafeData } from '@/lib/safe/useSafe'
 import useNetworkMismatch from '@/lib/thirdweb/hooks/useNetworkMismatch'
 import { useENS } from '@/lib/utils/hooks/useENS'
-import Modal from '../layout/Modal'
-import Tooltip from '../layout/Tooltip'
+import SiteDialog from '../layout/SiteDialog'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
+import SafeAddress from './SafeAddress'
 import SafeNetworkMismatch from './SafeNetworkMismatch'
+import SignerName from './SignerName'
+import form from '../layout/Form.module.css'
+import styles from './Safe.module.css'
 
 type SafeModalProps = {
   safeData: SafeData
@@ -18,44 +20,41 @@ type SafeModalProps = {
   setEnabled: (enabled: boolean) => void
 }
 
-function SafeOwner({ owner }: { owner: string }) {
-  const { data: ens } = useENS(owner)
-  return (
-    <span className="text-gray-300">
-      {ens?.name ? ens.name : `${owner.slice(0, 6)}...${owner.slice(-4)}`}
-    </span>
-  )
-}
-
-export default function SafeModal({
-  safeData,
-  safeAddress,
-  isEnabled,
-  setEnabled,
-}: SafeModalProps) {
+export default function SafeModal({ safeData, safeAddress, setEnabled }: SafeModalProps) {
   const [newSignerAddressOrENS, setNewSignerAddressOrENS] = useState('')
-  const [newThreshold, setNewThreshold] = useState<number>(safeData.threshold)
+  // Until someone types, it follows the treasury, which can load after this opens.
+  const [typedThreshold, setTypedThreshold] = useState<number | null>(null)
   const [isAddingSigner, setIsAddingSigner] = useState(false)
+  const [removing, setRemoving] = useState<string | null>(null)
   const [isChangingThreshold, setIsChangingThreshold] = useState(false)
   const isNetworkMismatch = useNetworkMismatch()
 
   const ens = useENS(newSignerAddressOrENS)
   const newSignerAddress = ens?.data?.address || newSignerAddressOrENS
 
-  const { owners, addSigner, removeSigner, changeThreshold, fetchPendingTransactions } = safeData
+  const { owners, threshold, addSigner, removeSigner, changeThreshold, fetchPendingTransactions } =
+    safeData
+  const newThreshold = typedThreshold ?? threshold
 
   const validateAddress = (address: string) => {
     return ethers.utils.isAddress(address)
   }
 
+  const signerProblem =
+    !newSignerAddressOrENS || validateAddress(newSignerAddress) || ens.isLoading
+      ? null
+      : newSignerAddressOrENS.endsWith('.eth')
+      ? 'No wallet was found for that name.'
+      : 'Enter a full wallet address or a name ending in .eth.'
+
   const handleAddSigner = async () => {
     if (!validateAddress(newSignerAddress)) {
-      toast.error('Invalid address.', { style: toastStyle })
+      toast.error("That isn't a wallet address.")
       return
     }
 
     if (owners.includes(newSignerAddress)) {
-      toast.error('Signer already exists.', { style: toastStyle })
+      toast.error('That wallet is already a signer.')
       return
     }
 
@@ -63,9 +62,11 @@ export default function SafeModal({
       setIsAddingSigner(true)
       await addSigner(newSignerAddress)
       setNewSignerAddressOrENS('')
+      toast.success(createdText(threshold))
       setEnabled(false)
     } catch (error) {
       console.error('Error adding signer:', error)
+      toast.error(safeErrorText(error) ?? "The request wasn't created. Try again.")
     } finally {
       setIsAddingSigner(false)
     }
@@ -73,145 +74,172 @@ export default function SafeModal({
 
   const handleRemoveSigner = async (signerAddress: string) => {
     try {
+      setRemoving(signerAddress)
       await removeSigner(signerAddress)
+      toast.success(createdText(threshold))
       await new Promise((resolve) => setTimeout(resolve, 2000))
       await fetchPendingTransactions()
       setEnabled(false)
     } catch (error) {
       console.error('Error removing signer:', error)
+      toast.error(safeErrorText(error) ?? "The request wasn't created. Try again.")
+    } finally {
+      setRemoving(null)
     }
   }
 
   const handleChangeThreshold = async () => {
     if (newThreshold < 1 || newThreshold > owners.length) {
-      toast.error('Invalid threshold value.', { style: toastStyle })
+      toast.error(`Enter a number from 1 to ${owners.length}.`)
       return
     }
 
     try {
       setIsChangingThreshold(true)
       await changeThreshold(newThreshold)
-      setNewThreshold(0)
+      toast.success(createdText(threshold))
       setEnabled(false)
     } catch (error) {
       console.error('Error changing threshold:', error)
+      toast.error(safeErrorText(error) ?? "The request wasn't created. Try again.")
     } finally {
       setIsChangingThreshold(false)
     }
   }
 
   return (
-    <Modal id="safe-modal" setEnabled={setEnabled} title="Safe Settings" size="lg">
-      <div data-testid="safe-modal-content" className="space-y-6">
-        <p className="text-gray-300 text-sm -mt-4">Manage signers and threshold</p>
+    <SiteDialog
+      id="safe-modal"
+      title="Signers and approvals"
+      intro="Every change here is a transaction the signers have to approve before it takes effect."
+      onClose={() => setEnabled(false)}
+    >
+      <div data-testid="safe-modal-content">
         {isNetworkMismatch ? (
           <SafeNetworkMismatch />
         ) : (
           <>
-            {/* Current Safe Info */}
-            <div
-              data-testid="safe-info"
-              className="bg-black/20 border border-white/10 rounded-lg p-4"
+            <SafeAddress safeAddress={safeAddress} />
+
+            <section
+              data-testid="signers-section"
+              className={styles.section}
+              aria-labelledby="signers-title"
             >
-              <p className="text-gray-300 text-sm mb-2">Safe Address</p>
-              <p data-testid="safe-address" className="text-white font-mono text-sm">
-                <Link
-                  className="hover:text-blue-400 transition-colors"
-                  href={`https://app.safe.global/home?safe=${
-                    process.env.NEXT_PUBLIC_CHAIN === 'mainnet' ? 'arb1' : 'sep'
-                  }:${safeAddress}`}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                >
-                  {safeAddress.slice(0, 6)}...{safeAddress.slice(-4)}
-                </Link>
+              <h3 id="signers-title" data-testid="signers-title" className={styles.sectionTitle}>
+                Signers
+              </h3>
+              <p className={styles.sectionText}>
+                Their wallets can approve and execute the treasury&rsquo;s transactions.
+                {owners.length > 1 &&
+                  threshold > 1 &&
+                  ` Removing one also lowers the signatures needed from ${threshold} to ${
+                    threshold - 1
+                  }.`}
               </p>
-            </div>
+              {owners.length === 0 ? (
+                <p className={styles.message} role="status">
+                  The signers haven&rsquo;t loaded yet.
+                </p>
+              ) : (
+                <ul data-testid="signers-list" className={styles.signers}>
+                  {owners.map((owner: string) => (
+                    <li key={owner} data-testid={`signer-${owner}`}>
+                      <SignerName address={owner} />
+                      {owners.length > 1 && (
+                        <button
+                          type="button"
+                          data-testid={`remove-signer-${owner}`}
+                          aria-label={`Remove ${owner}`}
+                          onClick={() => handleRemoveSigner(owner)}
+                          disabled={removing !== null}
+                          className={form.quiet}
+                        >
+                          {removing === owner ? 'Removing…' : 'Remove'}
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
 
-            {/* Signers Management */}
-            <div data-testid="signers-section" className="space-y-4">
-              <div className="flex items-center gap-2">
-                <h3 data-testid="signers-title" className="text-lg font-semibold text-white">
-                  Signers
-                </h3>
-                <Tooltip text="The signers are the addresses that are allowed to sign or execute transactions.">
-                  ?
-                </Tooltip>
-              </div>
-              <div data-testid="signers-list" className="space-y-2">
-                {owners.map((owner: string) => (
-                  <div
-                    key={owner}
-                    data-testid={`signer-${owner}`}
-                    className="flex items-center justify-between bg-black/20 border border-white/10 rounded-lg p-4 hover:bg-black/30 transition-colors"
-                  >
-                    <SafeOwner owner={owner} />
-                    {owners.length > 1 && (
-                      <button
-                        data-testid={`remove-signer-${owner}`}
-                        onClick={() => handleRemoveSigner(owner)}
-                        className="text-red-400 hover:text-red-300 transition-colors text-sm font-medium"
-                      >
-                        Remove
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-
-              <div data-testid="add-signer-section" className="flex gap-3 flex-col md:flex-row">
-                <input
-                  data-testid="new-signer-input"
-                  type="text"
-                  value={newSignerAddressOrENS}
-                  onChange={(e) => setNewSignerAddressOrENS(e.target.value)}
-                  placeholder="New signer address or ENS"
-                  className="flex-1 bg-black/20 border border-white/10 rounded-lg p-3 text-white placeholder-gray-400 hover:bg-black/30 hover:border-white/20 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50"
-                />
+              <div data-testid="add-signer-section" className={styles.line}>
+                <div className={styles.grow}>
+                  <label className={form.label} htmlFor="new-signer">
+                    Add a signer
+                  </label>
+                  <input
+                    id="new-signer"
+                    data-testid="new-signer-input"
+                    type="text"
+                    className={form.field}
+                    value={newSignerAddressOrENS}
+                    onChange={(e) => setNewSignerAddressOrENS(e.target.value.trim())}
+                    placeholder="0x… or name.eth"
+                    autoComplete="off"
+                    spellCheck={false}
+                    aria-invalid={!!signerProblem}
+                    aria-describedby="new-signer-note"
+                  />
+                </div>
                 <PrivyWeb3Button
                   dataTestId="add-signer-button"
-                  className="bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 disabled:from-gray-600 disabled:to-gray-700 text-white py-3 px-6 rounded-lg font-semibold transition-all duration-200 transform hover:scale-105 disabled:hover:scale-100 shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
-                  label="Add Signer"
+                  label="Add signer"
                   action={handleAddSigner}
                   isDisabled={!validateAddress(newSignerAddress) || isAddingSigner}
                 />
               </div>
-            </div>
-
-            {/* Threshold Management */}
-            <div data-testid="threshold-section" className="space-y-4">
-              <div className="flex items-center gap-2">
-                <h3 data-testid="threshold-title" className="text-lg font-semibold text-white">
-                  Threshold
-                </h3>
-                <Tooltip text="The threshold is the number of signers it will take in order to be able to execute a transaction.">
-                  ?
-                </Tooltip>
+              <div id="new-signer-note" aria-live="polite">
+                {signerProblem ? (
+                  <p className={form.error}>{signerProblem}</p>
+                ) : (
+                  newSignerAddress !== newSignerAddressOrENS &&
+                  newSignerAddressOrENS.endsWith('.eth') && (
+                    <p className={form.hint}>
+                      {newSignerAddressOrENS} is {newSignerAddress}
+                    </p>
+                  )
+                )}
               </div>
-              <div
-                data-testid="threshold-controls"
-                className="flex flex-col md:flex-row gap-4 items-center"
+            </section>
+
+            <section
+              data-testid="threshold-section"
+              className={styles.section}
+              aria-labelledby="threshold-title"
+            >
+              <h3
+                id="threshold-title"
+                data-testid="threshold-title"
+                className={styles.sectionTitle}
               >
-                <div data-testid="threshold-input-group" className="flex items-center gap-3">
+                Signatures needed
+              </h3>
+              <p className={styles.sectionText}>
+                How many signers have to approve a transaction before it can be executed.
+                {owners.length === 1 && ' With one signer, it is always one.'}
+              </p>
+              <div data-testid="threshold-controls" className={styles.line}>
+                <div data-testid="threshold-input-group" className={styles.count}>
                   <input
                     data-testid="threshold-input"
                     type="number"
+                    inputMode="numeric"
+                    className={form.field}
+                    aria-labelledby="threshold-title threshold-max"
                     value={newThreshold || ''}
-                    onChange={(e) => setNewThreshold(Number(e.target.value))}
+                    onChange={(e) => setTypedThreshold(Number(e.target.value))}
                     min={1}
                     max={owners.length}
-                    placeholder="New threshold"
-                    className="w-24 bg-black/20 border border-white/10 rounded-lg p-3 text-white placeholder-gray-400 hover:bg-black/30 hover:border-white/20 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 disabled:opacity-50"
                     disabled={owners.length < 2 || isChangingThreshold}
                   />
-                  <span data-testid="threshold-max" className="text-gray-300 text-sm">
-                    / {owners.length}
+                  <span id="threshold-max" data-testid="threshold-max">
+                    of {owners.length}
                   </span>
                 </div>
                 <PrivyWeb3Button
                   dataTestId="update-threshold-button"
-                  className="bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 disabled:from-gray-600 disabled:to-gray-700 text-white py-3 px-6 rounded-lg font-semibold transition-all duration-200 transform hover:scale-105 disabled:hover:scale-100 shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
-                  label="Update Threshold"
+                  label="Change"
                   action={handleChangeThreshold}
                   isDisabled={
                     isChangingThreshold ||
@@ -219,14 +247,14 @@ export default function SafeModal({
                     !newThreshold ||
                     newThreshold === 0 ||
                     newThreshold > owners.length ||
-                    newThreshold === safeData.threshold
+                    newThreshold === threshold
                   }
                 />
               </div>
-            </div>
+            </section>
           </>
         )}
       </div>
-    </Modal>
+    </SiteDialog>
   )
 }

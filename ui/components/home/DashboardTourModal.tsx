@@ -1,10 +1,9 @@
-import { XMarkIcon } from '@heroicons/react/24/outline'
 import { DASHBOARD_TOUR_VIMEO_URL } from 'const/config'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { networkCard } from '@/lib/layout/styles'
 import CtaButton from '@/components/home/landing/CtaButton'
 import { VIMEO_ORIGIN, postToVimeo } from '@/components/layout/FilmPlayer'
-import Modal from '@/components/layout/Modal'
+import film from '@/components/layout/FilmPlayer.module.css'
+import SiteDialog from '@/components/layout/SiteDialog'
 
 export type DashboardTourSource = 'mint' | 'header'
 
@@ -35,7 +34,6 @@ export default function DashboardTourModal({
 }: DashboardTourModalProps) {
   const [ended, setEnded] = useState(false)
   const iframeRef = useRef<HTMLIFrameElement>(null)
-  const closeRef = useRef<HTMLButtonElement>(null)
   const secondsRef = useRef(0)
 
   const close = useCallback(() => {
@@ -49,16 +47,7 @@ export default function DashboardTourModal({
 
   useEffect(() => {
     sendEvent('dashboard_tour_open', { source })
-    closeRef.current?.focus()
   }, [source])
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [close])
 
   // Player messages: progress at 25/50/75% and completion, each once.
   useEffect(() => {
@@ -110,78 +99,32 @@ export default function DashboardTourModal({
   const src = `${DASHBOARD_TOUR_VIMEO_URL}${sep}autoplay=1&title=0&byline=0&portrait=0&dnt=1`
 
   return (
-    <Modal
-      id="dashboard-tour-modal"
-      setEnabled={(enabled) => {
-        if (!enabled) close()
-      }}
-      showCloseButton={false}
-      showToaster={false}
-      className="fixed inset-0 z-[9999] flex items-center justify-center overflow-auto bg-black/80 backdrop-blur-sm p-4 animate-fadeIn"
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="dashboard-tour-title"
-        className="w-[92vw] max-w-5xl"
-      >
-        <div className="mb-3 flex items-end justify-between gap-4">
-          <div>
-            <p className="text-white/40 text-xs font-semibold uppercase tracking-widest">
-              Welcome, Citizen
-            </p>
-            <h2
-              id="dashboard-tour-title"
-              className="font-heading text-white text-lg sm:text-2xl font-semibold"
-            >
-              Your dashboard in 90 seconds
-            </h2>
-          </div>
-          <button
-            ref={closeRef}
-            type="button"
-            onClick={close}
-            aria-label="Close tour"
-            className="p-2 -mr-2 text-white/60 hover:text-white transition-colors rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
-          >
-            <XMarkIcon className="w-6 h-6" />
-          </button>
-        </div>
-        <div className={`relative aspect-video w-full overflow-hidden ${networkCard.base}`}>
-          {ended ? (
-            // Matches the film's last beat: the two next steps.
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-[#010208] p-4 text-center md:gap-6">
-              <p className="font-heading text-lg font-semibold text-white md:text-2xl">
-                You're all set. See you in Discord.
-              </p>
-              <div className="flex flex-col items-center gap-3 sm:flex-row sm:gap-4">
-                <CtaButton href="/citizen/edit" variant="primary">
-                  {introducing ? 'Introduce yourself' : 'Edit your profile'}
-                </CtaButton>
-                <CtaButton href="https://moondao.com/discord" target="_blank" variant="secondary">
-                  Join Discord
-                </CtaButton>
-              </div>
-              <button
-                type="button"
-                onClick={close}
-                className="min-h-[44px] px-2 text-sm font-medium text-white/55 hover:text-white transition-colors"
-              >
-                Close
-              </button>
+    <SiteDialog id="dashboard-tour-modal" title="Your dashboard in 90 seconds" onClose={close} wide>
+      <div className={film.frame}>
+        {ended ? (
+          // Matches the film's last beat: the two next steps.
+          <div className={film.end}>
+            <p className={film.endTitle}>You&apos;re all set. See you in Discord.</p>
+            <div className={film.endActions}>
+              <CtaButton href="/citizen/edit">
+                {introducing ? 'Introduce yourself' : 'Edit your profile'}
+              </CtaButton>
+              <CtaButton href="https://moondao.com/discord" target="_blank" variant="secondary">
+                Join Discord
+              </CtaButton>
             </div>
-          ) : (
-            <iframe
-              ref={iframeRef}
-              src={src}
-              title="Welcome, Citizen: a tour of your dashboard"
-              className="absolute inset-0 h-full w-full"
-              allow="autoplay; fullscreen; picture-in-picture"
-              allowFullScreen
-            />
-          )}
-        </div>
+          </div>
+        ) : (
+          <iframe
+            ref={iframeRef}
+            src={src}
+            title="Welcome, Citizen: a tour of your dashboard"
+            className={film.fill}
+            allow="autoplay; fullscreen; picture-in-picture"
+            allowFullScreen
+          />
+        )}
       </div>
-    </Modal>
+    </SiteDialog>
   )
 }

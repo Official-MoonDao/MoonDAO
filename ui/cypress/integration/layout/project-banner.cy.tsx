@@ -50,10 +50,10 @@ describe('<ProjectBanner />', () => {
     // Banner should be visible when deadline has not passed (unless budget
     // announcements or the env var hide it)
     if (hideBanner) {
-      cy.get('div').contains('Project Proposals Open').should('not.exist')
+      cy.get('body').contains('Project proposals are open').should('not.exist')
     } else {
-      cy.get('div').contains('Project Proposals Open').should('be.visible')
-      cy.contains('Submit Proposal').should('be.visible')
+      cy.get('body').contains('Project proposals are open').should('be.visible')
+      cy.contains('a', 'Submit').should('be.visible')
     }
   })
 
@@ -65,8 +65,8 @@ describe('<ProjectBanner />', () => {
     cy.mount(citizenBanner)
 
     // Banner should not be visible when deadline has passed
-    cy.get('div').contains('Project Proposals Open').should('not.exist')
-    cy.contains('Submit Proposal').should('not.exist')
+    cy.get('body').contains('Project proposals are open').should('not.exist')
+    cy.contains('a', 'Submit').should('not.exist')
   })
 
   it('Does not render when on project pages', () => {
@@ -80,7 +80,7 @@ describe('<ProjectBanner />', () => {
     projectPages.forEach((page) => {
       cy.mountNextRouter(page)
       cy.mount(citizenBanner)
-      cy.get('div').contains('Project Proposals Open').should('not.exist')
+      cy.get('body').contains('Project proposals are open').should('not.exist')
     })
   })
 
@@ -97,8 +97,8 @@ describe('<ProjectBanner />', () => {
     moonbasePages.forEach((page) => {
       cy.mountNextRouter(page)
       cy.mount(citizenBanner)
-      cy.get('div').contains('Project Proposals Open').should('not.exist')
-      cy.contains('Submit Proposal').should('not.exist')
+      cy.get('body').contains('Project proposals are open').should('not.exist')
+      cy.contains('a', 'Submit').should('not.exist')
     })
   })
 
@@ -109,7 +109,7 @@ describe('<ProjectBanner />', () => {
 
     cy.mountNextRouter('/')
     cy.mount(citizenBanner)
-    cy.contains('Submit Proposal').should('not.exist')
+    cy.contains('a', 'Submit').should('not.exist')
   })
 
   it('Does not render for someone who is not a Citizen', () => {
@@ -118,7 +118,7 @@ describe('<ProjectBanner />', () => {
     cy.clock(beforeDeadline)
 
     cy.mount(<BannerFor citizen={undefined} />)
-    cy.contains('Submit Proposal').should('not.exist')
+    cy.contains('a', 'Submit').should('not.exist')
   })
 
   it('Keeps room under the footer while it shows', () => {
@@ -137,8 +137,8 @@ describe('<ProjectBanner />', () => {
 
     cy.mountNextRouter('/citizen')
     cy.mount(citizenBanner)
-    cy.get('div').contains('Project Proposals Open').should('not.exist')
-    cy.contains('Submit Proposal').should('not.exist')
+    cy.get('body').contains('Project proposals are open').should('not.exist')
+    cy.contains('a', 'Submit').should('not.exist')
   })
 
   it('Can be closed by clicking the close button', () => {
@@ -151,11 +151,11 @@ describe('<ProjectBanner />', () => {
     if (!hideBanner) {
       cy.mount(citizenBanner)
 
-      cy.get('div').contains('Project Proposals Open').should('be.visible')
+      cy.get('body').contains('Project proposals are open').should('be.visible')
 
       cy.get('button[aria-label="Close banner"]').click()
 
-      cy.get('div').contains('Project Proposals Open').should('not.exist')
+      cy.get('body').contains('Project proposals are open').should('not.exist')
     } else {
       cy.log('Skipping test: Banner is hidden by budget-announce flag or environment variable')
     }
@@ -171,10 +171,10 @@ describe('<ProjectBanner />', () => {
 
     if (hideBanner) {
       // Banner should be hidden when budget announcements are off or the env var is set
-      cy.get('div').contains('Project Proposals Open').should('not.exist')
+      cy.get('body').contains('Project proposals are open').should('not.exist')
     } else {
       // Banner should be visible when environment variable is not set to 'true'
-      cy.get('div').contains('Project Proposals Open').should('be.visible')
+      cy.get('body').contains('Project proposals are open').should('be.visible')
     }
   })
 
@@ -202,10 +202,10 @@ describe('<ProjectBanner />', () => {
     cy.mount(citizenBanner)
 
     if (hideBanner) {
-      cy.contains('Total Budget').should('not.exist')
+      cy.contains('Total budget').should('not.exist')
       cy.contains('Max per project').should('not.exist')
     } else {
-      cy.contains('Total Budget').should('be.visible')
+      cy.contains('Total budget').should('be.visible')
       cy.contains('Max per project').should('be.visible')
     }
   })

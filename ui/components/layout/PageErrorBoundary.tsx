@@ -1,4 +1,7 @@
+import Router from 'next/router'
 import { Component, type ErrorInfo, type ReactNode } from 'react'
+import home from '../home/citizen/CitizenHome.module.css'
+import styles from './PageErrorBoundary.module.css'
 
 type Props = { children: ReactNode }
 type State = { error: Error | null }
@@ -20,21 +23,34 @@ export default class PageErrorBoundary extends Component<Props, State> {
     console.error('[PageErrorBoundary]', error, info.componentStack)
   }
 
+  // One route can serve many addresses, such as /project/1 and /project/2. The next one
+  // may be fine, so it gets its own try.
+  retry = () => {
+    if (this.state.error) this.setState({ error: null })
+  }
+
+  componentDidMount() {
+    Router.events.on('routeChangeComplete', this.retry)
+  }
+
+  componentWillUnmount() {
+    Router.events.off('routeChangeComplete', this.retry)
+  }
+
   render() {
     if (!this.state.error) return this.props.children
     return (
-      <div className="mx-auto my-16 max-w-md rounded-2xl border border-white/10 bg-white/5 p-6 text-center">
-        <p className="text-lg font-semibold text-white">Something went wrong on this page.</p>
-        <p className="mt-2 text-sm text-gray-300">
-          Try again. If it keeps happening, reload the page.
-        </p>
-        <button
-          type="button"
-          onClick={() => this.setState({ error: null })}
-          className="mt-4 rounded-full bg-white px-5 py-2 text-sm font-semibold text-black hover:bg-gray-200"
-        >
-          Try again
-        </button>
+      <div className={`${home.root} ${styles.error}`} role="alert">
+        <h1 className={home.title}>Something went wrong on this page.</h1>
+        <p>Try again. If that doesn&apos;t help, reload the page.</p>
+        <div className={styles.actions}>
+          <button type="button" className={home.button} onClick={this.retry}>
+            Try again
+          </button>
+          <button type="button" className={home.ghost} onClick={() => window.location.reload()}>
+            Reload the page
+          </button>
+        </div>
       </div>
     )
   }

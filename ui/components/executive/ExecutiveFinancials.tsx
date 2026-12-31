@@ -1,15 +1,10 @@
-import {
-  ArrowPathIcon,
-  BanknotesIcon,
-  ClockIcon,
-  FireIcon,
-  RocketLaunchIcon,
-  WalletIcon,
-} from '@heroicons/react/24/outline'
 import type { BurnModel } from 'const/executiveFinance'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import styles from '@/components/admin/Admin.module.css'
 import { AUMChart } from '@/components/dashboard/treasury/AUMChart'
-import { LoadingSpinner } from '@/components/layout/LoadingSpinner'
+import home from '@/components/home/citizen/CitizenHome.module.css'
+import form from '@/components/layout/Form.module.css'
+import table from '@/components/layout/Table.module.css'
 
 type Stream = {
   label: string
@@ -136,12 +131,12 @@ function shortAddr(address: string) {
   return `${address.slice(0, 6)}…${address.slice(-4)}`
 }
 
-const EXPLORER: Record<string, { label: string; tx: (address: string) => string }> = {
-  ethereum: { label: 'Etherscan', tx: (a) => `https://etherscan.io/address/${a}` },
-  arbitrum: { label: 'Arbiscan', tx: (a) => `https://arbiscan.io/address/${a}` },
-  polygon: { label: 'Polygonscan', tx: (a) => `https://polygonscan.com/address/${a}` },
-  base: { label: 'Basescan', tx: (a) => `https://basescan.org/address/${a}` },
-  optimism: { label: 'Optimism', tx: (a) => `https://optimistic.etherscan.io/address/${a}` },
+const EXPLORER: Record<string, { label: string; address: (address: string) => string }> = {
+  ethereum: { label: 'Etherscan', address: (a) => `https://etherscan.io/address/${a}` },
+  arbitrum: { label: 'Arbiscan', address: (a) => `https://arbiscan.io/address/${a}` },
+  polygon: { label: 'Polygonscan', address: (a) => `https://polygonscan.com/address/${a}` },
+  base: { label: 'Basescan', address: (a) => `https://basescan.org/address/${a}` },
+  optimism: { label: 'Optimism', address: (a) => `https://optimistic.etherscan.io/address/${a}` },
 }
 
 const SAFE_CHAIN: Record<string, string> = {
@@ -165,45 +160,31 @@ function holdingLabel(row: AssetClass) {
   return row.label
 }
 
-const PANEL = 'bg-slate-900/40 backdrop-blur-md border border-slate-700/50 rounded-xl p-6 shadow-xl'
-
-const ASSET_BAR: Record<string, string> = {
-  ETH: 'bg-indigo-400/80',
-  BTC: 'bg-amber-400/80',
-  Stablecoins: 'bg-emerald-400/80',
-  POL: 'bg-violet-400/70',
+const TONES = {
+  neutral: undefined,
+  positive: styles.good,
+  caution: styles.warn,
+  critical: styles.bad,
 }
 
-function MetricTile({
-  icon,
+function Figure({
   label,
   value,
   sub,
   tone = 'neutral',
 }: {
-  icon: React.ReactNode
   label: string
   value: string
   sub?: string
-  tone?: 'neutral' | 'positive' | 'caution' | 'critical'
+  tone?: keyof typeof TONES
 }) {
-  const toneClasses = {
-    neutral: 'text-white',
-    positive: 'text-emerald-300',
-    caution: 'text-amber-300',
-    critical: 'text-rose-300',
-  }[tone]
-
   return (
-    <div className={PANEL}>
-      <div className="flex items-center gap-2 text-slate-400">
-        {icon}
-        <span className="text-[11px] uppercase tracking-wider">{label}</span>
-      </div>
-      <p className={`mt-3 text-3xl font-heading font-semibold leading-tight ${toneClasses}`}>
-        {value}
-      </p>
-      {sub && <p className="mt-2 text-xs text-slate-400 leading-relaxed">{sub}</p>}
+    <div>
+      <dt>{label}</dt>
+      <dd className={styles.figure}>
+        <span className={TONES[tone]}>{value}</span>
+      </dd>
+      {sub && <dd>{sub}</dd>}
     </div>
   )
 }
@@ -213,44 +194,52 @@ function Row({
   value,
   note,
   share,
-  barClass = 'bg-blue-400/70',
-  emphasis = false,
+  tone,
+  sum = false,
   muted = false,
 }: {
   label: string
   value: string
   note?: string
+  /** 0 to 1, drawn as a bar. */
   share?: number
-  barClass?: string
-  emphasis?: boolean
+  /** For a line that is not cash. */
+  tone?: 'quiet'
+  /** The line everything above it adds up to. */
+  sum?: boolean
   muted?: boolean
 }) {
   return (
-    <div className={emphasis ? 'pt-3 border-t border-slate-700' : ''}>
-      <div className="flex justify-between items-baseline gap-3">
-        <span className={emphasis ? 'text-white font-semibold' : 'text-slate-300'}>{label}</span>
-        <span
-          className={
-            muted
-              ? 'text-slate-500 text-xs'
-              : emphasis
-              ? 'text-white font-semibold'
-              : 'text-slate-100'
-          }
-        >
-          {value}
-        </span>
+    <li className={sum ? styles.sum : undefined}>
+      <div className={styles.barHead}>
+        <span>{label}</span>
+        <span className={muted ? styles.off : undefined}>{value}</span>
       </div>
+      {note && <p className={styles.barNote}>{note}</p>}
       {typeof share === 'number' && share > 0 && (
-        <div className="mt-1.5 h-1 w-full rounded-full bg-white/5 overflow-hidden">
-          <div
-            className={`h-full rounded-full ${barClass}`}
-            style={{ width: `${Math.min(100, share * 100)}%` }}
-          />
+        <div className={styles.track} data-tone={tone} aria-hidden>
+          <span style={{ width: `${Math.min(100, share * 100)}%` }} />
         </div>
       )}
-      {note && <p className="mt-1 text-[11px] text-slate-500">{note}</p>}
-    </div>
+    </li>
+  )
+}
+
+function Section({
+  title,
+  note,
+  children,
+}: {
+  title: string
+  note?: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <section className={styles.section}>
+      <h2 className={styles.heading}>{title}</h2>
+      {note && <p className={styles.note}>{note}</p>}
+      {children}
+    </section>
   )
 }
 
@@ -266,13 +255,14 @@ export default function ExecutiveFinancials() {
     setError(null)
     try {
       const res = await fetch('/api/eb/financial-summary', { credentials: 'include' })
-      const json = await res.json()
+      // A gateway timeout answers with a web page, not JSON.
+      const json = await res.json().catch(() => null)
       if (fetchId !== fetchIdRef.current) return
-      if (!res.ok) throw new Error(json?.error || `Request failed (${res.status})`)
+      if (!res.ok || !json) throw new Error(json?.error || `The request failed (${res.status}).`)
       setData(json)
     } catch (err: any) {
       if (fetchId !== fetchIdRef.current) return
-      setError(err?.message || 'Could not load financial summary.')
+      setError(err?.message || 'The request failed.')
     } finally {
       if (fetchId === fetchIdRef.current) {
         setIsLoading(false)
@@ -289,24 +279,19 @@ export default function ExecutiveFinancials() {
 
   if (isLoading && !data) {
     return (
-      <div className={`${PANEL} flex items-center justify-center gap-3 text-slate-300`}>
-        <LoadingSpinner />
-        <span className="text-sm">Reading treasury positions on-chain…</span>
-      </div>
+      <p className={styles.message} role="status">
+        Reading the treasury’s wallets. This can take a minute…
+      </p>
     )
   }
 
   if (error && !data) {
     return (
-      <div className="bg-rose-900/20 border border-rose-700/50 rounded-xl p-6 text-rose-200">
-        <p className="font-semibold">Could not load financial summary</p>
-        <p className="mt-1 text-sm">{error}</p>
-        <button
-          type="button"
-          onClick={load}
-          className="mt-4 px-4 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white text-sm"
-        >
-          Retry
+      <div className={styles.message} role="alert">
+        <h2 className={home.title}>The financial overview didn’t load</h2>
+        <p className={styles.note}>{error}</p>
+        <button type="button" className={home.ghost} onClick={load}>
+          Try again
         </button>
       </div>
     )
@@ -336,136 +321,141 @@ export default function ExecutiveFinancials() {
   const lpNote =
     assets.defiLpUSD > 0 ? `${usd(assets.defiLpUSD)} in Uniswap LP (non-MOONEY side)` : undefined
   const partial = wallets.some((wallet) => wallet.usd == null)
+  const readAt = new Date(meta.calculatedAt).toLocaleString('en-US', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  })
 
   return (
-    <div className="flex flex-col gap-6">
-      {error && (
-        <div className="bg-rose-900/20 border border-rose-700/50 rounded-xl p-4 text-rose-200 text-sm">
-          <p className="font-semibold">Could not refresh financial summary</p>
-          <p className="mt-1 text-xs">{error}</p>
-        </div>
-      )}
-      {meta.warnings.length > 0 && (
-        <div className="bg-amber-900/25 border border-amber-700/50 rounded-xl p-4 text-amber-200 text-sm">
-          <p className="font-semibold">Data quality</p>
-          <ul className="mt-1 list-disc list-inside space-y-1 text-xs">
-            {meta.warnings.map((w) => (
-              <li key={w}>{w}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <MetricTile
-          icon={<WalletIcon className="w-4 h-4" />}
-          label={partial ? 'Assets (partial)' : 'Assets'}
-          value={usd(assets.liquidUSD)}
-          sub={lpNote}
-        />
-        <MetricTile
-          icon={<FireIcon className="w-4 h-4" />}
-          label="Net burn / month"
-          value={usd(burn.netMonthlyUSD)}
-          sub={`${usd(grossMonthly)} gross less ${usd(burn.revenueMonthlyUSD)} cash revenue`}
-        />
-        <MetricTile
-          icon={<ClockIcon className="w-4 h-4" />}
-          label={partial ? 'Runway (partial estimate)' : 'Runway'}
-          value={months(primaryMonths)}
-          tone={runwayTone as any}
-          sub={
-            runway.primary.exhaustionDate
-              ? `Exhausted ${runway.primary.exhaustionDate} at constant burn`
-              : 'Revenue covers approved costs'
-          }
-        />
-        <MetricTile
-          icon={<BanknotesIcon className="w-4 h-4" />}
-          label="Cash credited (trailing year)"
-          value={usd(revenue.cashAnnualUSD)}
-          sub={`Covers ${(revenue.coverageOfGrossBurn * 100).toFixed(1)}% of gross cost`}
-        />
+    <div>
+      <div className={styles.bar}>
+        <p className={styles.live}>Read {readAt}</p>
+        <button type="button" className={form.small} onClick={load} disabled={isLoading}>
+          {isLoading ? 'Loading…' : 'Refresh'}
+        </button>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <MetricTile
-          icon={<RocketLaunchIcon className="w-4 h-4" />}
-          label="Projected launchpad revenue"
-          value={projectedTotal === null ? 'Unavailable' : usd(projectedTotal)}
-          tone={projectedTotal !== null && projectedTotal > 0 ? 'positive' : 'neutral'}
-          sub={
-            uncollected?.raisedBaseUSD
-              ? `7.5% of ${usd(uncollected.raisedBaseUSD)} raised or pledged — not booked`
-              : 'Not booked as revenue or runway'
-          }
-        />
-        <MetricTile
-          icon={<BanknotesIcon className="w-4 h-4" />}
-          label="Revenue + projected"
-          value={
-            projectedTotal === null || !revenue.isMeasured
-              ? 'Unavailable'
-              : usd(revenue.cashAnnualUSD + projectedTotal)
-          }
-          sub="Trailing-year cash plus everything launchpad raises would route to MoonDAO"
-        />
-      </div>
+      {(error || meta.warnings.length > 0) && (
+        <div className={styles.notices}>
+          {error && (
+            <div className={form.notice} data-tone="bad" role="alert">
+              <p>
+                <strong>That didn’t refresh.</strong> These are still the figures from {readAt}.{' '}
+                {error}
+              </p>
+            </div>
+          )}
+          {meta.warnings.length > 0 && (
+            <div className={form.notice} data-tone="warn">
+              <p>
+                <strong>Some of the data is incomplete</strong>
+              </p>
+              <ul>
+                {meta.warnings.map((w) => (
+                  <li key={w}>{w}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
 
-      <div className={PANEL}>
-        <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
-          <h2 className="font-heading font-semibold text-white text-sm">Assets</h2>
-          <button
-            type="button"
-            onClick={load}
-            disabled={isLoading}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs disabled:opacity-50"
-          >
-            <ArrowPathIcon className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-            Refresh
-          </button>
+      <div className={styles.report} aria-busy={isLoading}>
+        <section className={styles.section}>
+          <h2 className={styles.heading}>Where things stand</h2>
+          <dl className={styles.figures}>
+            <Figure
+              label={partial ? 'Assets (partial)' : 'Assets'}
+              value={usd(assets.liquidUSD)}
+              sub={lpNote}
+            />
+            <Figure
+              label="Net burn per month"
+              value={usd(burn.netMonthlyUSD)}
+              sub={`${usd(grossMonthly)} gross, less ${usd(burn.revenueMonthlyUSD)} cash revenue`}
+            />
+            <Figure
+              label={partial ? 'Runway (partial estimate)' : 'Runway'}
+              value={months(primaryMonths)}
+              tone={runwayTone}
+              sub={
+                runway.primary.exhaustionDate
+                  ? `Runs out ${runway.primary.exhaustionDate} at constant burn`
+                  : 'Revenue covers approved costs'
+              }
+            />
+            <Figure
+              label="Cash credited, trailing year"
+              value={usd(revenue.cashAnnualUSD)}
+              sub={`Covers ${(revenue.coverageOfGrossBurn * 100).toFixed(1)}% of gross cost`}
+            />
+            <Figure
+              label="Projected launchpad revenue"
+              value={projectedTotal === null ? 'Unavailable' : usd(projectedTotal)}
+              tone={projectedTotal !== null && projectedTotal > 0 ? 'positive' : 'neutral'}
+              sub={
+                uncollected?.raisedBaseUSD
+                  ? `7.5% of ${usd(uncollected.raisedBaseUSD)} raised or pledged. Not booked.`
+                  : 'Not booked as revenue or runway'
+              }
+            />
+            <Figure
+              label="Revenue plus projected"
+              value={
+                projectedTotal === null || !revenue.isMeasured
+                  ? 'Unavailable'
+                  : usd(revenue.cashAnnualUSD + projectedTotal)
+              }
+              sub="Trailing-year cash plus everything launchpad raises would route to MoonDAO"
+            />
+          </dl>
+        </section>
+
+        <div className={styles.pair}>
+          <Section title="Assets">
+            <ul className={styles.bars}>
+              {(assets.breakdown || []).map((row) => (
+                <Row
+                  key={row.label}
+                  label={`${row.label}${
+                    row.amount != null && row.unit ? `, ${holdingLabel(row)}` : ''
+                  }`}
+                  value={usd(row.usd)}
+                  share={assets.liquidUSD > 0 ? row.usd / assets.liquidUSD : 0}
+                />
+              ))}
+            </ul>
+          </Section>
+          <Section title="Assets over time">
+            <div className={styles.history}>
+              <AUMChart data={assets.history} height={280} isLoading={isLoading} />
+            </div>
+          </Section>
         </div>
 
-        <div className="mb-6">
-          <h3 className="text-[11px] uppercase tracking-wider text-slate-500 mb-3">By asset</h3>
-          <div className="space-y-3 text-sm max-w-xl">
-            {(assets.breakdown || []).map((row) => (
-              <Row
-                key={row.label}
-                label={`${row.label}${
-                  row.amount != null && row.unit ? ` · ${holdingLabel(row)}` : ''
-                }`}
-                value={usd(row.usd)}
-                share={assets.liquidUSD > 0 ? row.usd / assets.liquidUSD : 0}
-                barClass={ASSET_BAR[row.label] || 'bg-slate-400/70'}
-              />
-            ))}
-          </div>
-        </div>
-
-        <AUMChart data={assets.history} height={280} isLoading={isLoading} />
-
-        <div className="mt-6 pt-6 border-t border-slate-700">
-          <h3 className="text-[11px] uppercase tracking-wider text-slate-500 mb-1">
-            Counted wallets
-          </h3>
-          <p className="text-[11px] text-slate-500 mb-3">
-            Official AUM is these eight Safes on their home chains
-            {assets.defiLpUSD > 0
-              ? `, plus ${usd(
-                  assets.defiLpUSD
-                )} Uniswap V3 LP (non-MOONEY side) held by the ETH and Polygon treasuries`
-              : ''}
-            . MOONEY is excluded.
-          </p>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm min-w-[640px]">
+        <Section
+          title="Wallets counted"
+          note={
+            <>
+              Official AUM is these {wallets.length} Safes on their home chains
+              {assets.defiLpUSD > 0
+                ? `, plus ${usd(
+                    assets.defiLpUSD
+                  )} Uniswap V3 LP (non-MOONEY side) held by the ETH and Polygon treasuries`
+                : ''}
+              . MOONEY is excluded.
+            </>
+          }
+        >
+          <div className={table.scroll} role="region" aria-label="Wallets counted" tabIndex={0}>
+            <table className={table.table}>
               <thead>
-                <tr className="text-slate-400 text-[11px] uppercase tracking-wider">
-                  <th className="text-left font-normal pb-2">Wallet</th>
-                  <th className="text-left font-normal pb-2">Chain</th>
-                  <th className="text-left font-normal pb-2">Address</th>
-                  <th className="text-right font-normal pb-2">Balance</th>
+                <tr>
+                  <th scope="col">Wallet</th>
+                  <th scope="col">Address</th>
+                  <th scope="col" className={table.number}>
+                    Balance
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -473,260 +463,253 @@ export default function ExecutiveFinancials() {
                   const explorer = EXPLORER[w.chain]
                   const safe = safeUrl(w.chain, w.address)
                   return (
-                    <tr key={`${w.chain}:${w.address}`} className="border-t border-slate-700/60">
-                      <td className="py-2.5 text-slate-200">{w.name}</td>
-                      <td className="py-2.5 text-slate-400 capitalize">{w.chain}</td>
-                      <td className="py-2.5 font-mono text-[11px] text-slate-400">
+                    <tr key={`${w.chain}:${w.address}`}>
+                      <th scope="row">
+                        {w.name}
+                        <small className={styles.network}>{w.chain}</small>
+                      </th>
+                      <td>
                         {explorer ? (
                           <a
-                            href={explorer.tx(w.address)}
+                            href={explorer.address(w.address)}
+                            title={`${w.address} on ${explorer.label}`}
                             target="_blank"
                             rel="noreferrer"
-                            className="hover:text-white"
+                            className={styles.link}
                           >
-                            {w.address}
+                            {shortAddr(w.address)}
                           </a>
                         ) : (
-                          w.address
+                          shortAddr(w.address)
                         )}
                         {safe && (
                           <>
-                            {' · '}
+                            {', '}
                             <a
                               href={safe}
                               target="_blank"
                               rel="noreferrer"
-                              className="hover:text-white"
+                              className={styles.link}
+                              aria-label={`${w.name} in Safe`}
                             >
-                              Safe
+                              open in Safe
                             </a>
                           </>
                         )}
                       </td>
-                      <td className="py-2.5 text-right text-slate-100">
-                        {w.usd == null ? 'Unavailable' : usd(w.usd)}
-                      </td>
+                      <td className={table.number}>{w.usd == null ? 'Unavailable' : usd(w.usd)}</td>
                     </tr>
                   )
                 })}
               </tbody>
             </table>
           </div>
-        </div>
-      </div>
+        </Section>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className={PANEL}>
-          <h2 className="font-heading font-semibold text-white text-sm mb-2">Monthly budget</h2>
-          <p className="text-xs text-slate-300 mb-4">
-            {budget.title}
-            {'q4CoreUSD' in budget && (
+        <div className={styles.pair}>
+          <Section
+            title="Monthly budget"
+            note={
               <>
-                {' '}
-                · Core: {usd(budget.q4CoreUSD)} in Q4 and {usd(budget.q1CoreUSD)} in Q1. No
-                program releases or salary elections assumed. Verified milestones replace the
-                growth reward. The 10% revenue reward continues separately.
+                {budget.title}
+                {'q4CoreUSD' in budget && (
+                  <>
+                    . Core: {usd(budget.q4CoreUSD)} in Q4 and {usd(budget.q1CoreUSD)} in Q1. No
+                    program releases or salary elections assumed. Verified milestones replace the
+                    growth reward. The 10% revenue reward continues separately.
+                  </>
+                )}
+              </>
+            }
+          >
+            <ul className={styles.bars}>
+              {burn.ebCoreLines.map((line) => (
+                <Row
+                  key={line.label}
+                  label={line.label}
+                  value={usd(line.monthlyUSD)}
+                  note={line.note}
+                  share={line.monthlyUSD / grossMonthly}
+                />
+              ))}
+              <Row label="Executive Branch core" value={usd(burn.ebCoreMonthlyUSD)} sum />
+              <Row
+                label={`Projects (Q${burn.projectsBasis.quarter} ${burn.projectsBasis.year})`}
+                value={usd(burn.projectsMonthlyUSD)}
+                note={`${usd(burn.projectsBasis.quarterlyBudgetUSD)} this quarter`}
+                share={burn.projectsMonthlyUSD / grossMonthly}
+              />
+              <Row label="Gross burn" value={usd(grossMonthly)} sum />
+              <Row label="Cash revenue" value={`(${usd(burn.revenueMonthlyUSD)})`} />
+              <Row label="Net burn" value={usd(burn.netMonthlyUSD)} sum />
+              {budget.gatedProgramsUSD > 0 && (
+                <Row
+                  label="Gated programs, term cap"
+                  value={usd(budget.gatedProgramsUSD)}
+                  note="Excluded from base burn and runway"
+                />
+              )}
+              <Row
+                label="Verified milestones, term cash cap"
+                value={usd(budget.bonusCashCapUSD)}
+                note={`Excluded from base burn. ${usd(
+                  budget.bonusNonCashUSD
+                )} in vMOONEY is non-cash.`}
+              />
+            </ul>
+            <p className={styles.after}>
+              {usd(burn.annual.grossUSD)} gross and {usd(burn.annual.netUSD)} net a year at this
+              month’s rate.
+            </p>
+          </Section>
+
+          <Section title="Revenue" note="Over the trailing year.">
+            <ul className={styles.bars}>
+              {revenue.streams.map((stream) => (
+                <Row
+                  key={stream.label}
+                  label={stream.label}
+                  value={stream.available === false ? 'Unavailable' : usd(stream.annualUSD)}
+                  muted={stream.available === false}
+                  note={[
+                    stream.cash === false ? 'Accrued in the LP, not cash' : null,
+                    typeof stream.txCount === 'number' && stream.available !== false
+                      ? `${stream.txCount} payment${stream.txCount === 1 ? '' : 's'}`
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(', ')}
+                  share={stream.annualUSD / maxStream}
+                  tone={stream.cash === false ? 'quiet' : undefined}
+                />
+              ))}
+              <Row label="Cash credited against burn" value={usd(revenue.cashAnnualUSD)} sum />
+            </ul>
+            <p className={styles.after}>
+              Cash covers <strong>{(revenue.coverageOfGrossBurn * 100).toFixed(1)}%</strong> of
+              gross cost. The gap to break-even is{' '}
+              <strong>
+                {usd(Math.max(0, burn.annual.grossUSD - revenue.cashAnnualUSD))} a year
+              </strong>
+              .
+            </p>
+            {!revenue.isMeasured && (
+              <div className={`${form.notice} ${styles.after}`} data-tone="warn">
+                <p>
+                  Cash data incomplete. Only measured receipts reduce burn; missing reads receive no
+                  credit.
+                </p>
+              </div>
+            )}
+
+            {revenue.unattributedInflows && revenue.unattributedInflows.txCount > 0 && (
+              <>
+                <h3 className={styles.subheading}>
+                  Unattributed inflows, {usd(revenue.unattributedInflows.totalUSD)}
+                </h3>
+                <ul className={styles.bars}>
+                  {revenue.unattributedInflows.topSources.map((s) => (
+                    <Row key={s.address} label={shortAddr(s.address)} value={usd(s.totalUSD)} />
+                  ))}
+                </ul>
               </>
             )}
-          </p>
-          <div className="space-y-3 text-sm">
-            {burn.ebCoreLines.map((line) => (
-              <Row
-                key={line.label}
-                label={line.label}
-                value={usd(line.monthlyUSD)}
-                note={line.note}
-                share={line.monthlyUSD / grossMonthly}
-                barClass="bg-indigo-400/70"
-              />
-            ))}
-            <Row label="EB core" value={usd(burn.ebCoreMonthlyUSD)} emphasis />
-            <Row
-              label={`Projects (Q${burn.projectsBasis.quarter} ${burn.projectsBasis.year})`}
-              value={usd(burn.projectsMonthlyUSD)}
-              note={`${usd(burn.projectsBasis.quarterlyBudgetUSD)} this quarter`}
-              share={burn.projectsMonthlyUSD / grossMonthly}
-              barClass="bg-emerald-400/70"
-            />
-            <Row label="Gross burn" value={usd(grossMonthly)} emphasis />
-            <Row label="Cash revenue" value={`(${usd(burn.revenueMonthlyUSD)})`} />
-            <Row label="Net burn" value={usd(burn.netMonthlyUSD)} emphasis />
-            {budget.gatedProgramsUSD > 0 && (
-              <Row
-                label="Gated programs · term cap"
-                value={usd(budget.gatedProgramsUSD)}
-                note="Excluded from base burn and runway"
-              />
-            )}
-            <Row
-              label="Verified milestones · term cash cap"
-              value={usd(budget.bonusCashCapUSD)}
-              note={`Excluded from base burn. ${usd(budget.bonusNonCashUSD)} in vMOONEY is non-cash.`}
-            />
-          </div>
-          <p className="mt-4 text-[11px] text-slate-500 leading-relaxed">
-            {usd(burn.annual.grossUSD)} gross / {usd(burn.annual.netUSD)} net annualized at this
-            month’s rate.
-          </p>
+          </Section>
         </div>
 
-        <div className={PANEL}>
-          <h2 className="font-heading font-semibold text-white text-sm mb-4">Revenue</h2>
-          <div className="space-y-3 text-sm">
-            {revenue.streams.map((stream) => (
-              <Row
-                key={stream.label}
-                label={stream.label}
-                value={stream.available === false ? 'Unavailable' : usd(stream.annualUSD)}
-                muted={stream.available === false}
-                note={[
-                  stream.cash === false ? 'Accrued in the LP, not cash' : null,
-                  typeof stream.txCount === 'number' && stream.available !== false
-                    ? `${stream.txCount} payment${stream.txCount === 1 ? '' : 's'}`
-                    : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-                share={stream.annualUSD / maxStream}
-                barClass={stream.cash === false ? 'bg-slate-400/50' : 'bg-sky-400/70'}
-              />
-            ))}
-            <Row
-              label="Cash credited against burn"
-              value={usd(revenue.cashAnnualUSD)}
-              emphasis
-            />
-          </div>
-          <p className="mt-5 pt-4 border-t border-slate-700 text-xs text-slate-400 leading-relaxed">
-            Cash covers{' '}
-            <span className="text-white font-semibold">
-              {(revenue.coverageOfGrossBurn * 100).toFixed(1)}%
-            </span>{' '}
-            of gross cost. Gap to break-even:{' '}
-            <span className="text-white font-semibold">
-              {usd(Math.max(0, burn.annual.grossUSD - revenue.cashAnnualUSD))}
-            </span>
-            /year.
-          </p>
-          {!revenue.isMeasured && (
-            <p className="mt-2 text-[11px] text-amber-300/80">
-              Cash data incomplete. Only measured receipts reduce burn; missing reads receive no
-              credit.
+        <Section title="Projected revenue from launchpad raises" note={uncollected?.note}>
+          {!uncollected || projectedTotal === null || uncollected.lines.length === 0 ? (
+            <p className={styles.after}>
+              No launchpad raise could be priced this time. See the notes on incomplete data above.
             </p>
-          )}
-
-          {revenue.unattributedInflows && revenue.unattributedInflows.txCount > 0 && (
-            <div className="mt-4 pt-4 border-t border-slate-700">
-              <h3 className="text-amber-300 text-xs font-semibold mb-1">
-                Unattributed inflows — {usd(revenue.unattributedInflows.totalUSD)}
-              </h3>
-              <ul className="mt-2 space-y-1">
-                {revenue.unattributedInflows.topSources.map((s) => (
-                  <li key={s.address} className="flex justify-between gap-3 text-[11px]">
-                    <span className="font-mono text-slate-400 truncate">
-                      {shortAddr(s.address)}
-                    </span>
-                    <span className="text-slate-300 shrink-0">{usd(s.totalUSD)}</span>
-                  </li>
+          ) : (
+            <>
+              <ul className={styles.bars}>
+                {uncollected.lines.map((line) => (
+                  <Row
+                    key={line.label}
+                    label={`${line.label}${line.estimated ? ' (estimate)' : ''}`}
+                    value={line.available ? usd(line.usd) : 'Not live'}
+                    muted={!line.available}
+                    note={line.detail}
+                    share={projectedTotal > 0 ? line.usd / projectedTotal : 0}
+                  />
                 ))}
+                <Row label="Projected to MoonDAO (7.5%)" value={usd(projectedTotal)} sum />
+                {typeof uncollected.projectedTreasuryUSD === 'number' && (
+                  <Row
+                    label="Cash to the treasury (2.5%)"
+                    value={usd(uncollected.projectedTreasuryUSD)}
+                  />
+                )}
+                {typeof uncollected.projectedLiquidityUSD === 'number' && (
+                  <Row
+                    label="MoonDAO-owned liquidity (5%)"
+                    value={usd(uncollected.projectedLiquidityUSD)}
+                    note="Mints a Uniswap position; must be withdrawn before it can be spent"
+                  />
+                )}
               </ul>
-            </div>
+              {typeof uncollected.raisedBaseUSD === 'number' && uncollected.raisedBaseUSD > 0 && (
+                <p className={styles.after}>
+                  Applied to {usd(uncollected.raisedBaseUSD)} raised or pledged across{' '}
+                  {uncollected.lines.length} campaign
+                  {uncollected.lines.length === 1 ? '' : 's'}.
+                </p>
+              )}
+              {projectedTotal > 0 && burn.netMonthlyUSD > 0 && (
+                <p className={styles.note}>
+                  Collecting all of it would cover about{' '}
+                  <strong>{(projectedTotal / burn.netMonthlyUSD).toFixed(1)} months</strong> of net
+                  burn. Runway does not assume it.
+                </p>
+              )}
+            </>
           )}
-        </div>
-      </div>
+        </Section>
 
-      <div className={PANEL}>
-        <h2 className="font-heading font-semibold text-white text-sm mb-1">
-          Projected revenue — launchpad raises
-        </h2>
-        <p className="text-[11px] text-slate-500 leading-relaxed mb-4">{uncollected?.note}</p>
-
-        {!uncollected || projectedTotal === null || uncollected.lines.length === 0 ? (
-          <p className="text-sm text-amber-300/80">
-            No launchpad raise could be priced on this request. See the data-quality notes above.
-          </p>
-        ) : (
-          <div className="space-y-3 text-sm">
-            {uncollected.lines.map((line) => (
-              <Row
-                key={line.label}
-                label={`${line.label}${line.estimated ? ' (estimate)' : ''}`}
-                value={line.available ? usd(line.usd) : 'Not live'}
-                muted={!line.available}
-                note={line.detail}
-                share={projectedTotal > 0 ? line.usd / projectedTotal : 0}
-                barClass="bg-fuchsia-400/70"
-              />
-            ))}
-            <Row label="Projected to MoonDAO (7.5%)" value={usd(projectedTotal)} emphasis />
-            {typeof uncollected.projectedTreasuryUSD === 'number' && (
-              <Row
-                label="Cash to the treasury (2.5%)"
-                value={usd(uncollected.projectedTreasuryUSD)}
-              />
-            )}
-            {typeof uncollected.projectedLiquidityUSD === 'number' && (
-              <Row
-                label="MoonDAO-owned liquidity (5%)"
-                value={usd(uncollected.projectedLiquidityUSD)}
-                note="Mints a Uniswap position; must be withdrawn before it can be spent"
-              />
-            )}
-            {typeof uncollected.raisedBaseUSD === 'number' && uncollected.raisedBaseUSD > 0 && (
-              <p className="pt-2 text-[11px] text-slate-500">
-                Applied to {usd(uncollected.raisedBaseUSD)} raised or pledged across{' '}
-                {uncollected.lines.length} campaign
-                {uncollected.lines.length === 1 ? '' : 's'}.
-              </p>
-            )}
-            {projectedTotal > 0 && burn.netMonthlyUSD > 0 && (
-              <p className="text-[11px] text-slate-500">
-                Collecting all of it would cover about{' '}
-                <span className="text-slate-300">
-                  {(projectedTotal / burn.netMonthlyUSD).toFixed(1)} months
-                </span>{' '}
-                of net burn. Runway above does not assume it.
-              </p>
-            )}
-          </div>
-        )}
-      </div>
-
-      <div className={PANEL}>
-        <h2 className="font-heading font-semibold text-white text-sm mb-4">Runway</h2>
-        <p className="mb-4 text-xs text-slate-400">{meta.basis}</p>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm min-w-[520px]">
-            <thead>
-              <tr className="text-slate-400 text-[11px] uppercase tracking-wider">
-                <th className="text-left font-normal pb-2">Basis</th>
-                <th className="text-right font-normal pb-2">Available assets</th>
-                <th className="text-right font-normal pb-2">Net burn / mo</th>
-                <th className="text-right font-normal pb-2">Runway</th>
-                <th className="text-right font-normal pb-2">Exhausted</th>
-              </tr>
-            </thead>
-            <tbody>
-              {runway.scenarios.map((s) => (
-                <tr key={s.label} className="border-t border-slate-700/60">
-                  <td className="py-2.5 text-slate-300">{s.label}</td>
-                  <td className="py-2.5 text-right text-slate-100">{usd(s.assetsUSD)}</td>
-                  <td className="py-2.5 text-right text-slate-100">{usd(s.netMonthlyBurnUSD)}</td>
-                  <td className="py-2.5 text-right text-white font-semibold">{months(s.months)}</td>
-                  <td className="py-2.5 text-right text-slate-400">{s.exhaustionDate || '—'}</td>
+        <Section title="Runway" note={meta.basis}>
+          <div className={table.scroll} role="region" aria-label="Runway" tabIndex={0}>
+            <table className={table.table}>
+              <thead>
+                <tr>
+                  <th scope="col">Basis</th>
+                  <th scope="col" className={table.number}>
+                    Runway
+                  </th>
+                  <th scope="col" className={table.number}>
+                    Runs out
+                  </th>
+                  <th scope="col" className={table.number}>
+                    Available assets
+                  </th>
+                  <th scope="col" className={table.number}>
+                    Net burn per month
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+              </thead>
+              <tbody>
+                {runway.scenarios.map((s) => (
+                  <tr key={s.label}>
+                    <th scope="row">{s.label}</th>
+                    <td className={table.number}>{months(s.months)}</td>
+                    <td className={table.number}>{s.exhaustionDate || 'No end date'}</td>
+                    <td className={table.number}>{usd(s.assetsUSD)}</td>
+                    <td className={table.number}>{usd(s.netMonthlyBurnUSD)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Section>
 
-      <p className="text-[11px] text-slate-500 leading-relaxed">
-        {meta.ethPriceUSD > 0
-          ? `ETH at ${usd(meta.ethPriceUSD, { decimals: 2 })}`
-          : 'ETH price unavailable'}
-        . Read {new Date(meta.calculatedAt).toLocaleString()}. Point-in-time, not an audited statement.
-      </p>
+        <p className={`${styles.section} ${styles.note}`}>
+          {meta.ethPriceUSD > 0
+            ? `ETH at ${usd(meta.ethPriceUSD, { decimals: 2 })}`
+            : 'ETH price unavailable'}
+          . Point-in-time, not an audited statement.
+        </p>
+      </div>
     </div>
   )
 }

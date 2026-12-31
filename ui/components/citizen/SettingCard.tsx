@@ -1,4 +1,6 @@
 import { ReactNode } from 'react'
+import flow from '@/components/onboarding/flow/Flow.module.css'
+import styles from './Settings.module.css'
 
 type SettingCardProps = {
   title: string
@@ -11,6 +13,7 @@ type SettingCardProps = {
   testId: string
 }
 
+/** One setting: what it is, what it is set to, and the way to change it. */
 export default function SettingCard({
   title,
   detail,
@@ -20,25 +23,17 @@ export default function SettingCard({
   testId,
 }: SettingCardProps) {
   return (
-    <section
-      aria-label={title}
-      data-testid={testId}
-      className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-left"
-    >
-      <div className="flex items-center justify-between gap-4">
+    <section aria-label={title} data-testid={testId} className={styles.row}>
+      <div className={styles.line}>
         <div className="min-w-0">
-          <h2 className="text-[15px] font-medium text-white">{title}</h2>
-          {detail && (
-            <div className="mt-0.5 break-words text-[13px] leading-relaxed text-slate-400">
-              {detail}
-            </div>
-          )}
+          <h2 className={styles.title}>{title}</h2>
+          {detail && <div className={`${flow.text} ${styles.detail}`}>{detail}</div>}
         </div>
         {action && <div className="shrink-0">{action}</div>}
       </div>
       {children && <div className="pt-4">{children}</div>}
       {error && (
-        <p role="alert" className="pt-3 text-[13px] leading-snug text-rose-300">
+        <p role="alert" className={`${flow.alert} pt-3`}>
           {error}
         </p>
       )}

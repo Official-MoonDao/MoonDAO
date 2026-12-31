@@ -15,12 +15,7 @@ export default function ClaimRewardsSection() {
         You earned {amount.toLocaleString('en-US', { maximumFractionDigits: 2 })} vMOONEY last
         quarter
       </p>
-      <PrivyWeb3Button
-        label="Claim rewards"
-        action={withdraw}
-        className="rounded-xl bg-gradient-to-r from-green-500 to-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:from-green-600 hover:to-emerald-700"
-        requiredChain={DEFAULT_CHAIN_V5}
-      />
+      <PrivyWeb3Button label="Claim rewards" action={withdraw} requiredChain={DEFAULT_CHAIN_V5} />
     </div>
   )
 }

@@ -1,0 +1,35 @@
+/* Uses the tokens on `:root` in styles/globals.css. */
+
+.form {
+  position: relative;
+  width: 100%;
+  max-width: 30rem;
+  container-type: inline-size;
+}
+
+.row {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.sent {
+  max-width: 30rem;
+  font-size: 1.125rem;
+  line-height: 1.45;
+}
+
+.sent strong {
+  display: block;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.sent span {
+  color: var(--muted);
+}
+
+@container (min-width: 24rem) {
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}

@@ -1,8 +1,18 @@
 import TestnetProviders from '@/cypress/mock/TestnetProviders'
 import { CYPRESS_CHAIN_V5 } from '@/cypress/mock/config'
 import * as NextRouter from 'next/router'
+import { ComponentProps, useReducer } from 'react'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import CreateCitizen from '@/components/onboarding/CreateCitizen'
+
+// The real router draws the page again when the URL changes. The stub can't, so
+// this does it.
+let redraw = () => {}
+function Flow(props: ComponentProps<typeof CreateCitizen>) {
+  const [, again] = useReducer((count: number) => count + 1, 0)
+  redraw = again
+  return <CreateCitizen {...props} />
+}
 
 describe('<CreateCitizen />', () => {
   const mockAddress = '0x1234567890123456789012345678901234567890'
@@ -20,6 +30,7 @@ describe('<CreateCitizen />', () => {
         replace: cy.stub().resolves(),
         prefetch: cy.stub().resolves(),
       })
+      redraw()
     })
 
   const mountFlow = (props = {}, query = {}) => {
@@ -27,7 +38,7 @@ describe('<CreateCitizen />', () => {
     setRouterQuery(query)
     cy.mount(
       <TestnetProviders>
-        <CreateCitizen
+        <Flow
           selectedChain={CYPRESS_CHAIN_V5}
           onClose={cy.stub().as('close')}
           priceUsd={126}

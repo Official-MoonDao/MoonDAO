@@ -1,11 +1,3 @@
-import {
-  TrashIcon,
-  UserPlusIcon,
-  ShieldCheckIcon,
-  ExclamationTriangleIcon,
-  XMarkIcon,
-  ArrowUpCircleIcon,
-} from '@heroicons/react/24/outline'
 import { DEFAULT_CHAIN_V5, HATS_ADDRESS } from 'const/config'
 import { TEAM_CREATOR_V2_PASSTHROUGH_MODULE_PATCHED_ADDRESSES } from 'const/teams'
 import { ethers } from 'ethers'
@@ -27,30 +19,21 @@ import useHatNames from '@/lib/hats/useHatNames'
 import useUniqueHatWearers from '@/lib/hats/useUniqueHatWearers'
 import { fetchFromIPFSWithFallback } from '@/lib/ipfs/gateway'
 import { DEFAULT_SAFE_TX_GAS } from '@/lib/safe/executionGas'
+import { safeErrorText } from '@/lib/safe/transactionSummary'
 import useSafe from '@/lib/safe/useSafe'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import HatsABI from '../../const/abis/Hats.json'
-import Modal from '../layout/Modal'
+import SiteDialog from '../layout/SiteDialog'
 import StandardButton from '../layout/StandardButton'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
-
-type TeamManageMembersModalProps = {
-  account: any
-  hats: any
-  hatsContract: any
-  teamContract: any
-  teamId: string
-  selectedChain: any
-  setEnabled: (enabled: boolean) => void
-  multisigAddress: string
-  adminHatId: string
-  managerHatId: any
-  isSuperManager?: boolean
-}
+import home from '../home/citizen/CitizenHome.module.css'
+import form from '../layout/Form.module.css'
+import styles from './TeamManageMembers.module.css'
 
 type TeamManageMembersProps = {
   account: any
-  hats: any[]
+  /** Undefined while they load, null when they didn't. */
+  hats: any[] | null | undefined
   hatsContract: any
   teamContract: any
   teamId: string
@@ -60,6 +43,15 @@ type TeamManageMembersProps = {
   managerHatId: any
   isSuperManager?: boolean
 }
+
+type TeamManageMembersModalProps = TeamManageMembersProps & {
+  setEnabled: (enabled: boolean) => void
+}
+
+const shortAddress = (address: string) => `${address.slice(0, 6)}…${address.slice(-4)}`
+
+const NOT_SENT =
+  "The request wasn't sent. Check that this wallet is one of the treasury's signers, then try again."
 
 function HatOption({ hat, managerHatId }: any) {
   const [ipfsName, setIpfsName] = useState<string>()
@@ -80,50 +72,10 @@ function HatOption({ hat, managerHatId }: any) {
     }
   }, [hat?.details])
 
-  return (
-    <option value={hat.id} className="bg-[#0e1630] text-white">
-      {getRoleLabel(hat.id, { managerHatId, ipfsName })}
-    </option>
-  )
+  return <option value={hat.id}>{getRoleLabel(hat.id, { managerHatId, ipfsName })}</option>
 }
 
-function RoleBadge({ name }: { name: string }) {
-  const lower = name?.toLowerCase() ?? ''
-  const isAdmin = lower.includes('admin')
-  const isManager = lower.includes('manager')
-
-  if (isAdmin) {
-    return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-purple-900/60 border border-purple-500/40 text-purple-200">
-        <ShieldCheckIcon className="w-3 h-3" />
-        {name}
-      </span>
-    )
-  }
-  if (isManager) {
-    return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-900/60 border border-blue-500/40 text-blue-200">
-        {name}
-      </span>
-    )
-  }
-  return (
-    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-700/60 border border-slate-500/30 text-slate-300">
-      {name}
-    </span>
-  )
-}
-
-function TeamMemberName({ selectedChain, address }: any) {
-  const citizenNFT = useCitizen(selectedChain, undefined, address)
-  return (
-    <p className="font-semibold text-white truncate">
-      {citizenNFT?.metadata?.name || 'Unknown Member'}
-    </p>
-  )
-}
-
-function TeamMembers({
+function TeamMember({
   account,
   wearer,
   selectedChain,
@@ -131,16 +83,20 @@ function TeamMembers({
   teamContract,
   teamId,
   queueSafeTx,
-  setHasDeletedMember,
-  setHasAddedMember,
+  onSentToSigners,
   managerHatId,
   adminHatId,
   managerCount,
 }: any) {
   const hatNames = useHatNames(hatsContract, wearer.hatIds)
+  const citizenNFT = useCitizen(selectedChain, undefined, wearer.address)
   const chainSlug = getChainSlug(selectedChain)
   const [removingHat, setRemovingHat] = useState<string | null>(null)
+  const [confirmingHat, setConfirmingHat] = useState<string | null>(null)
   const [promoting, setPromoting] = useState<boolean>(false)
+
+  const citizenName = citizenNFT?.metadata?.name
+  const name = citizenName || shortAddress(wearer.address)
 
   // Whether this member already wears the manager hat (so we can offer to
   // promote members who don't). Comparing against the team's manager hat id
@@ -148,7 +104,7 @@ function TeamMembers({
   const isAlreadyManager = wearer.hatIds?.some((hatId: string) => isManagerHat(hatId, managerHatId))
 
   async function promoteToManager() {
-    if (managerHatId == null) return toast.error('Manager role unavailable.')
+    if (managerHatId == null) return toast.error("The Manager role hasn't loaded. Reload the page.")
     setPromoting(true)
     try {
       const tx = buildAddRoleTx({
@@ -165,156 +121,158 @@ function TeamMembers({
       // the team Safe (queued for signers to execute).
       if (tx.routing === 'safe') {
         await queueSafeTx({ to: tx.to, data: txData, value: '0', safeTxGas: DEFAULT_SAFE_TX_GAS })
-        setHasAddedMember?.(true)
-        toast.success('Promotion queued.')
+        onSentToSigners()
       } else {
         await account?.sendTransaction({ to: tx.to, data: txData, value: '0', gas: 1000000 })
-        toast.success('Member promoted to Manager!')
+        toast.success(`${name} is now a manager.`)
       }
     } catch (err) {
       console.log(err)
-      toast.error('Failed to promote member. Connect an authorized Safe signer.')
+      toast.error(safeErrorText(err) ?? NOT_SENT)
     } finally {
       setPromoting(false)
     }
   }
 
+  async function removeRole(hatId: string) {
+    setConfirmingHat(null)
+    setRemovingHat(hatId)
+    let routing: string | undefined
+    try {
+      const v2TeamCreatorPatchedPassthroughModuleAddress =
+        TEAM_CREATOR_V2_PASSTHROUGH_MODULE_PATCHED_ADDRESSES?.[chainSlug]?.[teamId]
+
+      let memberHatPassthroughModuleAddress: any = ''
+      if (v2TeamCreatorPatchedPassthroughModuleAddress) {
+        memberHatPassthroughModuleAddress = v2TeamCreatorPatchedPassthroughModuleAddress
+      } else {
+        memberHatPassthroughModuleAddress = await readContract({
+          contract: teamContract,
+          method: 'memberPassthroughModule' as string,
+          params: [teamId],
+        })
+      }
+
+      const tx = buildRemoveRoleTx({
+        hatId,
+        wearerAddress: wearer.address,
+        managerHatId,
+        adminHatId,
+        hatsAddress: HATS_ADDRESS,
+        memberPassthroughModuleAddress: memberHatPassthroughModuleAddress,
+      })
+      routing = tx.routing
+
+      const iface = new ethers.utils.Interface(HatsABI)
+      const txData = iface.encodeFunctionData(tx.functionName, tx.args)
+
+      if (tx.routing === 'safe') {
+        await queueSafeTx({
+          to: tx.to,
+          data: txData,
+          value: '0',
+          safeTxGas: DEFAULT_SAFE_TX_GAS,
+        })
+        onSentToSigners()
+      } else {
+        await account?.sendTransaction({
+          to: tx.to,
+          data: txData,
+          value: '0',
+          gas: 1000000,
+        })
+        toast.success('Role removed. The list updates in a few minutes.')
+      }
+    } catch (err) {
+      console.log(err)
+      toast.error(
+        safeErrorText(err) ??
+          (routing === 'safe' ? NOT_SENT : "The role wasn't removed. Try again.")
+      )
+    } finally {
+      setRemovingHat(null)
+    }
+  }
+
+  const askToRemove = (hatId: string) => {
+    // Guard: never allow a team to be left with zero managers.
+    // A team with no manager can no longer manage its own roles
+    // (only the manager hat or Safe owner can), so it would need
+    // super-manager intervention to recover.
+    if (wouldRemoveLastManager(hatId, managerHatId, managerCount ?? 0)) {
+      return toast.error('This is the only manager. Make someone else a manager first.')
+    }
+    // Removing a manager has consequences, so ask first.
+    if (isManagerHat(hatId, managerHatId)) return setConfirmingHat(hatId)
+    removeRole(hatId)
+  }
+
   return (
-    <div className="flex items-start gap-3 p-4 rounded-xl bg-[#111827] border border-[#1e2a45] hover:bg-[#162035] transition-all duration-200">
-      <div className="w-9 h-9 rounded-full bg-[#1a2545] border border-[#2a3a60] flex items-center justify-center flex-shrink-0 text-sm font-bold text-slate-300">
-        {wearer.address.slice(2, 4).toUpperCase()}
-      </div>
-      <div className="flex-1 min-w-0">
-        <TeamMemberName selectedChain={selectedChain} address={wearer.address} />
-        <p className="text-xs text-slate-400 font-mono mt-0.5">
-          {`${wearer.address.slice(0, 6)}...${wearer.address.slice(-4)}`}
-        </p>
-        {hatNames && hatNames.length > 0 && (
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {hatNames.map((hatName: any) => {
-              const label = getRoleLabel(hatName.hatId, {
-                managerHatId,
-                ipfsName: hatName.name,
-              })
-
-              return (
-                <div key={`hat-${wearer.address}-${label}`} className="flex items-center gap-1">
-                  <RoleBadge name={label} />
-                  <button
-                    disabled={removingHat === hatName.hatId}
-                    onClick={async () => {
-                      const removingManagerHat = isManagerHat(hatName.hatId, managerHatId)
-
-                      // Guard: never allow a team to be left with zero managers.
-                      // A team with no manager can no longer manage its own roles
-                      // (only the manager hat or Safe owner can), so it would need
-                      // super-manager intervention to recover.
-                      if (wouldRemoveLastManager(hatName.hatId, managerHatId, managerCount ?? 0)) {
-                        return toast.error(
-                          "You can't remove the team's only manager. Assign another manager first, then remove this one."
-                        )
-                      }
-
-                      // Confirm removals of the (consequential, Safe-gated)
-                      // manager role to prevent accidental clicks.
-                      if (
-                        removingManagerHat &&
-                        typeof window !== 'undefined' &&
-                        !window.confirm(
-                          'Remove this manager? This revokes their administrative access and must be executed via the team Safe.'
-                        )
-                      ) {
-                        return
-                      }
-
-                      setRemovingHat(hatName.hatId)
-                      try {
-                        const v2TeamCreatorPatchedPassthroughModuleAddress =
-                          TEAM_CREATOR_V2_PASSTHROUGH_MODULE_PATCHED_ADDRESSES?.[chainSlug]?.[
-                            teamId
-                          ]
-
-                        let memberHatPassthroughModuleAddress: any = ''
-                        if (v2TeamCreatorPatchedPassthroughModuleAddress) {
-                          memberHatPassthroughModuleAddress =
-                            v2TeamCreatorPatchedPassthroughModuleAddress
-                        } else {
-                          memberHatPassthroughModuleAddress = await readContract({
-                            contract: teamContract,
-                            method: 'memberPassthroughModule' as string,
-                            params: [teamId],
-                          })
-                        }
-
-                        const tx = buildRemoveRoleTx({
-                          hatId: hatName.hatId,
-                          wearerAddress: wearer.address,
-                          managerHatId,
-                          adminHatId,
-                          hatsAddress: HATS_ADDRESS,
-                          memberPassthroughModuleAddress: memberHatPassthroughModuleAddress,
-                        })
-
-                        const iface = new ethers.utils.Interface(HatsABI)
-                        const txData = iface.encodeFunctionData(tx.functionName, tx.args)
-
-                        if (tx.routing === 'safe') {
-                          await queueSafeTx({
-                            to: tx.to,
-                            data: txData,
-                            value: '0',
-                            safeTxGas: DEFAULT_SAFE_TX_GAS,
-                          })
-                          setHasDeletedMember(true)
-                        } else {
-                          await account?.sendTransaction({
-                            to: tx.to,
-                            data: txData,
-                            value: '0',
-                            gas: 1000000,
-                          })
-                        }
-                        toast.success('Role removed.')
-                      } catch (err) {
-                        console.log(err)
-                        toast.error('Failed to remove role.')
-                      } finally {
-                        setRemovingHat(null)
-                      }
-                    }}
-                    className="p-0.5 text-slate-500 hover:text-red-400 transition-colors disabled:opacity-40"
-                    title="Remove role"
-                  >
-                    {removingHat === hatName.hatId ? (
-                      <span className="block w-3 h-3 border border-current border-t-transparent rounded-full animate-spin" />
-                    ) : (
-                      <TrashIcon className="w-3.5 h-3.5" />
-                    )}
-                  </button>
+    <li>
+      <h3 className={styles.name}>{name}</h3>
+      {citizenName && <p className={styles.address}>{shortAddress(wearer.address)}</p>}
+      <ul className={styles.roles}>
+        {wearer.hatIds.map((hatId: string) => {
+          const label = getRoleLabel(hatId, {
+            managerHatId,
+            ipfsName: hatNames?.find((hat: any) => hat.hatId === hatId)?.name,
+          })
+          return (
+            <li key={hatId}>
+              {confirmingHat === hatId ? (
+                <div className={styles.confirm}>
+                  <p>
+                    Remove {name} as a manager? They lose administrative access once the
+                    treasury&rsquo;s signers approve it.
+                  </p>
+                  <div className={styles.buttons}>
+                    <button
+                      type="button"
+                      autoFocus
+                      className={form.small}
+                      onClick={() => removeRole(hatId)}
+                    >
+                      Remove manager
+                    </button>
+                    <button
+                      type="button"
+                      className={form.small}
+                      onClick={() => setConfirmingHat(null)}
+                    >
+                      Keep manager
+                    </button>
+                  </div>
                 </div>
-              )
-            })}
-          </div>
-        )}
+              ) : (
+                <>
+                  <span>{label}</span>
+                  <button
+                    type="button"
+                    className={form.quiet}
+                    disabled={removingHat === hatId}
+                    onClick={() => askToRemove(hatId)}
+                    aria-label={`Remove the ${label} role from ${name}`}
+                  >
+                    {removingHat === hatId ? 'Removing…' : 'Remove'}
+                  </button>
+                </>
+              )}
+            </li>
+          )
+        })}
+      </ul>
 
-        {!isAlreadyManager && (
-          <button
-            type="button"
-            onClick={promoteToManager}
-            disabled={promoting}
-            className="mt-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-blue-900/40 border border-blue-500/30 text-blue-200 hover:bg-blue-900/60 transition-colors disabled:opacity-40"
-            title="Grant this member the Manager role"
-          >
-            {promoting ? (
-              <span className="block w-3 h-3 border border-current border-t-transparent rounded-full animate-spin" />
-            ) : (
-              <ArrowUpCircleIcon className="w-3.5 h-3.5" />
-            )}
-            Make Manager
-          </button>
-        )}
-      </div>
-    </div>
+      {!isAlreadyManager && (
+        <button
+          type="button"
+          onClick={promoteToManager}
+          disabled={promoting}
+          className={form.small}
+        >
+          {promoting ? 'Sending to the signers…' : 'Make manager'}
+        </button>
+      )}
+    </li>
   )
 }
 
@@ -331,7 +289,7 @@ function TeamManageMembersModal({
   isSuperManager,
   setEnabled,
 }: TeamManageMembersModalProps) {
-  const reversedHats = hats.slice().reverse()
+  const reversedHats = (hats ?? []).slice().reverse()
 
   const uniqueWearers = useUniqueHatWearers(hats)
 
@@ -344,295 +302,242 @@ function TeamManageMembersModal({
     ).length
   }, [uniqueWearers, managerHatId])
 
-  const [hasAddedMember, setHasAddedMember] = useState<boolean>(false)
+  const [adding, setAdding] = useState(false)
+  const [sentToSigners, setSentToSigners] = useState(false)
   const [newMemberAddress, setNewMemberAddress] = useState<string>('')
-  const [selectedHatId, setSelectedHatId] = useState<any>(reversedHats?.[0]?.id)
-
-  const [hasDeletedMember, setHasDeletedMember] = useState<boolean>(false)
+  const [leftAddress, setLeftAddress] = useState(false)
+  const [pickedHatId, setPickedHatId] = useState<string>()
+  // The roles can load after this opens, so the first one is not known at the start.
+  const selectedHatId = pickedHatId ?? reversedHats[0]?.id
 
   const { queueSafeTx } = useSafe(multisigAddress)
 
-  const [isValidAddress, setIsValidAddress] = useState(false)
+  const isValidAddress = isValidEthereumAddress(newMemberAddress)
+  const addressProblem = leftAddress && !!newMemberAddress && !isValidAddress
 
   const safeNetwork = process.env.NEXT_PUBLIC_CHAIN === 'mainnet' ? 'arb1' : 'sep'
   const safeUrl = `https://app.safe.global/home?safe=${safeNetwork}:${multisigAddress}`
 
   const isPrivilegedSelection = requiresSafeTx(selectedHatId, managerHatId, adminHatId)
 
-  useEffect(() => {
-    const previousOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => {
-      document.body.style.overflow = previousOverflow
+  const onSentToSigners = () => {
+    setSentToSigners(true)
+    toast.success('Sent to the signers.')
+  }
+
+  const closeForm = () => {
+    setAdding(false)
+    setNewMemberAddress('')
+    setLeftAddress(false)
+  }
+
+  const addMember = async () => {
+    if (!isValidEthereumAddress(newMemberAddress))
+      return toast.error("That isn't a wallet address.")
+    if (!selectedHatId) return toast.error("The roles haven't loaded. Reload the page.")
+
+    const tx = buildAddRoleTx({
+      hatId: selectedHatId,
+      memberAddress: newMemberAddress,
+      managerHatId,
+      adminHatId,
+      hatsAddress: HATS_ADDRESS,
+    })
+
+    const iface = new ethers.utils.Interface(HatsABI)
+    const txData = iface.encodeFunctionData(tx.functionName, tx.args)
+
+    try {
+      if (tx.routing === 'safe') {
+        await queueSafeTx({
+          to: tx.to,
+          data: txData,
+          value: '0',
+          safeTxGas: DEFAULT_SAFE_TX_GAS,
+        })
+        onSentToSigners()
+      } else {
+        await account?.sendTransaction({
+          to: tx.to,
+          data: txData,
+          value: '0',
+          gas: 1000000,
+        })
+        toast.success('Role given. The list updates in a few minutes.')
+      }
+      closeForm()
+    } catch (err: any) {
+      console.log(err?.message)
+      toast.error(
+        safeErrorText(err) ??
+          (tx.routing === 'safe' ? NOT_SENT : "The role wasn't given. Try again.")
+      )
     }
-  }, [])
+  }
+
+  const wearers = uniqueWearers?.filter((w: any) => w?.address) ?? []
 
   return (
-    <Modal
+    <SiteDialog
       id="team-manage-members-modal"
-      setEnabled={setEnabled}
-      showCloseButton={false}
-      className="fixed inset-0 z-[9999] w-screen h-screen bg-[#00000080] backdrop-blur-sm flex justify-center items-start overflow-y-auto px-4 animate-fadeIn"
+      title={adding ? 'Add a member' : 'Manage team'}
+      intro={
+        adding
+          ? undefined
+          : "Members' roles change right away. Manager changes need the approval of the treasury's signers."
+      }
+      onClose={() => setEnabled(false)}
+      footer={
+        adding ? (
+          <div className={form.actions}>
+            <PrivyWeb3Button
+              id="team-add-member"
+              requiredChain={DEFAULT_CHAIN_V5}
+              label={isPrivilegedSelection ? 'Send to the signers' : 'Add member'}
+              action={addMember}
+              isDisabled={!isValidAddress}
+            />
+            <button type="button" className={home.ghost} onClick={closeForm}>
+              Back
+            </button>
+          </div>
+        ) : (
+          reversedHats.length > 0 && (
+            <button
+              type="button"
+              className={`${home.button} ${styles.full}`}
+              onClick={() => setAdding(true)}
+            >
+              Add a member
+            </button>
+          )
+        )
+      }
     >
-      <div
-        style={{
-          marginTop: 80,
-          marginBottom: 40,
-          maxHeight: 'calc(100vh - 120px)',
-        }}
-        className="relative z-[10000] flex flex-col w-full md:w-[520px] overflow-y-auto bg-[#0a0f1e] rounded-2xl border border-[#1e2a45] shadow-2xl"
-      >
-        {/* Header */}
-        <div className="px-6 pt-6 pb-4 border-b border-[#1e2a45] flex items-start justify-between gap-4">
-          <div>
-            <h2 className="font-heading font-semibold text-xl text-white tracking-wide">
-              Manage Team
-            </h2>
-            <p className="text-xs text-slate-400 mt-1">Add or remove roles for team members</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setEnabled(false)}
-            className="flex-shrink-0 -mr-1 -mt-1 p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 transition-colors"
-            aria-label="Close"
-          >
-            <XMarkIcon className="w-5 h-5" />
-          </button>
-        </div>
-
-        {isSuperManager && (
-          <div className="mx-6 mt-4 flex items-start gap-2 p-3 rounded-lg bg-purple-900/20 border border-purple-500/30 text-purple-200 text-xs">
-            <ShieldCheckIcon className="w-4 h-4 flex-shrink-0 mt-0.5" />
-            <span>
-              You have super manager access. Manager role changes are queued to the team Safe and
-              must be signed by an authorized Safe signer to finalize.
-            </span>
-          </div>
-        )}
-
-        {/* Members list */}
-        <div className="px-6 py-4">
-          <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">
-            Current Team
-          </p>
-          <div className="flex flex-col gap-2 pr-1">
-            {uniqueWearers?.[0] ? (
-              uniqueWearers.map((w: any, i: number) => (
-                <TeamMembers
-                  key={`modal-team-member-${i}`}
-                  account={account}
-                  wearer={w}
-                  selectedChain={selectedChain}
-                  hatsContract={hatsContract}
-                  teamContract={teamContract}
-                  teamId={teamId}
-                  queueSafeTx={queueSafeTx}
-                  setHasDeletedMember={setHasDeletedMember}
-                  setHasAddedMember={setHasAddedMember}
-                  managerHatId={managerHatId}
-                  adminHatId={adminHatId}
-                  managerCount={managerCount}
-                />
-              ))
-            ) : (
-              <p className="text-sm text-slate-500 py-4 text-center">No members yet</p>
-            )}
-          </div>
-
-          {hasDeletedMember && (
-            <div className="mt-3 flex items-start gap-2 p-3 rounded-lg bg-amber-900/20 border border-amber-500/30 text-amber-300 text-xs">
-              <ExclamationTriangleIcon className="w-4 h-4 flex-shrink-0 mt-0.5" />
-              <span>
-                Removal queued.{' '}
-                <button
-                  className="underline font-semibold hover:text-amber-200"
-                  onClick={() => window.open(safeUrl)}
-                >
-                  Sign & execute in Safe
-                </button>{' '}
-                to finalize.
-              </span>
-            </div>
-          )}
-        </div>
-
-        <div className="h-px bg-[#1e2a45] mx-6" />
-
-        {/* Add member form */}
+      {adding ? (
         <form
-          className="px-6 py-5 flex flex-col gap-3"
-          onSubmit={async (e) => {
+          className={form.form}
+          onSubmit={(e) => {
             e.preventDefault()
-            if (!isValidEthereumAddress(newMemberAddress))
-              return toast.error('Please enter a valid Ethereum address (0x...).')
-
-            const tx = buildAddRoleTx({
-              hatId: selectedHatId,
-              memberAddress: newMemberAddress,
-              managerHatId,
-              adminHatId,
-              hatsAddress: HATS_ADDRESS,
-            })
-
-            const iface = new ethers.utils.Interface(HatsABI)
-            const txData = iface.encodeFunctionData(tx.functionName, tx.args)
-
-            try {
-              if (tx.routing === 'safe') {
-                await queueSafeTx({
-                  to: tx.to,
-                  data: txData,
-                  value: '0',
-                  safeTxGas: DEFAULT_SAFE_TX_GAS,
-                })
-                setHasAddedMember(true)
-              } else {
-                await account?.sendTransaction({
-                  to: tx.to,
-                  data: txData,
-                  value: '0',
-                  gas: 1000000,
-                })
-                toast.success('Member added and role granted!')
-              }
-              setNewMemberAddress('')
-              setIsValidAddress(false)
-            } catch (err: any) {
-              console.log(err.message)
-              if (tx.routing === 'safe' && err.message) {
-                toast.error('This wallet is not a Safe signer. Connect an authorized wallet.')
-              }
-            }
+            // The button also connects the wallet and switches the network when needed.
+            document.getElementById('team-add-member')?.click()
           }}
         >
-          <div className="flex items-center gap-2">
-            <UserPlusIcon className="w-4 h-4 text-slate-400" />
-            <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-              Add a Teammate
-            </p>
-          </div>
-
-          {/* Role selector */}
-          <div className="relative w-full">
-            <label className="block text-xs text-slate-500 mb-1 pl-1">Role</label>
+          <div>
+            <label className={form.label} htmlFor="new-member-role">
+              Role
+            </label>
             <select
-              className="w-full px-4 py-2.5 bg-[#111827] border border-[#1e2a45] rounded-xl text-white text-sm appearance-none focus:outline-none focus:ring-2 focus:ring-[#425eeb]/50 focus:border-[#425eeb]/60 transition-all"
-              onChange={({ target }) => setSelectedHatId(target.value)}
+              id="new-member-role"
+              className={form.field}
+              onChange={({ target }) => setPickedHatId(target.value)}
               value={selectedHatId}
+              aria-describedby="new-member-role-note"
             >
               {reversedHats.map((hat: any) => (
                 <HatOption key={hat.id} hat={hat} managerHatId={managerHatId} />
               ))}
             </select>
-            <div className="pointer-events-none absolute right-3 bottom-2.5 text-slate-400">
-              <svg className="w-4 h-4 fill-current" viewBox="0 0 20 20">
-                <path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z" />
-              </svg>
-            </div>
+            <p id="new-member-role-note" className={form.hint}>
+              {isPrivilegedSelection
+                ? "Managers get full administrative access. The treasury's signers have to approve it before it takes effect."
+                : 'Members get standard access. To give someone full administrative access, choose Manager.'}
+            </p>
           </div>
 
-          {/* Safe notice for the manager role (full administrative access) */}
-          {isPrivilegedSelection ? (
-            <div className="flex items-start gap-2 p-2.5 rounded-lg bg-blue-900/20 border border-blue-500/25 text-blue-300 text-xs">
-              <ShieldCheckIcon className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
-              <span>
-                Managers get full administrative access. Granting this role requires Safe multisig
-                approval after submission.
-              </span>
-            </div>
-          ) : (
-            <div className="flex items-start gap-2 p-2.5 rounded-lg bg-[#0d1424] border border-[#1e2a45] text-slate-400 text-xs">
-              <UserPlusIcon className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
-              <span>
-                Members get standard access. To give someone admin-level control, assign the Manager
-                role instead.
-              </span>
-            </div>
-          )}
-
-          {/* Address input */}
           <div>
-            <label className="block text-xs text-slate-500 mb-1 pl-1">Wallet Address</label>
+            <label className={form.label} htmlFor="new-member-address">
+              Wallet address
+            </label>
             <input
-              className="w-full px-4 py-2.5 bg-[#111827] border border-[#1e2a45] rounded-xl text-white text-sm font-mono placeholder:text-slate-600 placeholder:font-sans focus:outline-none focus:ring-2 focus:ring-[#425eeb]/50 focus:border-[#425eeb]/60 transition-all"
-              placeholder="0x..."
+              id="new-member-address"
+              className={form.field}
+              placeholder="0x…"
+              autoComplete="off"
+              spellCheck={false}
               value={newMemberAddress}
-              onChange={({ target }: any) => {
-                setNewMemberAddress(target.value)
-                setIsValidAddress(isValidEthereumAddress(target.value))
-              }}
+              onChange={({ target }) => setNewMemberAddress(target.value.trim())}
+              onBlur={() => setLeftAddress(true)}
+              aria-invalid={addressProblem}
+              aria-describedby="new-member-address-note"
             />
+            <div id="new-member-address-note" aria-live="polite">
+              {addressProblem && (
+                <p className={form.error}>
+                  Enter the full wallet address: 0x and 40 more characters.
+                </p>
+              )}
+            </div>
           </div>
-
-          <PrivyWeb3Button
-            requiredChain={DEFAULT_CHAIN_V5}
-            label={isPrivilegedSelection ? 'Queue Safe Transaction' : 'Add Member'}
-            type="submit"
-            className={`w-full gradient-2 rounded-xl py-2.5 text-sm font-semibold transition-all duration-200 ${
-              !isValidAddress ? 'opacity-40 cursor-not-allowed' : 'hover:opacity-90'
-            }`}
-            action={() => {}}
-            isDisabled={!isValidAddress}
-          />
-
-          {hasAddedMember && (
-            <div className="flex items-start gap-2 p-3 rounded-lg bg-green-900/20 border border-green-500/30 text-green-300 text-xs">
-              <ExclamationTriangleIcon className="w-4 h-4 flex-shrink-0 mt-0.5" />
-              <span>
-                Transaction queued.{' '}
-                <button
-                  className="underline font-semibold hover:text-green-200"
-                  onClick={() => window.open(safeUrl)}
-                >
-                  Sign & execute in Safe
-                </button>{' '}
-                to complete.
-              </span>
+          <button type="submit" hidden />
+        </form>
+      ) : (
+        <>
+          {sentToSigners && (
+            <div className={`${form.notice} ${styles.sent}`} data-tone="good" role="status">
+              <p>
+                Sent to the treasury&rsquo;s signers. It takes effect once they sign and execute it,
+                here in the treasury or{' '}
+                <a href={safeUrl} target="_blank" rel="noopener noreferrer">
+                  in the Safe app
+                </a>
+                .
+              </p>
             </div>
           )}
-        </form>
-      </div>
-    </Modal>
+
+          {isSuperManager && (
+            <div className={`${form.notice} ${styles.sent}`}>
+              <p>
+                You have super manager access. Manager changes go to the treasury, and an authorized
+                signer has to sign them.
+              </p>
+            </div>
+          )}
+
+          {wearers.length > 0 ? (
+            <ul className={styles.members}>
+              {wearers.map((wearer: any) => (
+                <TeamMember
+                  key={wearer.address}
+                  account={account}
+                  wearer={wearer}
+                  selectedChain={selectedChain}
+                  hatsContract={hatsContract}
+                  teamContract={teamContract}
+                  teamId={teamId}
+                  queueSafeTx={queueSafeTx}
+                  onSentToSigners={onSentToSigners}
+                  managerHatId={managerHatId}
+                  adminHatId={adminHatId}
+                  managerCount={managerCount}
+                />
+              ))}
+            </ul>
+          ) : (
+            <p role="status">
+              {hats === null
+                ? "The team didn't load. Reload the page to try again."
+                : hats && (uniqueWearers || hats.length === 0)
+                ? 'Nobody has a role yet.'
+                : 'Loading the team…'}
+            </p>
+          )}
+        </>
+      )}
+    </SiteDialog>
   )
 }
 
-export default function TeamManageMembers({
-  account,
-  selectedChain,
-  hatsContract,
-  teamContract,
-  teamId,
-  hats,
-  multisigAddress,
-  adminHatId,
-  managerHatId,
-  isSuperManager,
-}: TeamManageMembersProps) {
+export default function TeamManageMembers(props: TeamManageMembersProps) {
   const [manageMembersModalEnabled, setManagerModalEnabled] = useState(false)
 
   return (
     <div>
       {manageMembersModalEnabled && (
-        <TeamManageMembersModal
-          account={account}
-          selectedChain={selectedChain}
-          hatsContract={hatsContract}
-          teamContract={teamContract}
-          teamId={teamId}
-          hats={hats}
-          setEnabled={setManagerModalEnabled}
-          multisigAddress={multisigAddress}
-          adminHatId={adminHatId}
-          managerHatId={managerHatId}
-          isSuperManager={isSuperManager}
-        />
+        <TeamManageMembersModal {...props} setEnabled={setManagerModalEnabled} />
       )}
-      <StandardButton
-        className="min-w-[200px] gradient-2 rounded-[2vmax] rounded-bl-[10px] transition-all duration-200 hover:scale-105"
-        onClick={() => setManagerModalEnabled(true)}
-      >
-        {'Manage Team'}
-      </StandardButton>
+      <StandardButton onClick={() => setManagerModalEnabled(true)}>Manage team</StandardButton>
     </div>
   )
 }

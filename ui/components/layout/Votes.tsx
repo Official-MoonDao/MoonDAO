@@ -1,11 +1,6 @@
-import { ReactNode } from 'react'
+import { ReactNode, useState } from 'react'
 import { classNames } from '@/lib/utils/tailwind'
-
-export interface SummaryData {
-  primaryStats: { label: string; value: string; color?: string }[]
-  visualIndicator?: ReactNode
-  secondaryStats: { label: string; value: string }[]
-}
+import styles from './Votes.module.css'
 
 export interface VotesProps {
   summarySection?: ReactNode
@@ -20,69 +15,51 @@ export interface VotesProps {
   showContainer?: boolean
 }
 
+// A long list opens on request, so what comes after it stays close on phones.
+const SHORT = 8
+
+/** A list of who voted. */
 export default function Votes({
   summarySection,
   voteItems,
   footerSection,
-  emptyStateMessage = 'No votes found.',
+  emptyStateMessage = 'No one has voted.',
   isLoading = false,
   title,
   subtitle,
   onTitleClick,
   containerClassName = '',
-  showContainer = false,
 }: VotesProps) {
-  const votesContent = (
-    <div className="flex flex-col h-full">
-      {summarySection && <div className="mb-4">{summarySection}</div>}
-      {/* Controls Section */}
-      <div className="h-full overflow-y-scroll max-h-[calc(100vh-25rem)] pr-2">
-        {isLoading && <div className="text-center text-gray-500 py-8">Loading votes...</div>}
-
-        {/* Votes List */}
-        {!isLoading && voteItems.length > 0 && (
-          <ul role="list" className="space-y-2">
-            {voteItems.map((item, index) => (
-              <li key={index}>{item}</li>
-            ))}
-          </ul>
-        )}
-
-        {/* Empty State */}
-        {!isLoading && voteItems.length === 0 && (
-          <div className="text-center text-gray-500 py-8">{emptyStateMessage}</div>
-        )}
-      </div>
-
-      {footerSection && <div className="mr-0 md:mt-auto pt-4">{footerSection}</div>}
-    </div>
-  )
-
-  if (!showContainer) {
-    return votesContent
-  }
+  const [showAll, setShowAll] = useState(false)
+  const isShort = !showAll && voteItems.length > SHORT + 2
+  const shown = isShort ? voteItems.slice(0, SHORT) : voteItems
 
   return (
-    <div
-      className={classNames(
-        'py-8 h-fit px-4 bg-dark-cool lg:bg-darkest-cool rounded-[20px]',
-        containerClassName
+    <div className={containerClassName}>
+      {title && (
+        <h3>{onTitleClick ? <button onClick={onTitleClick}>{title}</button> : <>{title}</>}</h3>
       )}
-    >
-      {(title || subtitle || onTitleClick) && (
-        <button
-          className={classNames(
-            'w-full text-lg font-semibold leading-6 text-gray-900 dark:text-white',
-            onTitleClick ? 'cursor-pointer' : 'cursor-default'
-          )}
-          onClick={onTitleClick}
-          disabled={!onTitleClick}
-        >
-          <h3 className="font-heading font-semibold pb-2 text-gray-400">{title}</h3>
-          {subtitle && <span className="text-xs text-gray-300">{subtitle}</span>}
+      {subtitle}
+      {summarySection}
+      {isLoading ? (
+        <p className={styles.empty} role="status">
+          Loading votes
+        </p>
+      ) : shown.length > 0 ? (
+        <ul className={styles.list}>
+          {shown.map((item, index) => (
+            <li key={index}>{item}</li>
+          ))}
+        </ul>
+      ) : (
+        <p className={styles.empty}>{emptyStateMessage}</p>
+      )}
+      {isShort && (
+        <button type="button" className={styles.more} onClick={() => setShowAll(true)}>
+          Show all {voteItems.length}
         </button>
       )}
-      <div className="pb-5">{votesContent}</div>
+      {footerSection}
     </div>
   )
 }
@@ -94,7 +71,7 @@ export function VoteItem({
   children: ReactNode
   className?: string
 }) {
-  return <div className={classNames('flex flex-col', className)}>{children}</div>
+  return <div className={className}>{children}</div>
 }
 
 export function VoteItemHeader({
@@ -105,19 +82,19 @@ export function VoteItemHeader({
   rightContent?: ReactNode
 }) {
   return (
-    <div className="flex justify-between text-sm">
-      <div className="flex items-center">{leftContent}</div>
-      {rightContent && <div>{rightContent}</div>}
+    <div className={styles.row}>
+      <div className={styles.left}>{leftContent}</div>
+      {rightContent != null && <div className={styles.right}>{rightContent}</div>}
     </div>
   )
 }
 
 export function VoteItemDetails({
   children,
-  className = 'text-sm text-gray-600 mt-1',
+  className = '',
 }: {
   children: ReactNode
   className?: string
 }) {
-  return <div className={className}>{children}</div>
+  return <div className={classNames(styles.detail, className)}>{children}</div>
 }

@@ -1,0 +1,76 @@
+/* Where you are in a form with steps. Uses the tokens on `:root` in styles/globals.css. */
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.1rem 0;
+  border-top: 3px solid rgb(255 255 255 / 0.24);
+  color: var(--muted);
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: left;
+  overflow-wrap: anywhere;
+  touch-action: manipulation;
+  transition: border-color 200ms ease, color 200ms ease;
+}
+
+.step:disabled {
+  cursor: default;
+}
+
+.step[data-done='true'] {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.step[aria-current='step'] {
+  border-color: var(--sun);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.step:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .step:hover:not(:disabled, [aria-current='step']) {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.25em;
+  }
+}
+
+/* Down the side of the form when there is room. */
+@media (min-width: 1000px) {
+  .side {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .side .step {
+    padding: 0 0 0 1rem;
+    border-top: 0;
+    border-left: 3px solid rgb(255 255 255 / 0.24);
+    font-size: 1.0625rem;
+  }
+
+  .side .step[data-done='true'] {
+    border-color: var(--ink);
+  }
+
+  .side .step[aria-current='step'] {
+    border-color: var(--sun);
+  }
+}

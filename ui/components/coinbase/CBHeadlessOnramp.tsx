@@ -27,6 +27,8 @@ import {
 } from '../onramp/OnrampLayout'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
 import { OnrampVerificationCard } from './OnrampVerificationCard'
+import form from '../layout/Form.module.css'
+import styles from '../onramp/Onramp.module.css'
 
 interface CBHeadlessOnrampProps {
   address: string
@@ -562,10 +564,7 @@ export function CBHeadlessOnramp({
           </OnrampStatus>
         )}
         {/* Coinbase reports the result from this frame, so it stays mounted while processing. */}
-        <div
-          className={processing ? 'h-0 overflow-hidden' : 'space-y-4 px-5 pb-5 pt-6'}
-          aria-hidden={processing}
-        >
+        <div className={processing ? 'h-0 overflow-hidden' : styles.body} aria-hidden={processing}>
           <PayAmount
             amount={amount}
             note={
@@ -575,9 +574,9 @@ export function CBHeadlessOnramp({
             }
           />
           {error && <OnrampAlert>{error}</OnrampAlert>}
-          <div className="relative overflow-hidden rounded-xl bg-white/5">
+          <div className={styles.embed}>
             {!paymentLinkLoaded && (
-              <div className="absolute inset-0 flex items-center justify-center text-sm text-neutral-400">
+              <div className={styles.wait}>
                 <PendingLabel>Loading {payLabel}…</PendingLabel>
               </div>
             )}
@@ -644,7 +643,7 @@ export function CBHeadlessOnramp({
       <OnrampBody>
         {inAppWarning}
         {allowAmountInput ? (
-          <div className="space-y-2">
+          <div>
             <UsdAmountInput
               id="cbheadless-amount-input"
               min="0"
@@ -652,7 +651,7 @@ export function CBHeadlessOnramp({
               onChange={setUsdInputString}
             />
             {effectiveEthAmount > 0 && paymentTotal != null && !quoteLoading && (
-              <p className="text-sm text-neutral-400">
+              <p className={form.hint}>
                 About {formatUsd(paymentTotal, { cents: true })} with fees
               </p>
             )}
@@ -677,7 +676,6 @@ export function CBHeadlessOnramp({
 
         {verification.isReady && (
           <PrivyWeb3Button
-            noGradient
             dataTestId="cbheadless-submit-button"
             label={
               fundingState === 'creating' ? (
@@ -734,12 +732,7 @@ export function CBHeadlessOnramp({
 
 function TermsLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noreferrer"
-      className="underline underline-offset-2 hover:text-white"
-    >
+    <a href={href} target="_blank" rel="noreferrer">
       {children}
     </a>
   )
@@ -803,9 +796,9 @@ function FallbackOptions({
   if (!showCard && !showAccount) return null
 
   return (
-    <div className="space-y-3">
+    <div className={styles.choices}>
       {showCard && (
-        <p className="text-center text-sm text-neutral-300">
+        <p className={styles.help}>
           {needsIphone ? 'No iPhone?' : 'Can’t use Apple Pay?'}{' '}
           <button
             type="button"

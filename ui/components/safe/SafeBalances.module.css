@@ -4,7 +4,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  color: #fff;
+  color: var(--ink);
 }
 
 .balances li {
@@ -12,11 +12,11 @@
   min-height: 3.5rem;
   align-items: center;
   gap: 0.8rem;
-  border-top: 1px solid rgb(255 255 255 / 0.24);
+  border-top: 1px solid var(--rule);
 }
 
 .balances li:last-child {
-  border-bottom: 1px solid rgb(255 255 255 / 0.24);
+  border-bottom: 1px solid var(--rule);
 }
 
 .icon {
@@ -38,5 +38,5 @@
 }
 
 .message {
-  color: rgb(255 255 255 / 0.84);
+  color: var(--muted);
 }

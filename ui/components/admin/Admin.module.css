@@ -1,0 +1,313 @@
+/* The team's own pages. Sits on the homepage's `.root` tokens (CitizenHome.module.css). */
+
+/* Signed out, being checked, or not allowed in. */
+.gate {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: 1.25rem;
+  min-height: 12rem;
+  max-width: 46ch;
+  font-size: 1.125rem;
+  overflow-wrap: anywhere;
+}
+
+/* A part of a page: a heading, a line about it, and its figures. */
+.section + .section,
+.pair + .section,
+.section + .pair,
+.pair + .pair {
+  margin-top: clamp(2.5rem, 5vw, 4rem);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(2.5rem, 5vw, 4rem) clamp(2.5rem, 5vw, 5rem);
+}
+
+.pair > .section {
+  margin-top: 0;
+}
+
+.heading {
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.subheading {
+  margin-top: 1.75rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.note {
+  margin-top: 0.35rem;
+  max-width: 75ch;
+  color: var(--muted);
+}
+
+.after {
+  margin-top: 1rem;
+  max-width: 75ch;
+  color: var(--muted);
+}
+
+.after strong,
+.note strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* While newer figures load over the ones shown. */
+.report[aria-busy='true'] {
+  opacity: 0.5;
+}
+
+/* The one line of controls over a dashboard. */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-bottom: 1.75rem;
+}
+
+.bar > [role='group'] {
+  flex: 1 1 18rem;
+  max-width: 26rem;
+}
+
+.live {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  color: var(--muted);
+}
+
+.live strong {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Headline figures: one under the other on a phone, three across on a desktop. */
+.figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: 0 2.5rem;
+  margin: 0.9rem 0 0;
+}
+
+.figures > div {
+  padding-block: 1.05rem 1.35rem;
+  border-top: 1px solid var(--rule);
+}
+
+.figures dt {
+  color: var(--muted);
+}
+
+.figures dd {
+  margin: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.figures .figure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.1rem 0.75rem;
+  color: var(--ink);
+  font-size: clamp(1.5rem, 2.2vw, 1.875rem);
+  font-weight: 600;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.figure small {
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.good {
+  color: var(--good);
+}
+
+.warn {
+  color: var(--sun);
+}
+
+.bad {
+  color: var(--bad);
+}
+
+/* Names, each with its figure and a bar for its size. */
+.bars {
+  margin: 0.9rem 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.bars > li {
+  padding-block: 0.6rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.barHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1.25rem;
+}
+
+.barHead > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.barHead > :last-child {
+  flex: none;
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.barHead small {
+  margin-left: 0.5rem;
+  color: var(--muted);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.barHead .off {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.track {
+  height: 0.35rem;
+  margin-top: 0.4rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.1);
+}
+
+.track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: rgb(255 255 255 / 0.72);
+}
+
+.track[data-tone='sun'] > span {
+  background: var(--sun);
+}
+
+.track[data-tone='quiet'] > span {
+  background: var(--faint);
+}
+
+.barNote {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* The line everything above it adds up to. */
+.bars > .sum {
+  font-weight: 600;
+  border-bottom-color: rgb(255 255 255 / 0.5);
+}
+
+.chart {
+  height: 18rem;
+  margin-top: 1rem;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  margin-top: 0.75rem;
+  color: var(--muted);
+}
+
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.legend span::before {
+  content: '';
+  width: 1.1rem;
+  height: 0.2rem;
+  border-radius: 999px;
+  background: var(--key);
+}
+
+.tip {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.6rem 0.85rem;
+  border: 1px solid var(--rule);
+  border-radius: 0.6rem;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.message {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+  min-height: 12rem;
+  align-content: start;
+}
+
+.notices {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 1.75rem;
+}
+
+.notices ul,
+.points {
+  margin: 0.5rem 0 0;
+  padding-left: 1.2rem;
+  list-style: disc;
+}
+
+.points > li + li {
+  margin-top: 0.3rem;
+}
+
+.link {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  overflow-wrap: anywhere;
+}
+
+.link:focus-visible {
+  border-radius: 0.2rem;
+  outline: 2px solid var(--sun);
+  outline-offset: 2px;
+}
+
+.network {
+  text-transform: capitalize;
+}
+
+.history {
+  margin-top: 0.9rem;
+}
+
+@media (min-width: 900px) {
+  .pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

@@ -1,21 +1,11 @@
-import {
-  ArrowLeftCircleIcon,
-  ArrowRightCircleIcon,
-  RocketLaunchIcon,
-  XMarkIcon,
-} from '@heroicons/react/20/solid'
-import { GetMarkdown, SetMarkdown } from '@nance/nance-editor'
 import MissionTableABI from 'const/abis/MissionTable.json'
 import { DEFAULT_CHAIN_V5, IPFS_GATEWAY, MISSION_TABLE_ADDRESSES } from 'const/config'
 import { LAUNCHPAD_WHITELISTED_CITIZENS } from 'const/missions'
 import { getUnixTime } from 'date-fns'
 import { ethers } from 'ethers'
 import { marked } from 'marked'
-import dynamic from 'next/dynamic'
-import Image from 'next/image'
-import Link from 'next/link'
 import { useRouter } from 'next/router'
-import { useContext, useEffect, useState } from 'react'
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import toast from 'react-hot-toast'
 import { useLocalStorage } from 'react-use'
 import { getContract, prepareContractCall, readContract, sendAndConfirmTransaction } from 'thirdweb'
@@ -23,74 +13,45 @@ import CitizenContext from '@/lib/citizen/citizen-context'
 import useETHPrice from '@/lib/etherscan/useETHPrice'
 import { pinBlobOrFile } from '@/lib/ipfs/pinBlobOrFile'
 import JuiceProviders from '@/lib/juicebox/JuiceProviders'
-import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
+import {
+  goalFromText,
+  missionFromCache,
+  missionStepErrors,
+  type MissionCache,
+  type MissionData,
+  type MissionErrors,
+  type MissionField,
+} from '@/lib/mission/missionDraft'
 import { loadOwnerNft } from '@/lib/tableland/tableNft'
 import { waitForRowById } from '@/lib/tableland/waitForRow'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import { serverClient } from '@/lib/thirdweb/serverClient'
 import { renameFile } from '@/lib/utils/files'
-import { isValidYouTubeUrl } from '@/lib/utils/links'
 import { getAttribute } from '@/lib/utils/nft'
 import { useActiveAccount, usePrivy } from '@/lib/wallet/hooks'
-import '@nance/nance-editor/lib/css/dark.css'
-import '@nance/nance-editor/lib/css/editor.css'
+import DirectoryShell from '../directory/DirectoryShell'
 import FormDate from '../forms/FormDate'
 import FormYesNo from '../forms/FormYesNo'
-import { Hat } from '../hats/Hat'
 import ConditionCheckbox from '../layout/ConditionCheckbox'
-import Container from '../layout/Container'
 import FileInput from '../layout/FileInput'
 import Input from '../layout/Input'
 import { LoadingSpinner } from '../layout/LoadingSpinner'
-import StandardButton from '../layout/StandardButton'
 import { Steps } from '../layout/Steps'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
-import MissionTokenomicsExplainer from './MissionTokenomicsExplainer'
+import MissionMoneyRules from './MissionMoneyRules'
+import MissionStoryEditor, { replaceStory } from './MissionStoryEditor'
+import MissionTeamPicker from './MissionTeamPicker'
 import MissionWideCard from './MissionWideCard'
 import TeamRequirementModal from './TeamRequirementModal'
+import home from '../home/citizen/CitizenHome.module.css'
+import form from '../layout/Form.module.css'
+import styles from './Launch.module.css'
 
-let getMarkdown: GetMarkdown
-let setMarkdown: SetMarkdown
-
-const NanceEditor = dynamic(
-  async () => {
-    getMarkdown = (await import('@nance/nance-editor')).getMarkdown
-    setMarkdown = (await import('@nance/nance-editor')).setMarkdown
-    return import('@nance/nance-editor').then((mod) => mod.NanceEditor)
-  },
-  {
-    ssr: false,
-    loading: () => <LoadingSpinner />,
-  }
-)
-
-export type MissionData = {
-  name: string
-  description: string
-  infoUri: string
-  logoUri: string
-  socialLink: string
-  tagline: string
-  fundingGoal: number | undefined
-  youtubeLink: string
-  deadline: string | undefined
-  refundsEnabled: boolean
-  token: {
-    name: string
-    symbol: string
-    decimals: number
-    tradeable: boolean
-  }
-}
-
-export type MissionCache = MissionData & {
-  timestamp: number
-}
+export type { MissionCache, MissionData }
 
 export type CreateMissionProps = {
   selectedChain: any
   missionCreatorContract: any
-  hatsContract: any
   teamContract: any
   setStatus: (status: 'idle' | 'loggingIn' | 'apply' | 'create') => void
   userTeams: any
@@ -125,6 +86,41 @@ const MISSION_DESCRIPTION_TEMPLATE = `
 - Mission Patches & Digital Collectibles – Unique digital memorabilia tied to the mission.
 `
 
+const TEMPLATE_NOTE = 'Please delete all italicized instructions'
+
+const STEPS = ['Basics', 'Funding', 'Story', 'Review']
+
+/** Where the focus goes when a field needs attention. */
+const FIELD_IDS: Record<MissionField, string> = {
+  team: 'mission-team',
+  name: 'mission-title',
+  tagline: 'mission-tagline',
+  logo: 'mission-image',
+  youtubeLink: 'mission-youtube',
+  fundingGoal: 'funding-goal-input',
+  deadline: 'mission-deadline',
+  tokenName: 'mission-token-name',
+  tokenSymbol: 'mission-token-symbol',
+  description: 'mission-description-editor',
+}
+
+const LISTING_IS_SLOW =
+  'Your mission launched. Its page can take a few minutes to appear. Don’t launch it again.'
+
+function launchErrorText(error: any, askedWallet: boolean) {
+  if (error?.code === 4001 || /user (rejected|denied)|rejected the request/i.test(error?.message)) {
+    return 'You cancelled in your wallet, so nothing was launched.'
+  }
+  return askedWallet
+    ? 'We couldn’t confirm that your mission launched. Check your wallet’s activity before you try again.'
+    : 'Your mission didn’t launch. Check your connection and try again.'
+}
+
+function ethAmount(eth: number) {
+  return eth.toLocaleString('en-US', { maximumFractionDigits: eth < 1 ? 4 : 2 })
+}
+
+/** One step of the form: its heading, its fields and the buttons that move between steps. */
 export function CreateMissionStage({
   id,
   account,
@@ -134,60 +130,46 @@ export function CreateMissionStage({
   description,
   action,
   customButton,
+  busy = false,
   children,
 }: any) {
   const { login } = usePrivy()
+  const isTestEnv = process.env.NEXT_PUBLIC_TEST_ENV === 'true'
   return (
-    <div className="w-full flex flex-col gap-4" id={id}>
-      <h2 className="font-heading font-semibold text-2xl md:text-4xl">{header}</h2>
-      <p className="opacity-50">{description}</p>
-      <div className="flex flex-col gap-5 w-full md:max-w-[600px] lg:max-w-[800px]">
-        {children}
-        <div className="mt-4 w-full flex flex-wrap gap-4 justify-between items-center">
-          {stage > 0 ? (
-            <StandardButton
-              id="back-button"
-              className="gradient-2 rounded-full"
-              hoverEffect={false}
-              onClick={() => setStage((prev: number) => prev - 1)}
-            >
-              <div className="flex items-center gap-2">
-                <ArrowLeftCircleIcon width={20} height={20} />
-                Go Back
-              </div>
-            </StandardButton>
-          ) : (
-            <div />
-          )}
-          {customButton ? (
-            customButton
-          ) : (
-            <StandardButton
-              id="continue-button"
-              className="gradient-2 rounded-full"
-              hoverEffect={false}
-              onClick={async () => {
-                const isTestEnv = process.env.NEXT_PUBLIC_TEST_ENV === 'true'
-                if (!account && !isTestEnv) {
-                  login()
-                  return
-                }
-                if (isTestEnv) {
-                  setStage((prev: number) => prev + 1)
-                } else {
-                  if ((await action()) === true) {
-                    setStage((prev: number) => prev + 1)
-                  }
-                }
-              }}
-            >
-              <div className="flex items-center gap-2">
-                Continue
-                <ArrowRightCircleIcon width={20} height={20} />
-              </div>
-            </StandardButton>
-          )}
-        </div>
+    <div className={styles.stage} id={id}>
+      <div className={styles.stageHead} tabIndex={-1} data-stage-head>
+        <h2 className={home.title}>{header}</h2>
+        {description && <p>{description}</p>}
+      </div>
+      {children}
+      <div className={styles.stageActions}>
+        {customButton ?? (
+          <button
+            type="button"
+            id="continue-button"
+            className={home.button}
+            onClick={async () => {
+              if (!account && !isTestEnv) {
+                login()
+                return
+              }
+              if (isTestEnv || (await action()) === true) setStage((prev: number) => prev + 1)
+            }}
+          >
+            {account || isTestEnv ? 'Continue' : 'Sign in to continue'}
+          </button>
+        )}
+        {stage > 0 && (
+          <button
+            type="button"
+            id="back-button"
+            className={`${home.ghost} disabled:cursor-not-allowed disabled:opacity-50`}
+            disabled={busy}
+            onClick={() => setStage((prev: number) => prev - 1)}
+          >
+            Back
+          </button>
+        )}
       </div>
     </div>
   )
@@ -196,17 +178,15 @@ export function CreateMissionStage({
 export default function CreateMission({
   selectedChain,
   missionCreatorContract,
-  hatsContract,
   teamContract,
   setStatus,
   userTeams,
   userTeamsAsManager,
   userTeamsAsManagerLoading,
 }: CreateMissionProps) {
-  const { citizen } = useContext(CitizenContext)
+  const { citizen, isLoading: citizenIsLoading } = useContext(CitizenContext)
   const router = useRouter()
   const account = useActiveAccount()
-  const address = account?.address
 
   const [stage, setStage] = useState(0)
 
@@ -217,42 +197,14 @@ export default function CreateMission({
   const [missionCache, setMissionCache, clearMissionCache] =
     useLocalStorage<MissionCache>(`MissionCacheV1`)
   const [missionLogoUri, setMissionLogoUri] = useState<string | undefined>(missionCache?.logoUri)
-  const [missionData, setMissionData] = useState<MissionData>({
-    name: missionCache?.name || '',
-    description: missionCache?.description || '',
-    infoUri: getAttribute(selectedTeamNFT?.metadata?.attributes, 'website')?.value || '',
-    logoUri: missionCache?.logoUri || '',
-    socialLink: getAttribute(selectedTeamNFT?.metadata?.attributes, 'communications') || '',
-    tagline: missionCache?.tagline || '',
-    fundingGoal: missionCache?.fundingGoal || undefined,
-    youtubeLink: missionCache?.youtubeLink || '',
-    deadline: missionCache?.deadline || undefined,
-    refundsEnabled: missionCache?.refundsEnabled ?? true,
-    token: missionCache?.token || {
-      name: '',
-      symbol: '',
-      decimals: 18,
-      tradeable: false,
-    },
-  })
-
-  const [formattedFundingGoal, setFormattedFundingGoal] = useState<string>(
-    missionCache?.fundingGoal ? Number(missionCache.fundingGoal).toLocaleString() : ''
-  )
-
-  useEffect(() => {
-    if (selectedTeamNFT) {
-      setMissionData({
-        ...missionData,
-        infoUri: getAttribute(selectedTeamNFT?.metadata?.attributes, 'website')?.value || '',
-        socialLink: getAttribute(selectedTeamNFT?.metadata?.attributes, 'communications') || '',
-      })
-    }
-  }, [selectedTeamNFT])
+  const [missionData, setMissionData] = useState<MissionData>(() => missionFromCache(missionCache))
+  const [errors, setErrors] = useState<MissionErrors>({})
+  const [confirmTemplate, setConfirmTemplate] = useState(false)
 
   const [signingTx, setSigningTx] = useState(false)
   const [createdMission, setCreatedMission] = useState(false)
-  const [fundingGoalIsLoading, setFundingGoalIsLoading] = useState(false)
+  const [launching, setLaunching] = useState(false)
+  const [launchError, setLaunchError] = useState('')
   const [agreedToTerms, setAgreedToTerms] = useState(false)
   const [agreedToTokenNotSecurity, setAgreedToTokenNotSecurity] = useState(false)
 
@@ -260,24 +212,61 @@ export default function CreateMission({
     !userTeamsAsManagerLoading && userTeamsAsManager && userTeamsAsManager?.[0] === undefined
   )
 
+  const [isUploadingImage, setIsUploadingImage] = useState(false)
+  const [logoUploading, setLogoUploading] = useState(false)
+  const latestLogo = useRef(0)
+  const draftDone = useRef(false)
+  const formTop = useRef<HTMLDivElement>(null)
+
+  /** Changes the draft, and clears the message on the field it belongs to. */
+  function update(change: Partial<MissionData>, field?: MissionField) {
+    setMissionData((prev) => ({ ...prev, ...change }))
+    if (field) setErrors((prev) => ({ ...prev, [field]: undefined }))
+  }
+
+  function updateToken(change: Partial<MissionData['token']>, field?: MissionField) {
+    setMissionData((prev) => ({ ...prev, token: { ...prev.token, ...change } }))
+    if (field) setErrors((prev) => ({ ...prev, [field]: undefined }))
+  }
+
+  /** The mission exists now, so the browser stops keeping its draft. */
+  function forgetDraft() {
+    draftDone.current = true
+    clearMissionCache()
+  }
+
   useEffect(() => {
     if (userTeams && !userTeamsAsManagerLoading)
       setTeamRequirementModalEnabled(userTeamsAsManager?.[0] === undefined)
   }, [userTeams, userTeamsAsManager, userTeamsAsManagerLoading])
 
-  const { data: fundingGoalInETH, isLoading: fundingGoalInETHIsLoading } = useETHPrice(
-    missionData?.fundingGoal || 0,
-    'USD_TO_ETH'
-  )
-
-  const [isUploadingImage, setIsUploadingImage] = useState(false)
+  const {
+    data: fundingGoalInETH,
+    isLoading: ethPriceIsLoading,
+    ethPrice,
+  } = useETHPrice(Number(missionData.fundingGoal) || 0, 'USD_TO_ETH')
 
   async function createMission() {
+    // What to tell the person, when it is something they can act on.
+    let reason = ''
+    let askedWallet = false
+    const problem = (message: string) => {
+      reason = message
+      return new Error(message)
+    }
+    setLaunchError('')
+
     try {
-      if (!account) throw new Error('Please sign in')
-      if (!missionLogoUri) throw new Error('Please upload a mission image')
-      if (!fundingGoalInETH || +fundingGoalInETH <= 0) throw new Error('Funding goal is not set')
-      if (selectedTeamId === undefined) throw new Error('Please select a team')
+      if (!account) throw problem('Sign in to launch your mission.')
+      if (!missionLogoUri) throw problem('Your mission has no logo. Go back to Basics to add one.')
+      if (!fundingGoalInETH || +fundingGoalInETH <= 0) {
+        throw problem(
+          'We can’t set your goal in ETH because the price of ETH didn’t load. Try again in a minute.'
+        )
+      }
+      if (selectedTeamId === undefined) {
+        throw problem('Your mission has no team. Go back to Basics to choose one.')
+      }
 
       // Calculate deadline timestamp
       let deadlineTimestamp: number
@@ -327,7 +316,11 @@ export default function CreateMission({
         }
       )
 
-      const { cid: missionMetadataIpfsHash } = await pinBlobOrFile(missionMetadataBlob)
+      const { cid: missionMetadataIpfsHash } = await pinBlobOrFile(missionMetadataBlob, undefined, {
+        silent: true,
+      }).catch((error) => {
+        throw problem(error.message)
+      })
 
       // Single contract call using calculated values
       const transaction = prepareContractCall({
@@ -348,6 +341,7 @@ export default function CreateMission({
       })
 
       setSigningTx(true)
+      askedWallet = true
       const receipt = await sendAndConfirmTransaction({
         transaction,
         account,
@@ -363,7 +357,9 @@ export default function CreateMission({
       )
 
       if (!missionCreatedLog || !missionCreatedLog.topics[1]) {
-        toast.error('Mission was created on-chain but could not extract mission ID from logs.')
+        setLaunchError(
+          'Your mission launched, but we couldn’t open its page. Don’t launch it again. Look for it on the Launchpad in a few minutes.'
+        )
         setSigningTx(false)
         return
       }
@@ -396,78 +392,58 @@ export default function CreateMission({
           })
 
           if (result.success) {
-            toast.success('Mission created successfully!')
-            clearMissionCache()
-            setMissionData({
-              name: '',
-              description: '',
-              infoUri: '',
-              logoUri: '',
-              socialLink: '',
-              tagline: '',
-              fundingGoal: undefined,
-              deadline: undefined,
-              refundsEnabled: true,
-              youtubeLink: '',
-              token: {
-                name: '',
-                symbol: '',
-                decimals: 18,
-                tradeable: false,
-              },
-            })
-            setFormattedFundingGoal('')
+            toast.success('Your mission launched.')
+            forgetDraft()
             router.push(`/mission/${missionId}`)
           } else {
-            toast.error(
-              `Mission created but database sync failed: ${result.error}. Redirecting anyway...`
-            )
+            console.error('Mission not listed yet:', result.error)
+            toast(LISTING_IS_SLOW, { duration: 10000 })
+            forgetDraft()
             setCreatedMission(false)
             router.push(`/mission/${missionId}`)
           }
         } catch (dbError) {
           console.error('Database polling error:', dbError)
-          toast.error('Mission created but database sync failed. Redirecting anyway...')
+          toast(LISTING_IS_SLOW, { duration: 10000 })
+          forgetDraft()
           setCreatedMission(false)
           router.push(`/mission/${missionId}`)
         }
       }
     } catch (err: any) {
       console.error(err)
-      toast.error(err.message)
+      setLaunchError(reason || launchErrorText(err, askedWallet))
       setSigningTx(false)
       setCreatedMission(false)
     }
   }
 
   useEffect(() => {
-    if (missionData || missionLogoUri) {
-      setMissionCache({
-        name: missionData.name,
-        description: missionData.description,
-        infoUri: missionData.infoUri,
-        logoUri: missionLogoUri || missionData.logoUri,
-        socialLink: missionData.socialLink,
-        tagline: missionData.tagline,
-        fundingGoal: missionData.fundingGoal,
-        youtubeLink: missionData.youtubeLink,
-        deadline: missionData.deadline,
-        refundsEnabled: missionData.refundsEnabled,
-        token: missionData.token,
-        timestamp: getUnixTime(new Date()),
-      })
-    }
+    if (draftDone.current) return
+    setMissionCache({
+      ...missionData,
+      logoUri: missionLogoUri || missionData.logoUri,
+      timestamp: getUnixTime(new Date()),
+    })
   }, [missionData, missionLogoUri])
 
+  // The team's own links are a starting point. They never replace what someone typed.
+  const linksFromTeam = useRef({ infoUri: '', socialLink: '' })
   useEffect(() => {
-    if (selectedTeamNFT) {
-      setMissionData({
-        ...missionData,
-        socialLink:
-          getAttribute(selectedTeamNFT?.metadata?.attributes, 'communications')?.value || '',
-        infoUri: getAttribute(selectedTeamNFT?.metadata?.attributes, 'website')?.value || '',
-      })
+    if (!selectedTeamNFT) return
+    const attributes = selectedTeamNFT.metadata?.attributes
+    const next = {
+      infoUri: getAttribute(attributes, 'website')?.value || '',
+      socialLink: getAttribute(attributes, 'communications')?.value || '',
     }
+    const last = linksFromTeam.current
+    linksFromTeam.current = next
+    setMissionData((prev) => ({
+      ...prev,
+      infoUri: prev.infoUri === last.infoUri ? next.infoUri : prev.infoUri || next.infoUri,
+      socialLink:
+        prev.socialLink === last.socialLink ? next.socialLink : prev.socialLink || next.socialLink,
+    }))
   }, [selectedTeamNFT])
 
   useEffect(() => {
@@ -489,657 +465,540 @@ export default function CreateMission({
     }
   }, [selectedTeamId, selectedChain])
 
+  // Keeps the team someone chose while the list is read again.
   useEffect(() => {
-    if (userTeamsAsManager?.[0]) {
-      setSelectedTeamId(userTeamsAsManager[0]?.teamId)
-    } else {
-      setSelectedTeamId(undefined)
+    if (userTeamsAsManagerLoading) return
+    setSelectedTeamId((chosen) => {
+      const stillThere = userTeamsAsManager?.some(
+        ({ teamId }: any) => String(teamId) === String(chosen)
+      )
+      return stillThere ? chosen : userTeamsAsManager?.[0]?.teamId
+    })
+  }, [userTeamsAsManager, userTeamsAsManagerLoading])
+
+  // A new step starts at its heading, for the eye and for a screen reader.
+  const shownStage = useRef(stage)
+  useEffect(() => {
+    if (shownStage.current === stage) return
+    shownStage.current = stage
+    formTop.current?.scrollIntoView({ block: 'start' })
+    formTop.current?.querySelector<HTMLElement>('[data-stage-head]')?.focus({ preventScroll: true })
+  }, [stage])
+
+  async function uploadLogo(file: File) {
+    const upload = ++latestLogo.current
+    setLogoUploading(true)
+    setErrors((prev) => ({ ...prev, logo: undefined }))
+    try {
+      const renamedMissionImage = renameFile(file, `${missionData.name} Mission Image`)
+      const { cid } = await pinBlobOrFile(renamedMissionImage, undefined, { silent: true })
+      if (upload === latestLogo.current) setMissionLogoUri(`${IPFS_GATEWAY}${cid}`)
+    } catch (error: any) {
+      if (upload === latestLogo.current) setErrors((prev) => ({ ...prev, logo: error.message }))
+    } finally {
+      if (upload === latestLogo.current) setLogoUploading(false)
     }
-  }, [userTeamsAsManager, address])
+  }
+
+  /** Says what is missing and goes to it, or lets the person on to the next step. */
+  async function finishStep() {
+    const found = missionStepErrors(stage, missionData, {
+      teamCount: userTeamsAsManager?.length ?? 0,
+      teamId: selectedTeamId,
+      logoUri: missionLogoUri,
+      teamsLoading: userTeamsAsManagerLoading,
+    })
+    if (stage === 0 && logoUploading) {
+      found.logo = 'Your logo is still uploading. Try again in a moment.'
+    }
+    if (stage === 2 && isUploadingImage) {
+      found.description = 'Your picture is still uploading. Try again in a moment.'
+    }
+    setErrors(found)
+
+    const [first] = Object.keys(found) as MissionField[]
+    if (first) {
+      requestAnimationFrame(() => document.getElementById(FIELD_IDS[first])?.focus())
+      return false
+    }
+    if (stage === 2) {
+      const html = await marked(missionData.description)
+      update({ description: html })
+    }
+    return true
+  }
+
+  const shell = (children: ReactNode) => (
+    <DirectoryShell
+      title="Launch a mission"
+      details={
+        <button type="button" className={styles.back} onClick={() => setStatus('idle')}>
+          Back to the Launchpad
+        </button>
+      }
+      artwork="/assets/home-print/launch-land.webp"
+      focus="50% 88%"
+    >
+      {children}
+    </DirectoryShell>
+  )
 
   if (
     process.env.NEXT_PUBLIC_CHAIN === 'mainnet' &&
     !LAUNCHPAD_WHITELISTED_CITIZENS.includes(citizen?.id)
   ) {
-    return null
+    return shell(
+      citizenIsLoading ? (
+        <div className={styles.waiting} role="status">
+          <LoadingSpinner />
+          <p>Checking your account…</p>
+        </div>
+      ) : (
+        <p className={styles.quietText}>
+          This account can’t launch a mission yet. Missions are open to approved citizens. If you
+          have more than one account, sign in with the one your citizenship is on.
+        </p>
+      )
+    )
   }
 
-  return (
-    <Container containerwidth={true}>
-      <div className="flex flex-col items-center w-full min-h-screen">
-        <div className="w-full max-w-[1200px] flex flex-col items-center px-4 pb-4 md:px-8">
-          <h1 className="font-heading font-semibold text-[max(20px,3vw)] mt-[100px] mb-4 text-center">
-            Launch A Mission
-          </h1>
+  const goal = Number(missionData.fundingGoal)
+  const busy = launching || signingTx || createdMission
+  const field = (id: MissionField) => errors[id]
 
-          <div className="px-8 bg-gradient-to-b from-slate-800/90 to-slate-900/95 backdrop-blur-xl border border-slate-700/50 lg:p-8 rounded-[2vmax] shadow-2xl md:m-5 mb-0 md:mb-0 w-full flex flex-col lg:max-w-[1000px]">
-            <div className="max-w-[800px] mx-auto">
-              <div className="relative flex flex-col md:flex-row items-center p-2 pb-0 w-full">
-                <button
-                  className="absolute top-1 right-1 hover:scale-110 transition-transform"
-                  onClick={() => {
-                    router.reload()
-                  }}
-                >
-                  <XMarkIcon width={50} height={50} className="text-white" />
-                </button>
-                <Steps
-                  className="mb-4 w-full"
-                  steps={['Overview', 'Goals', 'Details', 'Confirm']}
-                  currStep={stage}
-                  lastStep={stage - 1}
-                  setStep={setStage}
+  return shell(
+    <div ref={formTop} className={styles.layout}>
+      <Steps
+        steps={STEPS}
+        currStep={stage}
+        lastStep={busy ? -1 : stage - 1}
+        setStep={setStage}
+        side
+      />
+      {teamRequirementModalEnabled && <TeamRequirementModal onClose={() => setStatus('idle')} />}
+      {stage === 0 && (
+        <CreateMissionStage
+          id="mission-overview-stage"
+          account={account}
+          stage={stage}
+          setStage={setStage}
+          header="Basics"
+          description="What people see first. Your answers are saved in this browser as you go."
+          action={finishStep}
+        >
+          <MissionTeamPicker
+            id="mission-team"
+            teams={userTeamsAsManager ?? []}
+            loading={userTeamsAsManagerLoading}
+            signedIn={!!account}
+            selectedId={selectedTeamId}
+            onSelect={(teamId) => {
+              setSelectedTeamId(teamId)
+              setErrors((prev) => ({ ...prev, team: undefined }))
+            }}
+            selectedChain={selectedChain}
+            error={field('team')}
+          />
+          <div className={form.form}>
+            <Input
+              id="mission-title"
+              label="Mission name"
+              value={missionData.name}
+              onChange={(e) => update({ name: e.target.value }, 'name')}
+              error={field('name')}
+              maxLength={100}
+              formatNumbers={false}
+            />
+            <Input
+              id="mission-tagline"
+              label="Tagline"
+              placeholder="One line about what you will do"
+              value={missionData.tagline}
+              onChange={(e) => update({ tagline: e.target.value }, 'tagline')}
+              error={field('tagline')}
+              maxLength={100}
+              formatNumbers={false}
+            />
+            <div>
+              <div className={styles.logo}>
+                <FileInput
+                  id="mission-image"
+                  label="Logo"
+                  uri={missionLogoUri && 'Your logo'}
+                  setFile={uploadLogo}
+                  dimensions={[1024, 1024]}
+                  crop
+                  accept="image/png, image/jpeg, image/webp, image/gif, image/svg+xml"
+                  acceptText="PNG, JPEG, WEBP, GIF or SVG. We crop it to a square."
                 />
+                {missionLogoUri && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={missionLogoUri} alt="Your logo" className={styles.logoShown} />
+                )}
               </div>
-              {teamRequirementModalEnabled && (
-                <TeamRequirementModal
-                  setStatus={setStatus}
-                  setEnabled={setTeamRequirementModalEnabled}
-                />
+              {logoUploading && (
+                <p role="status" className={form.hint}>
+                  Uploading your logo…
+                </p>
               )}
-              {stage === 0 && (
-                <CreateMissionStage
-                  id="mission-overview-stage"
-                  account={account}
-                  stage={stage}
-                  setStage={setStage}
-                  description="Enter your mission concept from a high level, overview perspective. These fields should encapsulate the mission idea succinctly to potential contributors and compel them to contribute.
-"
-                  action={() => {
-                    if (!userTeamsAsManager || userTeamsAsManager.length === 0) {
-                      return toast.error('Please create a team or join one as a manager.', {
-                        style: toastStyle,
-                      })
-                    } else if (selectedTeamId === undefined) {
-                      return toast.error('Please select a team.', {
-                        style: toastStyle,
-                      })
-                    }
-                    if (missionData.name.length === 0) {
-                      return toast.error('Please enter a mission title.', {
-                        style: toastStyle,
-                      })
-                    }
-                    if (missionData.tagline.length === 0) {
-                      return toast.error('Please enter a tagline.', {
-                        style: toastStyle,
-                      })
-                    }
-                    if (!missionLogoUri) {
-                      return toast.error('Please upload a mission image.', {
-                        style: toastStyle,
-                      })
-                    }
-                    if (
-                      missionData.youtubeLink.trim() &&
-                      !isValidYouTubeUrl(missionData.youtubeLink)
-                    ) {
-                      return toast.error('Please enter a valid YouTube video link.', {
-                        style: toastStyle,
-                      })
-                    }
-                    return true
-                  }}
-                >
-                  <div className="flex justify-between">
-                    {userTeamsAsManagerLoading ? (
-                      <div className="flex items-center space-x-2">
-                        <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
-                        <span className="text-white">Loading your teams...</span>
-                      </div>
-                    ) : !userTeamsAsManager || userTeamsAsManager.length === 0 ? (
-                      <StandardButton className="gradient-2" hoverEffect={false} link="/team">
-                        Create a Team
-                      </StandardButton>
-                    ) : (
-                      <></>
-                    )}
-                  </div>
-                  {userTeamsAsManagerLoading && (
-                    <div>
-                      <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4 max-h-[500px] overflow-y-auto">
-                        {Array.from({ length: 2 }).map((_, index) => (
-                          <div
-                            key={`team-loading-${index}`}
-                            className="w-[350px] h-[100px] bg-dark-cool p-2 rounded-2xl animate-pulse"
-                          >
-                            <div className="h-full bg-gray-600 rounded-xl"></div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                  {!userTeamsAsManagerLoading &&
-                    userTeamsAsManager &&
-                    userTeamsAsManager.length > 1 && (
-                      <div>
-                        <p>You are a manager of multiple teams, please select one:</p>
-                        <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4 max-h-[500px] overflow-y-auto">
-                          {userTeamsAsManager.map((team: any) => (
-                            <button
-                              key={`team-${team.id}`}
-                              className="bg-dark-cool p-2 rounded-2xl"
-                              onClick={() => {
-                                setSelectedTeamId(team.teamId)
-                              }}
-                            >
-                              <Hat
-                                hat={team}
-                                selectedChain={selectedChain}
-                                hatsContract={hatsContract}
-                                teamContract={teamContract}
-                                compact
-                                isDisabled={true}
-                              />
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  {selectedTeamNFT && (
-                    <p className="mt-4 font-heading font-semibold">
-                      {`Selected Team : `}
-                      <Link
-                        className="text-lg text-light-warm font-bold hover:underline"
-                        href={`/team/${selectedTeamId}`}
-                      >
-                        {userTeamsAsManagerLoading ? (
-                          <LoadingSpinner className="scale-75" />
-                        ) : (
-                          selectedTeamNFT?.metadata?.name
-                        )}
-                      </Link>
-                    </p>
-                  )}
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                    <Input
-                      id="mission-title"
-                      label="Mission Title *"
-                      placeholder="Enter a title for your mission"
-                      value={missionData.name}
-                      onChange={(e: any) =>
-                        setMissionData({ ...missionData, name: e.target.value })
-                      }
-                      variant="dark"
-                      maxLength={100}
-                      formatNumbers={false}
-                    />
-                    <Input
-                      id="mission-tagline"
-                      label="Tagline *"
-                      placeholder="Enter a tagline for your mission"
-                      value={missionData.tagline}
-                      onChange={(e: any) =>
-                        setMissionData({
-                          ...missionData,
-                          tagline: e.target.value,
-                        })
-                      }
-                      variant="dark"
-                      maxLength={100}
-                      formatNumbers={false}
-                    />
-
-                    <Input
-                      id="mission-website"
-                      label="Website"
-                      placeholder="Enter a website link"
-                      value={missionData.infoUri}
-                      onChange={(e: any) =>
-                        setMissionData({
-                          ...missionData,
-                          infoUri: e.target.value,
-                        })
-                      }
-                      variant="dark"
-                      maxLength={500}
-                      formatNumbers={false}
-                    />
-                    <Input
-                      id="mission-social"
-                      label="Social Link"
-                      placeholder="Enter a social media link"
-                      value={missionData.socialLink}
-                      onChange={(e: any) =>
-                        setMissionData({
-                          ...missionData,
-                          socialLink: e.target.value,
-                        })
-                      }
-                      maxLength={500}
-                      variant="dark"
-                      formatNumbers={false}
-                    />
-                    <Input
-                      id="mission-youtube"
-                      label="YouTube Video Link"
-                      placeholder="Enter a YouTube video link"
-                      value={missionData.youtubeLink}
-                      onChange={(e: any) =>
-                        setMissionData({
-                          ...missionData,
-                          youtubeLink: e.target.value,
-                        })
-                      }
-                      maxLength={500}
-                      variant="dark"
-                      formatNumbers={false}
-                      tooltip="Add a YouTube video link to showcase your mission. This will be displayed on the mission page."
-                    />
-                  </div>
-                  <FileInput
-                    id="mission-image"
-                    label="Mission Logo *"
-                    uri={missionLogoUri}
-                    setFile={async (file: File) => {
-                      const renamedMissionImage = renameFile(
-                        file,
-                        `${missionData.name} Mission Image`
-                      )
-                      const { cid: missionLogoIpfsHash } = await pinBlobOrFile(renamedMissionImage)
-                      setMissionLogoUri(`${IPFS_GATEWAY}${missionLogoIpfsHash}`)
-                    }}
-                    dimensions={[1024, 1024]}
-                    crop
-                    accept="image/png, image/jpeg, image/webp, image/gif, image/svg"
-                    acceptText="Accepted file types: PNG, JPEG, WEBP, GIF, SVG"
-                    tooltip="This will be the main image for your mission. Please use a square image (1:1 aspect ratio) for the best results."
-                  />
-                  <div>
-                    {missionLogoUri && (
-                      <Image src={missionLogoUri} alt="Mission Image" width={200} height={200} />
-                    )}
-                  </div>
-                </CreateMissionStage>
-              )}
-              {stage === 1 && (
-                <CreateMissionStage
-                  id="mission-goals-stage"
-                  account={account}
-                  stage={stage}
-                  setStage={setStage}
-                  action={() => {
-                    if (!missionData?.fundingGoal || missionData.fundingGoal <= 0) {
-                      return toast.error('Please enter a funding goal.', {
-                        style: toastStyle,
-                      })
-                    }
-
-                    // Make deadline required and validate it's at least 1 day in the future
-                    if (!missionData.deadline) {
-                      return toast.error('Please set a mission deadline.', {
-                        style: toastStyle,
-                      })
-                    }
-
-                    const selectedDate = new Date(missionData.deadline + 'T23:59:59')
-                    const now = new Date()
-                    const oneDayFromNow = new Date(now.getTime() + 24 * 60 * 60 * 1000)
-
-                    if (selectedDate <= oneDayFromNow) {
-                      return toast.error('Deadline must be at least 1 day in the future.', {
-                        style: toastStyle,
-                      })
-                    }
-
-                    if (missionData.token.tradeable) {
-                      if (missionData.token.name.trim().length === 0) {
-                        return toast.error('Please enter a token name.', {
-                          style: toastStyle,
-                        })
-                      }
-                      if (missionData.token.symbol.trim().length === 0) {
-                        return toast.error('Please enter a token symbol.', {
-                          style: toastStyle,
-                        })
-                      }
-                    }
-                    return true
-                  }}
-                >
-                  <div className="">
-                    <h1 className="font-heading font-semibold text-2xl">Tokenomics</h1>
-                    <p className="my-2">
-                      {
-                        'When you launch a mission on the MoonDAO Launchpad, your fundraising structure follows a transparent, standardized model designed for long-term sustainability and success.'
-                      }
-                    </p>
-                    <MissionTokenomicsExplainer />
-                  </div>
-                  <div className="mt-2 w-full grid grid-cols-1 lg:grid-cols-2 gap-4">
-                    <Input
-                      id="funding-goal-input"
-                      label="Funding Goal (USD)"
-                      placeholder="Enter a goal in USD"
-                      value={formattedFundingGoal}
-                      formatNumbers={false}
-                      onChange={(e: any) => {
-                        const value = e.target.value
-                        // Remove any commas and dollar signs from the input for storage
-                        const rawValue = value.replace(/[,$]/g, '')
-                        setMissionData({
-                          ...missionData,
-                          fundingGoal: rawValue,
-                        })
-                        // Only format if there's actually a value
-                        if (rawValue) {
-                          const numValue = parseFloat(rawValue)
-                          if (!isNaN(numValue)) {
-                            setFormattedFundingGoal(`$${numValue.toLocaleString()}`)
-                          }
-                        } else {
-                          setFormattedFundingGoal('') // Allow empty value
-                        }
-                      }}
-                      disabled={false}
-                      variant="dark"
-                      tooltip="How much would you like to raise? This form still creates missions on the current creator, so the goal is the gross amount contributors send and MoonDAO's 2.5% is taken from a successful payout. After the treasury-fee creator is the one this form deploys, the goal is the amount the mission keeps: that 2.5% is taken when someone contributes and is not returned on a refund. Set something ambitious but achievable while accounting for the 20% set aside of the total raise. We will automatically convert the US Dollar amount into Ethereum, the native currency of the Launchpad."
-                      maxLength={15}
-                      extra={
-                        <div className="w-full">
-                          <p className="opacity-60">
-                            {fundingGoalIsLoading ? (
-                              <div className="flex">
-                                <LoadingSpinner className="scale-75" />
-                              </div>
-                            ) : (
-                              `${Number(fundingGoalInETH).toFixed(2)} ETH`
-                            )}
-                          </p>
-                        </div>
-                      }
-                    />
-                  </div>
-
-                  <div className="w-full grid grid-cols-1 lg:grid-cols-3 gap-4">
-                    <FormDate
-                      id="mission-deadline"
-                      label="Mission Deadline *"
-                      value={missionData.deadline}
-                      onChange={(value: string) =>
-                        setMissionData({
-                          ...missionData,
-                          deadline: value,
-                        })
-                      }
-                      mode="dark"
-                      tooltip="Set when your mission funding period will end. Must be at least 1 day in the future."
-                      min={new Date(Date.now() + 24 * 60 * 60 * 1000)} // Tomorrow
-                    />
-
-                    <div className="col-span-2">
-                      <FormYesNo
-                        id="mission-refunds-toggle"
-                        label="Enable Refunds"
-                        value={missionData.refundsEnabled}
-                        onChange={(value: boolean) =>
-                          setMissionData({
-                            ...missionData,
-                            refundsEnabled: value,
-                          })
-                        }
-                        mode="dark"
-                        tooltip="Allow contributors to get refunds if the mission doesn't reach its funding goal, refunds are available for 28 days. Disabling refunds means funds are locked once contributed."
-                      />
-                    </div>
-                    <div className="">
-                      <FormYesNo
-                        className=""
-                        id="mission-token-toggle"
-                        label="Create a Token"
-                        value={missionData.token.tradeable}
-                        onChange={(value: boolean) =>
-                          setMissionData({
-                            ...missionData,
-                            token: { ...missionData.token, tradeable: value },
-                          })
-                        }
-                        mode="dark"
-                        tooltip="ERC-20 tokens are not created by default, but teams can choose to deploy one, if they would like a market tradeable token."
-                      />
-                    </div>
-
-                    <div className={`${!missionData.token.tradeable && 'opacity-60'}`}>
-                      <Input
-                        id="mission-token-name"
-                        label="Token Name"
-                        placeholder="Enter a token name"
-                        value={missionData.token.name}
-                        onChange={(e: any) =>
-                          setMissionData({
-                            ...missionData,
-                            token: {
-                              ...missionData.token,
-                              name: e.target.value,
-                            },
-                          })
-                        }
-                        maxLength={32}
-                        disabled={!missionData.token.tradeable}
-                        variant="dark"
-                        formatNumbers={false}
-                        tooltip="The name for your mission token (e.g.: Ethereum, Bitcoin)."
-                      />
-                    </div>
-                    <div className={`${!missionData.token.tradeable && 'opacity-60'}`}>
-                      <Input
-                        id="mission-token-symbol"
-                        label="Token Symbol"
-                        placeholder="Enter a token symbol"
-                        value={missionData.token.symbol}
-                        onChange={(e: any) =>
-                          setMissionData({
-                            ...missionData,
-                            token: {
-                              ...missionData.token,
-                              symbol: e.target.value.toUpperCase(),
-                            },
-                          })
-                        }
-                        maxLength={8}
-                        disabled={!missionData.token.tradeable}
-                        variant="dark"
-                        formatNumbers={false}
-                        tooltip="The symbol for your mission token (e.g.: ETH, BTC)."
-                      />
-                    </div>
-                  </div>
-                </CreateMissionStage>
-              )}
-              {stage === 2 && (
-                <CreateMissionStage
-                  id="mission-details-stage"
-                  account={account}
-                  stage={stage}
-                  setStage={setStage}
-                  action={async () => {
-                    if (missionData.description.length < 10) {
-                      return toast.error('Please enter a mission description', {
-                        style: toastStyle,
-                      })
-                    }
-                    const html = await marked(missionData.description)
-                    setMissionData({ ...missionData, description: html })
-                    return true
-                  }}
-                >
-                  <StandardButton
-                    className="gradient-2 rounded-full"
-                    hoverEffect={false}
-                    onClick={() => {
-                      if (isUploadingImage) return
-                      setMarkdown(MISSION_DESCRIPTION_TEMPLATE)
-                    }}
-                    disabled={isUploadingImage}
-                  >
-                    Restore Template
-                  </StandardButton>
-                  <div
-                    id="mission-description-editor"
-                    className="pt-2 rounded-b-[0px] bg-gradient-to-b from-[#0b0c21] from-50% to-transparent to-50% relative"
-                  >
-                    <NanceEditor
-                      initialValue={
-                        missionData.description.length === 0
-                          ? MISSION_DESCRIPTION_TEMPLATE
-                          : missionData.description
-                      }
-                      fileUploadExternal={async (val) => {
-                        try {
-                          setIsUploadingImage(true)
-                          const res = await pinBlobOrFile(val)
-                          return res.url
-                        } finally {
-                          setIsUploadingImage(false)
-                        }
-                      }}
-                      darkMode={true}
-                      onEditorChange={(m: string) => {
-                        setMissionData({ ...missionData, description: m })
-                      }}
-                    />
-                    {isUploadingImage && (
-                      <div className="absolute inset-0 bg-black bg-opacity-75 flex flex-col items-center justify-center z-50 rounded-b-[0px]">
-                        <img
-                          src="/assets/MoonDAO-Loading-Animation.svg"
-                          alt="Uploading..."
-                          className="w-16 h-16 mb-4"
-                        />
-                        <p className="text-white text-lg font-medium">Uploading image...</p>
-                        <p className="text-gray-300 text-sm mt-2">
-                          Please wait, do not close this window
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                </CreateMissionStage>
-              )}
-              {stage === 3 && (
-                <CreateMissionStage
-                  id="mission-confirmation-stage"
-                  account={account}
-                  stage={stage}
-                  setStage={setStage}
-                  description="Please review your mission details:"
-                  customButton={
-                    <PrivyWeb3Button
-                      id="launch-mission-button"
-                      label={
-                        <div className="flex items-center gap-2">
-                          Launch Your Mission
-                          <RocketLaunchIcon width={20} height={20} />
-                        </div>
-                      }
-                      requiredChain={DEFAULT_CHAIN_V5}
-                      className="gradient-2 rounded-full px-4 py-[7px]"
-                      noPadding
-                      isDisabled={
-                        !agreedToTerms ||
-                        (missionData.token.tradeable && !agreedToTokenNotSecurity) ||
-                        signingTx ||
-                        createdMission
-                      }
-                      action={createMission}
-                    />
-                  }
-                >
-                  <JuiceProviders
-                    /** placeholder, not used since this
-                     * project won't have an id yet **/
-                    projectId={1}
-                    selectedChain={selectedChain}
-                  >
-                    <MissionWideCard
-                      mission={
-                        {
-                          metadata: {
-                            name: missionData.name,
-                            tagline: missionData.tagline,
-                            description: missionData.description,
-                            logoUri: missionData.logoUri,
-                            youtubeLink: missionData.youtubeLink,
-                          },
-                        } as any
-                      }
-                      deadline={
-                        missionData.deadline
-                          ? new Date(missionData.deadline + 'T23:59:59').getTime()
-                          : 0
-                      }
-                      token={missionData.token}
-                      fundingGoal={fundingGoalInETH * 1e18 || 0}
-                      missionImage={missionLogoUri}
-                      showMore={true}
-                      showMoreButton={false}
-                      onlyGoalStat
-                      youtubeVideo
-                    />
-                  </JuiceProviders>
-                  <MissionTokenomicsExplainer />
-                  <ConditionCheckbox
-                    id="terms-checkbox"
-                    label={
-                      <p>
-                        I HAVE READ AND ACCEPTED THE{' '}
-                        <Link
-                          className="text-blue-500 hover:underline"
-                          href="/terms-of-service"
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          TERMS AND CONDITIONS
-                        </Link>{' '}
-                        AND THE{' '}
-                        <Link
-                          className="text-blue-500 hover:underline"
-                          href="/privacy-policy"
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          PRIVACY POLICY
-                        </Link>
-                      </p>
-                    }
-                    agreedToCondition={agreedToTerms}
-                    setAgreedToCondition={setAgreedToTerms}
-                  />
-                  {missionData.token.tradeable && (
-                    <ConditionCheckbox
-                      id="token-security-checkbox"
-                      label={
-                        <p>
-                          I ACKNOWLEDGE THAT THIS TOKEN IS NOT A SECURITY, CARRIES NO PROFIT
-                          EXPECTATION, AND I ACCEPT ALL{' '}
-                          <a
-                            className="text-blue-500 hover:underline"
-                            href="/docs/Launchpad/Launchpad-Disclaimer"
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            RISKS
-                          </a>{' '}
-                          ASSOCIATED WITH PARTICIPATION IN THE MOONDAO LAUNCHPAD.
-                        </p>
-                      }
-                      agreedToCondition={agreedToTokenNotSecurity}
-                      setAgreedToCondition={setAgreedToTokenNotSecurity}
-                    />
-                  )}
-                  {signingTx && (
-                    <p>{`Please sign the transaction in your wallet. After signing you will be redirected to your mission page. This might take a minute. If nothing happens please refresh your page.`}</p>
-                  )}
-                  {createdMission && (
-                    <div className="px-2 flex justify-center items-center gap-4">
-                      <LoadingSpinner />
-                      <p>{`You will be redirected to the Mission page once your payment has been processed. Expect to wait up to 30 seconds.`}</p>
-                    </div>
-                  )}
-                </CreateMissionStage>
+              {field('logo') && (
+                <p role="alert" className={form.error}>
+                  {field('logo')}
+                </p>
               )}
             </div>
+            <div className={form.pair}>
+              <Input
+                id="mission-website"
+                label="Website (optional)"
+                placeholder="https://"
+                value={missionData.infoUri}
+                onChange={(e) => update({ infoUri: e.target.value })}
+                maxLength={500}
+                formatNumbers={false}
+              />
+              <Input
+                id="mission-social"
+                label="Social link (optional)"
+                placeholder="https://"
+                value={missionData.socialLink}
+                onChange={(e) => update({ socialLink: e.target.value })}
+                maxLength={500}
+                formatNumbers={false}
+              />
+            </div>
+            <div>
+              <Input
+                id="mission-youtube"
+                label="YouTube video (optional)"
+                placeholder="https://youtube.com/watch?v="
+                value={missionData.youtubeLink}
+                onChange={(e) => update({ youtubeLink: e.target.value }, 'youtubeLink')}
+                error={field('youtubeLink')}
+                maxLength={500}
+                formatNumbers={false}
+              />
+              <p className={form.hint}>It plays on your mission page.</p>
+            </div>
           </div>
-        </div>
-      </div>
-    </Container>
+        </CreateMissionStage>
+      )}
+      {stage === 1 && (
+        <CreateMissionStage
+          id="mission-goals-stage"
+          account={account}
+          stage={stage}
+          setStage={setStage}
+          header="Funding"
+          description="How much you want to raise, and by when."
+          action={finishStep}
+        >
+          <div className={form.form}>
+            <div>
+              <Input
+                id="funding-goal-input"
+                type="number"
+                label="Funding goal in US dollars"
+                placeholder="Enter a goal in USD"
+                value={missionData.fundingGoal}
+                onChange={(e) =>
+                  update({ fundingGoal: goalFromText(e.target.value) }, 'fundingGoal')
+                }
+                error={field('fundingGoal')}
+                maxLength={15}
+              />
+              <p className={form.hint} aria-live="polite">
+                {goal > 0 && ethPrice
+                  ? `About ${ethAmount(fundingGoalInETH)} ETH today. `
+                  : goal > 0 && !ethPriceIsLoading
+                  ? 'We can’t read the price of ETH right now. You need it to launch, so try again later. '
+                  : ''}
+                Your goal is set in ETH when you launch. It is the total contributors send.
+                MoonDAO’s 2.5% is taken from a successful payout.
+              </p>
+            </div>
+            <FormDate
+              id="mission-deadline"
+              label="Deadline"
+              value={missionData.deadline}
+              onChange={(value) => update({ deadline: value }, 'deadline')}
+              hint="The campaign ends at the end of this day, in your time zone."
+              error={field('deadline')}
+              min={new Date(Date.now() + 24 * 60 * 60 * 1000)} // Tomorrow
+            />
+            <FormYesNo
+              id="mission-refunds-toggle"
+              label="Allow refunds"
+              value={missionData.refundsEnabled}
+              onChange={(value) => update({ refundsEnabled: value })}
+              hint="Yes lets contributors get refunds for 28 days if the mission misses its goal. No means funds are locked once contributed."
+            />
+            <FormYesNo
+              id="mission-token-toggle"
+              label="Create a token that can be traded"
+              value={missionData.token.tradeable}
+              onChange={(value) => updateToken({ tradeable: value })}
+              hint="An ERC-20 token with its own name and symbol. You can launch without one."
+            />
+            {missionData.token.tradeable && (
+              <div className={form.pair}>
+                <Input
+                  id="mission-token-name"
+                  label="Token name"
+                  value={missionData.token.name}
+                  onChange={(e) => updateToken({ name: e.target.value }, 'tokenName')}
+                  error={field('tokenName')}
+                  maxLength={32}
+                  formatNumbers={false}
+                />
+                <Input
+                  id="mission-token-symbol"
+                  label="Token symbol"
+                  placeholder="Up to 8 characters"
+                  value={missionData.token.symbol}
+                  onChange={(e) =>
+                    updateToken({ symbol: e.target.value.toUpperCase() }, 'tokenSymbol')
+                  }
+                  error={field('tokenSymbol')}
+                  maxLength={8}
+                  formatNumbers={false}
+                />
+              </div>
+            )}
+          </div>
+          <MissionMoneyRules />
+        </CreateMissionStage>
+      )}
+      {stage === 2 && (
+        <CreateMissionStage
+          id="mission-details-stage"
+          account={account}
+          stage={stage}
+          setStage={setStage}
+          header="Story"
+          description="Say why the mission matters, who is behind it and what the money pays for. Replace the instructions in italics with your own words."
+          action={finishStep}
+        >
+          <MissionStoryEditor
+            initialValue={
+              missionData.description.length === 0
+                ? MISSION_DESCRIPTION_TEMPLATE
+                : missionData.description
+            }
+            onChange={(description) => update({ description }, 'description')}
+            onUploading={setIsUploadingImage}
+            error={field('description')}
+          />
+          {confirmTemplate ? (
+            <div className={form.notice} data-tone="warn">
+              <p>This replaces everything in the box with the template.</p>
+              <div className="mt-3 flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  className={form.small}
+                  onClick={() => {
+                    replaceStory(MISSION_DESCRIPTION_TEMPLATE)
+                    setConfirmTemplate(false)
+                  }}
+                >
+                  Replace it
+                </button>
+                <button
+                  type="button"
+                  autoFocus
+                  className={form.small}
+                  onClick={() => setConfirmTemplate(false)}
+                >
+                  Keep my story
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div>
+              <button
+                type="button"
+                className={form.small}
+                disabled={isUploadingImage}
+                onClick={() => setConfirmTemplate(true)}
+              >
+                Start again from the template
+              </button>
+            </div>
+          )}
+        </CreateMissionStage>
+      )}
+      {stage === 3 && (
+        <CreateMissionStage
+          id="mission-confirmation-stage"
+          account={account}
+          stage={stage}
+          setStage={setStage}
+          header="Review"
+          description="Check everything before you launch. You can edit the name, logo, links and story later."
+          busy={busy}
+          customButton={
+            <PrivyWeb3Button
+              id="launch-mission-button"
+              label="Launch mission"
+              signInLabel="Sign in to launch"
+              requiredChain={DEFAULT_CHAIN_V5}
+              isDisabled={
+                !agreedToTerms ||
+                (missionData.token.tradeable && !agreedToTokenNotSecurity) ||
+                signingTx ||
+                createdMission
+              }
+              action={async () => {
+                setLaunching(true)
+                try {
+                  await createMission()
+                } finally {
+                  setLaunching(false)
+                }
+              }}
+            />
+          }
+        >
+          <JuiceProviders
+            /** placeholder, not used since this
+             * project won't have an id yet **/
+            projectId={1}
+            selectedChain={selectedChain}
+          >
+            <MissionWideCard
+              mission={
+                {
+                  metadata: {
+                    name: missionData.name,
+                    tagline: missionData.tagline,
+                    description: missionData.description,
+                    logoUri: missionData.logoUri,
+                    youtubeLink: missionData.youtubeLink,
+                  },
+                } as any
+              }
+              deadline={
+                missionData.deadline ? new Date(missionData.deadline + 'T23:59:59').getTime() : 0
+              }
+              token={missionData.token}
+              fundingGoal={fundingGoalInETH * 1e18 || 0}
+              missionImage={missionLogoUri}
+              showMore
+              onlyGoalStat
+            />
+          </JuiceProviders>
+          {missionData.description.includes(TEMPLATE_NOTE) && (
+            <p className={form.notice} data-tone="warn">
+              Your story still has the template’s instructions in it. Go back to Story to take them
+              out.
+            </p>
+          )}
+          <dl className={form.facts}>
+            <div>
+              <dt>Team</dt>
+              <dd>{selectedTeamNFT?.metadata?.name || 'Not chosen'}</dd>
+            </div>
+            <div>
+              <dt>Refunds</dt>
+              <dd>{missionData.refundsEnabled ? '28 days if the goal is missed' : 'No refunds'}</dd>
+            </div>
+            <div>
+              <dt>Token</dt>
+              <dd>
+                {missionData.token.tradeable
+                  ? `${missionData.token.name} (${missionData.token.symbol})`
+                  : 'No token to trade'}
+              </dd>
+            </div>
+            {missionData.infoUri && (
+              <div>
+                <dt>Website</dt>
+                <dd>{missionData.infoUri}</dd>
+              </div>
+            )}
+            {missionData.socialLink && (
+              <div>
+                <dt>Social link</dt>
+                <dd>{missionData.socialLink}</dd>
+              </div>
+            )}
+            {missionData.youtubeLink && (
+              <div>
+                <dt>Video</dt>
+                <dd>{missionData.youtubeLink}</dd>
+              </div>
+            )}
+          </dl>
+          <MissionMoneyRules />
+          <div>
+            <ConditionCheckbox
+              id="terms-checkbox"
+              label={
+                <>
+                  I have read and accepted the{' '}
+                  <a
+                    className="underline"
+                    href="/terms-of-service"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Terms and Conditions
+                  </a>{' '}
+                  and the{' '}
+                  <a className="underline" href="/privacy-policy" target="_blank" rel="noreferrer">
+                    Privacy Policy
+                  </a>
+                  .
+                </>
+              }
+              agreedToCondition={agreedToTerms}
+              setAgreedToCondition={setAgreedToTerms}
+            />
+            {missionData.token.tradeable && (
+              <ConditionCheckbox
+                id="token-security-checkbox"
+                label={
+                  <>
+                    I acknowledge that this token is not a security, carries no profit expectation,
+                    and I accept all{' '}
+                    <a
+                      className="underline"
+                      href="/docs/Launchpad/Launchpad-Disclaimer"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      risks
+                    </a>{' '}
+                    associated with participation in the MoonDAO Launchpad.
+                  </>
+                }
+                agreedToCondition={agreedToTokenNotSecurity}
+                setAgreedToCondition={setAgreedToTokenNotSecurity}
+              />
+            )}
+          </div>
+          <div role="status">
+            {createdMission ? (
+              <div className={styles.waiting}>
+                <LoadingSpinner />
+                <p>Your mission launched. We’re opening its page, which can take 2 minutes.</p>
+              </div>
+            ) : (
+              signingTx && (
+                <p>
+                  Confirm in your wallet, then keep this page open. We’ll take you to your mission
+                  when it’s ready.
+                </p>
+              )
+            )}
+          </div>
+          {launchError && (
+            <p role="alert" className={form.notice} data-tone="bad">
+              {launchError}
+            </p>
+          )}
+        </CreateMissionStage>
+      )}
+    </div>
   )
 }
