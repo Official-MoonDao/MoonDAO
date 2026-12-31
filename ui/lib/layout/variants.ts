@@ -12,6 +12,7 @@ export type CardLayout = 'standard' | 'wide' | 'compact' | 'stats' | 'feature' |
 export type ModalSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl' | 'full'
 export type InputVariant = 'standard' | 'modern' | 'dark' | 'default'
 export type InputSize = 'sm' | 'md' | 'lg'
+
 export const cardSizes = {
   sm: 'max-w-[300px]',
   md: 'max-w-[400px]',

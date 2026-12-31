@@ -48,6 +48,7 @@ export const MOONDAO_SAFES = [
     name: 'Base Multichain',
   },
 ]
+
 interface DeFiData {
   totalAssets?: {
     USD: number
