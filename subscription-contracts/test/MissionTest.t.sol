@@ -553,6 +553,10 @@ contract MissionTest is Test, Config {
 
         Vesting teamVesting = Vesting(missionCreator.missionIdToTeamVesting(missionId));
         Vesting moonDAOVesting = Vesting(missionCreator.missionIdToMoonDAOVesting(missionId));
+        assertEq(address(teamVesting.refundWindow()), missionCreator.missionIdToPayHook(missionId));
+        assertEq(address(moonDAOVesting.refundWindow()), missionCreator.missionIdToPayHook(missionId));
+        assertEq(teamVesting.projectId(), projectId);
+        assertEq(moonDAOVesting.projectId(), projectId);
         // Can only set token once
         vm.expectRevert("only factory");
         moonDAOVesting.setToken(address(0));
