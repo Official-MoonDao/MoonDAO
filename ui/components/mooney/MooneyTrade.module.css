@@ -258,6 +258,21 @@
   color: var(--muted);
 }
 
+.accept {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 2.75rem;
+  margin-top: 0.35rem;
+  cursor: pointer;
+}
+
+.accept input {
+  width: 1.15rem;
+  height: 1.15rem;
+  accent-color: var(--sun);
+}
+
 .noticeTitle {
   display: flex;
   align-items: center;
