@@ -56,6 +56,64 @@ export function slideLens(camera: Lens, { right, up }: { right: number; up: numb
   camera.setViewOffset(aspect, 1, -right * aspect, up, aspect, 1)
 }
 
+// Between a name and the edge of the free part, and between a name and its machine, in pixels.
+const TAG_MARGIN = 6
+export const TAG_LIFT = 6
+// How far over the top edge a name's anchor may be with its machine still in view.
+const TAG_OVER = 60
+const clamp = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v))
+
+/**
+ * Where to hang a machine's name so all of it can be read: `at` is the point just over the
+ * machine, and the answer is the middle of the name's underside, `TAG_LIFT` lower. A machine
+ * near an edge would push its own name off a phone or behind the "Hide panels" button. Once
+ * the machine itself leaves, its name leaves too.
+ */
+export function tagPlace(
+  at: { x: number; y: number },
+  tag: { width: number; height: number },
+  view: { width: number; covered: Covered }
+): { x: number; y: number } {
+  const seenY = Math.max(-TAG_OVER, at.y)
+  const lowest = tag.height + TAG_LIFT + TAG_MARGIN
+  const y = Math.max(lowest, seenY) + (at.y - seenY)
+
+  // The button's corner, see .hide in BasePanel.module.css. A name slides past it over a
+  // few pixels, so none jumps while the camera moves.
+  const button = view.width < 480 ? { width: 58, height: 60 } : { width: 176, height: 70 }
+  const beside = clamp((button.height + TAG_MARGIN - (y - TAG_LIFT - tag.height)) / 16, 0, 1)
+  const left = view.covered.left * view.width
+  const right = view.width - button.width * beside
+  const reach = tag.width / 2 + TAG_MARGIN
+  if (right - left <= reach * 2) return { x: at.x, y }
+  const seenX = clamp(at.x, left, view.width)
+  return { x: clamp(seenX, left + reach, right - reach) + (at.x - seenX), y }
+}
+
+export type Box = { left: number; right: number; top: number; bottom: number }
+
+/**
+ * How far up (negative) or down a name has to move to stay off the ones already placed: the
+ * shortest way, and never so far that it stops belonging to its machine. Zero leaves it be.
+ */
+export function nudge(name: Box, placed: readonly Box[]): number {
+  const gap = 3
+  const free = (by: number) =>
+    name.top + by >= 0 &&
+    placed.every(
+      (o) =>
+        name.left >= o.right ||
+        name.right <= o.left ||
+        name.top + by > o.bottom + 1 ||
+        name.bottom + by < o.top - 1
+    )
+  if (free(0)) return 0
+  const ways = placed
+    .flatMap((o) => [o.top - gap - name.bottom, o.bottom + gap - name.top])
+    .filter((by) => Math.abs(by) <= name.bottom - name.top + 10 && free(by))
+  return ways.sort((a, b) => Math.abs(a) - Math.abs(b))[0] ?? 0
+}
+
 /** The free part as angles off its own middle, with room for the names above the machines. */
 export function clearOf(view: { width: number; height: number }, covered: Covered): ClearOfPanels {
   const freeHeight = 1 - covered.bottom

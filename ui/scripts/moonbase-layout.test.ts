@@ -5,7 +5,15 @@ import assert from 'assert'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { SEED_ATLAS, projectById } from '../lib/lunar-atlas'
 import { CREWED_PAD_R_M, crewedPadOf } from '../lib/lunar-atlas/baseplan'
-import { clearOf, coveredBy, lensShift, slideLens } from '../lib/lunar-atlas/clearView'
+import {
+  clearOf,
+  coveredBy,
+  lensShift,
+  nudge,
+  slideLens,
+  TAG_LIFT,
+  tagPlace,
+} from '../lib/lunar-atlas/clearView'
 import { buildColonyLayout, raceShot } from '../lib/lunar-atlas/colonyLayout'
 import { plotGroundM } from '../lib/lunar-atlas/footprints'
 import { latLonToVector3, MOON_RADIUS_M } from '../lib/lunar-atlas/geo'
@@ -145,6 +153,60 @@ describe('Moon Base Zero, as laid out', () => {
       // Half a window is 1, so shares of the window count double.
       assert.ok(Math.abs(now.middle - 0.3) < 1e-9 && Math.abs(now.y - 0.4) < 1e-9)
     }
+  })
+
+  it('keeps the name of a machine at the edge readable', () => {
+    const tag = { width: 120, height: 26 }
+    const phone = { width: 390, covered: { left: 0, bottom: 0.6 } }
+    const desktop = { width: 1440, covered: { left: 0.3, bottom: 0 } }
+    const box = (at: { x: number; y: number }, view: typeof phone) => {
+      const { x, y } = tagPlace(at, tag, view)
+      const bottom = y - TAG_LIFT
+      return { left: x - 60, right: x + 60, top: bottom - tag.height, bottom }
+    }
+    for (const view of [phone, desktop]) {
+      const from = view.covered.left * view.width
+      // The "Hide panels" button: 12 or 24 px off the corner.
+      const button = view === phone ? { left: 334, bottom: 56 } : { left: 1272, bottom: 68 }
+      for (const x of [0, 0.05, 0.16, 0.5, 0.9, 0.97, 1].map((s) => from + s * (view.width - from)))
+        for (const y of [-40, 0, 30, 90, 200]) {
+          const b = box({ x, y }, view)
+          const at = `${x.toFixed(0)}, ${y} puts a name at ${JSON.stringify(b)}`
+          assert.ok(b.left >= from && b.right <= view.width && b.top >= 0, at)
+          assert.ok(b.right <= button.left || b.top >= button.bottom, at)
+        }
+    }
+    // In the open it stays right over its machine.
+    assert.deepEqual(tagPlace({ x: 195, y: 150 }, tag, phone), { x: 195, y: 150 })
+    // It leaves with its machine, without a jump.
+    assert.ok(box({ x: -200, y: 150 }, phone).right < 0)
+    assert.ok(box({ x: 195, y: -200 }, phone).bottom < 0)
+    for (let y = -120; y < 200; y += 1) {
+      const [a, b] = [y, y + 1].map((v) => tagPlace({ x: 380, y: v }, tag, phone))
+      assert.ok(Math.abs(a.x - b.x) < 5 && Math.abs(a.y - b.y) < 2, `a jump at ${y}`)
+    }
+  })
+
+  it('keeps two names from covering each other', () => {
+    const name = (left: number, top: number) => ({
+      left,
+      right: left + 120,
+      top,
+      bottom: top + 26,
+    })
+    const other = name(0, 100)
+    assert.equal(nudge(other, []), 0)
+    assert.equal(nudge(other, [name(130, 100)]), 0)
+    for (const top of [80, 95, 100, 105, 120]) {
+      const by = nudge(name(60, top), [other])
+      assert.ok(top + by >= other.bottom || top + 26 + by <= other.top, `${top} moves ${by}`)
+      assert.ok(Math.abs(by) <= 30, `${top} moves ${by}`)
+    }
+    // At the top of the view the only way is down.
+    assert.ok(nudge(name(60, 4), [name(0, 10)]) > 0)
+    // Boxed in, it stays with its machine instead of wandering off.
+    const wall = [40, 66, 92, 118, 144, 170].map((top) => name(0, top))
+    assert.equal(nudge(name(60, 100), wall), 0)
   })
 
   it('keeps the crewed landers on their pads', () => {

@@ -27,6 +27,14 @@
   pointer-events: auto;
   cursor: pointer;
   touch-action: manipulation;
+  /* Out of the way of another name. See nudge in clearView.ts. */
+  transform: translateY(var(--nudge, 0px));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .machine {
+    transition: transform 180ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
 }
 
 .machine::before {
@@ -64,7 +72,9 @@
     font-size: 0.875rem;
   }
 
-  .far {
+  /* The chances are in the list right below, and the names need the room. */
+  .far,
+  .machine b {
     display: none;
   }
 }

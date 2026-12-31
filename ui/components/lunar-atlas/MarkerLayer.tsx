@@ -92,6 +92,7 @@ import ProjectModel, {
 } from './ProjectModel'
 import { SolarMast } from './models/site'
 import { padCoreRadius } from './planSeat'
+import MachineTag from './MachineTag'
 import OutpostSign from './OutpostSign'
 import sceneLabel from './SceneLabel.module.css'
 import type { RadiusAt } from './useTerrainSampler'
@@ -253,6 +254,7 @@ function CompetitorPlot({
   scenery,
   alone,
   noseAlong,
+  covered,
 }: {
   project: Project
   // What its race calls it, on the tag over it.
@@ -297,6 +299,7 @@ function CompetitorPlot({
   scenery?: boolean
   // Without what stands beside it. See ColonyLayout's scenery.
   alone?: boolean
+  covered?: Covered
 }) {
   const groupRef = useRef<THREE.Group>(null)
 
@@ -473,42 +476,15 @@ function CompetitorPlot({
       {/* The asset's own name. Shown on hover, and for the whole field while
           its race is open — which is how you tell three reactors apart. */}
       {(called || raceOpen) && !cinematic && !scenery && (
-        <Html
+        <MachineTag
+          id={project.id}
           position={labelAt}
-          center
-          zIndexRange={[20, 0]}
-          style={{ pointerEvents: 'none' }}
-        >
-          {/* The card hangs ABOVE its anchor rather than being centred on it.
-              `center` alone puts the anchor through the middle of the card,
-              which is harmless for a 4 m lander and fatal for a 40 cm rover:
-              the card is a fixed ~40 px of screen whatever it is naming, while
-              the lift that positions it shrinks with the hardware. On the
-              First Tracks field that inverted — a 26 cm Tenacious stands about
-              7 px tall under a card six times that, so the card covered the
-              whole machine and four of the five rovers read as not rendering
-              at all. Shifting the card up by half its own height puts its
-              bottom edge on the anchor, which holds at any zoom and for any
-              size of hardware, rather than only for hardware big enough to
-              stick out from behind its own name. */}
-          <div style={{ transform: 'translateY(calc(-50% - 6px))' }}>
-            {/* A 38 cm rover is a hard thing to hit with a thumb. Its name isn't. The list in
-                the panel does the same for a keyboard. */}
-            <button
-              type="button"
-              tabIndex={-1}
-              onClick={(e) => {
-                e.stopPropagation()
-                onSelect?.()
-              }}
-              className={`${sceneLabel.label} ${sceneLabel.machine}`}
-              data-called={called}
-            >
-              {name}
-              {chance !== undefined && <b>{Math.round(chance * 100)}%</b>}
-            </button>
-          </div>
-        </Html>
+          name={name}
+          chance={chance}
+          called={called}
+          covered={covered}
+          onSelect={onSelect}
+        />
       )}
     </group>
   )
@@ -1492,6 +1468,7 @@ export default function MarkerLayer({
                     radiusAt={radiusAt}
                     cinematic={cinematic}
                     noseAlong={noseAlong}
+                    covered={covered}
                   />
 
                   {patrol && (
