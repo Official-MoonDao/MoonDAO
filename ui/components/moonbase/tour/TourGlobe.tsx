@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { stopFocus, type TourTarget } from '@/lib/moonbase-tour/stops'
 import { SEED_ATLAS } from '@/lib/lunar-atlas'
-import { useSitedColony } from '@/lib/lunar-atlas/colonyLayout'
+import { raceShot, useSitedColony } from '@/lib/lunar-atlas/colonyLayout'
 import { TIME_STATUS_OPACITY } from '@/lib/lunar-atlas/display'
 import {
   atlasNowYear,
@@ -29,7 +29,10 @@ export default function TourGlobe({ target, build, onReady }: TourGlobeProps) {
     dataset.sharedGoals
   )
 
-  const focus = useMemo(() => stopFocus(target, layout), [target, layout])
+  const focus = useMemo(
+    () => stopFocus(target, layout, (raceId) => raceShot(raceId, layout, dataset.projects)),
+    [target, layout, dataset.projects]
+  )
 
   const range = useMemo(() => datasetYearRange(dataset), [dataset])
 

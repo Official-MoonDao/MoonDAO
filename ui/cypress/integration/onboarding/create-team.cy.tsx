@@ -152,6 +152,21 @@ describe('<CreateTeam />', () => {
     cy.screenshot('team-pay-390', { capture: 'viewport' })
   })
 
+  it('asks visitors inside another app to switch browsers before they pay', () => {
+    const original = window.navigator.userAgent
+    const setUserAgent = (value: string) =>
+      Object.defineProperty(window.navigator, 'userAgent', { value, configurable: true })
+    setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) Twitter for iPhone/10.63')
+    mountScreen()
+    cy.get('[data-testid="in-app-browser-notice"]')
+      .should('contain', 'Open this page in Safari')
+      .and('contain', "You're in X's built-in browser")
+    mountScreen({ step: 'welcome', cardName: 'Lunar Lab' })
+    cy.contains('Your team is live').should('be.visible')
+    cy.get('[data-testid="in-app-browser-notice"]').should('not.exist')
+    cy.then(() => setUserAgent(original))
+  })
+
   it('shows the ETH price, and no dollar figure, without a live quote', () => {
     mountScreen({ priceUsd: null })
     cy.contains('0.36 ETH').should('be.visible')

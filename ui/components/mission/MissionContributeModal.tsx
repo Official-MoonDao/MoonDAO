@@ -54,6 +54,7 @@ import { arbitrum, ethereum, sepolia, optimismSepolia } from '@/lib/rpc/chains'
 import { useGasPrice } from '@/lib/rpc/useGasPrice'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import { addNetworkToWallet } from '@/lib/thirdweb/addNetworkToWallet'
+import { assertTxSucceeded, TransactionRevertedError } from '@/lib/thirdweb/assertTxSucceeded'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import client from '@/lib/thirdweb/client'
 import useContract from '@/lib/thirdweb/hooks/useContract'
@@ -74,6 +75,7 @@ import DirectoryImage from '@/components/directory/DirectoryImage'
 import home from '@/components/home/citizen/CitizenHome.module.css'
 import Modal from '@/components/layout/Modal'
 import NetworkSelector from '@/components/thirdweb/NetworkSelector'
+import InAppBrowserNotice from '../onboarding/InAppBrowserNotice'
 import { FundOnramp } from '../onramp/FundOnramp'
 import ConditionCheckbox from '../layout/ConditionCheckbox'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
@@ -353,19 +355,16 @@ export default function MissionContributeModal({
     return router?.query?.agreed === 'true'
   })
   const [isAutoTriggering, setIsAutoTriggering] = useState(() => {
-    if (typeof window === 'undefined') return false
-    const storedJWT = getStoredJWT()
-    const isPostOnramp = router?.query?.onrampSuccess === 'true'
-    return !!storedJWT || isPostOnramp
+    // A saved checkout alone is not a return: they may have left without paying.
+    return router?.query?.onrampSuccess === 'true' && !!getStoredJWT()
   })
+  // The wait drops `onrampSuccess` from the URL when it ends, however it ends.
+  const returningFromOnramp = router?.query?.onrampSuccess === 'true'
+  useEffect(() => {
+    if (router?.isReady && !returningFromOnramp) setIsAutoTriggering(false)
+  }, [router?.isReady, returningFromOnramp])
   const [jwtVerificationError, setJwtVerificationError] = useState<string | null>(null)
   const [transactionRejected, setTransactionRejected] = useState(false)
-  // True while the automatic post-onramp flow is driving buyMissionToken. That
-  // flow retries on transient failures right after the reload, so we suppress
-  // the generic failure toast in that window (the modal already shows a
-  // "Transaction Rejected" notice) to avoid a false "failed" flash immediately
-  // before the retry succeeds.
-  const autoContributionInFlightRef = useRef(false)
 
   const primaryTerminalContract = useContract({
     address: primaryTerminalAddress,
@@ -1402,7 +1401,7 @@ export default function MissionContributeModal({
     // user can retry instead of staring at a spinner.
     const awaitReceipt = async (submitted: any): Promise<any> =>
       Promise.race([
-        waitForReceipt(submitted),
+        waitForReceipt(submitted).then(assertTxSucceeded),
         new Promise<never>((_, reject) =>
           setTimeout(
             () =>
@@ -1803,6 +1802,8 @@ export default function MissionContributeModal({
       if (isUserRejection) {
         // User dismissed the wallet prompt — not a failure.
         toast('Transaction cancelled.', { style: toastStyle })
+      } else if (error instanceof TransactionRevertedError) {
+        toast.error(error.message, { style: toastStyle, duration: 8000 })
       } else if (isReceiptTimeout) {
         // The tx was broadcast but we stopped waiting for the receipt; it may
         // still confirm. Don't call it a failure.
@@ -1810,10 +1811,7 @@ export default function MissionContributeModal({
           'Your transaction was sent and may still confirm. Check your wallet activity before retrying.',
           { style: toastStyle, icon: '⏳', duration: 8000 }
         )
-      } else if (!autoContributionInFlightRef.current) {
-        // Only surface the generic failure for a user-initiated attempt. The
-        // automatic post-onramp flow retries and shows its own notice, so a
-        // toast here would flash "failed" right before a successful retry.
+      } else {
         toast.error('Failed to purchase tokens', {
           style: toastStyle,
         })
@@ -1973,16 +1971,19 @@ export default function MissionContributeModal({
       await refetchNativeBalance()
     },
     onTransaction: async () => {
-      autoContributionInFlightRef.current = true
       try {
         await buyMissionToken()
       } catch (error) {
         setTransactionRejected(true)
         setIsAutoTriggering(false)
         throw error
-      } finally {
-        autoContributionInFlightRef.current = false
       }
+    },
+    onFundsMissing: () => {
+      toast(
+        'Your funds have not arrived yet. If you already paid, wait a few minutes before you try again.',
+        { style: toastStyle, icon: '⏳', duration: 12000 }
+      )
     },
     onFormRestore: (restored: any) => {
       const fd = restored?.formData ?? restored
@@ -2299,6 +2300,8 @@ export default function MissionContributeModal({
           missionName={prize?.title || mission?.metadata?.name}
           onClose={handleModalClose}
         />
+
+        {!showBackPrompt && <InAppBrowserNotice />}
 
         {showBackPrompt ? (
           <div className={styles.form}>

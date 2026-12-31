@@ -729,10 +729,10 @@ export default function WeeklyRewardPool() {
                 <p className="text-white font-semibold text-sm mb-2">How Weekly Rewards Work</p>
                 <ul className="text-white/70 text-xs space-y-1.5">
                   <li>• Lock MOONEY to earn vMOONEY voting power</li>
-                  <li>• Protocol fees are collected each week from MoonDAO activity</li>
-                  <li>• Rewards are distributed proportionally to vMOONEY holders</li>
+                  <li>• Trading fees come from MoonDAO&apos;s own MOONEY pools</li>
+                  <li>• Each week they are split among the vMOONEY holders who checked in</li>
                   <li>• More vMOONEY = a larger share of the weekly pool</li>
-                  <li>• Check in weekly to claim your portion</li>
+                  <li>• Rewards are sent to your wallet, with nothing to claim</li>
                 </ul>
               </div>
             </div>

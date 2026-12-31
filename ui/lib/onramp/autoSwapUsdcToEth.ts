@@ -96,6 +96,13 @@ export async function readArbitrumUsdcBalance(address: string): Promise<number> 
   return Number(raw) / 1e6
 }
 
+/**
+ * The conversion did not happen and never will. Privy answers a repeated
+ * idempotency key with the stored result for 24 hours, so trying again needs a
+ * new key. Any other error may still be a conversion in progress.
+ */
+export class SwapRejectedError extends Error {}
+
 export interface ExecuteAutoSwapParams {
   address: string
   usdcAmount: string
@@ -138,7 +145,10 @@ export async function executeAutoUsdcToEthSwap({
 
   const execData = await execRes.json().catch(() => ({}))
   if (!execRes.ok || !execData?.actionId) {
-    throw new Error(execData?.error || 'Could not start automatic USDC to ETH conversion.')
+    const message = execData?.error || 'Could not start automatic USDC to ETH conversion.'
+    // Other 5xx answers do not say whether Privy started the conversion.
+    const neverStarted = !execRes.ok && (execRes.status < 500 || execRes.status === 503)
+    throw neverStarted ? new SwapRejectedError(message) : new Error(message)
   }
 
   const actionId: string = execData.actionId
@@ -149,7 +159,9 @@ export async function executeAutoUsdcToEthSwap({
     return { actionId, status: 'succeeded' }
   }
   if (immediate === 'failed') {
-    throw new Error('Automatic USDC to ETH conversion failed. Your USDC is safe in your wallet.')
+    throw new SwapRejectedError(
+      'Automatic USDC to ETH conversion failed. Your USDC is safe in your wallet.'
+    )
   }
 
   for (let attempt = 0; attempt < SWAP_POLL_MAX_ATTEMPTS; attempt++) {
@@ -179,7 +191,7 @@ export async function executeAutoUsdcToEthSwap({
       return { actionId, status: 'succeeded' }
     }
     if (state === 'failed') {
-      throw new Error(
+      throw new SwapRejectedError(
         statusData?.failureReason ||
           'Automatic USDC to ETH conversion failed. Your USDC is safe in your wallet.'
       )

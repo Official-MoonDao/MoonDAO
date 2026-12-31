@@ -2,13 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import dynamic from 'next/dynamic'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import * as THREE from 'three'
-import {
-  STAGE_CAMERA,
-  STAGE_MARKS,
-  STAGE_ROCKET,
-  stageGround,
-  type StageStep,
-} from '@/lib/home/moonBaseStage'
+import { STAGE_CAMERA, STAGE_MARKS, stageGround, type StageStep } from '@/lib/home/moonBaseStage'
 import { projectById, SEED_ATLAS } from '@/lib/lunar-atlas'
 import { dirAt, useSitedColony } from '@/lib/lunar-atlas/colonyLayout'
 import { latLonToVector3, surfaceNormal } from '@/lib/lunar-atlas/geo'
@@ -107,7 +101,12 @@ function CameraAndPass({ pass }: { pass: StagePass }) {
       const sky = o.renderOrder < 0 || o.getWorldPosition(at).length() > GLOBE_RADIUS * 4
       // The stains round each machine are flat decals with no normals to draw.
       const flat = o instanceof THREE.Mesh && !o.geometry.attributes.normal
-      if ((sky || flat) && o.visible) hidden.push(o)
+      // Pools of lamplight hang just over the ground and can't be seen by day. Painted
+      // solid, they would stand above the horizon as hills.
+      const glow =
+        o instanceof THREE.Mesh &&
+        [o.material].flat().some((m) => m.blending === THREE.AdditiveBlending)
+      if ((sky || flat || glow) && o.visible) hidden.push(o)
     })
     for (const o of hidden) o.visible = false
     scene.overrideMaterial = override[pass]
@@ -143,16 +142,16 @@ export default function HomeStage() {
   const staged = useMemo(() => {
     const plots = new Map(layout.plots)
     const [slot] = [...plots.values()].map((plot) => plot.slot)
-    const cast = [...STAGE_MARKS, STAGE_ROCKET]
     const scenery = layout.scenery.filter(
-      (item) => !cast.some((mark) => mark.projectId === item.project.id)
+      (item) => !STAGE_MARKS.some((mark) => mark.projectId === item.project.id)
     )
-    for (const mark of cast) {
+    for (const mark of STAGE_MARKS) {
       const project = projectById(SEED_ATLAS, mark.projectId)
       if (!project) throw new Error(`${mark.projectId} is not in the atlas`)
       const { east, north } = stageGround(mark.aheadM, mark.rightM)
       plots.delete(mark.projectId)
-      scenery.push({ project, dir: dirAt(east, north), slot })
+      // VIPER has a mark of its own, so MK1 stands without it.
+      scenery.push({ project, dir: dirAt(east, north), slot, alone: true })
     }
     return { ...layout, plots, scenery }
   }, [layout])

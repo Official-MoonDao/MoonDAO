@@ -202,6 +202,7 @@ describe('forecast share pick and preview card', () => {
     assert.strictEqual(crewed?.raceName, undefined)
     for (const [race, pick] of [
       [LANDING, 'Other entrants'],
+      [LANDING, 'Any other team'],
       [LANDING, 'Open Field'],
       [LANDING, 'Team #3'],
       [LANDING, 'zeno-harmonia'],
@@ -217,7 +218,7 @@ describe('forecast share pick and preview card', () => {
       forecastShareText('Blue Ghost M2', LANDING),
       "My forecast for the next successful lunar landing: Blue Ghost M2 (Firefly Aerospace) 🌕\n\nWho's your pick?"
     )
-    for (const field of ['Other entrants', 'Open Field', 'Other']) {
+    for (const field of ['Any other team', 'Other entrants', 'Open Field', 'Other']) {
       assert.strictEqual(
         forecastShareText(field, LANDING),
         "My forecast for the next successful lunar landing: the Open Field 🌕\n\nWho's your pick?"

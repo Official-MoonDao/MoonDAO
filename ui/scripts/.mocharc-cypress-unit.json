@@ -19,9 +19,11 @@
     "scripts/shared-bundle.test.ts",
     "lib/wallet/savedSession.test.ts",
     "lib/treasury/treasuryReceipts.test.ts",
+    "lib/tokens/nextFeeDistribution.test.ts",
     "lib/utils/inAppBrowser.test.ts",
     "lib/forecasts/forecastShare.test.ts",
     "lib/analytics/moonbaseEngagement.test.ts",
+    "scripts/mooney-routes.test.ts",
     "scripts/jobs-board.test.ts",
     "scripts/apply-link.test.ts",
     "lib/analytics/ga4DataApi.test.ts",
@@ -133,6 +135,7 @@
     "cypress/integration/lib/layout/styles.cy.tsx",
     "cypress/integration/lib/mission/mission-config.cy.ts",
     "cypress/integration/lib/mission/mission-preview.cy.ts",
+    "cypress/integration/lib/mission/refund-quote.cy.ts",
     "cypress/integration/lib/mooney/contract-addresses.cy.ts",
     "cypress/integration/lib/network/utils.cy.ts",
     "cypress/integration/lib/search/advanced-search.cy.ts",
@@ -149,6 +152,8 @@
     "scripts/profile-links.test.ts",
     "scripts/citizen-links.test.ts",
     "scripts/lock-form.test.ts",
-    "scripts/hero-intro.test.ts"
+    "scripts/hero-intro.test.ts",
+    "scripts/home-moon-base.test.ts",
+    "scripts/moonbase-panels.test.ts"
   ]
 }

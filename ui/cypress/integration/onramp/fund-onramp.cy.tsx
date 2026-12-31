@@ -2,6 +2,7 @@ import TestnetProviders from '@/cypress/mock/TestnetProviders'
 import { mockModule, settlePrivyButton } from '@/cypress/mock/mockModule'
 import * as AutoSwap from '@/lib/onramp/autoSwapUsdcToEth'
 import { arbitrum } from '@/lib/rpc/chains'
+import * as WalletHooks from '@/lib/wallet/hooks'
 import type { FundOnramp as FundOnrampComponent } from '@/components/onramp/FundOnramp'
 import '../../../styles/globals.css'
 
@@ -9,6 +10,7 @@ const card = {
   deposit: (): Promise<{ status: string }> => new Promise(() => {}),
   readBalance: async () => 0,
   autoSwap: false,
+  accessToken: async (): Promise<string | null> => null,
 }
 mockModule(require.resolve('@/lib/privy/hooks/useCardDeposit'), {
   useCardDeposit: () => () => card.deposit(),
@@ -17,6 +19,10 @@ mockModule(require.resolve('@/lib/onramp/autoSwapUsdcToEth'), {
   ...AutoSwap,
   canAutoSwapUsdcToEth: () => card.autoSwap,
   readArbitrumUsdcBalance: () => card.readBalance(),
+})
+mockModule(require.resolve('@/lib/wallet/hooks'), {
+  ...WalletHooks,
+  getAccessToken: () => card.accessToken(),
 })
 const FundOnramp: typeof FundOnrampComponent = require('@/components/onramp/FundOnramp').FundOnramp
 
@@ -347,6 +353,104 @@ describe('<FundOnramp />', () => {
       cy.contains('button', 'Try again').click()
       cy.get('[data-testid="onramp-status"]').should('contain', 'One step left')
       cy.then(() => expect(reads).to.be.greaterThan(2))
+    })
+
+    it('does not say nothing was charged when the payment could not be checked', () => {
+      card.deposit = async () => {
+        throw new Error('Could not confirm payment status yet.')
+      }
+      mountFundOnramp({ checkBalanceSufficient: () => Promise.resolve(false) })
+
+      pay()
+      cy.get('[data-testid="onramp-status"]').should(
+        'contain',
+        'Waiting for your payment to arrive'
+      )
+      cy.contains('You haven’t been charged').should('not.exist')
+    })
+
+    describe('converting what arrived', () => {
+      let converted: boolean
+      const requests: { idempotencyKey: string; amount: string }[] = []
+      const answerInTurn = (...answers: any[]) =>
+        cy
+          .intercept('POST', '/api/privy/swap/execute', (req) => {
+            requests.push(req.body)
+            const answer = answers[Math.min(requests.length, answers.length) - 1]
+            converted = answer.converts ?? false
+            req.reply(answer.response)
+          })
+          .as('convert')
+      const succeeds = {
+        converts: true,
+        response: { body: { actionId: 'two', status: 'succeeded' } },
+      }
+
+      beforeEach(() => {
+        converted = false
+        requests.length = 0
+        let paid = false
+        card.accessToken = async () => 'token'
+        card.deposit = async () => {
+          paid = true
+          return { status: 'confirmed' }
+        }
+        card.readBalance = async () => (paid && !converted ? 70 : 0)
+      })
+      afterEach(() => {
+        card.accessToken = async () => null
+      })
+
+      const mountUntilConverted = () =>
+        mountFundOnramp({
+          checkBalanceSufficient: async () => converted,
+          onBalanceSufficient: cy.stub().as('paid'),
+        })
+
+      it('asks again with a new key after a refusal, which would only be repeated', () => {
+        answerInTurn({ response: { body: { actionId: 'one', status: 'failed' } } }, succeeds)
+        mountUntilConverted()
+
+        pay()
+        cy.contains('One step left', { timeout: 8000 }).should('be.visible')
+        cy.contains('button', 'Try again').click()
+        cy.get('@paid', { timeout: 8000 }).should('have.been.calledOnce')
+        cy.then(() => {
+          expect(requests).to.have.length(2)
+          expect(requests[1].idempotencyKey).not.to.equal(requests[0].idempotencyKey)
+          expect(storedIntent()).to.equal(null)
+        })
+      })
+
+      it('repeats the same request when it is unknown whether the first went through', () => {
+        answerInTurn(
+          // It did go through: the USDC is gone by the time the buyer tries again.
+          { converts: true, response: { statusCode: 504, body: { error: 'No answer' } } },
+          succeeds
+        )
+        mountUntilConverted()
+
+        pay()
+        cy.contains('One step left', { timeout: 8000 }).should('be.visible')
+        cy.contains('button', 'Try again').click()
+        cy.get('@paid', { timeout: 8000 }).should('have.been.calledOnce')
+        cy.then(() => {
+          expect(requests).to.have.length(2)
+          expect(requests[1]).to.deep.equal(requests[0])
+        })
+      })
+
+      it('picks up where it was after a reload', () => {
+        answerInTurn({ response: { statusCode: 504, body: { error: 'No answer' } } }, succeeds)
+        mountUntilConverted()
+
+        pay()
+        cy.contains('One step left', { timeout: 8000 }).should('be.visible')
+        cy.then(() => expect(JSON.parse(storedIntent()!).swap).to.have.property('idempotencyKey'))
+        mountUntilConverted()
+        cy.get('@paid', { timeout: 8000 }).should('have.been.calledOnce')
+        cy.then(() => expect(requests[1]).to.deep.equal(requests[0]))
+      })
     })
   })
 })

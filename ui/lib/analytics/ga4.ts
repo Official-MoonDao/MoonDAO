@@ -352,7 +352,15 @@ export function trackCitizenPhotoUploaded(params: {
   )
 }
 
-const IN_APP_APPS = ['instagram', 'facebook', 'threads', 'tiktok', 'linkedin', 'snapchat'] as const
+const IN_APP_APPS = [
+  'instagram',
+  'facebook',
+  'threads',
+  'tiktok',
+  'linkedin',
+  'snapchat',
+  'x',
+] as const
 const IN_APP_OSES = ['ios', 'android', 'other'] as const
 const IN_APP_ACTIONS = ['open_link', 'copy_link', 'continue_here'] as const
 

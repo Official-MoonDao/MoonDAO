@@ -209,6 +209,17 @@ describe('lunar-atlas selectors', () => {
       expect(projectStateAtYear(stopped, 2029, NOW).status).to.equal('achieved')
       expect(projectStateAtYear(stopped, 2030, NOW).status).to.equal('cancelled')
     })
+
+    // ispace lost its 2030 delivery for Draper and still flies in 2028. The page took the
+    // whole lander for cancelled and left its lot empty.
+    it('keeps a lander whose later delivery was cancelled while an earlier one still flies', () => {
+      const flying = makeProject({
+        milestones: [ms('a', '2028', 'planned'), ms('b', '2030', 'cancelled')],
+      })
+      expect(projectStateAtYear(flying, 2050, NOW).status).to.equal('planned')
+      const ispace = SEED_ATLAS.projects.find((p) => p.id === 'ispace-apex')!
+      expect(projectStateAtYear(ispace, 2050, NOW).status).to.equal('planned')
+    })
   })
 
   describe('date range helpers', () => {

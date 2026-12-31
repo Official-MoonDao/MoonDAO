@@ -479,6 +479,7 @@ export function useCitizenCheckout({
   const [payPending, setPayPending] = useState(false)
   const payRunningRef = useRef(false)
   const [payError, setPayError] = useState<string | null>(null)
+  const [awaitingFunds, setAwaitingFunds] = useState(false)
   const [membership, setMembership] = useState<CitizenMembership>('checking')
   const [checkoutSubstate, setCheckoutSubstate] = useState<CheckoutProgressSubstate | null>(null)
   const [activeTxHash, setActiveTxHash] = useState<string | undefined>()
@@ -2290,7 +2291,10 @@ export function useCitizenCheckout({
     restoreCache: getCachedForm,
     getChainSlugFromCache: (restored) => restored?.formData?.selectedChainSlug,
     setSelectedWallet,
+    // Runs once the return from card checkout is verified, just before the wait
+    // for its funds.
     waitForReady: () => {
+      setAwaitingFunds(true)
       if (invitePending) return false
       const gasEstimateReady =
         Boolean(freeMint || discountQuote) || (!isLoadingGasEstimate && estimatedGas > BigInt(0))
@@ -2834,6 +2838,20 @@ export function useCitizenCheckout({
     }
   }, [saveProfile, saveProgress, setAgreedToCondition, setCitizenData, trackSignupStep])
 
+  // The wait for card funds is bounded and drops `onrampSuccess` from the URL when
+  // it ends, with or without a payment.
+  const returningFromCard = router.query.onrampSuccess === 'true'
+  useEffect(() => {
+    if (!awaitingFunds || returningFromCard) return
+    setAwaitingFunds(false)
+    if (repaymentBlocked || onrampModalOpen) return
+    setPayError(
+      (prev) =>
+        prev ??
+        'Your funds have not arrived yet. If you already paid, wait a few minutes before you try again.'
+    )
+  }, [awaitingFunds, returningFromCard, repaymentBlocked, onrampModalOpen])
+
   // ===== What the screen shows =====
 
   // Someone who signed in with their own wallet stays signed in after it
@@ -2970,7 +2988,8 @@ export function useCitizenCheckout({
       isLoading: invitePending || (!discountQuote && !freeMint && isLoadingRenewalPrice),
     },
     pay,
-    payPending: payPending || isLoadingMint,
+    payPending: payPending || isLoadingMint || (awaitingFunds && returningFromCard),
+    awaitingFunds: awaitingFunds && returningFromCard,
     payError,
     canPayFromWallet: Boolean(canPayFromWallet),
     repaymentBlocked,

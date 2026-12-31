@@ -125,9 +125,10 @@ describe('moon base zero road junctions', () => {
       }
     })
 
-    it('has both Ts and crossings, all of them square', () => {
+    it('has both Ts and crossings, all of them square in town', () => {
       // The grid's own claim about itself: a cross street either ends on an
-      // avenue or runs on through Main Avenue, and nothing meets at an angle.
+      // avenue or runs on through Main Avenue, and nothing meets at an angle. The one
+      // exception is the reactors' track, which leaves town by the easiest ground.
       const isEnd = (i: number, m: Meet) =>
         BASE_STREETS[i].points.some(
           ([e, n]) => Math.hypot(e - m.east, n - m.north) < 1e-6
@@ -136,11 +137,15 @@ describe('moon base zero road junctions', () => {
       const crossings = meets.filter((m) => !isEnd(m.a, m) && !isEnd(m.b, m))
       expect(ts.length, 'Ts').to.be.above(0)
       expect(crossings.length, 'crossings').to.be.above(0)
+      const isTrack = (i: number) => !!BASE_STREETS[i].serves?.includes('power')
       for (const m of meets) {
-        expect(
-          Math.abs(headingOf(at(m.a)).cross(headingOf(at(m.b)))),
-          `streets ${m.a} and ${m.b} meet square`
-        ).to.be.closeTo(1, 1e-9)
+        const sin = Math.abs(headingOf(at(m.a)).cross(headingOf(at(m.b))))
+        if (isTrack(m.a) || isTrack(m.b)) {
+          // No shallower than the sweep at a junction is made for (JUNCTION_SHALLOW_MARGIN_M).
+          expect(sin, 'the track meets the avenue').to.be.greaterThan(Math.sin((35 * Math.PI) / 180))
+          continue
+        }
+        expect(sin, `streets ${m.a} and ${m.b} meet square`).to.be.closeTo(1, 1e-9)
       }
     })
   })

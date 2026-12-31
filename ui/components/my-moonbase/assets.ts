@@ -1,6 +1,5 @@
 import { orgColor } from '@/lib/lunar-atlas/display'
 import { M_TO_UNITS } from '@/lib/lunar-atlas/southpole'
-import { buriedVault } from '@/lib/lunar-atlas/subplan'
 import type { AtlasDataset, Project } from '@/lib/lunar-atlas/types'
 import { spanForRadius, type ItemKind, type Rot } from '@/lib/my-moonbase/grid'
 import { isPredictableRace } from '@/lib/my-moonbase/picks'
@@ -62,12 +61,6 @@ export function buildAssetCatalog(dataset: AtlasDataset): Map<string, AssetInfo>
     // IM-4 flies the Nova-C that IM-3 does. Draw that vehicle, not the generic lander.
     const modelProject = byId.get(SAME_VEHICLE[project.id] ?? '') ?? project
     const sizeM = displaySizeM(modelProject)
-    // Moon Base Zero buries two habitats under a mound and spaces them by that
-    // earthwork. Here the module stands on the surface, so it takes only the
-    // ground the module itself covers.
-    const radiusM = buriedVault(modelProject.id)
-      ? sizeM / 2
-      : displayFootprintRadiusM(modelProject)
     catalog.set(project.id, {
       project,
       modelProject,
@@ -76,7 +69,7 @@ export function buildAssetCatalog(dataset: AtlasDataset): Map<string, AssetInfo>
       // The atlas scales models for a globe measured in Moon radii. This scene
       // is measured in meters.
       scale: projectScale(modelProject) / M_TO_UNITS,
-      span: spanForRadius(radiusM),
+      span: spanForRadius(displayFootprintRadiusM(modelProject)),
       sizeM,
     })
   }

@@ -6,6 +6,7 @@ import { ThirdwebProvider } from 'thirdweb/react'
 import { PrivyThirdwebV5Provider } from '@/lib/privy/PrivyThirdwebV5Provider'
 import { WalletChainSync } from '@/lib/privy/WalletChainSync'
 import { privyDefaultChain } from '@/lib/privy/privyDefaultChain'
+import { loginMethodsFor } from '@/lib/utils/inAppBrowser'
 import WalletBridge from '@/lib/wallet/WalletBridge'
 import type { WalletRuntimeProps } from '@/lib/wallet/loadWalletRuntime'
 import EmbeddedWalletWatcher from '@/components/privy/EmbeddedWalletWatcher'
@@ -16,7 +17,7 @@ export default function WalletRuntime({ selectedChain }: WalletRuntimeProps) {
     <PrivyProvider
       appId={process.env.NEXT_PUBLIC_PRIVY_APP_ID as string}
       config={{
-        loginMethods: ['wallet', 'sms', 'email', 'google', 'twitter', 'discord', 'github'],
+        loginMethods: loginMethodsFor(navigator.userAgent),
         // Auto-provision an embedded wallet for users who sign up without
         // one (e.g. via SMS/social on a magic-link invite) so they have an
         // address to receive their sponsored citizen mint. This only covers
