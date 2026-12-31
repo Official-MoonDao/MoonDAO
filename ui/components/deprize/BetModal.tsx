@@ -107,7 +107,15 @@ type BetModalProps = {
 // remeasures the cost and shrinks the quantity to betSpendCeiling.
 const QUOTE_REUSE_MS = 15_000
 
+/** The bet routes need a site sign-in, which can end while the wallet stays connected. */
+class SignedOutError extends Error {
+  constructor() {
+    super('You’ve been signed out. Close this window, sign in again, then try again.')
+  }
+}
+
 async function readApiJson(res: Response): Promise<any> {
+  if (res.status === 401) throw new SignedOutError()
   const text = await res.text()
   try {
     return text ? JSON.parse(text) : {}
@@ -397,14 +405,15 @@ export default function BetModal({
         reason: data.reason,
         message: data.message || eligibilityMessage(data.reason || 'screening-unavailable'),
       })
-    })().catch(() => {
+    })().catch((err) => {
       if (cancelled) return
       clearTimeout(timeout)
       setEligibility({
         status: 'error',
         allowed: false,
         reason: 'screening-unavailable',
-        message: eligibilityMessage('screening-unavailable'),
+        message:
+          err instanceof SignedOutError ? err.message : eligibilityMessage('screening-unavailable'),
       })
     })
     return () => {
@@ -453,6 +462,7 @@ export default function BetModal({
         }),
       })
       if (acceptanceGen.current !== gen) return false
+      if (res.status === 401) throw new SignedOutError()
       if (!res.ok) {
         const data = await res.json().catch(() => null)
         if (acceptanceGen.current !== gen) return false
@@ -471,7 +481,8 @@ export default function BetModal({
     })().catch((err) => {
       console.warn('[deprize] accept-terms failed', err)
       if (acceptanceGen.current !== gen) return false
-      const message = 'Could not record your acceptance. Try again.'
+      const message =
+        err instanceof SignedOutError ? err.message : 'Could not record your acceptance. Try again.'
       acceptanceErrorRef.current = message
       setAcceptanceError(message)
       setAcceptanceState('error')
