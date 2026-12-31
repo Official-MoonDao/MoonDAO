@@ -1,7 +1,7 @@
 // The mass driver's own plan: where its guideway runs, how long it is, and
 // where each trestle bent stands.
 //
-// This is a separate module for the same reason subplan.ts is one. The launcher
+// This is a separate module because the launcher
 // is the only asset on the base whose geometry three different layers have to
 // agree about: MarkerLayer has to sample the ground under every bent (it is the
 // only layer holding the terrain sampler), ProjectModel has to draw legs of the

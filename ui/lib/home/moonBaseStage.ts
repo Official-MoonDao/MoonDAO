@@ -1,6 +1,7 @@
 /**
  * The scene behind the homepage's Moon base section: Moon Base Zero's own models and
- * terrain, stood in one composed line-up on the open ground in front of the town.
+ * terrain, stood in one composed line-up on the open ground in front of the town. The
+ * section says so: on the map itself the landers are a kilometer from anyone.
  *
  * Baked to pictures by scripts/home-moonbase-stills.mjs. Nothing here runs on the
  * homepage itself.
@@ -37,9 +38,6 @@ export const STAGE_MARKS: StageMark[] = [
   { step: 'night', projectId: 'astrobotic-nite', aheadM: 41, rightM: 22 },
   { step: 'night', projectId: 'venturi-lunar-battery', aheadM: 28.5, rightM: 14.5 },
 ]
-
-/** The crewed rocket, moved from its pad to where it clears the heading. */
-export const STAGE_ROCKET = { projectId: 'spacex-starship-hls', aheadM: 300, rightM: 52 }
 
 const DEG = Math.PI / 180
 

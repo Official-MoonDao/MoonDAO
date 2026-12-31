@@ -111,7 +111,8 @@ export type Milestone = {
 
 // Normalizes an on-surface GLB so it seats correctly on the globe.
 export type ModelTransform = {
-  scaleToMeters: number
+  // Absent, the model is fitted to the project's own size.
+  scaleToMeters?: number
   rotationEuler?: [number, number, number]
   originOffset?: [number, number, number]
 }

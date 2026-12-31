@@ -269,11 +269,30 @@ function isRot(value: unknown): value is Rot {
   return value === 0 || value === 1 || value === 2 || value === 3
 }
 
+/** The free footprint nearest to where an item stood, or null when the plot has no room. */
+function nearestFree(layout: MoonbaseLayout, item: PlacedItem): Cell | null {
+  let best: Cell | null = null
+  let bestD = Infinity
+  for (let x = 0; x + item.span <= GRID_CELLS; x++) {
+    for (let z = 0; z + item.span <= GRID_CELLS; z++) {
+      const d = Math.hypot(x - item.x, z - item.z)
+      if (d < bestD && canPlace(layout, { x, z, span: item.span })) {
+        best = { x, z }
+        bestD = d
+      }
+    }
+  }
+  return best
+}
+
 /**
  * Rebuilds a layout from untrusted storage. `spanFor` is the current catalogue:
  * it returns the footprint for a known item and undefined for one that no
  * longer exists, which is dropped. Spans are re-read rather than trusted, so a
- * model whose footprint changed since the save cannot overlap its neighbours.
+ * model whose footprint changed since the save cannot overlap its neighbours. A
+ * machine left without room because a model grew moves to the nearest free
+ * ground, because it stands for a prediction. Anything else that overlaps is
+ * dropped.
  */
 export function sanitizeLayout(
   raw: unknown,
@@ -287,6 +306,8 @@ export function sanitizeLayout(
   if (typeof source.name === 'string') layout.name = source.name.slice(0, MAX_NAME_LENGTH)
 
   let next = layout
+  // Whether anything read so far takes more ground now than when it was saved.
+  let grown = false
   if (Array.isArray(source.items)) {
     for (const entry of source.items) {
       if (!entry || typeof entry !== 'object') continue
@@ -297,7 +318,7 @@ export function sanitizeLayout(
       if (typeof item.x !== 'number' || typeof item.z !== 'number') continue
       const span = spanFor(item.kind, item.ref)
       if (span === undefined) continue
-      next = placeItem(next, {
+      const saved: PlacedItem = {
         id: item.id,
         kind: item.kind,
         ref: item.ref,
@@ -305,7 +326,15 @@ export function sanitizeLayout(
         z: item.z,
         span,
         rot: isRot(item.rot) ? item.rot : 0,
-      })
+      }
+      if (typeof item.span === 'number' && item.span < span) grown = true
+      const placed = placeItem(next, saved)
+      if (placed === next && grown && saved.kind === 'asset' && inBounds(saved.x, saved.z)) {
+        const free = nearestFree(next, saved)
+        if (free) next = placeItem(next, { ...saved, ...free })
+      } else {
+        next = placed
+      }
     }
   }
 

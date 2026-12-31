@@ -262,6 +262,10 @@ export default function MoonBase({ standings }: { standings: LadderStandings }) 
             <Detail key={item.tab} step={item} standings={standings} shown={step === i + 1} />
           ))}
         </div>
+        <p className={m.note}>
+          Simulated scene. The machines stand together here for the picture. NASA plans to land a
+          kilometer or more from the crew.
+        </p>
       </div>
     </section>
   )

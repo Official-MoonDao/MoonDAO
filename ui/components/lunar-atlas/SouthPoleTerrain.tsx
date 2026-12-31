@@ -51,7 +51,10 @@ import { bindOcclusionUniforms, primeRegolithOcclusion } from './regolithOcclusi
 import {
   GROUND_MAP_FRAME,
   TRACK_TEXEL,
+  OUTPOST_FRAMES,
+  makeFlatGroundTexture,
   makeGroundTexture,
+  makeOutpostTexture,
   makeTrackTexture,
   type TrackPlot,
 } from './groundTextures'
@@ -61,6 +64,7 @@ import { surfaceNoiseUniform } from './surfaceDetail'
 // A pointer that travels farther than this between down and up is a drag
 // (camera tumble), not a click.
 const CLICK_DRAG_TOLERANCE_PX = 8
+const OUTPOSTS_DELAY_MS = 1200
 
 // Regolith is very slightly warm and almost perfectly neutral. This is a TINT,
 // not a brightness: how dark the ground is comes from the BRDF's single
@@ -219,6 +223,19 @@ export default function SouthPoleTerrain({
 
   const ground = useMemo(makeGroundTexture, [])
   useEffect(() => () => ground.dispose(), [ground])
+  // The outposts' craters are drawn once the town is on screen: they are a kilometre from
+  // the opening camera, and drawing them takes a visible moment of the visitor's time.
+  const outposts = useMemo(() => ({ value: makeFlatGroundTexture() }), [])
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      outposts.value.dispose()
+      outposts.value = makeOutpostTexture()
+    }, OUTPOSTS_DELAY_MS)
+    return () => {
+      clearTimeout(timer)
+      outposts.value.dispose()
+    }
+  }, [outposts])
   // Boxes rather than values: the material captures them at compile, and both change
   // after it.
   const trackUniforms = useMemo(
@@ -277,6 +294,8 @@ export default function SouthPoleTerrain({
       shader.uniforms.surfaceNoiseMap = surfaceNoiseUniform()
       shader.uniforms.groundMap = { value: ground }
       shader.uniforms.groundMapFrame = { value: GROUND_MAP_FRAME }
+      shader.uniforms.outpostMap = outposts
+      shader.uniforms.outpostFrame = { value: OUTPOST_FRAMES }
       shader.uniforms.trackMap = trackUniforms.map
       shader.uniforms.trackPresence = trackUniforms.presence
       shader.uniforms.trackTexel = {
@@ -296,7 +315,7 @@ export default function SouthPoleTerrain({
       shader.vertexShader = applyShaderPatches(shader.vertexShader, TERRAIN_VERTEX_PATCHES)
       shader.fragmentShader = applyShaderPatches(shader.fragmentShader, TERRAIN_FRAGMENT_PATCHES)
     },
-    [normalTex, detail, ground, trackUniforms]
+    [normalTex, detail, ground, outposts, trackUniforms]
   )
 
   const handleClick = (e: any) => {
