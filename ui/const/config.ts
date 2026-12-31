@@ -579,12 +579,14 @@ export const DEPRIZE_EVENTS_FROM_BLOCK: Record<string, number> = {
 export const DEPRIZE_MINT_ADDRESSES: Index = {
   sepolia: '0xbed33e958Bc04651cd879Fe2c5AC2175Dd938571',
   'arbitrum-sepolia': '',
-  // Public Touchdown mint. marketOf(1) is the seeded market.
-  arbitrum: '0x1D58652aC8dF5dDc762F0D2b531BA3f178f67765',
+  // Bound to the markets of DePrizes 1-3. One bet per permit, with an on-chain cap and deadline.
+  arbitrum: '0x4e9417f09d3b846C7c06016f96206B4548018245',
 }
 // Mints that DEPRIZE_MINT_ADDRESSES used to point at, on the same registry and
 // markets. New bets never go there, but earlier bets are still read from them.
-export const DEPRIZE_PAST_MINT_ADDRESSES: Record<string, string[]> = {}
+export const DEPRIZE_PAST_MINT_ADDRESSES: Record<string, string[]> = {
+  arbitrum: ['0x1D58652aC8dF5dDc762F0D2b531BA3f178f67765'],
+}
 // DePrizeFeeRouter: owns the LMSR market and routes its accrued 1% trade fees
 // into the DePrize's Juicebox prize pool (sweepFees is permissionless). Populate
 // per chain once `script/deprize/DePrizeFeeRouter.s.sol` has deployed it and the

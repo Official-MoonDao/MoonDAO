@@ -35,7 +35,8 @@ set out in the table above.
 | Register and open transaction | [`0xc1a900fa…8e308a4`](https://arbiscan.io/tx/0xc1a900fa619d940fc2d254e393ad38b7cf9be7653a6c1c8610043b38a8e308a4) |
 | Condition id | `0x380b57c4342eef02f49e3231460de2a70afec134f5a7aadd7ad7d8ac33595756` |
 | Market | `0xb71e299b98dc6e0daa65750cb9aa942348120bf6` |
-| Mint | `0x1D58652aC8dF5dDc762F0D2b531BA3f178f67765` |
+| Mint | `0x4e9417f09d3b846C7c06016f96206B4548018245` |
+| Previous mint | `0x1D58652aC8dF5dDc762F0D2b531BA3f178f67765` (bets made through it still count) |
 | Prize page | [moondao.com/deprize/arb/2](https://www.moondao.com/deprize/arb/2) |
 
 The executive Safe registered the prize, set its condition and market, and opened

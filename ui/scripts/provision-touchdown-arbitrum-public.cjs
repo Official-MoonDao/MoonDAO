@@ -3,7 +3,8 @@
  *
  * The trading fee is 2% (2e16), fixed in this script. Later rungs copy
  * `scripts/races/touchdown-public.json`, change the question, roster, seed,
- * sunset, and funding goal, and pass the same registry and mint.
+ * sunset, and funding goal, and pass the current registry and mint from
+ * `const/config.ts`. The specs already run keep the mint they were run with.
  *
  * The deployer prepares the condition, creates and seeds the market, transfers
  * the market to the owner Safe, and creates the mission. Safe calls are printed

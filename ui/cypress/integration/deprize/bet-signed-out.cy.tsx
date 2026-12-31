@@ -29,7 +29,7 @@ const mount = () =>
         outcomeIndex={0}
         teamName="Blue Ghost"
         numOutcomes={7}
-        mintAddress="0x1D58652aC8dF5dDc762F0D2b531BA3f178f67765"
+        mintAddress="0x4e9417f09d3b846C7c06016f96206B4548018245"
         marketAddress="0x8dD77065A0934F3Cea5c7b8d58e9F5A966B1Da2d"
         chain={arbitrum}
         account={{ address: '0x1234567890123456789012345678901234567890' }}

@@ -70,7 +70,7 @@ These are MoonDAO's main contracts. The addresses come from [`ui/const/config.ts
 | Contract | Arbitrum | Sepolia | Arbitrum Sepolia |
 | -------- | -------- | ------- | ---------------- |
 | DePrize Registry | `0x5620749d0579ff08D0DD2389CF9040523DD7B8ea` | `0x342fC1Ab7CAcc71d13274D3979EAE17Cf8e93555` | - |
-| DePrize Mint | `0x1D58652aC8dF5dDc762F0D2b531BA3f178f67765` | `0xbed33e958Bc04651cd879Fe2c5AC2175Dd938571` | - |
+| DePrize Mint | `0x4e9417f09d3b846C7c06016f96206B4548018245` | `0xbed33e958Bc04651cd879Fe2c5AC2175Dd938571` | - |
 | DePrize Redeem | `0x0aeB11c3527DBa0f1081c17C597582DF86E47F06` | `0x1d6122041549a86E84CC3fc0F3b50E7c4420c4Ee` | - |
 | DePrize Fee Router | `0x0EF00977e37e2e106BB6E9fa15952bB43a2761e1` | - | - |
 | Forecasts Table | `0xcaA79c0E01363dD9226d268e2cc5f07120fA94C1` | `0x8d6d1ea16c1d6d137BCf8ea03F1D4eE1b0790E98` | - |

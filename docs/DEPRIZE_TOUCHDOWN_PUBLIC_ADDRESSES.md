@@ -52,7 +52,8 @@ uses vote id 1. `complianceSigner` is the deployer. Registry `count()` is 1.
 | Slot | Value | Notes |
 |---|---|---|
 | DePrizeRegistry | `0x5620749d0579ff08D0DD2389CF9040523DD7B8ea` | Owner = executive Safe `0xdFc31084ad3887076913e5d0759a27C65A3C5291`. Tx `0x3f0b5468…3eeed6`, block **518890846** |
-| DePrizeMint | `0x1D58652aC8dF5dDc762F0D2b531BA3f178f67765` | Same owner. `complianceSigner` is the deployer. Tx `0xd7af60bc…2176d9a`, block **518890870** |
+| DePrizeMint | `0x4e9417f09d3b846C7c06016f96206B4548018245` | Same owner. Bound to the markets of prizes 1–3. The site bets through this one |
+| DePrizeMint (previous) | `0x1D58652aC8dF5dDc762F0D2b531BA3f178f67765` | Same owner. `complianceSigner` is the deployer. Tx `0xd7af60bc…2176d9a`, block **518890870** |
 | DePrizeRedeem | `0x0aeB11c3527DBa0f1081c17C597582DF86E47F06` | Tx `0x052b00ef…14d4187`, block **518890892** |
 | MissionCreator | `0x6dB622369C46F9480915AE8394e6202C000D7CFb` | Deployer-owned. Tx `0xe08b2c1a…d4e2cd6`, block **518890970** |
 | TreasuryPayHook | `0x75e5441984Ac6850733425cb502d6ec77C79BACa` | Treasury `0xAF26a002d716508b7e375f1f620338442F5470c0` |
