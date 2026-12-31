@@ -1,8 +1,12 @@
 import { expect } from 'chai'
+import { ethers } from 'ethers'
 import {
   claimableCitizenshipMooney,
+  decodeDepositLog,
+  decodeStakeLog,
   mergeCitizenshipMooneyClaim,
 } from '../lib/subscription/citizenshipMooneyClaim'
+import { unlockedStakeFromReceipt } from '@/lib/subscription/citizenCheckout'
 
 const stake = (
   amount: bigint,
@@ -121,5 +125,35 @@ describe('mergeCitizenshipMooneyClaim', () => {
     })
     expect(merged.pending).to.equal(BigInt(60))
     expect(merged.clearCeiling).to.equal(true)
+  })
+})
+
+describe('reading MOONEY amounts from logs', () => {
+  const encode = (types: string[], values: any[]) => ethers.utils.defaultAbiCoder.encode(types, values)
+  const stake = (amount: bigint, locked: boolean) => ({
+    topics: [ethers.utils.id('Stake(address,uint256,bool)')],
+    data: encode(['uint256', 'bool'], [amount.toString(), locked]),
+  })
+
+  for (const amount of [BigInt(0), BigInt('123456789012345678901234567'), BigInt(2) ** BigInt(255)]) {
+    it(`reads ${amount} as it was written`, () => {
+      expect(decodeStakeLog(stake(amount, true))).to.include({ amount, locked: true })
+      expect(decodeStakeLog(stake(amount, false))).to.include({ amount, locked: false })
+      const deposit = {
+        topics: [ethers.utils.id('Deposit(address,uint256,uint256,int128,uint256)')],
+        data: encode(['uint256', 'int128', 'uint256'], [amount.toString(), '-5', '1790000000']),
+      }
+      expect(decodeDepositLog(deposit)?.amount).to.equal(amount)
+      expect(decodeStakeLog(deposit)).to.equal(null)
+      expect(decodeDepositLog(stake(amount, true))).to.equal(null)
+    })
+  }
+
+  it('finds the stake that still needs a lock', () => {
+    const other = { topics: [ethers.utils.id('Transfer(address,address,uint256)')], data: '0x' }
+    const logs = [other, stake(BigInt(5), true), stake(BigInt(7), false)]
+    expect(unlockedStakeFromReceipt({ logs })).to.equal(BigInt(7))
+    expect(unlockedStakeFromReceipt({ logs: logs.slice(0, 2) })).to.equal(null)
+    expect(unlockedStakeFromReceipt(null)).to.equal(null)
   })
 })

@@ -1,6 +1,6 @@
 /**
- * Etherscan V2 log fetch used by `/api/deprize/logs` and the DePrize
- * reconciliation job. One key covers every supported chain.
+ * Etherscan V2 log fetch used by `/api/deprize/logs`. One key covers every
+ * supported chain.
  */
 import { parseAbiItem, toEventSelector, type AbiEvent } from 'viem'
 import {
@@ -80,27 +80,4 @@ export async function fetchEtherscanV2Logs(args: {
     if (page === ETHERSCAN_LOGS_MAX_PAGES) truncated = true
   }
   return { logs, truncated }
-}
-
-export async function fetchEtherscanBlockNumber(
-  chainId: number,
-  apiKey: string
-): Promise<number> {
-  const params = new URLSearchParams({
-    chainid: String(chainId),
-    module: 'proxy',
-    action: 'eth_blockNumber',
-    apikey: apiKey,
-  })
-  const response = await fetch(`https://api.etherscan.io/v2/api?${params.toString()}`)
-  const json: any = await response.json()
-  const hex = json?.result
-  if (typeof hex !== 'string' || !/^0x[0-9a-fA-F]+$/.test(hex)) {
-    throw new Error(json?.message || 'block number unavailable')
-  }
-  const block = Number(BigInt(hex))
-  if (!Number.isInteger(block) || block < 0) {
-    throw new Error('block number unavailable')
-  }
-  return block
 }

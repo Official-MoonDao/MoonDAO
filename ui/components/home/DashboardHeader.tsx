@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import React from 'react'
+import { ownerView } from '@/lib/citizen/privateProfile/client'
 import { citizenProfileHref } from '@/lib/citizen/profile'
 import Avatar from '@/components/home/dashboard/Avatar'
 import d from '@/components/home/dashboard/Dashboard.module.css'
@@ -17,12 +18,12 @@ type DashboardHeaderProps = {
  * the avatar and name open.
  */
 export default function DashboardHeader({ citizen, onOpenTour }: DashboardHeaderProps) {
-  const name = citizen?.metadata?.name
+  const { name, image } = ownerView(citizen)?.metadata ?? {}
   const profileHref = citizenProfileHref(citizen)
 
   const identity = (
     <>
-      <Avatar face={{ name: name || 'M', image: citizen?.metadata?.image }} size={56} />
+      <Avatar face={{ name: name || 'M', image }} size={56} />
       <h1 className={d.name}>{name || 'Welcome'}</h1>
     </>
   )

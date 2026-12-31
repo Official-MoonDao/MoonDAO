@@ -1,5 +1,6 @@
 import {
   cleanGoogleDocTitle,
+  decodeHtmlEntities,
   extractDocTitleFromHtml,
   extractTitleFromContentDisposition,
   isUsableDocTitle,
@@ -101,5 +102,18 @@ describe('cleanGoogleDocTitle', () => {
   it('removes Google product suffixes', () => {
     expect(cleanGoogleDocTitle('My Doc - Google Docs')).to.equal('My Doc')
     expect(cleanGoogleDocTitle('My Doc - Google Drive')).to.equal('My Doc')
+  })
+})
+
+describe('decodeHtmlEntities', () => {
+  it('decodes accented letters', () => {
+    expect(
+      decodeHtmlEntities('Pr&eacute;sidente, S&atilde;o Lu&iacute;s &amp; K&ouml;ln')
+    ).to.equal('Présidente, São Luís & Köln')
+    expect(decodeHtmlEntities('&Ccedil;a, &Aring;se')).to.equal('Ça, Åse')
+  })
+
+  it('leaves entities it does not know alone', () => {
+    expect(decodeHtmlEntities('&zacute2; &foo;')).to.equal('&zacute2; &foo;')
   })
 })

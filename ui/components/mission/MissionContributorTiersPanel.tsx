@@ -1,36 +1,48 @@
 import { getMissionContributorTiers } from 'const/missionContributorTiers'
-import React, { useMemo } from 'react'
+import home from '@/components/home/citizen/CitizenHome.module.css'
+import styles from './Mission.module.css'
 
 type MissionContributorTiersPanelProps = {
   missionId: unknown
+  /** Puts a tier's amount in the contribution form. Left out when the raise is closed. */
+  onPick?: (amountUsd: number) => void
 }
 
-/** Shown under the mission pay / receive card when tiers exist for this mission. */
+/** What supporters get at each amount, when the mission has such tiers. */
 export default function MissionContributorTiersPanel({
   missionId,
+  onPick,
 }: MissionContributorTiersPanelProps) {
-  const tiers = useMemo(() => getMissionContributorTiers(missionId), [missionId])
+  const tiers = getMissionContributorTiers(missionId)
   if (tiers.length === 0) return null
 
   return (
-    <div className="mt-4 pt-4 border-t border-white/[0.08] space-y-3">
-      <h3 className="text-gray-400 font-medium text-xs uppercase tracking-wider">Support tiers</h3>
-      <ul className="flex flex-col gap-3 w-full list-none m-0 p-0">
-        {tiers.map((tier) => (
-          <li
-            key={tier.amountUsd}
-            className="w-full rounded-lg border border-white/[0.08] bg-white/[0.02] px-3 py-2.5 flex flex-col gap-1"
-          >
-            <p className="text-indigo-300/90 font-heading text-sm font-semibold tracking-tight">
-              ${tier.amountUsd.toLocaleString('en-US')}
-            </p>
-            <p className="text-white font-medium text-xs sm:text-sm">{tier.title}</p>
-            <p className="text-gray-500 text-[11px] sm:text-xs leading-relaxed">
-              {tier.description}
-            </p>
-          </li>
-        ))}
+    <section className={styles.section}>
+      <h2 className={`${home.title} ${styles.sectionTitle}`}>Support tiers</h2>
+      <ul className={styles.rows}>
+        {tiers.map((tier) => {
+          const amount = `$${tier.amountUsd.toLocaleString('en-US')}`
+          return (
+            <li key={tier.amountUsd} className={`${styles.row} ${onPick ? styles.pickable : ''}`}>
+              <p className={styles.rowKey}>{amount}</p>
+              <div>
+                <h3 className={styles.rowTitle}>{tier.title}</h3>
+                <p className={styles.rowText}>{tier.description}</p>
+              </div>
+              {onPick && (
+                <button
+                  type="button"
+                  className={styles.small}
+                  aria-label={`Choose ${amount}, ${tier.title}`}
+                  onClick={() => onPick(tier.amountUsd)}
+                >
+                  Choose
+                </button>
+              )}
+            </li>
+          )
+        })}
       </ul>
-    </div>
+    </section>
   )
 }

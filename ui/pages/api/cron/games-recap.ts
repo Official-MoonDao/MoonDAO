@@ -8,7 +8,7 @@
  * `already-posted`. `?mission=N` re-targets an earlier day (manual reruns).
  */
 import type { NextApiRequest, NextApiResponse } from 'next'
-import { authorizeCronRequest, cronSecretFromRequest } from '@/lib/deprize/reconcile'
+import { authorizeCronRequest, cronSecretFromRequest } from '@/lib/cron/auth'
 import { readRecaps } from '@/lib/games/boards'
 import { postDailyRecap } from '@/lib/games/discordAlerts'
 import { leaderboardRedis } from '@/lib/touchdown/leaderboardStore'
@@ -29,14 +29,18 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   const today = missionNumberFor()
   const requested = Number(req.query.mission)
-  const mission = Number.isInteger(requested) && requested >= 1 && requested < today ? requested : today - 1
-  if (mission < 1) return res.status(200).json({ configured: true, posted: false, reason: 'no-missions-yet' })
+  const mission =
+    Number.isInteger(requested) && requested >= 1 && requested < today ? requested : today - 1
+  if (mission < 1)
+    return res.status(200).json({ configured: true, posted: false, reason: 'no-missions-yet' })
 
   try {
     const outcome = await postDailyRecap(redis, mission, (m) => readRecaps(redis, m))
     return res.status(200).json({ configured: true, ...outcome })
   } catch (err: any) {
     console.error('[games recap] failed', err)
-    return res.status(500).json({ configured: true, posted: false, mission, error: String(err?.message ?? err) })
+    return res
+      .status(500)
+      .json({ configured: true, posted: false, mission, error: String(err?.message ?? err) })
   }
 }

@@ -44,6 +44,8 @@ declare global {
 }
 
 let loaded = false
+/** Switched off earlier on this page load, so Meta needs a yes before it sends again. */
+let revoked = false
 
 export function isValidPixelId(id: string | undefined | null): boolean {
   return !!id && PIXEL_ID_PATTERN.test(id)
@@ -160,6 +162,8 @@ export function ensurePixel(pathname: string): boolean {
   if (!isPixelPath(pathname) || !currentlyAllowed()) return false
   if (!loaded) {
     installBaseCode(META_PIXEL_ID)
+    if (revoked) window.fbq?.('consent', 'grant')
+    revoked = false
     loaded = true
   }
   return true
@@ -170,6 +174,7 @@ export function revokePixel(): void {
   if (!loaded || typeof window === 'undefined' || !window.fbq) return
   try {
     window.fbq('consent', 'revoke')
+    revoked = true
   } catch {
     // Nothing else to do: no further events are sent from this module.
   }
@@ -229,4 +234,5 @@ export function pixelPurchase(transactionId: string): void {
 /** Test hook. */
 export function resetMetaPixelState(): void {
   loaded = false
+  revoked = false
 }

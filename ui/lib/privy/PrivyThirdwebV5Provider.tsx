@@ -2,14 +2,13 @@ import { usePrivy, useWallets } from '@privy-io/react-auth'
 import { signIn, signOut } from 'next-auth/react'
 import { useContext, useEffect, useRef, useState } from 'react'
 import { defineChain } from 'thirdweb'
-import { ethers5Adapter } from 'thirdweb/adapters/ethers5'
 import { useActiveWallet, useDisconnect, useSetActiveWallet } from 'thirdweb/react'
 import { createWalletAdapter } from 'thirdweb/wallets'
 import { chainForDeprizePath } from '@/lib/deprize/route-chain'
 import { ensureSponsoredGas, refundSponsoredGas } from '@/lib/gas/client'
 import { withClientFeeOverrides } from '@/lib/rpc/eip1559Fees'
 import client from '@/lib/thirdweb/client'
-import { getWalletEthersProvider } from './getWalletEthersProvider'
+import { loadWalletAdapter } from './loadWalletAdapter'
 import PrivyWalletContext from './privy-wallet-context'
 
 export function PrivyThirdwebV5Provider({ selectedChain, children }: any) {
@@ -32,6 +31,12 @@ export function PrivyThirdwebV5Provider({ selectedChain, children }: any) {
     wallets.find((candidate) => candidate.walletClientType === 'privy') ??
     wallets[0]
   const activeWalletChainId = resolvedWallet?.chainId
+
+  // Start this download as soon as someone turns out to be signed in, so it has
+  // usually finished by the time their wallet connects.
+  useEffect(() => {
+    if (authenticated) loadWalletAdapter().catch(() => {})
+  }, [authenticated])
 
   useEffect(() => {
     async function setActive() {
@@ -77,6 +82,8 @@ export function PrivyThirdwebV5Provider({ selectedChain, children }: any) {
         } catch (switchError: any) {
           console.warn('Chain switch failed:', switchError.message)
         }
+
+        const { ethers5Adapter, getWalletEthersProvider } = await loadWalletAdapter()
 
         // Get provider and signer AFTER chain switch.
         const provider = await getWalletEthersProvider(wallet)

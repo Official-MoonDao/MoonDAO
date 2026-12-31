@@ -4,10 +4,9 @@
 // the ground has relief and the whole base stays readable. This module holds the sun that is actually
 // there. They are separate on purpose and the split is load-bearing, because a
 // surprising amount of the base's GEOMETRY is a function of the design sun rather
-// than of the lighting: baseplan spaces the solar rows by SOLAR_TOP_H_M / tan(elev)
-// so one row does not shade the next, tilts the arrays to face it, and MarkerLayer
-// aims the array models along SUN_DIR. Feed a 1.8° sun into those and the row
-// spacing goes to 30x, which is not a lighting change, it is a different base.
+// than of the lighting: baseplan spaces the solar masts so one does not shade the next, and MarkerLayer aims
+// their arrays along SUN_DIR. Feed a 1.8° sun into those and the spacing goes to 30x,
+// which is not a lighting change, it is a different base.
 //
 // So: sun.ts stays the authority for anything built, this module is the authority
 // for anything lit, and the scene defaults to the former.

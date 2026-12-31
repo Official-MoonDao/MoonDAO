@@ -2,7 +2,10 @@ import type { NextApiRequest, NextApiResponse } from 'next'
 import { isArchiveConfigured } from '@/lib/contributions/archive'
 import { entryToFeedContribution, getContributions } from '@/lib/contributions/getContributions'
 import { getOnchainFeedContributions } from '@/lib/contributions/getOnchainContributions'
-import { getSheetContributions, type Contribution } from '@/lib/contributions/getSheetContributions'
+import {
+  readSheetContributions,
+  type Contribution,
+} from '@/lib/contributions/getSheetContributions'
 
 export type { Contribution }
 
@@ -30,18 +33,30 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     // While the Google Form is still open, show both sources. The onchain read
-    // is empty until the table is deployed, and a failed read must not hide the
-    // sheet.
-    const [sheet, onchain] = await Promise.all([
-      getSheetContributions(),
-      getOnchainFeedContributions().catch((err) => {
-        console.error('[contributions/feed] onchain read failed', err)
-        return [] as Contribution[]
-      }),
+    // is empty until the table is deployed, and one failed read must not hide
+    // the other source.
+    const reads = await Promise.allSettled([
+      getOnchainFeedContributions(),
+      readSheetContributions(),
     ])
-    const contributions = onchain.length
-      ? [...onchain, ...sheet].sort((a, b) => time(b) - time(a))
-      : sheet
+    const contributions: Contribution[] = []
+    let failure: unknown
+    for (const read of reads) {
+      if (read.status === 'fulfilled') contributions.push(...read.value)
+      else {
+        failure = read.reason
+        console.error('[contributions/feed] a source could not be read', read.reason)
+      }
+    }
+    // An empty list would read as "nobody has submitted anything", and be cached as that.
+    if (failure && contributions.length === 0) throw failure
+    contributions.sort((a, b) => time(b) - time(a))
+
+    // Half a list is worth showing, but not worth keeping.
+    if (failure) {
+      res.setHeader('Cache-Control', 's-maxage=15')
+      return res.status(200).json({ contributions })
+    }
 
     // Cache for 5 minutes
     res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600')

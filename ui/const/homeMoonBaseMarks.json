@@ -1,54 +1,54 @@
 {
   "blue-origin-blue-moon-mk1": {
     "x": 23,
-    "y": 36.7
+    "y": 35.6
   },
   "astrobotic-griffin": {
     "x": 14.7,
-    "y": 57.4
+    "y": 61.7
   },
   "im-nova-c": {
     "x": 37.6,
-    "y": 49.4
+    "y": 45.5
   },
   "firefly-blue-ghost": {
     "x": 25,
-    "y": 68.2
+    "y": 69.6
   },
   "astrolab-flip": {
     "x": 46.1,
-    "y": 70.1
+    "y": 69.2
   },
   "lunar-outpost-mapp": {
     "x": 52.9,
-    "y": 62.7
+    "y": 62.6
   },
   "voyager-cuberover": {
     "x": 33.8,
-    "y": 81.6
+    "y": 81.7
   },
   "blue-origin-viper": {
     "x": 63.4,
-    "y": 67.5
+    "y": 68.8
   },
   "isro-jaxa-lupex": {
     "x": 71.9,
-    "y": 58.1
+    "y": 52.8
   },
   "im-4-volatiles": {
     "x": 63.7,
-    "y": 47.8
+    "y": 43.7
   },
   "zeno-harmonia": {
     "x": 79.1,
-    "y": 63.2
+    "y": 66.9
   },
   "astrobotic-nite": {
     "x": 89.1,
-    "y": 56.3
+    "y": 57.6
   },
   "venturi-lunar-battery": {
     "x": 86.9,
-    "y": 69.2
+    "y": 72.6
   }
 }

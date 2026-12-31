@@ -1,13 +1,11 @@
-// Race view for a DePrize-shaped shared goal: the competitor roster (official
-// vs unofficial via color, not a repeating "listed" chip), the capability
-// criteria, and market structure. Opened from a shared-goal row in
-// ProjectPanel or by clicking the goal's region marker.
-import { FlagIcon, GlobeAmericasIcon, MapPinIcon, XMarkIcon } from '@heroicons/react/24/outline'
+// A race, opened from the Moon base: the question, who is in it, and one way to answer.
+// Tapping a team flies to its machine and puts it in the button at the bottom. How the race
+// is won, where the prize goes and the rest are one line each until opened.
+import { XMarkIcon } from '@heroicons/react/24/outline'
 import Link from 'next/link'
-import FirstTracksTeaser, { FIRST_TRACKS_RACE_GOAL_ID } from '@/components/first-tracks/FirstTracksTeaser'
-import type { MouseEvent } from 'react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Chain } from 'thirdweb'
+import { isLadderGoal } from '@/lib/deprize/capabilityLadder'
 import {
   OPEN_FIELD_PROJECT_ID,
   ROSTER_DISCLAIMER,
@@ -15,52 +13,50 @@ import {
   findDePrizeIdForGoal,
   getDePrizeRaceBinding,
   isCompetitiveRace,
-  isCompetitorClaimed,
   isDePrizeGoalMarketBound,
 } from '@/lib/deprize/competitions'
-import {
-  DEPRIZE_PREDICT_CTA,
-  DEPRIZE_TERMS_URL,
-  positionRedeemValue,
-  UNIT,
-} from '@/lib/deprize/constants'
+import { DEPRIZE_TERMS_URL, positionRedeemValue, UNIT } from '@/lib/deprize/constants'
 import { fmt } from '@/lib/deprize/format'
 import type { Outcome } from '@/lib/deprize/useDePrizeMarket'
 import { atlasForecastBook } from '@/lib/forecasts/atlasBook'
-import { FORECAST_COPY } from '@/lib/forecasts/forecastCopy'
-import {
-  PARTICIPATION_LABEL,
-  earthSideVenue,
-  participationKind,
-  orgColor,
-} from '@/lib/lunar-atlas/display'
+import { earthSideVenue, participationKind } from '@/lib/lunar-atlas/display'
+import { raceCopy, raceYears } from '@/lib/lunar-atlas/raceCopy'
+import { teamMaker, teamName } from '@/lib/lunar-atlas/teamName'
 import type { Organization, Project, SharedGoal } from '@/lib/lunar-atlas/types'
 import ClaimPanel from '@/components/deprize/ClaimPanel'
 import ExitPositionModal from '@/components/deprize/ExitPositionModal'
 import ForecastPredictModal from '@/components/deprize/ForecastPredictModal'
+import FirstTracksTeaser, {
+  FIRST_TRACKS_RACE_GOAL_ID,
+} from '@/components/first-tracks/FirstTracksTeaser'
+import home from '@/components/home/citizen/CitizenHome.module.css'
+import b from '@/components/moonbase/BasePanel.module.css'
+import Fold from '@/components/moonbase/Fold'
 import TouchdownTeaser, { TOUCHDOWN_RACE_GOAL_ID } from '@/components/touchdown/TouchdownTeaser'
-import { MarketPill } from './ProjectPanel'
-import { PARTICIPATION_BAR_CLASSES, PARTICIPATION_ROW_CLASSES } from './participation-styles'
 
-type Competitor = {
+export type Competitor = {
   project: Project
   organization?: Organization
 }
 
 type SharedGoalPanelProps = {
   goal: SharedGoal
+  /** Front-runner first. The machine panel walks them in the same order. */
   competitors: Competitor[]
+  /** The team tapped last: its machine is in view and in the button. */
+  pickedId?: string | null
+  onPick: (projectId: string | null) => void
+  /** Open the machine's own panel. */
+  onDetails: (projectId: string) => void
   onClose: () => void
-  onSelectProject: (id: string) => void
   /** Bound DePrize id when this race has an on-chain market. */
   deprizeId?: number
-  /** Chain slug for the binding lookup (branding + disclaimer). */
+  /** Chain slug for the binding lookup. */
   chainSlug?: string
   /** Formatted prize-pool total, e.g. "0.042 ETH". */
   prizePoolLabel?: string
-  prizePoolLoading?: boolean
-  // Predict opens the DePrize forecast window. Cash out and claim stay on
-  // the globe. All optional so the panel still renders for unbound races.
+  // Predict opens the DePrize forecast window. Cash out and claim stay on the base. All
+  // optional so the panel still renders for unbound races.
   chain?: Chain
   account?: any
   marketAddress?: string
@@ -83,28 +79,18 @@ type SharedGoalPanelProps = {
   onDone?: () => void
 }
 
-const NEUTRAL_ACCENT = '#9ca3af'
-
-function oddsCaption(status: string | undefined): string {
-  if (status === 'resolved') {
-    return 'Final market-implied probabilities from the resolved market.'
-  }
-  return 'Odds are live market-implied probabilities.'
-}
-
-function stopRowNav(e: MouseEvent) {
-  e.stopPropagation()
-}
+const ANY_OTHER_TEAM = 'Any other team'
 
 export default function SharedGoalPanel({
   goal,
   competitors,
+  pickedId = null,
+  onPick,
+  onDetails,
   onClose,
-  onSelectProject,
   deprizeId,
   chainSlug,
   prizePoolLabel,
-  prizePoolLoading = false,
   chain,
   account,
   marketAddress,
@@ -122,22 +108,16 @@ export default function SharedGoalPanel({
   refreshNonce = 0,
   onDone,
 }: SharedGoalPanelProps) {
-  // A registry id alone is not enough — incomplete race bindings must not
-  // show bound chrome (market CTA / ROSTER_DISCLAIMER). Match the bridge gate.
+  // A registry id alone is not enough — incomplete race bindings must not show a market.
+  // Match the bridge gate.
   const bound = !!chainSlug && isDePrizeGoalMarketBound(chainSlug, goal.id)
-  // A single entrant has nowhere for odds to point at — see isCompetitiveRace.
-  // Today that's only the mass driver: an open-source concept study with no
-  // funded developer. Without this gate its lone row would price at a
-  // mechanical 100% and show a live Predict button, which reads as MoonDAO
-  // declaring that entrant the winning builder rather than what it actually
-  // is — the only public writeup on a capability nobody has committed to yet.
+  // A single entrant has nowhere for odds to point at — see isCompetitiveRace. Today that is
+  // only the mass driver, a concept study nobody has committed to. Without this gate its lone
+  // row would price at 100% and offer Predict, as if MoonDAO had named it the winner.
   const hasRace = isCompetitiveRace(competitors.length)
-  // Set only for a race that is not decided on the Moon — today just Night
-  // Shift, which is won in a thermal-vacuum chamber. See EARTH_SIDE_VENUE.
   const venue = earthSideVenue(goal.id)
   const marketDeprizeId = bound ? deprizeId ?? findDePrizeIdForGoal(chainSlug!, goal.id) : undefined
-  // Every race has a prize page: a bound one by market id, the rest by goal
-  // slug (GoalDePrizeDetail).
+  // Every race has a prize page: a bound one by market id, the rest by goal slug.
   const prizeHref = chainSlug
     ? deprizePrefixedHref(chainSlug, marketDeprizeId ?? goal.id)
     : `/deprize/${marketDeprizeId ?? goal.id}`
@@ -145,24 +125,15 @@ export default function SharedGoalPanel({
     marketDeprizeId !== undefined && chainSlug
       ? getDePrizeRaceBinding(chainSlug, marketDeprizeId)
       : undefined
-  // Touchdown's roster is editorial, not a consent list. Don't mark it unofficial.
-  const participationFor = (status: Parameters<typeof participationKind>[0]) => {
-    const kind = participationKind(status)
-    if (goal.id === 'shared-next-landing' && kind === 'unofficial') return undefined
-    return kind
-  }
-  const kinds = competitors.map((c) => participationFor(c.project.rosterStatus))
-  const anyOfficial = kinds.includes('official')
-  const anyUnofficial = kinds.includes('unofficial')
-  const anyDeclined = kinds.includes('declined')
-  const showParticipationLegend = anyOfficial || anyUnofficial || anyDeclined
 
-  // Predict / cash-out. Reset during render when the race changes so a
-  // stale index can never target the next market.
+  // Predict / cash-out. Reset during render when the race changes so a stale index can never
+  // target the next market.
   const [savedForecastPick, setSavedForecastPick] = useState<number | null>(null)
   const [predictIndex, setPredictIndex] = useState<number | null>(null)
   const [predictName, setPredictName] = useState('')
   const [exitIndex, setExitIndex] = useState<number | null>(null)
+  // "Any other team" has no machine on the base, so the page doesn't know about it.
+  const [fieldPicked, setFieldPicked] = useState(false)
   const [trackedGoalId, setTrackedGoalId] = useState(goal.id)
   if (trackedGoalId !== goal.id || (resolved && (predictIndex !== null || exitIndex !== null))) {
     setTrackedGoalId(goal.id)
@@ -170,6 +141,7 @@ export default function SharedGoalPanel({
     setPredictIndex(null)
     setPredictName('')
     setExitIndex(null)
+    setFieldPicked(false)
   }
 
   const outcomeLabels = useMemo(
@@ -178,14 +150,14 @@ export default function SharedGoalPanel({
         const slot = binding?.outcomes[index]
         if (slot?.field) return 'Open Field'
         const match = competitors.find((c) => c.project.id === slot?.projectId)
-        return match?.project.name ?? `Team #${index + 1}`
+        return match ? teamName(goal.id, match.project) : `Team #${index + 1}`
       }),
-    [numOutcomes, binding, competitors]
+    [numOutcomes, binding, competitors, goal.id]
   )
 
-  // A race with no DePrize still takes free predictions, one outcome per
-  // competitor, under a reserved forecast id. No ETH market is implied.
-  // Labels follow the frozen slot list. Roster order is editorial.
+  // A race with no DePrize still takes free predictions, one outcome per competitor, under a
+  // reserved forecast id. No ETH market is implied. Labels follow the frozen slot list, not
+  // the roster order.
   const forecastBook = useMemo(
     () => (!bound && hasRace ? atlasForecastBook(goal.id, goal.projectIds) : undefined),
     [bound, hasRace, goal.id, goal.projectIds]
@@ -213,25 +185,19 @@ export default function SharedGoalPanel({
   const nameForOutcome = (index: number): string => {
     const outcomeBinding = binding?.outcomes[index]
     if (outcomeBinding?.field) return 'Open Field'
-    const projectId = outcomeBinding?.projectId
-    const match = competitors.find((c) => c.project.id === projectId)
-    return match?.project.name ?? `Team #${index + 1}`
+    const match = competitors.find((c) => c.project.id === outcomeBinding?.projectId)
+    return match ? teamName(goal.id, match.project) : `Team #${index + 1}`
   }
 
-  const winningTeamName = resolved && winningIndex >= 0 ? nameForOutcome(winningIndex) : undefined
-  const split = goal.market?.payoutSplit
   const marketStatus = goal.market?.status ?? 'none'
-  // Seed impliedOdds are curator placeholders. A bound race keeps them until
-  // the live read replaces the market, so they must not render as odds.
+  // Seed impliedOdds are curator placeholders. A bound race keeps them until the live read
+  // replaces the market, so they must not render as odds.
   const liveOddsReady = hasRace && bound && (marketStatus === 'live' || marketStatus === 'resolved')
   const awaitingOdds = hasRace && bound && oddsLoading && !liveOddsReady
   const odds = liveOddsReady ? goal.market?.impliedOdds : undefined
   const fieldOdds = odds?.[OPEN_FIELD_PROJECT_ID]
-  const oddsFractionFor = (projectId: string): number | undefined => odds?.[projectId]
-  // Highest-odds competitor first; ties and odds-less entries keep seed order.
-  const ranked = [...competitors].sort(
-    (a, b) => (oddsFractionFor(b.project.id) ?? -1) - (oddsFractionFor(a.project.id) ?? -1)
-  )
+  const fieldOutcomeIndex = binding?.outcomes.findIndex((o) => o.field) ?? -1
+  const showField = bound && fieldOdds != null && Number.isFinite(fieldOdds)
 
   const outcomeIndexFor = (projectId: string): number | undefined => {
     if (!binding) return undefined
@@ -241,428 +207,142 @@ export default function SharedGoalPanel({
   const forecastIndexFor = (projectId: string): number | undefined =>
     bound ? outcomeIndexFor(projectId) : forecastBook?.outcomeIndexOf(projectId)
 
-  // Brand color is withheld only from competitors that are actually outcomes in
-  // the market and have not claimed their listing. A competitor the atlas lists
-  // but the market does not price is not being bet on, so greying it would just
-  // read as a rendering bug.
-  const accentFor = (projectId: string, organization?: Organization) => {
-    if (!binding) return orgColor(organization)
-    const outcome = binding.outcomes.find((o) => o.projectId === projectId)
-    if (!outcome) return orgColor(organization)
-    return isCompetitorClaimed(outcome) ? orgColor(organization) : NEUTRAL_ACCENT
+  const holds = (outcome: Outcome | undefined) =>
+    bound && !!outcome && Number.isFinite(outcome.balance) && outcome.balance > 0
+
+  const redeemValue = (index: number | undefined): number | undefined => {
+    const outcome = outcomeAt(index)
+    if (!bound || !resolved || index === undefined || !payoutDen) return undefined
+    if (outcome?.balanceWei === undefined) return undefined
+    return (
+      Number(positionRedeemValue(outcome.balanceWei, payoutNums?.[index] ?? 0n, payoutDen)) /
+      Number(UNIT)
+    )
   }
 
-  const fieldOutcomeIndex = binding?.outcomes.findIndex((o) => o.field) ?? -1
+  /** What this visitor has on a team, in a word or two. */
+  const stake = (index: number | undefined): string | undefined => {
+    const outcome = outcomeAt(index)
+    if (!holds(outcome)) return undefined
+    if (!resolved) return `You hold ${fmt(outcome!.balance, 3)}`
+    const value = redeemValue(index)
+    const worth = value === undefined ? '' : `, ${fmt(value)} ETH`
+    if (index === winningIndex) return `You won${worth}`
+    return isRefundVector ? `Refund${worth}` : 'Lost'
+  }
+
+  const copy = raceCopy(goal.id)
+  const years = raceYears(goal.targetWindow)
+  const split = goal.market?.payoutSplit
+  const winningTeamName = resolved && winningIndex >= 0 ? nameForOutcome(winningIndex) : undefined
+  // Night Shift's own sentence already says its prize is being planned.
+  const prize =
+    bound && prizePoolLabel
+      ? `${prizePoolLabel} prize`
+      : !bound && hasRace && !isLadderGoal(goal.id)
+      ? 'no prize yet'
+      : undefined
+
+  const picked = fieldPicked ? undefined : competitors.find((c) => c.project.id === pickedId)
+  const pickedName = fieldPicked ? ANY_OTHER_TEAM : picked && teamName(goal.id, picked.project)
+  const pickedIndex = fieldPicked
+    ? fieldOutcomeIndex
+    : picked
+    ? forecastIndexFor(picked.project.id)
+    : undefined
+  const pickedOutcome = bound ? outcomeAt(pickedIndex) : undefined
+  const canPredict =
+    hasRace && !resolved && forecastVoteId !== undefined && pickedIndex !== undefined
+  const predicted = pickedIndex !== undefined && savedForecastPick === pickedIndex
+
+  // Picked in the scene: bring its row into view.
+  const listRef = useRef<HTMLUListElement>(null)
+  useEffect(() => {
+    if (!pickedId) return
+    setFieldPicked(false)
+    listRef.current
+      ?.querySelector(`[data-team="${pickedId}"]`)
+      ?.scrollIntoView({ block: 'nearest' })
+  }, [pickedId])
+
+  const row = (args: {
+    id: string
+    name: string
+    under: string
+    index: number | undefined
+    chance: number | undefined
+    pressed: boolean
+    mark?: string
+    onClick: () => void
+  }) => {
+    const mine = stake(args.index)
+    const saved = args.index !== undefined && savedForecastPick === args.index
+    const percent = args.chance === undefined ? undefined : Math.round(args.chance * 100)
+    return (
+      <li key={args.id}>
+        <button
+          type="button"
+          className={b.team}
+          data-team={args.id}
+          aria-pressed={args.pressed}
+          onClick={args.onClick}
+        >
+          <span>
+            <span className={b.teamName}>{args.name}</span>
+            <span className={b.teamOrg}>
+              {saved && !resolved ? <span className={b.tag}>Your prediction</span> : args.under}
+              {args.mark && ` · ${args.mark}`}
+              {mine && (
+                <>
+                  {' · '}
+                  <span className={b.tag}>{mine}</span>
+                </>
+              )}
+            </span>
+          </span>
+          {percent !== undefined && <span className={b.chance}>{percent}%</span>}
+          {awaitingOdds && <span className={b.wait} aria-hidden />}
+          {percent !== undefined && (
+            <span className={b.fill} style={{ ['--share' as string]: `${percent}%` }} aria-hidden />
+          )}
+        </button>
+      </li>
+    )
+  }
 
   return (
-    <div className="pointer-events-auto flex h-full w-full flex-col overflow-hidden rounded-2xl border border-fuchsia-400/20 bg-[#0a0c14]/95 shadow-2xl backdrop-blur-xl">
-      {/* Header */}
-      <div className="flex items-start justify-between gap-3 border-b border-white/10 p-4">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <FlagIcon className="h-4 w-4 shrink-0 text-fuchsia-300" />
-            <span className="text-xs font-medium uppercase tracking-wide text-fuchsia-200/80">
-              Race
-            </span>
-            {bound && <MarketPill status={marketStatus} />}
-            {!bound && !hasRace && competitors.length > 0 && (
-              <span
-                className="rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-white/50"
-                title="Only one concept study is on record for this capability — there is no active competition to bet on."
-              >
-                No developer yet
-              </span>
-            )}
-          </div>
-          {/* The title is the way to the full prize page. It used to sit at
-              the bottom of the competitor list, a long scroll away. */}
-          <h2 className="mt-1 text-lg font-semibold leading-snug text-white">
-            <Link
-              href={prizeHref}
-              className="decoration-fuchsia-300/50 underline-offset-4 hover:underline"
-            >
-              {goal.title}
-            </Link>
-          </h2>
-          <Link
-            href={prizeHref}
-            className="mt-1 inline-flex text-xs font-semibold text-fuchsia-200 hover:text-fuchsia-100"
-          >
-            View prize page →
-          </Link>
-          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-white/50">
-            {goal.targetWindow && (
-              <span>
-                Target window: {goal.targetWindow.from ?? '?'} – {goal.targetWindow.to ?? '?'}
-              </span>
-            )}
-            {bound && (
-              <span className="tabular-nums text-emerald-200/90">
-                Prize pool: {prizePoolLoading ? '…' : prizePoolLabel ?? '—'}
-              </span>
-            )}
-          </div>
-        </div>
-        <button
-          onClick={onClose}
-          aria-label="Close"
-          className="shrink-0 rounded-lg p-1.5 text-white/50 transition hover:bg-white/10 hover:text-white"
-        >
-          <XMarkIcon className="h-5 w-5" />
+    <>
+      <div className={b.head}>
+        <h2 className={b.question}>{copy?.question ?? goal.title}</h2>
+        <button type="button" className={b.icon} onClick={onClose} aria-label="Close">
+          <XMarkIcon aria-hidden strokeWidth={2} />
         </button>
       </div>
 
-      <div className="flex-1 space-y-5 overflow-y-auto p-4">
-        {/* Region anchor */}
-        {goal.regionLabel && goal.id !== 'shared-next-landing' && (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/5 px-2 py-1 text-xs text-white/60">
-              <MapPinIcon className="h-3.5 w-3.5" />
-              {goal.regionLabel}
-            </span>
-          </div>
+      <div className={b.scroll}>
+        <p className={b.facts}>
+          {copy?.name ?? goal.title}
+          {prize && (
+            <>
+              {' · '}
+              <b>{prize}</b>
+            </>
+          )}
+          {years && (
+            <>
+              {' · '}
+              <span className={b.whole}>{years}</span>
+            </>
+          )}
+        </p>
+        {copy && <p className={b.detail}>{copy.detail}</p>}
+
+        {winningTeamName && (
+          <p className={b.detail}>
+            <span className={b.tag}>{winningTeamName} won.</span>
+          </p>
         )}
-
-        {/* Where a lunar race names its patch of ground, a race that is not
-            settled on the Moon has to say so outright. This slot was simply
-            empty for Night Shift, which left the panel looking like a race
-            whose location had not been filled in rather than one that is
-            deliberately nowhere on this map. */}
-        {venue && (
-          <div className="rounded-lg border border-sky-400/20 bg-sky-400/5 p-3">
-            <p className="flex items-center gap-1.5 text-xs font-semibold text-sky-200/90">
-              <GlobeAmericasIcon className="h-4 w-4" />
-              {venue.chip}
-            </p>
-            <p className="mt-1.5 text-xs leading-relaxed text-white/60">{venue.note}</p>
-          </div>
-        )}
-
-        {/* Competitors */}
-        {competitors.length > 0 && (
-          <div>
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-white/40">
-              {hasRace ? `Competitors (${competitors.length})` : 'No committed developer'}
-            </h3>
-            {/* Same line on every race: what the Predict buttons below do,
-                and who the prize is for (the winning team, not predictors). */}
-            {hasRace && bound && !resolved && (
-              <p className="mb-3 text-sm leading-snug text-white/70">
-                Who gets there first? Tap{' '}
-                <span className="font-semibold text-white">{DEPRIZE_PREDICT_CTA}</span> to make
-                your pick. It&apos;s free. The prize goes to the team that wins.
-              </p>
-            )}
-            {!hasRace && (
-              <p className="mb-2 text-xs leading-relaxed text-white/50">
-                Only one concept study is on record for this capability and no organization has
-                committed to building it — there is no active competition to bet on. Shown below for
-                reference.
-              </p>
-            )}
-            {awaitingOdds && (
-              <p className="mb-2 flex items-center gap-2 text-[11px] text-white/50" role="status">
-                <span
-                  aria-hidden
-                  className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-fuchsia-300"
-                />
-                Loading the latest odds
-              </p>
-            )}
-            {hasRace && showParticipationLegend && (
-              <div className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-white/45">
-                {anyOfficial && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <span
-                      className={`h-3 w-1 rounded-full ${PARTICIPATION_BAR_CLASSES.official}`}
-                    />
-                    Official participant
-                  </span>
-                )}
-                {anyUnofficial && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <span
-                      className={`h-3 w-1 rounded-full ${PARTICIPATION_BAR_CLASSES.unofficial}`}
-                    />
-                    Unofficial — not confirmed
-                  </span>
-                )}
-                {anyDeclined && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <span
-                      className={`h-3 w-1 rounded-full ${PARTICIPATION_BAR_CLASSES.declined}`}
-                    />
-                    Declined
-                  </span>
-                )}
-              </div>
-            )}
-            <div className="space-y-2">
-              {ranked.map(({ project, organization }) => {
-                const color = accentFor(project.id, organization)
-                const p = oddsFractionFor(project.id)
-                const outcomeIndex = outcomeIndexFor(project.id)
-                const forecastIndex = forecastIndexFor(project.id)
-                const canBack =
-                  hasRace && forecastVoteId !== undefined && forecastIndex !== undefined
-                const kind = participationFor(project.rosterStatus)
-                const outcome = outcomeAt(outcomeIndex)
-                const holding =
-                  bound && !!outcome && Number.isFinite(outcome.balance) && outcome.balance > 0
-                const redeemValueEth =
-                  bound && resolved && outcome?.balanceWei !== undefined && payoutDen
-                    ? Number(
-                        positionRedeemValue(
-                          outcome.balanceWei,
-                          payoutNums?.[outcomeIndex ?? -1] ?? 0n,
-                          payoutDen
-                        )
-                      ) / Number(UNIT)
-                    : undefined
-                const isWinningSlot =
-                  bound && resolved && outcomeIndex !== undefined && outcomeIndex === winningIndex
-                const predictDisabled =
-                  (bound && payoutPending) ||
-                  forecastIndex === undefined ||
-                  forecastOutcomeCount <= forecastIndex
-                const heldValueEth = outcome?.balance
-                return (
-                  <div
-                    key={project.id}
-                    title={kind ? PARTICIPATION_LABEL[kind] : undefined}
-                    className={`relative overflow-hidden rounded-lg border transition-colors hover:border-cyan-400/30 ${
-                      kind ? PARTICIPATION_ROW_CLASSES[kind] : 'border-white/[0.06] bg-white/[0.03]'
-                    }`}
-                  >
-                    {kind && (
-                      <span
-                        aria-hidden
-                        className={`absolute inset-y-0 left-0 z-20 w-1 ${PARTICIPATION_BAR_CLASSES[kind]}`}
-                      />
-                    )}
-                    {p != null && (
-                      <div
-                        className="pointer-events-none absolute inset-y-0 left-0 opacity-[0.14]"
-                        style={{ width: `${Math.round(p * 100)}%`, background: color }}
-                      />
-                    )}
-                    <div className="relative z-10 flex items-center gap-2.5 px-2.5 py-2 pl-3.5">
-                      <button
-                        type="button"
-                        onClick={() => onSelectProject(project.id)}
-                        className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
-                      >
-                        <span
-                          className="h-2 w-2 shrink-0 rounded-full"
-                          style={{
-                            backgroundColor: color,
-                            boxShadow: color === NEUTRAL_ACCENT ? undefined : `0 0 6px ${color}`,
-                          }}
-                        />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm text-white/90">
-                            {project.name}
-                          </span>
-                          <span className="block truncate text-[11px] text-white/40">
-                            {project.orgId === 'unassigned'
-                              ? 'No developer assigned'
-                              : organization?.name ?? project.orgId}
-                          </span>
-                        </span>
-                      </button>
-                      {holding && (
-                        <span className="shrink-0 text-[10px] font-medium text-moon-green">
-                          {resolved
-                            ? isWinningSlot
-                              ? 'Won'
-                              : isRefundVector
-                              ? 'Refund'
-                              : 'Lost'
-                            : `Holding ${fmt(heldValueEth ?? 0, 3)}`}
-                        </span>
-                      )}
-                      {p != null && (
-                        <span className="w-9 shrink-0 text-right text-sm font-semibold tabular-nums text-gray-200">
-                          {Math.round(p * 100)}%
-                        </span>
-                      )}
-                      {awaitingOdds && (
-                        <span
-                          aria-hidden
-                          className="h-3 w-8 shrink-0 animate-pulse rounded bg-white/15"
-                        />
-                      )}
-                      {canBack && !resolved && (
-                        <button
-                          type="button"
-                          onClick={() => openPredict(forecastIndex, project.name)}
-                          disabled={predictDisabled}
-                          aria-label={`${DEPRIZE_PREDICT_CTA} ${project.name}`}
-                          className="shrink-0 rounded-md px-3 py-1 text-xs font-semibold text-white transition-all
-                            bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500
-                            disabled:cursor-not-allowed disabled:opacity-40"
-                        >
-                          {savedForecastPick === forecastIndex
-                            ? FORECAST_COPY.predicted
-                            : DEPRIZE_PREDICT_CTA}
-                        </button>
-                      )}
-                      {resolved && bound && redeemValueEth !== undefined && (
-                        <span
-                          className={`shrink-0 text-xs font-semibold tabular-nums ${
-                            isWinningSlot || isRefundVector ? 'text-emerald-300' : 'text-gray-500'
-                          }`}
-                        >
-                          ≈ {fmt(redeemValueEth)} ETH
-                        </span>
-                      )}
-                    </div>
-                    {holding && !resolved && (
-                      <div
-                        className="relative z-10 flex items-center justify-between gap-2 border-t border-white/[0.06] px-2.5 py-1.5"
-                        onMouseDown={stopRowNav}
-                      >
-                        <span className="text-[11px] text-white/50">
-                          {fmt(heldValueEth ?? 0)} ETH if wins
-                        </span>
-                        {bound && !tradingHalted && (
-                          <button
-                            type="button"
-                            onClick={() => setExitIndex(outcomeIndex!)}
-                            className="shrink-0 rounded-md px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-white
-                              bg-white/5 hover:bg-indigo-500/15 border border-white/10 hover:border-indigo-400/35 transition-all"
-                          >
-                            Cash out
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )
-              })}
-              {bound &&
-                fieldOdds != null &&
-                Number.isFinite(fieldOdds) &&
-                (() => {
-                  const fieldOutcome = outcomeAt(
-                    fieldOutcomeIndex >= 0 ? fieldOutcomeIndex : undefined
-                  )
-                  const fieldHolding =
-                    !!fieldOutcome &&
-                    Number.isFinite(fieldOutcome.balance) &&
-                    fieldOutcome.balance > 0
-                  const fieldRedeemValueEth =
-                    resolved && fieldOutcome?.balanceWei !== undefined && payoutDen
-                      ? Number(
-                          positionRedeemValue(
-                            fieldOutcome.balanceWei,
-                            payoutNums?.[fieldOutcomeIndex] ?? 0n,
-                            payoutDen
-                          )
-                        ) / Number(UNIT)
-                      : undefined
-                  const fieldIsWinningSlot = resolved && fieldOutcomeIndex === winningIndex
-                  return (
-                    <div className="relative overflow-hidden rounded-lg border border-dashed border-white/15 bg-white/[0.03]">
-                      <div
-                        className="pointer-events-none absolute inset-y-0 left-0 bg-white/30 opacity-[0.14]"
-                        style={{ width: `${Math.round(fieldOdds * 100)}%` }}
-                      />
-                      <div className="relative z-10 flex items-center gap-2.5 px-2.5 py-2">
-                        <span className="h-2 w-2 shrink-0 rounded-full border border-dashed border-white/40" />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm text-white/80">
-                            Other entrants
-                          </span>
-                          <span className="block truncate text-[11px] text-white/40">
-                            Any qualifying entrant not listed above
-                          </span>
-                        </span>
-                        {fieldHolding && (
-                          <span className="shrink-0 text-[10px] font-medium text-moon-green">
-                            {resolved
-                              ? fieldIsWinningSlot
-                                ? 'Won'
-                                : isRefundVector
-                                ? 'Refund'
-                                : 'Lost'
-                              : `Holding ${fmt(fieldOutcome!.balance, 3)}`}
-                          </span>
-                        )}
-                        <span className="w-9 shrink-0 text-right text-sm font-semibold tabular-nums text-gray-300">
-                          {Math.round(fieldOdds * 100)}%
-                        </span>
-                        {marketDeprizeId !== undefined && fieldOutcomeIndex >= 0 && !resolved && (
-                          <button
-                            type="button"
-                            onClick={() => openPredict(fieldOutcomeIndex, 'Other entrants')}
-                            disabled={payoutPending || numOutcomes <= fieldOutcomeIndex}
-                            aria-label={`${DEPRIZE_PREDICT_CTA} Other entrants`}
-                            className="shrink-0 rounded-md px-3 py-1 text-xs font-semibold text-white transition-all
-                            bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500
-                            disabled:cursor-not-allowed disabled:opacity-40"
-                          >
-                            {savedForecastPick === fieldOutcomeIndex
-                              ? FORECAST_COPY.predicted
-                              : DEPRIZE_PREDICT_CTA}
-                          </button>
-                        )}
-                        {resolved && fieldRedeemValueEth !== undefined && (
-                          <span
-                            className={`shrink-0 text-xs font-semibold tabular-nums ${
-                              fieldIsWinningSlot || isRefundVector
-                                ? 'text-emerald-300'
-                                : 'text-gray-500'
-                            }`}
-                          >
-                            ≈ {fmt(fieldRedeemValueEth)} ETH
-                          </span>
-                        )}
-                      </div>
-                      {fieldHolding && !resolved && (
-                        <div className="relative z-10 flex items-center justify-between gap-2 border-t border-white/[0.06] px-2.5 py-1.5">
-                          <span className="text-[11px] text-white/50">
-                            {fmt(fieldOutcome!.balance)} ETH if wins
-                          </span>
-                          {!tradingHalted && (
-                            <button
-                              type="button"
-                              onClick={() => setExitIndex(fieldOutcomeIndex)}
-                              className="shrink-0 rounded-md px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-white
-                              bg-white/5 hover:bg-indigo-500/15 border border-white/10 hover:border-indigo-400/35 transition-all"
-                            >
-                              Cash out
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  )
-                })()}
-            </div>
-
-            {marketDeprizeId !== undefined && (
-              <Link
-                href={`/deprize/${marketDeprizeId}`}
-                className="mt-3 flex w-full items-center justify-center rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm font-medium text-white/85 transition hover:border-fuchsia-400/40 hover:bg-white/10 hover:text-white"
-              >
-                See all competitors
-              </Link>
-            )}
-
-            {!bound && hasRace && anyUnofficial && (
-              <p className="mt-2 text-[11px] leading-relaxed text-white/40">
-                Unofficial competitors are listed at MoonDAO&apos;s editorial discretion. That does
-                not mean the organization has agreed to participate in any MoonDAO prize.
-              </p>
-            )}
-          </div>
-        )}
-
-        <p className="text-sm leading-relaxed text-white/80">{goal.description}</p>
-
-        {/* Claim / refund — same helper as the DePrize detail page, so a
-            resolved race can be settled without leaving the globe. */}
+        {/* The same helper as the prize page, so a decided race can be settled from here. */}
         {resolved && marketDeprizeId !== undefined && chain && account && (
           <ClaimPanel
             deprizeId={marketDeprizeId}
@@ -677,114 +357,179 @@ export default function SharedGoalPanel({
           />
         )}
 
-        {/* Capability criteria */}
-        {goal.criteria && goal.criteria.length > 0 && (
-          <div>
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-white/40">
-              How it&apos;s won
-            </h3>
-            <ol className="space-y-2.5">
-              {goal.criteria.map((c, i) => (
-                <li key={c.id} className="flex gap-2.5">
-                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-fuchsia-400/30 bg-fuchsia-500/10 text-[11px] font-semibold text-fuchsia-200">
-                    {i + 1}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-sm leading-snug text-white/85">{c.statement}</span>
-                    {c.threshold && (
-                      <span className="mt-0.5 block text-xs text-white/50">{c.threshold}</span>
-                    )}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </div>
+        {competitors.length > 0 && (
+          <>
+            <div className={b.listHead}>
+              <h3>
+                {resolved
+                  ? 'Who was in it'
+                  : hasRace
+                  ? 'Tap who you think wins'
+                  : 'The only study so far'}
+              </h3>
+              {odds && <span>Chance</span>}
+              {awaitingOdds && (
+                <span className="sr-only" role="status">
+                  Loading the latest odds
+                </span>
+              )}
+            </div>
+            <ul className={b.teams} ref={listRef}>
+              {competitors.map(({ project, organization }) => {
+                const kind = participationKind(project.rosterStatus)
+                const name = teamName(goal.id, project)
+                return row({
+                  id: project.id,
+                  name,
+                  under: teamMaker(name, project, organization),
+                  index: forecastIndexFor(project.id),
+                  chance: odds?.[project.id],
+                  pressed: picked?.project.id === project.id,
+                  // Nobody has agreed to anything unless it says so; the note below says that once.
+                  mark:
+                    kind === 'official'
+                      ? 'taking part'
+                      : kind === 'declined'
+                      ? 'declined to take part'
+                      : undefined,
+                  onClick: () => {
+                    setFieldPicked(false)
+                    onPick(picked?.project.id === project.id ? null : project.id)
+                  },
+                })
+              })}
+              {showField &&
+                row({
+                  id: OPEN_FIELD_PROJECT_ID,
+                  name: ANY_OTHER_TEAM,
+                  under: 'Someone not listed here',
+                  index: fieldOutcomeIndex >= 0 ? fieldOutcomeIndex : undefined,
+                  chance: fieldOdds,
+                  pressed: fieldPicked,
+                  onClick: () => {
+                    onPick(null)
+                    setFieldPicked((on) => !on)
+                  },
+                })}
+            </ul>
+          </>
         )}
 
-        {/* Market structure */}
-        {bound && goal.market && (split || goal.market.budgetGate) && (
-          <div>
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-white/40">
-              Prize structure
-            </h3>
-            {split && (
-              <div className="flex gap-2">
-                <div className="flex-1 rounded-lg border border-white/10 bg-white/5 px-3 py-2">
-                  <div className="text-lg font-semibold text-white">
-                    {Math.round(split.capability * 100)}%
-                  </div>
-                  <div className="text-xs text-white/50">Capability demo confirmed</div>
-                </div>
-                <div className="flex-1 rounded-lg border border-white/10 bg-white/5 px-3 py-2">
-                  <div className="text-lg font-semibold text-white">
-                    {Math.round(split.flight * 100)}%
-                  </div>
-                  <div className="text-xs text-white/50">Flight / surface milestone</div>
-                </div>
-              </div>
-            )}
-            {goal.market.budgetGate && (
-              <p className="mt-2 text-xs leading-relaxed text-white/50">
-                Budget gate: {goal.market.budgetGate}
-              </p>
-            )}
-          </div>
-        )}
+        <div className={b.folds}>
+          {!!goal.criteria?.length && (
+            <Fold title="How it's won">
+              {venue && <p>{venue.note}</p>}
+              <ol className={b.steps}>
+                {goal.criteria.map((c) => (
+                  <li key={c.id}>
+                    <b>{c.statement}</b>
+                    {c.threshold && <span>{c.threshold}</span>}
+                  </li>
+                ))}
+              </ol>
+            </Fold>
+          )}
+          <Fold title="About this race">
+            <p>{goal.description}</p>
+          </Fold>
+          {bound && (split || goal.market?.budgetGate) && (
+            <Fold title="Where the prize goes">
+              {split && (
+                <p>
+                  {Math.round(split.capability * 100)}% when the team proves it can do it, and{' '}
+                  {Math.round(split.flight * 100)}% when it does it in flight or on the Moon.
+                </p>
+              )}
+              {goal.market?.budgetGate && <p>{goal.market.budgetGate}</p>}
+            </Fold>
+          )}
+        </div>
 
-        {/* The landing game is a side quest, not the first thing a race
-            panel should ask of someone who doesn't yet know what a race is. */}
-        {goal.id === TOUCHDOWN_RACE_GOAL_ID && <TouchdownTeaser variant="atlas" />}
-        {goal.id === FIRST_TRACKS_RACE_GOAL_ID && <FirstTracksTeaser variant="atlas" />}
+        <div className={b.links}>
+          <Link href={prizeHref} className={b.text}>
+            Open the prize page
+          </Link>
+          {goal.id === TOUCHDOWN_RACE_GOAL_ID && <TouchdownTeaser variant="atlas" />}
+          {goal.id === FIRST_TRACKS_RACE_GOAL_ID && <FirstTracksTeaser variant="atlas" />}
+        </div>
 
-        {!hasRace ? (
-          <p className="border-t border-white/10 pt-3 text-[11px] leading-relaxed text-white/35">
-            This capability has no competing developer and no MoonDAO DePrize market. Nothing above
-            is a bet, an offer, an endorsement, or a prediction that this entrant will build it.
-          </p>
-        ) : !bound ? (
-          <p className="border-t border-white/10 pt-3 text-[11px] leading-relaxed text-white/35">
-            No ETH market is open for this race yet. The names above are the programs on record.
-            Predictions here are free and weighted by voting power. Nothing here is a bet, an
-            endorsement, or a guarantee of outcomes.
-          </p>
-        ) : (
-          <p className="border-t border-white/10 pt-3 text-[11px] leading-relaxed text-white/35">
-            {odds && <>{oddsCaption(marketStatus)} </>}
-            {ROSTER_DISCLAIMER} Nothing here is an offer, endorsement, or prediction of outcomes.
-            See the{' '}
-            <a
-              href={DEPRIZE_TERMS_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline decoration-white/20 underline-offset-2 hover:text-white/60"
-            >
-              DePrize Terms &amp; Conditions
-            </a>{' '}
-            before placing a prediction.
-          </p>
-        )}
+        <p className={b.fine}>
+          {!hasRace ? (
+            'No organization has committed to building this and there is no MoonDAO prize for it. Nothing here is a bet, an offer or a prediction that anyone will.'
+          ) : !bound ? (
+            <>
+              Predictions here are free and weighted by voting power. No ETH market is open for this
+              race. MoonDAO chose who to list; that doesn&apos;t mean they have agreed to take part.
+            </>
+          ) : (
+            <>
+              {odds &&
+                (marketStatus === 'resolved'
+                  ? 'Chances are the final market prices. '
+                  : 'Chances are live market prices. ')}
+              The prize goes to the team that wins. {ROSTER_DISCLAIMER} See the{' '}
+              <a href={DEPRIZE_TERMS_URL} target="_blank" rel="noopener noreferrer">
+                DePrize Terms &amp; Conditions
+              </a>
+              .
+            </>
+          )}
+        </p>
       </div>
 
-      {hasRace &&
-        !resolved &&
-        chain &&
-        chainSlug &&
-        forecastVoteId !== undefined && (
-          <ForecastPredictModal
-            chain={chain}
-            chainSlug={chainSlug}
-            deprizeId={forecastVoteId}
-            numOutcomes={forecastOutcomeCount}
-            labels={forecastLabels}
-            reported={resolved}
-            marketLoading={bound && payoutPending}
-            outcomeIndex={predictIndex}
-            teamName={predictName}
-            raceId={goal.id}
-            onClose={() => setPredictIndex(null)}
-            onSavedPick={setSavedForecastPick}
-          />
-        )}
+      {pickedName && (
+        <div className={b.act}>
+          {holds(pickedOutcome) && !resolved && (
+            <p className={b.held}>
+              <span>{fmt(pickedOutcome!.balance)} ETH if it wins</span>
+              {!tradingHalted && (
+                <button type="button" className={b.text} onClick={() => setExitIndex(pickedIndex!)}>
+                  Cash out
+                </button>
+              )}
+            </p>
+          )}
+          <div className={b.actRow}>
+            {canPredict && (
+              <button
+                type="button"
+                className={predicted ? home.ghost : `${home.button} ${b.primary}`}
+                onClick={() => openPredict(pickedIndex, pickedName)}
+                disabled={(bound && payoutPending) || forecastOutcomeCount <= pickedIndex!}
+                data-testid="base-predict"
+              >
+                {predicted ? 'See your prediction' : `Predict ${pickedName}`}
+              </button>
+            )}
+            {picked && (
+              <button
+                type="button"
+                className={home.ghost}
+                onClick={() => onDetails(picked.project.id)}
+              >
+                About it
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {hasRace && !resolved && chain && chainSlug && forecastVoteId !== undefined && (
+        <ForecastPredictModal
+          chain={chain}
+          chainSlug={chainSlug}
+          deprizeId={forecastVoteId}
+          numOutcomes={forecastOutcomeCount}
+          labels={forecastLabels}
+          reported={resolved}
+          marketLoading={bound && payoutPending}
+          outcomeIndex={predictIndex}
+          teamName={predictName}
+          raceId={goal.id}
+          onClose={() => setPredictIndex(null)}
+          onSavedPick={setSavedForecastPick}
+        />
+      )}
 
       {exitIndex !== null && chain && account && marketAddress && (
         <ExitPositionModal
@@ -801,6 +546,6 @@ export default function SharedGoalPanel({
           onDone={() => onDone?.()}
         />
       )}
-    </div>
+    </>
   )
 }

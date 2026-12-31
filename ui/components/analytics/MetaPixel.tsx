@@ -25,7 +25,7 @@ export default function MetaPixel() {
       pixelPageView()
     }
     const onRoute = (url: string) => onPath(url)
-    // Consent can arrive after the first render (cookie banner, geo lookup).
+    // Consent can arrive after the first render (geo lookup, /privacy-choices).
     const onConsent = () => {
       lastPath = null
       onPath(window.location.pathname)

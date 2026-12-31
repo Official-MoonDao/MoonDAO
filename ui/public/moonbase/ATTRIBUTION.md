@@ -1,7 +1,9 @@
 # Moon Base Zero — asset attribution
 
-Terrain assets are derived from **public-domain NASA data**; the 3D models are a
-mix of **NASA 3D Resources** and third-party models (noted below).
+Terrain assets are derived from **public-domain NASA data**. Nearly every machine is
+drawn in code (`ui/components/lunar-atlas/models/`) from what its team or agency has
+published, with the sources in a comment above each one. The files below are the
+exceptions.
 
 ## 3D models (`models/`)
 
@@ -15,13 +17,9 @@ remodeling) to keep web payloads small.
 
 | File | Source model | Used for |
 |---|---|---|
-| `bluemoon-mk1.glb` (optimized) | Purchased "Blue Moon MK1 lunar lander" (Sketchfab Standard License, FAB conversion). Textures resized to 2048² WebP and Draco-compressed, 40 MB → 1.7 MB; no remodeling. | Blue Moon MK1 cargo lander |
-| `perseverance-rover.glb` | Mars 2020 Perseverance Rover (NASA) | NASA LTV (rover stand-in) |
-
-Blue Moon MK1 is the purchased model above. Starship HLS, MK2 and the other
-commercial vehicles have no photoreal file; they are
-procedural geometry in `ProjectModel.tsx`, and the LTV still uses the
-Perseverance rover as a stand-in.
+| `promise-rover.glb` (optimized) | NASA's own PROMISE rover model, from <https://www.nasa.gov/moonbase/promise-model/>. Decimated and re-colored to keep it small. | PROMISE Rover |
+| `bluemoon-mk1.glb` (optimized) | Purchased "Blue Moon MK1 lunar lander" (Sketchfab Standard License, FAB conversion). Textures resized to 2048² WebP and Draco-compressed, 40 MB → 1.7 MB; no remodeling. | Not used now |
+| `perseverance-rover.glb` | Mars 2020 Perseverance Rover (NASA) | Not used now |
 
 ## Earth backdrop (`earth/`)
 

@@ -42,12 +42,12 @@ export default function FrankSection({
             </div>
             <div className={s.frankCopy}>
               <h2 id="frank-title" className={`${styles.display} ${s.frankHeading}`}>
-                Win the seat beside Frank White.
+                Your chance to fly to near space with Frank White.
               </h2>
               <p className={`${styles.body} mt-5`}>
                 Frank named the Overview Effect, the shift astronauts feel when they see Earth from
-                space. Now he gets to see it himself. The seat beside him goes to a Citizen, and
-                there are only {citizenCount} of us.
+                space. The seat beside him goes to a Citizen, and there are only {citizenCount} of
+                us.
               </p>
               <ul className={s.facts}>
                 <li className={s.fact}>$170K+ raised</li>

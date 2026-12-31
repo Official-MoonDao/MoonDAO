@@ -22,7 +22,7 @@ export default function MoonBaseGame() {
             <span className={`${s.gameFrame} block`}>
               <Image
                 src="/assets/home-base/moon-base-zero.webp"
-                alt="Moon Base Zero: a town of landers, solar arrays and domes on a gray lunar plain, with Earth and the Milky Way above"
+                alt="Moon Base Zero: habitats, solar panels on tall masts and rovers on a gray lunar plain, with Earth and the Milky Way above"
                 fill
                 sizes="(min-width: 1024px) 56vw, 100vw"
                 className={s.gameImg}
@@ -39,8 +39,7 @@ export default function MoonBaseGame() {
             Now build your own base.
           </h2>
           <p className={`${styles.body} mt-4`}>
-            Moon Base Zero is free to play, on real NASA terrain, with the machines being built for
-            the Moon today.
+            Play free on real NASA terrain, with the machines being built for the Moon today.
           </p>
           <div className="mt-6">
             <CitizenButton href="/moonbase" variant="ghost">

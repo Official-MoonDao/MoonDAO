@@ -7,9 +7,7 @@ import MissionRefundNotice from '@/components/mission/MissionRefundNotice'
 
 describe('Launchpad disclosures', () => {
   it('qualifies both the missed-goal explanation and the accessible animation', () => {
-    const html = renderToStaticMarkup(
-      <LaunchpadHowItWorks citizenHasAccess={false} onLaunchClick={() => {}} />
-    )
+    const html = renderToStaticMarkup(<LaunchpadHowItWorks />)
     assert.match(html, /Teams choose whether to enable refunds/)
     assert.match(html, /aria-label="Example only: a mission with refunds enabled/)
     assert.doesNotMatch(html, /get your money back|refund the full contribution|97\.5%/i)

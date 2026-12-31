@@ -14,6 +14,13 @@ export const fmtPrizeEth = (n: number) => {
   return fmt(n, 3)
 }
 
+/** ETH back per 1 ETH at the current marginal price, before slippage and fees. */
+export function payoutMultiple(probability: number | undefined): string | undefined {
+  if (probability == null || !Number.isFinite(probability) || probability <= 0) return undefined
+  const x = 100 / probability
+  return x >= 100 ? '>100x' : `${x.toFixed(2)}x`
+}
+
 /**
  * USD label used next to ETH amounts. Mirrors MissionActivityList so DePrize
  * and the launchpad read as the same denomination.

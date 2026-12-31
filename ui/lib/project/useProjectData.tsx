@@ -1,12 +1,13 @@
 //This hook fetches all project data based on a project tableland entry (not an NFT)
 import { useEffect, useMemo, useState } from 'react'
-import { useActiveAccount } from 'thirdweb/react'
 import { PROJECT_ACTIVE } from '@/lib/nance/types'
 import ProjectABI from 'const/abis/Project.json'
 import HatsABI from 'const/abis/Hats.json'
 import { fetchProposalJsonCached } from '@/lib/ipfs/fetchProposalJsonCached'
+import { loadFinalReport } from '@/lib/project/finalReport'
 import type { EngineReadParams } from '@/lib/thirdweb/engine'
 import { readContracts } from '@/lib/thirdweb/readContracts'
+import { useActiveAccount } from '@/lib/wallet/hooks'
 
 export type Project = {
   MDP: number
@@ -35,7 +36,8 @@ export default function useProjectData(
   projectContract: any,
   hatsContract: any,
   project: Project | undefined,
-  { enabled = true }: { enabled?: boolean } = {}
+  /** `finalReport`: the report's text, when the page already has it. */
+  { enabled = true, finalReport }: { enabled?: boolean; finalReport?: string } = {}
 ) {
   const account = useActiveAccount()
   const address = account?.address
@@ -48,7 +50,8 @@ export default function useProjectData(
   const [adminHatId, setAdminHatId] = useState<any>()
   const [managerHatId, setManagerHatId] = useState<any>()
 
-  const [finalReportMarkdown, setFinalReportMarkdown] = useState<string>()
+  const [finalReportMarkdown, setFinalReportMarkdown] = useState<string | undefined>(finalReport)
+  const [finalReportFailed, setFinalReportFailed] = useState(false)
   const [totalBudget, setTotalBudget] = useState<number>()
 
   useEffect(() => {
@@ -78,14 +81,15 @@ export default function useProjectData(
 
   useEffect(() => {
     async function getFinalReportMarkdown() {
-      const res = await fetch(
-        `https://ipfs.io/ipfs/${project?.finalReportIPFS.split('ipfs://')[1]}`
-      )
-      const markdown = await res.text()
-      setFinalReportMarkdown(markdown)
+      try {
+        setFinalReportMarkdown(await loadFinalReport(project!.finalReportIPFS))
+      } catch (error) {
+        console.error('Error loading the final report:', error)
+        setFinalReportFailed(true)
+      }
     }
-    if (enabled && project?.finalReportIPFS) getFinalReportMarkdown()
-  }, [project?.finalReportIPFS, enabled])
+    if (enabled && project?.finalReportIPFS && !finalReport) getFinalReportMarkdown()
+  }, [project?.finalReportIPFS, finalReport, enabled])
 
   useEffect(() => {
     async function fetchProjectContractData() {
@@ -208,6 +212,7 @@ export default function useProjectData(
     adminHatId,
     managerHatId,
     finalReportMarkdown,
+    finalReportFailed,
     totalBudget,
     isLoading,
   }

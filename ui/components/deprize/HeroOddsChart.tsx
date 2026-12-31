@@ -19,22 +19,21 @@ import { useDePrizeActivity } from '@/lib/deprize/useDePrizeActivity'
 import type { UseDePrizeMarketResult } from '@/lib/deprize/useDePrizeMarket'
 import { useOddsHistory } from '@/lib/deprize/useOddsHistory'
 import { getChainSlug } from '@/lib/thirdweb/chain'
+import p from './Prize.module.css'
 
 const OddsHistoryChart = dynamic(() => import('@/components/deprize/OddsHistoryChart'), {
   ssr: false,
   loading: () => <ChartSkeleton />,
 })
 
-const HEIGHT = 240
+const HEIGHT = 300
 const CACHE_VERSION = 'v1'
 
 function ChartSkeleton() {
   return (
-    <div
-      aria-label="Loading odds"
-      className="animate-pulse rounded-xl bg-white/[0.03]"
-      style={{ height: HEIGHT }}
-    />
+    <div role="status" className={p.chartEmpty} style={{ height: HEIGHT }}>
+      Loading the odds…
+    </div>
   )
 }
 

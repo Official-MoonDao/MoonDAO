@@ -1,6 +1,7 @@
 import { useContext } from 'react'
 import { NavLink } from '../layout/NavLink'
 import CitizenContext from '@/lib/citizen/citizen-context'
+import { ownerView } from '@/lib/citizen/privateProfile/client'
 import { generatePrettyLinkWithId } from '@/lib/subscription/pretty-links'
 import IPFSRenderer from '../layout/IPFSRenderer'
 
@@ -20,7 +21,7 @@ export default function CitizenProfileLink() {
         <div className="rounded-[100%] w-[40px] h-[40px] overflow-hidden animate-fadeIn flex items-center justify-center">
           <IPFSRenderer
             className="object-cover"
-            src={citizen.metadata.image}
+            src={ownerView(citizen).metadata.image}
             width={40}
             height={40}
             alt="Citizen Image"

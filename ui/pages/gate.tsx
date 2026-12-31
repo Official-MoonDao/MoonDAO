@@ -54,7 +54,7 @@ export default function Gate() {
       <WebsiteHead
         title="Coming Soon"
         secondaryTitle="MoonDAO"
-        description="Moon Base Zero is a true-to-scale lunar base, built race by race through DePrize. Request early access."
+        description="Moon Base Zero is a simulated lunar base on real NASA terrain, built race by race through DePrize. Request early access."
         image="/moonbase-og.png"
         imageWidth={1200}
         imageHeight={630}

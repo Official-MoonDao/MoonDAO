@@ -2,13 +2,13 @@ import { SUPER_MANAGERS } from 'const/config'
 import { BLOCKED_MISSIONS } from 'const/whitelist'
 import { useEffect, useMemo, useState } from 'react'
 import { readContract } from 'thirdweb'
-import { useActiveAccount } from 'thirdweb/react'
 import { useTablelandQuery } from '@/lib/swr/useTablelandQuery'
 import { Job } from '@/components/jobs/Job'
 import { Mission } from '@/components/mission/MissionCard'
 import { TeamListing } from '@/components/subscription/TeamListing'
 import { getAttribute } from '../utils/nft'
-import { addHttpsIfMissing } from '../utils/strings'
+import { socialLink, webHref } from '@/lib/utils/profileLinks'
+import { useActiveAccount } from '@/lib/wallet/hooks'
 
 export function useTeamData(
   teamContract: any,
@@ -64,19 +64,10 @@ export function useTeamData(
       'website'
     )?.value
 
-    const formattedTwitter =
-      !entityTwitter || entityTwitter === ''
-        ? ''
-        : entityTwitter?.startsWith('https://x.com/') ||
-          entityTwitter?.startsWith('https://twitter.com/')
-        ? entityTwitter
-        : `https://x.com/${entityTwitter?.replace('https://', '')}`
     return {
-      twitter: formattedTwitter,
-      communications: entityCommunications
-        ? addHttpsIfMissing(entityCommunications)
-        : '',
-      website: entityWebsite ? addHttpsIfMissing(entityWebsite) : '',
+      twitter: socialLink('twitter', entityTwitter),
+      communications: webHref(entityCommunications),
+      website: webHref(entityWebsite),
     }
   }, [nft?.metadata?.attributes])
 
@@ -281,10 +272,10 @@ export function useTeamData(
       : null
 
   // Fetch activity data with SWR
-  const { data: jobData } = useTablelandQuery(jobStatement, {
+  const { data: jobData, mutate: refreshJobs } = useTablelandQuery(jobStatement, {
     revalidateOnFocus: false,
   })
-  const { data: listingData } = useTablelandQuery(listingStatement, {
+  const { data: listingData, mutate: refreshListings } = useTablelandQuery(listingStatement, {
     revalidateOnFocus: false,
   })
   const { data: missionRows } = useTablelandQuery(missionStatement, {
@@ -311,7 +302,8 @@ export function useTeamData(
       if (!missionRows || !fetchActivityData?.jbControllerContract) return
 
       try {
-        const processedMissions = await Promise.all(
+        // One mission whose metadata can't be read shouldn't hide the others.
+        const results = await Promise.allSettled<Mission>(
           missionRows.map(async (row: any) => {
             const metadataURI: any = await readContract({
               contract: fetchActivityData.jbControllerContract,
@@ -333,8 +325,12 @@ export function useTeamData(
           })
         )
 
-        const filteredMissions = processedMissions.filter((mission) => {
-          return !BLOCKED_MISSIONS.has(mission.id)
+        const filteredMissions = results.flatMap((result) => {
+          if (result.status === 'rejected') {
+            console.error('Error reading mission:', result.reason)
+            return []
+          }
+          return BLOCKED_MISSIONS.has(result.value.id) ? [] : [result.value]
         })
 
         setMissions(filteredMissions.toReversed())
@@ -396,5 +392,7 @@ export function useTeamData(
     missions,
     isLoadingActivityData,
     activityError,
+    refreshJobs,
+    refreshListings,
   }
 }

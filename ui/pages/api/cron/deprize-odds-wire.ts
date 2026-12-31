@@ -1,5 +1,6 @@
-import type { NextApiRequest, NextApiResponse } from 'next'
 import { DEPLOYED_ORIGIN } from 'const/config'
+import type { NextApiRequest, NextApiResponse } from 'next'
+import { authorizeCronRequest, cronSecretFromRequest } from '@/lib/cron/auth'
 import { getDePrizeCompetition, resolveLiveDePrizeId } from '@/lib/deprize/competitions'
 import { DePrizeState } from '@/lib/deprize/constants'
 import {
@@ -10,12 +11,11 @@ import {
   planOddsWirePost,
   ODDS_WIRE_ALERT_STREAK,
 } from '@/lib/deprize/oddsWire'
-import { authorizeCronRequest, cronSecretFromRequest } from '@/lib/deprize/reconcile'
 import { readServerMarket } from '@/lib/deprize/serverMarket'
-import { postDiscordChannelMessage } from '@/lib/discord/postChannelMessage'
-import { deprizeOutcomeLabels } from '@/lib/discord/outcomeLabels'
-import { DEFAULT_DEPRIZE_CHAIN } from '@/lib/discord/prizeArg'
 import { getOddsWireRedis, oddsWireKeys } from '@/lib/discord/oddsWireStore'
+import { deprizeOutcomeLabels } from '@/lib/discord/outcomeLabels'
+import { postDiscordChannelMessage } from '@/lib/discord/postChannelMessage'
+import { DEFAULT_DEPRIZE_CHAIN } from '@/lib/discord/prizeArg'
 import { forecastChainId } from '@/lib/forecasts/constants'
 
 type Health = {
@@ -113,9 +113,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       })
       const liveTip = resolveLiveDePrizeId(chainSlug, deprizeId)
       const closed =
-        !snap ||
-        snap.shouldSurfaceResolution ||
-        (liveTip != null && liveTip !== deprizeId)
+        !snap || snap.shouldSurfaceResolution || (liveTip != null && liveTip !== deprizeId)
       const current = snap?.probabilitiesNormalized ?? []
       const raw = await redis.get<string>(keys.snapshot)
       const rawPresent = raw != null && raw !== ''

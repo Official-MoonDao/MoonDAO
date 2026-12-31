@@ -57,7 +57,7 @@ import {
   ROAD_HALF_M,
   type Street,
 } from '@/lib/lunar-atlas/baseplan'
-import { latLonToVector3, vector3ToLatLon } from '@/lib/lunar-atlas/geo'
+import { vector3ToLatLon } from '@/lib/lunar-atlas/geo'
 import {
   BED_HALF_M,
   SPOIL_OPAQUE_OFF_M,
@@ -80,9 +80,10 @@ import {
 } from '@/lib/lunar-atlas/regolithShader'
 import { bindOcclusionUniforms } from './regolithOcclusion'
 import { makeRockMaterial, rockGeometry as rubbleGeometry } from './rocks'
-import { capOffsetLatLon, M_TO_UNITS } from '@/lib/lunar-atlas/southpole'
+import { M_TO_UNITS } from '@/lib/lunar-atlas/southpole'
 import type { ProjectType } from '@/lib/lunar-atlas/types'
 import { MODEL_PRESENCE } from './MarkerLayer'
+import { planDir, seat } from './planSeat'
 import type { RadiusAt } from './useTerrainSampler'
 
 // Everything this file draws is regolith — graded, sintered, or tipped, but still
@@ -100,7 +101,7 @@ import type { RadiusAt } from './useTerrainSampler'
 //
 // Everything else in three's light loop is kept, deliberately — most importantly
 // the shadow attenuation, which arrives already folded into directLight.color.
-function gradedRegolithShader(shader: THREE.WebGLProgramParametersWithUniforms) {
+export function gradedRegolithShader(shader: THREE.WebGLProgramParametersWithUniforms) {
   // The skyline field, so a road inside a terrain shadow goes dark with the ground it
   // crosses. At the real sun 57% of the patch is in that shadow, and a road left out
   // of it would be the most conspicuous error in the frame.
@@ -125,7 +126,7 @@ function gradedRegolithShader(shader: THREE.WebGLProgramParametersWithUniforms) 
 //
 // Bumped when the patches change shape, since a cached program from a previous
 // version would otherwise survive a hot reload and render without the new lookup.
-const GRADED_CACHE_KEY = () => 'regolith-graded-v3'
+export const GRADED_CACHE_KEY = () => 'regolith-graded-v3'
 
 // Multiplied against the surface texture, and against the SAME single-scattering
 // albedo the terrain shades with — so 1.0 here is exactly the tone of undisturbed
@@ -146,10 +147,10 @@ const GRADED_CACHE_KEY = () => 'regolith-graded-v3'
 // percent. Freshly turned spoil is nearly the soil's own tone. So the road's
 // identity is carried mostly by what this module already does well — the
 // smoothness contrast, the ruts, and the windrows — and only a little by value.
-const BED = new THREE.Color('#e4e0d7')
+export const BED = new THREE.Color('#e4e0d7')
 const TRACK = new THREE.Color('#d5d1c9')
-const RUBBLE = new THREE.Color('#ebe7df')
-const SPOIL = new THREE.Color('#f1ede5')
+export const RUBBLE = new THREE.Color('#ebe7df')
+export const SPOIL = new THREE.Color('#f1ede5')
 // The blade's cut line is scuffed crust rather than tipped rock, so it sits
 // nearer the bed than the heap does. Keeping the dark tone to the heap PROPER is
 // what stops the shoulder reading as a wide dark band ruled down each side of
@@ -191,13 +192,11 @@ const TOE_OFF_M = ROAD_HALF_M
 // without the lane itself having a soft edge.
 const HALF_SECTION: Lane[] = [
   { off: 0.4, rise: 0.162, tone: BED, alpha: 1 },
-  // A wheel rut is a trough with lips, not a stripe of darker paint. Two
-  // vertices to a side and ~8 cm deep is enough to catch the sun on one wall
-  // and shade the other, which is the whole reason it reads as a rut at all.
-  // (Deepened from 5 cm when the tones above were pulled toward the terrain's:
-  // with less colour doing the work, the geometry has to carry more of it.)
+  // A wheel rut is a trough with lips, not a stripe of darker paint. 2 cm deep: the
+  // Apollo rover sank 1.25 cm on average into soil nobody had packed, so a bladed and
+  // sintered lane does not get to be deeper than about that. A low sun still finds it.
   { off: 1.15, rise: 0.15, tone: BED, alpha: 1 },
-  { off: 1.6, rise: 0.072, tone: TRACK, alpha: 1 },
+  { off: 1.6, rise: 0.132, tone: TRACK, alpha: 1 },
   { off: 2.05, rise: 0.15, tone: BED, alpha: 1 },
   { off: 2.6, rise: 0.156, tone: BED, alpha: 1 },
   { off: BED_HALF_M, rise: 0.132, tone: BED, alpha: 1, wander: true },
@@ -307,7 +306,7 @@ const ROCK_SKEW = 2.4
 const NO_RAYCAST = () => {}
 
 // Deterministic value noise, so the rubble is identical on every load.
-function hash(n: number) {
+export function hash(n: number) {
   const s = Math.sin(n * 127.1) * 43758.5453
   return s - Math.floor(s)
 }
@@ -345,7 +344,7 @@ function noise2(x: number, y: number, cells: number, seed: number) {
   return a + (b - a) * sy
 }
 
-type Rock = { pos: THREE.Vector3; sizeM: number; tone: number }
+export type Rock = { pos: THREE.Vector3; sizeM: number; tone: number }
 type Piece = {
   key: string
   geometry: THREE.BufferGeometry
@@ -474,19 +473,6 @@ function makeSurfaceMaps(): Surface | null {
 }
 
 const NORMAL_SCALE = new THREE.Vector2(0.5, 0.5)
-
-// A point on the plan, as a unit direction in scene space.
-function planDir(eastM: number, northM: number) {
-  const ll = capOffsetLatLon(eastM, northM)
-  const v = latLonToVector3(ll.lat, ll.lon, 1)
-  return new THREE.Vector3(v[0], v[1], v[2]).normalize()
-}
-
-// Seats a direction on the rendered terrain, plus a rise in meters.
-function seat(dir: THREE.Vector3, radiusAt: RadiusAt, riseM: number) {
-  const ll = vector3ToLatLon([dir.x, dir.y, dir.z])
-  return dir.clone().multiplyScalar(radiusAt(ll.lat, ll.lon) + riseM * M_TO_UNITS)
-}
 
 function finish(
   positions: number[],
@@ -776,7 +762,7 @@ function buildStreet(
 // One draw call for a road's boulders. Instance transforms live in a float32
 // buffer, so they are stored relative to the road's origin for the same reason
 // its vertices are.
-function buildRubble(
+export function buildRubble(
   rocks: Rock[],
   origin: THREE.Vector3,
   geo: THREE.BufferGeometry

@@ -8,6 +8,8 @@ import {
   lmsrSpotBuyQty,
   qtyUnderMeasuredCost,
   quoteQtyByProbing,
+  saleLimit,
+  saleProceeds,
   searchMaxQtyWithinCost,
 } from '@/lib/deprize/quote-math'
 
@@ -43,6 +45,44 @@ describe('deprize quote math', () => {
     it('keeps the quoted spend under 97% of the budget', () => {
       expect(betSpendCeiling(0n)).to.equal(0n)
       expect(betSpendCeiling(ETH)).to.equal((ETH * 97n) / 100n)
+    })
+  })
+
+  describe('cashing out', () => {
+    // The live market's answers for a small sale: price before the fee, and its 2% fee.
+    const net = -1925036665145189n
+    const fee = 38500733302903n
+    // The market's own check in `trade`: netCost + fee <= collateralLimit, where 0 means no limit.
+    const accepts = (limit: bigint, netCost: bigint, marketFee: bigint) =>
+      limit === 0n || netCost + marketFee <= limit
+
+    it('takes the market fee off what the seller gets', () => {
+      expect(saleProceeds(net, fee)).to.equal(1886535931842286n)
+      expect(saleProceeds(-5n, 9n)).to.equal(0n)
+      expect(saleProceeds(0n, 0n)).to.equal(0n)
+    })
+
+    it('sets a limit the market accepts at the quoted price, whatever the fee', () => {
+      for (const pct of [0n, 1n, 2n, 5n]) {
+        const f = (-net * pct) / 100n
+        expect(accepts(saleLimit(saleProceeds(net, f)), net, f), `${pct}% fee`).to.equal(true)
+      }
+      // The rule this replaced: 99% of the price before the fee.
+      expect(accepts((net * 99n) / 100n, net, fee)).to.equal(false)
+    })
+
+    it('refuses a price more than 1% worse', () => {
+      const limit = saleLimit(saleProceeds(net, fee))
+      expect(accepts(limit, (net * 995n) / 1000n, (fee * 995n) / 1000n)).to.equal(true)
+      expect(accepts(limit, (net * 98n) / 100n, (fee * 98n) / 100n)).to.equal(false)
+    })
+
+    it('never turns a tiny sale into one with no limit', () => {
+      for (const wei of [1n, 2n, 50n, 99n, 100n, 101n]) {
+        const limit = saleLimit(wei)
+        expect(limit < 0n && -limit <= wei, `${wei} wei`).to.equal(true)
+      }
+      expect(saleLimit(0n)).to.equal(0n)
     })
   })
 

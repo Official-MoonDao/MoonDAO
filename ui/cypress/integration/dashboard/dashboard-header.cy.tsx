@@ -1,5 +1,4 @@
 import { SWRConfig } from 'swr'
-import { ThirdwebProvider } from 'thirdweb/react'
 import CitizenContext from '@/lib/citizen/citizen-context'
 import DashboardHeader from '@/components/home/DashboardHeader'
 import '../../../styles/globals.css'
@@ -28,18 +27,16 @@ function mountHeader({
 }: any = {}) {
   cy.mount(
     <SWRConfig value={{ provider: () => new Map() }}>
-      <ThirdwebProvider>
-        <CitizenContext.Provider
-          value={
-            {
-              citizen,
-              subscriptionExpiresAt: Math.floor(Date.now() / 1000) + daysLeft * DAY,
-            } as any
-          }
-        >
-          <DashboardHeader citizen={citizen} onOpenTour={onOpenTour} />
-        </CitizenContext.Provider>
-      </ThirdwebProvider>
+      <CitizenContext.Provider
+        value={
+          {
+            citizen,
+            subscriptionExpiresAt: Math.floor(Date.now() / 1000) + daysLeft * DAY,
+          } as any
+        }
+      >
+        <DashboardHeader citizen={citizen} onOpenTour={onOpenTour} />
+      </CitizenContext.Provider>
     </SWRConfig>
   )
 }

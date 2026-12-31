@@ -24,12 +24,40 @@ export function cleanSummaryContent(content: string): string {
   return cleaned
 }
 
+const ENTITIES: Record<string, string> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: ' ',
+  lsquo: '\u2018',
+  rsquo: '\u2019',
+  ldquo: '\u201c',
+  rdquo: '\u201d',
+  ndash: '\u2013',
+  mdash: '\u2014',
+  hellip: '\u2026',
+}
+
+/** The words in a piece of HTML, with a space wherever a block ended. */
+export function plainText(html: string): string {
+  return html
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<(?:br|hr)\b[^>]*>|<\/(?:p|h[1-6]|li|div|blockquote|td|tr)>/gi, ' ')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&(?:#(\d{1,6})|([a-z]+));/gi, (entity, code, name) =>
+      code ? String.fromCodePoint(Number(code)) : ENTITIES[name.toLowerCase()] ?? entity
+    )
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 // Extracts preview text from HTML content
 export function getPreviewText(content: string, maxLength: number = 200): string {
   if (!content) return ''
 
-  // Remove HTML tags for preview
-  const textOnly = content.replace(/<[^>]*>/g, '').trim()
+  const textOnly = plainText(content.replace(/<h([1-6])\b[^>]*>[\s\S]*?<\/h\1>/gi, ''))
 
   if (textOnly.length <= maxLength) {
     return textOnly

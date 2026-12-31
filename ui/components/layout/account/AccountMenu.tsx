@@ -1,12 +1,14 @@
 import { ChevronDownIcon, UserCircleIcon } from '@heroicons/react/24/outline'
 import { useRouter } from 'next/router'
 import { useContext, useEffect, useRef, useState } from 'react'
-import { useActiveAccount } from 'thirdweb/react'
 import CitizenContext from '@/lib/citizen/citizen-context'
+import { ownerView } from '@/lib/citizen/privateProfile/client'
 import { joinHref } from '@/lib/layout/joinHref'
-import { ACCOUNT_ACTIONS, CITIZEN_ACTIONS } from '@/lib/navigation/nav-config'
+import { citizenActions } from '@/lib/navigation/citizenActions'
+import { ACCOUNT_ACTIONS } from '@/lib/navigation/nav-config'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
 import { generatePrettyLinkWithId } from '@/lib/subscription/pretty-links'
+import { useActiveAccount } from '@/lib/wallet/hooks'
 import IPFSRenderer from '../IPFSRenderer'
 import { NavLink } from '../NavLink'
 import { UserProjectsList } from './UserProjectsList'
@@ -31,7 +33,7 @@ export default function AccountMenu() {
   const [open, setOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
 
-  const { citizen, isExpired } = useContext(CitizenContext)
+  const { citizen, expiredCitizen, isExpired } = useContext(CitizenContext)
   const account = useActiveAccount()
   const { authenticated } = usePrivyAccount()
 
@@ -72,6 +74,7 @@ export default function AccountMenu() {
   }
 
   const citizenName = citizen?.metadata?.name
+  const photo = ownerView(citizen)?.metadata?.image
   const profileHref = citizenName
     ? `/citizen/${generatePrettyLinkWithId(citizenName, citizen.metadata.id)}`
     : null
@@ -86,15 +89,9 @@ export default function AccountMenu() {
         aria-label="Account menu"
         className="flex items-center gap-1 rounded-full p-0.5 text-gray-300 hover:text-white transition-colors duration-200"
       >
-        {citizen?.metadata?.image ? (
+        {photo ? (
           <span className="rounded-full w-[40px] h-[40px] overflow-hidden flex items-center justify-center animate-fadeIn">
-            <IPFSRenderer
-              className="object-cover"
-              src={citizen.metadata.image}
-              width={40}
-              height={40}
-              alt=""
-            />
+            <IPFSRenderer className="object-cover" src={photo} width={40} height={40} alt="" />
           </span>
         ) : (
           <UserCircleIcon className="w-[34px] h-[34px]" />
@@ -126,17 +123,16 @@ export default function AccountMenu() {
             </NavLink>
           )}
 
-          {citizen &&
-            CITIZEN_ACTIONS.map((action) => (
-              <NavLink
-                key={action.href}
-                href={action.href}
-                className={ITEM_CLASS}
-                onClick={() => setOpen(false)}
-              >
-                {action.name}
-              </NavLink>
-            ))}
+          {citizenActions(citizen, expiredCitizen).map((action) => (
+            <NavLink
+              key={action.href}
+              href={action.href}
+              className={ITEM_CLASS}
+              onClick={() => setOpen(false)}
+            >
+              {action.name}
+            </NavLink>
+          ))}
 
           <div className={SECTION_LABEL}>Your Teams</div>
           <UserTeamsList variant="desktop" onNavigate={() => setOpen(false)} />

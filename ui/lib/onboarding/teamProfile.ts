@@ -1,8 +1,8 @@
-import { getAccessToken } from '@privy-io/react-auth'
 import { isValidEmail } from '@/lib/marketplace/vendorEmail'
 import { waitForPrivyAccessToken } from '@/lib/onboarding/citizenProfile'
 import { TeamData } from '@/lib/typeform/teamFormData'
 import { addHttpsIfMissing } from '@/lib/utils/strings'
+import { getAccessToken } from '@/lib/wallet/hooks'
 
 export const TEAM_PROFILE_DRAFT_SESSION_KEY = 'CreateTeam_profileDraft'
 const MAX_TEAM_NAME_LENGTH = 120

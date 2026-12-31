@@ -1,16 +1,16 @@
-import { getAccessToken, useWallets } from '@privy-io/react-auth'
 import CitizenTableABI from 'const/abis/CitizenTable.json'
 import { CITIZEN_TABLE_ADDRESSES, CITIZEN_TABLE_NAMES, DEFAULT_CHAIN_V5 } from 'const/config'
 import { useCallback, useContext, useRef } from 'react'
 import { prepareContractCall, sendTransaction, waitForReceipt } from 'thirdweb'
-import { useActiveAccount } from 'thirdweb/react'
 import { ensureWalletOnChain, RECEIPT_WAIT_BLOCKS } from '@/lib/contributions/walletChain'
 import { pinBlobOrFile } from '@/lib/ipfs/pinBlobOrFile'
 import { waitForRow } from '@/lib/tableland/waitForRow'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import useContract from '@/lib/thirdweb/hooks/useContract'
 import { renameFile } from '@/lib/utils/files'
+import { getAccessToken, useActiveAccount, useWallets } from '@/lib/wallet/hooks'
 import CitizenContext from './citizen-context'
+import { isOffchainCitizen } from './privateProfile/client'
 import { CitizenColumns, locationColumn, rowHasColumns, toTableArgs } from './profile'
 
 const chainSlug = getChainSlug(DEFAULT_CHAIN_V5)
@@ -37,6 +37,13 @@ async function geocode(place: string) {
 
 /** The transaction was sent and may still go through, so it is not safe to undo or repeat. */
 export class UnconfirmedUpdateError extends Error {}
+
+/** Whatever a screen does, a private profile must never reach the public table. */
+export class OffchainCitizenError extends Error {
+  constructor() {
+    super('This profile is stored privately and cannot be written on-chain')
+  }
+}
 
 /** What to tell someone when a save fails. */
 export function updateErrorMessage(err: unknown): string {
@@ -65,6 +72,7 @@ export function useUpdateCitizen() {
     abi: CitizenTableABI as any,
   })
   const tokenId = citizen?.metadata?.id
+  const isOffchain = isOffchainCitizen(citizen)
   const pinned = useRef<{ photo: File; image: string } | null>(null)
 
   /**
@@ -78,6 +86,7 @@ export function useUpdateCitizen() {
       columns: CitizenColumns,
       { onConfirmed }: { onConfirmed?: () => void } = {}
     ): Promise<{ indexed: boolean }> => {
+      if (isOffchain) throw new OffchainCitizenError()
       if (!account || !contract || tokenId === undefined || tokenId === '') {
         throw new Error('Wallet not ready')
       }
@@ -119,11 +128,13 @@ export function useUpdateCitizen() {
       if (success && data?.[0]) updateCitizen(data[0])
       return { indexed: success }
     },
-    [account, contract, tokenId, updateCitizen, wallets]
+    [account, contract, isOffchain, tokenId, updateCitizen, wallets]
   )
 
   const saveProfile = useCallback(
     async (changes: CitizenColumns, photo?: File) => {
+      // Before the photo is pinned and the location is looked up, not after.
+      if (isOffchain) throw new OffchainCitizenError()
       // Kept so that trying again after a failed transaction does not upload twice.
       const pinPhoto = async (file: File) => {
         if (pinned.current?.photo === file) return pinned.current.image
@@ -146,7 +157,7 @@ export function useUpdateCitizen() {
       if (changes.location !== undefined) columns.location = locationColumn(location)
       return updateColumns(columns)
     },
-    [citizen?.metadata?.name, updateColumns]
+    [citizen?.metadata?.name, isOffchain, updateColumns]
   )
 
   return { updateColumns, saveProfile, ready: Boolean(account && contract) }

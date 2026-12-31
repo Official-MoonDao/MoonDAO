@@ -1,5 +1,3 @@
-import { PrivyProvider } from '@privy-io/react-auth'
-import { DEPLOYED_ORIGIN } from 'const/config'
 import { DEFAULT_CHAIN_V5 } from 'const/defaultChain'
 import { FlagProvider } from 'const/flags'
 import { SessionProvider } from 'next-auth/react'
@@ -7,7 +5,6 @@ import { NextQueryParamProvider } from 'next-query-params'
 import { useRouter } from 'next/router'
 import React, { useEffect, useState, useMemo, startTransition } from 'react'
 import { Chain as ChainV5 } from 'thirdweb/chains'
-import { ThirdwebProvider } from 'thirdweb/react'
 import { useLightMode } from '../lib/utils/hooks/useLightMode'
 import CitizenProvider from '@/lib/citizen/CitizenProvider'
 import { nextDeprizeChainPin } from '@/lib/deprize/deprizeChainPin'
@@ -19,10 +16,7 @@ import {
   monitorPageVisibility,
   NextWebVitalsMetric,
 } from '@/lib/performance/webVitals'
-import { PrivyThirdwebV5Provider } from '@/lib/privy/PrivyThirdwebV5Provider'
-import { WalletChainSync } from '@/lib/privy/WalletChainSync'
 import PrivyWalletContext from '@/lib/privy/privy-wallet-context'
-import { privyDefaultChain } from '@/lib/privy/privyDefaultChain'
 import { getChainById } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import GTag from '../components/layout/GTag'
@@ -33,8 +27,7 @@ import { Ga4Identity } from '@/components/analytics/Ga4Identity'
 import MetaPixel from '@/components/analytics/MetaPixel'
 import { MoonbaseEngagement } from '@/components/analytics/MoonbaseEngagement'
 import { OnrampReturnHandler } from '@/components/onramp/OnrampReturnHandler'
-import EmbeddedWalletWatcher from '@/components/privy/EmbeddedWalletWatcher'
-import GuestUpgradeWatcher from '@/components/privy/GuestUpgradeWatcher'
+import WalletProvider from '@/components/wallet/WalletProvider'
 import '../styles/globals.css'
 
 function App({ Component, pageProps: { session, ...pageProps } }: any) {
@@ -117,64 +110,21 @@ function App({ Component, pageProps: { session, ...pageProps } }: any) {
       )}
       <ChainContextV5.Provider value={chainContextValue}>
         <PrivyWalletContext.Provider value={walletContextValue}>
-          <PrivyProvider
-            appId={process.env.NEXT_PUBLIC_PRIVY_APP_ID as string}
-            config={{
-              loginMethods: ['wallet', 'sms', 'email', 'google', 'twitter', 'discord', 'github'],
-              // Auto-provision an embedded wallet for users who sign up without
-              // one (e.g. via SMS/social on a magic-link invite) so they have an
-              // address to receive their sponsored citizen mint. This only covers
-              // Privy's own window; EmbeddedWalletWatcher covers our sign-in screen.
-              embeddedWallets: {
-                ethereum: {
-                  createOnLogin: 'users-without-wallets',
-                },
-              },
-              // Privy's fallback is Ethereum mainnet. Embedded wallets then
-              // switch onto the app chain before thirdweb can attach them.
-              defaultChain: privyDefaultChain(),
-              appearance: {
-                theme: '#252c4d',
-                showWalletLoginFirst: false,
-                logo: '/Original_White.png',
-                accentColor: '#d85c4c',
-              },
-              legal: {
-                termsAndConditionsUrl: `${DEPLOYED_ORIGIN}/terms-of-service`,
-                privacyPolicyUrl: `${DEPLOYED_ORIGIN}/privacy-policy`,
-              },
-              fundingMethodConfig: {
-                moonpay: {
-                  paymentMethod: 'credit_debit_card',
-                  uiConfig: {
-                    accentColor: '#696FFD',
-                    theme: 'dark',
-                  },
-                },
-              },
-            }}
-          >
-            <ThirdwebProvider>
-              <Ga4Identity />
-              <WalletChainSync />
-              <EmbeddedWalletWatcher />
-              <PrivyThirdwebV5Provider selectedChain={selectedChainV5}>
-                <GuestUpgradeWatcher />
-                <CitizenProvider selectedChain={selectedChainV5}>
-                  <NextQueryParamProvider>
-                    <OnrampReturnHandler />
-                    <Layout lightMode={lightMode} setLightMode={setLightMode}>
-                      <FlagProvider>
-                        <PageErrorBoundary key={router.pathname}>
-                          <Component {...pageProps} />
-                        </PageErrorBoundary>
-                      </FlagProvider>
-                    </Layout>
-                  </NextQueryParamProvider>
-                </CitizenProvider>
-              </PrivyThirdwebV5Provider>
-            </ThirdwebProvider>
-          </PrivyProvider>
+          <WalletProvider selectedChain={selectedChainV5}>
+            <Ga4Identity />
+            <CitizenProvider selectedChain={selectedChainV5}>
+              <NextQueryParamProvider>
+                <OnrampReturnHandler />
+                <Layout lightMode={lightMode} setLightMode={setLightMode}>
+                  <FlagProvider>
+                    <PageErrorBoundary key={router.pathname}>
+                      <Component {...pageProps} />
+                    </PageErrorBoundary>
+                  </FlagProvider>
+                </Layout>
+              </NextQueryParamProvider>
+            </CitizenProvider>
+          </WalletProvider>
         </PrivyWalletContext.Provider>
       </ChainContextV5.Provider>
     </SessionProvider>

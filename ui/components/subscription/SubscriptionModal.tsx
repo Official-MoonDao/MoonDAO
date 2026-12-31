@@ -1,12 +1,15 @@
-import { usePrivy, useWallets } from '@privy-io/react-auth'
 import { DEFAULT_CHAIN_V5, USDC_ADDRESSES } from 'const/config'
-import { ethers } from 'ethers'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { getContract, prepareContractCall, readContract, sendAndConfirmTransaction } from 'thirdweb'
-import { useActiveAccount } from 'thirdweb/react'
+import {
+  getContract,
+  prepareContractCall,
+  readContract,
+  sendAndConfirmTransaction,
+  toEther,
+} from 'thirdweb'
 import { eth_getBalance, getRpcClient } from 'thirdweb/rpc'
 import {
   classifyMintError,
@@ -40,9 +43,11 @@ import {
   renewalOnrampContext,
   saveRenewalResume,
 } from '@/lib/subscription/renewalOnrampResume'
+import { assertTxSucceeded } from '@/lib/thirdweb/assertTxSucceeded'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import client from '@/lib/thirdweb/client'
 import useRead from '@/lib/thirdweb/hooks/useRead'
+import { useActiveAccount, usePrivy, useWallets } from '@/lib/wallet/hooks'
 import Input from '../layout/Input'
 import { LoadingSpinner } from '../layout/LoadingSpinner'
 import Modal from '../layout/Modal'
@@ -180,7 +185,7 @@ export function SubscriptionModal({
     trackExtendCitizenshipOpen({ surface: 'extend_modal' })
   }, [type])
 
-  const payEth = payCost != null ? Number(ethers.utils.formatEther(payCost)) : 0
+  const payEth = payCost != null ? Number(toEther(payCost)) : 0
   const { data: costUsd, ethPrice } = useETHPrice(payEth, 'ETH_TO_USD')
 
   // Renewal is paid on Arbitrum only, so check the Arbitrum balance directly
@@ -315,6 +320,7 @@ export function SubscriptionModal({
           account,
         })
       }
+      assertTxSucceeded(receipt)
       if (type === 'citizen') {
         const tokenId = nft?.metadata?.id ?? nft?.id
         if (tokenId != null && tokenId !== '') {

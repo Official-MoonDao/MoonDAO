@@ -1,0 +1,121 @@
+/* Treasury balances and transfers. Sits on the homepage's `.root` tokens. */
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3rem 4.5rem;
+  margin-bottom: clamp(3rem, 6vw, 5rem);
+}
+
+/* The total sits on the heading's line, above the values it adds up. */
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1.5rem;
+  margin-bottom: 0.75rem;
+  font-size: clamp(1.625rem, 2.6vw, 2.25rem);
+  font-weight: 600;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.note {
+  color: var(--muted);
+}
+
+.list {
+  margin: 1.25rem 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.15rem 1.5rem;
+  align-items: center;
+  min-height: 4rem;
+  padding-block: 0.85rem;
+  border-bottom: 1px solid var(--rule);
+  font-variant-numeric: tabular-nums;
+}
+
+.main {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.amount {
+  margin-left: 0.35rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.list[aria-busy='true'] {
+  opacity: 0.5;
+}
+
+/* Grows the tap area to 44px without making the row taller. */
+.link {
+  margin: -0.6rem -0.25rem;
+  padding: 0.6rem 0.25rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.link:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 3px;
+}
+
+.failed {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+.pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-block: 1.5rem 1rem;
+}
+
+.pages .link {
+  margin: 0 -0.25rem;
+}
+
+.pages button:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+@media (min-width: 900px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    row-gap: 0;
+  }
+
+  /* Heading, note and list share rows, so both lists start on one line. */
+  .column {
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+  }
+}
+
+/* One line each once there is room, so rows are as tall as the holdings beside them. */
+@media (min-width: 1200px) {
+  .transfer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 0.9rem;
+  }
+}

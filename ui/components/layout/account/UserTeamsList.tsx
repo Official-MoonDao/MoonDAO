@@ -1,16 +1,15 @@
 'use client'
 
-import { usePrivy } from '@privy-io/react-auth'
 import TeamABI from 'const/abis/Team.json'
 import { DEFAULT_CHAIN_V5, TEAM_ADDRESSES } from 'const/config'
 import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
-import { useActiveAccount } from 'thirdweb/react'
 import { useTeamWearer } from '@/lib/hats/useTeamWearer'
 import { getLinkedEvmAddresses } from '@/lib/privy/linkedEvmAddresses'
 import { loadTeamNames } from '@/lib/tableland/tableNft'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import useContract from '@/lib/thirdweb/hooks/useContract'
+import { useActiveAccount, usePrivy } from '@/lib/wallet/hooks'
 
 // Names that have already been read from the team table this session.
 const teamNameCache = new Map<string, string>()

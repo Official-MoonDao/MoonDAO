@@ -13,9 +13,9 @@ import {
   UNISWAP_V3_QUOTER_V2_ADDRESSES,
   WETH_ADDRESSES,
 } from 'const/config'
-import { ethers } from 'ethers'
 import { useEffect, useState } from 'react'
 import { getContract, readContract } from 'thirdweb'
+import { decodeAbiParameters, keccakId } from 'thirdweb/utils'
 import { rememberCheckoutLiveness } from '@/lib/subscription/checkoutLivenessCache'
 import { publicYearWei, withMooneyQuarter } from '@/lib/subscription/publicYearPrice'
 import { getChainSlug } from '@/lib/thirdweb/chain'
@@ -474,7 +474,7 @@ export function citizenCheckoutMintCall(
   return { method, params }
 }
 
-const STAKE_TOPIC = ethers.utils.id('Stake(address,uint256,bool)')
+const STAKE_TOPIC = keccakId('Stake(address,uint256,bool)')
 
 /** MOONEY amount from a checkout receipt that still needs a wallet lock. */
 export function unlockedStakeFromReceipt(
@@ -483,8 +483,8 @@ export function unlockedStakeFromReceipt(
   for (const log of receipt?.logs ?? []) {
     const topic = log?.topics?.[0]
     if (typeof topic !== 'string' || topic.toLowerCase() !== STAKE_TOPIC.toLowerCase()) continue
-    const decoded = ethers.utils.defaultAbiCoder.decode(['uint256', 'bool'], log.data)
-    if (!decoded[1]) return BigInt(decoded[0].toString())
+    const [amount, locked] = decodeAbiParameters([{ type: 'uint256' }, { type: 'bool' }], log.data)
+    if (!locked) return amount
   }
   return null
 }

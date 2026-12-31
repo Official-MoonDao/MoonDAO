@@ -8,7 +8,11 @@ const FONTS = ['BricolageGrotesque-Variable', 'InstrumentSans-Variable']
 
 type DirectoryShellProps = {
   title: string
-  intro: string
+  /** For names people typed, which can run long. */
+  longTitle?: boolean
+  intro?: string
+  /** Sits under the title and intro. */
+  details?: ReactNode
   /** Header artwork, and the part of it to keep in view (object-position). */
   artwork: string
   focus?: string
@@ -20,7 +24,9 @@ type DirectoryShellProps = {
 /** Header and page frame for a list page, in the homepage's type and color. */
 export default function DirectoryShell({
   title,
+  longTitle,
   intro,
+  details,
   artwork,
   focus,
   action,
@@ -47,8 +53,11 @@ export default function DirectoryShell({
           </Backdrop>
           <div className={`${home.wrap} ${styles.headerRow}`}>
             <div>
-              <h1 className={`${home.display} ${styles.title}`}>{title}</h1>
-              <p className={`${home.lead} ${styles.intro}`}>{intro}</p>
+              <h1 className={`${home.display} ${longTitle ? styles.longTitle : styles.title}`}>
+                {title}
+              </h1>
+              {intro && <p className={`${home.lead} ${styles.intro}`}>{intro}</p>}
+              {details}
             </div>
             {action}
           </div>

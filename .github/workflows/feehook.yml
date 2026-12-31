@@ -6,11 +6,13 @@ on:
     paths:
       - fee-hook/**
       - .github/workflows/feehook.yml
+      - .github/workflows/weekly-fee-distribution.yml
   pull_request:
     branches: [main]
     paths:
       - fee-hook/**
       - .github/workflows/feehook.yml
+      - .github/workflows/weekly-fee-distribution.yml
 
 env:
   FOUNDRY_PROFILE: ci
@@ -32,6 +34,9 @@ jobs:
         with:
           submodules: recursive
           clean: false
+
+      - name: Test the payout check
+        run: node --test fee-hook/functions/test/dueChains.test.mjs
 
       - name: Install npm dependencies
         run: |

@@ -21,12 +21,12 @@ export default function WhyDao() {
           </h2>
           <div>
             <p className={styles.lead}>
-              A DAO is mission control with a seat for everyone. Citizens pitch projects, debate
-              every proposal and follow the money, all in the open.
+              A DAO is an organization run by its members. Citizens pitch projects, debate proposals
+              and see where the money goes.
             </p>
             <div className="mt-6">
               <CitizenButton href="/treasury" variant="link">
-                Follow the money
+                See our spending
               </CitizenButton>
             </div>
           </div>

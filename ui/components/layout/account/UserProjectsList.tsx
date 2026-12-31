@@ -1,9 +1,7 @@
 'use client'
 
-import { usePrivy } from '@privy-io/react-auth'
 import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
-import { useActiveAccount } from 'thirdweb/react'
 import ProjectABI from 'const/abis/Project.json'
 import {
   DEFAULT_CHAIN_V5,
@@ -17,6 +15,7 @@ import { useUserProposals } from '@/lib/project/useUserProposals'
 import { useTablelandQuery } from '@/lib/swr/useTablelandQuery'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import useContract from '@/lib/thirdweb/hooks/useContract'
+import { useActiveAccount, usePrivy } from '@/lib/wallet/hooks'
 
 type UserProjectsListProps = {
   variant: 'desktop' | 'mobile'

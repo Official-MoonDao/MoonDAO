@@ -1,7 +1,7 @@
-import { useWallets } from '@privy-io/react-auth'
 import { useContext } from 'react'
 import PrivyWalletContext from '@/lib/privy/privy-wallet-context'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
+import { useWallets } from '@/lib/wallet/hooks'
 import StandardButton from '../layout/StandardButton'
 
 export default function SafeNetworkMismatch() {

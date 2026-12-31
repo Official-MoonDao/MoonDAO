@@ -1,49 +1,59 @@
-import { ArrowLeftIcon, MapPinIcon, XMarkIcon } from '@heroicons/react/24/outline'
+// One machine on the Moon base: who builds it, its chance, what it is and what happens next.
+// Everything a visitor might check rather than read (every date, the sources, how sure we are
+// of the model) is one line until opened.
+import {
+  ArrowLeftIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  XMarkIcon,
+} from '@heroicons/react/24/outline'
 import { useMemo, useState } from 'react'
 import type { Chain } from 'thirdweb'
-import { isLadderGoal } from '@/lib/deprize/capabilityLadder'
 import {
   findDePrizeIdForGoal,
   getDePrizeRaceBinding,
   isCompetitiveRace,
   isDePrizeGoalMarketBound,
 } from '@/lib/deprize/competitions'
-import { DEPRIZE_PREDICT_CTA, positionRedeemValue, UNIT } from '@/lib/deprize/constants'
+import { positionRedeemValue, UNIT } from '@/lib/deprize/constants'
 import { fmt } from '@/lib/deprize/format'
 import type { Outcome } from '@/lib/deprize/useDePrizeMarket'
 import { atlasForecastBook } from '@/lib/forecasts/atlasBook'
-import { FORECAST_COPY } from '@/lib/forecasts/forecastCopy'
 import { SEED_ATLAS } from '@/lib/lunar-atlas'
 import {
   LOCATION_PRECISION_LABEL,
-  MILESTONE_STATUS_CLASSES,
   MILESTONE_STATUS_LABEL,
   MODEL_NOTE,
-  PROJECT_TYPE_GLYPH,
   PROJECT_TYPE_LABEL,
   ROSTER_STATUS_LABEL,
-  formatPlace,
-  participationKind,
-  orgColor,
 } from '@/lib/lunar-atlas/display'
-import { parseAtlasYear, projectById, raceStandingForProject } from '@/lib/lunar-atlas/selectors'
-import type { Organization, Project, SharedGoal } from '@/lib/lunar-atlas/types'
+import { raceCopy } from '@/lib/lunar-atlas/raceCopy'
+import {
+  atlasNowYear,
+  parseAtlasYear,
+  projectById,
+  raceStandingForProject,
+} from '@/lib/lunar-atlas/selectors'
+import { teamMaker, teamName } from '@/lib/lunar-atlas/teamName'
+import type { Milestone, Organization, Project, SharedGoal } from '@/lib/lunar-atlas/types'
 import ExitPositionModal from '@/components/deprize/ExitPositionModal'
 import ForecastPredictModal from '@/components/deprize/ForecastPredictModal'
-import SourceBadge from './SourceBadge'
-import { PARTICIPATION_BAR_CLASSES, PARTICIPATION_ROW_CLASSES } from './participation-styles'
+import home from '@/components/home/citizen/CitizenHome.module.css'
+import b from '@/components/moonbase/BasePanel.module.css'
+import Fold from '@/components/moonbase/Fold'
 
 type ProjectPanelProps = {
   project: Project
   organization?: Organization
   sharedGoals: SharedGoal[]
   onClose: () => void
+  /** Bring the machine back into view. */
   onFocusRegion?: (project: Project) => void
   onSelectSharedGoal?: (goalId: string) => void
-  // When this competitor was opened from a capability-race list, a one-click
-  // return to that list.
+  /** Back to the race it was opened from. */
   onBack?: () => void
-  backLabel?: string
+  /** Its place in that race's list, and the way to its neighbors. */
+  walk?: { at: number; of: number; onStep: (by: 1 | -1) => void }
   /** Race this competitor was opened from (or its first competitive goal). */
   betGoal?: SharedGoal
   chainSlug?: string
@@ -64,6 +74,15 @@ type ProjectPanelProps = {
   onDone?: () => void
 }
 
+const MONTH = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+
+/** "2027", or "March 2025" when the month is known. */
+function dateLabel({ targetDate, datePrecision }: Milestone): string {
+  const [year, month] = targetDate.split('-')
+  const when = month ? MONTH.format(new Date(Date.UTC(Number(year), Number(month) - 1, 1))) : year
+  return datePrecision === 'estimated' ? `${when} (estimate)` : when
+}
+
 export default function ProjectPanel({
   project,
   organization,
@@ -72,7 +91,7 @@ export default function ProjectPanel({
   onFocusRegion,
   onSelectSharedGoal,
   onBack,
-  backLabel = 'Back to competitors',
+  walk,
   betGoal,
   chainSlug,
   chain,
@@ -90,19 +109,6 @@ export default function ProjectPanel({
   payoutNums,
   onDone,
 }: ProjectPanelProps) {
-  const color = orgColor(organization)
-  const approximate = project.locationPrecision !== 'exact'
-  const rosterKind = participationKind(project.rosterStatus)
-  const standings = useMemo(
-    () =>
-      sharedGoals
-        .map((g) => raceStandingForProject(project.id, g))
-        .filter((s): s is NonNullable<typeof s> => s !== undefined),
-    [sharedGoals, project.id]
-  )
-  const standingGoalIds = useMemo(() => new Set(standings.map((s) => s.goalId)), [standings])
-  const otherGoals = sharedGoals.filter((g) => !standingGoalIds.has(g.id))
-
   const hasRace =
     !!betGoal &&
     isCompetitiveRace(betGoal.projectIds.length) &&
@@ -134,7 +140,6 @@ export default function ProjectPanel({
     : forecastBook?.outcomeIndexOf(project.id)
   const canBack = hasRace && forecastVoteId !== undefined && forecastIndex !== undefined
   const holding = bound && !!outcome && Number.isFinite(outcome.balance) && outcome.balance > 0
-  const heldValueEth = outcome?.balance
   const redeemValueEth =
     bound && resolved && outcome?.balanceWei !== undefined && payoutDen
       ? Number(
@@ -146,11 +151,16 @@ export default function ProjectPanel({
   const [savedForecastPick, setSavedForecastPick] = useState<number | null>(null)
   const [predictOpen, setPredictOpen] = useState(false)
   const [exitOpen, setExitOpen] = useState(false)
-  const raceKey = `${project.id}:${betGoal?.id ?? ''}`
+  // A saved pick is one slot of the race, so it outlives a step to the next machine.
+  const raceKey = betGoal?.id ?? project.id
   const [trackedRaceKey, setTrackedRaceKey] = useState(raceKey)
-  if (trackedRaceKey !== raceKey || (resolved && (predictOpen || exitOpen))) {
+  const [trackedProjectId, setTrackedProjectId] = useState(project.id)
+  if (trackedRaceKey !== raceKey) {
     setTrackedRaceKey(raceKey)
     setSavedForecastPick(null)
+  }
+  if (trackedProjectId !== project.id || (resolved && (predictOpen || exitOpen))) {
+    setTrackedProjectId(project.id)
     setPredictOpen(false)
     setExitOpen(false)
   }
@@ -173,317 +183,222 @@ export default function ProjectPanel({
       const slot = binding?.outcomes[index]
       if (!slot) return `Team #${index + 1}`
       if (slot.field) return 'Open Field'
-      if (slot.projectId === project.id) return project.name
-      return `Team #${index + 1}`
+      const named = slot.projectId ? projectById(SEED_ATLAS, slot.projectId) : undefined
+      return named ? teamName(betGoal?.id, named) : `Team #${index + 1}`
     })
-  }, [bound, forecastBook, betGoal?.projectIds, numOutcomes, binding, project])
+  }, [bound, forecastBook, betGoal, numOutcomes, binding, project])
 
-  const openPredict = () => {
-    if (
-      (bound && payoutPending) ||
-      forecastIndex === undefined ||
-      forecastOutcomeCount <= forecastIndex
-    ) {
-      return
-    }
-    setPredictOpen(true)
-  }
+  const predictClosed =
+    (bound && payoutPending) || forecastIndex === undefined || forecastOutcomeCount <= forecastIndex
+  const predicted = forecastIndex !== undefined && savedForecastPick === forecastIndex
 
   const milestones = useMemo(
     () =>
       [...project.milestones].sort(
-        (a, b) => (parseAtlasYear(a.targetDate) ?? 0) - (parseAtlasYear(b.targetDate) ?? 0)
+        (a, z) => (parseAtlasYear(a.targetDate) ?? 0) - (parseAtlasYear(z.targetDate) ?? 0)
       ),
     [project.milestones]
   )
+  // The next thing on its calendar that hasn't happened. A date already gone is not "next".
+  const next = milestones.find(
+    (m) =>
+      (m.status === 'planned' || m.status === 'in_progress') &&
+      Math.floor(parseAtlasYear(m.targetDate) ?? 0) > atlasNowYear() - 1
+  )
+
+  const name = teamName(betGoal?.id, project)
+  const standing = betGoal ? raceStandingForProject(project.id, betGoal) : undefined
+  const alsoIn = sharedGoals.filter((g) => g.id !== betGoal?.id)
 
   return (
-    <div className="pointer-events-auto flex h-full w-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0a0c14]/95 shadow-2xl backdrop-blur-xl">
-      {onBack && (
-        <button
-          onClick={onBack}
-          className="flex items-center gap-1.5 border-b border-white/10 px-4 py-2 text-xs font-medium text-cyan-200/80 transition hover:bg-white/5 hover:text-cyan-100"
-        >
-          <ArrowLeftIcon className="h-3.5 w-3.5" />
-          {backLabel}
-        </button>
-      )}
-      {/* Header */}
-      <div className="flex items-start justify-between gap-3 border-b border-white/10 p-4">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <span
-              className="h-2.5 w-2.5 shrink-0 rounded-full"
-              style={{ backgroundColor: color, boxShadow: `0 0 10px ${color}` }}
-            />
-            <span className="truncate text-xs font-medium uppercase tracking-wide text-white/60">
-              {project.orgId === 'unassigned'
-                ? 'No developer assigned'
-                : `${organization?.name ?? project.orgId}${
-                    organization?.kind ? ` · ${organization.kind}` : ''
-                  }`}
-            </span>
-          </div>
-          <h2 className="mt-1 truncate text-lg font-semibold text-white">{project.name}</h2>
-          <div className="mt-1 flex items-center gap-1.5 text-sm text-white/60">
-            <span>{PROJECT_TYPE_GLYPH[project.type]}</span>
-            <span>{PROJECT_TYPE_LABEL[project.type]}</span>
-          </div>
-          {standings[0] && (
-            <p className="mt-1 text-sm font-medium tabular-nums text-cyan-200/90">
-              {formatPlace(standings[0].place)} place · {Math.round(standings[0].probability * 100)}
-              %
-            </p>
-          )}
-        </div>
-        <div className="flex shrink-0 items-start gap-2">
-          {canBack && !resolved && (
+    <>
+      <div className={b.walk}>
+        {onBack ? (
+          <button type="button" className={b.text} onClick={onBack}>
+            <ArrowLeftIcon aria-hidden strokeWidth={2} />
+            All teams
+          </button>
+        ) : (
+          <span />
+        )}
+        {walk && walk.of > 1 ? (
+          <>
             <button
               type="button"
-              onClick={openPredict}
-              disabled={
-                (bound && payoutPending) ||
-                forecastIndex === undefined ||
-                forecastOutcomeCount <= forecastIndex
-              }
-              aria-label={`${DEPRIZE_PREDICT_CTA} ${project.name}`}
-              className="rounded-md px-3 py-1.5 text-xs font-semibold text-white transition-all
-                bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500
-                disabled:cursor-not-allowed disabled:opacity-40"
+              className={b.icon}
+              onClick={() => walk.onStep(-1)}
+              aria-label="Previous team"
             >
-              {forecastIndex !== undefined && savedForecastPick === forecastIndex
-                ? FORECAST_COPY.predicted
-                : DEPRIZE_PREDICT_CTA}
+              <ChevronLeftIcon aria-hidden strokeWidth={2} />
             </button>
-          )}
-          {resolved && redeemValueEth !== undefined && (
-            <span
-              className={`self-center text-xs font-semibold tabular-nums ${
-                isWinningSlot || isRefundVector ? 'text-emerald-300' : 'text-gray-500'
-              }`}
-            >
-              ≈ {fmt(redeemValueEth)} ETH
+            <span>
+              {walk.at} of {walk.of}
             </span>
-          )}
-          <button
-            onClick={onClose}
-            aria-label="Close"
-            className="rounded-lg p-1.5 text-white/50 transition hover:bg-white/10 hover:text-white"
-          >
-            <XMarkIcon className="h-5 w-5" />
-          </button>
-        </div>
+            <button
+              type="button"
+              className={b.icon}
+              onClick={() => walk.onStep(1)}
+              aria-label="Next team"
+            >
+              <ChevronRightIcon aria-hidden strokeWidth={2} />
+            </button>
+          </>
+        ) : (
+          <>
+            <span />
+            <span />
+            <span />
+          </>
+        )}
+        <button type="button" className={b.icon} onClick={onClose} aria-label="Close">
+          <XMarkIcon aria-hidden strokeWidth={2} />
+        </button>
       </div>
 
-      <div className="flex-1 space-y-5 overflow-y-auto p-4">
-        {/* Location */}
-        <div className="flex flex-wrap items-center gap-2">
-          {approximate && (
-            <span className="inline-flex items-center gap-1 rounded-md border border-amber-400/30 bg-amber-500/10 px-2 py-1 text-xs font-medium text-amber-200">
-              <MapPinIcon className="h-3.5 w-3.5" />
-              {LOCATION_PRECISION_LABEL[project.locationPrecision]}
-            </span>
+      <div className={b.machine}>
+        <h2 className={b.question}>{name}</h2>
+      </div>
+
+      {/* A new machine starts at the top, with the arrows above still under the same thumb. */}
+      <div className={b.scroll} key={project.id}>
+        <p className={b.facts}>
+          {teamMaker(name, project, organization)}
+          {project.type !== 'other' && ` · ${PROJECT_TYPE_LABEL[project.type]}`}
+          {standing && (
+            <>
+              {' · '}
+              <b>{Math.round(standing.probability * 100)}% chance</b>
+            </>
           )}
-          {project.regionLabel && (
-            <span className="text-xs text-white/50">{project.regionLabel}</span>
-          )}
-          {project.location && onFocusRegion && (
-            <button
-              onClick={() => onFocusRegion(project)}
-              className="ml-auto rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-white/70 transition hover:border-cyan-400/40 hover:text-cyan-200"
-            >
-              Fly to location
+        </p>
+
+        <p className={b.detail}>{project.summary}</p>
+
+        {next && (
+          <p className={b.next}>
+            <span>Next, {dateLabel(next)}</span>
+            <b>{next.title}</b>
+          </p>
+        )}
+
+        {project.location && onFocusRegion && (
+          <div className={b.links}>
+            <button type="button" className={b.text} onClick={() => onFocusRegion(project)}>
+              Show it on the base
             </button>
+          </div>
+        )}
+
+        <div className={b.folds}>
+          {milestones.length > 0 && (
+            <Fold title="Every date">
+              <ol className={b.dates}>
+                {milestones.map((m) => (
+                  <li key={m.id}>
+                    <b>{m.title}</b>
+                    {dateLabel(m)} · {MILESTONE_STATUS_LABEL[m.status]}
+                    {m.sources.length > 0 && <Sources sources={m.sources} />}
+                  </li>
+                ))}
+              </ol>
+            </Fold>
           )}
+          <Fold title="How sure are we?">
+            {project.rosterStatus && <p>{ROSTER_STATUS_LABEL[project.rosterStatus]}.</p>}
+            {(project.regionLabel || project.locationPrecision !== 'exact') && (
+              <p>
+                {[
+                  project.regionLabel,
+                  project.locationPrecision !== 'exact' &&
+                    LOCATION_PRECISION_LABEL[project.locationPrecision],
+                ]
+                  .filter(Boolean)
+                  .join('. ')}
+                .
+              </p>
+            )}
+            {MODEL_NOTE[project.id] && <p>{MODEL_NOTE[project.id]}</p>}
+            <p>
+              MoonDAO put this together from goals the team has stated in public. It is not an
+              endorsement or a guarantee.
+            </p>
+            {project.sources.length > 0 && <Sources sources={project.sources} />}
+          </Fold>
         </div>
 
-        {standings.length > 0 && (
-          <div className="space-y-2">
-            {standings.map((s) => {
-              const body = (
-                <>
-                  <span className="flex items-baseline justify-between gap-3">
-                    <span className="text-sm font-semibold text-white">
-                      {formatPlace(s.place)} place
+        {alsoIn.length > 0 && onSelectSharedGoal && (
+          <>
+            <h3 className={b.sub}>{betGoal ? 'Also racing here' : 'Racing here'}</h3>
+            <ul className={`${b.races} ${b.moreRaces}`}>
+              {alsoIn.map((g) => (
+                <li key={g.id}>
+                  <button
+                    type="button"
+                    className={`${b.race} ${b.plain}`}
+                    onClick={() => onSelectSharedGoal(g.id)}
+                  >
+                    <span className={b.raceWords}>
+                      <b>{raceCopy(g.id)?.question ?? g.title}</b>
                     </span>
-                    <span className="text-lg font-semibold tabular-nums text-cyan-200">
-                      {Math.round(s.probability * 100)}%
-                    </span>
-                  </span>
-                  <span className="mt-0.5 block truncate text-sm text-white/80">{s.title}</span>
-                  <span className="mt-1.5 flex items-center gap-2">
-                    <MarketPill status={s.marketStatus ?? 'none'} />
-                    <span className="text-[11px] text-white/40">
-                      {s.fieldSize} competitor{s.fieldSize === 1 ? '' : 's'}
-                    </span>
-                  </span>
-                </>
-              )
-              return onSelectSharedGoal ? (
-                <button
-                  key={s.goalId}
-                  type="button"
-                  onClick={() => onSelectSharedGoal(s.goalId)}
-                  className="w-full rounded-lg border border-fuchsia-400/25 bg-fuchsia-500/[0.07] px-3 py-2.5 text-left transition hover:border-fuchsia-400/45 hover:bg-fuchsia-500/10"
-                >
-                  {body}
-                </button>
-              ) : (
-                <div
-                  key={s.goalId}
-                  className="w-full rounded-lg border border-fuchsia-400/25 bg-fuchsia-500/[0.07] px-3 py-2.5 text-left"
-                >
-                  {body}
-                </div>
-              )
-            })}
-          </div>
-        )}
-
-        {holding && !resolved && (
-          <div className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2">
-            <span className="text-[11px] text-white/50">{fmt(heldValueEth ?? 0)} ETH if wins</span>
-            {!tradingHalted && (
-              <button
-                type="button"
-                onClick={() => setExitOpen(true)}
-                className="shrink-0 rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-white transition-all hover:border-indigo-400/35 hover:bg-indigo-500/15"
-              >
-                Cash out
-              </button>
-            )}
-          </div>
-        )}
-
-        {/* Summary */}
-        <p className="text-sm leading-relaxed text-white/80">{project.summary}</p>
-        {MODEL_NOTE[project.id] && (
-          <p className="text-xs leading-relaxed text-white/50">{MODEL_NOTE[project.id]}</p>
-        )}
-
-        {rosterKind && project.rosterStatus && (
-          <div
-            className={`flex overflow-hidden rounded-lg border ${PARTICIPATION_ROW_CLASSES[rosterKind]}`}
-          >
-            <span aria-hidden className={`w-1 shrink-0 ${PARTICIPATION_BAR_CLASSES[rosterKind]}`} />
-            <p className="px-3 py-2 text-xs leading-relaxed text-white/80">
-              {ROSTER_STATUS_LABEL[project.rosterStatus]}
-            </p>
-          </div>
-        )}
-
-        {/* Milestones */}
-        {milestones.length > 0 && (
-          <div>
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-white/40">
-              Timeline
-            </h3>
-            <ol className="space-y-3 border-l border-white/10 pl-4">
-              {milestones.map((m) => (
-                <li key={m.id} className="relative">
-                  <span
-                    className="absolute -left-[21px] top-1 h-2 w-2 rounded-full"
-                    style={{ backgroundColor: color }}
-                  />
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-medium text-white">{m.title}</span>
-                    <span
-                      className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${
-                        MILESTONE_STATUS_CLASSES[m.status]
-                      }`}
-                    >
-                      {MILESTONE_STATUS_LABEL[m.status]}
-                    </span>
-                  </div>
-                  <div className="mt-0.5 text-xs text-white/50">
-                    {m.targetDate}
-                    {m.datePrecision === 'estimated' ? ' (est.)' : ''}
-                  </div>
-                  {m.sources.length > 0 && (
-                    <div className="mt-1.5 flex flex-wrap gap-1.5">
-                      {m.sources.map((s, i) => (
-                        <SourceBadge key={i} source={s} />
-                      ))}
-                    </div>
-                  )}
+                    <ChevronRightIcon className={b.go} aria-hidden strokeWidth={2} />
+                  </button>
                 </li>
               ))}
-            </ol>
-          </div>
+            </ul>
+          </>
         )}
-
-        {otherGoals.length > 0 && (
-          <div>
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-white/40">
-              Shared goals
-            </h3>
-            <div className="space-y-2">
-              {otherGoals.map((g) =>
-                // Only render an interactive affordance when there is a real
-                // handler — a button that does nothing reads as broken.
-                onSelectSharedGoal ? (
-                  <button
-                    key={g.id}
-                    onClick={() => onSelectSharedGoal(g.id)}
-                    className="flex w-full items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-left transition hover:border-fuchsia-400/40 hover:bg-white/10"
-                  >
-                    <span className="text-sm text-white/85">{g.title}</span>
-                    <MarketPill status={goalPillStatus(g)} />
-                  </button>
-                ) : (
-                  <div
-                    key={g.id}
-                    className="flex w-full items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-left"
-                  >
-                    <span className="text-sm text-white/85">{g.title}</span>
-                    <MarketPill status={goalPillStatus(g)} />
-                  </div>
-                )
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Sources */}
-        {project.sources.length > 0 && (
-          <div>
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-white/40">
-              Sources
-            </h3>
-            <div className="flex flex-wrap gap-1.5">
-              {project.sources.map((s, i) => (
-                <SourceBadge key={i} source={s} />
-              ))}
-            </div>
-          </div>
-        )}
-
-        <p className="border-t border-white/10 pt-3 text-[11px] leading-relaxed text-white/35">
-          Publicly-stated goals compiled by MoonDAO from the sources above. Not an endorsement,
-          guarantee, or prediction of outcomes.
-        </p>
       </div>
 
-      {canBack &&
-        !resolved &&
-        chain &&
-        chainSlug &&
-        forecastVoteId !== undefined && (
-          <ForecastPredictModal
-            chain={chain}
-            chainSlug={chainSlug}
-            deprizeId={forecastVoteId}
-            numOutcomes={forecastOutcomeCount}
-            labels={outcomeLabels}
-            reported={resolved}
-            marketLoading={bound && payoutPending}
-            outcomeIndex={predictOpen ? forecastIndex ?? null : null}
-            teamName={project.name}
-            raceId={betGoal?.id}
-            onClose={() => setPredictOpen(false)}
-            onSavedPick={setSavedForecastPick}
-          />
-        )}
+      {(canBack || holding) && (!resolved || redeemValueEth !== undefined) && (
+        <div className={b.act}>
+          {holding && !resolved && (
+            <p className={b.held}>
+              <span>{fmt(outcome!.balance)} ETH if it wins</span>
+              {!tradingHalted && (
+                <button type="button" className={b.text} onClick={() => setExitOpen(true)}>
+                  Cash out
+                </button>
+              )}
+            </p>
+          )}
+          {resolved && redeemValueEth !== undefined && (
+            <p className={b.held}>
+              <span>{isWinningSlot ? 'Won' : isRefundVector ? 'Refund' : 'Lost'}</span>
+              <span>≈ {fmt(redeemValueEth)} ETH</span>
+            </p>
+          )}
+          {canBack && !resolved && (
+            <div className={b.actRow}>
+              <button
+                type="button"
+                className={predicted ? home.ghost : `${home.button} ${b.primary}`}
+                onClick={() => !predictClosed && setPredictOpen(true)}
+                disabled={predictClosed}
+                data-testid="base-predict"
+              >
+                {predicted ? 'See your prediction' : `Predict ${name}`}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {canBack && !resolved && chain && chainSlug && forecastVoteId !== undefined && (
+        <ForecastPredictModal
+          chain={chain}
+          chainSlug={chainSlug}
+          deprizeId={forecastVoteId}
+          numOutcomes={forecastOutcomeCount}
+          labels={outcomeLabels}
+          reported={resolved}
+          marketLoading={bound && payoutPending}
+          outcomeIndex={predictOpen ? forecastIndex ?? null : null}
+          teamName={name}
+          raceId={betGoal?.id}
+          onClose={() => setPredictOpen(false)}
+          onSavedPick={setSavedForecastPick}
+        />
+      )}
 
       {exitOpen &&
         chain &&
@@ -494,7 +409,7 @@ export default function ProjectPanel({
           <ExitPositionModal
             deprizeId={marketDeprizeId}
             outcomeIndex={outcomeIndex}
-            teamName={project.name}
+            teamName={name}
             balanceWei={outcome?.balanceWei ?? 0n}
             positionId={outcome?.positionId ?? 0n}
             numOutcomes={numOutcomes}
@@ -508,44 +423,24 @@ export default function ProjectPanel({
             }}
           />
         )}
-    </div>
+    </>
   )
 }
 
-/**
- * What a goal's pill may claim. "Market planned" is a promise, so only a race
- * on the capability ladder gets to make it — the rest of the atlas is capability
- * we track, with no market scheduled.
- */
-function goalPillStatus(goal: SharedGoal): string {
-  const status = goal.market?.status ?? 'none'
-  if (status === 'planned' && !isLadderGoal(goal.id)) return 'none'
-  return status
-}
-
-export function MarketPill({ status }: { status: string }) {
-  const map: Record<string, { label: string; cls: string }> = {
-    none: {
-      label: 'No prize yet',
-      cls: 'text-white/40 border-white/10 bg-white/5',
-    },
-    planned: {
-      label: 'Predictions soon',
-      cls: 'text-fuchsia-200 border-fuchsia-400/30 bg-fuchsia-500/10',
-    },
-    live: {
-      label: 'Predictions open',
-      cls: 'text-emerald-200 border-emerald-400/30 bg-emerald-500/10',
-    },
-    resolved: {
-      label: 'Decided',
-      cls: 'text-white/60 border-white/15 bg-white/5',
-    },
-  }
-  const s = map[status] ?? map.none
+function Sources({ sources }: { sources: Project['sources'] }) {
   return (
-    <span className={`shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-medium ${s.cls}`}>
-      {s.label}
-    </span>
+    <div className={b.links}>
+      {sources.map((source) => (
+        <a
+          key={source.url}
+          href={source.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={b.text}
+        >
+          {source.label}
+        </a>
+      ))}
+    </div>
   )
 }

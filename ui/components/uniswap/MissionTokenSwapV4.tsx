@@ -1,6 +1,4 @@
-import { ArrowDownIcon } from '@heroicons/react/20/solid'
 import { FEE_HOOK_ADDRESSES } from 'const/config'
-import Image from 'next/image'
 import { useEffect, useState, useCallback, useContext } from 'react'
 import toast from 'react-hot-toast'
 import useETHPrice from '@/lib/etherscan/useETHPrice'
@@ -8,6 +6,8 @@ import { getChainSlug } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import { useUniswapV4 } from '@/lib/uniswap/hooks/useUniswapV4'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
+import home from '../home/citizen/CitizenHome.module.css'
+import mission from '../mission/Mission.module.css'
 
 export default function MissionTokenSwapV4({ token }: { token: any }) {
   const { selectedChain } = useContext(ChainContextV5)
@@ -39,22 +39,22 @@ export default function MissionTokenSwapV4({ token }: { token: any }) {
   const formatInputWithCommas = useCallback((value: string) => {
     if (!value) return ''
     const numericValue = value.replace(/,/g, '')
-    
+
     // Handle case where user is typing a decimal point at the end
     if (numericValue.endsWith('.')) {
       const integerPart = numericValue.slice(0, -1)
       const formattedInteger = integerPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
       return `${formattedInteger}.`
     }
-    
+
     // Split by decimal point
     const parts = numericValue.split('.')
     const integerPart = parts[0]
     const decimalPart = parts[1] || ''
-    
+
     // Add commas to integer part
     const formattedInteger = integerPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
-    
+
     // Combine with decimal part
     return decimalPart ? `${formattedInteger}.${decimalPart}` : formattedInteger
   }, [])
@@ -63,8 +63,7 @@ export default function MissionTokenSwapV4({ token }: { token: any }) {
 
   const calculateEthAmount = useCallback(() => {
     const numericValue = usdInput.replace(/,/g, '')
-    if (!numericValue || !ethUsdPrice || isNaN(Number(numericValue)))
-      return '0.0000'
+    if (!numericValue || !ethUsdPrice || isNaN(Number(numericValue))) return '0.0000'
     const ethAmount = (Number(numericValue) / ethUsdPrice).toFixed(6)
     return parseFloat(ethAmount).toLocaleString('en-US', {
       minimumFractionDigits: 4,
@@ -124,99 +123,42 @@ export default function MissionTokenSwapV4({ token }: { token: any }) {
     fetchQuote()
   }, [amountIn, quote])
 
+  const received = amountOut && parseFloat(amountOut) && amountIn ? parseFloat(amountOut) : 0
+
   return (
-    <div className="p-4 flex flex-col gap-4">
-      {/* You pay */}
-      <div className="space-y-2">
-        <label className="text-gray-300 font-medium text-sm uppercase tracking-wide">
-          You pay
+    <div className={mission.form}>
+      <h2 className={mission.label}>Buy ${token?.tokenSymbol}</h2>
+      <div className={mission.amountBox}>
+        <label htmlFor="usd-swap-input" className={mission.amountRow}>
+          <span aria-hidden>$</span>
+          <input
+            id="usd-swap-input"
+            type="text"
+            inputMode="decimal"
+            autoComplete="off"
+            aria-label="Amount to pay in USD"
+            value={usdInput}
+            onChange={handleUsdInputChange}
+            placeholder="0"
+            maxLength={15}
+          />
+          <span className={mission.unit}>USD</span>
         </label>
-        <div className="bg-gradient-to-r from-[#121C42] to-[#090D21] border border-white/10 rounded-xl p-4 shadow-lg">
-          <div className="flex flex-col md:flex-row gap-4 items-center justify-between">
-            <div className="flex items-center space-x-4">
-              <div className="w-8 h-8 bg-light-cool rounded-full flex items-center justify-center">
-                <Image
-                  src="/coins/ETH.svg"
-                  alt="ETH"
-                  width={16}
-                  height={16}
-                  className="w-4 h-4"
-                />
-              </div>
-              <div>
-                <p className="font-bold text-white text-lg flex items-center gap-1">
-                  {calculateEthAmount()} ETH
-                </p>
-                <p className="text-gray-400 text-xs">Ethereum</p>
-              </div>
-            </div>
-            <div className="bg-[#111C42] rounded-lg px-3 py-2 border border-white/10 w-full md:w-1/2">
-              <div className="flex items-center space-x-2">
-                <span className="text-white font-medium">$</span>
-                <input
-                  id="usd-swap-input"
-                  type="text"
-                  className="w-full bg-transparent border-none outline-none text-lg font-bold text-white text-right placeholder-gray-500 focus:placeholder-gray-400 transition-colors duration-200 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                  value={usdInput}
-                  onChange={handleUsdInputChange}
-                  placeholder="0"
-                  maxLength={15}
-                />
-                <span className="text-white font-medium">USD</span>
-              </div>
-            </div>
-          </div>
-        </div>
+        <p className={mission.conversion}>You pay {calculateEthAmount()} ETH</p>
       </div>
 
-      {/* Connecting element */}
-      <div className="mt-4 flex justify-center">
-        <div className="flex items-center justify-center w-8 h-8 bg-gradient-to-br from-darkest-cool/50 to-dark-cool/50 rounded-full border border-white/10 shadow-lg">
-          <ArrowDownIcon className="w-4 h-4 text-gray-300" />
-        </div>
-      </div>
-
-      {/* You receive */}
-      {token?.tokenSymbol && (
-        <div className="mt-[-16px] space-y-2">
-          <label className="text-gray-300 font-medium text-sm uppercase tracking-wide">
-            You receive
-          </label>
-          <div className="bg-gradient-to-r from-[#121C42] to-[#090D21] border border-white/10 rounded-xl p-4 shadow-lg">
-            <div className="flex flex-col md:flex-row gap-4 items-center justify-between">
-              <div className="flex items-center space-x-4">
-                <div className="w-8 h-8 bg-gradient-to-br from-orange-400 to-orange-600 rounded-full flex items-center justify-center">
-                  <Image
-                    src="/assets/icon-star.svg"
-                    alt="Token"
-                    width={16}
-                    height={16}
-                    className="w-4 h-4 text-white"
-                  />
-                </div>
-                <div>
-                  <p className="font-bold text-white text-lg">
-                    {token?.tokenSymbol}
-                  </p>
-                  <p className="text-gray-400 text-xs">{token?.tokenName}</p>
-                </div>
-              </div>
-              <div className="bg-[#111C42] rounded-lg px-3 py-2 border border-white/10 w-full md:w-1/2">
-                <div className="flex items-center justify-end gap-2">
-                  <p className="w-full bg-transparent border-none outline-none text-lg font-bold text-white text-right placeholder-gray-500 focus:placeholder-gray-400 transition-colors duration-200">
-                    {amountOut && parseFloat(amountOut) && amountIn
-                      ? parseFloat(amountOut).toPrecision(3)
-                      : '0.0'}
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <p className={`${mission.receive} ${mission.line}`}>
+        <span>You receive</span>
+        <span className={mission.output}>
+          {received ? received.toLocaleString('en-US', { maximumSignificantDigits: 3 }) : '0'} $
+          {token?.tokenSymbol}
+        </span>
+      </p>
 
       <PrivyWeb3Button
-        className="mt-4 rounded-full gradient-2 rounded-full w-full py-1"
+        noGradient
+        noPadding
+        className={`${home.button} ${mission.action}`}
         label={`Get $${token?.tokenSymbol}`}
         action={async () => {
           const numericValue = usdInput.replace(/,/g, '')

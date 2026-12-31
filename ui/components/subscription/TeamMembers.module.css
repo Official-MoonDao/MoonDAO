@@ -1,0 +1,100 @@
+/*
+ * A team's people. Uses the homepage's `.root` tokens (CitizenHome.module.css), with
+ * fallbacks for pages that don't have that root yet.
+ */
+
+.members {
+  display: grid;
+  gap: 0.25rem clamp(1.5rem, 3vw, 3rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 768px) {
+  .members {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.member {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr);
+  gap: 1rem;
+  height: 100%;
+  padding-block: 0.9rem;
+  color: var(--ink, #fff);
+  text-decoration: none;
+}
+
+.face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  width: 4rem;
+  height: 4rem;
+  border-radius: 0.8rem;
+  background: rgb(255 255 255 / 0.12);
+  font-size: 1.375rem;
+  font-weight: 600;
+}
+
+/* The letter that stands in for a missing picture. */
+.face > span {
+  font-size: 1.375rem;
+}
+
+.face img {
+  object-fit: cover;
+}
+
+.about {
+  min-width: 0;
+}
+
+.name {
+  font-size: 1.125rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.role {
+  color: var(--muted, rgb(255 255 255 / 0.72));
+}
+
+.bio {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: 0.35rem;
+  color: var(--muted, rgb(255 255 255 / 0.72));
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.bone {
+  display: block;
+  width: 60%;
+  height: 1.1rem;
+  border-radius: 0.4rem;
+  background: rgb(255 255 255 / 0.12);
+}
+
+.bone + .bone {
+  width: 85%;
+  margin-top: 0.6rem;
+}
+
+a.member:focus-visible {
+  outline: 2px solid var(--sun, #ffce5c);
+  outline-offset: 2px;
+  border-radius: 0.8rem;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  a.member:hover .name {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+  }
+}

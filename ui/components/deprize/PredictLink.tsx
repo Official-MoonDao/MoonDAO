@@ -1,21 +1,27 @@
 import { deprizeForecastHref } from '@/lib/deprize/competitions'
+import home from '@/components/home/citizen/CitizenHome.module.css'
 import { TOUCH } from './detail/primitives'
 
 export default function PredictLink({
   deprizeId,
   chainSlug,
   title,
+  quiet = false,
 }: {
   deprizeId: number
   chainSlug: string
   title: string
+  /** Outlined, for a prize that is not the main one on the page. */
+  quiet?: boolean
 }) {
   return (
     <a
       href={deprizeForecastHref(deprizeId, chainSlug)}
-      className={`mb-2 inline-flex items-center justify-center self-start rounded-full bg-indigo-500/20 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-indigo-500/40 focus-visible:ring-2 focus-visible:ring-indigo-300 ${TOUCH}`}
+      className={`${quiet ? home.ghost : home.button} ${TOUCH}`}
     >
-      Predict for free<span className="sr-only">: {title}</span>
+      <span>
+        Predict for free<span className="sr-only">: {title}</span>
+      </span>
     </a>
   )
 }

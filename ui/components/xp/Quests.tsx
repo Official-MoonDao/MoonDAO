@@ -8,10 +8,10 @@ import Link from 'next/link'
 import { useCallback, useContext, useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import { Address } from 'thirdweb'
-import { useActiveAccount } from 'thirdweb/react'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import useContract from '@/lib/thirdweb/hooks/useContract'
+import { useActiveAccount } from '@/lib/wallet/hooks'
 import { useXPVerifiers } from '@/lib/xp/config'
 import {
   getCompleteUserXPInfo,

@@ -1,5 +1,6 @@
+import home from '@/components/home/citizen/CitizenHome.module.css'
 import { LoadingSpinner } from '../layout/LoadingSpinner'
-import ProgressBar from '../layout/ProgressBar'
+import styles from './Mission.module.css'
 
 interface MissionContributeAutoTriggeringViewProps {
   account: any
@@ -30,102 +31,75 @@ export function MissionContributeAutoTriggeringView({
   router,
   formatWithCommas,
 }: MissionContributeAutoTriggeringViewProps) {
-  const isPreparingStep =
-    !!account &&
-    !jwtVerificationError &&
-    (!hasEnoughBalance || isLoadingGasEstimate)
+  const isVerifying = isVerifyingJWT || (!onrampJWTPayload && !!getStoredJWT())
+  const isPreparing = !hasEnoughBalance || isLoadingGasEstimate
+  const isPreparingStep = !!account && !jwtVerificationError && isPreparing
+  const step = !account ? 1 : isPreparing ? 2 : 3
+
+  const title = !account
+    ? 'Signing you in'
+    : isVerifying
+    ? 'Checking your purchase'
+    : jwtVerificationError
+    ? 'We couldn’t check your purchase'
+    : isPreparing
+    ? 'Preparing your contribution'
+    : 'Sending your contribution'
+
+  const detail = !account
+    ? 'Sign in to continue.'
+    : isVerifying
+    ? 'This takes a few seconds.'
+    : jwtVerificationError
+    ? jwtVerificationError
+    : !hasEnoughBalance
+    ? router?.query?.onrampSuccess === 'true' && process.env.NEXT_PUBLIC_ENV !== 'dev'
+      ? 'Waiting for your ETH to arrive…'
+      : 'Checking your balance…'
+    : isLoadingGasEstimate
+    ? 'Working out network fees…'
+    : 'Confirm your contribution to finish.'
 
   return (
-    <div className="flex flex-col items-center justify-center py-12 px-6 space-y-6">
-      <div className="w-16 h-16 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 flex items-center justify-center">
-        <LoadingSpinner width="w-10" height="h-10" className="text-white" />
+    <div className={styles.form} role="status">
+      <div className={styles.progress}>
+        {!jwtVerificationError && <LoadingSpinner width="w-8" height="h-8" />}
+        <div>
+          <h3 className={home.title}>{title}</h3>
+          <p className={styles.fieldNote}>{detail}</p>
+        </div>
       </div>
 
-      <div className="text-center space-y-2">
-        <h3 className="text-xl font-semibold text-white">
-          {!account
-            ? 'Signing You In'
-            : isVerifyingJWT || (!onrampJWTPayload && getStoredJWT())
-            ? 'Verifying Your Purchase'
-            : jwtVerificationError
-            ? 'Verification Failed'
-            : !hasEnoughBalance || isLoadingGasEstimate
-            ? 'Preparing Transaction'
-            : 'Processing Your Contribution'}
-        </h3>
-        <p className="text-gray-300 text-sm max-w-md">
-          {!account
-            ? 'Please sign in to continue'
-            : isVerifyingJWT || (!onrampJWTPayload && getStoredJWT())
-            ? 'Verifying your purchase...'
-            : jwtVerificationError
-            ? jwtVerificationError
-            : !hasEnoughBalance
-            ? router?.query?.onrampSuccess === 'true'
-              ? process.env.NEXT_PUBLIC_ENV === 'dev'
-                ? 'Proceeding with transaction in dev mode...'
-                : 'Refreshing balance after purchase...'
-              : 'Verifying your balance...'
-            : isLoadingGasEstimate
-            ? 'Calculating network fees...'
-            : 'Please confirm your contribution'}
+      {jwtVerificationError && (
+        <button type="button" onClick={onDismissError} className={`${home.ghost} ${styles.full}`}>
+          Dismiss
+        </button>
+      )}
+
+      <div>
+        <div className={styles.bar} aria-hidden>
+          <div className={styles.barFill} style={{ width: `${Math.round((step / 3) * 100)}%` }} />
+        </div>
+        <p className={styles.barNote}>
+          <span>
+            Step {step} of 3: {['sign in', 'prepare', 'contribute'][step - 1]}
+          </span>
+          <strong>${formatWithCommas(usdInput)} USD</strong>
         </p>
-        {jwtVerificationError && (
-          <button
-            onClick={onDismissError}
-            className="mt-4 px-4 py-2 bg-red-500/20 hover:bg-red-500/30 text-red-400 rounded-lg text-sm transition-colors"
-          >
-            Dismiss
-          </button>
-        )}
       </div>
 
       {isPreparingStep && (
-        <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-4 w-full max-w-md">
-          <p className="text-amber-200/90 text-sm text-center leading-relaxed">
-            One more step after this: you&apos;ll be asked to confirm your contribution to
-            complete it.
-          </p>
-        </div>
+        <p className={styles.notice}>
+          One more step after this: you’ll be asked to confirm your contribution
+          {missionName ? ` to ${missionName}` : ''}.
+        </p>
       )}
 
-      <div className="w-full max-w-md">
-        <ProgressBar
-          progress={!account ? 33 : !hasEnoughBalance || isLoadingGasEstimate ? 66 : 100}
-          height="24px"
-          label={
-            !account
-              ? 'Step 1/3: Sign In'
-              : !hasEnoughBalance || isLoadingGasEstimate
-              ? 'Step 2/3: Preparing'
-              : 'Step 3/3: Contributing'
-          }
-        />
-      </div>
-
-      <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-4 w-full max-w-md">
-        <div className="flex items-start gap-3">
-          <div className="w-6 h-6 bg-blue-500/20 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
-            <span className="text-blue-400 text-sm">💰</span>
-          </div>
-          <div className="text-left">
-            <p className="text-blue-300 font-medium text-sm">
-              Contributing ${formatWithCommas(usdInput)} USD
-            </p>
-            <p className="text-blue-200/80 text-xs mt-1">To {missionName}</p>
-          </div>
-        </div>
-      </div>
-
       {!account && router?.isReady && (
-        <div className="bg-orange-500/10 border border-orange-500/30 rounded-lg p-4 w-full max-w-md">
-          <p className="text-orange-300 text-sm text-center">
-            Your wallet is not connected. Please close this modal and connect your wallet to
-            continue.
-          </p>
-        </div>
+        <p className={styles.notice}>
+          Your wallet isn’t connected. Close this window and sign in to continue.
+        </p>
       )}
     </div>
   )
 }
-

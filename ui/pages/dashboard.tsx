@@ -1,4 +1,3 @@
-import { useLogin } from '@privy-io/react-auth'
 import {
   CITIZEN_TABLE_ADDRESSES,
   CITIZEN_TABLE_NAMES,
@@ -37,7 +36,7 @@ import {
 } from '@/lib/dashboard/feed'
 import type { DashboardProps, FeedPost } from '@/lib/dashboard/types'
 import { fetchAnnouncements } from '@/lib/discord/announcements'
-import { parseJobMetadata } from '@/lib/jobs/jobMetadata'
+import { openJobsWhere, parseJobMetadata } from '@/lib/jobs/jobMetadata'
 import { getCitizensLocationData } from '@/lib/map'
 import { formatListingPrice, isGiftListing } from '@/lib/marketplace/listing'
 import { getMissionInfo, getRecentDonations } from '@/lib/mission/recentDonations'
@@ -55,6 +54,7 @@ import { serverClient } from '@/lib/thirdweb/serverClient'
 import { getUpcomingLumaEvents } from '@/lib/townhall/luma'
 import { getSummaries } from '@/lib/townhall/summaries'
 import { loadFeedProps } from '@/lib/updates/loadFeed'
+import { useLogin } from '@/lib/wallet/hooks'
 import Container from '../components/layout/Container'
 import WebsiteHead from '../components/layout/Head'
 import { LoadingSpinner } from '../components/layout/LoadingSpinner'
@@ -311,9 +311,7 @@ export async function getStaticProps() {
         jobTableNameWithFallback
           ? queryTable(
               chain,
-              `SELECT * FROM ${jobTableNameWithFallback} WHERE (endTime = 0 OR endTime >= ${Math.floor(
-                Date.now() / 1000
-              )}) ORDER BY id DESC LIMIT 100`
+              `SELECT * FROM ${jobTableNameWithFallback} WHERE ${openJobsWhere()} ORDER BY id DESC LIMIT 100`
             ).catch((error) => {
               console.error('Error querying job board table:', error)
               return []
@@ -464,9 +462,10 @@ export async function getStaticProps() {
       }
     }
     citizensCount = contractResult.value.citizensCount
+    const { mergePrivateProfiles } = await import('@/lib/citizen/privateProfile/read')
     posts.push(
       ...citizenPosts(
-        citizens
+        (await mergePrivateProfiles(citizens as any[]))
           .filter((c: any) => !BLOCKED_CITIZENS.has(c.id) && c.view !== '' && c.view !== 'private')
           .map((c: any) => ({ ...c, mintTimestamp: mintTsMap[String(c.id)] }))
       ),

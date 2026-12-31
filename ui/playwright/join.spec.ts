@@ -7,11 +7,11 @@ test.describe('benefits page', () => {
   test('the first screen answers what you get, then offers the checkout', async ({ page }) => {
     await page.goto('/join', { waitUntil: 'load' })
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-      /^What you get (for about \$\d+|as a Citizen)\.$/
+      'What you get by becoming a Citizen.'
     )
     const glance = page.getByTestId('benefits-glance').getByRole('link')
-    // The vote only shows when the live price says how much MOONEY comes back.
-    expect([4, 5]).toContain(await glance.count())
+    await expect(glance).toHaveCount(6)
+    await expect(glance.filter({ hasText: 'Save money on the Marketplace' })).toHaveCount(1)
     for (const href of await glance.evaluateAll((all) => all.map((a) => a.getAttribute('href')))) {
       await expect(page.locator(href ?? 'missing')).toHaveCount(1)
     }
@@ -26,13 +26,10 @@ test.describe('benefits page', () => {
     await expect(question).toHaveAttribute('aria-expanded', 'true')
     await expect(question).toBeInViewport()
 
-    const line = page.locator('a[href="#vote"]')
-    if (await line.count()) {
-      await page.goto('/join', { waitUntil: 'load' })
-      await line.click()
-      await expect(question).toHaveAttribute('aria-expanded', 'true')
-      await expect(question).toBeInViewport()
-    }
+    await page.goto('/join', { waitUntil: 'load' })
+    await page.locator('a[href="#vote"]').click()
+    await expect(question).toHaveAttribute('aria-expanded', 'true')
+    await expect(question).toBeInViewport()
   })
 
   test('old directory links still open the directory', async ({ page }) => {

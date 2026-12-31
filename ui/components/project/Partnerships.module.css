@@ -1,0 +1,258 @@
+/* Sponsor a prize, and its one-page briefs. Sits on the homepage's `.root` tokens
+   (CitizenHome.module.css) and shares its layout with ProjectSystem.module.css. */
+
+/* Title and status share a line where there is room. */
+.prize {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 1.5rem;
+}
+
+.status {
+  color: var(--muted);
+}
+
+.open {
+  color: var(--sun);
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+  margin-top: 0.35rem;
+}
+
+.links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 0.4);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+
+.links a:focus-visible {
+  border-radius: 0.3rem;
+  outline: 2px solid var(--sun);
+  outline-offset: 2px;
+}
+
+.lead {
+  max-width: 68ch;
+  margin-top: 0.75rem;
+  color: var(--muted);
+}
+
+ul + .lead,
+ol + .lead {
+  margin-top: 2rem;
+}
+
+/* The three sponsorships, side by side where they fit. */
+.packages {
+  display: grid;
+  gap: 2.5rem clamp(2rem, 4vw, 4rem);
+  margin: 2rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.packages > li {
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--rule);
+}
+
+.packages > li:first-child {
+  border-color: var(--sun);
+}
+
+.packages h3 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.packages p {
+  color: var(--muted);
+}
+
+.packages .price {
+  margin-top: 0.75rem;
+  color: var(--ink);
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: clamp(2.25rem, 3.4vw, 3.25rem);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Where the money goes: the purse in yellow, the rest is running costs. */
+.split {
+  height: 0.4rem;
+  margin-top: 1rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.2);
+}
+
+.split > span {
+  display: block;
+  height: 100%;
+  background: var(--sun);
+}
+
+.money {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0.6rem 0 0;
+}
+
+.money > div:last-child {
+  text-align: right;
+}
+
+.money dt {
+  color: var(--faint);
+}
+
+.money dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.packages ul {
+  display: grid;
+  gap: 0.4rem;
+  margin: 1.1rem 0 0;
+  padding-left: 1.2rem;
+  color: var(--muted);
+  list-style: disc;
+}
+
+.newPrize {
+  scroll-margin-top: 5.5rem;
+}
+
+/* Three steps, numbered. */
+.steps {
+  display: grid;
+  gap: 1.75rem clamp(2rem, 4vw, 4rem);
+  margin: 1.75rem 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.steps > li {
+  counter-increment: step;
+}
+
+.steps > li::before {
+  content: counter(step);
+  color: var(--sun);
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.steps h3 {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.steps p {
+  max-width: 46ch;
+  margin-top: 0.25rem;
+  color: var(--muted);
+}
+
+.terms {
+  margin: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.terms > div {
+  padding-block: 1.05rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.terms dt {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.terms dd {
+  max-width: 62ch;
+  margin: 0.25rem 0 0;
+  color: var(--muted);
+}
+
+.proof {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.75rem 2rem;
+  margin: 0;
+}
+
+.proof > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+}
+
+.proof dt {
+  max-width: 26ch;
+  color: var(--muted);
+}
+
+.proof dd {
+  margin: 0;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: clamp(2rem, 3vw, 2.75rem);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+@media (min-width: 900px) {
+  .packages,
+  .steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .links a:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+/* The brief: a sheet of paper on the page. */
+.briefPage {
+  min-height: 100vh;
+}
+
+.briefWrap {
+  width: 100%;
+  max-width: 54rem;
+  margin-inline: auto;
+  padding: clamp(1rem, 3vw, 2.5rem) var(--gutter) clamp(3rem, 6vw, 5rem);
+}
+
+.briefTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-bottom: 1.25rem;
+}

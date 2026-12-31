@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-11",
+  "updatedAt": "2026-12-30",
   "organizations": [
     {
       "id": "nasa",
@@ -565,7 +565,7 @@
       "orgId": "nasa",
       "name": "NASA Moon Base",
       "type": "habitat",
-      "summary": "NASA's Moon Base Program, announced at Ignition in March 2026 in place of the 2020 Artemis Base Camp plan, builds a South Pole outpost in three phases: robotic access and experiments through 2029; power, communications, logistics and the first pressurized modules for short stays from 2029 to 2032; and 100 m³-class modules, airlocks and operational fission power for long-duration stays from 2032. NASA has not chosen a site. It is studying several areas across a region near the South Pole spanning hundreds of square miles.",
+      "summary": "NASA's Moon Base Program, announced at Ignition in March 2026 in place of the 2020 Artemis Base Camp plan, builds a South Pole outpost in three phases: robotic access and experiments through 2029; power, communications, logistics and a pressurized rover two people can live in, from 2029 to 2032; and connected habitats and operational fission power from 2032, first for two people for up to 28 days, then for four. NASA describes sites scattered like an island chain rather than one dense base, with reactors and landers kept a kilometer or more from the crew. NASA has not chosen a site. It is studying several areas across a region near the South Pole spanning hundreds of square miles.",
       "location": {
         "lat": -89.5,
         "lon": 0
@@ -605,30 +605,30 @@
         },
         {
           "id": "moonbase-phase-two-modules",
-          "title": "Phase Two: first pressurized modules for short crewed stays, by 2032",
+          "title": "Phase Two: two people living on the surface in a pressurized rover, by 2032",
           "targetDate": "2032",
           "datePrecision": "estimated",
           "status": "planned",
           "sources": [
             {
-              "label": "NASA — Moon Base Systems",
-              "url": "https://www.nasa.gov/moonbase-systems/",
-              "retrievedAt": "2026-11-09"
-            },
-            {
-              "label": "NASA — Moon Base FAQs",
-              "url": "https://www.nasa.gov/moon-base-frequently-asked-questions/",
-              "retrievedAt": "2026-11-09"
+              "label": "NASA — Human Exploration Architecture, Volume 02: Moon Base (December 2026)",
+              "url": "https://www.nasa.gov/wp-content/uploads/2026/10/hsmd-400-12172026-volume-02-moon-base.pdf",
+              "retrievedAt": "2026-12-30"
             }
           ]
         },
         {
           "id": "moonbase-phase-three-habitat",
-          "title": "Phase Three, from 2032: 100 m³-class modules, airlocks and aggregation nodes for long-duration stays",
+          "title": "Phase Three, from 2032: habitats joined into one complex, for stays of up to 28 days and then longer",
           "targetDate": "2032",
           "datePrecision": "estimated",
           "status": "planned",
           "sources": [
+            {
+              "label": "NASA — Human Exploration Architecture, Volume 02: Moon Base (December 2026)",
+              "url": "https://www.nasa.gov/wp-content/uploads/2026/10/hsmd-400-12172026-volume-02-moon-base.pdf",
+              "retrievedAt": "2026-12-30"
+            },
             {
               "label": "NASA — Moon Base Systems",
               "url": "https://www.nasa.gov/moonbase-systems/",
@@ -832,7 +832,6 @@
       "orgId": "nasa",
       "name": "Lunar Terrain Vehicle (LTV)",
       "type": "rover",
-      "modelURI": "/moonbase/models/perseverance-rover.glb",
       "summary": "NASA's requirement rather than any one vendor's bid: an unpressurized rover to let Artemis crews explore farther from the landing site and operate autonomously between crewed missions near the South Pole. NASA revised the call in March 2026 toward something simpler and sooner, then bought two of them in May — Astrolab's CLV-1 and Lunar Outpost's Pegasus — for delivery by 2028.",
       "location": {
         "lat": -88.8,
@@ -1212,7 +1211,6 @@
       "orgId": "blue-origin",
       "name": "Blue Moon MK1 Cargo Lander",
       "type": "lander",
-      "modelURI": "/moonbase/models/bluemoon-mk1.glb",
       "summary": "An uncrewed cargo lander able to deliver several tonnes to the lunar surface, serving as a precursor and logistics platform for the crewed MK2 lander.",
       "location": {
         "lat": -86,
@@ -2408,83 +2406,72 @@
       "orgId": "thales-alenia-space",
       "name": "Multi-Purpose Habitat (MPH)",
       "type": "habitat",
-      "summary": "Italy's surface habitat contribution to Artemis, under contract from the Italian Space Agency. A rigid pressurized module with its own power, thermal, and life support, delivered ready to live in and designed to berth to later modules.",
+      "summary": "Italy's habitat for NASA's Moon Base: a rigid pressurized module on wheels, built by Thales Alenia Space for the Italian Space Agency. Under an agreement signed in December 2026, Italy designs and builds it and NASA launches and lands it. Crews can live in it for up to 30 days, and it is made to join up with later modules.",
       "location": {
         "lat": -89.3,
         "lon": 12
       },
       "locationPrecision": "region",
-      "regionLabel": "Lunar South Pole — Artemis Base Camp",
+      "regionLabel": "Lunar South Pole — NASA Moon Base",
       "milestones": [
         {
           "id": "mph-contract",
-          "title": "ASI contracts Thales Alenia Space for the Multi-Purpose Habitat",
-          "targetDate": "2024",
-          "datePrecision": "year",
+          "title": "ASI contracts Thales Alenia Space for the preliminary design",
+          "targetDate": "2025-07",
+          "datePrecision": "month",
           "status": "achieved",
           "location": "earth",
           "sources": [
             {
-              "label": "Thales Alenia Space — Multi-Purpose Habitat",
-              "url": "https://www.thalesaleniaspace.com/en/news/thales-alenia-space-signs-contract-italian-space-agency-build-multi-purpose-habitation",
-              "retrievedAt": "2026-07-27"
+              "label": "Thales Group — Thales Alenia Space signs contract with the Italian Space Agency",
+              "url": "https://www.thalesgroup.com/en/news-centre/press-releases/thales-alenia-space-signs-contract-italian-space-agency-asi-develop",
+              "retrievedAt": "2026-12-30"
+            }
+          ]
+        },
+        {
+          "id": "mph-agreement",
+          "title": "NASA and ASI sign the agreement to build, launch and land it",
+          "targetDate": "2026-12",
+          "datePrecision": "month",
+          "status": "achieved",
+          "location": "earth",
+          "sources": [
+            {
+              "label": "NASA — NASA, Italian Space Agency partner to build, launch Moon Base habitat",
+              "url": "https://www.nasa.gov/news-release/nasa-italian-space-agency-partner-to-build-launch-moon-base-habitat/",
+              "retrievedAt": "2026-12-30"
             }
           ]
         },
         {
           "id": "mph-delivery",
-          "title": "MPH delivered to the surface on a human-class lander",
+          "title": "Launch to the Moon, the year Thales Alenia Space is working to",
           "targetDate": "2033",
           "datePrecision": "estimated",
           "status": "planned",
           "metrics": [
             {
-              "label": "Design life",
+              "label": "Design life, at least",
               "value": 10,
               "unit": "years"
             },
             {
-              "label": "Initial crew",
-              "value": 2,
-              "unit": "crew"
+              "label": "Longest crew stay",
+              "value": 30,
+              "unit": "days"
             }
           ],
           "sources": [
             {
-              "label": "NASA — Moon to Mars architecture",
-              "url": "https://www.nasa.gov/moontomarsarchitecture/",
-              "retrievedAt": "2026-07-27"
-            }
-          ]
-        },
-        {
-          "id": "mph-shielded",
-          "title": "Module emplaced in a cut-and-cover vault and covered by the surface construction fleet",
-          "targetDate": "2034",
-          "datePrecision": "estimated",
-          "status": "planned",
-          "metrics": [
-            {
-              "label": "Regolith over the vault crown",
-              "value": 4,
-              "unit": "m"
+              "label": "Aviation Week — Italy awards Thales Alenia Space lunar outpost design contract",
+              "url": "https://aviationweek.com/space/space-exploration/italy-awards-thales-alenia-space-lunar-outpost-design-contract",
+              "retrievedAt": "2026-12-30"
             },
             {
-              "label": "Excavation depth",
-              "value": 7,
-              "unit": "m"
-            }
-          ],
-          "sources": [
-            {
-              "label": "NASA — NASA, ICON advance lunar construction technology",
-              "url": "https://www.nasa.gov/centers-and-facilities/marshall/nasa-icon-advance-lunar-construction-technology-for-moon-missions/",
-              "retrievedAt": "2026-07-16"
-            },
-            {
-              "label": "Redwire — $12.9M NASA award for lunar infrastructure (pads, roads, berms)",
-              "url": "https://rdw.com/newsroom/pads-roads-and-other-forms-of-infrastructure-on-the-moon/",
-              "retrievedAt": "2026-07-16"
+              "label": "NASA — NASA, Italian Space Agency partner to build, launch Moon Base habitat",
+              "url": "https://www.nasa.gov/news-release/nasa-italian-space-agency-partner-to-build-launch-moon-base-habitat/",
+              "retrievedAt": "2026-12-30"
             }
           ]
         }
@@ -2507,7 +2494,7 @@
       "orgId": "sierra-space",
       "name": "LIFE Habitat",
       "type": "habitat",
-      "summary": "An expandable softgoods habitat that launches folded and inflates to full volume on site, trading launch mass for pressurized space. Sierra Space has burst-tested full-scale articles well past NASA's required margin.",
+      "summary": "An expandable softgoods habitat that launches folded and inflates to full volume on site, trading launch mass for pressurized space. Sierra Space has burst-tested full-scale shells, 27 feet across, well past NASA's required margin. In 2025 NASA chose it to study how the design could serve on the lunar surface; Sierra has not announced a Moon version or a date.",
       "location": {
         "lat": -89.3,
         "lon": -22
@@ -2538,47 +2525,31 @@
           ]
         },
         {
+          "id": "life-lunar-study",
+          "title": "NASA lunar logistics study, including LIFE's uses on the surface",
+          "targetDate": "2025-01",
+          "datePrecision": "month",
+          "status": "achieved",
+          "location": "earth",
+          "sources": [
+            {
+              "label": "NASA — NextSTEP-2 Appendix R: Lunar Logistics and Mobility Studies",
+              "url": "https://www.nasa.gov/general/nextstep-r-lunar-logistics-and-mobility-studies/",
+              "retrievedAt": "2026-12-30"
+            }
+          ]
+        },
+        {
           "id": "life-lunar",
-          "title": "Lunar surface variant delivered",
+          "title": "Lunar surface version, if one is built. No date is announced; it is placed here with NASA's first connected habitats",
           "targetDate": "2032",
           "datePrecision": "estimated",
           "status": "planned",
           "sources": [
             {
-              "label": "Sierra Space",
-              "url": "https://www.sierraspace.com/",
-              "retrievedAt": "2026-07-27"
-            }
-          ]
-        },
-        {
-          "id": "life-shielded",
-          "title": "Shell inflated in a cut-and-cover vault and covered by the surface construction fleet",
-          "targetDate": "2033",
-          "datePrecision": "estimated",
-          "status": "planned",
-          "metrics": [
-            {
-              "label": "Regolith over the vault crown",
-              "value": 4,
-              "unit": "m"
-            },
-            {
-              "label": "Excavation depth",
-              "value": 11,
-              "unit": "m"
-            }
-          ],
-          "sources": [
-            {
-              "label": "NASA — NASA, ICON advance lunar construction technology",
-              "url": "https://www.nasa.gov/centers-and-facilities/marshall/nasa-icon-advance-lunar-construction-technology-for-moon-missions/",
-              "retrievedAt": "2026-07-16"
-            },
-            {
-              "label": "Redwire — $12.9M NASA award for lunar infrastructure (pads, roads, berms)",
-              "url": "https://rdw.com/newsroom/pads-roads-and-other-forms-of-infrastructure-on-the-moon/",
-              "retrievedAt": "2026-07-16"
+              "label": "NASA — Human Exploration Architecture, Volume 02: Moon Base (December 2026)",
+              "url": "https://www.nasa.gov/wp-content/uploads/2026/10/hsmd-400-12172026-volume-02-moon-base.pdf",
+              "retrievedAt": "2026-12-30"
             }
           ]
         }
@@ -2601,7 +2572,7 @@
       "orgId": "jaxa",
       "name": "Lunar Cruiser (Pressurized Rover)",
       "type": "habitat",
-      "summary": "A pressurized rover built with Toyota that doubles as the base's first habitat — two crew living unsuited for about thirty days while driving hundreds of kilometres. Japan provides it under a 2024 agreement that buys two Japanese astronaut flights to the Moon.",
+      "summary": "A pressurized rover built with Toyota that doubles as the base's first habitat — two crew living unsuited for up to 28 days at a time while they drive. Japan provides it under a 2024 agreement that buys two Japanese astronaut flights to the Moon.",
       "location": {
         "lat": -89.0,
         "lon": 30
@@ -2638,11 +2609,16 @@
             },
             {
               "label": "Unsuited endurance",
-              "value": 30,
+              "value": 28,
               "unit": "days"
             }
           ],
           "sources": [
+            {
+              "label": "NASA — Human Exploration Architecture, Volume 02: Moon Base (December 2026)",
+              "url": "https://www.nasa.gov/wp-content/uploads/2026/10/hsmd-400-12172026-volume-02-moon-base.pdf",
+              "retrievedAt": "2026-12-30"
+            },
             {
               "label": "JAXA — International Space Exploration",
               "url": "https://global.jaxa.jp/projects/exploration/",
@@ -2955,7 +2931,7 @@
       "orgId": "unassigned",
       "name": "Lunar Mass Driver",
       "type": "mass_driver",
-      "summary": "An electromagnetic surface launcher that exports lunar-mined material off the Moon on electricity alone, with no chemical rocket. Every other race on this base is upstream of this one — it only becomes buildable once ISRU refining, power and construction are mature enough to feed it. No agency or company has publicly committed to building one.",
+      "summary": "An electromagnetic surface launcher that exports lunar-mined material off the Moon on electricity alone, with no chemical rocket. Every other race on this base is upstream of this one — it only becomes buildable once ISRU refining, power and construction are mature enough to feed it. Elon Musk named one as a SpaceX goal in February 2026; no design has been published that we know of.",
       "location": {
         "lat": -89.4,
         "lon": -137
@@ -3782,6 +3758,8 @@
       "summary": "Polar Rover for Observation, Mapping, and In-Situ Exploration: a six-wheeled, nuclear-powered JPL rover built from spare and test hardware of NASA's Curiosity and Perseverance Mars rovers, with a flight-spare MMRTG. It carries a 1 m regolith and ice drill and VIPER's spectrometers, works through the lunar night and inside permanently shadowed regions, and scouts for Moon Base landing sites and resources in a different South Pole area from VIPER. Late 2028 launch on a Blue Moon Mark 1, 18-month mission. NASA has not named its landing site.",
       "locationPrecision": "region",
       "regionLabel": "Lunar South Pole — site not yet announced",
+      "modelURI": "/moonbase/models/promise-rover.glb",
+      "modelTransform": { "rotationEuler": [0, 1.5707963267948966, 0] },
       "milestones": [
         {
           "id": "promise-announced",
@@ -3834,7 +3812,7 @@
       "orgId": "nasa",
       "name": "MoonFall Drones",
       "type": "other",
-      "summary": "Four propulsive JPL drones, built on the legacy of the Ingenuity Mars Helicopter, that Firefly's Elytra spacecraft deploys during descent to the South Pole. They map candidate landing sites at very high resolution, measure radiation, and search for ice beneath the surface ahead of crewed missions.",
+      "summary": "Three propulsive JPL drones, with a fourth kept on Earth as a spare, that a Firefly Elytra spacecraft deploys during descent to the South Pole. Each makes up to four flights in one lunar day, mapping possible landing sites in fine detail and measuring radiation ahead of crewed missions.",
       "locationPrecision": "region",
       "regionLabel": "Lunar South Pole region",
       "milestones": [
@@ -3947,7 +3925,7 @@
     {
       "id": "shared-landing-pads",
       "title": "First demonstrated lunar landing-pad construction system",
-      "description": "Soft regolith and lander plumes threaten every sustained surface operation — hardened landing pads, roads, and berms are the first infrastructure any base needs. Multiple companies are racing this capability with genuinely different technology bets: laser/large-scale printing (ICON), microwave sintering (Redwire), molten-regolith bricks (Astroport), regolith-polymer printing (AI SpaceFactory), and a self-curing, no-heat regolith binder inherited by Astrobotic from Masten Space Systems. A future MoonDAO DePrize would reward the first team to meet the frozen capability criteria below.",
+      "description": "A lander's exhaust sandblasts everything near it, so NASA's December 2026 plan keeps landers a kilometer or more from the crew and has no paved pads yet. A hard pad would let crewed landers come back to the same spot without digging it up. University of Central Florida physicist Philip Metzger calculates that each Apollo landing blew away 11 to 26 metric tons of soil. The paved pads on the Moon Base Zero map are our simulation, sized from a 2022 design he published with Greg Autry for a 40-metric-ton lander: 54 meters across. Multiple companies are racing this capability with genuinely different technology bets: laser/large-scale printing (ICON), microwave sintering (Redwire), molten-regolith bricks (Astroport), regolith-polymer printing (AI SpaceFactory), and a self-curing, no-heat regolith binder inherited by Astrobotic from Masten Space Systems. A future MoonDAO DePrize would reward the first team to meet the frozen capability criteria below.",
       "projectIds": [
         "icon-project-olympus",
         "redwire-mason",
@@ -4022,6 +4000,16 @@
           "label": "NASA SBIR — Low-Energy Additive Construction for the Moon and Mars",
           "url": "https://www.sbir.gov/awards/203905",
           "retrievedAt": "2026-08-25"
+        },
+        {
+          "label": "Metzger — Erosion rate of lunar soil under a landing rocket, part 2",
+          "url": "https://arxiv.org/abs/2403.18584",
+          "retrievedAt": "2026-12-31"
+        },
+        {
+          "label": "Metzger and Autry — The Cost of Lunar Landing Pads",
+          "url": "https://arxiv.org/abs/2205.00378",
+          "retrievedAt": "2026-12-31"
         }
       ],
       "category": "construction"
@@ -4377,7 +4365,7 @@
     {
       "id": "shared-fission-power",
       "title": "First operational fission surface power on the Moon",
-      "description": "NASA's Moon Base plan lists operational fission surface power under Phase Three, from 2032; until then solar arrays, radioisotope heater units and RTGs carry assets through the dark. NASA and the Department of Energy funded three 40 kWe reactor concept designs in 2022 — Lockheed Martin with BWXT and Creare, Westinghouse with Aerojet Rocketdyne, and IX, the Intuitive Machines and X-energy joint venture. The flight reactor is now being competed as Lunar Reactor-1 under NASA's Space Power and Reactor Capabilities (SPARC) contract. The 2026 draft asks for at least 20 kWe after a single failure, five years of continuous operation at the South Pole, HALEU fuel, Brayton power conversion and under 15 tonnes, designed for deployment by December 2030, with awards expected in April 2027. No vendor has been selected; the 2022 teams are listed on their concept work, not as confirmed bidders.",
+      "description": "NASA's Moon Base plan lists operational fission surface power under Phase Three, from 2032; until then solar arrays, radioisotope heater units and RTGs carry assets through the dark. NASA and the Department of Energy funded three 40 kWe reactor concept designs in 2022 — Lockheed Martin with BWXT and Creare, Westinghouse with Aerojet Rocketdyne, and IX, the Intuitive Machines and X-energy joint venture. The flight reactor is now being competed as Lunar Reactor-1 under NASA's Space Power and Reactor Capabilities (SPARC) contract. NASA asked industry for proposals in November 2026, due 21 December. It wants at least 20 kWe after a single failure, five years of continuous operation at the South Pole, HALEU fuel, Brayton power conversion and under 15 tonnes, designed for deployment by December 2030, with awards expected in April 2027. No vendor has been selected; the 2022 teams are listed on their concept work, not as confirmed bidders.",
       "projectIds": [
         "westinghouse-fission-surface-power",
         "lockheed-fission-surface-power",
@@ -4634,7 +4622,7 @@
     {
       "id": "shared-mass-driver",
       "title": "First operational lunar mass driver",
-      "description": "Every other race on this base — ISRU refining, power, construction — is upstream of this one: an electromagnetic launcher that exports lunar-mined material off the Moon on electricity alone, no chemical rocket. No agency or company has publicly committed to building one yet. It's the last thing a base like this is actually for.",
+      "description": "Every other race on this base — ISRU refining, power, construction — is upstream of this one: an electromagnetic launcher that exports lunar-mined material off the Moon on electricity alone, no chemical rocket. Elon Musk named one as a SpaceX goal in February 2026; no design has been published that we know of. It's the last thing a base like this is actually for.",
       "projectIds": [
         "lunar-mass-driver-concept"
       ],
@@ -4652,6 +4640,11 @@
           "label": "American Foreign Policy Council — Strategic Implications of Lunar Mass Drivers as a Dual-Use Technology",
           "url": "https://www.afpc.org/uploads/documents/Special_Report_-_Strategic_Implications_of_Lunar_Mass_Drivers-5.27.26.pdf",
           "retrievedAt": "2026-08-24"
+        },
+        {
+          "label": "Space.com — Elon Musk wants to put a satellite catapult on the Moon",
+          "url": "https://www.space.com/astronomy/moon/elon-musk-wants-to-put-a-satellite-catapult-on-the-moon-its-not-a-new-idea",
+          "retrievedAt": "2026-12-30"
         }
       ],
       "category": "mass_driver"

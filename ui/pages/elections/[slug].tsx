@@ -14,7 +14,6 @@ import path from 'path'
 import { ReactNode, useEffect, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 import { prepareContractCall, sendTransaction, waitForReceipt } from 'thirdweb'
-import { useActiveAccount } from 'thirdweb/react'
 import {
   ballotChoices,
   Election,
@@ -38,6 +37,7 @@ import { getChainSlug } from '@/lib/thirdweb/chain'
 import client from '@/lib/thirdweb/client'
 import useContract from '@/lib/thirdweb/hooks/useContract'
 import { useTotalVMOONEY } from '@/lib/tokens/hooks/useTotalVMOONEY'
+import { useActiveAccount } from '@/lib/wallet/hooks'
 import RankedBallot, { BallotChoice, ordinal } from '@/components/elections/RankedBallot'
 import RankedChoiceExplainer from '@/components/elections/RankedChoiceExplainer'
 import RankedChoiceResults from '@/components/elections/RankedChoiceResults'

@@ -1,4 +1,3 @@
-import { useWallets } from '@privy-io/react-auth'
 import { useCallback, useContext, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 import type { Chain } from 'thirdweb'
@@ -6,6 +5,7 @@ import { isWrongNetwork, parseWalletChainId } from '@/lib/deprize/chain-guard'
 import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
 import PrivyWalletContext from '@/lib/privy/privy-wallet-context'
 import { addNetworkToWallet } from '@/lib/thirdweb/addNetworkToWallet'
+import { useWallets } from '@/lib/wallet/hooks'
 
 /**
  * Every DePrize write is built from the app's selected chain but signed by

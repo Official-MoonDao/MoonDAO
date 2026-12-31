@@ -43,7 +43,7 @@ The $MOONEY token launched on **Friday, December 17, 2021** on Juicebox. The fun
 There will only ever be 2.6 billion tokens. We will never mint more $MOONEY tokens.
 MOONEY tokens are the only tokens that can be locked for voting power.
 
-Approximately 50% of the MOONEY tokens are in the MoonDAO treasury. These tokens will be released on an infinite geometric series to incentivize members to work on MoonDAO Projects.
+As of December 2026, MoonDAO controls about 25% of the MOONEY supply. About half of that is in the treasury wallets, and the rest is in the treasury's main Uniswap position and set aside for project rewards. Project rewards are released on a [geometric schedule](#geometric-release-schedule), and voting members control the rest.
 
 ### Contract Addresses
 $MOONEY on Ethereum Mainnet:

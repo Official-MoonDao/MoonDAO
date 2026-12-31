@@ -129,10 +129,11 @@ export async function filterListingsByActiveTeam(
  * Owner names are a nice-to-have label; a failure here must not discard
  * listings. Project-owned listings also get the MDP their profile is linked by.
  */
-export async function attachTeamNames(
+export async function attachTeamNames<T extends { teamId: any }>(
   chain: Chain,
-  listings: TeamListing[],
-): Promise<TeamListing[]> {
+  listings: T[],
+): Promise<(T & { teamName?: string; projectMDP?: number })[]> {
+  if (!listings.length) return []
   const chainSlug = getChainSlug(chain)
   let teams: any[] = []
   try {
@@ -195,7 +196,7 @@ export async function fetchRelatedListings(
   listing: TeamListing,
   limit = 4,
   now = Math.floor(Date.now() / 1000),
-): Promise<{ listings: TeamListing[]; otherCount: number }> {
+): Promise<TeamListing[]> {
   const tableName = await getMarketplaceTableName(chain)
   const statement = `SELECT * FROM ${tableName} WHERE id != ${listing.id} AND (startTime = 0 OR startTime <= ${now}) AND (endTime = 0 OR endTime >= ${now}) ORDER BY id DESC`
   const rows: TeamListing[] = (await queryTable(chain, statement)) || []
@@ -203,7 +204,5 @@ export async function fetchRelatedListings(
   const withNames = await attachTeamNames(chain, active)
 
   const score = (candidate: TeamListing) => (candidate.teamId === listing.teamId ? 1 : 0)
-  const ranked = withNames.sort((a, b) => score(b) - score(a))
-
-  return { listings: ranked.slice(0, limit), otherCount: ranked.length }
+  return withNames.sort((a, b) => score(b) - score(a)).slice(0, limit)
 }

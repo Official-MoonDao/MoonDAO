@@ -609,23 +609,28 @@ async function POST(req: NextApiRequest, res: NextApiResponse) {
         if (cut >= 0xd800 && cut <= 0xdbff) end -= 1
         discordThreadName = threadName.slice(0, end).trimEnd() + '…'
       }
-      const discordResponse = await fetch(
-        `https://discord.com/api/v10/channels/${proposalsForumId}/threads`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bot ${process.env.DISCORD_BOT_TOKEN}`,
-          },
-          body: JSON.stringify({
-            name: discordThreadName,
-            message: { content: `https://moondao.com/project/${proposalId}` },
-          }),
+      // The proposal exists by now. A Discord error must not tell its author to send it again.
+      try {
+        const discordResponse = await fetch(
+          `https://discord.com/api/v10/channels/${proposalsForumId}/threads`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bot ${process.env.DISCORD_BOT_TOKEN}`,
+            },
+            body: JSON.stringify({
+              name: discordThreadName,
+              message: { content: `https://moondao.com/project/${proposalId}` },
+            }),
+          }
+        )
+        if (!discordResponse.ok) {
+          const responseJson = await discordResponse.json()
+          console.error('Failed to create thread on discord: ', responseJson?.message)
         }
-      )
-      if (!discordResponse.ok) {
-        const responseJson = await discordResponse.json()
-        console.error('Failed to create thread on discord: ', responseJson?.message)
+      } catch (discordError) {
+        console.error('Failed to create thread on discord: ', discordError)
       }
       res.status(200).json({
         proposalId: proposalId,
