@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { test } from 'node:test'
-import { WEEK, readHook, skipReason } from '../dueChains.mjs'
+import { WEEK, nobodyHoldsVMooney, readHook, skipReason } from '../dueChains.mjs'
 
 const ready = { weekStart: 1000, checkedIn: 2, balance: 5n, now: 1000 + WEEK }
 
@@ -46,6 +46,23 @@ test('reads a hook, and rejects an address with no contract', async () => {
     })
     noContract = true
     await assert.rejects(readHook(url, '0x0', 1), /empty result/)
+  } finally {
+    server.close()
+  }
+})
+
+test('skips expired locks, and leaves every other refusal to the payout', async () => {
+  let message = 'execution reverted: No balance'
+  const server = createServer((req, res) => {
+    req.resume()
+    res.end(JSON.stringify({ jsonrpc: '2.0', id: 1, error: { code: 3, message } }))
+  })
+  await new Promise((r) => server.listen(0, '127.0.0.1', r))
+  const url = `http://127.0.0.1:${server.address().port}`
+  try {
+    assert.equal(await nobodyHoldsVMooney(url, '0x0'), true)
+    message = 'execution reverted: Transfer failed'
+    assert.equal(await nobodyHoldsVMooney(url, '0x0'), false)
   } finally {
     server.close()
   }

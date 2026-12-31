@@ -16,6 +16,9 @@ export const WEEK = 7 * 24 * 60 * 60
 const WEEK_START = '0x3b698348'
 const CHECKED_IN_COUNT = '0xa76308ad'
 
+// distributeFees()
+const DISTRIBUTE = '0xbb57ad20'
+
 const CHAINS = { 1: 'ethereum', 42161: 'arbitrum', 8453: 'base' }
 
 /** Why a hook is not paid now, or null when distributeFees() should be called. */
@@ -26,6 +29,20 @@ export function skipReason({ weekStart, checkedIn, balance, now }) {
   // Keep the check-ins until there is something to pay.
   if (balance === 0n) return 'nothing to pay'
   return null
+}
+
+/**
+ * True when nobody who checked in still holds vMOONEY, because their locks have
+ * all run out. The contract refuses to pay then, and that is not a fault. Any
+ * other refusal is left for the payout itself to hit and report.
+ */
+export async function nobodyHoldsVMooney(url, hook) {
+  try {
+    await rpc(url, 'eth_call', [{ to: hook, data: DISTRIBUTE }, 'latest'], 1)
+    return false
+  } catch (err) {
+    return /No balance/.test(err.message)
+  }
 }
 
 async function rpc(url, method, params, attempts = 3) {
@@ -80,7 +97,9 @@ async function main() {
     // RPC_URL_<chainId> overrides the default endpoint, for running this locally.
     const url = process.env[`RPC_URL_${id}`] ?? `https://${id}.rpc.thirdweb.com/${clientId}`
     try {
-      const reason = skipReason(await readHook(url, hookAddress(name)))
+      const hook = hookAddress(name)
+      let reason = skipReason(await readHook(url, hook))
+      if (!reason && (await nobodyHoldsVMooney(url, hook))) reason = 'nobody checked in holds vMOONEY'
       console.error(`${name}: ${reason ?? 'due'}`)
       if (!reason) due.push(id)
     } catch (err) {
