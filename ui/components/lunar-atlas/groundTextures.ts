@@ -5,7 +5,11 @@ import { ROAD_RUNS, distToRoadM, withinDistrictGround } from '@/lib/lunar-atlas/
 import {
   GROUND_MAP_CENTRE,
   GROUND_MAP_SIDE_M,
+  OUTPOST_FIELDS,
+  OUTPOST_MAP_SIZE,
   buildGroundMap,
+  scatterCraters,
+  type GroundField,
 } from '@/lib/lunar-atlas/groundMap'
 import { MOON_RADIUS_M, type Vec3 } from '@/lib/lunar-atlas/geo'
 import { CAP_EXTENT_M, capCenterDirection, capLocalDirection } from '@/lib/lunar-atlas/southpole'
@@ -18,11 +22,14 @@ const RUT_M = 0.7
 const MAX_DRIVE_M = 45
 
 // Terrain uv -> ground-map uv, as (centre.x, centre.y, scale).
-export const GROUND_MAP_FRAME = new THREE.Vector3(
-  0.5 + GROUND_MAP_CENTRE[0] / CAP_EXTENT_M,
-  0.5 + GROUND_MAP_CENTRE[1] / CAP_EXTENT_M,
-  CAP_EXTENT_M / GROUND_MAP_SIDE_M
-)
+const frameOf = (centre: GroundField['centre'], sideM: number) =>
+  new THREE.Vector3(
+    0.5 + centre[0] / CAP_EXTENT_M,
+    0.5 + centre[1] / CAP_EXTENT_M,
+    CAP_EXTENT_M / sideM
+  )
+export const GROUND_MAP_FRAME = frameOf(GROUND_MAP_CENTRE, GROUND_MAP_SIDE_M)
+export const OUTPOST_FRAMES = OUTPOST_FIELDS.map((f) => frameOf(f.centre, f.sideM))
 export const TRACK_TEXEL = 1 / TRACK_MAP_SIZE
 
 function finish(tex: THREE.Texture): THREE.Texture {
@@ -40,6 +47,33 @@ export function makeGroundTexture(): THREE.Texture {
   const { size, data } = buildGroundMap()
   return finish(
     new THREE.DataTexture(data, size, size, THREE.RGBAFormat, THREE.UnsignedByteType)
+  )
+}
+
+// Untouched ground: no slope, no change of tone.
+export function makeFlatGroundTexture(): THREE.Texture {
+  return finish(
+    new THREE.DataTexture(
+      new Uint8Array([128, 128, 128, 0]),
+      1,
+      1,
+      THREE.RGBAFormat,
+      THREE.UnsignedByteType
+    )
+  )
+}
+
+// Both outposts' maps side by side in one texture, so the ground pays for one lookup.
+export function makeOutpostTexture(): THREE.Texture {
+  const n = OUTPOST_MAP_SIZE
+  const pair = new Uint8Array(n * 2 * n * 4)
+  OUTPOST_FIELDS.forEach((field, k) => {
+    const { data } = buildGroundMap(n, scatterCraters(field), field)
+    for (let y = 0; y < n; y++)
+      pair.set(data.subarray(y * n * 4, (y + 1) * n * 4), (y * 2 + k) * n * 4)
+  })
+  return finish(
+    new THREE.DataTexture(pair, n * 2, n, THREE.RGBAFormat, THREE.UnsignedByteType)
   )
 }
 

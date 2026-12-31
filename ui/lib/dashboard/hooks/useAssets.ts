@@ -1,8 +1,6 @@
 import { useState, useEffect } from 'react'
 
-export function useAssets(
-  assetsUrl: string = process.env.NEXT_PUBLIC_ASSETS_URL as string
-) {
+export function useAssets(assetsUrl: string = process.env.NEXT_PUBLIC_ASSETS_URL as string) {
   const [tokens, setTokens] = useState<any>([])
   const [balanceSum, setBalanceSum] = useState<any>()
   const [isLoading, setIsLoading] = useState<boolean>(false)
@@ -12,24 +10,14 @@ export function useAssets(
     setIsLoading(true)
     fetch(assetsUrl)
       .then((res) => res.json())
-      .then(
-        (result) => {
-          if (result.error) {
-            setError(true)
-            return
-          }
-
-          const [balanceSum, tokens] = transformAssets(result)
-
-          setBalanceSum(balanceSum)
-          setTokens(tokens)
-          setIsLoading(false)
-        },
-        (error) => {
-          setIsLoading(false)
-          setError(error)
-        }
-      )
+      .then((result) => {
+        if (result.error) throw new Error(String(result.error))
+        const [balanceSum, tokens] = transformAssets(result)
+        setBalanceSum(balanceSum)
+        setTokens(tokens)
+      })
+      .catch(setError)
+      .finally(() => setIsLoading(false))
   }, [assetsUrl])
 
   return { tokens, isLoading, balanceSum, error }
@@ -45,8 +33,7 @@ function transformAssets(result: any) {
     if (token.tokenInfo.name === 'MOONEY') balanceSum -= token.fiatBalance
 
     tokenArr.push({
-      balance:
-        parseFloat(token.balance) / 10 ** parseFloat(token.tokenInfo.decimals),
+      balance: parseFloat(token.balance) / 10 ** parseFloat(token.tokenInfo.decimals),
       symbol: token.tokenInfo.symbol,
       usd: parseFloat(token.fiatBalance),
       address: token.tokenInfo.address,

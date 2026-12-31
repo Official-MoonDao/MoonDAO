@@ -1,4 +1,5 @@
 import { DEFAULT_CHAIN_V5 } from 'const/config'
+import { getMissionTagline } from 'const/missionMilestones'
 import { BLOCKED_MISSIONS, GATED_MISSIONS } from 'const/whitelist'
 import { GetServerSideProps } from 'next'
 import dynamic from 'next/dynamic'
@@ -84,7 +85,7 @@ export default function MissionProfilePage({
       <Head
         title={mission?.metadata?.name}
         image={mission?.metadata?.logoUri}
-        description={mission?.metadata?.tagline}
+        description={getMissionTagline(mission?.id, mission?.metadata?.tagline) || undefined}
       />
       <MissionPreviewContext.Provider value={mission}>
         <JuiceProviders projectId={mission?.projectId} selectedChain={selectedChain}>
@@ -227,8 +228,8 @@ export const getServerSideProps: GetServerSideProps = async ({
 
   const chain = DEFAULT_CHAIN_V5
 
-  // Validate tokenId
-  if (tokenId === undefined || isNaN(Number(tokenId))) {
+  // Only plain whole numbers: "1.5" or "1e1" would otherwise serve a broken copy of a mission.
+  if (!/^\d+$/.test(String(tokenId))) {
     return { notFound: true }
   }
 
@@ -329,13 +330,16 @@ export const getServerSideProps: GetServerSideProps = async ({
           : Promise.resolve(undefined)
 
       // Longer per-gateway timeout on SSR — 3s was too aggressive from Vercel
-      // regions and left mission pages stuck on the "Mission Loading..." fallback.
+      // regions and left mission pages stuck without their name and story.
       const metadata = await fetchFromIPFSWithFallback(ipfsHash, 8000).catch(
         (error: any) => {
           console.warn('All IPFS gateways failed:', error)
+          // Don't let a cache hand this stand-in to the next visitors.
+          setNoStoreHeaders(res)
           return {
-            name: 'Mission Loading...',
-            description: 'Metadata is loading...',
+            name: `Mission ${missionRow.id}`,
+            description:
+              'We can’t load the story of this mission right now. Refresh the page to try again.',
             logoUri: '',
           }
         }

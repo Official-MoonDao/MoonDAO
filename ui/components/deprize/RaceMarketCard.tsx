@@ -1,6 +1,6 @@
-// One capability-race card for the /deprize index — Polymarket-style: an
-// icon + title + status/pool header, then a ranked list of outcome rows each
-// with a probability bar and a Buy button. Sources every race straight from
+// One capability race on the /deprize index: name, prize and free prediction,
+// then a ranked list of competitors with their chance. A race with no market
+// yet shows who is trying and when. Sources every race straight from
 // the Moon Base Zero atlas (`SEED_ATLAS.sharedGoals`) so the index always
 // matches what's on the globe, instead of raw on-chain registry ids that may
 // include unrelated fixtures.
@@ -26,15 +26,13 @@ import {
 import { MarketStage, OUTCOME_COLORS, UNIT } from '@/lib/deprize/constants'
 import { fmt } from '@/lib/deprize/format'
 import { exitMockPosition, useMockMarket } from '@/lib/deprize/mockMarket'
+import { outcomeColors } from '@/lib/deprize/outcomeColors'
+import { targetYears } from '@/lib/deprize/presentation'
 import { raceCardHeading } from '@/lib/deprize/raceCardHeading'
 import { isMintConfigured } from '@/lib/deprize/status'
 import { useDePrizeGoalOdds } from '@/lib/deprize/useDePrizeGoalOdds'
 import useTotalFunding from '@/lib/juicebox/useTotalFunding'
-import {
-  goalIndexCategory,
-  PROJECT_TYPE_COLOR,
-  PROJECT_TYPE_LABEL,
-} from '@/lib/lunar-atlas/display'
+import { goalIndexCategory, PROJECT_TYPE_LABEL } from '@/lib/lunar-atlas/display'
 import type { Organization, Project, SharedGoal } from '@/lib/lunar-atlas/types'
 import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
 import BetModal from '@/components/deprize/BetModal'
@@ -48,6 +46,8 @@ import MarketOutcomeRow from '@/components/deprize/MarketOutcomeRow'
 import PredictLink from '@/components/deprize/PredictLink'
 import PrizeAvailable from '@/components/deprize/PrizeAvailable'
 import { TOUCH } from '@/components/deprize/detail/primitives'
+import home from '@/components/home/citizen/CitizenHome.module.css'
+import p from './Prize.module.css'
 
 export type IndexTab = 'all' | 'positions'
 
@@ -65,32 +65,9 @@ type OutcomeRowVM = {
   balanceWei: bigint | undefined
 }
 
-function RaceCardTitle({
-  goal,
-  titleClassName,
-}: {
-  goal: { id: string; title: string }
-  titleClassName: string
-}) {
-  const { name, subtitle } = raceCardHeading(goal)
-  return (
-    <>
-      <p className={titleClassName}>{name}</p>
-      {subtitle && (
-        <p className="mt-0.5 text-[11px] sm:text-xs leading-snug text-gray-400 line-clamp-2">
-          {subtitle}
-        </p>
-      )}
-    </>
-  )
-}
-
 function MoonbaseLink({ goalId }: { goalId: string }) {
   return (
-    <a
-      href={`/moonbase?race=${goalId}`}
-      className={`inline-flex shrink-0 items-center text-xs text-indigo-300/90 hover:text-indigo-200 transition-colors ${TOUCH}`}
-    >
+    <a href={`/moonbase?race=${goalId}`} className={`${p.link} ${TOUCH}`}>
       See in Moonbase
     </a>
   )
@@ -98,48 +75,13 @@ function MoonbaseLink({ goalId }: { goalId: string }) {
 
 function ArticleLink({ href }: { href: string }) {
   return (
-    <Link
-      href={href}
-      className="shrink-0 text-[11px] text-indigo-300/90 hover:text-indigo-200 transition-colors"
-    >
-      Read guide
+    <Link href={href} className={`${p.link} ${TOUCH}`}>
+      Read the guide
     </Link>
   )
 }
 
-function StatusPill({
-  label,
-  tone,
-}: {
-  label: string
-  tone: 'live' | 'paused' | 'demo' | 'resolved' | 'concept'
-}) {
-  const cls: Record<typeof tone, string> = {
-    live: 'text-moon-green border-moon-green/40 bg-moon-green/15',
-    paused: 'text-amber-300 border-amber-500/40 bg-amber-500/15',
-    demo: 'text-fuchsia-200 border-fuchsia-400/30 bg-fuchsia-500/10',
-    resolved: 'text-gray-300 border-white/20 bg-white/10',
-    concept: 'text-fuchsia-200 border-fuchsia-400/30 bg-fuchsia-500/10',
-  } as const
-  return (
-    <span
-      className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${cls[tone]}`}
-    >
-      {label}
-    </span>
-  )
-}
-
-function LiveDot() {
-  return (
-    <span className="inline-flex items-center gap-1.5 font-semibold text-red-400">
-      <span className="h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse" />
-      Live
-    </span>
-  )
-}
-
-export type RaceCardVariant = 'list' | 'grid' | 'featured'
+export type RaceCardVariant = 'grid' | 'featured'
 
 export default function RaceMarketCard({
   goal,
@@ -155,7 +97,7 @@ export default function RaceMarketCard({
   onConnectWallet,
   onHasPosition,
   onDone,
-  variant = 'list',
+  variant = 'grid',
   active = true,
 }: {
   goal: SharedGoal
@@ -172,7 +114,7 @@ export default function RaceMarketCard({
   onConnectWallet: () => void
   onHasPosition: (sharedGoalId: string, has: boolean) => void
   onDone: () => void
-  /** 'list' (default, full-width row) · 'grid' (compact tile) · 'featured' (hero card). */
+  /** 'grid' (default, one of several side by side) · 'featured' (full width). */
   variant?: RaceCardVariant
   /** Featured only: false while the carousel slide is off-screen, which skips its chart. */
   active?: boolean
@@ -198,6 +140,10 @@ export default function RaceMarketCard({
   const demo = useMockMarket(goal.id, projectIds, impliedOdds, userAddress)
   const demoEnabled = useDemoMarketsEnabled()
 
+  const boundColors = useMemo(
+    () => outcomeColors(binding?.outcomes.length ?? 0, binding),
+    [binding]
+  )
   const outcomes: OutcomeRowVM[] = useMemo(
     () =>
       competitors.map((c, i) => {
@@ -213,8 +159,10 @@ export default function RaceMarketCard({
             projectId: c.project.id,
             // Atlas names can be family labels; the race's vehicle label
             // matches the Competitors table on the prize page.
-            name: (idx !== undefined ? binding?.outcomes[idx]?.vehicleLabel : undefined) ?? c.project.name,
-            color,
+            name:
+              (idx !== undefined ? binding?.outcomes[idx]?.vehicleLabel : undefined) ??
+              c.project.name,
+            color: (idx !== undefined ? boundColors[idx] : undefined) ?? color,
             probability,
             heldQty:
               marketOutcome && Number.isFinite(marketOutcome.balance) && marketOutcome.balance > 0
@@ -241,6 +189,7 @@ export default function RaceMarketCard({
       competitors,
       bound,
       binding,
+      boundColors,
       live.outcomes,
       live.oddsByProjectId,
       demo.odds,
@@ -252,12 +201,12 @@ export default function RaceMarketCard({
   // The chart plots market outcomes in on-chain order, including the open field.
   const chartSeries = useMemo(() => {
     const byProject = new Map(outcomes.map((o) => [o.projectId, o]))
-    const rows = (binding?.outcomes ?? []).map((o) => {
+    const rows = (binding?.outcomes ?? []).map((o, i) => {
       const row = o.field ? undefined : byProject.get(o.projectId)
-      return { label: row?.name ?? 'Open field', color: row?.color ?? '#6b7280' }
+      return { label: row?.name ?? 'Open field', color: boundColors[i] }
     })
     return { labels: rows.map((r) => r.label), colors: rows.map((r) => r.color) }
-  }, [binding, outcomes])
+  }, [binding, boundColors, outcomes])
 
   const heldOutcomes = useMemo(() => outcomes.filter((o) => !!o.heldQty), [outcomes])
   const hasPosition = heldOutcomes.length > 0
@@ -293,7 +242,12 @@ export default function RaceMarketCard({
     !live.resolved &&
     !live.payoutDen &&
     deprizeId !== undefined ? (
-      <PredictLink deprizeId={deprizeId} chainSlug={chainSlug} title={goal.title} />
+      <PredictLink
+        deprizeId={deprizeId}
+        chainSlug={chainSlug}
+        title={goal.title}
+        quiet={variant !== 'featured'}
+      />
     ) : null
 
   // Stage is unknown until the first market read returns. Treating that as
@@ -325,8 +279,8 @@ export default function RaceMarketCard({
   const showStatusPill = statusTone === 'paused' || statusTone === 'resolved'
 
   const category = goalIndexCategory(goal) ?? 'other'
-  const categoryLabel = PROJECT_TYPE_LABEL[category]
-  const categoryColor = PROJECT_TYPE_COLOR[category]
+  const years = targetYears(goal.targetWindow)
+  const heading = raceCardHeading(goal)
 
   const poolEth = bound ? realPoolEth : demo.pool
   const poolLoading = bound && live.jbProjectId !== undefined && isLoadingFunding
@@ -343,9 +297,6 @@ export default function RaceMarketCard({
   // Unbound races keep roster order. Sorting them by mock odds would present
   // a fake leader.
   const ordered = showLiveMarket ? ranked : outcomes
-  const top = ordered.slice(0, 4)
-  const more = ordered.length - top.length
-
   // Bet targets — only one of these is ever open at a time.
   const [realBetIndex, setRealBetIndex] = useState<number | null>(null)
   const [realExitOutcome, setRealExitOutcome] = useState<OutcomeRowVM | null>(null)
@@ -417,53 +368,64 @@ export default function RaceMarketCard({
     </>
   )
 
+  const meta = (
+    <>
+      {statusTone === 'live' && <span className={p.live}>Live</span>}
+      {showStatusPill && statusLabel && <span className={p.badge}>{statusLabel}</span>}
+      <span>
+        <CategoryIcon category={category} />
+        {PROJECT_TYPE_LABEL[category]}
+      </span>
+      {years && <span>{years}</span>}
+    </>
+  )
+  const outcomeRow = (o: OutcomeRowVM) => (
+    <MarketOutcomeRow
+      key={o.projectId}
+      name={o.name}
+      color={o.color}
+      probability={o.probability}
+      showOdds={showLiveMarket}
+      loading={oddsPending}
+      heldQty={o.heldQty}
+      onBet={bettingEnabled ? () => handleBet(o) : undefined}
+    />
+  )
+  const moreLink = (shown: number) =>
+    ordered.length > shown ? (
+      <a href={detailHref} className={`${p.link} ${TOUCH}`}>
+        {ordered.length - shown} more
+        <span className="sr-only"> in {heading.name}</span>
+      </a>
+    ) : null
+
   // --- "My Positions" view: only render if this race is held ---
   if (activeTab === 'positions') {
     if (!hasPosition) return null
     return (
-      <div className="rounded-xl border border-white/[0.08] bg-white/[0.035] overflow-hidden">
-        <div className="p-4 sm:p-5 flex items-start gap-3">
-          <div
-            className="shrink-0 w-9 h-9 rounded-lg flex items-center justify-center"
-            style={{
-              background: `${categoryColor}22`,
-              border: `1px solid ${categoryColor}55`,
-              color: categoryColor,
-            }}
-          >
-            <CategoryIcon category={category} className="w-5 h-5" />
-          </div>
-          <a
-            href={detailHref}
-            className="min-w-0 flex-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 rounded-lg"
-          >
-            <RaceCardTitle
-              goal={goal}
-              titleClassName="text-white font-heading font-semibold text-base"
-            />
-            <p className="text-gray-500 text-xs mt-0.5">{categoryLabel}</p>
-          </a>
-          <MoonbaseLink goalId={goal.id} />
-          {showStatusPill && statusLabel && statusTone && (
-            <StatusPill label={statusLabel} tone={statusTone} />
-          )}
+      <article className={p.card}>
+        <div>
+          <p className={p.meta}>{meta}</p>
+          <h3 className={`${home.title} ${p.cardTitle}`}>
+            <a href={detailHref}>{heading.name}</a>
+          </h3>
         </div>
-        <div className="px-4 sm:px-5 pb-4 sm:pb-5 flex flex-col gap-2">
+        <div>
           {heldOutcomes.map((o) => (
-            <div
-              key={o.projectId}
-              className="flex items-center justify-between gap-3 flex-wrap px-3 py-2.5 rounded-xl bg-white/[0.03] border border-white/[0.06]"
-            >
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium text-white truncate">{o.name}</p>
-                <p className="text-[11px] text-gray-500 mt-0.5">
+            <div key={o.projectId} className={p.held}>
+              <div>
+                <p className={p.outcomeName}>
+                  <span aria-hidden className={p.swatch} style={{ background: o.color }} />
+                  {o.name}
+                </p>
+                <p className={p.holding}>
                   {bound && live.resolved
                     ? o.outcomeIndex === live.winningIndex
                       ? 'Won'
                       : live.isRefundVector
-                      ? 'Refund'
+                      ? 'No winner'
                       : 'Lost'
-                    : `${fmt(o.heldQty ?? 0)} ${bound ? 'ETH' : 'demo ETH'} if wins`}
+                    : `Pays ${fmt(o.heldQty ?? 0)} ${bound ? 'ETH' : 'demo ETH'} if it wins`}
                 </p>
               </div>
               {bound ? (
@@ -472,8 +434,8 @@ export default function RaceMarketCard({
                   <button
                     type="button"
                     onClick={() => setRealExitOutcome(o)}
-                    className="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold uppercase tracking-wide
-                      bg-white/5 hover:bg-indigo-500/15 text-white border border-white/10 hover:border-indigo-400/35 transition-all"
+                    aria-label={`Cash out ${o.name}`}
+                    className={`${p.small} ${TOUCH}`}
                   >
                     Cash out
                   </button>
@@ -482,8 +444,7 @@ export default function RaceMarketCard({
                 <button
                   type="button"
                   onClick={() => handleDemoExit(o)}
-                  className="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold uppercase tracking-wide
-                    bg-white/5 hover:bg-fuchsia-500/15 text-white border border-white/10 hover:border-fuchsia-400/35 transition-all"
+                  className={`${p.small} ${TOUCH}`}
                 >
                   Cash out (demo)
                 </button>
@@ -492,19 +453,23 @@ export default function RaceMarketCard({
           ))}
         </div>
         {bound && live.resolved && deprizeId !== undefined && account && (
-          <div className="px-4 sm:px-5 pb-4 sm:pb-5">
-            <ClaimPanel
-              deprizeId={deprizeId}
-              chain={chain}
-              account={account}
-              resolved={live.resolved}
-              isRefundVector={live.isRefundVector}
-              jbProjectId={live.jbProjectId}
-              refreshNonce={refreshNonce}
-              onDone={onDone}
-            />
-          </div>
+          <ClaimPanel
+            deprizeId={deprizeId}
+            chain={chain}
+            account={account}
+            resolved={live.resolved}
+            isRefundVector={live.isRefundVector}
+            jbProjectId={live.jbProjectId}
+            refreshNonce={refreshNonce}
+            onDone={onDone}
+          />
         )}
+        <div className={p.links}>
+          <a href={detailHref} className={`${p.link} ${TOUCH}`}>
+            See the prize
+          </a>
+          <MoonbaseLink goalId={goal.id} />
+        </div>
         {realExitOutcome && account && live.marketAddress && deprizeId !== undefined && (
           <ExitPositionModal
             deprizeId={deprizeId}
@@ -523,160 +488,23 @@ export default function RaceMarketCard({
             }}
           />
         )}
-      </div>
+      </article>
     )
   }
 
-  // --- Grid view: compact tile for the Polymarket-style browse grid ---
-  if (variant === 'grid') {
-    const gridTop = ordered.slice(0, 3)
-    const gridMore = ordered.length - gridTop.length
-    return (
-      <div className="flex h-full flex-col rounded-xl border border-white/[0.08] bg-white/[0.035] transition-colors hover:border-white/20 hover:bg-white/[0.05]">
-        <a
-          href={detailHref}
-          className="flex items-start gap-3 rounded-t-xl px-4 pt-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
-        >
-          <div
-            className="shrink-0 w-10 h-10 rounded-lg flex items-center justify-center"
-            style={{ background: `${categoryColor}1f`, color: categoryColor }}
-          >
-            <CategoryIcon category={category} className="w-5 h-5" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <RaceCardTitle
-              goal={goal}
-              titleClassName="text-white font-heading font-semibold text-[15px] leading-snug"
-            />
-          </div>
-        </a>
-
-        <div className="mt-2 flex items-center gap-1.5 px-4 text-[11px] text-gray-400">
-          {statusTone === 'live' && (
-            <>
-              <LiveDot />
-              <span className="text-gray-600">·</span>
-            </>
-          )}
-          <span className="truncate">{categoryLabel}</span>
-          {goal.targetWindow && statusTone !== 'live' && (
-            <>
-              <span className="text-gray-600">·</span>
-              <span className="tabular-nums">
-                {goal.targetWindow.from ?? '?'}–{goal.targetWindow.to ?? '?'}
-              </span>
-            </>
-          )}
-          {showStatusPill && statusLabel && statusTone && (
-            <StatusPill label={statusLabel} tone={statusTone} />
-          )}
-        </div>
-
-        <div className="flex flex-1 flex-col px-4 pb-3 pt-2">
-          {forecastLink}
-          {gridTop.map((o) => (
-            <MarketOutcomeRow
-              key={o.projectId}
-              name={o.name}
-              color={o.color}
-              probability={o.probability}
-              showOdds={showLiveMarket}
-              loading={oddsPending}
-              heldQty={o.heldQty}
-              onBet={bettingEnabled ? () => handleBet(o) : undefined}
-            />
-          ))}
-          {gridMore > 0 && (
-            <a
-              href={detailHref}
-              className={`mt-1 inline-flex items-center text-xs text-gray-400 transition-colors hover:text-white ${TOUCH}`}
-            >
-              +{gridMore} more
-            </a>
-          )}
-        </div>
-
-        <div className="px-4 py-2.5 border-t border-white/[0.06] text-[11px] text-gray-500 flex flex-wrap items-center justify-between gap-2">
-          {showLiveMarket ? (
-            <span className="min-w-0">
-              <PrizeAvailable eth={poolEth} loading={poolLoading} size="footer" />
-            </span>
-          ) : !hasRace ? (
-            <span>No committed developer — not an active competition</span>
-          ) : (
-            <span />
-          )}
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-            {articleHref && <ArticleLink href={articleHref} />}
-            <MoonbaseLink goalId={goal.id} />
-          </span>
-        </div>
-
-        {marketModals}
-      </div>
-    )
-  }
-
-  // --- Featured view: hero card for the top of the index ---
+  // --- Featured: the main live prize, at full width ---
   if (variant === 'featured') {
-    const featuredTop = ordered.slice(0, 5)
-    const featuredMore = ordered.length - featuredTop.length
-    const heading = raceCardHeading(goal)
     return (
       <>
         <MarketHero
-          eyebrow={
-            <>
-              <CategoryIcon category={category} className="w-3.5 h-3.5" />
-              <span>{categoryLabel}</span>
-              {statusTone === 'live' && (
-                <>
-                  <span className="text-gray-600">·</span>
-                  <LiveDot />
-                </>
-              )}
-              {goal.targetWindow && (
-                <>
-                  <span className="text-gray-600">·</span>
-                  <span className="tabular-nums">
-                    {goal.targetWindow.from ?? '?'}–{goal.targetWindow.to ?? '?'}
-                  </span>
-                </>
-              )}
-              {showStatusPill && statusLabel && statusTone && (
-                <StatusPill label={statusLabel} tone={statusTone} />
-              )}
-            </>
-          }
+          meta={meta}
           title={heading.name}
           subtitle={heading.subtitle}
           href={detailHref}
-          rows={
-            <>
-              {forecastLink}
-              {featuredTop.map((o) => (
-                <MarketOutcomeRow
-                  key={o.projectId}
-                  size="hero"
-                  name={o.name}
-                  color={o.color}
-                  probability={o.probability}
-                  showOdds={showLiveMarket}
-                  loading={oddsPending}
-                  heldQty={o.heldQty}
-                  onBet={bettingEnabled ? () => handleBet(o) : undefined}
-                />
-              ))}
-              {featuredMore > 0 && (
-                <a
-                  href={detailHref}
-                  className={`mt-1 inline-flex items-center text-sm text-gray-400 transition-colors hover:text-white ${TOUCH}`}
-                >
-                  +{featuredMore} more · View all →
-                </a>
-              )}
-            </>
-          }
+          pool={showLiveMarket ? <PrizeAvailable eth={poolEth} loading={poolLoading} /> : undefined}
+          action={forecastLink}
+          rows={ordered.slice(0, 5).map(outcomeRow)}
+          more={moreLink(5)}
           chart={
             showLiveMarket && active && chartSeries.labels.length > 0 ? (
               <HeroOddsChart
@@ -687,18 +515,16 @@ export default function RaceMarketCard({
                 colors={chartSeries.colors}
                 refreshNonce={refreshNonce}
               />
-            ) : !hasRace ? (
-              <div className="flex h-full min-h-[160px] items-center justify-center rounded-xl border border-dashed border-white/10 px-6 text-center text-xs text-gray-500">
-                No committed developer yet
-              </div>
             ) : null
           }
-          pool={showLiveMarket ? <PrizeAvailable eth={poolEth} loading={poolLoading} /> : undefined}
-          footer={
-            <div className="flex flex-wrap items-center gap-3">
+          links={
+            <>
+              <a href={detailHref} className={`${p.link} ${TOUCH}`}>
+                See the prize
+              </a>
               {articleHref && <ArticleLink href={articleHref} />}
               <MoonbaseLink goalId={goal.id} />
-            </div>
+            </>
           }
         />
         {marketModals}
@@ -706,87 +532,53 @@ export default function RaceMarketCard({
     )
   }
 
-  // --- Market list view ---
+  // --- No market yet: who is trying, and when ---
+  if (!showLiveMarket) {
+    return (
+      <article className={p.plan}>
+        <p className={p.meta}>{meta}</p>
+        <h3 className={`${home.title} ${p.planTitle}`}>
+          <a href={detailHref}>{heading.name}</a>
+        </h3>
+        {heading.subtitle && <p>{heading.subtitle}</p>}
+        <p className={p.teams}>
+          {outcomes.map((o) => o.name).join(', ')}
+          {!hasRace && '. No one is competing with them yet.'}
+        </p>
+        <div className={p.links}>
+          <MoonbaseLink goalId={goal.id} />
+        </div>
+        {marketModals}
+      </article>
+    )
+  }
+
+  // --- Another live prize, next to its siblings ---
   return (
-    <div className="rounded-xl border border-white/[0.08] bg-white/[0.035] hover:border-white/20 transition-colors overflow-hidden">
-      <div className="p-4 sm:p-5 flex items-start gap-3">
-        <div
-          className="shrink-0 w-11 h-11 rounded-xl flex items-center justify-center"
-          style={{
-            background: `${categoryColor}22`,
-            border: `1px solid ${categoryColor}55`,
-            color: categoryColor,
-          }}
-        >
-          <CategoryIcon category={category} className="w-6 h-6" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-3 flex-wrap">
-            <div className="min-w-0">
-              <a
-                href={detailHref}
-                className="min-w-0 block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 rounded-lg"
-              >
-                <RaceCardTitle
-                  goal={goal}
-                  titleClassName="text-white font-heading font-semibold text-base sm:text-lg leading-snug"
-                />
-              </a>
-              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-400">
-                <span>{categoryLabel}</span>
-                {goal.targetWindow && (
-                  <>
-                    <span className="text-gray-600">·</span>
-                    <span>
-                      {goal.targetWindow.from ?? '?'}–{goal.targetWindow.to ?? '?'}
-                    </span>
-                  </>
-                )}
-                {showStatusPill && statusLabel && statusTone && (
-                  <StatusPill label={statusLabel} tone={statusTone} />
-                )}
-                {articleHref && <ArticleLink href={articleHref} />}
-                <MoonbaseLink goalId={goal.id} />
-              </div>
-            </div>
-            <div className="text-right shrink-0">
-              {showLiveMarket ? (
-                <>
-                  <PrizeAvailable eth={poolEth} loading={poolLoading} />
-                </>
-              ) : !hasRace ? (
-                <p className="text-gray-500 text-[11px] max-w-[9rem]">No committed developer yet</p>
-              ) : null}
-            </div>
-          </div>
-
-          <div className="mt-3 flex flex-col">
-            {forecastLink}
-            {top.map((o) => (
-              <MarketOutcomeRow
-                key={o.projectId}
-                name={o.name}
-                color={o.color}
-                probability={o.probability}
-                showOdds={showLiveMarket}
-                loading={oddsPending}
-                heldQty={o.heldQty}
-                onBet={bettingEnabled ? () => handleBet(o) : undefined}
-              />
-            ))}
-            {more > 0 && (
-              <a
-                href={detailHref}
-                className={`mt-0.5 inline-flex items-center text-xs text-gray-400 transition-colors hover:text-white ${TOUCH}`}
-              >
-                +{more} more · View all →
-              </a>
-            )}
-          </div>
-        </div>
+    <article className={p.card}>
+      <div>
+        <p className={p.meta}>{meta}</p>
+        <h3 className={`${home.title} ${p.cardTitle}`}>
+          <a href={detailHref}>{heading.name}</a>
+        </h3>
+        {heading.subtitle && <p className={p.cardText}>{heading.subtitle}</p>}
       </div>
-
+      <div className={p.cardFoot}>
+        <PrizeAvailable eth={poolEth} loading={poolLoading} size="card" />
+        {forecastLink}
+      </div>
+      <div>
+        <ul className={p.outcomes}>{ordered.slice(0, 4).map(outcomeRow)}</ul>
+        {moreLink(4)}
+      </div>
+      <div className={p.links}>
+        <a href={detailHref} className={`${p.link} ${TOUCH}`}>
+          See the prize
+        </a>
+        {articleHref && <ArticleLink href={articleHref} />}
+        <MoonbaseLink goalId={goal.id} />
+      </div>
       {marketModals}
-    </div>
+    </article>
   )
 }

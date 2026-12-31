@@ -1,7 +1,7 @@
-import { useFiatOnramp, useWallets } from '@privy-io/react-auth'
 import { useContext } from 'react'
 import { destinationAssetFor, OnrampAsset } from '@/lib/onramp/assets'
 import { defaultFiatCurrencyForCountry } from '@/lib/onramp/fiatCurrency'
+import { useFiatOnramp, useWallets } from '@/lib/wallet/hooks'
 import PrivyWalletContext from '../privy-wallet-context'
 
 /**

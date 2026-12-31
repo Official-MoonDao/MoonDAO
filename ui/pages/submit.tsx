@@ -1,114 +1,65 @@
-import Link from 'next/link'
-import React from 'react'
 import { useChainDefault } from '@/lib/thirdweb/hooks/useChainDefault'
-import Container from '../components/layout/Container'
-import ContentLayout from '../components/layout/ContentLayout'
-import WebsiteHead from '../components/layout/Head'
-import { NoticeFooter } from '../components/layout/NoticeFooter'
+import DirectoryShell from '@/components/directory/DirectoryShell'
+import LinkList from '@/components/directory/LinkList'
+import WebsiteHead from '@/components/layout/Head'
+import { NoticeFooter } from '@/components/layout/NoticeFooter'
+
+const WAYS = [
+  {
+    title: 'Propose a project',
+    note: 'Ask MoonDAO to fund something you want to build. The Senate and then the members vote on it.',
+    href: '/proposals',
+  },
+  {
+    title: 'Submit work you’ve done',
+    note: 'For space work you did on your own this quarter. Citizens compare the submissions, and the Senate shares out the rewards.',
+    href: '/contributions',
+  },
+  {
+    title: 'Hand in a final report',
+    note: 'For funded projects that are finished: what you did, how it went, and who did the work.',
+    href: '/final-reports',
+  },
+]
+
+const GUIDES = [
+  {
+    title: 'How projects work',
+    note: 'Budgets, deadlines, voting and getting paid.',
+    href: '/project-system-docs',
+  },
+  {
+    title: 'How rewards work',
+    note: 'What counts, who can take part, and how the pool is split.',
+    href: '/docs/Reference/Nested-Docs/Community-Rewards',
+  },
+]
 
 export default function SubmissionPage() {
-  const title = 'Collaborate & Contribute'
-
   useChainDefault()
-
-  const submissionTypes = [
-    {
-      title: 'Submit a Project Proposal',
-      description:
-        'Submit a proposal to receive financing or special permissions from the MoonDAO community.',
-      href: '/proposals',
-      icon: '📝',
-      buttonText: 'Create Project',
-    },
-    {
-      title: 'Submit Your Contribution',
-      description:
-        'Document any independent space work to take part in quarterly rewards. Citizens evaluate one another’s contributions, and rewards are distributed from a shared pool of financial rewards and voting power after each quarter.',
-      href: '/contributions',
-      icon: '🚀',
-      buttonText: 'Submit Contribution',
-    },
-  ]
 
   return (
     <>
       <WebsiteHead
-        title={title}
-        description="Share your work, submit proposals, and contribute to MoonDAO's mission to establish a lunar settlement. Choose how you want to contribute to the space program."
+        title="Submit"
+        description="Propose a project for MoonDAO to fund, submit space work you've already done for quarterly rewards, or hand in a project's final report."
       />
-      <section className="mt-5 flex w-full animate-fadeIn flex-col items-start justify-start">
-        <Container>
-          <ContentLayout
-            header="Collaborate & Contribute"
-            headerSize="40px"
-            description="Share work, submit proposals, or contribute another way."
-            mainPadding
-            mode="compact"
-            isProfile={true}
-          >
-            <div className="flex flex-col gap-6 md:p-8 md:bg-gradient-to-br md:from-gray-900 md:via-blue-900/30 md:to-purple-900/20 md:backdrop-blur-xl md:border md:border-white/10 md:rounded-2xl md:shadow-2xl max-w-[1200px] md:mb-[5vw] 2xl:mb-[2vw]">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto">
-                {submissionTypes.map((type, index) => (
-                  <div
-                    key={index}
-                    className="bg-black/20 rounded-xl p-4 sm:p-6 border border-white/10 hover:border-white/20 transition-all duration-200 hover:transform hover:scale-[1.02] flex flex-col h-full"
-                  >
-                    <div className="text-4xl mb-4 text-center">{type.icon}</div>
-                    <h3 className="text-white font-heading font-semibold text-lg mb-3 text-center min-h-[3.5rem] flex items-center justify-center">
-                      {type.title}
-                    </h3>
-                    <p className="text-gray-300 text-sm mb-6 text-center leading-relaxed flex-grow">
-                      {type.description}
-                    </p>
-                    <div className="flex justify-center mt-auto">
-                      <Link
-                        href={type.href}
-                        className="px-6 py-3 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white font-medium rounded-lg transition-all duration-200 transform hover:scale-105 shadow-lg hover:shadow-xl"
-                      >
-                        {type.buttonText}
-                      </Link>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="mt-8 bg-black/20 rounded-xl p-4 sm:p-6 border border-white/10">
-                <h3 className="text-white font-heading font-semibold text-lg mb-3">
-                  Not Sure Where to Start?
-                </h3>
-                <p className="text-gray-300 mb-4">
-                  Check out our documentation to learn more about each submission type and find the
-                  best fit for your contribution.
-                </p>
-                <div className="flex flex-wrap gap-4">
-                  <Link
-                    href="/project-system-docs"
-                    className="text-blue-400 hover:text-blue-300 underline"
-                  >
-                    Project System Guide
-                  </Link>
-                  <Link
-                    href="/docs/Reference/Nested-Docs/Community-Rewards"
-                    className="text-blue-400 hover:text-blue-300 underline"
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Community Rewards Guide
-                  </Link>
-                </div>
-              </div>
-            </div>
-          </ContentLayout>
-          <NoticeFooter
-            defaultTitle="Need Help?"
-            defaultDescription="Submit a ticket in the support channel on MoonDAO's Discord!"
-            defaultButtonText="Submit a Ticket"
-            defaultButtonLink="https://moondao.com/discord"
-            imageWidth={200}
-            imageHeight={200}
-          />
-        </Container>
-      </section>
+      <DirectoryShell
+        title="Submit your work"
+        longTitle
+        intro="Got a plan, or something you’ve already done? Here’s where each one goes."
+        artwork="/assets/home-print/control-land.webp"
+      >
+        <LinkList heading="What have you got?" items={WAYS} />
+        <LinkList heading="How it works" items={GUIDES} />
+      </DirectoryShell>
+      <NoticeFooter
+        defaultTitle="Need Help?"
+        defaultDescription="Submit a ticket in the support channel on MoonDAO's Discord!"
+        defaultButtonText="Submit a Ticket"
+        defaultButtonLink="https://moondao.com/discord"
+        isFullwidth
+      />
     </>
   )
 }

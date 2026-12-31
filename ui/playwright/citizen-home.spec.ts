@@ -66,6 +66,30 @@ test.describe('citizen homepage', () => {
     await expect(page.getByTestId('moon-base')).toHaveAttribute('data-step', '1')
   })
 
+  test('the path to the Moon base is lit up to the chosen step', async ({ page }) => {
+    await openHome(page)
+    await scrollToElement(page, '[data-testid="moon-base"]')
+    const stops = page.getByRole('group', { name: 'Steps to a Moon base' }).getByRole('button')
+    await stops.nth(2).click()
+    await expect(stops.nth(2)).toHaveAttribute('aria-pressed', 'true')
+    for (const [i, lit] of [1, 1, 0, 0].entries()) {
+      // The gold part of the line from this stop to the next.
+      await expect
+        .poll(() =>
+          stops.nth(i).evaluate((stop) => {
+            const { transform } = getComputedStyle(stop, '::after')
+            return transform === 'none' ? 1 : new DOMMatrix(transform).a
+          })
+        )
+        .toBe(lit)
+    }
+    for (const box of await stops.evaluateAll((all) =>
+      all.map((stop) => stop.getBoundingClientRect().toJSON())
+    )) {
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
+    }
+  })
+
   test('every join action after the hero leads to the citizen checkout', async ({ page }) => {
     await openHome(page)
     for (const id of ['achievements-cta', 'frank-cta', 'offer-cta', 'close-cta']) {
@@ -162,7 +186,7 @@ test.describe('citizen homepage', () => {
   test('funded projects, guests and Citizens are shown by name', async ({ page }) => {
     await openHome(page)
     const built = page.getByTestId('built')
-    await expect(built.getByRole('heading', { name: 'What the money built.' })).toBeVisible()
+    await expect(built.getByRole('heading', { name: 'Projects our members funded.' })).toBeVisible()
     await expect(built.getByRole('article')).toHaveCount(2)
     await expect(built).toContainText('Lakshmi')
 
@@ -285,7 +309,7 @@ test.describe('citizen homepage', () => {
     await openHome(page)
     const why = page.getByTestId('why-dao')
     await expect(why.getByRole('heading', { name: 'Why a DAO?' })).toBeVisible()
-    await expect(why.getByRole('link', { name: 'Follow the money' })).toHaveAttribute(
+    await expect(why.getByRole('link', { name: 'See our spending' })).toHaveAttribute(
       'href',
       '/treasury'
     )
@@ -310,7 +334,7 @@ test.describe('citizen homepage', () => {
     await openHome(page)
     const pass = page.getByTestId('citizen-pass')
     await pass.scrollIntoViewIfNeeded()
-    await expect(pass).toContainText('MOONEY to lock for voting power')
+    await expect(pass).toContainText('MOONEY to vote on community decisions')
     await pass.hover({ position: { x: 40, y: 60 } })
     await expect(pass).toHaveAttribute('data-held', 'true')
     await page.mouse.move(5, 5)

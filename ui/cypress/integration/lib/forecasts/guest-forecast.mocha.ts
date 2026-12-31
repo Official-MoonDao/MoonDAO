@@ -365,8 +365,9 @@ describe('guest wiring', () => {
   it('skips the Privy confirmation screen for guest forecast writes only', () => {
     const writer = readUi('lib', 'forecasts', 'useForecastWriter.ts')
     expect(writer).to.contain('uiOptions: { showWalletUIs: false }')
-    const app = readUi('pages', '_app.tsx')
-    expect(app).not.to.contain('showWalletUIs')
+    const runtime = readUi('components', 'wallet', 'WalletRuntime.tsx')
+    expect(runtime).to.contain('<PrivyProvider')
+    expect(runtime).not.to.contain('showWalletUIs')
   })
 
   it('keeps the guest signed in when a forecast cannot be snapshotted or deleted', () => {

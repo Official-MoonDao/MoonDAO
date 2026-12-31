@@ -1,50 +1,56 @@
 name: Weekly Fee Distribution
 
+# FeeHook.distributeFees() reverts until seven full days after the last payout,
+# and the last payout is whenever the previous run got to it. One run a week
+# therefore skipped a week whenever GitHub started it a little earlier than the
+# time before. Checking every six hours pays each chain soon after its week ends.
 on:
   schedule:
-    # Run at 1pm Pacific Time every Thursday (21:00 UTC)
-    - cron: '0 21 * * 4'
+    - cron: '17 */6 * * *'
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-fee-distribution
+  cancel-in-progress: false
 
 jobs:
   distribute:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      THIRDWEB_CLIENT_ID: ${{ secrets.THIRDWEB_CLIENT_ID }}
     steps:
-      - name: Restore Git cache
-        uses: actions/cache@v3
-        with:
-          path: .git
-          key: key-${{ runner.os }}-git-${{ hashFiles('.gitmodules') }}
-          restore-keys: |
-            key-${{ runner.os }}-git-
-
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          submodules: recursive
-      - name: Install npm dependencies
+          node-version: 22
+
+      - name: Find chains with a payout due
+        id: due
         run: |
-          cd fee-hook && npm install --legacy-peer-deps
-      - name: Run apply_patch.sh
-        run: |
-          chmod +x ./fee-hook/apply_patch.sh
-          ./fee-hook/apply_patch.sh
+          status=0
+          chains=$(node fee-hook/functions/dueChains.mjs) || status=$?
+          echo "chains=$chains" >> "$GITHUB_OUTPUT"
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+
       - name: Install Foundry
+        if: steps.due.outputs.chains != ''
         uses: foundry-rs/foundry-toolchain@v1
         with:
-          version: nightly
-      - name: Build contracts
-        run: |
-          cd fee-hook && forge build --sizes --via-ir --optimize --optimizer-runs 200
+          version: stable
+
       - name: Distribute fees
+        if: steps.due.outputs.chains != ''
         env:
+          CHAINS: ${{ steps.due.outputs.chains }}
           PRIVATE_KEY: ${{ secrets.OPERATOR_PRIVATE_KEY }}
-          ETHERSCAN_API_KEY: ${{ secrets.ETHERSCAN_API_KEY }}
+        run: bash fee-hook/functions/distribute.sh
+
+      - name: Fail if a chain could not be read
+        if: always() && steps.due.outputs.status != '0'
         run: |
-          cd fee-hook
-          # Chains with a deployed FeeHook: sepolia, mainnet, arbitrum, base.
-          # (Polygon was previously listed but has no FeeHook deployment, which
-          # caused the script to revert. Base was missing despite having one.)
-          CHAINS=(11155111 1 42161 8453)
-          for CHAIN in "${CHAINS[@]}"; do
-            forge script script/DistributeFees.s.sol --rpc-url "https://${CHAIN}.rpc.thirdweb.com/${{ secrets.THIRDWEB_CLIENT_ID }}" --broadcast --via-ir -vvvv || true
-          done
+          echo "::error::At least one FeeHook could not be read. See the 'Find chains' step."
+          exit 1

@@ -5,12 +5,13 @@
 // /api/proposals/nonProjectVote endpoint, which runs the quadratic vMOONEY
 // tally and flips the project's `active` column to PROJECT_ACTIVE or
 // PROJECT_VOTE_FAILED on-chain.
+import { OPERATORS } from 'const/config'
 import { useRouter } from 'next/router'
 import { useEffect, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
-import { useActiveAccount } from 'thirdweb/react'
-import { OPERATORS } from 'const/config'
 import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
+import { useActiveAccount } from '@/lib/wallet/hooks'
+import styles from './VoteCard.module.css'
 
 const VOTING_WINDOW_SECONDS = 60 * 60 * 24 * 5
 // 30s is fine — countdown granularity is minutes/hours/days.
@@ -73,7 +74,7 @@ export default function CloseAndTallyButton({
         { style: toastStyle }
       )
       if (data?.snapshot?.written === false) {
-        toast.error('The vote snapshot could not be saved. Use "Write vote snapshot" to retry.', {
+        toast.error('The final count could not be saved. Use "Save the final count" to retry.', {
           style: toastStyle,
           duration: 8000,
         })
@@ -94,31 +95,27 @@ export default function CloseAndTallyButton({
     const remaining = closesAt - nowSec
     const days = Math.floor(remaining / 86400)
     const hours = Math.floor((remaining % 86400) / 3600)
-    if (days > 0) return `${days}d ${hours}h remaining`
+    if (days > 0) return `${days}d ${hours}h left to vote.`
     const minutes = Math.floor((remaining % 3600) / 60)
-    return `${hours}h ${minutes}m remaining`
+    return `${hours}h ${minutes}m left to vote.`
   })()
 
   return (
-    <div className="flex flex-col items-start gap-2 mt-4 p-3 rounded-lg border border-yellow-500/30 bg-yellow-500/5">
-      <div className="text-[11px] uppercase tracking-wider text-yellow-300/80">
-        Executive Lead Controls
-      </div>
+    <>
+      <p className={styles.ops}>For Executive Leads</p>
+      <p>
+        {windowEnded
+          ? 'Voting time is up. Count the votes and store the result.'
+          : remainingLabel ?? 'Voting time is still running.'}
+      </p>
       <button
         type="button"
         onClick={handleClose}
         disabled={!windowEnded || submitting}
-        className="px-4 py-2 rounded-lg text-sm font-semibold transition-all bg-gradient-to-r from-yellow-500 to-orange-500 hover:from-yellow-400 hover:to-orange-400 text-black disabled:from-gray-600 disabled:to-gray-700 disabled:text-white/60 disabled:cursor-not-allowed"
+        className={styles.opsButton}
       >
-        {submitting
-          ? 'Tallying...'
-          : windowEnded
-          ? 'Close & Tally Member Vote'
-          : 'Voting window not yet ended'}
+        {submitting ? 'Counting…' : 'Close the member vote'}
       </button>
-      {remainingLabel && (
-        <p className="text-[11px] text-white/60">{remainingLabel}</p>
-      )}
-    </div>
+    </>
   )
 }

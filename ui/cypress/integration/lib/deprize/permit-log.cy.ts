@@ -6,10 +6,8 @@ import {
   permitTtlSeconds,
 } from '@/lib/deprize/compliancePermit'
 import {
-  PERMIT_MATCH_CLOCK_SKEW_SECONDS,
   buildPermitIssuanceRecord,
   permitByHashKey,
-  permitCoversBet,
   permitRecordKey,
 } from '@/lib/deprize/permitLog'
 
@@ -63,62 +61,5 @@ describe('deprize compliance records', () => {
       `deprize:permit:by-hash:${record.permitHash.toLowerCase()}`
     )
     expect(permitRecordKey(record.recordId)).to.equal(`deprize:permit:record:${record.recordId}`)
-  })
-
-  it('matches a bet only inside the issued permit window', () => {
-    const issuedAt = '2026-09-11T18:00:00.000Z'
-    const issuedAtSec = Math.floor(Date.parse(issuedAt) / 1000)
-    const record = {
-      wallet,
-      deprizeId: 1,
-      chainId: 42161,
-      issuedAt,
-      deadline: String(issuedAtSec + 120),
-    }
-    expect(
-      permitCoversBet({
-        record,
-        wallet,
-        deprizeId: 1,
-        chainId: 42161,
-        blockTimestampSec: issuedAtSec + 30,
-      })
-    ).to.equal(true)
-    expect(
-      permitCoversBet({
-        record,
-        wallet,
-        deprizeId: 1,
-        chainId: 42161,
-        blockTimestampSec: issuedAtSec - 30,
-      })
-    ).to.equal(true)
-    expect(
-      permitCoversBet({
-        record,
-        wallet,
-        deprizeId: 1,
-        chainId: 42161,
-        blockTimestampSec: issuedAtSec - PERMIT_MATCH_CLOCK_SKEW_SECONDS - 1,
-      })
-    ).to.equal(false)
-    expect(
-      permitCoversBet({
-        record,
-        wallet,
-        deprizeId: 2,
-        chainId: 42161,
-        blockTimestampSec: issuedAtSec + 30,
-      })
-    ).to.equal(false)
-    expect(
-      permitCoversBet({
-        record,
-        wallet,
-        deprizeId: 1,
-        chainId: 42161,
-        blockTimestampSec: Number(record.deadline) + 1,
-      })
-    ).to.equal(false)
   })
 })

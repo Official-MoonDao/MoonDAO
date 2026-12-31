@@ -1,7 +1,8 @@
 //Watch a token balance of the selected wallet
 import { useEffect } from 'react'
-import { useActiveAccount, useWalletBalance } from 'thirdweb/react'
 import client from '@/lib/thirdweb/client'
+import { useActiveAccount } from '@/lib/wallet/hooks'
+import { useWalletBalance } from './useWalletBalance'
 
 export default function useWatchTokenBalance(
   selectedChain: any,

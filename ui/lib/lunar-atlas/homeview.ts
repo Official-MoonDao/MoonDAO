@@ -28,11 +28,10 @@ export function ridgePoint(
 // ~360 m out at drone height (~140 m), looking north-west across the whole
 // colony from the south-east flank.
 //
-// EVERY district has to be in frame, because the districts are what the page is
-// about — a capability race the user cannot see is a race they will not click.
-// That is the only constraint here, and it is a hard one: the plan runs from the
-// landing zone at -35 m along Main Avenue to the mass driver at +275, and the
-// two ends of it are the first things a viewer asks about.
+// Every district IN TOWN has to be in frame, because the districts are what the page is
+// about — a capability race the user cannot see is a race they will not click. The landing
+// ground and the reactors are a kilometer out on purpose, so no shot holds them and the
+// town; their beacons and the race list are how a visitor gets there.
 //
 // WHY THE EYE IS AS FAR BACK AS IT IS
 //

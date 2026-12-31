@@ -1,8 +1,8 @@
 import { CITIZEN_TABLE_NAMES, DEFAULT_CHAIN_V5 } from 'const/config'
 import { startTransition, useCallback, useEffect, useMemo, useState, useRef } from 'react'
-import { useActiveAccount } from 'thirdweb/react'
 import { setIsCitizen } from '@/lib/analytics/ga4'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
+import { useActiveAccount } from '@/lib/wallet/hooks'
 import { useTablelandQuery } from '../swr/useTablelandQuery'
 import { citizenRowToNFT } from '../tableland/convertRow'
 import { getChainSlug } from '../thirdweb/chain'
@@ -12,6 +12,7 @@ import {
   getCachedCitizenExpiry,
   isSubscriptionExpired,
 } from './citizenSubscription'
+import { attachOwnProfile, isOffchainCitizen, useOwnPrivateProfile } from './privateProfile/client'
 
 // Cache configuration
 const CACHE_PREFIX = 'moondao_citizen_'
@@ -184,7 +185,13 @@ export const clearAllCitizenCache = () => {
 }
 
 export default function CitizenProvider({ selectedChain, children, mock = false }: any) {
-  const [citizen, setCitizen] = useState<any>()
+  const [tableCitizen, setCitizen] = useState<any>()
+  // A hidden profile sits beside the public record. See `attachOwnProfile`.
+  const ownProfile = useOwnPrivateProfile(!mock && isOffchainCitizen(tableCitizen))
+  const citizen = useMemo(
+    () => attachOwnProfile(tableCitizen, ownProfile),
+    [tableCitizen, ownProfile]
+  )
   const [isLoading, setIsLoading] = useState<boolean>(false)
   // While true, a freshly-minted citizen is being trusted optimistically and we
   // poll Tableland until the real record shows up (see OPTIMISTIC_WINDOW_MS).

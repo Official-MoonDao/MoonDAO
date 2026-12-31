@@ -1,4 +1,3 @@
-import { useLogin, useWallets } from '@privy-io/react-auth'
 import { useRouter } from 'next/router'
 import { useContext, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
@@ -6,6 +5,8 @@ import PrivyWalletContext from '../../lib/privy/privy-wallet-context'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
 import { addNetworkToWallet } from '@/lib/thirdweb/addNetworkToWallet'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
+import { useLogin, useWallets } from '@/lib/wallet/hooks'
+import { warmUpWallet } from '@/lib/wallet/loadWalletRuntime'
 import { LoadingSpinner } from '../layout/LoadingSpinner'
 
 /*
@@ -54,6 +55,7 @@ function Button({
   type = 'button',
   className,
   onClick,
+  onPointerEnter,
   isDisabled,
   children,
   noPadding = false,
@@ -68,6 +70,7 @@ function Button({
         noGradient ? '' : 'gradient-2'
       } text-white disabled:opacity-50 ${className}`}
       onClick={onClick}
+      onPointerEnter={onPointerEnter}
       disabled={isDisabled}
     >
       {children}
@@ -172,6 +175,7 @@ export function PrivyWeb3Button({
           id={id}
           dataTestId={dataTestId}
           className={className}
+          onPointerEnter={warmUpWallet}
           onClick={async () => {
             await router.replace(
               {

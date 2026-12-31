@@ -51,7 +51,23 @@ jobs:
           case "$http_code" in
             200) ;;
             *)
-              echo "Quarter close HTTP ${http_code}" >&2
+              reason="$(jq -r '.error // empty' "$body_file" 2>/dev/null || true)"
+              echo "::error::Quarter close HTTP ${http_code}: ${reason:-no reason given}"
+              {
+                echo '## Contributions quarter close failed'
+                echo ''
+                echo "HTTP ${http_code}: ${reason:-no reason given}"
+                if jq -e '.transactionBuilder' "$body_file" >/dev/null 2>&1; then
+                  echo ''
+                  echo 'To propose it by hand, save this as a .json file and import it in the Safe Transaction Builder:'
+                  echo ''
+                  echo '```json'
+                  jq '.transactionBuilder' "$body_file"
+                  echo '```'
+                  echo ''
+                  jq -r '.safeUrl // empty' "$body_file"
+                fi
+              } >> "$GITHUB_STEP_SUMMARY"
               exit 1
               ;;
           esac

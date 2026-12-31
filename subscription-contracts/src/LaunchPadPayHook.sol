@@ -211,6 +211,21 @@ contract LaunchPadPayHook is IJBRulesetDataHook, Ownable {
         return interfaceId == type(IJBRulesetDataHook).interfaceId;
     }
 
+    /// @notice Whether contributors to `projectId` could still be owed a refund.
+    ///         Reserved tokens stay in vesting while this is true, because refunds
+    ///         are sized for contributor tokens only.
+    ///         DePrize: true until a winner is settled. A cancelled or no-winner
+    ///         prize refunds with no expiry, so it stays true.
+    ///         Other missions: true until the refund period ends, whatever was
+    ///         raised, because the owner can enable refunds until then.
+    function refundsPossible(uint256 projectId) external view returns (bool) {
+        uint256 deprizeId = _deprizeIdFor(projectId);
+        if (deprizeId != 0) {
+            return !deprizeRegistry.isTerminal(deprizeId) || deprizeRegistry.isRefundable(deprizeId);
+        }
+        return block.timestamp < deadline + refundPeriod;
+    }
+
     // return a stage number based on what tier the project is in.
     function stage(address terminal, uint256 projectId) public view returns (uint256) {
         uint256 deprizeId = _deprizeIdFor(projectId);

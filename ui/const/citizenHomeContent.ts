@@ -3,6 +3,7 @@
 // White seat update, the contribution reviews and the /citizenship FAQ.
 import type { DePrizeLadderKey } from '@/lib/deprize/capabilityLadder'
 import type { HomeTotals } from '@/lib/home/homeTotals'
+import type { StepName } from '@/components/home/citizen/StepIcon'
 
 export const MOON_IMAGES = {
   gibbous: { sm: '/assets/home-moon/moon-gibbous-sm.webp' },
@@ -14,13 +15,13 @@ const heroScene = (name: string) => ({
   landSrcSet: `/assets/home-hero/${name}-land-1440.webp 1440w, /assets/home-hero/${name}-land-2304.webp 2304w`,
 })
 
-export const HERO_SCENE = heroScene('arrival')
+export const HERO_SCENE = heroScene('firstlight')
 
 export type MoonBaseStep = {
   /** The race that settles this step. The last step has none: it is the base itself. */
   race?: DePrizeLadderKey
-  /** One word for the tab, so five of them fit a phone. */
-  tab: string
+  /** One word for the tab, so five of them fit a phone. StepIcon has a drawing for each. */
+  tab: StepName
   /** Under the tab on wide screens. */
   name: string
   /** The big number beside the question. Left out, it is how many teams are racing. */
@@ -52,7 +53,7 @@ export const MOON_BASE_STEPS: MoonBaseStep[] = [
     tab: 'Drive',
     name: 'First Tracks',
     title: 'Whose rover drives first?',
-    detail: 'A commercial rover has to leave its lander and cover 10 meters on its own.',
+    detail: 'A commercial rover must leave its lander and drive 10 meters on its own.',
     labels: [
       { projectId: 'lunar-outpost-mapp', label: 'MAPP' },
       { projectId: 'astrolab-flip', label: 'FLIP' },
@@ -77,7 +78,7 @@ export const MOON_BASE_STEPS: MoonBaseStep[] = [
     figure: { value: '354', unit: 'hours of darkness' },
     title: 'Who keeps the power on all night?',
     detail:
-      'Nights on the Moon last two weeks, and many landers never wake up. Teams prove their power on Earth first. This prize is still being planned.',
+      'Lunar nights last two weeks, and many landers never wake up. Teams prove their power on Earth first. This prize is still being planned.',
     labels: [
       { projectId: 'astrobotic-nite', label: 'NITE' },
       { projectId: 'zeno-harmonia', label: 'Harmonia' },
@@ -256,12 +257,12 @@ export const BUILT_STORIES = [
 export const TEAM_BENEFITS = [
   {
     title: 'Raise on the Launchpad',
-    detail: 'Crowdfund a mission from backers around the world.',
+    detail: 'Crowdfund a mission from backers worldwide.',
     href: '/launch',
   },
   {
     title: 'Hire on the jobs board',
-    detail: 'Space Camp and Open Lunar post their openings here.',
+    detail: 'Space Camp and Open Lunar post here.',
     href: '/jobs',
   },
   {
@@ -326,19 +327,19 @@ export type FaqItem = { id?: string; question: string; answer: string }
 
 export const HOME_FAQ: FaqItem[] = [
   {
-    question: 'What is MoonDAO, in plain words?',
+    question: 'What is MoonDAO?',
     answer:
-      'A global community that helps humanity settle the Moon. Members fund space projects, run prizes, vote on decisions and work together, in public.',
+      'A global community that helps humanity settle the Moon. Members fund space projects, run prizes and vote on decisions, all in public.',
   },
   {
     question: 'Is MoonDAO building its own Moon base?',
     answer:
-      'No. Space agencies and companies are building the landers, rovers and habitats. We help the work move faster with project grants, prizes for lunar milestones and a crowdfunding platform any space team can apply to use.',
+      'No. Space agencies and companies are building the landers, rovers and habitats. We help with project grants, prizes for lunar milestones and crowdfunding any space team can apply for.',
   },
   {
     question: 'Will I go to space?',
     answer:
-      'Citizenship does not include a flight. It lets you enter selections when seats open, like the open seat beside Frank White.',
+      'Citizenship does not include a flight. It lets you enter selections when seats open, like the one to near space beside Frank White.',
   },
   {
     question: 'Do I need crypto?',
@@ -348,14 +349,14 @@ export const HOME_FAQ: FaqItem[] = [
   {
     question: 'Will my project get funded?',
     answer:
-      'Citizens can pitch every quarter. The Senate reviews each pitch, then members vote. Membership does not guarantee a grant.',
+      'It is not guaranteed. Citizens can pitch every quarter. The Senate reviews each pitch, then members vote.',
   },
   {
     question: 'Does it renew automatically?',
-    answer: 'No. Citizenship lasts 12 months. You choose whether to renew.',
+    answer: 'No. Citizenship lasts 12 months, and renewing is up to you.',
   },
   {
     question: 'Can I join from anywhere?',
-    answer: `Citizens live in ${COUNTRY_COUNT} countries. Citizenship is not yet available in the European Union or the United Kingdom.`,
+    answer: `Citizens live in ${COUNTRY_COUNT} countries, but you cannot join from the European Union or the United Kingdom yet.`,
   },
 ]

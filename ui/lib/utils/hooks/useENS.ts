@@ -1,5 +1,5 @@
 import useSWR from 'swr'
-import { isAddress } from 'ethers/lib/utils'
+import { isAddress } from 'thirdweb'
 
 interface ENSIdeaResponse {
   address: string

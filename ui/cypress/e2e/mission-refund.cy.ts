@@ -9,7 +9,7 @@
  * Covers:
  *  - Mission page loads correctly for each stage (1, 2, 3, 4)
  *  - Stage 3 (refundable) shows the refund UI instead of the contribute UI
- *  - Stage 3 shows "REFUND" status label in the header
+ *  - Stage 3 shows "Refunds open" status label in the header
  *  - Stage 4 (closed) hides the pay/redeem container entirely
  *  - The refund message is displayed when the mission is in refund mode
  *  - Manager action buttons (Tokens/Payouts) are hidden during refund stage
@@ -42,9 +42,9 @@ describe('Mission Refund Flow — E2E', () => {
         .and('contain', 'Dummy Mission')
     })
 
-    it('should display "REFUND" as the status label in the header stats', () => {
-      // The MissionProfileHeader renders "REFUND" when stage === 3
-      cy.contains('REFUND', { timeout: 60000 }).should('be.visible')
+    it('should display "Refunds open" as the status label in the header stats', () => {
+      // The MissionProfileHeader renders "Refunds open" when stage === 3
+      cy.contains('Refunds open', { timeout: 60000 }).should('be.visible')
     })
 
     it('should show "Status" label instead of "Deadline" in the header', () => {
@@ -103,14 +103,10 @@ describe('Mission Refund Flow — E2E', () => {
       cy.contains('14-day refund window configured', { timeout: 60000 }).should('be.visible')
     })
 
-    it('should NOT display "REFUND" status in the header', () => {
-      // Stage 1 should show deadline duration, not "REFUND"
-      cy.get('body', { timeout: 60000 }).then(($body) => {
-        // "REFUND" text specifically in the stats row should not exist
-        // (the word "Refunds" may appear in tooltip text, but "REFUND" as a status should not)
-        const headerText = $body.find('[class*="font-heading"]').text()
-        expect(headerText).to.not.include('REFUND')
-      })
+    it('should NOT display "Refunds open" status in the header', () => {
+      // Stage 1 should show deadline duration, not "Refunds open"
+      cy.get('[data-testid="mission-profile-title"]', { timeout: 60000 }).should('be.visible')
+      cy.contains('Refunds open').should('not.exist')
     })
 
     it('should NOT show a redeem button', () => {
@@ -135,11 +131,9 @@ describe('Mission Refund Flow — E2E', () => {
         .and('contain', 'Dummy Mission')
     })
 
-    it('should NOT display "REFUND" status', () => {
-      cy.get('body', { timeout: 60000 }).then(($body) => {
-        const headerText = $body.find('[class*="font-heading"]').text()
-        expect(headerText).to.not.include('REFUND')
-      })
+    it('should NOT display "Refunds open" status', () => {
+      cy.get('[data-testid="mission-profile-title"]', { timeout: 60000 }).should('be.visible')
+      cy.contains('Refunds open').should('not.exist')
     })
 
     it('should NOT show a redeem button', () => {
@@ -185,7 +179,7 @@ describe('Mission Refund Flow — E2E', () => {
 
     it('should load in refundable stage by default', () => {
       cy.get('#app-layout', { timeout: 60000 }).should('exist')
-      cy.contains('REFUND', { timeout: 60000 }).should('be.visible')
+      cy.contains('Refunds open', { timeout: 60000 }).should('be.visible')
     })
 
     it('should not show the pay container', () => {

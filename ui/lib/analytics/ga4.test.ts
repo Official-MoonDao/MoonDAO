@@ -9,7 +9,7 @@ import {
   takeCitizenReferral,
   updateCitizenReferral,
 } from '../citizen/referral'
-import { COOKIE_CONSENT_EXEMPT_REGIONS, cookieBannerDecision } from '../geo/countryCode'
+import { analyticsDefault, COOKIE_CONSENT_EXEMPT_REGIONS } from '../geo/countryCode'
 import { claimMintReport, recoveredMintEvidence } from '../onboarding/citizenCheckoutState'
 import {
   readCitizenOnrampProvider,
@@ -143,7 +143,7 @@ describe('gtag init script', () => {
       "gtag('consent', 'default', { 'analytics_storage': 'granted'"
     )
     const deniedDefault = script.indexOf(
-      "gtag('consent', 'default', { 'analytics_storage': 'denied', 'wait_for_update': 500 }"
+      "gtag('consent', 'default', { 'analytics_storage': 'denied', 'ad_storage': 'denied'"
     )
     const stored = script.indexOf("localStorage.getItem('cookie_consent')")
     const grantUpdate = script.indexOf("cc === 'true'")
@@ -159,9 +159,9 @@ describe('gtag init script', () => {
       ...COOKIE_CONSENT_EXEMPT_REGIONS,
     ])
     for (const region of COOKIE_CONSENT_EXEMPT_REGIONS) {
-      assert.strictEqual(cookieBannerDecision(region), 'grant')
+      assert.strictEqual(analyticsDefault(region), 'on')
     }
-    // CookieBanner persists JSON.stringify(true|false), which is these exact strings.
+    // setAnalyticsConsent persists JSON.stringify(true|false), which is these exact strings.
     assert.strictEqual(JSON.stringify(true), 'true')
     assert.strictEqual(JSON.stringify(false), 'false')
   })
@@ -192,6 +192,9 @@ describe('gtag init script', () => {
     })
     assert.deepStrictEqual(grantedCalls[2][2], {
       analytics_storage: 'denied',
+      ad_storage: 'denied',
+      ad_user_data: 'denied',
+      ad_personalization: 'denied',
       wait_for_update: 500,
     })
     assert.deepStrictEqual(grantedCalls[updateAt][2], { analytics_storage: 'granted' })
@@ -1104,7 +1107,6 @@ describe('moonbase and forecast events', () => {
       search: '?year=2030',
       pathname: '/moonbase',
     }
-    reportAnalyticsConsent('prompt')
     trackMoonbaseEngaged()
     assert.equal(calls.length, 0)
     win.location = {
@@ -1136,7 +1138,6 @@ describe('moonbase and forecast events', () => {
       search: '',
       pathname: '/moonbase',
     }
-    reportAnalyticsConsent('prompt')
     trackMoonbaseEngaged()
     assert.equal(calls.length, 0)
     stored.setItem('cookie_consent', 'false')
@@ -1147,7 +1148,7 @@ describe('moonbase and forecast events', () => {
     assert.equal(calls.length, 1)
   })
 
-  it('holds an early interaction until the banner decides, then sends once', () => {
+  it('holds an early interaction until the country is known, then sends once', () => {
     const calls = installGtag()
     let queued: (() => void) | null = null
     const win = (global as unknown as { window: Record<string, unknown> }).window
@@ -1169,9 +1170,7 @@ describe('moonbase and forecast events', () => {
     }
     trackMoonbaseEngaged()
     assert.equal(calls.length, 0)
-    reportAnalyticsConsent('prompt')
-    assert.equal(calls.length, 0)
-    assert.equal(queued, null)
+    assert.equal(typeof queued, 'function')
     win.location = {
       hostname: 'moondao.com',
       href: 'https://moondao.com/deprize/2',
@@ -1185,7 +1184,7 @@ describe('moonbase and forecast events', () => {
     ])
   })
 
-  it('sends the held event if the banner never decides', () => {
+  it('sends the held event if the country lookup never answers', () => {
     const calls = installGtag()
     let queued: (() => void) | null = null
     const win = (global as unknown as { window: Record<string, unknown> }).window

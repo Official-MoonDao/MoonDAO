@@ -1,10 +1,8 @@
 import { LinkIcon, PencilIcon, ShoppingBagIcon, TrashIcon } from '@heroicons/react/24/outline'
-import { useWallets } from '@privy-io/react-auth'
 import { useRouter } from 'next/router'
 import { useContext, useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import { prepareContractCall, sendAndConfirmTransaction } from 'thirdweb'
-import { useActiveAccount } from 'thirdweb/react'
 import { getListingHref } from '@/lib/marketplace/listing'
 import PrivyWalletContext from '@/lib/privy/privy-wallet-context'
 import { ownerFallbackName } from '@/lib/project/projectOwnerId'
@@ -15,6 +13,7 @@ import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import useCurrUnixTime from '@/lib/utils/hooks/useCurrUnixTime'
 import { truncateTokenValue } from '@/lib/utils/numbers'
 import { daysUntilTimestamp } from '@/lib/utils/timestamp'
+import { useActiveAccount, useWallets } from '@/lib/wallet/hooks'
 import ExpandableText from '../layout/ExpandableText'
 import IPFSRenderer from '../layout/IPFSRenderer'
 import { LoadingSpinner } from '../layout/LoadingSpinner'
@@ -74,7 +73,7 @@ export default function TeamListing({
     queriedListingId !== undefined && queriedListingId === listing?.id
   )
 
-  const currTime = useCurrUnixTime()
+  const currTime = useCurrUnixTime(60_000)
 
   const [isActive, setIsActive] = useState(false)
   const [isExpired, setIsExpired] = useState(false)

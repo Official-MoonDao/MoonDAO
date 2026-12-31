@@ -48,7 +48,7 @@ export default function DocsLayout({ page }: { page: DocsPageProps }) {
                 ))}
               </div>
             )}
-            <DocMarkdown body={page.body} />
+            <DocMarkdown content={page.content} />
             <DocsBacklinks items={page.backlinks} />
             <div className="mt-10 pt-6 border-t border-white/10">
               <ReportBugButton />

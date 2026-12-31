@@ -1,7 +1,9 @@
 import dynamic from 'next/dynamic'
 import { useEffect, useState } from 'react'
-import Modal from '@/components/layout/Modal'
 import { getChainById } from '@/lib/thirdweb/chain'
+import PrizeDialog from '@/components/deprize/PrizeDialog'
+import home from '@/components/home/citizen/CitizenHome.module.css'
+import p from './Prize.module.css'
 
 const loadContributeModal = () => import('@/components/mission/MissionContributeModal')
 
@@ -69,32 +71,38 @@ export default function DePrizeLaunchpadContribute(props: {
 
   if (!payload) {
     return (
-      <Modal id="deprize-fund" setEnabled={(v) => !v && props.onClose()} title="Fund the prize">
+      <PrizeDialog
+        id="deprize-fund"
+        title="Fund the prize"
+        onClose={props.onClose}
+        footer={
+          failed && (
+            <>
+              <button
+                type="button"
+                className={`${home.button} ${p.full}`}
+                onClick={() => setAttempt((n) => n + 1)}
+              >
+                Try again
+              </button>
+              <a
+                className={p.quiet}
+                href={`mailto:info@moondao.com?subject=${encodeURIComponent(
+                  `Prize sponsorship: ${props.prizeTitle || props.prizePath}`
+                )}`}
+              >
+                Ask about sponsorship
+              </a>
+            </>
+          )
+        }
+      >
         {failed ? (
-          <div className="space-y-3 text-sm text-gray-200">
-            <p role="alert">We couldn’t open the funding form for this prize.</p>
-            <button
-              type="button"
-              className="rounded-lg border border-white/30 px-4 py-3 text-white"
-              onClick={() => setAttempt((n) => n + 1)}
-            >
-              Try again
-            </button>
-            <a
-              className="ml-4 inline-block py-3 underline"
-              href={`mailto:info@moondao.com?subject=${encodeURIComponent(
-                `Prize sponsorship: ${props.prizeTitle || props.prizePath}`
-              )}`}
-            >
-              Ask about sponsorship
-            </a>
-          </div>
+          <p role="alert">We couldn’t open the funding form for this prize.</p>
         ) : (
-          <p role="status" className="text-sm text-gray-300 px-1 py-2">
-            Opening the prize funding form…
-          </p>
+          <p role="status">Opening the funding form…</p>
         )}
-      </Modal>
+      </PrizeDialog>
     )
   }
 
@@ -109,7 +117,6 @@ export default function DePrizeLaunchpadContribute(props: {
       }}
       primaryTerminalAddress={payload.primaryTerminalAddress}
       paymentChain={getChainById(props.chainId)}
-      compact
       ruleset={payload.ruleset as any}
       usdInput={usdInput}
       setUsdInput={setUsdInput}

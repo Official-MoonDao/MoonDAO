@@ -1,4 +1,4 @@
-import { usePrivy } from '@privy-io/react-auth'
+import { usePrivy } from '@/lib/wallet/hooks'
 
 /**
  * `usePrivy`, with `authenticated` false for guest accounts. A guest exists

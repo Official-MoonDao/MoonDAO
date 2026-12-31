@@ -459,7 +459,7 @@ A DePrize is a prize and a prediction market joined together. The market tells y
 - **Back your pick with ETH.** The price of a share is the current chance. At 25%, a share costs 0.25 ETH and pays 1 ETH if that outcome wins. You can cash out while the market is open. This part is available in eligible jurisdictions only.
 - **Every bet grows the prize.** About 5% of each bet goes straight into the prize, alongside anything patrons add directly. Bettors do not share the prize. It belongs to the winner.
 - **Resolution follows the rules, in public.** When a drive may have qualified, MoonDAO publishes a checklist against the five tests. A review committee examines the evidence, the Senate votes on the checklist, and anyone can challenge the result for at least 72 hours before it is reported on-chain.
-- **If nobody wins.** If a prize is cancelled or ends with no winner, bets are refundable.
+- **If nobody wins.** If a prize is cancelled or ends with no winner, every share pays the same amount, whichever outcome it backs. That can be less than you paid.
 - **Who cannot bet.** Competitors and insiders.
 
 The prize itself is not a cheque. It is a community payload purchase on the winner's next flight, so the money goes back into the hardware the prize was meant to encourage. What it buys depends on how large the purse has grown: a nameplate or plaque under $5,000, a data capsule from $5,000, and a larger payload slot from $25,000. Those brackets are provisional. If the winner does not take it up, they can name a nonprofit to receive it. If there is no response, the purse rolls into a future prize.

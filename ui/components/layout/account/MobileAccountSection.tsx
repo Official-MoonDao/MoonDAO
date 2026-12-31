@@ -2,12 +2,13 @@ import { Disclosure } from '@headlessui/react'
 import { ChevronRightIcon } from '@heroicons/react/20/solid'
 import { useRouter } from 'next/router'
 import { useContext } from 'react'
-import { useActiveAccount } from 'thirdweb/react'
 import CitizenContext from '@/lib/citizen/citizen-context'
 import { joinHref } from '@/lib/layout/joinHref'
-import { ACCOUNT_ACTIONS, CITIZEN_ACTIONS } from '@/lib/navigation/nav-config'
+import { citizenActions } from '@/lib/navigation/citizenActions'
+import { ACCOUNT_ACTIONS } from '@/lib/navigation/nav-config'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
 import { generatePrettyLinkWithId } from '@/lib/subscription/pretty-links'
+import { useActiveAccount } from '@/lib/wallet/hooks'
 import { NavLink } from '../NavLink'
 import { UserProjectsList } from './UserProjectsList'
 import { UserTeamsList } from './UserTeamsList'
@@ -25,7 +26,7 @@ const ITEM_CLASS =
  * enough to start one — the same reason they are not in the public nav.
  */
 export default function MobileAccountSection({ onNavigate }: { onNavigate?: () => void }) {
-  const { citizen, isExpired, isLoading } = useContext(CitizenContext)
+  const { citizen, expiredCitizen, isExpired, isLoading } = useContext(CitizenContext)
   const router = useRouter()
   const account = useActiveAccount()
   const { authenticated } = usePrivyAccount()
@@ -64,17 +65,11 @@ export default function MobileAccountSection({ onNavigate }: { onNavigate?: () =
           {profileHref ? 'Your Profile' : isExpired ? 'Extend Citizenship' : 'Become a Citizen'}
         </NavLink>
       )}
-      {citizen &&
-        CITIZEN_ACTIONS.map((action) => (
-          <NavLink
-            key={action.href}
-            href={action.href}
-            onClick={onNavigate}
-            className={ITEM_CLASS}
-          >
-            {action.name}
-          </NavLink>
-        ))}
+      {citizenActions(citizen, expiredCitizen).map((action) => (
+        <NavLink key={action.href} href={action.href} onClick={onNavigate} className={ITEM_CLASS}>
+          {action.name}
+        </NavLink>
+      ))}
 
       <AccountDisclosure label="Your Teams">
         <UserTeamsList variant="mobile" onNavigate={onNavigate} />

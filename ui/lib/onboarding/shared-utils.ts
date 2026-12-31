@@ -1,8 +1,8 @@
-import { getAccessToken } from '@privy-io/react-auth'
 import { ethers } from 'ethers'
 import cleanData from '@/lib/tableland/cleanData'
 import { CitizenData } from '@/lib/typeform/citizenFormData'
 import { addHttpsIfMissing, bytesOfString } from '@/lib/utils/strings'
+import { getAccessToken } from '@/lib/wallet/hooks'
 
 // The citizen table stores each profile field on-chain; mirror the 1024-byte
 // guard the edit modal enforces so an oversized free-text answer can't inflate

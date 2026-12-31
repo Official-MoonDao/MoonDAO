@@ -120,13 +120,10 @@ describe('lunar-atlas × DePrize binding', () => {
   })
 })
 
-// Staying off the globe is only half of it. A race that is merely ABSENT reads
-// as one whose models have not been built yet — which is true of several here
-// and will stop being true as they get built. Night Shift will never be built,
-// because it is not won on the Moon, so the atlas marks it rather than leaving
-// it blank. These lock the marking to the facts that justify it: the moment
-// the dataset stops describing a chamber test, or an entrant gets ground, the
-// marking is a lie and one of these fails.
+// Night Shift's machines stand on the base like everyone else's, but the race is won in
+// a chamber on Earth, so the atlas says so. These lock the marking to the facts that
+// justify it: the moment the dataset stops describing a chamber test, the marking is a
+// lie and one of these fails.
 describe('EARTH_SIDE_VENUE — races the Moon does not settle', () => {
   const marked = Object.keys(EARTH_SIDE_VENUE)
   const nightShift = sharedGoalById(SEED_ATLAS, 'shared-night-shift')
@@ -158,8 +155,7 @@ describe('EARTH_SIDE_VENUE — races the Moon does not settle', () => {
   })
 
   // The justification, not a restatement of it. If the bar ever becomes a
-  // surface demonstration, this race belongs on the globe and the Earth-side
-  // treatment has to go.
+  // surface demonstration, the Earth-side treatment has to go.
   it('marks it because the bar really is an Earth chamber test', () => {
     const env = nightShift!.criteria?.find((c) => c.id === 'environment')
     expect(env?.threshold).to.match(/100 K/)
@@ -169,9 +165,7 @@ describe('EARTH_SIDE_VENUE — races the Moon does not settle', () => {
     expect(nightShift!.description).to.match(/vacuum chamber/)
   })
 
-  // Absence would be least noticed on exactly the race that can least afford
-  // it: one of the four we ship, sitting in "Racing now" with no district
-  // while its three neighbours have one each.
+  // One of the four we ship, which is where a wrong idea of the venue costs most.
   it('is a shipping race, which is why silence would not do', () => {
     for (const id of marked) {
       expect(LADDER_GOAL_IDS, `${id} is marked but not on the ladder`).to.include(
@@ -187,10 +181,7 @@ describe('EARTH_SIDE_VENUE — races the Moon does not settle', () => {
   // coordinates. Almost nothing here carries real coordinates: the colony
   // layout sites a competitor by its hardware TYPE and lets the street plan
   // decide where, which is why First Tracks' five rovers stand in a district
-  // without one of them having a lat/lon. So the question that actually
-  // separates Night Shift from the rest is whether BASE_PLAN zones the kind
-  // of hardware a race fields at all — and it zones no district for `other`,
-  // which is every one of Night Shift's seven.
+  // without one of them having a lat/lon.
   it('leaves no shipping race both off the globe and unexplained', () => {
     for (const id of LADDER_GOAL_IDS) {
       const goal = sharedGoalById(SEED_ATLAS, id)
@@ -206,17 +197,18 @@ describe('EARTH_SIDE_VENUE — races the Moon does not settle', () => {
     }
   })
 
-  // The other direction. Night Shift is marked because its field is entirely
-  // hardware the settlement has no district for; if that ever stops being
-  // true the race can stand somewhere and the marking should go.
-  it('marks only races the base plan cannot site', () => {
+  // Night Shift's field stands on the base to be compared, which makes it easy to take
+  // for a race run there. So the note has to say both: where it is settled, and why the
+  // machines are here anyway.
+  it('says why a race settled on Earth stands on the Moon', () => {
     for (const id of marked) {
-      for (const pid of sharedGoalById(SEED_ATLAS, id)!.projectIds) {
+      const stands = sharedGoalById(SEED_ATLAS, id)!.projectIds.some((pid) => {
         const type = SEED_ATLAS.projects.find((p) => p.id === pid)?.type
-        expect(BASE_PLAN[type!], `${pid} (${type}) has a district`).to.equal(
-          undefined
-        )
-      }
+        return type ? Boolean(BASE_PLAN[type]) : false
+      })
+      const { note } = earthSideVenue(id)!
+      expect(note, id).to.match(/not won on the Moon/)
+      if (stands) expect(note, id).to.match(/stand together on the base so you can compare/)
     }
   })
 })

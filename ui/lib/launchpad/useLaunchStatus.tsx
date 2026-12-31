@@ -1,8 +1,7 @@
-import { useLogin, usePrivy } from '@privy-io/react-auth'
 import { useRouter } from 'next/router'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useActiveAccount } from 'thirdweb/react'
 import { useShallowQueryRoute } from '@/lib/utils/hooks'
+import { useActiveAccount, useLogin, usePrivy } from '@/lib/wallet/hooks'
 import { LaunchStatus, LaunchStatusResult, UserTeam } from './types'
 
 export function useLaunchStatus(userTeamsAsManager: UserTeam[] | undefined): LaunchStatusResult {
@@ -22,6 +21,9 @@ export function useLaunchStatus(userTeamsAsManager: UserTeam[] | undefined): Lau
   // without having it as a dependency (which caused the reset loop)
   const statusRef = useRef(status)
   statusRef.current = status
+
+  const urlStatusRef = useRef(router.query.status)
+  urlStatusRef.current = router.query.status
 
   const { login } = useLogin()
 
@@ -43,7 +45,9 @@ export function useLaunchStatus(userTeamsAsManager: UserTeam[] | undefined): Lau
   // Use ref for shallowQuery to avoid re-firing every render
   // (useShallowQueryRoute returns a new function reference each render)
   useEffect(() => {
-    if (status) {
+    // Nothing to write when the URL already says it. Opening the page would otherwise add a
+    // second history entry, and the first Back would stay on the page.
+    if (status && status !== (urlStatusRef.current || 'idle')) {
       shallowQueryRef.current({
         status: status,
       })

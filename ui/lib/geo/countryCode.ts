@@ -10,8 +10,7 @@ export function normalizeGeoCountry(code: string | null | undefined): string | n
 }
 
 // Cookie opt-in is not required for the United States or its territories.
-// Everywhere else with a real country code still has to choose. Unknown stays
-// unknown so a failed lookup does not pop the banner.
+// Everywhere else analytics stays off unless the visitor turns it on.
 // GA4's regional consent default is generated from this same list.
 export const COOKIE_CONSENT_EXEMPT_REGIONS = [
   'US',
@@ -25,11 +24,11 @@ export const COOKIE_CONSENT_EXEMPT_REGIONS = [
 
 const COOKIE_CONSENT_EXEMPT = new Set<string>(COOKIE_CONSENT_EXEMPT_REGIONS)
 
-export type CookieBannerDecision = 'grant' | 'prompt' | 'skip'
+export type AnalyticsDefault = 'on' | 'off' | 'unknown'
 
-export function cookieBannerDecision(country: string | null | undefined): CookieBannerDecision {
+/** Whether analytics runs for someone who has not chosen. 'unknown' is a failed lookup. */
+export function analyticsDefault(country: string | null | undefined): AnalyticsDefault {
   const code = normalizeGeoCountry(country)
-  if (!code) return 'skip'
-  if (COOKIE_CONSENT_EXEMPT.has(code)) return 'grant'
-  return 'prompt'
+  if (!code) return 'unknown'
+  return COOKIE_CONSENT_EXEMPT.has(code) ? 'on' : 'off'
 }

@@ -28,7 +28,7 @@ export default function CitizenIdentity({
 
   const inner = (
     <span className="flex items-center gap-2 min-w-0">
-      <span className="relative h-7 w-7 shrink-0 overflow-hidden rounded-full border border-white/10 bg-white/5">
+      <span className="relative h-7 w-7 shrink-0 overflow-hidden rounded-full bg-white/15">
         {avatar ? (
           <Image
             src={avatar}
@@ -39,12 +39,12 @@ export default function CitizenIdentity({
             unoptimized
           />
         ) : (
-          <span className="flex h-full w-full items-center justify-center text-[10px] font-medium text-white/60">
+          <span className="flex h-full w-full items-center justify-center text-sm font-semibold text-white">
             {initial}
           </span>
         )}
       </span>
-      <span className="truncate text-sm text-gray-200">{name}</span>
+      <span className="truncate text-base font-semibold text-white">{name}</span>
     </span>
   )
 
@@ -52,7 +52,7 @@ export default function CitizenIdentity({
     return (
       <Link
         href={href}
-        className="min-w-0 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/50 rounded"
+        className="block min-w-0 rounded hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffce5c]"
       >
         {inner}
       </Link>

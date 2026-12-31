@@ -1,6 +1,6 @@
 import { ChevronDownIcon } from '@heroicons/react/24/outline'
-import { usePrivy } from '@privy-io/react-auth'
 import { useEffect, useState } from 'react'
+import { usePrivy } from '@/lib/wallet/hooks'
 
 export function LinkAccounts({ user }: any) {
   const [enabled, setEnabled] = useState(false)

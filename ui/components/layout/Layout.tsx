@@ -8,6 +8,7 @@ import React, { useContext, useEffect, useState } from 'react'
 import { Toaster } from 'react-hot-toast'
 import CitizenContext from '@/lib/citizen/citizen-context'
 import { FULLSCREEN_PATHS } from '@/lib/layout/fullscreenPaths'
+import { useNavBars } from '@/lib/layout/useNavBars'
 import useNavigation from '@/lib/navigation/useNavigation'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
@@ -26,7 +27,7 @@ const ProjectBanner = dynamic(() => import('./ProjectBanner'), {
 const ElectionBanner = dynamic(() => import('./ElectionBanner'), {
   ssr: false,
 })
-const CookieBanner = dynamic(() => import('./CookieBanner'), {
+const AnalyticsConsent = dynamic(() => import('@/components/analytics/AnalyticsConsent'), {
   ssr: false,
 })
 const CitizenExpiredModal = dynamic(() => import('@/components/subscription/CitizenExpiredModal'), {
@@ -69,13 +70,14 @@ export default function Layout({ children, lightMode, setLightMode }: Layout) {
   })
 
   const navigation = useNavigation()
+  const navBars = useNavBars()
 
   useTranslation('common')
 
   const isFullscreen = FULLSCREEN_PATHS.includes(router.pathname)
   const isHomepage = router.pathname === '/' || router.pathname === '/moonbase/tour'
   // The games (Touchdown, Catch, First Tracks) own the whole viewport: no nav, search
-  // button or campaign banners over the canvas. Only the cookie banner (consent) stays.
+  // button or campaign banners over the canvas. Only the analytics choice stays.
   const isChromeless =
     router.pathname === '/touchdown' ||
     router.pathname === '/moonbase/touchdown' ||
@@ -103,7 +105,9 @@ export default function Layout({ children, lightMode, setLightMode }: Layout) {
         {!isChromeless && (
           <>
             <div className="xl:hidden">
-              <MobileMenuTop setSidebarOpen={setSidebarOpen} citizenContract={citizenContract} />
+              {navBars.mobile && (
+                <MobileMenuTop setSidebarOpen={setSidebarOpen} citizenContract={citizenContract} />
+              )}
             </div>
 
             <MobileSidebar
@@ -115,12 +119,14 @@ export default function Layout({ children, lightMode, setLightMode }: Layout) {
             />
 
             <div className="hidden xl:block">
-              <TopNavBar
-                navigation={navigation}
-                lightMode={lightMode}
-                setLightMode={setLightMode}
-                citizenContract={citizenContract}
-              />
+              {navBars.desktop && (
+                <TopNavBar
+                  navigation={navigation}
+                  lightMode={lightMode}
+                  setLightMode={setLightMode}
+                  citizenContract={citizenContract}
+                />
+              )}
             </div>
           </>
         )}
@@ -147,7 +153,7 @@ export default function Layout({ children, lightMode, setLightMode }: Layout) {
               <ElectionBanner />
             </>
           )}
-          <CookieBanner />
+          <AnalyticsConsent />
           {!isChromeless && <CitizenExpiredModal />}
         </ClientOnly>
       </>

@@ -1,6 +1,6 @@
 import { PROJECT_CYCLE } from 'const/config'
 import type { ProjectCyclePhase } from 'const/config'
-import { BigNumber } from 'ethers'
+import type { BigNumber } from 'ethers'
 import { getSubmissionTargetCycle } from '@/lib/projectCycle/cycleQuarters'
 
 const DAYS_OF_WEEK = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']

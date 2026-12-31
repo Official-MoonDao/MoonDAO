@@ -47,9 +47,14 @@ export function reportWebVitals(metric: NextWebVitalsMetric) {
   }
 }
 
+// Each long task is its own analytics event, sent while the page is already busy.
+// One page load in ten is enough to see the trend.
+const LONG_TASK_SAMPLE_RATE = 0.1
+
 // Monitor long tasks (>50ms)
 export function monitorLongTasks() {
   if (typeof window === 'undefined' || !('PerformanceObserver' in window)) return
+  if (process.env.NODE_ENV !== 'development' && Math.random() >= LONG_TASK_SAMPLE_RATE) return
 
   try {
     const observer = new PerformanceObserver((list) => {

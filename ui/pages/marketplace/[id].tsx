@@ -1,34 +1,37 @@
-import { ArrowLeftIcon, ShoppingBagIcon } from '@heroicons/react/24/outline'
 import { DEFAULT_CHAIN_V5 } from 'const/config'
 import { GetStaticPaths, GetStaticProps } from 'next'
 import Image from 'next/image'
 import Link from 'next/link'
-import { useContext, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
+import CitizenContext from '@/lib/citizen/citizen-context'
 import { getIPFSGateway } from '@/lib/ipfs/gateway'
 import {
   formatListingDate,
   getListingAvailability,
   getListingShareUrl,
-  isGiftListing,
 } from '@/lib/marketplace/listing'
 import { buildListingJsonLd } from '@/lib/marketplace/listingJsonLd'
 import { fetchListingById, fetchRelatedListings } from '@/lib/marketplace/marketplaceTable'
 import {
-  OG_IMAGE_HEIGHT,
-  OG_IMAGE_WIDTH,
   buildListingOgImageUrl,
   listingOgFieldsFrom,
+  OG_IMAGE_HEIGHT,
+  OG_IMAGE_WIDTH,
 } from '@/lib/og/preview'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import { useChainDefault } from '@/lib/thirdweb/hooks/useChainDefault'
 import { serializeJsonLd } from '@/lib/utils/jsonLd'
-import Container from '@/components/layout/Container'
-import ContentLayout from '@/components/layout/ContentLayout'
+import DirectoryImage from '@/components/directory/DirectoryImage'
+import DirectoryShell from '@/components/directory/DirectoryShell'
+import CitizenButton from '@/components/home/citizen/CitizenButton'
+import home from '@/components/home/citizen/CitizenHome.module.css'
 import Head from '@/components/layout/Head'
-import IPFSRenderer from '@/components/layout/IPFSRenderer'
 import { NoticeFooter } from '@/components/layout/NoticeFooter'
+import ShareButtons from '@/components/layout/ShareButtons'
+import ListingCard from '@/components/marketplace/ListingCard'
+import styles from '@/components/marketplace/ListingPage.module.css'
 import ListingPurchasePanel from '@/components/marketplace/ListingPurchasePanel'
-import MarketplaceListingCard from '@/components/marketplace/MarketplaceListing'
+import market from '@/components/marketplace/Marketplace.module.css'
 import BuyTeamListingModal from '@/components/subscription/BuyTeamListingModal'
 import type { TeamListing } from '@/components/subscription/TeamListing'
 
@@ -44,73 +47,47 @@ type ListingDetailProps = {
   listing: TeamListing
   team: ListingTeam | null
   relatedListings: TeamListing[]
-  otherListingsCount: number
-}
-
-function Badge({ children }: { children: React.ReactNode }) {
-  return (
-    <span className="inline-block rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs text-white/90">
-      {children}
-    </span>
-  )
-}
-
-function DetailRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-start justify-between gap-4 py-2 border-b border-white/5 last:border-b-0">
-      <dt className="text-sm text-slate-400">{label}</dt>
-      <dd className="text-sm text-white text-right break-words">{value}</dd>
-    </div>
-  )
+  /** When the page was built, so the server and browser agree on what is on sale. */
+  builtAt: number
 }
 
 export default function ListingDetail({
   listing,
   team,
   relatedListings,
-  otherListingsCount,
+  builtAt,
 }: ListingDetailProps) {
   const { selectedChain } = useContext(ChainContextV5)
+  const { citizen } = useContext(CitizenContext)
   useChainDefault()
 
   const [buyModalEnabled, setBuyModalEnabled] = useState(false)
+  const [now, setNow] = useState(builtAt)
+  // A sale can open or end while the page is up.
+  useEffect(() => {
+    const tick = () => setNow(Math.floor(Date.now() / 1000))
+    tick()
+    const timer = setInterval(tick, 60_000)
+    return () => clearInterval(timer)
+  }, [])
 
-  const availability = getListingAvailability(listing)
-  const shareUrl = getListingShareUrl(listing)
-  const ogImage = buildListingOgImageUrl(listingOgFieldsFrom(listing, team?.name))
-  const teamHref = team?.href
-  const jsonLd = buildListingJsonLd({ listing, teamName: team?.name })
+  const availability = getListingAvailability(listing, now)
+  const jsonLd = buildListingJsonLd({ listing, teamName: team?.name, now: builtAt })
+  const facts = [
+    ['Shipping', listing.shipping === 'true' ? 'You give an address at checkout' : 'Not needed'],
+    ['On sale from', formatListingDate(listing.startTime)],
+    ['On sale until', formatListingDate(listing.endTime)],
+    ['Payment', 'Goes straight to the seller'],
+  ]
 
-  const startDate = formatListingDate(listing.startTime)
-  const endDate = formatListingDate(listing.endTime)
-
-  const titleSection = (
-    <div className="pt-2 flex flex-col gap-4">
-      {team && teamHref && (
-        <Link
-          href={teamHref}
-          className="flex items-center gap-3 w-fit text-blue-400 hover:text-blue-300"
-        >
-          {team.image && (
-            <Image
-              src={getIPFSGateway(team.image)}
-              alt={team.name}
-              width={32}
-              height={32}
-              className="rounded-full object-cover h-8 w-8"
-              unoptimized
-            />
-          )}
-          <span className="text-sm">{team.name}</span>
-        </Link>
-      )}
-      <div className="flex flex-wrap gap-2">
-        <Badge>{`Item #${listing.id}`}</Badge>
-        {isGiftListing(listing) && <Badge>Gifted Citizenship</Badge>}
-        {listing.currency && <Badge>{listing.currency}</Badge>}
-        {listing.shipping === 'true' && <Badge>Ships to you</Badge>}
-        <Badge>{availability.label}</Badge>
-      </div>
+  const photo = (className: string) => (
+    <div className={`${styles.photo} ${className}`}>
+      <DirectoryImage
+        src={listing.image}
+        name={listing.title}
+        priority
+        sizes="(min-width: 768px) 30vw, 92vw"
+      />
     </div>
   )
 
@@ -120,7 +97,7 @@ export default function ListingDetail({
         title={listing.title}
         secondaryTitle={team?.name ? `${team.name} · MoonDAO Marketplace` : 'MoonDAO Marketplace'}
         description={listing.description}
-        image={ogImage}
+        image={buildListingOgImageUrl(listingOgFieldsFrom(listing, team?.name))}
         imageWidth={OG_IMAGE_WIDTH}
         imageHeight={OG_IMAGE_HEIGHT}
       >
@@ -130,123 +107,84 @@ export default function ListingDetail({
           dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
         />
       </Head>
-      <Container>
-        <ContentLayout
-          header={listing.title}
-          description={titleSection}
-          back={
-            <Link
-              href="/marketplace"
-              className="inline-flex items-center gap-1.5 text-sm text-white/60 hover:text-white"
-            >
-              <ArrowLeftIcon className="h-4 w-4" />
-              Marketplace
-            </Link>
-          }
-          preFooter={<NoticeFooter />}
-          mainPadding
-          mode="compact"
-          popOverEffect={false}
-          isProfile
-        >
-          <div className="pb-24 lg:pb-10">
-            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-8 items-start">
-              <div className="min-w-0">
-                <div className="relative w-full aspect-square max-w-[560px] overflow-hidden rounded-2xl border border-white/10 bg-white/5">
-                  {listing.image ? (
-                    <IPFSRenderer
-                      src={listing.image}
-                      alt={listing.title}
-                      width={560}
-                      height={560}
-                      className="object-cover"
-                      fillContainer
-                      priority
-                    />
-                  ) : (
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <ShoppingBagIcon className="h-16 w-16 text-white/20" />
-                    </div>
-                  )}
-                </div>
-
-                <section className="mt-8">
-                  <h2 className="font-heading font-semibold text-white text-lg md:text-xl mb-4">
-                    About this item
-                  </h2>
-                  <p className="text-white/90 text-base leading-relaxed whitespace-pre-line break-words">
-                    {listing.description}
-                  </p>
-                </section>
-
-                <section className="mt-10">
-                  <h2 className="font-heading font-semibold text-white text-lg md:text-xl mb-4">
-                    Details
-                  </h2>
-                  <dl className="rounded-xl border border-white/10 bg-gradient-to-br from-slate-700/20 to-slate-800/30 px-4 py-2">
-                    {team?.name && <DetailRow label="Sold by" value={team.name} />}
-                    {listing.currency && <DetailRow label="Paid in" value={listing.currency} />}
-                    <DetailRow
-                      label="Shipping"
-                      value={
-                        listing.shipping === 'true'
-                          ? 'Shipping address collected at checkout'
-                          : 'No shipping required'
-                      }
-                    />
-                    {startDate && <DetailRow label="Available from" value={startDate} />}
-                    {endDate && <DetailRow label="Available until" value={endDate} />}
-                    <DetailRow label="Item number" value={`#${listing.id}`} />
-                  </dl>
-                </section>
-              </div>
-
-              <aside className="lg:sticky lg:top-6 w-full">
-                <ListingPurchasePanel
-                  listing={listing}
-                  onBuy={() => setBuyModalEnabled(true)}
-                  shareUrl={shareUrl}
-                  shareText={`${listing.title}${
-                    team?.name ? ` from ${team.name}` : ''
-                  } on the MoonDAO marketplace`}
-                  teamName={team?.name}
-                  teamHref={teamHref}
-                  otherListingsCount={otherListingsCount}
-                />
-              </aside>
-            </div>
-
-            {relatedListings.length > 0 && (
-              <section className="mt-12">
-                <h2 className="font-heading font-semibold text-white text-lg md:text-xl mb-4">
-                  Other items
-                </h2>
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                  {relatedListings.map((related) => (
-                    <MarketplaceListingCard
-                      key={`related-listing-${related.id}`}
-                      listing={related}
-                    />
-                  ))}
-                </div>
-              </section>
+      <DirectoryShell
+        title={listing.title}
+        longTitle
+        artwork="/assets/home-print/runway-lights.webp"
+        focus="50% 24%"
+        action={photo(styles.wide)}
+        details={
+          <div className={styles.buy}>
+            {team && (
+              <Link href={team.href} className={styles.seller}>
+                {team.image && (
+                  <Image
+                    src={getIPFSGateway(team.image)}
+                    alt=""
+                    width={36}
+                    height={36}
+                    unoptimized
+                  />
+                )}
+                {team.name}
+              </Link>
             )}
+            <ListingPurchasePanel
+              listing={listing}
+              availability={availability}
+              isCitizen={Boolean(citizen)}
+              onBuy={() => setBuyModalEnabled(true)}
+            />
           </div>
-        </ContentLayout>
-      </Container>
-
-      {availability.isPurchasable && (
-        <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-white/10 bg-slate-900/95 backdrop-blur px-4 py-3">
-          <button
-            type="button"
-            onClick={() => setBuyModalEnabled(true)}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 font-semibold text-white bg-gradient-to-r from-blue-600 to-purple-600"
-          >
-            <ShoppingBagIcon className="h-5 w-5" />
-            Buy now
-          </button>
+        }
+      >
+        <div className={styles.columns}>
+          {photo(styles.narrow)}
+          <p className={styles.text}>{listing.description}</p>
+          <aside className={styles.aside} aria-label="About this item">
+            <dl className={styles.facts}>
+              {facts.map(
+                ([label, value]) =>
+                  value && (
+                    <div key={label}>
+                      <dt>{label}</dt>
+                      <dd suppressHydrationWarning>{value}</dd>
+                    </div>
+                  )
+              )}
+            </dl>
+            <ShareButtons
+              url={getListingShareUrl(listing)}
+              text={`${listing.title}${
+                team?.name ? ` from ${team.name}` : ''
+              } on the MoonDAO marketplace`}
+            />
+          </aside>
         </div>
-      )}
+
+        <section className={styles.more}>
+          {relatedListings.length > 0 && (
+            <>
+              <h2 className={home.title}>Other items</h2>
+              <div className={market.items}>
+                {relatedListings.map((related) => (
+                  <ListingCard
+                    key={related.id}
+                    listing={related}
+                    isCitizen={Boolean(citizen)}
+                    heading="h3"
+                  />
+                ))}
+              </div>
+            </>
+          )}
+          <CitizenButton href="/marketplace" variant="link">
+            See the whole marketplace
+          </CitizenButton>
+        </section>
+      </DirectoryShell>
+
+      <NoticeFooter isFullwidth />
 
       {buyModalEnabled && (
         <BuyTeamListingModal
@@ -278,26 +216,24 @@ export const getStaticProps: GetStaticProps<ListingDetailProps> = async ({ param
     if (!listing) return { notFound: true, revalidate: 60 }
 
     // Both are best-effort: a degraded RPC should narrow the page, not 500 it.
-    const [team, related] = await Promise.all([
+    const [team, relatedListings] = await Promise.all([
       loadListingTeam(chain, listing.teamId),
-      fetchRelatedListings(chain, listing).catch(() => ({
-        listings: [] as TeamListing[],
-        otherCount: 0,
-      })),
+      fetchRelatedListings(chain, listing).catch(() => [] as TeamListing[]),
     ])
 
     return {
       props: {
         listing,
         team,
-        relatedListings: related.listings,
-        otherListingsCount: related.otherCount,
+        relatedListings,
+        builtAt: Math.floor(Date.now() / 1000),
       },
       revalidate: 60,
     }
   } catch (error) {
     console.error(`Failed to build marketplace listing page ${id}:`, error)
-    return { notFound: true, revalidate: 60 }
+    // An outage is not a missing item. On a rebuild, the last good page stays up.
+    throw error
   }
 }
 

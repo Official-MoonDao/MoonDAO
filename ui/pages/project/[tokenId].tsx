@@ -1,4 +1,3 @@
-import Safe from '@safe-global/protocol-kit'
 import CitizenABI from 'const/abis/Citizen.json'
 import HatsABI from 'const/abis/Hats.json'
 import ProjectABI from 'const/abis/Project.json'
@@ -10,28 +9,33 @@ import {
   PROJECT_ADDRESSES,
   PROPOSALS_ADDRESSES,
   NON_PROJECT_PROPOSAL_TABLE_NAMES,
+  JOBS_TABLE_NAMES,
+  MARKETPLACE_TABLE_NAMES,
   PROJECT_TABLE_NAMES,
 } from 'const/config'
 import { GetServerSideProps } from 'next'
-import Image from 'next/image'
-import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { useContext, useEffect, useState } from 'react'
 import { getContract, readContract } from 'thirdweb'
-import { getRpcUrlForChain } from 'thirdweb/chains'
-import { useActiveAccount } from 'thirdweb/react'
+import { buildCitizenOwnerLookupStatement } from '@/lib/citizen/citizenLookup'
 import { useSubHats } from '@/lib/hats/useSubHats'
 import { PROJECT_ACTIVE, PROJECT_PENDING, PROJECT_VOTE_FAILED } from '@/lib/nance/types'
-import {
-  getProposalStatus,
-  STATUS_CONFIG,
-  STATUS_DISPLAY_LABELS,
-  ProposalStatus,
-} from '@/lib/nance/useProposalStatus'
+import { getProposalStatus } from '@/lib/nance/useProposalStatus'
+import { loadFinalReport } from '@/lib/project/finalReport'
 import { getProjectDisplayName } from '@/lib/project/getProjectDisplayName'
 import { isBlockedProject } from '@/lib/project/isBlockedProject'
+import { toProjectOwnerId } from '@/lib/project/projectOwnerId'
+import {
+  isServerRow,
+  type LockedTally,
+  lockedTally,
+  projectOutcome,
+  proposalField,
+  proposalText,
+  webLink,
+  withoutTitle,
+} from '@/lib/project/proposalText'
 import useProjectData, { Project } from '@/lib/project/useProjectData'
-import { computeMemberProposalTally } from '@/lib/proposals/computeMemberProposalTally'
 import { isProposalAuthor } from '@/lib/proposals/isProposalAuthor'
 import {
   getMemberProposalVMooneySnapshot,
@@ -39,6 +43,7 @@ import {
   resolveSnapshotVMooney,
   snapshotHasDistributions,
 } from '@/lib/proposals/vMooneySnapshots'
+import { readSafeOwners } from '@/lib/safe/readSafeOwners'
 import useSafe from '@/lib/safe/useSafe'
 import queryTable from '@/lib/tableland/queryTable'
 import { DistributionVote } from '@/lib/tableland/types'
@@ -49,128 +54,35 @@ import useContract from '@/lib/thirdweb/hooks/useContract'
 import { serverClient } from '@/lib/thirdweb/serverClient'
 import { fetchTotalVMOONEYs, fetchTotalVMOONEYsAtBlocks } from '@/lib/tokens/hooks/useTotalVMOONEY'
 import { isFetchableUrl } from '@/lib/utils/links'
+import { useActiveAccount } from '@/lib/wallet/hooks'
+import DirectoryShell from '@/components/directory/DirectoryShell'
+import home from '@/components/home/citizen/CitizenHome.module.css'
 import Container from '@/components/layout/Container'
-import ContentLayout from '@/components/layout/ContentLayout'
 import Head from '@/components/layout/Head'
 import { NoticeFooter } from '@/components/layout/NoticeFooter'
-import SectionCard from '@/components/layout/SectionCard'
-import SlidingCardMenu from '@/components/layout/SlidingCardMenu'
 import MarkdownWithTOC from '@/components/nance/MarkdownWithTOC'
 import ProposalEditSection from '@/components/nance/ProposalEditSection'
-import VotingResults from '@/components/nance/VotingResults'
 import AuthorCitizenLink from '@/components/project/AuthorCitizenLink'
 import CloseAndTallyButton from '@/components/project/CloseAndTallyButton'
-import WriteVoteSnapshotButton from '@/components/project/WriteVoteSnapshotButton'
 import MemberVoteSidebar from '@/components/project/MemberVoteSidebar'
 import ProjectJobsAndMarketplace from '@/components/project/ProjectJobsAndMarketplace'
+import styles from '@/components/project/ProjectPage.module.css'
 import SenateVote from '@/components/project/SenateVote'
-import SenateVoteSidebar from '@/components/project/SenateVoteSidebar'
+import WriteVoteSnapshotButton from '@/components/project/WriteVoteSnapshotButton'
 import TeamManageMembers from '@/components/subscription/TeamManageMembers'
 import TeamMembers from '@/components/subscription/TeamMembers'
 import TeamTreasury from '@/components/subscription/TeamTreasury'
 
-// Small inline tag that names the provenance of the rendered Member
-// Vote tally. Two states matter: 'snapshot' (numbers locked in
-// `MEMBER_PROPOSAL_VMOONEY_SNAPSHOTS`, audit-stable forever) vs 'live'
-// (live vMOONEY query during the active voting window — drifts post-
-// close because `balanceOf(addr, _t)` extrapolation is not truly
-// historical). When a snapshot is `historical` we also surface the
-// per-chain block-at-close so an external auditor can re-derive the
-// numbers via any explorer.
-function TallyProvenanceTag({
-  meta,
-}: {
-  meta?: {
-    source: 'snapshot' | 'live'
-    voteCloseTimestamp: number
-    method?: 'historical' | 'projected'
-    blockAtClose?: Record<string, number>
-  } | null
-}) {
-  if (!meta) return null
-  const closeIso = meta.voteCloseTimestamp
-    ? new Date(meta.voteCloseTimestamp * 1000).toISOString().slice(0, 10)
-    : null
-  if (meta.source === 'snapshot') {
-    const arbBlock = meta.blockAtClose?.arbitrum
-    const detail =
-      meta.method === 'historical' && arbBlock
-        ? `block #${arbBlock} on Arbitrum`
-        : meta.method === 'projected'
-        ? 'projected at close'
-        : null
-    return (
-      <div
-        className="inline-flex items-center gap-2 self-start rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-[11px] uppercase tracking-wider text-emerald-200"
-        title="Tally is locked: voting power is read via balanceOfAt(addr, _block) against the close-time block snapshotted in the NonProjectProposal table. Values won't drift even if voters change their locks later."
-      >
-        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-        <span className="font-semibold">Final tally</span>
-        {closeIso && <span className="opacity-70">· closed {closeIso}</span>}
-        {detail && <span className="opacity-70">· {detail}</span>}
-      </div>
-    )
-  }
+const PROJECT_TABS = ['report', 'proposal', 'team', 'treasury', 'jobs', 'marketplace'] as const
+type ProjectTab = (typeof PROJECT_TABS)[number]
 
-  // Live source has two sub-states the UI must distinguish:
-  //
-  //   1. Vote still open (voteCloseTimestamp in the future): "Live
-  //      tally" with the pulsing blue dot — current behavior.
-  //   2. Vote already closed but no snapshot row yet (close handler
-  //      mid-flight, or its snapshot write failed): "Awaiting
-  //      snapshot" amber pill, no pulse. Calling this "Live tally" in
-  //      this window misrepresents the state — the vote isn't moving
-  //      anymore, we're just waiting for the canonical pin to land.
-  //
-  // The post-close window is normally a few seconds (the close
-  // handler resolves blockAtClose and inserts the row before
-  // returning), but it can extend if the snapshot write throws and
-  // the EB needs to retry. Surfacing it as a distinct state makes
-  // that retry path obvious.
-  const nowSec = Math.floor(Date.now() / 1000)
-  const closeHasPassed = meta.voteCloseTimestamp != null && nowSec >= meta.voteCloseTimestamp
-  if (closeHasPassed) {
-    return (
-      <div
-        className="inline-flex items-center gap-2 self-start rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-[11px] uppercase tracking-wider text-amber-200"
-        title="Vote has closed but the on-chain snapshot row hasn't landed yet. The displayed numbers come from balanceOf(addr, _t), which is NOT truly historical — they may drift if a voter changes their lock before the snapshot lands. The close handler normally writes the snapshot in the same invocation; if you're seeing this for more than a minute, the snapshot write likely failed and an operator needs to retry."
-      >
-        <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
-        <span className="font-semibold">Awaiting snapshot</span>
-        {closeIso && <span className="opacity-70">· closed {closeIso}</span>}
-      </div>
-    )
-  }
-  return (
-    <div
-      className="inline-flex items-center gap-2 self-start rounded-full border border-blue-500/30 bg-blue-500/10 px-3 py-1 text-[11px] uppercase tracking-wider text-blue-200"
-      title="Live tally — voting power is queried with balanceOf(addr, _t) on every page load. This call extrapolates from each voter's latest lock entry, so the displayed numbers can drift if a voter changes their lock after the vote closes. Once the close handler writes a snapshot row, the tally switches to a drift-proof balanceOfAt lookup."
-    >
-      <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
-      <span className="font-semibold">Live tally</span>
-      {closeIso && <span className="opacity-70">· closes {closeIso}</span>}
-    </div>
-  )
-}
-
-function ProposalStatusBadge({ status }: { status: ProposalStatus }) {
-  const config = STATUS_CONFIG[status as keyof typeof STATUS_CONFIG] || {
-    bg: 'bg-gray-500/10',
-    border: 'border-gray-500/30',
-    text: 'text-gray-400',
-    dot: 'bg-gray-500',
-  }
-  const displayLabel = STATUS_DISPLAY_LABELS[status] ?? status
-  return (
-    <div
-      className={`inline-flex items-center gap-1.5 sm:gap-2 h-7 sm:h-9 px-2 sm:px-3 rounded-lg border ${config.bg} ${config.border}`}
-    >
-      <div className={`w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full ${config.dot}`} />
-      <span className={`text-xs sm:text-sm font-medium ${config.text} uppercase tracking-wider`}>
-        {displayLabel}
-      </span>
-    </div>
-  )
+const TAB_LABELS: Record<ProjectTab, string> = {
+  report: 'Final report',
+  proposal: 'Proposal',
+  team: 'Team',
+  treasury: 'Treasury',
+  jobs: 'Jobs',
+  marketplace: 'For sale',
 }
 
 type ProjectProfileProps = {
@@ -179,29 +91,26 @@ type ProjectProfileProps = {
   safeAddress: string
   safeOwners: string[]
   proposalJSON: any
+  /** The stored proposal couldn't be fetched, so what kind it is may be unknown. */
+  proposalFailed?: boolean
+  /** The final report's text. Missing when there is none, or when it didn't load. */
+  finalReport?: string
   votes: any[]
-  voteOutcome: any
+  voterNames?: Record<string, { id: string | number; name: string }>
+  /** The result the server stored when a governance proposal's member vote closed. */
+  locked?: LockedTally | null
   proposalStatus: any
   // address (lowercased or checksummed — we look up both) -> quadratic
   // voting power (sqrt of vMOONEY at the voting-window close).
   // Empty object when the proposal has no votes yet or isn't a
   // non-project proposal.
   addressToVotingPower: { [address: string]: number }
-  // Provenance for the rendered Member Vote tally. `source: 'snapshot'`
-  // means the numbers came from `MEMBER_PROPOSAL_VMOONEY_SNAPSHOTS` in
-  // `lib/proposals/vMooneySnapshots.ts` and are locked for audit.
-  // `source: 'live'` means we computed them from a live vMOONEY query
-  // and they may drift (vMOONEY's `balanceOf(addr, _t)` extrapolation
-  // is not truly historical). `null` for proposals without a Member
-  // Vote phase or with no voters yet.
-  voteSnapshotMeta?: {
-    source: 'snapshot' | 'live'
-    voteCloseTimestamp: number
-    method?: 'historical' | 'projected'
-    blockAtClose?: Record<string, number>
-    snapshotTakenAt?: number
-  } | null
+  /** 'snapshot' when voting power is read as it was at the close, 'live' when it can still move. */
+  voteSnapshotMeta?: { source: 'snapshot' | 'live'; voteCloseTimestamp: number } | null
   tempCheckApprovedTimestamp?: string
+  /** Whether the project has posted any, so empty tabs can stay hidden. */
+  hasJobs?: boolean
+  hasListings?: boolean
   pending?: boolean
 }
 
@@ -211,12 +120,17 @@ export default function ProjectProfile({
   safeAddress,
   safeOwners,
   proposalJSON,
+  proposalFailed,
+  finalReport,
   votes,
-  voteOutcome,
+  voterNames,
+  locked,
   proposalStatus,
   addressToVotingPower,
   voteSnapshotMeta,
   tempCheckApprovedTimestamp,
+  hasJobs,
+  hasListings,
   pending,
 }: ProjectProfileProps) {
   const router = useRouter()
@@ -243,16 +157,8 @@ export default function ProjectProfile({
     chain: selectedChain,
   })
 
-  const {
-    adminHatId,
-    managerHatId,
-    isManager,
-    isActive,
-    finalReportMarkdown,
-    totalBudget,
-    MDP,
-    isLoading: isLoadingProjectData,
-  } = useProjectData(projectContract, hatsContract, project)
+  const { adminHatId, managerHatId, isManager, isActive, finalReportMarkdown, finalReportFailed } =
+    useProjectData(projectContract, hatsContract, project, { finalReport })
 
   const safeData = useSafe(safeAddress)
   const isSigner = safeOwners.includes(address || '')
@@ -271,45 +177,30 @@ export default function ProjectProfile({
     return () => clearTimeout(timer)
   }, [pending, tokenId, router])
 
-  // Tabbed main column. The right rail (Senate + Member vote
-  // sidebars) is intentionally outside the tab system so the
-  // primary action stays visible across all four tabs.
-  type ProjectTab = 'proposal' | 'results' | 'treasury' | 'team' | 'jobs' | 'marketplace'
-  const [tab, setTab] = useState<ProjectTab>('proposal')
+  // A finished project opens on what came of it.
+  const defaultTab: ProjectTab = finalReport ? 'report' : 'proposal'
+  const askedTab = router.query.tab as ProjectTab
+  const [tab, setTab] = useState<ProjectTab>(
+    PROJECT_TABS.includes(askedTab) ? askedTab : defaultTab
+  )
 
   // Matches the operator relay's check in `pages/api/project/table-write.ts`.
   const canManageListings = isManager || isProposalAuthor(proposalJSON?.authorAddress, address)
 
-  // Hydrate from `?tab=` so deep links land on the right tab and
-  // browser back/forward navigates between tabs the user has
-  // already visited.
+  // Back and forward move between the tabs someone has opened.
   useEffect(() => {
-    const urlTab = router.query.tab
-    if (
-      typeof urlTab === 'string' &&
-      (urlTab === 'proposal' ||
-        urlTab === 'results' ||
-        urlTab === 'treasury' ||
-        urlTab === 'team' ||
-        urlTab === 'jobs' ||
-        urlTab === 'marketplace')
-    ) {
-      setTab(urlTab)
-    }
-  }, [router.query.tab])
+    const urlTab = router.query.tab as ProjectTab
+    setTab(PROJECT_TABS.includes(urlTab) ? urlTab : defaultTab)
+  }, [router.query.tab, defaultTab])
 
-  const handleTabChange = (next: string) => {
-    const nextTab = next as ProjectTab
+  const handleTabChange = (nextTab: ProjectTab) => {
     setTab(nextTab)
-    // `shallow + scroll: false`: don't re-run getServerSideProps
-    // and don't yank the user back to the top of the page when
-    // they're switching tabs — the rail is sticky and the tab
-    // strip itself sits inside the main column.
+    // Shallow, and without scrolling: only the tab changes.
     const { tab: _omit, ...restQuery } = router.query
     router.replace(
       {
         pathname: router.pathname,
-        query: nextTab === 'proposal' ? restQuery : { ...restQuery, tab: nextTab },
+        query: nextTab === defaultTab ? restQuery : { ...restQuery, tab: nextTab },
       },
       undefined,
       { shallow: true, scroll: false }
@@ -318,55 +209,30 @@ export default function ProjectProfile({
 
   if (pending) {
     return (
-      <Container>
-        <Head title="Proposal Submitted" />
-        <div className="flex flex-col items-center justify-center min-h-[60vh] text-center px-4">
-          <img
-            src="/assets/MoonDAO-Loading-Animation.svg"
-            alt="Loading..."
-            className="w-20 h-20 mb-6"
-          />
-          <h1 className="text-2xl font-bold text-white mb-3 font-heading">
-            Setting Up Your Proposal...
-          </h1>
-          <p className="text-gray-300 text-lg mb-2 max-w-md">
-            Your proposal (MDP-{tokenId}) was submitted successfully and is being set up.
-          </p>
-          <p className="text-gray-500 text-sm">
-            This page will automatically refresh. It usually takes a few seconds.
-          </p>
-          <div className="mt-6 flex items-center gap-2 text-gray-400 text-sm">
-            <svg
-              className="animate-spin h-4 w-4"
-              xmlns="http://www.w3.org/2000/svg"
-              fill="none"
-              viewBox="0 0 24 24"
-            >
-              <circle
-                className="opacity-25"
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                strokeWidth="4"
-              />
-              <path
-                className="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-              />
-            </svg>
-            Waiting for confirmation...
-          </div>
-        </div>
-      </Container>
+      <>
+        <Head title="Setting up your proposal" />
+        <DirectoryShell
+          title="Setting up your proposal"
+          intro={`MDP-${tokenId} was submitted. This page opens it as soon as it is ready, which usually takes a few seconds.`}
+          artwork="/assets/home-print/launch-land.webp"
+          focus="12% 70%"
+        >
+          <p role="status">Waiting for it to be saved…</p>
+        </DirectoryShell>
+        <NoticeFooter isFullwidth />
+      </>
     )
   }
 
-  const body = proposalJSON?.body || ''
-  const submittedDate = body.match(/^Date:\s*(.+)$/m)?.[1]?.trim() || null
-  const authorName = body.match(/^Author:\s*(.+)$/m)?.[1]?.trim() || null
+  const body: string = proposalJSON?.body || ''
   const displayName = getProjectDisplayName(project, proposalJSON)
+  const text = proposalText(body, displayName).trim()
+  const submittedDate = proposalField(body, 'Date')
+  // Only governance proposals have member votes, so votes tell the kind when the text is missing.
+  const showVotes = Boolean(proposalJSON?.nonProjectProposal) || votes.length > 0
+  const isProject = showVotes ? false : proposalFailed ? undefined : true
+  const reportLink = webLink(project.finalReportLink)
+  const originalLink = webLink(project.proposalLink)
 
   const totalBudgetDisplay = (() => {
     const match = body.match(/\*{0,2}Total\s+Budget\*{0,2}[:\s|]+(.+?)(?:\s*\||\s*$)/im)
@@ -381,42 +247,110 @@ export default function ProjectProfile({
       .join(' + ')
   })()
 
+  const voteMode: 'voting' | 'closed' | 'inactive' =
+    project.active === PROJECT_PENDING && proposalStatus === 'Voting'
+      ? 'voting'
+      : project.active !== PROJECT_PENDING
+      ? 'closed'
+      : 'inactive'
+  // The Senate votes first, on projects as well.
+  const senateIsVoting =
+    project.active === PROJECT_PENDING && proposalStatus === 'Temperature Check'
+
+  const available: Record<ProjectTab, boolean> = {
+    report: Boolean(project.finalReportIPFS),
+    proposal: true,
+    team: true,
+    treasury: Boolean(safeAddress),
+    jobs: Boolean(hasJobs) || canManageListings,
+    marketplace: Boolean(hasListings) || canManageListings,
+  }
+  const shownTab: ProjectTab = available[tab] ? tab : defaultTab
+
+  const teamHats = Array.isArray(hats) ? hats : []
+  const hasTeam = teamHats.some((hat: any) => hat?.wearers?.length > 0)
+  // `null` is what didn't load. The hats are asked for once the admin hat is known.
+  const teamFailed = adminHatId === null || hats === null
+  const teamIsLoading = !teamFailed && hats === undefined
+
+  const memberVote = showVotes && (
+    <div className={styles.aside}>
+      <MemberVoteSidebar
+        project={project}
+        votes={votes}
+        voterNames={voterNames}
+        addressToVotingPower={addressToVotingPower}
+        proposalStatus={proposalStatus}
+        mode={voteMode}
+        lockedTally={locked}
+        snapshotMeta={voteSnapshotMeta}
+        footer={
+          voteMode === 'voting' ? (
+            <CloseAndTallyButton
+              mdp={project.MDP}
+              tempCheckApprovedTimestamp={tempCheckApprovedTimestamp}
+            />
+          ) : (project.active === PROJECT_ACTIVE || project.active === PROJECT_VOTE_FAILED) &&
+            voteSnapshotMeta?.source === 'live' ? (
+            <WriteVoteSnapshotButton mdp={project.MDP} />
+          ) : null
+        }
+      />
+    </div>
+  )
+  const senateVote = (showVotes || senateIsVoting) && (
+    <div className={styles.aside}>
+      <SenateVote
+        mdp={project.MDP}
+        open={senateIsVoting}
+        closed={project.active !== PROJECT_PENDING}
+      />
+    </div>
+  )
+
   return (
-    <Container>
+    <>
       <Head title={displayName} description={project.description} />
-      <ContentLayout
-        header={displayName}
-        headerSize="max(20px, 3vw)"
-        maxWidth="1050px"
-        description={
-          <div className="flex flex-col gap-4">
-            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+      <DirectoryShell
+        title={displayName}
+        longTitle
+        artwork="/assets/home-print/launch-land.webp"
+        focus="12% 70%"
+        details={
+          <>
+            <ul className={styles.facts}>
+              <li>
+                <strong>
+                  {projectOutcome(project.active, proposalStatus, isProject, locked?.passed)}
+                </strong>
+              </li>
+              <li>MDP-{project.MDP}</li>
+              {project.quarter && project.year ? (
+                <li>
+                  Q{project.quarter} {project.year}
+                </li>
+              ) : null}
+              {submittedDate && <li>{submittedDate}</li>}
+              {totalBudgetDisplay && <li>Budget: {totalBudgetDisplay}</li>}
+            </ul>
+            <div className={styles.actions}>
               {proposalJSON?.authorAddress && (
                 <AuthorCitizenLink
                   authorAddress={proposalJSON.authorAddress}
                   citizenContract={citizenContract}
-                  authorName={authorName}
+                  authorName={proposalField(body, 'Author')}
                 />
               )}
-              <span className="inline-flex items-center h-7 sm:h-9 text-xs sm:text-sm font-mono text-gray-400 bg-white/5 border border-white/10 rounded-lg px-2 sm:px-3">
-                MDP-{project.MDP}
-              </span>
-              {project.quarter && project.year && (
-                <span className="inline-flex items-center h-7 sm:h-9 text-xs sm:text-sm text-gray-400 bg-white/5 border border-white/10 rounded-lg px-2 sm:px-3">
-                  Q{project.quarter} {project.year}
-                </span>
+              {reportLink && (
+                <a
+                  className={home.link}
+                  href={reportLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Final report
+                </a>
               )}
-              {submittedDate && (
-                <span className="inline-flex items-center h-7 sm:h-9 text-xs sm:text-sm text-gray-400 bg-white/5 border border-white/10 rounded-lg px-2 sm:px-3">
-                  {submittedDate}
-                </span>
-              )}
-              {totalBudgetDisplay && (
-                <span className="inline-flex items-center h-7 sm:h-9 text-xs sm:text-sm text-gray-400 bg-white/5 border border-white/10 rounded-lg px-2 sm:px-3">
-                  Budget:&nbsp;<span className="text-gray-200">{totalBudgetDisplay}</span>
-                </span>
-              )}
-              <ProposalStatusBadge status={proposalStatus} />
               <ProposalEditSection
                 proposalJSON={proposalJSON}
                 projectName={project.name}
@@ -424,297 +358,182 @@ export default function ProjectProfile({
                 proposalStatus={proposalStatus}
               />
             </div>
-          </div>
-        }
-        mainPadding
-        mode="compact"
-        popOverEffect={false}
-        isProfile
-        preFooter={
-          <NoticeFooter
-            defaultTitle="Need Help?"
-            defaultDescription="Submit a ticket in the support channel on MoonDAO's Discord!"
-            defaultButtonText="Submit a Ticket"
-            defaultButtonLink="https://moondao.com/discord"
-            imageWidth={200}
-            imageHeight={200}
-          />
+          </>
         }
       >
-        {(() => {
-          // Non-project proposals get the Snapshot/Nance-style two-column
-          // layout: proposal body on the left, a sticky vote sidebar
-          // running down the right with the live voter list and quadratic
-          // voting power. Project proposals fall back to a single column.
-          const showVoteSidebar = Boolean(proposalJSON?.nonProjectProposal)
-          const sidebarMode: 'voting' | 'closed' | 'inactive' =
-            project.active === PROJECT_PENDING && proposalStatus === 'Voting'
-              ? 'voting'
-              : project.active !== PROJECT_PENDING
-              ? 'closed'
-              : 'inactive'
+        <div id="page-container" className={memberVote || senateVote ? styles.columns : undefined}>
+          {/* On phones the vote that matters now comes before the long text, the other after. */}
+          {senateIsVoting ? senateVote : memberVote}
 
-          // Proposal tab — proposal-lifecycle content. Final Report
-          // (post-completion), Senate Vote interactive section
-          // (Temperature Check only), the proposal body itself, and
-          // Voting Results (post-tally, non-project proposals only).
-          const proposalPane = (
-            <div className="flex flex-col gap-4 sm:gap-6 min-w-0">
-              {finalReportMarkdown && (
-                <SectionCard header="Final Report" iconSrc="/assets/icon-star.svg">
-                  <div className="prose prose-invert max-w-none">
-                    <MarkdownWithTOC body={finalReportMarkdown} />
-                  </div>
-                </SectionCard>
-              )}
+          <div className={styles.main}>
+            <div role="group" aria-label="Show" className={styles.tabs}>
+              {PROJECT_TABS.filter((key) => available[key]).map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={styles.tab}
+                  aria-pressed={key === shownTab}
+                  onClick={() => handleTabChange(key)}
+                >
+                  {TAB_LABELS[key]}
+                </button>
+              ))}
+            </div>
 
-              {/* Senate Vote Section — only renders during Temperature
-                  Check, when senators still need the interactive 👍/👎
-                  buttons and OPERATORS need the Close Senate Vote
-                  control. Once the senate has tallied, the read-only
-                  breakdown lives in the right-rail `SenateVoteSidebar`
-                  (so it's persistent across Voting / Approved /
-                  Cancelled without consuming main-column real estate).
-                  Project proposals don't carry the on-chain Senate
-                  vote in the same way, so they're excluded. */}
-              {project.active === PROJECT_PENDING && proposalStatus === 'Temperature Check' && (
-                <SectionCard header="Senate Vote" iconSrc="/assets/icon-star.svg">
-                  <div className="bg-dark-cool lg:bg-darkest-cool rounded-[20px] p-4 sm:p-6">
-                    <SenateVote mdp={project.MDP} />
-                  </div>
-                </SectionCard>
-              )}
-
-              {/* Proposal body. The "Proposal" tab is the navigation;
-                  no need for a duplicate `Proposal` SectionCard
-                  header inside it. Just render the markdown on the
-                  same SectionCard surface for visual continuity. */}
-              <div className="md:bg-gradient-to-br md:from-slate-700/20 md:to-slate-800/30 md:backdrop-blur-xl md:border md:border-white/10 md:rounded-xl px-4 py-3 md:p-6 md:shadow-lg w-full">
-                <div className="px-0 sm:px-4 md:px-8 w-full">
-                  <div className="prose prose-base prose-invert max-w-none">
-                    <MarkdownWithTOC
-                      body={(() => {
-                        const full = proposalJSON.body || ''
-                        const idx = full.search(/^#{1,6}\s*Abstract/im)
-                        if (idx !== -1) return full.slice(idx)
-                        const plainIdx = full.search(/^\*{0,2}Abstract\*{0,2}\s*$/im)
-                        if (plainIdx !== -1) return full.slice(plainIdx)
-                        return full
-                      })()}
-                    />
-                  </div>
-                </div>
+            {shownTab === 'report' && (
+              <div className={styles.text}>
+                {finalReportMarkdown ? (
+                  <MarkdownWithTOC body={withoutTitle(finalReportMarkdown, displayName)} />
+                ) : (
+                  <p role="status">
+                    {finalReportFailed
+                      ? "The final report didn't load. Refresh the page to try again."
+                      : 'Loading the final report…'}
+                  </p>
+                )}
               </div>
-            </div>
-          )
+            )}
 
-          // Voting Results tab — only meaningful for non-project
-          // proposals that have actually closed. Aggregate verdict
-          // card; the right rail still carries the per-voter detail
-          // so members can correlate their own vote against the
-          // tally.
-          const hasVotingResults =
-            project.active !== PROJECT_PENDING && Boolean(proposalJSON?.nonProjectProposal)
-          const resultsPane = hasVotingResults ? (
-            <div className="md:bg-gradient-to-br md:from-slate-700/20 md:to-slate-800/30 md:backdrop-blur-xl md:border md:border-white/10 md:rounded-xl px-4 py-3 md:p-6 md:shadow-lg w-full">
-              <div className="bg-dark-cool lg:bg-darkest-cool rounded-[20px] p-5 flex flex-col gap-3">
-                <TallyProvenanceTag meta={voteSnapshotMeta} />
-                <VotingResults voteOutcome={voteOutcome} votes={votes} />
+            {shownTab === 'proposal' && (
+              <>
+                {text ? (
+                  <div className={styles.text}>
+                    <MarkdownWithTOC body={text} />
+                  </div>
+                ) : (
+                  <div className={styles.missing}>
+                    {project.description?.trim() && <p>{project.description}</p>}
+                    <p>
+                      {isFetchableUrl(project.proposalIPFS)
+                        ? "The proposal didn't load. Refresh the page to try again."
+                        : "This project's full proposal isn't stored on this page."}
+                    </p>
+                    {reportLink && (
+                      <a
+                        className={home.button}
+                        href={reportLink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Read the final report
+                      </a>
+                    )}
+                    {originalLink && (
+                      <a className={home.link} href={originalLink}>
+                        Read the original proposal
+                      </a>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+
+            {shownTab === 'treasury' && (
+              <div className={styles.treasury}>
+                <TeamTreasury
+                  isSigner={isSigner}
+                  safeData={safeData}
+                  multisigAddress={safeAddress}
+                  safeOwners={safeOwners}
+                  projectActive={project.active}
+                  hideHeader
+                />
               </div>
-            </div>
-          ) : null
+            )}
 
-          // Treasury tab — drop the SectionCard wrapper so the tab
-          // (already labelled "Treasury") is the only title, then
-          // re-create the SectionCard surface inline. `hideHeader`
-          // keeps TeamTreasury from rendering its own internal h2.
-          const treasuryPane = (
-            <div className="md:bg-gradient-to-br md:from-slate-700/20 md:to-slate-800/30 md:backdrop-blur-xl md:border md:border-white/10 md:rounded-xl md:shadow-lg w-full">
-              <TeamTreasury
-                isSigner={isSigner}
-                safeData={safeData}
-                multisigAddress={safeAddress}
-                safeOwners={safeOwners}
-                projectActive={project.active}
-                hideHeader
-              />
-            </div>
-          )
-
-          // Team tab — same pattern. The Manage Members button (only
-          // visible to managers) stays anchored to the top-right of
-          // the card so it doesn't get lost without a SectionCard
-          // header to host it.
-          const teamPane = (
-            <div className="md:bg-gradient-to-br md:from-slate-700/20 md:to-slate-800/30 md:backdrop-blur-xl md:border md:border-white/10 md:rounded-xl px-4 py-3 md:p-6 md:shadow-lg w-full">
-              {isManager && (
-                <div className="flex justify-end mb-3 md:mb-5">
-                  <TeamManageMembers
-                    account={account}
-                    hats={hats}
-                    hatsContract={hatsContract}
-                    teamContract={projectContract}
-                    teamId={tokenId}
-                    selectedChain={selectedChain}
-                    multisigAddress={safeAddress}
-                    adminHatId={adminHatId}
-                    managerHatId={managerHatId}
-                  />
-                </div>
-              )}
-              <SlidingCardMenu>
-                <div className="flex gap-2 md:gap-4">
-                  {hats?.[0].id && (
-                    <TeamMembers
+            {shownTab === 'team' && (
+              <>
+                {isManager && (
+                  <div className="flex justify-end mb-5">
+                    <TeamManageMembers
+                      account={account}
                       hats={hats}
                       hatsContract={hatsContract}
-                      citizenContract={citizenContract}
+                      teamContract={projectContract}
+                      teamId={tokenId}
+                      selectedChain={selectedChain}
+                      multisigAddress={safeAddress}
+                      adminHatId={adminHatId}
+                      managerHatId={managerHatId}
                     />
-                  )}
-                </div>
-              </SlidingCardMenu>
-            </div>
-          )
-
-          // The Voting Results tab only appears once there's
-          // something to show — i.e. the proposal has tallied. While
-          // the vote is still in-flight, we don't surface a ghost tab
-          // that would just render an empty card.
-          const showResultsTab = hasVotingResults
-
-          // If the user deep-links to ?tab=results on a proposal that
-          // doesn't (yet) have results, fall back to the proposal tab
-          // rather than rendering blank content.
-          const effectiveTab: ProjectTab = tab === 'results' && !showResultsTab ? 'proposal' : tab
-
-          // Underline-style tab bar matching the Mission/Launchpad
-          // pattern (`MissionInfo.tsx`): text-only, gray-500
-          // inactive, white + 2px indigo underline active, sitting
-          // on a thin `border-b`. `overflow-x-auto` keeps it
-          // single-row on phones.
-          const tabButton = (key: ProjectTab, label: string) => {
-            const isActive = effectiveTab === key
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => handleTabChange(key)}
-                className={`relative px-5 py-3 text-base md:text-lg font-semibold tracking-wide whitespace-nowrap transition-all duration-200 ${
-                  isActive ? 'text-white' : 'text-gray-500 hover:text-gray-300'
-                }`}
-              >
-                {label}
-                {isActive && (
-                  <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-3/4 h-[2px] bg-indigo-400 rounded-full" />
+                  </div>
                 )}
-              </button>
-            )
-          }
+                {hasTeam ? (
+                  <TeamMembers
+                    hats={teamHats}
+                    hatsContract={hatsContract}
+                    citizenContract={citizenContract}
+                  />
+                ) : (
+                  <p role="status">
+                    {teamIsLoading
+                      ? 'Loading the team…'
+                      : teamFailed
+                      ? "The team didn't load. Refresh the page to try again."
+                      : 'No team members are listed.'}
+                  </p>
+                )}
+              </>
+            )}
 
-          const mainColumn = (
-            <div className="flex flex-col gap-4 sm:gap-6 min-w-0">
-              <div className="flex items-center gap-1 border-b border-white/[0.08] overflow-x-auto max-w-full -mx-1 px-1">
-                {tabButton('proposal', 'Proposal')}
-                {showResultsTab && tabButton('results', 'Voting Results')}
-                {tabButton('treasury', 'Treasury')}
-                {tabButton('team', 'Team')}
-                {tabButton('jobs', 'Jobs')}
-                {tabButton('marketplace', 'Marketplace')}
-              </div>
+            {(shownTab === 'jobs' || shownTab === 'marketplace') && (
+              <ProjectJobsAndMarketplace
+                section={shownTab}
+                projectId={project.id}
+                selectedChain={selectedChain}
+                canManage={canManageListings}
+                isActive={isActive}
+              />
+            )}
+          </div>
 
-              {effectiveTab === 'proposal' && proposalPane}
-              {effectiveTab === 'results' && resultsPane}
-              {effectiveTab === 'treasury' && treasuryPane}
-              {effectiveTab === 'team' && teamPane}
-              {(effectiveTab === 'jobs' || effectiveTab === 'marketplace') && (
-                <ProjectJobsAndMarketplace
-                  section={effectiveTab}
-                  projectId={project.id}
-                  selectedChain={selectedChain}
-                  canManage={canManageListings}
-                  isActive={isActive}
-                />
-              )}
-            </div>
-          )
-
-          if (!showVoteSidebar) {
-            return (
-              <div id="page-container" className="pt-2 sm:pt-3 md:pt-4 pb-4 sm:pb-6 md:pb-8">
-                {mainColumn}
-              </div>
-            )
-          }
-
-          // The sidebar appears *first* in source order so on mobile the
-          // active CTA (Vote button) is above the proposal body — same
-          // reasoning as Snapshot's mobile layout. On lg+ the grid
-          // rebalances it to the right column. The Senate and Member
-          // Vote cards stack inside one sticky wrapper so they scroll
-          // together as a single unit (two independent `position:
-          // sticky` siblings would race each other for `top: 24px`).
-          return (
-            <div
-              id="page-container"
-              className="pt-2 sm:pt-3 md:pt-4 pb-4 sm:pb-6 md:pb-8 grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6"
-            >
-              {/* `lg:mt-[77px]` shifts the rail down on desktop so its
-                  top edge lines up with the start of the proposal
-                  pane (i.e. *below* the tab strip in the main column),
-                  not the tab strip itself. Math: tab button height
-                  `py-3 text-lg` ≈ 52px + 1px `border-b` + 24px
-                  `gap-6` between tab strip and pane = 77px. Mobile
-                  keeps the rail on top so the Vote CTA stays above
-                  the fold. */}
-              <div className="lg:order-2 lg:col-span-1 lg:mt-[77px] lg:sticky lg:top-24 lg:self-start flex flex-col gap-4">
-                {/* Member Vote sits on top while it's the active step
-                    — that's the primary action members can take right
-                    now, so it gets the eye-catching styling. The
-                    Senate Vote slot below renders as a "completed"
-                    reference card so members can still see how the
-                    proposal got past senate approval. Once voting is
-                    closed, the emphasis lifts and both panels render
-                    as peers. */}
-                <MemberVoteSidebar
-                  project={project}
-                  votes={votes}
-                  addressToVotingPower={addressToVotingPower}
-                  proposalStatus={proposalStatus}
-                  mode={sidebarMode}
-                  snapshotMeta={voteSnapshotMeta}
-                  footer={
-                    sidebarMode === 'voting' ? (
-                      <CloseAndTallyButton
-                        mdp={project.MDP}
-                        tempCheckApprovedTimestamp={tempCheckApprovedTimestamp}
-                      />
-                    ) : (project.active === PROJECT_ACTIVE ||
-                        project.active === PROJECT_VOTE_FAILED) &&
-                      voteSnapshotMeta?.source === 'live' ? (
-                      <WriteVoteSnapshotButton mdp={project.MDP} />
-                    ) : null
-                  }
-                />
-                <SenateVoteSidebar mdp={project.MDP} secondary={sidebarMode === 'voting'} />
-              </div>
-              <div className="lg:order-1 lg:col-span-2">{mainColumn}</div>
-            </div>
-          )
-        })()}
-      </ContentLayout>
-    </Container>
+          {senateIsVoting ? memberVote : senateVote}
+        </div>
+      </DirectoryShell>
+      <NoticeFooter isFullwidth />
+    </>
   )
+}
+
+/** The Safe that holds a project and its signers. Empty when they can't be read. */
+async function loadProjectSafe(
+  chain: typeof DEFAULT_CHAIN_V5,
+  projectId: Project['id']
+): Promise<{ safeAddress: string; safeOwners: string[] }> {
+  let safeAddress = ''
+  try {
+    safeAddress = await readContract({
+      contract: getContract({
+        client: serverClient,
+        address: PROJECT_ADDRESSES[getChainSlug(chain)],
+        abi: ProjectABI as any,
+        chain,
+      }),
+      method: 'ownerOf' as string,
+      params: [projectId],
+    })
+  } catch (error) {
+    console.error(`Failed to read ownerOf for project ${projectId}:`, error)
+  }
+  if (!safeAddress) return { safeAddress: '', safeOwners: [] }
+
+  try {
+    return { safeAddress, safeOwners: await readSafeOwners(chain, safeAddress) }
+  } catch (error) {
+    console.error(`Failed to read Safe owners for project ${projectId}:`, error)
+    return { safeAddress, safeOwners: [] }
+  }
 }
 
 export const getServerSideProps: GetServerSideProps = async ({ params, query: pageQuery }) => {
   try {
     const rawTokenId = params?.tokenId
-    const tokenId = Number.parseInt(String(rawTokenId), 10)
+    const tokenId = /^\d+$/.test(String(rawTokenId)) ? Number(rawTokenId) : NaN
 
     const chain = DEFAULT_CHAIN_V5
     const chainSlug = getChainSlug(chain)
 
-    if (Number.isNaN(tokenId)) {
+    if (!Number.isSafeInteger(tokenId)) {
       return {
         notFound: true,
       }
@@ -769,7 +588,6 @@ export const getServerSideProps: GetServerSideProps = async ({ params, query: pa
             votes: [],
             proposalStatus: 'Discussion',
             proposalJSON: {},
-            voteOutcome: {},
             tempCheckApprovedTimestamp: '0',
           },
         }
@@ -781,44 +599,57 @@ export const getServerSideProps: GetServerSideProps = async ({ params, query: pa
 
     const mdp = project?.MDP
 
-    let tempCheckApproved: any = false
-    let tempCheckFailed: any = false
-    let tempCheckApprovedTimestamp: any = '0'
-    try {
-      tempCheckApproved = await readContract({
+    // Everything from here to the proposal text is started now and awaited where it's
+    // used, so the page takes as long as the slowest read and not all of them added up.
+    // None of these reject: each falls back on its own.
+    const readTempCheck = (method: string, fallback: any): Promise<any> =>
+      readContract({
         contract: proposalContract,
-        method: 'tempCheckApproved' as string,
+        method,
         params: [mdp],
+      }).catch((error) => {
+        console.error(`Failed to read ${method} for MDP ${mdp}:`, error)
+        return fallback
       })
-      tempCheckFailed = await readContract({
-        contract: proposalContract,
-        method: 'tempCheckFailed' as string,
-        params: [mdp],
-      })
-      tempCheckApprovedTimestamp = await readContract({
-        contract: proposalContract,
-        method: 'tempCheckApprovedTimestamp' as string,
-        params: [mdp],
-      })
-    } catch (error) {
-      console.error(`Failed to read proposal contract for MDP ${mdp}:`, error)
-    }
-
-    let proposalStatus = getProposalStatus(project.active, tempCheckApproved, tempCheckFailed)
+    const tempCheck = Promise.all([
+      readTempCheck('tempCheckApproved', false),
+      readTempCheck('tempCheckFailed', false),
+      readTempCheck('tempCheckApprovedTimestamp', '0'),
+    ])
+    const safe = loadProjectSafe(chain, project.id)
+    // Unknown reads as "yes": an empty tab is better than a hidden role.
+    const ownerId = toProjectOwnerId(project.id)
+    const openPosts = Promise.all(
+      [JOBS_TABLE_NAMES, MARKETPLACE_TABLE_NAMES].map((tables) =>
+        queryTable(chain, `SELECT id FROM ${tables[chainSlug]} WHERE teamId = ${ownerId} LIMIT 1`)
+          .then((rows: any[]) => rows.length > 0)
+          .catch(() => true)
+      )
+    )
+    const finalReportText = project.finalReportIPFS
+      ? loadFinalReport(project.finalReportIPFS, 4000).catch((error) => {
+          console.error('Error fetching the final report:', error)
+          return undefined
+        })
+      : undefined
 
     let proposalJSON: any = {}
+    let proposalFailed = false
     if (isFetchableUrl(project.proposalIPFS)) {
       try {
         const proposalResponse = await fetch(project.proposalIPFS)
         if (!proposalResponse.ok) {
-          console.error(`Failed to fetch proposal IPFS: ${proposalResponse.status}`)
-        } else {
-          proposalJSON = await proposalResponse.json()
+          throw new Error(`Failed to fetch proposal IPFS: ${proposalResponse.status}`)
         }
+        proposalJSON = await proposalResponse.json()
       } catch (error) {
+        proposalFailed = true
         console.error('Error fetching proposal IPFS:', error)
       }
     }
+
+    const [tempCheckApproved, tempCheckFailed, tempCheckApprovedTimestamp] = await tempCheck
+    let proposalStatus = getProposalStatus(project.active, tempCheckApproved, tempCheckFailed)
 
     // Author-deleted proposals are treated as gone — 404 so a direct link
     // can't resurface a proposal the author removed.
@@ -846,7 +677,7 @@ export const getServerSideProps: GetServerSideProps = async ({ params, query: pa
     }
 
     let votes: DistributionVote[] = []
-    let voteOutcome = {}
+    let locked: LockedTally | null = null
     // address -> quadratic voting power (sqrt of vMOONEY at the voting
     // window close). Same number we'd use to tally on-chain, so the
     // sidebar list stays consistent with the eventual outcome. Empty
@@ -865,7 +696,7 @@ export const getServerSideProps: GetServerSideProps = async ({ params, query: pa
       blockAtClose?: Record<string, number>
       snapshotTakenAt?: number
     } | null = null
-    if (proposalJSON?.nonProjectProposal) {
+    if (proposalJSON?.nonProjectProposal || proposalFailed) {
       try {
         // Voting window is 5 days after temp-check approval. Must match
         // pages/api/proposals/nonProjectVote.ts and
@@ -910,7 +741,6 @@ export const getServerSideProps: GetServerSideProps = async ({ params, query: pa
           addressToVotingPower = Object.fromEntries(
             voteAddresses.map((address, index) => [address, Math.sqrt(vMOONEYs[index])])
           )
-          voteOutcome = computeMemberProposalTally(votes as any, addressToVotingPower)
           voteSnapshotMeta = {
             source: 'snapshot',
             voteCloseTimestamp: constantsSnapshot.voteCloseTimestamp,
@@ -944,7 +774,11 @@ export const getServerSideProps: GetServerSideProps = async ({ params, query: pa
                   })()
                 : null
             if (parsed && parsed.kind === 'snapshot') {
-              autoSnapshotPayload = parsed
+              // Anyone can add rows of their own. Only the server's says how the vote closed.
+              if (isServerRow(row)) {
+                autoSnapshotPayload = parsed
+                locked = lockedTally(row)
+              }
               return false
             }
             return true
@@ -973,7 +807,6 @@ export const getServerSideProps: GetServerSideProps = async ({ params, query: pa
             addressToVotingPower = Object.fromEntries(
               voteAddresses.map((address, index) => [address, Math.sqrt(vMOONEYs![index] ?? 0)])
             )
-            voteOutcome = computeMemberProposalTally(votes as any, addressToVotingPower)
             if (autoSnapshotPayload?.closeBlocks) {
               voteSnapshotMeta = {
                 source: 'snapshot',
@@ -1004,40 +837,25 @@ export const getServerSideProps: GetServerSideProps = async ({ params, query: pa
       }
     }
 
-    let safeAddress = ''
-    try {
-      const projectContract = getContract({
-        client: serverClient,
-        address: PROJECT_ADDRESSES[chainSlug],
-        abi: ProjectABI as any,
-        chain: chain,
-      })
+    // Voters who are Citizens show by name. Without this list they show by address.
+    const votersStatement = buildCitizenOwnerLookupStatement(
+      chainSlug,
+      votes.map((vote) => String(vote.address))
+    )
+    const voterRows: any[] = votersStatement
+      ? await queryTable(chain, votersStatement).catch(() => [])
+      : []
+    const voterNames = Object.fromEntries(
+      voterRows
+        .filter(({ name }) => name)
+        .map(({ id, name, owner }) => [String(owner).toLowerCase(), { id, name }])
+    )
 
-      safeAddress = await readContract({
-        contract: projectContract,
-        method: 'ownerOf' as string,
-        params: [project.id],
-      })
-    } catch (error) {
-      console.error(`Failed to read ownerOf for project ${project.id}:`, error)
-    }
-
-    let safeOwners: string[] = []
-    if (safeAddress) {
-      try {
-        const rpcUrl = getRpcUrlForChain({
-          client: serverClient,
-          chain: chain,
-        })
-        const safe = await Safe.init({
-          provider: rpcUrl,
-          safeAddress: safeAddress,
-        })
-        safeOwners = await safe.getOwners()
-      } catch (error) {
-        console.error('Error initializing Safe:', error)
-      }
-    }
+    const [{ safeAddress, safeOwners }, [hasJobs, hasListings], finalReport] = await Promise.all([
+      safe,
+      openPosts,
+      finalReportText,
+    ])
 
     return {
       props: {
@@ -1048,9 +866,14 @@ export const getServerSideProps: GetServerSideProps = async ({ params, query: pa
         votes,
         proposalStatus,
         proposalJSON,
-        voteOutcome,
+        proposalFailed,
+        voterNames,
+        locked,
+        ...(finalReport && { finalReport }),
         addressToVotingPower,
         voteSnapshotMeta,
+        hasJobs,
+        hasListings,
         tempCheckApprovedTimestamp: tempCheckApprovedTimestamp
           ? tempCheckApprovedTimestamp.toString()
           : '0',
@@ -1058,8 +881,7 @@ export const getServerSideProps: GetServerSideProps = async ({ params, query: pa
     }
   } catch (error) {
     console.error('Error in getServerSideProps:', error)
-    return {
-      notFound: true,
-    }
+    // An outage is not a missing project: a 404 here would drop it from search engines.
+    throw error
   }
 }

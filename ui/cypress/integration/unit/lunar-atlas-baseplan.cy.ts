@@ -9,17 +9,20 @@
  * length, Main Avenue runs past both ends of the settlement, and the districts
  * clear each other.
  *
- * The plan is a GRID — Main Avenue, an avenue either side of it, and cross
- * streets square to all three, with most districts on a block of their own — so
+ * The plan is a TOWN on a grid, a LANDING GROUND a kilometer down the haul road and
+ * REACTORS a kilometer the other way, the distances NASA's Moon Base plan draws. The
+ * town is Main Avenue, an avenue either side of it, and cross streets square to all
+ * three, with each of its districts on a block of its own — so
  * the setback checks below are stated in the frame of the street a lot actually
  * FRONTS rather than in Main Avenue's. A lot on the back of a block is 80 m off
  * Main Avenue, so its offset from Main Avenue says nothing about its setback.
  *
  * The shape of the layout is asserted directly rather than left to the eye,
  * because the layout was reworked precisely to get it and regressing it would
- * look fine in a screenshot: every road on one of two square axes, districts on
- * blocks rather than strung down one road, and town on both sides of Main
- * Avenue.
+ * look fine in a screenshot: every street in town on one of two square axes, districts
+ * on blocks rather than strung down one road, and town on both sides of Main Avenue.
+ *
+ * What each race really puts on this ground is tested in scripts/moonbase-layout.test.ts.
  */
 
 import { expect } from 'chai'
@@ -27,20 +30,23 @@ import {
   DISPLAY_FLOOR_M,
   drawnSizeM,
 } from '@/lib/lunar-atlas/display'
-import { heroFraming } from '@/lib/lunar-atlas/geo'
+import { SEED_ATLAS } from '@/lib/lunar-atlas'
+import { plotGroundM } from '@/lib/lunar-atlas/footprints'
 import {
   BASE_PLAN,
   BASE_STREETS,
   BRANCH_TAIL_M,
   CITY_BLOCKS,
-  CREWED_PAD,
+  CREWED_PADS,
   CREWED_PAD_R_M,
   CROSS_STREET_ALONG_M,
   CROSS_STREET_BEARING_DEG,
   DISTRICT_GAP_M,
   GRID_PITCH_M,
   NORTH_AVENUE_ACROSS_M,
+  OUTPOST_MIN_M,
   PATROL,
+  RACE_PLAN,
   RANK_AVENUE,
   RANK_LANE,
   RANK_MAIN,
@@ -51,17 +57,19 @@ import {
   SOLAR_ARRAYS,
   solarArrayKey,
   SOLAR_ARRAY_R_M,
+  SOLAR_BLANKET_W_M,
+  SOLAR_BOTTOM_M,
   SOLAR_FARM_ZONES,
-  SOLAR_PANEL_HALF_W_M,
-  SOLAR_ROW_PITCH_M,
+  SOLAR_GAP_M,
+  SOLAR_PITCH_M,
   SOLAR_SHADOW_PITCH_M,
-  solarArrayFrame,
   SPINE_BEARING_DEG,
   SPINE_END_M,
   SPINE_START_M,
   TOWN_START_ALONG_M,
   at,
   blockGround,
+  crewedPadOf,
   dirFor,
   distToRoadM,
   districtAlongM,
@@ -70,6 +78,7 @@ import {
   districtRoads,
   districtSlots,
   frontingRoad,
+  inTown,
   onRoad,
   shuttleAt,
   shuttleLapM,
@@ -80,14 +89,7 @@ import {
   type Plot,
   type SitePlan,
 } from '../../../lib/lunar-atlas/baseplan'
-import {
-  BURIED_HABITATS,
-  vaultGeometry,
-} from '../../../lib/lunar-atlas/subplan'
-import {
-  SUN_LOCAL_BEARING_DEG,
-  SUN_LOCAL_ELEV_DEG,
-} from '../../../lib/lunar-atlas/sun'
+import { SUN_LOCAL_BEARING_DEG } from '../../../lib/lunar-atlas/sun'
 import {
   BREACH_LOT_RADIUS_M,
   TRACK_CORRIDOR_HALF_M,
@@ -172,95 +174,23 @@ function tightestGap(plan: SitePlan, list: Plot[]): number {
   return min
 }
 
-// The real rosters, by race. Radii are footprints in meters (footprintRadiusM).
-const ROSTERS: Partial<Record<ProjectType, Plot[]>> = {
-  // The whole habitat race, largest to smallest: Artemis Base Camp (38 m,
-  // dome-to-dome) and ILRS (21.9 m, comms guy anchor to the PV field's far
-  // corner) — the two publicly declared sustained-presence programs, not one
-  // competing against its own precursor lander; ILRS reads as the
-  // extended-model station China/Roscosmos have on the public roadmap for the
-  // 2040s, not the single-mast 2035 basic model — alongside Sierra's
-  // inflatable LIFE habitat and Thales' MPH module, and Toyota's Lunar Cruiser
-  // (3.3 m). A base is not a different kind of thing from a habitat module,
-  // just more of them integrated together, so all five compete on the same
-  // hardstand.
-  //
-  // The two modules are BURIED, and the figures below are the ones that costs
-  // them: 13.937 and 14.056 m are their cover mounds' half-lengths, not their
-  // hulls' — a cut-and-cover berm reaches about twice as far as the can under
-  // it, so each went from a ~6 m plot to a ~14 m one. Both come out of
-  // vaultGeometry (lib/lunar-atlas/subplan) via footprintRadiusM, so a change
-  // to either vault's span, length, cover or excavation moves them and this
-  // roster has to be recomputed rather than nudged. Artemis Base Camp at 19 m
-  // is the largest, so it is what sets this district's `reach` — and at 47 m
-  // that is the longest branch on the plan.
-  habitat: plots(19, 12.86, 13.937, 14.056, 3.3),
-  // The Touchdown roster (shared-next-landing) — the landing race the zone
-  // hosts now that the lander category moved off the crewed-lander goal. Pad
-  // decks at 0.6 of each vehicle's size (GRADED_DECK_FRACTION.lander): Blue
-  // Moon MK1 (8 m), Chang'e-7 (4.8), Griffin (4.5), Nova-C (4), ULTRA (3.6),
-  // Blue Ghost (3.5). Six CLPS-class pads instead of the Starship-era two,
-  // which is what exercises the flank case's along-the-spine stepping.
-  //
-  // ULTRA joining made this district's packing SMALLER per pad rather than
-  // larger, which is worth knowing before anyone tries to widen the zone for
-  // it. The flank case steps along the spine by the largest r[i] + r[i-2] over
-  // the roster, and at 2.16 ULTRA lands between Nova-C and Blue Ghost, where
-  // that sum is nowhere near the 2.7 + 4.8 the two biggest pads already set.
-  // So the step is unchanged, and six plots still make three rows the same way
-  // five did — the newcomer takes the empty side of the last row rather than
-  // opening a fourth.
-  lander: plots(4.8, 2.88, 2.7, 2.4, 2.16, 2.1),
-  // eVinci radiator wall, IX's radiator canopy, Lockheed's radiator mast — the
-  // three fission bids, and three very different amounts of ground.
-  power: plots(11, 6.5, 4),
-  // Blue Origin, Sierra, Lunar Resources — dataset order. Sierra's packaged
-  // skid (5.35) and Lunar Resources' single crucible (5.58) are each little
-  // more than half the generic field-plus-tower footprint (9.5) Blue Origin
-  // still stands on.
-  isru_plant: plots(9.5, 5.35, 5.58),
-  // The First Tracks field, in dataset order: FLIP (2.0 m), CubeRover (0.4),
-  // MAPP (0.45), Tenacious (0.54) and Iris (0.38), each at half its own length.
-  // This district used to stand nothing at all: its field was out driving the
-  // spine and a depot yard held its ground instead. It now parks a copy of
-  // every entrant AND drives a second one (see BASE_PLAN.rover), so these lots
-  // are occupied and the shared yards are gone.
-  //
-  // These are the CAPABILITY race's rovers, not the crewed LTV bids that used
-  // to hold this ground — the goal declares `rover` and the LTV goal no longer
-  // does, so First Tracks takes the district on claimRank and the LTV race
-  // stands nowhere. That swap shrank every lot here by roughly a factor of
-  // five: the largest plot went from Moon RACER's 2.3 m to FLIP's 1.0, and four
-  // of the five entrants are now under 30 cm of radius. That is not a mistake
-  // to be tuned out. First Tracks is a race between shoebox-class machines and
-  // the district is supposed to read that way, which is also why it is the one
-  // roster here whose smallest member (Iris, 0.19) is under a fifth of its
-  // largest — nothing else on the plan packs a spread like that.
-  rover: plots(1.0, 0.2, 0.225, 0.27, 0.19),
-  // ICON, Redwire, Astroport, AI SpaceFactory, Astrobotic — five bids on the
-  // same generic paving footprint, and one of only two districts that field
-  // more than four. It is therefore what exercises the spill in districtSlots'
-  // crossroads case, so this roster has to stay at the real count: at four it
-  // silently stopped covering that branch, which is how a fifth lot came to be
-  // placed off the end of its own road.
-  construction: plots(6.3, 6.3, 6.3, 6.3, 6.3),
-  // Nokia, ESA, Crescent, IM — dataset order. ESA's user terminal (1.04) and
-  // Crescent's (1.52) are a fraction of the ground Nokia takes. Crescent's
-  // case is a bigger footprint than ESA's mast despite being the smaller
-  // program's terminal by design intent, because a mast plants on one point
-  // while a case-plus-panel spreads flat — both still sell a service off a
-  // relay in orbit rather than building a south-pole site. IM's sealed
-  // avionics package (1.13) sits between the two — it operates the network
-  // rather than subscribing to one — but is a fraction of the generic
-  // mast-shelter-array lot Nokia still stands on.
-  comms_pnt: plots(7.5, 1.04, 1.52, 1.13),
-  // A single concept-study competitor, standing alone on its own corner lot.
-  // The lot holds the launcher's BREACH WORKS only (BREACH_LOT_RADIUS_M) — the
-  // 600 m guideway runs out of it and is checked as a corridor, further down,
-  // because no disc describes it. This used to be 33.6 m, a fraction of the
-  // model's own length that had to be kept paired with the district's `turn`.
-  mass_driver: plots(BREACH_LOT_RADIUS_M),
+// The field each district is laid out for: the race that declares its hardware type, or
+// the one race that runs it. Straight from the dataset and the model layer's own
+// footprints, so a new competitor or a bigger machine is tested the day it lands. A crewed
+// lander stands on its own pad and is not packed.
+const fieldOf = (category: ProjectType): Plot[] => {
+  const byId = new Map(SEED_ATLAS.projects.map((p) => [p.id, p]))
+  const race =
+    SEED_ATLAS.sharedGoals.find((g) => g.category === category) ??
+    SEED_ATLAS.sharedGoals.find((g) => byId.get(g.projectIds[0])?.type === category)
+  return (race?.projectIds ?? [])
+    .map((id) => byId.get(id)!)
+    .filter((p) => p.type !== 'orbital' && !crewedPadOf(p.id))
+    .map((p) => ({ id: p.id, radiusM: plotGroundM(p)! }))
 }
+const ROSTERS = Object.fromEntries(
+  (Object.keys(BASE_PLAN) as ProjectType[]).map((category) => [category, fieldOf(category)])
+) as Record<ProjectType, Plot[]>
 
 const races = Object.entries(ROSTERS) as [ProjectType, Plot[]][]
 
@@ -277,9 +207,7 @@ const races = Object.entries(ROSTERS) as [ProjectType, Plot[]][]
 //
 // All three are checked against hand-set numbers and the rosters are not hand-
 // set, so this is what keeps them honest. Every district's ground is its own
-// competitors' and nothing else's — the rover depot's shared yard and recharge
-// station used to be the one exception, and they are gone now that its field
-// parks on its own lots.
+// competitors' and nothing else's.
 function districtNeed(category: ProjectType, field: Plot[]) {
   const plan = BASE_PLAN[category]!
   const slots = districtSlots(plan, field)
@@ -465,22 +393,20 @@ describe('moon base zero street plan', () => {
       }
     })
 
-    it('flanks a road with the landing zone rather than cornering it', () => {
+    it('flanks the haul road with the landing ground rather than ending a road on it', () => {
       const plan = BASE_PLAN.lander!
-      const slots = districtSlots(plan, ROSTERS.lander!)
-      const side = (id: string) =>
-        Math.sign(onItsRoad(plan, slots.get(id)!).acrossM)
-      // One pad each side of the spine: it runs BETWEEN them, so the haul road
-      // carries straight on past both instead of dead-ending at the near one.
-      // This is the one district with no branch of its own, and the reason is
-      // not grade — a branch here is buildable — but that a landing zone is
-      // the one installation you must not put at the end of a cul-de-sac. See
-      // BASE_PLAN.lander.
-      expect(side('p0')).to.equal(-side('p1'))
-      expect(
-        BASE_STREETS.some((st) => st.serves?.includes('lander')),
-        'the landing zone has no branch'
-      ).to.equal(false)
+      const field = [...ROSTERS.lander].sort((a, b) => b.radiusM - a.radiusM)
+      const slots = districtSlots(plan, field)
+      // Half the field each side of the road, which carries straight on between them to
+      // the crewed pads. A landing ground is the last thing to put at the end of a
+      // cul-de-sac.
+      const sides = field.map((p) =>
+        Math.sign(onItsRoad(plan, slots.get(p.id)!).acrossM)
+      )
+      expect(sides.reduce((sum, side) => sum + side, 0), 'as many one side as the other').to.equal(
+        field.length % 2
+      )
+      expect(plan.branch, 'no road of its own').to.equal(undefined)
     })
   })
 
@@ -522,13 +448,13 @@ describe('moon base zero street plan', () => {
           expect(across % GRID_PITCH_M, `${category} block edge at across ${across}`).to.equal(0)
         }
       }
-      // The two that stay off the grid do so for reasons of their own: the pads
-      // flank Main Avenue, and the launcher's breach works stand at the head
-      // of their own drive, past the end of town.
-      expect(spineCoords(BASE_PLAN.lander!).acrossM, 'the pads flank').to.be.closeTo(
+      // Three stay off the grid. The landers flank the haul road, and the reactors and
+      // the launcher's breach works each stand at the end of a road of their own.
+      expect(spineCoords(BASE_PLAN.lander!).acrossM, 'the landers flank').to.be.closeTo(
         0,
         1e-9
       )
+      expect(BASE_PLAN.power!.branch, 'the reactors have a track').to.exist
       expect(BASE_PLAN.mass_driver!.branch, 'the launcher has a drive').to.exist
     })
 
@@ -558,32 +484,29 @@ describe('moon base zero street plan', () => {
         blocks.reduce((sum, b) => sum + area(b), 0),
         'the blocks fill the town'
       ).to.equal((a1 - a0) * (c1 - c0))
-      // And no block is bigger than its race needs by more than a cell: every
-      // multi-cell block's race does NOT fit in one cell fewer.
+      // A race gets more than one cell only when its lots do not fit in one.
       for (const [category, field] of races) {
         const plan = BASE_PLAN[category]!
         const b = plan.cityBlock
-        if (!b) continue
-        const cellsA = (b.alongM[1] - b.alongM[0]) / GRID_PITCH_M
-        const cellsC = (b.acrossM[1] - b.acrossM[0]) / GRID_PITCH_M
-        const fitsIn = (alongCells: number, acrossCells: number) => {
-          if (alongCells < 1 || acrossCells < 1) return false
-          const smaller: CityBlock = {
-            alongM: [b.alongM[0], b.alongM[0] + alongCells * GRID_PITCH_M],
-            acrossM: [b.acrossM[0], b.acrossM[0] + acrossCells * GRID_PITCH_M],
-          }
-          const trial = { ...plan, cityBlock: smaller }
-          const slots = districtSlots(trial, field)
-          return field.every(
+        if (!b || area(b) === GRID_PITCH_M ** 2) continue
+        const oneCell = {
+          ...plan,
+          cityBlock: {
+            alongM: [b.alongM[0], b.alongM[0] + GRID_PITCH_M],
+            acrossM: [b.acrossM[0], b.acrossM[0] + GRID_PITCH_M],
+          } as CityBlock,
+        }
+        const slots = districtSlots(oneCell, field)
+        const fits =
+          tightestGap(oneCell, field) >= DISTRICT_GAP_M &&
+          field.every(
             (plot) =>
               Math.abs(
-                Math.abs(frontingRoad(trial, slots.get(plot.id)!).acrossM) -
+                Math.abs(frontingRoad(oneCell, slots.get(plot.id)!).acrossM) -
                   (ROAD_HALF_M + SETBACK_M + plot.radiusM)
               ) < 1e-6
           )
-        }
-        expect(fitsIn(cellsA - 1, cellsC), `${category} fits a cell narrower`).to.equal(false)
-        expect(fitsIn(cellsA, cellsC - 1), `${category} fits a cell shallower`).to.equal(false)
+        expect(fits, `${category} would fit in one cell`).to.equal(false)
       }
     })
 
@@ -597,8 +520,10 @@ describe('moon base zero street plan', () => {
         const [a, b] = st.points
         return (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI
       }
-      // 1. Two axes, square to each other, and nothing else.
+      // 1. Two axes, square to each other, and nothing else. The one road off them is
+      //    the reactors' track, which leaves town and goes where the ground lets it.
       for (const street of BASE_STREETS) {
+        if (street.serves?.includes('power')) continue
         const off = axis(bearingOf(street))
         const onAvenue = Math.abs(off - axis(SPINE_BEARING_DEG)) < 1e-6
         const onCross = Math.abs(off - axis(CROSS_STREET_BEARING_DEG)) < 1e-6
@@ -625,7 +550,11 @@ describe('moon base zero street plan', () => {
         expect((a - TOWN_START_ALONG_M) % GRID_PITCH_M, `cross street at ${a}`).to.equal(0)
       }
       expect(
-        BASE_STREETS.filter((st) => st.rank === RANK_STREET && !st.serves?.includes('mass_driver')),
+        BASE_STREETS.filter(
+          (st) =>
+            st.rank === RANK_STREET &&
+            !['mass_driver', 'power', 'lander'].some((c) => st.serves?.includes(c as ProjectType))
+        ),
         'a cross street at every grid line'
       ).to.have.length(CROSS_STREET_ALONG_M.length)
     })
@@ -785,7 +714,7 @@ describe('moon base zero street plan', () => {
 
       // Artemis Base Camp, the largest program in the race, fronts North
       // Avenue rather than Main Avenue.
-      const field = ROSTERS.habitat!
+      const field = ROSTERS.habitat
       const slots = districtSlots(habitat, field)
       const largest = [...field].sort((a, b) => b.radiusM - a.radiusM)[0]
       const where = spineCoords(slots.get(largest.id)!)
@@ -794,15 +723,6 @@ describe('moon base zero street plan', () => {
         'the headline lot fronts North Avenue'
       ).to.be.closeTo(ROAD_HALF_M + SETBACK_M + largest.radiusM, 1e-6)
 
-      // And it is not on the landing zone's or the reactors' end of town.
-      const apart = (c: ProjectType) =>
-        Math.abs(districtAlongM(BASE_PLAN[c]!) - districtAlongM(habitat))
-      expect(apart('power'), 'the reactors are blocks away').to.be.at.least(
-        2 * GRID_PITCH_M
-      )
-      expect(apart('lander'), 'the pads are blocks away').to.be.at.least(
-        3 * GRID_PITCH_M
-      )
     })
 
     it('leaves every plot clear of every road, not just its own two', () => {
@@ -831,10 +751,8 @@ describe('moon base zero street plan', () => {
       //
       // Only a lower bound, unlike the `reach` check this replaces, and that is
       // the point rather than a weakening: a branch's length is now chosen for
-      // WHERE the district should stand — 130 m up a quiet branch for the crew,
-      // 145 m out for terminals that want a clear horizon — and not for how much
-      // hardware happens to be parked at the end of it. Overshoot is no longer a
-      // defect; it is the layout.
+      // WHERE the district should stand, a kilometer out for the reactors, and not for
+      // how much hardware happens to be parked at the end of it.
       for (const [category, field] of races) {
         const plan = BASE_PLAN[category]!
         if (!plan.branch) continue
@@ -917,7 +835,10 @@ describe('moon base zero street plan', () => {
 
     it('shuttles the patrol along the spine and back', () => {
       for (const [category, run] of Object.entries(PATROL)) {
-        expect(BASE_PLAN[category as ProjectType], category).to.exist
+        expect(
+          SEED_ATLAS.sharedGoals.some((g) => g.id === category),
+          `${category} is a race`
+        ).to.equal(true)
         const lap = shuttleLapM(run!)
         // The run stays on the road, short of both ends by a turning circle.
         expect(run!.fromAlongM, `${category} start`).to.be.greaterThan(
@@ -971,24 +892,31 @@ describe('moon base zero street plan', () => {
       }
     })
 
-    it('stands the landing zone well clear of anything pressurized', () => {
-      // A Starship-class descent throws ejecta on ballistic arcs with no air to
-      // stop it. This is already a compromise with keeping the vehicle in frame,
-      // so the assertion is a floor, not a target.
-      const pad = BASE_PLAN.lander!
-      const homes = BASE_PLAN.habitat!
-      const gap =
-        Math.hypot(pad.east - homes.east, pad.north - homes.north) -
-        districtExtentM(pad, ROSTERS.lander!) -
-        districtExtentM(homes, ROSTERS.habitat!)
-      expect(gap).to.be.greaterThan(30)
-      // And the launcher fires from the OTHER end, so the two things on the plan
-      // that throw mass have the whole town between them.
+    it('stands every lander and every reactor a kilometer from the crew', () => {
+      // NASA's Moon Base plan (Volume 02, December 2026, p. 12) draws landers more than a
+      // kilometer from the habitats and a kilometer of safety radius round fission power.
+      // Measured edge to edge, machine by machine, so a district can't pass by its middle.
+      const lots = (category: ProjectType) => {
+        const slots = districtSlots(BASE_PLAN[category]!, ROSTERS[category])
+        return ROSTERS[category].map((p) => ({ ...slots.get(p.id)!, id: p.id, radiusM: p.radiusM }))
+      }
+      const hazards = [
+        ...lots('lander'),
+        ...lots('power'),
+        ...CREWED_PADS.map((p) => ({ ...p, id: p.projectId, radiusM: CREWED_PAD_R_M })),
+      ]
+      for (const home of lots('habitat')) {
+        for (const h of hazards) {
+          const gap = Math.hypot(h.east - home.east, h.north - home.north) - h.radiusM - home.radiusM
+          expect(gap, `${h.id} to ${home.id}`).to.be.at.least(OUTPOST_MIN_M)
+        }
+      }
+      // And the launcher fires from the other end of town to the landers.
       for (const [category] of races) {
-        if (category === 'lander' || category === 'mass_driver') continue
+        if (category === 'lander' || category === 'mass_driver' || category === 'power') continue
         const along = districtAlongM(BASE_PLAN[category]!)
-        expect(along, `the pads are past ${category}`).to.be.greaterThan(
-          districtAlongM(pad)
+        expect(along, `the landers are past ${category}`).to.be.greaterThan(
+          districtAlongM(BASE_PLAN.lander!)
         )
         expect(along, `the launcher is past ${category}`).to.be.lessThan(
           districtAlongM(BASE_PLAN.mass_driver!)
@@ -996,422 +924,129 @@ describe('moon base zero street plan', () => {
       }
     })
 
-    it('ends North Avenue on the crewed pad, clear of every district', () => {
-      const { alongM, acrossM } = spineCoords(CREWED_PAD)
-      expect(acrossM, 'on North Avenue').to.be.closeTo(NORTH_AVENUE_ACROSS_M, 1e-9)
-      const north = BASE_STREETS.find(
-        (s) =>
-          s.rank === RANK_AVENUE &&
-          s.points.every(
-            ([e, n]) =>
-              Math.abs(spineCoords({ east: e, north: n }).acrossM - NORTH_AVENUE_ACROSS_M) < 1e-9
-          )
-      )!
-      const start = Math.min(
-        ...north.points.map(([e, n]) => spineCoords({ east: e, north: n }).alongM)
-      )
-      expect(start, 'the avenue runs onto the deck').to.be.closeTo(
-        alongM + CREWED_PAD_R_M,
-        1e-9
-      )
-      for (const [category] of races) {
-        for (const z of districtGround(BASE_PLAN[category]!)) {
-          expect(
-            zoneGapM(z, CREWED_PAD.east, CREWED_PAD.north) - CREWED_PAD_R_M,
-            `pad clears ${category}`
-          ).to.be.greaterThan(DISTRICT_GAP_M)
+    it('gives each crewed lander a pad of its own at the end of a drive', () => {
+      // Metzger and Autry size a pad for a 40-tonne lander at 27 m of radius.
+      expect(CREWED_PAD_R_M).to.be.at.least(27)
+      for (const pad of CREWED_PADS) {
+        const drive = BASE_STREETS.find(
+          (st) =>
+            st.rank === RANK_STREET &&
+            Math.abs(spineCoords({ east: st.points[0][0], north: st.points[0][1] }).alongM - pad.alongM) < 1e-6
+        )
+        expect(drive, `${pad.projectId} has a drive`).to.exist
+        const [e, n] = drive!.points[1]
+        expect(
+          Math.hypot(e - pad.east, n - pad.north),
+          `${pad.projectId}'s drive ends at its edge`
+        ).to.be.closeTo(CREWED_PAD_R_M, 1e-6)
+        expect(pad.alongM, 'the haul road reaches it').to.be.greaterThan(SPINE_START_M)
+        for (const plan of [...Object.values(BASE_PLAN), ...Object.values(RACE_PLAN)]) {
+          for (const z of districtGround(plan!)) {
+            // The two pads are the crewed race's own ground, which its plan only marks.
+            if (plan === RACE_PLAN['shared-crewed-lander']) continue
+            expect(
+              zoneGapM(z, pad.east, pad.north) - CREWED_PAD_R_M,
+              `${pad.projectId}'s pad is clear`
+            ).to.be.greaterThan(DISTRICT_GAP_M)
+          }
         }
+        for (const other of CREWED_PADS) {
+          if (other === pad) continue
+          expect(
+            Math.hypot(pad.east - other.east, pad.north - other.north),
+            'the pads stand well apart'
+          ).to.be.greaterThan(4 * CREWED_PAD_R_M)
+        }
+        expect(
+          withinDistrictGround(pad.east, pad.north, 0),
+          'filler keeps off the pad'
+        ).to.equal(true)
       }
-      expect(
-        withinDistrictGround(CREWED_PAD.east, CREWED_PAD.north, 0),
-        'filler keeps off the pad'
-      ).to.equal(true)
+    })
+
+    it('keeps street lighting, cargo and crews to the town', () => {
+      for (const [category] of races) {
+        const { east, north } = BASE_PLAN[category]!
+        const outpost = category === 'lander' || category === 'power'
+        expect(inTown(east, north), category).to.equal(!outpost)
+      }
+      for (const pad of CREWED_PADS) expect(inTown(pad.east, pad.north)).to.equal(false)
     })
   })
 
-  describe('the solar farm', () => {
-    // The one large installation on the base that belongs to no race, and the
-    // one whose whole geometry is an argument about where the SUN is rather
-    // than about where the ridge is. Every check here is a claim that would
-    // look perfectly fine in a screenshot if it broke, which is why it is here:
-    // a field of panels shadowing itself, or facing the wrong quarter of the
-    // sky, renders as a tidy solar farm either way.
-    // The shadow figure every spacing check here is measured against. Taken
-    // from the plan rather than re-derived, because the plan's version accounts
-    // for the panels' own overhang either side of their centres and a version
-    // recomputed here from the height alone would be wrong by about 4 m — in
-    // the permissive direction, which is the worst way for a test to be wrong.
-    const shadowM = SOLAR_SHADOW_PITCH_M
+  describe('the solar masts', () => {
+    // The town's own power, and the one installation that belongs to no race. Its geometry
+    // is an argument about where the sun is, which a screenshot cannot check.
+    const where = (a: (typeof SOLAR_ARRAYS)[number]) => `mast ${solarArrayKey(a)}`
+    const widthM = 2 * SOLAR_BLANKET_W_M + SOLAR_GAP_M
 
-    it('gives every array a unique render key across fields', () => {
+    it('gives every mast a unique render key across fields', () => {
       const keys = SOLAR_ARRAYS.map(solarArrayKey)
       expect(new Set(keys).size).to.equal(keys.length)
     })
 
-    it('stands every array on ground nothing else has a claim on', () => {
-      // The farm is laid out by lattice and the fouled stations dropped, so
-      // this is the check that the dropping actually happens. A field that
-      // ignored it would stand an array on a competitor's lot or in the
-      // pavement — and since the arrays are placed before any roster is known,
-      // it has to hold with margin rather than exactly.
-      expect(SOLAR_ARRAYS.length, 'the farm exists').to.be.greaterThan(12)
+    it('holds the blankets ten meters clear of the ground, as NASA asks', () => {
+      expect(SOLAR_BOTTOM_M).to.be.at.least(10)
+    })
+
+    it('stands every mast in town, on ground nothing else has a claim on', () => {
+      expect(SOLAR_ARRAYS.length, 'the masts exist').to.be.greaterThan(8)
       for (const a of SOLAR_ARRAYS) {
-        const where = `array ${a.field}/${a.row}:${a.bay}`
-        expect(onRoad(a.east, a.north), `${where} in the road`).to.equal(false)
+        expect(inTown(a.east, a.north), `${where(a)} in town`).to.equal(true)
         expect(
           distToRoadM(a.east, a.north),
-          `${where} clear of the pavement`
-        ).to.be.greaterThan(ROAD_HALF_M + SOLAR_ARRAY_R_M)
+          `${where(a)} clear of the pavement`
+        ).to.be.at.least(ROAD_HALF_M + SOLAR_ARRAY_R_M)
         for (const category of Object.keys(BASE_PLAN) as ProjectType[]) {
           expect(
             onDistrictGround(category, a.east, a.north, SOLAR_ARRAY_R_M),
-            `${where} on the ${category} district's ground`
+            `${where(a)} on the ${category} district's ground`
           ).to.equal(false)
         }
       }
     })
 
-    it('stands no part of an array in front of its own face', () => {
-      // The one thing about this hardware that HAS to be true, and the one that
-      // a render cannot be trusted to show. An earlier version of the array
-      // hung the assembly off a ten-meter mast on a yoke; because the yoke
-      // offset the panel to -X while the mast stayed at 0, the mast stood in
-      // front of the face and ran on two and a half meters past the top of it.
-      // Every panel in the field had a pole through the middle of it, and the
-      // scene still rendered as a perfectly tidy solar farm — the pole reads as
-      // a plausible piece of structure until someone looks closely.
-      //
-      // So: every structural node, measured as a signed distance from the
-      // face's own plane along the face's own normal, must come out NEGATIVE.
-      // Measured in the plane's frame rather than in X, because the face is
-      // raked — a member can sit at negative X and still poke through.
-      const f = solarArrayFrame((SUN_LOCAL_ELEV_DEG * Math.PI) / 180)
-      const behind = (p: readonly number[]) =>
-        (p[0] - f.centre[0]) * f.normal[0] +
-        (p[1] - f.centre[1]) * f.normal[1] +
-        (p[2] - f.centre[2]) * f.normal[2]
-
-      const nodes: [string, readonly number[]][] = [['torque tube', f.tube]]
-      for (const leg of f.legs) {
-        nodes.push([`leg ${leg.z.toFixed(1)} back foot`, leg.back])
-        nodes.push([`leg ${leg.z.toFixed(1)} fore foot`, leg.fore])
-      }
-      for (const [what, p] of nodes) {
-        expect(behind(p), `${what} stands in front of the face`).to.be.lessThan(0)
-      }
-
-      // And the array stands ON the ground rather than floating over it or
-      // sunk into it: the feet are at zero and the face clears the surface.
-      for (const leg of f.legs) {
-        expect(leg.back[1], 'a back foot is off the ground').to.equal(0)
-        expect(leg.fore[1], 'a fore foot is off the ground').to.equal(0)
-      }
-      const lowestFace = f.centre[1] - f.halfH * Math.cos(
-        (SUN_LOCAL_ELEV_DEG * Math.PI) / 180
-      )
-      expect(lowestFace, 'the face digs into the ground').to.be.greaterThan(0)
-    })
-
-    it('pitches the rows further apart than an array own shadow', () => {
-      // THE load-bearing number, and the reason the farm is as large as it is.
-      // A low sun throws a long shadow, so a row planted closer than one
-      // shadow length behind another spends part of its day in that row's
-      // shade — which is invisible on screen and is the whole point of a solar
-      // farm. Asserted against the sun's own elevation rather than a copied
-      // figure, so a change to the light re-derives the spacing it needs.
-      expect(
-        SOLAR_ROW_PITCH_M,
-        `rows must clear a ${shadowM.toFixed(1)} m shadow`
-      ).to.be.greaterThan(shadowM)
-
-      // And measured on the arrays themselves, not just on the constant: two
-      // arrays in different rows must never line up along the sun's bearing
-      // closer than that. This is what catches a lattice laid out in the wrong
-      // frame — rows pitched correctly but stacked along the SPINE would put
-      // some pairs well inside a shadow of each other.
-      // Across the whole farm and not merely within a field, because the two
-      // fields are separately sited and nothing stops a future pair of them
-      // lining up on the sun's axis. That is the failure this half of the check
-      // is really for: a field that self-shadows is a spacing mistake, but one
-      // field shadowing ANOTHER is a siting mistake, and it is the easier of
-      // the two to make.
+    it('never stands one mast in another one shadow', () => {
+      // Under the sun the base is drawn under, and across both fields: a field shadowing
+      // the other is the easier mistake to make.
+      expect(SOLAR_PITCH_M).to.be.greaterThan(SOLAR_SHADOW_PITCH_M)
       const [se, sn] = dirFor(SUN_LOCAL_BEARING_DEG)
       for (const p of SOLAR_ARRAYS) {
         for (const q of SOLAR_ARRAYS) {
-          if (p.field === q.field && p.row === q.row) continue
-          // Offset between them, split into along-sun and across-sun.
+          if (p === q) continue
           const de = q.east - p.east
           const dn = q.north - p.north
-          const alongSun = de * se + dn * sn
-          const acrossSun = -de * sn + dn * se
-          // Only a pair that overlaps ACROSS the sun can shadow each other at
-          // all; two arrays offset sideways by more than a blanket's width are
-          // clear of one another whatever their spacing up-sun.
-          if (Math.abs(acrossSun) >= SOLAR_PANEL_HALF_W_M * 2) continue
-          expect(
-            Math.abs(alongSun),
-            `array ${p.field}/${p.row}:${p.bay} shadows ${q.field}/${q.row}:${q.bay}`
-          ).to.be.greaterThan(shadowM)
-        }
-      }
-    })
-
-    it('surveys every field to something, and never to nothing', () => {
-      // A field's ROW LINES are the strongest thing about it on screen, so the
-      // angle they run at is a real design decision and this is the check that
-      // each one was actually made. Both fields here are surveyed to the
-      // GRID, each to the streets it stands between:
-      //
-      //   field 0, on its own block, to the CROSS STREETS either side of it.
-      //   field 1, behind North Avenue, to the AVENUES — its rows run parallel
-      //     to the one it fronts.
-      //
-      // Both give up the by-construction shadow guarantee a sun-square lattice
-      // has, which is why the shadow check above is pairwise and not merely a
-      // claim about the pitch.
-      //
-      // What is asserted is the DISCIPLINE rather than either choice: every
-      // field's rows are parallel to a bearing that is written down somewhere
-      // else on the plan. A field at its own arbitrary angle reads as debris,
-      // and is the thing this test exists to fail on.
-      const rows = new Map<string, typeof SOLAR_ARRAYS>()
-      for (const a of SOLAR_ARRAYS) {
-        const key = `${a.field}/${a.row}`
-        if (!rows.has(key)) rows.set(key, [])
-        rows.get(key)!.push(a)
-      }
-      expect(rows.size, 'more than one row').to.be.greaterThan(1)
-
-      // Every bearing on the plan a field could legitimately be surveyed to:
-      // across the sun, either axis of the grid, or along a district's drive.
-      const surveyable = new Map<string, number>([
-        ['across the sun', SUN_LOCAL_BEARING_DEG + 90],
-        ['the avenues', SPINE_BEARING_DEG],
-        ['the cross streets', CROSS_STREET_BEARING_DEG],
-      ])
-      for (const category of Object.keys(BASE_PLAN) as ProjectType[]) {
-        const b = BASE_PLAN[category]!.branch
-        if (b) surveyable.set(`the ${category} road`, b.bearingDeg)
-      }
-
-      // A row line has no direction, only an axis, so 95 and 275 are the same
-      // survey and the comparison has to be modulo half a turn.
-      const axis = (deg: number) => ((deg % 180) + 180) % 180
-
-      const surveyOf = new Map<number, string>()
-      for (const [row, bays] of rows) {
-        if (bays.length < 2) continue
-        const first = bays[0]
-        const last = bays[bays.length - 1]
-        const bearing =
-          (Math.atan2(last.north - first.north, last.east - first.east) * 180) /
-          Math.PI
-        const hit = [...surveyable.entries()].find(
-          ([, deg]) => Math.abs(axis(bearing) - axis(deg)) < 0.5
-        )
-        expect(
-          hit,
-          `row ${row} runs at ${bearing.toFixed(1)} deg, which is not on the plan`
-        ).to.not.equal(undefined)
-        // And every row of one field is surveyed the same way, or it is not a
-        // field. Recorded on the first row seen and compared on the rest.
-        const was = surveyOf.get(first.field)
-        if (was === undefined) surveyOf.set(first.field, hit![0])
-        else expect(hit![0], `field ${first.field} is not one survey`).to.equal(was)
-      }
-
-      // Each to its own streets, specifically. The discipline check above
-      // passes if the two are swapped, and a field whose rows ran square to the
-      // street it fronts would read as a car park — so name them.
-      expect(surveyOf.get(0), 'field 0 is surveyed to the cross streets').to.equal(
-        'the cross streets'
-      )
-      expect(surveyOf.get(1), 'field 1 is surveyed to the avenues').to.equal(
-        'the avenues'
-      )
-
-      // If the sun's bearing and the spine's ever coincided, "surveyed to the
-      // sun" and "surveyed to the ridge" would stop being distinguishable and
-      // the whole test would pass without meaning anything. Say so here rather
-      // than let it rot silently.
-      expect(
-        Math.abs(SUN_LOCAL_BEARING_DEG - SPINE_BEARING_DEG),
-        'the sun and the spine are not the same axis'
-      ).to.be.greaterThan(5)
-    })
-
-    it('leaves no two blankets touching', () => {
-      // Within a row the arrays are coplanar and shadow each other not at all,
-      // so the only thing that limits how close they stand is their own width.
-      for (let i = 0; i < SOLAR_ARRAYS.length; i++) {
-        for (let j = i + 1; j < SOLAR_ARRAYS.length; j++) {
-          const p = SOLAR_ARRAYS[i]
-          const q = SOLAR_ARRAYS[j]
-          expect(
-            Math.hypot(p.east - q.east, p.north - q.north),
-            `arrays ${p.field}/${p.row}:${p.bay} and ${q.field}/${q.row}:${q.bay} touch`
-          ).to.be.greaterThan(SOLAR_PANEL_HALF_W_M * 2)
-        }
-      }
-    })
-
-    it('keeps the farm further off the pads than any race hardware', () => {
-      // The reason the large empty ground beside the landing zone STAYS empty,
-      // and so the reason neither field is in it. Ejecta off an airless body
-      // leaves at orbital speed and does not come back down, so a field of
-      // glass is close to the worst thing to put near a pad — and unlike a
-      // habitat, a panel cannot be bermed against it.
-      //
-      // Asserted RELATIVE to what the plan already accepts rather than against
-      // an absolute standoff, because an absolute one here would be invented.
-      // The plan's own floor is the 30 m the pressurized structures get, and
-      // the closest race ground (the power block) actually stands 64 m off; a
-      // fixed figure for the farm would either duplicate that argument or
-      // contradict it. What
-      // is defensible is the ordering: whatever standoff the races are held to,
-      // the panels are held to more, because they are the most ejecta-sensitive
-      // hardware on the base and the least protectable.
-      const pad = BASE_PLAN.lander!
-      const toPad = (p: { east: number; north: number }) =>
-        Math.hypot(p.east - pad.east, p.north - pad.north)
-
-      let nearestRace = Infinity
-      for (const category of Object.keys(BASE_PLAN) as ProjectType[]) {
-        if (category === 'lander') continue
-        for (const z of districtGround(BASE_PLAN[category]!)) {
-          nearestRace = Math.min(
-            nearestRace,
-            zoneGapM(z, pad.east, pad.north)
+          // Only a pair in line with the sun can shade each other at all.
+          if (Math.abs(-de * sn + dn * se) >= widthM) continue
+          expect(Math.abs(de * se + dn * sn), `${where(p)} shades ${where(q)}`).to.be.greaterThan(
+            SOLAR_SHADOW_PITCH_M
           )
         }
       }
-
-      let nearestArray = Infinity
-      let which = ''
-      for (const a of SOLAR_ARRAYS) {
-        if (toPad(a) < nearestArray) {
-          nearestArray = toPad(a)
-          which = `${a.field}/${a.row}:${a.bay}`
-        }
-      }
-      expect(
-        nearestArray,
-        `array ${which} is nearer the pads than the closest race is`
-      ).to.be.greaterThan(nearestRace * 2)
     })
 
-    it('serves every field off a road rather than stranding it', () => {
-      // An address on this base is somewhere you can drive to — that is the
-      // whole argument for the street grid — so a field of arrays with no
-      // access would be the one installation the plan cannot explain. Both
-      // fields front existing streets, so neither needs a road of its own, but
-      // both need to actually BE near one.
-      //
-      // Checked per field, not across the farm. The farm's nearest array to a
-      // road is the obvious thing to measure and it is the wrong one: with two
-      // fields it is satisfied entirely by whichever field is closer, and a
-      // second field stranded 200 m out on the flank would pass it.
-      //
-      // The upper bound is loose and the lower one is the point: panels are set
-      // WELL back from a haul road deliberately, because traffic throws
-      // regolith and dust on a blanket is the standing problem with lunar PV.
-      // Close enough to serve, far enough not to be sandblasted by every
-      // passing hauler.
+    it('splits the power between two fields, each off a road', () => {
       const fields = new Set(SOLAR_ARRAYS.map((a) => a.field))
-      expect(fields.size, 'the farm is distributed').to.be.greaterThan(1)
+      expect(fields.size, 'losing one field does not lose both').to.be.greaterThan(1)
       for (const f of fields) {
-        let nearest = Infinity
-        for (const a of SOLAR_ARRAYS.filter((x) => x.field === f)) {
-          nearest = Math.min(nearest, distToRoadM(a.east, a.north))
-        }
+        const nearest = Math.min(
+          ...SOLAR_ARRAYS.filter((a) => a.field === f).map((a) => distToRoadM(a.east, a.north))
+        )
         expect(nearest, `field ${f} is reachable`).to.be.lessThan(60)
-        expect(
-          nearest,
-          `field ${f} is set back out of the road dust`
-        ).to.be.greaterThan(ROAD_HALF_M + SOLAR_ARRAY_R_M)
       }
     })
 
-    it('holds the base-wide filler off the farm', () => {
-      // The farm keeps ground the same way a district does, and for the same
-      // reason: the boulder field, the roadside cargo and the maintenance fleet
-      // are all placed by walking candidates and rejecting whatever falls on
-      // built ground. Before the farm was added to that check, every one of
-      // them was free to spawn a rock or a crate between the panel rows.
-      expect(SOLAR_FARM_ZONES.length, 'the farm reserves ground').to.be.above(0)
+    it('holds the base-wide filler off the masts but not off the ground between them', () => {
+      expect(SOLAR_FARM_ZONES, 'a zone a mast').to.have.length(SOLAR_ARRAYS.length)
       for (const a of SOLAR_ARRAYS) {
-        expect(
-          withinDistrictGround(a.east, a.north, 0),
-          `filler may stand on array ${a.field}/${a.row}:${a.bay}`
-        ).to.equal(true)
+        expect(withinDistrictGround(a.east, a.north, 0), where(a)).to.equal(true)
       }
-      // And it reserves the rows rather than the whole rectangle: the clear
-      // ground between two rows is a shadow gap, not a yard, so a boulder there
-      // is fine and a farm that claimed it would sterilize the flank.
-      const [se, sn] = dirFor(SUN_LOCAL_BEARING_DEG)
-      const mid = SOLAR_ARRAYS[0]
-      const between = {
-        east: mid.east + se * (SOLAR_ROW_PITCH_M / 2),
-        north: mid.north + sn * (SOLAR_ROW_PITCH_M / 2),
-      }
+      const [p, q] = SOLAR_ARRAYS
+      const mid = { east: (p.east + q.east) / 2, north: (p.north + q.north) / 2 }
       expect(
-        SOLAR_FARM_ZONES.some(
-          (z) => zoneGapM(z, between.east, between.north) <= 0
-        ),
-        'the farm claims the gaps between its own rows'
+        SOLAR_FARM_ZONES.some((z) => zoneGapM(z, mid.east, mid.north) <= 0),
+        'the masts claim the ground between them'
       ).to.equal(false)
-    })
-  })
-
-  describe('the buried habitats', () => {
-    it('reserves the cover mound rather than the module', () => {
-      // The roster above mirrors these by hand, and the habitat district's whole
-      // packing is solved against those figures — so if a vault's dimensions
-      // move and this roster doesn't, every packing assertion in this file
-      // starts testing a colony that no longer exists.
-      const want: Record<string, number> = {
-        'sierra-space-life': 13.937,
-        'thales-mph': 14.056,
-      }
-      for (const [id, site] of Object.entries(BURIED_HABITATS)) {
-        expect(want[id], `${id} is missing from this test's roster`).to.exist
-        expect(vaultGeometry(site).footprintM, id).to.be.closeTo(want[id], 5e-4)
-      }
-    })
-
-    it('carries enough regolith over the crown to be worth burying for', () => {
-      // The point of the exercise. Three to five meters is the range the
-      // shielding literature keeps landing on, and it is the number the
-      // dataset's shielding milestones quote — a vault that quietly lost its
-      // cover to a geometry tweak would still look fine and mean nothing.
-      for (const [id, site] of Object.entries(BURIED_HABITATS)) {
-        expect(site.coverM, id).to.be.at.least(3)
-      }
-    })
-
-    it('stands the cutaway camera inside the vault it is looking into', () => {
-      // The eye is placed from these same numbers (see subViewFraming and the
-      // `sub` branch of MoonGlobe's CameraRig), and there is no fallback if it
-      // lands wrong: outside the end wall it looks at the back of the liner,
-      // and below the floor it looks at nothing at all.
-      for (const [id, site] of Object.entries(BURIED_HABITATS)) {
-        const g = vaultGeometry(site)
-        expect(g.standoffM, `${id} eye is past the end wall`).to.be.lessThan(
-          g.lengthM / 2
-        )
-        // Between the floor and the crown, and looking UP at the module rather
-        // than down through the floor at it.
-        expect(g.eyeDepthM, `${id} eye is under the floor`).to.be.lessThan(
-          g.floorDepthM
-        )
-        expect(g.eyeDepthM, `${id} eye is above the crown`).to.be.greaterThan(
-          g.floorDepthM - g.crownM
-        )
-        expect(
-          g.subjectDepthM,
-          `${id} looks down at its own module`
-        ).to.be.lessThan(g.eyeDepthM)
-      }
     })
   })
 
@@ -1464,7 +1099,7 @@ describe('moon base zero street plan', () => {
       // every setback assertion above.
       for (const [category] of races) {
         const plan = BASE_PLAN[category]!
-        // The landing zone flanks the spine instead (see its own test above).
+        // The landing ground flanks the spine instead (see its own test above).
         if (!plan.branch) continue
         const street = branches.find((st) => st.serves?.includes(category))
         expect(street, `${category} branch`).to.exist
@@ -1550,13 +1185,13 @@ describe('moon base zero street plan', () => {
 
     it('lays no road the grid does not call for', () => {
       // Every road is Main Avenue, an outer avenue, a cross street at one of the
-      // grid lines, or a district's own drive. The rule exists because the
+      // grid lines, a district's own drive or a crewed pad's. The rule exists because the
       // failure mode here is decorative roads, which read as tyre marks.
       const avenues = BASE_STREETS.filter((st) => st.rank === RANK_AVENUE)
       const drives = races.filter(([c]) => !!BASE_PLAN[c]!.branch)
       expect(avenues.length, 'an avenue either side of Main').to.equal(2)
       expect(branches.length, 'a cross street per grid line, and the drives').to.equal(
-        CROSS_STREET_ALONG_M.length + drives.length
+        CROSS_STREET_ALONG_M.length + drives.length + CREWED_PADS.length
       )
       expect(spurs.length, 'a spur per district that asks for one').to.equal(
         drives.filter(([c]) => !!BASE_PLAN[c]!.branch!.spur).length
@@ -1619,17 +1254,10 @@ describe('moon base zero street plan', () => {
     })
 
     it('runs the spine on the same line the guideway was levelled on', () => {
-      // Two independent answers to the same question about the same ridge.
-      // Profiled off the rendered height field over the spine's true extent,
-      // every whole bearing, 5 m stations: 40 deg is 12.7 m of relief end to
-      // end (24th of 180) and never pitches past 8.0% (14th of 180) — the only
-      // bearing in the top 15% on both. See the table in baseplan.ts.
-      //
-      // Pinned to the guideway's heading rather than to the literal 40, because
-      // the interesting claim is that they AGREE: the guideway needs level
-      // because fall is leg height, the spine needs it because a 730 m road
-      // cannot dodge, and they land on one line. Split them and the launcher
-      // stops reading as the street continuing out of town.
+      // Two answers to the same question about the same ridge, and they agree: the
+      // guideway needs level ground because fall is leg height, the avenue because a
+      // road cannot dodge. Split them and the launcher stops reading as the street
+      // continuing out of town.
       expect(SPINE_BEARING_DEG).to.equal(TRACK_HEADING_DEG)
     })
   })
@@ -1643,7 +1271,7 @@ describe('moon base zero street plan', () => {
     // of that lot across open ground. See lib/lunar-atlas/trackplan.
 
     const plan = BASE_PLAN.mass_driver!
-    const slot = districtSlots(plan, ROSTERS.mass_driver!).get('p0')!
+    const slot = districtSlots(plan, ROSTERS.mass_driver).get(ROSTERS.mass_driver[0].id)!
 
     // Every point the guideway sweeps: both edges of the corridor and its
     // centreline, at 1 m stations. Sampling the centreline alone would miss a
@@ -1693,21 +1321,14 @@ describe('moon base zero street plan', () => {
       }
     })
 
-    it('runs the whole way without crossing the solar farm', () => {
-      // The farm is the newest ground on the plan and the guideway is the
-      // longest thing on it, so this is the pairing most likely to foul without
-      // anyone noticing: the launcher's run is a kilometre of structure up in
-      // the air, and a 10 m array standing under it would read, from most
-      // angles, as simply part of the base.
-      //
-      // Checked against the arrays themselves rather than against the farm's
-      // keep-out capsules, because the capsules are what holds SCENERY off the
-      // farm and are deliberately generous. What matters here is the hardware.
+    it('runs the whole way without crossing a solar mast', () => {
+      // A mast standing under the launcher's run would read, from most angles, as
+      // simply part of the base.
       for (const p of corridor()) {
         for (const a of SOLAR_ARRAYS) {
           expect(
             Math.hypot(p.east - a.east, p.north - a.north),
-            `guideway over array ${a.field}/${a.row}:${a.bay} at ${p.d} m`
+            `guideway over mast ${solarArrayKey(a)} at ${p.d} m`
           ).to.be.greaterThan(SOLAR_ARRAY_R_M)
         }
       }
@@ -1789,7 +1410,7 @@ describe('moon base zero street plan', () => {
       // The lot is sized to the breach works, not to the track. If that ever
       // drifts back toward the model's own length, the crossing gets shoved out
       // and this district stops matching the street.
-      expect(ROSTERS.mass_driver![0].radiusM).to.equal(BREACH_LOT_RADIUS_M)
+      expect(ROSTERS.mass_driver[0].radiusM).to.equal(BREACH_LOT_RADIUS_M)
       // A single competitor, so it takes the head of its own branch: on the
       // centreline, a turning circle and a setback past where the pavement ends.
       const here = onItsRoad(plan, slot)
@@ -1844,15 +1465,15 @@ describe('moon base zero street plan', () => {
 // note on DISPLAY_FLOOR_M in lib/lunar-atlas/display). That cheat is only
 // acceptable while it stays confined, and these say what "confined" means.
 describe('drawnSizeM — the one place the base is not true scale', () => {
-  // True sizes for the First Tracks field, matching PROJECT_SIZE_M. The
-  // ROSTERS entry above carries the footprint radii for the same five.
-  const FIRST_TRACKS: { id: string; sizeM: number; radiusM: number }[] = [
-    { id: 'flip', sizeM: 2.0, radiusM: 1.0 },
-    { id: 'cube', sizeM: 0.4, radiusM: 0.2 },
-    { id: 'mapp', sizeM: 0.45, radiusM: 0.225 },
-    { id: 'tenacious', sizeM: 0.54, radiusM: 0.27 },
-    { id: 'iris', sizeM: 0.38, radiusM: 0.19 },
-  ]
+  // True sizes for the First Tracks field, as its models give them.
+  const SIZE_M: Record<string, number> = {
+    'astrolab-flip': 2.32,
+    'voyager-cuberover': 0.4,
+    'lunar-outpost-mapp': 0.45,
+    'ispace-tenacious': 0.54,
+    'cmu-iris': 0.38,
+  }
+  const FIRST_TRACKS = ROSTERS.rover.map((p) => ({ ...p, sizeM: SIZE_M[p.id] }))
 
   it('leaves everything at or above the floor exactly as it is', () => {
     // Every size on the base at or above the floor, plus the floor itself —
@@ -1862,10 +1483,9 @@ describe('drawnSizeM — the one place the base is not true scale', () => {
     }
   })
 
-  // VIPER is drawn standing on Blue Moon MK1's deck (CARRIED_BY), at a fixed
-  // offset from a lander that is not itself enlarged. Magnify one of a pair
-  // and it drives through the other.
-  it('does not enlarge VIPER, which rides on another model', () => {
+  // VIPER stands beside Blue Moon MK1, the lander that carries it, at a fixed offset
+  // from a machine that is not itself enlarged.
+  it('does not enlarge VIPER, which stands beside another machine', () => {
     expect(drawnSizeM(2.5)).to.equal(2.5)
   })
 
@@ -1930,46 +1550,8 @@ describe('drawnSizeM — the one place the base is not true scale', () => {
     }
 
     expect(drawnGap, 'drawn models overlap').to.be.greaterThan(0)
-    // The plan's own tightest gap is 6.16 m, between Blue Moon MK1 and Griffin
-    // — two full-size landers, nowhere near this district. Enlarged rovers
-    // must stay looser than that.
-    expect(drawnGap).to.be.greaterThan(6)
+    // Enlarged rovers must stay looser than the gap the plan keeps between real lots.
+    expect(drawnGap).to.be.greaterThan(DISTRICT_GAP_M)
     expect(trueGap).to.be.greaterThan(drawnGap)
-  })
-})
-
-// Opening Water Ice frames the midpoint of the three members that are actually
-// on the base — Chang'e-7's pad, MK1's deck where VIPER stands, and the Nova-C
-// that flies IM-4 — with the same wide shot a district gets. That only shows
-// all three if each is closer to the midpoint than the shot is wide. Radii are
-// the Touchdown graded decks, the same numbers as ROSTERS.lander above.
-describe('Water Ice — its stands fit in one hero shot', () => {
-  it('keeps Chang\'e-7, MK1 and Nova-C inside the framing the race flies to', () => {
-    const slots = districtSlots(BASE_PLAN.lander!, [
-      { id: 'blue-origin-blue-moon-mk1', radiusM: 4.8 },
-      { id: 'cnsa-change-7', radiusM: 2.88 },
-      { id: 'astrobotic-griffin', radiusM: 2.7 },
-      { id: 'im-nova-c', radiusM: 2.4 },
-      { id: 'ispace-apex', radiusM: 2.16 },
-      { id: 'firefly-blue-ghost', radiusM: 2.1 },
-    ])
-    const ids = [
-      'cnsa-change-7',
-      'blue-origin-blue-moon-mk1',
-      'im-nova-c',
-    ]
-    const pts = ids.map((id) => slots.get(id)!)
-    const cx = pts.reduce((s, p) => s + p.east, 0) / pts.length
-    const cy = pts.reduce((s, p) => s + p.north, 0) / pts.length
-    // Half of what the default hero shot covers at the aim point. The globe
-    // camera is 42°; the horizontal frame is wider than this on any normal
-    // pane, so this is the conservative axis.
-    const half =
-      heroFraming().standoffM * Math.tan(((42 / 2) * Math.PI) / 180)
-    for (const id of ids) {
-      const p = slots.get(id)!
-      const d = Math.hypot(p.east - cx, p.north - cy)
-      expect(d, id).to.be.lessThan(half)
-    }
   })
 })

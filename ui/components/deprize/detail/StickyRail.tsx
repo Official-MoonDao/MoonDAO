@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import p from '../Prize.module.css'
 
 /** Clears the fixed top nav (4rem) plus a small gap. */
 const STICK_TOP = 80
@@ -82,10 +83,7 @@ export default function StickyRail({ children }: { children: ReactNode }) {
       : undefined
 
   return (
-    <aside
-      ref={railRef}
-      className="relative min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-2"
-    >
+    <aside ref={railRef} className={p.rail} aria-label="Predict and fund">
       {mode === 'pinned' && <div aria-hidden="true" style={{ height: box.height }} />}
       <div ref={panelRef} style={panelStyle}>
         {children}

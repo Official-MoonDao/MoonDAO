@@ -2,7 +2,6 @@ import { ArrowsUpDownIcon, ChevronDownIcon } from '@heroicons/react/24/outline'
 import Image from 'next/image'
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { useActiveAccount } from 'thirdweb/react'
 import { LoadingSpinner } from '@/components/layout/LoadingSpinner'
 import Modal from '@/components/layout/Modal'
 import { usePrivySwap } from '@/lib/privy/hooks/usePrivySwap'
@@ -17,6 +16,7 @@ import {
 } from '@/lib/privy/swapTokens'
 import { arbitrum } from '@/lib/rpc/chains'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
+import { useActiveAccount } from '@/lib/wallet/hooks'
 
 type SwapModalProps = {
   enabled: boolean

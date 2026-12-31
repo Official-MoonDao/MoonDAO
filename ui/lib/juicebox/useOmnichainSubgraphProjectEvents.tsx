@@ -36,6 +36,7 @@ const useOmnichainSubgraphProjectEvents = ({
         return {
           data: { activityEvents: { items: [] } },
           nextCursor: undefined,
+          failed: false,
         }
 
       try {
@@ -63,6 +64,8 @@ const useOmnichainSubgraphProjectEvents = ({
         const data = await res.json()
 
         const activityEvents = data.activityEvents?.items || []
+        // An error answer has no list at all. That is not the same as an empty one.
+        const failed = !res.ok || !data.activityEvents
 
         // Use the timestamp of the last item as the next cursor
         const nextCursor =
@@ -75,12 +78,14 @@ const useOmnichainSubgraphProjectEvents = ({
         return {
           data: { activityEvents: { items: activityEvents } },
           nextCursor,
+          failed,
         }
       } catch (error) {
         console.error('Error fetching project events:', error)
         return {
           data: { activityEvents: { items: [] } },
           nextCursor: undefined,
+          failed: true,
         }
       }
     },

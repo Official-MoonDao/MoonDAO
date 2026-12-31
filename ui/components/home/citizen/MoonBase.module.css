@@ -28,12 +28,18 @@
   margin-top: -15vw;
 }
 
-/* Fades the artwork into the section above, so the top edge has no seam. */
+/* Fades the artwork out at both ends, into the grainy night behind it, so neither has a seam. */
 .scene::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(var(--night), transparent 22%, transparent 84%, #05082a);
+  background: linear-gradient(
+    var(--night),
+    transparent 22%,
+    transparent 80%,
+    rgb(8 12 51 / 0.84) 95%,
+    rgb(8 12 51)
+  );
   pointer-events: none;
 }
 
@@ -218,69 +224,158 @@
 .panel {
   position: relative;
   z-index: 2;
-  margin-top: -1.25rem;
+  margin-top: -1.5rem;
 }
 
+/* A flight path: five stops on one line, in the order they have to happen. */
 .tabs {
+  --stop: clamp(2.5rem, 12vw, 3rem);
+  --gap: 0.25rem;
+
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  border: 2px solid var(--print);
-  background: var(--night);
 }
 
 .tab {
-  padding: 0.8rem 0.25rem 0.85rem;
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  padding: 0 0 0.25rem;
   border: 0;
-  border-top: 4px solid transparent;
   background: none;
-  color: var(--muted);
+  color: var(--faint);
   text-align: center;
   cursor: pointer;
-  transition: background-color 200ms ease, border-color 200ms ease;
 }
 
-.tab + .tab {
-  border-left: 1px solid rgb(255 255 255 / 0.3);
+/* The leg to the next stop: a hairline, and the gold that fills it. */
+.tab:not(:last-child)::before,
+.tab:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: calc(var(--stop) / 2);
+  left: calc(50% + var(--stop) / 2 + var(--gap));
+  width: calc(100% - var(--stop) - 2 * var(--gap));
+  height: 1px;
+  background: rgb(255 255 255 / 0.34);
 }
 
-.tab[aria-pressed='true'] {
-  border-top-color: var(--signal);
-  background: var(--ultra);
+.tab:not(:last-child)::after {
+  height: 2px;
+  margin-top: -0.5px;
+  background: var(--sun);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+
+.tab[data-done='true']:not(:last-child)::after {
+  transform: none;
+}
+
+:global(html.ch-motion) .tab[data-done='true']:not(:last-child)::after {
+  transition: transform 400ms var(--ease-out);
+}
+
+/* While it plays by itself, the leg fills in the time the step is held. */
+:global(html.ch-motion) .tabs[data-running='true'] .tab[aria-pressed='true']::after {
+  animation: leg var(--hold) linear both;
+}
+
+@keyframes leg {
+  from {
+    transform: scaleX(0);
+  }
+
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.stop {
+  display: grid;
+  place-items: center;
+  width: var(--stop);
+  height: var(--stop);
+  border: 1px solid rgb(255 255 255 / 0.4);
+  border-radius: 50%;
+  background: var(--night);
   color: var(--ink);
 }
 
-.tab:focus-visible {
-  outline: 2px solid var(--sun);
-  outline-offset: 3px;
+.stop svg {
+  width: 56%;
+  height: 56%;
 }
 
 .tabName {
-  font-weight: 650;
+  margin-top: 0.55rem;
+  font-size: clamp(0.9375rem, 4.4vw, 1.0625rem);
+  font-weight: 600;
+  line-height: 1.25;
 }
 
 .tabRace {
   display: none;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
+  line-height: 1.35;
 }
 
-/* The rungs already climbed. */
+/* The steps already taken. */
 .tab[data-done='true'] {
-  border-top-color: rgb(255 255 255 / 0.55);
   color: var(--ink);
+}
+
+.tab[data-done='true'] .stop {
+  border-color: var(--sun);
+  color: var(--sun);
+}
+
+/* The one being looked at. */
+.tab[aria-pressed='true'] {
+  color: var(--ink);
+}
+
+.tab[aria-pressed='true'] .stop {
+  border-color: var(--sun);
+  background: var(--sun);
+  color: var(--night);
+  box-shadow: 0 0 0 5px rgb(255 206 92 / 0.2);
+}
+
+:global(html.ch-motion) .tab,
+:global(html.ch-motion) .stop {
+  transition: color 250ms ease, background-color 250ms ease, border-color 250ms ease,
+    box-shadow 250ms ease;
+}
+
+@media (hover: hover) {
+  .tab:hover {
+    color: var(--ink);
+  }
+
+  .tab:hover .stop {
+    border-color: var(--sun);
+  }
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 6px;
+  border-radius: 0.5rem;
 }
 
 /* Every phase shares one cell, so switching never changes the height below. */
 .details {
   display: grid;
-  margin-top: 1.5rem;
+  margin-top: 2rem;
 }
 
 .detail {
   grid-area: 1 / 1;
   display: grid;
-  gap: 1rem;
+  gap: 1.25rem;
   align-content: start;
-  justify-items: start;
   visibility: hidden;
   opacity: 0;
 }
@@ -295,43 +390,100 @@
 }
 
 .figure {
-  font-size: clamp(3.25rem, 7vw, 6rem);
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  font-size: 3.5rem;
   color: var(--sun);
 }
 
-.before,
 .unit {
-  margin-inline: 0 0.5rem;
   font-family: 'Instrument Sans', system-ui, sans-serif;
   font-size: 1.0625rem;
   font-weight: 550;
+  line-height: 1.2;
   letter-spacing: 0;
   color: var(--ink);
 }
 
-.unit {
-  margin-inline: 0.5rem 0;
-}
-
-.name {
-  font-size: 1.1875rem;
-  font-weight: 650;
+.detailText {
+  margin-top: 0.6rem;
 }
 
 .field {
-  margin-top: 0.6rem;
-  color: var(--ink);
+  display: grid;
+  gap: 0.7rem;
+  max-width: 26rem;
   text-wrap: pretty;
 }
 
-.field b {
-  color: var(--sun);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+.fieldLabel {
+  font-size: 0.9375rem;
+  color: var(--faint);
 }
 
-.fieldLabel {
-  color: var(--muted);
+.names {
+  color: var(--ink);
+}
+
+.chance {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.35rem 1rem;
+  color: var(--ink);
+}
+
+.chance b {
+  color: var(--sun);
+  font-weight: 600;
+}
+
+/* Out of a hundred, so a short bar means a small chance. */
+.bar {
+  grid-column: 1 / -1;
+  height: 2px;
+  background: var(--rule);
+}
+
+.bar > span {
+  display: block;
+  height: 100%;
+  background: var(--sun);
+  transform-origin: 0 50%;
+}
+
+.action {
+  margin-top: 0.25rem;
+}
+
+.note {
+  max-width: 44rem;
+  margin-top: 2.25rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--faint);
+}
+
+@media (min-width: 640px) and (max-width: 899px) {
+  .detail {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto auto 1fr;
+    column-gap: 3rem;
+  }
+
+  .figure,
+  .question,
+  .action {
+    grid-column: 1;
+  }
+
+  .field {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    align-content: start;
+    max-width: none;
+    padding-top: 0.5rem;
+  }
 }
 
 @media (min-width: 900px) {
@@ -390,19 +542,65 @@
     margin-top: -4.5vw;
   }
 
+  .tabs {
+    --stop: 3.75rem;
+    --gap: 0.75rem;
+  }
+
+  /* Stops start at the left of their column, in line with the words under them. */
   .tab {
-    padding: 1rem 1.5rem 1.1rem;
+    justify-items: start;
     text-align: left;
   }
 
-  .tabName,
+  .tab:not(:last-child)::before,
+  .tab:not(:last-child)::after {
+    left: calc(var(--stop) + var(--gap));
+    width: calc(100% - var(--stop) - 2 * var(--gap));
+  }
+
+  .tabName {
+    margin-top: 0.9rem;
+    font-size: 1.1875rem;
+  }
+
   .tabRace {
     display: block;
   }
 
+  /* The same five columns as the path, so everything hangs from one grid. */
+  .details {
+    margin-top: 3.25rem;
+  }
+
   .detail {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) auto;
-    align-items: start;
-    gap: 3rem;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-rows: auto 1fr;
+    gap: 1.5rem 0;
+  }
+
+  .figure {
+    grid-row: 1 / span 2;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+    font-size: clamp(4rem, 6vw, 6rem);
+  }
+
+  .question {
+    grid-column: 2 / span 2;
+    padding-right: 2.5rem;
+  }
+
+  .field {
+    grid-column: 4 / span 2;
+    grid-row: 1 / span 2;
+    max-width: none;
+    align-content: start;
+  }
+
+  .action {
+    grid-column: 2 / span 2;
+    margin-top: 0;
   }
 }

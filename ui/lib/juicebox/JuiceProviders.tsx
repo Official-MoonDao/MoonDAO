@@ -2,7 +2,7 @@
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { JBProjectProvider } from 'juice-sdk-react'
-import { useState, useEffect } from 'react'
+import { useSyncExternalStore } from 'react'
 import { createConfig, http, WagmiProvider } from 'wagmi'
 import { mainnet, arbitrum, base, sepolia } from 'wagmi/chains'
 import {
@@ -29,6 +29,10 @@ const wagmiConfig = createConfig({
 
 const queryClient = new QueryClient()
 
+const noSubscription = () => () => {}
+const onClient = () => true
+const onServer = () => false
+
 export default function JuiceProviders({
   projectId,
   selectedChain,
@@ -38,11 +42,10 @@ export default function JuiceProviders({
   selectedChain: any
   children: React.ReactNode
 }) {
-  const [mounted, setMounted] = useState(false)
-
-  useEffect(() => {
-    setMounted(true)
-  }, [])
+  // False only for server HTML and the hydration pass that has to match it. Anywhere
+  // else this is true from the first render: adding the providers afterwards gives
+  // `children` a new parent, and React then unmounts and rebuilds all of them.
+  const mounted = useSyncExternalStore(noSubscription, onClient, onServer)
 
   if (!mounted) {
     return (

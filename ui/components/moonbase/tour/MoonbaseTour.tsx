@@ -152,11 +152,12 @@ export default function MoonbaseTour() {
 
           <TourChapter id="power">
             <TourCard title="Every district is a race.">
-              The base is laid out along one road, a district for each thing the Moon needs. Each
-              district holds the teams racing to deliver it. Out here at the east end is power. On
-              this ridge the sun never climbs more than a couple of degrees above the horizon, and
-              for long stretches of the year it drops below it, so the base has to ride out the
-              dark. Working through a lunar night is a race of its own, called Night Shift.
+              Each district is for one thing the Moon needs, and holds the teams racing to deliver
+              it. These are the reactors, a kilometer from the crew because NASA wants that much
+              ground between people and a running reactor. On this ridge the sun never climbs more
+              than a couple of degrees above the horizon, and for long stretches of the year it
+              drops below it, so the base has to ride out the dark. Working through a lunar night is
+              a race of its own, called Night Shift.
             </TourCard>
           </TourChapter>
 
@@ -171,16 +172,16 @@ export default function MoonbaseTour() {
           <TourChapter id="habitat">
             <TourCard title="Where people will live.">
               The heart of the base. Pressurized modules, from single habitats up to flagship
-              programs like NASA&apos;s Moon Base and ILRS, stand here side by side, racing to keep
-              people living on the Moon.
+              programs like NASA&apos;s Moon Base and ILRS, stand here side by side so you can
+              compare them. All are racing to keep people living on the Moon.
             </TourCard>
           </TourChapter>
 
           <TourChapter id="rover">
             <TourCard title="First Tracks.">
-              The rovers driving the base road are racing for First Tracks: the first commercial
-              rover to roll off its lander and drive. Every race like this one can have a DePrize,
-              where anyone can predict or bet on who gets there first. Just past the rovers is where
+              The small rovers parked here are racing for First Tracks: the first commercial rover
+              to roll off its lander and drive. Every race like this one can have a DePrize, where
+              anyone can predict or bet on who gets there first. A kilometer down the road is where
               it all starts.
             </TourCard>
           </TourChapter>
@@ -194,9 +195,10 @@ export default function MoonbaseTour() {
                 </CtaButton>
               }
             >
-              Six landers stand in the landing zone: Blue Ghost, Nova-C, Blue Moon MK1, Griffin,
-              ispace&apos;s ULTRA and Chang&apos;e-7. Touchdown asks which one makes the next
-              upright, working lunar landing. Here is how a DePrize turns that question into a
+              Six landers stand on the landing ground: Blue Ghost, Nova-C, Blue Moon MK1, Griffin,
+              ispace&apos;s ULTRA and Chang&apos;e-7. They are a kilometer from the crew because a
+              landing engine sandblasts everything around it. Touchdown asks which one makes the
+              next upright, working lunar landing. Here is how a DePrize turns that question into a
               market, from the first bet to the payout.
             </TourCard>
           </TourChapter>

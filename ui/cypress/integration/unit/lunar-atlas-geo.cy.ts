@@ -11,9 +11,12 @@ import {
   MOON_RADIUS_M,
   centralAngle,
   centroidDirection,
+  CLEAR_PHONE,
+  CLEAR_WIDE,
   clampLat,
   declusterDirections,
   drillInFraming,
+  groupFraming,
   HERO_EYE_FLOOR_M,
   HERO_STANDOFF_FLOOR_M,
   HERO_SUBJECT_M,
@@ -21,6 +24,7 @@ import {
   heroMinDistanceM,
   latLonToVector3,
   normalizeLon,
+  SHOT_NEAREST_M,
   orbitUpVector,
   surfaceDistanceM,
   surfaceNormal,
@@ -392,5 +396,66 @@ describe('heroFraming — framing scaled to the subject', () => {
       expect(heroMinDistanceM(m), `${m}`).to.be.lessThan(heroFraming(m).standoffM)
       expect(heroMinDistanceM(m), `${m}`).to.be.at.most(12)
     }
+  })
+
+  // A race is several machines, and all of them have to be in the picture, clear of the
+  // page's panels. The two crewed landers stand 187 m apart and the shot used to hold about
+  // 90 m of ground, so opening their race showed the bare ground between them.
+  describe('framing a whole race', () => {
+    const rover = { rightM: 0, nearM: 0, radiusM: 2, heightM: 2 }
+
+    it('stays at the nearest place for one small machine', () => {
+      expect(groupFraming([rover]).standoffM).to.equal(SHOT_NEAREST_M)
+    })
+
+    it('steps back for machines that stand wide, or near the camera', () => {
+      const wide = groupFraming([
+        { ...rover, rightM: -90 },
+        { ...rover, rightM: 90 },
+      ])
+      const deep = groupFraming([
+        { ...rover, nearM: -40 },
+        { ...rover, nearM: 40 },
+      ])
+      expect(wide.standoffM).to.be.greaterThan(150)
+      expect(deep.standoffM).to.be.greaterThan(80)
+    })
+
+    it('steps back for a tall machine until its top is in the picture', () => {
+      const tall = groupFraming([{ ...rover, heightM: 52 }])
+      expect(tall.standoffM).to.be.greaterThan(80)
+    })
+
+    it('keeps every machine inside the clear part of the screen', () => {
+      const field = [
+        { rightM: -60, nearM: 25, radiusM: 8, heightM: 6 },
+        { rightM: 45, nearM: -30, radiusM: 5, heightM: 16 },
+        { rightM: 10, nearM: 5, radiusM: 3, heightM: 2 },
+      ]
+      for (const clear of [CLEAR_WIDE, CLEAR_PHONE]) {
+        const { standoffM, eyeHeight, asideM } = groupFraming(field, clear)
+        const eyeM = eyeHeight * MOON_RADIUS_M
+        for (const g of field) {
+          const depthM = Math.hypot(standoffM - g.nearM, eyeM)
+          expect((g.rightM - g.radiusM - asideM) / depthM).to.be.at.least(-clear.left - 1e-9)
+          expect((g.rightM + g.radiusM - asideM) / depthM).to.be.at.most(clear.right + 1e-9)
+        }
+      }
+    })
+
+    // The race's card is wider than the list on the right, so the middle of what a visitor
+    // can see is right of the middle of the screen: aiming left puts the machines there.
+    it('aims to the left of the machines on a wide screen, and at them on a phone', () => {
+      expect(groupFraming([rover], CLEAR_WIDE).asideM).to.be.lessThan(0)
+      expect(groupFraming([rover], CLEAR_PHONE).asideM).to.be.closeTo(0, 1e-9)
+    })
+
+    it('always looks down at the hero shot angle', () => {
+      const f = groupFraming([{ ...rover, rightM: 50 }])
+      expect(f.eyeHeight / f.standoff).to.be.closeTo(
+        heroFraming().eyeHeight / heroFraming().standoff,
+        1e-9
+      )
+    })
   })
 })

@@ -141,7 +141,7 @@ import {
   orderedOnrampProviders,
   type OnrampProvider,
 } from '@/lib/onramp/providerSelection'
-import formatPressDate, { pressYear } from '@/lib/press/formatPressDate'
+import formatPressDate from '@/lib/press/formatPressDate'
 import { getLinkedEvmAddresses } from '@/lib/privy/linkedEvmAddresses'
 import { getProjectDisplayName, isUntitledLike } from '@/lib/project/getProjectDisplayName'
 import { parseCycleParams } from '@/lib/proposals/parseCycleParams'
@@ -161,6 +161,7 @@ import { answerByFieldId } from '@/lib/typeform/answerByFieldId'
 import { formatCitizenFormData, formatCitizenShortFormData } from '@/lib/typeform/citizenFormData'
 import formatTeamFormData from '@/lib/typeform/teamFormData'
 import { getBlocksInTimeframe } from '@/lib/utils/blocks'
+import { fromWad, NumberType, transformNumber, wadToFloat } from '@/lib/utils/bigNumbers'
 import {
   daysUntilDay,
   endOfConfigDeadline,
@@ -176,12 +177,8 @@ import {
   formatContributionOutput,
   formatNumberWithCommas,
   formatNumberWithCommasAndDecimals,
-  fromWad,
-  NumberType,
   stringToNumber,
-  transformNumber,
   truncateTokenValue,
-  wadToFloat,
 } from '@/lib/utils/numbers'
 import { getBudget, normalizeJsonString } from '@/lib/utils/rewards'
 import {
@@ -201,9 +198,9 @@ import {
   getProgressThreshold,
   type StagedQuestProgress,
 } from '@/lib/xp/staged-quest-info'
-import { payoutMultiple } from '@/components/deprize/MarketOutcomeRow'
+import { payoutMultiple } from '@/lib/deprize/format'
 import { ordinal } from '@/components/elections/RankedBallot'
-import { hasFinalReport } from '@/components/project/PastProjects'
+import { hasFinalReport } from '@/lib/project/projectListing'
 
 const DAY = 24 * 60 * 60 * 1000
 const ADDRESS = '0x' + 'ab'.repeat(20)
@@ -379,7 +376,6 @@ describe('press dates', () => {
     expect(formatPressDate('2024-03')).to.equal('March 2024')
     expect(formatPressDate('2024-03-05')).to.equal('March 5, 2024')
     expect(formatPressDate('2024-13')).to.equal('2024')
-    expect(pressYear('2024-03-05')).to.equal('2024')
   })
 })
 
@@ -1254,7 +1250,7 @@ describe('Citizen sign-up screen', () => {
     expect(needsEmbeddedWallet({ isGuest: true, linkedAccounts: [] })).to.equal(false)
     expect(needsEmbeddedWallet(null)).to.equal(false)
     // Privy only creates wallets in its own window, so the app must do it.
-    expect(read('pages/_app.tsx')).to.include('<EmbeddedWalletWatcher />')
+    expect(read('components/wallet/WalletRuntime.tsx')).to.include('<EmbeddedWalletWatcher />')
   })
 
   it('waits for a condition, then gives up', async () => {

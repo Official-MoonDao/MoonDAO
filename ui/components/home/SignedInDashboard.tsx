@@ -9,8 +9,8 @@ import { utils } from 'ethers'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/router'
 import React, { useContext, useEffect, useRef, useState } from 'react'
-import { useActiveAccount } from 'thirdweb/react'
 import CitizenContext from '@/lib/citizen/citizen-context'
+import { ownerView } from '@/lib/citizen/privateProfile/client'
 import { citizenProfileHref, isProfileComplete } from '@/lib/citizen/profile'
 import { nextStep } from '@/lib/dashboard/nextStep'
 import { opportunities } from '@/lib/dashboard/opportunities'
@@ -20,6 +20,7 @@ import { openPitchDeadline } from '@/lib/home/pitchDeadline'
 import { useLivePhase } from '@/lib/operator/useLivePhase'
 import { useTotalVP } from '@/lib/tokens/hooks/useTotalVP'
 import { getSubmissionWindowClose } from '@/lib/utils/dates'
+import { useActiveAccount } from '@/lib/wallet/hooks'
 import { useQuestProgress } from '@/lib/xp/useQuestProgress'
 import ClaimRewardsSection from '@/components/home/ClaimRewardsSection'
 import DashboardHeader from '@/components/home/DashboardHeader'
@@ -66,13 +67,14 @@ export default function SignedInDashboard({
   const { walletVP, isLoading: loadingVP, isError: unknownVP } = useTotalVP(address ?? '')
   const quests = useQuestProgress(address)
   const { reward, overview: invites } = useReferralOverview()
-  const introduce = useIntroducePrompt(citizen)
+  const self = ownerView(citizen)
+  const introduce = useIntroducePrompt(self)
 
   // A failed read never tells a voter they have no vote.
   const canVote = unknownVP || Number(walletVP) > 0
   const pitchDeadline = isIntake ? openPitchDeadline() : null
   // A bio and a place to find them is what other members look for first.
-  const introducing = !!citizen && !isProfileComplete(citizen)
+  const introducing = !!citizen && !isProfileComplete(self)
   const step = nextStep({
     phase,
     openVotes: proposals.open.length,
@@ -195,7 +197,7 @@ export default function SignedInDashboard({
               />
             )}
             <Composer
-              me={{ name: citizen?.metadata?.name || 'M', image: citizen?.metadata?.image }}
+              me={{ name: self?.metadata?.name || 'M', image: self?.metadata?.image }}
               address={address}
               contributionCycle={contributionCycle}
             />

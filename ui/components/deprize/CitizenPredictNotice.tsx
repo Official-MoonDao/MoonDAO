@@ -1,5 +1,6 @@
 import { useENS } from '@/lib/utils/hooks/useENS'
 import { TOUCH } from '@/components/deprize/detail/primitives'
+import p from './Prize.module.css'
 
 function shortAddress(address?: string): string {
   if (!address) return 'this wallet'
@@ -35,20 +36,18 @@ export default function CitizenPredictNotice(props: {
   if (props.isCitizen) return null
 
   if (props.loading) {
-    return <p className="text-sm text-gray-300">Checking your Citizen…</p>
+    return <p role="status">Checking your Citizen…</p>
   }
 
   if (props.expired) {
     return (
-      <p className="text-sm text-amber-200">
+      <p className={`${p.notice} ${p.warn}`}>
         {props.linkedCitizenAddress ? (
           <>
             The Citizen on <WalletLabel address={props.linkedCitizenAddress} /> has lapsed.
           </>
         ) : (
-          <>
-            Your Citizen on {props.chainLabel} has lapsed.
-          </>
+          <>Your Citizen on {props.chainLabel} has lapsed.</>
         )}
       </p>
     )
@@ -56,16 +55,14 @@ export default function CitizenPredictNotice(props: {
 
   if (props.linkedCitizenAddress) {
     return (
-      <div className="flex flex-col gap-3 rounded-xl border border-amber-400/20 bg-amber-400/[0.06] px-4 py-3 sm:flex-row sm:items-center">
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-amber-100">
-            Your Citizen is on <WalletLabel address={props.linkedCitizenAddress} />
-          </p>
-        </div>
+      <div className={`${p.notice} ${p.noticeRow}`}>
+        <p>
+          Your Citizen is on <WalletLabel address={props.linkedCitizenAddress} />
+        </p>
         <button
           type="button"
           onClick={props.canSwitch ? props.onSwitch : props.onConnectLinked}
-          className={`shrink-0 whitespace-nowrap rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-gray-200 ${TOUCH}`}
+          className={`${p.small} ${TOUCH}`}
         >
           {props.canSwitch ? 'Switch to that wallet' : 'Connect that wallet'}
         </button>
@@ -75,15 +72,9 @@ export default function CitizenPredictNotice(props: {
 
   if (props.lookupFailed) {
     return (
-      <div className="flex flex-col gap-2">
-        <p className="text-sm text-amber-200">
-          Couldn&apos;t check your Citizen on {props.chainLabel}.
-        </p>
-        <button
-          type="button"
-          onClick={props.onRetry}
-          className={`w-full rounded-full bg-white px-4 py-2 text-sm font-semibold text-slate-900 ${TOUCH}`}
-        >
+      <div className={`${p.notice} ${p.noticeRow}`}>
+        <p>We couldn&apos;t check your Citizen on {props.chainLabel}.</p>
+        <button type="button" onClick={props.onRetry} className={`${p.small} ${TOUCH}`}>
           Try again
         </button>
       </div>
