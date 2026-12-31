@@ -295,6 +295,8 @@ contract MissionCreator is Ownable, IERC721Receiver {
         moonDAOVesting.setToken(tokenAddress);
         teamVesting.setToken(tokenAddress);
         poolDeployer.setToken(tokenAddress);
+        moonDAOVesting.setRefundWindow(address(launchPadPayHook), projectId);
+        teamVesting.setRefundWindow(address(launchPadPayHook), projectId);
 
 
         jbProjects.safeTransferFrom(address(this), to, projectId);
