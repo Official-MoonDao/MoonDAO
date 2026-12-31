@@ -7,6 +7,7 @@ import "@openzeppelin/contracts/token/ERC721/IERC721Receiver.sol";
 import {MissionTable} from "./tables/MissionTable.sol";
 import {Vesting} from "./Vesting.sol";
 import {PoolDeployer} from "./PoolDeployer.sol";
+import {MissionPoolDeployerFactory} from "./MissionPoolDeployerFactory.sol";
 import {MoonDAOTeam} from "./ERC5643.sol";
 import {IJBController} from "@nana-core-v5/interfaces/IJBController.sol";
 import {IJBProjects} from "@nana-core-v5/interfaces/IJBProjects.sol";
@@ -116,7 +117,7 @@ contract MissionCreator is Ownable, IERC721Receiver {
         IJBTerminal terminal = IJBTerminal(jbMultiTerminalAddress);
         Vesting moonDAOVesting = new Vesting(moonDAOTreasuryPayable);
         Vesting teamVesting = new Vesting(toPayable);
-        PoolDeployer poolDeployer = new PoolDeployer(feeHookAddress, positionManagerAddress, owner());
+        PoolDeployer poolDeployer = PoolDeployer(payable(MissionPoolDeployerFactory.deploy(feeHookAddress, positionManagerAddress, owner())));
 
 
         LaunchPadPayHook launchPadPayHook = new LaunchPadPayHook(fundingGoal, deadline, refundPeriod, jbTerminalStoreAddress, jbRulesetsAddress, to, address(treasuryPayHook));

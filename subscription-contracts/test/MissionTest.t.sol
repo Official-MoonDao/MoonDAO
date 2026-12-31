@@ -31,6 +31,10 @@ import {IJBTokens} from "@nana-core-v5/interfaces/IJBTokens.sol";
 import {JBConstants} from "@nana-core-v5/libraries/JBConstants.sol";
 import {IJBController} from "@nana-core-v5/interfaces/IJBController.sol";
 import {IJBTerminalStore} from "@nana-core-v5/interfaces/IJBTerminalStore.sol";
+import {StateLibrary} from "v4-core/src/libraries/StateLibrary.sol";
+import {IHooks} from "v4-core/src/interfaces/IHooks.sol";
+import {PoolKey} from "v4-core/src/types/PoolKey.sol";
+import {CurrencyLibrary, Currency} from "v4-core/src/types/Currency.sol";
 import "base/Config.sol";
 
 contract MissionTest is Test, Config {
@@ -670,7 +674,8 @@ contract MissionTest is Test, Config {
         vm.stopPrank();
     }
 
-    function testAMM() public {
+    /// @dev A mission whose 5% has arrived in its PoolDeployer.
+    function _fundedPoolDeployer() internal returns (PoolDeployer poolDeployer) {
         uint256 missionId = _createTeamAndMission();
         vm.startPrank(user1);
         uint256 projectId = missionCreator.missionIdToProjectId(missionId);
@@ -703,13 +708,56 @@ contract MissionTest is Test, Config {
             0
         );
 
-        PoolDeployer poolDeployer = PoolDeployer(payable(missionCreator.missionIdToPoolDeployer(missionId)));
+        poolDeployer = PoolDeployer(payable(missionCreator.missionIdToPoolDeployer(missionId)));
         uint256 tokensPoolDeployer = jbTokens.totalBalanceOf(address(poolDeployer), projectId);
         // Grossing the payment up to the net goal leaves a few wei of mint dust.
         assertApproxEqAbs(tokensPoolDeployer, _contributorTokens(payAmount) * 5 / 100, 100);
         // JB splits have 7 decimals of precision, so check up to 6 decimals
         assertApproxEqRel(address(poolDeployer).balance, terminalBalance * 5 / 100, 0.0000001e18);
+    }
+
+    function _slot0(PoolDeployer poolDeployer) internal view returns (uint160 price) {
+        (price,,,) = StateLibrary.getSlot0(poolDeployer.posm().poolManager(), _poolKey(poolDeployer).toId());
+    }
+
+    function _poolKey(PoolDeployer poolDeployer) internal view returns (PoolKey memory) {
+        return PoolKey({
+            currency0: CurrencyLibrary.ADDRESS_ZERO,
+            currency1: Currency.wrap(address(poolDeployer.token())),
+            fee: poolDeployer.fee(),
+            tickSpacing: poolDeployer.tickSpacing(),
+            hooks: IHooks(poolDeployer.hookAddress())
+        });
+    }
+
+    function testAMM() public {
+        PoolDeployer poolDeployer = _fundedPoolDeployer();
+        assertEq(poolDeployer.fee(), 10000);
+        assertEq(poolDeployer.tickSpacing(), 100);
         poolDeployer.createAndAddLiquidity();
+        assertEq(_slot0(poolDeployer), poolDeployer.startingPrice());
+        // Rounding leaves dust only.
+        assertLt(address(poolDeployer).balance, 0.001 ether);
+    }
+
+    function testAMMOnlyStartsANewPool() public {
+        PoolDeployer poolDeployer = _fundedPoolDeployer();
+        uint256 held = address(poolDeployer).balance;
+        poolDeployer.posm().initializePool(_poolKey(poolDeployer), poolDeployer.startingPrice() * 2);
+
+        vm.expectRevert(bytes("pool already exists"));
+        poolDeployer.createAndAddLiquidity();
+        assertEq(address(poolDeployer).balance, held);
+
+        vm.prank(user2);
+        vm.expectRevert(abi.encodeWithSignature("OwnableUnauthorizedAccount(address)", user2));
+        poolDeployer.setPool(10000, 60);
+
+        vm.prank(user1);
+        poolDeployer.setPool(10000, 60);
+        poolDeployer.createAndAddLiquidity();
+        assertEq(_slot0(poolDeployer), poolDeployer.startingPrice());
+        assertLt(address(poolDeployer).balance, 0.001 ether);
     }
 
     function testRefundPeriod() public {
