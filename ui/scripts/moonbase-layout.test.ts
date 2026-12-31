@@ -4,6 +4,7 @@
 import assert from 'assert'
 import { SEED_ATLAS, projectById } from '../lib/lunar-atlas'
 import { CREWED_PAD_R_M, crewedPadOf } from '../lib/lunar-atlas/baseplan'
+import { clearOf, coveredBy, lensShift } from '../lib/lunar-atlas/clearView'
 import { buildColonyLayout, raceShot } from '../lib/lunar-atlas/colonyLayout'
 import { plotGroundM } from '../lib/lunar-atlas/footprints'
 import { latLonToVector3, MOON_RADIUS_M } from '../lib/lunar-atlas/geo'
@@ -79,37 +80,54 @@ describe('Moon Base Zero, as laid out', () => {
 
   // The camera's own numbers: a 42 degree lens, on a screen 1440 by 900 where the race's card
   // ends 408 px from the left edge and the list of races starts 280 px from the right.
-  it('opens each race with every one of its machines clear of the page', () => {
-    const half = Math.tan((21 * Math.PI) / 180)
-    const dot = (a: readonly number[], b: readonly number[]) =>
-      a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-    for (const race of races) {
-      const shot = raceShot(race.raceId, layout, projects)
-      assert.ok(shot, race.raceId)
-      if (!shot!.framing) continue
-      const near = capLocalDirection(shot!.fromDeg, 0)
-      const right = capLocalDirection(shot!.fromDeg + 90, 0)
-      const aim = latLonToVector3(shot!.lat, shot!.lon, 1)
-      const { standoffM, eyeHeight, targetLift } = shot!.framing!
-      const eyeM = eyeHeight * MOON_RADIUS_M
-      const axis = Math.atan2(eyeM - targetLift * MOON_RADIUS_M, standoffM)
-      const onlyCrewed = race.projects.every((p) => crewedPadOf(p.id))
-      let seen = 0
-      for (const p of race.projects) {
-        const plot = layout.plots.get(p.id)
-        if (!plot || (crewedPadOf(p.id) ? !onlyCrewed : plot.raceId !== race.raceId)) continue
-        seen += 1
-        const off = plot.dir.map((v, i) => (v - aim[i]) * MOON_RADIUS_M)
-        const awayM = standoffM - dot(off, near)
-        assert.ok(awayM > 0, `${p.id} is behind the camera`)
-        const x = 720 + (dot(off, right) / Math.hypot(awayM, eyeM) / half) * 450
-        const y = 450 + (Math.tan(Math.atan2(eyeM, awayM) - axis) / half) * 450
-        assert.ok(x > 408 && x < 1160, `${p.id} is at ${x.toFixed(0)} px across, ${race.raceId}`)
-        assert.ok(y > 150 && y < 780, `${p.id} is at ${y.toFixed(0)} px down, ${race.raceId}`)
+  // The 3D view under the header, and the panel an open race lies in: down the left of a wide
+  // screen, along the bottom of a phone. See BasePanel.module.css.
+  const SCREENS = [
+    { name: 'large desktop', width: 1920, height: 1016, right: 440, top: 24, bottomSheet: false },
+    { name: 'laptop', width: 1280, height: 736, right: 404, top: 20, bottomSheet: false },
+    { name: 'tablet', width: 820, height: 1116, right: 349, top: 13, bottomSheet: false },
+    { name: 'phone', width: 390, height: 780, right: 390, top: 290, bottomSheet: true },
+  ]
+  for (const screen of SCREENS)
+    it(`opens each race with every one of its machines clear of the panel, ${screen.name}`, () => {
+      const half = Math.tan((21 * Math.PI) / 180)
+      const dot = (a: readonly number[], b: readonly number[]) =>
+        a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+      const { width, height } = screen
+      const covered = coveredBy(screen, screen)
+      const slide = lensShift(covered)
+      for (const race of races) {
+        const shot = raceShot(race.raceId, layout, projects, clearOf(screen, covered))
+        assert.ok(shot, race.raceId)
+        if (!shot!.framing) continue
+        const near = capLocalDirection(shot!.fromDeg, 0)
+        const right = capLocalDirection(shot!.fromDeg + 90, 0)
+        const aim = latLonToVector3(shot!.lat, shot!.lon, 1)
+        const { standoffM, eyeHeight, targetLift } = shot!.framing!
+        const eyeM = eyeHeight * MOON_RADIUS_M
+        const axis = Math.atan2(eyeM - targetLift * MOON_RADIUS_M, standoffM)
+        const onlyCrewed = race.projects.every((p) => crewedPadOf(p.id))
+        let seen = 0
+        for (const p of race.projects) {
+          const plot = layout.plots.get(p.id)
+          if (!plot || (crewedPadOf(p.id) ? !onlyCrewed : plot.raceId !== race.raceId)) continue
+          seen += 1
+          const off = plot.dir.map((v, i) => (v - aim[i]) * MOON_RADIUS_M)
+          const awayM = standoffM - dot(off, near)
+          assert.ok(awayM > 0, `${p.id} is behind the camera`)
+          const x =
+            width * (0.5 + slide.right) +
+            (dot(off, right) / Math.hypot(awayM, eyeM) / half) * (height / 2)
+          const y =
+            height * (0.5 - slide.up) +
+            (Math.tan(Math.atan2(eyeM, awayM) - axis) / half) * (height / 2)
+          const at = `${p.id} is at ${x.toFixed(0)}, ${y.toFixed(0)} px, ${race.raceId}`
+          assert.ok(x > covered.left * width && x < width, at)
+          assert.ok(y > 0 && y < height * (1 - covered.bottom), at)
+        }
+        assert.ok(seen >= 2, `${race.raceId} opens on ${seen} of its machines`)
       }
-      assert.ok(seen >= 2, `${race.raceId} opens on ${seen} of its machines`)
-    }
-  })
+    })
 
   it('keeps the crewed landers on their pads', () => {
     for (const id of ['spacex-starship-hls', 'blue-origin-blue-moon-mk2']) {

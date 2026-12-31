@@ -40,6 +40,7 @@ import {
   type ShuttleRun,
   type Slot,
 } from '@/lib/lunar-atlas/baseplan'
+import type { Covered } from '@/lib/lunar-atlas/clearView'
 import { JUNCTION_FILLET_M } from '@/lib/lunar-atlas/junctions'
 import {
   MOON_RADIUS_M,
@@ -49,15 +50,16 @@ import {
 } from '@/lib/lunar-atlas/geo'
 import {
   PROJECT_TYPE_LABEL,
-  formatPlace,
   orgColor,
 } from '@/lib/lunar-atlas/display'
+import { raceCopy } from '@/lib/lunar-atlas/raceCopy'
 import {
   M_TO_UNITS,
   capLocalDirection,
   capOffsetLatLon,
 } from '@/lib/lunar-atlas/southpole'
 import { HOME_GROUND } from '@/lib/lunar-atlas/homeview'
+import { teamName } from '@/lib/lunar-atlas/teamName'
 import {
   MASS_DRIVER_ID,
   trackAxis,
@@ -91,6 +93,7 @@ import ProjectModel, {
 import { SolarMast } from './models/site'
 import { padCoreRadius } from './planSeat'
 import OutpostSign from './OutpostSign'
+import sceneLabel from './SceneLabel.module.css'
 import type { RadiusAt } from './useTerrainSampler'
 
 // The competitors of a race, best-placed first. Order matters because the
@@ -186,6 +189,8 @@ type MarkerLayerProps = {
   // also the one thing in the frame that could not exist, so a screenshot with
   // them in it can only ever read as a diagram of a base rather than as a base.
   cinematic?: boolean
+  // How much of the view the page's panel lies over. See clearView.ts.
+  covered?: Covered
   // How far along the timeline the base's built environment is, on the same
   // 0..1 scale as a marker's opacity. Drives the street furniture and the vault
   // dig, which belong to no single race but cannot precede all of them.
@@ -229,6 +234,7 @@ const FADE_FAR = 150 * M_TO_UNITS
 
 function CompetitorPlot({
   project,
+  name = project.name,
   slot,
   dir,
   standDir,
@@ -239,7 +245,7 @@ function CompetitorPlot({
   patrolPhase,
   raceOpen,
   called,
-  standing,
+  chance,
   onSelect,
   onHover,
   radiusAt,
@@ -249,6 +255,8 @@ function CompetitorPlot({
   noseAlong,
 }: {
   project: Project
+  // What its race calls it, on the tag over it.
+  name?: string
   slot: Slot
   dir: Vec3
   // World direction to hold the model's +X along instead of facing the camera.
@@ -274,7 +282,8 @@ function CompetitorPlot({
   raceOpen: boolean
   // Picked out specifically — hovered, or chosen from the competitor list.
   called: boolean
-  standing?: { place: number; probability: number }
+  // Its chance of winning, once a market prices the race.
+  chance?: number
   onSelect?: () => void
   onHover?: (hovered: boolean) => void
   radiusAt?: RadiusAt | null
@@ -483,21 +492,21 @@ function CompetitorPlot({
               size of hardware, rather than only for hardware big enough to
               stick out from behind its own name. */}
           <div style={{ transform: 'translateY(calc(-50% - 6px))' }}>
-            <div
-              className={`whitespace-nowrap rounded border px-1.5 py-0.5 text-center text-[9px] font-medium leading-tight shadow-md backdrop-blur-sm ${
-                called
-                  ? 'border-white/25 bg-black/80 text-white'
-                  : 'border-white/10 bg-black/55 text-white/70'
-              }`}
+            {/* A 38 cm rover is a hard thing to hit with a thumb. Its name isn't. The list in
+                the panel does the same for a keyboard. */}
+            <button
+              type="button"
+              tabIndex={-1}
+              onClick={(e) => {
+                e.stopPropagation()
+                onSelect?.()
+              }}
+              className={`${sceneLabel.label} ${sceneLabel.machine}`}
+              data-called={called}
             >
-              <div>{project.name}</div>
-              {standing && (
-                <div className="tabular-nums text-cyan-200/90">
-                  {formatPlace(standing.place)} ·{' '}
-                  {Math.round(standing.probability * 100)}%
-                </div>
-              )}
-            </div>
+              {name}
+              {chance !== undefined && <b>{Math.round(chance * 100)}%</b>}
+            </button>
           </div>
         </Html>
       )}
@@ -1292,7 +1301,7 @@ function DistrictBeacon({
       </mesh>
 
       {/* Hover / selected label — fixed on-screen size */}
-      {(hovered || selected) && (
+      {hovered && !selected && (
         <Html
           position={tip}
           center
@@ -1301,7 +1310,7 @@ function DistrictBeacon({
         >
           {/* Lifted clear of the reticle and its selection halo, which are
               centered on this same point. */}
-          <div className="-translate-y-10 whitespace-nowrap rounded border border-white/15 bg-black/75 px-1.5 py-0.5 text-center text-[10px] font-medium leading-tight text-white shadow-md backdrop-blur-sm">
+          <div className={sceneLabel.label} style={{ transform: 'translateY(-2.5rem)' }}>
             {label}
           </div>
         </Html>
@@ -1355,6 +1364,7 @@ function DistrictSign({
   onSelect: () => void
   onHover: (hovered: boolean) => void
   radiusAt?: RadiusAt | null
+  covered?: Covered
 }) {
   const { at: spot, distanceKm } = useMemo(() => {
     const d = new THREE.Vector3(dir[0], dir[1], dir[2]).normalize()
@@ -1382,6 +1392,7 @@ export default function MarkerLayer({
   getProjectStyle,
   radiusAt,
   cinematic,
+  covered,
   infraPresence = 1,
 }: MarkerLayerProps) {
   const orgMap = useMemo(() => {
@@ -1417,19 +1428,14 @@ export default function MarkerLayer({
         const litHere = (id: string) => Boolean(litProjectIds?.has(id))
 
         const count = members.length
-        const priced = marketShowsOdds(tree.goal?.market?.status)
         const place = RACE_PLAN[tree.raceId]?.name ?? PROJECT_TYPE_LABEL[tree.category]
         // Only the owner of an outpost's district carries its signpost.
         const outpost =
           layout.districtOwner.get(tree.category) === tree.raceId
             ? OUTPOST_NAME[tree.category]
             : undefined
-        const label =
-          priced && tree.goal && leaderOrg
-            ? `${place} · ${leaderOrg.name} leading`
-            : `${place} · ${count} ${
-                tree.goal ? 'competitor' : 'project'
-              }${count === 1 ? '' : 's'}`
+        // The question the race asks, which says what a beacon is better than a place does.
+        const label = raceCopy(tree.goal?.id)?.question ?? place
 
         // A race whose hardware is VEHICLES is shown twice over, and it is the
         // only kind that is. Every competitor stands on its own lot like any
@@ -1461,7 +1467,6 @@ export default function MarkerLayer({
               }
               if (!style.visible) return null
               const org = orgMap.get(project.orgId)
-              // Place and percent come from the same gate as the beacon.
               // Curator priors live on a planned race's impliedOdds, and
               // reading them here is what put "1st · 52%" over a rover nobody
               // can bet on. raceStandingForProject returns nothing until the
@@ -1473,6 +1478,7 @@ export default function MarkerLayer({
                 <group key={project.id}>
                   <CompetitorPlot
                     project={project}
+                    name={teamName(tree.goal?.id, project)}
                     slot={plot.slot}
                     dir={plot.dir}
                     accent={orgColor(org)}
@@ -1480,11 +1486,7 @@ export default function MarkerLayer({
                     dim={litHere(project.id) ? 1 : dim}
                     raceOpen={isOpen || litHere(project.id)}
                     called={selectedProject?.id === project.id}
-                    standing={
-                      standing
-                        ? { place: standing.place, probability: standing.probability }
-                        : undefined
-                    }
+                    chance={standing?.probability}
                     onSelect={() => onSelectProject?.(project.id)}
                     onHover={(h) => onHoverTree?.(h ? tree.raceId : null)}
                     radiusAt={radiusAt}
@@ -1537,6 +1539,7 @@ export default function MarkerLayer({
                 dir={districtDir}
                 name={outpost}
                 opacity={districtOpacity}
+                covered={covered}
                 onSelect={() => onSelectTree?.(tree.raceId)}
                 onHover={(h) => onHoverTree?.(h ? tree.raceId : null)}
                 radiusAt={radiusAt}

@@ -2,13 +2,15 @@
 // server-render, so MoonGlobe is dynamically imported with ssr:false and only
 // mounted once its container scrolls into view. Once mounted it never unmounts
 // (avoids tearing down the GL context), mirroring the app's LazyMoon pattern.
-
+import { CubeTransparentIcon } from '@heroicons/react/24/outline'
 import dynamic from 'next/dynamic'
 import Image from 'next/image'
 import { startTransition, useEffect, useRef, useState } from 'react'
+import { raceStill } from '@/lib/lunar-atlas/raceStills'
 import { TOUR_POSTER } from '@/lib/moonbase-tour/stops'
 import useTourRenderMode from '@/components/moonbase/tour/useTourRenderMode'
 import type { MoonGlobeProps } from './MoonGlobe'
+import styles from './MoonGlobeLazy.module.css'
 
 const MoonGlobe = dynamic(() => import('./MoonGlobe'), {
   ssr: false,
@@ -17,33 +19,32 @@ const MoonGlobe = dynamic(() => import('./MoonGlobe'), {
 
 function GlobeFallback() {
   return (
-    <div className="flex h-full w-full items-center justify-center bg-[#03040a]">
-      <div className="flex flex-col items-center gap-3 text-white/50">
+    <div className={styles.poster}>
+      <div className={`${styles.free} ${styles.waiting}`}>
         <div className="h-10 w-10 animate-spin rounded-full border-2 border-white/20 border-t-white/70" />
-        <span className="text-sm">Rendering the Moon…</span>
+        <span>Building the base…</span>
       </div>
     </div>
   )
 }
 
-function GlobePoster({ onOpen }: { onOpen: () => void }) {
+function GlobePoster({ raceId, onOpen }: { raceId?: string | null; onOpen: () => void }) {
+  const still = raceStill(raceId) ?? TOUR_POSTER
   return (
-    <div className="relative h-full w-full">
-      <Image src={TOUR_POSTER} alt="" fill priority sizes="100vw" className="object-cover" />
-      <div className="absolute inset-0 bg-gradient-to-t from-[#03040a] via-[#03040a]/40 to-transparent" />
-      {/* Centred, not bottom-anchored: the page's year scrubber sits over the
-          bottom of this region and would cover the button. */}
-      <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
-        <p className="max-w-sm text-sm text-white/70">
-          The 3D base is heavy on phones and battery. The races and competitors are all in the
-          panels.
-        </p>
-        <button
-          type="button"
-          onClick={onOpen}
-          className="rounded-full border border-white/20 bg-white/10 px-5 py-2.5 text-sm font-semibold text-white backdrop-blur-md transition-colors hover:border-white/40 hover:bg-white/20"
-        >
-          Open 3D view
+    <div className={styles.poster}>
+      <div className={styles.free}>
+        <Image
+          key={still}
+          src={still}
+          alt=""
+          fill
+          priority
+          sizes="100vw"
+          className={styles.still}
+        />
+        <button type="button" onClick={onOpen} className={styles.open}>
+          <CubeTransparentIcon aria-hidden strokeWidth={1.75} />
+          Open in 3D
         </button>
       </div>
     </div>
@@ -52,10 +53,13 @@ function GlobePoster({ onOpen }: { onOpen: () => void }) {
 
 export default function MoonGlobeLazy({
   posterOnLowPower = false,
+  onLiveChange,
   ...props
 }: MoonGlobeProps & {
   /** Phones, low-core machines and reduced motion get a still until asked. */
   posterOnLowPower?: boolean
+  /** Whether this is the 3D scene. A still can't be scrubbed through the years. */
+  onLiveChange?: (live: boolean) => void
 }) {
   const containerRef = useRef<HTMLDivElement>(null)
   const [hasMounted, setHasMounted] = useState(false)
@@ -74,6 +78,9 @@ export default function MoonGlobeLazy({
       /* ignore */
     }
   }, [])
+
+  const live = skipGlobe || !(showPoster || awaitingMode)
+  useEffect(() => onLiveChange?.(live), [live, onLiveChange])
 
   useEffect(() => {
     if (hasMounted || skipGlobe || showPoster || awaitingMode) return
@@ -117,7 +124,7 @@ export default function MoonGlobeLazy({
       {hasMounted && !skipGlobe ? (
         <MoonGlobe {...props} />
       ) : showPoster && !skipGlobe ? (
-        <GlobePoster onOpen={() => setOpenedByUser(true)} />
+        <GlobePoster raceId={props.selectedRaceId} onOpen={() => setOpenedByUser(true)} />
       ) : (
         <GlobeFallback />
       )}

@@ -24,22 +24,6 @@ export const PROJECT_TYPE_LABEL: Record<ProjectType, string> = {
   other: 'Other',
 }
 
-// A compact emoji glyph per type — cheap, legible iconography for markers and
-// legends without shipping an icon set.
-export const PROJECT_TYPE_GLYPH: Record<ProjectType, string> = {
-  habitat: '🛖',
-  lander: '🛬',
-  rover: '🚙',
-  isru_plant: '⚗️',
-  power: '⚡',
-  comms_pnt: '📡',
-  orbital: '🛰',
-  construction: '🧱',
-  mass_driver: '🧲',
-  prospecting: '🧊',
-  other: '◆',
-}
-
 // Accent color per tech-tree category. Sites on the globe are category-level
 // (one generic asset per tech tree), so they color by capability, not by
 // organization — org brand colors take over once a specific competitor is
@@ -90,15 +74,6 @@ export const MILESTONE_STATUS_LABEL: Record<MilestoneStatus, string> = {
   achieved: 'Achieved',
   delayed: 'Delayed',
   cancelled: 'Cancelled',
-}
-
-// Tailwind class fragments for status chips (text + subtle bg/border).
-export const MILESTONE_STATUS_CLASSES: Record<MilestoneStatus, string> = {
-  planned: 'text-sky-200 bg-sky-500/15 border-sky-400/30',
-  in_progress: 'text-amber-200 bg-amber-500/15 border-amber-400/30',
-  achieved: 'text-emerald-200 bg-emerald-500/15 border-emerald-400/30',
-  delayed: 'text-orange-200 bg-orange-500/15 border-orange-400/30',
-  cancelled: 'text-rose-200 bg-rose-500/15 border-rose-400/30',
 }
 
 // How a timeline state modulates marker appearance.

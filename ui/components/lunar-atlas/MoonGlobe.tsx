@@ -30,6 +30,7 @@ import {
   vector3ToLatLon,
 } from '@/lib/lunar-atlas/geo'
 import type { HeroFraming, Vec3 } from '@/lib/lunar-atlas/geo'
+import { NOTHING_COVERED, lensShift, type Covered } from '@/lib/lunar-atlas/clearView'
 import {
   HOME_CAM as HOME_CAM_M,
   HOME_GROUND as HOME_GROUND_M,
@@ -130,6 +131,9 @@ export type MoonGlobeProps = {
   // Strips every beacon, tether and floating name out of the scene, leaving
   // only what would physically be there. See MarkerLayerProps.
   cinematic?: boolean
+  // How much of the view the page's panel lies over. The lens slides so that whatever the
+  // camera aims at stands in the middle of the part that is left.
+  covered?: Covered
   // A moment in the lunar year, or undefined for the sun the base was DESIGNED
   // around — a 20° sun that exists to make the layout legible and does not exist
   // on the Moon, where this ridge never sees one above ~2.1°. See lib/sun.ts for why
@@ -217,17 +221,20 @@ function CameraRig({
   onAnimatingChange,
   radiusAt,
   glide,
+  covered,
 }: {
   focus: GlobeFocus
   controlsRef: React.MutableRefObject<any>
   userInteracting: boolean
   onAnimatingChange: (animating: boolean) => void
   glide: number
+  covered: Covered
   // Rendered terrain radius lookup — framings and the camera floor work
   // against the real ground height, not the analytic sphere.
   radiusAt?: RadiusAt | null
 }) {
   const { camera } = useThree()
+  const lens = useRef<{ right: number; up: number } | null>(null)
   const desiredPos = useRef(DEFAULT_CAM.clone())
   const desiredTarget = useRef(HOME_TARGET.clone())
   const desiredUp = useRef(HOME_UP.clone())
@@ -307,6 +314,21 @@ function CameraRig({
   }, [focus, radiusAt])
 
   useFrame((_, delta) => {
+    // An off-center crop of the picture, the way a view camera shifts its lens: nothing
+    // turns, so the horizon stays level and the machines keep their shape. A full window of
+    // 1 by 1 makes the offsets shares of the view, which hold when the window is resized.
+    const shift = lensShift(covered)
+    const opening = !lens.current
+    const now = (lens.current ??= { ...shift })
+    if (opening || now.right !== shift.right || now.up !== shift.up) {
+      const step = 1 - Math.pow(0.002, delta)
+      const toward = (from: number, to: number) =>
+        Math.abs(to - from) < 0.0005 ? to : from + (to - from) * step
+      now.right = toward(now.right, shift.right)
+      now.up = toward(now.up, shift.up)
+      ;(camera as THREE.PerspectiveCamera).setViewOffset(1, 1, -now.right, now.up, 1, 1)
+    }
+
     const controls = controlsRef.current
     const curTarget = (controls?.target ?? ownTarget.current) as THREE.Vector3
 
@@ -728,6 +750,7 @@ export default function MoonGlobe({
   layout,
   onBackgroundClick,
   cinematic,
+  covered = NOTHING_COVERED,
   sunPhase,
   interactive = true,
   glide = 1,
@@ -971,6 +994,7 @@ export default function MoonGlobe({
           getProjectStyle={getProjectStyle}
           radiusAt={radiusAt}
           cinematic={cinematic}
+          covered={covered}
           infraPresence={basePresence}
         />
       )}
@@ -999,6 +1023,7 @@ export default function MoonGlobe({
         onAnimatingChange={setIsAnimating}
         radiusAt={radiusAt}
         glide={glide}
+        covered={covered}
       />
 
       {/* Orbit, not trackball. Trackball tumbled freely and let the camera

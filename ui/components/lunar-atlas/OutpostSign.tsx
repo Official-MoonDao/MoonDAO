@@ -8,19 +8,24 @@ import { Html } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useRef } from 'react'
 import * as THREE from 'three'
+import { NOTHING_COVERED, type Covered } from '@/lib/lunar-atlas/clearView'
 import { M_TO_UNITS } from '@/lib/lunar-atlas/southpole'
+import label from './SceneLabel.module.css'
 
 // Nearer than this the district's own beacon does the job.
 const NEAR_M = 420
 // Farther than this the whole ridge is in frame and a sign to it is noise.
 const FAR_M = 6000
 const EDGE_PX = 12
-// Where an edge sign hangs, as a share of the height: level with the town in the opening
-// view, clear of the panels above and below it.
+// Where an edge sign hangs, as a share of the height the page's panel leaves free: level
+// with the town in the opening view.
 const EDGE_HEIGHT = 0.6
+// Over a phone's sheet there is no room beside the town, so it hangs in the sky above it.
+const SKY_HEIGHT = 0.3
 
 const FORWARD = new THREE.Vector3()
 const LOCAL = new THREE.Vector3()
+const ON_SCREEN = new THREE.Vector3()
 
 export default function OutpostSign({
   at,
@@ -29,6 +34,7 @@ export default function OutpostSign({
   opacity,
   onSelect,
   onHover,
+  covered = NOTHING_COVERED,
 }: {
   at: THREE.Vector3
   name: string
@@ -36,6 +42,7 @@ export default function OutpostSign({
   opacity: number
   onSelect: () => void
   onHover: (hovered: boolean) => void
+  covered?: Covered
 }) {
   const { camera, size } = useThree()
   const anchor = useRef<THREE.Group>(null)
@@ -54,21 +61,30 @@ export default function OutpostSign({
       .copy(camera.position)
       .addScaledVector(camera.getWorldDirection(FORWARD), M_TO_UNITS * 20)
 
-    const cam = camera as THREE.PerspectiveCamera
-    LOCAL.copy(at).applyMatrix4(cam.matrixWorldInverse)
+    LOCAL.copy(at).applyMatrix4(camera.matrixWorldInverse)
     const rangeM = LOCAL.length() / M_TO_UNITS
-    const tan = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2))
-    const ahead = -LOCAL.z
-    const x = ahead > 0 ? LOCAL.x / (ahead * tan * cam.aspect) : Math.sign(LOCAL.x) * 9
-    const y = ahead > 0 ? LOCAL.y / (ahead * tan) : 9
-    const inside = Math.abs(x) < 0.94 && Math.abs(y) < 0.94
-    const side = inside ? 0 : Math.sign(x) || 1
+    const ahead = LOCAL.z < 0
+    // Through the camera's own lens, which the page slides clear of its panel.
+    ON_SCREEN.copy(LOCAL).applyMatrix4(camera.projectionMatrix)
+    const leftPx = covered.left * size.width
+    const freePx = size.width - leftPx
+    const freeHigh = size.height * (1 - covered.bottom)
+    const atX = ahead ? ((ON_SCREEN.x + 1) / 2) * size.width : Math.sign(LOCAL.x) * 1e6
+    const atY = ((1 - ON_SCREEN.y) / 2) * size.height
+    const margin = freePx * 0.03
+    const inside =
+      ahead &&
+      atX > leftPx + margin &&
+      atX < size.width - margin &&
+      atY > size.height * 0.03 &&
+      atY < freeHigh
+    const side = inside ? 0 : Math.sign(atX - (leftPx + freePx / 2)) || 1
     const px = inside
-      ? Math.round(((x + 1) / 2) * size.width)
+      ? Math.round(atX)
       : side < 0
-      ? EDGE_PX
+      ? Math.round(leftPx) + EDGE_PX
       : size.width - EDGE_PX
-    const py = Math.round((inside ? (1 - y) / 2 : EDGE_HEIGHT) * size.height)
+    const py = Math.round(inside ? atY : (covered.bottom > 0 ? SKY_HEIGHT : EDGE_HEIGHT) * freeHigh)
     const show = rangeM > NEAR_M && rangeM < FAR_M
 
     const key = `${px},${py},${side},${show}`
@@ -99,14 +115,14 @@ export default function OutpostSign({
           onPointerEnter={() => onHover(true)}
           onPointerLeave={() => onHover(false)}
           style={{ opacity, visibility: 'hidden' }}
-          className="pointer-events-auto absolute left-0 top-0 whitespace-nowrap rounded-full border border-white/15 bg-black/60 px-3 py-1.5 text-[11px] font-medium leading-none text-white/80 shadow-md backdrop-blur-sm transition-colors hover:border-white/35 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/70"
+          className={`${label.label} ${label.sign}`}
         >
           <span ref={left} aria-hidden style={{ display: 'none' }}>
-            ←{' '}
+            ←
           </span>
-          {name} <span className="tabular-nums text-white/50">{distanceKm} km</span>
+          {name}
+          <span className={label.far}>{distanceKm} km</span>
           <span ref={right} aria-hidden style={{ display: 'none' }}>
-            {' '}
             →
           </span>
         </button>

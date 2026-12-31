@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import p from '@/components/deprize/Prize.module.css'
 import home from '@/components/home/citizen/CitizenHome.module.css'
+import base from '@/components/moonbase/BasePanel.module.css'
 
 /** Goal id of the Touchdown race in the atlas dataset. */
 export const TOUCHDOWN_RACE_GOAL_ID = 'shared-next-landing'
@@ -13,12 +14,8 @@ export const TOUCHDOWN_RACE_GOAL_ID = 'shared-next-landing'
 export default function TouchdownTeaser({ variant }: { variant: 'prize' | 'atlas' }) {
   if (variant === 'atlas') {
     return (
-      <Link
-        href="/touchdown"
-        className="flex w-full items-center justify-center gap-2 rounded-lg border border-emerald-300/30 bg-emerald-300/10 px-3 py-2 text-sm font-semibold text-emerald-100 transition hover:border-emerald-300/60 hover:bg-emerald-300/20"
-      >
-        Try to land it
-        <span aria-hidden>→</span>
+      <Link href="/touchdown" className={base.text}>
+        Try to land it yourself
       </Link>
     )
   }

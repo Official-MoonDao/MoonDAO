@@ -1,41 +1,30 @@
-import {
-  CameraIcon,
-  GlobeAltIcon,
-  PlayIcon,
-  WrenchScrewdriverIcon,
-} from '@heroicons/react/24/outline'
-import Link from 'next/link'
+import { EyeIcon, EyeSlashIcon } from '@heroicons/react/24/outline'
 import { useRouter } from 'next/router'
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { CAPABILITY_LADDER, isLadderGoal } from '@/lib/deprize/capabilityLadder'
-import { findDePrizeIdForGoal, isCompetitiveRace } from '@/lib/deprize/competitions'
+import {
+  findDePrizeIdForGoal,
+  isCompetitiveRace,
+  isDePrizeGoalMarketBound,
+} from '@/lib/deprize/competitions'
 import { UNIT } from '@/lib/deprize/constants'
 import { fmtPrizeEth } from '@/lib/deprize/format'
 import { mergeLiveMarketInto } from '@/lib/deprize/goal-market'
 import { useDePrizeGoalOdds } from '@/lib/deprize/useDePrizeGoalOdds'
+import { readLadderStandings, type LadderStandings } from '@/lib/home/readLadderStandings'
 import useTotalFunding from '@/lib/juicebox/useTotalFunding'
 import { SEED_ATLAS } from '@/lib/lunar-atlas'
 import { BEST_SIDE_DEG, crewedPadOf } from '@/lib/lunar-atlas/baseplan'
+import { NOTHING_COVERED, clearOf, coveredBy, type Covered } from '@/lib/lunar-atlas/clearView'
 import { racePlan, raceShot, useSitedColony } from '@/lib/lunar-atlas/colonyLayout'
-import {
-  PROJECT_TYPE_LABEL,
-  TIME_STATUS_OPACITY,
-  earthSideVenue,
-  orgColor,
-} from '@/lib/lunar-atlas/display'
-import {
-  CLEAR_PHONE,
-  CLEAR_WIDE,
-  centroidDirection,
-  vector3ToLatLon,
-} from '@/lib/lunar-atlas/geo'
+import { PROJECT_TYPE_LABEL, TIME_STATUS_OPACITY, earthSideVenue } from '@/lib/lunar-atlas/display'
+import { centroidDirection, vector3ToLatLon } from '@/lib/lunar-atlas/geo'
 import type { Vec3 } from '@/lib/lunar-atlas/geo'
 import {
   atlasNowYear,
   buildTechTrees,
   datasetYearRange,
   dimmedClickOpensSite,
-  filterProjects,
   milestoneArrivalYear,
   orgById,
   projectById,
@@ -51,12 +40,10 @@ import type { Project, SharedGoal } from '@/lib/lunar-atlas/types'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import { useActiveAccount } from '@/lib/wallet/hooks'
+import home from '@/components/home/citizen/CitizenHome.module.css'
+import PrintHead from '@/components/home/citizen/PrintHead'
 import Head from '@/components/layout/Head'
-import IntroStrip from '@/components/moonbase/IntroStrip'
-import ScoreBoard from '@/components/my-moonbase/ScoreBoard'
-import Legend, { type RaceEntry } from '@/components/lunar-atlas/Legend'
 import type { MarkerStyle } from '@/components/lunar-atlas/MarkerLayer'
-import { rankedMembers } from '@/components/lunar-atlas/MarkerLayer'
 import type { GlobeFocus } from '@/components/lunar-atlas/MoonGlobe'
 import MoonGlobeLazy from '@/components/lunar-atlas/MoonGlobeLazy'
 import {
@@ -69,8 +56,20 @@ import ProjectPanel from '@/components/lunar-atlas/ProjectPanel'
 import SharedGoalPanel from '@/components/lunar-atlas/SharedGoalPanel'
 import TechTreePanel from '@/components/lunar-atlas/TechTreePanel'
 import TimelineScrubber, { type YearArrival } from '@/components/lunar-atlas/TimelineScrubber'
+import b from '@/components/moonbase/BasePanel.module.css'
+import MorePanel from '@/components/moonbase/MorePanel'
+import RaceTabs from '@/components/moonbase/RaceTabs'
+import StartPanel, { type RaceEntry } from '@/components/moonbase/StartPanel'
 
-export default function MoonBaseZeroIndex() {
+// How much of a phone's height an open race takes, in vh. The rest is its machines.
+const SHEET_VH = 58
+
+type MoonBaseZeroProps = {
+  /** Who the prize markets favor, read on the server. The machine pages come without it. */
+  standings?: LadderStandings
+}
+
+export default function MoonBaseZeroIndex({ standings }: MoonBaseZeroProps) {
   const router = useRouter()
   const dataset = SEED_ATLAS
   const { selectedChain: chain } = useContext(ChainContextV5)
@@ -79,28 +78,25 @@ export default function MoonBaseZeroIndex() {
   const userAddress = account?.address
 
   const [focus, setFocus] = useState<GlobeFocus>(null)
-  // Selection is layered: a race site opens the race/market view; picking a
-  // competitor there selects a project, which swaps the site's generic model
-  // for the company-specific one. Keyed by TechTree.raceId — a goal id for a
-  // declared race, `type:<category>` for surface hardware with no race.
+  // Selection is layered: a race opens its panel, and a team tapped there or in the scene is
+  // picked without leaving it. `details` turns the panel over to that one machine. Keyed by
+  // TechTree.raceId — a goal id for a declared race, `type:<category>` for surface hardware
+  // with no race.
   const [selectedRaceId, setSelectedRaceId] = useState<string | null>(null)
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null)
   const [selectedGoalId, setSelectedGoalId] = useState<string | null>(null)
-  // The race/tree a selected competitor was opened from, so the project panel
-  // can offer a one-click return to that competitor list.
-  const [raceReturn, setRaceReturn] = useState<{ kind: 'goal' | 'tree'; id: string } | null>(null)
+  const [details, setDetails] = useState(false)
+  // The list behind "More": the races without a prize, one company, building your own.
+  const [moreOpen, setMoreOpen] = useState(false)
   const [hoveredRaceId, setHoveredRaceId] = useState<string | null>(null)
-  // Organizations are the one remaining filter. Project TYPE used to be another,
-  // but a race is a type — "the fission power race" and "projects of type power"
-  // select the same hardware — so the race list below replaced it rather than
-  // sitting beside it offering the same cut twice.
-  const [selectedOrgIds, setSelectedOrgIds] = useState<string[]>([])
+  // Show one company's machines and nobody else's.
+  const [orgId, setOrgId] = useState<string | null>(null)
 
   // What the timeline is allowed to talk about.
   //
   // A project the base cannot show — nothing placed for it and no model ever
   // authored — has no hardware anywhere in the scene. Counting it puts a bar on
-  // the histogram and a name in the hover card for something the user then
+  // the year slider's calendar for something the user then
   // cannot find at any camera position, which is worse than omitting it: the
   // scrubber's whole claim is that it describes the base. Today that is the
   // seven-strong night-power field, which has no surface location in the
@@ -141,6 +137,8 @@ export default function MoonBaseZeroIndex() {
   // photographic enough now that the furniture is the only thing between it and
   // a usable image, and there was no way to get one without one.
   const [cinematic, setCinematic] = useState(false)
+  // False for the still that phones get until they ask for 3D, and until that is known.
+  const [live, setLive] = useState(false)
 
   // This is a fixed, fullscreen scene — it must never scroll. The shared Layout
   // gives <main> `pt-16` on top of `min-h-screen`, making the document ~4rem
@@ -160,18 +158,6 @@ export default function MoonBaseZeroIndex() {
     }
   }, [])
 
-  // Escape leaves the clean view. Bound only while it's on, so it can't shadow
-  // Escape's meaning anywhere else on the page, and because the one control
-  // still on screen is deliberately small enough to be missed.
-  useEffect(() => {
-    if (!cinematic) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setCinematic(false)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [cinematic])
-
   // The year each competitor with no Moon date of its own is taken to arrive,
   // from the target window of the race it runs in. Resolved once here so the
   // markers, the scrubber range and the histogram all place it identically.
@@ -184,19 +170,12 @@ export default function MoonBaseZeroIndex() {
     return years
   }, [dataset.projects, dataset.sharedGoals])
 
-  // What arrives at the Moon in a given year, on the same rule the markers use,
-  // so a tall bar means "a lot lands this year" — not "a lot of contracts were
-  // signed", and not "a lot was once hoped for this year". Milestones that
-  // failed, or whose date has slipped by, count at the year they can honestly
-  // be shown rather than the year they were promised.
-  //
-  // The entries are carried alongside the count, not just the count, because
-  // the scrubber names them on hover (see TimelineScrubber). Built in the one
-  // pass so a bar's height and the card behind it can never disagree about
-  // what is in that year.
-  const histogram = useMemo(() => {
+  // What arrives at the Moon in a given year, on the same rule the markers use: landings,
+  // not contracts signed and not what was once hoped for. Milestones that failed, or whose
+  // date has slipped by, count at the year they can honestly be shown rather than the year
+  // they were promised.
+  const arrivals = useMemo(() => {
     const now = atlasNowYear()
-    const orgNames = new Map(dataset.organizations.map((o) => [o.id, o.name]))
     const byYear = new Map<number, YearArrival[]>()
     const add = (y: number, arrival: YearArrival) => {
       const at = Math.floor(y)
@@ -205,37 +184,21 @@ export default function MoonBaseZeroIndex() {
       else byYear.set(at, [arrival])
     }
     for (const p of timelineProjects) {
-      const org = orgNames.get(p.orgId)
       let dated = false
       for (const m of p.milestones) {
         const y = milestoneArrivalYear(m, now)
         if (y == null) continue
         dated = true
-        add(y, {
-          projectId: p.id,
-          project: p.name,
-          org,
-          milestone: m.title,
-        })
+        add(y, { projectId: p.id, project: p.name, milestone: m.title })
       }
       if (dated) continue
-      // Undated entrant: one bar, in the year its race expects the field. It is
-      // named on the card as such — the date is the race's, not this project's,
-      // and presenting it as a landing would put words in a program's mouth.
+      // Undated entrant: counted in the year its race expects the field, and never named as
+      // a landing, because the date is the race's and not this project's.
       const race = raceYears.get(p.id)
-      if (race != null) {
-        add(race, {
-          projectId: p.id,
-          project: p.name,
-          org,
-          expectedBy: PROJECT_TYPE_LABEL[p.type],
-        })
-      }
+      if (race != null) add(race, { projectId: p.id, project: p.name })
     }
-    return Array.from(byYear.entries())
-      .map(([year, arrivals]) => ({ year, count: arrivals.length, arrivals }))
-      .sort((a, b) => a.year - b.year)
-  }, [timelineProjects, dataset.organizations, raceYears])
+    return byYear
+  }, [timelineProjects, raceYears])
 
   // Auto-advance the year while playing; stop at the end.
   const yearRef = useRef(year)
@@ -255,39 +218,16 @@ export default function MoonBaseZeroIndex() {
     return () => clearInterval(id)
   }, [playing, yearRange.min, yearRange.max])
 
-  const filteredProjects = useMemo(
-    () =>
-      filterProjects(dataset.projects, {
-        orgIds: selectedOrgIds.length ? selectedOrgIds : undefined,
-      }),
-    [dataset.projects, selectedOrgIds]
-  )
-
-  // Mount one DePrize market — the open race, or the race a competitor
-  // panel was opened from. Clearing selectedGoalId to show ProjectPanel
-  // must not drop the market, or Predict would vanish and force a trip back.
-  // raceReturn is only that origin race when this project is on it:
-  // `/moonbase/[projectId]` reuses this page, so a leftover race must not win.
+  // Mount one DePrize market — the open race, or for a machine shown without one, the first
+  // race it runs in.
   const oddsGoalId = useMemo(() => {
     if (selectedGoalId) return selectedGoalId
-    if (!selectedProjectId) return undefined
-    const project = projectById(dataset, selectedProjectId)
-    if (!project) return undefined
-    if (raceReturn?.kind === 'goal') {
-      const returned = sharedGoalById(dataset, raceReturn.id)
-      if (
-        returned &&
-        isCompetitiveRace(returned.projectIds.length) &&
-        returned.projectIds.includes(project.id)
-      ) {
-        return raceReturn.id
-      }
-    }
-    return project.sharedGoalIds.find((id) => {
+    const project = selectedProjectId ? projectById(dataset, selectedProjectId) : undefined
+    return project?.sharedGoalIds.find((id) => {
       const goal = sharedGoalById(dataset, id)
       return !!goal && isCompetitiveRace(goal.projectIds.length)
     })
-  }, [selectedGoalId, raceReturn, selectedProjectId, dataset])
+  }, [selectedGoalId, selectedProjectId, dataset])
 
   const liveOdds = useDePrizeGoalOdds(chain, oddsGoalId, userAddress)
   const { totalFunding, isLoading: isLoadingPrizePool } = useTotalFunding(
@@ -325,12 +265,11 @@ export default function MoonBaseZeroIndex() {
     ]
   )
 
-  // One district per capability category (post-filter, so legend filters hide
-  // whole districts when their members are filtered out). Live odds for the
-  // open race flow in via sharedGoals so rankedMembers / Legend inherit them.
-  // Shared plot and district positions so markers, models, roads and camera
-  // focus all agree on where each competitor stands.
-  const { trees, surfaceTrees, layout, sitedTrees } = useSitedColony(filteredProjects, sharedGoals)
+  // One district per race. Live odds for the open race flow in via sharedGoals. Shared plot
+  // and district positions so markers, models, roads and camera focus all agree on where each
+  // competitor stands. Never filtered: showing one company hides the other machines where
+  // they stand (getProjectStyle) and doesn't move the base around.
+  const { trees, surfaceTrees, layout, sitedTrees } = useSitedColony(dataset.projects, sharedGoals)
 
   // Which competitors stay lit while a race is open.
   //
@@ -356,57 +295,33 @@ export default function MoonBaseZeroIndex() {
     return lit
   }, [selectedRaceId, surfaceTrees])
 
-  // The race list that drives the panel. Races with a live DePrize sort first
-  // and the rest keep the biggest-field-first order — the more companies are
-  // chasing a capability, the more of a race it is. A single unassigned concept
-  // (today, only the mass driver) is a capability on the map, not a race, so it
-  // stays off this list.
-  const races = useMemo<RaceEntry[]>(
-    () =>
-      [...surfaceTrees]
-        .filter((tree) => isCompetitiveRace(tree.projects.length))
-        .map((tree) => {
-          const priced = marketShowsOdds(tree.goal?.market?.status)
-          const leader = priced ? rankedMembers(tree)[0] : undefined
-          const leaderOrg = leader ? orgById(dataset, leader.orgId) : undefined
-          return {
-            raceId: tree.raceId,
-            category: tree.category,
-            // A declared race has a real title; a leftover type group only has
-            // its hardware label.
-            label: tree.goal?.title ?? PROJECT_TYPE_LABEL[tree.category],
-            count: tree.projects.length,
-            leaderName: leaderOrg?.name,
-            leaderColor: priced ? orgColor(leaderOrg) : undefined,
-            // Two different questions, and the legend needs both. Whether a
-            // race SHIPS is a product decision and the same on every chain.
-            // Whether you can bet on it *today* is a registry lookup, and it
-            // reads the same binding map the panel does, so the dot and the
-            // odds it promises cannot disagree.
-            onLadder: isLadderGoal(tree.goal?.id),
-            tradable: findDePrizeIdForGoal(chainSlug, tree.goal?.id) !== undefined,
-            // Only mark an Earth-side venue in the legend when the race has no
-            // district on the surface; once it stands on the outlier row, the
-            // legend row matches every other sited race.
-            venueChip: layout.districts.has(tree.raceId)
-              ? undefined
-              : earthSideVenue(tree.goal?.id)?.chip,
-          }
-        })
-        .sort((a, b) => {
-          const ladder = Number(b.onLadder) - Number(a.onLadder)
-          if (ladder) return ladder
-          // Ladder rungs stay in prize order. Field size would put Night
-          // Shift above First Tracks.
-          if (a.onLadder && b.onLadder) {
-            const rank = (id: string) =>
-              CAPABILITY_LADDER.findIndex((rung) => rung.sharedGoalId === id)
-            return rank(a.raceId) - rank(b.raceId)
-          }
-          return b.count - a.count
-        }),
-    [surfaceTrees, dataset, chainSlug, layout]
-  )
+  // Every race on the base: the four with a prize in their order, then the rest, biggest
+  // field first. A single unassigned concept (today, only the mass driver) is a capability on
+  // the map, not a race, so it stays off this list. Read off the unfiltered atlas, so that
+  // showing one company doesn't empty the list of races.
+  const races = useMemo<RaceEntry[]>(() => {
+    const rung = (id: string) => CAPABILITY_LADDER.findIndex((r) => r.sharedGoalId === id)
+    return dataset.sharedGoals
+      .filter((goal) => isCompetitiveRace(goal.projectIds.length))
+      .map((goal) => {
+        const key = CAPABILITY_LADDER[rung(goal.id)]?.key
+        const open = findDePrizeIdForGoal(chainSlug, goal.id) !== undefined
+        return {
+          raceId: goal.id,
+          title: goal.title,
+          teams: goal.projectIds.length,
+          onLadder: isLadderGoal(goal.id),
+          open,
+          // The server reads the Arbitrum markets. On any other chain they are someone else's.
+          leader:
+            open && key && chainSlug === 'arbitrum' ? standings?.[key].leaders?.[0] : undefined,
+        }
+      })
+      .sort((a, z) => {
+        if (a.onLadder !== z.onLadder) return a.onLadder ? -1 : 1
+        return a.onLadder ? rung(a.raceId) - rung(z.raceId) : z.teams - a.teams
+      })
+  }, [dataset, chainSlug, standings])
 
   // What the GLOBE is told is open, which is not always what the panel has
   // open. Opening a race dims every district except its own, and that reads as
@@ -416,34 +331,42 @@ export default function MoonBaseZeroIndex() {
   // its own model), pass it through so its beacon highlights and the rest of
   // the base dims normally.
   const globeRaceId =
-    selectedRaceId &&
-    earthSideVenue(selectedRaceId) &&
-    !layout.districts.has(selectedRaceId)
+    selectedRaceId && earthSideVenue(selectedRaceId) && !layout.districts.has(selectedRaceId)
       ? null
       : selectedRaceId
 
-  const legendOrgs = useMemo(
-    () => dataset.organizations.filter((org) => org.id !== 'unassigned'),
-    [dataset.organizations]
-  )
+  // Companies with something on the base to show.
+  const companies = useMemo(() => {
+    const present = new Set(timelineProjects.map((p) => p.orgId))
+    return dataset.organizations
+      .filter((org) => org.id !== 'unassigned' && present.has(org.id))
+      .sort((a, z) => a.name.localeCompare(z.name))
+  }, [dataset.organizations, timelineProjects])
 
   // Timeline-driven marker styling: future projects ghost, achieved solid,
-  // delayed/cancelled flagged. Composes on top of the org/type filter.
+  // delayed/cancelled flagged. One company at a time hides everyone else's.
   const getProjectStyle = useMemo(
     () =>
       (project: Project): MarkerStyle => {
         const st = projectStateAtYear(project, year, atlasNowYear(), raceYears.get(project.id))
-        return { opacity: TIME_STATUS_OPACITY[st.status], visible: true }
+        return {
+          opacity: TIME_STATUS_OPACITY[st.status],
+          visible: !orgId || project.orgId === orgId,
+        }
       },
-    [year, raceYears]
+    [year, raceYears, orgId]
   )
 
   const selectedProject = selectedProjectId ? projectById(dataset, selectedProjectId) : undefined
   const selectedOrg = selectedProject ? orgById(dataset, selectedProject.orgId) : undefined
+  // A goal with one lone study in it is not a race anyone is running.
   const selectedSharedGoals = useMemo(
     () =>
       selectedProject
-        ? sharedGoals.filter((g) => selectedProject.sharedGoalIds.includes(g.id))
+        ? sharedGoals.filter(
+            (g) =>
+              selectedProject.sharedGoalIds.includes(g.id) && isCompetitiveRace(g.projectIds.length)
+          )
         : [],
     [sharedGoals, selectedProject]
   )
@@ -451,23 +374,73 @@ export default function MoonBaseZeroIndex() {
   const selectedGoal: SharedGoal | undefined = selectedGoalId
     ? sharedGoals.find((g) => g.id === selectedGoalId)
     : undefined
-  // A tree selection without a race goal renders the plain tech-tree panel —
-  // but once a competitor is picked, the project panel takes over even though
-  // the site category is kept (so the site stays focused and its model swaps).
+  // A site without a race renders the plain list of its machines, until one is picked.
   const selectedTree =
     !selectedGoal && !selectedProjectId && selectedRaceId
       ? trees.find((t) => t.raceId === selectedRaceId)
       : undefined
-  const goalCompetitors = useMemo(
-    () =>
-      selectedGoal
-        ? selectedGoal.projectIds
-            .map((pid) => projectById(dataset, pid))
-            .filter((p): p is Project => Boolean(p))
-            .map((p) => ({ project: p, organization: orgById(dataset, p.orgId) }))
-        : [],
-    [dataset, selectedGoal]
-  )
+  // Front-runner first once the market is live; ties and teams without odds keep their order.
+  // The priors on a planned race are not a ranking.
+  const goalCompetitors = useMemo(() => {
+    if (!selectedGoal) return []
+    const odds =
+      isDePrizeGoalMarketBound(chainSlug, selectedGoal.id) &&
+      marketShowsOdds(selectedGoal.market?.status)
+        ? selectedGoal.market?.impliedOdds
+        : undefined
+    return selectedGoal.projectIds
+      .map((pid) => projectById(dataset, pid))
+      .filter((p): p is Project => Boolean(p))
+      .map((p) => ({ project: p, organization: orgById(dataset, p.orgId) }))
+      .sort((a, z) => (odds?.[z.project.id] ?? -1) - (odds?.[a.project.id] ?? -1))
+  }, [dataset, selectedGoal, chainSlug])
+
+  const machineOpen = Boolean(selectedProject && (details || !selectedGoal))
+  const view: 'start' | 'more' | 'race' | 'machine' = machineOpen
+    ? 'machine'
+    : selectedGoal || selectedTree
+    ? 'race'
+    : moreOpen
+    ? 'more'
+    : 'start'
+
+  // How much of the scene the panel lies over, for the camera, the signs and the still.
+  const sceneRef = useRef<HTMLDivElement>(null)
+  const panelRef = useRef<HTMLElement>(null)
+  // Null until it has been measured: the stylesheet has a close guess for the first look.
+  const [covered, setCovered] = useState<Covered | null>(null)
+  // `opening` is for a camera that sets off before the panel has changed: on a phone a race
+  // opens a taller sheet than the start does.
+  const measure = (opening = false) => {
+    const scene = sceneRef.current?.getBoundingClientRect()
+    const panel = panelRef.current?.getBoundingClientRect()
+    if (!scene || !panel) return { view: { width: 0, height: 0 }, covered: NOTHING_COVERED }
+    const bottomSheet = !window.matchMedia('(min-width: 768px)').matches
+    const top = panel.top - scene.top
+    return {
+      view: { width: scene.width, height: scene.height },
+      covered: coveredBy(scene, {
+        right: panel.right - scene.left,
+        top: opening ? scene.height - (window.innerHeight * SHEET_VH) / 100 : top,
+        bottomSheet,
+      }),
+    }
+  }
+  useEffect(() => {
+    const panel = panelRef.current
+    const scene = sceneRef.current
+    if (!panel || !scene) return
+    const read = () =>
+      setCovered((was) => {
+        const now = measure().covered
+        return was?.left === now.left && was.bottom === now.bottom ? was : now
+      })
+    read()
+    const observer = new ResizeObserver(read)
+    observer.observe(panel)
+    observer.observe(scene)
+    return () => observer.disconnect()
+  }, [])
 
   // The direction of a race district's centre on the globe.
   const siteDir = (raceId: string | undefined) =>
@@ -517,9 +490,7 @@ export default function MoonBaseZeroIndex() {
       layout.plots.get(CARRIED_BY[project.id] ?? '') ??
       layout.plots.get(SAME_VEHICLE[project.id] ?? '')
     const dir =
-      plot?.dir ??
-      layout.scenery.find((s) => s.project.id === project.id)?.dir ??
-      siteDir(race)
+      plot?.dir ?? layout.scenery.find((s) => s.project.id === project.id)?.dir ?? siteDir(race)
     // Nothing of it stands on the base. Its catalogue location is tens of
     // kilometres off the terrain patch, where there is only sky to frame, so
     // keep the base in view and let the panel carry it.
@@ -537,15 +508,18 @@ export default function MoonBaseZeroIndex() {
       lat: ll.lat,
       lon: ll.lon,
       view: 'surface',
-      subjectM: displaySizeM(project),
+      // A phone leaves the scene a small window, so stand back until the machine fits in it.
+      subjectM: displaySizeM(project) / (1 - measure(true).covered.bottom),
       fromDeg: race ? racePlan(race, layout)?.viewFromDeg : undefined,
     })
   }
 
+  // A machine tapped in the scene or in a company's list, or opened by its own address. It
+  // opens the race it runs in with that team picked, so the next step is always the same.
   const handleSelectProject = (id: string, opts?: { fromDeepLink?: boolean }) => {
     // Re-clicking the already-selected project is a no-op — the camera is
     // there (or on its way); re-triggering the transition just stutters it.
-    if (id === selectedProjectId && !selectedGoalId) return
+    if (id === selectedProjectId && !opts?.fromDeepLink) return
     const project = projectById(dataset, id)
     if (!project) return
 
@@ -559,14 +533,15 @@ export default function MoonBaseZeroIndex() {
     const tree = treeForProjectClick(id, surfaceTrees, trees, {
       openRaceId: selectedRaceId,
       fromDeepLink: opts?.fromDeepLink,
-      hasDistrict: (raceId) =>
-        layout.districts.has(raceId) && (!owner || owner === raceId),
+      hasDistrict: (raceId) => layout.districts.has(raceId) && (!owner || owner === raceId),
     })
     const raceId = tree?.raceId ?? `type:${project.type}`
-
-    if (selectedGoalId) setRaceReturn({ kind: 'goal', id: selectedGoalId })
-    else if (selectedRaceId) setRaceReturn({ kind: 'tree', id: selectedRaceId })
-    else setRaceReturn(null)
+    // Without a race, or as the only study in one, a machine has just its own panel.
+    const goal = tree?.goal
+    const goalId =
+      goal && isCompetitiveRace(goal.projectIds.length) && goal.projectIds.includes(id)
+        ? goal.id
+        : null
 
     // Globe clicks on a dimmed asset open that district. Deep links must
     // still open the requested project — `/moonbase/[projectId]` reuses this
@@ -583,18 +558,28 @@ export default function MoonBaseZeroIndex() {
     ) {
       // Same as the hovering district pin: fill this cluster, dim the rest,
       // show the race, and frame the site.
-      setSelectedRaceId(raceId)
-      setSelectedGoalId(tree?.goal?.id ?? null)
-      setSelectedProjectId(null)
-      flyToSite(raceId)
-      replaceMoonbaseQuery({ race: tree?.goal?.id ?? null, year })
+      handleSelectTree(raceId)
       return
     }
 
-    setSelectedGoalId(null)
+    setMoreOpen(false)
+    setOrgId(null)
+    setSelectedGoalId(goalId)
     setSelectedRaceId(raceId)
     setSelectedProjectId(id)
+    setDetails(!goalId || Boolean(opts?.fromDeepLink))
     flyToProject(project, raceId)
+    // The address of a machine already says what is open.
+    if (!opts?.fromDeepLink) replaceMoonbaseQuery({ race: goalId, year })
+  }
+
+  // A team tapped in the open race, or walked to from the one beside it. Null goes back to
+  // the whole line-up.
+  const handlePick = (id: string | null) => {
+    setSelectedProjectId(id)
+    const project = id ? projectById(dataset, id) : undefined
+    if (project) flyToProject(project)
+    else if (selectedRaceId) flyToSite(selectedRaceId)
   }
 
   // Keep ?race= / ?year= in sync with selection without remounting the scene.
@@ -651,16 +636,6 @@ export default function MoonBaseZeroIndex() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router.isReady, router.query.race, router.query.year])
 
-  // Return from a competitor's project panel to the race/tree list it was
-  // opened from.
-  const handleBackToRace = () => {
-    const r = raceReturn
-    setRaceReturn(null)
-    if (!r) return
-    if (r.kind === 'goal') handleSelectSharedGoal(r.id)
-    else handleSelectTree(r.id)
-  }
-
   // Frames a tech-tree site with the three-quarter "hero" surface view so the
   // leading company's asset is legible from a flattering angle — not the
   // top-down birdseye a straight drill-in gives.
@@ -671,8 +646,8 @@ export default function MoonBaseZeroIndex() {
   // leaving the others at the edge. No subject size is passed, because this is a roster
   // shot, not a drill-in on one machine; where it stands and aims is raceShot's.
   const flyToSite = (raceId: string) => {
-    const clear = window.innerWidth < 768 ? CLEAR_PHONE : CLEAR_WIDE
-    const shot = raceShot(raceId, layout, dataset.projects, clear)
+    const { view: scene, covered: panel } = measure(true)
+    const shot = raceShot(raceId, layout, dataset.projects, clearOf(scene, panel))
     if (shot) {
       setFocus(shot)
       return
@@ -689,6 +664,9 @@ export default function MoonBaseZeroIndex() {
     if (raceId === selectedRaceId && !selectedProjectId) return
     const tree = trees.find((t) => t.raceId === raceId)
     if (!tree) return
+    setMoreOpen(false)
+    setOrgId(null)
+    setDetails(false)
     setSelectedProjectId(null)
     setSelectedGoalId(tree.goal?.id ?? null)
     setSelectedRaceId(raceId)
@@ -704,14 +682,16 @@ export default function MoonBaseZeroIndex() {
   const handleSelectSharedGoal = (goalId: string, opts?: { skipUrl?: boolean }) => {
     if (goalId === selectedGoalId && !selectedProjectId) return
     const g = dataset.sharedGoals.find((x) => x.id === goalId)
+    setMoreOpen(false)
+    setOrgId(null)
+    setDetails(false)
     setSelectedProjectId(null)
     setSelectedGoalId(goalId)
     // A goal IS a race now, so its id is the race key — no category detour.
     setSelectedRaceId(g ? g.id : null)
     if (g && (siteDir(g.id) || standDirs(g.id).length)) {
-      // The legend reaches this through handleSelectTree; a ?race= link and the
-      // project panel reach it here, and the two have to land in the same
-      // place.
+      // A beacon reaches this through handleSelectTree; the list, a ?race= link and the
+      // machine panel reach it here, and the two have to land in the same place.
       flyToSite(g.id)
     } else if (g?.location) {
       // A race with no ground on the base has only a
@@ -727,254 +707,226 @@ export default function MoonBaseZeroIndex() {
     setSelectedProjectId(null)
     setSelectedGoalId(null)
     setSelectedRaceId(null)
-    setRaceReturn(null)
+    setDetails(false)
+    setMoreOpen(false)
+    setOrgId(null)
     setFocus(null)
-    replaceMoonbaseQuery({ race: null, year })
+    if (router.query.race !== undefined) replaceMoonbaseQuery({ race: null, year })
   }
 
-  // Clicking the lunar surface or empty space backs out of whichever panel
-  // is open. Without a selection it does nothing — it must not yank the
-  // camera away from a hotspot the user chose.
-  const handleBackgroundClick = () => {
-    if (selectedProjectId || selectedGoalId || selectedRaceId) clearSelection()
+  const openMore = () => {
+    clearSelection()
+    setMoreOpen(true)
   }
 
-  // Pressing the open race again closes it, which is what a list of eight rows
-  // wants — otherwise the only way back to the whole colony is to click the
-  // regolith, and nothing says so.
-  const handleToggleRace = (raceId: string) => {
-    if (raceId === selectedRaceId) clearSelection()
-    else handleSelectTree(raceId)
+  // One step back: a machine to its race, a picked team to the line-up, a race to the start.
+  // Escape and a click on bare ground both do this, so a stray tap never costs more than one
+  // step.
+  const stepBack = () => {
+    if (machineOpen && selectedGoal) setDetails(false)
+    else if (machineOpen && selectedRaceId && trees.some((t) => t.raceId === selectedRaceId))
+      handleSelectTree(selectedRaceId)
+    else if (selectedProjectId) handlePick(null)
+    else if (view !== 'start') clearSelection()
   }
 
-  const toggleOrg = (id: string) =>
-    setSelectedOrgIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
-  const clearFilters = () => setSelectedOrgIds([])
+  const handleKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || event.defaultPrevented) return
+    if (cinematic) {
+      setCinematic(false)
+      return
+    }
+    // A window on top of the base closes itself, and a menu elsewhere on the page is not ours.
+    if (document.querySelector('[data-prize-dialog], [role="dialog"]')) return
+    const at = document.activeElement
+    if (at && at !== document.body && !sceneRef.current?.contains(at)) return
+    stepBack()
+  }
+  const onKey = useRef(handleKeyDown)
+  onKey.current = handleKeyDown
+  useEffect(() => {
+    const listen = (event: KeyboardEvent) => onKey.current(event)
+    window.addEventListener('keydown', listen)
+    return () => window.removeEventListener('keydown', listen)
+  }, [])
+
+  // Opening something removes the button that was pressed. Keep the keyboard in the panel
+  // instead of sending it back to the top of the page, but never take focus on load.
+  const panelKey = `${view}:${selectedRaceId ?? ''}`
+  const interacted = useRef(false)
+  const lastPanelKey = useRef(panelKey)
+  useEffect(() => {
+    if (lastPanelKey.current === panelKey) return
+    lastPanelKey.current = panelKey
+    setHoveredRaceId(null)
+    if (interacted.current && document.activeElement === document.body)
+      panelRef.current?.focus({ preventScroll: true })
+  }, [panelKey])
+
+  const inTheWay = cinematic ? NOTHING_COVERED : covered
+  const rank = goalCompetitors.findIndex((c) => c.project.id === selectedProjectId)
+  const market = {
+    chain,
+    chainSlug,
+    account,
+    deprizeId: liveOdds.deprizeId,
+    marketAddress: liveOdds.marketAddress,
+    numOutcomes: liveOdds.numOutcomes,
+    outcomes: liveOdds.outcomes,
+    payoutPending,
+    tradingHalted: liveOdds.tradingHalted,
+    resolved: liveOdds.resolved,
+    winningIndex: liveOdds.winningIndex,
+    isRefundVector: liveOdds.isRefundVector,
+    payoutDen: liveOdds.payoutDen,
+    payoutNums: liveOdds.payoutNums,
+    onDone: handleRaceMarketDone,
+  }
 
   return (
     <>
+      <PrintHead />
       <Head
         title={selectedProject ? `${selectedProject.name} · Moon Base Zero` : 'Moon Base Zero'}
         description={
           selectedProject?.summary.slice(0, 160) ??
-          "An interactive simulation of the mission-critical tech for a permanent lunar base."
+          'Explore a Moon base in 3D, built from the machines real teams are racing to land, and predict who gets there first.'
         }
       />
       {/* Only the 4rem top nav is subtracted: ProjectBanner lists /moonbase as
           a fullscreen route and never renders here, so reserving its 4rem too
           would leave a dead band under the year slider. */}
-      <div className="relative h-[calc(100vh-4rem)] w-full overflow-hidden bg-[#03040a]">
-        <MoonGlobeLazy
-          posterOnLowPower
-          focus={focus}
-          trees={sitedTrees}
-          organizations={dataset.organizations}
-          selectedRaceId={globeRaceId}
-          selectedProject={selectedProject ?? null}
-          hoveredRaceId={hoveredRaceId}
-          litProjectIds={litProjectIds}
-          onSelectTree={handleSelectTree}
-          onSelectProject={handleSelectProject}
-          onHoverTree={setHoveredRaceId}
-          getProjectStyle={getProjectStyle}
-          layout={layout}
-          onBackgroundClick={handleBackgroundClick}
-          cinematic={cinematic}
-        />
+      <div
+        ref={sceneRef}
+        className={`${home.root} ${b.page}`}
+        style={{
+          ['--sheet' as string]: `${SHEET_VH}vh`,
+          ...(inTheWay && {
+            ['--covered-left' as string]: `${inTheWay.left * 100}%`,
+            ['--covered-bottom' as string]: `${inTheWay.bottom * 100}%`,
+          }),
+        }}
+        onPointerDownCapture={() => (interacted.current = true)}
+        onKeyDownCapture={() => (interacted.current = true)}
+      >
+        <div className={b.scene}>
+          <MoonGlobeLazy
+            posterOnLowPower
+            onLiveChange={setLive}
+            focus={focus}
+            trees={sitedTrees}
+            organizations={dataset.organizations}
+            selectedRaceId={globeRaceId}
+            selectedProject={selectedProject ?? null}
+            hoveredRaceId={hoveredRaceId}
+            litProjectIds={litProjectIds}
+            onSelectTree={handleSelectTree}
+            onSelectProject={handleSelectProject}
+            onHoverTree={setHoveredRaceId}
+            getProjectStyle={getProjectStyle}
+            layout={layout}
+            onBackgroundClick={() => (selectedRaceId || selectedProjectId) && stepBack()}
+            cinematic={cinematic}
+            covered={inTheWay ?? NOTHING_COVERED}
+          />
+        </div>
 
-        {/* The one control that survives cinematic mode, since it is the only
-            way back out of it besides Escape. Bottom right, where nothing else
-            lives, and sized down to a corner mark so it costs the frame almost
-            nothing while it's the only thing in it. */}
-        <button
-          type="button"
-          onClick={() => setCinematic((on) => !on)}
-          title={
-            cinematic ? 'Show the map furniture again (Esc)' : 'Hide all panels, pins and labels'
-          }
-          aria-pressed={cinematic}
-          className={`absolute bottom-4 right-4 z-30 flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium backdrop-blur-md transition-colors ${
-            cinematic
-              ? 'border-white/10 bg-black/30 text-white/40 hover:border-white/25 hover:text-white/80'
-              : 'border-white/10 bg-black/40 text-white/60 hover:border-white/25 hover:text-white'
-          }`}
-        >
-          <CameraIcon className="h-3.5 w-3.5" />
-          {cinematic ? 'Exit' : 'Clean view'}
-        </button>
-
-        {/* Overlay HUD */}
-        <div
-          className={`pointer-events-none absolute inset-0 flex flex-col transition-opacity duration-300 ${
-            cinematic ? 'opacity-0' : 'opacity-100'
-          }`}
-          // Faded out AND taken out of the tree for input, so a hidden Legend
-          // can't still swallow a drag meant for the globe underneath it.
-          aria-hidden={cinematic}
-          style={cinematic ? { visibility: 'hidden' } : undefined}
-        >
-          <IntroStrip panelOpen={Boolean(selectedGoal || selectedTree || selectedProject)} />
-          {/* The name card and the open detail panel stack on the left. The
-              race legend stays on the right, so opening a race never covers
-              it. On mobile they still stack, and the detail panel leaves this
-              column to become the bottom sheet (see below). */}
-          <div className="flex min-h-0 flex-1 flex-col justify-start gap-3 p-4 sm:flex-row sm:items-stretch sm:justify-between sm:gap-4 sm:p-6">
-            <div className="flex w-full min-w-0 flex-col gap-3 sm:w-96 sm:max-w-[calc(100%-18rem)] sm:shrink-0">
-              {/* Once a panel is open the visitor has found their way in, so
-                  the intro gives its room back to the panel: name plus a
-                  small tour link. */}
-              {selectedGoal || selectedTree || selectedProject ? (
-                <div className="pointer-events-auto flex w-full shrink-0 items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black/40 px-4 py-2.5 backdrop-blur-md">
-                  <div className="flex items-center gap-2">
-                    <GlobeAltIcon className="h-4 w-4 text-cyan-300" />
-                    <h1 className="text-sm font-semibold text-white">Moon Base Zero</h1>
-                  </div>
-                  <Link
-                    href="/moonbase/tour#power"
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-cyan-300 hover:text-cyan-200"
-                  >
-                    <PlayIcon className="h-3.5 w-3.5" />
-                    Take the tour
-                  </Link>
-                </div>
-              ) : (
-              <div className="pointer-events-auto w-full shrink-0 rounded-2xl border border-white/10 bg-black/40 px-5 py-4 backdrop-blur-md">
-                  <div className="flex items-center gap-2">
-                    <GlobeAltIcon className="h-5 w-5 text-cyan-300" />
-                    <h1 className="text-lg font-semibold text-white">Moon Base Zero</h1>
-                  </div>
-                  {/* Visitors kept asking "is it a game or what?". Say what it is
-                      and what to do in two plain sentences, then make the tour
-                      the obvious first move instead of a footnote link. */}
-                  <p className="mt-1.5 text-sm leading-relaxed text-white/70">
-                    A 3D model of a future Moon base, built from the real hardware companies are
-                    racing to land. Each site is a race you can follow and predict.
-                  </p>
-                  <Link
-                    href="/moonbase/tour#power"
-                    className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-cyan-300 px-4 py-2.5 text-sm font-bold text-black shadow-[0_0_24px_rgba(103,232,249,0.35)] transition hover:bg-cyan-200"
-                  >
-                    <PlayIcon className="h-4 w-4" />
-                    Take the tour
-                  </Link>
-                  <p className="mt-2 text-center text-xs text-white/45">
-                    or pick one from the Races list to explore it
-                  </p>
-                  <Link
-                    href="/moonbase/mine"
-                    className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-white/15 px-4 py-2 text-sm font-semibold text-white transition hover:border-cyan-300/60 hover:text-cyan-200"
-                  >
-                    <WrenchScrewdriverIcon className="h-4 w-4" />
-                    Build your own base
-                  </Link>
-                  <div className="mt-3 border-t border-white/10 pt-3">
-                    <ScoreBoard limit={3} initialBoard="all" />
-                    <Link
-                      href="/moonbase/leaderboard"
-                      className="mt-1 block text-center text-xs font-semibold text-cyan-300 hover:text-cyan-200"
-                    >
-                      See the leaderboard
-                    </Link>
-                  </div>
-                </div>
-              )}
-
-              {/* Detail panel sits under the name card on desktop and fills the
-                  column down to the timeline. On mobile it is taken out of the
-                  column and docked as a bottom sheet. One panel at a time —
-                  race view wins. */}
-              {(selectedGoal || selectedTree || selectedProject) && !cinematic && (
-                <div className="pointer-events-none absolute inset-x-4 bottom-40 z-20 h-[55vh] sm:static sm:inset-auto sm:z-auto sm:h-auto sm:min-h-0 sm:flex-1 sm:overflow-hidden">
-                  <div className="flex h-full min-h-0 flex-col gap-2">
-                    <div className="min-h-0 flex-1">
-                      {selectedGoal ? (
-                        <SharedGoalPanel
-                          goal={selectedGoal}
-                          competitors={goalCompetitors}
-                          onClose={clearSelection}
-                          onSelectProject={handleSelectProject}
-                          deprizeId={liveOdds.deprizeId}
-                          chainSlug={chainSlug}
-                          prizePoolLabel={prizePoolLabel}
-                          prizePoolLoading={
-                            liveOdds.jbProjectId !== undefined && isLoadingPrizePool
-                          }
-                          chain={chain}
-                          account={account}
-                          marketAddress={liveOdds.marketAddress}
-                          numOutcomes={liveOdds.numOutcomes}
-                          outcomes={liveOdds.outcomes}
-                          payoutPending={payoutPending}
-                          oddsLoading={liveOdds.loading}
-                          tradingHalted={liveOdds.tradingHalted}
-                          resolved={liveOdds.resolved}
-                          winningIndex={liveOdds.winningIndex}
-                          isRefundVector={liveOdds.isRefundVector}
-                          payoutDen={liveOdds.payoutDen}
-                          payoutNums={liveOdds.payoutNums}
-                          jbProjectId={liveOdds.jbProjectId}
-                          refreshNonce={refreshNonce}
-                          onDone={handleRaceMarketDone}
-                        />
-                      ) : selectedTree ? (
-                        <TechTreePanel
-                          tree={selectedTree}
-                          organizations={dataset.organizations}
-                          onClose={clearSelection}
-                          onSelectProject={handleSelectProject}
-                        />
-                      ) : selectedProject ? (
-                        <ProjectPanel
-                          project={selectedProject}
-                          organization={selectedOrg}
-                          sharedGoals={selectedSharedGoals}
-                          onClose={clearSelection}
-                          onFocusRegion={flyToProject}
-                          onSelectSharedGoal={handleSelectSharedGoal}
-                          onBack={raceReturn ? handleBackToRace : undefined}
-                          betGoal={
-                            oddsGoalId ? sharedGoals.find((g) => g.id === oddsGoalId) : undefined
-                          }
-                          chainSlug={chainSlug}
-                          chain={chain}
-                          account={account}
-                          deprizeId={liveOdds.deprizeId}
-                          marketAddress={liveOdds.marketAddress}
-                          numOutcomes={liveOdds.numOutcomes}
-                          outcomes={liveOdds.outcomes}
-                          payoutPending={payoutPending}
-                          tradingHalted={liveOdds.tradingHalted}
-                          resolved={liveOdds.resolved}
-                          winningIndex={liveOdds.winningIndex}
-                          isRefundVector={liveOdds.isRefundVector}
-                          payoutDen={liveOdds.payoutDen}
-                          payoutNums={liveOdds.payoutNums}
-                          onDone={handleRaceMarketDone}
-                        />
-                      ) : null}
-                    </div>
-                  </div>
-                </div>
-              )}
+        {/* Hidden AND out of reach, so it can't swallow a drag meant for the base. */}
+        <div className={b.hud} data-view={view} data-hidden={cinematic} aria-hidden={cinematic}>
+          <section
+            ref={panelRef}
+            className={b.panel}
+            data-view={view}
+            tabIndex={-1}
+            aria-label="Races and predictions"
+          >
+            {view !== 'start' && (
+              <>
+                <h1 className="sr-only">Moon Base Zero</h1>
+                <RaceTabs
+                  raceId={selectedGoalId}
+                  onSelect={handleSelectSharedGoal}
+                  onMore={openMore}
+                />
+              </>
+            )}
+            <div key={panelKey} className={`${b.view} ${b.enter}`}>
+              {view === 'start' ? (
+                <StartPanel
+                  races={races}
+                  onSelect={handleSelectSharedGoal}
+                  onHover={setHoveredRaceId}
+                  onMore={openMore}
+                />
+              ) : view === 'more' ? (
+                <MorePanel
+                  races={races}
+                  onSelect={handleSelectSharedGoal}
+                  onHover={setHoveredRaceId}
+                  organizations={companies}
+                  projects={timelineProjects}
+                  orgId={orgId}
+                  onOrg={setOrgId}
+                  onSelectProject={handleSelectProject}
+                  onClose={clearSelection}
+                />
+              ) : machineOpen && selectedProject ? (
+                <ProjectPanel
+                  {...market}
+                  project={selectedProject}
+                  organization={selectedOrg}
+                  sharedGoals={selectedSharedGoals}
+                  onClose={clearSelection}
+                  onFocusRegion={flyToProject}
+                  onSelectSharedGoal={handleSelectSharedGoal}
+                  onBack={
+                    selectedGoal
+                      ? () => setDetails(false)
+                      : trees.some((t) => t.raceId === selectedRaceId)
+                      ? stepBack
+                      : undefined
+                  }
+                  walk={
+                    rank >= 0
+                      ? {
+                          at: rank + 1,
+                          of: goalCompetitors.length,
+                          onStep: (by) => {
+                            const next =
+                              (rank + by + goalCompetitors.length) % goalCompetitors.length
+                            handlePick(goalCompetitors[next].project.id)
+                          },
+                        }
+                      : undefined
+                  }
+                  betGoal={oddsGoalId ? sharedGoals.find((g) => g.id === oddsGoalId) : undefined}
+                />
+              ) : selectedGoal ? (
+                <SharedGoalPanel
+                  {...market}
+                  goal={selectedGoal}
+                  competitors={goalCompetitors}
+                  pickedId={selectedProjectId}
+                  onPick={handlePick}
+                  onDetails={() => setDetails(true)}
+                  onClose={clearSelection}
+                  prizePoolLabel={prizePoolLabel}
+                  oddsLoading={liveOdds.loading}
+                  jbProjectId={liveOdds.jbProjectId}
+                  refreshNonce={refreshNonce}
+                />
+              ) : selectedTree ? (
+                <TechTreePanel
+                  tree={selectedTree}
+                  organizations={dataset.organizations}
+                  onClose={clearSelection}
+                  onSelectProject={handleSelectProject}
+                />
+              ) : null}
             </div>
+          </section>
 
-            <div className="w-full shrink-0 sm:w-64 sm:self-start">
-              <Legend
-                races={races}
-                selectedRace={selectedRaceId}
-                onSelectRace={handleToggleRace}
-                onHoverRace={setHoveredRaceId}
-                organizations={legendOrgs}
-                selectedOrgIds={selectedOrgIds}
-                onToggleOrg={toggleOrg}
-                onClear={clearFilters}
-                projects={dataset.projects}
-              />
-            </div>
-          </div>
-
-          {/* Bottom controls: timeline scrubber */}
-          <div className="flex flex-col items-center gap-3 px-4 pb-6">
+          {live && (
             <TimelineScrubber
               minYear={yearRange.min}
               maxYear={yearRange.max}
@@ -982,19 +934,35 @@ export default function MoonBaseZeroIndex() {
               onChange={(y) => {
                 setYear(y)
                 setPlaying(false)
-                replaceMoonbaseQuery({
-                  race: selectedGoalId,
-                  year: y,
-                })
+                replaceMoonbaseQuery({ race: selectedGoalId, year: y })
               }}
               playing={playing}
               onTogglePlay={() => setPlaying((p) => !p)}
-              histogram={histogram}
+              arrivals={arrivals}
               nowYear={atlasNowYear()}
             />
-          </div>
+          )}
         </div>
+
+        {/* The one control that stays, since it is the way back besides Escape. */}
+        {live && (
+          <button
+            type="button"
+            className={b.hide}
+            onClick={() => setCinematic((on) => !on)}
+            data-hidden={cinematic}
+          >
+            {cinematic ? <EyeIcon aria-hidden /> : <EyeSlashIcon aria-hidden />}
+            <span>{cinematic ? 'Show panels' : 'Hide panels'}</span>
+          </button>
+        )}
       </div>
     </>
   )
+}
+
+/** Who leads each race on the start card. Read here so it is on the page from the first look. */
+export async function getStaticProps() {
+  const standings = await readLadderStandings()
+  return { props: { standings }, revalidate: 300 }
 }

@@ -1,0 +1,60 @@
+/* What stands in for the 3D base. The page says how much its panel covers. */
+
+.poster {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: #03040a;
+}
+
+.free {
+  position: absolute;
+  inset: 0 0 var(--covered-bottom, 0px) var(--covered-left, 0px);
+}
+
+/* The sheet of a phone has round corners, so the picture goes on a little way under it. */
+.free > img {
+  height: calc(100% + 1.25rem) !important;
+}
+
+.still {
+  object-fit: cover;
+}
+
+.open {
+  position: absolute;
+  bottom: 1rem;
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 1rem 0 0.85rem;
+  border-radius: 0.8rem;
+  background: rgb(7 11 52 / 0.8);
+  color: #ffffff;
+  font-size: 1rem;
+  font-weight: 600;
+  white-space: nowrap;
+  touch-action: manipulation;
+  transform: translateX(-50%);
+}
+
+.open svg {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+
+.open:focus-visible {
+  outline: 2px solid var(--sun, #ffce5c);
+  outline-offset: 2px;
+}
+
+.waiting {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.75rem;
+  color: rgb(255 255 255 / 0.74);
+  font-size: 1rem;
+}

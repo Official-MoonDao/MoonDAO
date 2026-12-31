@@ -27,7 +27,7 @@ const SHARE_CHAIN_SLUG = 'arbitrum'
 
 const GENERIC_PICK = /^(this competitor|team #\d+)$/i
 /** The site's names for the catch-all outcome. */
-const FIELD_PICK = /^(other|other entrants|open field)$/i
+const FIELD_PICK = /^(other|other entrants|any other team|open field)$/i
 const PROJECT_ID = /^[a-z0-9][a-z0-9-]{0,63}$/
 
 /** A pick resolved against the atlas. Every field is public atlas copy. */
