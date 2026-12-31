@@ -19,6 +19,7 @@
     "scripts/shared-bundle.test.ts",
     "lib/wallet/savedSession.test.ts",
     "lib/treasury/treasuryReceipts.test.ts",
+    "lib/tokens/nextFeeDistribution.test.ts",
     "lib/utils/inAppBrowser.test.ts",
     "lib/forecasts/forecastShare.test.ts",
     "lib/analytics/moonbaseEngagement.test.ts",
