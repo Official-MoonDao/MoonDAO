@@ -24,21 +24,26 @@ import "base/Config.sol";
 ///   3. keccak256(oracle, questionId, N) matches the registry's conditionId
 ///      (catches a wrong questionId, wrong oracle, or wrong slot count);
 ///   4. the condition has not already been reported;
-///   5. (when DEPRIZE_MARKET is set — strongly recommended) the LMSR market is
+///   5. DEPRIZE_MARKET (required) is the market bound to this DePrize, and it is
 ///      paused or closed and settles this exact condition. Reporting against a
 ///      LIVE market lets anyone trade the known outcome against treasury
-///      inventory, so the script hard-aborts on a Running market.
+///      inventory, so the script hard-aborts on a Running market;
+///   6. a SUPERSEDED generation is reported only with the real winning team and
+///      a stated Open Field team id (see `assertSupersededInputs`).
 ///
 /// Usage:
 ///   DEPRIZE_REGISTRY=0x<registryProxy> DEPRIZE_ID=1 \
 ///   DEPRIZE_QUESTION_ID=0x... DEPRIZE_ORACLE=0x<safe> \
 ///   DEPRIZE_MARKET=0x<lmsrMarketMaker> \
-///   [DEPRIZE_WINNING_ENTITY=<teamId>] [DEPRIZE_OPEN_FIELD=<teamId>] \
+///   [DEPRIZE_WINNING_ENTITY=<teamId> DEPRIZE_OPEN_FIELD=<teamId or 0>] \
 ///   forge script script/deprize/DePrizeResolve.s.sol --rpc-url $RPC
 ///
-/// For SUPERSEDED generations, set DEPRIZE_WINNING_ENTITY to the real winning
-/// MoonDAOTeam id (not the field sentinel) and DEPRIZE_OPEN_FIELD to this
-/// generation's Open Field team id so a field-only winner maps correctly.
+/// DEPRIZE_WINNING_ENTITY and DEPRIZE_OPEN_FIELD apply to SUPERSEDED
+/// generations, where both are required. Set the first to the real winning
+/// MoonDAOTeam id (not the field sentinel) and the second to THIS generation's
+/// Open Field team id, or 0 if it has none. Read the id from this prize's own
+/// roster file: the same team id can be a competitor in one prize and the Open
+/// Field in another (docs/DEPRIZE_M4.md, "Open Field ids").
 contract DePrizeResolve is Script, Config {
     error WrongState(uint256 deprizeId, IDePrizeRegistry.DePrizeState state);
     error WinnerNotFound(uint256 deprizeId, uint256 winningTeamId);
@@ -47,6 +52,9 @@ contract DePrizeResolve is Script, Config {
     error MarketStillRunning(address market);
     error MarketConditionMismatch(bytes32 marketCondition, bytes32 expected);
     error LineageUnresolved(uint256 deprizeId);
+    error OpenFieldNotOnRoster(uint256 deprizeId, uint256 openFieldTeamId);
+    error WinningEntityRequired(uint256 deprizeId);
+    error WinningEntityIsOpenField(uint256 openFieldTeamId);
     error SettlingGenerationUnresolved(uint256 tipDeprizeId, IDePrizeRegistry.DePrizeState state);
 
     /// @notice Abort if `market` is still tradable or settles a different
@@ -56,6 +64,25 @@ contract DePrizeResolve is Script, Config {
         bytes32 marketCondition = market.conditionIds(0);
         if (marketCondition != conditionId) revert MarketConditionMismatch(marketCondition, conditionId);
         if (market.stage() == 0) revert MarketStillRunning(address(market));
+    }
+
+    /// @notice Abort if a SUPERSEDED generation would be mapped from guessed
+    ///         inputs. A tip settled on its Open Field records only that slot's
+    ///         team id, which can be a different competitor on this roster.
+    function assertSupersededInputs(
+        IDePrizeRegistry registry,
+        uint256 deprizeId,
+        uint256 winningEntityTeamId,
+        uint256 openFieldTeamId
+    ) public view {
+        if (registry.state(deprizeId) != IDePrizeRegistry.DePrizeState.SUPERSEDED) return;
+        if (openFieldTeamId != 0 && !registry.isTeam(deprizeId, openFieldTeamId)) {
+            revert OpenFieldNotOnRoster(deprizeId, openFieldTeamId);
+        }
+        // A refund terminal pays every slot equally, so it has no winner to name.
+        if (registry.state(_tipOf(registry, deprizeId)) != IDePrizeRegistry.DePrizeState.SETTLED) return;
+        if (winningEntityTeamId == 0) revert WinningEntityRequired(deprizeId);
+        if (winningEntityTeamId == openFieldTeamId) revert WinningEntityIsOpenField(openFieldTeamId);
     }
 
     /// @notice Pure pre-flight: validates registry/CTF consistency and returns the
@@ -129,6 +156,16 @@ contract DePrizeResolve is Script, Config {
         return buildReport(registry, ctf, deprizeId, questionId, oracle, 0, 0);
     }
 
+    function _tipOf(IDePrizeRegistry registry, uint256 deprizeId) private view returns (uint256 tip) {
+        tip = deprizeId;
+        // Bound the walk so a corrupt lineage cannot OOG.
+        for (uint256 i = 0; i < 64; i++) {
+            uint256 next = registry.supersededBy(tip);
+            if (next == 0) break;
+            tip = next;
+        }
+    }
+
     /// @dev Walk `supersededBy` to the settling generation, resolve the winning
     ///      entity, then map onto this generation's roster:
     ///        1. named slot if the entity is on the roster;
@@ -142,13 +179,7 @@ contract DePrizeResolve is Script, Config {
         uint256 winningEntityTeamId,
         uint256 openFieldTeamId
     ) private view {
-        uint256 tip = deprizeId;
-        // Bound the walk so a corrupt lineage cannot OOG.
-        for (uint256 i = 0; i < 64; i++) {
-            uint256 next = registry.supersededBy(tip);
-            if (next == 0) break;
-            tip = next;
-        }
+        uint256 tip = _tipOf(registry, deprizeId);
         if (tip == deprizeId) revert LineageUnresolved(deprizeId);
 
         IDePrizeRegistry.DePrize memory tipDp = registry.getDePrize(tip);
@@ -205,42 +236,45 @@ contract DePrizeResolve is Script, Config {
         uint256 deprizeId = vm.envUint("DEPRIZE_ID");
         bytes32 questionId = vm.envBytes32("DEPRIZE_QUESTION_ID");
         address oracle = vm.envAddress("DEPRIZE_ORACLE");
+        address market = vm.envAddress("DEPRIZE_MARKET");
         uint256 winningEntity = vm.envOr("DEPRIZE_WINNING_ENTITY", uint256(0));
-        uint256 openField = vm.envOr("DEPRIZE_OPEN_FIELD", uint256(0));
+        uint256 openField;
+        if (registry.state(deprizeId) == IDePrizeRegistry.DePrizeState.SUPERSEDED) {
+            openField = vm.envUint("DEPRIZE_OPEN_FIELD"); // required; 0 = this roster has none
+            assertSupersededInputs(registry, deprizeId, winningEntity, openField);
+        }
 
         (bytes32 conditionId, uint256[] memory payouts, bytes memory callData) =
             buildReport(registry, ctf, deprizeId, questionId, oracle, winningEntity, openField);
 
-        address market = vm.envOr("DEPRIZE_MARKET", address(0));
-        if (market != address(0)) {
-            assertMarketHalted(ILMSRMarketMaker(market), conditionId);
-            console.log("Market halted check: OK (stage != Running)", market);
-        } else {
-            console.log("WARNING: DEPRIZE_MARKET not set - could not verify the LMSR is paused/closed.");
-        }
+        assertMarketHalted(ILMSRMarketMaker(market), conditionId);
+        console.log("Market halted check: OK (stage != Running)", market);
+        address marketOwner = ILMSRMarketMaker(market).owner();
 
         console.log("=== DePrize resolution (submit from the oracle Safe) ===");
         console.log("DePrize id:   ", deprizeId);
         console.log("Oracle (Safe):", oracle);
         console.log("conditionId:");
         console.logBytes32(conditionId);
-        console.log("Payout vector:");
+        console.log("Payout vector (check every team id against this prize's roster file):");
+        uint256[] memory teams = registry.teamIds(deprizeId);
         for (uint256 i = 0; i < payouts.length; i++) {
-            console.log("  slot", i, "->", payouts[i]);
+            console.log("  slot", i, "team", teams[i]);
+            console.log("    payout", payouts[i]);
         }
         console.log("Safe transaction:");
         console.log("  to:   ", address(ctf));
         console.log("  value: 0");
         console.log("  data:");
         console.logBytes(callData);
-        console.log("REMINDER: pause/close the LMSR market BEFORE submitting this.");
-        if (market != address(0)) {
-            console.log("Safe follow-up batch (market owner == Safe in v2):");
-            console.log("  market.close()        to:", market);
-            console.logBytes(abi.encodeCall(ILMSRMarketMaker.close, ()));
-            console.log("  market.withdrawFees() to:", market);
-            console.logBytes(abi.encodeCall(ILMSRMarketMaker.withdrawFees, ()));
-            console.log("  then route fees with script/deprize/DePrizeSweepFees.s.sol");
+        console.log("Follow-up batch, submitted by the market owner:", marketOwner);
+        if (marketOwner != oracle) {
+            console.log("NOTE: that is a different Safe from the oracle. The two cannot share one batch.");
         }
+        console.log("  market.close()        to:", market);
+        console.logBytes(abi.encodeCall(ILMSRMarketMaker.close, ()));
+        console.log("  market.withdrawFees() to:", market);
+        console.logBytes(abi.encodeCall(ILMSRMarketMaker.withdrawFees, ()));
+        console.log("  then route fees with script/deprize/DePrizeSweepFees.s.sol");
     }
 }
