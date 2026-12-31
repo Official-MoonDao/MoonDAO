@@ -10,9 +10,11 @@ import {
   coveredBy,
   lensShift,
   nudge,
+  placeName,
   slideLens,
   TAG_LIFT,
   tagPlace,
+  type Names,
 } from '../lib/lunar-atlas/clearView'
 import { buildColonyLayout, raceShot } from '../lib/lunar-atlas/colonyLayout'
 import { plotGroundM } from '../lib/lunar-atlas/footprints'
@@ -219,6 +221,23 @@ describe('Moon Base Zero, as laid out', () => {
     // Boxed in, it stays with its machine instead of wandering off.
     const wall = [40, 66, 92, 118, 144, 170].map((top) => name(0, top))
     assert.equal(nudge(name(60, 100), wall), 0)
+  })
+
+  it('moves the lower of two names, whichever is drawn first', () => {
+    // A name of two lines at the top edge, and a short one it hangs over.
+    const top = { left: 190, right: 330, top: 6, bottom: 46 }
+    const low = { left: 185, right: 243, top: 38, bottom: 62 }
+    for (const order of [
+      ['a', 'b'],
+      ['b', 'a'],
+    ]) {
+      const names: Names = new Map()
+      // Twice, as the scene does on every frame: the first to be drawn has nobody to see yet.
+      for (let frame = 0; frame < 2; frame += 1)
+        for (const id of order) placeName(names, id, id === 'a' ? low : top)
+      assert.equal(names.get('b')!.box.top, top.top)
+      assert.ok(names.get('a')!.box.top >= top.bottom)
+    }
   })
 
   it('keeps the crewed landers on their pads', () => {

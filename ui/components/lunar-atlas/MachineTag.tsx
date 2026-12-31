@@ -5,18 +5,17 @@ import * as THREE from 'three'
 import {
   NOTHING_COVERED,
   TAG_LIFT,
-  nudge,
+  placeName,
   tagPlace,
-  type Box,
   type Covered,
+  type Names,
 } from '@/lib/lunar-atlas/clearView'
 import label from './SceneLabel.module.css'
 
 // Reused by every name on every frame.
 const AT = new THREE.Vector3()
-// Where the names are on the screen, by machine. Each makes way for the ones before it in
-// the alphabet, so two never step aside for each other.
-const PLACED = new Map<string, Box>()
+// The names on the screen, by machine, so that each can make way for the ones above it.
+const NAMES: Names = new Map()
 
 export default function MachineTag({
   id,
@@ -37,7 +36,7 @@ export default function MachineTag({
   onSelect?: () => void
 }) {
   const tag = useRef<HTMLButtonElement>(null)
-  useEffect(() => () => void PLACED.delete(id), [id])
+  useEffect(() => () => void NAMES.delete(id), [id])
 
   const place = (
     at: THREE.Object3D,
@@ -54,16 +53,12 @@ export default function MachineTag({
     )
     // Not drawn yet, or behind the camera.
     if (!width || AT.z > 1) {
-      PLACED.delete(id)
+      NAMES.delete(id)
       return [x, y]
     }
     const bottom = y - TAG_LIFT
     const box = { left: x - width / 2, right: x + width / 2, top: bottom - height, bottom }
-    const by = nudge(
-      box,
-      [...PLACED].filter(([other]) => other < id).map(([, taken]) => taken)
-    )
-    PLACED.set(id, { ...box, top: box.top + by, bottom: box.bottom + by })
+    const by = placeName(NAMES, id, box)
     tag.current?.style.setProperty('--nudge', `${by.toFixed(1)}px`)
     return [x, y]
   }

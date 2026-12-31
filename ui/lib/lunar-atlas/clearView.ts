@@ -114,6 +114,23 @@ export function nudge(name: Box, placed: readonly Box[]): number {
   return ways.sort((a, b) => Math.abs(a) - Math.abs(b))[0] ?? 0
 }
 
+/** The names on the screen: where each wanted its top edge, and where it went. */
+export type Names = Map<string, { wanted: number; box: Box }>
+
+/**
+ * Put one name on the screen, and say how far it moved. Names go in from the top down: the
+ * upper one may have the edge of the view over it, and the lower one can always go lower.
+ */
+export function placeName(names: Names, id: string, box: Box): number {
+  const wanted = box.top
+  const above = [...names]
+    .filter(([other, o]) => o.wanted < wanted || (o.wanted === wanted && other < id))
+    .map(([, o]) => o.box)
+  const by = nudge(box, above)
+  names.set(id, { wanted, box: { ...box, top: box.top + by, bottom: box.bottom + by } })
+  return by
+}
+
 /** The free part as angles off its own middle, with room for the names above the machines. */
 export function clearOf(view: { width: number; height: number }, covered: Covered): ClearOfPanels {
   const freeHeight = 1 - covered.bottom
