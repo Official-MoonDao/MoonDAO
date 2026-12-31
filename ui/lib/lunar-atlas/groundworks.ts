@@ -5,13 +5,15 @@
 // Bare soil. A few-tonne lander does not get a paved pad in anybody's published plan;
 // what it gets is a cleared patch and something for its spray to run into. The figures
 // here are a NASA site plan for landing small cargo landers close together (Gelino et
-// al., "Lunar Innovation Park", NTRS 20260000624 and 20260002816, 2026): a 15 m patch, a
-// berm 2.5 m high and 4.9 m through at the base on the side being protected, and 19.9 m
-// from one lander to the next.
+// al., "Lunar Innovation Park", NTRS 20260000624, 2026): a 15 m patch, a berm 2.5 m high
+// and 4.9 m through at the base on the side being protected, and 19.9 m from one lander
+// to the next. They were taken from the extracts search engines show, not the paper.
 //
-// A berm is not a cure. Metzger & Britt found that one only cuts the damage down, because
-// particles bounce off each other and arc over it, which is why the whole landing ground
-// is also a kilometre from town (see OUTPOST_MIN_M in baseplan.ts).
+// A berm is not a cure. Exhaust throws soil out at only 1 to 3 degrees, so a bank stops
+// most of it, but if a landing digs a hole the soil leaves at a steeper angle and rains
+// down past the bank (Metzger et al., "ISRU Implications for Lunar and Martian Plume
+// Effects", arXiv 2104.06248). That is why the whole landing ground is also a kilometre
+// from town (see OUTPOST_MIN_M in baseplan.ts).
 //
 // The published plan also digs each patch 0.8 m down. This does not: the terrain here is
 // the measured surface of the ridge, and nothing on the base cuts into it.
@@ -38,7 +40,8 @@ const BERM_STEP_M = 0.7
 
 // What exhaust does to the ground around a small lander: it sweeps the fine top layer off
 // and leaves the soil 10 to 16% brighter. At Chang'e 3, a lander of this class, the
-// brightened patch measured about 75 by 43 m from orbit.
+// brightened patch measured about 75 by 43 m from orbit (Clegg-Watkins et al., Icarus
+// 273, 2016).
 export const HALO_R_M = 28
 
 export type PlanPoint = { east: number; north: number }

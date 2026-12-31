@@ -3925,7 +3925,7 @@
     {
       "id": "shared-landing-pads",
       "title": "First demonstrated lunar landing-pad construction system",
-      "description": "A lander's exhaust sandblasts everything near it, so NASA's December 2026 plan keeps landers a kilometer or more from the crew and has no paved pads yet. A hard pad would let crewed landers come back to the same spot without digging it up. Multiple companies are racing this capability with genuinely different technology bets: laser/large-scale printing (ICON), microwave sintering (Redwire), molten-regolith bricks (Astroport), regolith-polymer printing (AI SpaceFactory), and a self-curing, no-heat regolith binder inherited by Astrobotic from Masten Space Systems. A future MoonDAO DePrize would reward the first team to meet the frozen capability criteria below.",
+      "description": "A lander's exhaust sandblasts everything near it, so NASA's December 2026 plan keeps landers a kilometer or more from the crew and has no paved pads yet. A hard pad would let crewed landers come back to the same spot without digging it up. University of Central Florida physicist Philip Metzger calculates that each Apollo landing blew away 11 to 26 metric tons of soil. The paved pads on the Moon Base Zero map are our simulation, sized from a 2022 design he published with Greg Autry for a 40-metric-ton lander: 54 meters across. Multiple companies are racing this capability with genuinely different technology bets: laser/large-scale printing (ICON), microwave sintering (Redwire), molten-regolith bricks (Astroport), regolith-polymer printing (AI SpaceFactory), and a self-curing, no-heat regolith binder inherited by Astrobotic from Masten Space Systems. A future MoonDAO DePrize would reward the first team to meet the frozen capability criteria below.",
       "projectIds": [
         "icon-project-olympus",
         "redwire-mason",
@@ -4000,6 +4000,16 @@
           "label": "NASA SBIR — Low-Energy Additive Construction for the Moon and Mars",
           "url": "https://www.sbir.gov/awards/203905",
           "retrievedAt": "2026-08-25"
+        },
+        {
+          "label": "Metzger — Erosion rate of lunar soil under a landing rocket, part 2",
+          "url": "https://arxiv.org/abs/2403.18584",
+          "retrievedAt": "2026-12-31"
+        },
+        {
+          "label": "Metzger and Autry — The Cost of Lunar Landing Pads",
+          "url": "https://arxiv.org/abs/2205.00378",
+          "retrievedAt": "2026-12-31"
         }
       ],
       "category": "construction"

@@ -1278,9 +1278,10 @@ function onRaceGround(east: number, north: number, marginM: number): boolean {
 // Because of where the sun is. From this ridge it never climbs more than about two
 // degrees, so it comes in sideways and every hill, berm and building between a panel and
 // the horizon throws a shadow kilometres long. NASA's Vertical Solar Array Technology
-// project answers that with panels hung upright on a mast, set to make 10 kW with their
-// LOWER edge about 10 m off the ground. These are that: two upright blankets either side
-// of a boom, 10 m clear of the soil.
+// project answers that with panels hung upright on a mast. NASA's own pages say 30-foot
+// masts, up to 32 feet high. Its conference papers, seen only as search extracts, say
+// 10 kW with the LOWER edge about 10 m off the ground, and that is what is drawn: two
+// upright blankets either side of a boom, 10 m clear of the soil.
 export const SOLAR_BOTTOM_M = 10
 export const SOLAR_BLANKET_H_M = 7
 export const SOLAR_BLANKET_W_M = 2.1
