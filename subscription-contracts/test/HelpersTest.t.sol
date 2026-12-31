@@ -42,6 +42,25 @@ contract HelpersTest is Test {
         v.setToken(address(0xBABE));
     }
 
+    function test_VestingSetRefundWindowCallerScope() public {
+        address factory = address(0xFAC0);
+        vm.startPrank(factory);
+        Vesting v = new Vesting(address(0xB1));
+        vm.stopPrank();
+
+        vm.expectRevert(bytes("only factory"));
+        v.setRefundWindow(address(0xDEAD), 1);
+
+        vm.prank(factory);
+        v.setRefundWindow(address(0xC0DE), 7);
+        assertEq(address(v.refundWindow()), address(0xC0DE));
+        assertEq(v.projectId(), 7);
+
+        vm.prank(factory);
+        vm.expectRevert(bytes("Refund window already set"));
+        v.setRefundWindow(address(0xBABE), 8);
+    }
+
     function test_PoolDeployerSetTokenCallerScope() public {
         address factory = address(0xFAC1);
         address ownerAddr = address(0x0FFC);

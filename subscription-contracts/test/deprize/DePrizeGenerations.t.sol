@@ -368,6 +368,42 @@ contract DePrizeGenerationsTest is Test {
         assertEq(payouts[2], 1);
     }
 
+    function _supersededAndSettled(uint256 winner) internal returns (uint256 g1) {
+        g1 = _registerOpen(_teamsWithField());
+        vm.startPrank(owner);
+        uint256 g2 = registry.supersede(g1, _teamsGen2(), block.timestamp + 60 days);
+        registry.setCondition(g2, keccak256("condition2"));
+        registry.open(g2);
+        registry.lock(g2);
+        registry.settleWinner(g2, winner);
+        vm.stopPrank();
+    }
+
+    function testSupersededInputsMustNameTheRealWinner() public {
+        uint256 g1 = _supersededAndSettled(OPEN_FIELD);
+        IDePrizeRegistry r = IDePrizeRegistry(address(registry));
+
+        vm.expectRevert(abi.encodeWithSelector(DePrizeResolve.WinningEntityRequired.selector, g1));
+        resolveScript.assertSupersededInputs(r, g1, 0, OPEN_FIELD);
+
+        vm.expectRevert(abi.encodeWithSelector(DePrizeResolve.WinningEntityIsOpenField.selector, OPEN_FIELD));
+        resolveScript.assertSupersededInputs(r, g1, OPEN_FIELD, OPEN_FIELD);
+
+        resolveScript.assertSupersededInputs(r, g1, 555, OPEN_FIELD);
+        resolveScript.assertSupersededInputs(r, g1, 555, 0);
+    }
+
+    function testSupersededInputsRejectAnOpenFieldFromAnotherRoster() public {
+        uint256 g1 = _supersededAndSettled(401);
+        vm.expectRevert(abi.encodeWithSelector(DePrizeResolve.OpenFieldNotOnRoster.selector, g1, 401));
+        resolveScript.assertSupersededInputs(IDePrizeRegistry(address(registry)), g1, 555, 401);
+    }
+
+    function testSupersededInputsIgnoreOtherStates() public {
+        uint256 id = _registerOpen(_teamsWithField());
+        resolveScript.assertSupersededInputs(IDePrizeRegistry(address(registry)), id, 0, 12345);
+    }
+
     function _cashOutCtx(uint256 projectId) internal view returns (JBBeforeCashOutRecordedContext memory) {
         return JBBeforeCashOutRecordedContext({
             terminal: address(this),

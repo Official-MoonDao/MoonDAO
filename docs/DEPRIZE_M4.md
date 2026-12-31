@@ -3,7 +3,7 @@
 **Status:** Implemented, unit-tested (+ fork tests against real Gnosis bytecode)
 **Scope:** Close the money-out loop. **M4a** = resolution (`reportPayouts`) + winner redemption. **M4b** = refund/unwind on the refundable terminals (`CANCELLED` / `NO_WINNER`) including the LMSR market unwind. This is the **mainnet launch gate**: the market must not custody mainnet ETH until both exist.
 
-> **v2 (2026-09-17).** The contract set is now three immutable contracts — `DePrizeRegistry`, `DePrizeMint`, `DePrizeRedeem` — on top of the **unmodified** Gnosis CTF + `LMSRMarketMaker`. `DePrizeFeeRouter`, the `LMSRWithTWAP` subclass, UUPS proxies and the `VOTING` / `M1_RELEASED` / `M2_*` states are gone. **The admin Safe owns every market directly** and sweeps fees with `DePrizeSweepFees.s.sol`. Paragraphs below that describe the fee router are kept as history and marked *(v1)*; the v2 runbook is §Fee routing (v2) and §Mainnet close-out runbook.
+> **v2 (2026-09-17).** The contract set is now three immutable contracts — `DePrizeRegistry`, `DePrizeMint`, `DePrizeRedeem` — on top of the **unmodified** Gnosis CTF and an LMSR market. The three public markets on Arbitrum One are clones of the fixed `LMSRWithTWAP` (`0xF9a3A691dF3568B0822EdA56914C2165087831e5`), not of the stock `LMSRMarketMaker`. `DePrizeFeeRouter`, UUPS proxies and the `VOTING` / `M1_RELEASED` / `M2_*` states are gone. **The Executive Safe owns the registry, the mint and every market directly** and sweeps fees with `DePrizeSweepFees.s.sol`. Paragraphs below that describe the fee router are kept as history and marked *(v1)*; the v2 runbook is §Fee routing (v2) and §Mainnet close-out runbook.
 **Depends on:** M1 (`DePrizeRegistry`), M3 (`DePrizeMint` + provisioned CTF/LMSR market). M2 (`LaunchPadPayHook`) provides the JB-side refund gating consumed here.
 **Files:**
 
@@ -22,8 +22,8 @@ See the full design in [`DEPRIZE.md`](./DEPRIZE.md).
 
 ## Locked decisions
 
-- **Oracle = the MoonDAO multisig.** ✅ Decided. The CTF derives `conditionId` from `keccak256(oracle, questionId, outcomeSlotCount)` where `oracle = msg.sender` of `reportPayouts` — so the multisig itself must submit `reportPayouts` as a direct Safe transaction. This is consistent with the M3 provisioning (`prepareCondition(DEPRIZE_ORACLE, …)`) and is irreversible per condition.
-- **Consequence: there is no `DePrizeReporter` contract.** The design doc's reporter-as-oracle cannot work here (a contract calling `reportPayouts` would resolve a *different* conditionId). The reporter's job collapses into **off-chain tooling**: `DePrizeResolve.s.sol` performs registry-consistency pre-flight checks and emits the exact Safe calldata; the Safe runbook below is the process. Trust surface = the multisig, same entity that already owns the registry.
+- **Oracle = the Treasury Safe** (`0xAF26a002d716508b7e375f1f620338442F5470c0`). ✅ Decided. The contracts belong to a different Safe, the Executive Safe (`0xdFc31084ad3887076913e5d0759a27C65A3C5291`), so closing a prize takes transactions from both. The CTF derives `conditionId` from `keccak256(oracle, questionId, outcomeSlotCount)` where `oracle = msg.sender` of `reportPayouts` — so the multisig itself must submit `reportPayouts` as a direct Safe transaction. This is consistent with the M3 provisioning (`prepareCondition(DEPRIZE_ORACLE, …)`) and is irreversible per condition.
+- **Consequence: there is no `DePrizeReporter` contract.** The design doc's reporter-as-oracle cannot work here (a contract calling `reportPayouts` would resolve a *different* conditionId). The reporter's job collapses into **off-chain tooling**: `DePrizeResolve.s.sol` performs registry-consistency pre-flight checks and emits the exact Safe calldata; the Safe runbook below is the process. Trust surface = the two Safes: the Executive Safe settles the registry and halts the market, the Treasury Safe reports the payouts.
 - **Winner redemption and refund redemption are the same code path.** A no-winner/cancellation resolution is just an equal-payout report (`[1,1,…,1]`), after which `CTF.redeemPositions` pays every outcome token 1/N. One `DePrizeRedeem` helper serves both.
 - **`reportPayouts` is one-shot and immutable** (`payoutDenominator` write-once). `SETTLED` is the success terminal in v2; nothing after it can change the CTF payout vector.
 - **`DePrizeRedeem` is a thin, stateless, non-custodial convenience.** Redemption is already permissionless on the CTF (bettors hold the ERC-1155 directly since M3); the helper only improves UX (one call, ETH instead of WETH). It is deliberately **not** UUPS — no state worth upgrading, smaller trust surface. Bettors can always bypass it and call the CTF directly.
@@ -64,8 +64,20 @@ bettors redeem (permissionless, forever — no claim deadline on the CTF)
 Notes:
 
 - The registry stores `ctfConditionId` but **not** `questionId`; the script takes `questionId` as input (from `prediction/deprize.config.js` provisioning records) and step 3 makes a wrong value impossible to submit.
-- **Ordering invariant:** the LMSR market must be **paused or closed before reporting** (see M4b §Market unwind). A live market with a publicly-known outcome is free money against the treasury's inventory. The script **enforces** this when `DEPRIZE_MARKET` is set (`assertMarketHalted`: hard-abort on a Running market or a market settling a different condition) and prints a loud warning when it is not.
+- **Ordering invariant:** the LMSR market must be **paused or closed before reporting** (see M4b §Market unwind). A live market with a publicly-known outcome is free money against the treasury's inventory. The script **enforces** this (`assertMarketHalted`: hard-abort on a Running market or a market settling a different condition), and `DEPRIZE_MARKET` is required.
 - Outcome-slot convention is unchanged from M3: slot `i` = `registry.teamIds(id)[i]`.
+
+#### Open Field ids
+
+A team id means what this prize's own roster file says it means. Team id `24` is the Open Field in two of the public prizes and a named competitor in the third.
+
+| Prize | Registry id | Roster file | `DEPRIZE_OPEN_FIELD` |
+|---|---|---|---|
+| Touchdown | 1 | `ui/scripts/races/touchdown-public.json` | `0` (none; `24` is SpaceX, Starship HLS) |
+| First Tracks | 2 | `ui/scripts/races/first-tracks-public.json` | `24` |
+| Water Ice | 3 | `ui/scripts/races/water-ice-public.json` | `24` |
+
+For a superseded generation the script requires both `DEPRIZE_WINNING_ENTITY` (the team that really won) and `DEPRIZE_OPEN_FIELD`, and prints the team id next to each payout.
 
 ### `DePrizeRedeem` shape
 
@@ -155,7 +167,7 @@ Confirmed against the deployed Gnosis `MarketMaker` source:
 Unwind sequence (Safe txs, applies to win, no-winner, and cancellation alike):
 
 ```
-at registry.lock() / cancel():   lmsr.pause()        ── freeze odds; stops DIRECT LMSR
+at registry.lock() / cancel():   lmsr.pause()        ── same Safe batch; freeze odds; stops DIRECT LMSR
                                                         trading too (DePrizeMint's
                                                         bettingOpen gate only stops the
                                                         router, the LMSR is public)
@@ -208,6 +220,7 @@ Why this replaced the router: making a contract the market owner forced the Safe
 | Registry state | CTF report (Safe) | LMSR (Safe, as owner) | Bettor | JB hook (existing) |
 |---|---|---|---|---|
 | `OPEN` | — | running | bet via `DePrizeMint` | contributions open, cashOut blocked |
+| Cancellation announced, not yet executed | — | **keep running** | new bets closed; **selling stays open** (Terms §8.1) | contributions open, cashOut blocked |
 | `LOCKED` | — | **`pause()`** | hold | contributions open, cashOut blocked |
 | `SETTLED` | `[0,…,1,…,0]` (after pause/close) | `close()` + `withdrawFees()` + redeem inventory | `DePrizeRedeem.redeem()` — winners paid in full | contributions **blocked**, cashOut blocked (Safe spends the pool on the payload) |
 | `NO_WINNER` / `CANCELLED` | `[1,1,…,1]` (after pause/close) | same | `redeem()` — 1/N per token | cashOut **enabled**, contributions blocked |
@@ -250,10 +263,11 @@ DEPRIZE_FORK_RPC=<arb-sepolia rpc> [DEPRIZE_FORK_FACTORY=0x<factory>] \
 
 ## Mainnet close-out runbook (delta to the M3 provisioning runbook)
 
-1. **Provisioning (migration 08, v2):** creates a **stock** `LMSRMarketMaker` from the stock factory and transfers ownership to the admin Safe, which is also the CTF oracle. Record the `questionId` alongside the `conditionId` (resolution needs it; it is not stored on-chain). Wire with `DePrizeWire.s.sol` (`setCondition` → `mint.setMarket` (write-once) → `setComplianceSigner` → `open`) and gate with `DePrizeVerify.s.sol`, which asserts every owner is the Safe and the market has no TWAP surface. Verify the Safe's fallback handler accepts ERC-1155.
+1. **Provisioning (migration 08, v2):** creates the market from the configured factory and transfers ownership to the Executive Safe. The CTF oracle is the Treasury Safe. Record the `questionId` alongside the `conditionId` (resolution needs it; it is not stored on-chain). Wire with `DePrizeWire.s.sol` (`setCondition` → `mint.setMarket` (write-once) → `setComplianceSigner` → `open`) and gate with `DePrizeVerify.s.sol`, which asserts every owner is the Executive Safe and the market is either stock or a clone of the fixed `LMSRWithTWAP`. Verify the Safe's fallback handler accepts ERC-1155.
 2. **Deploy `DePrizeRedeem`** (`script/deprize/DePrizeRedeem.s.sol`, no proxy) — ship it with the betting UI so the claim surface exists before any money goes in.
-3. **At lock/cancellation-notice:** Safe → `lmsr.pause()`.
-4. **At settle (winner or no-winner):** run `DePrizeResolve.s.sol` → review the printed payout vector against the registry event → Safe → `lmsr.close()`, then `ctf.reportPayouts(...)` (the printed calldata), then `lmsr.withdrawFees()`, then `ctf.redeemPositions(...)` (inventory). Proceeds → treasury.
+3. **At a cancellation notice:** leave the market **running**. `announceCancellation` already closes new bets through `DePrizeMint`, and Terms §8.1 promises bettors that they can sell during the notice of at least 7 days. Pausing the market stops selling.
+   **At `cancel()` or `lock()`:** the Executive Safe sends `lmsr.pause()` in the same batch, right after `cancel()` or `lock()`. The market must be paused before the payout report.
+4. **At settle (winner or no-winner):** run `DePrizeResolve.s.sol` → review the printed payout vector against the registry event and the roster file → Executive Safe → `lmsr.close()` → **wait for that to confirm** → Treasury Safe → `ctf.reportPayouts(...)` (the printed calldata) → Executive Safe → `lmsr.withdrawFees()`, then `ctf.redeemPositions(...)` (inventory). The two Safes cannot share one batch, so the market must already be halted before the report is executed. Proceeds → treasury.
 5. **Announce:** bettors claim via `DePrizeRedeem.redeem(deprizeId)` after a one-time `ctf.setApprovalForAll` (no deadline); on refund terminals, `$OVERVIEW` cashOut is live via the existing JB UI.
 
 ---
@@ -261,4 +275,4 @@ DEPRIZE_FORK_RPC=<arb-sepolia rpc> [DEPRIZE_FORK_FACTORY=0x<factory>] \
 ## Remaining policy decisions (runbook-level, no contract impact)
 
 1. **Where do unwound proceeds land** — **decided (v2):** accrued trade fees are swept by the Safe (`DePrizeSweepFees`) into the **JB prize pool while the DePrize is live** and kept in the **treasury once terminal or cancel-pending**. The market-unwind proceeds (funding seed + fees swept at close) land in the treasury, preserving the §Double-count guard.
-2. **`pause()` timing** — at `lock()` (recommended; freezes odds while the Senate determines the winner) vs. only pre-report.
+2. **`pause()` timing** — **decided:** in the same Safe batch as `lock()` or `cancel()`, never at the cancellation notice.
