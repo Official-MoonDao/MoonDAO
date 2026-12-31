@@ -155,7 +155,7 @@ Confirmed against the deployed Gnosis `MarketMaker` source:
 Unwind sequence (Safe txs, applies to win, no-winner, and cancellation alike):
 
 ```
-at registry.lock() / cancel():   lmsr.pause()        ── freeze odds; stops DIRECT LMSR
+at registry.lock() / cancel():   lmsr.pause()        ── same Safe batch; freeze odds; stops DIRECT LMSR
                                                         trading too (DePrizeMint's
                                                         bettingOpen gate only stops the
                                                         router, the LMSR is public)
@@ -208,6 +208,7 @@ Why this replaced the router: making a contract the market owner forced the Safe
 | Registry state | CTF report (Safe) | LMSR (Safe, as owner) | Bettor | JB hook (existing) |
 |---|---|---|---|---|
 | `OPEN` | — | running | bet via `DePrizeMint` | contributions open, cashOut blocked |
+| Cancellation announced, not yet executed | — | **keep running** | new bets closed; **selling stays open** (Terms §8.1) | contributions open, cashOut blocked |
 | `LOCKED` | — | **`pause()`** | hold | contributions open, cashOut blocked |
 | `SETTLED` | `[0,…,1,…,0]` (after pause/close) | `close()` + `withdrawFees()` + redeem inventory | `DePrizeRedeem.redeem()` — winners paid in full | contributions **blocked**, cashOut blocked (Safe spends the pool on the payload) |
 | `NO_WINNER` / `CANCELLED` | `[1,1,…,1]` (after pause/close) | same | `redeem()` — 1/N per token | cashOut **enabled**, contributions blocked |
@@ -252,7 +253,8 @@ DEPRIZE_FORK_RPC=<arb-sepolia rpc> [DEPRIZE_FORK_FACTORY=0x<factory>] \
 
 1. **Provisioning (migration 08, v2):** creates a **stock** `LMSRMarketMaker` from the stock factory and transfers ownership to the admin Safe, which is also the CTF oracle. Record the `questionId` alongside the `conditionId` (resolution needs it; it is not stored on-chain). Wire with `DePrizeWire.s.sol` (`setCondition` → `mint.setMarket` (write-once) → `setComplianceSigner` → `open`) and gate with `DePrizeVerify.s.sol`, which asserts every owner is the Safe and the market has no TWAP surface. Verify the Safe's fallback handler accepts ERC-1155.
 2. **Deploy `DePrizeRedeem`** (`script/deprize/DePrizeRedeem.s.sol`, no proxy) — ship it with the betting UI so the claim surface exists before any money goes in.
-3. **At lock/cancellation-notice:** Safe → `lmsr.pause()`.
+3. **At a cancellation notice:** leave the market **running**. `announceCancellation` already closes new bets through `DePrizeMint`, and Terms §8.1 promises bettors that they can sell during the notice of at least 7 days. Pausing the market stops selling.
+   **At `cancel()` or `lock()`:** the Safe sends `lmsr.pause()` in the same batch, right after `cancel()` or `lock()`. The market must be paused before the payout report.
 4. **At settle (winner or no-winner):** run `DePrizeResolve.s.sol` → review the printed payout vector against the registry event → Safe → `lmsr.close()`, then `ctf.reportPayouts(...)` (the printed calldata), then `lmsr.withdrawFees()`, then `ctf.redeemPositions(...)` (inventory). Proceeds → treasury.
 5. **Announce:** bettors claim via `DePrizeRedeem.redeem(deprizeId)` after a one-time `ctf.setApprovalForAll` (no deadline); on refund terminals, `$OVERVIEW` cashOut is live via the existing JB UI.
 
@@ -261,4 +263,4 @@ DEPRIZE_FORK_RPC=<arb-sepolia rpc> [DEPRIZE_FORK_FACTORY=0x<factory>] \
 ## Remaining policy decisions (runbook-level, no contract impact)
 
 1. **Where do unwound proceeds land** — **decided (v2):** accrued trade fees are swept by the Safe (`DePrizeSweepFees`) into the **JB prize pool while the DePrize is live** and kept in the **treasury once terminal or cancel-pending**. The market-unwind proceeds (funding seed + fees swept at close) land in the treasury, preserving the §Double-count guard.
-2. **`pause()` timing** — at `lock()` (recommended; freezes odds while the Senate determines the winner) vs. only pre-report.
+2. **`pause()` timing** — **decided:** in the same Safe batch as `lock()` or `cancel()`, never at the cancellation notice.
