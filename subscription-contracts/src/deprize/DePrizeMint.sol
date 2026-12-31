@@ -30,8 +30,8 @@ import {IWETH} from "./interfaces/IWETH.sol";
 ///         5. forwards the ERC-1155 outcome tokens to the bettor and refunds the
 ///            unspent budget.
 ///
-/// @dev Immutable and non-upgradeable. The only mutable admin knob is
-///      `complianceSigner`; `setMarket` is write-once per DePrize. Every branch
+/// @dev Immutable and non-upgradeable. The only mutable admin knobs are
+///      `complianceSigner` and `maxBet`; `setMarket` is write-once per DePrize. Every branch
 ///      fails closed: a cost or token mismatch reverts the whole bet rather than
 ///      sweeping residuals. The contract never intentionally holds ETH, WETH or
 ///      outcome tokens after a call returns.
@@ -60,6 +60,13 @@ contract DePrizeMint is Ownable2Step, ReentrancyGuard, EIP712, IERC1155Receiver 
     ///         `address(0)` rejects every bet — there is no unsigned path.
     address public complianceSigner;
 
+    /// @notice Largest `msg.value` one bet may send. The site shows the same cap
+    ///         (`DEPRIZE_MAX_BET_WEI`). `0` rejects every bet.
+    uint256 public maxBet = 1 ether;
+
+    /// @notice Permit digest (`hashPermit`) => already spent on a bet.
+    mapping(bytes32 => bool) public permitUsed;
+
     // Transient bet bookkeeping: Gnosis `trade` pushes the bought outcome tokens
     // to this contract as one ERC-1155 batch over every position id (zero for
     // slots not bought). The hooks accept only the expected id while `_inBet`
@@ -70,6 +77,7 @@ contract DePrizeMint is Ownable2Step, ReentrancyGuard, EIP712, IERC1155Receiver 
 
     event MarketSet(uint256 indexed deprizeId, address indexed market);
     event ComplianceSignerSet(address indexed complianceSigner);
+    event MaxBetSet(uint256 maxBet);
     event Bet(
         uint256 indexed deprizeId,
         address indexed bettor,
@@ -97,6 +105,8 @@ contract DePrizeMint is Ownable2Step, ReentrancyGuard, EIP712, IERC1155Receiver 
     error ComplianceSignerUnset();
     error PermitExpired(uint256 deadline);
     error InvalidPermit(address recovered);
+    error PermitAlreadyUsed(bytes32 permitHash);
+    error BetTooLarge(uint256 value, uint256 maxBet);
     error RenounceDisabled();
 
     constructor(address owner_, address registry_, address jbTerminal_, address weth_, address ctf_)
@@ -151,6 +161,12 @@ contract DePrizeMint is Ownable2Step, ReentrancyGuard, EIP712, IERC1155Receiver 
         emit ComplianceSignerSet(complianceSigner_);
     }
 
+    /// @notice Change the per-bet cap. Change `DEPRIZE_MAX_BET_WEI` on the site to match.
+    function setMaxBet(uint256 maxBet_) external onlyOwner {
+        maxBet = maxBet_;
+        emit MaxBetSet(maxBet_);
+    }
+
     /// @notice EIP-712 digest the backend signs for `wallet` + `deprizeId`.
     function hashPermit(address wallet, uint256 deprizeId, uint256 deadline) public view returns (bytes32) {
         return _hashTypedDataV4(keccak256(abi.encode(COMPLIANCE_PERMIT_TYPEHASH, wallet, deprizeId, deadline)));
@@ -162,11 +178,12 @@ contract DePrizeMint is Ownable2Step, ReentrancyGuard, EIP712, IERC1155Receiver 
 
     /// @notice Buy exactly `outcomeTokenAmount` tokens of `outcomeIndex` for
     ///         `deprizeId`. `msg.value` must cover the 5% slice plus the
-    ///         fee-inclusive trade cost; unspent budget is refunded.
+    ///         fee-inclusive trade cost; unspent budget is refunded. `msg.value`
+    ///         is capped at `maxBet`, and betting stops at the DePrize's sunset.
     /// @param maxCost Fee-inclusive cost ceiling the bettor accepts (slippage guard).
     /// @param deadline Permit expiry.
     /// @param signature `CompliancePermit` from `complianceSigner` over
-    ///        `(msg.sender, deprizeId, deadline)`.
+    ///        `(msg.sender, deprizeId, deadline)`. Good for one bet.
     function bet(
         uint256 deprizeId,
         uint256 outcomeIndex,
@@ -175,10 +192,12 @@ contract DePrizeMint is Ownable2Step, ReentrancyGuard, EIP712, IERC1155Receiver 
         uint256 deadline,
         bytes calldata signature
     ) external payable nonReentrant {
-        _verifyPermit(deprizeId, deadline, signature);
+        if (msg.value > maxBet) revert BetTooLarge(msg.value, maxBet);
+        _usePermit(deprizeId, deadline, signature);
         if (!registry.bettingOpen(deprizeId)) revert BettingClosed(deprizeId);
 
         IDePrizeRegistry.DePrize memory dp = registry.getDePrize(deprizeId);
+        if (block.timestamp >= dp.sunset) revert BettingClosed(deprizeId);
         uint256 slotCount = dp.teamIds.length;
         if (outcomeIndex >= slotCount) revert BadOutcomeIndex(deprizeId, outcomeIndex);
 
@@ -246,12 +265,16 @@ contract DePrizeMint is Ownable2Step, ReentrancyGuard, EIP712, IERC1155Receiver 
         emit Bet(deprizeId, msg.sender, outcomeIndex, outcomeTokenAmount, cost, slice);
     }
 
-    function _verifyPermit(uint256 deprizeId, uint256 deadline, bytes calldata signature) internal view {
+    /// @dev Keyed on the digest, not the signature, so a re-encoded signature is the same permit.
+    function _usePermit(uint256 deprizeId, uint256 deadline, bytes calldata signature) internal {
         address signer = complianceSigner;
         if (signer == address(0)) revert ComplianceSignerUnset();
         if (block.timestamp > deadline) revert PermitExpired(deadline);
-        address recovered = ECDSA.recover(hashPermit(msg.sender, deprizeId, deadline), signature);
+        bytes32 permitHash = hashPermit(msg.sender, deprizeId, deadline);
+        address recovered = ECDSA.recover(permitHash, signature);
         if (recovered != signer) revert InvalidPermit(recovered);
+        if (permitUsed[permitHash]) revert PermitAlreadyUsed(permitHash);
+        permitUsed[permitHash] = true;
     }
 
     // ---------------------------------------------------------------------

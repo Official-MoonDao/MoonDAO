@@ -33,6 +33,7 @@ contract MintHandler is Test {
     uint256 public bets;
     uint256 public sells;
     uint256 public rejected;
+    uint256 private permitsIssued;
 
     constructor(
         DePrizeMint mint_,
@@ -57,16 +58,19 @@ contract MintHandler is Test {
             actors.push(a);
             vm.deal(a, 1_000 ether);
         }
-        vm.prank(owner);
+        vm.startPrank(owner);
         mint.setComplianceSigner(vm.addr(SIGNER_PK));
+        mint.setMaxBet(type(uint256).max);
+        vm.stopPrank();
     }
 
     function _actor(uint256 seed) internal view returns (address) {
         return actors[seed % actors.length];
     }
 
-    function _permit(address wallet) internal view returns (uint256 deadline, bytes memory sig) {
-        deadline = block.timestamp + 1 hours;
+    function _permit(address wallet) internal returns (uint256 deadline, bytes memory sig) {
+        // Permits are single-use, so each one needs its own deadline.
+        deadline = block.timestamp + 1 hours + permitsIssued++;
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(SIGNER_PK, mint.hashPermit(wallet, deprizeId, deadline));
         sig = abi.encodePacked(r, s, v);
     }

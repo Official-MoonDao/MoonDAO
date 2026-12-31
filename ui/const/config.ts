@@ -578,6 +578,9 @@ export const DEPRIZE_MINT_ADDRESSES: Index = {
   // Public Touchdown mint. marketOf(1) is the seeded market.
   arbitrum: '0x1D58652aC8dF5dDc762F0D2b531BA3f178f67765',
 }
+// Mints that DEPRIZE_MINT_ADDRESSES used to point at, on the same registry and
+// markets. New bets never go there, but earlier bets are still read from them.
+export const DEPRIZE_PAST_MINT_ADDRESSES: Record<string, string[]> = {}
 // DePrizeFeeRouter: owns the LMSR market and routes its accrued 1% trade fees
 // into the DePrize's Juicebox prize pool (sweepFees is permissionless). Populate
 // per chain once `script/deprize/DePrizeFeeRouter.s.sol` has deployed it and the

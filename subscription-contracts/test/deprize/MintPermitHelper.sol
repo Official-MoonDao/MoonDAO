@@ -11,19 +11,22 @@ abstract contract MintPermitHelper is Test {
     uint256 internal constant COMPLIANCE_PK = uint256(keccak256("deprize-compliance-signer"));
 
     address internal complianceSigner;
+    /// @dev Permits are single-use, so each one needs its own deadline.
+    uint256 private permitsIssued;
 
     function _initCompliance(DePrizeMint mint, address owner) internal {
         complianceSigner = vm.addr(COMPLIANCE_PK);
-        vm.prank(owner);
+        vm.startPrank(owner);
         mint.setComplianceSigner(complianceSigner);
+        mint.setMaxBet(type(uint256).max); // the cap has its own tests
+        vm.stopPrank();
     }
 
     function _permit(DePrizeMint mint, address wallet, uint256 deprizeId)
         internal
-        view
         returns (uint256 deadline, bytes memory signature)
     {
-        deadline = block.timestamp + 1 hours;
+        deadline = block.timestamp + 1 hours + permitsIssued++;
         bytes32 digest = mint.hashPermit(wallet, deprizeId, deadline);
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(COMPLIANCE_PK, digest);
         signature = abi.encodePacked(r, s, v);

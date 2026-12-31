@@ -89,6 +89,7 @@ contract StockLmsrForkTest is Test, Config {
         resolveScript = new DePrizeResolve();
         sweepPlanner = new DePrizeSweepFees();
         mint.setComplianceSigner(vm.addr(COMPLIANCE_PK));
+        mint.setMaxBet(type(uint256).max); // the cap has its own tests
 
         vm.deal(address(this), 1000 ether);
         vm.deal(alice, 100 ether);

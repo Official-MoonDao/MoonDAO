@@ -4,7 +4,7 @@
 
 import DePrizeMintABI from 'const/abis/DePrizeMint.json'
 import LMSRWithTWAP from 'const/abis/LMSRWithTWAP.json'
-import { DEPRIZE_EVENTS_FROM_BLOCK, DEPRIZE_MINT_ADDRESSES } from 'const/config'
+import { DEPRIZE_EVENTS_FROM_BLOCK } from 'const/config'
 import { getContract, type Chain } from 'thirdweb'
 import type { BetRow, SellRow } from './activity-math'
 import { UNIT } from './constants'
@@ -23,6 +23,7 @@ import {
   type RawLog,
 } from './events'
 import type { FundingLike } from './lmsr-history'
+import { deprizeMintAddresses } from './mints'
 import { deprizeReadChain, deprizeReadClient } from './read'
 
 export type TradeRow = {
@@ -112,21 +113,27 @@ export function fetchDePrizeBets(args: {
   gen: number
 }): Promise<BetRow[]> {
   const { chain, chainSlug, deprizeId, gen } = args
-  const mintAddress = DEPRIZE_MINT_ADDRESSES[chainSlug] ?? ''
-  if (!mintAddress) return Promise.resolve([])
-  const key = `bets:${chain.id}:${mintAddress}:${deprizeId}`
+  const mintAddresses = deprizeMintAddresses(chainSlug)
+  if (mintAddresses.length === 0) return Promise.resolve([])
+  const key = `bets:${chain.id}:${mintAddresses.join(',')}:${deprizeId}`
   return cached(key, gen, async () => {
-    const logs = await fetchLogs<BetArgs>({
-      chain,
-      address: mintAddress,
-      abi: DePrizeMintABI,
-      signature: BET_EVENT_SIGNATURE,
-      event: betEvent(BigInt(deprizeId)),
-      fromBlock: eventsFromBlock(chainSlug),
-      topic1: BigInt(deprizeId),
-      gen,
-    })
-    return logs
+    const perMint = await Promise.all(
+      mintAddresses.map((address) =>
+        fetchLogs<BetArgs>({
+          chain,
+          address,
+          abi: DePrizeMintABI,
+          signature: BET_EVENT_SIGNATURE,
+          event: betEvent(BigInt(deprizeId)),
+          fromBlock: eventsFromBlock(chainSlug),
+          topic1: BigInt(deprizeId),
+          gen,
+        })
+      )
+    )
+    return perMint
+      .flat()
+      .sort((a, b) => Number(a.blockNumber - b.blockNumber) || a.logIndex - b.logIndex)
       .filter((l) => BigInt(l.args.deprizeId) === BigInt(deprizeId))
       .map((l) => ({
         bettor: l.args.bettor.toLowerCase(),
@@ -200,15 +207,15 @@ export function fetchMarketTrades(args: {
 }
 
 /**
- * Cash-outs: trades where the transactor is a wallet (not the mint router) and
+ * Cash-outs: trades where the transactor is a wallet (not a mint router) and
  * tokens flowed back to the AMM. One outcome per sell in our UI; pick the most
  * negative leg.
  */
-export function sellsFromTrades(trades: TradeRow[], mintAddress: string | undefined): SellRow[] {
-  const mint = (mintAddress ?? '').toLowerCase()
+export function sellsFromTrades(trades: TradeRow[], mintAddresses: string[]): SellRow[] {
+  const mints = new Set(mintAddresses.map((a) => a.toLowerCase()))
   const out: SellRow[] = []
   for (const t of trades) {
-    if (mint && t.transactor === mint) continue
+    if (mints.has(t.transactor)) continue
     let idx = -1
     let most = 0
     t.amounts.forEach((a, i) => {

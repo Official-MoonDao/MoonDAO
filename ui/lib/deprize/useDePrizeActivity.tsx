@@ -1,4 +1,3 @@
-import { DEPRIZE_MINT_ADDRESSES } from 'const/config'
 import { useEffect, useMemo, useState } from 'react'
 import type { Chain } from 'thirdweb'
 import { getChainSlug } from '@/lib/thirdweb/chain'
@@ -17,6 +16,7 @@ import {
   type SellRow,
 } from './activity-math'
 import type { FundingLike } from './lmsr-history'
+import { deprizeMintAddresses } from './mints'
 
 export type DePrizeActivity = {
   /** Bets that traded on the current market — the ones behind today's odds. */
@@ -60,7 +60,6 @@ export function useDePrizeActivity(args: {
 }): DePrizeActivity {
   const { deprizeId, marketAddress, chain, refreshNonce = 0 } = args
   const chainSlug = getChainSlug(chain)
-  const mintAddress = DEPRIZE_MINT_ADDRESSES[chainSlug]
   const [data, setData] = useState<Omit<DePrizeActivity, 'loading' | 'error'>>(EMPTY)
   const [dataKey, setDataKey] = useState('')
   const [loading, setLoading] = useState(true)
@@ -100,7 +99,7 @@ export function useDePrizeActivity(args: {
         setData({
           bets,
           priorBets,
-          sells: sellsFromTrades(trades, mintAddress),
+          sells: sellsFromTrades(trades, deprizeMintAddresses(chainSlug)),
           trades,
           fundingChanges,
           backers: uniqueBackers(bets),
@@ -120,7 +119,7 @@ export function useDePrizeActivity(args: {
     return () => {
       cancelled = true
     }
-  }, [requestKey, deprizeId, marketAddress, chain, chainSlug, mintAddress, refreshNonce])
+  }, [requestKey, deprizeId, marketAddress, chain, chainSlug, refreshNonce])
 
   const stale = dataKey !== requestKey
   return useMemo(

@@ -1,9 +1,9 @@
 import {
   DEPRIZE_FEE_ROUTER_ADDRESSES,
-  DEPRIZE_MINT_ADDRESSES,
   MOONDAO_ARBITRUM_EXECUTIVE_SAFE,
   MOONDAO_ARBITRUM_TREASURY,
 } from 'const/config'
+import { deprizeMintAddresses } from './mints'
 
 /** Lowercase 0x-prefixed 20-byte address, or null if the input is not an address. */
 export function normalizeProtocolAddress(
@@ -18,7 +18,7 @@ export function normalizeProtocolAddress(
 }
 
 /**
- * True when `address` is DePrizeMint or DePrizeFeeRouter on `chainSlug`.
+ * True when `address` is a DePrizeMint (current or past) or DePrizeFeeRouter on `chainSlug`.
  * Checksum, case, and missing 0x are ignored. Empty config slots never match.
  */
 export function isProtocolPayer(
@@ -27,9 +27,9 @@ export function isProtocolPayer(
 ): boolean {
   const normalized = normalizeProtocolAddress(address)
   if (!normalized) return false
-  const mint = normalizeProtocolAddress(DEPRIZE_MINT_ADDRESSES[chainSlug])
+  const mints = deprizeMintAddresses(chainSlug).map(normalizeProtocolAddress)
   const feeRouter = normalizeProtocolAddress(DEPRIZE_FEE_ROUTER_ADDRESSES[chainSlug])
-  return normalized === mint || normalized === feeRouter
+  return mints.includes(normalized) || normalized === feeRouter
 }
 
 export function isMoonDaoSafe(caller: string, chainSlug: string): boolean {

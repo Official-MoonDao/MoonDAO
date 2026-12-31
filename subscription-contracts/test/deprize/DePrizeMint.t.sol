@@ -622,4 +622,72 @@ contract DePrizeMintTest is Test, MintPermitHelper {
         vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, owner));
         mint.setComplianceSigner(owner);
     }
+
+    // ---------------------------------------------------------------------
+    // limits: single-use permits, bet cap, sunset
+    // ---------------------------------------------------------------------
+
+    function testPermitIsGoodForOneBet() public {
+        (uint256 deadline, bytes memory sig) = _permit(mint, bettor, deprizeId);
+        bytes32 permitHash = mint.hashPermit(bettor, deprizeId, deadline);
+        assertFalse(mint.permitUsed(permitHash));
+
+        vm.startPrank(bettor);
+        mint.bet{value: 1 ether}(deprizeId, 0, 1 ether, type(uint256).max, deadline, sig);
+        assertTrue(mint.permitUsed(permitHash));
+
+        vm.expectRevert(abi.encodeWithSelector(DePrizeMint.PermitAlreadyUsed.selector, permitHash));
+        mint.bet{value: 1 ether}(deprizeId, 0, 1 ether, type(uint256).max, deadline, sig);
+        vm.stopPrank();
+
+        _bet(mint, bettor, 1 ether, deprizeId, 0, 1 ether, type(uint256).max);
+    }
+
+    function testRejectedBetDoesNotSpendThePermit() public {
+        (uint256 deadline, bytes memory sig) = _permit(mint, bettor, deprizeId);
+        uint256 cost = _cost(1 ether);
+        vm.startPrank(bettor);
+        vm.expectRevert(
+            abi.encodeWithSelector(DePrizeMint.CostTooHigh.selector, cost, 1 ether - 1 ether / uint256(20), cost - 1)
+        );
+        mint.bet{value: 1 ether}(deprizeId, 0, 1 ether, cost - 1, deadline, sig);
+        mint.bet{value: 1 ether}(deprizeId, 0, 1 ether, cost, deadline, sig);
+        vm.stopPrank();
+    }
+
+    function testBetCap() public {
+        DePrizeMint fresh = new DePrizeMint(owner, address(registry), address(terminal), address(weth), address(ctf));
+        assertEq(fresh.maxBet(), 1 ether, "default cap");
+
+        vm.prank(other);
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, other));
+        mint.setMaxBet(5 ether);
+
+        vm.prank(owner);
+        mint.setMaxBet(1 ether);
+        _bet(mint, bettor, 1 ether, deprizeId, 0, 1 ether, type(uint256).max);
+
+        (uint256 deadline, bytes memory sig) = _permit(mint, bettor, deprizeId);
+        vm.prank(bettor);
+        vm.expectRevert(abi.encodeWithSelector(DePrizeMint.BetTooLarge.selector, 1 ether + 1, 1 ether));
+        mint.bet{value: 1 ether + 1}(deprizeId, 0, 1 ether, type(uint256).max, deadline, sig);
+    }
+
+    function testBettingStopsAtSunset() public {
+        uint256 sunset = registry.getDePrize(deprizeId).sunset;
+        vm.warp(sunset - 1);
+        _bet(mint, bettor, 1 ether, deprizeId, 0, 1 ether, type(uint256).max);
+
+        vm.warp(sunset);
+        assertTrue(registry.bettingOpen(deprizeId), "the registry alone would still allow it");
+        (uint256 deadline, bytes memory sig) = _permit(mint, bettor, deprizeId);
+        vm.prank(bettor);
+        vm.expectRevert(abi.encodeWithSelector(DePrizeMint.BettingClosed.selector, deprizeId));
+        mint.bet{value: 1 ether}(deprizeId, 0, 1 ether, type(uint256).max, deadline, sig);
+
+        // Extending the deadline reopens it.
+        vm.prank(owner);
+        registry.setSunset(deprizeId, sunset + 30 days);
+        _bet(mint, bettor, 1 ether, deprizeId, 0, 1 ether, type(uint256).max);
+    }
 }
