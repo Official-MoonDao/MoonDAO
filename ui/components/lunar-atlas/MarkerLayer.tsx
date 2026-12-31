@@ -42,6 +42,7 @@ import {
 } from '@/lib/lunar-atlas/baseplan'
 import type { Covered } from '@/lib/lunar-atlas/clearView'
 import { JUNCTION_FILLET_M } from '@/lib/lunar-atlas/junctions'
+import { modelTop } from '@/lib/lunar-atlas/modelTop'
 import {
   MOON_RADIUS_M,
   latLonToVector3,
@@ -321,7 +322,7 @@ function CompetitorPlot({
     return latLonToVector3(ll.lat, ll.lon, 1)
   }, [standDir, dir, patrol, patrolPhase])
 
-  const { ndir, seatRadius, labelAt } = useMemo(() => {
+  const { ndir, seatRadius } = useMemo(() => {
     const d = new THREE.Vector3(
       standAt[0],
       standAt[1],
@@ -344,13 +345,31 @@ function CompetitorPlot({
     return {
       ndir: d,
       seatRadius: ground,
-      // Just clear of the model's own height, so a name never sits inside the
-      // thing it names.
-      labelAt: d
-        .clone()
-        .multiplyScalar(ground + displaySizeM(project) * 1.25 * M_TO_UNITS),
     }
   }, [standAt, radiusAt, project])
+
+  // The name hangs just over the top of the model. Until that has loaded, its listed size
+  // stands in. It is read more than once because a model can arrive in parts.
+  const named = (called || raceOpen) && !cinematic && !scenery
+  const sizeUnits = displaySizeM(project) * M_TO_UNITS
+  const [top, setTop] = useState<number>()
+  useEffect(() => {
+    if (!named) return
+    const read = () => {
+      const now = groupRef.current && modelTop(groupRef.current, ndir)
+      if (!now) return
+      setTop((was) => (was && Math.abs(was - now) < 0.02 * sizeUnits ? was : now))
+    }
+    read()
+    const again = [1000, 4000, 10000].map((ms) => setTimeout(read, ms))
+    return () => again.forEach(clearTimeout)
+  }, [named, ndir, sizeUnits])
+  const labelAt = useMemo(() => {
+    const over = top ? top - seatRadius + 0.04 * sizeUnits : 1.25 * sizeUnits
+    return ndir
+      .clone()
+      .multiplyScalar(seatRadius + THREE.MathUtils.clamp(over, 0.1 * sizeUnits, 1.25 * sizeUnits))
+  }, [ndir, seatRadius, sizeUnits, top])
 
   // The mass driver needs two things no other competitor does, both because it
   // is the only asset that is long rather than compact.
@@ -475,7 +494,7 @@ function CompetitorPlot({
 
       {/* The asset's own name. Shown on hover, and for the whole field while
           its race is open — which is how you tell three reactors apart. */}
-      {(called || raceOpen) && !cinematic && !scenery && (
+      {named && (
         <MachineTag
           id={project.id}
           position={labelAt}

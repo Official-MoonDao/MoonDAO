@@ -77,6 +77,21 @@
   .machine b {
     display: none;
   }
+
+  /* On one line the longest would cover the machine next door. */
+  .machine {
+    justify-content: center;
+    width: max-content;
+    max-width: 9.75rem;
+    line-height: 1.2;
+    text-align: center;
+    text-wrap: balance;
+    white-space: normal;
+  }
+
+  .word {
+    white-space: nowrap;
+  }
 }
 
 @media (hover: hover) and (pointer: fine) {

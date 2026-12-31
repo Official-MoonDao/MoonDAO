@@ -1,6 +1,6 @@
 // The name over a machine in the 3D base, with its chance of winning once a market prices it.
 import { Html } from '@react-three/drei'
-import { useEffect, useRef } from 'react'
+import { Fragment, useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import {
   NOTHING_COVERED,
@@ -92,7 +92,15 @@ export default function MachineTag({
           className={`${label.label} ${label.machine}`}
           data-called={called}
         >
-          {name}
+          {/* A long name takes two lines on a phone. "Am-241" stays in one piece. */}
+          <span>
+            {name.split(' ').map((word, i) => (
+              <Fragment key={i}>
+                {i > 0 && ' '}
+                <span className={label.word}>{word}</span>
+              </Fragment>
+            ))}
+          </span>
           {chance !== undefined && <b>{Math.round(chance * 100)}%</b>}
         </button>
       </div>

@@ -2,7 +2,7 @@
 /// <reference types="mocha" />
 /// <reference types="@react-three/fiber" />
 import assert from 'assert'
-import { PerspectiveCamera, Vector3 } from 'three'
+import { BoxGeometry, Group, Mesh, PerspectiveCamera, Vector3 } from 'three'
 import { SEED_ATLAS, projectById } from '../lib/lunar-atlas'
 import { CREWED_PAD_R_M, crewedPadOf } from '../lib/lunar-atlas/baseplan'
 import {
@@ -17,6 +17,7 @@ import {
 import { buildColonyLayout, raceShot } from '../lib/lunar-atlas/colonyLayout'
 import { plotGroundM } from '../lib/lunar-atlas/footprints'
 import { latLonToVector3, MOON_RADIUS_M } from '../lib/lunar-atlas/geo'
+import { modelTop } from '../lib/lunar-atlas/modelTop'
 import { buildTechTrees } from '../lib/lunar-atlas/selectors'
 import { capLocalDirection } from '../lib/lunar-atlas/southpole'
 import {
@@ -185,6 +186,17 @@ describe('Moon Base Zero, as laid out', () => {
       const [a, b] = [y, y + 1].map((v) => tagPlace({ x: 380, y: v }, tag, phone))
       assert.ok(Math.abs(a.x - b.x) < 5 && Math.abs(a.y - b.y) < 2, `a jump at ${y}`)
     }
+  })
+
+  it('hangs a name by how tall a machine stands, not how long it is', () => {
+    // A rover 4 m long and 1 m high, on the ground at the south pole, where up is -y.
+    const up = new Vector3(0, -1, 0)
+    const model = new Group()
+    assert.equal(modelTop(model, up), undefined)
+    const rover = new Mesh(new BoxGeometry(4, 1, 2))
+    rover.position.set(300, -1000.5, 200)
+    model.add(rover)
+    assert.equal(modelTop(model, up), 1001)
   })
 
   it('keeps two names from covering each other', () => {
