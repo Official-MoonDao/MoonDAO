@@ -64,6 +64,22 @@ An alert is posted when a new permanent wallet denial is created.
 On-chain bets are not compared with permit records, and trades made directly
 on a market contract are not reported.
 
+## Permit signing key
+
+The server signs each bet permit with `DEPRIZE_COMPLIANCE_SIGNER_KEY`. Use a
+key that does nothing else: it holds no funds, owns no contract, and never
+deploys anything. To replace it:
+
+1. Someone with access to the production environment makes a new key and keeps
+   the private key only in the environment's secret settings.
+2. In `ui/`, run `yarn deprize:signer-tx 0x<new address>`. It writes a Safe
+   transaction file. It takes the address only, never the private key.
+3. The mint's owner Safe signs that transaction, but does not execute it yet.
+4. Set the new `DEPRIZE_COMPLIANCE_SIGNER_KEY` in production and redeploy, then
+   execute the Safe transaction. Between the two, new bets are refused and no
+   funds move. Selling and redeeming are not affected.
+5. Place a small bet, then remove the old key from every environment.
+
 ## Quarterly review
 
 Each quarter, or sooner if Terms or Schedule A change, engineering and
@@ -73,7 +89,7 @@ operations confirm:
 2. Attestation copy and `DEPRIZE_TERMS_VERSION` match the published Terms.
 3. `DEPRIZE_COMPLIANCE_WEBHOOK_URL` still reaches the intended operators.
 4. On-chain `DePrizeMint.complianceSigner()` equals the address derived from
-   `DEPRIZE_COMPLIANCE_SIGNER_KEY`.
+   `DEPRIZE_COMPLIANCE_SIGNER_KEY`, and that key is used for nothing else.
 5. The monthly archive owner and destination below are still correct.
 6. A request with `x-vercel-ip-country: US` against a live `/deprize/[id]`
    returns `"restricted":true` in `__NEXT_DATA__`, renders the in-page region
