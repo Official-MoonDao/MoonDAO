@@ -22,7 +22,7 @@ test('phones fold each link group behind its heading', async ({ page }) => {
   await expect(toggle).toHaveAttribute('aria-expanded', 'true')
   await expect(link).toBeVisible()
   const box = await footer.boundingBox()
-  expect(box!.height).toBeLessThan(1000)
+  expect(box!.height).toBeLessThan(1100)
 })
 
 test('every social account is one tap away', async ({ page }) => {

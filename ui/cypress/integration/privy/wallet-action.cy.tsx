@@ -21,7 +21,7 @@ describe('WalletAction Component', () => {
     // Check if component renders with correct structure
     cy.get('#test-wallet-action').should('exist')
     cy.get('button').should('exist')
-    cy.get('p').should('have.text', 'Test Wallet Action')
+    cy.contains('button', 'Test Wallet Action').should('exist')
 
     // Test click functionality
     cy.get('button').click()

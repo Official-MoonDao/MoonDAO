@@ -122,9 +122,11 @@ describe('<WeeklyRewardPool />', () => {
     cy.contains('Your Reward').should('exist')
     // Should show either amount, calculating, or lock prompt
     cy.get('body').then(($body) => {
-      const hasAmount = $body.text().match(/\d+\.\d+/)
-      const hasCalculating = $body.text().includes('Calculating')
-      const hasLockPrompt = $body.text().includes('Lock MOONEY')
+      // What is on screen: text() also reads the page's own <style> tags.
+      const text = $body[0].innerText
+      const hasAmount = /\d+\.\d+/.test(text)
+      const hasCalculating = text.includes('Calculating')
+      const hasLockPrompt = text.includes('Lock MOONEY')
       expect(hasAmount || hasCalculating || hasLockPrompt).to.be.true
     })
   })

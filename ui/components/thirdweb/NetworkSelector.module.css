@@ -80,7 +80,7 @@
   top: calc(100% + 0.4rem);
   width: max-content;
   min-width: 100%;
-  max-width: calc(100vw - 2rem);
+  max-width: calc(100vw - 4rem);
   padding: 0.4rem;
   border-radius: 0.9rem;
   background: var(--panel);
@@ -102,6 +102,18 @@
 .tag {
   flex: none;
   color: var(--muted);
+}
+
+/* Too narrow for both on one line: the tag goes under the name, past the picture. */
+@media (max-width: 359px) {
+  .option {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .tag {
+    margin-left: 1.85rem;
+  }
 }
 
 @media (min-width: 640px) {

@@ -27,29 +27,26 @@ describe('<TeamImageGenerator />', () => {
     cy.get('#teamPic').should('exist')
     cy.get('img')
       .should('have.attr', 'src')
-      .and('include', '/_next/image?url=https%3A%2F%2Fgray-main-toad-36.mypinata.cloud%2Fipfs%2F%2FOriginal.png')
+      .and(
+        'include',
+        '/_next/image?url=https%3A%2F%2Fgray-main-toad-36.mypinata.cloud%2Fipfs%2F%2FOriginal.png'
+      )
   })
 
   it('Displays the uploaded image if provided', () => {
     // Mount without currImage so the upload zone (file input) is shown.
-    // "Change image" only appears after an image has been selected, so it
+    // "Change picture" only appears after an image has been selected, so it
     // must not exist in this initial empty state.
     cy.mount(
       <TestnetProviders>
-        <ImageGenerator
-          setImage={cy.stub()}
-          nextStage={cy.stub()}
-          stage={1}
-        />
+        <ImageGenerator setImage={cy.stub()} nextStage={cy.stub()} stage={1} />
       </TestnetProviders>
     )
-    cy.contains('Change image').should('not.exist')
+    cy.contains('Change picture').should('not.exist')
     cy.get('input[type="file"]').attachFile('images/Original.png')
     // After uploading, the preview renders the uploaded image as a blob
-    cy.get('#user-image')
-      .should('have.css', 'background-image')
-      .and('include', 'blob:')
-    // ...and the "Change image" control now appears
-    cy.contains('Change image').should('exist')
+    cy.get('#user-image').should('have.css', 'background-image').and('include', 'blob:')
+    // ...and the "Change picture" control now appears
+    cy.contains('Change picture').should('exist')
   })
 })

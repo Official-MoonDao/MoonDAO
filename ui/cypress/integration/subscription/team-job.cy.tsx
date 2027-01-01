@@ -74,11 +74,9 @@ describe('<Job />', () => {
     cy.contains(job.title).should('be.visible')
     cy.contains(job.description).should('be.visible')
 
-    cy.window().then((win) => {
-      cy.spy(win, 'open').as('windowOpen')
-    })
-    cy.contains('Apply').click()
-    cy.get('@windowOpen').should('have.been.calledWith', job.contactInfo)
+    cy.contains('a', 'Apply')
+      .should('have.attr', 'href', job.contactInfo)
+      .and('have.attr', 'target', '_blank')
 
     cy.contains('Posted today').should('be.visible')
   })
@@ -94,7 +92,7 @@ describe('<Job />', () => {
 
     cy.contains(job.title).should('be.visible')
     cy.contains(job.description).should('be.visible')
-    cy.contains('View role →').should('be.visible')
+    cy.contains('a', job.title).should('have.attr', 'href', `/jobs/${job.id}`)
     cy.contains('Apply').should('not.exist')
   })
 
@@ -109,14 +107,17 @@ describe('<Job />', () => {
     cy.get('#delete-job-button').should('exist')
   })
 
-  it('Deletes the job', () => {
+  it('Asks before deleting the job', () => {
     cy.mount(
       <JobProviders>
         <Job {...props} editable />
       </JobProviders>
     )
 
+    cy.get('#confirm-delete-job-button').should('not.exist')
     cy.get('#delete-job-button').click()
+    cy.get('#confirm-delete-job-button').should('exist')
+    cy.contains("You can't undo this.").should('be.visible')
   })
 
   it("Hides the job if it's expired", () => {
@@ -130,7 +131,7 @@ describe('<Job />', () => {
     cy.contains(job.title).should('not.exist')
   })
 
-  it("Shows 'expired' message if the job is expired and editable", () => {
+  it('Says it ended if the job is expired and editable', () => {
     const endTime = daysFromNowTimestamp(-1)
     cy.mount(
       <JobProviders>
@@ -138,6 +139,6 @@ describe('<Job />', () => {
       </JobProviders>
     )
 
-    cy.contains('This job post has expired').should('be.visible')
+    cy.contains('This listing ended on').should('be.visible')
   })
 })

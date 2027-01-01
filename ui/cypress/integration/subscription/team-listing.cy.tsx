@@ -4,11 +4,10 @@ import MarketplaceTableABI from 'const/abis/MarketplaceTable.json'
 import TeamABI from 'const/abis/Team.json'
 import { MARKETPLACE_TABLE_ADDRESSES, TEAM_ADDRESSES } from 'const/config'
 import { getContract } from 'thirdweb'
+import { formatListingDate } from '@/lib/marketplace/listing'
 import { serverClient } from '@/lib/thirdweb/serverClient'
 import { daysFromNowTimestamp } from '@/lib/utils/timestamp'
-import TeamListing, {
-  TeamListing as TeamListingType,
-} from '@/components/subscription/TeamListing'
+import TeamListing, { TeamListing as TeamListingType } from '@/components/subscription/TeamListing'
 
 describe('<TeamListing />', () => {
   let listing: TeamListingType
@@ -66,10 +65,10 @@ describe('<TeamListing />', () => {
       expect(parsedPrice.toFixed(5)).to.equal((+listing.price * 1.1).toFixed(5))
     })
 
-    cy.get('#listing-savings').should(
-      'have.text',
-      `Save ${+listing.price * 0.1} ${listing.currency} with citizenship`
-    )
+    cy.get('#listing-savings').should((savings) => {
+      expect(parseFloat(savings.text()).toFixed(5)).to.equal((+listing.price).toFixed(5))
+      expect(savings.text()).to.contain(`${listing.currency} for Citizens`)
+    })
   })
 
   it('Shows regular price for citizens', () => {
@@ -101,7 +100,7 @@ describe('<TeamListing />', () => {
     cy.get('#team-marketplace-listing-modal-backdrop').should('exist')
   })
 
-  it('Deletes the listing', () => {
+  it('Asks before deleting the listing', () => {
     cy.mount(
       <TestnetProviders>
         <TeamListing {...props} editable />
@@ -109,6 +108,7 @@ describe('<TeamListing />', () => {
     )
 
     cy.get('#delete-listing-button').should('exist').click()
+    cy.get('#confirm-delete-listing-button').should('exist')
   })
 
   it("Hides the listing if it's expired", () => {
@@ -128,22 +128,11 @@ describe('<TeamListing />', () => {
     const endTime = daysFromNowTimestamp(2)
     cy.mount(
       <TestnetProviders>
-        <TeamListing
-          {...props}
-          listing={{ ...listing, startTime, endTime }}
-          editable
-        />
+        <TeamListing {...props} listing={{ ...listing, startTime, endTime }} editable />
       </TestnetProviders>
     )
 
-    cy.get('#listing-status').should(
-      'have.text',
-      `*This listing is not available for purchase until ${new Date(
-        startTime * 1000
-      ).toLocaleDateString()} ${new Date(
-        startTime * 1000
-      ).toLocaleTimeString()}`
-    )
+    cy.get('#listing-status').should('have.text', `Goes on sale ${formatListingDate(startTime)}`)
   })
 
   it('Displays the end time if the listing is timed', () => {
@@ -156,6 +145,6 @@ describe('<TeamListing />', () => {
       </TestnetProviders>
     )
 
-    cy.get('#listing-end-time').should('have.text', 'Offer ends in 1 day')
+    cy.get('#listing-end-time').should('have.text', 'Ends in 1 day')
   })
 })

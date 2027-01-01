@@ -279,7 +279,7 @@ export function OnrampSkeleton({ testId = 'onramp-skeleton' }: { testId?: string
               <div className={`${styles.bone} h-10 w-28`} />
             </div>
             <div className={styles.note}>
-              <div className={`${styles.bone} mt-2 h-3 w-56 max-w-full`} />
+              <div className={`${styles.bone} relative top-2 h-3 w-56 max-w-full`} />
             </div>
           </div>
           <div className={`${styles.bone} h-[3.25rem]`} />
