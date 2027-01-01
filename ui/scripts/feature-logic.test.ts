@@ -1221,6 +1221,23 @@ describe('Citizen sign-up screen', () => {
     expect(src).to.include('confirmedTxHash ??= err.transactionHash')
   })
 
+  it('counts a citizenship found later while its saved payment is still there', () => {
+    const src = read('lib/onboarding/useCitizenCheckout.ts')
+    // handlePostMint clears the saved payment, so each recovery reports first.
+    const recoveries = src.split(/await handlePostMint\(\s*probe\.tokenId/).slice(0, -1)
+    expect(recoveries).to.have.length(2)
+    for (const before of recoveries) {
+      const recovery = before.slice(before.lastIndexOf('probeCitizen('))
+      expect(recovery).to.match(
+        /readUnresolvedCheckoutPayment\(address\)[\s\S]*void reportRecoveredMint\(/
+      )
+    }
+    // A free citizenship has no saved payment. One dated 0 would be too old to count.
+    expect(recoveries[0]).to.match(/mode: 'free',[\s\S]*submittedAt: Date\.now\(\)/)
+    expect(src).to.not.include('submittedAt: 0')
+    expect(src).to.include('claim: mintClaim(address, confirmedTxHash)')
+  })
+
   it('turns wallet and network errors into plain sentences', () => {
     expect(friendlyMintError({ code: 4001 })).to.equal(
       'You cancelled the payment, so nothing was charged.'

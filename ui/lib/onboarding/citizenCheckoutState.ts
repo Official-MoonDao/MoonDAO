@@ -687,24 +687,6 @@ export function writeUnresolvedCheckoutPayment(payment: UnresolvedCheckoutPaymen
   }
 }
 
-const REPORTED_MINT_KEY_PREFIX = 'citizen_mint_reported:'
-
-/**
- * True the first time it is asked about a payment in this browser. Two tabs can
- * both see the same citizenship land, and only one may count it.
- */
-export function claimMintReport(txHash: string | undefined): boolean {
-  if (typeof window === 'undefined' || !txHash) return true
-  try {
-    const key = `${REPORTED_MINT_KEY_PREFIX}${txHash.toLowerCase()}`
-    if (window.localStorage.getItem(key)) return false
-    window.localStorage.setItem(key, '1')
-  } catch {
-    /* Storage is off, so there is no other tab to compare with. */
-  }
-  return true
-}
-
 /**
  * What analytics may say about a citizenship found after its payment looked
  * lost. Only a payment the network confirms is evidence of a purchase. A

@@ -47,7 +47,7 @@ let loaded = false
 /** Switched off earlier on this page load, so Meta needs a yes before it sends again. */
 let revoked = false
 
-/** A landing view that arrived before the visitor's consent was known. */
+/** A landing view that arrived before the country lookup answered. */
 let heldView: { pathname: string; contentName: string } | null = null
 
 export function isValidPixelId(id: string | undefined | null): boolean {
@@ -204,8 +204,8 @@ export function pixelPageView(): boolean {
 }
 
 /**
- * On a first visit the page renders before the cookie banner has an answer, so
- * the view waits in memory. Nothing reaches Meta unless consent is granted
+ * On a first visit the page renders while the country lookup is still running,
+ * so the view waits in memory. Nothing reaches Meta unless analytics turns on
  * while the visitor is still on the same page.
  */
 export function pixelViewContent(contentName: string): void {
@@ -215,7 +215,7 @@ export function pixelViewContent(contentName: string): void {
   heldView = { pathname: window.location?.pathname || '', contentName }
 }
 
-/** Sends the held landing view once consent is granted, or drops it. */
+/** Sends the held landing view if analytics is now on, or drops it. */
 export function releaseHeldPixelView(): void {
   const view = heldView
   heldView = null

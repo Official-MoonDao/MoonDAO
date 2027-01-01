@@ -73,7 +73,7 @@ describe('metaPixel', () => {
     })
   })
 
-  describe('a first visit, before the cookie banner has an answer', () => {
+  describe('a first visit, while the country lookup is still running', () => {
     const originalId = metaPixel.META_PIXEL_ID
     const originalWindow = (global as { window?: unknown }).window
     let consent: string | null

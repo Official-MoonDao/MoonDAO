@@ -63,13 +63,11 @@ import { pinBlobOrFile } from '@/lib/ipfs/pinBlobOrFile'
 import { prefillFromPrivyUser } from '@/lib/onboarding/accountPrefill'
 import {
   buildCheckoutProgressView,
-  claimMintReport,
   clearUnresolvedCheckoutPayment,
   evaluateCheckoutBalance,
   matchesSavedDiscountPayment,
   pendingPaymentOutcome,
   readUnresolvedCheckoutPayment,
-  recoveredMintEvidence,
   restoredCheckoutSubstate,
   runPostMintNonCriticalTasks,
   shouldBlockRepayment,
@@ -84,6 +82,7 @@ import {
   validateCitizenProfileInput,
 } from '@/lib/onboarding/citizenProfile'
 import { friendlyMintError, WALLET_NOT_READY } from '@/lib/onboarding/mintErrors'
+import { mintClaim, reportRecoveredMint } from '@/lib/onboarding/recoveredMint'
 import {
   applyGasBuffer,
   buildCitizenProfileMintFields,
@@ -223,21 +222,10 @@ async function sendAndWait(
 // How long to wait on a payment before offering to look it up by hand.
 const PENDING_PATIENCE_MS = 4 * 60_000
 
-/** Counts a citizenship that finished after its payment looked lost. */
-async function reportRecoveredMint(payment: UnresolvedCheckoutPayment | null) {
-  if (!payment) return
-  let receiptStatus: unknown
-  // The network may still be recovering from whatever interrupted the checkout.
-  for (let attempt = 0; attempt < 4 && !receiptStatus; attempt++) {
-    if (!payment.txHash || !payment.chainId) break
-    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 1000 * 3 ** (attempt - 1)))
-    const rpc = getRpcClient({ client, chain: defineChain(payment.chainId) }) as any
-    const params = [payment.txHash]
-    const receipt = await rpc({ method: 'eth_getTransactionReceipt', params }).catch(() => null)
-    receiptStatus = receipt?.status
-  }
-  if (!claimMintReport(payment.txHash)) return
-  trackMintSuccess({ plan: 'citizen', ...recoveredMintEvidence(payment, receiptStatus) })
+async function readReceiptStatus(txHash: string, chainId: number) {
+  const rpc = getRpcClient({ client, chain: defineChain(chainId) }) as any
+  const receipt = await rpc({ method: 'eth_getTransactionReceipt', params: [txHash] })
+  return receipt?.status
 }
 
 const ONE_YEAR_SECONDS = 365 * 24 * 60 * 60
@@ -1936,14 +1924,13 @@ export function useCitizenCheckout({
         }
 
         if (mintedTokenId) {
-          if (claimMintReport(confirmedTxHash)) {
-            trackMintSuccess({
-              plan: 'citizen',
-              ...mint,
-              payment_method: paymentMethod,
-              mint_type: mintType,
-            })
-          }
+          trackMintSuccess({
+            plan: 'citizen',
+            ...mint,
+            payment_method: paymentMethod,
+            mint_type: mintType,
+            claim: mintClaim(address, confirmedTxHash),
+          })
           setIsCitizen(true)
           mintReported = true
           await handlePostMint(mintedTokenId, profile, `ipfs://${newImageIpfsHash}`, imageToUse)
@@ -1984,8 +1971,14 @@ export function useCitizenCheckout({
             void reportRecoveredMint(
               recovered ??
                 (freeMint
-                  ? { kind: 'tx_submitted_unverified', mode: 'free', address, submittedAt: 0 }
-                  : null)
+                  ? {
+                      kind: 'tx_submitted_unverified',
+                      mode: 'free',
+                      address,
+                      submittedAt: Date.now(),
+                    }
+                  : null),
+              { readReceiptStatus }
             )
             await handlePostMint(
               probe.tokenId,
@@ -2087,7 +2080,9 @@ export function useCitizenCheckout({
         // never fall back to raw uncropped `inputImage`.
         const recoveredImageFile =
           mintedForAddress?.file ?? (recoveredImageUri ? null : photoRef.current)
-        void reportRecoveredMint(readUnresolvedCheckoutPayment(address) ?? activeUnresolved)
+        void reportRecoveredMint(readUnresolvedCheckoutPayment(address) ?? activeUnresolved, {
+          readReceiptStatus,
+        })
         await handlePostMint(probe.tokenId, profile, recoveredImageUri, recoveredImageFile)
         return
       }
