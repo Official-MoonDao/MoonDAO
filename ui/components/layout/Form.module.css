@@ -121,6 +121,13 @@ select.field option {
   font-weight: 600;
 }
 
+.notice p a {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
 .notice p + p {
   margin-top: 0.4rem;
 }

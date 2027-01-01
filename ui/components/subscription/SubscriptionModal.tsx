@@ -47,10 +47,10 @@ import {
   renewalOnrampContext,
   saveRenewalResume,
 } from '@/lib/subscription/renewalOnrampResume'
+import { useRenewalQuote } from '@/lib/subscription/useRenewalQuote'
 import { assertTxSucceeded } from '@/lib/thirdweb/assertTxSucceeded'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import client from '@/lib/thirdweb/client'
-import useRead from '@/lib/thirdweb/hooks/useRead'
 import { useActiveAccount, usePrivy, useWallets } from '@/lib/wallet/hooks'
 import { LoadingSpinner } from '../layout/LoadingSpinner'
 import SiteDialog from '../layout/SiteDialog'
@@ -102,8 +102,6 @@ export function SubscriptionModal({
   const address = account?.address
   const [isLoading, setIsLoading] = useState(false)
   const [awaitingFunds, setAwaitingFunds] = useState(false)
-  // Bumped to read the price again after a failed read.
-  const [priceAttempt, setPriceAttempt] = useState(0)
   const term = type === 'team' ? 'team plan' : 'citizenship'
   const yearsStorageKey = `moondao.renewalYears.${type}`
   const [years, setYears] = useState<number>(() => {
@@ -160,44 +158,30 @@ export function SubscriptionModal({
   )
   const canSwap = isPrivyEmbedded && DEFAULT_CHAIN_V5.id === ARBITRUM_CHAIN_ID
 
-  const { data: subscriptionCost, isLoading: isLoadingSubscriptionCost } = useRead({
-    contract: subscriptionContract,
-    method: 'getRenewalPrice',
-    params: [address, (Number.isFinite(years) && years >= 1 ? years : 1) * SECONDS_PER_YEAR],
-    deps: [years, address, priceAttempt],
-  })
-  const [payCost, setPayCost] = useState<bigint | null>(null)
-  const [priceAsked, setPriceAsked] = useState(false)
-  const [checkoutPriceFailed, setCheckoutPriceFailed] = useState(false)
-
-  useEffect(() => {
-    if (isLoadingSubscriptionCost) setPriceAsked(true)
-  }, [isLoadingSubscriptionCost])
-
-  useEffect(() => {
-    if (subscriptionCost == null || subscriptionCost === '') {
-      setPayCost(null)
-      return
+  const quotedYears = Number.isFinite(years) && years >= 1 ? years : 1
+  const {
+    quote,
+    failed: priceFailed,
+    retry: retryPrice,
+  } = useRenewalQuote(
+    subscriptionContract && address
+      ? `${type}:${subscriptionContract.address}:${address}:${quotedYears}`
+      : null,
+    async () => {
+      const treasury = toRenewalValue(
+        await readContract({
+          contract: subscriptionContract,
+          method: 'getRenewalPrice' as string,
+          params: [address, quotedYears * SECONDS_PER_YEAR],
+        })
+      )
+      const total =
+        type === 'citizen' ? await walletPaymentForTreasury(DEFAULT_CHAIN_V5, treasury) : treasury
+      return { treasury, total }
     }
-    const treasury = toRenewalValue(subscriptionCost)
-    if (type !== 'citizen') {
-      setPayCost(treasury)
-      return
-    }
-    let cancelled = false
-    setCheckoutPriceFailed(false)
-    walletPaymentForTreasury(DEFAULT_CHAIN_V5, treasury)
-      .then((total) => {
-        if (!cancelled) setPayCost(total)
-      })
-      .catch((err) => {
-        console.error('Could not read the checkout price', err)
-        if (!cancelled) setCheckoutPriceFailed(true)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [subscriptionCost, type, priceAttempt])
+  )
+  const subscriptionCost = quote?.treasury
+  const payCost = quote?.total ?? null
 
   const { effectiveGasPrice } = useGasPrice(DEFAULT_CHAIN_V5)
 
@@ -213,7 +197,9 @@ export function SubscriptionModal({
   // rather than whatever chain the wallet happens to be on. Citizens pay the
   // checkout total (membership plus the MOONEY quarter) once that contract is live.
   const getShortfallWei = useCallback(async () => {
-    if (!address || payCost == null) return BigInt(0)
+    if (!address) return BigInt(0)
+    // Not zero: that would say the wallet can already afford it.
+    if (payCost == null) throw new Error('The price is still loading. Try again in a moment.')
     const balance = await eth_getBalance(getRpcClient({ client, chain: DEFAULT_CHAIN_V5 }), {
       address,
     })
@@ -369,7 +355,7 @@ export function SubscriptionModal({
         // Our estimate was short (e.g. a gas spike) — fall back to the
         // funding flow instead of surfacing the raw RPC error.
         const shortfall = await getShortfallWei().catch(() => BigInt(0))
-        const fallback = payCost ?? BigInt(subscriptionCost ?? 0)
+        const fallback = payCost ?? BigInt(0)
         await handleShortfall(shortfall > BigInt(0) ? shortfall : fallback / BigInt(10))
       } else {
         if (type === 'citizen') {
@@ -490,17 +476,8 @@ export function SubscriptionModal({
     handlePayWithCard,
   ])
 
-  const priceKnown = payCost != null && !isLoadingSubscriptionCost
-  const priceFailed =
-    !priceKnown &&
-    !isLoadingSubscriptionCost &&
-    (checkoutPriceFailed || (priceAsked && subscriptionCost === undefined))
-  const cannotPay =
-    isLoadingSubscriptionCost ||
-    subscriptionCost === undefined ||
-    payCost == null ||
-    !years ||
-    years < 1
+  const priceKnown = payCost != null
+  const cannotPay = payCost == null || !years || years < 1
   const endsAt = Number(expiresAt)
   const endDate = endsAt > 0 ? formatCitizenshipExpiryDate(endsAt) : null
 
@@ -599,10 +576,8 @@ export function SubscriptionModal({
               <button
                 type="button"
                 className={form.quiet}
-                onClick={() => {
-                  setCheckoutPriceFailed(false)
-                  setPriceAttempt((attempt) => attempt + 1)
-                }}
+                data-testid="retry-price-button"
+                onClick={retryPrice}
               >
                 Try again
               </button>
@@ -611,7 +586,7 @@ export function SubscriptionModal({
           {type === 'citizen' &&
             payCost != null &&
             subscriptionCost != null &&
-            payCost > toRenewalValue(subscriptionCost) && (
+            payCost > subscriptionCost && (
               <p className={form.hint}>
                 A quarter of this buys MOONEY in this payment. A one-year extension is 0.036 ETH.
                 Claim the voting power from your dashboard unless it was added to a lock you already

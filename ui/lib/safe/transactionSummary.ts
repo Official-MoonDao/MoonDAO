@@ -1,5 +1,6 @@
 import { HATS_ADDRESS } from 'const/config'
 import { ethers } from 'ethers'
+import { SafeActionFailedError } from './executionResult'
 import { knownErc20Meta, SafeTxLike } from './safeTransactionActions'
 
 /** What the summary needs on top of what the buttons do. The Safe service sends all of it. */
@@ -209,6 +210,7 @@ export function createdText(threshold: number): string {
 
 /** Why a Safe action stopped, when it is something the person can act on. */
 export function safeErrorText(error: unknown): string | null {
+  if (error instanceof SafeActionFailedError) return error.message
   const { code, message = '' } = (error ?? {}) as { code?: unknown; message?: string }
   if (
     code === 4001 ||

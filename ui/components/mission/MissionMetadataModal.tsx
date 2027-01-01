@@ -10,6 +10,7 @@ import { readContract } from 'thirdweb'
 import { getIPFSGateway } from '@/lib/ipfs/gateway'
 import { pinBlobOrFile } from '@/lib/ipfs/pinBlobOrFile'
 import { DEFAULT_SAFE_TX_GAS } from '@/lib/safe/executionGas'
+import { SafeActionFailedError } from '@/lib/safe/executionResult'
 import useSafe from '@/lib/safe/useSafe'
 import useSafeApiKit from '@/lib/safe/useSafeApiKit'
 import { getChainSlug } from '@/lib/thirdweb/chain'
@@ -267,6 +268,10 @@ export default function MissionMetadataModal({
         const tx = await safeApiKit.getTransaction(txHash)
         if (tx.isExecuted) {
           clearInterval(pollInterval)
+          if (tx.isSuccessful === false) {
+            toast.error(new SafeActionFailedError().message, { duration: 12000 })
+            return
+          }
           toast.success('Your changes went through. Reloading the page…')
           // Wait a bit for subgraph/tableland to sync, then reload
           setTimeout(() => {

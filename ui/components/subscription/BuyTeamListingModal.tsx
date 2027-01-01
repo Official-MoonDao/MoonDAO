@@ -11,10 +11,16 @@ import {
 } from 'const/config'
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { prepareContractCall, sendAndConfirmTransaction, toUnits } from 'thirdweb'
+import { prepareContractCall, sendTransaction, toUnits } from 'thirdweb'
 import CitizenContext from '@/lib/citizen/citizen-context'
 import useCitizenEmail from '@/lib/citizen/useCitizenEmail'
 import { walletErrorMessage } from '@/lib/deprize/walletError'
+import {
+  confirmPayment,
+  forgetPayment,
+  rememberPayment,
+  unfinishedPayment,
+} from '@/lib/marketplace/listingPayment'
 import { postMarketplacePurchase } from '@/lib/marketplace/purchaseNotification'
 import {
   computePurchasePrice,
@@ -25,6 +31,7 @@ import {
 import { ownerHref } from '@/lib/project/projectOwnerId'
 import useOwnerNFT from '@/lib/project/useOwnerNFT'
 import { generatePrettyLink } from '@/lib/subscription/pretty-links'
+import { TransactionRevertedError } from '@/lib/thirdweb/assertTxSucceeded'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import client from '@/lib/thirdweb/client'
 import useContract from '@/lib/thirdweb/hooks/useContract'
@@ -71,12 +78,10 @@ const SHIPPING_FIELDS = [
 
 type BuyerField = 'email' | (typeof SHIPPING_FIELDS)[number]['key']
 
-type PaidProblem = {
-  title: string
-  text: string
-  /** The payment on the block explorer. */
-  link?: string
-}
+const EXPLORER =
+  process.env.NEXT_PUBLIC_CHAIN === 'mainnet'
+    ? 'https://arbiscan.io/tx/'
+    : 'https://sepolia.etherscan.io/tx/'
 
 type BuyListingModalProps = {
   selectedChain: any
@@ -115,8 +120,9 @@ export default function BuyTeamListingModal({
   })
   const [isLoading, setIsLoading] = useState<boolean>(false)
   const [giftLink, setGiftLink] = useState<string>()
-  // Paid, but what follows the payment failed. Takes the place of the form, so nobody pays twice.
-  const [paidProblem, setPaidProblem] = useState<PaidProblem>()
+  // The buyer paid, but the order isn't finished. Trying again must not pay again.
+  const [paidHash, setPaidHash] = useState<string>()
+  const hasPaid = Boolean(paidHash)
   const [fieldError, setFieldError] = useState<{ field: BuyerField; text: string }>()
   const isOpen = useRef(true)
   useEffect(() => {
@@ -125,6 +131,10 @@ export default function BuyTeamListingModal({
       isOpen.current = false
     }
   }, [])
+
+  useEffect(() => {
+    setPaidHash(unfinishedPayment(account?.address, listing.id))
+  }, [account?.address, listing.id])
 
   const citizenEmail = useCitizenEmail(citizen)
 
@@ -258,17 +268,19 @@ export default function BuyTeamListingModal({
     document.getElementById(`buy-${field}`)?.focus()
   }
 
-  function showPaidProblem(problem: PaidProblem) {
-    setPaidProblem(problem)
-    // They closed the pop-up while the payment was on its way.
-    if (!isOpen.current) {
-      toast.error(
-        `${problem.text} ${problem.title}. Don’t pay again. Email info@moondao.com and we’ll sort it out.`,
-        {
-          duration: 12000,
-        }
-      )
-    }
+  // The button is at the bottom of a long form, and what happened is said at the top.
+  const unfinishedNotice = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (paidHash && !isLoading) unfinishedNotice.current?.scrollIntoView({ block: 'nearest' })
+  }, [paidHash, isLoading])
+
+  /** The form says so itself, unless they closed it while the payment was on its way. */
+  function tellIfClosed() {
+    if (isOpen.current) return
+    toast.error(
+      'You paid, but we could not finish your order. Without reloading the page, open the listing again and press “Finish my order”. You won’t be charged twice.',
+      { duration: 12000 }
+    )
   }
 
   async function buyListing() {
@@ -280,12 +292,13 @@ export default function BuyTeamListingModal({
     const price = purchasePrice
 
     setIsLoading(true)
-    let transactionHash
-    let confirmed = false
+    let transactionHash = unfinishedPayment(account.address, listing.id)
 
     try {
       // Execute the transaction
-      if (numericPrice <= 0) {
+      if (transactionHash) {
+        // Already paid: only the order is left to finish.
+      } else if (numericPrice <= 0) {
         transactionHash = 'none'
       } else if (listing.currency === 'ETH') {
         // buy with eth
@@ -330,21 +343,25 @@ export default function BuyTeamListingModal({
           method: 'transfer' as string,
           params: [resolvedRecipient, toUnits(String(price), currencyDecimals[listing.currency])],
         })
-        const receipt = await sendAndConfirmTransaction({
+        const tx = await sendTransaction({
           transaction,
           account,
         })
-        transactionHash = receipt?.transactionHash
-        confirmed = receipt?.status === 'success'
+        transactionHash = tx?.transactionHash
+      }
+
+      if (transactionHash && transactionHash !== 'none') {
+        rememberPayment(account.address, listing.id, transactionHash)
+        setPaidHash(transactionHash)
+        await confirmPayment({
+          client,
+          chain: selectedChain,
+          transactionHash: transactionHash as `0x${string}`,
+        })
       }
 
       if (transactionHash) {
-        const etherscanUrl =
-          process.env.NEXT_PUBLIC_CHAIN === 'mainnet'
-            ? 'https://arbiscan.io/tx/'
-            : 'https://sepolia.etherscan.io/tx/'
-
-        const transactionLink = numericPrice <= 0 ? 'none' : etherscanUrl + transactionHash
+        const transactionLink = transactionHash === 'none' ? 'none' : EXPLORER + transactionHash
 
         const shipping = Object.values(shippingInfo).join(', ')
 
@@ -404,6 +421,10 @@ export default function BuyTeamListingModal({
         })
 
         if (success) {
+          if (!isGift || returnedGiftLink) {
+            forgetPayment(account.address, listing.id)
+            setPaidHash(undefined)
+          }
           if (isGift && returnedGiftLink) {
             // Keep the modal open so the buyer can copy/share the gift link.
             setGiftLink(returnedGiftLink)
@@ -418,13 +439,9 @@ export default function BuyTeamListingModal({
           }
           if (isGift && !returnedGiftLink) {
             // Payment went through but the gift link was never issued. Don't
-            // close with a misleading generic success — surface it so the buyer
-            // (and support) know the link still needs to be recovered.
-            showPaidProblem({
-              title: 'We could not make your gift link',
-              text: 'Your payment went through.',
-              link: transactionLink === 'none' ? undefined : transactionLink,
-            })
+            // close with a misleading generic success: the form stays open, so
+            // the buyer can ask for the link again.
+            tellIfClosed()
             setIsLoading(false)
             return
           }
@@ -433,13 +450,9 @@ export default function BuyTeamListingModal({
           })
         } else {
           console.error('Purchase notification failed', responseMessage)
-          if (transactionLink !== 'none') {
-            // ETH is sent without waiting for the network, so only a token payment is certain here.
-            showPaidProblem({
-              title: 'We could not confirm your order',
-              text: confirmed ? 'Your payment went through.' : 'Your payment was sent.',
-              link: transactionLink,
-            })
+          if (transactionHash !== 'none') {
+            // Keep the form open, so they can finish the order they paid for.
+            tellIfClosed()
             setIsLoading(false)
             return
           }
@@ -455,7 +468,14 @@ export default function BuyTeamListingModal({
       setEnabled(false)
     } catch (err: any) {
       console.error(err)
-      if (!String(err?.message).startsWith('user rejected transaction')) {
+      if (err instanceof TransactionRevertedError) {
+        // No money moved, so they can pay again.
+        forgetPayment(account.address, listing.id)
+        setPaidHash(undefined)
+        toast.error(err.message)
+      } else if (unfinishedPayment(account.address, listing.id)) {
+        tellIfClosed()
+      } else if (!String(err?.message).startsWith('user rejected transaction')) {
         toast.error(
           walletErrorMessage(
             err,
@@ -471,39 +491,32 @@ export default function BuyTeamListingModal({
 
   buyListingRef.current = buyListing
 
-  const needsUsdc = isUsdcListing && Boolean(account?.address) && !hasEnoughUsdc
+  const needsUsdc = isUsdcListing && Boolean(account?.address) && !hasEnoughUsdc && !hasPaid
   const price = `${truncateTokenValue(purchasePrice, listing.currency)} ${listing.currency}`
-  const finished = Boolean(giftLink || paidProblem)
 
   return (
     <SiteDialog
       id="team-marketplace-buy-modal-backdrop"
-      title={giftLink ? 'Your gift link is ready' : paidProblem?.title ?? 'Buy a listing'}
+      title={giftLink ? 'Your gift link is ready' : 'Buy a listing'}
       onClose={() => setEnabled(false)}
       footer={
-        finished ? (
+        giftLink ? (
           <div className={form.actions}>
-            {giftLink && (
-              <button
-                type="button"
-                className={home.button}
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(giftLink)
-                    toast.success('Gift link copied.')
-                  } catch {
-                    toast.error('Could not copy it. Select the link and copy it yourself.')
-                  }
-                }}
-              >
-                Copy link
-              </button>
-            )}
             <button
               type="button"
-              className={giftLink ? home.ghost : home.button}
-              onClick={() => setEnabled(false)}
+              className={home.button}
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(giftLink)
+                  toast.success('Gift link copied.')
+                } catch {
+                  toast.error('Could not copy it. Select the link and copy it yourself.')
+                }
+              }}
             >
+              Copy link
+            </button>
+            <button type="button" className={home.ghost} onClick={() => setEnabled(false)}>
               Done
             </button>
           </div>
@@ -514,6 +527,8 @@ export default function BuyTeamListingModal({
             label={
               isLoading
                 ? 'Buying…'
+                : hasPaid
+                ? 'Finish my order'
                 : resolvedRecipient
                 ? `Buy for ${price}`
                 : 'Loading the seller’s details…'
@@ -528,7 +543,7 @@ export default function BuyTeamListingModal({
                 const empty = SHIPPING_FIELDS.find(({ key }) => shippingInfo[key].trim() === '')
                 if (empty) return point(empty.key, empty.missing)
               }
-              if (isUsdcListing && !hasEnoughUsdc) {
+              if (isUsdcListing && !hasEnoughUsdc && !hasPaid) {
                 return toast.error('You need more USDC on Arbitrum before you can buy this.')
               }
               await buyListing()
@@ -547,21 +562,6 @@ export default function BuyTeamListingModal({
           </p>
           <p className={form.notice}>{giftLink}</p>
         </div>
-      ) : paidProblem ? (
-        <div className={form.form}>
-          <p className={form.notice} data-tone="bad" role="alert">
-            {paidProblem.text} Don’t pay again. Email{' '}
-            <a href="mailto:info@moondao.com">info@moondao.com</a>
-            {paidProblem.link ? ' with the link to your payment' : ''} and we’ll sort it out.
-          </p>
-          {paidProblem.link && (
-            <p className={styles.text}>
-              <a href={paidProblem.link} target="_blank" rel="noopener noreferrer">
-                See your payment
-              </a>
-            </p>
-          )}
-        </div>
       ) : (
         <form
           className={form.form}
@@ -569,6 +569,22 @@ export default function BuyTeamListingModal({
             e.preventDefault()
           }}
         >
+          {hasPaid && !isLoading && (
+            <div ref={unfinishedNotice} className={form.notice} data-tone="warn" role="alert">
+              <p>
+                <strong>You have paid, but your order isn’t finished.</strong> Press “Finish my
+                order” to try again, and don’t reload the page first. You won’t be charged twice.
+              </p>
+              <p>
+                If it keeps failing, email <a href="mailto:info@moondao.com">info@moondao.com</a>{' '}
+                with{' '}
+                <a href={`${EXPLORER}${paidHash}`} target="_blank" rel="noopener noreferrer">
+                  the link to your payment
+                </a>
+                .
+              </p>
+            </div>
+          )}
           <div className={styles.listing}>
             {listing.image && (
               <div id="image-container" className={styles.picture}>

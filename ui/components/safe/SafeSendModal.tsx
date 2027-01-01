@@ -2,10 +2,16 @@ import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import { useSafeBalances } from '@/lib/nance/SafeHooks'
 import { formatTokenAmount } from '@/lib/safe/safeTransactionActions'
+import {
+  toBaseUnits,
+  TreasuryBalance,
+  treasuryTokenDecimals,
+  treasuryTokenKey,
+  typedAmount,
+} from '@/lib/safe/sendAmount'
 import { createdText, safeErrorText } from '@/lib/safe/transactionSummary'
 import { SafeData } from '@/lib/safe/useSafe'
 import useNetworkMismatch from '@/lib/thirdweb/hooks/useNetworkMismatch'
-import { formatUnits } from 'ethers/lib/utils'
 import SiteDialog from '../layout/SiteDialog'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
 import SafeAddress, { shortAddress } from './SafeAddress'
@@ -17,15 +23,6 @@ type SafeModalProps = {
   safeData: SafeData
   safeAddress: string
   setEnabled: (enabled: boolean) => void
-}
-
-type SafeBalanceUsdResponse = {
-  tokenAddress: string | null
-  token: {
-    symbol: string
-    decimals: number
-  } | null
-  balance: string
 }
 
 export default function SafeSendModal({ safeData, safeAddress, setEnabled }: SafeModalProps) {
@@ -48,14 +45,10 @@ export default function SafeSendModal({ safeData, safeAddress, setEnabled }: Saf
   const isAddressValid = to.length === 42 && to.startsWith('0x')
   const isValid = isAddressValid && Number(amount) > 0
 
-  // The same token `handleSend` picks.
-  const selected: SafeBalanceUsdResponse | undefined =
-    selectedToken === 'native'
-      ? safeBalances?.find((b: SafeBalanceUsdResponse) => !b.tokenAddress)
-      : safeBalances?.find(
-          (b: SafeBalanceUsdResponse) => b.token?.symbol?.toLowerCase() === selectedToken
-        )
-  const symbol = selected?.token?.symbol || 'ETH'
+  const selected: TreasuryBalance | undefined = safeBalances?.find(
+    (b: TreasuryBalance) => treasuryTokenKey(b) === selectedToken
+  )
+  const symbol = selected?.token?.symbol || (selected?.tokenAddress ? 'tokens' : 'ETH')
 
   const handleSend = async () => {
     if (!to || !amount) {
@@ -68,18 +61,18 @@ export default function SafeSendModal({ safeData, safeAddress, setEnabled }: Saf
 
     try {
       if (selectedToken === 'native') {
-        await safeData.sendFunds(to, (Number(amount) * 1e18).toString())
+        await safeData.sendFunds(to, toBaseUnits(amount, 18))
       } else {
-        const token = safeBalances?.find(
-          (b: SafeBalanceUsdResponse) => b.token?.symbol?.toLowerCase() === selectedToken
-        )
-        if (!token) {
+        if (!selected?.tokenAddress) {
           return toast.error("That token isn't in the treasury any more.")
+        }
+        if (selected.token?.decimals == null) {
+          return toast.error("We can't tell how this token counts its amounts. Use the Safe app.")
         }
         await safeData.sendFunds(
           to,
-          (Number(amount) * 10 ** (token?.token?.decimals || 18)).toString(),
-          token?.tokenAddress || ''
+          toBaseUnits(amount, treasuryTokenDecimals(selected)),
+          selected.tokenAddress
         )
       }
       setTo('')
@@ -146,15 +139,17 @@ export default function SafeSendModal({ safeData, safeAddress, setEnabled }: Saf
                   value={selectedToken}
                   aria-describedby="send-balance"
                 >
-                  {!safeBalances?.some((b: SafeBalanceUsdResponse) => !b.token?.symbol) && (
+                  {!safeBalances?.some((b: TreasuryBalance) => !b.tokenAddress) && (
                     <option value="native">ETH</option>
                   )}
-                  {safeBalances?.map((balance: SafeBalanceUsdResponse) => (
-                    <option
-                      key={balance.tokenAddress || 'native'}
-                      value={balance.token?.symbol?.toLowerCase() || 'native'}
-                    >
-                      {balance.token?.symbol || 'ETH'}
+                  {safeBalances?.map((balance: TreasuryBalance) => (
+                    <option key={treasuryTokenKey(balance)} value={treasuryTokenKey(balance)}>
+                      {/* Anyone can send in a token called USDC, so the contract is part of the name. */}
+                      {balance.tokenAddress
+                        ? `${balance.token?.symbol || 'Token'} (${shortAddress(
+                            balance.tokenAddress
+                          )})`
+                        : 'ETH'}
                     </option>
                   ))}
                 </select>
@@ -163,9 +158,11 @@ export default function SafeSendModal({ safeData, safeAddress, setEnabled }: Saf
                     ? 'Loading the balance…'
                     : !safeBalances
                     ? "The balance didn't load, so check that the treasury holds enough."
+                    : selected?.tokenAddress && selected.token?.decimals == null
+                    ? "We can't tell how this token counts its amounts, so send it from the Safe app."
                     : `The treasury holds ${formatTokenAmount(
                         selected?.balance || '0',
-                        selected?.token?.decimals ?? 18
+                        treasuryTokenDecimals(selected)
                       )} ${symbol}.`}
                   {selected?.tokenAddress && ` Token contract: ${selected.tokenAddress}`}
                 </p>
@@ -211,35 +208,8 @@ export default function SafeSendModal({ safeData, safeAddress, setEnabled }: Saf
                   className={form.field}
                   value={amount}
                   onChange={({ target }) => {
-                    const value = target.value
-
-                    // Allow empty input for backspacing
-                    if (value === '') {
-                      setAmount('')
-                      return
-                    }
-
-                    // Only allow numbers and decimal point
-                    if (!/^\d*\.?\d*$/.test(value)) {
-                      return
-                    }
-
-                    const maxAmount = selected?.balance
-                      ? Number(formatUnits(selected.balance, selected.token?.decimals || 18))
-                      : 0
-
-                    // If there's no balance (maxAmount is 0), allow any amount
-                    if (maxAmount === 0) {
-                      setAmount(value)
-                      return
-                    }
-
-                    // Otherwise, validate against maxAmount
-                    if (Number(value) <= maxAmount) {
-                      setAmount(value)
-                    } else {
-                      setAmount(maxAmount.toString())
-                    }
+                    const next = typedAmount(target.value, selected)
+                    if (next !== null) setAmount(next)
                   }}
                   placeholder="0.0"
                 />

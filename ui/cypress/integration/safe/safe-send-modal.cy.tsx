@@ -158,4 +158,26 @@ describe('<SafeSendModal />', () => {
     cy.get('[data-testid="amount-input"]').type('1')
     cy.get('[data-testid="send-button"]').should('be.enabled')
   })
+
+  it('Sends whole tokens, from the contract that was picked', () => {
+    const TICKET = '0x' + 'a'.repeat(40)
+    const COPY = '0x' + 'b'.repeat(40)
+    cy.intercept('GET', '/api/safe/**/balances', [
+      ...mockBalances,
+      { tokenAddress: TICKET, token: { symbol: 'TICKET', decimals: 0 }, balance: '40' },
+      { tokenAddress: COPY, token: { symbol: 'TICKET', decimals: 18 }, balance: '40' },
+    ])
+    cy.mount(
+      <TestnetProviders>
+        {/* Another Safe, as the balances of the first one are cached by now. */}
+        <SafeSendModal {...props} safeAddress={'0x' + 'c'.repeat(40)} />
+      </TestnetProviders>
+    )
+    const recipient = '0x' + '1'.repeat(40)
+    cy.get('[data-testid="recipient-address"]').type(recipient)
+    cy.get('[data-testid="token-select"]').select('TICKET (0xaaaa…aaaa)')
+    cy.get('[data-testid="amount-input"]').type('5')
+    cy.get('[data-testid="send-button"]').click()
+    cy.wrap(mockSafeData.sendFunds).should('have.been.calledWith', recipient, '5', TICKET)
+  })
 })

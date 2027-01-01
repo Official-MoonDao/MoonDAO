@@ -20,10 +20,10 @@ import PrivyWalletContext from '../privy/privy-wallet-context'
 import ChainContextV5 from '../thirdweb/chain-context-v5'
 import client from '../thirdweb/client'
 import { DEFAULT_SAFE_TX_GAS, resolveSafeExecutionOptions } from './executionGas'
+import { safeActionFailed, SafeActionFailedError } from './executionResult'
 import useSafeApiKit from './useSafeApiKit'
 
-export type PendingTransaction =
-  SafeMultisigTransactionListResponse['results'][0]
+export type PendingTransaction = SafeMultisigTransactionListResponse['results'][0]
 
 export type SafeData = {
   safe: Safe | undefined
@@ -47,17 +47,10 @@ export type SafeData = {
   signPendingTransaction: (safeTxHash: string) => Promise<any>
   fetchPendingTransactions: (options?: { silent?: boolean }) => Promise<void>
   rejectTransaction: (safeTxHash: string) => Promise<string>
-  sendFunds: (
-    to: string,
-    amount: string,
-    tokenAddress?: string
-  ) => Promise<string>
+  sendFunds: (to: string, amount: string, tokenAddress?: string) => Promise<string>
 }
 
-export default function useSafe(
-  safeAddress: string,
-  selectedChain?: Chain
-): SafeData {
+export default function useSafe(safeAddress: string, selectedChain?: Chain): SafeData {
   const account = useActiveAccount()
   const { wallets } = useWallets()
   const { selectedWallet } = useContext(PrivyWalletContext)
@@ -69,14 +62,10 @@ export default function useSafe(
   const [safe, setSafe] = useState<Safe>()
   const safeApiKit = useSafeApiKit(selectedChain)
   const [lastSafeTxHash, setLastSafeTxHash] = useState<string | null>(null)
-  const [lastSafeTxExecuted, setLastSafeTxExecuted] = useState<boolean | null>(
-    null
-  )
+  const [lastSafeTxExecuted, setLastSafeTxExecuted] = useState<boolean | null>(null)
   const [owners, setOwners] = useState<string[]>([])
   const [threshold, setThreshold] = useState<number>(0)
-  const [pendingTransactions, setPendingTransactions] = useState<
-    PendingTransaction[]
-  >([])
+  const [pendingTransactions, setPendingTransactions] = useState<PendingTransaction[]>([])
   const [isLoadingTransactions, setIsLoadingTransactions] = useState(true)
   const [transactionsFailed, setTransactionsFailed] = useState(false)
   const [currentNonce, setCurrentNonce] = useState<number | null>(null)
@@ -92,8 +81,7 @@ export default function useSafe(
       pendingTransactions.filter(
         (tx) =>
           !tx.isExecuted &&
-          (tx.confirmations?.length ?? 0) >=
-            (tx.confirmationsRequired ?? threshold)
+          (tx.confirmations?.length ?? 0) >= (tx.confirmationsRequired ?? threshold)
       ),
     [pendingTransactions, threshold]
   )
@@ -147,9 +135,7 @@ export default function useSafe(
           nonce: nextNonce,
         },
       })
-      const safeTxHash = await safe?.getTransactionHash(
-        safeTx as SafeTransaction
-      )
+      const safeTxHash = await safe?.getTransactionHash(safeTx as SafeTransaction)
 
       if (!safeTx || !safeTxHash)
         throw new Error('Failed to create transaction or get transaction hash')
@@ -190,10 +176,7 @@ export default function useSafe(
     }
   }
 
-  const createSafeTransactionData = (
-    method: string,
-    args: any[]
-  ): SafeTransactionDataPartial => {
+  const createSafeTransactionData = (method: string, args: any[]): SafeTransactionDataPartial => {
     if (!safe) throw new Error('Safe not initialized')
     const contractManager = safe.getContractManager()
     return {
@@ -219,10 +202,10 @@ export default function useSafe(
       }
     }
 
-    const safeTransactionData = createSafeTransactionData(
-      'addOwnerWithThreshold',
-      [newSigner, newThreshold ?? threshold]
-    )
+    const safeTransactionData = createSafeTransactionData('addOwnerWithThreshold', [
+      newSigner,
+      newThreshold ?? threshold,
+    ])
 
     return queueSafeTx(safeTransactionData)
   }
@@ -264,9 +247,7 @@ export default function useSafe(
       throw new Error('Invalid threshold value')
     }
 
-    const safeTransactionData = createSafeTransactionData('changeThreshold', [
-      newThreshold,
-    ])
+    const safeTransactionData = createSafeTransactionData('changeThreshold', [newThreshold])
 
     return queueSafeTx(safeTransactionData)
   }
@@ -280,10 +261,7 @@ export default function useSafe(
     // Get current threshold directly from Safe instance
     const currentThreshold = await safe.getThreshold()
 
-    if (
-      safeTx.confirmations &&
-      safeTx.confirmations.length < currentThreshold
-    ) {
+    if (safeTx.confirmations && safeTx.confirmations.length < currentThreshold) {
       throw new Error(
         `Not enough confirmations. Need ${currentThreshold}, have ${safeTx.confirmations.length}`
       )
@@ -295,8 +273,7 @@ export default function useSafe(
     // Rejection txs are empty/reject calls; still estimate instead of locking
     // 2–3M gas * 3x gasPrice (that reserve alone has failed ~0.00009 ETH wallets).
     const isRejectionTx =
-      safeTx.data === '0x' ||
-      safeTx.dataDecoded?.method?.toLowerCase().includes('reject')
+      safeTx.data === '0x' || safeTx.dataDecoded?.method?.toLowerCase().includes('reject')
 
     const options = await resolveSafeExecutionOptions({
       safe,
@@ -322,10 +299,7 @@ export default function useSafe(
       const receipt: any = await Promise.race([
         provider.waitForTransaction(txHash, 1), // Wait for 1 confirmation
         new Promise((_, reject) =>
-          setTimeout(
-            () => reject(new Error('Transaction timeout')),
-            isRejectionTx ? 120000 : 60000
-          )
+          setTimeout(() => reject(new Error('Transaction timeout')), isRejectionTx ? 120000 : 60000)
         ),
       ])
 
@@ -346,17 +320,17 @@ export default function useSafe(
           await refreshSafeState()
           break
         }
-        await new Promise((resolve) =>
-          setTimeout(resolve, isRejectionTx ? 10000 : 5000)
-        )
+        await new Promise((resolve) => setTimeout(resolve, isRejectionTx ? 10000 : 5000))
         attempts++
       }
 
       if (!isExecuted) {
-        console.warn(
-          'Safe API has not updated yet, but transaction was successful'
-        )
+        console.warn('Safe API has not updated yet, but transaction was successful')
         await refreshSafeState()
+      }
+
+      if (safeActionFailed(receipt, safeAddress)) {
+        throw new SafeActionFailedError()
       }
 
       return executeTx
@@ -468,10 +442,7 @@ export default function useSafe(
     if (!account) return
 
     try {
-      await Promise.all([
-        initializeSafe(),
-        fetchPendingTransactions({ silent: true }),
-      ])
+      await Promise.all([initializeSafe(), fetchPendingTransactions({ silent: true })])
     } catch (err) {
       console.error('Error refreshing Safe state:', err)
     }
@@ -554,14 +525,8 @@ export default function useSafe(
 
       if (!balance) throw new Error('Failed to fetch token balance')
 
-      // Convert scientific notation to decimal string if needed
-      const amountStr = amount.includes('e')
-        ? Number(amount).toLocaleString('fullwide', { useGrouping: false })
-        : amount
-
-      // Convert amount to a proper string representation without scientific notation
-      const amountBN = ethers.BigNumber.from(amountStr)
-      const formattedAmount = amountBN.toString()
+      // Throws for anything but a whole number of the smallest units.
+      const formattedAmount = ethers.BigNumber.from(amount).toString()
 
       if (BigInt(balance) < BigInt(formattedAmount)) {
         throw new Error(
@@ -573,10 +538,7 @@ export default function useSafe(
       const erc20Interface = new ethers.utils.Interface([
         'function transfer(address to, uint256 amount) returns (bool)',
       ])
-      const data = erc20Interface.encodeFunctionData('transfer', [
-        to,
-        formattedAmount,
-      ])
+      const data = erc20Interface.encodeFunctionData('transfer', [to, formattedAmount])
 
       safeTransactionData = {
         to: tokenAddress,
@@ -643,10 +605,7 @@ export default function useSafe(
     if (!safe) return
     const interval = setInterval(async () => {
       if (document.hidden) return
-      await Promise.all([
-        fetchPendingTransactions({ silent: true }),
-        getCurrentNonce(),
-      ])
+      await Promise.all([fetchPendingTransactions({ silent: true }), getCurrentNonce()])
     }, 30000)
     return () => clearInterval(interval)
   }, [safe, fetchPendingTransactions])

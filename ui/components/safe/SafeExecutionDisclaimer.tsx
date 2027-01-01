@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import toast from 'react-hot-toast'
+import { SafeActionFailedError } from '@/lib/safe/executionResult'
 import { TokenBalanceHint } from '@/lib/safe/safeTransactionActions'
 import { safeErrorText } from '@/lib/safe/transactionSummary'
 import { SafeData } from '@/lib/safe/useSafe'
@@ -39,6 +40,12 @@ export default function SafeExecutionDisclaimer({
       toast.success('Transaction executed.')
     } catch (error) {
       console.error('Error executing transaction:', error)
+      if (error instanceof SafeActionFailedError) {
+        // It ran, so it can't be executed again from here.
+        setEnabled(false)
+        toast.error(error.message, { duration: 12000 })
+        return
+      }
       // It can also stop after the wallet sent it, so don't say that it failed.
       toast.error(
         safeErrorText(error) ??
