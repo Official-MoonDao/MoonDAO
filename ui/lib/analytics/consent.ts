@@ -1,6 +1,7 @@
 import { applyConsentToAttribution, CONSENT_STORAGE_KEY } from './attribution'
 import { reportAnalyticsConsent } from './ga4'
 import { notifyConsentChange } from './metaPixel'
+import { clearMintMarkers } from './mintMarkers'
 
 function updateGoogleTag(granted: boolean) {
   try {
@@ -24,6 +25,7 @@ export function applyAnalyticsConsent(granted: boolean): void {
   // ahead of the consent command.
   updateGoogleTag(granted)
   applyConsentToAttribution(granted)
+  if (!granted) clearMintMarkers()
   reportAnalyticsConsent(granted ? 'granted' : 'denied')
 }
 

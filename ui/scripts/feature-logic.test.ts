@@ -1221,6 +1221,23 @@ describe('Citizen sign-up screen', () => {
     expect(src).to.include('confirmedTxHash ??= err.transactionHash')
   })
 
+  it('counts a citizenship found later while its saved payment is still there', () => {
+    const src = read('lib/onboarding/useCitizenCheckout.ts')
+    // handlePostMint clears the saved payment, so each recovery reports first.
+    const recoveries = src.split(/await handlePostMint\(\s*probe\.tokenId/).slice(0, -1)
+    expect(recoveries).to.have.length(2)
+    for (const before of recoveries) {
+      const recovery = before.slice(before.lastIndexOf('probeCitizen('))
+      expect(recovery).to.match(
+        /readUnresolvedCheckoutPayment\(address\)[\s\S]*void reportRecoveredMint\(/
+      )
+    }
+    // A free citizenship has no saved payment. One dated 0 would be too old to count.
+    expect(recoveries[0]).to.match(/mode: 'free',[\s\S]*submittedAt: Date\.now\(\)/)
+    expect(src).to.not.include('submittedAt: 0')
+    expect(src).to.include('claim: mintClaim(address, confirmedTxHash)')
+  })
+
   it('turns wallet and network errors into plain sentences', () => {
     expect(friendlyMintError({ code: 4001 })).to.equal(
       'You cancelled the payment, so nothing was charged.'
@@ -1483,6 +1500,19 @@ describe('citizen checkout transaction reliability & progress states', () => {
     expect(
       readUnresolvedCheckoutPayment('0x0000000000000000000000000000000000000002')
     ).to.equal(null)
+
+    // What was paid survives later updates about the same payment, so a mint
+    // that is found after a reload can still be counted as a purchase.
+    writeUnresolvedCheckoutPayment({ ...unresolved, memberWei: '36', paymentMethod: 'card' })
+    writeUnresolvedCheckoutPayment({ ...unresolved, errorMessage: 'Still checking' })
+    expect(readUnresolvedCheckoutPayment(unresolved.address)).to.include({
+      memberWei: '36',
+      paymentMethod: 'card',
+      errorMessage: 'Still checking',
+    })
+    writeUnresolvedCheckoutPayment({ ...unresolved, txHash: `0x${'c'.repeat(64)}` })
+    expect(readUnresolvedCheckoutPayment(unresolved.address)?.memberWei).to.equal(undefined)
+    writeUnresolvedCheckoutPayment(unresolved)
 
     // Another wallet writing and clearing its own unresolved payment must not
     // overwrite or erase the first wallet's unresolved payment.

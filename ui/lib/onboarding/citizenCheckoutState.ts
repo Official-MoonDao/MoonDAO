@@ -25,6 +25,9 @@ export type UnresolvedCheckoutPayment = {
   chainName?: string
   token?: string
   dueWei?: string
+  /** What the member's own payment sent, before gas and bridge fees. */
+  memberWei?: string
+  paymentMethod?: 'card' | 'crypto'
   imageUri?: string
   errorMessage?: string
   submittedAt: number
@@ -617,6 +620,14 @@ function parseUnresolvedCheckoutPayment(
     chainName: typeof parsed.chainName === 'string' ? parsed.chainName : undefined,
     token: typeof parsed.token === 'string' ? parsed.token : undefined,
     dueWei: typeof parsed.dueWei === 'string' ? parsed.dueWei : undefined,
+    memberWei:
+      typeof parsed.memberWei === 'string' && /^\d+$/.test(parsed.memberWei)
+        ? parsed.memberWei
+        : undefined,
+    paymentMethod:
+      parsed.paymentMethod === 'card' || parsed.paymentMethod === 'crypto'
+        ? parsed.paymentMethod
+        : undefined,
     imageUri: typeof parsed.imageUri === 'string' ? parsed.imageUri : undefined,
     errorMessage: typeof parsed.errorMessage === 'string' ? parsed.errorMessage : undefined,
     submittedAt: parsed.submittedAt,
@@ -658,12 +669,45 @@ export function readUnresolvedCheckoutPayment(address?: string): UnresolvedCheck
 
 export function writeUnresolvedCheckoutPayment(payment: UnresolvedCheckoutPayment) {
   if (typeof window === 'undefined' || !payment.address) return
+  // Later updates about the same payment do not repeat what was sent.
+  const saved = payment.txHash ? readUnresolvedCheckoutPayment(payment.address) : null
+  if (saved?.txHash === payment.txHash) {
+    payment = {
+      ...payment,
+      memberWei: payment.memberWei ?? saved?.memberWei,
+      paymentMethod: payment.paymentMethod ?? saved?.paymentMethod,
+    }
+  }
   for (const storage of checkoutStorages()) {
     try {
       storage.setItem(getUnresolvedCheckoutStorageKey(payment.address), JSON.stringify(payment))
     } catch {
       /* full or turned off */
     }
+  }
+}
+
+/**
+ * What analytics may say about a citizenship found after its payment looked
+ * lost. Only a payment the network confirms is evidence of a purchase. A
+ * discount stays unverified, because only the server knows if it was accepted.
+ */
+export function recoveredMintEvidence(payment: UnresolvedCheckoutPayment, receiptStatus: unknown) {
+  const { mode, txHash, memberWei, paymentMethod } = payment
+  const paid =
+    Boolean(txHash) &&
+    (mode === 'direct' || mode === 'cross_chain') &&
+    (receiptStatus === '0x1' || receiptStatus === 'success')
+  return {
+    receipt: paid ? { status: 'success', transactionHash: txHash } : null,
+    memberWei: paid && memberWei ? BigInt(memberWei) : undefined,
+    payment_method: paymentMethod ?? ('crypto' as const),
+    mint_type:
+      mode === 'free'
+        ? ('sponsored' as const)
+        : mode === 'discount'
+        ? ('discount' as const)
+        : ('paid' as const),
   }
 }
 
