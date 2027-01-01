@@ -4,15 +4,13 @@ import withMiddleware from 'middleware/withMiddleware'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { readCitizenProfiles, type CitizenProfile } from '@/lib/citizen/inviter'
 import { readReferralCaller } from '@/lib/citizen/referralCaller'
-import { readYearPriceWei } from '@/lib/citizen/referralSettlement'
+import { readYearlyRewardWei } from '@/lib/citizen/referralSettlement'
 import {
   listReferralsBy,
   referralStorageAvailable,
   rememberReferrerEmail,
 } from '@/lib/citizen/referralStore'
-import { referralRewardWei, summarizeReferral } from '@/lib/citizen/referralTrial'
-
-const PRICE_ADDRESS = '0x0000000000000000000000000000000000000001'
+import { summarizeReferral } from '@/lib/citizen/referralTrial'
 
 /**
  * GET what the signed-in citizen's referral link has done: who joined, what
@@ -34,8 +32,8 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         console.warn('[citizen-referral] could not store email:', err)
       )
     }
-    const [yearPriceWei, ...lists] = await Promise.all([
-      readYearPriceWei(PRICE_ADDRESS).catch(() => null),
+    const [rewardWei, ...lists] = await Promise.all([
+      readYearlyRewardWei().catch(() => null),
       ...caller.wallets.map((wallet) => listReferralsBy(wallet)),
     ])
     const nowSeconds = Math.floor(Date.now() / 1000)
@@ -63,7 +61,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       }
     })
     return res.status(200).json({
-      rewardWei: yearPriceWei === null ? null : referralRewardWei(yearPriceWei).toString(),
+      rewardWei: rewardWei?.toString() ?? null,
       earnedWei: earnedWei.toString(),
       referrals,
     })

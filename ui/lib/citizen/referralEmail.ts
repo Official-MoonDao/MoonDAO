@@ -23,7 +23,8 @@ async function formatReward(wei: string): Promise<string> {
 export async function sendReferralPaidEmail(input: {
   to: string | null
   rewardWei: string
-  payoutTx: string
+  /** Missing when the checkout paid it, as part of the new member's own payment. */
+  payoutTx?: string
   origin: string
 }): Promise<boolean> {
   if (!isEmailAddress(input.to)) return false
@@ -37,7 +38,7 @@ export async function sendReferralPaidEmail(input: {
         'Someone who joined with your link just became a paying member.',
         '',
         `We sent ${amount} to your MoonDAO account as a thank you.`,
-        `Receipt: https://arbiscan.io/tx/${input.payoutTx}`,
+        ...(input.payoutTx ? [`Receipt: https://arbiscan.io/tx/${input.payoutTx}`] : []),
         '',
         `Your link never expires and works for as many people as you like. Copy it again from your invite page: ${input.origin}/invite`,
         '',

@@ -1,5 +1,8 @@
 // Runs the real settlement code against a fake Redis, chain and server wallet.
 import { expect } from 'chai'
+import { CITIZEN_CHECKOUT_V3_ADDRESSES, DEFAULT_CHAIN_V5 } from 'const/config'
+import { utils } from 'ethers'
+import { getChainSlug } from '../lib/thirdweb/chain'
 
 const Module = require('module')
 const DAY = 86400,
@@ -41,6 +44,22 @@ class FakeRedis {
   }
   async zadd() {}
 }
+const payment = new utils.Interface([
+  'function expiresAt(uint256) view returns (uint256)',
+  'function hasPaid(uint256) view returns (bool)',
+  'function referrerOf(uint256) view returns (address)',
+  'function referralWei() view returns (uint256)',
+])
+// The real multicall answers with no data for an address that has no code.
+const answerCalls = (calls: { callData: string }[]) =>
+  calls.map(({ callData }) => {
+    const { name } = payment.getFunction(callData.slice(0, 10) as any)
+    const value = chainState[name]
+    return {
+      success: true,
+      returnData: value === undefined ? '0x' : payment.encodeFunctionResult(name as any, [value]),
+    }
+  })
 const real = Module._load
 Module._load = function (r: string, ...a: any[]) {
   if (r === '@upstash/redis') return { Redis: FakeRedis }
@@ -60,6 +79,7 @@ Module._load = function (r: string, ...a: any[]) {
       createMoonDaoGmailTransport: () => ({ sendMail: async (m: any) => mails.push(m) }),
     }
   if (r.endsWith('thirdweb/serverClient')) return { serverClient: {} }
+  if (r.endsWith('thirdweb/client')) return { __esModule: true, default: {} }
   if (r === 'thirdweb/adapters/ethers5')
     return {
       ethers5Adapter: { provider: { toEthers: () => ({ getBalance: async () => balance }) } },
@@ -68,7 +88,8 @@ Module._load = function (r: string, ...a: any[]) {
     return {
       ...real.call(this, r, ...a),
       getContract: (x: any) => x,
-      readContract: async ({ method }: any) => chainState[method],
+      readContract: async ({ method, params }: any) =>
+        method.includes('aggregate3') ? answerCalls(params[0]) : chainState[method],
     }
   return real.call(this, r, ...a)
 }
@@ -77,6 +98,7 @@ const st = require('../lib/citizen/referralStore')
 const T = require('../lib/citizen/referralTrial')
 // Only the modules above should see the fakes, not other specs in this run.
 Module._load = real
+delete require.cache[require.resolve('../lib/subscription/citizenCheckout')]
 
 const A = '0x00000000000000000000000000000000000000aa',
   R = '0x00000000000000000000000000000000000000bb'
@@ -164,6 +186,71 @@ describe('referral settlement', () => {
     chainState.expiresAt += BigInt((335 + 15) * DAY)
     expect((await S.settleReferral(A)).status).to.equal('review')
     expect(sent).to.have.length(0)
+  })
+  describe('once CitizenCheckoutV3 takes the payments', () => {
+    const slug = getChainSlug(DEFAULT_CHAIN_V5)
+    const configured = CITIZEN_CHECKOUT_V3_ADDRESSES[slug]
+    const REWARD = BigInt('15490000000000000')
+    const NOBODY = '0x' + '0'.repeat(40)
+    before(() => {
+      CITIZEN_CHECKOUT_V3_ADDRESSES[slug] = '0x1b523585514B8F4d7674D5303d50F7a6C4c32117'
+    })
+    after(() => {
+      if (configured) CITIZEN_CHECKOUT_V3_ADDRESSES[slug] = configured
+      else delete CITIZEN_CHECKOUT_V3_ADDRESSES[slug]
+    })
+    const open = (paid: object) =>
+      Object.assign(chainState, {
+        hasPaid: false,
+        referrerOf: NOBODY,
+        referralWei: REWARD,
+        ...paid,
+      })
+
+    it('keeps today’s reward while it is not deployed', async () => {
+      await pay()
+      await S.settleReferral(A)
+      expect(sent).to.deep.equal([[R, BigInt('13500000000000000')]])
+    })
+    it('sends nothing when the checkout already paid, and tells the referrer once', async () => {
+      await st.rememberReferrerEmail([R], 'r@x.co')
+      await pay()
+      open({ hasPaid: true, referrerOf: R })
+      await Promise.all([S.settleReferral(A), S.settleReferral(A)])
+      expect(sent).to.have.length(0)
+      const record = await st.readReferral(A)
+      expect(record).to.include({ status: 'paid', rewardWei: REWARD.toString() })
+      expect(mails).to.have.length(1)
+      expect(mails[0].text).to.not.match(/arbiscan|undefined/)
+    })
+    it('sends the new reward when the payment named nobody', async () => {
+      await pay()
+      open({ hasPaid: true })
+      expect((await S.settleReferral(A)).status).to.equal('paid')
+      expect(sent).to.deep.equal([[R, REWARD]])
+    })
+    it('keeps half the old price for a year that was not bought through it', async () => {
+      await pay()
+      open({})
+      await S.settleReferral(A)
+      expect(sent).to.deep.equal([[R, BigInt('13500000000000000')]])
+    })
+    it('closes the referral when the reward went to somebody else', async () => {
+      await pay()
+      open({ hasPaid: true, referrerOf: '0x' + 'c'.repeat(40) })
+      expect((await S.settleReferral(A)).status).to.equal('closed')
+      expect(sent).to.have.length(0)
+    })
+    it('looks again before sending a reward that had to wait', async () => {
+      await pay()
+      open({})
+      balance = '1000'
+      expect((await S.settleReferral(A)).blocked).to.equal('payout_wallet_needs_funds')
+      balance = '250000000000000000'
+      open({ hasPaid: true, referrerOf: R })
+      expect((await S.settleReferral(A)).status).to.equal('paid')
+      expect(sent).to.have.length(0)
+    })
   })
   it('reports a held reward to the hourly job once', async () => {
     chainState.expiresAt += BigInt(365 * DAY)
