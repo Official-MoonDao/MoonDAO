@@ -193,7 +193,6 @@ test('route, planner, script, workflow, and doc stay propose-only', () => {
     'createHSMWallet',
     'addSafeDelegate',
     'OPERATOR_PRIVATE_KEY',
-    'contribution-notifications',
   ]
 
   assert.ok(route.includes('authorizeRenewalCron(process.env.CRON_SECRET, providedSecret(req))'))

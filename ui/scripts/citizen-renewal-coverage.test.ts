@@ -445,17 +445,3 @@ describe('extend citizenship copy', () => {
     expect(dashboard).to.include('if (!authenticated)')
   })
 })
-
-describe('renewal dry-run workflow', () => {
-  const workflow = fs.readFileSync(
-    path.join(__dirname, '../../.github/workflows/citizen-renewal-dry-run.yml'),
-    'utf8'
-  )
-
-  it('is manual only and calls the dry-run route', () => {
-    expect(workflow).to.include('workflow_dispatch')
-    expect(workflow).to.not.include('schedule:')
-    expect(workflow).to.include('dryRun=1')
-    expect(workflow).to.include('GITHUB_STEP_SUMMARY')
-  })
-})

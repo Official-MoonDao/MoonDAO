@@ -15,10 +15,9 @@ import { getChainSlug } from '@/lib/thirdweb/chain'
 const ANNOUNCE_WINDOW_SECONDS = 24 * 60 * 60
 const NOTIFIED_TTL_SECONDS = 30 * 24 * 60 * 60
 
-// Called by the submit form after its row is readable. Replaces the Google Form
-// poller for onchain submissions. Anyone may call it: the route reads the row
-// from the table itself and announces each ID once, so the caller only chooses
-// when, never what.
+// Called by the submit form after its row is readable. Anyone may call it: the
+// route reads the row from the table itself and announces each ID once, so the
+// caller only chooses when, never what.
 async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'POST') {
     return res.status(405).json({ message: 'Method not allowed' })

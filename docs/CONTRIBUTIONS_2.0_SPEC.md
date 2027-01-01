@@ -113,7 +113,7 @@ Every recommendation target already exists as structured data. The weak link is 
 **Infrastructure we can reuse**
 
 - **LLM provider:** Groq with `openai/gpt-oss-120b` is already used for proposal AI review (`ui/lib/proposals/aiReview.ts`) and town hall processing.
-- **Trigger:** the cron `ui/pages/api/cron/contribution-notifications.ts` already detects new sheet rows, dedupes them in Upstash Redis and posts to Discord. Briefing generation can be one more step in that job.
+- **Trigger:** the submit form calls `ui/pages/api/contributions/notify.ts`, which reads the new row, announces it once (Upstash Redis) and posts to Discord. Briefing generation can be one more step in that route.
 - **Delivery:** Gmail nodemailer transport (`ui/lib/nodemailer`), Discord bot and notification routes.
 - **Validity checks:** `batchCheckSubscriptions` for active citizens; `filterJobsByActiveTeam` for live jobs.
 - **Rewards:** the XP quest system (`ui/pages/api/xp`) can reward completed intros later.
