@@ -80,28 +80,28 @@ contract DePrizeSweepFees is Script, Config {
         address treasury = vm.envOr("DEPRIZE_FEE_TREASURY", address(0));
         Plan memory p = plan(registry, market, weth, deprizeId, safe, treasury);
 
-        console.log("=== DePrize fee sweep (submit from the Safe) ===");
-        console.log("DePrize id:     ", deprizeId);
-        console.log("market:         ", address(market));
-        console.log("sweepable WETH: ", p.amount);
-        if (treasury != address(0)) console.log("route:           treasury WETH", treasury);
-        else console.log("route:          ", p.toPrizePool ? "prize pool (Juicebox)" : "treasury (keep in Safe)");
+        console2.log("=== DePrize fee sweep (submit from the Safe) ===");
+        console2.log("DePrize id:     ", deprizeId);
+        console2.log("market:         ", address(market));
+        console2.log("sweepable WETH: ", p.amount);
+        if (treasury != address(0)) console2.log("route:           treasury WETH", treasury);
+        else console2.log("route:          ", p.toPrizePool ? "prize pool (Juicebox)" : "treasury (keep in Safe)");
         if (p.amount == 0) {
-            console.log("Nothing to sweep.");
+            console2.log("Nothing to sweep.");
             return;
         }
-        console.log("tx 1  to:", address(market));
-        console.logBytes(p.withdrawFeesCall);
+        console2.log("tx 1  to:", address(market));
+        console2.logBytes(p.withdrawFeesCall);
         if (treasury != address(0)) {
-            console.log("tx 2  to:", wethAddr);
-            console.logBytes(p.transferCall);
+            console2.log("tx 2  to:", wethAddr);
+            console2.logBytes(p.transferCall);
             return;
         }
-        console.log("tx 2  to:", wethAddr);
-        console.logBytes(p.unwrapCall);
+        console2.log("tx 2  to:", wethAddr);
+        console2.logBytes(p.unwrapCall);
         if (p.toPrizePool) {
-            console.log("tx 3  to:", JB_V5_MULTI_TERMINAL, " value:", p.amount);
-            console.logBytes(p.payCall);
+            console2.log("tx 3  to:", JB_V5_MULTI_TERMINAL, " value:", p.amount);
+            console2.logBytes(p.payCall);
         }
     }
 }

@@ -263,6 +263,8 @@ DEPRIZE_FORK_RPC=<arb-sepolia rpc> [DEPRIZE_FORK_FACTORY=0x<factory>] \
 
 ## Mainnet close-out runbook (delta to the M3 provisioning runbook)
 
+For Touchdown, follow [`DEPRIZE_TOUCHDOWN_CLOSEOUT.md`](./DEPRIZE_TOUCHDOWN_CLOSEOUT.md): the same steps with every address, payout list and signer filled in.
+
 1. **Provisioning (migration 08, v2):** creates the market from the configured factory and transfers ownership to the Executive Safe. The CTF oracle is the Treasury Safe. Record the `questionId` alongside the `conditionId` (resolution needs it; it is not stored on-chain). Wire with `DePrizeWire.s.sol` (`setCondition` → `mint.setMarket` (write-once) → `setComplianceSigner` → `open`) and gate with `DePrizeVerify.s.sol`, which asserts every owner is the Executive Safe and the market is either stock or a clone of the fixed `LMSRWithTWAP`. Verify the Safe's fallback handler accepts ERC-1155.
 2. **Deploy `DePrizeRedeem`** (`script/deprize/DePrizeRedeem.s.sol`, no proxy) — ship it with the betting UI so the claim surface exists before any money goes in.
 3. **At a cancellation notice:** leave the market **running**. `announceCancellation` already closes new bets through `DePrizeMint`, and Terms §8.1 promises bettors that they can sell during the notice of at least 7 days. Pausing the market stops selling.

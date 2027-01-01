@@ -248,33 +248,35 @@ contract DePrizeResolve is Script, Config {
             buildReport(registry, ctf, deprizeId, questionId, oracle, winningEntity, openField);
 
         assertMarketHalted(ILMSRMarketMaker(market), conditionId);
-        console.log("Market halted check: OK (stage != Running)", market);
+        console2.log("Market halted check: OK (stage != Running)", market);
         address marketOwner = ILMSRMarketMaker(market).owner();
 
-        console.log("=== DePrize resolution (submit from the oracle Safe) ===");
-        console.log("DePrize id:   ", deprizeId);
-        console.log("Oracle (Safe):", oracle);
-        console.log("conditionId:");
-        console.logBytes32(conditionId);
-        console.log("Payout vector (check every team id against this prize's roster file):");
+        // `console2`, not `console`: the pinned forge-std `console` logs numbers under a
+        // signature Foundry ignores, which left the payout list blank.
+        console2.log("=== DePrize resolution (submit from the oracle Safe) ===");
+        console2.log("DePrize id:   ", deprizeId);
+        console2.log("Oracle (Safe):", oracle);
+        console2.log("conditionId:");
+        console2.logBytes32(conditionId);
+        console2.log("Payout vector (check every team id against this prize's roster file):");
         uint256[] memory teams = registry.teamIds(deprizeId);
         for (uint256 i = 0; i < payouts.length; i++) {
-            console.log("  slot", i, "team", teams[i]);
-            console.log("    payout", payouts[i]);
+            console2.log("  slot", i, "team", teams[i]);
+            console2.log("    payout", payouts[i]);
         }
-        console.log("Safe transaction:");
-        console.log("  to:   ", address(ctf));
-        console.log("  value: 0");
-        console.log("  data:");
-        console.logBytes(callData);
-        console.log("Follow-up batch, submitted by the market owner:", marketOwner);
+        console2.log("Safe transaction:");
+        console2.log("  to:   ", address(ctf));
+        console2.log("  value: 0");
+        console2.log("  data:");
+        console2.logBytes(callData);
+        console2.log("Follow-up batch, submitted by the market owner:", marketOwner);
         if (marketOwner != oracle) {
-            console.log("NOTE: that is a different Safe from the oracle. The two cannot share one batch.");
+            console2.log("NOTE: that is a different Safe from the oracle. The two cannot share one batch.");
         }
-        console.log("  market.close()        to:", market);
-        console.logBytes(abi.encodeCall(ILMSRMarketMaker.close, ()));
-        console.log("  market.withdrawFees() to:", market);
-        console.logBytes(abi.encodeCall(ILMSRMarketMaker.withdrawFees, ()));
-        console.log("  then route fees with script/deprize/DePrizeSweepFees.s.sol");
+        console2.log("  market.close()        to:", market);
+        console2.logBytes(abi.encodeCall(ILMSRMarketMaker.close, ()));
+        console2.log("  market.withdrawFees() to:", market);
+        console2.logBytes(abi.encodeCall(ILMSRMarketMaker.withdrawFees, ()));
+        console2.log("  then route fees with script/deprize/DePrizeSweepFees.s.sol");
     }
 }
