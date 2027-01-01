@@ -144,20 +144,3 @@ export async function addNetworkToWallet(chain: Chain): Promise<boolean> {
     return false
   }
 }
-
-export async function checkIfChainExists(chain: Chain): Promise<boolean> {
-  const ethereum = window?.ethereum
-  if (!ethereum) {
-    return false
-  }
-
-  try {
-    await ethereum.request({
-      method: 'wallet_switchEthereumChain',
-      params: [{ chainId: `0x${chain.id.toString(16)}` }],
-    })
-    return true
-  } catch (error: any) {
-    return error.code !== 4902
-  }
-}

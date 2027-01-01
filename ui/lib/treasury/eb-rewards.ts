@@ -152,98 +152,6 @@ async function getQuarterlyRevenue(quarter: number, year: number): Promise<numbe
   }
 }
 
-// Legacy (cumulative-history) implementation kept below for reference; no
-// longer used because it depended on a cached pipeline that could silently
-// return $0 on rate-limited Etherscan responses.
-async function _legacyQuarterlyRevenueFromHistory(quarter: number, year: number): Promise<number> {
-  const { startDate, endDate } = getQuarterDateRange(quarter, year)
-  const startTimestamp = startDate.getTime()
-  const endTimestamp = endDate.getTime()
-  const now = Date.now()
-
-  try {
-    const { defiData } = await getAUMHistoryOnchain(365)
-    const revenueData = await getHistoricalRevenue(defiData, 365)
-
-    if (revenueData.revenueHistory.length === 0) {
-      console.warn(`No revenue history data available for Q${quarter} ${year}`)
-      return 0
-    }
-
-    // For future quarters, use the most recent available data
-    const effectiveEndTimestamp = Math.min(endTimestamp, now)
-
-    // Revenue history is cumulative, so we need the difference between end and start
-    // Find the last point before the quarter starts
-    const pointsBeforeQuarter = revenueData.revenueHistory.filter(
-      (point) => point.timestamp < startTimestamp
-    )
-    
-    let revenueAtQuarterStart = 0
-    if (pointsBeforeQuarter.length > 0) {
-      revenueAtQuarterStart = pointsBeforeQuarter[pointsBeforeQuarter.length - 1].totalRevenue
-    } else {
-      // If no points before quarter start, check if first point is before or after quarter start
-      const firstPoint = revenueData.revenueHistory[0]
-      if (firstPoint && firstPoint.timestamp >= startTimestamp) {
-        // First point is at or after quarter start, so revenue at start is 0
-        revenueAtQuarterStart = 0
-      } else if (firstPoint && firstPoint.timestamp < startTimestamp) {
-        // First point is before quarter start but wasn't caught by filter (shouldn't happen)
-        revenueAtQuarterStart = firstPoint.totalRevenue
-      }
-    }
-
-    // Find the last point up to the quarter end (or current time if quarter is in future)
-    const pointsUpToQuarterEnd = revenueData.revenueHistory.filter(
-      (point) => point.timestamp <= effectiveEndTimestamp
-    )
-
-    if (pointsUpToQuarterEnd.length === 0) {
-      // If no data up to quarter end, but we have data before quarter start, revenue is 0
-      if (pointsBeforeQuarter.length > 0) {
-        return 0
-      }
-      // Otherwise, use the first available point as baseline
-      const firstPoint = revenueData.revenueHistory[0]
-      if (firstPoint && firstPoint.timestamp > effectiveEndTimestamp) {
-        // All data is after the quarter, so no revenue in this quarter
-        return 0
-      }
-      // If we have data but it's all before the quarter, return 0
-      return 0
-    }
-
-    const revenueAtQuarterEnd = pointsUpToQuarterEnd[pointsUpToQuarterEnd.length - 1].totalRevenue
-
-    // Quarter revenue = cumulative at end - cumulative at start
-    const quarterRevenue = revenueAtQuarterEnd - revenueAtQuarterStart
-
-    // Debug logging
-    const startDateStr = new Date(startTimestamp).toLocaleDateString()
-    const endDateStr = new Date(effectiveEndTimestamp).toLocaleDateString()
-    const startPointDate = pointsBeforeQuarter.length > 0 
-      ? new Date(pointsBeforeQuarter[pointsBeforeQuarter.length - 1].timestamp).toLocaleDateString()
-      : 'none'
-    const endPointDate = new Date(pointsUpToQuarterEnd[pointsUpToQuarterEnd.length - 1].timestamp).toLocaleDateString()
-    
-    console.log(
-      `Q${quarter} ${year} Revenue Calculation:`
-    )
-    console.log(`  Quarter: ${startDateStr} to ${endDateStr}`)
-    console.log(`  Points before quarter: ${pointsBeforeQuarter.length} (last: ${startPointDate})`)
-    console.log(`  Points up to quarter end: ${pointsUpToQuarterEnd.length} (last: ${endPointDate})`)
-    console.log(`  Revenue at quarter start: $${revenueAtQuarterStart.toFixed(2)}`)
-    console.log(`  Revenue at quarter end: $${revenueAtQuarterEnd.toFixed(2)}`)
-    console.log(`  Q${quarter} ${year} Revenue: $${quarterRevenue.toFixed(2)}`)
-
-    return Math.max(0, quarterRevenue)
-  } catch (error) {
-    console.error(`Error fetching quarterly revenue for Q${quarter} ${year}:`, error)
-    return 0
-  }
-}
-
 export async function calculateTreasuryGrowthReward(
   currentQuarter: number,
   currentYear: number,
@@ -325,19 +233,6 @@ export async function calculateRevenueReward(
     }
   } catch (error) {
     console.error('Error calculating revenue reward:', error)
-    throw error
-  }
-}
-
-export async function convertUSDToETH(usdAmount: number): Promise<number> {
-  try {
-    const ethPrice = await getETHPrice()
-    if (ethPrice === 0) {
-      throw new Error('ETH price is 0 or unavailable')
-    }
-    return usdAmount / ethPrice
-  } catch (error) {
-    console.error('Error converting USD to ETH:', error)
     throw error
   }
 }

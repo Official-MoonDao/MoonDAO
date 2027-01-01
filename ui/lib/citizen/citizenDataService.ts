@@ -9,7 +9,6 @@ import CitizenTableABI from 'const/abis/CitizenTable.json'
 import { CITIZEN_ADDRESSES, CITIZEN_TABLE_NAMES, CITIZEN_TABLE_ADDRESSES } from 'const/config'
 import { BLOCKED_CITIZENS } from 'const/whitelist'
 import { Chain, getContract, NFT, readContract } from 'thirdweb'
-import { mergePrivateProfiles } from '@/lib/citizen/privateProfile/read'
 import { LISTED_CITIZENS_SQL } from '@/lib/citizen/visibility'
 import { CitizenLocationData, GroupedLocationData } from '@/lib/network/types'
 import { CitizenRow, citizenRowToNFT } from '@/lib/tableland/convertRow'
@@ -293,29 +292,6 @@ async function geocodeLocationText(
   return null
 }
 
-/**
- * Extract country from formatted address
- */
-function extractCountryFromAddress(formattedAddress: string): string {
-  if (!formattedAddress || formattedAddress === 'Antarctica') {
-    return 'Antarctica'
-  }
-
-  const parts = formattedAddress.split(',').map((part) => part.trim())
-  if (parts.length === 0) return 'Unknown'
-
-  const country = parts[parts.length - 1]
-
-  const countryMappings: { [key: string]: string } = {
-    USA: 'United States',
-    US: 'United States',
-    UK: 'United Kingdom',
-    UAE: 'United Arab Emirates',
-  }
-
-  return countryMappings[country] || country
-}
-
 // Geocoders return slightly different city-center coords for the same place
 // (and legacy text locations use a 4-decimal lookup). Exact lat/lng keys then
 // create overlapping globe pins — e.g. Washington, DC shows Antonio + Amanda
@@ -360,53 +336,6 @@ function groupCitizensByLocation(
       entry.citizens.length > 3 ? '#6a3d79' : entry.citizens.length > 1 ? '#5e4dbf' : '#5556eb',
     size: entry.citizens.length > 1 ? Math.min(entry.citizens.length * 0.01, 0.4) : 0.01,
   }))
-}
-
-/**
- * Fetch a single citizen by ID efficiently
- * Used for citizen profile pages to avoid querying all citizens
- */
-export async function fetchCitizenById(
-  chain: Chain,
-  citizenId: string | number
-): Promise<NFT | null> {
-  const chainSlug = getChainSlug(chain)
-
-  try {
-    let citizenTableName = CITIZEN_TABLE_NAMES[chainSlug]
-    if (!citizenTableName && CITIZEN_TABLE_ADDRESSES[chainSlug]) {
-      const citizenTableContract = getContract({
-        client: serverClient,
-        address: CITIZEN_TABLE_ADDRESSES[chainSlug],
-        chain,
-        abi: CitizenTableABI as any,
-      })
-      citizenTableName = (await readContract({
-        contract: citizenTableContract,
-        method: 'getTableName',
-      })) as string
-    }
-
-    if (!citizenTableName) {
-      console.error('Citizen table name not found')
-      return null
-    }
-
-    const citizenStatement = `SELECT * FROM ${citizenTableName} WHERE id = ${citizenId}`
-    const citizenRows: any = await mergePrivateProfiles(
-      (await queryTable(chain, citizenStatement)) ?? []
-    )
-
-    if (citizenRows.length === 0 || BLOCKED_CITIZENS.has(Number(citizenId))) {
-      return null
-    }
-
-    const citizen = citizenRowToNFT(citizenRows[0] as CitizenRow)
-    return citizen
-  } catch (error) {
-    console.error(`Error fetching citizen ${citizenId}:`, error)
-    return null
-  }
 }
 
 /**

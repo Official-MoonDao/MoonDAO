@@ -145,18 +145,3 @@ export async function fetchGitHubIssues(
     return BigInt(0)
   }
 }
-
-/**
- * Generic function to fetch GitHub data (PRs or issues) from MoonDAO repositories
- */
-export async function fetchGitHubData(
-  user: Address,
-  githubAccount: GitHubAccount,
-  type: 'pr' | 'issue'
-): Promise<bigint> {
-  if (type === 'pr') {
-    return fetchGitHubPRs(user, githubAccount)
-  } else {
-    return fetchGitHubIssues(user, githubAccount)
-  }
-}

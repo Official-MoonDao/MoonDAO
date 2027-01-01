@@ -10,7 +10,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
 import { botInput } from '@/lib/catch/autopilot'
 import type { Conditions } from '@/lib/catch/conditions'
-import { ARMS, MOUNT, PAD1, PAD2, SHIP, TOWER, towerCentre } from '@/lib/catch/layout'
+import { ARMS, MOUNT, PAD1, PAD2, SHIP, TOWER } from '@/lib/catch/layout'
 import type { ModeConfig } from '@/lib/catch/modes'
 import { EARTH_G } from '@/lib/catch/modes'
 import {

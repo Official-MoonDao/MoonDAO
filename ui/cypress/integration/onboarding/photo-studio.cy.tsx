@@ -322,7 +322,7 @@ describe('<PhotoStudio />', () => {
       <Harness size="card">
         {({ frame: photoFrame, controls }) => (
           <>
-            <div data-testid="card" className="w-[120px]">
+            <div data-testid="card" style={{ width: 120 }}>
               {photoFrame}
             </div>
             <div data-testid="below">{controls}</div>

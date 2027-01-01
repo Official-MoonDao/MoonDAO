@@ -3,12 +3,7 @@ import ProposalsABI from 'const/abis/Proposals.json'
 import client from '@/lib/thirdweb/client'
 import { PROPOSALS_ADDRESSES, DEFAULT_CHAIN_V5 } from 'const/config'
 import { getContract, readContract } from 'thirdweb'
-import {
-  PROJECT_PENDING,
-  PROJECT_ACTIVE,
-  PROJECT_ENDED,
-  PROJECT_VOTE_FAILED,
-} from '@/lib/nance/types'
+import { PROJECT_PENDING, PROJECT_ACTIVE, PROJECT_VOTE_FAILED } from '@/lib/nance/types'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import { NANCE_API_URL, NANCE_SPACE_NAME } from '@/lib/nance/constants'
 
@@ -169,25 +164,6 @@ export const STATUS_CONFIG = {
 }
 
 export type StatusIndicatorStyle = (typeof STATUS_CONFIG)[keyof typeof STATUS_CONFIG]
-
-const DEFAULT_STATUS_INDICATOR: StatusIndicatorStyle = {
-  bg: 'bg-gray-500/10',
-  border: 'border-gray-500/30',
-  text: 'text-gray-400',
-  dot: 'bg-gray-500',
-}
-
-/** Normalize API/on-chain strings so indicator + label stay aligned (e.g. “Vote Closed” → Cancelled). */
-export function getStatusIndicatorConfig(
-  status: string | undefined | null
-): StatusIndicatorStyle {
-  if (status == null || status === '') return DEFAULT_STATUS_INDICATOR
-  const normalized =
-    status === 'Vote Closed' || status === 'vote closed' ? 'Cancelled' : status
-  return (
-    STATUS_CONFIG[normalized as keyof typeof STATUS_CONFIG] ?? DEFAULT_STATUS_INDICATOR
-  )
-}
 
 /** User-facing labels for ProposalStatus values. The internal status string
  * is kept stable for state-machine logic, while UI surfaces use these. */

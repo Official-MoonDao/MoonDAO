@@ -1,5 +1,12 @@
 module.exports = {
-  content: ['./pages/**/*.{js,ts,jsx,tsx}', './components/**/*.{js,ts,jsx,tsx}'],
+  content: [
+    './pages/**/*.{js,ts,jsx,tsx}',
+    './components/**/*.{js,ts,jsx,tsx}',
+    // The files in lib/ that name classes the site uses. Only files listed here are read.
+    './lib/layout/{styles,variants}.ts',
+    './lib/discord/*.tsx',
+    './lib/dashboard/dashboard-utils.ts/discord-config.ts',
+  ],
   theme: {
     extend: {
       screens: {

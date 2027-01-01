@@ -1,38 +1,13 @@
-import { Storage } from '@google-cloud/storage'
 import formidable from 'formidable'
 import { NextApiRequest, NextApiResponse } from 'next'
 import { getServerSession } from 'next-auth/next'
+import { storageBucket } from '@/lib/google/storageBucket'
 import { authOptions } from '@/pages/api/auth/[...nextauth]'
 
 export const config = {
   api: {
     bodyParser: false,
   },
-}
-
-// Add error handling for credentials parsing
-let credentials: any
-let storage: Storage
-let bucket: any
-
-try {
-  if (!process.env.GCS_CREDENTIALS) {
-    throw new Error('GCS_CREDENTIALS environment variable is not set')
-  }
-
-  credentials = JSON.parse(
-    Buffer.from(process.env.GCS_CREDENTIALS, 'base64').toString('utf-8')
-  )
-
-  storage = new Storage({ credentials })
-
-  if (!process.env.GCS_BUCKET_NAME) {
-    throw new Error('GCS_BUCKET_NAME environment variable is not set')
-  }
-
-  bucket = storage.bucket(process.env.GCS_BUCKET_NAME)
-} catch (initError) {
-  console.error('❌ GCS initialization failed:', initError)
 }
 
 async function handler(
@@ -49,8 +24,7 @@ async function handler(
     return res.status(401).json({ error: 'Unauthorized' })
   }
 
-  // Check if storage is properly initialized
-  if (!storage || !bucket) {
+  if (!storageBucket) {
     return res.status(500).json({ error: 'Storage service not available' })
   }
 
@@ -87,7 +61,7 @@ async function handler(
     const extension = lastDotIndex > 0 ? filename.substring(lastDotIndex) : ''
     const destination = `${nameWithoutExt}-${Date.now()}${extension}`
 
-    await bucket.upload(file.filepath, {
+    await storageBucket.upload(file.filepath, {
       destination,
       metadata: {
         contentType: file.mimetype || 'application/octet-stream',
@@ -95,7 +69,7 @@ async function handler(
     })
 
     // Generate a signed URL for access (expires in 1 hour)
-    const [signedUrl] = await bucket.file(destination).getSignedUrl({
+    const [signedUrl] = await storageBucket.file(destination).getSignedUrl({
       action: 'read',
       expires: Date.now() + 60 * 60 * 1000, // 1 hour
     })

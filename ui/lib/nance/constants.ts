@@ -2,8 +2,6 @@
 const mainnet = process.env.NEXT_PUBLIC_CHAIN === 'mainnet'
 const dev = process.env.NEXT_PUBLIC_ENV === 'dev'
 export const NANCE_SPACE_NAME = mainnet || dev ? 'moondao' : 'waterbox'
-export const SNAPSHOT_SPACE_NAME =
-  mainnet || dev ? 'tomoondao.eth' : 'jigglyjams.eth'
 
 export const proposalIdPrefix = 'MDP-'
 

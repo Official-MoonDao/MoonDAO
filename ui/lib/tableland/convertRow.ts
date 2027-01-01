@@ -1,5 +1,3 @@
-import { NFT } from 'thirdweb'
-
 export type TeamRow = {
   id: number
   name: string

@@ -48,25 +48,6 @@ export const MOONDAO_SAFES = [
     name: 'Base Multichain',
   },
 ]
-export interface AUMDataPoint {
-  timestamp: number
-  aum: number
-  safeName?: string
-}
-
-interface WalletConfig {
-  address: string
-  chain: string
-  name: string
-}
-
-interface TokenData {
-  amount: string
-  decimals: number
-  price: number
-  symbol: string
-  name: string
-}
 
 interface DeFiData {
   totalAssets?: {
@@ -515,38 +496,6 @@ export async function getAUMHistory(
         },
       }
     }
-  }
-}
-
-// Placeholder functions to match Covalent interface
-export async function getWalletTokens(address: string, chainString: string) {
-  console.log('⚠️ getWalletTokens not yet implemented for CoinStats')
-  return { data: [] }
-}
-
-export async function getWalletTransactions(
-  address: string,
-  chainString: string
-) {
-  console.log('⚠️ getWalletTransactions not yet implemented for CoinStats')
-  return { data: [] }
-}
-
-// Cache functions (placeholder - implement localStorage caching later)
-export function getCachedAUMHistory(): LineChartData[] | null {
-  try {
-    const cached = localStorage.getItem('coinstats-aum-history')
-    return cached ? JSON.parse(cached) : null
-  } catch {
-    return null
-  }
-}
-
-export function setCachedAUMHistory(data: LineChartData[]): void {
-  try {
-    localStorage.setItem('coinstats-aum-history', JSON.stringify(data))
-  } catch {
-    // Silently fail if localStorage is not available
   }
 }
 

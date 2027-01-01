@@ -19,8 +19,8 @@ import { authMiddleware } from 'middleware/authMiddleware'
 import withMiddleware from 'middleware/withMiddleware'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { Address } from 'thirdweb'
-import { fetchGitHubIssues, type GitHubAccount } from '@/lib/github'
-import { addressBelongsToPrivyUser, getPrivyUserData } from '@/lib/privy'
+import { fetchGitHubIssues } from '@/lib/github'
+import { getPrivyUserData } from '@/lib/privy'
 import {
   getUserAndAccessToken,
   signHasSubmittedIssueProofSingle,

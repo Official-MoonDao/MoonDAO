@@ -301,21 +301,6 @@ export function calculateAvailableERC20Rewards(
 }
 
 /**
- * Check if user has claimed from a specific verifier
- */
-export async function hasUserClaimedFromVerifier(
-  xpManagerContract: ThirdwebContract,
-  userAddress: Address,
-  verifierId: bigint
-): Promise<boolean> {
-  return readContract({
-    contract: xpManagerContract,
-    method: 'hasClaimedFromVerifier' as any,
-    params: [userAddress, verifierId],
-  }) as Promise<boolean>
-}
-
-/**
  * Helper to format XP numbers for display
  */
 export function formatXP(xp: bigint): string {

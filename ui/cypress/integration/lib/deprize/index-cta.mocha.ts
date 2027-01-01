@@ -16,10 +16,7 @@ describe('deprize index predict CTA and pool USD', () => {
   const hero = readUi('components/deprize/LiveDePrizeHero.tsx')
   const card = readUi('components/deprize/RaceMarketCard.tsx')
 
-  it('links the homepage directly to the public Touchdown forecast, not a paid outcome', () => {
-    const landing = readUi('components/home/landing/LandingHero.tsx')
-    expect(landing).to.include("deprizeForecastHref(TOUCHDOWN_RACE_GOAL_ID, 'arbitrum')")
-    expect(landing).to.include('Predict for Free')
+  it('resolves the public Touchdown forecast link, not a paid outcome', () => {
     const goal = 'shared-next-landing'
     expect(findDePrizeIdForGoal('arbitrum', goal)).to.be.a('number')
     expect(deprizeForecastHref(goal, 'arbitrum')).to.equal(

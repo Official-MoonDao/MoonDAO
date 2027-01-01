@@ -27,8 +27,6 @@ import { USDC_ADDRESSES } from '../../../const/config'
 
 const ME = '0x1111111111111111111111111111111111111111'
 const OTHER_A = '0x2222222222222222222222222222222222222222'
-const OTHER_B = '0x3333333333333333333333333333333333333333'
-
 const conf = (owner: string) => ({
   owner,
   signature: '0x' + '0'.repeat(130),

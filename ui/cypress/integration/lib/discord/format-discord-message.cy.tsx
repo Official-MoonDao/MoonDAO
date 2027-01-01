@@ -1,5 +1,6 @@
 import { renderDiscordMessageContent } from '@/lib/discord/formatDiscordMessage'
 import React from 'react'
+import 'styles/globals.css'
 
 function mountContent(content: string, mentions = []) {
   cy.mount(<div data-testid="msg">{renderDiscordMessageContent(content, mentions)}</div>)
@@ -89,5 +90,19 @@ describe('renderDiscordMessageContent', () => {
     mountContent(content)
     cy.get('[data-testid="msg"] strong').should('have.text', 'a')
     cy.get('[data-testid="msg"] a').should('have.attr', 'href', 'https://x.com')
+  })
+
+  // Tailwind only makes the classes it reads, and these are named in lib/.
+  it('colors roles and sizes custom emoji like the text around them', () => {
+    mountContent('<@&1096152084782522448> <:moon:914973269709447238>')
+    cy.contains('[data-testid="msg"] span', 'MoonDAOcrew').should(
+      'have.css',
+      'color',
+      'rgb(79, 70, 229)'
+    )
+    cy.get('[data-testid="msg"] img').should(($img) => {
+      const em = parseFloat(getComputedStyle($img[0]).fontSize)
+      expect(parseFloat(getComputedStyle($img[0]).width)).to.be.closeTo(em * 1.2, 0.5)
+    })
   })
 })

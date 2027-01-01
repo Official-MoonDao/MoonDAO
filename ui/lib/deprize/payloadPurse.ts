@@ -1,5 +1,3 @@
-import { DEPRIZE_TERMS_VERSION } from './constants'
-
 export type PayloadCopyMode = 'proposed' | 'in-force'
 
 export const PAYLOAD_IN_FORCE_TERMS_VERSION = '1.2'
@@ -40,9 +38,6 @@ export type PayloadTier = {
 export const PAYLOAD_TIER_CAPSULE_USD = 5_000
 export const PAYLOAD_TIER_SLOT_USD = 25_000
 export const PAYLOAD_TIER_ROUNDING_USD = 500
-
-const PAYLOAD_CLAIM_RE = /payload/i
-const UNQUALIFIED_PAYLOAD_RE = /buys? the (community )?payload/i
 
 function parseVersion(value: string): number[] | null {
   if (!value || typeof value !== 'string') return null
@@ -101,15 +96,6 @@ export function payloadCopy(key: PayloadCopyKey, mode: PayloadCopyMode): string 
   return COPY[mode][key]
 }
 
-export function currentPayloadCopyMode(): PayloadCopyMode {
-  return payloadCopyMode(DEPRIZE_TERMS_VERSION)
-}
-
-export function proposedCopyIsSafe(text: string): boolean {
-  if (!PAYLOAD_CLAIM_RE.test(text)) return true
-  return PAYLOAD_PROPOSED_TOKEN.test(text) && !UNQUALIFIED_PAYLOAD_RE.test(text)
-}
-
 function roundToNearest(value: number, step: number): number {
   return Math.round(value / step) * step
 }
@@ -151,30 +137,4 @@ export function describePayloadTier(poolUsd: number | null | undefined): Payload
 
 export function formatUsdEstimate(usd: number): string {
   return `$${Math.round(usd).toLocaleString('en-US')}`
-}
-
-export function payloadTierExplainer(input: {
-  mode: PayloadCopyMode
-  poolUsd: number | null | undefined
-  asOf: string | null | undefined
-}): string {
-  const tier = describePayloadTier(input.poolUsd)
-  if (tier.id === 'unknown') {
-    return 'Once the pool has a USD quote we can describe a payload tier.'
-  }
-
-  const prefix = payloadCopy('explainerPrefix', input.mode)
-  const prefixBit = prefix ? `${prefix} ` : ''
-  const usd = formatUsdEstimate(Number(input.poolUsd))
-  const asOf = input.asOf?.trim() || 'an unknown time'
-  const next =
-    tier.nextThresholdUsd != null ? formatUsdEstimate(tier.nextThresholdUsd) : null
-
-  if (tier.id === 'nameplate') {
-    return `${prefixBit}The pool is about ${usd} today. At this size we'd be aiming for a nameplate; a data capsule needs roughly ${next}. Pool value uses the ETH price as of ${asOf}.`
-  }
-  if (tier.id === 'data-capsule') {
-    return `${prefixBit}The pool is about ${usd} today. At this size we'd be aiming for a data capsule; a larger slot needs roughly ${next}. Pool value uses the ETH price as of ${asOf}.`
-  }
-  return `${prefixBit}The pool is about ${usd} today. At this size we'd be aiming for a larger outreach / payload slot on the winner's next flight. Pool value uses the ETH price as of ${asOf}.`
 }

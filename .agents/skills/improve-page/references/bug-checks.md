@@ -58,6 +58,9 @@ fit your page. They are leads, not a complete list.
   what was there and say it may be old. (#2066, #2068)
 - **Only broken with reduced motion on.** The server can't know the setting, so the first
   browser render must match it. Load every page once with it on and read the console. (#2054, #2068)
+- **Styles that vanish with a deleted component.** Tailwind only makes the classes it reads
+  in `pages/`, `components/` and the `lib/` files listed in `tailwind.config.js`. Add any
+  other `lib/` file that names classes to that list. (#2105, #2108)
 - **Privacy and status text that no longer matches the code.** Read the code behind the
   sentence. (#2067)
 

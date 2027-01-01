@@ -18,10 +18,3 @@ export const homeFilm: Film & { description: string; duration: string; poster: s
   loopWebm: '/assets/home-teaser-loop.webm',
   loopMp4: '/assets/home-teaser-loop.mp4',
 }
-
-// The text-free hero plate that plays behind the H1.
-export const homePlate = {
-  poster: '/assets/home-plate-poster.jpg',
-  webm: '/assets/home-plate.webm',
-  mp4: '/assets/home-plate.mp4',
-}

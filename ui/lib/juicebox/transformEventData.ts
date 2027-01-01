@@ -1,4 +1,4 @@
-import { Ether, JBProjectToken } from 'juice-sdk-core'
+import { Ether } from 'juice-sdk-core'
 
 function extractBaseEventData(event: any) {
   return {

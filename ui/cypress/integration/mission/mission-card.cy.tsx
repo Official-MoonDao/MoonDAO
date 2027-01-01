@@ -4,13 +4,6 @@ import JuiceProviders from '@/lib/juicebox/JuiceProviders'
 import MissionCard from '@/components/mission/MissionCard'
 import { Mission } from '@/components/mission/MissionCard'
 
-// Define the type for our thirdweb mock
-interface ThirdwebMock {
-  MediaRenderer: React.FC<{ src: string; className: string }>
-  client: { clientId: string }
-  getNFT?: () => Promise<any>
-}
-
 // Mock thirdweb dependencies
 const mockMediaRenderer = ({
   src,

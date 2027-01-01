@@ -94,7 +94,6 @@ describe('metadata readers no longer call getNFT', () => {
     'components/mission/MissionProfile.tsx',
     'components/mission/CreateMission.tsx',
     'components/deprize/DePrizeTeamLink.tsx',
-    'components/nance/CompetitorPreview.tsx',
   ]
 
   for (const file of files) {

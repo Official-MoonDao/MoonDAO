@@ -1,32 +1,7 @@
-import { Storage } from '@google-cloud/storage'
 import { NextApiRequest, NextApiResponse } from 'next'
 import { getServerSession } from 'next-auth/next'
+import { storageBucket } from '@/lib/google/storageBucket'
 import { authOptions } from '@/pages/api/auth/[...nextauth]'
-
-// Add error handling for credentials parsing
-let credentials: any
-let storage: Storage
-let bucket: any
-
-try {
-  if (!process.env.GCS_CREDENTIALS) {
-    throw new Error('GCS_CREDENTIALS environment variable is not set')
-  }
-
-  credentials = JSON.parse(
-    Buffer.from(process.env.GCS_CREDENTIALS, 'base64').toString('utf-8')
-  )
-
-  storage = new Storage({ credentials })
-
-  if (!process.env.GCS_BUCKET_NAME) {
-    throw new Error('GCS_BUCKET_NAME environment variable is not set')
-  }
-
-  bucket = storage.bucket(process.env.GCS_BUCKET_NAME)
-} catch (initError) {
-  console.error('❌ GCS initialization failed:', initError)
-}
 
 function extractFilenameFromUrl(url: string): string | null {
   try {
@@ -74,8 +49,7 @@ async function handler(
     return res.status(401).json({ error: 'Unauthorized' })
   }
 
-  // Check if storage is properly initialized
-  if (!storage || !bucket) {
+  if (!storageBucket) {
     return res.status(500).json({ error: 'Storage service not available' })
   }
 
@@ -98,7 +72,7 @@ async function handler(
       return res.status(400).json({ error: 'Invalid filename or url' })
     }
 
-    const file = bucket.file(fileToDelete)
+    const file = storageBucket.file(fileToDelete)
 
     // Check if file exists
     const [exists] = await file.exists()
