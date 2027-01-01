@@ -85,6 +85,7 @@ export const FULLSCREEN_PATHS: string[] = [
   '/roadmap',
   '/moonbase',
   '/moonbase/[projectId]',
+  '/moonbase/leaderboard',
   '/moonbase/mine',
   '/moonbase/base/[id]',
   '/moonbase/touchdown',

@@ -1,0 +1,17 @@
+/* The builder and the visit page: a scene that fills the window under the site's header. */
+
+.stage {
+  height: calc(100vh - 4rem);
+  height: calc(100dvh - 4rem);
+}
+
+/* The panels are dense on purpose. A thumb still needs something to hit. */
+@media (pointer: coarse) {
+  .stage button {
+    min-height: 2.75rem;
+  }
+
+  .stage p button {
+    min-height: 0;
+  }
+}

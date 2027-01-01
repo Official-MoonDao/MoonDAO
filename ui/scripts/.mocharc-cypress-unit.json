@@ -154,6 +154,13 @@
     "scripts/lock-form.test.ts",
     "scripts/hero-intro.test.ts",
     "scripts/home-moon-base.test.ts",
-    "scripts/moonbase-panels.test.ts"
+    "scripts/moonbase-panels.test.ts",
+    "lib/charts/timeline.test.ts",
+    "lib/docs/underTitle.test.ts",
+    "lib/mission/missionDraft.test.ts",
+    "lib/safe/transactionSummary.test.ts",
+    "lib/tokens/weeklyRewards.test.ts",
+    "lib/wallet/walletDisplay.test.ts",
+    "lib/xp/questErrorText.test.ts"
   ]
 }

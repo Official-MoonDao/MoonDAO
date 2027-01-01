@@ -1,0 +1,132 @@
+/* /moonbase/leaderboard, and the small board in the builder. Uses the tokens on `:root`. */
+
+.layout {
+  display: grid;
+  gap: clamp(2.75rem, 6vw, 4.5rem);
+  padding-bottom: clamp(3rem, 6vw, 5rem);
+}
+
+@media (min-width: 1024px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem);
+  }
+}
+
+/* Beside a heading. */
+.outOf {
+  color: var(--muted);
+  font-size: 1rem;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.list,
+.parts {
+  margin-top: 1rem;
+  border-top: 1px solid var(--rule);
+}
+
+.row {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.9rem 0.75rem 0.9rem 0.25rem;
+  border-bottom: 1px solid var(--rule);
+  transition: background-color 160ms var(--ease-ui);
+}
+
+.row[data-own] {
+  background: var(--tile);
+}
+
+@media (hover: hover) {
+  .row:hover {
+    background: var(--tile);
+  }
+}
+
+.row:focus-visible,
+.tab:focus-visible,
+.smallTab:focus-visible,
+.retry:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 2px;
+}
+
+.rank {
+  flex-shrink: 0;
+  width: 1.75rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.name {
+  display: block;
+  font-size: 1.125rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.about {
+  display: block;
+  color: var(--muted);
+}
+
+.score {
+  flex-shrink: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.parts > li {
+  padding-block: 0.9rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.part {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.parts p:last-child,
+.note {
+  color: var(--muted);
+}
+
+.note {
+  margin-top: 1rem;
+}
+
+.tab,
+.smallTab {
+  border-radius: 0.6rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.tab {
+  min-height: 2.75rem;
+  padding-inline: 1rem;
+}
+
+.smallTab {
+  padding: 0.35rem 0.6rem;
+  font-size: 0.875rem;
+}
+
+.tab[aria-pressed='true'],
+.smallTab[aria-pressed='true'] {
+  background: var(--tile);
+  color: var(--ink);
+}
+
+.retry {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}

@@ -5,6 +5,7 @@
  * carries a picture of the base, its name and the address printed on it. The
  * link in the post opens the base itself.
  */
+import { HEADING_FONT, MUTED, TEXT_FONT } from '@/lib/games/cardText'
 import { canvasToBlob, xIntentUrl } from '@/lib/touchdown/share'
 import { DEFAULT_BASE_NAME } from './grid'
 import { BASE_SHARE_URL_LABEL, publicBaseName } from './share'
@@ -53,29 +54,27 @@ export function composeBaseCard(args: {
   g.fillStyle = bottom
   g.fillRect(0, CARD_H - 260, CARD_W, 260)
 
-  const head = '"Archivo", "Lato", system-ui, sans-serif'
-  const body = '"Lato", system-ui, sans-serif'
   g.textBaseline = 'alphabetic'
 
   g.fillStyle = '#fff'
-  g.font = `800 34px ${head}`
-  g.fillText('MY MOONBASE', 48, 70)
-  const brandW = g.measureText('MY MOONBASE').width
-  g.font = `600 22px ${body}`
-  g.fillStyle = 'rgba(255,255,255,0.75)'
+  g.font = `600 36px ${HEADING_FONT}`
+  g.fillText('My Moonbase', 48, 70)
+  const brandW = g.measureText('My Moonbase').width
+  g.font = `500 24px ${TEXT_FONT}`
+  g.fillStyle = MUTED
   g.fillText('Built from my predictions', 48 + brandW + 18, 68)
 
   const name = publicBaseName(args.name)
   g.fillStyle = '#fff'
-  g.font = `800 72px ${head}`
+  g.font = `600 72px ${HEADING_FONT}`
   // The default name is the brand line again. The detail carries the card then.
   if (name !== DEFAULT_BASE_NAME) g.fillText(fitText(g, name, CARD_W - 96), 46, CARD_H - 104)
 
-  g.font = `600 26px ${body}`
-  g.fillStyle = 'rgba(255,255,255,0.86)'
+  g.font = `500 28px ${TEXT_FONT}`
+  g.fillStyle = MUTED
   g.fillText(fitText(g, args.detail, CARD_W - 96 - 320), 48, CARD_H - 46)
   g.textAlign = 'right'
-  g.font = `700 24px ${body}`
+  g.font = `600 26px ${TEXT_FONT}`
   g.fillStyle = '#fff'
   g.fillText(BASE_SHARE_URL_LABEL, CARD_W - 48, CARD_H - 46)
   g.textAlign = 'left'

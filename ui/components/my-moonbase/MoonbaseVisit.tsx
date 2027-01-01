@@ -23,6 +23,7 @@ import { HUD_LINK, HUD_PANEL, HUD_PRIMARY, HUD_SECONDARY } from '@/components/lu
 import BuilderScene, { SceneFallback } from './LazyBuilderScene'
 import OperationsPanel, { operationsTone, type JobRow } from './OperationsPanel'
 import { buildAssetCatalog, type AssetInfo, type CameraFocus } from './assets'
+import styles from './Builder.module.css'
 
 const NO_ITEMS: ReadonlySet<string> = new Set()
 
@@ -198,7 +199,7 @@ export default function MoonbaseVisit({
     : 'Drag to move, right-drag to turn, scroll to zoom, click hardware to name it'
 
   return (
-    <div className="relative h-[calc(100vh-4rem)] w-full overflow-hidden bg-black">
+    <div className={`${styles.stage} relative w-full overflow-hidden bg-black`}>
       <div
         className="absolute inset-0"
         role="region"
@@ -230,7 +231,7 @@ export default function MoonbaseVisit({
             <div className={`${HUD_PANEL} shrink-0 p-5`}>
               <Link
                 href="/moonbase"
-                className="-ml-1 inline-flex items-center gap-1 rounded-md text-[13px] text-white/60 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+                className="-ml-1 inline-flex items-center gap-1 rounded-md text-sm text-white/70 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
               >
                 <ChevronLeftIcon className="h-3.5 w-3.5" />
                 Moon Base Zero
@@ -241,15 +242,15 @@ export default function MoonbaseVisit({
               {score !== null && score > 0 && (
                 <p className="mt-1 text-sm tabular-nums text-white">
                   Base Score {formatScore(score)}
-                  <Link href="/moonbase/leaderboard" className={`ml-3 text-white/60 ${HUD_LINK}`}>
+                  <Link href="/moonbase/leaderboard" className={`ml-3 text-white/70 ${HUD_LINK}`}>
                     Leaderboard
                   </Link>
                 </p>
               )}
               <div className="flex items-center justify-between gap-2">
-                <p className="text-[13px] text-white/50">
-                  {counts.assets} {counts.assets === 1 ? 'machine' : 'machines'}, {counts.scenery} scenery,{' '}
-                  {counts.roads} road
+                <p className="text-sm text-white/70">
+                  {counts.assets} {counts.assets === 1 ? 'machine' : 'machines'}, {counts.scenery}{' '}
+                  scenery, {counts.roads} road
                 </p>
               </div>
               <div className="mt-4 grid grid-cols-2 gap-1.5">
@@ -260,7 +261,7 @@ export default function MoonbaseVisit({
                     setListOpen(false)
                   }}
                   aria-expanded={opsOpen}
-                  className={`${HUD_SECONDARY} h-9 justify-between px-2.5 text-[13px] ${
+                  className={`${HUD_SECONDARY} h-9 justify-between px-2.5 text-sm ${
                     opsOpen ? 'bg-white/[0.18]' : ''
                   }`}
                 >
@@ -283,7 +284,7 @@ export default function MoonbaseVisit({
                     setOpsOpen(false)
                   }}
                   aria-expanded={listOpen}
-                  className={`${HUD_SECONDARY} h-9 justify-between px-2.5 text-[13px] ${
+                  className={`${HUD_SECONDARY} h-9 justify-between px-2.5 text-sm ${
                     listOpen ? 'bg-white/[0.18]' : ''
                   }`}
                 >
@@ -295,7 +296,7 @@ export default function MoonbaseVisit({
                   )}
                 </button>
               </div>
-              <p className="mt-4 text-sm leading-relaxed text-white/60">
+              <p className="mt-4 text-sm leading-relaxed text-white/70">
                 {mine
                   ? 'This is your base, as visitors see it.'
                   : 'Someone built this from the hardware they predict will win each race to the Moon.'}
@@ -326,13 +327,15 @@ export default function MoonbaseVisit({
             )}
 
             {listOpen && (
-              <div className={`${HUD_PANEL} flex max-h-[38vh] min-h-0 flex-col overflow-hidden sm:max-h-none sm:min-h-[16rem]`}>
+              <div
+                className={`${HUD_PANEL} flex max-h-[38vh] min-h-0 flex-col overflow-hidden sm:max-h-none sm:min-h-[16rem]`}
+              >
                 <div className="flex items-baseline justify-between gap-3 px-5 pt-4">
                   <h2 className="text-base font-semibold text-white">
                     {mine ? 'Your predictions' : 'Their predictions'}
                   </h2>
                   {picks && (
-                    <span className="text-[13px] text-white/45">
+                    <span className="text-sm text-white/70">
                       {predicted.length} of {races.length} races
                     </span>
                   )}
@@ -344,12 +347,12 @@ export default function MoonbaseVisit({
                   </p>
                 )}
                 {picks && !picksComplete && (
-                  <p className="px-5 pt-2 text-[13px] text-amber-200">
+                  <p className="px-5 pt-2 text-sm text-amber-200">
                     Some predictions could not be read, so this list may be missing hardware.
                   </p>
                 )}
                 {picks && predicted.length === 0 && (
-                  <p className="px-5 pb-4 pt-2 text-sm text-white/60">
+                  <p className="px-5 pb-4 pt-2 text-sm text-white/70">
                     No predictions yet. This base is scenery and roads so far.
                   </p>
                 )}
@@ -357,7 +360,7 @@ export default function MoonbaseVisit({
                   <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-3 pb-4 pt-3">
                     {predicted.map(({ goal, assets }) => (
                       <section key={goal.id}>
-                        <h3 className="truncate px-2 text-[13px] font-medium text-white/50">
+                        <h3 className="truncate px-2 text-sm font-medium text-white/70">
                           {goal.title}
                         </h3>
                         <ul className="mt-1 space-y-1">
@@ -376,7 +379,7 @@ export default function MoonbaseVisit({
                                   <span className="block truncate text-sm font-medium text-white">
                                     {asset.project.name}
                                   </span>
-                                  <span className="block truncate text-[13px] text-white/45">
+                                  <span className="block truncate text-sm text-white/70">
                                     {asset.orgName}
                                   </span>
                                 </span>
@@ -384,14 +387,12 @@ export default function MoonbaseVisit({
                                   <button
                                     type="button"
                                     onClick={() => flyTo(item)}
-                                    className={`${HUD_SECONDARY} shrink-0 gap-1.5 px-2.5 py-1 text-[13px]`}
+                                    className={`${HUD_SECONDARY} shrink-0 gap-1.5 px-2.5 py-1 text-sm`}
                                   >
                                     Find
                                   </button>
                                 ) : (
-                                  <span className="shrink-0 text-[13px] text-white/45">
-                                    Not placed
-                                  </span>
+                                  <span className="shrink-0 text-sm text-white/70">Not placed</span>
                                 )}
                               </li>
                             )
@@ -401,12 +402,12 @@ export default function MoonbaseVisit({
                     ))}
                     {open.length > 0 && predicted.length > 0 && (
                       <section>
-                        <h3 className="px-2 text-[13px] font-medium text-white/50">
+                        <h3 className="px-2 text-sm font-medium text-white/70">
                           Not predicted yet
                         </h3>
                         <ul className="mt-1">
                           {open.map(({ goal }) => (
-                            <li key={goal.id} className="truncate px-2 py-1 text-sm text-white/50">
+                            <li key={goal.id} className="truncate px-2 py-1 text-sm text-white/70">
                               {goal.title}
                             </li>
                           ))}
@@ -414,7 +415,7 @@ export default function MoonbaseVisit({
                       </section>
                     )}
                     {heldBackIds.size > 0 && (
-                      <p className="px-2 text-[13px] leading-relaxed text-white/45">
+                      <p className="px-2 text-sm leading-relaxed text-white/70">
                         Amber lots mark hardware the builder placed and has since stopped
                         predicting.
                       </p>
@@ -431,15 +432,13 @@ export default function MoonbaseVisit({
             <div className={`${HUD_PANEL} max-w-full px-4 py-3`}>
               <p className="truncate text-sm font-semibold text-white">{selected.name}</p>
               {selected.detail && (
-                <p
-                  className={`text-[13px] ${selected.dropped ? 'text-amber-200' : 'text-white/50'}`}
-                >
+                <p className={`text-sm ${selected.dropped ? 'text-amber-200' : 'text-white/70'}`}>
                   {selected.detail}
                 </p>
               )}
             </div>
           ) : (
-            <p className="rounded-lg bg-[#101113]/80 px-3 py-1.5 text-center text-[13px] text-white/70">
+            <p className="rounded-lg bg-[#101113]/80 px-3 py-1.5 text-center text-sm text-white/70">
               {hint}
             </p>
           )}
