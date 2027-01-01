@@ -1,0 +1,462 @@
+[
+  {
+    "id": "contributions-close-q4-2026",
+    "title": "Contributions: close Q4 2026 and open Q1 2027",
+    "chain": "arbitrum",
+    "safe": "0x29B0D7d7f0C88Ce0DF1De5888b37B90A6faF75cB",
+    "status": "ready",
+    "calls": [
+      {
+        "to": "0xdf72dB1BB0a1aDdc6A97628513726090C6223669",
+        "method": "function closeCycle(uint256 nextCycleId)",
+        "args": ["20271"]
+      }
+    ],
+    "checks": [
+      {
+        "to": "0xdf72dB1BB0a1aDdc6A97628513726090C6223669",
+        "method": "function currentCycleId() view returns (uint256)",
+        "args": [],
+        "equals": "20264",
+        "otherwise": "Q4 2026 is already closed"
+      }
+    ]
+  },
+  {
+    "id": "prizes-keep-refunds-open",
+    "title": "Prizes 1 to 3: keep refunds open after the mission deadline",
+    "chain": "arbitrum",
+    "safe": "0xdFc31084ad3887076913e5d0759a27C65A3C5291",
+    "status": "ready",
+    "calls": [
+      {
+        "to": "0x27da30646502e2f642bE5281322Ae8C394F7668a",
+        "method": "function queueRulesetsOf(uint256 projectId, (uint48 mustStartAtOrAfter, uint32 duration, uint112 weight, uint32 weightCutPercent, address approvalHook, (uint16 reservedPercent, uint16 cashOutTaxRate, uint32 baseCurrency, bool pausePay, bool pauseCreditTransfers, bool allowOwnerMinting, bool allowSetCustomToken, bool allowTerminalMigration, bool allowSetTerminals, bool allowSetController, bool allowAddAccountingContext, bool allowAddPriceFeed, bool ownerMustSendPayouts, bool holdFees, bool useTotalSurplusForCashOuts, bool useDataHookForPay, bool useDataHookForCashOut, address dataHook, uint16 metadata) metadata, (uint256 groupId, (uint32 percent, uint64 projectId, address beneficiary, bool preferAddToBalance, uint48 lockedUntil, address hook)[] splits)[] splitGroups, (address terminal, address token, (uint224 amount, uint32 currency)[] payoutLimits, (uint224 amount, uint32 currency)[] surplusAllowances)[] fundAccessLimitGroups)[] rulesetConfigurations, string memo) returns (uint256 rulesetId)",
+        "args": [
+          "87",
+          [
+            [
+              "0",
+              "0",
+              "2000000000000000000000",
+              "0",
+              "0x0000000000000000000000000000000000000000",
+              [
+                5000,
+                0,
+                61166,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                true,
+                false,
+                false,
+                true,
+                true,
+                "0xC3051321c106aeEc0926b18084eEfDE073041614",
+                0
+              ],
+              [
+                [
+                  "61166",
+                  [
+                    [
+                      "51282051",
+                      "0",
+                      "0x7271245a1e7c094E1c7a85a878517CB1377779Df",
+                      false,
+                      "281474976710655",
+                      "0x0000000000000000000000000000000000000000"
+                    ],
+                    [
+                      "948717948",
+                      "0",
+                      "0xdFc31084ad3887076913e5d0759a27C65A3C5291",
+                      false,
+                      "281474976710655",
+                      "0x0000000000000000000000000000000000000000"
+                    ]
+                  ]
+                ],
+                [
+                  "1",
+                  [
+                    [
+                      "350000000",
+                      "0",
+                      "0x1115A9605D1E0f0CC05004Fc2801C6F1e4cBFc0F",
+                      false,
+                      "281474976710655",
+                      "0x0000000000000000000000000000000000000000"
+                    ],
+                    [
+                      "600000000",
+                      "0",
+                      "0x09B7d5621966e489A41da0DC631340cecc05931F",
+                      false,
+                      "281474976710655",
+                      "0x0000000000000000000000000000000000000000"
+                    ],
+                    [
+                      "50000000",
+                      "0",
+                      "0x7271245a1e7c094E1c7a85a878517CB1377779Df",
+                      false,
+                      "281474976710655",
+                      "0x0000000000000000000000000000000000000000"
+                    ]
+                  ]
+                ]
+              ],
+              [
+                [
+                  "0x2dB6d704058E552DeFE415753465df8dF0361846",
+                  "0x000000000000000000000000000000000000EEEe",
+                  [],
+                  [["128000000000000000000000000", "61166"]]
+                ]
+              ]
+            ]
+          ],
+          "Keep refunds open after the mission deadline"
+        ]
+      },
+      {
+        "to": "0x27da30646502e2f642bE5281322Ae8C394F7668a",
+        "method": "function queueRulesetsOf(uint256 projectId, (uint48 mustStartAtOrAfter, uint32 duration, uint112 weight, uint32 weightCutPercent, address approvalHook, (uint16 reservedPercent, uint16 cashOutTaxRate, uint32 baseCurrency, bool pausePay, bool pauseCreditTransfers, bool allowOwnerMinting, bool allowSetCustomToken, bool allowTerminalMigration, bool allowSetTerminals, bool allowSetController, bool allowAddAccountingContext, bool allowAddPriceFeed, bool ownerMustSendPayouts, bool holdFees, bool useTotalSurplusForCashOuts, bool useDataHookForPay, bool useDataHookForCashOut, address dataHook, uint16 metadata) metadata, (uint256 groupId, (uint32 percent, uint64 projectId, address beneficiary, bool preferAddToBalance, uint48 lockedUntil, address hook)[] splits)[] splitGroups, (address terminal, address token, (uint224 amount, uint32 currency)[] payoutLimits, (uint224 amount, uint32 currency)[] surplusAllowances)[] fundAccessLimitGroups)[] rulesetConfigurations, string memo) returns (uint256 rulesetId)",
+        "args": [
+          "88",
+          [
+            [
+              "0",
+              "0",
+              "2000000000000000000000",
+              "0",
+              "0x0000000000000000000000000000000000000000",
+              [
+                5000,
+                0,
+                61166,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                true,
+                false,
+                false,
+                true,
+                true,
+                "0xe668A95289A8B736FC2e500A98Bae3417DBAf350",
+                0
+              ],
+              [
+                [
+                  "61166",
+                  [
+                    [
+                      "51282051",
+                      "0",
+                      "0x27af1a0Cd70758381242f8b0Ba5da9d012365e1b",
+                      false,
+                      "281474976710655",
+                      "0x0000000000000000000000000000000000000000"
+                    ],
+                    [
+                      "948717948",
+                      "0",
+                      "0xdFc31084ad3887076913e5d0759a27C65A3C5291",
+                      false,
+                      "281474976710655",
+                      "0x0000000000000000000000000000000000000000"
+                    ]
+                  ]
+                ],
+                [
+                  "1",
+                  [
+                    [
+                      "350000000",
+                      "0",
+                      "0xd5c0975DFdD18d74C89201ed5c450aB069EBb483",
+                      false,
+                      "281474976710655",
+                      "0x0000000000000000000000000000000000000000"
+                    ],
+                    [
+                      "600000000",
+                      "0",
+                      "0xC7d73583A4185dEA2a9a1cAb7C45682238B06EfB",
+                      false,
+                      "281474976710655",
+                      "0x0000000000000000000000000000000000000000"
+                    ],
+                    [
+                      "50000000",
+                      "0",
+                      "0x27af1a0Cd70758381242f8b0Ba5da9d012365e1b",
+                      false,
+                      "281474976710655",
+                      "0x0000000000000000000000000000000000000000"
+                    ]
+                  ]
+                ]
+              ],
+              [
+                [
+                  "0x2dB6d704058E552DeFE415753465df8dF0361846",
+                  "0x000000000000000000000000000000000000EEEe",
+                  [],
+                  [["128000000000000000000000000", "61166"]]
+                ]
+              ]
+            ]
+          ],
+          "Keep refunds open after the mission deadline"
+        ]
+      },
+      {
+        "to": "0x27da30646502e2f642bE5281322Ae8C394F7668a",
+        "method": "function queueRulesetsOf(uint256 projectId, (uint48 mustStartAtOrAfter, uint32 duration, uint112 weight, uint32 weightCutPercent, address approvalHook, (uint16 reservedPercent, uint16 cashOutTaxRate, uint32 baseCurrency, bool pausePay, bool pauseCreditTransfers, bool allowOwnerMinting, bool allowSetCustomToken, bool allowTerminalMigration, bool allowSetTerminals, bool allowSetController, bool allowAddAccountingContext, bool allowAddPriceFeed, bool ownerMustSendPayouts, bool holdFees, bool useTotalSurplusForCashOuts, bool useDataHookForPay, bool useDataHookForCashOut, address dataHook, uint16 metadata) metadata, (uint256 groupId, (uint32 percent, uint64 projectId, address beneficiary, bool preferAddToBalance, uint48 lockedUntil, address hook)[] splits)[] splitGroups, (address terminal, address token, (uint224 amount, uint32 currency)[] payoutLimits, (uint224 amount, uint32 currency)[] surplusAllowances)[] fundAccessLimitGroups)[] rulesetConfigurations, string memo) returns (uint256 rulesetId)",
+        "args": [
+          "89",
+          [
+            [
+              "0",
+              "0",
+              "2000000000000000000000",
+              "0",
+              "0x0000000000000000000000000000000000000000",
+              [
+                5000,
+                0,
+                61166,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                true,
+                false,
+                false,
+                true,
+                true,
+                "0x25e933Cce14B952A97A72E1FE8261D9FD5af7efC",
+                0
+              ],
+              [
+                [
+                  "61166",
+                  [
+                    [
+                      "51282051",
+                      "0",
+                      "0x475879D0b9e2Af14B52beF62F8420eeE23C4db0D",
+                      false,
+                      "281474976710655",
+                      "0x0000000000000000000000000000000000000000"
+                    ],
+                    [
+                      "948717948",
+                      "0",
+                      "0xdFc31084ad3887076913e5d0759a27C65A3C5291",
+                      false,
+                      "281474976710655",
+                      "0x0000000000000000000000000000000000000000"
+                    ]
+                  ]
+                ],
+                [
+                  "1",
+                  [
+                    [
+                      "350000000",
+                      "0",
+                      "0xCA9cE9C1f2294e3874bc35A5a60fC576cA4384c7",
+                      false,
+                      "281474976710655",
+                      "0x0000000000000000000000000000000000000000"
+                    ],
+                    [
+                      "600000000",
+                      "0",
+                      "0x9919dcBf0cCDa4Dd503C7A4F8F5b0020C30B85da",
+                      false,
+                      "281474976710655",
+                      "0x0000000000000000000000000000000000000000"
+                    ],
+                    [
+                      "50000000",
+                      "0",
+                      "0x475879D0b9e2Af14B52beF62F8420eeE23C4db0D",
+                      false,
+                      "281474976710655",
+                      "0x0000000000000000000000000000000000000000"
+                    ]
+                  ]
+                ]
+              ],
+              [
+                [
+                  "0x2dB6d704058E552DeFE415753465df8dF0361846",
+                  "0x000000000000000000000000000000000000EEEe",
+                  [],
+                  [["128000000000000000000000000", "61166"]]
+                ]
+              ]
+            ]
+          ],
+          "Keep refunds open after the mission deadline"
+        ]
+      }
+    ],
+    "checks": [
+      {
+        "to": "0x6292281D69c3593FCF6eA074E5797341476ab428",
+        "method": "function latestRulesetIdOf(uint256 projectId) view returns (uint256)",
+        "args": ["87"],
+        "equals": "1793386318",
+        "otherwise": "project 87 has a newer ruleset than this was written against"
+      },
+      {
+        "to": "0x6292281D69c3593FCF6eA074E5797341476ab428",
+        "method": "function latestRulesetIdOf(uint256 projectId) view returns (uint256)",
+        "args": ["88"],
+        "equals": "1795569096",
+        "otherwise": "project 88 has a newer ruleset than this was written against"
+      },
+      {
+        "to": "0x6292281D69c3593FCF6eA074E5797341476ab428",
+        "method": "function latestRulesetIdOf(uint256 projectId) view returns (uint256)",
+        "args": ["89"],
+        "equals": "1797016510",
+        "otherwise": "project 89 has a newer ruleset than this was written against"
+      }
+    ]
+  },
+  {
+    "id": "treasury-collect-mooney-lp-fees",
+    "title": "Treasury: collect trading fees from the MOONEY/WETH position",
+    "chain": "ethereum",
+    "safe": "0xce4a1E86a5c47CD677338f53DA22A91d85cab2c9",
+    "status": "ready",
+    "calls": [
+      {
+        "to": "0xC36442b4a4522E871399CD717aBDD847Ab11FE88",
+        "method": "function collect((uint256 tokenId, address recipient, uint128 amount0Max, uint128 amount1Max) params) payable returns (uint256 amount0, uint256 amount1)",
+        "args": [
+          [
+            "686147",
+            "0xce4a1E86a5c47CD677338f53DA22A91d85cab2c9",
+            "340282366920938463463374607431768211455",
+            "340282366920938463463374607431768211455"
+          ]
+        ]
+      }
+    ],
+    "checks": [
+      {
+        "to": "0xC36442b4a4522E871399CD717aBDD847Ab11FE88",
+        "method": "function ownerOf(uint256 tokenId) view returns (address)",
+        "args": ["686147"],
+        "equals": "0xce4a1E86a5c47CD677338f53DA22A91d85cab2c9",
+        "otherwise": "the treasury no longer holds this position"
+      },
+      {
+        "to": "0xC36442b4a4522E871399CD717aBDD847Ab11FE88",
+        "method": "function positions(uint256 tokenId) view returns (uint96 nonce, address operator, address token0, address token1, uint24 fee, int24 tickLower, int24 tickUpper, uint128 liquidity, uint256 feeGrowthInside0LastX128, uint256 feeGrowthInside1LastX128, uint128 tokensOwed0, uint128 tokensOwed1)",
+        "args": ["686147"],
+        "output": "feeGrowthInside0LastX128",
+        "equals": "6768161247496601268293709936506791085688600866150950440",
+        "otherwise": "the fees have been collected since this was written"
+      }
+    ]
+  },
+  {
+    "id": "bets-new-permit-signer",
+    "title": "Betting: change the permit signer",
+    "chain": "arbitrum",
+    "safe": "0xdFc31084ad3887076913e5d0759a27C65A3C5291",
+    "status": "hold",
+    "reason": "Needs the address of a new, unused signing key. Build it with `yarn deprize:signer-tx`, and execute it together with the site's key change.",
+    "calls": [],
+    "checks": []
+  },
+  {
+    "id": "prize-1-close-betting",
+    "title": "Prize 1 (touchdown): end betting and stop trading",
+    "chain": "arbitrum",
+    "safe": "0xdFc31084ad3887076913e5d0759a27C65A3C5291",
+    "status": "hold",
+    "reason": "Only when this prize's result is known. Ending betting is permanent.",
+    "calls": [
+      {
+        "to": "0x5620749d0579ff08D0DD2389CF9040523DD7B8ea",
+        "method": "function lock(uint256 deprizeId)",
+        "args": ["1"]
+      },
+      {
+        "to": "0x8dD77065A0934F3Cea5c7b8d58e9F5A966B1Da2d",
+        "method": "function pause()",
+        "args": []
+      }
+    ],
+    "checks": []
+  },
+  {
+    "id": "prize-2-close-betting",
+    "title": "Prize 2 (first-tracks): end betting and stop trading",
+    "chain": "arbitrum",
+    "safe": "0xdFc31084ad3887076913e5d0759a27C65A3C5291",
+    "status": "hold",
+    "reason": "Only when this prize's result is known. Ending betting is permanent.",
+    "calls": [
+      {
+        "to": "0x5620749d0579ff08D0DD2389CF9040523DD7B8ea",
+        "method": "function lock(uint256 deprizeId)",
+        "args": ["2"]
+      },
+      {
+        "to": "0xb71E299b98dC6e0DAa65750CB9aa942348120Bf6",
+        "method": "function pause()",
+        "args": []
+      }
+    ],
+    "checks": []
+  },
+  {
+    "id": "prize-3-close-betting",
+    "title": "Prize 3 (water-ice): end betting and stop trading",
+    "chain": "arbitrum",
+    "safe": "0xdFc31084ad3887076913e5d0759a27C65A3C5291",
+    "status": "hold",
+    "reason": "Only when this prize's result is known. Ending betting is permanent.",
+    "calls": [
+      {
+        "to": "0x5620749d0579ff08D0DD2389CF9040523DD7B8ea",
+        "method": "function lock(uint256 deprizeId)",
+        "args": ["3"]
+      },
+      {
+        "to": "0x8D3eB144e7A68A408e3b18484111F89be5e615A2",
+        "method": "function pause()",
+        "args": []
+      }
+    ],
+    "checks": []
+  }
+]
