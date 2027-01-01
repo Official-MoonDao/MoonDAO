@@ -1,0 +1,124 @@
+import TestnetProviders from '@/cypress/mock/TestnetProviders'
+import { CYPRESS_CHAIN_V5 } from '@/cypress/mock/config'
+import { mockModule } from '@/cypress/mock/mockModule'
+import { encodeUint, interceptRpc } from '@/cypress/mock/rpc'
+import { Toaster } from 'react-hot-toast'
+import { readContract, sendAndConfirmTransaction } from 'thirdweb'
+import * as WalletHooks from '@/lib/wallet/hooks'
+
+const ETH = BigInt('1000000000000000000')
+const YEAR = 31_536_000
+const ENDS = Math.floor(Date.now() / 1000) + 40 * 86_400
+const account = { address: '0x' + '1'.repeat(40) }
+const chain = { yearPrice: BigInt(0), expiresAt: 0, down: false }
+let send: any
+
+// Webpack skips thirdweb's index file, so the fakes replace the files that hold the functions.
+const thirdwebFile = (name: string) =>
+  Object.keys(require.cache).find((id) => new RegExp(`esm/.*/${name}\\.js$`).test(id)) as string
+mockModule(thirdwebFile('send-and-confirm-transaction'), {
+  sendAndConfirmTransaction: (...args: unknown[]) => send(...args),
+})
+mockModule(thirdwebFile('read-contract'), {
+  readContract: async ({ method, params }: any) => {
+    if (chain.down) throw new Error('rate limited')
+    if (method === 'getRenewalPrice') return (chain.yearPrice * BigInt(params[1])) / BigInt(YEAR)
+    if (method === 'expiresAt') return BigInt(chain.expiresAt)
+    throw new Error(`Unexpected read: ${method}`)
+  },
+})
+mockModule(require.resolve('@/lib/wallet/hooks'), {
+  ...WalletHooks,
+  useActiveAccount: () => account,
+})
+mockModule(require.resolve('@/components/privy/PrivyWeb3Button'), {
+  PrivyWeb3Button: ({ label, action, isDisabled, actionDisabled }: any) => (
+    <button
+      data-testid="extend-subscription-button"
+      disabled={isDisabled || actionDisabled}
+      onClick={() => action()}
+    >
+      {label}
+    </button>
+  ),
+})
+const { SubscriptionModal } = require('@/components/subscription/SubscriptionModal')
+
+describe('Checking a renewal again before it is paid', () => {
+  const extend = (label: string) =>
+    cy.get('[data-testid="extend-subscription-button"]').should('have.text', label).click()
+  const paid = () => cy.wrap(null).then(() => send.getCalls().map((c: any) => c.args[0]))
+
+  before(() => {
+    // Loads the functions, so that there is something to replace.
+    for (const fn of [readContract, sendAndConfirmTransaction]) expect(fn).to.be.a('function')
+  })
+
+  beforeEach(() => {
+    Object.assign(chain, {
+      yearPrice: (ETH * BigInt(36)) / BigInt(100),
+      expiresAt: ENDS,
+      down: false,
+    })
+    send = (cy.stub().as('send') as any).resolves({ status: 'success' })
+    interceptRpc((method) =>
+      method === 'eth_getBalance' ? encodeUint(ETH * BigInt(10)) : undefined
+    )
+    cy.intercept('GET', '/api/rpc/gas-price*', { body: { gasPrice: '0x1' } })
+    cy.intercept('GET', '/api/etherscan/eth-price*', { body: { result: { ethusd: '1500' } } })
+    cy.mountNextRouter('/')
+    cy.mount(
+      <TestnetProviders>
+        <SubscriptionModal
+          selectedChain={CYPRESS_CHAIN_V5}
+          setEnabled={cy.stub().as('close')}
+          nft={{ id: '4', metadata: { id: '4' } }}
+          subscriptionContract={{ address: '0x' + '2'.repeat(40), chain: CYPRESS_CHAIN_V5 }}
+          validPass
+          expiresAt={ENDS}
+          type="team"
+        />
+        <Toaster />
+      </TestnetProviders>
+    )
+    cy.get('[data-testid="extend-subscription-button"]').should('have.text', 'Extend for 0.36 ETH')
+  })
+
+  it('pays what it showed when nothing changed', () => {
+    extend('Extend for 0.36 ETH')
+    cy.get('@close').should('have.been.calledOnceWith', false)
+    paid().should('have.length', 1)
+  })
+
+  for (const [name, yearPrice, label] of [
+    ['drops', (ETH * BigInt(31)) / BigInt(100), 'Extend for 0.31 ETH'],
+    ['rises', (ETH * BigInt(40)) / BigInt(100), 'Extend for 0.4 ETH'],
+  ] as const) {
+    it(`shows the new price and charges nothing when it ${name}`, () => {
+      cy.then(() => Object.assign(chain, { yearPrice }))
+      extend('Extend for 0.36 ETH')
+      cy.get('[data-testid="renewal-changed"]').should('contain', 'Nothing was charged')
+      cy.get('@send').should('not.have.been.called')
+      extend(label)
+      cy.get('@send').should('have.been.calledOnce')
+      paid().then(([call]: any) => expect(call.transaction.value).to.equal(yearPrice))
+    })
+  }
+
+  it('does not add a second year when the first is already paid', () => {
+    cy.then(() => Object.assign(chain, { expiresAt: ENDS + YEAR }))
+    extend('Extend for 0.36 ETH')
+    cy.get('[data-testid="renewal-changed"]').should('contain', 'was already extended')
+    cy.get('@send').should('not.have.been.called')
+    // Someone who does want more time can still press it again.
+    extend('Extend for 0.36 ETH')
+    cy.get('@send').should('have.been.calledOnce')
+  })
+
+  it('charges nothing when it cannot check', () => {
+    cy.then(() => Object.assign(chain, { down: true }))
+    extend('Extend for 0.36 ETH')
+    cy.contains('nothing was charged').should('exist')
+    cy.get('@send').should('not.have.been.called')
+  })
+})

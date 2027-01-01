@@ -43,5 +43,9 @@ export function useRenewalQuote(key: string | null, read: () => Promise<RenewalQ
     isLoading: key !== null && current === null,
     failed: current !== null && current.quote === null,
     retry: () => setAttempt((n) => n + 1),
+    /** Shows a price that was read again for the same key. */
+    replace: (quote: RenewalQuote) => {
+      if (key !== null) setAnswer({ key, quote })
+    },
   }
 }
