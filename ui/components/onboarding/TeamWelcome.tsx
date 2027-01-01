@@ -1,4 +1,5 @@
 import FlowButton from './flow/FlowButton'
+import flow from './flow/Flow.module.css'
 
 type TeamWelcomeProps = {
   hasLogo: boolean
@@ -20,9 +21,9 @@ export default function TeamWelcome({
   const pageIsLate = metadataTimedOut && !metadataReady
 
   return (
-    <div data-testid="team-welcome" className="text-center">
+    <div data-testid="team-welcome" className={flow.tight}>
       {(pageIsLate || !hasLogo) && (
-        <p className="pb-5 text-[15px] leading-relaxed text-slate-300">
+        <p className={flow.text}>
           {pageIsLate
             ? 'Your team page is taking longer than usual. It will show up in the network soon.'
             : 'You can add your logo on your team page.'}
@@ -37,7 +38,7 @@ export default function TeamWelcome({
         {pageIsLate ? 'Explore the network' : 'Go to your team page'}
       </FlowButton>
       {!pageIsLate && (
-        <FlowButton variant="quiet" onClick={onGoToNetwork} className="mt-2">
+        <FlowButton variant="quiet" onClick={onGoToNetwork} className="justify-self-center">
           Explore the network
         </FlowButton>
       )}

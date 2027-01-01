@@ -6,9 +6,7 @@ import {
   PRIZE_STATUS_LABEL,
   SPONSORED_PRIZES,
   SPONSOR_CALL_URL,
-  SPONSOR_PACKAGES,
   SPONSOR_TERMS,
-  formatUSD,
   partnershipMailto,
   prizeBriefPath,
   prizePagePath,
@@ -22,6 +20,7 @@ import WebsiteHead from '@/components/layout/Head'
 import { NoticeFooter } from '@/components/layout/NoticeFooter'
 import styles from '@/components/project/Partnerships.module.css'
 import layout from '@/components/project/ProjectSystem.module.css'
+import SponsorPackages from '@/components/project/SponsorPackages'
 
 const OTHER_WAYS = [
   {
@@ -140,33 +139,7 @@ export default function Partnerships() {
               The prices are the same for each prize. Every sponsorship is split between the purse
               and the cost of running the prize. {OPERATIONS_COVERS}
             </p>
-            <ul className={styles.packages}>
-              {SPONSOR_PACKAGES.map((item) => (
-                <li key={item.id}>
-                  <h3>{item.name}</h3>
-                  <p>{item.availability}</p>
-                  <p className={styles.price}>{formatUSD(item.priceUSD)}</p>
-                  <div className={styles.split} aria-hidden>
-                    <span style={{ width: `${(item.purseUSD / item.priceUSD) * 100}%` }} />
-                  </div>
-                  <dl className={styles.money}>
-                    <div>
-                      <dt>To the purse</dt>
-                      <dd>{formatUSD(item.purseUSD)}</dd>
-                    </div>
-                    <div>
-                      <dt>To run the prize</dt>
-                      <dd>{formatUSD(item.operationsUSD)}</dd>
-                    </div>
-                  </dl>
-                  <ul>
-                    {item.includes.map((benefit) => (
-                      <li key={benefit}>{benefit}</li>
-                    ))}
-                  </ul>
-                </li>
-              ))}
-            </ul>
+            <SponsorPackages />
             <p className={styles.lead}>
               You can also give a test chamber, equipment or expert time. Tell us what you have.
             </p>

@@ -2564,7 +2564,7 @@ export default function MissionContributeModal({
                     !hasAmount
                       ? 'Enter an amount'
                       : !chainSlugs.includes(chainSlug)
-                      ? `Switch Network`
+                      ? `Switch network`
                       : `Contribute $${formattedUsdInput} USD`
                   }
                   signInLabel={

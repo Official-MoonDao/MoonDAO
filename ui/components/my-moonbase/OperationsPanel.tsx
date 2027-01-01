@@ -57,7 +57,7 @@ export default function OperationsPanel({
       <div className="px-5 pt-4">
         <div className="flex items-end justify-between gap-3">
           <div>
-            <h2 className="text-sm font-medium text-white/60">Running</h2>
+            <h2 className="text-sm font-medium text-white/70">Running</h2>
             <p className={`mt-1 text-3xl font-semibold leading-none tabular-nums ${operationsTone(report.percent)}`}>
               {report.percent}%
             </p>
@@ -66,7 +66,7 @@ export default function OperationsPanel({
             type="button"
             onClick={onToggleOverlay}
             aria-pressed={overlay}
-            className={`${overlay ? HUD_PRIMARY : HUD_SECONDARY} gap-1.5 px-2.5 py-1.5 text-[13px]`}
+            className={`${overlay ? HUD_PRIMARY : HUD_SECONDARY} gap-1.5 px-2.5 py-1.5 text-sm`}
           >
             {overlay ? <EyeIcon className="h-3.5 w-3.5" /> : <EyeSlashIcon className="h-3.5 w-3.5" />}
             Show on plot
@@ -78,12 +78,12 @@ export default function OperationsPanel({
             style={{ transform: `scaleX(${report.percent / 100})` }}
           />
         </div>
-        <p className="mt-3 text-[13px] leading-relaxed text-white/60">
+        <p className="mt-3 text-sm leading-relaxed text-white/70">
           {running} of {JOBS.length} jobs running. Each race gives its hardware a job, and where you
           put it decides how well the job runs.
         </p>
         {overlay && (
-          <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-white/55">
+          <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[13px] text-white/70">
             <li className="flex items-center gap-1">
               <span className="h-2 w-2 rounded-full bg-emerald-400" /> Powered road
             </li>
@@ -106,7 +106,7 @@ export default function OperationsPanel({
       <div className="mt-3 min-h-0 flex-1 space-y-4 overflow-y-auto px-3 pb-4">
         {!readOnly && report.issues.length > 0 && (
           <section>
-            <h3 className="px-2 text-[13px] font-medium text-white/50">
+            <h3 className="px-2 text-sm font-medium text-white/70">
               To fix
             </h3>
             <ul className="mt-1 space-y-1">
@@ -115,7 +115,7 @@ export default function OperationsPanel({
                   key={`${issue.itemId ?? 'plot'}:${issue.kind}`}
                   className="flex items-start gap-2 rounded-lg px-2 py-1.5"
                 >
-                  <span className="min-w-0 flex-1 text-[13px] leading-relaxed text-white/80">
+                  <span className="min-w-0 flex-1 text-sm leading-relaxed text-white/80">
                     {issue.text}
                     {issue.loss > 0 && (
                       <span className="ml-1 whitespace-nowrap font-semibold text-emerald-300">
@@ -127,7 +127,7 @@ export default function OperationsPanel({
                     <button
                       type="button"
                       onClick={() => onFind(issue.itemId as string)}
-                      className={`${HUD_SECONDARY} shrink-0 gap-1.5 px-2.5 py-1 text-[13px]`}
+                      className={`${HUD_SECONDARY} shrink-0 gap-1.5 px-2.5 py-1 text-sm`}
                     >
                       Find
                     </button>
@@ -139,7 +139,7 @@ export default function OperationsPanel({
         )}
 
         <section>
-          <h3 className="px-2 text-[13px] font-medium text-white/50">
+          <h3 className="px-2 text-sm font-medium text-white/70">
             Jobs
           </h3>
           <ul className="mt-1 space-y-0.5">
@@ -160,11 +160,11 @@ export default function OperationsPanel({
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline justify-between gap-2">
                       <span className="truncate text-sm font-medium text-white">{def.label}</span>
-                      <span className="shrink-0 text-[13px] tabular-nums text-white/50">
+                      <span className="shrink-0 text-sm tabular-nums text-white/70">
                         {itemId ? `${Math.round((status?.level ?? 0) * 100)}%` : ''}
                       </span>
                     </span>
-                    <span className="block text-[13px] leading-snug text-white/45">
+                    <span className="block text-sm leading-snug text-white/70">
                       {itemId ? row?.itemName ?? def.does : def.missing}
                     </span>
                   </span>
@@ -172,7 +172,7 @@ export default function OperationsPanel({
                     <button
                       type="button"
                       onClick={() => onFind(itemId)}
-                      className={`${HUD_SECONDARY} shrink-0 gap-1.5 px-2.5 py-1 text-[13px]`}
+                      className={`${HUD_SECONDARY} shrink-0 gap-1.5 px-2.5 py-1 text-sm`}
                     >
                       Find
                     </button>
@@ -183,7 +183,7 @@ export default function OperationsPanel({
                         row.action?.type === 'place' && onPlace?.(row.action.projectId)
                       }
                       title={`Place ${row.action.name}`}
-                      className={`${HUD_PRIMARY} shrink-0 px-3 py-1 text-[13px]`}
+                      className={`${HUD_PRIMARY} shrink-0 px-3 py-1 text-sm`}
                     >
                       Place
                     </button>
@@ -191,7 +191,7 @@ export default function OperationsPanel({
                     <button
                       type="button"
                       onClick={onPredict}
-                      className={`${HUD_PRIMARY} shrink-0 px-2 py-1 text-[13px]`}
+                      className={`${HUD_PRIMARY} shrink-0 px-2 py-1 text-sm`}
                     >
                       Predict
                     </button>

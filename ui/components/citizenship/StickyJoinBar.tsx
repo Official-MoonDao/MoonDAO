@@ -1,5 +1,5 @@
 import { RefObject, useEffect, useState } from 'react'
-import CtaButton from '@/components/home/landing/CtaButton'
+import JoinBarFrame from './JoinBarFrame'
 
 type StickyJoinBarProps = {
   price: string
@@ -45,25 +45,14 @@ export default function StickyJoinBar({
     return () => observers.forEach((o) => o.disconnect())
   }, [showAfter, hideWhile])
 
-  const visible = pastHero && !offerVisible
-
   return (
-    <div
-      aria-hidden={!visible}
-      data-cta-location="paid_landing_sticky"
-      className={`fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#010208]/95 px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 backdrop-blur-md transition-transform duration-300 md:hidden ${
-        visible ? 'translate-y-0' : 'pointer-events-none translate-y-full'
-      }`}
-    >
-      <div className="mx-auto flex max-w-md items-center justify-between gap-3">
-        <div className="text-sm leading-tight text-white/80">
-          <div className="font-semibold text-white">{price}</div>
-          <div className="text-xs text-white/55">{note}</div>
-        </div>
-        <CtaButton href={href} variant="primary" className="!px-5 !py-3 !text-sm">
-          {cta}
-        </CtaButton>
-      </div>
-    </div>
+    <JoinBarFrame
+      shown={pastHero && !offerVisible}
+      ctaLocation="paid_landing_sticky"
+      title={price}
+      note={note}
+      href={href}
+      cta={cta}
+    />
   )
 }

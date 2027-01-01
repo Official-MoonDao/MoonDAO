@@ -20,6 +20,7 @@ describe('<SendModal /> Max', () => {
           selectedChain={selectedChain}
           setEnabled={() => {}}
           nativeBalance={nativeBalance}
+          walletChain={selectedChain}
         />
       </TestnetProviders>
     )
@@ -29,13 +30,13 @@ describe('<SendModal /> Max', () => {
     // 120 gwei for 30,000 gas is 0.0036 ETH. A whole number of ETH once read as wei.
     open(sepolia, 2)
     cy.contains('Max leaves about 0.0036 ETH for the network fee.').should('exist')
-    cy.contains('button', 'Max: 1.9964').click()
+    cy.contains('button', 'Max').click()
     cy.get('input[type="number"]').should('have.value', '1.9964')
   })
 
   it('offers no Max when the balance only covers the fee', () => {
     open(arbitrumSepolia, 0.0001)
-    cy.contains('button', 'Max: 0').should('be.disabled')
-    cy.contains('Your balance may only cover the network fee.').should('exist')
+    cy.contains('button', 'Max').should('be.disabled')
+    cy.contains('That may only cover the network fee').should('exist')
   })
 })

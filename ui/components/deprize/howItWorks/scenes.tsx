@@ -135,7 +135,7 @@ export function OddsRaceScene({ variant, active }: SceneProps) {
         >
           <p
             className={
-              tour ? 'text-[10px] uppercase tracking-wider text-gray-500' : 'font-semibold'
+              tour ? 'text-[13px] text-white/70' : 'font-semibold'
             }
           >
             Bets
@@ -148,13 +148,13 @@ export function OddsRaceScene({ variant, active }: SceneProps) {
                 initial={{ opacity: 0, x: 12 }}
                 animate={{ opacity: i === 0 ? 1 : tour ? 0.55 : 0.8, x: 0 }}
                 exit={{ opacity: 0 }}
-                className={`flex items-center ${tour ? 'gap-1.5 text-[11px]' : 'gap-2'}`}
+                className={`flex items-center ${tour ? 'gap-1.5 text-[13px]' : 'gap-2'}`}
               >
                 <span
                   className="h-2 w-2 shrink-0 rounded-full"
                   style={{ background: TEAMS[bet.team].color }}
                 />
-                <span className={`truncate ${tour ? 'text-gray-300' : ''}`}>
+                <span className={`truncate ${tour ? 'text-white/70' : ''}`}>
                   {TEAMS[bet.team].name}
                 </span>
                 <span
@@ -166,7 +166,7 @@ export function OddsRaceScene({ variant, active }: SceneProps) {
             ))}
           </AnimatePresence>
           {ticker.length === 0 && (
-            <p className={tour ? 'text-[11px] text-gray-600' : 'text-white/75'}>No bets yet</p>
+            <p className={tour ? 'text-[13px] text-white/70' : 'text-white/75'}>No bets yet</p>
           )}
         </div>
       </div>
@@ -242,7 +242,7 @@ export function PredictScene({ variant, active }: SceneProps) {
             >
               <span
                 className={`shrink-0 truncate font-medium text-white ${
-                  tour ? 'w-24 text-xs sm:w-28' : 'w-[7.25rem] sm:w-32'
+                  tour ? 'w-24 text-[13px] sm:w-28' : 'w-[7.25rem] sm:w-32'
                 }`}
               >
                 {team.name}
@@ -266,7 +266,7 @@ export function PredictScene({ variant, active }: SceneProps) {
               </div>
               <span
                 className={`w-10 shrink-0 text-right font-bold tabular-nums ${
-                  tour ? 'text-xs text-indigo-200' : 'text-white'
+                  tour ? 'text-[13px] text-indigo-200' : 'text-white'
                 }`}
               >
                 {total ? `${share[i]}%` : '—'}
@@ -279,7 +279,7 @@ export function PredictScene({ variant, active }: SceneProps) {
           animate={{ opacity: step >= PREDICT_STEPS - 1 ? 1 : 0 }}
           className={
             tour
-              ? 'flex items-center justify-between rounded-lg bg-emerald-400/[0.06] px-2.5 py-1 text-[11px] text-emerald-200/80'
+              ? 'flex items-center justify-between rounded-lg bg-emerald-400/[0.06] px-2.5 py-1 text-[13px] text-emerald-200'
               : 'flex flex-wrap items-baseline justify-between gap-x-4 px-3 pt-1 text-white/85'
           }
         >
@@ -338,7 +338,7 @@ export function BetScene({ variant, active }: SceneProps) {
           <div className="flex items-center justify-between">
             <span
               className={`font-semibold text-white transition-colors duration-300 ${
-                tour ? 'rounded-md px-2 py-1 text-xs' : 'flex items-center gap-2'
+                tour ? 'rounded-md px-2 py-1 text-[13px]' : 'flex items-center gap-2'
               }`}
               style={
                 tour ? { background: step >= 1 ? team.color : 'rgba(255,255,255,0.06)' } : undefined
@@ -356,21 +356,21 @@ export function BetScene({ variant, active }: SceneProps) {
           <div>
             <p
               className={
-                tour ? 'text-[10px] uppercase tracking-wider text-gray-500' : 'text-white/75'
+                tour ? 'text-[13px] text-white/70' : 'text-white/75'
               }
             >
               Amount
             </p>
             <p className="text-xl font-bold tabular-nums text-white">
               {step >= 2 ? '0.1' : '0'}{' '}
-              <span className={tour ? 'text-xs text-gray-400' : 'text-base'}>ETH</span>
+              <span className={tour ? 'text-[13px] text-white/70' : 'text-base'}>ETH</span>
             </p>
           </div>
           <motion.div
             initial={false}
             animate={{ opacity: step >= 2 ? 1 : 0 }}
             className={`flex flex-col gap-0.5 ${
-              tour ? 'text-[11px] text-gray-400' : 'text-white/85'
+              tour ? 'text-[13px] text-white/70' : 'text-white/85'
             }`}
           >
             <span className="flex flex-wrap justify-between gap-x-2">
@@ -385,7 +385,7 @@ export function BetScene({ variant, active }: SceneProps) {
           </motion.div>
           <motion.span
             className={`mt-auto py-1.5 text-center font-bold ${
-              tour ? 'rounded-lg text-xs text-white' : 'rounded-full bg-white text-[#070b34]'
+              tour ? 'rounded-lg text-[13px] text-white' : 'rounded-full bg-white text-[#070b34]'
             }`}
             style={tour ? { background: team.color } : undefined}
             initial={false}
@@ -404,7 +404,7 @@ export function BetScene({ variant, active }: SceneProps) {
                 team={t}
                 pct={odds[i]}
                 dim={i !== PICK && step >= 1}
-                size={tour ? 'text-xs' : ''}
+                size={tour ? 'text-[13px]' : ''}
               />
             ))}
           </div>
@@ -415,7 +415,7 @@ export function BetScene({ variant, active }: SceneProps) {
                 : 'flex flex-wrap items-baseline justify-between gap-x-3 border-t border-white/25 pt-2.5'
             }
           >
-            <span className={tour ? 'text-[11px] text-amber-200/80' : ''}>Prize pool</span>
+            <span className={tour ? 'text-[13px] text-amber-200' : ''}>Prize pool</span>
             <motion.span
               key={step >= 3 ? 'after' : 'before'}
               initial={{ opacity: 0.4 }}
@@ -494,7 +494,7 @@ export function ResolveScene({ variant, active }: SceneProps) {
           >
             <motion.span
               className={`flex h-7 w-7 items-center justify-center rounded-full border-2 font-bold ${
-                tour ? 'text-[11px]' : 'text-base leading-none'
+                tour ? 'text-[13px]' : 'text-base leading-none'
               }`}
               initial={false}
               animate={{
@@ -508,8 +508,8 @@ export function ResolveScene({ variant, active }: SceneProps) {
               {i + 1}
             </motion.span>
             <span
-              className={`text-center leading-tight ${tour ? 'text-[10px]' : 'px-0.5'} ${
-                i <= lit ? 'text-white' : tour ? 'text-gray-500' : 'text-white/75'
+              className={`text-center leading-tight ${tour ? 'text-[13px]' : 'px-0.5'} ${
+                i <= lit ? 'text-white' : tour ? 'text-white/70' : 'text-white/75'
               }`}
             >
               {stage}
@@ -527,7 +527,7 @@ export function ResolveScene({ variant, active }: SceneProps) {
               initial={false}
               animate={{ opacity: decided && !won ? (tour ? 0.35 : 0.6) : 1 }}
               className={`flex items-center justify-between gap-2 border ${
-                tour ? 'rounded-lg px-2.5 py-1.5 text-xs' : 'rounded-xl px-2.5 py-2 sm:px-3'
+                tour ? 'rounded-lg px-2.5 py-1.5 text-[13px]' : 'rounded-xl px-2.5 py-2 sm:px-3'
               } ${
                 won
                   ? tour
@@ -550,7 +550,7 @@ export function ResolveScene({ variant, active }: SceneProps) {
                   won
                     ? `font-semibold ${tour ? 'text-emerald-300' : 'text-white'}`
                     : tour
-                    ? 'text-gray-500'
+                    ? 'text-white/70'
                     : 'text-white/75'
                 }`}
               >
@@ -563,7 +563,7 @@ export function ResolveScene({ variant, active }: SceneProps) {
       <motion.p
         initial={false}
         animate={{ opacity: step >= RESOLVE_STEPS - 1 ? 1 : 0 }}
-        className={`font-semibold text-white ${tour ? 'mt-2 text-xs' : 'mt-3'}`}
+        className={`font-semibold text-white ${tour ? 'mt-2 text-[13px]' : 'mt-3'}`}
       >
         {tour ? 'Your ≈0.35 shares → ' : 'Your 0.35 shares pay '}
         <span className={tour ? 'text-emerald-300' : ''}>≈0.35 ETH</span>
@@ -599,7 +599,7 @@ export function PrizeScene({ variant, active }: SceneProps) {
   const awarded = step === PRIZE.length - 1
   const tour = small(variant)
   const tile = tour ? 'rounded-lg px-2.5' : 'rounded-xl px-3'
-  const tileNote = tour ? 'text-[11px] text-gray-400' : 'leading-snug text-white/85'
+  const tileNote = tour ? 'text-[13px] text-white/70' : 'leading-snug text-white/85'
 
   return (
     <SceneFrame
@@ -628,7 +628,7 @@ export function PrizeScene({ variant, active }: SceneProps) {
                   : 'border-transparent bg-white/[0.07]'
               }`}
             >
-              <p className={`font-semibold text-white ${tour ? 'text-xs' : ''}`}>
+              <p className={`font-semibold text-white ${tour ? 'text-[13px]' : ''}`}>
                 {kind === 'bet' ? 'Every bet' : 'Funders'}
               </p>
               <p className={tileNote}>{kind === 'bet' ? '5% to the pool' : 'Add ETH directly'}</p>
@@ -675,14 +675,14 @@ export function PrizeScene({ variant, active }: SceneProps) {
         >
           <p
             className={
-              tour ? 'text-[10px] uppercase tracking-wider text-gray-500' : 'text-white/85'
+              tour ? 'text-[13px] text-white/70' : 'text-white/85'
             }
           >
             Goes to
           </p>
           <p
             className={`mt-0.5 font-semibold text-white ${
-              tour ? 'flex items-center gap-1.5 text-xs' : 'leading-snug'
+              tour ? 'flex items-center gap-1.5 text-[13px]' : 'leading-snug'
             }`}
           >
             {tour && (

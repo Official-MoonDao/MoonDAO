@@ -21,31 +21,6 @@ function displayBalance(balance: string): string {
   })
 }
 
-export function SafeAsset({ label, balance }: { label: string; balance: string }) {
-  return (
-    <div className="flex items-center justify-between p-4 bg-slate-600/20 rounded-xl hover:bg-slate-600/30 transition-colors">
-      <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-full bg-slate-700/50 flex items-center justify-center">
-          <Image
-            src={COIN_ICONS[label as keyof typeof COIN_ICONS] || '/coins/ETH.svg'}
-            alt={label}
-            width={24}
-            height={24}
-          />
-        </div>
-        <div>
-          <p className="font-heading font-semibold text-white text-sm">{label}</p>
-          <p className="text-xs text-slate-400">Available Balance</p>
-        </div>
-      </div>
-      <div className="text-right">
-        <p className="font-heading font-semibold text-white text-lg">{displayBalance(balance)}</p>
-        <p className="text-xs text-slate-400">{label}</p>
-      </div>
-    </div>
-  )
-}
-
 export default function SafeBalances({
   safeBalances,
   isLoading,

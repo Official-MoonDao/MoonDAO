@@ -9,12 +9,15 @@ import TeamCard from './TeamCard'
 import TeamCheckoutProgress from './TeamCheckoutProgress'
 import TeamDetails from './TeamDetails'
 import TeamWelcome from './TeamWelcome'
+import EmailFix from './flow/EmailFix'
 import FlowField from './flow/FlowField'
+import FlowHeading from './flow/FlowHeading'
 import OnboardingShell from './flow/OnboardingShell'
 import PaySection from './flow/PaySection'
 import SignInStep from './flow/SignInStep'
 import SignedInAs from './flow/SignedInAs'
 import StepTransition from './flow/StepTransition'
+import flow from './flow/Flow.module.css'
 
 const FIELD_IDS: Record<TeamProfileField, string> = {
   name: 'team-name-input',
@@ -40,15 +43,6 @@ function hasStoredSession(): boolean {
   } catch {
     return false
   }
-}
-
-function Heading({ title, children }: { title: string; children?: ReactNode }) {
-  return (
-    <div className="pb-6 text-center">
-      <h1 className="text-2xl font-semibold tracking-tight text-white sm:text-[28px]">{title}</h1>
-      {children && <p className="mt-2 text-[15px] leading-relaxed text-slate-400">{children}</p>}
-    </div>
-  )
 }
 
 /**
@@ -126,41 +120,47 @@ export default function TeamCreationScreen({
             subtitle="A page, a shared treasury and a place in the MoonDAO network."
           />
         ) : (
-          <div data-testid="onboarding-team-step">
-            <AnimatePresence initial={false} mode="wait">
-              {step !== 'progress' && (
-                <motion.div
-                  key={step}
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: 'auto', opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: reduceMotion ? 0 : 0.25, ease: [0.32, 0.72, 0, 1] }}
-                  className="overflow-hidden"
-                >
-                  {step === 'welcome' ? (
-                    <Heading title="Your team is live">
-                      Everything you need is on your team page.
-                    </Heading>
-                  ) : (
-                    <Heading title="Create your team">Add a name. A logo is optional.</Heading>
-                  )}
-                </motion.div>
-              )}
-            </AnimatePresence>
-            <TeamCard
-              name={checkout.cardName}
-              onNameChange={isEditing ? (name) => setField('name', name) : undefined}
-              onNameSubmit={() => document.getElementById(PAY_BUTTON_ID)?.focus()}
-              nameError={fieldError?.field === 'name' ? fieldError.message : null}
-              locked={isPaying}
-              logoUrl={checkout.cardImageUrl}
-              hasLogo={checkout.hasLogo}
-              onLogoChange={checkout.chooseLogo}
-              logoError={isEditing ? checkout.logoError : null}
-              isPreparingLogo={checkout.isPreparingLogo}
-              validUntil={validUntil}
-            />
-            <div className="pt-6">
+          <div data-testid="onboarding-team-step" className={flow.split}>
+            <div className={flow.head}>
+              <AnimatePresence initial={false} mode="wait">
+                {step !== 'progress' && (
+                  <motion.div
+                    key={step}
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: reduceMotion ? 0 : 0.25, ease: [0.32, 0.72, 0, 1] }}
+                    className="overflow-hidden"
+                  >
+                    {step === 'welcome' ? (
+                      <FlowHeading title="Your team is live">
+                        Everything you need is on your team page.
+                      </FlowHeading>
+                    ) : (
+                      <FlowHeading title="Create your team">
+                        Add a name. A logo is optional.
+                      </FlowHeading>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+            <div className={flow.pass}>
+              <TeamCard
+                name={checkout.cardName}
+                onNameChange={isEditing ? (name) => setField('name', name) : undefined}
+                onNameSubmit={() => document.getElementById(PAY_BUTTON_ID)?.focus()}
+                nameError={fieldError?.field === 'name' ? fieldError.message : null}
+                locked={isPaying}
+                logoUrl={checkout.cardImageUrl}
+                hasLogo={checkout.hasLogo}
+                onLogoChange={checkout.chooseLogo}
+                logoError={isEditing ? checkout.logoError : null}
+                isPreparingLogo={checkout.isPreparingLogo}
+                validUntil={validUntil}
+              />
+            </div>
+            <div className={flow.body}>
               <StepTransition stepKey={step}>
                 {step === 'welcome' ? (
                   <TeamWelcome
@@ -177,7 +177,7 @@ export default function TeamCreationScreen({
                     isBusy={checkout.isCheckingStatus}
                   />
                 ) : (
-                  <div className="space-y-5">
+                  <div className={flow.stack}>
                     {asksForEmail && (
                       <div>
                         <FlowField
@@ -200,17 +200,10 @@ export default function TeamCreationScreen({
                           onChange={(event) => setField('email', event.target.value)}
                         />
                         {emailSuggestion && (
-                          <button
-                            type="button"
-                            onClick={() => setField('email', emailSuggestion)}
-                            className="block min-h-[44px] text-left text-[13px] text-slate-400"
-                          >
-                            Did you mean{' '}
-                            <span className="font-medium text-indigo-300 underline underline-offset-2">
-                              {emailSuggestion}
-                            </span>
-                            ?
-                          </button>
+                          <EmailFix
+                            suggestion={emailSuggestion}
+                            onUse={() => setField('email', emailSuggestion)}
+                          />
                         )}
                       </div>
                     )}
@@ -226,7 +219,7 @@ export default function TeamCreationScreen({
                       item="Team, 12 months"
                       price={
                         checkout.priceUsd
-                          ? `~$${checkout.priceUsd.toLocaleString('en-US')}`
+                          ? `About $${checkout.priceUsd.toLocaleString('en-US')}`
                           : checkout.priceEth
                           ? `${formatEth(checkout.priceEth)} ETH`
                           : pricePending
@@ -240,7 +233,7 @@ export default function TeamCreationScreen({
                       }
                       note="Two MoonDAO stewards start as co-signers of your team’s treasury. Renew yourself each year. No automatic charges."
                       details={
-                        <ul className="space-y-2">
+                        <ul className="list-disc space-y-2 pl-5">
                           <li>{annualPaymentTerms}</li>
                           <li>
                             You and two MoonDAO stewards start as co-signers of the treasury.

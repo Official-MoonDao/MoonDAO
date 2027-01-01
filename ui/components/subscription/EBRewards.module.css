@@ -1,0 +1,82 @@
+/* What the Executive Branch earned in a quarter. Uses the tokens on `:root`. */
+
+.quarter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 1.25rem;
+  margin-bottom: 1.75rem;
+}
+
+.quarter > div {
+  flex: 0 1 14rem;
+}
+
+.total {
+  display: grid;
+  gap: 0.2rem;
+  color: var(--muted);
+}
+
+.total strong {
+  color: var(--ink);
+  font-size: clamp(2rem, 4.5vw, 3rem);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+
+.parts {
+  display: grid;
+  gap: 2rem clamp(2rem, 5vw, 4rem);
+  margin-top: 2rem;
+}
+
+.parts h3 {
+  font-size: 1.1875rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.parts dl {
+  margin-top: 0.75rem;
+}
+
+@media (min-width: 900px) {
+  .parts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.how {
+  margin-top: 2rem;
+}
+
+.steps {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 68ch;
+  padding-left: 1.2rem;
+  list-style: disc;
+  color: var(--muted);
+}
+
+.sources {
+  margin-top: 1rem;
+  color: var(--muted);
+}
+
+.sources a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.sources a:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 2px;
+}

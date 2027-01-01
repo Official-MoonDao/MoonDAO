@@ -1,0 +1,386 @@
+/* The ranked ballot, its worked example and the rounds of a count.
+   Sits on the homepage's `.root` tokens (CitizenHome.module.css). */
+
+/* Results, round by round */
+.roundsTitle {
+  margin-top: 2.5rem;
+}
+
+.rounds {
+  display: grid;
+  gap: 1.5rem 3rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 640px) {
+  .rounds {
+    grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  }
+}
+
+.rounds h4 {
+  font-weight: 600;
+}
+
+.rounds ul {
+  margin: 0.35rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rounds ul li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.4rem;
+  border-top: 1px solid var(--rule);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.rounds p {
+  margin-top: 0.4rem;
+  color: var(--faint);
+}
+
+/* The ballot */
+.ballot {
+  display: grid;
+  gap: 2rem;
+  margin-top: 1.5rem;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2.75rem;
+}
+
+.clear {
+  min-height: 2.75rem;
+  padding-inline: 0.25rem;
+  color: var(--muted);
+  font-weight: 600;
+  touch-action: manipulation;
+}
+
+.ranking,
+.choices {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ranked {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 3.75rem;
+  padding: 0.35rem 0.35rem 0.35rem 1rem;
+  border-radius: 0.8rem;
+  background: var(--tile);
+}
+
+.ranked + .ranked {
+  margin-top: 0.5rem;
+}
+
+.place {
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: 1.1875rem;
+  font-weight: 600;
+}
+
+.name {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.tools {
+  display: flex;
+}
+
+.tool {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.6rem;
+  color: var(--ink);
+  touch-action: manipulation;
+}
+
+.tool:disabled {
+  color: rgb(255 255 255 / 0.3);
+}
+
+@media (max-width: 379px) {
+  .ranked {
+    grid-template-columns: 2.25rem minmax(0, 1fr);
+  }
+
+  .tools {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+}
+
+.none {
+  padding: 1.1rem;
+  border: 1px dashed rgb(255 255 255 / 0.4);
+  border-radius: 0.8rem;
+  color: var(--muted);
+}
+
+.choice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 1.1rem;
+  border-top: 1px solid var(--rule);
+}
+
+.details {
+  min-width: 0;
+}
+
+.details > p + p {
+  max-width: 60ch;
+  margin-top: 0.3rem;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.choiceName {
+  font-size: 1.1875rem;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.choiceName span {
+  margin-left: 0.5rem;
+  color: var(--faint);
+  font-size: 1.0625rem;
+  font-weight: 400;
+}
+
+/* Above the button that covers the row. */
+.about {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 0.4);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+
+.add {
+  flex: none;
+  min-width: 6.5rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: 0.65rem;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.55);
+  font-weight: 600;
+  touch-action: manipulation;
+}
+
+.add::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+/* The worked example */
+.example {
+  max-width: 52rem;
+  margin-top: 2rem;
+  padding: clamp(1.1rem, 2.5vw, 1.75rem);
+  border-radius: 1rem;
+  background: var(--tile);
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-right: -0.5rem;
+}
+
+.play {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.75rem;
+  padding-inline: 0.75rem;
+  border-radius: 0.6rem;
+  font-weight: 600;
+  touch-action: manipulation;
+}
+
+.stepTitle {
+  margin-top: 1rem;
+  font-size: 1.1875rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+/* Tall enough for the longest step, so nothing below moves. */
+.stepText {
+  min-height: 7.5rem;
+  max-width: 60ch;
+  margin-top: 0.35rem;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.halves {
+  display: grid;
+  gap: 1.75rem 3rem;
+  margin-top: 1rem;
+}
+
+@media (min-width: 768px) {
+  .stepText {
+    min-height: 5rem;
+  }
+
+  .halves {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.halves h4 {
+  font-weight: 600;
+}
+
+.halves ul {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.voter {
+  display: grid;
+  gap: 0.1rem;
+  padding-block: 0.6rem;
+  border-top: 1px solid var(--rule);
+}
+
+.voter > span:last-child {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.9rem;
+  color: var(--faint);
+}
+
+.voter b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.moved b {
+  color: var(--sun);
+}
+
+.voter s,
+.count s {
+  color: rgb(255 255 255 / 0.6);
+}
+
+.count + .count {
+  margin-top: 0.85rem;
+}
+
+.count > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.track {
+  position: relative;
+  display: block;
+  height: 0.65rem;
+  margin-top: 0.3rem;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.1);
+}
+
+.track > span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.45);
+  transition: width 500ms var(--ease-ui);
+}
+
+.track > .won {
+  background: #00a888;
+}
+
+.track::after {
+  content: '';
+  position: absolute;
+  inset: -0.2rem auto -0.2rem 50%;
+  width: 2px;
+  background: var(--ink);
+}
+
+.halves p {
+  margin-top: 0.9rem;
+  color: var(--faint);
+}
+
+.clear:focus-visible,
+.tool:focus-visible,
+.about:focus-visible,
+.play:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 2px;
+}
+
+.add:focus-visible {
+  outline: none;
+}
+
+.add:focus-visible::after {
+  border-radius: 0.4rem;
+  outline: 2px solid var(--sun);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .clear:hover {
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+
+  .tool:hover:not(:disabled),
+  .play:hover,
+  .choice:hover .add {
+    background: rgb(255 255 255 / 0.12);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track > span {
+    transition: none;
+  }
+}

@@ -11,7 +11,7 @@ import { generatePrettyLinkWithId } from '@/lib/subscription/pretty-links'
 import queryTable from '@/lib/tableland/queryTable'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import { serverClient } from '@/lib/thirdweb/serverClient'
-import { getBlocksInTimeframe } from '@/lib/utils/blocks'
+import { transactionAge } from '@/lib/utils/blocks'
 
 const NOTIFICATION_CHANNEL_ID =
   process.env.NEXT_PUBLIC_CHAIN === 'mainnet' ? GENERAL_CHANNEL_ID : TEST_CHANNEL_ID
@@ -161,8 +161,8 @@ export function createTxNotificationHandler({
       }
 
       const provider = ethers5Adapter.provider.toEthers({ client: serverClient, chain })
-      const blockAge = (await provider.getBlockNumber()) - Number(txReceipt.blockNumber)
-      if (blockAge > getBlocksInTimeframe(chain, MAX_TX_AGE_MINUTES)) {
+      const age = await transactionAge(provider, chain, txReceipt.blockNumber, MAX_TX_AGE_MINUTES)
+      if (age.tooOld) {
         return res.status(400).json({ message: 'Transaction is too old' })
       }
 

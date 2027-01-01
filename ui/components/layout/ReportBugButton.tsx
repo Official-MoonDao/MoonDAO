@@ -1,14 +1,15 @@
-import { BugAntIcon } from '@heroicons/react/24/outline'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { useEffect, useState } from 'react'
 import { buildBugReportHref, formatBugReportEnvironment } from '@/lib/github/bugReport'
+import form from './Form.module.css'
 
 type ReportBugButtonProps = {
+  /** Replaces the button's look, for a plain link in a row of links. */
   className?: string
 }
 
-export default function ReportBugButton({ className = '' }: ReportBugButtonProps) {
+export default function ReportBugButton({ className = form.small }: ReportBugButtonProps) {
   const router = useRouter()
   const chain = process.env.NEXT_PUBLIC_CHAIN || 'unknown'
   const asPath = router.asPath || '/'
@@ -40,10 +41,9 @@ export default function ReportBugButton({ className = '' }: ReportBugButtonProps
       target="_blank"
       rel="noopener noreferrer"
       aria-label="Report a bug on GitHub"
-      className={`inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/5 px-4 py-2 text-sm font-medium text-white hover:border-white/40 hover:bg-white/10 transition-all duration-300 ${className}`}
+      className={className}
     >
-      <BugAntIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
-      <span>Report a Bug</span>
+      Report a bug
     </Link>
   )
 }

@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react'
 import { ISO_COUNTRY_CODES } from '@/lib/geo/countryCodes'
+import form from '@/components/layout/Form.module.css'
 import FlowButton from './flow/FlowButton'
 import FlowHeading from './flow/FlowHeading'
 import OnboardingShell from './flow/OnboardingShell'
+import flow from './flow/Flow.module.css'
 
 type CountryStepProps = {
   onSelect: (country: string) => void
@@ -23,6 +25,7 @@ export default function CountryStep({ onSelect, onClose }: CountryStepProps) {
     <OnboardingShell onClose={onClose}>
       <form
         data-testid="country-step"
+        className={flow.step}
         onSubmit={(event) => {
           event.preventDefault()
           if (country) onSelect(country)
@@ -39,7 +42,7 @@ export default function CountryStep({ onSelect, onClose }: CountryStepProps) {
           id="signup-country"
           value={country}
           onChange={(event) => setCountry(event.target.value)}
-          className="h-12 w-full rounded-xl border border-white/15 bg-[#0b0d14] px-4 text-base text-white focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-400/30"
+          className={form.field}
         >
           <option value="">Select a country</option>
           {options.map(({ code, name }) => (

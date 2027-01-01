@@ -52,10 +52,15 @@ fit your page. They are leads, not a complete list.
 
 - **Dead ends.** An "On this page" link to a section that is gone, a button hidden for the
   visitor its label is written for. Click every one. (#2054, #2066)
+- **Blank when a feature is switched off.** A page whose service isn't set up should say
+  so. The Moonbase leaderboard showed an empty box. (#2108)
 - **A failed refresh wiping a loaded page.** Block the second request, not the first. Keep
   what was there and say it may be old. (#2066, #2068)
 - **Only broken with reduced motion on.** The server can't know the setting, so the first
   browser render must match it. Load every page once with it on and read the console. (#2054, #2068)
+- **Styles that vanish with a deleted component.** Tailwind only makes the classes it reads
+  in `pages/`, `components/` and the `lib/` files listed in `tailwind.config.js`. Add any
+  other `lib/` file that names classes to that list. (#2105, #2108)
 - **Privacy and status text that no longer matches the code.** Read the code behind the
   sentence. (#2067)
 
@@ -99,6 +104,8 @@ fit your page. They are leads, not a complete list.
   Keep one. (#2047, #2068)
 - **The same fact on several pages.** Search the site for each figure you keep. One page
   said 80 projects, two said 100+. Read them from one constant. (#2054)
+- **Bars drawn against the leader instead of 100.** A 25% chance filled the whole bar.
+  (#2108)
 - **Today's setting shown as history.** An audit of an old quarter fell back to the
   current budget and showed it as what was paid. Open the oldest record too. (#2069)
 - **Features nobody could use.** Run them on the last forty real records. A budget form
@@ -183,6 +190,8 @@ fit your page. They are leads, not a complete list.
 - **A heading over nothing**, when the part below it renders `null`. (#2045)
 - **Icons and links without names**, or with the wrong icon or destination. Click
   every link once. (#2037)
+- **Site menus inside artwork.** A picture captured from a page can include its header.
+  Look at the picture files themselves, not only the page. (#2108)
 
 - **Equal styles from two CSS modules on one element.** Which one wins depends on load
   order, so it can look right in the preview and wrong once built, or after visiting
@@ -199,6 +208,9 @@ fit your page. They are leads, not a complete list.
 - **Editing that loses fields.** Everything the form saves, it must load first. Editing a
   proposal dropped its budget and its type. (#2064)
 - **An edit announced as new**, in Discord or by email. (#2064)
+- **Editing that changes who can see it.** Saving a private team made it public. (#2108)
+- **Typing lost to an animation.** A step that fades out can redraw an older copy of the
+  form and wipe the last key. Type quickly right after a step changes. (#2108)
 - **"Try again" after it already worked.** Once the record exists, a later error must not
   ask for it again. After a lost connection, say where to look first. (#2064, #2066)
 - **Lost drafts.** Close the form, reload, and come back. (#2062, #2064)
@@ -229,6 +241,13 @@ mainnet, so payments there are real. (#2004)
 - **Signed-out visitors hitting wallet code.** Watch the console for unhandled errors
   while signed out. (#2053)
 - **Double submits and reloads** halfway through a payment. (#2004)
+- **The button that comes back after it worked.** Make the step after the payment slow or
+  fail, then look at the button. A second press of Launch would have made a second
+  mission. (#2108)
+- **Money sent on the wallet's network, not the chosen one.** Compare the network named in
+  the pop-up with the one the transaction goes to. (#2108)
+- **A receipt isn't a success.** A transaction can be confirmed and still have failed.
+  Check its status before saying "sent". (#2108)
 - **"Nothing was sent" after an unconfirmed payment.** Nobody knows that yet. Link the
   transaction instead. (#2066)
 - **Limits checked against real fees.** Simulate the call with `eth_call` on the live

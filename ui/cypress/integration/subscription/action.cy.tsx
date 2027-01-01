@@ -15,8 +15,7 @@ describe('<Action />', () => {
   })
 
   it('Renders with title, description, and icon', () => {
-    cy.get('h3.font-semibold').should('contain', props.title)
-    cy.get('p.text-xs').should('contain', props.description)
+    cy.contains('button', props.title).should('contain', props.description)
     cy.get('span').should('contain', 'Icon')
   })
 
@@ -30,21 +29,19 @@ describe('<Action />', () => {
     cy.mount(<Action {...disabledProps} />)
 
     cy.get('[data-testid="action-container"]')
-      .should('have.class', 'opacity-50')
-      .and('have.class', 'cursor-not-allowed')
+      .should('be.disabled')
+      .and('have.css', 'cursor', 'not-allowed')
   })
 
   it('Does not call onClick when disabled', () => {
     const disabledProps = { ...props, disabled: true }
     cy.mount(<Action {...disabledProps} />)
 
-    cy.get('[data-testid="action-container"]').click()
+    cy.get('[data-testid="action-container"]').click({ force: true })
     cy.wrap(props.onClick).should('not.have.been.called')
   })
 
-  it('Has hover effects when not disabled', () => {
-    cy.get('[data-testid="action-container"]')
-      .should('have.class', 'hover:bg-slate-600/30')
-      .and('have.class', 'cursor-pointer')
+  it('Can be pressed when not disabled', () => {
+    cy.get('[data-testid="action-container"]').should('be.enabled')
   })
 })

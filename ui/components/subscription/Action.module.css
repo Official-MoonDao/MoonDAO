@@ -1,0 +1,60 @@
+/* One thing a team can do. Sits in a panel, so it has no box of its own until pointed at. */
+
+.action {
+  flex: 1 1 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.9rem;
+  min-width: 0;
+  padding: 0.85rem;
+  border-radius: 0.8rem;
+  color: inherit;
+  text-align: left;
+  transition: background-color 160ms var(--ease-ui);
+}
+
+.action svg {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-top: 0.1rem;
+}
+
+.title {
+  display: block;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.text {
+  display: block;
+  margin-top: 0.2rem;
+  color: var(--muted);
+}
+
+.action:disabled {
+  cursor: not-allowed;
+}
+
+.action:disabled .title,
+.action:disabled svg {
+  color: var(--faint);
+}
+
+.action:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .action:hover:not(:disabled) {
+    background: rgb(255 255 255 / 0.1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .action {
+    transition: none;
+  }
+}

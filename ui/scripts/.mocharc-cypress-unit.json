@@ -14,6 +14,7 @@
     "lib/analytics/metaPixel.test.ts",
     "lib/moonpay/signWidgetUrl.test.ts",
     "lib/oracle/hsmBalance.test.ts",
+    "lib/oracle/proofSignature.test.ts",
     "lib/thirdweb/secretKey.test.ts",
     "lib/thirdweb/readContracts.test.ts",
     "lib/tableland/queryTable.test.ts",
@@ -31,6 +32,7 @@
     "lib/analytics/ga4Admin.test.ts",
     "scripts/join-benefits.test.ts",
     "scripts/newsletter-subscribe.test.ts",
+    "scripts/newsletter-tag.test.ts",
     "scripts/search-feed.test.ts",
     "scripts/typeform-parse-body.test.ts",
     "scripts/typeform-access.test.ts",
@@ -38,6 +40,7 @@
     "scripts/proposal-text.test.ts",
     "scripts/gift-purchase-validation.test.ts",
     "scripts/marketplace-purchase-api.test.ts",
+    "scripts/payment-route-checks.test.ts",
     "scripts/marketplace-vendor-email.test.ts",
     "scripts/usdc-bridge.test.ts",
     "scripts/tableland-clean-data.test.ts",
@@ -158,6 +161,13 @@
     "scripts/lock-form.test.ts",
     "scripts/hero-intro.test.ts",
     "scripts/home-moon-base.test.ts",
-    "scripts/moonbase-panels.test.ts"
+    "scripts/moonbase-panels.test.ts",
+    "lib/charts/timeline.test.ts",
+    "lib/docs/underTitle.test.ts",
+    "lib/mission/missionDraft.test.ts",
+    "lib/safe/transactionSummary.test.ts",
+    "lib/tokens/weeklyRewards.test.ts",
+    "lib/wallet/walletDisplay.test.ts",
+    "lib/xp/questErrorText.test.ts"
   ]
 }

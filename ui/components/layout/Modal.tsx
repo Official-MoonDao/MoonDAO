@@ -1,10 +1,9 @@
 import { XMarkIcon } from '@heroicons/react/20/solid'
 import { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Toaster } from 'react-hot-toast'
 import { splitBackdropBlur } from '@/lib/layout/splitBackdropBlur'
-import { modalStyles } from '@/lib/layout/styles'
 import { ModalSize, modalSizes } from '@/lib/layout/variants'
+import SiteToaster from './SiteToaster'
 
 export interface ModalProps {
   id: string
@@ -14,6 +13,7 @@ export interface ModalProps {
   size?: ModalSize
   title?: string
   showCloseButton?: boolean
+  /** The layout already shows toasts above every pop-up, so a second one would repeat them. */
   showToaster?: boolean
   onClose?: () => void
 }
@@ -23,6 +23,7 @@ function Portal({ children }: { children: ReactNode }) {
   return createPortal(children, document.body)
 }
 
+/** The bare layer a pop-up sits on. For a pop-up with a title, use `SiteDialog`. */
 export default function Modal({
   id,
   setEnabled,
@@ -31,7 +32,7 @@ export default function Modal({
   size = 'md',
   title,
   showCloseButton = true,
-  showToaster = true,
+  showToaster = false,
   onClose,
 }: ModalProps) {
   const handleClose = () => {
@@ -44,11 +45,11 @@ export default function Modal({
   const sizeClass = modalSizes[size] || modalSizes.md
   const overlayClassName =
     className ||
-    'fixed top-0 left-0 w-screen h-screen bg-[#00000080] backdrop-blur-sm flex justify-center items-start z-[9999] overflow-auto bg-gradient-to-t from-[#3F3FA690] via-[#00000080] to-transparent animate-fadeIn'
+    'fixed inset-0 z-[9999] flex items-start justify-center overflow-auto bg-[rgb(3_5_26_/_0.82)] animate-fadeIn'
   const { scrollClassName, blurClassName, blurZClassName } = splitBackdropBlur(overlayClassName)
   const contentClassName = className
     ? 'relative'
-    : `${sizeClass} mx-auto ${modalStyles.base} relative`
+    : `${sizeClass} relative mx-auto rounded-2xl bg-[var(--panel)] text-[color:var(--ink)]`
 
   return (
     <Portal>
@@ -71,7 +72,7 @@ export default function Modal({
             {showCloseButton && !title && (
               <button
                 onClick={handleClose}
-                className="absolute top-4 right-4 z-10 text-gray-400 hover:text-white transition-colors p-2"
+                className="absolute top-4 right-4 z-10 p-3 text-white/70 transition-colors hover:text-white"
                 aria-label="Close modal"
                 data-testid="modal-close"
               >
@@ -86,7 +87,7 @@ export default function Modal({
               {showCloseButton && !title && (
                 <button
                   onClick={handleClose}
-                  className="absolute top-4 right-4 z-10 text-gray-400 hover:text-white transition-colors p-2"
+                  className="absolute top-4 right-4 z-10 p-3 text-white/70 transition-colors hover:text-white"
                   aria-label="Close modal"
                   data-testid="modal-close"
                 >
@@ -94,14 +95,14 @@ export default function Modal({
                 </button>
               )}
               {title && (
-                <div className="flex items-center justify-between p-6 border-b border-white/10 relative">
-                  <h2 className="text-xl font-semibold text-white" data-testid="modal-title">
+                <div className="flex items-center justify-between p-6 relative">
+                  <h2 className="font-heading text-xl font-bold" data-testid="modal-title">
                     {title}
                   </h2>
                   {showCloseButton && (
                     <button
                       onClick={handleClose}
-                      className="text-gray-400 hover:text-white transition-colors"
+                      className="-m-3 p-3 text-white/70 transition-colors hover:text-white"
                       aria-label="Close modal"
                       data-testid="modal-close"
                     >
@@ -115,7 +116,7 @@ export default function Modal({
           </div>
         )}
       </div>
-      {showToaster && <Toaster />}
+      {showToaster && <SiteToaster />}
     </Portal>
   )
 }

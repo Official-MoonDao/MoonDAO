@@ -3,6 +3,7 @@
 import assert from 'assert'
 import fs from 'fs'
 import path from 'path'
+import { VERIFIED_TOTALS } from '../lib/home/homeTotals'
 import { formatCountStat, resolveCitizenCount } from '../lib/stats/publicFigures'
 import {
   displayedYearUsd,
@@ -22,11 +23,11 @@ import {
 const uiRoot = path.join(__dirname, '..')
 
 describe('public citizen count', () => {
-  it('uses a positive ballpark when supply is missing or zero', () => {
-    assert.strictEqual(resolveCitizenCount(null), 260)
-    assert.strictEqual(resolveCitizenCount(undefined), 260)
-    assert.strictEqual(resolveCitizenCount(0), 260)
-    assert.strictEqual(resolveCitizenCount(Number.NaN), 260)
+  it('shows the same figure as the homepage when supply is missing or zero', () => {
+    assert.strictEqual(resolveCitizenCount(null), VERIFIED_TOTALS.citizens)
+    assert.strictEqual(resolveCitizenCount(undefined), VERIFIED_TOTALS.citizens)
+    assert.strictEqual(resolveCitizenCount(0), VERIFIED_TOTALS.citizens)
+    assert.strictEqual(resolveCitizenCount(Number.NaN), VERIFIED_TOTALS.citizens)
   })
 
   it('keeps a real supply', () => {
@@ -36,7 +37,10 @@ describe('public citizen count', () => {
 
   it('does not format a literal zero', () => {
     assert.strictEqual(formatCountStat(0, '', '+'), '')
-    assert.strictEqual(formatCountStat(resolveCitizenCount(null), '', '+'), '260+')
+    assert.strictEqual(
+      formatCountStat(resolveCitizenCount(null), '', '+'),
+      `${VERIFIED_TOTALS.citizens}+`
+    )
     assert.strictEqual(formatCountStat(8, '$', 'M+'), '$8M+')
     assert.strictEqual(formatCountStat(12_000, '', '+'), '12,000+')
     const initial = [

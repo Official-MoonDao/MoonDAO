@@ -26,6 +26,26 @@ export async function reserveCount(key: string, limit: number): Promise<Reservat
   return { key, amount: 1 }
 }
 
+/** Counts one use against every limit, or none if any is used up. Throws like `reserveCount`. */
+export async function reserveCounts(
+  limits: { key: string; limit: number }[]
+): Promise<Reservation[] | 'capped'> {
+  const held: Reservation[] = []
+  for (const { key, limit } of limits) {
+    const reservation = await reserveCount(key, limit)
+    if (reservation === 'capped') {
+      await releaseAll(held)
+      return 'capped'
+    }
+    held.push(reservation)
+  }
+  return held
+}
+
+export async function releaseAll(reservations: Reservation[]) {
+  for (const reservation of reservations) await release(reservation)
+}
+
 /** Counts `wei` against the chain's daily HSM spend. Throws when the counter is unreachable. */
 export async function reserveSpend(chainId: number, wei: bigint): Promise<Reservation | 'capped'> {
   const key = gasSpendKey(chainId, gasDay(new Date()))

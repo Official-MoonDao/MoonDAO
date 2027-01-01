@@ -6,7 +6,7 @@ import { useEffect } from 'react'
 const MOTION_FLAG_SCRIPT =
   "try{if(window.matchMedia('(prefers-reduced-motion: no-preference)').matches){document.documentElement.classList.add('ch-motion')}}catch(e){}"
 
-/** Fonts and the motion flag for pages in the homepage's print style. */
+/** The motion flag for pages in the homepage's print style. */
 export default function PrintHead() {
   // The same flag as MOTION_FLAG_SCRIPT, for client-side navigations.
   useEffect(() => {
@@ -17,20 +17,6 @@ export default function PrintHead() {
   return (
     <Head>
       <script dangerouslySetInnerHTML={{ __html: MOTION_FLAG_SCRIPT }} />
-      <link
-        rel="preload"
-        as="font"
-        type="font/woff2"
-        href="/fonts/citizen-home/BricolageGrotesque-Variable.woff2"
-        crossOrigin="anonymous"
-      />
-      <link
-        rel="preload"
-        as="font"
-        type="font/woff2"
-        href="/fonts/citizen-home/InstrumentSans-Variable.woff2"
-        crossOrigin="anonymous"
-      />
     </Head>
   )
 }

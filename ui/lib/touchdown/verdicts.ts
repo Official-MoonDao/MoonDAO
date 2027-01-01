@@ -128,20 +128,20 @@ export function verdictFor(result: FlightResult, salt: number): string {
 }
 
 export function outcomeHeadline(result: FlightResult): string {
-  if (result.baseDamage > 0) return 'BASE DAMAGED'
+  if (result.baseDamage > 0) return 'Base damaged'
   switch (result.outcome) {
     case 'crashed':
-      return 'CRASHED'
+      return 'Crashed'
     case 'lost':
-      return 'LOST IN SPACE'
+      return 'Lost in space'
     case 'inverted':
-      return 'UPSIDE DOWN'
+      return 'Upside down'
     case 'tipped':
-      return 'TIPPED OVER'
+      return 'Tipped over'
     case 'hard':
-      return result.damaged ? 'UPRIGHT, BUT BENT' : 'HARD LANDING'
+      return result.damaged ? 'Upright, but bent' : 'Hard landing'
     default:
-      return result.bullseye ? 'BULLSEYE' : 'TOUCHDOWN'
+      return result.bullseye ? 'Bullseye' : 'Touchdown'
   }
 }
 
@@ -151,7 +151,9 @@ export function formatScore(score: number): string {
 
 /** The numbers people quote: "1.2 m from target", "0.8 m/s touchdown". */
 export function bragLine(result: FlightResult): string {
-  const d = `${result.distance < 100 ? result.distance.toFixed(1) : Math.round(result.distance)} m from target`
+  const d = `${
+    result.distance < 100 ? result.distance.toFixed(1) : Math.round(result.distance)
+  } m from target`
   const v = `${result.touchdownSpeed.toFixed(1)} m/s touchdown`
   if (result.outcome === 'lost') return 'Never reached the surface'
   return `${d} · ${v}`

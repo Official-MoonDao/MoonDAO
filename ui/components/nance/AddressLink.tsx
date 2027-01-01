@@ -1,47 +1,31 @@
 import { mainnet } from 'viem/chains'
 import { useENS } from '@/lib/utils/hooks/useENS'
 
-function shortenAddress(address: string | undefined) {
-  if (address?.length !== 42) {
-    return address
-  }
+function shortenAddress(address: string) {
+  if (address.length !== 42) return address
+  return `${address.slice(0, 6)}...${address.slice(-4)}`
+}
 
-  return address.substring(0, 6) + '...' + address.substring(address.length - 4)
+function ExplorerLink({ address, label }: { address: string; label: string }) {
+  return (
+    <a
+      href={`${mainnet.blockExplorers.default.url}/address/${address}`}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="break-all hover:underline"
+    >
+      {label}
+    </a>
+  )
 }
 
 export function ShortAddressLink({ address }: { address: string | undefined }) {
-  const {
-    blockExplorers: {
-      default: { url },
-    },
-  } = mainnet
-
-  if (!address) {
-    return <span>❌ Missing address</span>
-  }
-
-  return (
-    <a href={`${url}/address/${address}`} className="break-all hover:underline">
-      {shortenAddress(address)}
-    </a>
-  )
+  if (!address) return <span>Unknown address</span>
+  return <ExplorerLink address={address} label={shortenAddress(address)} />
 }
 
 export function AddressLink({ address }: { address: string | undefined }) {
-  const {
-    blockExplorers: {
-      default: { url },
-    },
-  } = mainnet
   const { data } = useENS(address)
-
-  if (!address || !data) {
-    return <ShortAddressLink address={address} />
-  }
-
-  return (
-    <a href={`${url}/address/${address}`} className="break-all hover:underline">
-      {data.displayName}
-    </a>
-  )
+  if (!address || !data?.displayName) return <ShortAddressLink address={address} />
+  return <ExplorerLink address={address} label={data.displayName} />
 }

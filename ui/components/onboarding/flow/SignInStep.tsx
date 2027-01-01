@@ -9,12 +9,18 @@ import {
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
 import { detectInAppBrowser } from '@/lib/utils/inAppBrowser'
 import { useLoginWithEmail, useLoginWithOAuth } from '@/lib/wallet/hooks'
+import home from '@/components/home/citizen/CitizenHome.module.css'
+import form from '@/components/layout/Form.module.css'
+import EmailFix from './EmailFix'
 import FlowButton from './FlowButton'
 import FlowField from './FlowField'
+import FlowHeading from './FlowHeading'
 import LegalLine from './LegalLine'
 import OtpInput from './OtpInput'
 import Spinner from './Spinner'
 import StepTransition from './StepTransition'
+import Waiting from './Waiting'
+import flow from './Flow.module.css'
 
 export type SignInMethod = 'google' | 'email' | 'wallet'
 
@@ -29,6 +35,9 @@ type SignInStepProps = {
 }
 
 const RESEND_SECONDS = 30
+/** Sign-in that has not loaded by now is usually being blocked. */
+const LOAD_TIMEOUT_MS = 15_000
+const GOOGLE_UNFINISHED = 'Google sign-in didn’t finish. Try again, or use your email.'
 
 function GoogleIcon() {
   return (
@@ -93,7 +102,7 @@ export default function SignInStep({
     onError: () => {
       setRedirecting(false)
       setFinishingOAuth(false)
-      setGeneralError('Google sign-in didn’t finish. Try again, or use your email.')
+      setGeneralError(GOOGLE_UNFINISHED)
     },
   })
 
@@ -110,7 +119,10 @@ export default function SignInStep({
   // someone on the spinner.
   useEffect(() => {
     if (!finishingOAuth) return
-    const timer = setTimeout(() => setFinishingOAuth(false), 15_000)
+    const timer = setTimeout(() => {
+      setFinishingOAuth(false)
+      setGeneralError(GOOGLE_UNFINISHED)
+    }, LOAD_TIMEOUT_MS)
     return () => clearTimeout(timer)
   }, [finishingOAuth])
 
@@ -210,7 +222,9 @@ export default function SignInStep({
   }
 
   const start = (method: SignInMethod) => {
-    if (!ready) {
+    const willSend = method !== 'email' || isValidEmail(email.trim())
+    if (!ready && willSend) {
+      setGeneralError(null)
       setQueued(method)
       return
     }
@@ -223,7 +237,15 @@ export default function SignInStep({
   startRef.current = start
 
   useEffect(() => {
-    if (ready && queued) startRef.current(queued)
+    if (!queued) return
+    if (ready) return startRef.current(queued)
+    const timer = setTimeout(() => {
+      setQueued(null)
+      setGeneralError(
+        'Sign-in didn’t load. Check your internet, turn off any ad blocker for this site, then reload the page.'
+      )
+    }, LOAD_TIMEOUT_MS)
+    return () => clearTimeout(timer)
   }, [ready, queued])
 
   const address = email.trim().toLowerCase()
@@ -234,40 +256,32 @@ export default function SignInStep({
   return (
     <StepTransition stepKey={stepKey}>
       {finishingOAuth ? (
-        <div className="flex flex-col items-center gap-4 py-24 text-slate-300" role="status">
-          <Spinner className="h-6 w-6" />
-          <p className="text-base">Signing you in</p>
-        </div>
+        <Waiting label="Signing you in" />
       ) : phase === 'code' ? (
-        <div data-testid="onboarding-code-step" className="text-center">
-          <h1 className="text-2xl font-semibold tracking-tight text-white sm:text-[28px]">
-            Check your email
-          </h1>
-          <p className="mt-2 text-[15px] leading-relaxed text-slate-400" aria-live="polite">
+        <div data-testid="onboarding-code-step" className={flow.step}>
+          <FlowHeading title="Check your email" live>
             {sending ? 'Sending a code to ' : 'We sent a code to '}
-            <span className="break-all font-medium text-slate-100">{address}</span>
-          </p>
-          <div className="mt-7">
-            <OtpInput
-              value={code}
-              onChange={(next) => {
-                setCode(next)
-                if (codeError) setCodeError(null)
-              }}
-              onComplete={verify}
-              disabled={codeState !== 'idle'}
-              invalid={Boolean(codeError)}
-              verified={codeState === 'verified'}
-            />
-          </div>
-          <div className="mt-3 flex min-h-[24px] items-center justify-center text-sm">
+            <strong>{address}</strong>
+          </FlowHeading>
+          <OtpInput
+            value={code}
+            onChange={(next) => {
+              setCode(next)
+              if (codeError) setCodeError(null)
+            }}
+            onComplete={verify}
+            disabled={codeState !== 'idle'}
+            invalid={Boolean(codeError)}
+            verified={codeState === 'verified'}
+          />
+          <div className={flow.codeNote}>
             {codeError ? (
-              <p role="alert" className="text-rose-300">
+              <p role="alert" className={flow.alert}>
                 {codeError}
               </p>
             ) : codeState !== 'idle' ? (
-              <p role="status" className="flex items-center gap-2 text-slate-300">
-                <Spinner className="h-3.5 w-3.5" />
+              <p role="status" className={flow.text}>
+                <Spinner />
                 Signing you in
               </p>
             ) : null}
@@ -277,12 +291,12 @@ export default function SignInStep({
               href={inbox.href}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-3 inline-flex min-h-[48px] w-full items-center justify-center rounded-xl border border-white/15 bg-white/[0.04] text-[15px] font-medium text-white transition-colors hover:border-white/30 hover:bg-white/[0.08]"
+              className={`${home.ghost} ${flow.fill}`}
             >
               {inbox.label}
             </a>
           )}
-          <div className="mt-3 flex items-center justify-between">
+          <div className={`${flow.between} pt-3`}>
             <FlowButton
               variant="quiet"
               disabled={codeState !== 'idle'}
@@ -304,21 +318,23 @@ export default function SignInStep({
               }}
             >
               <span className="tabular-nums">
-                {resendIn > 0 ? `Resend in ${resendIn}s` : 'Resend code'}
+                {resendIn > 0 ? `Send again in ${resendIn}s` : 'Send a new code'}
               </span>
             </FlowButton>
           </div>
         </div>
       ) : (
-        <div data-testid="onboarding-sign-in-step" className="text-center">
-          <h1 className="text-2xl font-semibold tracking-tight text-white sm:text-[28px]">
-            {title}
-          </h1>
-          {subtitle && (
-            <div className="mt-2 text-[15px] leading-relaxed text-slate-400">{subtitle}</div>
-          )}
-          {hero && <div className="pt-6 text-left">{hero}</div>}
-          <div className={`space-y-3 ${hero ? 'mt-5' : 'mt-7'}`}>
+        <div data-testid="onboarding-sign-in-step" className={hero ? flow.split : flow.step}>
+          <div className={flow.head}>
+            <FlowHeading title={title}>{subtitle}</FlowHeading>
+          </div>
+          {hero && <div className={flow.pass}>{hero}</div>}
+          <div className={`${flow.tight} ${hero ? flow.body : ''}`}>
+            {generalError && (
+              <p role="alert" data-tone="bad" className={form.notice}>
+                {generalError}
+              </p>
+            )}
             {!inApp && (
               <>
                 <FlowButton
@@ -330,10 +346,8 @@ export default function SignInStep({
                 >
                   Continue with Google
                 </FlowButton>
-                <div className="flex items-center gap-3 py-1 text-xs text-slate-500" aria-hidden>
-                  <span className="h-px flex-1 bg-white/10" />
+                <div className={flow.or} aria-hidden>
                   or
-                  <span className="h-px flex-1 bg-white/10" />
                 </div>
               </>
             )}
@@ -343,7 +357,7 @@ export default function SignInStep({
                 start('email')
               }}
               noValidate
-              className="space-y-3"
+              className={flow.tight}
             >
               <FlowField
                 ref={emailRef}
@@ -369,20 +383,13 @@ export default function SignInStep({
                 }}
               />
               {suggestion && !emailError && (
-                <button
-                  type="button"
-                  onClick={() => {
+                <EmailFix
+                  suggestion={suggestion}
+                  onUse={() => {
                     setEmail(suggestion)
                     onEmailChange?.(suggestion)
                   }}
-                  className="block min-h-[32px] text-left text-[13px] text-slate-400"
-                >
-                  Did you mean{' '}
-                  <span className="font-medium text-indigo-300 underline underline-offset-2">
-                    {suggestion}
-                  </span>
-                  ?
-                </button>
+                />
               )}
               <FlowButton
                 id="onboarding-email-button"
@@ -399,17 +406,12 @@ export default function SignInStep({
               icon={<WalletIcon className="h-5 w-5" aria-hidden />}
               pending={queued === 'wallet'}
               onClick={() => start('wallet')}
-              className="w-full"
+              className="justify-self-center"
             >
               I already have a wallet
             </FlowButton>
+            <LegalLine />
           </div>
-          {generalError && (
-            <p role="alert" className="mt-3 text-sm text-rose-300">
-              {generalError}
-            </p>
-          )}
-          <LegalLine className="mt-5" />
         </div>
       )}
     </StepTransition>

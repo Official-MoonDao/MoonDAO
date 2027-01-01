@@ -86,7 +86,18 @@ const LOST = [
 ]
 
 /** Worst thing hit first: the line and the headline both follow this order. */
-const DAMAGE_ORDER: StructureId[] = ['tankfarm', 'booster', 'tower2', 'tower', 'hopper', 'mount', 'mount2', 'arms', 'plant', 'highway']
+const DAMAGE_ORDER: StructureId[] = [
+  'tankfarm',
+  'booster',
+  'tower2',
+  'tower',
+  'hopper',
+  'mount',
+  'mount2',
+  'arms',
+  'plant',
+  'highway',
+]
 
 const DAMAGE_LINES: Record<StructureId, string[]> = {
   tankfarm: [
@@ -100,12 +111,24 @@ const DAMAGE_LINES: Record<StructureId, string[]> = {
     'The booster was just hanging there, minding its own business.',
   ],
   tower2: ['Wrong tower. Also, it is not a tower any more.', 'You had two towers this morning.'],
-  tower: ['You were meant to stop next to the tower, not inside it.', 'The tower caught the ship. With its face.'],
-  hopper: ['You hit the old hopper. The hopper! It survived everything but you.', 'Of all the things to land on, you picked the monument.'],
-  mount: ['Missed the arms. Found the launch mount.', 'The mount is for taking off from. You had the right idea, wrong direction.'],
+  tower: [
+    'You were meant to stop next to the tower, not inside it.',
+    'The tower caught the ship. With its face.',
+  ],
+  hopper: [
+    'You hit the old hopper. The hopper! It survived everything but you.',
+    'Of all the things to land on, you picked the monument.',
+  ],
+  mount: [
+    'Missed the arms. Found the launch mount.',
+    'The mount is for taking off from. You had the right idea, wrong direction.',
+  ],
   mount2: ['That was the other pad. It was not involved until now.'],
   arms: CRASH_ARMS,
-  plant: ['The ground equipment broke your fall. And the ground equipment.', 'Somebody was going to use that.'],
+  plant: [
+    'The ground equipment broke your fall. And the ground equipment.',
+    'Somebody was going to use that.',
+  ],
   highway: ['Highway 4 is closed until further notice.', 'You landed on the only road out.'],
 }
 
@@ -145,16 +168,20 @@ export function verdictFor(r: FlightResult, seed: number): string {
 export function outcomeHeadline(r: FlightResult): string {
   switch (r.outcome) {
     case 'caught':
-      if (r.hard) return 'Hard catch · saved by the flaps'
+      if (r.hard) return 'Hard catch, saved by the flaps'
       return r.closingSpeed < 3.6 ? 'Caught' : 'Caught, firmly'
     case 'splashdown':
       return 'Splashdown'
     case 'ditched':
-      return 'Set down. No legs'
+      return 'Set down, but it has no legs'
     case 'lost':
       return 'Lost the ship'
     default:
-      return r.damage.length > 2 ? 'Starbase is on fire' : r.damage.length ? 'Base damaged' : 'RUD · no catch'
+      return r.damage.length > 2
+        ? 'Starbase is on fire'
+        : r.damage.length
+        ? 'Base damaged'
+        : 'Crashed. No catch'
   }
 }
 
@@ -167,10 +194,21 @@ export function bragLine(r: FlightResult): string {
   if (r.outcome === 'caught') {
     // What the Catch figure was measured on, then the arrival. The ship comes
     // in over the tower, so nearer the tower is short and nearer the arm tips is long.
-    const along = Math.abs(r.along) < 0.05 ? 'on the mark' : `${Math.abs(r.along).toFixed(1)} m ${r.along > 0 ? 'short' : 'long'}`
-    return `${Math.abs(r.across).toFixed(1)} m off center · ${along} · ${r.catchTilt.toFixed(1)}° tilt · ${r.closingSpeed.toFixed(1)} m/s`
+    const along =
+      Math.abs(r.along) < 0.05
+        ? 'on the mark'
+        : `${Math.abs(r.along).toFixed(1)} m ${r.along > 0 ? 'short' : 'long'}`
+    return `${Math.abs(r.across).toFixed(1)} m off center · ${along} · ${r.catchTilt.toFixed(
+      1
+    )}° tilt · ${r.closingSpeed.toFixed(1)} m/s`
   }
-  if (r.damage.length) return `${r.damage.length} ${r.damage.length === 1 ? 'structure' : 'structures'} hit · ${Math.round(r.closingSpeed)} m/s at impact`
-  if (r.outcome === 'splashdown' || r.outcome === 'ditched') return `${r.closingSpeed.toFixed(1)} m/s at touchdown · ${Math.round(r.closest)} m from the arms`
+  if (r.damage.length)
+    return `${r.damage.length} ${
+      r.damage.length === 1 ? 'structure' : 'structures'
+    } hit · ${Math.round(r.closingSpeed)} m/s at impact`
+  if (r.outcome === 'splashdown' || r.outcome === 'ditched')
+    return `${r.closingSpeed.toFixed(1)} m/s at touchdown · ${Math.round(
+      r.closest
+    )} m from the arms`
   return `Closest to the arms: ${Math.round(r.closest)} m`
 }

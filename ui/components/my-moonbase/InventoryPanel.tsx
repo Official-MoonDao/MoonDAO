@@ -41,9 +41,9 @@ function RaceField({
   return (
     <div ref={ref} className="mx-1 mb-3 mt-1 rounded-lg bg-white/[0.04] p-2">
       {race.closedReason ? (
-        <p className="px-1.5 py-1 text-[13px] text-amber-200">{race.closedReason}</p>
+        <p className="px-1.5 py-1 text-sm text-amber-200">{race.closedReason}</p>
       ) : (
-        <p className="px-1.5 pb-1 text-[13px] text-white/50">
+        <p className="px-1.5 pb-1 text-sm text-white/70">
           Who wins this one? Your pick is free and unlocks its hardware.
         </p>
       )}
@@ -58,10 +58,10 @@ function RaceField({
               />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm text-white">{asset.project.name}</span>
-                <span className="block truncate text-[13px] text-white/50">{asset.orgName}</span>
+                <span className="block truncate text-sm text-white/70">{asset.orgName}</span>
               </span>
               {mine ? (
-                <span className="flex shrink-0 items-center gap-1 text-[13px] font-medium text-white/70">
+                <span className="flex shrink-0 items-center gap-1 text-sm font-medium text-white/70">
                   <CheckIcon className="h-3 w-3" />
                   Your pick
                 </span>
@@ -70,7 +70,7 @@ function RaceField({
                   type="button"
                   disabled={!!race.closedReason}
                   onClick={() => onPredict(race.goal.id, index, asset.project.name)}
-                  className={`${HUD_PRIMARY} shrink-0 px-2.5 py-1 text-[13px]`}
+                  className={`${HUD_PRIMARY} shrink-0 px-2.5 py-1 text-sm`}
                 >
                   Predict
                 </button>
@@ -81,7 +81,7 @@ function RaceField({
       </ul>
       <Link
         href={raceHref(race.goal.id)}
-        className={`mt-2 inline-block px-1.5 text-[13px] text-white/60 ${HUD_LINK}`}
+        className={`mt-2 inline-block px-1.5 text-sm text-white/70 ${HUD_LINK}`}
       >
         Odds and details on Moon Base Zero
       </Link>
@@ -101,7 +101,7 @@ function StatusNote({
   onRetry: () => void
 }) {
   if (status === 'loading') {
-    return <p className="text-sm text-white/55">Reading your predictions…</p>
+    return <p className="text-sm text-white/70">Reading your predictions…</p>
   }
   if (status === 'error') {
     return (
@@ -131,7 +131,7 @@ function StatusNote({
         <button
           type="button"
           onClick={onSignIn}
-          className={`text-[13px] text-white/70 ${HUD_LINK}`}
+          className={`text-sm text-white/70 ${HUD_LINK}`}
         >
           Already predicted? Sign in
         </button>
@@ -182,7 +182,7 @@ export default function InventoryPanel({
     <div className={`${HUD_PANEL} flex min-h-0 overflow-hidden w-full flex-col`}>
       <div className="flex items-baseline justify-between gap-3 px-5 pt-4">
         <h2 className="text-base font-semibold text-white">Your hardware</h2>
-        <span className="text-[13px] text-white/45">
+        <span className="text-sm text-white/70">
           {predicted.length} of {races.length} races predicted
         </span>
       </div>
@@ -202,14 +202,14 @@ export default function InventoryPanel({
           return (
           <section key={goal.id}>
             <div className="flex items-center gap-2 px-2">
-              <h3 className="min-w-0 flex-1 truncate text-[13px] font-medium text-white/50">
+              <h3 className="min-w-0 flex-1 truncate text-sm font-medium text-white/70">
                 {goal.title}
               </h3>
               <button
                 type="button"
                 onClick={() => toggle(goal.id)}
                 aria-expanded={open}
-                className={`shrink-0 text-[13px] text-white/70 ${HUD_LINK}`}
+                className={`shrink-0 text-sm text-white/70 ${HUD_LINK}`}
               >
                 {open ? 'Done' : 'Change'}
               </button>
@@ -235,7 +235,7 @@ export default function InventoryPanel({
                       <span className="block truncate text-sm font-medium text-white">
                         {asset.project.name}
                       </span>
-                      <span className="block truncate text-[13px] text-white/45">
+                      <span className="block truncate text-sm text-white/70">
                         {asset.orgName}
                       </span>
                     </span>
@@ -243,7 +243,7 @@ export default function InventoryPanel({
                       <button
                         type="button"
                         onClick={() => onFind(id)}
-                        className={`${HUD_SECONDARY} shrink-0 gap-1.5 px-2.5 py-1 text-[13px]`}
+                        className={`${HUD_SECONDARY} shrink-0 gap-1.5 px-2.5 py-1 text-sm`}
                       >
                         Find
                       </button>
@@ -254,7 +254,7 @@ export default function InventoryPanel({
                         aria-pressed={placing}
                         className={`${
                           placing ? HUD_SECONDARY : HUD_PRIMARY
-                        } shrink-0 px-3 py-1 text-[13px]`}
+                        } shrink-0 px-3 py-1 text-sm`}
                       >
                         {placing ? 'Placing' : 'Place'}
                       </button>
@@ -269,7 +269,7 @@ export default function InventoryPanel({
 
         {unpicked.length > 0 && (
           <section>
-            <h3 className="px-2 text-[13px] font-medium text-white/50">
+            <h3 className="px-2 text-sm font-medium text-white/70">
               Predict to unlock
             </h3>
             <ul className="mt-1 space-y-0.5">
@@ -285,12 +285,12 @@ export default function InventoryPanel({
                         open ? 'bg-white/[0.07] text-white' : 'text-white/70'
                       }`}
                     >
-                      <LockClosedIcon className="h-3.5 w-3.5 shrink-0 text-white/45" />
-                      <span className="min-w-0 flex-1 truncate">
+                      <LockClosedIcon className="h-3.5 w-3.5 shrink-0 text-white/70" />
+                      <span className="min-w-0 flex-1">
                         {race.goal.title}
                       </span>
                       <ChevronDownIcon
-                        className={`h-3.5 w-3.5 shrink-0 text-white/50 transition-transform duration-200 motion-reduce:transition-none ${
+                        className={`h-3.5 w-3.5 shrink-0 text-white/70 transition-transform duration-200 motion-reduce:transition-none ${
                           open ? 'rotate-180' : ''
                         }`}
                       />

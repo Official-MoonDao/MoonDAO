@@ -2,7 +2,10 @@ import ERC20ABI from 'const/abis/ERC20.json'
 import { DEFAULT_CHAIN_V5 } from 'const/defaultChain'
 import { useRef } from 'react'
 import {
+  decodedTokenTransfer,
+  formatTokenAmount,
   getTransactionDisplayValue,
+  isEthTransfer,
   isTokenTransfer,
   resolveTokenHint,
   SafeTxLike,
@@ -34,8 +37,7 @@ function useErc20Meta(address: string | undefined, enabled: boolean) {
   })
 
   // useRead starts with isLoading=false, then flips true once the contract
-  // exists. Only treat a missing result as "read finished" after that flip,
-  // so we never flash an 18-decimal guess for a 6-decimal token.
+  // exists. Only treat a missing result as "read finished" after that flip.
   const sawLoading = useRef(false)
   if (symbolLoading || decimalsLoading) sawLoading.current = true
   const settled = sawLoading.current && !symbolLoading && !decimalsLoading
@@ -47,6 +49,7 @@ function useErc20Meta(address: string | undefined, enabled: boolean) {
   }
 }
 
+/** "250.5 USDC", to go after "Send". */
 export default function SafeTransactionAmount({
   transaction,
   tokenBalances,
@@ -54,39 +57,39 @@ export default function SafeTransactionAmount({
   const tokenTransfer = isTokenTransfer(transaction)
   const hint = resolveTokenHint(transaction, tokenBalances)
   const chain = useErc20Meta(transaction.to, tokenTransfer && !hint)
+  const testId = transaction.safeTxHash
+    ? `transaction-value-${transaction.safeTxHash}`
+    : 'transaction-value'
 
-  const decimals = hint?.decimals ?? chain.decimals ?? (chain.settled ? 18 : undefined)
-  const symbol = hint?.symbol || chain.symbol || (chain.settled ? 'tokens' : undefined)
+  if (isEthTransfer(transaction)) {
+    return <span data-testid={testId}>{formatTokenAmount(transaction.value, 18)} ETH</span>
+  }
+
+  const decimals = hint?.decimals ?? chain.decimals
+  const symbol = hint?.symbol || chain.symbol || 'tokens'
   const display = getTransactionDisplayValue(
     transaction,
     decimals != null ? { decimals, symbol } : undefined
   )
-
-  if (!display) {
-    if (!tokenTransfer || hint || chain.settled) return null
+  if (display) {
     return (
-      <div className="flex items-center justify-between gap-4 text-sm">
-        <span className="text-slate-500 shrink-0">Amount</span>
-        <span className="text-slate-500" aria-hidden="true">
-          …
-        </span>
-      </div>
+      <span data-testid={testId}>
+        {display.amount} {display.symbol}
+      </span>
     )
   }
 
+  // Without its decimals the amount can only be a guess, and a signer would act on it.
+  const transfer = decodedTokenTransfer(transaction)
+  if (!transfer) return <span data-testid={testId}>tokens (the amount can&rsquo;t be read)</span>
+  if (!chain.settled) return <span aria-label="tokens, loading the amount">…</span>
+  const token = chain.symbol || 'an unknown token'
   return (
-    <div className="flex items-center justify-between gap-4 text-sm">
-      <span className="text-slate-500 shrink-0">{tokenTransfer ? 'Amount' : 'Value'}</span>
-      <span
-        data-testid={
-          transaction.safeTxHash
-            ? `transaction-value-${transaction.safeTxHash}`
-            : 'transaction-value'
-        }
-        className="font-semibold text-white"
-      >
-        {display.amount} {display.symbol}
-      </span>
-    </div>
+    <span data-testid={testId}>
+      {/* The same call moves an amount of a token, or the one NFT with that number. */}
+      {transfer.method === 'transferFrom'
+        ? `${token}: number ${transfer.amount}, or that many units`
+        : `${transfer.amount} units of ${token}`}
+    </span>
   )
 }

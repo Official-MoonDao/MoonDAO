@@ -1,63 +1,99 @@
+import type { ReactNode } from 'react'
 import type { DocsPageProps } from '@/lib/docs/types'
-import ReportBugButton from '@/components/layout/ReportBugButton'
+import directory from '@/components/directory/Directory.module.css'
+import Backdrop from '@/components/home/citizen/Backdrop'
+import home from '@/components/home/citizen/CitizenHome.module.css'
 import DocMarkdown from './DocMarkdown'
 import DocsBacklinks from './DocsBacklinks'
 import DocsBreadcrumbs from './DocsBreadcrumbs'
 import DocsSearch from './DocsSearch'
 import DocsSidebar from './DocsSidebar'
 import DocsTOC from './DocsTOC'
+import styles from './Docs.module.css'
+
+/** Fewer headings than this fit on a screen or two, so a list of them helps nobody. */
+const MIN_CONTENTS = 3
+
+/** `docs/ticket-to-zero-g` to `ticket to zero g`. */
+const topicName = (tag: string) => tag.split('/').pop()!.replace(/-/g, ' ')
+
+function Folded({
+  title,
+  className = '',
+  children,
+}: {
+  title: string
+  className?: string
+  children: ReactNode
+}) {
+  return (
+    <details className={className}>
+      <summary>
+        {title}
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
+          <path d="m6 9 6 6 6-6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+        </svg>
+      </summary>
+      <div>{children}</div>
+    </details>
+  )
+}
 
 export default function DocsLayout({ page }: { page: DocsPageProps }) {
+  const contents = page.toc.length >= MIN_CONTENTS
+
   return (
-    <div className="flex w-full min-h-[calc(100vh-4rem)]">
-      <aside className="hidden lg:flex flex-col w-72 shrink-0 border-r border-white/10 bg-black/20 px-4 py-6 sticky top-16 h-[calc(100vh-4rem)] overflow-y-auto">
-        <DocsSearch />
-        <DocsSidebar currentSlug={page.slug} />
-      </aside>
-
-      <div className="flex-1 min-w-0">
-        <div className="lg:hidden px-4 pt-4">
-          <details className="bg-black/30 border border-white/10 rounded-xl p-3">
-            <summary className="cursor-pointer text-sm text-white/70">Documentation menu</summary>
-            <div className="mt-3">
-              <DocsSearch />
-              <DocsSidebar currentSlug={page.slug} />
-            </div>
-          </details>
+    <div className={`${home.root} ${directory.page} ${styles.page}`}>
+      <header className={`${directory.header} ${home.print}`}>
+        <Backdrop src="/assets/home-print/map-lines.webp" priority>
+          <div className={directory.shade} />
+        </Backdrop>
+        <div className={home.wrap}>
+          <DocsBreadcrumbs crumbs={page.breadcrumbs} />
+          <h1 className={`${home.display} ${styles.title}`}>{page.title}</h1>
         </div>
+      </header>
 
-        <div className="flex">
-          <main className="flex-1 min-w-0 px-4 sm:px-8 py-8 max-w-3xl mx-auto">
-            <DocsBreadcrumbs crumbs={page.breadcrumbs} />
-            <p className="text-[11px] uppercase tracking-wider text-white/30 mb-2">
-              {page.kind === 'doc' ? page.slug : page.kind}
-            </p>
-            <h1 className="font-heading font-semibold text-2xl md:text-3xl text-white mb-4">
-              {page.title}
-            </h1>
-            {page.tags.length > 0 && (
-              <div className="flex flex-wrap gap-2 mb-6">
-                {page.tags.map((tag) => (
-                  <a
-                    key={tag}
-                    href={`/docs/tags/${tag.toLowerCase()}`}
-                    className="text-[11px] px-2 py-0.5 rounded-full bg-white/5 text-white/50 hover:text-white"
-                  >
-                    {tag}
-                  </a>
-                ))}
-              </div>
-            )}
-            <DocMarkdown content={page.content} />
-            <DocsBacklinks items={page.backlinks} />
-            <div className="mt-10 pt-6 border-t border-white/10">
-              <ReportBugButton />
-            </div>
-          </main>
-
-          <aside className="hidden xl:block w-56 shrink-0 px-4 py-8 sticky top-16 h-[calc(100vh-4rem)] overflow-y-auto">
-            <DocsTOC items={page.toc} />
+      <div className={`${home.wrap} ${directory.content}`}>
+        <div className={styles.columns} data-contents={contents}>
+          <aside className={styles.side}>
+            <DocsSearch />
+            <DocsSidebar currentSlug={page.slug} />
           </aside>
+
+          <article className={styles.article}>
+            <div className={styles.folded}>
+              <Folded title="All docs" className={styles.foldedMenu}>
+                <DocsSearch />
+                <DocsSidebar currentSlug={page.slug} />
+              </Folded>
+              {contents && (
+                <Folded title="On this page" className={styles.foldedContents}>
+                  <DocsTOC items={page.toc} heading={false} />
+                </Folded>
+              )}
+            </div>
+            <DocMarkdown content={page.content} title={page.title} />
+            <DocsBacklinks items={page.backlinks} />
+            {page.tags.length > 0 && (
+              <section className={styles.links}>
+                <h2 className={home.title}>Topics</h2>
+                <ul className={styles.topics}>
+                  {page.tags.map((tag) => (
+                    <li key={tag}>
+                      <a href={`/docs/tags/${tag.toLowerCase()}`}>{topicName(tag)}</a>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </article>
+
+          {contents && (
+            <aside className={styles.contents}>
+              <DocsTOC items={page.toc} />
+            </aside>
+          )}
         </div>
       </div>
     </div>

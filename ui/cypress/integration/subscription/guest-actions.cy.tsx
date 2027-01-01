@@ -14,9 +14,7 @@ describe('<GuestActions />', () => {
     // Component tests have no Next API routes, so answer the /api/rpc proxy
     // at the network layer. getRenewalPrice → 0.01 ETH keeps both branches
     // deterministic: balance 0 < cost, balance 1 >= cost.
-    interceptRpc((method) =>
-      method === 'eth_call' ? encodeUint(10n ** 16n) : undefined
-    )
+    interceptRpc((method) => (method === 'eth_call' ? encodeUint(10n ** 16n) : undefined))
 
     props = {
       nativeBalance: 0,
@@ -37,8 +35,8 @@ describe('<GuestActions />', () => {
         <GuestActions {...props} />
       </TestnetProviders>
     )
-    cy.get('.header').should('exist')
-    cy.contains('Add Funds').should('exist')
+    cy.contains('h2', 'Next step').should('exist')
+    cy.contains('Add funds').should('exist')
   })
 
   it('Renders component with become citizen action if native balance >= cost of citizen nft', () => {
@@ -47,7 +45,7 @@ describe('<GuestActions />', () => {
         <GuestActions {...props} address={ZERO_ADDRESS} nativeBalance={1} />
       </TestnetProviders>
     )
-    cy.get('.header').should('exist')
+    cy.contains('h2', 'Next step').should('exist')
     cy.contains('Become a Citizen').should('exist')
   })
 })

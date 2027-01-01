@@ -1,0 +1,84 @@
+/* Rows of figures. Uses the tokens on `:root` in styles/globals.css. */
+
+/* Scrolls sideways inside itself when a phone is too narrow for the columns. */
+.scroll {
+  position: relative;
+  margin-top: 0.75rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.scroll:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 2px;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 1rem;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th,
+.table td {
+  padding: 0.7rem 1.25rem 0.7rem 0;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: baseline;
+}
+
+.table th:last-child,
+.table td:last-child {
+  padding-right: 0;
+}
+
+.table thead th {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.table tbody th {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.table .number {
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* The line everything above it adds up to. */
+.table .total > * {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.table .muted {
+  color: var(--muted);
+}
+
+/* Under a value, in the same cell. */
+.table small {
+  display: block;
+  color: var(--muted);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.quiet {
+  color: var(--muted);
+}
+
+.good {
+  color: var(--good);
+}
+
+.warn {
+  color: var(--sun);
+}
+
+.bad {
+  color: var(--bad);
+}

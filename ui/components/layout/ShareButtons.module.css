@@ -1,0 +1,10 @@
+/* Side by side, or one above the other where they don't both fit. */
+.share {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.share > * {
+  flex: 1 1 8.5rem;
+}

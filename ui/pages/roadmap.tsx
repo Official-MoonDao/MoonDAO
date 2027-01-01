@@ -3,7 +3,7 @@ import Link from 'next/link'
 import DirectoryShell from '@/components/directory/DirectoryShell'
 import home from '@/components/home/citizen/CitizenHome.module.css'
 import WebsiteHead from '@/components/layout/Head'
-import { NoticeFooter } from '@/components/layout/NoticeFooter'
+import { HELP_NOTICE, NoticeFooter } from '@/components/layout/NoticeFooter'
 import styles from '@/components/roadmap/Roadmap.module.css'
 
 type Phase = {
@@ -259,13 +259,7 @@ export default function Roadmap() {
           </div>
         </div>
       </DirectoryShell>
-      <NoticeFooter
-        defaultTitle="Need Help?"
-        defaultDescription="Submit a ticket in the support channel on MoonDAO's Discord!"
-        defaultButtonText="Submit a Ticket"
-        defaultButtonLink="https://moondao.com/discord"
-        isFullwidth
-      />
+      <NoticeFooter {...HELP_NOTICE} isFullwidth />
     </>
   )
 }

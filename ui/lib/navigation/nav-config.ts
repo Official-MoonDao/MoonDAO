@@ -18,7 +18,7 @@ export type NavGroup = NavItem & {
    * Shown in the top bar, the mobile drawer, and the footer.
    *
    * A group's own `href` is its first destination, so it never appears here
-   * too — that double-listing ("Projects" and "Explore Projects" pointing at
+   * too — that double-listing ("Projects" and "Explore projects" pointing at
    * `/projects`) is what made the old menu twice the size it needed to be.
    */
   children: NavItem[]
@@ -41,13 +41,13 @@ export type NavGroup = NavItem & {
  *
  * `useNavigation` (top bar + mobile drawer) and `ExpandedFooter` both read
  * from here. They used to keep their own hand-written copies, which had
- * already drifted apart — "Create a Team" pointed at `/team` in the bar and
+ * already drifted apart — "Create a team" pointed at `/team` in the bar and
  * `/join` in the footer, and the footer never grew columns for Moon Base Zero
  * or DePrize at all.
  */
 export const NAV_GROUPS: NavGroup[] = [
   {
-    name: 'Network Directory',
+    name: 'Network directory',
     href: '/network',
     icon: UserGroupIcon,
     children: [
@@ -58,7 +58,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { name: 'Jobs', href: '/jobs' },
       { name: 'Marketplace', href: '/marketplace' },
     ],
-    footerOnly: [{ name: 'Create a Team', href: '/team' }],
+    footerOnly: [{ name: 'Create a team', href: '/team' }],
     ownedPaths: ['/network', '/map', '/jobs', '/marketplace', '/citizen', '/team', '/join'],
   },
   {
@@ -69,13 +69,13 @@ export const NAV_GROUPS: NavGroup[] = [
     href: '/projects-overview',
     icon: WrenchScrewdriverIcon,
     children: [
-      { name: 'Explore Projects', href: '/projects' },
-      { name: 'Propose a Project', href: '/proposals' },
-      { name: 'Submit a Contribution', href: '/contributions' },
+      { name: 'Explore projects', href: '/projects' },
+      { name: 'Propose a project', href: '/proposals' },
+      { name: 'Submit a contribution', href: '/contributions' },
     ],
     footerOnly: [
-      { name: 'Proposal Template', href: '/proposal-template' },
-      { name: 'Final Reports', href: '/final-reports' },
+      { name: 'Proposal template', href: '/proposal-template' },
+      { name: 'Final reports', href: '/final-reports' },
     ],
     ownedPaths: [
       '/projects',
@@ -95,8 +95,8 @@ export const NAV_GROUPS: NavGroup[] = [
     // Governance lives under Learn: reading how the DAO decides things is a
     // different errand from acquiring, locking or bridging the token.
     children: [
-      { name: 'Get $MOONEY', href: '/get-mooney' },
-      { name: 'Lock & vote', href: '/lock' },
+      { name: 'Get MOONEY', href: '/get-mooney' },
+      { name: 'Lock MOONEY', href: '/lock' },
       { name: 'Proposals', href: '/governance-proposals' },
       { name: 'Bridge', href: '/bridge' },
     ],
@@ -123,12 +123,12 @@ export const NAV_GROUPS: NavGroup[] = [
       // this addresses the mission page directly rather than paying for a round
       // trip through it. The leaderboard is a tab on that same page, so it is
       // not listed separately here.
-      { name: 'Send Frank to Space', href: '/mission/4' },
+      { name: 'Send Frank to space', href: '/mission/4' },
       { name: 'Moon Base Zero', href: '/moonbase' },
       { name: 'My Moonbase', href: '/moonbase/mine' },
       { name: 'DePrize', href: '/deprize' },
     ],
-    footerOnly: [{ name: 'Path Forward Vote', href: '/overview-path-vote' }],
+    footerOnly: [{ name: 'Path forward vote', href: '/overview-path-vote' }],
     ownedPaths: [
       '/launch',
       '/mission',
@@ -144,7 +144,7 @@ export const NAV_GROUPS: NavGroup[] = [
     icon: FolderIcon,
     children: [
       { name: 'Documentation', href: '/docs' },
-      { name: 'News & Updates', href: '/news' },
+      { name: 'News', href: '/news' },
       { name: 'Town Hall', href: '/townhall' },
       { name: 'Governance', href: '/governance' },
       { name: 'Roadmap', href: '/roadmap' },
@@ -174,7 +174,7 @@ export const NAV_GROUPS: NavGroup[] = [
 
 /** What a citizen can change about their own membership. */
 export const CITIZEN_ACTIONS: NavItem[] = [
-  { name: 'Edit Profile', href: '/citizen/edit' },
+  { name: 'Edit profile', href: '/citizen/edit' },
   { name: 'Settings', href: '/citizen/settings' },
 ]
 
@@ -183,8 +183,8 @@ export const CITIZEN_ACTIONS: NavItem[] = [
  * the account menu behind the avatar alongside their teams and projects.
  */
 export const ACCOUNT_ACTIONS: NavItem[] = [
-  { name: 'Create a Team', href: '/team' },
-  { name: 'Submit a Contribution', href: '/contributions' },
+  { name: 'Create a team', href: '/team' },
+  { name: 'Submit a contribution', href: '/contributions' },
 ]
 
 /** Strips the query string, so `/network?tab=teams` is owned by `/network`. */

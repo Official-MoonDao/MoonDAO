@@ -1,26 +1,24 @@
-'use client'
-
-import Link from 'next/link'
-import { useEffect, useMemo, useState } from 'react'
 import ProjectABI from 'const/abis/Project.json'
-import {
-  DEFAULT_CHAIN_V5,
-  PROJECT_ADDRESSES,
-  PROJECT_TABLE_NAMES,
-} from 'const/config'
+import { DEFAULT_CHAIN_V5, PROJECT_ADDRESSES, PROJECT_TABLE_NAMES } from 'const/config'
+import { useMemo } from 'react'
+import { mutate } from 'swr'
 import { useProjectWearer } from '@/lib/hats/useProjectWearer'
 import { proposalIdPrefix } from '@/lib/nance/constants'
 import { getLinkedEvmAddresses } from '@/lib/privy/linkedEvmAddresses'
-import { useUserProposals } from '@/lib/project/useUserProposals'
+import { useUserProposals, type UserProposal } from '@/lib/project/useUserProposals'
 import { useTablelandQuery } from '@/lib/swr/useTablelandQuery'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import useContract from '@/lib/thirdweb/hooks/useContract'
 import { useActiveAccount, usePrivy } from '@/lib/wallet/hooks'
+import { NavLink } from '../NavLink'
+import styles from '../SiteNav.module.css'
 
 type UserProjectsListProps = {
   variant: 'desktop' | 'mobile'
   onNavigate?: () => void
 }
+
+type ProjectRow = { id: number | string; name?: string; MDP?: number | string | null }
 
 /**
  * The signed-in user's projects and authored proposals.
@@ -44,147 +42,124 @@ export function UserProjectsList({ variant, onNavigate }: UserProjectsListProps)
     chain: membershipChain,
     abi: ProjectABI as any,
   })
-  const { userProjects: projects, isLoading } = useProjectWearer(
+  const { userProjects, isLoading } = useProjectWearer(
     projectContract,
     membershipChain,
     wearerAddresses
   )
 
   // Fetch user's authored proposals from Tableland (check all linked wallets)
-  const { proposals: userProposals, isLoading: proposalsLoading } =
-    useUserProposals(wearerAddresses)
+  const {
+    proposals,
+    isLoading: proposalsLoading,
+    error: proposalsError,
+  } = useUserProposals(wearerAddresses)
 
-  const isContractReady = !!projectContract && !!membershipChain
-  const shouldShowLoading =
+  // Projects are held by token id, but their pages are addressed by MDP number.
+  const projectIds = (userProjects ?? [])
+    .map((project) => Number.parseInt(project.projectId, 10))
+    .filter((id) => Number.isSafeInteger(id))
+  const tableName = PROJECT_TABLE_NAMES[chainSlug]
+  const {
+    data: rows,
+    isLoading: rowsLoading,
+    error: rowsError,
+    mutate: readRowsAgain,
+  } = useTablelandQuery(
+    tableName && projectIds.length
+      ? `SELECT id, name, MDP FROM ${tableName} WHERE id IN (${projectIds.join(',')})`
+      : null
+  )
+
+  const loading =
     wearerAddresses.length > 0 &&
-    (!isContractReady || isLoading || projects === undefined || proposalsLoading)
+    (!projectContract ||
+      isLoading ||
+      userProjects === undefined ||
+      proposalsLoading ||
+      (rowsLoading && !rows))
 
-  // Filter out proposals that already appear as projects (by MDP number)
-  const projectMDPs = useMemo(() => {
-    const set = new Set<number>()
-    projects?.forEach((p: any) => {
-      if (p.MDP != null) set.add(Number(p.MDP))
-    })
-    return set
-  }, [projects])
-
-  const extraProposals = useMemo(() => {
-    if (!userProposals) return []
-    return userProposals.filter((p) => {
-      if (p.MDP == null) return true
-      const mdp = Number(p.MDP)
-      if (!Number.isFinite(mdp)) return true
-      return !projectMDPs.has(mdp)
-    })
-  }, [userProposals, projectMDPs])
-
-  const hasItems = (projects && projects.length > 0) || extraProposals.length > 0
-
-  const isDesktop = variant === 'desktop'
-
-  const baseLinkClass = isDesktop
-    ? 'block px-4 py-2 text-sm transition-all duration-200 mx-2 rounded-lg text-gray-300 hover:text-white hover:bg-purple-500/20 overflow-hidden'
-    : 'text-gray-300 hover:text-white my-3 flex items-center transition-colors duration-200 overflow-hidden'
-
-  const wrap = (content: React.ReactNode, key?: string) =>
-    isDesktop ? (
-      <div key={key}>{content}</div>
-    ) : (
-      <li key={key} className="list-disc marker:text-white group">
-        {content}
-      </li>
-    )
-
-  if (shouldShowLoading) {
-    return wrap(
-      <span
-        className={
-          isDesktop
-            ? 'block px-4 py-2 mx-2 text-gray-400 text-sm'
-            : 'my-3 block text-gray-400 text-sm'
-        }
-      >
-        Loading...
-      </span>
-    )
-  }
-
-  if (!hasItems) {
-    return wrap(
-      <Link href="/proposals" className={baseLinkClass} onClick={onNavigate}>
-        No projects yet — propose one
-      </Link>
-    )
+  const retry = () => {
+    void readRowsAgain()
+    void mutate((key) => typeof key === 'string' && key.startsWith('/api/tableland/user-proposals'))
   }
 
   return (
-    <>
-      {projects?.map((proj: any) =>
-        wrap(
-          <ProjectNavItem
-            projectId={proj.projectId}
-            chainSlug={chainSlug}
-            baseClass={baseLinkClass}
-            onNavigate={onNavigate}
-          />,
-          `proj-${proj.projectId}`
-        )
-      )}
-      {extraProposals.slice(0, 5).map((proposal) =>
-        wrap(
-          <Link
-            href={`/project/${proposal.MDP}`}
-            className={baseLinkClass}
-            onClick={onNavigate}
-          >
-            <span className="truncate">
-              {proposal.MDP ? `${proposalIdPrefix}${proposal.MDP} — ` : ''}
-              {proposal.title}
-            </span>
-          </Link>,
-          `prop-${proposal.MDP}`
-        )
-      )}
-    </>
+    <ProjectLinks
+      projects={loading ? undefined : Array.isArray(rows) ? rows : []}
+      proposals={proposals ?? []}
+      onRetry={rowsError || proposalsError ? retry : undefined}
+      variant={variant}
+      onNavigate={onNavigate}
+    />
   )
 }
 
-function ProjectNavItem({
-  projectId,
-  chainSlug,
-  baseClass,
+type ProjectLinksProps = UserProjectsListProps & {
+  /** `undefined` while they are being read. */
+  projects: ProjectRow[] | undefined
+  proposals: UserProposal[]
+  /** Set when some of them couldn't be read. */
+  onRetry?: () => void
+}
+
+/** Links to these projects, then to the proposals that did not become one. */
+export function ProjectLinks({
+  projects,
+  proposals,
+  onRetry,
+  variant,
   onNavigate,
-}: {
-  projectId: string
-  chainSlug: string
-  baseClass: string
-  onNavigate?: () => void
-}) {
-  const [name, setName] = useState<string | null>(null)
-  const [mdp, setMdp] = useState<string | null>(null)
-  const tableName = PROJECT_TABLE_NAMES[chainSlug]
-  const numericId = parseInt(projectId, 10)
-  const statement =
-    tableName && !isNaN(numericId)
-      ? `SELECT name, MDP FROM ${tableName} WHERE id = ${numericId} LIMIT 1`
-      : null
-  const { data: rows } = useTablelandQuery(statement)
+}: ProjectLinksProps) {
+  const isDesktop = variant === 'desktop'
+  const lineClass = isDesktop ? styles.note : styles.subNote
+  const itemClass = isDesktop ? styles.item : styles.subLink
 
-  useEffect(() => {
-    if (rows && rows[0]) {
-      const row = rows[0] as any
-      setName(row.name || `Project #${projectId}`)
-      if (row.MDP != null) {
-        setMdp(String(row.MDP))
-      }
-    }
-  }, [rows, projectId])
+  if (!projects) return <p className={lineClass}>Loading your projects…</p>
 
-  const href = mdp ? `/project/${mdp}` : `/project/${projectId}`
+  const projectMDPs = new Set(projects.map((project) => Number(project.MDP)))
+  const others = proposals.filter((proposal) => !projectMDPs.has(Number(proposal.MDP)))
+
+  const links = [
+    ...projects.map((project) => ({
+      key: `project-${project.id}`,
+      href: `/project/${project.MDP ?? project.id}`,
+      name: project.name || `Project ${project.id}`,
+    })),
+    ...others.map((proposal) => ({
+      key: `proposal-${proposal.MDP}`,
+      href: `/project/${proposal.MDP}`,
+      name: `${proposalIdPrefix}${proposal.MDP}: ${proposal.title}`,
+    })),
+  ]
 
   return (
-    <Link href={href} className={baseClass} onClick={onNavigate}>
-      {name || `Project #${projectId}`}
-    </Link>
+    <>
+      {links.length > 0 && (
+        <ul>
+          {links.map((link) => (
+            <li key={link.key}>
+              <NavLink href={link.href} className={itemClass} onClick={onNavigate}>
+                <span className={styles.clamp}>{link.name}</span>
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      )}
+      {onRetry ? (
+        <div className={lineClass}>
+          <p>Some of your projects didn&apos;t load.</p>
+          <button type="button" className={styles.retry} onClick={onRetry}>
+            Try again
+          </button>
+        </div>
+      ) : (
+        !links.length && (
+          <NavLink href="/proposals" className={itemClass} onClick={onNavigate}>
+            No projects found. Propose one
+          </NavLink>
+        )
+      )}
+    </>
   )
 }

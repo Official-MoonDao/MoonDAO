@@ -1,4 +1,5 @@
 import Spinner from '@/components/onboarding/flow/Spinner'
+import styles from './Settings.module.css'
 
 type SettingSwitchProps = {
   id?: string
@@ -7,6 +8,11 @@ type SettingSwitchProps = {
   saving?: boolean
   disabled?: boolean
   onToggle: () => void
+}
+
+/** The drawing alone, for a switch that has its words inside the button. */
+export function SwitchTrack({ on }: { on: boolean }) {
+  return <span aria-hidden className={styles.track} data-on={on} />
 }
 
 export default function SettingSwitch({
@@ -27,25 +33,10 @@ export default function SettingSwitch({
       aria-label={label}
       disabled={saving || disabled}
       onClick={onToggle}
-      className={`flex min-h-[44px] items-center gap-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${
-        disabled && !saving
-          ? 'disabled:cursor-not-allowed disabled:opacity-60'
-          : 'disabled:cursor-progress'
-      }`}
+      className={styles.switch}
     >
-      {saving && <Spinner className="h-4 w-4 text-slate-300" />}
-      <span
-        aria-hidden
-        className={`relative h-7 w-12 rounded-full transition-colors duration-200 ${
-          checked ? 'bg-indigo-500' : 'bg-white/15'
-        }`}
-      >
-        <span
-          className={`absolute left-1 top-1 h-5 w-5 rounded-full bg-white transition-transform duration-200 motion-reduce:transition-none ${
-            checked ? 'translate-x-5' : ''
-          }`}
-        />
-      </span>
+      {saving && <Spinner />}
+      <SwitchTrack on={checked} />
     </button>
   )
 }

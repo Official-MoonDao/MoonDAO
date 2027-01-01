@@ -18,8 +18,12 @@ import {
   trackExtendCitizenshipSubmit,
   trackExtendCitizenshipSuccess,
 } from '@/lib/analytics/ga4'
-import { clearCachedCitizenExpiry } from '@/lib/citizen/citizenSubscription'
+import {
+  clearCachedCitizenExpiry,
+  formatCitizenshipExpiryDate,
+} from '@/lib/citizen/citizenSubscription'
 import { settleReferralSoon } from '@/lib/citizen/referralClient'
+import { walletErrorMessage } from '@/lib/deprize/walletError'
 import useETHPrice from '@/lib/etherscan/useETHPrice'
 import { matchesOnrampReturnIntent, readOnrampReturnIntent } from '@/lib/onramp/onrampReturn'
 import { ARBITRUM_CHAIN_ID } from '@/lib/privy/swapTokens'
@@ -48,12 +52,13 @@ import { assertTxSucceeded } from '@/lib/thirdweb/assertTxSucceeded'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import client from '@/lib/thirdweb/client'
 import { useActiveAccount, usePrivy, useWallets } from '@/lib/wallet/hooks'
-import Input from '../layout/Input'
 import { LoadingSpinner } from '../layout/LoadingSpinner'
-import Modal from '../layout/Modal'
+import SiteDialog from '../layout/SiteDialog'
 import { FundOnrampModal } from '../onramp/FundOnrampModal'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
 import SwapModal from '../swap/SwapModal'
+import home from '../home/citizen/CitizenHome.module.css'
+import form from '../layout/Form.module.css'
 
 // Generous upper bound for the renew call's gas; on Arbitrum this is a
 // fraction of a cent, so over-reserving is cheaper than a failed tx.
@@ -96,6 +101,8 @@ export function SubscriptionModal({
   const account = useActiveAccount()
   const address = account?.address
   const [isLoading, setIsLoading] = useState(false)
+  const [awaitingFunds, setAwaitingFunds] = useState(false)
+  const term = type === 'team' ? 'team plan' : 'citizenship'
   const yearsStorageKey = `moondao.renewalYears.${type}`
   const [years, setYears] = useState<number>(() => {
     if (typeof window === 'undefined') return 1
@@ -154,7 +161,6 @@ export function SubscriptionModal({
   const quotedYears = Number.isFinite(years) && years >= 1 ? years : 1
   const {
     quote,
-    isLoading: isLoadingSubscriptionCost,
     failed: priceFailed,
     retry: retryPrice,
   } = useRenewalQuote(
@@ -349,7 +355,7 @@ export function SubscriptionModal({
         // Our estimate was short (e.g. a gas spike) — fall back to the
         // funding flow instead of surfacing the raw RPC error.
         const shortfall = await getShortfallWei().catch(() => BigInt(0))
-        const fallback = payCost ?? BigInt(subscriptionCost ?? 0)
+        const fallback = payCost ?? BigInt(0)
         await handleShortfall(shortfall > BigInt(0) ? shortfall : fallback / BigInt(10))
       } else {
         if (type === 'citizen') {
@@ -358,7 +364,12 @@ export function SubscriptionModal({
             step: 'extend',
           })
         }
-        toast.error(err?.message || 'Failed to extend subscription. Please try again.')
+        toast.error(
+          walletErrorMessage(
+            err,
+            `Could not extend your ${term}. Check your wallet’s activity before you try again.`
+          )
+        )
       }
     } finally {
       renewInFlightRef.current = false
@@ -373,14 +384,20 @@ export function SubscriptionModal({
     for (let i = 0; i < 6; i++) {
       if ((await getShortfallWei().catch(() => BigInt(1))) === BigInt(0)) {
         setSwapModalOpen(false)
-        toast.success('ETH received. Extending your citizenship…')
+        toast.success(`ETH received. Extending your ${term}…`)
         extendSubscription()
         return
       }
       await new Promise((r) => setTimeout(r, 2500))
     }
-    toast('Swap complete. Your ETH balance may take a moment to update, then click Extend again.')
+    toast('Swap complete. Your ETH balance can take a moment to update. Then press Extend again.')
   }
+
+  // On a phone the offer lands under the buttons.
+  const swapOfferBox = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (swapOffer) swapOfferBox.current?.scrollIntoView({ block: 'nearest' })
+  }, [swapOffer])
 
   const extendRef = useRef(extendSubscription)
   extendRef.current = extendSubscription
@@ -429,6 +446,7 @@ export function SubscriptionModal({
     }
 
     setIsLoading(true)
+    setAwaitingFunds(true)
     toast('Waiting for your purchase to arrive, then extending…')
     const deadline = Date.now() + RESUME_POLL_MS
     void (async () => {
@@ -437,6 +455,7 @@ export function SubscriptionModal({
         if ((await shortfallRef.current().catch(() => BigInt(1))) === BigInt(0)) {
           if (unmountedRef.current) return
           setIsLoading(false)
+          setAwaitingFunds(false)
           extendRef.current()
           return
         }
@@ -444,7 +463,8 @@ export function SubscriptionModal({
       }
       if (unmountedRef.current) return
       setIsLoading(false)
-      toast('Your purchase has not arrived yet. Click Extend once it does.')
+      setAwaitingFunds(false)
+      toast('Your purchase has not arrived yet. Press Extend once it does.')
     })()
   }, [
     address,
@@ -456,177 +476,175 @@ export function SubscriptionModal({
     handlePayWithCard,
   ])
 
+  const priceKnown = payCost != null
+  const cannotPay = payCost == null || !years || years < 1
+  const endsAt = Number(expiresAt)
+  const endDate = endsAt > 0 ? formatCitizenshipExpiryDate(endsAt) : null
+
   return (
-    <Modal
+    <SiteDialog
       id="subscription-modal"
-      setEnabled={setEnabled}
-      title={type === 'citizen' ? 'Extend Citizenship' : 'Extend Subscription'}
-      size="2xl"
-    >
-      <div data-testid="subscription-modal-content">
-        {/* Current Subscription Info */}
-        <div data-testid="subscription-info" className="mb-8">
-          <p data-testid="expiration-date" className="text-gray-400 mb-2">
-            {'Expiration Date: '}
-            <span className="text-moon-orange">
-              {validPass ? new Date(expiresAt?.toString() * 1000).toLocaleString() : 'Expired'}
-            </span>
-          </p>
+      title={type === 'citizen' ? 'Extend citizenship' : 'Extend team plan'}
+      onClose={() => setEnabled(false)}
+      footer={
+        <div className={form.actions}>
+          <PrivyWeb3Button
+            dataTestId="extend-subscription-button"
+            requiredChain={DEFAULT_CHAIN_V5}
+            label={priceKnown && !cannotPay ? `Extend for ${formatEthCeil(payEth)} ETH` : 'Extend'}
+            loadingLabel="Extending…"
+            action={async () => {
+              await extendSubscription()
+            }}
+            className="w-full"
+            isDisabled={isLoading}
+            actionDisabled={cannotPay}
+          />
+          {address && (
+            <button
+              type="button"
+              data-testid="extend-with-card-button"
+              onClick={handlePayWithCard}
+              disabled={isLoading || cannotPay}
+              className={`${home.ghost} disabled:cursor-not-allowed disabled:opacity-50`}
+            >
+              Pay with card or Apple Pay
+            </button>
+          )}
         </div>
-
-        {/* Subscription Extension */}
-        <div data-testid="extension-section" className="mb-8">
-          <h3 data-testid="extension-title" className="text-xl font-heading font-semibold mb-4">
-            Extension Details
-          </h3>
-          <p className="text-gray-300 mb-4">
-            Select the number of years you would like to extend your subscription for from now.
-          </p>
-
-          <div className="space-y-6">
-            <div data-testid="years-input-section" className="bg-darkest-cool p-4 rounded-lg">
-              <label
-                data-testid="years-label"
-                className="block text-sm font-medium text-gray-300 mb-2"
-              >
-                Years to Extend
-              </label>
-              <Input
-                data-testid="years-input"
-                type="number"
-                variant="dark"
-                className="w-full"
-                min={1}
-                onChange={(e: any) => {
-                  setYears(parseInt(e.target.value))
-                }}
-                value={years}
-                formatNumbers={false}
-              />
-            </div>
-
-            <div data-testid="cost-section" className="bg-darkest-cool p-4 rounded-lg">
-              <p
-                data-testid="subscription-cost"
-                className="text-gray-300 flex items-center space-x-2 gap-2"
-              >
-                {`Subscription Cost: `}
-                {isLoadingSubscriptionCost ? (
-                  <div className="flex items-center justify-center space-x-2">
-                    <LoadingSpinner width="w-4" height="h-4" />
-                  </div>
-                ) : priceFailed ? (
-                  <span>
-                    could not be read.{' '}
-                    <button
-                      type="button"
-                      data-testid="retry-price-button"
-                      className="text-moon-orange underline"
-                      onClick={retryPrice}
-                    >
-                      Try again
-                    </button>
-                  </span>
-                ) : (
-                  <span className="text-white font-medium">
-                    {payCost != null ? formatEthCeil(payEth) : '0.00'} ETH
-                    {costUsd > 0 && (
-                      <span className="text-gray-400 font-normal"> (~${costUsd.toFixed(2)})</span>
-                    )}
-                  </span>
-                )}
-              </p>
-              {type === 'citizen' &&
-                payCost != null &&
-                subscriptionCost != null &&
-                payCost > toRenewalValue(subscriptionCost) && (
-                  <p className="text-gray-400 text-sm mt-2">
-                    A quarter of this buys MOONEY in this payment. A one-year extension is 0.036
-                    ETH. Claim the voting power from your dashboard unless it was added to a lock
-                    you already have.
-                  </p>
-                )}
-              <p className="text-xs text-gray-400 mt-2">
-                Paid in ETH on Arbitrum. Have ETH on Ethereum mainnet?{' '}
-                <Link href="/bridge" className="text-moon-orange hover:underline">
-                  Bridge it to Arbitrum
-                </Link>
-                .
-              </p>
-            </div>
-
-            {swapOffer && (
-              <div
-                data-testid="renewal-swap-offer"
-                className="bg-darkest-cool p-4 rounded-lg border border-moon-orange/40"
-              >
-                <p className="text-white font-medium mb-1">Not enough ETH on Arbitrum</p>
-                <p className="text-gray-300 text-sm mb-4">
-                  You need about {formatEthCeil(Number(pendingShortfallWei) / 1e18)} more ETH. You
-                  have {swapOffer.usdcBalance.toFixed(2)} USDC, so you can swap some of it for ETH.
-                </p>
-                <div className="flex flex-col sm:flex-row gap-2">
-                  <button
-                    type="button"
-                    data-testid="renewal-swap-usdc-button"
-                    onClick={() => setSwapModalOpen(true)}
-                    className="flex-1 py-2.5 rounded-full bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold transition-all"
-                  >
-                    Swap {swapOffer.usdcAmount} USDC to ETH
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSwapOffer(null)
-                      openOnramp(pendingShortfallWei)
-                    }}
-                    className="flex-1 py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-sm font-medium transition-all"
-                  >
-                    Buy ETH with card
-                  </button>
-                </div>
-              </div>
-            )}
-
-            <div className="flex flex-col sm:flex-row gap-3">
-              <PrivyWeb3Button
-                dataTestId="extend-subscription-button"
-                requiredChain={DEFAULT_CHAIN_V5}
-                label={type === 'citizen' ? 'Extend Citizenship' : 'Extend Subscription'}
-                action={async () => {
-                  await extendSubscription()
-                }}
-                className="w-full rounded-full"
-                isDisabled={isLoading}
-                actionDisabled={
-                  isLoadingSubscriptionCost ||
-                  subscriptionCost === undefined ||
-                  payCost == null ||
-                  !years ||
-                  years < 1
-                }
-              />
-              {address && (
-                <button
-                  type="button"
-                  data-testid="extend-with-card-button"
-                  onClick={handlePayWithCard}
-                  disabled={
-                    isLoading ||
-                    isLoadingSubscriptionCost ||
-                    subscriptionCost === undefined ||
-                    payCost == null ||
-                    !years ||
-                    years < 1
-                  }
-                  className="w-full py-3 px-6 rounded-full border border-white/20 bg-white/10 hover:bg-white/20 text-white font-semibold text-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  Pay with Card / Apple Pay
-                </button>
-              )}
-            </div>
+      }
+    >
+      <div data-testid="subscription-modal-content" className={form.form}>
+        <div data-testid="extension-section">
+          <div data-testid="years-input-section">
+            <label data-testid="years-label" htmlFor="renewal-years" className={form.label}>
+              Years to add
+            </label>
+            <input
+              id="renewal-years"
+              data-testid="years-input"
+              type="number"
+              inputMode="numeric"
+              className={form.field}
+              min={1}
+              onChange={(e) => {
+                setYears(parseInt(e.target.value))
+              }}
+              value={Number.isFinite(years) ? years : ''}
+              aria-describedby="renewal-years-hint"
+            />
+            <p id="renewal-years-hint" className={form.hint}>
+              {validPass
+                ? 'They start when your current term ends.'
+                : 'They start on the day you pay.'}
+            </p>
           </div>
         </div>
+
+        <div>
+          <dl className={form.facts}>
+            <div data-testid="subscription-info">
+              <dt>{validPass ? 'Current term ends' : 'Last term ended'}</dt>
+              <dd data-testid="expiration-date">{endDate ?? 'Could not be read'}</dd>
+            </div>
+            <div data-testid="cost-section">
+              <dt>Price</dt>
+              <dd data-testid="subscription-cost">
+                {priceKnown ? (
+                  <>
+                    {formatEthCeil(payEth)} ETH
+                    {costUsd > 0 && ` (about $${costUsd.toFixed(2)})`}
+                  </>
+                ) : !address ? (
+                  'Sign in to see it'
+                ) : priceFailed ? (
+                  'Could not be read'
+                ) : (
+                  <span role="status" className="inline-flex items-center gap-2">
+                    <span aria-hidden>
+                      <LoadingSpinner width="w-4" height="h-4" />
+                    </span>
+                    Loading…
+                  </span>
+                )}
+              </dd>
+            </div>
+          </dl>
+          {priceFailed && (
+            <p className={form.hint} role="status">
+              Without the price you can’t extend yet.{' '}
+              <button
+                type="button"
+                className={form.quiet}
+                data-testid="retry-price-button"
+                onClick={retryPrice}
+              >
+                Try again
+              </button>
+            </p>
+          )}
+          {type === 'citizen' &&
+            payCost != null &&
+            subscriptionCost != null &&
+            payCost > subscriptionCost && (
+              <p className={form.hint}>
+                A quarter of this buys MOONEY in this payment. A one-year extension is 0.036 ETH.
+                Claim the voting power from your dashboard unless it was added to a lock you already
+                have.
+              </p>
+            )}
+          <p className={form.hint}>
+            Paid in ETH on Arbitrum. Have ETH on Ethereum mainnet?{' '}
+            <Link href="/bridge" className="underline underline-offset-4 hover:text-white">
+              Bridge it to Arbitrum
+            </Link>
+            .
+          </p>
+        </div>
+
+        {swapOffer && (
+          <div
+            ref={swapOfferBox}
+            data-testid="renewal-swap-offer"
+            className={form.notice}
+            data-tone="warn"
+            role="status"
+          >
+            <p>
+              <strong>Not enough ETH on Arbitrum.</strong> You need about{' '}
+              {formatEthCeil(Number(pendingShortfallWei) / 1e18)} more ETH. You have{' '}
+              {swapOffer.usdcBalance.toFixed(2)} USDC, so you can swap some of it for ETH.
+            </p>
+            <div className={`${form.actions} mt-3`}>
+              <button
+                type="button"
+                data-testid="renewal-swap-usdc-button"
+                onClick={() => setSwapModalOpen(true)}
+                className={form.small}
+              >
+                Swap {swapOffer.usdcAmount} USDC for ETH
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSwapOffer(null)
+                  openOnramp(pendingShortfallWei)
+                }}
+                className={form.small}
+              >
+                Buy ETH with a card
+              </button>
+            </div>
+          </div>
+        )}
+
+        {isLoading && (
+          <p className={form.notice} role="status">
+            {awaitingFunds
+              ? `Waiting for your purchase to arrive. Keep this page open and we’ll extend your ${term} when it does.`
+              : `Extending your ${term}. Keep this page open until it’s done.`}
+          </p>
+        )}
       </div>
       {address && (
         <FundOnrampModal
@@ -656,10 +674,10 @@ export function SubscriptionModal({
           initialFromToken="USDC"
           initialToToken="ETH"
           initialAmount={swapOffer?.usdcAmount ?? ''}
-          title="Swap USDC to ETH"
-          description="Swap USDC for the ETH you need to extend your citizenship. We add about 10% extra to cover price changes and gas."
+          title="Swap USDC for ETH"
+          description={`This gets you the ETH to extend your ${term}. We add about 10% extra to cover price changes and gas.`}
         />
       )}
-    </Modal>
+    </SiteDialog>
   )
 }

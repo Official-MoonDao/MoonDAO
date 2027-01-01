@@ -1,66 +1,62 @@
-import { ChevronDownIcon } from '@heroicons/react/24/outline'
-import { COIN_ICONS } from 'const/icons'
 import { ethers } from 'ethers'
-import Image from 'next/image'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { getContract, prepareContractCall, sendAndConfirmTransaction } from 'thirdweb'
-import {
-  arbitrum,
-  arbitrumSepolia,
-  base,
-  ethereum,
-  optimismSepolia,
-  polygon,
-  sepolia,
-} from '@/lib/rpc/chains'
+import { walletErrorMessage } from '@/lib/deprize/walletError'
+import type { Chain } from '@/lib/rpc/chains'
 import { useGasPrice } from '@/lib/rpc/useGasPrice'
+import { assertTxSucceeded } from '@/lib/thirdweb/assertTxSucceeded'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import client from '@/lib/thirdweb/client'
 import { useWalletTokens } from '@/lib/tokens/hooks/useWalletTokens'
 import { maxSendAmount, sendReserveWei } from '@/lib/tokens/maxSend'
 import { selectedNativeToken } from '@/lib/tokens/nativeTokenSymbols'
-import Modal from '../layout/Modal'
+import { formatBalance, networkName, shortAddress } from '@/lib/wallet/walletDisplay'
+import SiteDialog from '../layout/SiteDialog'
+import NetworkSelect from './NetworkSelect'
+import home from '../home/citizen/CitizenHome.module.css'
+import form from '../layout/Form.module.css'
+import styles from './Wallet.module.css'
 
 const formatReserve = (amount: number) =>
   amount.toLocaleString(undefined, { maximumSignificantDigits: 2 })
 
+type SendModalProps = {
+  account: any
+  selectedChain: Chain
+  setEnabled: (enabled: boolean) => void
+  /** What the wallet holds on the network it is on. Undefined while it hasn't answered. */
+  nativeBalance?: number
+  /** The network `nativeBalance` is for. */
+  walletChain?: Chain
+}
+
 export default function SendModal({
   account,
   selectedChain,
-  networkIcon,
   setEnabled,
   nativeBalance,
-  tokens,
-}: any) {
-  const chainSlug = getChainSlug(selectedChain)
+  walletChain,
+}: SendModalProps) {
   const [to, setTo] = useState<string>('')
   const [amount, setAmount] = useState<string>('')
   const [selectedToken, setSelectedToken] = useState<string>('native')
   const [isLoading, setIsLoading] = useState(false)
+  const [problem, setProblem] = useState<{ field: 'to' | 'amount'; text: string } | null>(null)
+  const toField = useRef<HTMLInputElement>(null)
+  const amountField = useRef<HTMLInputElement>(null)
 
-  // Local network state for SendModal
+  // Picked here, so sending on one network doesn't move the rest of the site to it.
   const [sendModalChain, setSendModalChain] = useState(selectedChain)
-  const [networkDropdown, setNetworkDropdown] = useState(false)
 
   const sendModalChainSlug = getChainSlug(sendModalChain)
-
-  // Available chains for the network selector
-  const availableChains = [
-    arbitrum,
-    ethereum,
-    base,
-    polygon,
-    sepolia,
-    arbitrumSepolia,
-    optimismSepolia,
-  ]
 
   // Fetch tokens for the selected network in SendModal
   const {
     tokens: modalTokens,
     loading: modalTokensLoading,
     error: modalTokensError,
+    refetch: refetchModalTokens,
   } = useWalletTokens(account?.address, sendModalChainSlug)
 
   // Get native balance for selected network
@@ -71,7 +67,7 @@ export default function SendModal({
   const allTokens = useMemo(() => {
     const nativeToken = {
       TokenAddress: 'native',
-      TokenSymbol: selectedNativeToken[sendModalChainSlug],
+      TokenSymbol: selectedNativeToken[sendModalChainSlug] ?? 'ETH',
       TokenName: 'Native Token',
       // In wei like the tokens below, or a balance of exactly 2 ETH reads as 2 wei.
       TokenBalance: ethers.utils.parseEther(Number(modalNativeBalance || 0).toFixed(7)).toString(),
@@ -96,22 +92,8 @@ export default function SendModal({
   useEffect(() => {
     setSelectedToken('native')
     setAmount('')
+    setProblem(null)
   }, [sendModalChain.id])
-
-  // Close network dropdown when clicking outside
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      const target = event.target as Element
-      if (!target.closest('.network-dropdown-container')) {
-        setNetworkDropdown(false)
-      }
-    }
-
-    if (networkDropdown) {
-      document.addEventListener('mousedown', handleClickOutside)
-      return () => document.removeEventListener('mousedown', handleClickOutside)
-    }
-  }, [networkDropdown])
 
   // Get the currently selected token data
   const selectedTokenData = useMemo(() => {
@@ -143,7 +125,6 @@ export default function SendModal({
     ? sendReserveWei(sendModalChain.id, gasPriceLoading ? undefined : maxFeePerGas)
     : 0n
   const reserveEth = Number(reserveWei) / 1e18
-  const nativeSymbol = selectedNativeToken[sendModalChainSlug] || 'ETH'
 
   // What the Max button fills in
   const maxAmount = useMemo(() => {
@@ -160,58 +141,76 @@ export default function SendModal({
     }
   }, [selectedTokenData, reserveWei])
 
-  const getTokenIcon = useCallback(
-    (symbol: string) => {
-      if (symbol in COIN_ICONS) {
-        return (
-          <Image
-            src={COIN_ICONS[symbol as keyof typeof COIN_ICONS]}
-            width={24}
-            height={24}
-            alt={symbol}
-            className={symbol === 'MOONEY' ? 'rounded-full' : ''}
-          />
-        )
-      }
-      return (
-        <div className="relative flex mt-2 sm:mt-0 gap-2 items-center sm:bg-[#111C42] rounded-full p-1 sm:px-2">
-          <Image
-            src="/assets/icon-star.svg"
-            alt="Token"
-            width={20}
-            height={20}
-            className="bg-orange-500 rounded-full p-1 w-5 h-5"
-          />
-        </div>
-      )
-    },
-    [sendModalChainSlug, networkIcon]
-  )
+  const nativeSymbol = selectedNativeToken[sendModalChainSlug] ?? 'ETH'
+  const networkLabel = networkName(sendModalChain)
+  // On a network the site isn't set to, and before the wallet answers, the balance above is 0,
+  // which blocks sending. When the wallet is on another network than the site, it is that
+  // network's balance. None of these is what the person has here, so say why instead.
+  const nativeKnown =
+    nativeBalance !== undefined &&
+    sendModalChain.id === selectedChain.id &&
+    walletChain?.id === sendModalChain.id
+  const balanceKnown = !isNative || nativeKnown
+  const symbol = selectedTokenData?.TokenSymbol ?? nativeSymbol
+  const amountSent = Number(amount) > 0 ? `${amount} ${symbol}` : null
+
+  /** Says it under the field, and puts the cursor there. */
+  const point = (field: 'to' | 'amount', text: string) => {
+    setProblem({ field, text })
+    const input = field === 'to' ? toField : amountField
+    input.current?.focus()
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setIsLoading(true)
+    setProblem(null)
 
     try {
       if (!to || !amount) {
-        return toast.error('Please fill in all fields.')
+        return to
+          ? point('amount', 'Enter an amount.')
+          : point('to', 'Enter the address to send to.')
       } else if (to.length !== 42 || !to.startsWith('0x')) {
-        return toast.error('Invalid address.')
+        return point(
+          'to',
+          'That is not a wallet address. It should start with 0x and have 42 characters.'
+        )
       } else if (Number(amount) <= 0) {
-        return toast.error('Invalid amount.')
+        return point('amount', 'Enter an amount above 0.')
       }
 
       if (!selectedTokenData) {
-        return toast.error('Invalid token selected.')
+        return toast.error('Choose what to send.')
+      }
+
+      // The wallet sends native coins on the network it is on, whatever is chosen here.
+      if (selectedToken === 'native' && !nativeKnown) {
+        return point(
+          'amount',
+          walletChain && walletChain.id !== sendModalChain.id
+            ? `Your wallet is on ${networkName(
+                walletChain
+              )}, not ${networkLabel}, so nothing was sent.`
+            : `We don’t know your ${symbol} balance on ${networkLabel}, so nothing was sent.`
+        )
       }
 
       const numAmount = Number(amount)
       if (numAmount > formattedBalance) {
-        return toast.error('Insufficient funds.')
+        return point(
+          'amount',
+          `That is more than you have, which is about ${formatBalance(formattedBalance)} ${symbol}.`
+        )
       }
 
       const decimals = parseInt(selectedTokenData.TokenDivisor)
-      const formattedAmount = ethers.utils.parseUnits(amount.toString(), decimals)
+      let formattedAmount
+      try {
+        formattedAmount = ethers.utils.parseUnits(amount.toString(), decimals)
+      } catch {
+        return point('amount', `Enter a number with ${decimals} decimal places at most.`)
+      }
 
       let receipt
       if (selectedToken === 'native') {
@@ -250,235 +249,192 @@ export default function SendModal({
           transaction,
           account,
         })
+        assertTxSucceeded(receipt)
       }
 
       if (receipt) {
-        toast.success('Transaction sent successfully!')
+        toast.success(`${amount} ${symbol} sent.`)
         setTo('')
         setAmount('')
         setEnabled(false)
       }
     } catch (err: any) {
       console.error('Transaction error:', err)
-      toast.error(err?.message || 'Transaction failed. Please try again.')
+      toast.error(
+        walletErrorMessage(
+          err,
+          'That did not go through. Check your wallet’s activity before you try again.'
+        )
+      )
     } finally {
       setIsLoading(false)
     }
   }
 
   return (
-    <Modal id="send-modal-backdrop" setEnabled={setEnabled} title="Send Funds" size="lg">
-      <div className="flex flex-col gap-6">
-        <p className="text-gray-300 text-sm -mt-4">{sendModalChain.name}</p>
-        <form onSubmit={handleSubmit} className="space-y-6">
-          {/* Network Selection */}
-          <div className="space-y-3 network-dropdown-container">
-            <label className="text-gray-300 font-medium text-sm uppercase tracking-wide">
-              Network
-            </label>
-            <div className="relative">
-              <div
-                className="w-full bg-black/20 border border-white/10 rounded-lg p-4 text-white cursor-pointer hover:bg-black/30 hover:border-white/20 transition-all duration-200 flex items-center justify-between"
-                onClick={() => setNetworkDropdown(!networkDropdown)}
-              >
-                <div className="flex items-center space-x-3">
-                  <Image
-                    src={`/icons/networks/${sendModalChainSlug}.svg`}
-                    width={20}
-                    height={20}
-                    alt={sendModalChain.name || 'Network'}
-                    className="object-contain"
-                  />
-                  <span className="font-medium">{sendModalChain.name || 'Unknown Network'}</span>
-                </div>
-                <ChevronDownIcon
-                  className={`w-5 h-5 text-gray-400 transition-transform duration-200 ${
-                    networkDropdown ? 'rotate-180' : ''
-                  }`}
-                />
-              </div>
+    <SiteDialog
+      id="send-modal-backdrop"
+      title="Send"
+      onClose={() => setEnabled(false)}
+      footer={
+        <button
+          type="submit"
+          form="send-form"
+          className={`${home.button} w-full disabled:cursor-not-allowed disabled:opacity-50`}
+          disabled={isLoading || !to || !amount || Number(amount) <= 0}
+        >
+          {isLoading ? 'Sending…' : amountSent ? `Send ${amountSent}` : 'Send'}
+        </button>
+      }
+    >
+      <form id="send-form" onSubmit={handleSubmit} className={form.form}>
+        <NetworkSelect
+          id="send-network"
+          label="Network"
+          value={sendModalChain}
+          onChange={setSendModalChain}
+        />
 
-              {networkDropdown && (
-                <div className="absolute top-full mt-2 w-full bg-gradient-to-br from-gray-900 via-blue-900/30 to-purple-900/20 backdrop-blur-xl border border-white/10 rounded-lg shadow-2xl z-[10000] max-h-48 overflow-y-auto">
-                  {availableChains.map((chain) => (
-                    <button
-                      key={chain.id}
-                      type="button"
-                      className="w-full flex items-center space-x-3 p-3 hover:bg-white/10 transition-colors duration-200 text-left first:rounded-t-lg last:rounded-b-lg"
-                      onClick={() => {
-                        setSendModalChain(chain)
-                        setNetworkDropdown(false)
-                      }}
-                    >
-                      <Image
-                        src={`/icons/networks/${getChainSlug(chain)}.svg`}
-                        width={20}
-                        height={20}
-                        alt={chain.name || 'Chain'}
-                        className="object-contain"
-                      />
-                      <span className="font-medium text-white">
-                        {chain.name || 'Unknown Network'}
-                        <span className="text-gray-400 text-xs font-medium uppercase tracking-wide">
-                          {chain === arbitrum ? '(Recommended)' : ''}
-                        </span>
-                      </span>
-                      {chain.id === sendModalChain.id && (
-                        <div className="ml-auto w-2 h-2 bg-blue-500 rounded-full"></div>
-                      )}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Token Selection */}
-          <div className="space-y-3">
-            <label className="text-gray-300 font-medium text-sm uppercase tracking-wide">
-              Select Token
-            </label>
-            <div className="relative">
-              <select
-                className="w-full bg-black/20 border border-white/10 rounded-lg p-4 text-white appearance-none cursor-pointer hover:bg-black/30 hover:border-white/20 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50"
-                value={selectedToken}
-                onChange={({ target }) => setSelectedToken(target.value)}
-              >
-                {allTokens.map((token) => (
-                  <option key={token.TokenAddress} value={token.TokenAddress}>
-                    {token.TokenSymbol}
-                    {token.TokenAddress !== 'native' &&
-                      ` (${token.TokenAddress.slice(0, 6)}...${token.TokenAddress.slice(-4)})`}
-                  </option>
-                ))}
-              </select>
-              <ChevronDownIcon className="absolute right-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" />
-            </div>
-
-            {/* Loading state for tokens */}
-            {modalTokensLoading && (
-              <div className="bg-black/10 rounded-lg p-3 border border-white/5">
-                <div className="flex items-center justify-center space-x-2 text-gray-400">
-                  <div className="w-4 h-4 border-2 border-gray-400/30 border-t-gray-400 rounded-full animate-spin"></div>
-                  <span className="text-sm">
-                    Loading tokens for {sendModalChain.name || 'selected network'}...
-                  </span>
-                </div>
-              </div>
-            )}
-
-            {/* Error state for tokens */}
-            {modalTokensError && (
-              <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-3">
-                <p className="text-red-400 text-sm">{modalTokensError}</p>
-              </div>
-            )}
-
-            {/* Selected Token Display */}
-            {selectedTokenData && (
-              <div className="bg-black/20 rounded-lg p-4 border border-white/5">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-3">
-                    <div className="w-8 h-8 rounded-full overflow-hidden bg-white/5 p-1 flex items-center justify-center">
-                      {getTokenIcon(selectedTokenData.TokenSymbol)}
-                    </div>
-                    <div>
-                      <p className="font-medium text-white">{selectedTokenData.TokenSymbol}</p>
-                      <p className="text-gray-400 text-xs">
-                        {selectedTokenData.TokenName}
-                        {selectedTokenData.TokenAddress !== 'native' && (
-                          <span className="block font-mono text-xs">
-                            {selectedTokenData.TokenAddress.slice(0, 6)}...
-                            {selectedTokenData.TokenAddress.slice(-4)}
-                          </span>
-                        )}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <p className="font-semibold text-white">
-                      {formattedBalance.toLocaleString(undefined, {
-                        maximumFractionDigits: 6,
-                      })}
-                    </p>
-                    <p className="text-gray-400 text-xs">Available</p>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Recipient Address */}
-          <div className="space-y-3">
-            <label className="text-gray-300 font-medium text-sm uppercase tracking-wide">
-              Recipient Address
-            </label>
-            <input
-              type="text"
-              value={to}
-              onChange={(e) => setTo(e.target.value)}
-              placeholder="0x..."
-              className="w-full bg-black/20 border border-white/10 rounded-lg p-4 text-white placeholder-gray-400 hover:bg-black/30 hover:border-white/20 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50"
-            />
-          </div>
-
-          {/* Amount */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <label className="text-gray-300 font-medium text-sm uppercase tracking-wide">
-                Amount
-              </label>
+        <div>
+          <label htmlFor="send-token" className={form.label}>
+            What to send
+          </label>
+          <select
+            id="send-token"
+            className={form.field}
+            value={selectedToken}
+            onChange={({ target }) => setSelectedToken(target.value)}
+          >
+            {allTokens.map((token) => (
+              <option key={token.TokenAddress} value={token.TokenAddress}>
+                {token.TokenSymbol}
+                {token.TokenAddress !== 'native' && ` (${shortAddress(token.TokenAddress)})`}
+              </option>
+            ))}
+          </select>
+          {modalTokensLoading && (
+            <p className={form.hint}>Loading your other tokens on {networkLabel}…</p>
+          )}
+          {modalTokensError && (
+            <p className={form.hint} role="status">
+              Could not load your other tokens on {networkLabel}.{' '}
               <button
                 type="button"
-                className="text-blue-400 hover:text-blue-300 text-sm font-medium transition-colors disabled:text-gray-500"
-                disabled={maxAmount === '0'}
-                onClick={() => setAmount(maxAmount)}
+                className={form.quiet}
+                onClick={() => void refetchModalTokens().catch(() => {})}
               >
-                Max:{' '}
-                {Number(maxAmount).toLocaleString(undefined, {
-                  maximumFractionDigits: 6,
-                })}
+                Try again
               </button>
-            </div>
+            </p>
+          )}
+          {!balanceKnown && (
+            <p className={form.hint} role="status">
+              {nativeBalance === undefined
+                ? `We haven’t been able to read your ${nativeSymbol} balance yet, so you can’t send it.`
+                : sendModalChain.id !== selectedChain.id
+                ? `To send ${nativeSymbol} on ${networkLabel}, close this and choose ${networkLabel} in the wallet menu first.`
+                : `Your wallet is on ${
+                    walletChain ? networkName(walletChain) : 'another network'
+                  }, not ${networkLabel}. Close this and switch your wallet to ${networkLabel} before you send ${nativeSymbol}.`}
+            </p>
+          )}
+        </div>
+
+        <div>
+          <label htmlFor="send-to" className={form.label}>
+            Send to
+          </label>
+          <input
+            ref={toField}
+            id="send-to"
+            type="text"
+            className={form.field}
+            value={to}
+            onChange={(e) => {
+              setTo(e.target.value)
+              setProblem(null)
+            }}
+            placeholder="0x…"
+            autoComplete="off"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            aria-invalid={problem?.field === 'to'}
+            aria-describedby={problem?.field === 'to' ? 'send-to-error' : 'send-to-hint'}
+          />
+          {problem?.field === 'to' && (
+            <p id="send-to-error" className={form.error} role="alert">
+              {problem.text}
+            </p>
+          )}
+          <p id="send-to-hint" className={form.hint}>
+            The wallet address, on {networkLabel}. Sending can’t be undone.
+          </p>
+        </div>
+
+        <div>
+          <label htmlFor="send-amount" className={form.label}>
+            Amount <span>({symbol})</span>
+          </label>
+          <div className={styles.amountField}>
             <input
+              ref={amountField}
+              id="send-amount"
               type="number"
+              inputMode="decimal"
+              className={form.field}
               value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder="0.0"
+              onChange={(e) => {
+                setAmount(e.target.value)
+                setProblem(null)
+              }}
+              placeholder="0"
               step="any"
               min="0"
-              className="w-full bg-black/20 border border-white/10 rounded-lg p-4 text-white placeholder-gray-400 hover:bg-black/30 hover:border-white/20 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50"
+              aria-invalid={problem?.field === 'amount'}
+              aria-describedby={
+                problem?.field === 'amount'
+                  ? 'send-amount-error'
+                  : balanceKnown
+                  ? 'send-available'
+                  : undefined
+              }
             />
-            {isNative && formattedBalance > 0 && (
-              <p className="text-gray-400 text-xs">
-                {maxAmount === '0'
-                  ? `Your balance may only cover the network fee. Keep about ${formatReserve(
-                      reserveEth
-                    )} ${nativeSymbol} for it.`
-                  : `Max leaves about ${formatReserve(
-                      reserveEth
-                    )} ${nativeSymbol} for the network fee.`}
-              </p>
+            {balanceKnown && (
+              <button
+                type="button"
+                className={form.small}
+                disabled={maxAmount === '0'}
+                onClick={() => {
+                  setAmount(maxAmount)
+                  setProblem(null)
+                }}
+              >
+                Max
+              </button>
             )}
           </div>
-
-          {/* Send Button */}
-          <button
-            type="submit"
-            disabled={isLoading || !to || !amount || Number(amount) <= 0}
-            className="w-full bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 disabled:from-gray-600 disabled:to-gray-700 disabled:cursor-not-allowed text-white py-4 px-6 rounded-lg font-semibold transition-all duration-200 transform hover:scale-105 disabled:hover:scale-100 shadow-lg disabled:opacity-50"
-          >
-            {isLoading ? (
-              <div className="flex items-center justify-center space-x-2">
-                <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
-                <span>Sending...</span>
-              </div>
-            ) : (
-              'Send Transaction'
-            )}
-          </button>
-        </form>
-      </div>
-    </Modal>
+          {problem?.field === 'amount' && (
+            <p id="send-amount-error" className={form.error} role="alert">
+              {problem.text}
+            </p>
+          )}
+          {balanceKnown && (
+            <p id="send-available" className={form.hint}>
+              You have {formatBalance(formattedBalance)} {symbol}.
+              {isNative &&
+                formattedBalance > 0 &&
+                (maxAmount === '0'
+                  ? ` That may only cover the network fee, so keep about ${formatReserve(
+                      reserveEth
+                    )} ${symbol} for it.`
+                  : ` Max leaves about ${formatReserve(
+                      reserveEth
+                    )} ${symbol} for the network fee.`)}
+            </p>
+          )}
+        </div>
+      </form>
+    </SiteDialog>
   )
 }

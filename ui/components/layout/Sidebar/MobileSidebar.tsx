@@ -1,21 +1,23 @@
 import { Dialog, Transition } from '@headlessui/react'
-import { XMarkIcon } from '@heroicons/react/24/outline'
-import { NavLink } from '../NavLink'
-import { Fragment } from 'react'
-import { useEffect } from 'react'
+import { Fragment, useEffect } from 'react'
 import { useSwipeDirection } from '../../../lib/utils/hooks/useSwipeDirection'
+import type { NavGroup } from '@/lib/navigation/nav-config'
 import { LogoSidebar } from '../../assets'
+import { NavLink } from '../NavLink'
 import MobileAccountSection from '../account/MobileAccountSection'
 import ColorsAndSocials from './ColorsAndSocials'
 import NavigationLink from './NavigationLink'
+import styles from '../SiteNav.module.css'
 
-const MobileSidebar = ({
-  navigation,
-  lightMode,
-  sidebarOpen,
-  setSidebarOpen,
-  isFullscreen,
-}: any) => {
+type MobileSidebarProps = {
+  navigation: NavGroup[]
+  lightMode?: boolean
+  sidebarOpen: boolean
+  setSidebarOpen: (open: boolean) => void
+  isFullscreen?: boolean
+}
+
+const MobileSidebar = ({ navigation, sidebarOpen, setSidebarOpen }: MobileSidebarProps) => {
   //close sidebar when swiping left
   const swipeDirection = useSwipeDirection()
   useEffect(() => {
@@ -24,82 +26,71 @@ const MobileSidebar = ({
     }
   }, [swipeDirection, sidebarOpen, setSidebarOpen])
 
+  // The bar that opens this is hidden from 1280px up, so the menu closes with it.
+  useEffect(() => {
+    if (!sidebarOpen) return
+    const desktop = window.matchMedia('(min-width: 1280px)')
+    const close = () => desktop.matches && setSidebarOpen(false)
+    desktop.addEventListener('change', close)
+    return () => desktop.removeEventListener('change', close)
+  }, [sidebarOpen, setSidebarOpen])
+
+  const close = () => setSidebarOpen(false)
+
   return (
     <Transition.Root show={sidebarOpen} as={Fragment}>
-      <Dialog
-        as="div"
-        aria-label="Main menu"
-        className="relative z-[10000]"
-        onClose={setSidebarOpen}
-      >
+      <Dialog as="div" aria-label="Main menu" className={styles.drawerLayer} onClose={close}>
         <Transition.Child
           as={Fragment}
-          enter="transition-opacity ease-linear duration-300"
+          enter="transition-opacity ease-out duration-200 motion-reduce:transition-none"
           enterFrom="opacity-0"
           enterTo="opacity-100"
-          leave="transition-opacity ease-linear duration-300"
+          leave="transition-opacity ease-in duration-150 motion-reduce:transition-none"
           leaveFrom="opacity-100"
           leaveTo="opacity-0"
         >
-          <div className="fixed inset-0 bg-black/50 backdrop-blur-sm" />
+          <div className={styles.shade} />
         </Transition.Child>
 
-        <div className="fixed inset-0 z-[10001] flex w-full max-w-[320px]">
+        <div className={styles.drawerFrame}>
           <Transition.Child
             as={Fragment}
-            enter="transition ease-in-out duration-300 transform"
+            enter="transition-transform ease-out duration-200 motion-reduce:transition-none"
             enterFrom="-translate-x-full"
             enterTo="translate-x-0"
-            leave="transition ease-in-out duration-300 transform"
+            leave="transition-transform ease-in duration-150 motion-reduce:transition-none"
             leaveFrom="translate-x-0"
             leaveTo="-translate-x-full"
           >
-            {/*The actual menu inside */}
-            <Dialog.Panel className="relative flex w-full max-w-xs flex-1 flex-col border-r border-white/[0.08] bg-dark-cool px-3 pb-4 pt-5">
-              <div className="absolute right-0 top-0 -mr-12 pt-2">
+            <Dialog.Panel className={styles.drawer}>
+              <div className={styles.drawerHead}>
+                <NavLink href="/" aria-label="MoonDAO home" onClick={close} className={styles.logo}>
+                  <span className={styles.wordmark}>
+                    <LogoSidebar />
+                  </span>
+                </NavLink>
                 <button
                   type="button"
-                  className="ml-1 flex h-11 w-11 items-center justify-center text-white/70 hover:text-white"
-                  onClick={() => setSidebarOpen(false)}
+                  className={styles.icon}
+                  onClick={close}
+                  aria-label="Close menu"
                 >
-                  <span className="sr-only">Close sidebar</span>
-                  <XMarkIcon
-                    className="h-5 w-5 text-white"
-                    aria-hidden="true"
-                  />
+                  <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden>
+                    <path d="M5 5l14 14M19 5L5 19" stroke="currentColor" strokeWidth="2.2" />
+                  </svg>
                 </button>
               </div>
-              <NavLink
-                href="/"
-                aria-label="MoonDAO home"
-                onClick={() => setSidebarOpen(false)}
-                className="mt-2 ml-4 flex flex-shrink-0 items-center px-4 cursor-pointer"
-              >
-                <LogoSidebar />
-              </NavLink>
-              <div className="mt-8 h-0 flex-1 overflow-y-auto">
-                <nav className="space-y-1 px-2">
-                  <MobileAccountSection
-                    onNavigate={() => setSidebarOpen(false)}
-                  />
-                  {navigation?.map((item: any, i: any) => (
-                    <NavigationLink
-                      key={item.name}
-                      item={item}
-                      index={i}
-                      setSidebarOpen={setSidebarOpen}
-                    />
+              <nav className={styles.drawerBody}>
+                <MobileAccountSection onNavigate={close} />
+                <ul>
+                  {navigation.map((group) => (
+                    <NavigationLink key={group.name} item={group} onNavigate={close} />
                   ))}
-                </nav>
-                <div className="mt-4 border-t border-white/10 pt-4">
-                  <ColorsAndSocials />
-                </div>
-              </div>
+                </ul>
+                <ColorsAndSocials />
+              </nav>
             </Dialog.Panel>
           </Transition.Child>
-          <div className="w-14 flex-shrink-0" aria-hidden="true">
-            {/* Element to force sidebar to shrink to fit close icon */}
-          </div>
         </div>
       </Dialog>
     </Transition.Root>

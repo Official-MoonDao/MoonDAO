@@ -32,3 +32,8 @@ export function formatDate(seconds: number, withYear = false): string {
 export function isPayingMember(friend: ReferredFriend): boolean {
   return friend.status === 'paid' || friend.status === 'pending'
 }
+
+/** For when today's ETH price didn't load, so an amount never shows as unknown. */
+export function formatEth(wei: string): string {
+  return `${Number((Number(wei) / 1e18).toFixed(4))} ETH`
+}

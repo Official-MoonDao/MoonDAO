@@ -1,6 +1,7 @@
 import { ChevronDownIcon } from '@heroicons/react/24/outline'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { PaymentOption, PaymentOptionId } from '@/lib/onramp/paymentOptions'
+import styles from './Onramp.module.css'
 
 interface OtherWaysToPayProps {
   options: PaymentOption[]
@@ -28,24 +29,19 @@ export function OtherWaysToPay({ options, current, onSelect }: OtherWaysToPayPro
   }, [open])
 
   return (
-    <div data-testid="onramp-provider-select" className="border-t border-white/10">
+    <div data-testid="onramp-provider-select" className={styles.others}>
       <button
         type="button"
         data-testid="onramp-other-ways"
         aria-expanded={open}
         aria-controls={listId}
         onClick={() => setOpen((current) => !current)}
-        className="flex min-h-[48px] w-full items-center justify-between px-5 py-3 text-left text-sm text-neutral-300 transition-colors duration-150 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-400"
+        className={styles.othersButton}
       >
         Other ways to pay
-        <ChevronDownIcon
-          aria-hidden
-          className={`h-4 w-4 transition-transform duration-150 motion-reduce:transition-none ${
-            open ? 'rotate-180' : ''
-          }`}
-        />
+        <ChevronDownIcon aria-hidden width={18} height={18} strokeWidth={2.2} />
       </button>
-      <ul ref={listRef} id={listId} hidden={!open} className="pb-2">
+      <ul ref={listRef} id={listId} hidden={!open}>
         {others.map((option) => (
           <li key={option.id}>
             <button
@@ -55,15 +51,13 @@ export function OtherWaysToPay({ options, current, onSelect }: OtherWaysToPayPro
                 setOpen(false)
                 onSelect(option)
               }}
-              className="flex min-h-[56px] w-full items-center justify-between gap-4 px-5 py-2 text-left transition-colors duration-150 hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-400"
+              className={styles.option}
             >
-              <span className="min-w-0">
-                <span className="block text-sm font-medium text-white">{option.label}</span>
-                {option.note && (
-                  <span className="block text-xs leading-4 text-neutral-400">{option.note}</span>
-                )}
+              <span>
+                <b>{option.label}</b>
+                {option.note && <small>{option.note}</small>}
               </span>
-              <span className="shrink-0 text-xs text-neutral-400">{option.brand}</span>
+              <span className={styles.brand}>{option.brand}</span>
             </button>
           </li>
         ))}

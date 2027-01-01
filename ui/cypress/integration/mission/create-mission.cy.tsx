@@ -30,7 +30,7 @@ describe('<CreateMission />', () => {
   })
 
   it('Should render the component', () => {
-    cy.contains('Launch A Mission').should('exist')
+    cy.contains('h1', 'Launch a mission').should('exist')
   })
 
   it('Should progress through stages', () => {

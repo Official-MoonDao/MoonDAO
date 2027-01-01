@@ -1,4 +1,5 @@
 import { arbitrum } from '@/lib/rpc/chains'
+import SiteToaster from '@/components/layout/SiteToaster'
 import TestnetProviders from '../../mock/TestnetProviders'
 import { mockModule } from '../../mock/mockModule'
 import { interceptRpc } from '../../mock/rpc'
@@ -38,6 +39,8 @@ const mount = () =>
         onClose={() => {}}
         onDone={() => {}}
       />
+      {/* The page's layout shows these messages. */}
+      <SiteToaster />
     </TestnetProviders>
   )
 

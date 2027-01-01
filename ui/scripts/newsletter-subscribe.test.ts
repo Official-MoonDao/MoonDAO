@@ -436,7 +436,9 @@ describe('signup pages', () => {
     assert.equal(source.includes('KIT_V4_API_KEY'), false)
     assert.equal(source.includes('CONVERT_KIT'), false)
     assert.equal(source.includes('https://moondao.com/discord'), true)
-    assert.equal(source.includes('LogoSidebar'), true)
+    // The Citizen count comes from the same place as the homepage's, never typed in.
+    assert.equal(source.includes('readHomeTotals'), true)
+    assert.equal(/\d+\+? Citizens/i.test(source), false)
     assert.equal(source.includes('—'), false)
   })
 

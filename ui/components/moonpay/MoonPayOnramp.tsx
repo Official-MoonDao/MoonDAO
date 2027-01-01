@@ -486,7 +486,6 @@ export function MoonPayOnramp({
           onTouchStart={prepareWidgetUrl}
         >
           <PrivyWeb3Button
-            noGradient
             dataTestId="moonpay-onramp-submit-button"
             label={
               fundingState === 'opening' ? (

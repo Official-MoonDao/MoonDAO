@@ -168,6 +168,40 @@ describe('<SponsorPipelineView />', () => {
     cy.get('@send').should('have.been.calledWithMatch', { action: 'save', id: 'd1' })
   })
 
+  it('keeps a deal on screen after its new stage is saved', () => {
+    const Signing = () => {
+      const [deals, setDeals] = useState([deal({})])
+      return (
+        <SponsorPipelineView
+          deals={deals}
+          today="2026-12-28"
+          send={async () => {
+            setDeals([deal({ stage: 'won', updatedAt: 2 })])
+            return null
+          }}
+          reload={async () => null}
+        />
+      )
+    }
+    cy.mount(<Signing />)
+    cy.contains('button', 'Open').click()
+    cy.get('[data-testid="deal-stage"]').select('Signed')
+    cy.contains('button', 'Save').click()
+    cy.contains('[role="status"]', 'Saved')
+    cy.contains('li', 'Acme Drills').contains('button', 'Close').click()
+    cy.contains('li', 'Acme Drills').should('not.exist')
+  })
+
+  it('does not delete on a double click', () => {
+    mount([deal({})])
+    cy.contains('button', 'Open').click()
+    cy.contains('button', 'Delete this company').dblclick()
+    cy.contains('button', 'Yes, delete Acme Drills').should('be.visible')
+    cy.get('@send').should('not.have.been.called')
+    cy.contains('button', 'Keep it').click()
+    cy.contains('button', 'Yes, delete Acme Drills').should('not.exist')
+  })
+
   it('lets the same import file be chosen again', () => {
     mount([], 'Acme Drills: Choose a prize.')
     cy.contains('button', 'Import a list').click()

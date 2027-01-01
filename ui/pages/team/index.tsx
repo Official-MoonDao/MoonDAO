@@ -23,7 +23,7 @@ export default function TeamJoin({ serverQuote }: TeamPageProps) {
       <Head
         title={'Create a team'}
         description={
-          'Create a team in the MoonDAO network: a page, a shared treasury, and access to funding, talent and tools. Open to anyone, no application.'
+          'Give your team a page on MoonDAO and a shared wallet, then hire, sell and pitch projects. Open to anyone, with no application.'
         }
         image="https://ipfs.io/ipfs/QmX7FHDoRhsQ4Ube179qjCnvcVQqwJhVRRASUGLEeqwdh2"
       />

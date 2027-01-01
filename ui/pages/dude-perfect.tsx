@@ -9,7 +9,10 @@ import { getChainSlug } from '@/lib/thirdweb/chain'
 import { serverClient } from '@/lib/thirdweb/serverClient'
 import DudePerfectHero from '../components/dude-perfect/DudePerfectHero'
 import StickyCitizenBar from '../components/dude-perfect/StickyCitizenBar'
-import Container from '../components/layout/Container'
+import styles from '../components/home/citizen/CitizenHome.module.css'
+import PrintHead from '../components/home/citizen/PrintHead'
+import c from '../components/join/Campaign.module.css'
+import type { JoinReason } from '../components/join/WhyJoinSection'
 import { ExpandedFooter } from '../components/layout/ExpandedFooter'
 import WebsiteHead from '../components/layout/Head'
 import { SectionSkeleton } from '../components/layout/SkeletonLoader'
@@ -55,15 +58,45 @@ const pageTestimonials = testimonials.map((t) => ({
   image: t.name === 'Eiman' ? '/assets/astronaut-eiman.png' : null,
 }))
 
+const REASONS: JoinReason[] = [
+  {
+    header: 'Pitch your project',
+    paragraph:
+      'Share your idea and request funding through a proposal. Projects need approval. Membership does not guarantee a grant.',
+  },
+  {
+    header: 'Explore the jobs board',
+    paragraph:
+      'Anyone can browse open roles. Citizens can see application details when a team is hiring. Each team decides whom to hire.',
+  },
+  {
+    header: 'Submit your work for review',
+    paragraph:
+      'Share your contributions for community review in the quarterly rewards process. Rewards depend on that review.',
+  },
+  {
+    header: 'Apply for flights and training',
+    paragraph:
+      'Citizens are eligible to apply when Zero-G flights, training and spaceflights open.',
+  },
+  {
+    header: 'Have a say',
+    paragraph:
+      'Follow proposals and join the discussion. Locking MOONEY gives you vMOONEY voting power. Buying MOONEY alone does not.',
+  },
+  {
+    header: 'Meet people who work on space',
+    paragraph:
+      'Find friends and collaborators across the space industry, from founders to astronauts.',
+  },
+]
+
 type DudePerfectProps = {
   citizenQuote?: YearQuote
   citizenCount?: number | null
 }
 
-export default function DudePerfect({
-  citizenQuote,
-  citizenCount = null,
-}: DudePerfectProps) {
+export default function DudePerfect({ citizenQuote, citizenCount = null }: DudePerfectProps) {
   const offer = useCitizenOffer(citizenQuote)
 
   const title = 'We Sent Dude Perfect to Space. Become a MoonDAO Citizen.'
@@ -74,7 +107,8 @@ export default function DudePerfect({
     'MoonDAO Dude Perfect, Dude Perfect, Coby Cotton, Blue Origin, astronaut, MoonDAO citizen, become a citizen'
 
   return (
-    <Container>
+    <>
+      <PrintHead />
       <WebsiteHead
         title={title}
         description={description}
@@ -82,22 +116,26 @@ export default function DudePerfect({
         keywords={keywords}
         robots="index, follow, max-image-preview:large"
       />
-      <div className="bg-[#010208]">
+      <div className={`${styles.root} ${c.page}`}>
         <DudePerfectHero offer={offer} citizenCount={resolveCitizenCount(citizenCount)} />
         <DudePerfectStory />
         <WhatIsMoonDAO />
-        <WhyJoinSection />
-        <HowItWorks />
+        <WhyJoinSection
+          title="What you can do as a Citizen"
+          pillars={REASONS}
+          className={c.fromDusk}
+        />
         <TestimonialsCarousel testimonials={pageTestimonials} />
         <VoicesSection />
+        <HowItWorks />
         <OfferSection offer={offer} />
         <StayInTheLoop />
         <DudePerfectFAQ offer={offer} />
         <DudePerfectFinalCTA offer={offer} />
         <ExpandedFooter hasCallToAction={false} darkBackground={true} isFullwidth={true} />
+        <StickyCitizenBar offer={offer} />
       </div>
-      <StickyCitizenBar offer={offer} />
-    </Container>
+    </>
   )
 }
 

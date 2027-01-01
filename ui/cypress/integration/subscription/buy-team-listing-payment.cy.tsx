@@ -78,7 +78,7 @@ describe('Paying for a listing', () => {
     }).as('confirmed')
     cy.then(open)
     buy()
-    cy.contains('button', 'Processing...').should('be.disabled')
+    cy.contains('button', 'Buying…').should('be.disabled')
     cy.get('@confirmed.all').should('have.length', 0)
     cy.then(() => arrive())
     cy.wait('@confirmed').its('request.body.txHash').should('eq', HASH)
@@ -97,7 +97,7 @@ describe('Paying for a listing', () => {
     cy.then(open)
     buy()
     cy.wait('@order')
-    cy.contains('You will not be charged twice').should('exist')
+    cy.contains('You won’t be charged twice').should('exist')
     cy.then(() => expect(setEnabled).to.have.callCount(0))
 
     // Closing the pop-up and opening it again doesn't ask for a payment either.

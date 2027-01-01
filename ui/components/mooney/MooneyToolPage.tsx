@@ -1,7 +1,7 @@
 import { ReactNode } from 'react'
 import DirectoryShell from '../directory/DirectoryShell'
 import CitizenButton from '../home/citizen/CitizenButton'
-import { NoticeFooter } from '../layout/NoticeFooter'
+import { HELP_NOTICE, NoticeFooter } from '../layout/NoticeFooter'
 import styles from './MooneyToolPage.module.css'
 
 type MooneyToolPageProps = {
@@ -35,13 +35,7 @@ export default function MooneyToolPage({ title, intro, children }: MooneyToolPag
           </section>
         </div>
       </DirectoryShell>
-      <NoticeFooter
-        defaultTitle="Need Help?"
-        defaultDescription="Submit a ticket in the support channel on MoonDAO's Discord!"
-        defaultButtonText="Submit a Ticket"
-        defaultButtonLink="https://moondao.com/discord"
-        isFullwidth
-      />
+      <NoticeFooter {...HELP_NOTICE} isFullwidth />
     </>
   )
 }

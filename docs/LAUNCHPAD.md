@@ -80,7 +80,7 @@ The UI component `MissionTokenomicsExplainer` outlines how funds are intended to
 ```
 Goal & Timeline: Missions have 28 days, or one lunar cycle, to raise their Funding Goal; otherwise, the Mission will not proceed and all contributions will be refunded.
 ETH Price Fluctuations: The value of ETH may fluctuate during the mission campaign, meaning the actual funds raised could be higher or lower than initially anticipated. Teams should account for potential volatility.
-Fund Allocation: Teams can withdraw up to 90% of their total raised funds. The remaining 20% is allocated as follows:
+Fund Allocation: Teams can withdraw up to 90% of their total raised funds. The remaining 10% is allocated as follows:
   • 5% to liquidity to ensure tradability and market stability.
   • 2.5% to MoonDAO to support the broader space acceleration ecosystem.
   • 2.5% to Juicebox, the underlying protocol powering the fundraising infrastructure.

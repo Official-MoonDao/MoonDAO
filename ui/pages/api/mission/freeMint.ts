@@ -69,6 +69,7 @@ import {
 import { enforceRegionNotRestricted } from '@/lib/geo'
 import { createHSMWallet, getHSMAddress, sendEthFromHSM } from '@/lib/google/hsm-signer'
 import { addressBelongsToPrivyUser } from '@/lib/privy'
+import { headerOrBodyToken, isValidEvmAddress } from '@/lib/privy/requestAuth'
 import { L2_GAS_BUDGET_WEI, starterGasWei } from '@/lib/rpc/gasBudget'
 import {
   checkoutProfileTuple,
@@ -102,20 +103,6 @@ const subgraphClient = createClient({
   url: bendystrawUrl,
   exchanges: [fetchExchange, cacheExchange],
 })
-
-function isValidEvmAddress(addr: string): boolean {
-  return /^0x[0-9a-fA-F]{40}$/.test(addr)
-}
-
-// Pull the Privy access token from the Authorization header or request body.
-function getAccessTokenFromReq(req: NextApiRequest): string | null {
-  const authHeader = req.headers.authorization
-  if (authHeader?.startsWith('Bearer ')) {
-    return authHeader.slice('Bearer '.length).trim()
-  }
-  const bodyToken = req.body?.accessToken
-  return typeof bodyToken === 'string' && bodyToken.length > 0 ? bodyToken : null
-}
 
 // Cache MoonDAO mission projectIds (refreshes every 5 minutes)
 let cachedProjectIds: number[] = []
@@ -720,7 +707,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         // payment if they sent one anyway.
         await refundStrayDiscountPayment(address, inviteToken, req.body.paymentTxHash)
       } else {
-        const accessToken = getAccessTokenFromReq(req)
+        const accessToken = headerOrBodyToken(req)
         if (!accessToken || !(await addressBelongsToPrivyUser(accessToken, address))) {
           return res
             .status(401)
