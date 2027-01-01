@@ -154,7 +154,8 @@ export default function Layout({ children, lightMode, setLightMode }: Layout) {
             </>
           )}
           <AnalyticsConsent />
-          {!isChromeless && <CitizenExpiredModal />}
+          {/* The renewal page has its own payment dialog. A second one could charge twice. */}
+          {!isChromeless && router.pathname !== '/renew/[type]/[id]' && <CitizenExpiredModal />}
         </ClientOnly>
       </>
 

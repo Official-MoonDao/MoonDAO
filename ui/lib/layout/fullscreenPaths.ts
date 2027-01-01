@@ -37,6 +37,7 @@ export const FULLSCREEN_PATHS: string[] = [
   '/team/[tokenIdOrName]',
   '/invite',
   '/invite/[citizen]',
+  '/renew/[type]/[id]',
   '/dude-perfect',
   '/mooney',
   '/governance',
