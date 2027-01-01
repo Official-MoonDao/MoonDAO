@@ -166,13 +166,3 @@ export async function getVideoMetadata(
     throw error
   }
 }
-
-export async function getVideoAudioUrl(videoId: string): Promise<string | null> {
-  try {
-    const ytDlpUrl = `https://www.youtube.com/watch?v=${videoId}`
-    return ytDlpUrl
-  } catch (error) {
-    console.error('Error getting video audio URL:', error)
-    return null
-  }
-}

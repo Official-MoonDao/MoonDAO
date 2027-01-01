@@ -1,6 +1,5 @@
 // Team Image Generator
 import html2canvas from 'html2canvas-pro'
-import Image from 'next/image'
 import { useEffect, useMemo, useState } from 'react'
 import FileInput from '../layout/FileInput'
 import IPFSRenderer from '../layout/IPFSRenderer'

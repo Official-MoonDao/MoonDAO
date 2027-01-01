@@ -60,12 +60,6 @@ type PrivyConnectWalletProps = {
   type?: 'mobile' | 'desktop'
 }
 
-// Create a Portal component
-function Portal({ children }: { children: React.ReactNode }) {
-  if (typeof document === 'undefined') return null // SSR check
-  return createPortal(children, document.body)
-}
-
 export function PrivyConnectWallet({ citizenContract, type }: PrivyConnectWalletProps) {
   const router = useRouter()
 

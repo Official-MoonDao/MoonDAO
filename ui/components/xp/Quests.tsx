@@ -1,12 +1,8 @@
-import {
-  TrophyIcon,
-  StarIcon,
-} from '@heroicons/react/24/outline'
+import { TrophyIcon } from '@heroicons/react/24/outline'
 import XPManagerABI from 'const/abis/XPManager.json'
 import { XP_MANAGER_ADDRESSES } from 'const/config'
 import Link from 'next/link'
 import { useCallback, useContext, useEffect, useState } from 'react'
-import toast from 'react-hot-toast'
 import { Address } from 'thirdweb'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
@@ -15,7 +11,6 @@ import { useActiveAccount } from '@/lib/wallet/hooks'
 import { useXPVerifiers } from '@/lib/xp/config'
 import {
   getCompleteUserXPInfo,
-  formatXP,
   calculateAvailableERC20Rewards,
   type CompleteUserXPInfo,
 } from '@/lib/xp/user-info'

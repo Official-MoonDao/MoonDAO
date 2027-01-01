@@ -24,20 +24,6 @@ export const allowedAssets = {
   The response from the API for both Assets and Transactions has a "tokenSymbol" property, entries whose tokenSymbol value isn't present in this dictionary are filtered out.
   */
 
-export const assetImageExtension = {
-  DAI: 'svg',
-  BTC: 'svg',
-  BNB: 'svg',
-  ADA: 'svg',
-  USDT: 'svg',
-  ETH: 'svg',
-  USDC: 'svg',
-  JBX: 'png',
-  MOONEY: 'png',
-  SAFE: 'png',
-  WBTC: 'png',
-} as { [key: string]: string }
-
 /*
 
 This affects the TREASURY

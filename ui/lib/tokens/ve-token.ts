@@ -1,14 +1,6 @@
 import { prepareContractCall, sendAndConfirmTransaction } from 'thirdweb'
 import { Account } from 'thirdweb/wallets'
 
-let gasLimits = {
-  locked: 330000,
-  create_lock: 600000,
-  increase_amount: 600000,
-  increase_unlock_time: 600000,
-  withdraw: 400000,
-}
-
 type CreateLockProps = {
   account: Account
   votingEscrowContract: any

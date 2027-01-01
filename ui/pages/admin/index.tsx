@@ -42,6 +42,12 @@ function adminToolGroups(): AdminToolGroup[] {
           description: 'See treasury assets, burn rate, revenue, and runway in one place.',
         },
         {
+          name: 'Renewals',
+          href: '/admin/renewals',
+          description:
+            'See which Teams and Citizens are due to renew, what each is worth, and a message ready to edit and send.',
+        },
+        {
           name: 'Site Analytics',
           href: '/admin/analytics',
           description:

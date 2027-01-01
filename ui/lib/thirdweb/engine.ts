@@ -73,29 +73,3 @@ export async function engineBatchRead<T = any>(
   const results = await engineMulticall<{ result: string }>(params, { chainId })
   return results.map((r) => r.result as T)
 }
-
-/**
- * Read the same method across multiple contracts
- * Useful for checking balances across multiple tokens
- */
-export async function engineBatchReadAcrossContracts<T = any>(
-  contractAddresses: string[],
-  method: string,
-  paramsPerContract: any[][],
-  abi: any,
-  chainId: number
-): Promise<T[]> {
-  if (contractAddresses.length !== paramsPerContract.length) {
-    throw new Error('Contract addresses and params arrays must have the same length')
-  }
-
-  const params: EngineReadParams[] = contractAddresses.map((address, i) => ({
-    contractAddress: address,
-    method,
-    params: paramsPerContract[i],
-    abi,
-  }))
-
-  const results = await engineMulticall<{ result: string }>(params, { chainId })
-  return results.map((r) => r.result as T)
-}

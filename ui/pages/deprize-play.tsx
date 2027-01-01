@@ -16,7 +16,7 @@ import {
   DEPRIZE_PLAY_ID,
 } from 'const/config'
 import dynamic from 'next/dynamic'
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import {
   createThirdwebClient,

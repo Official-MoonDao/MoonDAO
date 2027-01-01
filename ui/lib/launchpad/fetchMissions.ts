@@ -1,10 +1,9 @@
 import JBV5Controller from 'const/abis/JBV5Controller.json'
 import MissionTableABI from 'const/abis/MissionTable.json'
 import { BLOCKED_MISSIONS } from 'const/whitelist'
-import { Chain, getContract, readContract } from 'thirdweb'
+import { getContract, readContract } from 'thirdweb'
 import { getIPFSGateway } from '@/lib/ipfs/gateway'
 import queryTable from '@/lib/tableland/queryTable'
-import { getChainSlug } from '@/lib/thirdweb/chain'
 import { serverClient } from '@/lib/thirdweb/serverClient'
 import { ChainType, Mission } from './types'
 

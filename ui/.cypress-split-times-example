@@ -11,8 +11,6 @@
 # You can commit this file to your repo for consistent CI performance
 # or keep it gitignored and let each environment build its own timings
 
-cypress/integration/dashboard/dashboard-card.cy.tsx : 2084
-cypress/integration/dashboard/stats-card.cy.tsx : 2048
 cypress/integration/layout/button.cy.tsx : 2161
 cypress/integration/layout/card.cy.tsx : 2144
 cypress/integration/mooney/feature-card.cy.tsx : 2046

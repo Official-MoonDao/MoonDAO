@@ -12,8 +12,6 @@ export type CardLayout = 'standard' | 'wide' | 'compact' | 'stats' | 'feature' |
 export type ModalSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl' | 'full'
 export type InputVariant = 'standard' | 'modern' | 'dark' | 'default'
 export type InputSize = 'sm' | 'md' | 'lg'
-export type ButtonVariant = 'primary' | 'secondary' | 'gradient'
-export type ButtonSize = 'sm' | 'md' | 'lg'
 
 export const cardSizes = {
   sm: 'max-w-[300px]',
@@ -25,12 +23,6 @@ export const inputSizes = {
   sm: 'p-2 px-3 text-sm',
   md: 'p-3 px-4',
   lg: 'p-4 px-5 text-lg',
-}
-
-export const buttonSizes = {
-  sm: 'px-3 py-1.5 text-sm',
-  md: 'px-4 py-2',
-  lg: 'px-6 py-3 text-lg',
 }
 
 export const modalSizes: Record<ModalSize, string> = {

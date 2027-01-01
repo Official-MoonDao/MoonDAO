@@ -1,37 +1,6 @@
 import { arbitrum, arbitrumSepolia, type Chain } from '@/lib/rpc/chains'
-import { addNetworkToWallet } from '@/lib/thirdweb/addNetworkToWallet'
 import client from '@/lib/thirdweb/client'
 import { eth_getBalance, getRpcClient } from 'thirdweb/rpc'
-
-type PrivyEvmWallet = {
-  chainId?: string
-  switchChain?: (chainId: number) => Promise<unknown>
-}
-
-/** Align connected wallet with the chosen chain (add network if needed). */
-export async function switchPrivyWalletToChainIfNeeded(
-  wallet: PrivyEvmWallet | undefined,
-  bestChain: Chain
-): Promise<void> {
-  if (!wallet || typeof wallet.switchChain !== 'function') return
-  try {
-    const walletChainId = wallet.chainId ? +wallet.chainId.split(':')[1] : null
-    if (walletChainId !== bestChain.id) {
-      await wallet.switchChain(bestChain.id)
-    }
-  } catch (err: any) {
-    if (err?.code === 4902 || err?.message?.includes('Unrecognized chain')) {
-      const success = await addNetworkToWallet(bestChain)
-      if (success) {
-        try {
-          await wallet.switchChain(bestChain.id)
-        } catch {
-          /* user rejected or switch failed */
-        }
-      }
-    }
-  }
-}
 
 const BROWSER_PUBLIC_RPC: Record<number, string[]> = {
   1: ['https://cloudflare-eth.com', 'https://eth.llamarpc.com'],

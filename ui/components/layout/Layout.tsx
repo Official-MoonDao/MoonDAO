@@ -156,7 +156,8 @@ export default function Layout({ children, lightMode, setLightMode }: Layout) {
           )}
           {/* It saves the landing address when the link carries a campaign tag. */}
           {!untracked && <AnalyticsConsent />}
-          {!isChromeless && <CitizenExpiredModal />}
+          {/* The renewal page has its own payment dialog. A second one could charge twice. */}
+          {!isChromeless && router.pathname !== '/renew/[type]/[id]' && <CitizenExpiredModal />}
         </ClientOnly>
       </>
 

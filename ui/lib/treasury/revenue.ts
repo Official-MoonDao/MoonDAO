@@ -4,7 +4,6 @@ import { Contract } from 'ethers'
 import client from 'lib/thirdweb/client'
 import { ethers5Adapter } from 'thirdweb/adapters/ethers5'
 import { getRpcClient, eth_getBlockByNumber } from 'thirdweb/rpc'
-import { LineChartData } from '@/components/layout/LineChart'
 import { getValidatorIndicesFromPubKeys, getValidatorPerformance } from '../beaconchain'
 import { getETHPrice } from '../etherscan'
 import { ethereum } from '../rpc/chains'
@@ -437,14 +436,6 @@ async function getStakingRevenue(): Promise<{
     console.error('Failed to get staking revenue from beacon chain API:', error)
     return { stakingRevenue: 0, revenueHistory: [] }
   }
-}
-
-export function revenueToLineChartData(revenueHistory: RevenueDataPoint[]): LineChartData[] {
-  return revenueHistory.map((point) => ({
-    timestamp: Math.floor(point.timestamp / 1000), // Convert to seconds
-    value: point.totalRevenue,
-    date: new Date(point.timestamp).toISOString().split('T')[0],
-  }))
 }
 
 function convertToCumulativeRevenue(weeklyData: RevenueDataPoint[]): RevenueDataPoint[] {
