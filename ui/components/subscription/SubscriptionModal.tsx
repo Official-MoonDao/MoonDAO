@@ -48,6 +48,7 @@ import {
   renewalOnrampContext,
   saveRenewalResume,
 } from '@/lib/subscription/renewalOnrampResume'
+import { rememberRenewalPaid } from '@/lib/subscription/renewalPaid'
 import { useRenewalQuote } from '@/lib/subscription/useRenewalQuote'
 import { assertTxSucceeded } from '@/lib/thirdweb/assertTxSucceeded'
 import { getChainSlug } from '@/lib/thirdweb/chain'
@@ -399,6 +400,7 @@ export function SubscriptionModal({
       } catch {
         // ignore
       }
+      rememberRenewalPaid(renewalType, renewalTokenId)
       setEnabled(false)
       router.reload()
     } catch (err: any) {

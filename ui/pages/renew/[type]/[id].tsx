@@ -2,10 +2,11 @@ import CitizenABI from 'const/abis/Citizen.json'
 import TeamABI from 'const/abis/Team.json'
 import { CITIZEN_ADDRESSES, DEFAULT_CHAIN_V5, TEAM_ADDRESSES } from 'const/config'
 import type { GetServerSideProps } from 'next'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
 import { readPublicYearlyUsd } from '@/lib/subscription/readPublicYearUsd'
 import { useReopenRenewalAfterOnramp } from '@/lib/subscription/renewalOnrampResume'
+import { takeRenewalPaid } from '@/lib/subscription/renewalPaid'
 import {
   daysUntil,
   expiryPhrase,
@@ -79,6 +80,10 @@ function Renewal({ membership, price, nowSec }: RenewPageProps & { membership: R
   const { authenticated, login } = usePrivyAccount()
   const address = useActiveAccount()?.address
   const [open, setOpen] = useState(false)
+  const [paid, setPaid] = useState(false)
+  useEffect(() => {
+    if (takeRenewalPaid(kind, tokenId)) setPaid(true)
+  }, [kind, tokenId])
 
   const chainSlug = getChainSlug(DEFAULT_CHAIN_V5)
   const contract = useContract({
@@ -163,6 +168,21 @@ function Renewal({ membership, price, nowSec }: RenewPageProps & { membership: R
                     {trimEth(price.eth)} ETH)
                   </p>
                 )
+              )}
+
+              {/* By the button, which is where a phone is still scrolled to after paying. */}
+              {paid && (
+                <p
+                  role="status"
+                  data-testid="renew-paid"
+                  className={`${form.notice} ${styles.paid}`}
+                  data-tone="good"
+                >
+                  <strong>Payment received. Thank you.</strong>{' '}
+                  {expired
+                    ? 'The new date can take a minute to show here. You don’t need to pay again.'
+                    : `This ${noun} runs through ${formatRenewalDate(expiresAt)}.`}
+                </p>
               )}
 
               <div className={styles.action}>

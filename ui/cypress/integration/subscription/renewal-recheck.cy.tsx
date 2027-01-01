@@ -4,6 +4,7 @@ import { mockModule } from '@/cypress/mock/mockModule'
 import { encodeUint, interceptRpc } from '@/cypress/mock/rpc'
 import { Toaster } from 'react-hot-toast'
 import { readContract, sendAndConfirmTransaction } from 'thirdweb'
+import { rememberRenewalPaid, takeRenewalPaid } from '@/lib/subscription/renewalPaid'
 import * as WalletHooks from '@/lib/wallet/hooks'
 
 const ETH = BigInt('1000000000000000000')
@@ -43,6 +44,7 @@ mockModule(require.resolve('@/components/privy/PrivyWeb3Button'), {
   ),
 })
 const { SubscriptionModal } = require('@/components/subscription/SubscriptionModal')
+const RenewPage = require('@/pages/renew/[type]/[id]').default
 
 describe('Checking a renewal again before it is paid', () => {
   const extend = (label: string) =>
@@ -88,6 +90,7 @@ describe('Checking a renewal again before it is paid', () => {
     extend('Extend for 0.36 ETH')
     cy.get('@close').should('have.been.calledOnceWith', false)
     paid().should('have.length', 1)
+    cy.then(() => expect(takeRenewalPaid('team', '4')).to.equal(true))
   })
 
   for (const [name, yearPrice, label] of [
@@ -120,5 +123,44 @@ describe('Checking a renewal again before it is paid', () => {
     extend('Extend for 0.36 ETH')
     cy.contains('nothing was charged').should('exist')
     cy.get('@send').should('not.have.been.called')
+  })
+})
+
+describe('The renewal page after a payment', () => {
+  const mountPage = () => {
+    cy.mountNextRouter('/renew/team/4')
+    cy.mount(
+      <TestnetProviders>
+        <RenewPage
+          membership={{
+            kind: 'team',
+            tokenId: '4',
+            name: 'Team 4',
+            image: null,
+            owner: account.address,
+            expiresAt: ENDS + YEAR,
+            free: false,
+            facts: [],
+          }}
+          price={{ eth: 0.36, usd: 540 }}
+          nowSec={Math.floor(Date.now() / 1000)}
+        />
+      </TestnetProviders>
+    )
+    cy.contains('h1', 'Team 4').should('be.visible')
+  }
+
+  it('says the payment was received, once', () => {
+    cy.then(() => rememberRenewalPaid('team', '4'))
+    mountPage()
+    cy.get('[data-testid="renew-paid"]').should('contain', 'Payment received')
+    mountPage()
+    cy.get('[data-testid="renew-paid"]').should('not.exist')
+  })
+
+  it('says nothing about another membership’s payment', () => {
+    cy.then(() => rememberRenewalPaid('team', '5'))
+    mountPage()
+    cy.get('[data-testid="renew-paid"]').should('not.exist')
   })
 })
