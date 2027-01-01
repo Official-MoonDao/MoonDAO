@@ -4,6 +4,7 @@ pragma solidity ^0.8.20;
 import "forge-std/Test.sol";
 import {Origin} from "@layerzerolabs/oapp-evm/contracts/oapp/OApp.sol";
 import {CitizenCheckout} from "../src/CitizenCheckout.sol";
+import {CitizenCheckoutV3} from "../src/CitizenCheckoutV3.sol";
 import {CrossChainCheckoutAdapter} from "../src/CrossChainCheckoutAdapter.sol";
 import {CrossChainMinter} from "../src/CrossChainMinter.sol";
 import {MockCitizen, MockERC20, MockSwapRouter, MockVe, MockWETH} from "./CitizenCheckout.t.sol";
@@ -125,24 +126,30 @@ interface ICitizenNft {
 contract CrossChainCheckoutAdapterForkTest is LzDelivery {
     address constant MINTER = 0x613B64AE4A5f5354bA15c9e5c988A6A32c14b6da;
     address constant BASE_MINTER = 0xe5709Bc44427DCEF81fF2F718DFc6A032fD23bbF;
-    // CitizenCheckoutV2. The first checkout is no longer allowed to mint.
-    address constant CHECKOUT = 0xf4C5B94d830A64fC05b314fEfD722d70d8C97DD2;
+    address constant CHECKOUT_V2 = 0xf4C5B94d830A64fC05b314fEfD722d70d8C97DD2;
+    address constant CHECKOUT_V3 = 0x1b523585514B8F4d7674D5303d50F7a6C4c32117;
     address constant CITIZEN = 0x6E464F19e0fEF3DB0f3eF9FD3DA91A297DbFE002;
     address constant ENDPOINT = 0x1a44076050125825900e736c501f859c50fE728c;
 
     bool forkReady;
     address buyer;
+    /// @dev The only checkout the NFT contract lets mint: V3 once its batch ran.
+    address checkout;
 
     function setUp() public {
         string memory rpc = vm.envOr("ARBITRUM_RPC_URL", string(""));
         if (bytes(rpc).length != 0) vm.createSelectFork(rpc);
         forkReady = block.chainid == 42161 && MINTER.code.length > 0;
         buyer = makeAddr("cross-chain-citizen");
+        checkout = CHECKOUT_V2;
+        if (forkReady && CHECKOUT_V3.code.length > 0 && CitizenCheckoutV3(payable(CHECKOUT_V3)).yearPriceWei() > 0) {
+            checkout = CHECKOUT_V3;
+        }
     }
 
     function testForkCurrentPathReverts() public {
         if (!forkReady) return;
-        uint256 treasury = CitizenCheckout(CHECKOUT).citizen().getRenewalPrice(buyer, 365 days);
+        uint256 treasury = CitizenCheckout(checkout).citizen().getRenewalPrice(buyer, 365 days);
         vm.deal(ENDPOINT, treasury);
         vm.prank(ENDPOINT);
         vm.expectRevert();
@@ -153,17 +160,17 @@ contract CrossChainCheckoutAdapterForkTest is LzDelivery {
 
     function testForkBaseMessageMintsThroughCheckout() public {
         if (!forkReady) return;
-        CrossChainCheckoutAdapter adapter = new CrossChainCheckoutAdapter(CHECKOUT, MINTER);
+        CrossChainCheckoutAdapter adapter = new CrossChainCheckoutAdapter(checkout, MINTER);
         vm.prank(CrossChainMinter(MINTER).owner());
         CrossChainMinter(MINTER).setCitizenAddress(address(adapter));
 
-        (, , uint256 total) = CitizenCheckout(CHECKOUT).quote(buyer, 365 days);
+        (, , uint256 total) = CitizenCheckout(checkout).quote(buyer, 365 days);
         uint256 gasBefore = gasleft();
         _deliver(ENDPOINT, MINTER, BASE_MINTER, buyer, total);
         emit log_named_uint("lzReceive gas", gasBefore - gasleft());
 
         assertEq(ICitizenNft(CITIZEN).balanceOf(buyer), 1);
-        assertGt(CitizenCheckout(CHECKOUT).mooney().balanceOf(buyer), 0);
+        assertGt(CitizenCheckout(checkout).mooney().balanceOf(buyer), 0);
         assertEq(buyer.balance, 0);
         assertEq(address(adapter).balance, 0);
     }
