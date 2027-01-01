@@ -4,10 +4,12 @@ import toast from 'react-hot-toast'
 import { getContract, prepareContractCall, sendAndConfirmTransaction } from 'thirdweb'
 import { walletErrorMessage } from '@/lib/deprize/walletError'
 import type { Chain } from '@/lib/rpc/chains'
+import { useGasPrice } from '@/lib/rpc/useGasPrice'
 import { assertTxSucceeded } from '@/lib/thirdweb/assertTxSucceeded'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import client from '@/lib/thirdweb/client'
 import { useWalletTokens } from '@/lib/tokens/hooks/useWalletTokens'
+import { maxSendAmount, sendReserveWei } from '@/lib/tokens/maxSend'
 import { selectedNativeToken } from '@/lib/tokens/nativeTokenSymbols'
 import { formatBalance, networkName, shortAddress } from '@/lib/wallet/walletDisplay'
 import SiteDialog from '../layout/SiteDialog'
@@ -15,6 +17,9 @@ import NetworkSelect from './NetworkSelect'
 import home from '../home/citizen/CitizenHome.module.css'
 import form from '../layout/Form.module.css'
 import styles from './Wallet.module.css'
+
+const formatReserve = (amount: number) =>
+  amount.toLocaleString(undefined, { maximumSignificantDigits: 2 })
 
 type SendModalProps = {
   account: any
@@ -56,6 +61,7 @@ export default function SendModal({
 
   // Get native balance for selected network
   const modalNativeBalance = sendModalChain.id === selectedChain.id ? nativeBalance : 0
+  const { maxFeePerGas, isLoading: gasPriceLoading } = useGasPrice(sendModalChain)
 
   // Create a combined list of native + ERC-20 tokens
   const allTokens = useMemo(() => {
@@ -63,7 +69,8 @@ export default function SendModal({
       TokenAddress: 'native',
       TokenSymbol: selectedNativeToken[sendModalChainSlug] ?? 'ETH',
       TokenName: 'Native Token',
-      TokenBalance: modalNativeBalance?.toString() || '0',
+      // In wei like the tokens below, or a balance of exactly 2 ETH reads as 2 wei.
+      TokenBalance: ethers.utils.parseEther(Number(modalNativeBalance || 0).toFixed(7)).toString(),
       TokenDivisor: '18',
     }
 
@@ -104,12 +111,6 @@ export default function SendModal({
     const balance = selectedTokenData.TokenBalance
     const decimals = parseInt(selectedTokenData.TokenDivisor)
 
-    // The native balance comes in whole coins ("0.3157975", "1"), the tokens' in base units.
-    if (selectedTokenData.TokenAddress === 'native' || balance.includes('.')) {
-      return Number(balance)
-    }
-
-    // Otherwise, it's a raw wei value that needs formatting
     try {
       return Number(ethers.utils.formatUnits(balance, decimals))
     } catch (error) {
@@ -117,6 +118,28 @@ export default function SendModal({
       return 0
     }
   }, [selectedTokenData])
+
+  const isNative = selectedToken === 'native'
+  // While it loads, `maxFeePerGas` can still be the last network's.
+  const reserveWei = isNative
+    ? sendReserveWei(sendModalChain.id, gasPriceLoading ? undefined : maxFeePerGas)
+    : 0n
+  const reserveEth = Number(reserveWei) / 1e18
+
+  // What the Max button fills in
+  const maxAmount = useMemo(() => {
+    if (!selectedTokenData) return '0'
+    try {
+      return maxSendAmount(
+        BigInt(selectedTokenData.TokenBalance),
+        parseInt(selectedTokenData.TokenDivisor),
+        reserveWei
+      )
+    } catch (error) {
+      console.error('Error working out the most that can be sent:', error)
+      return '0'
+    }
+  }, [selectedTokenData, reserveWei])
 
   const nativeSymbol = selectedNativeToken[sendModalChainSlug] ?? 'ETH'
   const networkLabel = networkName(sendModalChain)
@@ -127,7 +150,7 @@ export default function SendModal({
     nativeBalance !== undefined &&
     sendModalChain.id === selectedChain.id &&
     walletChain?.id === sendModalChain.id
-  const balanceKnown = selectedToken !== 'native' || nativeKnown
+  const balanceKnown = !isNative || nativeKnown
   const symbol = selectedTokenData?.TokenSymbol ?? nativeSymbol
   const amountSent = Number(amount) > 0 ? `${amount} ${symbol}` : null
 
@@ -381,8 +404,9 @@ export default function SendModal({
               <button
                 type="button"
                 className={form.small}
+                disabled={maxAmount === '0'}
                 onClick={() => {
-                  setAmount(formattedBalance.toString())
+                  setAmount(maxAmount)
                   setProblem(null)
                 }}
               >
@@ -398,6 +422,15 @@ export default function SendModal({
           {balanceKnown && (
             <p id="send-available" className={form.hint}>
               You have {formatBalance(formattedBalance)} {symbol}.
+              {isNative &&
+                formattedBalance > 0 &&
+                (maxAmount === '0'
+                  ? ` That may only cover the network fee, so keep about ${formatReserve(
+                      reserveEth
+                    )} ${symbol} for it.`
+                  : ` Max leaves about ${formatReserve(
+                      reserveEth
+                    )} ${symbol} for the network fee.`)}
             </p>
           )}
         </div>
