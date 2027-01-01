@@ -2,7 +2,7 @@
 pragma solidity ^0.8.20;
 
 import "forge-std/Test.sol";
-import {CitizenCheckoutV3, ISwapRouter, IVotingEscrow} from "../src/CitizenCheckoutV3.sol";
+import {CitizenCheckoutV3, IMoonDAOCitizen, ISwapRouter, IVotingEscrow} from "../src/CitizenCheckoutV3.sol";
 import {CheckoutDiscountList, IDiscountList} from "../src/CheckoutDiscountList.sol";
 import {CrossChainCheckoutAdapter} from "../src/CrossChainCheckoutAdapter.sol";
 import {Whitelist} from "../src/Whitelist.sol";
@@ -349,6 +349,51 @@ contract CitizenCheckoutV3Test is Test {
         assertGt(mooney.balanceOf(member), 0);
     }
 
+    /// The checkout encodes the profile by hand. Every byte of the call must
+    /// match what the compiler would send, for any length of each field.
+    function testFuzzTheWholeProfileReachesTheNftContract(uint8[9] memory lengths) public {
+        string[9] memory f;
+        for (uint256 i = 0; i < 9; i++) {
+            bytes memory field = new bytes(lengths[i]);
+            for (uint256 j = 0; j < field.length; j++) {
+                field[j] = bytes1(uint8(0x41 + ((i * 7 + j) % 50)));
+            }
+            f[i] = string(field);
+        }
+        CitizenCheckoutV3.Profile memory profile =
+            CitizenCheckoutV3.Profile(buyer, f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8]);
+        // A struct with text in it encodes as an offset, then the arguments.
+        bytes memory encoded = abi.encode(profile);
+        bytes memory expected = new bytes(encoded.length - 32);
+        for (uint256 i = 0; i < expected.length; i++) {
+            expected[i] = encoded[i + 32];
+        }
+        vm.expectCall(
+            address(nft), PRICE - MOONEY_SHARE, abi.encodePacked(IMoonDAOCitizen.mintTo.selector, expected)
+        );
+        vm.prank(buyer);
+        checkout.mint{value: PRICE}(profile, 1, address(0));
+    }
+
+    function testABrokenVotingContractNeverBlocksAMint() public {
+        ve.open(buyer);
+        vm.prank(buyer);
+        mooney.approve(address(ve), type(uint256).max);
+
+        // The lock is open and approved, but the deposit fails.
+        vm.mockCallRevert(address(ve), abi.encodeWithSelector(ve.deposit_for.selector), "deposit");
+        _mint(buyer, address(0));
+        assertEq(mooney.balanceOf(buyer), MOONEY_SHARE * 1000);
+        assertEq(mooney.balanceOf(address(ve)), 0);
+
+        // The lock cannot even be read.
+        vm.mockCallRevert(address(ve), abi.encodeWithSelector(ve.locked.selector), "locked");
+        vm.prank(buyer);
+        checkout.renew{value: PRICE}(2, YEAR, 1, address(0));
+        assertEq(mooney.balanceOf(buyer), 2 * MOONEY_SHARE * 1000);
+        assertEq(mooney.balanceOf(address(checkout)), 0);
+    }
+
     // ----- Existing citizens -----
 
     function testExistingCitizenGetsExactlyOneMoreYearAtTheOldPrice() public {
@@ -470,6 +515,22 @@ contract CitizenCheckoutV3Test is Test {
         _assertSplit(OLD_TREASURY, stake, 0);
         assertEq(sponsor.balance, 10 ether - OLD_TREASURY - stake);
         assertTrue(checkout.hasPaid(id));
+    }
+
+    function testOnlyTheOwnerChangesTheSponsorAndTheOldOneStops() public {
+        vm.prank(sponsor);
+        vm.expectRevert();
+        checkout.setSponsor(buyer);
+
+        checkout.setSponsor(makeAddr("v3-new-sponsor"));
+        invites.addToWhitelist(buyer);
+        vm.prank(sponsor);
+        vm.expectRevert(CitizenCheckoutV3.NotSponsor.selector);
+        checkout.mintSponsored(_profile(buyer), 0, 1);
+
+        vm.prank(makeAddr("v3-new-sponsor"));
+        checkout.mintSponsored(_profile(buyer), 0, 1);
+        assertEq(nft.totalSupply(), 3);
     }
 
     function testOnlyTheSponsorOrTheOwnerCanSponsor() public {
