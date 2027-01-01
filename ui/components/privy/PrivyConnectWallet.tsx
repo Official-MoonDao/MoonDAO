@@ -64,7 +64,7 @@ const TOKENS_SHOWN = 5
 
 /** These open over the menu. Their clicks and keys are not for it. */
 const ON_TOP =
-  '[data-site-dialog], [data-onramp-dialog], #privy-dialog, #privy-modal-content, #headlessui-dialog-panel'
+  '[data-site-dialog], #send-modal-backdrop, #swap-modal, [data-onramp-dialog], #privy-dialog, #privy-modal-content, #headlessui-dialog-panel'
 
 type BalanceLineProps = {
   symbol: string

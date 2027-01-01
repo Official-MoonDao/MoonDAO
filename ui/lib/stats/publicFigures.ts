@@ -1,7 +1,8 @@
 /** Public stats rendered before a live read arrives. Never a literal zero. */
+import { VERIFIED_TOTALS } from '@/lib/home/homeTotals'
 
-/** Last-known ballpark when Citizen totalSupply cannot be read. */
-export const FALLBACK_CITIZEN_COUNT = 260
+/** Shown when Citizen totalSupply cannot be read. The same figure as the homepage's. */
+export const FALLBACK_CITIZEN_COUNT = VERIFIED_TOTALS.citizens
 
 export function resolveCitizenCount(count: number | null | undefined): number {
   if (typeof count === 'number' && Number.isFinite(count) && count > 0) {

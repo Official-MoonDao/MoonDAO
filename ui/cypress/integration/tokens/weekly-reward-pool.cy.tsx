@@ -182,7 +182,7 @@ describe('<WeeklyRewardPool />', () => {
         return (
           text.includes('Check In') ||
           text.includes('Already Checked In') ||
-          text.includes('Switch Network') ||
+          text.includes('Switch network') ||
           text.includes('Sign In')
         )
       })
@@ -241,7 +241,6 @@ describe('<WeeklyRewardPool />', () => {
       cy.contains('Weekly Reward Pool').should('exist')
       cy.get('button').should('exist')
     })
-
   })
 
   describe('UI States', () => {

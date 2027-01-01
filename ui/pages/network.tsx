@@ -28,7 +28,7 @@ import DirectoryPages from '@/components/directory/DirectoryPages'
 import DirectorySearch from '@/components/directory/DirectorySearch'
 import DirectoryShell from '@/components/directory/DirectoryShell'
 import Segmented from '@/components/directory/Segmented'
-import { NoticeFooter } from '@/components/layout/NoticeFooter'
+import { HELP_NOTICE, NoticeFooter } from '@/components/layout/NoticeFooter'
 import { CardSkeleton, CitizenCard, TeamCard } from '@/components/network/DirectoryCard'
 import styles from '@/components/network/Network.module.css'
 import NetworkMap from '@/components/network/NetworkMap'
@@ -255,13 +255,7 @@ export default function Network({
         )}
       </DirectoryShell>
 
-      <NoticeFooter
-        defaultTitle="Need Help?"
-        defaultDescription="Submit a ticket in the support channel on MoonDAO's Discord!"
-        defaultButtonText="Submit a Ticket"
-        defaultButtonLink="https://moondao.com/discord"
-        isFullwidth
-      />
+      <NoticeFooter {...HELP_NOTICE} isFullwidth />
     </>
   )
 }

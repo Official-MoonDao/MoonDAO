@@ -8,7 +8,7 @@ import { getRetroCohort } from '@/lib/projectCycle/cycleQuarters'
 import DirectoryShell from '@/components/directory/DirectoryShell'
 import home from '@/components/home/citizen/CitizenHome.module.css'
 import WebsiteHead from '@/components/layout/Head'
-import { NoticeFooter } from '@/components/layout/NoticeFooter'
+import { HELP_NOTICE, NoticeFooter } from '@/components/layout/NoticeFooter'
 import ContractAddresses from '@/components/mooney/ContractAddresses'
 import styles from '@/components/mooney/Mooney.module.css'
 import MooneyHowItWorks from '@/components/mooney/howItWorks/MooneyHowItWorks'
@@ -101,13 +101,7 @@ export default function Mooney({ reward }: MooneyProps) {
           </section>
         </div>
       </DirectoryShell>
-      <NoticeFooter
-        defaultTitle="Need Help?"
-        defaultDescription="Submit a ticket in the support channel on MoonDAO's Discord!"
-        defaultButtonText="Submit a Ticket"
-        defaultButtonLink="https://moondao.com/discord"
-        isFullwidth
-      />
+      <NoticeFooter {...HELP_NOTICE} isFullwidth />
     </>
   )
 }

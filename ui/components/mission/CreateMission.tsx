@@ -111,6 +111,9 @@ function launchErrorText(error: any, askedWallet: boolean) {
   if (error?.code === 4001 || /user (rejected|denied)|rejected the request/i.test(error?.message)) {
     return 'You cancelled in your wallet, so nothing was launched.'
   }
+  if (/insufficient funds/i.test(error?.message)) {
+    return 'Your wallet doesn’t have enough ETH for the network fee, so nothing was launched.'
+  }
   return askedWallet
     ? 'We couldn’t confirm that your mission launched. Check your wallet’s activity before you try again.'
     : 'Your mission didn’t launch. Check your connection and try again.'
@@ -203,6 +206,8 @@ export default function CreateMission({
 
   const [signingTx, setSigningTx] = useState(false)
   const [createdMission, setCreatedMission] = useState(false)
+  /** It exists, but we can't tell which page is its own. */
+  const [launchedUnseen, setLaunchedUnseen] = useState(false)
   const [launching, setLaunching] = useState(false)
   const [launchError, setLaunchError] = useState('')
   const [agreedToTerms, setAgreedToTerms] = useState(false)
@@ -359,6 +364,8 @@ export default function CreateMission({
       )
 
       if (!missionCreatedLog || !missionCreatedLog.topics[1]) {
+        setLaunchedUnseen(true)
+        forgetDraft()
         setLaunchError(
           'Your mission launched, but we couldn’t open its page. Don’t launch it again. Look for it on the Launchpad in a few minutes.'
         )
@@ -401,14 +408,12 @@ export default function CreateMission({
             console.error('Mission not listed yet:', result.error)
             toast(LISTING_IS_SLOW, { duration: 10000 })
             forgetDraft()
-            setCreatedMission(false)
             router.push(`/mission/${missionId}`)
           }
         } catch (dbError) {
           console.error('Database polling error:', dbError)
           toast(LISTING_IS_SLOW, { duration: 10000 })
           forgetDraft()
-          setCreatedMission(false)
           router.push(`/mission/${missionId}`)
         }
       }
@@ -849,7 +854,8 @@ export default function CreateMission({
                 !agreedToTerms ||
                 (missionData.token.tradeable && !agreedToTokenNotSecurity) ||
                 signingTx ||
-                createdMission
+                createdMission ||
+                launchedUnseen
               }
               action={async () => {
                 setLaunching(true)

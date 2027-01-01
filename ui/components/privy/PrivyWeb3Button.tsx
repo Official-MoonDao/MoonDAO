@@ -249,14 +249,12 @@ export function PrivyWeb3Button({
           {isLoading ? (
             <div className="w-full flex justify-center items-center gap-2">
               <LoadingSpinner width="w-5" height="h-5" />
-              {loadingLabel ? (
-                <span className="whitespace-normal text-center text-base font-medium leading-snug">
-                  {loadingLabel}
-                </span>
-              ) : null}
+              <span className="whitespace-normal text-center text-base font-medium leading-snug">
+                Switching network
+              </span>
             </div>
           ) : (
-            'Switch Network'
+            'Switch network'
           )}
         </Button>
       )}

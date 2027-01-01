@@ -194,7 +194,7 @@ export default function CatchGame({ challenge = null }: { challenge?: Challenge 
       const seq = ++stampSeq.current
       try {
         const f = frame ?? frameRef.current ?? engineRef.current?.capture()
-        if (!f) return
+        if (!f) return setCardFailed(true)
         frameRef.current = f
         await gameFontsReady()
         const blob = await canvasToBlob(
@@ -997,7 +997,8 @@ export default function CatchGame({ challenge = null }: { challenge?: Challenge 
           </div>
           <p ref={promptRef} className={styles.prompt} />
         </div>
-        <div ref={markerRef} data-off="0" className={styles.marker}>
+        {/* Hidden until the first reading says where it goes. */}
+        <div ref={markerRef} data-off="0" className={styles.marker} style={{ opacity: 0 }}>
           <span>Arms</span>
         </div>
       </div>

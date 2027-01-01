@@ -96,6 +96,12 @@ describe('summarizeTransaction', () => {
     expect(facts).to.deep.equal([])
   })
 
+  it('does not call an empty call to another address a cancellation', () => {
+    const { kind, title, facts } = summarizeTransaction({ ...base, to: OTHER })
+    expect([kind, title]).to.deep.equal(['change', 'Send 0 ETH'])
+    expect(facts).to.deep.equal([{ label: 'To', value: OTHER }])
+  })
+
   it('does not call a contract call a cancellation because of its name', () => {
     expect(summarizeTransaction(call('rejectBid(uint256 id)', [7])).kind).to.equal('change')
   })
@@ -122,6 +128,7 @@ describe('summarizeTransaction', () => {
   it('shows a fee refund paid from the treasury, even on a cancellation', () => {
     const tx = { ...base, gasPrice: '1', refundReceiver: BOB }
     expect(factsOf(tx)['Also pays']).to.contain(BOB)
+    expect(factsOf({ ...tx, gasToken: OTHER })['Also pays']).to.contain(`the token ${OTHER}`)
     expect(factsOf({ ...tx, gasPrice: '0' })).to.deep.equal({})
   })
 
@@ -191,7 +198,7 @@ describe('summarizeTransaction', () => {
     const tx = call('mint()', [], { to: OTHER, value: '100000000000000000' })
     expect(summarizeTransaction(tx).facts).to.deep.equal([
       { label: 'Contract', value: OTHER },
-      { label: 'Also sends', value: '0.1 ETH' },
+      { label: 'Also sends', value: `0.1 ETH to ${OTHER}` },
     ])
     expect(factsOf(call(transfer, [ALICE, '5'], { ...usdc, value: '1' }))['Also sends']).to.contain(
       'ETH'

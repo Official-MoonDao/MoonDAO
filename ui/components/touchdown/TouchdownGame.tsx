@@ -214,7 +214,7 @@ export default function TouchdownGame({ challenge: linked }: { challenge: Challe
       let blob: Blob | null = null
       try {
         const f = frame ?? frameRef.current ?? engineRef.current?.capture()
-        if (!f) return
+        if (!f) return setCardFailed(true)
         frameRef.current = f
         await gameFontsReady()
         blob = await canvasToBlob(

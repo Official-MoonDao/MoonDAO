@@ -24,7 +24,7 @@ import { useActiveAccount, useWallets } from '@/lib/wallet/hooks'
 import DirectoryShell from '../components/directory/DirectoryShell'
 import WeeklyRewards, { WalletState } from '../components/fees/WeeklyRewards'
 import WebsiteHead from '../components/layout/Head'
-import { NoticeFooter } from '@/components/layout/NoticeFooter'
+import { HELP_NOTICE, NoticeFooter } from '@/components/layout/NoticeFooter'
 
 type FeeChainData = {
   chain: Chain
@@ -716,13 +716,7 @@ export default function Fees() {
           />
         </DirectoryShell>
       </div>
-      <NoticeFooter
-        defaultTitle="Need Help?"
-        defaultDescription="Submit a ticket in the support channel on MoonDAO's Discord!"
-        defaultButtonText="Submit a Ticket"
-        defaultButtonLink="https://moondao.com/discord"
-        isFullwidth
-      />
+      <NoticeFooter {...HELP_NOTICE} isFullwidth />
     </>
   )
 }

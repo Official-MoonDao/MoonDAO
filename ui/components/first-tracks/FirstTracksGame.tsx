@@ -183,7 +183,7 @@ export default function FirstTracksGame({ challenge = null }: { challenge?: Chal
       const seq = ++stampSeq.current
       try {
         const frame = photo ?? frameRef.current ?? engineRef.current?.getShot()
-        if (!frame) return
+        if (!frame) return setCardFailed(true)
         frameRef.current = frame
         await gameFontsReady()
         const blob = await canvasToBlob(

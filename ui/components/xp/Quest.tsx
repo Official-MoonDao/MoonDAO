@@ -92,7 +92,6 @@ export default function Quest({
   // same as a quest that isn't done.
   const [progressFailed, setProgressFailed] = useState(false)
   const [claimedCheckFailed, setClaimedCheckFailed] = useState(false)
-  const [isLinkingGitHub, setIsLinkingGitHub] = useState(false)
   const pollingTimeoutRef = useRef<NodeJS.Timeout | null>(null)
 
   // Retry utility function with exponential backoff
@@ -695,7 +694,6 @@ export default function Quest({
             <button
               type="button"
               onClick={async () => {
-                setIsLinkingGitHub(true)
                 try {
                   await linkGithub()
                   // Privy may take a moment to propagate the new GitHub link
@@ -739,14 +737,11 @@ export default function Quest({
                   toast.error("Your GitHub account wasn't linked. Try again.", {
                     style: toastStyle,
                   })
-                } finally {
-                  setIsLinkingGitHub(false)
                 }
               }}
-              disabled={isLinkingGitHub}
               className={buttonClasses}
             >
-              {isLinkingGitHub ? 'Checking…' : config.text}
+              {config.text}
             </button>
           )
 
@@ -827,7 +822,6 @@ export default function Quest({
     },
     [
       quest.verifier.errorButtons,
-      isLinkingGitHub,
       linkGithub,
       quest.verifier.type,
       fetchStagedProgress,

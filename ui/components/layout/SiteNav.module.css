@@ -67,9 +67,28 @@
   padding-left: 0.92rem;
 }
 
-@media (min-width: 400px) {
+@media (min-width: 375px) {
   .crop[data-signed-in='false'] {
     width: 7.4rem;
+  }
+}
+
+/* Tighter buttons make room for the name. */
+@media (max-width: 429px) {
+  .row {
+    padding-inline: 0.5rem 0.75rem;
+  }
+
+  .end {
+    gap: 0.35rem;
+  }
+
+  .end .join.join {
+    padding-inline: 0.8rem;
+  }
+
+  .end .wallet button {
+    padding-inline: 0.75rem;
   }
 }
 
@@ -160,11 +179,16 @@
   max-width: 12rem;
 }
 
-/* The header's Join: the site's main button, sized for the bar. */
+/* The header's Join, sized for the bar. Gold, so it doesn't compete with the page's own main button. */
 .join.join {
   min-height: 2.75rem;
   padding: 0.5em 1.1em;
   font-size: 1rem;
+}
+
+.join.join::before,
+.drawerJoin.drawerJoin::before {
+  background: var(--sun);
 }
 
 /* A menu that hangs from the bar. */

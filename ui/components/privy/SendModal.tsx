@@ -104,8 +104,8 @@ export default function SendModal({
     const balance = selectedTokenData.TokenBalance
     const decimals = parseInt(selectedTokenData.TokenDivisor)
 
-    // Check if balance is already a decimal number (like "0.3157975")
-    if (balance.includes('.')) {
+    // The native balance comes in whole coins ("0.3157975", "1"), the tokens' in base units.
+    if (selectedTokenData.TokenAddress === 'native' || balance.includes('.')) {
       return Number(balance)
     }
 
@@ -120,7 +120,9 @@ export default function SendModal({
 
   const nativeSymbol = selectedNativeToken[sendModalChainSlug] ?? 'ETH'
   const networkLabel = networkName(sendModalChain)
-  // The balance above is 0 when nobody knows it, which blocks sending. Say so instead of showing 0.
+  // On a network the site isn't set to, and before the wallet answers, the balance above is 0,
+  // which blocks sending. When the wallet is on another network than the site, it is that
+  // network's balance. None of these is what the person has here, so say why instead.
   const nativeKnown =
     nativeBalance !== undefined &&
     sendModalChain.id === selectedChain.id &&
@@ -159,13 +161,23 @@ export default function SendModal({
         return toast.error('Choose what to send.')
       }
 
+      // The wallet sends native coins on the network it is on, whatever is chosen here.
+      if (selectedToken === 'native' && !nativeKnown) {
+        return point(
+          'amount',
+          walletChain && walletChain.id !== sendModalChain.id
+            ? `Your wallet is on ${networkName(
+                walletChain
+              )}, not ${networkLabel}, so nothing was sent.`
+            : `We don’t know your ${symbol} balance on ${networkLabel}, so nothing was sent.`
+        )
+      }
+
       const numAmount = Number(amount)
       if (numAmount > formattedBalance) {
         return point(
           'amount',
-          balanceKnown
-            ? `You have ${formatBalance(formattedBalance)} ${symbol}. Enter that or less.`
-            : `We could not read your ${symbol} balance on ${networkLabel}, so nothing was sent.`
+          `That is more than you have, which is about ${formatBalance(formattedBalance)} ${symbol}.`
         )
       }
 
@@ -294,11 +306,13 @@ export default function SendModal({
           )}
           {!balanceKnown && (
             <p className={form.hint} role="status">
-              {walletChain && walletChain.id !== sendModalChain.id
-                ? `Your wallet is on ${networkName(
-                    walletChain
-                  )}. To send ${nativeSymbol} on ${networkLabel}, close this and choose ${networkLabel} in the wallet menu first.`
-                : `We haven’t been able to read your ${nativeSymbol} balance yet, so you can’t send it.`}
+              {nativeBalance === undefined
+                ? `We haven’t been able to read your ${nativeSymbol} balance yet, so you can’t send it.`
+                : sendModalChain.id !== selectedChain.id
+                ? `To send ${nativeSymbol} on ${networkLabel}, close this and choose ${networkLabel} in the wallet menu first.`
+                : `Your wallet is on ${
+                    walletChain ? networkName(walletChain) : 'another network'
+                  }, not ${networkLabel}. Close this and switch your wallet to ${networkLabel} before you send ${nativeSymbol}.`}
             </p>
           )}
         </div>

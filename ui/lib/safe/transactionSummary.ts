@@ -7,6 +7,7 @@ export type SummarizedTx = SafeTxLike & {
   safe?: string
   operation?: number
   gasPrice?: string | null
+  gasToken?: string | null
   refundReceiver?: string | null
 }
 
@@ -38,6 +39,7 @@ const SIGNER_CALLS = ['addOwnerWithThreshold', 'removeOwner', 'swapOwner', 'chan
 const HAT_CALLS = ['mintHat', 'setHatWearerStatus']
 
 const same = (a?: string | null, b?: string | null) => !!a && a.toLowerCase() === b?.toLowerCase()
+const isSet = (address?: string | null) => !!address && !same(address, ethers.constants.AddressZero)
 
 function readKnownCall(tx: SummarizedTx) {
   try {
@@ -72,17 +74,18 @@ export function summarizeTransaction(tx: SummarizedTx): TransactionSummary {
       'Also sends',
       // A delegate call sends no ETH by itself, whatever its value says.
       hasCall && !isDelegateCall && sent.gt(0)
-        ? `${ethers.utils.formatEther(sent)} ETH`
+        ? `${ethers.utils.formatEther(sent)} ETH to ${tx.to}`
         : undefined,
     ],
     [
       'Also pays',
       tx.gasPrice && ethers.BigNumber.from(tx.gasPrice).gt(0)
-        ? `A refund of the network fee, from the treasury to ${
-            tx.refundReceiver && !same(tx.refundReceiver, ethers.constants.AddressZero)
-              ? tx.refundReceiver
-              : 'whoever executes it'
-          }`
+        ? // Whoever wrote the transaction sets the price and the gas it is charged for.
+          `A gas refund from the treasury to ${
+            isSet(tx.refundReceiver) ? tx.refundReceiver : 'whoever executes it'
+          }, in ${
+            isSet(tx.gasToken) ? `the token ${tx.gasToken}` : 'ETH'
+          }. It can be more than the network fee, so check the amount in the Safe app.`
         : undefined,
     ],
   ]
@@ -105,10 +108,11 @@ export function summarizeTransaction(tx: SummarizedTx): TransactionSummary {
   }
 
   if (!hasCall) {
-    // Without a call or money, all it does is use up the number.
-    return sent.isZero()
-      ? summary('cancel', `Cancel transaction ${tx.nonce}`)
-      : summary('send', 'Send', ['To', tx.to])
+    if (!sent.isZero()) return summary('send', 'Send', ['To', tx.to])
+    // To the treasury itself, all it does is use up the number. Another contract can act on it.
+    return tx.safe && !same(tx.to, tx.safe)
+      ? summary('change', 'Send 0 ETH', ['To', tx.to])
+      : summary('cancel', `Cancel transaction ${tx.nonce}`)
   }
 
   const call = readKnownCall(tx)

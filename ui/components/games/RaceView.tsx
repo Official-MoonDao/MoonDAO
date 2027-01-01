@@ -44,7 +44,6 @@ export default function RaceView({
     setUpdatedAt(new Date())
   }, [source, signature])
 
-  const max = Math.max(0.01, ...rows.map((r) => r.odds))
   const time = updatedAt?.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 
   return (
@@ -64,7 +63,7 @@ export default function RaceView({
                 <span className={styles.name}>{r.label}</span>
                 <span className={styles.points}>{Math.round(r.odds * 100)}%</span>
                 <span className={styles.odds} aria-hidden>
-                  <span style={{ transform: `scaleX(${r.odds / max})` }} />
+                  <span style={{ transform: `scaleX(${r.odds})` }} />
                 </span>
               </li>
             ))}

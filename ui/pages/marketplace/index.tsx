@@ -13,7 +13,7 @@ import DirectoryShell from '@/components/directory/DirectoryShell'
 import CitizenButton from '@/components/home/citizen/CitizenButton'
 import home from '@/components/home/citizen/CitizenHome.module.css'
 import Head from '@/components/layout/Head'
-import { NoticeFooter } from '@/components/layout/NoticeFooter'
+import { HELP_NOTICE, NoticeFooter } from '@/components/layout/NoticeFooter'
 import ListingCard from '@/components/marketplace/ListingCard'
 import styles from '@/components/marketplace/Marketplace.module.css'
 import type { TeamListing } from '@/components/subscription/TeamListing'
@@ -103,13 +103,7 @@ export default function Marketplace({ listings, failed = false }: MarketplacePro
         )}
       </DirectoryShell>
 
-      <NoticeFooter
-        defaultTitle="Need Help?"
-        defaultDescription="Submit a ticket in the support channel on MoonDAO's Discord!"
-        defaultButtonText="Submit a Ticket"
-        defaultButtonLink="https://moondao.com/discord"
-        isFullwidth
-      />
+      <NoticeFooter {...HELP_NOTICE} isFullwidth />
     </>
   )
 }
