@@ -225,7 +225,10 @@ export function ExpandedFooter({
             <Disclaimer isCentered={false} />
           </div>
           <div className={styles.legal}>
-            <span className={styles.copyright}>© {new Date().getFullYear()} MoonDAO</span>
+            {/* Around New Year, a page built in one year can open in the other. */}
+            <span className={styles.copyright} suppressHydrationWarning>
+              © {new Date().getFullYear()} MoonDAO
+            </span>
             {legalLinks.map((link) => (
               <Link key={link.href} href={link.href} className={styles.legalLink}>
                 {link.text}
