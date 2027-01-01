@@ -14,11 +14,16 @@ import {
   polygon,
   sepolia,
 } from '@/lib/rpc/chains'
+import { useGasPrice } from '@/lib/rpc/useGasPrice'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import client from '@/lib/thirdweb/client'
 import { useWalletTokens } from '@/lib/tokens/hooks/useWalletTokens'
+import { maxSendAmount, sendReserveWei } from '@/lib/tokens/maxSend'
 import { selectedNativeToken } from '@/lib/tokens/nativeTokenSymbols'
 import Modal from '../layout/Modal'
+
+const formatReserve = (amount: number) =>
+  amount.toLocaleString(undefined, { maximumSignificantDigits: 2 })
 
 export default function SendModal({
   account,
@@ -60,6 +65,7 @@ export default function SendModal({
 
   // Get native balance for selected network
   const modalNativeBalance = sendModalChain.id === selectedChain.id ? nativeBalance : 0
+  const { maxFeePerGas, isLoading: gasPriceLoading } = useGasPrice(sendModalChain)
 
   // Create a combined list of native + ERC-20 tokens
   const allTokens = useMemo(() => {
@@ -67,7 +73,8 @@ export default function SendModal({
       TokenAddress: 'native',
       TokenSymbol: selectedNativeToken[sendModalChainSlug],
       TokenName: 'Native Token',
-      TokenBalance: modalNativeBalance?.toString() || '0',
+      // In wei like the tokens below, or a balance of exactly 2 ETH reads as 2 wei.
+      TokenBalance: ethers.utils.parseEther(Number(modalNativeBalance || 0).toFixed(7)).toString(),
       TokenDivisor: '18',
     }
 
@@ -122,12 +129,6 @@ export default function SendModal({
     const balance = selectedTokenData.TokenBalance
     const decimals = parseInt(selectedTokenData.TokenDivisor)
 
-    // Check if balance is already a decimal number (like "0.3157975")
-    if (balance.includes('.')) {
-      return Number(balance)
-    }
-
-    // Otherwise, it's a raw wei value that needs formatting
     try {
       return Number(ethers.utils.formatUnits(balance, decimals))
     } catch (error) {
@@ -135,6 +136,29 @@ export default function SendModal({
       return 0
     }
   }, [selectedTokenData])
+
+  const isNative = selectedToken === 'native'
+  // While it loads, `maxFeePerGas` can still be the last network's.
+  const reserveWei = isNative
+    ? sendReserveWei(sendModalChain.id, gasPriceLoading ? undefined : maxFeePerGas)
+    : 0n
+  const reserveEth = Number(reserveWei) / 1e18
+  const nativeSymbol = selectedNativeToken[sendModalChainSlug] || 'ETH'
+
+  // What the Max button fills in
+  const maxAmount = useMemo(() => {
+    if (!selectedTokenData) return '0'
+    try {
+      return maxSendAmount(
+        BigInt(selectedTokenData.TokenBalance),
+        parseInt(selectedTokenData.TokenDivisor),
+        reserveWei
+      )
+    } catch (error) {
+      console.error('Error working out the most that can be sent:', error)
+      return '0'
+    }
+  }, [selectedTokenData, reserveWei])
 
   const getTokenIcon = useCallback(
     (symbol: string) => {
@@ -406,11 +430,12 @@ export default function SendModal({
               </label>
               <button
                 type="button"
-                className="text-blue-400 hover:text-blue-300 text-sm font-medium transition-colors"
-                onClick={() => setAmount(formattedBalance.toString())}
+                className="text-blue-400 hover:text-blue-300 text-sm font-medium transition-colors disabled:text-gray-500"
+                disabled={maxAmount === '0'}
+                onClick={() => setAmount(maxAmount)}
               >
                 Max:{' '}
-                {formattedBalance.toLocaleString(undefined, {
+                {Number(maxAmount).toLocaleString(undefined, {
                   maximumFractionDigits: 6,
                 })}
               </button>
@@ -424,6 +449,17 @@ export default function SendModal({
               min="0"
               className="w-full bg-black/20 border border-white/10 rounded-lg p-4 text-white placeholder-gray-400 hover:bg-black/30 hover:border-white/20 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50"
             />
+            {isNative && formattedBalance > 0 && (
+              <p className="text-gray-400 text-xs">
+                {maxAmount === '0'
+                  ? `Your balance may only cover the network fee. Keep about ${formatReserve(
+                      reserveEth
+                    )} ${nativeSymbol} for it.`
+                  : `Max leaves about ${formatReserve(
+                      reserveEth
+                    )} ${nativeSymbol} for the network fee.`}
+              </p>
+            )}
           </div>
 
           {/* Send Button */}
