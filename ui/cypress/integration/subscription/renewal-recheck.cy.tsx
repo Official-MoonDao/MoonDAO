@@ -2,8 +2,10 @@ import TestnetProviders from '@/cypress/mock/TestnetProviders'
 import { CYPRESS_CHAIN_V5 } from '@/cypress/mock/config'
 import { mockModule } from '@/cypress/mock/mockModule'
 import { encodeUint, interceptRpc } from '@/cypress/mock/rpc'
+import { DEFAULT_CHAIN_V5 } from 'const/config'
 import { Toaster } from 'react-hot-toast'
 import { readContract, sendAndConfirmTransaction } from 'thirdweb'
+import { setOnrampReturnIntent } from '@/lib/onramp/onrampReturn'
 import { readRenewalResume, saveRenewalResume } from '@/lib/subscription/renewalOnrampResume'
 import {
   rememberRenewalPaid,
@@ -11,6 +13,7 @@ import {
   renewalMayBeOnItsWay,
   takeRenewalPaid,
 } from '@/lib/subscription/renewalPaid'
+import { getChainSlug } from '@/lib/thirdweb/chain'
 import * as WalletHooks from '@/lib/wallet/hooks'
 import '../../../styles/globals.css'
 
@@ -58,6 +61,24 @@ describe('Checking a renewal again before it is paid', () => {
     cy.get('[data-testid="extend-subscription-button"]').should('have.text', label).click()
   const paid = () => cy.wrap(null).then(() => send.getCalls().map((c: any) => c.args[0]))
 
+  const mountModal = () => {
+    cy.mountNextRouter('/')
+    cy.mount(
+      <TestnetProviders>
+        <SubscriptionModal
+          selectedChain={CYPRESS_CHAIN_V5}
+          setEnabled={cy.stub().as('close')}
+          nft={{ id: '4', metadata: { id: '4' } }}
+          subscriptionContract={{ address: '0x' + '2'.repeat(40), chain: CYPRESS_CHAIN_V5 }}
+          validPass
+          expiresAt={ENDS}
+          type="team"
+        />
+        <Toaster />
+      </TestnetProviders>
+    )
+  }
+
   before(() => {
     // Loads the functions, so that there is something to replace.
     for (const fn of [readContract, sendAndConfirmTransaction]) expect(fn).to.be.a('function')
@@ -75,21 +96,7 @@ describe('Checking a renewal again before it is paid', () => {
     )
     cy.intercept('GET', '/api/rpc/gas-price*', { body: { gasPrice: '0x1' } })
     cy.intercept('GET', '/api/etherscan/eth-price*', { body: { result: { ethusd: '1500' } } })
-    cy.mountNextRouter('/')
-    cy.mount(
-      <TestnetProviders>
-        <SubscriptionModal
-          selectedChain={CYPRESS_CHAIN_V5}
-          setEnabled={cy.stub().as('close')}
-          nft={{ id: '4', metadata: { id: '4' } }}
-          subscriptionContract={{ address: '0x' + '2'.repeat(40), chain: CYPRESS_CHAIN_V5 }}
-          validPass
-          expiresAt={ENDS}
-          type="team"
-        />
-        <Toaster />
-      </TestnetProviders>
-    )
+    mountModal()
     cy.get('[data-testid="extend-subscription-button"]').should('have.text', 'Extend for 0.36 ETH')
   })
 
@@ -130,6 +137,32 @@ describe('Checking a renewal again before it is paid', () => {
     extend('Extend for 0.36 ETH')
     cy.get('@close').should('have.been.called')
     cy.then(() => expect(readRenewalResume()).to.equal(null))
+  })
+
+  /** Comes back from a card page after agreeing to `priceWei`. */
+  const returnFromCard = (priceWei: bigint) => {
+    cy.then(() => {
+      saveRenewalResume('team', '4', priceWei)
+      setOnrampReturnIntent({
+        address: account.address,
+        chainSlug: getChainSlug(DEFAULT_CHAIN_V5),
+        context: 'team-renewal',
+      })
+    })
+    mountModal()
+  }
+
+  it('finishes a card purchase at the price that was agreed to', () => {
+    returnFromCard((ETH * BigInt(36)) / BigInt(100))
+    cy.get('@send').should('have.been.calledOnce')
+  })
+
+  it('charges nothing after a card purchase when the price moved meanwhile', () => {
+    returnFromCard((ETH * BigInt(31)) / BigInt(100))
+    cy.get('[data-testid="renewal-changed"]').should('contain', 'The price is now 0.36 ETH')
+    cy.get('@send').should('not.have.been.called')
+    extend('Extend for 0.36 ETH')
+    cy.get('@send').should('have.been.calledOnce')
   })
 
   it('warns before it pays again while an earlier payment may still land', () => {
