@@ -196,9 +196,9 @@ export function ExpandedFooter({
             <Disclaimer isCentered={false} />
           </div>
           <div className={styles.legal}>
-            {/* A page built in December can be opened in January, so the browser's year wins. */}
+            {/* Around New Year, a page built in one year can open in the other. */}
             <span className={styles.copyright} suppressHydrationWarning>
-              {`© ${new Date().getFullYear()} MoonDAO`}
+              © {new Date().getFullYear()} MoonDAO
             </span>
             {legalLinks.map((link) => (
               <Link key={link.href} href={link.href} className={styles.legalLink}>
