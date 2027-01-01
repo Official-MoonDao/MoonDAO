@@ -37,13 +37,10 @@ export default function CitizenActions({
 
   const [hasMooney, setHasMooney] = useState<boolean>(false)
   const [hasVmooney, setHasVmooney] = useState<boolean>(false)
-  // Add these new state variables
   const [isCheckingRoles, setIsCheckingRoles] = useState<boolean>(false)
   const [roleCheckResult, setRoleCheckResult] = useState<string | null>(null)
   const [citizenRoleStatus, setCitizenRoleStatus] = useState<string | null>(null)
   const [voterRoleStatus, setVoterRoleStatus] = useState<string | null>(null)
-  const [citizenErrorMessage, setCitizenErrorMessage] = useState<string | null>(null)
-  const [voterErrorMessage, setVoterErrorMessage] = useState<string | null>(null)
   const [hasDiscordLinked, setHasDiscordLinked] = useState<boolean>(false)
 
   useEffect(() => {
@@ -57,79 +54,35 @@ export default function CitizenActions({
     setRoleCheckResult(null)
     setCitizenRoleStatus(null)
     setVoterRoleStatus(null)
-    setCitizenErrorMessage(null)
-    setVoterErrorMessage(null)
 
     try {
       const accessToken = await getAccessToken()
+      const askFor = (role: string) =>
+        fetch(`/api/discord/@${role}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ accessToken }),
+        })
 
       // Check both citizen and voter roles in parallel
-      const [citizenResponse, voterResponse] = await Promise.allSettled([
-        fetch('/api/discord/@citizen', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ accessToken }),
-        }),
-        fetch('/api/discord/@voter', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ accessToken }),
-        }),
-      ])
-
-      let citizenSuccess = false
-      let voterSuccess = false
-
-      // Process citizen role result
-      if (citizenResponse.status === 'fulfilled' && citizenResponse.value.ok) {
-        setCitizenRoleStatus('Citizen')
-        citizenSuccess = true
-      } else {
-        setCitizenRoleStatus('Citizen (Not Eligible)')
-        // Extract error message from citizen API response
-        if (citizenResponse.status === 'fulfilled') {
-          try {
-            const errorData = await citizenResponse.value.json()
-            setCitizenErrorMessage(errorData.error || 'Unknown error occurred')
-          } catch {
-            setCitizenErrorMessage('Failed to get error details')
-          }
-        } else {
-          setCitizenErrorMessage('Network error - please try again')
-        }
-      }
-
-      // Process voter role result
-      if (voterResponse.status === 'fulfilled' && voterResponse.value.ok) {
-        setVoterRoleStatus('Voter')
-        voterSuccess = true
-      } else {
-        setVoterRoleStatus('Voter (Not Eligible)')
-        // Extract error message from voter API response
-        if (voterResponse.status === 'fulfilled') {
-          try {
-            const errorData = await voterResponse.value.json()
-            setVoterErrorMessage(errorData.error || 'Unknown error occurred')
-          } catch {
-            setVoterErrorMessage('Failed to get error details')
-          }
-        } else {
-          setVoterErrorMessage('Network error - please try again')
-        }
-      }
-
-      // Set clean result message
-      if (citizenSuccess && voterSuccess) {
-        setRoleCheckResult('All Discord roles assigned!')
-      } else if (citizenSuccess || voterSuccess) {
-        setRoleCheckResult('Some roles assigned')
-      } else {
-        setRoleCheckResult('Check requirements and try again')
-      }
+      const [citizen, voter] = await Promise.all(
+        ['citizen', 'voter'].map((role) =>
+          askFor(role)
+            .then(roleAnswer)
+            .catch(() => ROLE_CHECK_FAILED)
+        )
+      )
+      setCitizenRoleStatus(citizen || 'added.')
+      setVoterRoleStatus(voter || 'added.')
+      setRoleCheckResult(
+        !citizen && !voter
+          ? 'You have both Discord roles.'
+          : citizen && voter
+          ? 'No roles were added.'
+          : 'One role was added.'
+      )
     } catch (error) {
-      setRoleCheckResult('Error checking roles. Please try again.')
-      setCitizenErrorMessage('Network error - please try again')
-      setVoterErrorMessage('Network error - please try again')
+      setRoleCheckResult('We couldn’t check your roles. Try again.')
       console.error('Error checking Discord roles:', error)
     } finally {
       setIsCheckingRoles(false)
@@ -140,23 +93,18 @@ export default function CitizenActions({
     // If Discord is not linked, prompt user to link it
     if (!hasDiscordLinked) {
       try {
-        setIsCheckingRoles(true)
         setRoleCheckResult(null)
-        setCitizenErrorMessage(null)
-        setVoterErrorMessage(null)
         // Set a flag in localStorage to track that we're attempting to link Discord
         localStorage.setItem('moondao_discord_linking_attempted', 'true')
 
         await linkDiscord()
-        // After linking, the useEffect will automatically trigger role checking
-        setRoleCheckResult('Discord linked! Checking roles...')
+        // This only opens the window. Once Discord is linked, the effect below checks the roles.
+        setRoleCheckResult('Finish linking Discord in the window that opened.')
       } catch (error) {
         console.error('Error linking Discord:', error)
-        setRoleCheckResult('Failed to link Discord. Please try again.')
+        setRoleCheckResult('Discord wasn’t linked. Try again.')
         // Clear the flag if linking failed
         localStorage.removeItem('moondao_discord_linking_attempted')
-      } finally {
-        setIsCheckingRoles(false)
       }
       return
     }
@@ -215,13 +163,13 @@ export default function CitizenActions({
   return (
     <div id="citizen-actions-container" className={profile.section}>
       {isOwner && (
-        <ProfileSection title="Next Steps">
+        <ProfileSection title="Next steps">
           <ul className={styles.tiles}>
             {incompleteProfile && (
               <NextStep
                 href="/citizen/edit?from=profile"
                 icon={<UserIcon />}
-                title="Introduce Yourself"
+                title="Introduce yourself"
                 text="Add a line about you and where you’re based, so other members can find you."
               />
             )}
@@ -229,16 +177,16 @@ export default function CitizenActions({
               <NextStep
                 href="/get-mooney"
                 icon={<CircleStackIcon />}
-                title="Get Mooney"
-                text="$MOONEY is our governance token. Swap for it right here on the website."
+                title="Get MOONEY"
+                text="MOONEY is our governance token. You can swap ETH and other tokens for it here."
               />
             )}
             {balancesKnown && hasMooney && !hasVmooney && (
               <NextStep
                 href="/lock"
                 icon={<LockClosedIcon />}
-                title="Lock to Vote"
-                text="Lock your MOONEY to get voting power and vote on proposals."
+                title="Lock MOONEY to vote"
+                text="Locking it gives you voting power on proposals."
               />
             )}
             <NextStep
@@ -250,19 +198,19 @@ export default function CitizenActions({
             <NextStep
               href="/proposals"
               icon={<RocketLaunchIcon />}
-              title="Create Project"
-              text="Submit a proposal to fund your space project."
+              title="Propose a project"
+              text="Ask for funding for your space project."
             />
             <NextStep
               href="/contributions"
               icon={<DocumentPlusIcon />}
-              title="Submit Contribution"
+              title="Submit a contribution"
               text="Earn from a quarterly pool of ETH and vMOONEY for work you’ve done."
             />
             <NextStep
               href="/network?tab=map"
               icon={<GlobeAmericasIcon />}
-              title="Explore Map"
+              title="Explore the map"
               text="Find other members near you and around the world."
             />
             <NextStep
@@ -270,27 +218,25 @@ export default function CitizenActions({
               onClick={checkDiscordRoles}
               disabled={isCheckingRoles}
               icon={<CheckCircleIcon />}
-              title={hasDiscordLinked ? 'Check Roles' : 'Link Discord'}
+              title={hasDiscordLinked ? 'Get your Discord roles' : 'Link Discord'}
               text={
                 isCheckingRoles
-                  ? hasDiscordLinked
-                    ? 'Checking eligibility…'
-                    : 'Linking Discord…'
+                  ? 'Checking your roles…'
                   : roleCheckResult ||
                     (hasDiscordLinked
-                      ? 'Get Discord roles for your citizenship and vMOONEY.'
-                      : 'Link your Discord account to get roles for your citizenship and vMOONEY.')
+                      ? 'There is one for Citizens and one for people with voting power.'
+                      : 'Link your Discord account to get roles for your citizenship and voting power.')
               }
             >
               {!isCheckingRoles &&
                 [
-                  [citizenRoleStatus, citizenErrorMessage],
-                  [voterRoleStatus, voterErrorMessage],
+                  ['Citizen', citizenRoleStatus],
+                  ['Voter', voterRoleStatus],
                 ].map(
-                  ([status, message]) =>
+                  ([role, status]) =>
                     status && (
-                      <span key={status} className={styles.tileText}>
-                        {message ? `${status}: ${message}` : `${status}: assigned`}
+                      <span key={role} className={styles.tileText}>
+                        {role} role: {status}
                       </span>
                     )
                 )}
@@ -299,7 +245,7 @@ export default function CitizenActions({
               <NextStep
                 href="/team"
                 icon={<PlusIcon />}
-                title="Create a Team"
+                title="Create a team"
                 text="Bring your organization in to post jobs, sell and raise funds."
               />
             )}
@@ -308,6 +254,18 @@ export default function CitizenActions({
       )}
     </div>
   )
+}
+
+const ROLE_CHECK_FAILED = 'not checked. Try again.'
+
+/** Why a role wasn't given, or '' when it was. */
+async function roleAnswer(response: Response): Promise<string> {
+  if (response.ok) return ''
+  const { error = '' } = await response.json().catch(() => ({}))
+  if (/no citizen nft/i.test(error)) return 'your wallets hold no citizenship.'
+  if (/no voting power/i.test(error)) return 'your wallets have no voting power.'
+  if (/not found in the server/i.test(error)) return 'join the MoonDAO Discord server first.'
+  return ROLE_CHECK_FAILED
 }
 
 type NextStepProps = {

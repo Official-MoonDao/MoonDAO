@@ -30,25 +30,26 @@ import {
   sealElectionResults,
 } from '@/lib/elections/fetchElectionResults'
 import { parseRankedBallot } from '@/lib/elections/rankedChoice'
+import { formatVoteDate, useVoteTimeZone } from '@/lib/elections/voteDates'
 import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
 import { formatNumberUSStyle } from '@/lib/nance'
-import { generatePrettyLinkWithId } from '@/lib/subscription/pretty-links'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import client from '@/lib/thirdweb/client'
 import useContract from '@/lib/thirdweb/hooks/useContract'
 import { useTotalVMOONEY } from '@/lib/tokens/hooks/useTotalVMOONEY'
 import { useActiveAccount } from '@/lib/wallet/hooks'
-import RankedBallot, { BallotChoice, ordinal } from '@/components/elections/RankedBallot'
+import DirectoryShell from '@/components/directory/DirectoryShell'
+import RankedBallot, { BallotChoice } from '@/components/elections/RankedBallot'
 import RankedChoiceExplainer from '@/components/elections/RankedChoiceExplainer'
 import RankedChoiceResults from '@/components/elections/RankedChoiceResults'
-import Container from '@/components/layout/Container'
-import ContentLayout from '@/components/layout/ContentLayout'
+import home from '@/components/home/citizen/CitizenHome.module.css'
 import Head from '@/components/layout/Head'
 import { NoticeFooter } from '@/components/layout/NoticeFooter'
-import Votes, { VoteItem, VoteItemHeader } from '@/components/layout/Votes'
-import { ShortAddressLink } from '@/components/nance/AddressLink'
+import Votes from '@/components/layout/Votes'
 import { PrivyWeb3Button } from '@/components/privy/PrivyWeb3Button'
 import YouTubeEmbed from '@/components/townhall/YouTubeEmbed'
+import styles from '@/components/vote/Vote.module.css'
+import VoterRow from '@/components/vote/VoterRow'
 
 type ElectionData = {
   slug: string
@@ -57,33 +58,17 @@ type ElectionData = {
   isFinal: boolean
   // False while ballots are sealed server-side.
   revealed: boolean
+  // True when the ballots could not be read, so an empty result is not "no votes".
+  failed: boolean
 }
 
 type ElectionPageProps = ElectionData & {
   companion: ElectionData | null
+  // When this page was built, so the first paint is the same on the server and in the browser.
+  builtAt: number
 }
 
 type ElectionParts = { status: ReactNode; ballot: ReactNode; voters: ReactNode }
-
-const CARD =
-  'p-4 sm:p-6 md:p-8 bg-gradient-to-br from-gray-900 via-blue-900/30 to-purple-900/20 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl'
-
-const SIDE_CARD =
-  'p-4 sm:p-5 bg-gradient-to-br from-gray-900 via-blue-900/30 to-purple-900/20 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl'
-
-const SECTION_TITLE = 'text-lg sm:text-xl font-heading font-semibold text-white'
-
-function formatDate(iso: string | null) {
-  if (!iso) return null
-  return new Date(iso).toLocaleString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZoneName: 'short',
-  })
-}
 
 function closeTimeVisible(election: Election, phase: ElectionPhase) {
   return !election.hideCloseTime || phase === 'counting' || phase === 'closed'
@@ -100,12 +85,12 @@ function timeUntil(iso: string | null, now: number) {
   return days <= 60 ? `${days} days` : null
 }
 
-const PHASE_BADGE: Record<string, { label: string; cls: string; dot: string }> = {
-  unscheduled: { label: 'Dates to be announced', cls: 'text-gray-300', dot: 'bg-gray-400' },
-  upcoming: { label: 'Opening soon', cls: 'text-blue-200', dot: 'bg-blue-400' },
-  open: { label: 'Voting open', cls: 'text-emerald-300', dot: 'bg-emerald-400 animate-pulse' },
-  counting: { label: 'Voting closed', cls: 'text-amber-200', dot: 'bg-amber-400' },
-  closed: { label: 'Final results', cls: 'text-gray-200', dot: 'bg-gray-300' },
+const PHASE_LABEL: Record<ElectionPhase, string> = {
+  unscheduled: 'Dates to be announced',
+  upcoming: 'Opening soon',
+  open: 'Voting is open',
+  counting: 'Voting has closed',
+  closed: 'Final results',
 }
 
 function ElectionVote({
@@ -113,11 +98,15 @@ function ElectionVote({
   results,
   isFinal,
   revealed,
+  failed,
   now,
+  isCompanion = false,
   children,
 }: Omit<ElectionData, 'slug'> & {
   election: Election
   now: number
+  // Its title is a heading of its own on the page, so what is inside goes one level down.
+  isCompanion?: boolean
   children: (parts: ElectionParts) => ReactNode
 }) {
   const router = useRouter()
@@ -126,7 +115,10 @@ function ElectionVote({
   const account = useActiveAccount()
   const userAddress = account?.address
 
+  const timeZone = useVoteTimeZone()
+
   const phase = electionPhase(election, now)
+  const votingOver = phase === 'counting' || phase === 'closed'
   const resultsRevealed = revealed && (phase === 'counting' || phase === 'closed')
 
   const candidates = election.candidates
@@ -222,13 +214,14 @@ function ElectionVote({
       return
     }
     if (!votesContract) {
-      toast.error('Voting contract is not ready yet. Please try again in a moment.', {
+      toast.error('The vote is still loading. Try again in a moment.', {
         style: toastStyle,
       })
       return
     }
 
     setIsSubmitting(true)
+    let sent = false
     try {
       // Re-check right before submitting: inserting twice violates
       // unique(address, voteId), and updating a missing row silently no-ops.
@@ -245,31 +238,34 @@ function ElectionVote({
       })
       setSubmitStage('wallet')
       const { transactionHash } = await sendTransaction({ transaction: tx, account })
+      sent = true
       setSubmitStage('recording')
       await waitForReceipt({ client, chain, transactionHash })
       const submitted = [...ranking]
       setSavedBallot(submitted)
       setJustVoted(true)
       confetti({
+        disableForReducedMotion: true,
         particleCount: 150,
         spread: 100,
         origin: { y: 0.6 },
         shapes: ['circle', 'star'],
         colors: ['#ffffff', '#FFD700', '#00FFFF', '#ff69b4', '#8A2BE2'],
       })
-      toast.success(exists ? 'Ballot updated!' : 'Ballot recorded!', { style: toastStyle })
+      toast.success(exists ? 'Ballot updated.' : 'Ballot recorded.', { style: toastStyle })
       refreshAfterVote(userAddress, submitted)
     } catch (error: any) {
       console.error('[election] submit failed:', error)
       const raw: string = error?.shortMessage || error?.cause?.shortMessage || error?.message || ''
       const lower = raw.toLowerCase()
-      let message = 'Failed to submit your ballot. Please try again.'
-      if (lower.includes('user rejected') || lower.includes('user denied')) {
-        message = 'Transaction cancelled in your wallet.'
+      let message = 'Your ballot was not sent. Please try again.'
+      if (sent) {
+        message =
+          'Your ballot was sent, but we could not confirm it. Wait a minute, then refresh this page to check.'
+      } else if (lower.includes('user rejected') || lower.includes('user denied')) {
+        message = 'You cancelled this in your wallet. Your ballot was not sent.'
       } else if (lower.includes('insufficient funds')) {
-        message = `Not enough ETH on ${chain.name ?? 'Arbitrum'} to cover gas.`
-      } else if (raw) {
-        message = `Failed to submit your ballot: ${raw.slice(0, 160)}`
+        message = `You need a little ETH on ${chain.name ?? 'Arbitrum'} to pay the network fee.`
       }
       toast.error(message, { style: toastStyle, duration: 8000 })
     } finally {
@@ -316,142 +312,159 @@ function ElectionVote({
   }, [results.voters, justVoted, userAddress, votingPower])
   const voterTotalVP = voters.reduce((sum, v) => sum + v.votingPower, 0)
 
-  const opensLabel = formatDate(election.opensAt)
-  const closesLabel = closeTimeVisible(election, phase) ? formatDate(election.closesAt) : null
+  const opensLabel = formatVoteDate(election.opensAt, timeZone)
+  const closesLabel = closeTimeVisible(election, phase)
+    ? formatVoteDate(election.closesAt, timeZone)
+    : null
   const countdown =
     phase === 'upcoming'
       ? timeUntil(election.opensAt, now)
       : closesLabel
       ? timeUntil(election.closesAt, now)
       : null
+  const when =
+    phase === 'upcoming' && opensLabel
+      ? `Opens ${opensLabel}`
+      : phase === 'open'
+      ? closesLabel
+        ? `Closes ${closesLabel}`
+        : 'Closing date to be announced'
+      : votingOver && closesLabel
+      ? `Closed ${closesLabel}`
+      : null
+
+  const label =
+    votingOver && (failed || !revealed)
+      ? PHASE_LABEL.counting
+      : votingOver && !isFinal
+      ? 'First count'
+      : PHASE_LABEL[phase]
+
+  const Heading = isCompanion ? 'h3' : 'h2'
 
   return (
     <>
       {children({
         status: (
-          <div className="flex flex-wrap items-center gap-x-8 gap-y-3 rounded-2xl border border-white/10 bg-black/30 px-4 py-3 sm:px-6 sm:py-4 lg:col-start-2 lg:row-start-1 lg:flex-col lg:items-start lg:gap-y-2 lg:p-5">
-            <span
-              className={`inline-flex items-center gap-2 text-sm font-semibold ${PHASE_BADGE[phase].cls}`}
-            >
-              <span className={`h-2 w-2 rounded-full ${PHASE_BADGE[phase].dot}`} />
-              {PHASE_BADGE[phase].label}
-            </span>
-            {phase === 'open' && closesLabel && (
-              <div className="text-xs sm:text-sm">
-                <span className="text-gray-400">Closes </span>
-                <span className="text-white">{closesLabel}</span>
-                {countdown && <span className="text-gray-400"> · in {countdown}</span>}
-              </div>
+          <div className={styles.status}>
+            <p>
+              <b>{label}</b>
+              {when && `. ${when}${countdown ? `, in ${countdown}` : ''}.`}
+            </p>
+            {!failed && phase !== 'unscheduled' && phase !== 'upcoming' && (
+              <p>
+                {voters.length === 0
+                  ? votingOver
+                    ? 'No one voted.'
+                    : 'No one has voted yet.'
+                  : `${voters.length === 1 ? '1 person' : `${voters.length} people`} ${
+                      votingOver ? '' : 'have '
+                    }voted.`}
+              </p>
             )}
-            {phase === 'open' && !closesLabel && (
-              <div className="text-xs sm:text-sm text-gray-400">Closing date to be announced</div>
-            )}
-            {phase === 'upcoming' && opensLabel && (
-              <div className="text-xs sm:text-sm">
-                <span className="text-gray-400">Opens </span>
-                <span className="text-white">{opensLabel}</span>
-                {countdown && <span className="text-gray-400"> · in {countdown}</span>}
-              </div>
-            )}
-            {(phase === 'counting' || phase === 'closed') && closesLabel && (
-              <div className="text-xs sm:text-sm">
-                <span className="text-gray-400">Closed </span>
-                <span className="text-white">{closesLabel}</span>
-              </div>
-            )}
-            <div className="text-xs sm:text-sm sm:ml-auto lg:ml-0">
-              <span className="text-white font-semibold">{voters.length}</span>
-              <span className="text-gray-400"> voter{voters.length === 1 ? '' : 's'}</span>
-            </div>
           </div>
         ),
-        ballot: resultsRevealed ? (
-          <div className={CARD}>
-            {!isFinal && (
-              <p className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-200">
-                Preliminary · awaiting final count
+        ballot:
+          votingOver && (failed || !revealed) ? (
+            <div role="status">
+              <Heading className={home.title}>
+                {failed ? 'The results didn’t load' : 'Voting has closed'}
+              </Heading>
+              <p className={styles.lead}>
+                {failed
+                  ? 'Refresh the page to try again.'
+                  : 'The first count will show here soon. Refresh the page in a minute.'}
               </p>
-            )}
-            <RankedChoiceResults outcome={results.tally} voterCount={results.totalVoters} />
-            {savedBallot && savedBallot.length > 0 && (
-              <p className="mt-6 pt-4 border-t border-white/10 text-xs sm:text-sm text-gray-400">
-                Your ballot:{' '}
-                <span className="text-white">{savedBallot.map(labelFor).join(' → ')}</span>
-              </p>
-            )}
-          </div>
-        ) : (
-          <div className={`relative z-10 ${CARD}`}>
-            <h2 className={SECTION_TITLE}>
-              {phase === 'open' ? 'Cast your ballot' : 'Candidates'}
-            </h2>
-            <p className="mt-1 mb-5 text-gray-400 text-xs sm:text-sm leading-relaxed">
-              {phase === 'open'
-                ? 'Rank as many choices as you like, starting with your favorite. If your top choice is knocked out, your vote moves to your next one.'
-                : phase === 'upcoming'
-                ? `You can rank these candidates once voting opens${
-                    opensLabel ? ` on ${opensLabel}` : ''
-                  }.`
-                : 'Voting dates will be announced soon.'}
-            </p>
-
-            {candidates.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-white/15 p-6 text-center text-gray-400 text-xs sm:text-sm">
-                Candidates will be announced soon.
-              </p>
-            ) : (
-              <RankedBallot
-                choices={ballotItems}
-                value={ranking}
-                onChange={setRanking}
-                disabled={phase !== 'open'}
+            </div>
+          ) : resultsRevealed ? (
+            <div>
+              <RankedChoiceResults
+                outcome={results.tally}
+                voterCount={results.totalVoters}
+                isFinal={isFinal}
+                heading={Heading}
+                wonText={election.candidates.length === 1 ? 'was confirmed' : 'was elected'}
               />
-            )}
+              {!isFinal && (
+                <p className={styles.notice}>
+                  This is a first count. It can change until the final count is saved.
+                </p>
+              )}
+              {savedBallot && savedBallot.length > 0 && (
+                <p className={styles.text}>
+                  You ranked {savedBallot.map((key, i) => `${i + 1}. ${labelFor(key)}`).join(', ')}.
+                </p>
+              )}
+            </div>
+          ) : (
+            <div>
+              <Heading className={home.title}>
+                {phase === 'open' ? 'Cast your ballot' : 'Candidates'}
+              </Heading>
+              <p className={styles.lead}>
+                {phase === 'open'
+                  ? 'Rank as many choices as you like, starting with your favorite. If your top choice is knocked out, your vote moves to your next one.'
+                  : phase === 'upcoming'
+                  ? `You can rank these candidates once voting opens${
+                      opensLabel ? ` on ${opensLabel}` : ''
+                    }.`
+                  : 'The dates of the vote will be announced.'}
+              </p>
 
-            {phase === 'open' && candidates.length > 0 && (
-              <div className="mt-6 pt-5 border-t border-white/10 flex flex-col sm:flex-row sm:items-center gap-4">
-                <div className="sm:flex-1 min-w-0">
-                  <p className="text-xs text-gray-400">
-                    {election.hideCloseTime
-                      ? 'Your voting power now'
-                      : 'Your voting power at close'}
-                  </p>
-                  <p className="text-white text-lg font-semibold">
-                    {userAddress
-                      ? vpLoading
-                        ? '…'
-                        : `${formatNumberUSStyle(votingPower, true)} VP`
-                      : 'Sign in to see'}
-                  </p>
-                  {userAddress && lockEndsBeforeClose ? (
-                    <p className="mt-1 text-xs text-amber-300">
-                      Your lock ends before voting closes, so your ballot would not count.{' '}
-                      <Link href="/lock" className="text-indigo-300 hover:underline">
-                        Extend your lock
-                      </Link>
+              {candidates.length === 0 ? (
+                <p className={styles.notice}>The candidates will be announced.</p>
+              ) : (
+                <RankedBallot
+                  choices={ballotItems}
+                  value={ranking}
+                  onChange={setRanking}
+                  disabled={phase !== 'open'}
+                />
+              )}
+
+              {phase === 'open' && candidates.length > 0 && (
+                <div className={styles.cast}>
+                  <div>
+                    <p className={styles.label}>
+                      {election.hideCloseTime
+                        ? 'Your voting power now'
+                        : 'Your voting power when voting closes'}
                     </p>
-                  ) : userAddress && !vpLoading && votingPower <= 0 ? (
-                    <p className="mt-1 text-xs text-gray-400">
-                      You need vMOONEY to vote.{' '}
-                      <Link href="/lock" className="text-indigo-300 hover:underline">
-                        Lock MOONEY
-                      </Link>
+                    <p className={styles.power}>
+                      {userAddress
+                        ? vpLoading
+                          ? 'Loading'
+                          : formatNumberUSStyle(votingPower, true)
+                        : 'Sign in to see it'}
                     </p>
-                  ) : savedBallot ? (
-                    <p className="mt-1 text-xs text-emerald-300">
-                      ✓ Ballot recorded. You can change it until voting closes.
-                    </p>
-                  ) : null}
-                </div>
-                <div className="sm:w-64 shrink-0">
+                    {userAddress && lockEndsBeforeClose ? (
+                      <p className={styles.warn}>
+                        Your lock ends before voting closes, so your ballot would not count.{' '}
+                        <Link href="/lock" className={styles.inline}>
+                          Extend your lock
+                        </Link>
+                      </p>
+                    ) : userAddress && !vpLoading && votingPower <= 0 ? (
+                      <p className={styles.warn}>
+                        You need vMOONEY to vote.{' '}
+                        <Link href="/lock" className={styles.inline}>
+                          Lock MOONEY
+                        </Link>
+                      </p>
+                    ) : savedBallot ? (
+                      <p className={styles.good}>
+                        Your ballot is recorded. You can change it until voting closes.
+                      </p>
+                    ) : null}
+                  </div>
                   <PrivyWeb3Button
                     label={
                       isSubmitting
-                        ? 'Submitting…'
+                        ? 'Sending your ballot'
                         : savedBallot
                         ? ballotChanged
                           ? 'Update ballot'
-                          : 'Ballot submitted'
+                          : 'Ballot recorded'
                         : ranking.length === 0
                         ? 'Rank a choice to vote'
                         : 'Submit ballot'
@@ -459,78 +472,59 @@ function ElectionVote({
                     signInLabel="Sign in to vote"
                     loadingLabel={
                       submitStage === 'wallet'
-                        ? 'Waiting for your confirmation…'
+                        ? 'Confirm in your wallet'
                         : submitStage === 'recording'
-                        ? 'Recording your ballot…'
-                        : 'Preparing…'
+                        ? 'Recording your ballot'
+                        : 'Getting ready'
                     }
                     action={handleSubmit}
                     requiredChain={chain}
                     actionDisabled={
                       isSubmitting || ranking.length === 0 || votingPower <= 0 || !ballotChanged
                     }
-                    className="w-full px-4 sm:px-6 py-3 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white text-sm sm:text-base font-semibold rounded-xl transition-all duration-300 shadow-lg hover:shadow-xl border-0 disabled:opacity-50"
+                    className={styles.wide}
                   />
                 </div>
-              </div>
-            )}
-          </div>
-        ),
-        voters: (
-          <div className={`${SIDE_CARD} lg:col-start-2 lg:row-start-2`}>
-            <div className="flex flex-wrap items-baseline justify-between gap-2 mb-1">
-              <h2 className={SECTION_TITLE}>Voters</h2>
-              {voters.length > 0 && (
-                <p className="text-xs sm:text-sm text-gray-400">
-                  {formatNumberUSStyle(voterTotalVP, true)} VP total
-                </p>
               )}
             </div>
-            {!resultsRevealed && (
-              <p className="text-gray-400 text-xs sm:text-sm mb-4">
-                Choices stay hidden until voting closes.
+          ),
+        voters: failed ? (
+          !votingOver && (
+            <div role="status">
+              <Heading className={styles.sub}>Voters</Heading>
+              <p className={styles.text}>
+                The list of voters didn’t load. Refresh the page to try again.
+              </p>
+            </div>
+          )
+        ) : phase === 'unscheduled' || phase === 'upcoming' ? null : (
+          <div>
+            <Heading className={styles.sub}>Voters</Heading>
+            {voters.length > 0 && (
+              <p className={styles.text}>
+                {resultsRevealed ? '' : 'Choices stay hidden until voting closes. '}
+                The number is each voter’s voting power, {formatNumberUSStyle(
+                  voterTotalVP,
+                  true
+                )}{' '}
+                in total.
               </p>
             )}
-            <div className={resultsRevealed ? 'mt-3' : ''}>
-              <Votes
-                emptyStateMessage="No ballots yet."
-                voteItems={voters.map((voter: ElectionVoter) => (
-                  <VoteItem key={voter.address}>
-                    <VoteItemHeader
-                      leftContent={
-                        voter.citizenName && voter.citizenId != null ? (
-                          <Link
-                            href={`/citizen/${generatePrettyLinkWithId(
-                              voter.citizenName,
-                              String(voter.citizenId)
-                            )}`}
-                            className="text-white hover:underline break-all"
-                          >
-                            {voter.citizenName}
-                          </Link>
-                        ) : (
-                          <span className="text-gray-300">
-                            <ShortAddressLink address={voter.address} />
-                          </span>
-                        )
-                      }
-                      rightContent={
-                        <span className="flex items-center gap-2">
-                          {resultsRevealed && voter.ballot.length > 0 && (
-                            <span className="rounded-full px-2 py-0.5 text-[10px] sm:text-xs font-semibold bg-blue-500/20 text-blue-200">
-                              {ordinal(1)}: {labelFor(voter.ballot[0])}
-                            </span>
-                          )}
-                          <span className="text-gray-400">
-                            {formatNumberUSStyle(voter.votingPower, true)} VP
-                          </span>
-                        </span>
-                      }
-                    />
-                  </VoteItem>
-                ))}
-              />
-            </div>
+            <Votes
+              emptyStateMessage={votingOver ? 'No one voted.' : 'No one has voted yet.'}
+              voteItems={voters.map((voter: ElectionVoter) => (
+                <VoterRow
+                  key={voter.address}
+                  voter={voter}
+                  choice={
+                    resultsRevealed &&
+                    voter.ballot.length > 0 &&
+                    `First choice: ${labelFor(voter.ballot[0])}`
+                  }
+                  power={formatNumberUSStyle(voter.votingPower, true)}
+                />
+              ))}
+            />
           </div>
         ),
       })}
@@ -538,17 +532,14 @@ function ElectionVote({
   )
 }
 
-const GRID =
-  'grid w-full gap-5 md:gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr] lg:items-start'
-const MAIN_COLUMN =
-  'flex min-w-0 flex-col gap-5 md:gap-6 lg:col-start-1 lg:row-start-1 lg:row-span-2'
-
 export default function ElectionPage({
   slug,
   results,
   isFinal,
   revealed,
+  failed,
   companion,
+  builtAt,
 }: ElectionPageProps) {
   const election = useMemo(() => getElection(slug) as Election, [slug])
   const companionElection = useMemo(
@@ -556,149 +547,139 @@ export default function ElectionPage({
     [companion]
   )
 
-  const [now, setNow] = useState(() => Date.now())
+  const [now, setNow] = useState(builtAt)
   useEffect(() => {
+    setNow(Date.now())
     const id = setInterval(() => setNow(Date.now()), 30_000)
     return () => clearInterval(id)
   }, [])
 
-  const opensLabel = formatDate(election.opensAt)
-  const closesLabel = closeTimeVisible(election, electionPhase(election, now))
-    ? formatDate(election.closesAt)
+  const timeZone = useVoteTimeZone()
+  const phase = electionPhase(election, now)
+  const votingOver = phase === 'counting' || phase === 'closed'
+  const opensLabel = formatVoteDate(election.opensAt, timeZone)
+  const closesLabel = closeTimeVisible(election, phase)
+    ? formatVoteDate(election.closesAt, timeZone)
     : null
 
-  const howItWorks = (
-    <div className={CARD}>
-      <h2 className={`${SECTION_TITLE} mb-3`}>How this election works</h2>
-      <p className="text-gray-300 text-xs sm:text-sm leading-relaxed">{election.summary}</p>
-      <ol className="mt-4 space-y-2.5 text-xs sm:text-sm text-gray-300">
-        {[
-          'Rank the candidates in order of preference. You don’t have to rank everyone.',
-          'Each vote is weighted by the square root of the voter’s vMOONEY at the moment voting closes.',
-          'If no one has more than half the votes, the last-place choice is knocked out and those ballots move to each voter’s next choice. This repeats until someone wins.',
-          'Nothing is counted until voting closes. Ballots stay hidden until then, and voters can change theirs. Once everyone has voted, the runoff runs once on all ballots.',
-        ].map((step, i) => (
-          <li key={i} className="flex gap-3">
-            <span className="mt-0.5 h-5 w-5 shrink-0 rounded-full bg-white/10 text-[11px] font-semibold text-white flex items-center justify-center">
-              {i + 1}
-            </span>
-            <span className="leading-relaxed">{step}</span>
-          </li>
-        ))}
-      </ol>
-      <div className="mt-5">
-        <RankedChoiceExplainer />
-      </div>
-      <dl className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm">
-        <div className="bg-black/20 border border-white/10 rounded-lg p-3">
-          <dt className="text-gray-400">Voting opens</dt>
-          <dd className="text-white">{opensLabel ?? 'To be announced'}</dd>
-        </div>
-        <div className="bg-black/20 border border-white/10 rounded-lg p-3">
-          <dt className="text-gray-400">Voting closes</dt>
-          <dd className="text-white">{closesLabel ?? 'To be announced'}</dd>
-        </div>
-      </dl>
-      {election.links && election.links.length > 0 && (
-        <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs sm:text-sm">
-          {election.links.map((link) => (
-            <li key={link.url}>
-              <a
-                href={link.url}
-                target="_blank"
-                rel="noreferrer"
-                className="text-indigo-300 hover:underline"
-              >
-                {link.label}
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  )
-
   return (
-    <div className="animate-fadeIn flex flex-col items-center">
+    <>
       <Head title={election.title} description={election.summary} />
-      <Container>
-        <ContentLayout
-          header={election.title}
-          mainPadding
-          mode="compact"
-          popOverEffect={false}
-          isProfile
-          maxWidth="1200px"
-          description={`Ranked-choice vote for ${election.seat}, weighted by √vMOONEY.`}
-          preFooter={<NoticeFooter />}
-        >
-          <ElectionVote
-            election={election}
-            results={results}
-            isFinal={isFinal}
-            revealed={revealed}
-            now={now}
+      <ElectionVote
+        election={election}
+        results={results}
+        isFinal={isFinal}
+        revealed={revealed}
+        failed={failed}
+        now={now}
+      >
+        {({ status, ballot, voters }) => (
+          <DirectoryShell
+            title={election.title}
+            longTitle
+            intro={`Ranked-choice vote for ${election.seat}, weighted by √vMOONEY.`}
+            details={status}
+            artwork="/assets/home-print/control-land.webp"
           >
-            {({ status, ballot, voters }) => (
-              <div className={GRID}>
-                {election.videoId ? (
-                  <div className="flex flex-col gap-5 md:gap-6 lg:col-start-2 lg:row-start-1">
-                    {status}
-                    <div className={SIDE_CARD}>
-                      <h2 className="mb-3 text-sm font-semibold text-white">How to vote</h2>
-                      <YouTubeEmbed videoId={election.videoId} />
+            <div className={styles.layout}>
+              <div className={styles.stack}>
+                {ballot}
+                {election.videoId && !votingOver && (
+                  <div>
+                    <h2 className={styles.sub}>How to vote</h2>
+                    <div className={styles.video}>
+                      <YouTubeEmbed videoId={election.videoId} title="How to vote" />
                     </div>
                   </div>
-                ) : (
-                  status
                 )}
-                <div className={MAIN_COLUMN}>
-                  {ballot}
-                  {!companionElection && howItWorks}
-                </div>
-                {voters}
               </div>
-            )}
-          </ElectionVote>
-
-          {companion && companionElection && (
-            <ElectionVote
-              election={companionElection}
-              results={companion.results}
-              isFinal={companion.isFinal}
-              revealed={companion.revealed}
-              now={now}
-            >
-              {({ status, ballot, voters }) => (
-                <section
-                  id={companionElection.slug}
-                  className="mt-10 md:mt-14 pt-8 md:pt-10 border-t border-white/10 w-full"
-                >
-                  <h2 className="text-2xl sm:text-3xl font-heading font-semibold text-white">
-                    {companionElection.title}
-                  </h2>
-                  <p className="mt-2 mb-5 md:mb-6 max-w-3xl text-gray-300 text-xs sm:text-sm leading-relaxed">
-                    {companionElection.summary} This is a separate ballot from the one above; vote
-                    on both.
-                  </p>
-                  <div className={GRID}>
-                    {status}
-                    <div className={MAIN_COLUMN}>{ballot}</div>
-                    {voters}
-                  </div>
-                </section>
-              )}
-            </ElectionVote>
-          )}
-
-          {companionElection && (
-            <div className={`${GRID} mt-10 md:mt-14`}>
-              <div className={MAIN_COLUMN}>{howItWorks}</div>
+              {voters}
             </div>
-          )}
-        </ContentLayout>
-      </Container>
-    </div>
+
+            {companion && companionElection && (
+              <ElectionVote
+                election={companionElection}
+                results={companion.results}
+                isFinal={companion.isFinal}
+                revealed={companion.revealed}
+                failed={companion.failed}
+                now={now}
+                isCompanion
+              >
+                {({ status, ballot, voters }) => (
+                  <section id={companionElection.slug} className={styles.section}>
+                    <h2 className={home.title}>{companionElection.title}</h2>
+                    <p className={styles.text}>
+                      {companionElection.summary}{' '}
+                      {votingOver
+                        ? 'This was a separate ballot from the one above.'
+                        : 'This is a separate ballot from the one above. Vote on both.'}
+                    </p>
+                    {status}
+                    <div className={`${styles.layout} ${styles.inSection}`}>
+                      {ballot}
+                      {voters}
+                    </div>
+                  </section>
+                )}
+              </ElectionVote>
+            )}
+
+            <section className={styles.section}>
+              <h2 className={home.title}>How this election {votingOver ? 'worked' : 'works'}</h2>
+              <p className={styles.text}>{election.summary}</p>
+              <ol className={styles.steps}>
+                <li>
+                  Voters rank the candidates in order of preference. They don’t have to rank
+                  everyone.
+                </li>
+                <li>
+                  Each vote is weighted by the square root of the voter’s vMOONEY at the moment
+                  voting closes.
+                </li>
+                <li>
+                  If no one has more than half the votes, the last-place choice is knocked out and
+                  those ballots move to each voter’s next choice. This repeats until someone wins.
+                </li>
+                <li>
+                  Nothing is counted until voting closes. Ballots stay hidden until then, and voters
+                  can change theirs.
+                </li>
+              </ol>
+              <RankedChoiceExplainer />
+              <dl className={styles.facts}>
+                <div>
+                  <dt>{votingOver ? 'Voting opened' : 'Voting opens'}</dt>
+                  <dd>{opensLabel ?? 'To be announced'}</dd>
+                </div>
+                <div>
+                  <dt>{votingOver ? 'Voting closed' : 'Voting closes'}</dt>
+                  <dd>{closesLabel ?? 'To be announced'}</dd>
+                </div>
+              </dl>
+              {election.links && election.links.length > 0 && (
+                <ul className={styles.links}>
+                  {election.links.map((link) => (
+                    <li key={link.url}>
+                      <a
+                        href={link.url}
+                        {...(link.url.startsWith('/')
+                          ? {}
+                          : { target: '_blank', rel: 'noopener noreferrer' })}
+                        className={home.link}
+                      >
+                        {link.label}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </DirectoryShell>
+        )}
+      </ElectionVote>
+      <NoticeFooter isFullwidth />
+    </>
   )
 }
 
@@ -713,21 +694,23 @@ async function loadElectionData(election: Election): Promise<ElectionData> {
     const snapshotPath = path.join(process.cwd(), 'lib/elections/snapshots', `${slug}.json`)
     if (fs.existsSync(snapshotPath)) {
       const results = JSON.parse(fs.readFileSync(snapshotPath, 'utf8')) as ElectionResults
-      return { slug, results, isFinal: true, revealed: true }
+      return { slug, results, isFinal: true, revealed: true, failed: false }
     }
   }
 
   let results: ElectionResults
+  let failed = false
   try {
     results = await fetchElectionResults(election)
   } catch (error) {
     console.error(`[election] failed to load results for ${slug}:`, error)
     results = emptyElectionResults(election)
+    failed = true
   }
   const phase = electionPhase(election)
   const revealed = phase === 'counting' || phase === 'closed'
   if (!revealed) results = sealElectionResults(election, results)
-  return { slug, results, isFinal: false, revealed }
+  return { slug, results, isFinal: false, revealed, failed }
 }
 
 export const getStaticProps: GetStaticProps<ElectionPageProps> = async ({ params }) => {
@@ -744,5 +727,8 @@ export const getStaticProps: GetStaticProps<ElectionPageProps> = async ({ params
       : Promise.resolve(null),
   ])
   const allFinal = data.isFinal && (!companion || companion.isFinal)
-  return { props: { ...data, companion }, revalidate: allFinal ? false : 60 }
+  return {
+    props: { ...data, companion, builtAt: Date.now() },
+    revalidate: allFinal ? false : 60,
+  }
 }

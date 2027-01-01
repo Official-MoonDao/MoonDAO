@@ -37,6 +37,18 @@ describe('buildBugReportHref', () => {
     expect(new URL(href).searchParams.get('page-url')).to.eq('https://moondao.com/citizen')
     expect(href).to.not.include('secret-token')
   })
+
+  it('drops the secret part of a pitch page’s address', () => {
+    for (const page of ['/partnerships/for/secret-token', '/fr/Partnerships/for/secret-token/x']) {
+      const href = buildBugReportHref({
+        pageUrl: `https://moondao.com${page}`,
+        environment: formatBugReportEnvironment({ chain: 'mainnet' }),
+      })
+
+      expect(href).to.not.include('secret-token')
+      expect(new URL(href).searchParams.get('page-url')).to.match(/\/partnerships\/for\/$/i)
+    }
+  })
 })
 
 describe('<ReportBugButton />', () => {
@@ -57,10 +69,10 @@ describe('<ReportBugButton />', () => {
     cy.mount(<ReportBugButton />)
   })
 
-  it('renders a pill that opens the public GitHub bug form', () => {
+  it('renders a button that opens the public GitHub bug form', () => {
     cy.get('#report-bug-button')
       .should('be.visible')
-      .and('contain.text', 'Report a Bug')
+      .and('contain.text', 'Report a bug')
       .and('have.attr', 'target', '_blank')
       .and('have.attr', 'rel', 'noopener noreferrer')
       .and('have.attr', 'aria-label', 'Report a bug on GitHub')

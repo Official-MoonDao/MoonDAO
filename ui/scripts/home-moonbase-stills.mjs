@@ -98,6 +98,11 @@ async function capture() {
   await page.waitForFunction(() => window.__ready && window.__frames > 2, null, {
     timeout: 180_000,
   })
+  // Only the scene. Left in, the site's own header ends up painted across the sky.
+  await page.addStyleTag({
+    content: `body * { visibility: hidden !important; }
+      canvas { visibility: visible !important; }`,
+  })
   await settle(page, 10)
   await page.setViewportSize({ width: W, height: H })
   for (const name of wanted) {

@@ -1,8 +1,7 @@
 import toast from 'react-hot-toast'
 import { secondaryButtonClass } from '../onramp/OnrampLayout'
 import { POPULAR_CRYPTO_EXCHANGES } from './popularCryptoExchanges'
-
-const linkClass = 'text-white underline underline-offset-2 hover:text-neutral-300'
+import styles from '../onramp/Onramp.module.css'
 
 interface ExchangeFundingStepsProps {
   walletAddress: string
@@ -23,21 +22,21 @@ export function ExchangeFundingSteps({
   const copyAddress = async () => {
     try {
       await navigator.clipboard.writeText(trimmed)
-      toast.success('Address copied to clipboard.')
+      toast.success('Address copied.')
     } catch {
-      toast.error('Could not copy address.')
+      toast.error('Could not copy it. Press and hold the address to copy it yourself.')
     }
   }
 
   return (
-    <div className="space-y-3 text-left text-sm leading-5 text-neutral-300">
-      <ol className="list-decimal space-y-2 pl-5">
+    <div className={styles.steps}>
+      <ol>
         <li>
           Open an account on an exchange, for example{' '}
           {POPULAR_CRYPTO_EXCHANGES.map(({ label, href }, i) => (
             <span key={href}>
               {i > 0 ? ', ' : null}
-              <a href={href} target="_blank" rel="noopener noreferrer" className={linkClass}>
+              <a href={href} target="_blank" rel="noopener noreferrer">
                 {label}
               </a>
             </span>
@@ -53,10 +52,7 @@ export function ExchangeFundingSteps({
       </ol>
       {trimmed && (
         <>
-          <p
-            className="select-all break-all rounded-xl bg-white/5 p-3 font-mono text-xs text-white"
-            data-testid={addressTestId}
-          >
+          <p className={styles.address} data-testid={addressTestId}>
             {trimmed}
           </p>
           <button

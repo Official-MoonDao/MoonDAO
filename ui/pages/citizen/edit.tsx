@@ -5,6 +5,8 @@ import EditProfile from '@/components/citizen/EditProfile'
 import { useLeaveProfilePage } from '@/components/citizen/useLeaveProfilePage'
 import Head from '@/components/layout/Head'
 
+const LEAVE_QUESTION = 'Leave without saving your changes?'
+
 export default function EditProfilePage() {
   const leave = useLeaveProfilePage()
   const unsaved = useRef(false)
@@ -20,8 +22,25 @@ export default function EditProfilePage() {
       event.preventDefault()
       event.returnValue = ''
     }
+    // A link inside the site doesn't unload the page, so the browser never asks.
+    const askFirst = (event: MouseEvent) => {
+      const link = (event.target as Element | null)?.closest?.('a[href]')
+      const leavesHere =
+        link &&
+        !link.getAttribute('target') &&
+        event.button === 0 &&
+        !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+      if (!unsaved.current || !leavesHere) return
+      if (window.confirm(LEAVE_QUESTION)) return
+      event.preventDefault()
+      event.stopPropagation()
+    }
     window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
+    window.addEventListener('click', askFirst, true)
+    return () => {
+      window.removeEventListener('beforeunload', warn)
+      window.removeEventListener('click', askFirst, true)
+    }
   }, [])
 
   return (
@@ -30,7 +49,7 @@ export default function EditProfilePage() {
       <CitizenAccess
         signInTitle="Sign in to edit your profile"
         onClose={() => {
-          if (!unsaved.current || window.confirm('Leave without saving your changes?')) leave()
+          if (!unsaved.current || window.confirm(LEAVE_QUESTION)) leave()
         }}
       >
         <EditProfile onUnsavedChange={onUnsavedChange} />

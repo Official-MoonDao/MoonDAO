@@ -14,12 +14,14 @@ import {
   useCitizenCheckout,
   type CitizenCheckout,
 } from '@/lib/onboarding/useCitizenCheckout'
+import fields from '@/components/layout/Form.module.css'
 import InvitedBy from '@/components/referral/InvitedBy'
 import WelcomeReferral from '@/components/referral/WelcomeReferral'
 import CitizenCheckoutProgress from './CitizenCheckoutProgress'
 import CitizenPassport from './CitizenPassport'
 import CitizenPriceDetails from './CitizenPriceDetails'
 import InAppBrowserNotice from './InAppBrowserNotice'
+import PassPhoto from './PassPhoto'
 import PhotoStudio from './PhotoStudio'
 import { PrivateSignupChoices, PrivateSignupNotice } from './PrivateSignupChoices'
 import FlowButton from './flow/FlowButton'
@@ -29,8 +31,9 @@ import OnboardingShell from './flow/OnboardingShell'
 import PaySection from './flow/PaySection'
 import SignInStep from './flow/SignInStep'
 import SignedInAs from './flow/SignedInAs'
-import Spinner from './flow/Spinner'
 import StepTransition from './flow/StepTransition'
+import Waiting from './flow/Waiting'
+import flow from './flow/Flow.module.css'
 
 const loadFundOnrampModal = () =>
   import('@/components/onramp/FundOnrampModal').then((mod) => mod.FundOnrampModal)
@@ -179,6 +182,7 @@ export function CitizenSignUp({
     if (payPending) return
     if (!citizenData.name.trim()) {
       setNameError('Add your name to continue.')
+      requestAnimationFrame(() => document.getElementById('citizen-name-input')?.focus())
       return
     }
     if (!isValidEmail(citizenData.email.trim())) {
@@ -263,34 +267,25 @@ export function CitizenSignUp({
             hero={
               <>
                 {inviterWallet && (
-                  <div className="pb-4">
+                  <div className="pb-5">
                     <InvitedBy wallet={inviterWallet} />
                   </div>
                 )}
                 <CitizenPassport
                   name={previewName}
                   validUntil={validUntil}
-                  photo={
-                    <img
-                      src={DEFAULT_PHOTO}
-                      alt=""
-                      className="aspect-square w-full rounded-xl object-cover ring-1 ring-white/15"
-                    />
-                  }
+                  photo={<PassPhoto fallback={DEFAULT_PHOTO} />}
                 />
-                <ul
-                  className="space-y-1.5 pt-4 text-[14px] leading-snug text-slate-200"
-                  data-testid="checkout-benefits"
-                >
+                <ul className={flow.benefits} data-testid="checkout-benefits">
                   {CHECKOUT_BENEFITS.map((benefit) => (
-                    <li key={benefit} className="flex gap-2.5">
-                      <CheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-indigo-300" aria-hidden />
+                    <li key={benefit}>
+                      <CheckIcon aria-hidden />
                       {benefit}
                     </li>
                   ))}
                 </ul>
                 {!hasInvite && (
-                  <p className="pt-3 text-center text-[13px] text-slate-400">
+                  <p className={`${flow.text} pt-4`}>
                     {priceUsd
                       ? `About $${priceUsd.toLocaleString('en-US')}`
                       : priceEth
@@ -305,12 +300,9 @@ export function CitizenSignUp({
             onMethodChosen={() => trackSignupStep('signin_prompt')}
           />
         ) : screen === 'recognising' ? (
-          <div role="status" className="flex flex-col items-center gap-4 py-24 text-slate-300">
-            <Spinner className="h-6 w-6" />
-            <p className="text-base">Signing you in</p>
-          </div>
+          <Waiting label="Signing you in" />
         ) : screen === 'member' ? (
-          <div data-testid="onboarding-member-step" className="text-center">
+          <div data-testid="onboarding-member-step" className={flow.step}>
             <FlowHeading
               title={membership === 'expired' ? 'Welcome back' : 'You are already a citizen'}
             >
@@ -323,74 +315,78 @@ export function CitizenSignUp({
             </FlowButton>
           </div>
         ) : (
-          <div data-testid="onboarding-passport-step">
-            <AnimatePresence initial={false} mode="wait">
-              {section !== 'progress' && (
-                <motion.div
-                  key={section}
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: 'auto', opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: reduceMotion ? 0 : 0.25, ease: [0.32, 0.72, 0, 1] }}
-                  className="overflow-hidden"
-                >
-                  {result ? (
-                    <FlowHeading title={`Welcome, ${result.name.split(' ')[0]}`}>
-                      You are now a citizen of MoonDAO.
-                    </FlowHeading>
-                  ) : (
-                    <FlowHeading title="Your passport">
-                      {citizenData.name
-                        ? 'Check your name. A photo is optional.'
-                        : 'Add your name. A photo is optional.'}
-                    </FlowHeading>
-                  )}
-                </motion.div>
-              )}
-            </AnimatePresence>
-            <PhotoStudio
-              photo={photo ?? undefined}
-              onPhotoChange={(next) => form.setPhoto(next ?? null)}
-              fallbackUrl={DEFAULT_PHOTO}
-              size="card"
-              disabled={locked}
-            >
-              {({ frame, controls }) => (
-                <>
-                  <CitizenPassport
-                    name={result ? result.name : citizenData.name}
-                    onNameChange={
-                      result
-                        ? undefined
-                        : (name) => {
-                            setNameError(null)
-                            form.setName(name)
-                          }
-                    }
-                    nameError={nameError}
-                    locked={locked}
-                    validUntil={validUntil}
-                    citizenNumber={result?.tokenId}
-                    photo={
-                      result ? (
-                        <img
-                          src={result.imageUrl ?? DEFAULT_PHOTO}
-                          alt={`Passport photo of ${result.name}`}
-                          className="aspect-square w-full rounded-xl object-cover ring-1 ring-white/15"
-                        />
-                      ) : (
-                        frame
-                      )
-                    }
-                  />
-                  {!locked && controls && <div className="pt-3">{controls}</div>}
-                </>
-              )}
-            </PhotoStudio>
-            <div className="pt-6">
+          <div data-testid="onboarding-passport-step" className={flow.split}>
+            <div className={flow.head}>
+              <AnimatePresence initial={false} mode="wait">
+                {section !== 'progress' && (
+                  <motion.div
+                    key={section}
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: reduceMotion ? 0 : 0.25, ease: [0.32, 0.72, 0, 1] }}
+                    className="overflow-hidden"
+                  >
+                    {result ? (
+                      <FlowHeading title={`Welcome, ${result.name.split(' ')[0]}`}>
+                        You are now a citizen of MoonDAO.
+                      </FlowHeading>
+                    ) : (
+                      <FlowHeading title="Your passport">
+                        {citizenData.name
+                          ? 'Check your name. A photo is optional.'
+                          : 'Add your name. A photo is optional.'}
+                      </FlowHeading>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+            <div className={flow.pass}>
+              <PhotoStudio
+                photo={photo ?? undefined}
+                onPhotoChange={(next) => form.setPhoto(next ?? null)}
+                fallbackUrl={DEFAULT_PHOTO}
+                size="card"
+                disabled={locked}
+              >
+                {({ frame, controls }) => (
+                  <>
+                    <CitizenPassport
+                      name={result ? result.name : citizenData.name}
+                      onNameChange={
+                        result
+                          ? undefined
+                          : (name) => {
+                              setNameError(null)
+                              form.setName(name)
+                            }
+                      }
+                      nameError={nameError}
+                      locked={locked}
+                      validUntil={validUntil}
+                      citizenNumber={result?.tokenId}
+                      photo={
+                        result ? (
+                          <PassPhoto
+                            src={result.imageUrl}
+                            fallback={DEFAULT_PHOTO}
+                            alt={`Passport photo of ${result.name}`}
+                          />
+                        ) : (
+                          frame
+                        )
+                      }
+                    />
+                    {!locked && controls}
+                  </>
+                )}
+              </PhotoStudio>
+            </div>
+            <div className={flow.body}>
               <StepTransition stepKey={section}>
                 {section === 'done' ? (
-                  <div data-testid="citizen-welcome" className="space-y-3">
+                  <div data-testid="citizen-welcome" className={flow.tight}>
                     <FlowButton
                       id="citizen-dashboard-button"
                       onClick={() => void router.push(DASHBOARD_TOUR)}
@@ -398,10 +394,7 @@ export function CitizenSignUp({
                       Go to your dashboard
                     </FlowButton>
                     {result?.profileDelayed && (
-                      <p
-                        role="status"
-                        className="text-center text-[13px] leading-relaxed text-slate-400"
-                      >
+                      <p role="status" className={flow.text}>
                         Your profile may take a few minutes to appear on the site.
                       </p>
                     )}
@@ -413,7 +406,7 @@ export function CitizenSignUp({
                 ) : progress ? (
                   <CitizenCheckoutProgress view={progress} {...checkout.progressActions} />
                 ) : (
-                  <div className="space-y-5">
+                  <div className={flow.stack}>
                     {asksForEmail && (
                       <FlowField
                         ref={emailRef}
@@ -450,7 +443,8 @@ export function CitizenSignUp({
                           <p
                             id="free-signup-unavailable"
                             role="status"
-                            className="rounded-2xl border border-amber-400/25 bg-amber-500/10 px-4 py-3 text-[13px] leading-relaxed text-amber-200"
+                            data-tone="warn"
+                            className={fields.notice}
                           >
                             {inviteUnavailable
                               ? 'Invite links aren’t available in your region yet. If you continue, you pay the regular price.'
@@ -468,13 +462,15 @@ export function CitizenSignUp({
                       }
                       price={
                         checkingInvite ? (
-                          <span className="inline-block h-6 w-20 animate-pulse rounded bg-white/10 align-middle motion-reduce:animate-none" />
+                          <span
+                            className={`${flow.placeholder} animate-pulse motion-reduce:animate-none`}
+                          />
                         ) : inviteUnknown ? (
                           'Not checked yet'
                         ) : price.freeMint ? (
                           'Free'
                         ) : dueUsd ? (
-                          `~$${dueUsd.toLocaleString('en-US')}`
+                          `About $${dueUsd.toLocaleString('en-US')}`
                         ) : dueEth ? (
                           `${formatEthAmount(dueEth)} ETH`
                         ) : pricePending ? (

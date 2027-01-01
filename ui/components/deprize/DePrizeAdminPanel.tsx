@@ -9,15 +9,9 @@ import {
   JBV5_TERMINAL_ADDRESS,
 } from 'const/config'
 import { ethers } from 'ethers'
-import { useEffect, useMemo, useState } from 'react'
+import { type ButtonHTMLAttributes, useEffect, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 import { getContract, prepareContractCall, type Chain } from 'thirdweb'
-import useSafe from '@/lib/safe/useSafe'
-import {
-  encodeContractCall,
-  isAddressInList,
-  safeTransactionUrl,
-} from '@/lib/deprize/safeProposal'
 import {
   OPEN_FIELD_TEAM_ID,
   getDePrizeQuestionId,
@@ -34,14 +28,28 @@ import { fmtEthWithUsd } from '@/lib/deprize/format'
 import { JB_PROJECTS_ADDRESS, allowanceOfParams } from '@/lib/deprize/juiceboxPayout'
 import { outcomeWinnerNameAt } from '@/lib/deprize/outcomeName'
 import { rpcRead } from '@/lib/deprize/read'
-import { useDePrizePrizePool } from '@/lib/deprize/useDePrizePrizePool'
+import { encodeContractCall, isAddressInList, safeTransactionUrl } from '@/lib/deprize/safeProposal'
 import { sendDePrizeTx } from '@/lib/deprize/tx'
 import { useDePrizeChainGuard } from '@/lib/deprize/useDePrizeChainGuard'
+import { useDePrizePrizePool } from '@/lib/deprize/useDePrizePrizePool'
+import { walletErrorMessage } from '@/lib/deprize/walletError'
 import useETHPrice from '@/lib/etherscan/useETHPrice'
 import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
+import useSafe from '@/lib/safe/useSafe'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import client from '@/lib/thirdweb/client'
-import StandardButton from '@/components/layout/StandardButton'
+import tools from '@/components/admin/AdminTools.module.css'
+import form from '@/components/layout/Form.module.css'
+
+const SEE_CONSOLE = 'The full error is in the browser console.'
+
+/** `main` is the step to take next. `danger` can't be taken back. */
+function Action({
+  tone,
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { tone?: 'main' | 'danger' }) {
+  return <button type="button" className={`${form.small} ${tone ? tools[tone] : ''}`} {...props} />
+}
 
 type DePrizeAdminPanelProps = {
   deprizeId: number
@@ -133,21 +141,21 @@ export default function DePrizeAdminPanel({
       registryAddress
         ? getContract({ client, chain, address: registryAddress, abi: DePrizeRegistryABI as any })
         : undefined,
-    [chain, registryAddress],
+    [chain, registryAddress]
   )
   const lmsr = useMemo(
     () =>
       marketAddress
         ? getContract({ client, chain, address: marketAddress, abi: LMSRWithTWAP.abi as any })
         : undefined,
-    [chain, marketAddress],
+    [chain, marketAddress]
   )
   const ctf = useMemo(
     () =>
       ctfAddress
         ? getContract({ client, chain, address: ctfAddress, abi: ConditionalTokensABI as any })
         : undefined,
-    [chain, ctfAddress],
+    [chain, ctfAddress]
   )
   const feeRouter = useMemo(
     () =>
@@ -159,7 +167,7 @@ export default function DePrizeAdminPanel({
             abi: DePrizeFeeRouterABI as any,
           })
         : undefined,
-    [chain, feeRouterAddress],
+    [chain, feeRouterAddress]
   )
 
   // Registry owner — gates lifecycle controls.
@@ -413,7 +421,7 @@ export default function DePrizeAdminPanel({
   if (!userAddress || (!isRegistryOwner && !canSeeMarket)) return null
 
   // Generic write helper with a toast lifecycle.
-  const proposeToSafe = async (contract: any, method: string, params: any[], doneMsg: string) => {
+  const proposeToSafe = async (contract: any, method: string, params: any[]) => {
     const data = encodeContractCall(contract.abi as any, method, params)
     const safeTxHash = await queueSafeTx({
       to: contract.address,
@@ -423,10 +431,10 @@ export default function DePrizeAdminPanel({
     })
     const url = safeTransactionUrl(chain.id, operatorSafe, safeTxHash)
     setProposalUrl(url)
-    toast.success(`${doneMsg} Share the Safe link so the other signers can confirm.`, {
-      style: toastStyle,
-      duration: 8000,
-    })
+    toast.success(
+      'Proposed to the Safe. Nothing changes until enough signers confirm, so send them the link.',
+      { style: toastStyle, duration: 8000 }
+    )
   }
 
   const run = async (contract: any, method: string, params: any[], doneMsg: string) => {
@@ -435,18 +443,18 @@ export default function DePrizeAdminPanel({
     setBusy(true)
     try {
       if (isSafeSigner) {
-        await proposeToSafe(contract, method, params, doneMsg)
+        await proposeToSafe(contract, method, params)
       } else {
         await sendDePrizeTx(
           account,
-          prepareContractCall({ contract, method: method as string, params }),
+          prepareContractCall({ contract, method: method as string, params })
         )
         toast.success(doneMsg, { style: toastStyle })
         onDone()
       }
     } catch (err: any) {
       console.error(`[deprize-admin] ${method} failed`, err)
-      toast.error(err?.shortMessage || err?.message || `${method} failed.`, {
+      toast.error(walletErrorMessage(err, `${method} failed. ${SEE_CONSOLE}`), {
         style: toastStyle,
         duration: 8000,
       })
@@ -456,35 +464,31 @@ export default function DePrizeAdminPanel({
   }
 
   const safeOwnsProject =
-    isSafeSigner &&
-    !!projectOwner &&
-    projectOwner.toLowerCase() === operatorSafe.toLowerCase()
+    isSafeSigner && !!projectOwner && projectOwner.toLowerCase() === operatorSafe.toLowerCase()
   const userOwnsProject =
-    !!userAddress &&
-    !!projectOwner &&
-    userAddress.toLowerCase() === projectOwner.toLowerCase()
+    !!userAddress && !!projectOwner && userAddress.toLowerCase() === projectOwner.toLowerCase()
   const canSendPrize = safeOwnsProject || userOwnsProject
 
   const sendPrize = async () => {
     if (!jbProjectId || jbProjectId <= 0n || !canSendPrize) return
     if (blockedByNetwork()) return
     if (!/^0x[0-9a-fA-F]{40}$/.test(prizeRecipient)) {
-      toast.error('Enter the winner address.', { style: toastStyle })
+      toast.error('Enter the winner’s address: 0x and 40 characters.', { style: toastStyle })
       return
     }
     let amountWei: bigint
     try {
       amountWei = BigInt(ethers.utils.parseEther(prizeAmountEth || '0').toString())
     } catch {
-      toast.error('Enter an ETH amount.', { style: toastStyle })
+      toast.error('Enter an amount in ETH, more than 0.', { style: toastStyle })
       return
     }
     if (amountWei <= 0n) {
-      toast.error('Enter an ETH amount.', { style: toastStyle })
+      toast.error('Enter an amount in ETH, more than 0.', { style: toastStyle })
       return
     }
     if (prizePool.balanceWei != null && amountWei > prizePool.balanceWei) {
-      toast.error('That is more than the Juicebox balance.', { style: toastStyle })
+      toast.error('That is more than the prize pool holds.', { style: toastStyle })
       return
     }
     const terminal = getContract({
@@ -493,15 +497,17 @@ export default function DePrizeAdminPanel({
       address: JBV5_TERMINAL_ADDRESS,
       abi: USE_ALLOWANCE_ABI as any,
     })
-    const params = [...allowanceOfParams({
-      projectId: jbProjectId,
-      amountWei,
-      beneficiary: prizeRecipient,
-    })]
+    const params = [
+      ...allowanceOfParams({
+        projectId: jbProjectId,
+        amountWei,
+        beneficiary: prizeRecipient,
+      }),
+    ]
     setBusy(true)
     try {
       if (safeOwnsProject) {
-        await proposeToSafe(terminal, 'useAllowanceOf', params, 'Prize payout proposed.')
+        await proposeToSafe(terminal, 'useAllowanceOf', params)
       } else {
         await sendDePrizeTx(
           account,
@@ -509,14 +515,14 @@ export default function DePrizeAdminPanel({
             contract: terminal,
             method: 'useAllowanceOf' as string,
             params,
-          }),
+          })
         )
         toast.success('Prize sent.', { style: toastStyle })
         onDone()
       }
     } catch (err: any) {
       console.error('[deprize-admin] useAllowanceOf failed', err)
-      toast.error(err?.shortMessage || err?.message || 'Prize payout failed.', {
+      toast.error(walletErrorMessage(err, `The prize was not sent. ${SEE_CONSOLE}`), {
         style: toastStyle,
         duration: 8000,
       })
@@ -550,7 +556,7 @@ export default function DePrizeAdminPanel({
       })
       if (computed.toLowerCase() !== marketConditionId.toLowerCase()) {
         throw new Error(
-          `Pre-flight: conditionId mismatch — keccak(yourAddress, questionId, ${numOutcomes}) != the market's condition. Check the question id and that you are the oracle.`,
+          'The question id or the oracle does not match this market. Nothing was sent.'
         )
       }
       const freshDen = await rpcRead<bigint>({
@@ -559,22 +565,20 @@ export default function DePrizeAdminPanel({
         params: [computed],
       })
       if (freshDen && freshDen > 0n) {
-        throw new Error('Pre-flight: already resolved (payout vector is write-once).')
+        throw new Error('This market is already resolved, and that can only be done once.')
       }
       const freshStage = Number(
         await rpcRead<bigint | number>({
           contract: lmsr,
           method: 'stage' as string,
           params: [],
-        }),
+        })
       )
       if (freshStage !== MarketStage.Paused && freshStage !== MarketStage.Closed) {
-        throw new Error(
-          'Pre-flight: pause or close the market first — resolving a live market gives away free trades against the known outcome.',
-        )
+        throw new Error('Pause or close the market first, or people can trade on the known result.')
       }
       if (isSafeSigner) {
-        await proposeToSafe(ctf, 'reportPayouts', [questionId, payouts], `Resolved: ${label}.`)
+        await proposeToSafe(ctf, 'reportPayouts', [questionId, payouts])
       } else {
         await sendDePrizeTx(
           account,
@@ -582,13 +586,14 @@ export default function DePrizeAdminPanel({
             contract: ctf,
             method: 'reportPayouts' as string,
             params: [questionId, payouts],
-          }),
+          })
         )
         toast.success(`Resolved: ${label}.`, { style: toastStyle })
         onDone()
       }
     } catch (err: any) {
-      toast.error(err?.shortMessage || err?.message || 'Resolve failed.', {
+      console.error('[deprize-admin] reportPayouts failed', err)
+      toast.error(walletErrorMessage(err, `The market was not resolved. ${SEE_CONSOLE}`), {
         style: toastStyle,
         duration: 10000,
       })
@@ -599,28 +604,28 @@ export default function DePrizeAdminPanel({
 
   const resolveWinner = (winningIndex: number) => {
     if (state === S.SUPERSEDED) {
-      toast.error(
-        'Superseded generations must resolve via lineage (settling generation → named / Open Field / 1/N).',
-        { style: toastStyle, duration: 8000 },
-      )
+      toast.error('A later generation replaced this one, so it has to be resolved from that one.', {
+        style: toastStyle,
+        duration: 8000,
+      })
       return
     }
     return resolve(
       Array.from({ length: numOutcomes }, (_, i) => (i === winningIndex ? 1n : 0n)),
-      `${outcomeWinnerNameAt(raceBinding?.outcomes, teamIds, winningIndex)} wins`,
+      `${outcomeWinnerNameAt(raceBinding?.outcomes, teamIds, winningIndex)} wins`
     )
   }
   const resolveNoWinner = () => {
     if (state === S.SUPERSEDED) {
-      toast.error(
-        'Superseded generations must resolve via lineage (settling generation → named / Open Field / 1/N).',
-        { style: toastStyle, duration: 8000 },
-      )
+      toast.error('A later generation replaced this one, so it has to be resolved from that one.', {
+        style: toastStyle,
+        duration: 8000,
+      })
       return
     }
     return resolve(
       Array.from({ length: numOutcomes }, () => 1n),
-      `no winner — every position refunds 1/${numOutcomes}`,
+      `no winner, every position refunds 1/${numOutcomes}`
     )
   }
 
@@ -628,7 +633,9 @@ export default function DePrizeAdminPanel({
   // as DePrizeResolve._fillSupersededPayouts.
   const resolveSuperseded = async () => {
     if (!registry) {
-      toast.error('Registry unavailable.', { style: toastStyle })
+      toast.error('The registry contract could not be loaded. Reload the page and try again.', {
+        style: toastStyle,
+      })
       return
     }
     setBusy(true)
@@ -640,13 +647,13 @@ export default function DePrizeAdminPanel({
             contract: registry,
             method: 'supersededBy' as string,
             params: [BigInt(tip)],
-          }),
+          })
         )
         if (!next) break
         tip = next
       }
       if (tip === deprizeId) {
-        throw new Error('Lineage unresolved — no settling generation after this id.')
+        throw new Error('No later generation has replaced this one yet.')
       }
       const tipDp = await rpcRead<any>({
         contract: registry,
@@ -666,9 +673,10 @@ export default function DePrizeAdminPanel({
       })
       // Drop the busy flag before resolve() re-acquires it.
       setBusy(false)
-      await resolve(payouts, `lineage from DePrize #${tip}`)
+      await resolve(payouts, `as DePrize #${tip} settled`)
     } catch (err: any) {
-      toast.error(err?.shortMessage || err?.message || 'Lineage resolve failed.', {
+      console.error('[deprize-admin] lineage resolve failed', err)
+      toast.error(walletErrorMessage(err, `The market was not resolved. ${SEE_CONSOLE}`), {
         style: toastStyle,
         duration: 10000,
       })
@@ -682,11 +690,11 @@ export default function DePrizeAdminPanel({
   // LMSR (otherwise the direct lmsr.* calls revert for everyone but the router).
   const pauseMarket = () =>
     routerOwned && feeRouter
-      ? run(feeRouter, 'pauseMarket', [BigInt(deprizeId)], 'Market paused via FeeRouter.')
+      ? run(feeRouter, 'pauseMarket', [BigInt(deprizeId)], 'Market paused.')
       : run(lmsr, 'pause', [], 'Market paused.')
   const resumeMarket = () =>
     routerOwned && feeRouter
-      ? run(feeRouter, 'resumeMarket', [BigInt(deprizeId)], 'Market resumed via FeeRouter.')
+      ? run(feeRouter, 'resumeMarket', [BigInt(deprizeId)], 'Market resumed.')
       : run(lmsr, 'resume', [], 'Market resumed.')
   const closeMarket = () =>
     routerOwned && feeRouter
@@ -694,74 +702,79 @@ export default function DePrizeAdminPanel({
           feeRouter,
           'closeMarket',
           [BigInt(deprizeId)],
-          'Market closed via FeeRouter — inventory returned to FeeRouter.',
+          'Market closed. Its inventory went back to the fee router.'
         )
-      : run(lmsr, 'close', [], 'Market closed — inventory returned to owner.')
+      : run(lmsr, 'close', [], 'Market closed. Its inventory went back to the owner.')
+
+  const roles = [
+    isRegistryOwner && 'registry owner',
+    isSafeSigner && 'Safe signer',
+    isOracle && 'oracle',
+    isMarketController && (routerOwned ? 'fee router owner' : 'market owner'),
+  ].filter(Boolean)
+  const canRunMarket = isMarketController || isSafeSigner
+  const fees =
+    marketFeesWei !== undefined
+      ? fmtEthWithUsd(Number(marketFeesWei) / Number(UNIT), ethPrice, {
+          decimals: 4,
+          unit: 'WETH',
+        })
+      : null
 
   return (
-    <div className="p-4 rounded-2xl bg-yellow-500/5 border border-yellow-500/20 flex flex-col gap-5">
-      <p className="text-yellow-300 text-xs font-medium">
-        Admin actions
-        {isRegistryOwner ? ' · registry owner' : ''}
-        {isSafeSigner ? ' · Safe signer' : ''}
-        {isOracle ? ' · oracle' : ''}
-        {isMarketController ? (routerOwned ? ' · fee-router owner' : ' · market owner') : ''}
+    <section className={tools.box}>
+      <h2 className={tools.title}>Admin actions</h2>
+      <p className={tools.text}>
+        {roles.length > 0
+          ? `You see this because your wallet is: ${roles.join(', ')}.`
+          : 'Only the people who run this prize see this.'}
+        {isSafeSigner &&
+          ' Each action is proposed to the Safe and runs once enough signers have confirmed it.'}
       </p>
-      {isSafeSigner && (
-        <p className="text-gray-400 text-xs leading-relaxed">
-          Actions are proposed to the executive Safe. Send the Safe link to the other
-          signers. Three of four must confirm before it can execute.
-        </p>
-      )}
       {proposalUrl && (
-        <div className="flex items-center gap-3 flex-wrap">
+        <div className={tools.buttons}>
           <a
             href={proposalUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-sm text-indigo-300 hover:text-indigo-200 underline underline-offset-2"
+            className={`${form.small} ${tools.main}`}
           >
-            Open in Safe to collect signatures
+            Open the last proposal in Safe
           </a>
-          <button
-            type="button"
-            className="text-xs text-gray-300 hover:text-white"
+          <Action
             onClick={() => {
               void navigator.clipboard.writeText(proposalUrl)
               toast.success('Safe link copied.', { style: toastStyle })
             }}
           >
-            Copy link
-          </button>
+            Copy its link
+          </Action>
         </div>
       )}
 
       {wrongNetwork && (
-        <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 flex flex-col gap-2">
-          <p className="text-amber-200 text-sm">
-            Your wallet is on a different network. Admin actions are sent on{' '}
-            <span className="font-semibold">{chainLabel}</span>.
+        <div className={tools.tool}>
+          <p>
+            Your wallet is on another network. These actions are sent on{' '}
+            <strong>{chainLabel}</strong>.
           </p>
-          <StandardButton
-            onClick={switchToChain}
-            disabled={switching}
-            className="rounded-full self-start"
-            backgroundColor="bg-moon-green"
-          >
-            {switching ? 'Switching…' : `Switch wallet to ${chainLabel}`}
-          </StandardButton>
+          <div className={tools.buttons}>
+            <Action tone="main" onClick={switchToChain} disabled={switching}>
+              {switching ? 'Switching…' : `Switch to ${chainLabel}`}
+            </Action>
+          </div>
         </div>
       )}
 
-      {/* Registry lifecycle (registry owner) */}
       {(isRegistryOwner || isSafeSigner) && registry && (
-        <div>
-          <p className="text-gray-400 text-[11px] mb-2">DePrize lifecycle</p>
-          <div className="flex items-center gap-2 flex-wrap">
+        <div className={tools.tool}>
+          <h3 className={tools.heading}>Lifecycle</h3>
+          <div className={tools.buttons}>
             {isSafeSigner &&
               pendingRegistryOwner &&
               pendingRegistryOwner.toLowerCase() === operatorSafe.toLowerCase() && (
-                <StandardButton
+                <Action
+                  tone="main"
                   onClick={() =>
                     run(
                       getContract({
@@ -780,197 +793,196 @@ export default function DePrizeAdminPanel({
                       }),
                       'acceptOwnership',
                       [],
-                      'Ownership acceptance proposed.',
+                      'Ownership accepted.'
                     )
                   }
                   disabled={busy}
-                  className="rounded-full"
-                  backgroundColor="bg-moon-green"
                 >
-                  Accept Safe ownership
-                </StandardButton>
+                  Accept registry ownership for the Safe
+                </Action>
               )}
             {state === S.DRAFT && (
-              <StandardButton
+              <Action
+                tone="main"
                 onClick={() => run(registry, 'open', [BigInt(deprizeId)], 'DePrize opened.')}
                 disabled={busy}
-                className="rounded-full"
-                backgroundColor="bg-white/10"
               >
                 Open betting
-              </StandardButton>
+              </Action>
             )}
             {state === S.OPEN && (
-              <StandardButton
+              <Action
                 onClick={() => run(registry, 'lock', [BigInt(deprizeId)], 'DePrize locked.')}
                 disabled={busy}
-                className="rounded-full"
-                backgroundColor="bg-white/10"
               >
                 Lock betting
-              </StandardButton>
+              </Action>
             )}
             {state === S.LOCKED && (
-              <StandardButton
+              <Action
                 onClick={() =>
                   run(registry, 'startVote', [BigInt(deprizeId)], 'Winner vote started.')
                 }
                 disabled={busy}
-                className="rounded-full"
-                backgroundColor="bg-white/10"
               >
                 Start winner vote
-              </StandardButton>
+              </Action>
             )}
             {(state === S.LOCKED || state === S.VOTING) && (
-              <StandardButton
+              <Action
+                tone="danger"
                 onClick={() =>
-                  run(registry, 'settleNoWinner', [BigInt(deprizeId)], 'Settled: no winner.')
+                  run(registry, 'settleNoWinner', [BigInt(deprizeId)], 'Settled with no winner.')
                 }
                 disabled={busy}
-                className="rounded-full"
-                backgroundColor="bg-moon-orange"
               >
-                Settle: no winner
-              </StandardButton>
+                Settle with no winner
+              </Action>
             )}
             {state === S.SETTLED && (
-              <StandardButton
+              <Action
+                tone="main"
                 onClick={() => run(registry, 'releaseM1', [BigInt(deprizeId)], 'M1 released.')}
                 disabled={busy}
-                className="rounded-full"
-                backgroundColor="bg-white/10"
               >
                 Release M1 (30%)
-              </StandardButton>
+              </Action>
             )}
             {state === S.M1_RELEASED && (
               <>
-                <StandardButton
+                <Action
+                  tone="main"
                   onClick={() => run(registry, 'completeM2', [BigInt(deprizeId)], 'M2 complete.')}
                   disabled={busy}
-                  className="rounded-full"
-                  backgroundColor="bg-moon-green"
                 >
                   Complete M2 (70%)
-                </StandardButton>
-                <StandardButton
+                </Action>
+                <Action
+                  tone="danger"
                   onClick={() =>
-                    run(registry, 'failM2', [BigInt(deprizeId)], 'M2 failed — refunds enabled.')
+                    run(registry, 'failM2', [BigInt(deprizeId)], 'M2 failed. Refunds are open.')
                   }
                   disabled={busy}
-                  className="rounded-full"
-                  backgroundColor="bg-moon-orange"
                 >
-                  Fail M2 (refund)
-                </StandardButton>
+                  Fail M2 and open refunds
+                </Action>
               </>
             )}
             {!cancellationPending && state !== S.NONE && (
-              <StandardButton
+              <Action
+                tone="danger"
                 onClick={() =>
                   run(
                     registry,
                     'announceCancellation',
                     [BigInt(deprizeId)],
-                    'Cancellation announced (7-day notice).',
+                    'Cancellation announced, with 7 days’ notice.'
                   )
                 }
                 disabled={busy}
-                className="rounded-full"
-                backgroundColor="bg-white/10"
               >
-                Announce cancellation
-              </StandardButton>
+                Announce cancellation (7 days’ notice)
+              </Action>
             )}
             {cancellationPending && (
               <>
-                <StandardButton
+                <Action
                   onClick={() =>
-                    run(registry, 'abortCancellation', [BigInt(deprizeId)], 'Cancellation aborted.')
+                    run(
+                      registry,
+                      'abortCancellation',
+                      [BigInt(deprizeId)],
+                      'The cancellation was called off.'
+                    )
                   }
                   disabled={busy}
-                  className="rounded-full"
-                  backgroundColor="bg-white/10"
                 >
-                  Abort cancellation
-                </StandardButton>
-                <StandardButton
+                  Call off the cancellation
+                </Action>
+                <Action
+                  tone="danger"
                   onClick={() => run(registry, 'cancel', [BigInt(deprizeId)], 'DePrize cancelled.')}
                   disabled={busy}
-                  className="rounded-full"
-                  backgroundColor="bg-red-500/40"
                 >
-                  Execute cancel
-                </StandardButton>
+                  Cancel this DePrize for good
+                </Action>
               </>
             )}
           </div>
 
-          {/* Settle winner (needs a team selection) */}
           {(state === S.LOCKED || state === S.VOTING) && (
-            <div className="mt-3 flex items-center gap-2 flex-wrap">
-              <select
-                value={winnerTeamId}
-                onChange={(e) => setWinnerTeamId(e.target.value)}
-                className="px-3 py-2 bg-white/5 border border-white/20 rounded-xl text-white text-sm"
-              >
-                <option value="">Select winning team…</option>
-                {teamIds.map((t, i) => (
-                  <option key={t.toString()} value={t.toString()}>
-                    {outcomeWinnerNameAt(raceBinding?.outcomes, teamIds, i)}
-                  </option>
-                ))}
-              </select>
-              <StandardButton
+            <div className={tools.fields}>
+              <div>
+                <label htmlFor="deprize-winner" className={form.label}>
+                  Winning team
+                </label>
+                <select
+                  id="deprize-winner"
+                  value={winnerTeamId}
+                  onChange={(e) => setWinnerTeamId(e.target.value)}
+                  className={form.field}
+                >
+                  <option value="">Choose a team</option>
+                  {teamIds.map((t, i) => (
+                    <option key={t.toString()} value={t.toString()}>
+                      {outcomeWinnerNameAt(raceBinding?.outcomes, teamIds, i)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <Action
+                tone="main"
                 onClick={() =>
                   run(
                     registry,
                     'settleWinner',
                     [BigInt(deprizeId), BigInt(winnerTeamId)],
-                    'Winner declared.',
+                    'Winner declared.'
                   )
                 }
                 disabled={busy || !/^\d+$/.test(winnerTeamId)}
-                className="rounded-full"
-                backgroundColor="bg-moon-green"
               >
-                Settle winner
-              </StandardButton>
+                Declare the winner
+              </Action>
             </div>
           )}
 
-          {/* Provider payout address (M5) */}
           {(state === S.SETTLED || state === S.M1_RELEASED) && (
-            <div className="mt-3 flex items-center gap-2 flex-wrap">
-              <input
-                type="text"
-                value={providerAddress}
-                onChange={(e) => setProviderAddress(e.target.value.trim())}
-                placeholder="Provider payout address (0x…)"
-                className="flex-1 min-w-[240px] px-3 py-2 bg-white/5 border border-white/20 rounded-xl text-white text-xs font-mono placeholder-gray-500"
-              />
-              <StandardButton
+            <div className={tools.fields}>
+              <div>
+                <label htmlFor="deprize-provider" className={form.label}>
+                  Provider payout address
+                </label>
+                <input
+                  id="deprize-provider"
+                  type="text"
+                  value={providerAddress}
+                  onChange={(e) => setProviderAddress(e.target.value.trim())}
+                  placeholder="0x…"
+                  autoComplete="off"
+                  spellCheck={false}
+                  className={form.field}
+                />
+              </div>
+              <Action
                 onClick={() =>
                   run(
                     registry,
                     'setProviderPayoutAddress',
                     [BigInt(deprizeId), providerAddress],
-                    'Provider payout address set.',
+                    'Provider payout address set.'
                   )
                 }
                 disabled={busy || !/^0x[0-9a-fA-F]{40}$/.test(providerAddress)}
-                className="rounded-full"
-                backgroundColor="bg-white/10"
               >
-                Set provider
-              </StandardButton>
+                Set the address
+              </Action>
             </div>
           )}
         </div>
       )}
 
-      {jbProjectId && jbProjectId > 0n && (
+      {jbProjectId !== undefined && jbProjectId > 0n && (
         <JuiceboxPrizeSection
           busy={busy}
           balanceWei={prizePool.balanceWei}
@@ -991,170 +1003,153 @@ export default function DePrizeAdminPanel({
         />
       )}
 
-      {/* Market unwind — FeeRouter passthroughs when router-owned */}
       {canSeeMarket && lmsr && (
-        <div>
-          <p className="text-gray-400 text-[11px] mb-2">
-            Market unwind
+        <div className={tools.tool}>
+          <h3 className={tools.heading}>Market</h3>
+          <p className={tools.text}>
+            Pause the market before you resolve it.{' '}
             {routerOwned
-              ? ` (via FeeRouter — pause before resolving; sweep fees into the ${sweepDestination})`
-              : ' (direct LMSR — pause before resolving, close + withdraw fees after)'}
-            {!isMarketController && !isSafeSigner && isOracle
-              ? ' · pause/close requires the fee-router or market owner'
-              : ''}
+              ? `Fees go to the ${sweepDestination} through the fee router.`
+              : 'Close it before you withdraw the fees.'}{' '}
+            Closing can’t be undone.
+            {!canRunMarket &&
+              ` Only the ${routerOwned ? 'fee router' : 'market'} owner can pause or close it.`}
           </p>
-          <div className="flex items-center gap-2 flex-wrap">
-            <StandardButton
+          <div className={tools.buttons}>
+            <Action
               onClick={pauseMarket}
-              disabled={busy || (!isMarketController && !isSafeSigner) || stage !== MarketStage.Running}
-              className="rounded-full"
-              backgroundColor="bg-white/10"
+              disabled={busy || !canRunMarket || stage !== MarketStage.Running}
             >
-              Pause
-            </StandardButton>
-            <StandardButton
+              Pause market
+            </Action>
+            <Action
               onClick={resumeMarket}
-              disabled={busy || (!isMarketController && !isSafeSigner) || stage !== MarketStage.Paused}
-              className="rounded-full"
-              backgroundColor="bg-white/10"
+              disabled={busy || !canRunMarket || stage !== MarketStage.Paused}
             >
-              Resume
-            </StandardButton>
-            <StandardButton
-              onClick={closeMarket}
-              disabled={busy || (!isMarketController && !isSafeSigner) || isClosed}
-              className="rounded-full"
-              backgroundColor="bg-white/10"
-            >
-              Close market
-            </StandardButton>
+              Resume market
+            </Action>
             {routerOwned && feeRouter ? (
-              <StandardButton
+              <Action
                 onClick={() =>
                   run(
                     feeRouter,
                     'sweepFees',
                     [BigInt(deprizeId)],
-                    `Fees swept to the ${sweepDestination}.`,
+                    `Fees sent to the ${sweepDestination}.`
                   )
                 }
                 // sweepFees is permissionless but returns 0 when the market
-                // holds no WETH — don't spend gas on a known no-op.
+                // holds no WETH, so don't spend gas on a known no-op.
                 disabled={busy || marketFeesWei === 0n}
-                className="rounded-full"
-                backgroundColor="bg-white/10"
               >
-                {marketFeesWei !== undefined
-                  ? `Sweep fees (${fmtEthWithUsd(Number(marketFeesWei) / Number(UNIT), ethPrice, { decimals: 4, unit: 'WETH' })})`
-                  : `Sweep fees to ${sweepDestination}`}
-              </StandardButton>
+                {`Send ${fees ? `${fees} in ` : ''}fees to the ${sweepDestination}`}
+              </Action>
             ) : (
-              <StandardButton
-                onClick={() => run(lmsr, 'withdrawFees', [], 'Fees withdrawn to owner.')}
-                disabled={busy || (!isMarketController && !isSafeSigner) || !isClosed}
-                className="rounded-full"
-                backgroundColor="bg-white/10"
+              <Action
+                onClick={() => run(lmsr, 'withdrawFees', [], 'Fees sent to the market’s owner.')}
+                disabled={busy || !canRunMarket || !isClosed}
               >
-                {marketFeesWei !== undefined
-                  ? `Withdraw fees (${fmtEthWithUsd(Number(marketFeesWei) / Number(UNIT), ethPrice, { decimals: 4, unit: 'WETH' })})`
-                  : 'Withdraw fees'}
-              </StandardButton>
+                {`Withdraw ${fees ? `${fees} in ` : ''}fees to the owner`}
+              </Action>
             )}
+            <Action
+              tone="danger"
+              onClick={closeMarket}
+              disabled={busy || !canRunMarket || isClosed}
+            >
+              Close market for good
+            </Action>
           </div>
         </div>
       )}
 
-      {/* Resolution — shown when derived oracle check passes; questionId stays editable */}
+      {/* The question id stays editable, so an oracle whose id isn't on file can paste it. */}
       {ctf && lmsr && (
-        <div>
-          <p className="text-gray-400 text-[11px] mb-2">
-            Resolution (oracle, one-shot): the market must be paused/closed first; conditionId is
-            recomputed from (you, questionId, {numOutcomes}) and must match the market before
-            anything is sent.
-            {!isOracle
-              ? ' Paste the condition’s questionId below — the resolve buttons appear when it matches.'
-              : ''}
+        <div className={tools.tool}>
+          <h3 className={tools.heading}>Resolve the bets</h3>
+          <p className={tools.text}>
+            Only the oracle can do this, once, after the market is paused or closed. The question id
+            and the wallet are checked against the market before anything is sent.
+            {!isOracle && ' The buttons appear when the question id below matches.'}
           </p>
-          <label className="text-xs text-gray-400">questionId</label>
-          <input
-            type="text"
-            value={questionId}
-            onChange={(e) => setQuestionId(e.target.value.trim())}
-            className="mt-1 mb-2 w-full px-3 py-2 bg-white/5 border border-white/20 rounded-xl text-white text-xs font-mono placeholder-gray-500"
-          />
+          <div className={tools.fields}>
+            <div>
+              <label htmlFor="deprize-question" className={form.label}>
+                Question id
+              </label>
+              <input
+                id="deprize-question"
+                type="text"
+                value={questionId}
+                onChange={(e) => setQuestionId(e.target.value.trim())}
+                placeholder="0x…"
+                autoComplete="off"
+                spellCheck={false}
+                className={form.field}
+              />
+            </div>
+          </div>
           {isOracle &&
             (resolved ? (
-              <p className="text-gray-500 text-xs">
-                Already resolved — the payout vector is write-once.
-              </p>
+              <p className={tools.text}>This market is already resolved. It can’t be changed.</p>
             ) : state === S.SUPERSEDED ? (
-              <div className="flex flex-col gap-2">
-                <p className="text-amber-200/90 text-xs">
-                  This generation is SUPERSEDED — payouts must follow the settling generation (named
-                  slot, else Open Field, else 1/N). Do not submit a one-hot vector by outcome index.
+              <>
+                <p className={`${tools.text} ${tools.warn}`}>
+                  A later generation replaced this one, so its payouts must follow that one: the
+                  named team, or else the open field, or else an equal split.
                 </p>
-                <div className="flex flex-wrap items-end gap-2">
-                  <label className="flex flex-col gap-1 text-xs text-gray-400">
-                    Winning entity team id (optional)
+                <div className={tools.fields} data-count="3">
+                  <div>
+                    <label htmlFor="deprize-entity" className={form.label}>
+                      Winner’s team id <span>(optional)</span>
+                    </label>
                     <input
+                      id="deprize-entity"
                       type="text"
                       inputMode="numeric"
                       value={winningEntityTeamId}
                       onChange={(e) => setWinningEntityTeamId(e.target.value.trim())}
-                      placeholder="0 = use tip winningTeamId"
-                      className="w-48 px-3 py-2 bg-white/5 border border-white/20 rounded-xl text-white text-xs font-mono placeholder-gray-500"
+                      placeholder="0 uses the later winner"
+                      className={form.field}
                     />
-                  </label>
-                  <label className="flex flex-col gap-1 text-xs text-gray-400">
-                    Open Field team id
+                  </div>
+                  <div>
+                    <label htmlFor="deprize-open-field" className={form.label}>
+                      Open field team id
+                    </label>
                     <input
+                      id="deprize-open-field"
                       type="text"
                       inputMode="numeric"
                       value={openFieldTeamId}
                       onChange={(e) => setOpenFieldTeamId(e.target.value.trim())}
-                      placeholder="0 if none"
-                      className="w-40 px-3 py-2 bg-white/5 border border-white/20 rounded-xl text-white text-xs font-mono placeholder-gray-500"
+                      placeholder="0 if there is none"
+                      className={form.field}
                     />
-                  </label>
-                  <StandardButton
-                    onClick={resolveSuperseded}
-                    disabled={busy}
-                    className="rounded-full"
-                    backgroundColor="bg-moon-orange"
-                  >
-                    Resolve via lineage
-                  </StandardButton>
+                  </div>
+                  <Action tone="danger" onClick={resolveSuperseded} disabled={busy}>
+                    Resolve as the later one settled
+                  </Action>
                 </div>
-              </div>
+              </>
             ) : (
-              <div className="flex items-center gap-2 flex-wrap">
+              <div className={tools.buttons}>
                 {Array.from({ length: numOutcomes }, (_, i) => {
                   const name = outcomeWinnerNameAt(raceBinding?.outcomes, teamIds, i)
                   return (
-                    <StandardButton
-                      key={i}
-                      onClick={() => resolveWinner(i)}
-                      disabled={busy}
-                      className="rounded-full"
-                      backgroundColor="bg-white/10"
-                    >
+                    <Action key={i} onClick={() => resolveWinner(i)} disabled={busy}>
                       {name} wins
-                    </StandardButton>
+                    </Action>
                   )
                 })}
-                <StandardButton
-                  onClick={resolveNoWinner}
-                  disabled={busy}
-                  className="rounded-full"
-                  backgroundColor="bg-moon-orange"
-                >
-                  No winner (refund 1/{numOutcomes})
-                </StandardButton>
+                <Action tone="danger" onClick={resolveNoWinner} disabled={busy}>
+                  No winner, refund 1/{numOutcomes} each
+                </Action>
               </div>
             ))}
         </div>
       )}
-    </div>
+    </section>
   )
 }
 
@@ -1204,63 +1199,72 @@ function JuiceboxPrizeSection({
   onFillBalance: () => void
   onSend: () => void
 }) {
-  const balanceLabel =
-    loading || balanceWei == null ? '…' : `${ethers.utils.formatEther(balanceWei.toString())} ETH`
+  const balanceLabel = loading
+    ? 'Reading the balance…'
+    : balanceWei == null
+    ? 'The balance could not be read. Reload the page to try again.'
+    : `It holds ${ethers.utils.formatEther(balanceWei.toString())} ETH.`
   return (
-    <div>
-      <p className="text-gray-400 text-[11px] mb-2">
-        Juicebox prize pool · project {projectId.toString()} · {balanceLabel}
+    <div className={tools.tool}>
+      <h3 className={tools.heading}>Juicebox prize pool</h3>
+      <p className={tools.text}>
+        Project {projectId.toString()}. {balanceLabel}
+        {projectOwner && ` Its owner is ${projectOwner}.`}
       </p>
-      {projectOwner && (
-        <p className="text-gray-500 text-[11px] mb-2 font-mono break-all">
-          Owner {projectOwner}
-        </p>
-      )}
       {canSend ? (
-        <div className="flex flex-col gap-2">
-          <p className="text-gray-400 text-xs leading-relaxed">
-            Sends ETH from the project surplus to a winner address. The locked
-            payout split is not used, so the recipient does not have to be the
-            project owner.
+        <>
+          <p className={tools.text}>
+            Sends ETH from the project’s surplus straight to the winner. It doesn’t use the locked
+            payout split, so the winner doesn’t have to own the project.
           </p>
-          <input
-            type="text"
-            value={recipient}
-            onChange={(e) => onRecipient(e.target.value.trim())}
-            placeholder="Winner address (0x…)"
-            className="w-full px-3 py-2 bg-white/5 border border-white/20 rounded-xl text-white text-xs font-mono placeholder-gray-500"
-          />
-          <div className="flex items-center gap-2 flex-wrap">
-            <input
-              type="text"
-              inputMode="decimal"
-              value={amountEth}
-              onChange={(e) => onAmount(e.target.value.trim())}
-              placeholder="Amount in ETH"
-              className="w-40 px-3 py-2 bg-white/5 border border-white/20 rounded-xl text-white text-xs font-mono placeholder-gray-500"
-            />
-            <button
-              type="button"
-              className="text-xs text-indigo-300 hover:text-indigo-200"
-              onClick={onFillBalance}
-              disabled={balanceWei == null}
-            >
-              Use full balance
-            </button>
-            <StandardButton
-              onClick={onSend}
-              disabled={busy}
-              className="rounded-full"
-              backgroundColor="bg-moon-green"
-            >
+          <div className={tools.fields} data-count="3">
+            <div>
+              <label htmlFor="deprize-recipient" className={form.label}>
+                Winner’s address
+              </label>
+              <input
+                id="deprize-recipient"
+                type="text"
+                value={recipient}
+                onChange={(e) => onRecipient(e.target.value.trim())}
+                placeholder="0x…"
+                autoComplete="off"
+                spellCheck={false}
+                className={form.field}
+              />
+            </div>
+            <div>
+              <label htmlFor="deprize-amount" className={form.label}>
+                Amount <span>(ETH)</span>
+              </label>
+              <input
+                id="deprize-amount"
+                type="text"
+                inputMode="decimal"
+                value={amountEth}
+                onChange={(e) => onAmount(e.target.value.trim())}
+                placeholder="0.0"
+                className={form.field}
+              />
+            </div>
+            <Action tone="main" onClick={onSend} disabled={busy}>
               Send prize
-            </StandardButton>
+            </Action>
           </div>
-        </div>
+          <button
+            type="button"
+            className={form.quiet}
+            onClick={onFillBalance}
+            disabled={balanceWei == null}
+          >
+            Use the full balance
+          </button>
+        </>
       ) : (
-        <p className="text-gray-500 text-xs">
-          The connected wallet cannot pay this project. The project owner has to
-          send the surplus.
+        <p className={tools.text}>
+          {projectOwner
+            ? 'Only the project’s owner can send the prize, and this wallet isn’t it.'
+            : 'The project’s owner could not be read, so the prize can’t be sent from here. Reload the page to try again.'}
         </p>
       )}
     </div>

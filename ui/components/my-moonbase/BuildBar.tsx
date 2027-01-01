@@ -44,7 +44,7 @@ function ToolButton({
       disabled={disabled}
       title={title ?? label}
       aria-pressed={active}
-      className={`flex min-w-[3.5rem] shrink-0 flex-col items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-30 disabled:active:scale-100 motion-reduce:transition-none ${
+      className={`flex min-w-[3.5rem] shrink-0 flex-col items-center gap-1 rounded-lg px-2 py-1.5 text-[13px] font-medium transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-30 disabled:active:scale-100 motion-reduce:transition-none ${
         active
           ? danger
             ? 'bg-red-400 text-black'
@@ -119,7 +119,7 @@ export default function BuildBar({
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold text-white">{selected.name}</p>
             {selected.locked ? (
-              <p className="text-[13px] text-amber-200">
+              <p className="text-sm text-amber-200">
                 You no longer predict this one.{' '}
                 {selected.onPredictAgain && (
                   <button
@@ -133,19 +133,19 @@ export default function BuildBar({
               </p>
             ) : (
               selected.detail && (
-                <p className="truncate text-[13px] text-white/50">{selected.detail}</p>
+                <p className="truncate text-sm text-white/70">{selected.detail}</p>
               )
             )}
             {!selected.locked &&
               selected.status?.lines.map((line) => (
                 <p
                   key={line}
-                  className={`mt-0.5 max-w-[26rem] text-[13px] leading-snug ${
+                  className={`mt-0.5 max-w-[26rem] text-sm leading-snug ${
                     selected.status?.tone === 'good'
                       ? 'text-emerald-300'
                       : selected.status?.tone === 'warn'
                       ? 'text-amber-200'
-                      : 'text-white/60'
+                      : 'text-white/70'
                   }`}
                 >
                   {line}
@@ -159,7 +159,7 @@ export default function BuildBar({
                   type="button"
                   onClick={onRotate}
                   title="Rotate (R)"
-                  className={`${HUD_SECONDARY} gap-1.5 px-2.5 py-1 text-[13px]`}
+                  className={`${HUD_SECONDARY} gap-1.5 px-2.5 py-1 text-sm`}
                 >
                   <ArrowPathIcon className="h-3.5 w-3.5" />
                   Rotate
@@ -168,7 +168,7 @@ export default function BuildBar({
                   type="button"
                   onClick={onMove}
                   title="Move (M)"
-                  className={`${HUD_SECONDARY} gap-1.5 px-2.5 py-1 text-[13px]`}
+                  className={`${HUD_SECONDARY} gap-1.5 px-2.5 py-1 text-sm`}
                 >
                   <ArrowsPointingOutIcon className="h-3.5 w-3.5" />
                   Move
@@ -179,7 +179,7 @@ export default function BuildBar({
               type="button"
               onClick={onRemove}
               title="Remove (Delete)"
-              className={`${HUD_QUIET} gap-1.5 px-2.5 py-1 text-[13px] text-red-300 hover:text-red-200`}
+              className={`${HUD_QUIET} gap-1.5 px-2.5 py-1 text-sm text-red-300 hover:text-red-200`}
             >
               <TrashIcon className="h-3.5 w-3.5" />
               Remove
@@ -192,7 +192,7 @@ export default function BuildBar({
         <div className={`${HUD_PANEL} w-[min(92vw,30rem)] p-4`}>
           {DECOR_GROUPS.map((group) => (
             <div key={group} className="mb-4 last:mb-0">
-              <p className="mb-2 text-[13px] font-medium text-white/50">
+              <p className="mb-2 text-sm font-medium text-white/70">
                 {group}
               </p>
               <div className="flex flex-wrap gap-1.5">
@@ -208,7 +208,7 @@ export default function BuildBar({
                     aria-pressed={pendingDecorId === decor.id}
                     className={`${
                       pendingDecorId === decor.id ? HUD_PRIMARY : HUD_SECONDARY
-                    } px-3 py-1.5 text-[13px]`}
+                    } px-3 py-1.5 text-sm`}
                   >
                     {decor.label}
                   </button>
@@ -219,7 +219,7 @@ export default function BuildBar({
         </div>
       )}
 
-      <p className="rounded-lg bg-[#101113]/80 px-3 py-1.5 text-center text-[13px] text-white/70">
+      <p className="rounded-lg bg-[#101113]/80 px-3 py-1.5 text-center text-sm text-white/70">
         {hint}
       </p>
 
@@ -280,14 +280,14 @@ export default function BuildBar({
                 setConfirmClear(false)
                 onClear()
               }}
-              className={`${HUD_PRIMARY} shrink-0 bg-red-400 px-3 py-2 text-[13px] hover:bg-red-300`}
+              className={`${HUD_PRIMARY} shrink-0 bg-red-400 px-3 py-2 text-sm hover:bg-red-300`}
             >
               Clear plot
             </button>
             <button
               type="button"
               onClick={() => setConfirmClear(false)}
-              className={`${HUD_QUIET} px-3 py-2 text-[13px]`}
+              className={`${HUD_QUIET} px-3 py-2 text-sm`}
             >
               Keep
             </button>
@@ -297,7 +297,7 @@ export default function BuildBar({
             type="button"
             disabled={isEmpty}
             onClick={() => setConfirmClear(true)}
-            className={`${HUD_QUIET} px-3 py-2 text-[13px]`}
+            className={`${HUD_QUIET} px-3 py-2 text-sm`}
           >
             Clear
           </button>

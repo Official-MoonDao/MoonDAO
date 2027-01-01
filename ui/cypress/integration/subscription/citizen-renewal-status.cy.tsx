@@ -13,18 +13,18 @@ describe('CitizenRenewalStatus', () => {
 
     cy.get('[data-testid="citizen-renewal-status"]').should('have.attr', 'data-urgent', 'false')
     cy.get('[data-testid="citizen-renewal-date"]').should('contain', 'Expires')
-    cy.get('[data-testid="citizen-renew-button"]').should('contain', 'Extend Citizenship').click()
+    cy.get('[data-testid="citizen-renew-button"]').should('contain', 'Extend citizenship').click()
     cy.get('@onRenew').should('have.been.calledOnce')
   })
 
-  it('turns the Renew button into a red alert within 30 days', () => {
+  it('makes the Extend button stand out within 30 days', () => {
     const soon = now / 1000 + 12 * DAY
 
     cy.mount(<CitizenRenewalStatusView expiresAt={soon} nowMs={now} onRenew={() => {}} />)
 
     cy.get('[data-testid="citizen-renewal-status"]').should('have.attr', 'data-urgent', 'true')
     cy.get('[data-testid="citizen-renewal-date"]').should('contain', '12 days left')
-    cy.get('[data-testid="citizen-renew-button"]').should('have.class', 'bg-red-600')
+    cy.get('[data-testid="citizen-renewal-status"]').should('have.css', 'font-weight', '600')
   })
 
   it('waits for the last week when told the term is a free month', () => {

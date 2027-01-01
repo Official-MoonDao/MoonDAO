@@ -676,7 +676,6 @@ export function PrivyCardOnramp({
         {error && <OnrampAlert>{error.message}</OnrampAlert>}
 
         <PrivyWeb3Button
-          noGradient
           dataTestId="card-onramp-submit-button"
           label={
             fundingState === 'opening' ? (

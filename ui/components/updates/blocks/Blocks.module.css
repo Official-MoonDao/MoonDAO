@@ -1,0 +1,499 @@
+/* What a post can hold besides text: charts, figures, tables, screenshots, a closing invitation.
+   Rules set blocks apart instead of boxes. Doubled classes outrank the text style around them. */
+
+.figure.figure {
+  margin-block: 2.5rem;
+  padding-block: 1.4rem;
+  border-block: 1px solid var(--rule);
+}
+
+.number.number {
+  margin-bottom: 0.2rem;
+  color: var(--faint);
+  font-size: 1rem;
+}
+
+.title.title {
+  margin: 0;
+  color: var(--ink);
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: 1.375rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.subtitle.subtitle {
+  max-width: 62ch;
+  margin: 0.45rem 0 0;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.legend.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin: 0.9rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.dot,
+.square {
+  flex: none;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+}
+
+.square {
+  border-radius: 0.15rem;
+}
+
+.tick {
+  width: 3px;
+  height: 0.95rem;
+  border-radius: 2px;
+  background: var(--ink);
+}
+
+.dash {
+  width: 1.1rem;
+  border-top: 2px dashed;
+}
+
+.content {
+  margin-top: 1.25rem;
+}
+
+.source.source {
+  margin: 1rem 0 0;
+  color: var(--faint);
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+.wide {
+  display: none;
+}
+
+.wide svg,
+.narrow svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+@media (min-width: 640px) {
+  .wide {
+    display: block;
+  }
+
+  .narrow {
+    display: none;
+  }
+}
+
+/* Four or so numbers */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem 1.25rem;
+  margin-block: 2.25rem;
+  padding-block: 1.4rem;
+  border-block: 1px solid var(--rule);
+}
+
+.stats .value {
+  margin: 0;
+  color: var(--ink);
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: 1.75rem;
+  font-weight: 560;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.stats .value + p {
+  margin: 0.35rem 0 0;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+@media (min-width: 700px) {
+  .stats {
+    grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  }
+}
+
+/* Heatmap */
+.heat {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 3px;
+  text-align: center;
+}
+
+.heat thead th {
+  padding: 0 0.1rem 0.4rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25;
+  vertical-align: bottom;
+}
+
+.heat .corner {
+  width: 9.25rem;
+}
+
+.heat .row {
+  padding: 0.6rem 0 0.15rem;
+  text-align: left;
+}
+
+.heat .rowWide {
+  padding-right: 0.5rem;
+  text-align: left;
+}
+
+.heat td {
+  position: relative;
+  height: 2.9rem;
+  border-radius: 0.4rem;
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.mark {
+  position: absolute;
+  top: 0.3rem;
+  right: 0.3rem;
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.5rem;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.name small {
+  color: var(--faint);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.unit.unit {
+  margin: 0.5rem 0 0;
+  color: var(--faint);
+  font-size: 1rem;
+}
+
+@media (max-width: 639px) {
+  .onlyWide {
+    display: none;
+  }
+
+  .heat thead th {
+    padding-inline: 0;
+    font-size: 0.8125rem;
+    letter-spacing: -0.02em;
+  }
+}
+
+@media (min-width: 640px) {
+  .onlyNarrow {
+    display: none;
+  }
+}
+
+/* Ledger */
+.ledger {
+  display: grid;
+  gap: 1rem;
+}
+
+.ledgerRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.4rem 1rem;
+}
+
+.trades {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.trades > span {
+  display: flex;
+  align-items: flex-end;
+  height: 2.25rem;
+}
+
+.trades > span > span {
+  width: 100%;
+  border-radius: 0.35rem;
+}
+
+.trades > .free {
+  border: 1px dashed var(--rule);
+  border-radius: 0.35rem;
+}
+
+.total {
+  color: var(--ink);
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+@media (min-width: 640px) {
+  .ledgerRow {
+    grid-template-columns: 6.5rem minmax(0, 1fr) 7rem;
+  }
+
+  .trades {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+
+/* Screenshots */
+.screens {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.75rem 1.25rem;
+}
+
+@media (min-width: 768px) {
+  .screens[data-pair='true'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.shot {
+  display: block;
+}
+
+.shot img,
+.graphic img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 0.8rem;
+}
+
+.shot img {
+  box-shadow: 0 0 0 1px var(--rule);
+}
+
+.caption.caption {
+  margin: 0.65rem 0 0;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+.address.address {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-size: 1rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* The invitation at the end */
+.cta {
+  margin-block: 3rem;
+  padding: clamp(1.5rem, 4vw, 2.5rem);
+  border-radius: 1.25rem;
+  background: var(--night-2);
+}
+
+.cta .eyebrow {
+  margin: 0;
+  color: var(--sun);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.cta .ctaTitle {
+  max-width: 22ch;
+  margin: 0.4rem 0 0;
+  color: var(--ink);
+  font-size: clamp(1.625rem, 3vw, 2.25rem);
+}
+
+.cta .ctaBody {
+  max-width: 58ch;
+  margin: 0.85rem 0 0;
+}
+
+.cta .ctaPicture {
+  display: block;
+  margin-top: 1.5rem;
+}
+
+.cta .ctaPicture img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 0.8rem;
+}
+
+.cta .points {
+  display: grid;
+  gap: 0.6rem;
+  margin: 1.5rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.cta .points li {
+  margin: 0;
+}
+
+.cta .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+}
+
+.cta .actions a {
+  color: #0a0e45;
+  text-align: center;
+  text-decoration: none;
+  white-space: normal;
+}
+
+.cta .actions a[data-second] {
+  color: var(--ink);
+}
+
+.cta .note {
+  margin: 1.1rem 0 0;
+  color: var(--faint);
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+@media (max-width: 599px) {
+  .cta .actions a {
+    width: 100%;
+  }
+}
+
+/* Timeline */
+.timeline.timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timeline li {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0 0 1.6rem 1.9rem;
+}
+
+.timeline li:last-child {
+  padding-bottom: 0;
+}
+
+/* The line down to the next date */
+.timeline li:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  top: 1.5rem;
+  bottom: -0.35rem;
+  left: 0.44rem;
+  border-left: 1px solid rgb(255 255 255 / 0.5);
+}
+
+.timeline li[data-open='true']::before {
+  border-left-style: dashed;
+}
+
+.timeline li::after {
+  content: '';
+  position: absolute;
+  top: 0.35rem;
+  left: 0;
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.timeline li[data-status='now']::after {
+  border-color: var(--sun);
+  background: var(--sun);
+  box-shadow: 0 0 0 4px rgb(255 206 92 / 0.3);
+}
+
+.timeline li[data-status='next']::after {
+  background: transparent;
+}
+
+.timeline .date {
+  margin: 0;
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+.timeline .date strong {
+  color: var(--sun);
+}
+
+.timeline .event {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.timeline .eventText {
+  margin: 0.25rem 0 0;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.shot:focus-visible,
+.ctaPicture:focus-visible {
+  border-radius: 0.8rem;
+  outline: 2px solid var(--sun);
+  outline-offset: 3px;
+}

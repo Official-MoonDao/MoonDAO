@@ -67,15 +67,15 @@ const CitizenTier = ({ setSelectedTier, compact = false }: CitizenTierProps) => 
         price={quote.yearEth}
         usdPrice={quote.yearUsd}
         pricePending={quote.pending}
-        label="Become a Citizen"
-        description="Citizens are the trailblazers supporting the creation of off-world settlements. Whether you're already part of a team or seeking to join one, everyone has a crucial role to play in this mission."
+        label="Become a citizen"
+        description="Citizens are MoonDAO’s members. Join on your own or with a team."
         points={[
-          'Unique Identity: Create a personalized, AI-generated passport image representing your digital identity.',
-          'Professional Networking: Connect with top space startups, non-profits, and ambitious teams.',
-          'Jobs Board: See application details when teams have open roles.',
-          'Projects: Connect with other builders and explore opportunities to contribute.',
+          'Your passport: A citizen profile with your name and photo.',
+          'People: Meet space startups, nonprofits and other citizens.',
+          'Jobs: See how to apply when teams have open roles.',
+          'Projects: Work with other citizens, or pitch your own project.',
         ]}
-        buttoncta={compact ? 'Learn More' : 'Become a Citizen'}
+        buttoncta={compact ? 'See what you get' : 'Become a citizen'}
         onClick={compact ? () => {} : handleCitizenClick}
         type="citizen"
         compact={compact}

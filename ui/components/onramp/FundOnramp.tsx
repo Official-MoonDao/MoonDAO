@@ -33,6 +33,7 @@ import { CBOnramp } from '../coinbase/CBOnramp'
 import { MoonPayOnramp } from '../moonpay/MoonPayOnramp'
 import {
   OnrampAlert,
+  OnrampBody,
   OnrampHeader,
   type OnrampPhase,
   OnrampSkeleton,
@@ -41,6 +42,7 @@ import {
 } from './OnrampLayout'
 import { OtherWaysToPay } from './OtherWaysToPay'
 import { PrivyCardOnramp } from './PrivyCardOnramp'
+import styles from './Onramp.module.css'
 
 export type { OnrampProvider, OnrampAsset }
 
@@ -410,8 +412,8 @@ export const FundOnramp = forwardRef<FundOnrampHandle, FundOnrampProps>(function
   return (
     <div
       data-testid="fund-onramp"
-      className={`${fullWidth || !framed ? 'w-full' : 'mx-auto w-full max-w-md'} text-white ${
-        framed ? 'overflow-hidden rounded-2xl border border-white/10 bg-neutral-950' : ''
+      className={`${styles.panel} ${framed ? styles.framed : ''} ${
+        fullWidth || !framed ? '' : styles.narrow
       }`}
     >
       <OnrampHeader
@@ -442,7 +444,7 @@ export const FundOnramp = forwardRef<FundOnrampHandle, FundOnrampProps>(function
           className="outline-none"
         >
           {notice && phase === 'choosing' && (
-            <div className="px-5 pt-5">
+            <div className={styles.above}>
               <OnrampAlert tone="info">{notice}</OnrampAlert>
             </div>
           )}
@@ -488,7 +490,7 @@ export const FundOnramp = forwardRef<FundOnrampHandle, FundOnrampProps>(function
             />
           )
         ) : (
-          <div aria-hidden className="h-[49px] border-t border-white/10" />
+          <div aria-hidden className={`${styles.others} ${styles.gap}`} />
         )}
       </div>
     </div>
@@ -507,25 +509,26 @@ function CloseWarning({ onStay, onClose }: { onStay: () => void; onClose: () => 
       aria-labelledby="onramp-close-title"
       aria-describedby="onramp-close-description"
       data-testid="onramp-close-warning"
-      className="space-y-5 px-5 pb-5 pt-6"
     >
-      <div>
-        <p id="onramp-close-title" className="text-lg font-semibold text-white">
-          Your payment isn’t finished
-        </p>
-        <p id="onramp-close-description" className="mt-2 text-sm leading-5 text-neutral-300">
-          Your money is safe either way. If you close now, the last step won’t happen by itself and
-          you may need to email info@moondao.com to finish.
-        </p>
-      </div>
-      <div className="space-y-2">
-        <button ref={stayRef} type="button" onClick={onStay} className={primaryButtonClass}>
-          Keep waiting
-        </button>
-        <button type="button" onClick={onClose} className={secondaryButtonClass}>
-          Close anyway
-        </button>
-      </div>
+      <OnrampBody>
+        <div>
+          <p id="onramp-close-title" className={styles.said}>
+            Your payment isn’t finished
+          </p>
+          <p id="onramp-close-description" className={styles.next}>
+            Your money is safe either way. If you close now, the last step won’t happen by itself
+            and you may need to email info@moondao.com to finish.
+          </p>
+        </div>
+        <div className={styles.choices}>
+          <button ref={stayRef} type="button" onClick={onStay} className={primaryButtonClass}>
+            Keep waiting
+          </button>
+          <button type="button" onClick={onClose} className={secondaryButtonClass}>
+            Close anyway
+          </button>
+        </div>
+      </OnrampBody>
     </div>
   )
 }

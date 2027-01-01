@@ -1,11 +1,14 @@
-import { PencilIcon, TrashIcon } from '@heroicons/react/24/outline'
+import { DEFAULT_CHAIN_V5 } from 'const/config'
 import Link from 'next/link'
-import { useContext, useEffect, useState } from 'react'
+import { useContext, useState } from 'react'
 import toast from 'react-hot-toast'
 import { prepareContractCall, sendAndConfirmTransaction } from 'thirdweb'
 import CitizenContext from '@/lib/citizen/citizen-context'
+import { applyHref } from '@/lib/jobs/applyLink'
 import {
+  formatDate,
   formatDeadlineCountdown,
+  formatPostedAt,
   getApplicationDeadline,
   getJobHref,
   isJobOpen,
@@ -14,12 +17,13 @@ import {
 import { isProjectOwnerId, parseOwnerId } from '@/lib/project/projectOwnerId'
 import { writeProjectTable } from '@/lib/project/projectTableWrite'
 import useOwnerNFT from '@/lib/project/useOwnerNFT'
+import { safeErrorText } from '@/lib/safe/transactionSummary'
 import useCurrUnixTime from '@/lib/utils/hooks/useCurrUnixTime'
-import { daysSinceTimestamp } from '@/lib/utils/timestamp'
 import { useActiveAccount } from '@/lib/wallet/hooks'
-import { LoadingSpinner } from '../layout/LoadingSpinner'
-import StandardButton from '../layout/StandardButton'
+import DeleteConfirm from '../subscription/DeleteConfirm'
 import TeamJobModal from '../subscription/TeamJobModal'
+import records from '../profile/Records.module.css'
+import styles from '../subscription/TeamPosts.module.css'
 
 export type Job = {
   id: number
@@ -47,14 +51,7 @@ type JobProps = {
   previewMode?: boolean
 }
 
-function Chip({ children }: { children: React.ReactNode }) {
-  return (
-    <span className="inline-block px-2 py-1 text-xs bg-white/5 text-slate-300 rounded-md border border-white/10">
-      {children}
-    </span>
-  )
-}
-
+/** One role in a team's or project's list, with what its managers can do to it. */
 export default function Job({
   id,
   job,
@@ -70,166 +67,142 @@ export default function Job({
   const canApply = Boolean(citizen || editable)
 
   const [enabledEditJobModal, setEnabledEditJobModal] = useState(false)
-  const [isDeleting, setIsDeleting] = useState(false)
-  const [isActive, setIsActive] = useState(false)
-  const [isExpired, setIsExpired] = useState(false)
+  const [isConfirming, setIsConfirming] = useState(false)
+  const [isDeleted, setIsDeleted] = useState(false)
   const { name: ownerName, href: ownerProfileHref } = useOwnerNFT(showTeam ? job.teamId : null, {
     teamContract,
   })
 
   const currTime = useCurrUnixTime(60_000)
 
-  const daysSincePosting = daysSinceTimestamp(job?.timestamp)
   const metadata = parseJobMetadata(job?.metadata)
   const deadline = getApplicationDeadline(metadata, job?.endTime)
   const countdown = formatDeadlineCountdown(deadline, currTime)
-  const href = getJobHref(job)
+  const isOpen = isJobOpen(job, currTime)
+  const details = [job.tag, metadata.commitment, metadata.location, metadata.compensation]
+    .map((detail) => detail?.trim())
+    .filter(Boolean)
+  const applyLink = previewMode || !canApply ? '' : applyHref(job.contactInfo)
 
-  useEffect(() => {
-    const open = isJobOpen(job, currTime)
-    setIsActive(open || Boolean(editable))
-    setIsExpired(!open)
-  }, [currTime, job.endTime, editable])
+  async function deleteJob() {
+    try {
+      if (!account) throw new Error('No account found')
+      let receipt: any
+      if (isProjectOwnerId(job.teamId)) {
+        receipt = await writeProjectTable({
+          table: 'jobs',
+          action: 'delete',
+          projectId: parseOwnerId(job.teamId).id,
+          rowId: job.id,
+        })
+      } else {
+        const transaction = prepareContractCall({
+          contract: jobTableContract,
+          method: 'deleteFromTable' as string,
+          params: [job.id, job.teamId],
+        })
+        receipt = await sendAndConfirmTransaction({
+          transaction,
+          account,
+        })
+      }
+      if (receipt) {
+        toast.success('Job deleted. It can take a minute to leave the jobs board.')
+        setIsDeleted(true)
+        // The table takes 20 to 30 seconds to catch up.
+        setTimeout(() => refreshJobs(), 25000)
+      }
+    } catch (err) {
+      console.log(err)
+      toast.error(safeErrorText(err) ?? "The job wasn't deleted. Try again.")
+    }
+  }
 
-  if (!isActive) return null
-
-  const jobActions = (
-    <div className="flex gap-2 items-center">
-      {job.contactInfo && !previewMode && canApply && (
-        <StandardButton
-          className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white rounded-lg px-4 py-2 text-sm font-semibold transition-all duration-200 hover:scale-105"
-          onClick={() => {
-            window.open(job.contactInfo)
-          }}
-        >
-          Apply
-        </StandardButton>
-      )}
-      {editable && (
-        <div className="flex gap-2">
-          <button
-            id="edit-job-button"
-            className="p-2 bg-slate-600/30 hover:bg-slate-500/50 rounded-lg transition-colors"
-            onClick={(e) => {
-              e.stopPropagation()
-              setEnabledEditJobModal(true)
-            }}
-          >
-            {!isDeleting && <PencilIcon className="h-4 w-4 text-slate-300 hover:text-white" />}
-          </button>
-          {isDeleting ? (
-            <div className="p-2">
-              <LoadingSpinner className="scale-75" />
-            </div>
-          ) : (
-            <button
-              id="delete-job-button"
-              className="p-2 bg-slate-600/30 hover:bg-red-500/50 rounded-lg transition-colors"
-              onClick={async (e) => {
-                e.stopPropagation()
-                setIsDeleting(true)
-                try {
-                  if (!account) throw new Error('No account found')
-                  let receipt: any
-                  if (isProjectOwnerId(job.teamId)) {
-                    receipt = await writeProjectTable({
-                      table: 'jobs',
-                      action: 'delete',
-                      projectId: parseOwnerId(job.teamId).id,
-                      rowId: job.id,
-                    })
-                  } else {
-                    const transaction = prepareContractCall({
-                      contract: jobTableContract,
-                      method: 'deleteFromTable' as string,
-                      params: [job.id, job.teamId],
-                    })
-                    receipt = await sendAndConfirmTransaction({
-                      transaction,
-                      account,
-                    })
-                  }
-                  if (receipt) {
-                    setTimeout(() => {
-                      refreshJobs()
-                      setIsDeleting(false)
-                    }, 25000)
-                  }
-                } catch (err) {
-                  console.log(err)
-                  toast.error('Could not delete this job. Please try again.')
-                  setIsDeleting(false)
-                }
-              }}
-            >
-              <TrashIcon className="h-4 w-4 text-slate-300 hover:text-red-300" />
-            </button>
-          )}
-        </div>
-      )}
-    </div>
-  )
+  if (isDeleted || (!isOpen && !editable)) return null
 
   return (
-    <>
-      <div
-        id={id}
-        className="group bg-gradient-to-b from-slate-700/20 to-slate-800/30 rounded-xl border border-slate-600/30 p-5 flex flex-col h-full hover:border-slate-500/50 transition-all duration-200"
-      >
-        {showTeam && ownerName && ownerProfileHref && (
-          <Link
-            href={ownerProfileHref}
-            className="text-xs text-blue-400 hover:text-blue-300 mb-1 block w-fit"
-          >
-            {ownerName}
+    <li id={id}>
+      <div className={records.record}>
+        <h3 className={records.recordTitle}>
+          <Link href={getJobHref(job)} className={styles.jobLink}>
+            {job.title}
           </Link>
+        </h3>
+        <p className={records.meta}>
+          {[formatPostedAt(job.timestamp, currTime), isOpen && countdown]
+            .filter(Boolean)
+            .join(' · ')}
+        </p>
+        {showTeam && ownerName && ownerProfileHref && (
+          <p className={`${records.meta} ${records.wide}`}>
+            <Link href={ownerProfileHref} className={styles.jobLink}>
+              {ownerName}
+            </Link>
+          </p>
+        )}
+        {details.length > 0 && (
+          <p className={`${records.meta} ${records.wide}`}>{details.join(' · ')}</p>
+        )}
+        <p className={`${records.text} ${records.clamped} ${records.wide}`}>{job.description}</p>
+        {!isOpen && (
+          <p className={records.wide}>
+            {job.endTime
+              ? `This listing ended on ${formatDate(job.endTime)}.`
+              : 'This listing ended.'}{' '}
+            It&rsquo;s off the jobs board. Edit it to post it again.
+          </p>
         )}
 
-        <Link href={href} className="flex-1 flex flex-col">
-          <h3 className="font-heading font-semibold text-white text-base leading-tight group-hover:text-blue-200 transition-colors">
-            {job.title}
-          </h3>
-
-          <div className="flex flex-wrap gap-2 mt-2">
-            {job.tag && (
-              <span className="inline-block px-2 py-1 text-xs bg-blue-500/20 text-blue-300 rounded-md border border-blue-500/30">
-                {job.tag}
-              </span>
+        {(applyLink || editable) && (
+          <div className={`${records.wide} ${styles.actions}`}>
+            {applyLink && (
+              <a
+                href={applyLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={records.textButton}
+              >
+                Apply
+                <span className="sr-only"> for {job.title}</span>
+              </a>
             )}
-            {metadata.commitment && <Chip>{metadata.commitment}</Chip>}
-            {metadata.location && <Chip>{metadata.location}</Chip>}
-            {metadata.compensation && <Chip>{metadata.compensation}</Chip>}
+            {editable && (
+              <>
+                <button
+                  id="edit-job-button"
+                  type="button"
+                  className={records.textButton}
+                  onClick={() => setEnabledEditJobModal(true)}
+                >
+                  Edit
+                  <span className="sr-only"> {job.title}</span>
+                </button>
+                <button
+                  id="delete-job-button"
+                  type="button"
+                  className={records.textButton}
+                  aria-expanded={isConfirming}
+                  onClick={() => setIsConfirming(!isConfirming)}
+                >
+                  Delete
+                  <span className="sr-only"> {job.title}</span>
+                </button>
+              </>
+            )}
           </div>
-
-          <p className="mt-3 flex-1 text-sm text-slate-300 leading-relaxed line-clamp-3">
-            {job.description}
-          </p>
-
-          <span className="text-xs text-blue-400 group-hover:text-blue-300 mt-3 transition-colors">
-            {canApply ? 'View role and apply →' : 'View role →'}
-          </span>
-        </Link>
-
-        <div className="pt-3 mt-4 border-t border-slate-600/30">
-          <div className="flex items-center justify-between gap-3">
-            <div className="text-xs text-slate-500">
-              <span>
-                {daysSincePosting === 0
-                  ? 'Posted today'
-                  : daysSincePosting === 1
-                  ? '1 day ago'
-                  : `${daysSincePosting} days ago`}
-              </span>
-              {countdown && !isExpired && (
-                <span className="ml-2 text-slate-400">· {countdown}</span>
-              )}
-            </div>
-            {jobActions}
+        )}
+        {isConfirming && (
+          <div className={records.wide}>
+            <DeleteConfirm
+              id="confirm-delete-job-button"
+              text="Delete this job? It goes from the jobs board, and its link stops working. You can't undo this."
+              label="Delete job"
+              chain={DEFAULT_CHAIN_V5}
+              onDelete={deleteJob}
+              onKeep={() => setIsConfirming(false)}
+            />
           </div>
-          {editable && isExpired && (
-            <p className="text-xs text-red-400 mt-2">This job post has expired</p>
-          )}
-        </div>
+        )}
       </div>
 
       {enabledEditJobModal && (
@@ -242,6 +215,6 @@ export default function Job({
           refreshJobs={refreshJobs}
         />
       )}
-    </>
+    </li>
   )
 }

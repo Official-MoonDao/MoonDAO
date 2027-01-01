@@ -5,7 +5,7 @@ import TreasuryPage from '@/components/dashboard/treasury/TreasuryPage'
 import DirectoryShell from '@/components/directory/DirectoryShell'
 import LinkList from '@/components/directory/LinkList'
 import Head from '@/components/layout/Head'
-import { NoticeFooter } from '@/components/layout/NoticeFooter'
+import { HELP_NOTICE, NoticeFooter } from '@/components/layout/NoticeFooter'
 
 const EXPLORERS: Record<string, string> = {
   ethereum: 'https://etherscan.io',
@@ -35,13 +35,7 @@ export default function Treasury({ wallets }: InferGetStaticPropsType<typeof get
           items={wallets}
         />
       </DirectoryShell>
-      <NoticeFooter
-        defaultTitle="Need Help?"
-        defaultDescription="Submit a ticket in the support channel on MoonDAO's Discord!"
-        defaultButtonText="Submit a Ticket"
-        defaultButtonLink="https://moondao.com/discord"
-        isFullwidth
-      />
+      <NoticeFooter {...HELP_NOTICE} isFullwidth />
     </>
   )
 }

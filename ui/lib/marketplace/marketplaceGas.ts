@@ -10,7 +10,6 @@ export const MARKETPLACE_GAS_SPONSORSHIPS_PER_DAY = 3
 // Bounds total HSM spend: USDC can be passed between wallets to dodge the
 // per-wallet cap.
 export const MARKETPLACE_GAS_GLOBAL_SPONSORSHIPS_PER_DAY = 50
-export const MARKETPLACE_GAS_SPONSOR_TTL_SECONDS = 24 * 60 * 60
 
 // Require at least 1 USDC (6 decimals) on Arbitrum so only real buyers who
 // funded USDC via card/onramp receive gas top-ups.

@@ -11,7 +11,6 @@ import {
   removedDocRedirectForPathname,
   slugFromParams,
   slugifyFilePath,
-  slugifyHeading,
 } from './slug'
 import type {
   DocsBacklink,
@@ -20,8 +19,8 @@ import type {
   DocsPageKind,
   DocsPageProps,
   DocsPageSource,
-  DocsTocItem,
 } from './types'
+import { contentsOf } from './underTitle'
 
 export const DEFAULT_DOCS_ROOT = path.join(process.cwd(), 'content', 'docs')
 
@@ -287,15 +286,6 @@ function resolver(corpus: Corpus) {
   }
 }
 
-function extractToc(body: string): DocsTocItem[] {
-  const toc: DocsTocItem[] = []
-  for (const match of body.matchAll(/^(#{1,3})\s+(.+)$/gm)) {
-    const text = match[2].replace(/[*_`]/g, '').trim()
-    toc.push({ depth: match[1].length, text, id: slugifyHeading(text) })
-  }
-  return toc
-}
-
 /**
  * Inline `![[Note]]` transclusions.
  *
@@ -495,7 +485,6 @@ export function getDocPage(requestedSlug: string, root?: string): DocsPageSource
     tags,
     body,
     breadcrumbs: breadcrumbsFor(resolved.slug, corpus),
-    toc: extractToc(body),
     backlinks: resolved.kind === 'doc' ? backlinksFor(resolved.slug, corpus) : [],
   }
 }
@@ -508,7 +497,8 @@ export async function getDocStaticProps(requestedSlug: string, root?: string) {
   if (!source) return { notFound: true as const }
   const { body, ...rest } = source
   const { parseDocBody } = await import('./parseBody')
-  const page: DocsPageProps = { ...rest, content: parseDocBody(body) }
+  const content = parseDocBody(body)
+  const page: DocsPageProps = { ...rest, content, toc: contentsOf(content, rest.title) }
   return { props: { page } }
 }
 

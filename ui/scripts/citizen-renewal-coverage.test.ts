@@ -421,7 +421,7 @@ describe('extend citizenship copy', () => {
     'pages/citizen/[tokenIdOrName].tsx',
   ]
 
-  it('uses Extend Citizenship and does not say renews or renewal in N days', () => {
+  it('uses Extend citizenship and does not say renews or renewal in N days', () => {
     const root = path.join(__dirname, '..')
     for (const file of files) {
       const source = fs.readFileSync(path.join(root, file), 'utf8')
@@ -433,7 +433,7 @@ describe('extend citizenship copy', () => {
       path.join(root, 'components/subscription/CitizenRenewalStatus.tsx'),
       'utf8'
     )
-    expect(button).to.include('Extend Citizenship')
+    expect(button).to.include('Extend citizenship')
     const prompt = fs.readFileSync(
       path.join(root, 'components/dashboard/DashboardSignInPrompt.tsx'),
       'utf8'

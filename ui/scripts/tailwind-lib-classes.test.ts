@@ -6,7 +6,6 @@ import {
   discordChannelDictionary,
   discordRoleDictionary,
 } from '../lib/dashboard/dashboard-utils.ts/discord-config'
-import { STATUS_CONFIG } from '../lib/nance/useProposalStatus'
 
 /** Tailwind only makes the classes it finds in the files its config lists. */
 describe('Classes named in lib/', () => {
@@ -33,10 +32,6 @@ describe('Classes named in lib/', () => {
       Object.values(dictionary).map(([color]) => color)
     )
     expect(missing(colors)).to.deep.equal([])
-  })
-
-  it('have styles for every proposal status', () => {
-    expect(missing(Object.values(STATUS_CONFIG).flatMap(Object.values))).to.deep.equal([])
   })
 
   it('have styles for custom Discord emoji', () => {

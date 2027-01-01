@@ -1,6 +1,9 @@
 import { useRouter } from 'next/router'
+import home from '@/components/home/citizen/CitizenHome.module.css'
 import FlowButton from './flow/FlowButton'
+import FlowHeading from './flow/FlowHeading'
 import OnboardingShell from './flow/OnboardingShell'
+import flow from './flow/Flow.module.css'
 
 type RegionRestrictedNoticeProps = {
   // Tailors the copy to the flow the visitor tried to enter.
@@ -17,25 +20,22 @@ export default function RegionRestrictedNotice({ type = 'citizen' }: RegionRestr
 
   return (
     <OnboardingShell onClose={() => void router.push('/')}>
-      <div data-testid="region-restricted-notice" className="text-center">
-        <h1 className="text-2xl font-semibold tracking-tight text-white sm:text-[28px]">
-          Not available where you are yet
-        </h1>
-        <p className="mt-3 text-[15px] leading-relaxed text-slate-300">
+      <div data-testid="region-restricted-notice" className={flow.step}>
+        <FlowHeading title="Not available where you are yet">
           Becoming a {type} writes your details to a public blockchain, where they can never be
           deleted. EU, EEA, and UK privacy law (GDPR) does not allow that, so we cannot sign you up
           yet.
-        </p>
-        <p className="mt-3 text-[15px] leading-relaxed text-slate-400">
+        </FlowHeading>
+        <p className={flow.text}>
           You can still meet the citizens and teams, and follow what we are building.
         </p>
-        <div className="mt-7 space-y-3">
+        <div className={`${flow.tight} pt-6`}>
           <FlowButton onClick={() => void router.push('/network')}>Explore the network</FlowButton>
           <a
             href="https://moondao.com/discord"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-[48px] w-full items-center justify-center rounded-xl border border-white/15 bg-white/[0.04] text-[15px] font-medium text-white transition-colors hover:border-white/30 hover:bg-white/[0.08] focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+            className={`${home.ghost} ${flow.fill}`}
           >
             Get updates on Discord
           </a>

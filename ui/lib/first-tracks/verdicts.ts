@@ -95,7 +95,12 @@ export function verdictFor(r: RunResult, seed: number): string {
       return pick(GREAT, seed)
     default:
       if (!r.firstTracks) return pick(SHORT, seed)
-      return pick(r.imaged >= 5 && r.grades.route !== 'Wasteful' && r.grades.battery !== 'Wasteful' ? GOOD : TEN, seed)
+      return pick(
+        r.imaged >= 5 && r.grades.route !== 'Wasteful' && r.grades.battery !== 'Wasteful'
+          ? GOOD
+          : TEN,
+        seed
+      )
   }
 }
 
@@ -103,7 +108,9 @@ export function verdictFor(r: RunResult, seed: number): string {
 export function outcomeHeadline(r: RunResult): string {
   if (r.outcome === 'fell') return 'Fell off the lander'
   if (r.outcome === 'parked' || !r.off) return 'Never left the lander'
-  const tracks = r.firstTracks ? `First tracks: ${r.metres.toFixed(0)} m` : `${r.metres.toFixed(1)} m of tracks`
+  const tracks = r.firstTracks
+    ? `First tracks: ${r.metres.toFixed(0)} m`
+    : `${r.metres.toFixed(1)} m of tracks`
   switch (r.outcome) {
     case 'tipped':
       return `${tracks} · tipped over`
@@ -149,5 +156,7 @@ export function formatScore(n: number): string {
 /** The numbers people quote, in one short line. */
 export function bragLine(r: RunResult): string {
   if (!r.off) return 'Zero meters of tracks'
-  return `${r.imaged} science ${r.imaged === 1 ? 'job' : 'jobs'} · ${r.metres.toFixed(0)} m of tracks · ${Math.round(r.batteryLeft * 100)}% battery left`
+  return `${r.imaged} science ${r.imaged === 1 ? 'job' : 'jobs'} · ${r.metres.toFixed(
+    0
+  )} m of tracks · ${Math.round(r.batteryLeft * 100)}% battery left`
 }

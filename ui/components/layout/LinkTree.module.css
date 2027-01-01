@@ -1,0 +1,74 @@
+/* /linktree. Sits on the homepage's `.root` tokens (CitizenHome.module.css). */
+
+.list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: 3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list li {
+  border-top: 1px solid var(--rule);
+}
+
+.list li:last-child {
+  border-bottom: 1px solid var(--rule);
+}
+
+.link {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding-block: 1rem;
+  color: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.link img {
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+}
+
+.words {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.name {
+  font-size: 1.1875rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.note {
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.link:focus-visible {
+  border-radius: 0.4rem;
+  outline: 2px solid var(--sun);
+  outline-offset: 3px;
+}
+
+@media (min-width: 768px) {
+  .list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .list li:nth-last-child(2):nth-child(odd) {
+    border-bottom: 1px solid var(--rule);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .link:hover .name {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+  }
+}

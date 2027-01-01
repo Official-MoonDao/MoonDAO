@@ -16,7 +16,15 @@ import {
   DEPRIZE_PLAY_ID,
 } from 'const/config'
 import dynamic from 'next/dynamic'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  type CSSProperties,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import toast from 'react-hot-toast'
 import {
   createThirdwebClient,
@@ -26,17 +34,21 @@ import {
   sendAndConfirmTransaction,
 } from 'thirdweb'
 import { eth_getBalance, getRpcClient } from 'thirdweb/rpc'
+import { OUTCOME_COLORS } from '@/lib/deprize/constants'
 import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
 import { getChainById, getChainSlug } from '@/lib/thirdweb/chain'
 import useContract from '@/lib/thirdweb/hooks/useContract'
 import { useActiveAccount, useLogin, useWallets } from '@/lib/wallet/hooks'
+import ActionButton from '@/components/admin/ActionButton'
+import tools from '@/components/admin/AdminTools.module.css'
 import type { OddsSample } from '@/components/deprize/OddsHistoryChart'
-import Container from '@/components/layout/Container'
-import ContentLayout from '@/components/layout/ContentLayout'
+import styles from '@/components/deprize/Play.module.css'
+import DirectoryShell from '@/components/directory/DirectoryShell'
+import home from '@/components/home/citizen/CitizenHome.module.css'
+import form from '@/components/layout/Form.module.css'
 import Head from '@/components/layout/Head'
-import Modal from '@/components/layout/Modal'
 import { NoticeFooter } from '@/components/layout/NoticeFooter'
-import StandardButton from '@/components/layout/StandardButton'
+import SiteDialog from '@/components/layout/SiteDialog'
 
 // Charting lib touches window; load it client-side only to avoid SSR mismatch.
 const OddsHistoryChart = dynamic(() => import('@/components/deprize/OddsHistoryChart'), {
@@ -47,8 +59,8 @@ const OddsHistoryChart = dynamic(() => import('@/components/deprize/OddsHistoryC
 const PLAY_MAX_OUTCOMES = 3
 const MAX_OUTCOMES = PLAY_MAX_OUTCOMES
 
-// Per-outcome line colors (also used as accents elsewhere if needed).
-const OUTCOME_COLORS = ['#22c55e', '#3b82f6', '#a855f7', '#f59e0b', '#ef4444', '#06b6d4']
+const keyColor = (index: number) =>
+  ({ '--key': OUTCOME_COLORS[index % OUTCOME_COLORS.length] } as CSSProperties)
 
 // Don't record odds samples more often than this (live poll + post-trade
 // refreshes would otherwise spam near-identical points).
@@ -1398,175 +1410,150 @@ export default function DePrizePlay() {
   const spendable = (wethBalance ?? 0) + Math.max(0, (nativeBalance ?? 0) - GAS_RESERVE_ETH)
   const balanceKnown = wethBalance !== undefined || nativeBalance !== undefined
   const insufficient = balanceKnown && betAmountNum > 0 && betAmountNum > spendable + 1e-12
+  const betOpen = betIndex !== null
+  useEffect(() => {
+    if (betOpen) document.getElementById('play-bet')?.focus()
+  }, [betOpen])
+
   const betOutcome = betIndex !== null ? outcomes[betIndex] : undefined
   const betMult = betQuote && betAmountNum > 0 ? betQuote.qty / betAmountNum : undefined
 
-  return (
-    <div className="animate-fadeIn flex flex-col items-center">
-      <Head
-        title="DePrize Play (testnet)"
-        description="Dev harness for the DePrize prediction market (CTF + LMSRWithTWAP)."
-      />
-      <Container>
-        <ContentLayout
-          header="DePrize Play"
-          mainPadding
-          mode="compact"
-          popOverEffect={false}
-          isProfile
-          description="Bet ETH on an outcome, watch live odds and payouts, and claim after the market resolves."
-          maxWidth="760px"
-          preFooter={<NoticeFooter />}
-        >
-          <div className="flex w-full flex-col gap-6">
-            {!configured ? (
-              <div className="p-5 rounded-2xl bg-red-500/10 border border-red-500/30 text-red-200 text-sm">
-                No market is configured for the current chain (
-                <span className="font-mono">{chainSlug}</span>). This harness targets the testnet
-                deployments (sepolia / arbitrum-sepolia). Set{' '}
-                <span className="font-mono">NEXT_PUBLIC_TEST_CHAIN</span> and reload.
-              </div>
-            ) : (
-              <>
-                {/* Status */}
-                <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-gray-900 via-blue-900/30 to-purple-900/20 border border-white/10">
-                  <div className="flex items-center justify-between gap-3 flex-wrap">
-                    <div>
-                      <p className="text-gray-400 text-xs">Network</p>
-                      <p className="text-white font-mono text-sm">{chainSlug}</p>
-                    </div>
-                    <div>
-                      <p className="text-gray-400 text-xs">Stage</p>
-                      <p className="text-white text-sm">
-                        {stage !== undefined ? MarketStage[stage] : '—'}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-gray-400 text-xs">Market fee</p>
-                      <p className="text-white text-sm">
-                        {feePct !== undefined ? `${fmt(feePct, 2)}%` : '—'}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-gray-400 text-xs">Resolution</p>
-                      <p className={`text-sm ${resolved ? 'text-moon-green' : 'text-white'}`}>
-                        {payoutDen === undefined
-                          ? '—'
-                          : !resolved
-                          ? 'Unresolved'
-                          : isRefundVector
-                          ? `Refund 1/${MAX_OUTCOMES}`
-                          : winningIndex >= 0
-                          ? `#${winningIndex + 1} won`
-                          : `[${payoutNums.map((n) => n.toString()).join(',')}]`}
-                      </p>
-                    </div>
-                    <StandardButton
-                      onClick={loadMarket}
-                      disabled={loading || busy}
-                      className="rounded-full"
-                      backgroundColor="bg-white/10"
-                    >
-                      {loading ? 'Refreshing…' : 'Refresh'}
-                    </StandardButton>
-                  </div>
-                  <p className="mt-3 text-gray-500 text-[11px] font-mono break-all">
-                    LMSR {lmsrAddress}
-                  </p>
-                </div>
+  // While the first read runs, and when it came back without this value.
+  const unread = loading ? 'Reading…' : 'Not read'
+  const resolution =
+    payoutDen === undefined
+      ? unread
+      : !resolved
+      ? 'Unresolved'
+      : isRefundVector
+      ? `Refund 1/${MAX_OUTCOMES}`
+      : winningIndex >= 0
+      ? `#${winningIndex + 1} won`
+      : `[${payoutNums.map((n) => n.toString()).join(', ')}]`
 
-                {/* Connect gate */}
-                {!userAddress ? (
-                  <div className="p-4 sm:p-5 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-between gap-3 flex-wrap">
+  return (
+    <>
+      <Head
+        title="DePrize play (testnet)"
+        description="Test page for the DePrize prediction market (CTF and LMSRWithTWAP)."
+      />
+      <DirectoryShell
+        title="DePrize play"
+        intro="Bet ETH on an outcome, watch live odds and payouts, and claim after the market resolves."
+        artwork="/assets/home-print/foil-lines.webp"
+      >
+        <div className={styles.page}>
+          {!configured ? (
+            <div className={form.notice} data-tone="bad" role="status">
+              <p>
+                There is no market on this network (<code>{chainSlug}</code>). This page is for the
+                testnets, sepolia and arbitrum-sepolia. Set <code>NEXT_PUBLIC_TEST_CHAIN</code> and
+                reload.
+              </p>
+            </div>
+          ) : (
+            <>
+              <section>
+                <div className={styles.head}>
+                  <h2 className={tools.title}>The market</h2>
+                  <ActionButton onClick={loadMarket} disabled={loading || busy}>
+                    {loading ? 'Refreshing…' : 'Refresh'}
+                  </ActionButton>
+                </div>
+                <dl className={styles.facts}>
+                  <div>
+                    <dt>Network</dt>
+                    <dd>{chainSlug}</dd>
+                  </div>
+                  <div>
+                    <dt>Stage</dt>
+                    <dd>{stage !== undefined ? MarketStage[stage] : unread}</dd>
+                  </div>
+                  <div>
+                    <dt>Market fee</dt>
+                    <dd>{feePct !== undefined ? `${fmt(feePct, 2)}%` : unread}</dd>
+                  </div>
+                  <div>
+                    <dt>Resolution</dt>
+                    <dd className={resolved ? styles.good : undefined}>{resolution}</dd>
+                  </div>
+                </dl>
+                <p className={styles.note}>LMSR {lmsrAddress}</p>
+                {loadError && (
+                  <div className={`${form.notice} ${styles.chart}`} data-tone="bad" role="alert">
+                    <p>
+                      Some of the market could not be read: {loadError}. You can still try to trade,
+                      or refresh.
+                    </p>
+                  </div>
+                )}
+              </section>
+
+              {!userAddress ? (
+                <section className={tools.box}>
+                  <div className={styles.head}>
+                    <h2 className={tools.title}>Connect a wallet on Sepolia to bet</h2>
+                    <button type="button" className={home.button} onClick={() => login()}>
+                      Connect wallet
+                    </button>
+                  </div>
+                </section>
+              ) : (
+                <section className={tools.box}>
+                  <div className={styles.head}>
                     <div>
-                      <p className="text-indigo-100 text-sm font-medium">
-                        Connect a wallet on Sepolia to bet
+                      <h2 className={tools.title}>Your balance</h2>
+                      <p className={styles.amount}>
+                        {balanceKnown ? `${fmt(spendable)} ETH` : unread}
                       </p>
                     </div>
                     <button
-                      onClick={() => login()}
-                      className="px-5 py-2.5 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white text-sm font-semibold transition-all"
-                    >
-                      Connect Wallet
-                    </button>
-                  </div>
-                ) : (
-                  /* Balance + add funds */
-                  <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-gray-900 to-blue-900/20 border border-white/10 flex items-center justify-between gap-3 flex-wrap">
-                    <div>
-                      <p className="text-gray-400 text-xs">Your balance</p>
-                      <p className="text-white text-2xl font-bold leading-tight">
-                        {balanceKnown ? fmt(spendable) : '—'}{' '}
-                        <span className="text-base font-medium text-gray-400">ETH</span>
-                      </p>
-                      <p className="text-gray-500 text-[11px] mt-0.5">
-                        Bet with ETH directly — we wrap it automatically.
-                        {wethBalance !== undefined && wethBalance > 0
-                          ? ` (${fmt(wethBalance)} already wrapped)`
-                          : ''}
-                      </p>
-                      <button
-                        onClick={addWethToWallet}
-                        className="text-gray-500 hover:text-gray-300 text-[11px] underline mt-0.5"
-                      >
-                        Track WETH in MetaMask
-                      </button>
-                    </div>
-                    <StandardButton
+                      type="button"
+                      className={home.button}
                       onClick={() => setAddFundsOpen(true)}
                       disabled={busy}
-                      className="rounded-full"
-                      backgroundColor="bg-moon-green"
                     >
                       Add funds
-                    </StandardButton>
+                    </button>
                   </div>
-                )}
+                  <p className={styles.note}>
+                    Bet with ETH directly. We wrap it for you.
+                    {wethBalance !== undefined && wethBalance > 0
+                      ? ` ${fmt(wethBalance)} is already wrapped.`
+                      : ''}
+                  </p>
+                  <button type="button" className={form.quiet} onClick={addWethToWallet}>
+                    Track WETH in MetaMask
+                  </button>
+                </section>
+              )}
 
-                {/* Load error (non-fatal) */}
-                {loadError && (
-                  <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-200 text-xs break-words">
-                    Couldn't fully load market data: {loadError}. You can still try to trade, or hit
-                    Refresh.
+              <section>
+                <div className={styles.head}>
+                  <h2 className={tools.title}>Live odds</h2>
+                  <div className={styles.keys}>
+                    {outcomes.map((o) => (
+                      <span key={o.index} style={keyColor(o.index)}>
+                        #{o.index + 1}
+                        {Number.isNaN(o.probability) ? '' : ` ${fmt(o.probability, 0)}%`}
+                      </span>
+                    ))}
                   </div>
-                )}
-
-                {/* Live odds over time */}
-                <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-gray-900 to-blue-900/20 border border-white/10">
-                  <div className="flex items-center justify-between gap-3 flex-wrap mb-3">
-                    <div>
-                      <p className="text-white font-semibold">Live odds</p>
-                      <p className="text-gray-500 text-xs">Implied chance over time</p>
-                    </div>
-                    <div className="flex items-center gap-3 flex-wrap">
-                      {outcomes.map((o) => (
-                        <div key={o.index} className="flex items-center gap-1.5">
-                          <span
-                            className="inline-block w-2.5 h-2.5 rounded-full"
-                            style={{
-                              background: OUTCOME_COLORS[o.index % OUTCOME_COLORS.length],
-                            }}
-                          />
-                          <span className="text-gray-300 text-xs">
-                            #{o.index + 1}
-                            {Number.isNaN(o.probability) ? '' : ` · ${fmt(o.probability, 0)}%`}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
+                </div>
+                <div className={styles.chart}>
                   <OddsHistoryChart
                     history={oddsHistory}
                     labels={outcomes.map((o) => `Outcome #${o.index + 1}`)}
                     colors={OUTCOME_COLORS}
                   />
                 </div>
+              </section>
 
-                {/* Outcomes */}
-                <div className="flex flex-col gap-3">
+              <section>
+                <h2 className={tools.title}>Outcomes</h2>
+                <ul className={styles.outcomes}>
                   {outcomes.map((o) => {
                     const holding = Number.isFinite(o.balance) && o.balance > 0
-                    const color = OUTCOME_COLORS[o.index % OUTCOME_COLORS.length]
                     const valueNow = sellQuotes.get(o.index)
                     const invested = costBasis[o.index] ?? 0
                     // Once resolved, this slot's tokens redeem for
@@ -1588,563 +1575,499 @@ export default function DePrizePlay() {
                         ? realizedValue - invested
                         : undefined
                     return (
-                      <div
-                        key={o.index}
-                        className="p-4 rounded-2xl bg-gradient-to-br from-gray-900 to-blue-900/20 border border-white/10"
-                      >
-                        {/* Top row: chance · name · actions */}
-                        <div className="flex items-center gap-4 flex-wrap">
-                          <div className="flex items-center gap-3 min-w-[110px]">
-                            <span
-                              className="inline-block w-2.5 h-8 rounded-full shrink-0"
-                              style={{ background: color }}
-                            />
-                            <div>
-                              <p
-                                className={`text-2xl font-bold leading-none ${
-                                  resolved
-                                    ? isWinningSlot
-                                      ? 'text-moon-green'
-                                      : isRefundVector
-                                      ? 'text-white'
-                                      : 'text-gray-500'
-                                    : 'text-white'
-                                }`}
-                              >
-                                {resolved
-                                  ? isWinningSlot
-                                    ? 'WON'
-                                    : isRefundVector
-                                    ? 'Refund'
-                                    : 'Lost'
-                                  : Number.isNaN(o.probability)
-                                  ? loading
-                                    ? '…'
-                                    : '—'
-                                  : `${fmt(o.probability, 0)}%`}
-                              </p>
-                              {!resolved && (
-                                <p className="text-gray-500 text-[10px] mt-1">chance</p>
-                              )}
-                            </div>
+                      <li key={o.index}>
+                        <div className={styles.head}>
+                          <div>
+                            <h3 className={styles.name} style={keyColor(o.index)}>
+                              Outcome #{o.index + 1}
+                            </h3>
+                            <p className={isWinningSlot ? styles.good : styles.chance}>
+                              {resolved
+                                ? isWinningSlot
+                                  ? 'Won'
+                                  : isRefundVector
+                                  ? 'Refund'
+                                  : 'Lost'
+                                : Number.isNaN(o.probability)
+                                ? loading
+                                  ? 'Reading the odds…'
+                                  : 'No odds now'
+                                : `${fmt(o.probability, 0)}% chance`}
+                            </p>
                           </div>
-
-                          <div className="flex-1 min-w-[130px]">
-                            <p className="text-white font-semibold">Outcome #{o.index + 1}</p>
-                          </div>
-
-                          <div className="flex items-center gap-2 flex-wrap">
+                          <div className={styles.buttons}>
                             {!isTradingHalted && (
-                              <StandardButton
+                              <ActionButton
+                                tone="main"
                                 onClick={() => {
                                   setBetAmount('')
                                   setBetQuote(null)
                                   setBetIndex(o.index)
                                 }}
                                 disabled={busy || !userAddress}
-                                className="rounded-full"
-                                backgroundColor="bg-moon-green"
+                                aria-label={`Bet on outcome #${o.index + 1}`}
                               >
                                 Bet
-                              </StandardButton>
+                              </ActionButton>
                             )}
                             {holding && !isTradingHalted && (
-                              <StandardButton
+                              <ActionButton
                                 onClick={() => sellAll(o.index)}
                                 disabled={busy || !userAddress}
-                                className="rounded-full"
-                                backgroundColor="bg-moon-orange"
                               >
                                 {valueNow !== undefined
                                   ? `Cash out ≈ ${fmt(valueNow)} ETH`
                                   : 'Cash out'}
-                              </StandardButton>
+                              </ActionButton>
                             )}
                           </div>
                         </div>
 
-                        {/* Position summary */}
                         {holding && (
-                          <div
-                            className={`mt-3 grid gap-2 ${
-                              resolved ? 'grid-cols-2' : 'grid-cols-3'
-                            }`}
-                          >
-                            <div className="rounded-xl bg-black/30 border border-white/10 px-3 py-2">
-                              <p className="text-[10px] text-gray-500">
-                                {resolved ? 'Claimable' : 'Cash out'}
-                              </p>
-                              <p className="text-sm font-semibold text-white">
+                          <dl className={styles.facts}>
+                            <div>
+                              <dt>{resolved ? 'Claimable' : 'Cash out'}</dt>
+                              <dd>
                                 {resolved
                                   ? redeemValue !== undefined
                                     ? `${fmt(redeemValue)} ETH`
-                                    : '—'
+                                    : 'Unknown'
                                   : isTradingHalted
-                                  ? '—'
+                                  ? 'Not while halted'
                                   : valueNow !== undefined
                                   ? `${fmt(valueNow)} ETH`
-                                  : '…'}
-                              </p>
+                                  : 'Working it out…'}
+                              </dd>
                             </div>
                             {!resolved && (
-                              <div className="rounded-xl bg-black/30 border border-white/10 px-3 py-2">
-                                <p className="text-[10px] text-gray-500">If this wins</p>
-                                <p className="text-sm font-semibold text-moon-green">
-                                  {fmt(o.balance)} ETH
-                                </p>
+                              <div>
+                                <dt>If this wins</dt>
+                                <dd>{fmt(o.balance)} ETH</dd>
                               </div>
                             )}
-                            <div className="rounded-xl bg-black/30 border border-white/10 px-3 py-2">
-                              <p className="text-[10px] text-gray-500">Profit</p>
-                              <p
-                                className={`text-sm font-semibold ${
+                            <div>
+                              <dt>Profit</dt>
+                              <dd
+                                className={
                                   pnl === undefined
-                                    ? 'text-gray-400'
+                                    ? undefined
                                     : pnl >= 0
-                                    ? 'text-moon-green'
-                                    : 'text-red-400'
-                                }`}
+                                    ? styles.good
+                                    : styles.bad
+                                }
                               >
-                                {pnl === undefined ? '—' : `${pnl >= 0 ? '+' : ''}${fmt(pnl)} ETH`}
-                              </p>
+                                {pnl === undefined
+                                  ? 'Unknown'
+                                  : `${pnl >= 0 ? '+' : ''}${fmt(pnl)} ETH`}
+                              </dd>
                             </div>
-                          </div>
+                          </dl>
                         )}
-                      </div>
+                      </li>
                     )
                   })}
-                </div>
+                </ul>
+              </section>
 
-                {/* Claim winnings — the single user-facing action once the
-                    market is resolved. Pays native ETH via the DePrizeRedeem
-                    helper (one tap after a one-time approval); the raw CTF/WETH
-                    path lives in Advanced below. */}
-                {resolved &&
-                  userAddress &&
-                  (() => {
-                    const claimEth =
-                      validHelper && helperPreview !== undefined && helperPreview > 0
-                        ? helperPreview
-                        : undefined
-                    const claimAmount = claimEth !== undefined ? claimEth : claimable
-                    const claimUnit = claimEth !== undefined ? 'ETH' : 'WETH'
-                    const nothingToClaim = claimAmount <= 0
-                    return (
-                      <div className="p-4 sm:p-5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30">
-                        <p className="text-emerald-200 text-sm">
-                          {isRefundVector
-                            ? 'No winner — everyone refunded'
-                            : winningIndex >= 0
-                            ? `Outcome #${winningIndex + 1} won`
-                            : 'Resolved'}
-                        </p>
-                        {nothingToClaim || claimed ? (
-                          <p className="text-white text-2xl font-bold mt-1">
-                            {claimed ? 'Claimed' : 'Nothing to claim'}
-                          </p>
-                        ) : (
-                          <>
-                            <p className="text-white text-2xl font-bold mt-1">
-                              {`${fmt(claimAmount)} ${claimUnit}`}
-                            </p>
-                            <div className="mt-3 flex items-center gap-3 flex-wrap">
-                              {claimEth !== undefined ? (
-                                <StandardButton
-                                  onClick={helperApproved ? redeemViaHelper : approveHelper}
-                                  disabled={busy}
-                                  className="rounded-full"
-                                  backgroundColor="bg-moon-green"
-                                >
-                                  {helperApproved ? 'Claim' : 'Approve'}
-                                </StandardButton>
-                              ) : (
-                                <StandardButton
-                                  onClick={redeem}
-                                  disabled={busy}
-                                  className="rounded-full"
-                                  backgroundColor="bg-moon-green"
-                                >
-                                  Claim
-                                </StandardButton>
-                              )}
-                              {claimEth !== undefined && (
-                                <button
-                                  onClick={redeem}
-                                  disabled={busy}
-                                  className="text-gray-400 hover:text-gray-200 text-xs underline disabled:opacity-50"
-                                >
-                                  WETH instead
-                                </button>
-                              )}
-                            </div>
-                          </>
+              {/* The one user-facing action once the market is resolved. Pays native ETH
+                  through the DePrizeRedeem helper (one tap after a one-time approval). The
+                  raw CTF/WETH path is under "Testnet tools" below. */}
+              {resolved &&
+                userAddress &&
+                (() => {
+                  const claimEth =
+                    validHelper && helperPreview !== undefined && helperPreview > 0
+                      ? helperPreview
+                      : undefined
+                  const claimAmount = claimEth !== undefined ? claimEth : claimable
+                  const claimUnit = claimEth !== undefined ? 'ETH' : 'WETH'
+                  const nothingToClaim = claimAmount <= 0
+                  return (
+                    <section className={tools.box}>
+                      <h2 className={tools.title}>
+                        {isRefundVector
+                          ? 'No winner, so everyone is refunded'
+                          : winningIndex >= 0
+                          ? `Outcome #${winningIndex + 1} won`
+                          : 'Resolved'}
+                      </h2>
+                      {nothingToClaim || claimed ? (
+                        <p className={styles.amount}>{claimed ? 'Claimed' : 'Nothing to claim'}</p>
+                      ) : (
+                        <>
+                          <p className={styles.amount}>{`${fmt(claimAmount)} ${claimUnit}`}</p>
+                          <div className={tools.buttons}>
+                            {claimEth !== undefined ? (
+                              <button
+                                type="button"
+                                className={home.button}
+                                onClick={helperApproved ? redeemViaHelper : approveHelper}
+                                disabled={busy}
+                              >
+                                {helperApproved ? 'Claim' : 'Approve'}
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                className={home.button}
+                                onClick={redeem}
+                                disabled={busy}
+                              >
+                                Claim
+                              </button>
+                            )}
+                            {claimEth !== undefined && (
+                              <button
+                                type="button"
+                                className={form.quiet}
+                                onClick={redeem}
+                                disabled={busy}
+                              >
+                                WETH instead
+                              </button>
+                            )}
+                          </div>
+                        </>
+                      )}
+                    </section>
+                  )
+                })()}
+
+              {/* Raw inputs for trying another helper or DePrize. The claim above drives the
+                  same calls. */}
+              {userAddress && (
+                <details className={`${tools.box} ${tools.more}`}>
+                  <summary>Testnet tools: the DePrizeRedeem helper</summary>
+                  <p className={tools.text}>
+                    Needs the deployed helper and a DePrizeRegistry entry whose condition matches
+                    this market. Approve once, then redeem: the helper pulls your tokens, redeems on
+                    the CTF, unwraps and pays you ETH in one transaction.
+                  </p>
+                  <div className={tools.fields} data-count="3">
+                    <div>
+                      <label htmlFor="play-helper" className={form.label}>
+                        Helper address
+                      </label>
+                      <input
+                        id="play-helper"
+                        type="text"
+                        value={helperAddress}
+                        onChange={(e) => setHelperAddress(e.target.value.trim())}
+                        placeholder="0x…"
+                        autoComplete="off"
+                        spellCheck={false}
+                        aria-invalid={Boolean(helperAddress) && !validHelper}
+                        className={form.field}
+                      />
+                      {helperAddress && !validHelper && (
+                        <p className={form.error}>This isn’t a valid address.</p>
+                      )}
+                    </div>
+                    <div>
+                      <label htmlFor="play-deprize" className={form.label}>
+                        DePrize id
+                      </label>
+                      <input
+                        id="play-deprize"
+                        type="text"
+                        inputMode="numeric"
+                        value={helperDeprizeId}
+                        onChange={(e) => setHelperDeprizeId(e.target.value)}
+                        placeholder="1"
+                        className={form.field}
+                      />
+                    </div>
+                  </div>
+                  {validHelper && (
+                    <>
+                      <p className={tools.text}>
+                        Would pay{' '}
+                        <strong>
+                          {helperPreview === undefined ? 'unknown' : `${fmt(helperPreview)} ETH`}
+                        </strong>
+                        {helperPreview === 0 && !resolved && ' (0 until the condition is resolved)'}
+                        . Approval{' '}
+                        {helperApproved === undefined
+                          ? 'unknown'
+                          : helperApproved
+                          ? 'granted'
+                          : 'not granted'}
+                        .
+                      </p>
+                      <div className={tools.buttons}>
+                        {!helperApproved && (
+                          <ActionButton onClick={approveHelper} disabled={busy}>
+                            Approve helper
+                          </ActionButton>
                         )}
+                        <ActionButton
+                          tone="main"
+                          onClick={redeemViaHelper}
+                          disabled={busy || !helperApproved}
+                        >
+                          Redeem for ETH
+                        </ActionButton>
                       </div>
-                    )
-                  })()}
+                    </>
+                  )}
+                </details>
+              )}
 
-                {/* M4: DePrizeRedeem helper plumbing — dev/testnet only. The
-                    user-facing claim above already drives this; these raw
-                    inputs are for overriding the helper/DePrize during testing. */}
-                {userAddress && (
-                  <details className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-gray-900 to-emerald-900/20 border border-white/10">
-                    <summary className="text-white font-semibold cursor-pointer select-none">
-                      Advanced (testnet tools){' '}
-                      <span className="text-gray-500 text-xs font-normal">
-                        — DePrizeRedeem helper internals
-                      </span>
-                    </summary>
-                    <p className="text-gray-500 text-xs mt-3">
-                      Needs the deployed helper + a DePrizeRegistry entry whose condition matches
-                      this market. Approve once, then redeem — the helper pulls your tokens, redeems
-                      on the CTF, unwraps and pays you ETH in one transaction.
-                    </p>
-                    <div className="mt-3 grid sm:grid-cols-[1fr_120px] gap-2">
-                      <div>
-                        <label className="text-xs text-gray-400">Helper address</label>
-                        <input
-                          type="text"
-                          value={helperAddress}
-                          onChange={(e) => setHelperAddress(e.target.value.trim())}
-                          placeholder="0x… (DePrizeRedeem)"
-                          className="mt-1 w-full px-3 py-2 bg-white/5 border border-white/20 rounded-xl text-white text-xs font-mono placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                        />
-                      </div>
-                      <div>
-                        <label className="text-xs text-gray-400">DePrize id</label>
-                        <input
-                          type="text"
-                          value={helperDeprizeId}
-                          onChange={(e) => setHelperDeprizeId(e.target.value)}
-                          placeholder="1"
-                          className="mt-1 w-full px-3 py-2 bg-white/5 border border-white/20 rounded-xl text-white text-xs font-mono placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                        />
+              {(isOperator || isOracle) && (
+                <section className={tools.box}>
+                  <h2 className={tools.title}>Admin actions</h2>
+                  <p className={tools.text}>
+                    You see this because your wallet is the{' '}
+                    {[isOracle && 'oracle', isOperator && 'operator'].filter(Boolean).join(' and ')}
+                    .
+                  </p>
+
+                  {/* M4b unwind: pause -> (resolve) -> close -> withdrawFees */}
+                  {isOracle && (
+                    <div className={tools.tool}>
+                      <h3 className={tools.heading}>Market</h3>
+                      <p className={tools.text}>
+                        Pause the market before you resolve it. Close it, then withdraw the fees.{' '}
+                        {marketFeesWei !== undefined
+                          ? `${fmt(Number(marketFeesWei) / Number(UNIT), 6)} WETH`
+                          : 'An unknown amount'}{' '}
+                        can be withdrawn now, which is all the collateral the market holds. Closing
+                        it first also gets the seed liquidity back.
+                      </p>
+                      <div className={tools.buttons}>
+                        <ActionButton
+                          onClick={() => marketAdmin('pause', 'Market paused.')}
+                          disabled={busy || stage !== MarketStage.Running}
+                        >
+                          Pause market
+                        </ActionButton>
+                        <ActionButton
+                          onClick={() => marketAdmin('resume', 'Market resumed.')}
+                          disabled={busy || stage !== MarketStage.Paused}
+                        >
+                          Resume market
+                        </ActionButton>
+                        <ActionButton
+                          tone="danger"
+                          onClick={() =>
+                            marketAdmin(
+                              'close',
+                              'Market closed. Its inventory went back to the owner.'
+                            )
+                          }
+                          disabled={busy || isClosed}
+                        >
+                          Close market for good
+                        </ActionButton>
+                        <ActionButton
+                          onClick={() =>
+                            marketAdmin('withdrawFees', 'Fees sent to the market’s owner.')
+                          }
+                          disabled={busy || !isClosed}
+                        >
+                          {marketFeesWei !== undefined
+                            ? `Withdraw ${fmt(
+                                Number(marketFeesWei) / Number(UNIT),
+                                4
+                              )} WETH in fees`
+                            : 'Withdraw fees'}
+                        </ActionButton>
                       </div>
                     </div>
-                    {helperAddress && !validHelper && (
-                      <p className="text-amber-300 text-xs mt-2">Not a valid address.</p>
-                    )}
-                    {validHelper && (
-                      <div className="mt-3 flex items-center justify-between gap-3 flex-wrap">
-                        <div className="text-xs">
-                          <p className="text-gray-400">
-                            previewRedeem:{' '}
-                            <span className="text-white font-semibold">
-                              {helperPreview === undefined ? '—' : `${fmt(helperPreview)} ETH`}
-                            </span>
-                            {helperPreview === 0 && !resolved && (
-                              <span className="text-gray-500">
-                                {' '}
-                                (0 until the condition is resolved)
-                              </span>
-                            )}
-                          </p>
-                          <p className="text-gray-500 mt-0.5">
-                            Approval:{' '}
-                            {helperApproved === undefined
-                              ? '—'
-                              : helperApproved
-                              ? 'granted'
-                              : 'not granted'}
-                          </p>
+                  )}
+
+                  {/* M4a resolution: same pre-flight as DePrizeResolve.s.sol */}
+                  {isOracle && (
+                    <div className={tools.tool}>
+                      <h3 className={tools.heading}>Resolve the bets</h3>
+                      <p className={tools.text}>
+                        Once only, after the market is paused or closed. The question id and your
+                        wallet are checked against the market before anything is sent.
+                      </p>
+                      <div className={tools.fields}>
+                        <div>
+                          <label htmlFor="play-question" className={form.label}>
+                            Question id
+                          </label>
+                          <input
+                            id="play-question"
+                            type="text"
+                            value={questionId}
+                            onChange={(e) => setQuestionId(e.target.value.trim())}
+                            autoComplete="off"
+                            spellCheck={false}
+                            className={form.field}
+                          />
                         </div>
-                        <div className="flex items-center gap-2 flex-wrap">
-                          {!helperApproved && (
-                            <StandardButton
-                              onClick={approveHelper}
+                      </div>
+                      {resolved ? (
+                        <p className={tools.text}>
+                          This market is already resolved. It can’t be changed.
+                        </p>
+                      ) : (
+                        <div className={tools.buttons}>
+                          {outcomes.map((o) => (
+                            <ActionButton
+                              key={o.index}
+                              onClick={() => resolveWinner(o.index)}
                               disabled={busy}
-                              className="rounded-full"
-                              backgroundColor="bg-white/10"
                             >
-                              Approve helper
-                            </StandardButton>
-                          )}
-                          <StandardButton
-                            onClick={redeemViaHelper}
-                            disabled={busy || !helperApproved}
-                            className="rounded-full"
-                            backgroundColor="bg-moon-green"
-                          >
-                            Redeem (ETH)
-                          </StandardButton>
+                              Outcome #{o.index + 1} wins
+                            </ActionButton>
+                          ))}
+                          <ActionButton tone="danger" onClick={resolveNoWinner} disabled={busy}>
+                            No winner, refund 1/{MAX_OUTCOMES} each
+                          </ActionButton>
                         </div>
-                      </div>
-                    )}
-                  </details>
-                )}
+                      )}
+                    </div>
+                  )}
+                </section>
+              )}
+            </>
+          )}
+        </div>
+      </DirectoryShell>
+      <NoticeFooter isFullwidth />
 
-                {/* Privileged actions */}
-                {(isOperator || isOracle) && (
-                  <div className="p-4 rounded-2xl bg-yellow-500/5 border border-yellow-500/20">
-                    <p className="text-yellow-300 text-xs mb-3 font-medium">
-                      Privileged test actions ({isOracle ? 'oracle' : ''}
-                      {isOracle && isOperator ? ' + ' : ''}
-                      {isOperator ? 'operator' : ''})
-                    </p>
-
-                    {/* M4b unwind: pause -> (resolve) -> close -> withdrawFees */}
-                    {isOracle && (
-                      <div className="mb-4">
-                        <p className="text-gray-400 text-[11px] mb-2">
-                          Market unwind (owner): pause before resolving, close + withdraw fees
-                          after.
-                        </p>
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <StandardButton
-                            onClick={() => marketAdmin('pause', 'Market paused.')}
-                            disabled={busy || stage !== MarketStage.Running}
-                            className="rounded-full"
-                            backgroundColor="bg-white/10"
-                          >
-                            Pause
-                          </StandardButton>
-                          <StandardButton
-                            onClick={() => marketAdmin('resume', 'Market resumed.')}
-                            disabled={busy || stage !== MarketStage.Paused}
-                            className="rounded-full"
-                            backgroundColor="bg-white/10"
-                          >
-                            Resume
-                          </StandardButton>
-                          <StandardButton
-                            onClick={() =>
-                              marketAdmin('close', 'Market closed — inventory returned to owner.')
-                            }
-                            disabled={busy || isClosed}
-                            className="rounded-full"
-                            backgroundColor="bg-white/10"
-                          >
-                            Close market
-                          </StandardButton>
-                          <StandardButton
-                            onClick={() => marketAdmin('withdrawFees', 'Fees withdrawn to owner.')}
-                            disabled={busy || !isClosed}
-                            className="rounded-full"
-                            backgroundColor="bg-white/10"
-                          >
-                            {marketFeesWei !== undefined
-                              ? `Withdraw fees (${fmt(
-                                  Number(marketFeesWei) / Number(UNIT),
-                                  4
-                                )} WETH)`
-                              : 'Withdraw fees'}
-                          </StandardButton>
-                        </div>
-                        <p className="text-gray-500 text-[11px] mt-2">
-                          Withdrawable now:{' '}
-                          {marketFeesWei !== undefined
-                            ? `${fmt(Number(marketFeesWei) / Number(UNIT), 6)} WETH`
-                            : '—'}{' '}
-                          (the market's full collateral balance; close the market first to also
-                          reclaim seed liquidity).
-                        </p>
-                      </div>
-                    )}
-
-                    {/* M4a resolution: same pre-flight as DePrizeResolve.s.sol */}
-                    {isOracle && (
-                      <div>
-                        <p className="text-gray-400 text-[11px] mb-2">
-                          Resolution (oracle, one-shot): the market must be paused/closed first;
-                          conditionId is recomputed from (you, questionId, {MAX_OUTCOMES}) and must
-                          match the market before anything is sent.
-                        </p>
-                        <label className="text-xs text-gray-400">questionId</label>
-                        <input
-                          type="text"
-                          value={questionId}
-                          onChange={(e) => setQuestionId(e.target.value.trim())}
-                          className="mt-1 mb-2 w-full px-3 py-2 bg-white/5 border border-white/20 rounded-xl text-white text-xs font-mono placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-yellow-500"
-                        />
-                        {resolved ? (
-                          <p className="text-gray-500 text-xs">
-                            Already resolved — the payout vector is write-once.
-                          </p>
-                        ) : (
-                          <div className="flex items-center gap-2 flex-wrap">
-                            {outcomes.map((o) => (
-                              <StandardButton
-                                key={o.index}
-                                onClick={() => resolveWinner(o.index)}
-                                disabled={busy}
-                                className="rounded-full"
-                                backgroundColor="bg-white/10"
-                              >
-                                Resolve #{o.index + 1} wins
-                              </StandardButton>
-                            ))}
-                            <StandardButton
-                              onClick={resolveNoWinner}
-                              disabled={busy}
-                              className="rounded-full"
-                              backgroundColor="bg-moon-orange"
-                            >
-                              No winner (refund 1/{MAX_OUTCOMES})
-                            </StandardButton>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-        </ContentLayout>
-      </Container>
-
-      {/* Add funds modal */}
       {addFundsOpen && (
-        <Modal id="deprize-add-funds" setEnabled={setAddFundsOpen} title="Add funds">
-          <div className="flex flex-col gap-4 w-full">
-            <p className="text-gray-300 text-sm">
-              Add ETH to your betting balance. Your ETH is held on the market and you can cash out
-              anytime.
-            </p>
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-gray-400">Current balance</span>
-              <span className="text-white">
-                {wethBalance !== undefined ? `${fmt(wethBalance)} ETH` : '—'}
-              </span>
-            </div>
+        <SiteDialog
+          id="deprize-add-funds"
+          title="Add funds"
+          intro="Add ETH to your betting balance. It is held as WETH, and you can cash out anytime."
+          onClose={() => setAddFundsOpen(false)}
+        >
+          <div className={form.form}>
+            <dl className={form.facts}>
+              <div>
+                <dt>Balance now</dt>
+                <dd>{wethBalance !== undefined ? `${fmt(wethBalance)} ETH` : unread}</dd>
+              </div>
+            </dl>
             <div>
-              <label className="text-xs text-gray-400">Amount (ETH)</label>
+              <label htmlFor="play-deposit" className={form.label}>
+                Amount <span>(ETH)</span>
+              </label>
               <input
+                id="play-deposit"
                 type="number"
+                inputMode="decimal"
                 min="0"
                 step="any"
                 value={depositAmount}
                 onChange={(e) => setDepositAmount(e.target.value)}
                 placeholder="0.01"
-                className="mt-1 w-full px-4 py-3 bg-white/5 border border-white/20 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className={form.field}
               />
-              <div className="flex gap-2 mt-2">
+              <div className={styles.quick}>
                 {['0.01', '0.05', '0.1'].map((a) => (
-                  <button
-                    key={a}
-                    onClick={() => setDepositAmount(a)}
-                    className="px-3 py-1 rounded-full bg-white/5 hover:bg-white/10 text-gray-300 text-xs"
-                  >
+                  <ActionButton key={a} onClick={() => setDepositAmount(a)}>
                     {a} ETH
-                  </button>
+                  </ActionButton>
                 ))}
               </div>
+              <p className={form.hint}>
+                On Sepolia, get free test ETH from a faucet first, such as sepoliafaucet.com.
+              </p>
             </div>
-            <StandardButton
+            <button
+              type="button"
+              className={home.button}
               onClick={addFunds}
               disabled={busy || !depositAmount}
-              className="rounded-full w-full"
-              backgroundColor="bg-moon-green"
             >
               {busy ? 'Adding…' : 'Add funds'}
-            </StandardButton>
-            <p className="text-gray-500 text-[11px]">
-              On Sepolia? Grab free test ETH from a faucet (e.g. sepoliafaucet.com), then add it
-              here.
-            </p>
+            </button>
           </div>
-        </Modal>
+        </SiteDialog>
       )}
 
-      {/* Bet modal */}
       {betIndex !== null && (
-        <Modal
+        <SiteDialog
           id="deprize-bet"
-          setEnabled={(v) => !v && setBetIndex(null)}
-          title={`Bet on Outcome #${betIndex + 1}`}
+          title={`Bet on outcome #${betIndex + 1}`}
+          intro={
+            betOutcome && Number.isFinite(betOutcome.probability)
+              ? `It has a ${fmt(betOutcome.probability, 0)}% chance now.`
+              : undefined
+          }
+          onClose={() => setBetIndex(null)}
         >
-          <div className="flex flex-col gap-4 w-full">
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-gray-400">Chance to win</span>
-              <span className="text-white font-semibold">
-                {betOutcome && Number.isFinite(betOutcome.probability)
-                  ? `${fmt(betOutcome.probability, 0)}%`
-                  : '—'}
-              </span>
-            </div>
+          <div className={form.form}>
             <div>
-              <label className="text-xs text-gray-400">How much do you want to bet? (ETH)</label>
+              <label htmlFor="play-bet" className={form.label}>
+                Your bet <span>(ETH)</span>
+              </label>
               <input
+                id="play-bet"
                 type="number"
+                inputMode="decimal"
                 min="0"
                 step="any"
-                autoFocus
                 value={betAmount}
                 onChange={(e) => setBetAmount(e.target.value)}
-                placeholder="e.g. 0.01"
-                className="mt-1 w-full px-4 py-3 bg-white/5 border border-white/20 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                placeholder="0.01"
+                className={form.field}
+                aria-describedby={insufficient ? 'play-short' : undefined}
+                aria-invalid={insufficient}
               />
-              <div className="flex gap-2 mt-2 flex-wrap">
+              <div className={styles.quick}>
                 {['0.01', '0.05', '0.1'].map((a) => (
-                  <button
-                    key={a}
-                    onClick={() => setBetAmount(a)}
-                    className="px-3 py-1 rounded-full bg-white/5 hover:bg-white/10 text-gray-300 text-xs"
-                  >
+                  <ActionButton key={a} onClick={() => setBetAmount(a)}>
                     {a} ETH
-                  </button>
+                  </ActionButton>
                 ))}
                 {spendable > 0 && (
-                  <button
+                  <ActionButton
                     onClick={() => setBetAmount(String(Math.floor(spendable * 1e6) / 1e6))}
-                    className="px-3 py-1 rounded-full bg-white/5 hover:bg-white/10 text-gray-300 text-xs"
                   >
                     Max ({fmt(spendable)})
-                  </button>
+                  </ActionButton>
                 )}
               </div>
+              {insufficient && (
+                <p id="play-short" className={form.error}>
+                  You have about {fmt(spendable)} ETH to bet, with a little kept back for gas. Add
+                  more or bet less.
+                </p>
+              )}
             </div>
 
-            {/* Payout */}
-            {betAmountNum > 0 && (
-              <div className="p-4 rounded-xl bg-black/30 border border-white/10">
-                {betQuote ? (
-                  <>
-                    <div className="flex items-center justify-between">
-                      <span className="text-gray-400 text-sm">To win if it happens</span>
-                      <span className="text-moon-green text-lg font-bold">
-                        ≈ {fmt(betQuote.qty)} ETH
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between mt-1">
-                      <span className="text-gray-500 text-xs">Payout multiple</span>
-                      <span className="text-gray-300 text-xs">
-                        {betMult ? `${fmt(betMult, 2)}x` : '—'}
-                      </span>
-                    </div>
-                  </>
-                ) : (
-                  <p className="text-gray-400 text-sm">
-                    {betQuoting ? 'Calculating payout…' : 'Enter an amount'}
-                  </p>
-                )}
-              </div>
-            )}
-
-            {/* Insufficient funds */}
-            {insufficient ? (
-              <div className="flex flex-col gap-2">
-                <p className="text-amber-300 text-sm">
-                  You only have ≈ {fmt(spendable)} ETH available to bet (a little is kept back for
-                  gas). Add more ETH or lower your bet.
+            {betAmountNum > 0 &&
+              (betQuote ? (
+                <dl className={form.facts}>
+                  <div>
+                    <dt>To win if it happens</dt>
+                    <dd>≈ {fmt(betQuote.qty)} ETH</dd>
+                  </div>
+                  <div>
+                    <dt>Payout multiple</dt>
+                    <dd>{betMult ? `${fmt(betMult, 2)}x` : 'Unknown'}</dd>
+                  </div>
+                </dl>
+              ) : (
+                <p className={form.notice} role="status">
+                  {betQuoting ? 'Working out the payout…' : 'The payout could not be worked out.'}
                 </p>
-                <StandardButton
-                  onClick={() => {
-                    setBetIndex(null)
-                    setAddFundsOpen(true)
-                  }}
-                  className="rounded-full w-full"
-                  backgroundColor="bg-moon-green"
-                >
-                  Add funds
-                </StandardButton>
-              </div>
+              ))}
+
+            {insufficient ? (
+              <button
+                type="button"
+                className={home.button}
+                onClick={() => {
+                  setBetIndex(null)
+                  setAddFundsOpen(true)
+                }}
+              >
+                Add funds
+              </button>
             ) : (
-              <StandardButton
+              <button
+                type="button"
+                className={home.button}
                 onClick={buy}
                 disabled={busy || betAmountWei <= 0n || isTradingHalted}
-                className="rounded-full w-full"
-                backgroundColor="bg-moon-green"
               >
                 {busy
                   ? 'Placing bet…'
@@ -2153,11 +2076,11 @@ export default function DePrizePlay() {
                   : betAmountNum > 0
                   ? `Bet ${fmt(betAmountNum)} ETH`
                   : 'Enter an amount'}
-              </StandardButton>
+              </button>
             )}
           </div>
-        </Modal>
+        </SiteDialog>
       )}
-    </div>
+    </>
   )
 }

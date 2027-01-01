@@ -5,6 +5,8 @@ describe('<SafeModal />', () => {
   let props: any
 
   beforeEach(() => {
+    cy.viewport(1000, 1000)
+
     // Mock safe data
     props = {
       safeData: {
@@ -51,9 +53,9 @@ describe('<SafeModal />', () => {
   describe('Modal Structure', () => {
     it('Renders the modal with basic information', () => {
       cy.get('[data-testid="safe-modal-content"]').should('exist')
-      cy.get('[data-testid="modal-title"]').should('contain', 'Safe Settings')
+      cy.get('[data-testid="modal-title"]').should('contain', 'Signers and approvals')
       cy.get('[data-testid="safe-address"]').should('exist')
-      cy.get('[data-testid="safe-info"]').should('contain', 'Safe Address')
+      cy.get('[data-testid="safe-info"]').should('contain', 'Treasury address')
     })
 
     it('Closes modal when close button is clicked', () => {
@@ -85,9 +87,9 @@ describe('<SafeModal />', () => {
   describe('Threshold Management', () => {
     it('Displays threshold management section', () => {
       cy.get('[data-testid="threshold-section"]').should('exist')
-      cy.get('[data-testid="threshold-title"]').should('contain', 'Threshold')
+      cy.get('[data-testid="threshold-title"]').should('contain', 'Signatures needed')
       cy.get('[data-testid="threshold-input"]').should('exist')
-      cy.get('[data-testid="threshold-max"]').should('contain', '/ 2')
+      cy.get('[data-testid="threshold-max"]').should('contain', 'of 2')
     })
 
     it('Updates threshold when valid value is entered', () => {

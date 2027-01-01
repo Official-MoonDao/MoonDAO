@@ -28,6 +28,8 @@ describe('<SafeSendModal />', () => {
   ]
 
   beforeEach(() => {
+    cy.viewport(1000, 1000)
+
     // Mock the useNetworkMismatch hook to return false
     cy.stub(NetworkMismatchHook, 'default').returns(false)
 
@@ -93,8 +95,8 @@ describe('<SafeSendModal />', () => {
         <Toaster />
       </TestnetProviders>
     )
-    cy.get('[data-testid="modal-title"]').should('contain', 'Send Funds')
-    cy.get('[data-testid="safe-address"]').should('contain', '0x1234...7890')
+    cy.get('[data-testid="modal-title"]').should('contain', 'Send funds')
+    cy.get('[data-testid="safe-address"]').should('contain', '0x1234…7890')
   })
 
   it('Closes the modal when close button is clicked', () => {
@@ -173,7 +175,7 @@ describe('<SafeSendModal />', () => {
     )
     const recipient = '0x' + '1'.repeat(40)
     cy.get('[data-testid="recipient-address"]').type(recipient)
-    cy.get('[data-testid="token-select"]').select('TICKET (0xaaaa...aaaa)')
+    cy.get('[data-testid="token-select"]').select('TICKET (0xaaaa…aaaa)')
     cy.get('[data-testid="amount-input"]').type('5')
     cy.get('[data-testid="send-button"]').click()
     cy.wrap(mockSafeData.sendFunds).should('have.been.calledWith', recipient, '5', TICKET)

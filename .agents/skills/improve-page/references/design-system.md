@@ -13,16 +13,23 @@ use and trust it over this page.
 
 ## Where the style lives
 
-`components/home/citizen/CitizenHome.module.css` holds the design tokens in `.root`:
-night blue background, `--sun` for the one warm accent, `--muted` and `--faint` for
-quieter text, plus easing, gutter and page width. Bricolage Grotesque sets headings
-and Instrument Sans everything else. It also has the type classes (`display`,
-`heading`, `title`, `lead`, `body`) and `wrap`, `button`, `ghost`, `link`, `print`.
+`styles/globals.css` holds the fonts and the design tokens on `:root`, so they work on every
+page and in anything drawn outside it, such as a pop-up or a toast:
 
-Put `.root` on the page's outer element and use the tokens. Avoid new hex values.
-Something rendered in a portal, such as a pop-up, sits outside `.root` and needs the
-class itself. Pages not yet moved over use Tailwind on black or dark blue panels,
-often with purple gradients. That is the old look to replace, not to extend.
+- `--night` page, `--night-2` a little lighter, `--panel` pop-ups and menus, `--tile` a quiet
+  box, `--ultra` and `--signal` the brand blues.
+- `--ink` text, `--muted` and `--faint` quieter text, `--rule` thin lines.
+- `--sun` the one warm accent, `--good` and `--bad` for results. Never color alone: say it too.
+- `--ease-out`, `--ease-ui`, `--gutter`, `--measure`.
+
+Bricolage Grotesque sets headings (`font-heading`) and Instrument Sans everything else.
+
+`components/home/citizen/CitizenHome.module.css` has the type classes (`display`, `heading`,
+`title`, `lead`, `body`) and `wrap`, `button`, `ghost`, `link`, `actions`, `print`. Put its
+`.root` on the page's outer element. Avoid new hex values.
+
+Pages not yet moved over use Tailwind on black or dark blue panels, often with purple
+gradients. That is the old look to replace, not to extend.
 
 ## Shared parts
 
@@ -35,10 +42,15 @@ often with purple gradients. That is the old look to replace, not to extend.
 | Picture that falls back to an initial | `DirectoryImage` |
 | Rows of links, each with a note | `components/directory/LinkList` |
 | Main button | `components/home/citizen/CitizenButton` |
-| Pop-up | `components/layout/SiteDialog` |
+| Main button that runs something | `home.button`, second choice `home.ghost` |
+| Button that sends a transaction | `PrivyWeb3Button`, which has the main button's look by default |
+| Pop-up | `components/layout/SiteDialog`: `intro`, `wide`, and `footer` for a button that stays in view |
+| Form fields, notes, name and value rows, small buttons | `components/layout/Form.module.css` |
+| Labelled field with an error, file box | `components/layout/Input`, `components/layout/FileInput` |
+| Short explanation behind a "?" | `components/layout/Tooltip` |
 | Small animated example of a step | `components/explainer/scene`, showing its finished state with reduced motion |
 | Section artwork | `components/home/citizen/Backdrop`, inside an element with `print` |
-| Fonts and motion flag on other pages | `components/home/citizen/PrintHead` |
+| Motion flag on other pages | `components/home/citizen/PrintHead` |
 | Fade in on scroll | `components/home/citizen/Reveal` |
 | Anything 3D | wrap in `components/globe/GlobeErrorBoundary`, with a useful `fallback` |
 

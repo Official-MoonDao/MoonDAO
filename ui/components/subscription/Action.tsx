@@ -1,9 +1,10 @@
-import React from 'react'
+import { ReactNode } from 'react'
+import styles from './Action.module.css'
 
 type ActionProps = {
   title: string
-  description: string | React.ReactNode
-  icon: any
+  description: ReactNode
+  icon: ReactNode
   onClick?: () => void
   disabled?: boolean
 }
@@ -16,22 +17,18 @@ export default function Action({
   disabled = false,
 }: ActionProps) {
   return (
-    <div
+    <button
+      type="button"
       data-testid="action-container"
-      className={`flex-1 flex items-center bg-slate-600/20 rounded-xl p-4 transition-all duration-200 cursor-pointer group hover:bg-slate-600/30 ${
-        disabled ? 'opacity-50 cursor-not-allowed' : ''
-      }`}
-      onClick={disabled ? undefined : onClick}
+      className={styles.action}
+      onClick={onClick}
+      disabled={disabled}
     >
-      <div className="flex items-center gap-3">
-        <div className="flex-shrink-0 p-2 bg-slate-700/50 rounded-lg group-hover:bg-slate-600/50 transition-colors">
-          {icon}
-        </div>
-        <div className="flex-1 min-w-0 flex flex-col gap-1">
-          <h3 className="font-semibold text-white text-sm leading-tight">{title}</h3>
-          <p className="text-xs text-slate-300 leading-relaxed">{description}</p>
-        </div>
-      </div>
-    </div>
+      {icon}
+      <span>
+        <span className={styles.title}>{title}</span>
+        <span className={styles.text}>{description}</span>
+      </span>
+    </button>
   )
 }

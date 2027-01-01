@@ -1,0 +1,10 @@
+/* The operator panel on the projects page. */
+
+.panel {
+  margin-bottom: 3rem;
+}
+
+/* What the last action came back with. */
+.result {
+  margin-top: 1rem;
+}

@@ -18,20 +18,38 @@ describe('<MissionFundingProgressBar />', () => {
       </TestnetProviders>
     )
 
-    // Check for the main progress bar container
-    cy.get('.relative.w-full.rounded-full')
-      .first()
-      .within(() => {
-        // Look for the progress fill element with the correct gradient class
-        cy.get('.h-full.bg-gradient-to-r')
-          .should('exist')
-          .and('have.class', 'from-blue-500')
-          .and('have.class', 'via-purple-600')
-          .and('have.class', 'to-blue-500')
+    cy.get('[role="progressbar"]')
+      .should('be.visible')
+      .and('have.attr', 'aria-valuenow', '20')
+      .children()
+      .should('have.length', 1)
+      .and(($fill) => {
+        expect($fill[0].style.width).to.equal('20%')
       })
 
     // Check that the progress label is displayed
     cy.contains('20%').should('be.visible')
+  })
+
+  it('Should fill the bar and no more when a mission raises more than its goal', () => {
+    cy.mount(
+      <TestnetProviders>
+        <MissionFundingProgressBar {...defaultProps} volume={2.5} />
+      </TestnetProviders>
+    )
+
+    cy.get('[role="progressbar"]').should('have.attr', 'aria-valuenow', '100')
+    cy.contains('100%').should('be.visible')
+  })
+
+  it('Should never round a first contribution down to nothing', () => {
+    cy.mount(
+      <TestnetProviders>
+        <MissionFundingProgressBar {...defaultProps} volume={0.0025} />
+      </TestnetProviders>
+    )
+
+    cy.contains('0.25%').should('be.visible')
   })
 
   it('Should render with valid props', () => {
@@ -41,20 +59,19 @@ describe('<MissionFundingProgressBar />', () => {
       </TestnetProviders>
     )
 
-    // Component should render with valid props (uses mb-3 in normal mode)
-    cy.get('.relative.mb-3').should('exist')
+    cy.get('[data-testid="funding-progress"]').should('exist')
   })
 
   it('Should render in compact mode when specified', () => {
     cy.mount(
       <TestnetProviders>
-        <MissionFundingProgressBar {...defaultProps} compact={true} />
+        <MissionFundingProgressBar {...defaultProps} compact={true} caption="4 days left" />
       </TestnetProviders>
     )
 
-    // In compact mode, should have mb-1 class
-    cy.get('.mb-1').should('exist')
-    cy.get('.mb-3').should('not.exist')
+    cy.contains('20%').should('be.visible')
+    cy.contains('4 days left').should('be.visible')
+    cy.contains('of the goal').should('not.exist')
   })
 
   it('Should render in normal mode by default', () => {
@@ -64,8 +81,6 @@ describe('<MissionFundingProgressBar />', () => {
       </TestnetProviders>
     )
 
-    // In normal mode, should have mb-3 class
-    cy.get('.mb-3').should('exist')
-    cy.get('.mb-1').should('not.exist')
+    cy.contains('20% of the goal').should('be.visible')
   })
 })

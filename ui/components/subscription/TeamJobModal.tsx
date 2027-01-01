@@ -1,4 +1,3 @@
-import { ChevronDownIcon } from '@heroicons/react/24/outline'
 import TeamABI from 'const/abis/Team.json'
 import {
   DEFAULT_CHAIN_V5,
@@ -6,10 +5,11 @@ import {
   TEAM_ADDRESSES,
   DISCORD_CITIZEN_ROLE_ID,
 } from 'const/config'
-import { ReactNode, useContext, useEffect, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import { prepareContractCall, sendAndConfirmTransaction } from 'thirdweb'
 import sendDiscordMessage from '@/lib/discord/sendDiscordMessage'
+import { applyHref } from '@/lib/jobs/applyLink'
 import {
   JOB_CATEGORIES,
   JOB_COMMITMENT_TYPES,
@@ -21,6 +21,7 @@ import {
   JobPostingDoc,
   MAX_SUMMARY_CHARS,
   buildJobMetadata,
+  formatDate,
   isJobOpen,
   locationTypeLabel,
   normalizeJobPostingDoc,
@@ -32,7 +33,10 @@ import { jobDiscordEmbed, jobOgFieldsFrom } from '@/lib/og/preview'
 import { loadOwnerDisplayName } from '@/lib/project/loadOwnerDisplayName'
 import { isProjectOwnerId, parseOwnerId } from '@/lib/project/projectOwnerId'
 import { writeProjectTable } from '@/lib/project/projectTableWrite'
+import { safeErrorText } from '@/lib/safe/transactionSummary'
+import { dateToUnix, firstDayAfterTomorrow, unixToDate } from '@/lib/subscription/dateField'
 import cleanData from '@/lib/tableland/cleanData'
+import { readTableRowId } from '@/lib/tableland/readTableRowId'
 import { waitForReceipt } from '@/lib/tableland/waitForReceipt'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
@@ -41,9 +45,11 @@ import useCurrUnixTime from '@/lib/utils/hooks/useCurrUnixTime'
 import { daysFromNowTimestamp } from '@/lib/utils/timestamp'
 import { useActiveAccount } from '@/lib/wallet/hooks'
 import { Job } from '../jobs/Job'
-import Input from '../layout/Input'
-import Modal from '../layout/Modal'
+import SiteDialog from '../layout/SiteDialog'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
+import { Field, More, goToField, pressOnSubmit } from './TeamForm'
+import form from '../layout/Form.module.css'
+import styles from './TeamForm.module.css'
 
 type JobFormState = {
   title: string
@@ -135,24 +141,6 @@ function toNumber(value: string): number | undefined {
   return value.trim() !== '' && Number.isFinite(parsed) ? parsed : undefined
 }
 
-function dateToUnix(value: string): number | undefined {
-  if (!value) return undefined
-  const [year, month, day] = value.split('-').map(Number)
-  if (!year || !month || !day) return undefined
-  const date = new Date(year, month - 1, day)
-  if (Number.isNaN(date.getTime())) return undefined
-  return Math.floor(date.getTime() / 1000)
-}
-
-function unixToDate(timestamp?: number): string {
-  if (!timestamp || timestamp <= 0) return ''
-  const date = new Date(timestamp * 1000)
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
 /** `Label | detail` per line, so multi-part lists stay editable as plain text. */
 function toPairs(value: string, keys: [string, string]) {
   return toLines(value).map((line) => {
@@ -164,8 +152,18 @@ function toPairs(value: string, keys: [string, string]) {
 function fromPairs(items: any[] | undefined, keys: [string, string]): string {
   if (!items?.length) return ''
   return items
-    .map((item) => (item[keys[1]] ? `${item[keys[0]]} | ${item[keys[1]]}` : item[keys[0]]))
+    .map((item) => {
+      const [first, second] = [item[keys[0]], item[keys[1]]]
+      return second && second !== first ? `${first} | ${second}` : first
+    })
     .join('\n')
+}
+
+/** A line can hold just the address, which then names itself. */
+function toLinks(value: string) {
+  return toPairs(value, ['label', 'url']).map((link) =>
+    link.url ? link : { label: link.label, url: link.label }
+  )
 }
 
 /** Inverse of `formatLocation`: region from an envelope card string. */
@@ -179,122 +177,13 @@ function regionFromEnvelope(location?: string, locationType?: JobLocationType): 
   return location.startsWith(prefix) ? location.slice(prefix.length) : location
 }
 
-function Select({
-  id,
-  label,
-  value,
-  onChange,
-  options,
-  placeholder = 'Not specified',
-}: {
-  id: string
-  label: string
-  value: string
-  onChange: (value: string) => void
-  options: { value: string; label: string }[]
-  placeholder?: string
-}) {
-  return (
-    <label htmlFor={id} className="w-full flex flex-col gap-1">
-      <span className="text-xs uppercase tracking-wide text-slate-400">{label}</span>
-      <select
-        id={id}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="w-full p-2 rounded-sm bg-black/20 border border-white/10 text-white"
-      >
-        <option value="">{placeholder}</option>
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </label>
-  )
-}
-
-function Field({
-  id,
-  label,
-  hint,
-  children,
-}: {
-  id?: string
-  label: string
-  hint?: string
-  children: ReactNode
-}) {
-  return (
-    <div className="w-full flex flex-col gap-1">
-      <label htmlFor={id} className="text-xs uppercase tracking-wide text-slate-400">
-        {label}
-      </label>
-      {children}
-      {hint && <p className="text-xs text-slate-500">{hint}</p>}
-    </div>
-  )
-}
-
-function Section({
-  title,
-  subtitle,
-  children,
-  defaultOpen = false,
-}: {
-  title: string
-  subtitle?: string
-  children: ReactNode
-  defaultOpen?: boolean
-}) {
-  const [open, setOpen] = useState(defaultOpen)
-  return (
-    <div className="w-full rounded-lg border border-white/10 bg-black/10">
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        className="w-full flex items-center justify-between gap-3 p-3 text-left"
-      >
-        <span>
-          <span className="text-white font-semibold text-sm">{title}</span>
-          {subtitle && <span className="block text-xs text-slate-400 mt-0.5">{subtitle}</span>}
-        </span>
-        <ChevronDownIcon
-          className={`h-4 w-4 text-slate-300 transition-transform ${open ? 'rotate-180' : ''}`}
-        />
-      </button>
-      {open && <div className="p-3 pt-0 flex flex-col gap-3">{children}</div>}
-    </div>
-  )
-}
-
-function ListField({
-  id,
-  label,
-  hint,
-  value,
-  onChange,
-  placeholder,
-}: {
-  id: string
-  label: string
-  hint?: string
-  value: string
-  onChange: (value: string) => void
-  placeholder?: string
-}) {
-  return (
-    <Field id={id} label={label} hint={hint || 'One per line.'}>
-      <textarea
-        id={id}
-        className="w-full p-2 rounded-sm bg-black/20 border border-white/10 text-white text-sm"
-        rows={4}
-        value={value}
-        placeholder={placeholder}
-        onChange={(e) => onChange(e.target.value)}
-      />
-    </Field>
-  )
+/** The categories, with the job's own one when it isn't on the list any more. */
+function categories(current: string) {
+  const known: readonly string[] = JOB_CATEGORIES
+  return [...known, ...(current && !known.includes(current) ? [current] : [])].map((category) => ({
+    value: category,
+    label: category,
+  }))
 }
 
 export default function TeamJobModal({
@@ -309,20 +198,22 @@ export default function TeamJobModal({
   const { selectedChain } = useContext(ChainContextV5)
   const chainSlug = getChainSlug(selectedChain)
   const [isLoading, setIsLoading] = useState(false)
-  const [isExpired, setIsExpired] = useState(false)
   const [isLoadingPosting, setIsLoadingPosting] = useState(false)
   const [postingLoadFailed, setPostingLoadFailed] = useState(false)
+  const [loadAttempt, setLoadAttempt] = useState(0)
+  const [checked, setChecked] = useState(false)
 
   const existingMetadata = parseJobMetadata(job?.metadata)
 
-  const [form, setForm] = useState<JobFormState>(
+  const [fields, setFields] = useState<JobFormState>(
     edit
       ? {
           ...EMPTY_FORM,
           title: job?.title || '',
           tag: job?.tag || '',
           description: job?.description || '',
-          contactInfo: job?.contactInfo || '',
+          // Put back when saving.
+          contactInfo: (job?.contactInfo || '').replace(/^mailto:/i, ''),
           level: existingMetadata.level || '',
           commitmentType: existingMetadata.commitmentType || '',
           hoursPerWeek: existingMetadata.hoursPerWeek ? String(existingMetadata.hoursPerWeek) : '',
@@ -334,12 +225,11 @@ export default function TeamJobModal({
       : EMPTY_FORM
   )
   const [endTime, setEndTime] = useState(job?.endTime || 0)
+  // Saved without its own date, a job closes when the listing ends. Leaving it blank here
+  // keeps it that way when the listing is extended.
   const [applicationDeadline, setApplicationDeadline] = useState(
-    unixToDate(existingMetadata.deadline)
+    existingMetadata.deadline === job?.endTime ? '' : unixToDate(existingMetadata.deadline)
   )
-
-  const isValid =
-    form.title.trim() !== '' && form.description.trim() !== '' && form.contactInfo.trim() !== ''
 
   const currTime = useCurrUnixTime()
 
@@ -349,7 +239,7 @@ export default function TeamJobModal({
     abi: TeamABI,
   })
 
-  const update = (patch: Partial<JobFormState>) => setForm((prev) => ({ ...prev, ...patch }))
+  const update = (patch: Partial<JobFormState>) => setFields((prev) => ({ ...prev, ...patch }))
 
   // Rehydrate the long-form posting so an edit doesn't silently drop it.
   useEffect(() => {
@@ -364,7 +254,7 @@ export default function TeamJobModal({
           setPostingLoadFailed(true)
           return
         }
-        setForm((prev) => ({
+        setFields((prev) => ({
           ...prev,
           body: doc.body || prev.body,
           responsibilities: fromLines(doc.responsibilities) || prev.responsibilities,
@@ -387,13 +277,18 @@ export default function TeamJobModal({
           locationType: doc.location?.type || prev.locationType,
           region: doc.location?.region || prev.region,
           timezones: doc.location?.timezones || prev.timezones,
-          compMin: doc.compensation?.min ? String(doc.compensation.min) : prev.compMin,
-          compMax: doc.compensation?.max ? String(doc.compensation.max) : prev.compMax,
+          compMin: doc.compensation?.min != null ? String(doc.compensation.min) : prev.compMin,
+          compMax: doc.compensation?.max != null ? String(doc.compensation.max) : prev.compMax,
           compCurrency: doc.compensation?.currency || prev.compCurrency,
           compPeriod: doc.compensation?.period || prev.compPeriod,
           compPaidIn: doc.compensation?.paidIn || prev.compPaidIn,
           compNotes: doc.compensation?.notes || prev.compNotes,
-          compDisplay: doc.compensation?.display || prev.compDisplay,
+          // The card's text is made from the amounts, so with amounts it isn't the author's own.
+          compDisplay:
+            doc.compensation?.display ||
+            (doc.compensation?.min != null || doc.compensation?.max != null
+              ? ''
+              : prev.compDisplay),
         }))
       })
       .finally(() => {
@@ -402,51 +297,74 @@ export default function TeamJobModal({
     return () => {
       cancelled = true
     }
-  }, [edit, existingMetadata.cid])
+  }, [edit, existingMetadata.cid, loadAttempt])
 
-  useEffect(() => {
-    setIsExpired(Boolean(job) && !isJobOpen({ endTime: job?.endTime }, currTime))
-  }, [currTime, job?.endTime])
+  // In the order they appear, so the first one is where to go.
+  const number = (value: string) => value.trim() !== '' && toNumber(value) === undefined
+  const contact = fields.contactInfo.trim()
+  const problems: [string, string | false][] = [
+    ['job-title-input', !fields.title.trim() && 'Add a title.'],
+    ['job-description-input', !fields.description.trim() && 'Add a short summary.'],
+    [
+      'job-application-link-input',
+      !contact
+        ? 'Add a link or an email address.'
+        : // Anything with an @ is saved as an email.
+          contact.includes('@') &&
+          !applyHref(contact).startsWith('mailto:') &&
+          "This isn't an email address, and links with an @ in them don't work here. Use another link.",
+    ],
+    [
+      'job-end-time-input',
+      (endTime === 0 || endTime < daysFromNowTimestamp(1)) &&
+        'Choose a date at least a full day from now.',
+    ],
+    ['job-hours-input', number(fields.hoursPerWeek) && 'Enter one number, like 10.'],
+    ['job-comp-min-input', number(fields.compMin) && 'Enter a number, like 3000.'],
+    ['job-comp-max-input', number(fields.compMax) && 'Enter a number, like 4500.'],
+  ]
+  const errorFor = (id: string) =>
+    (checked && problems.find(([field]) => field === id)?.[1]) || undefined
 
   function buildPostingDoc(expiry: number): JobPostingDoc | null {
     const deadline = dateToUnix(applicationDeadline) ?? (expiry > 0 ? expiry : undefined)
 
     return normalizeJobPostingDoc({
-      body: form.body,
-      responsibilities: toLines(form.responsibilities),
-      requirements: toLines(form.requirements),
-      niceToHave: toLines(form.niceToHave),
-      successCriteria: toLines(form.successCriteria),
-      whatWeOffer: toLines(form.whatWeOffer),
-      applicationRequirements: toLines(form.applicationRequirements),
-      hiringProcess: toPairs(form.hiringProcess, ['label', 'detail']),
-      links: toPairs(form.links, ['label', 'url']),
-      skills: form.skills
+      body: fields.body,
+      responsibilities: toLines(fields.responsibilities),
+      requirements: toLines(fields.requirements),
+      niceToHave: toLines(fields.niceToHave),
+      successCriteria: toLines(fields.successCriteria),
+      whatWeOffer: toLines(fields.whatWeOffer),
+      applicationRequirements: toLines(fields.applicationRequirements),
+      hiringProcess: toPairs(fields.hiringProcess, ['label', 'detail']),
+      links: toLinks(fields.links),
+      skills: fields.skills
         .split(',')
         .map((skill) => skill.trim())
         .filter(Boolean),
-      level: form.level,
+      level: fields.level,
       commitment: {
-        type: (form.commitmentType || undefined) as JobCommitmentType | undefined,
-        hoursPerWeek: toNumber(form.hoursPerWeek),
-        duration: form.duration,
-        startDate: form.startDate,
+        type: (fields.commitmentType || undefined) as JobCommitmentType | undefined,
+        hoursPerWeek: toNumber(fields.hoursPerWeek),
+        duration: fields.duration,
+        startDate: fields.startDate,
       },
       location: {
-        type: (form.locationType || undefined) as JobLocationType | undefined,
-        region: form.region,
-        timezones: form.timezones,
+        type: (fields.locationType || undefined) as JobLocationType | undefined,
+        region: fields.region,
+        timezones: fields.timezones,
       },
       compensation: {
-        min: toNumber(form.compMin),
-        max: toNumber(form.compMax),
-        currency: form.compCurrency,
-        period: (form.compPeriod || undefined) as JobCompensationPeriod | undefined,
-        paidIn: form.compPaidIn,
-        notes: form.compNotes,
+        min: toNumber(fields.compMin),
+        max: toNumber(fields.compMax),
+        currency: fields.compCurrency,
+        period: (fields.compPeriod || undefined) as JobCompensationPeriod | undefined,
+        paidIn: fields.compPaidIn,
+        notes: fields.compNotes,
         display:
-          toNumber(form.compMin) === undefined && toNumber(form.compMax) === undefined
-            ? form.compDisplay
+          toNumber(fields.compMin) === undefined && toNumber(fields.compMax) === undefined
+            ? fields.compDisplay
             : undefined,
       },
       applicationDeadline: deadline,
@@ -459,31 +377,20 @@ export default function TeamJobModal({
 
     let cid: string | undefined
     try {
-      cid = await pinJobPostingDoc(doc, form.title)
+      cid = await pinJobPostingDoc(doc, fields.title)
     } catch (error) {
       console.error('Failed to pin job posting document:', error)
       // On edit the metadata column already points at a stored document. Writing
       // without that CID orphans the live posting; abort so the author can retry.
       if (edit) {
-        throw new Error(
-          'Could not save the full description. Please try again so the existing posting is not overwritten.'
-        )
+        throw new Error("The full description didn't save, so nothing was changed. Try again.")
       }
-      toast.error('Could not save the full description. Posting the summary and key details only.')
+      toast.error(
+        "The full description didn't save. The job is posted with its summary and key details only."
+      )
     }
 
     return serializeJobMetadata(buildJobMetadata(doc, cid))
-  }
-
-  /** `JobInserted(uint256 indexed id, uint256 indexed teamId)` from the job table contract. */
-  function readInsertedJobId(receipt: any): string | undefined {
-    const log = receipt?.logs?.find(
-      (entry: any) =>
-        entry?.address?.toLowerCase() === jobTableContract?.address?.toLowerCase() &&
-        entry?.topics?.length === 3
-    )
-    if (!log) return undefined
-    return BigInt(log.topics[1]).toString()
   }
 
   async function announce(jobId: string | undefined, jobTeamId: string) {
@@ -491,8 +398,8 @@ export default function TeamJobModal({
       const teamName = await loadOwnerDisplayName(selectedChain, jobTeamId)
       const link = jobId ? `${DEPLOYED_ORIGIN}/jobs/${jobId}` : `${DEPLOYED_ORIGIN}/jobs`
       const doc = buildPostingDoc(0)
-      const fields = jobOgFieldsFrom({
-        job: { title: form.title, tag: form.tag },
+      const preview = jobOgFieldsFrom({
+        job: { title: fields.title, tag: fields.tag },
         envelope: doc ? buildJobMetadata(doc) : undefined,
         doc,
         teamName,
@@ -502,7 +409,7 @@ export default function TeamJobModal({
         `## [**${teamName}** has ${
           edit ? 'updated a' : 'posted a new'
         } job](${link}) <@&${DISCORD_CITIZEN_ROLE_ID}>`,
-        [jobDiscordEmbed({ fields, summary: form.description, url: link, teamName })]
+        [jobDiscordEmbed({ fields: preview, summary: fields.description, url: link, teamName })]
       )
     } catch (error) {
       console.error('Failed to send job Discord notification:', error)
@@ -513,17 +420,13 @@ export default function TeamJobModal({
    * The transaction confirming doesn't mean the job was saved: Tableland can
    * still reject the row. Announce and close only once it has been accepted.
    */
-  async function finishSave(
-    chainId: number,
-    transactionHash: string,
-    jobId: string | undefined
-  ) {
+  async function finishSave(chainId: number, transactionHash: string, jobId: string | undefined) {
     const result = await waitForReceipt({ chainId, transactionHash })
 
     if (result.status === 'rejected') {
       console.error('Tableland rejected the job:', result.error)
       throw new Error(
-        `Your transaction went through, but the job was not saved. Your details are still here, so you can try again. (${result.error})`
+        `The transaction went through, but the job wasn't saved. Your details are still here, so you can try again. (${result.error})`
       )
     }
 
@@ -531,7 +434,7 @@ export default function TeamJobModal({
       await announce(jobId, teamId)
     } else {
       toast(
-        'Your transaction went through, but the job is taking longer than usual to save. Check the jobs board in a few minutes before posting again.',
+        'The transaction went through, but the job is taking longer than usual to save. Check the jobs board in a few minutes before you post it again.',
         { duration: 15000 }
       )
     }
@@ -541,495 +444,383 @@ export default function TeamJobModal({
     setEnabled(false)
   }
 
+  async function save() {
+    setChecked(true)
+    const problem = problems.find(([, text]) => text)
+    if (problem) {
+      goToField(problem[0])
+      return
+    }
+
+    // Saving before the stored posting is in the form would replace the
+    // long-form description with whatever the fields happen to hold.
+    if (isLoadingPosting) {
+      return toast.error('The saved description is still loading. Try again in a moment.')
+    }
+    if (postingLoadFailed) {
+      return toast.error("The saved description didn't load, so saving now would erase it.")
+    }
+
+    if (!account) return toast.error('Connect your wallet first.')
+
+    setIsLoading(true)
+
+    try {
+      const metadata = await buildMetadataColumn(endTime)
+      const cleanedData = cleanData({
+        title: fields.title,
+        description: fields.description,
+        contactInfo: fields.contactInfo,
+        tag: fields.tag,
+        metadata,
+      })
+
+      //Check if the contact info is an email and append mailto: if needed
+      const formattedContactInfo =
+        cleanedData.contactInfo.includes('@') && !cleanedData.contactInfo.startsWith('mailto:')
+          ? `mailto:${cleanedData.contactInfo}`
+          : cleanedData.contactInfo
+
+      const writtenAt = currTime
+
+      if (isProjectOwnerId(teamId)) {
+        const { rowId, transactionHash } = await writeProjectTable({
+          table: 'jobs',
+          action: edit ? 'update' : 'insert',
+          projectId: parseOwnerId(teamId).id,
+          rowId: edit ? job?.id : undefined,
+          fields: {
+            title: cleanedData.title,
+            description: cleanedData.description,
+            tag: cleanedData.tag,
+            metadata: cleanedData.metadata,
+            endTime,
+            timestamp: writtenAt,
+            contactInfo: formattedContactInfo,
+          },
+        })
+        // The relay always writes on the app's default chain.
+        await finishSave(DEFAULT_CHAIN_V5.id, transactionHash, rowId)
+        return
+      }
+
+      const transaction = edit
+        ? prepareContractCall({
+            contract: jobTableContract,
+            method: 'updateTable' as string,
+            params: [
+              job?.id,
+              cleanedData.title,
+              cleanedData.description,
+              teamId,
+              cleanedData.tag,
+              cleanedData.metadata,
+              endTime,
+              writtenAt,
+              formattedContactInfo,
+            ],
+          })
+        : prepareContractCall({
+            contract: jobTableContract,
+            method: 'insertIntoTable' as string,
+            params: [
+              cleanedData.title,
+              cleanedData.description,
+              teamId,
+              cleanedData.tag,
+              cleanedData.metadata,
+              endTime,
+              writtenAt,
+              formattedContactInfo,
+            ],
+          })
+
+      const receipt: any = await sendAndConfirmTransaction({ transaction, account })
+
+      const jobId = edit ? String(job?.id) : readTableRowId(receipt, jobTableContract?.address)
+      await finishSave(jobTableContract.chain.id, receipt.transactionHash, jobId)
+    } catch (err: any) {
+      console.log(err)
+      toast.error(safeErrorText(err) ?? (err?.message || "The job wasn't saved. Try again."), {
+        duration: 15000,
+      })
+      setIsLoading(false)
+    }
+  }
+
+  const text = (id: string, key: keyof JobFormState) => ({
+    id,
+    value: fields[key],
+    error: errorFor(id),
+    onChange: (value: string) => update({ [key]: value }),
+  })
+
   return (
-    <Modal
+    <SiteDialog
       id="team-job-modal-backdrop"
-      setEnabled={setEnabled}
-      title={edit ? 'Edit Job' : 'Create Job'}
-      size="lg"
-    >
-      <form
-        className="w-full flex flex-col gap-2 items-start justify-start"
-        onSubmit={async (e) => {
-          e.preventDefault()
-          if (!isValid) return toast.error('Please fill out all required fields.')
-
-          if (endTime === 0 || endTime < daysFromNowTimestamp(1)) {
-            return toast.error('Please set an expiration date.')
-          }
-
-          // Saving before the stored posting is in the form would replace the
-          // long-form description with whatever the fields happen to hold.
-          if (isLoadingPosting) {
-            return toast.error('Still loading the saved description. Try again in a moment.')
-          }
-          if (postingLoadFailed) {
-            return toast.error(
-              'The saved description could not be loaded, so saving now would erase it. Please reopen this form and try again.'
-            )
-          }
-
-          if (!account) return
-
-          setIsLoading(true)
-
-          try {
-            const metadata = await buildMetadataColumn(endTime)
-            const cleanedData = cleanData({
-              title: form.title,
-              description: form.description,
-              contactInfo: form.contactInfo,
-              tag: form.tag,
-              metadata,
-            })
-
-            //Check if the contact info is an email and append mailto: if needed
-            const formattedContactInfo =
-              cleanedData.contactInfo.includes('@') &&
-              !cleanedData.contactInfo.startsWith('mailto:')
-                ? `mailto:${cleanedData.contactInfo}`
-                : cleanedData.contactInfo
-
-            const writtenAt = currTime
-
-            if (isProjectOwnerId(teamId)) {
-              const { rowId, transactionHash } = await writeProjectTable({
-                table: 'jobs',
-                action: edit ? 'update' : 'insert',
-                projectId: parseOwnerId(teamId).id,
-                rowId: edit ? job?.id : undefined,
-                fields: {
-                  title: cleanedData.title,
-                  description: cleanedData.description,
-                  tag: cleanedData.tag,
-                  metadata: cleanedData.metadata,
-                  endTime,
-                  timestamp: writtenAt,
-                  contactInfo: formattedContactInfo,
-                },
-              })
-              // The relay always writes on the app's default chain.
-              await finishSave(DEFAULT_CHAIN_V5.id, transactionHash, rowId)
-              return
+      title={edit ? 'Edit job' : 'Add a job'}
+      onClose={() => setEnabled(false)}
+      wide
+      footer={
+        <>
+          <PrivyWeb3Button
+            id="team-job-save"
+            requiredChain={DEFAULT_CHAIN_V5}
+            label={edit ? 'Save changes' : 'Post job'}
+            isDisabled={
+              !teamContract ||
+              !jobTableContract ||
+              isLoading ||
+              isLoadingPosting ||
+              postingLoadFailed
             }
-
-            const transaction = edit
-              ? prepareContractCall({
-                  contract: jobTableContract,
-                  method: 'updateTable' as string,
-                  params: [
-                    job?.id,
-                    cleanedData.title,
-                    cleanedData.description,
-                    teamId,
-                    cleanedData.tag,
-                    cleanedData.metadata,
-                    endTime,
-                    writtenAt,
-                    formattedContactInfo,
-                  ],
-                })
-              : prepareContractCall({
-                  contract: jobTableContract,
-                  method: 'insertIntoTable' as string,
-                  params: [
-                    cleanedData.title,
-                    cleanedData.description,
-                    teamId,
-                    cleanedData.tag,
-                    cleanedData.metadata,
-                    endTime,
-                    writtenAt,
-                    formattedContactInfo,
-                  ],
-                })
-
-            const receipt: any = await sendAndConfirmTransaction({ transaction, account })
-
-            const jobId = edit ? String(job?.id) : readInsertedJobId(receipt)
-            await finishSave(jobTableContract.chain.id, receipt.transactionHash, jobId)
-          } catch (err: any) {
-            console.log(err)
-            toast.error(err?.message || 'Something went wrong saving this job.', { duration: 15000 })
-            setIsLoading(false)
-          }
-        }}
-      >
-        <div className="w-full flex flex-col gap-3 p-2 mt-2 rounded-t-[20px] rounded-bl-[10px] items-start justify-start bg-darkest-cool">
-          <Input
-            id="job-title-input"
-            type="text"
-            placeholder="Title"
-            variant="dark"
-            className="w-full mt-2 text-white"
-            maxWidth="max-w-full"
-            onChange={(e) => update({ title: e.target.value })}
-            value={form.title}
-            maxLength={100}
-            formatNumbers={false}
+            action={save}
+            className={styles.full}
+            loadingLabel="Saving…"
           />
+          {isLoading && (
+            <p className={styles.saving} role="status">
+              Saving can take up to 90 seconds. Keep this window open to see whether it worked.
+            </p>
+          )}
+        </>
+      }
+    >
+      <form className={form.form} onSubmit={pressOnSubmit('team-job-save')} noValidate>
+        {job?.endTime ? (
+          <p id="job-expiration-status">
+            {isJobOpen({ endTime: job.endTime }, currTime)
+              ? `This listing ends on ${formatDate(job.endTime)}.`
+              : `This listing ended on ${formatDate(
+                  job.endTime
+                )}. Set a new end date to post it again.`}
+          </p>
+        ) : null}
 
-          <Select
-            id="job-category-input"
-            label="Category"
-            value={form.tag}
-            onChange={(value) => update({ tag: value })}
-            options={JOB_CATEGORIES.map((category) => ({ value: category, label: category }))}
-          />
+        {isLoadingPosting && <p role="status">Loading the saved description…</p>}
 
-          <Field
-            id="job-description-input"
-            label="Short summary"
-            hint={`Shown on the jobs board, in link previews and in the Discord announcement. ${MAX_SUMMARY_CHARS} characters.`}
-          >
-            <textarea
-              id="job-description-input"
-              placeholder="One or two sentences that make a qualified candidate open the role."
-              className="w-full p-2 rounded-sm bg-black/20 border border-white/10 text-white"
-              rows={3}
-              value={form.description}
-              maxLength={MAX_SUMMARY_CHARS}
-              onChange={(e) => update({ description: e.target.value })}
-            />
-          </Field>
-
-          <Field
-            id="job-body-input"
-            label="Full description"
-            hint="Markdown supported: headings, lists, links and tables. Paste the public description only — not the structured-fields table; those already have their own inputs above and below."
-          >
-            <textarea
-              id="job-body-input"
-              placeholder={'## The role\n\nWhat this person owns, why the role exists...'}
-              className="w-full p-2 rounded-sm bg-black/20 border border-white/10 text-white font-mono text-sm"
-              rows={12}
-              value={form.body}
-              onChange={(e) => update({ body: e.target.value })}
-            />
-          </Field>
-
-          <Input
-            id="job-application-link-input"
-            type="text"
-            placeholder="Application Link"
-            variant="dark"
-            className="w-full text-white"
-            maxWidth="max-w-full"
-            onChange={(e) => update({ contactInfo: e.target.value })}
-            value={form.contactInfo}
-            maxLength={500}
-            formatNumbers={false}
-          />
-
-          <Section
-            title="Role details"
-            subtitle="Compensation, commitment, location and seniority — shown as quick facts on the role page and used as board filters."
-          >
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Select
-                id="job-commitment-input"
-                label="Commitment"
-                value={form.commitmentType}
-                onChange={(value) => update({ commitmentType: value })}
-                options={JOB_COMMITMENT_TYPES}
-              />
-              <Field id="job-hours-input" label="Hours per week">
-                <Input
-                  id="job-hours-input"
-                  type="text"
-                  placeholder="10"
-                  variant="dark"
-                  className="w-full text-white"
-                  maxWidth="max-w-full"
-                  value={form.hoursPerWeek}
-                  onChange={(e) => update({ hoursPerWeek: e.target.value })}
-                  formatNumbers={false}
-                />
-              </Field>
-              <Field id="job-duration-input" label="Duration">
-                <Input
-                  id="job-duration-input"
-                  type="text"
-                  placeholder="Ongoing, 6 months, ..."
-                  variant="dark"
-                  className="w-full text-white"
-                  maxWidth="max-w-full"
-                  value={form.duration}
-                  onChange={(e) => update({ duration: e.target.value })}
-                  formatNumbers={false}
-                />
-              </Field>
-              <Field id="job-start-date-input" label="Start date">
-                <Input
-                  id="job-start-date-input"
-                  type="text"
-                  placeholder="ASAP, Q1, ..."
-                  variant="dark"
-                  className="w-full text-white"
-                  maxWidth="max-w-full"
-                  value={form.startDate}
-                  onChange={(e) => update({ startDate: e.target.value })}
-                  formatNumbers={false}
-                />
-              </Field>
-              <Select
-                id="job-location-type-input"
-                label="Location type"
-                value={form.locationType}
-                onChange={(value) => update({ locationType: value })}
-                options={JOB_LOCATION_TYPES}
-              />
-              <Field id="job-region-input" label="Region">
-                <Input
-                  id="job-region-input"
-                  type="text"
-                  placeholder="Worldwide, Berlin, ..."
-                  variant="dark"
-                  className="w-full text-white"
-                  maxWidth="max-w-full"
-                  value={form.region}
-                  onChange={(e) => update({ region: e.target.value })}
-                  formatNumbers={false}
-                />
-              </Field>
-              <Field id="job-timezones-input" label="Timezone expectations">
-                <Input
-                  id="job-timezones-input"
-                  type="text"
-                  placeholder="Overlap with US/EU windows"
-                  variant="dark"
-                  className="w-full text-white"
-                  maxWidth="max-w-full"
-                  value={form.timezones}
-                  onChange={(e) => update({ timezones: e.target.value })}
-                  formatNumbers={false}
-                />
-              </Field>
-              <Field id="job-level-input" label="Level">
-                <Input
-                  id="job-level-input"
-                  type="text"
-                  placeholder="Junior, Mid, Senior, ..."
-                  variant="dark"
-                  className="w-full text-white"
-                  maxWidth="max-w-full"
-                  value={form.level}
-                  onChange={(e) => update({ level: e.target.value })}
-                  formatNumbers={false}
-                />
-              </Field>
-              <Field id="job-comp-min-input" label="Compensation from">
-                <Input
-                  id="job-comp-min-input"
-                  type="text"
-                  placeholder="3000"
-                  variant="dark"
-                  className="w-full text-white"
-                  maxWidth="max-w-full"
-                  value={form.compMin}
-                  onChange={(e) => update({ compMin: e.target.value })}
-                />
-              </Field>
-              <Field id="job-comp-max-input" label="Compensation to">
-                <Input
-                  id="job-comp-max-input"
-                  type="text"
-                  placeholder="4500"
-                  variant="dark"
-                  className="w-full text-white"
-                  maxWidth="max-w-full"
-                  value={form.compMax}
-                  onChange={(e) => update({ compMax: e.target.value })}
-                />
-              </Field>
-              <Select
-                id="job-comp-period-input"
-                label="Compensation period"
-                value={form.compPeriod}
-                onChange={(value) => update({ compPeriod: value })}
-                options={JOB_COMPENSATION_PERIODS}
-                placeholder="Choose a period"
-              />
-              <Field id="job-comp-paid-in-input" label="Paid in">
-                <Input
-                  id="job-comp-paid-in-input"
-                  type="text"
-                  placeholder="fiat and/or $MOONEY"
-                  variant="dark"
-                  className="w-full text-white"
-                  maxWidth="max-w-full"
-                  value={form.compPaidIn}
-                  onChange={(e) => update({ compPaidIn: e.target.value })}
-                  formatNumbers={false}
-                />
-              </Field>
-              <Field
-                id="job-comp-display-input"
-                label="Compensation (free text)"
-                hint="Used only when the range above is empty. Clear it to remove compensation."
-              >
-                <Input
-                  id="job-comp-display-input"
-                  type="text"
-                  placeholder="Bounty, negotiable"
-                  variant="dark"
-                  className="w-full text-white"
-                  maxWidth="max-w-full"
-                  value={form.compDisplay}
-                  onChange={(e) => update({ compDisplay: e.target.value })}
-                  formatNumbers={false}
-                />
-              </Field>
-            </div>
-            <ListField
-              id="job-comp-notes-input"
-              label="Compensation notes"
-              hint="How the number is decided, review cadence, budget cycle."
-              value={form.compNotes}
-              onChange={(value) => update({ compNotes: value })}
-            />
-            <Field
-              id="job-skills-input"
-              label="Skills"
-              hint="Comma separated. Used for search and board filters."
+        {postingLoadFailed && (
+          <div id="job-posting-load-error" className={form.notice} data-tone="bad" role="alert">
+            <p>The saved description didn&rsquo;t load. Saving now would erase it.</p>
+            <button
+              type="button"
+              className={form.quiet}
+              onClick={() => setLoadAttempt((attempt) => attempt + 1)}
             >
-              <Input
-                id="job-skills-input"
-                type="text"
-                placeholder="X growth, short-form video, analytics"
-                variant="dark"
-                className="w-full text-white"
-                maxWidth="max-w-full"
-                value={form.skills}
-                onChange={(e) => update({ skills: e.target.value })}
-                formatNumbers={false}
-              />
-            </Field>
-          </Section>
-
-          <Section
-            title="Structured sections"
-            subtitle="Scannable lists a candidate can self-assess against. All optional."
-          >
-            <ListField
-              id="job-responsibilities-input"
-              label="What they'll own"
-              value={form.responsibilities}
-              onChange={(value) => update({ responsibilities: value })}
-            />
-            <ListField
-              id="job-requirements-input"
-              label="Requirements"
-              value={form.requirements}
-              onChange={(value) => update({ requirements: value })}
-            />
-            <ListField
-              id="job-nice-to-have-input"
-              label="Nice to have"
-              value={form.niceToHave}
-              onChange={(value) => update({ niceToHave: value })}
-            />
-            <ListField
-              id="job-success-input"
-              label="What success looks like"
-              value={form.successCriteria}
-              onChange={(value) => update({ successCriteria: value })}
-            />
-            <ListField
-              id="job-offer-input"
-              label="What we give you"
-              value={form.whatWeOffer}
-              onChange={(value) => update({ whatWeOffer: value })}
-            />
-            <ListField
-              id="job-application-requirements-input"
-              label="What to include in an application"
-              value={form.applicationRequirements}
-              onChange={(value) => update({ applicationRequirements: value })}
-            />
-            <ListField
-              id="job-hiring-process-input"
-              label="Hiring process"
-              hint="One step per line, as `Step | what happens`."
-              placeholder={
-                'Interview | 30 minutes with the team\nPaid trial | One thread, one carousel'
-              }
-              value={form.hiringProcess}
-              onChange={(value) => update({ hiringProcess: value })}
-            />
-            <ListField
-              id="job-links-input"
-              label="Worth reading before applying"
-              hint="One link per line, as `Label | https://...`."
-              placeholder={'Treasury | https://moondao.com/analytics'}
-              value={form.links}
-              onChange={(value) => update({ links: value })}
-            />
-          </Section>
-
-          <div className="w-full grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Field id="job-end-time-input" label="Listing expires">
-              <input
-                id="job-end-time-input"
-                className="p-2 rounded-sm text-black"
-                type="date"
-                min={new Date(Date.now() + 86400000).toISOString().split('T')[0]}
-                value={unixToDate(endTime)}
-                onChange={({ target }: any) => {
-                  setEndTime(dateToUnix(target.value) || 0)
-                }}
-              />
-            </Field>
-            <Field
-              id="job-application-deadline-input"
-              label="Applications close"
-              hint="Defaults to the expiry date."
-            >
-              <input
-                id="job-application-deadline-input"
-                className="p-2 rounded-sm text-black"
-                type="date"
-                value={applicationDeadline}
-                onChange={({ target }: any) => setApplicationDeadline(target.value)}
-              />
-            </Field>
+              Load it again
+            </button>
           </div>
+        )}
 
-          {job?.endTime && (
-            <p id="job-expiration-status" className="mt-4 opacity-60">
-              {isExpired
-                ? `*This job post expired on ${new Date(job.endTime * 1000).toLocaleDateString()}`
-                : `*This job post will end on ${new Date(job.endTime * 1000).toLocaleDateString()}`}
-            </p>
-          )}
+        <Field {...text('job-title-input', 'title')} label="Title" maxLength={100} />
 
-          {isLoadingPosting && (
-            <p className="text-xs text-slate-400">Loading the saved description…</p>
-          )}
+        <Field
+          {...text('job-category-input', 'tag')}
+          label="Category"
+          note="(optional)"
+          options={categories(fields.tag)}
+          placeholder="Not specified"
+        />
 
-          {postingLoadFailed && (
-            <p id="job-posting-load-error" className="text-xs text-red-400">
-              {`The saved description couldn't be loaded from IPFS. Saving now would erase it — please close and reopen this form.`}
-            </p>
-          )}
+        <Field
+          {...text('job-description-input', 'description')}
+          label="Short summary"
+          hint={`Up to ${MAX_SUMMARY_CHARS} characters. It shows on the jobs board, when the link is shared and in the Discord announcement.`}
+          rows={3}
+          maxLength={MAX_SUMMARY_CHARS}
+        />
+
+        <Field
+          {...text('job-body-input', 'body')}
+          label="Full description"
+          note="(optional)"
+          hint="You can use Markdown for headings, lists, links and tables. Pay, hours and location have their own fields below."
+          placeholder="What this person owns, and why the role exists"
+          rows={10}
+        />
+
+        <Field
+          {...text('job-application-link-input', 'contactInfo')}
+          label="Where to apply"
+          hint="A link or an email address. Only Citizens see it."
+          placeholder="https://… or name@example.com"
+          maxLength={500}
+        />
+
+        <div className={form.pair}>
+          <Field
+            id="job-end-time-input"
+            label="Listing ends"
+            type="date"
+            min={firstDayAfterTomorrow()}
+            value={unixToDate(endTime)}
+            onChange={(value) => setEndTime(dateToUnix(value) || 0)}
+            error={errorFor('job-end-time-input')}
+          />
+          <Field
+            id="job-application-deadline-input"
+            label="Applications close"
+            note="(optional)"
+            type="date"
+            value={applicationDeadline}
+            onChange={setApplicationDeadline}
+            hint="The same day the listing ends, unless you choose another."
+          />
         </div>
 
-        <PrivyWeb3Button
-          requiredChain={DEFAULT_CHAIN_V5}
-          label={edit ? 'Edit Job' : 'Add Job'}
-          type="submit"
-          isDisabled={
-            !teamContract || !jobTableContract || isLoading || isLoadingPosting || postingLoadFailed
-          }
-          action={() => {}}
-          className={`w-full gradient-2 rounded-t0 rounded-b-[2vmax] ${
-            !isValid ? 'opacity-50 cursor-not-allowed' : ''
-          }`}
-        />
-        {isLoading && (
-          <p className="opacity-60">{`Saving can take up to 90 seconds. Keep this window open to see whether it worked.`}</p>
-        )}
+        <div>
+          <More
+            title="Pay, hours and location"
+            text="Candidates see these first, and can filter the jobs board by them. All optional."
+          >
+            <div className={form.pair}>
+              <Field
+                {...text('job-commitment-input', 'commitmentType')}
+                label="Commitment"
+                options={JOB_COMMITMENT_TYPES}
+                placeholder="Not specified"
+              />
+              <Field
+                {...text('job-hours-input', 'hoursPerWeek')}
+                label="Hours per week"
+                inputMode="numeric"
+                placeholder="10"
+              />
+              <Field
+                {...text('job-duration-input', 'duration')}
+                label="How long"
+                placeholder="Ongoing, 6 months"
+              />
+              <Field
+                {...text('job-start-date-input', 'startDate')}
+                label="Start date"
+                placeholder="As soon as possible"
+              />
+              <Field
+                {...text('job-location-type-input', 'locationType')}
+                label="Where the work happens"
+                options={JOB_LOCATION_TYPES}
+                placeholder="Not specified"
+              />
+              <Field
+                {...text('job-region-input', 'region')}
+                label="Region"
+                placeholder="Worldwide, Berlin"
+              />
+              <Field
+                {...text('job-timezones-input', 'timezones')}
+                label="Time zones"
+                placeholder="Overlaps with US and EU hours"
+              />
+              <Field
+                {...text('job-level-input', 'level')}
+                label="Level"
+                placeholder="Junior, mid, senior"
+              />
+              <Field
+                {...text('job-comp-min-input', 'compMin')}
+                label="Pay from"
+                note={`(${fields.compCurrency})`}
+                inputMode="decimal"
+                placeholder="3000"
+              />
+              <Field
+                {...text('job-comp-max-input', 'compMax')}
+                label="Pay to"
+                note={`(${fields.compCurrency})`}
+                inputMode="decimal"
+                placeholder="4500"
+              />
+              <Field
+                {...text('job-comp-period-input', 'compPeriod')}
+                label="Paid"
+                options={JOB_COMPENSATION_PERIODS}
+                placeholder="Not specified"
+              />
+              <Field
+                {...text('job-comp-paid-in-input', 'compPaidIn')}
+                label="Paid in"
+                placeholder="Dollars, MOONEY or both"
+              />
+            </div>
+            <Field
+              {...text('job-comp-display-input', 'compDisplay')}
+              label="Pay in words"
+              hint="Shown only when the amounts above are empty. Clear it to show no pay."
+              placeholder="Bounty, negotiable"
+            />
+            <Field
+              {...text('job-comp-notes-input', 'compNotes')}
+              label="More about pay"
+              hint="How the amount is decided, and when it is reviewed."
+              rows={3}
+            />
+            <Field
+              {...text('job-skills-input', 'skills')}
+              label="Skills"
+              hint="Separate them with commas. People can search the jobs board by them."
+              placeholder="Short-form video, analytics"
+            />
+          </More>
+
+          <More
+            title="More about the role"
+            text="Short lists candidates can check themselves against. All optional."
+          >
+            <Field
+              {...text('job-responsibilities-input', 'responsibilities')}
+              label="What they'll own"
+              hint="One per line."
+              rows={4}
+            />
+            <Field
+              {...text('job-requirements-input', 'requirements')}
+              label="Requirements"
+              hint="One per line."
+              rows={4}
+            />
+            <Field
+              {...text('job-nice-to-have-input', 'niceToHave')}
+              label="Nice to have"
+              hint="One per line."
+              rows={4}
+            />
+            <Field
+              {...text('job-success-input', 'successCriteria')}
+              label="What success looks like"
+              hint="One per line."
+              rows={4}
+            />
+            <Field
+              {...text('job-offer-input', 'whatWeOffer')}
+              label="What you offer"
+              hint="One per line."
+              rows={4}
+            />
+            <Field
+              {...text('job-application-requirements-input', 'applicationRequirements')}
+              label="What to include in an application"
+              hint="One per line."
+              rows={4}
+            />
+            <Field
+              {...text('job-hiring-process-input', 'hiringProcess')}
+              label="Hiring process"
+              hint="One step per line, with what happens after a | sign."
+              placeholder={'Interview | 30 minutes with the team\nPaid trial | One small project'}
+              rows={4}
+            />
+            <Field
+              {...text('job-links-input', 'links')}
+              label="Worth reading before applying"
+              hint="One link per line, with its name before a | sign."
+              placeholder="Treasury | https://moondao.com/treasury"
+              rows={4}
+            />
+          </More>
+        </div>
+        <button type="submit" hidden />
       </form>
-    </Modal>
+    </SiteDialog>
   )
 }

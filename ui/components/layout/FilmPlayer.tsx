@@ -1,7 +1,7 @@
 import { ReactNode, useCallback, useEffect, useRef, useState } from 'react'
-import { networkCard } from '@/lib/layout/styles'
 import { useAmbientVideo } from '@/lib/utils/hooks/useAmbientVideo'
 import CtaButton from '@/components/home/landing/CtaButton'
+import styles from './FilmPlayer.module.css'
 
 export const VIMEO_ORIGIN = 'https://player.vimeo.com'
 
@@ -43,7 +43,11 @@ type FilmPlayerProps = {
 // Talks to the Vimeo iframe over its postMessage API rather than loading
 // player.js: the SDK is not in the CSP script-src, and everything we need
 // (ready, play, timeupdate, ended, and the play command) works without it.
-export function postToVimeo(iframe: HTMLIFrameElement | null, method: string, value?: string | number) {
+export function postToVimeo(
+  iframe: HTMLIFrameElement | null,
+  method: string,
+  value?: string | number
+) {
   iframe?.contentWindow?.postMessage(
     JSON.stringify(value === undefined ? { method } : { method, value }),
     VIMEO_ORIGIN
@@ -212,16 +216,13 @@ export default function FilmPlayer({
 
   return (
     <figure className={className}>
-      <div
-        ref={frameRef}
-        className={`relative aspect-video w-full overflow-hidden shadow-[0_20px_80px_rgba(0,0,0,0.55)] ${networkCard.base}`}
-      >
+      <div ref={frameRef} className={styles.frame}>
         {mounted && (
           <iframe
             ref={iframeRef}
             src={embedSrc}
             title={film.name}
-            className="absolute inset-0 h-full w-full"
+            className={styles.fill}
             allow="autoplay; fullscreen; picture-in-picture"
             allowFullScreen
             // Kept out of the tab order and the accessibility tree while it
@@ -232,26 +233,18 @@ export default function FilmPlayer({
         )}
         {ended && endCard && (
           // Covers Vimeo's own end screen ("more videos") with the next step.
-          <div
-            ref={endCardRef}
-            className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 bg-[#010208]/80 p-4 text-center backdrop-blur-sm md:gap-6"
-          >
-            <p className="font-heading text-lg font-semibold text-white md:text-2xl">
-              {endCard.title}
-            </p>
-            <div className="flex flex-col items-center gap-2 sm:flex-row sm:gap-5">
+          <div ref={endCardRef} className={styles.end}>
+            <p className={styles.endTitle}>{endCard.title}</p>
+            <div className={styles.endActions}>
               <div onClickCapture={() => sendEvent('cta_click')}>
                 <CtaButton href={endCard.ctaHref} variant="primary">
                   {endCard.ctaLabel}
                 </CtaButton>
               </div>
-              <button
-                type="button"
-                onClick={replay}
-                className="inline-flex min-h-[44px] items-center gap-1.5 px-2 text-sm font-medium tracking-wide text-white/60 transition-colors duration-200 hover:text-white"
-              >
+              <button type="button" onClick={replay} className={styles.replay}>
                 <svg
-                  className="h-4 w-4"
+                  width="16"
+                  height="16"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
@@ -276,11 +269,11 @@ export default function FilmPlayer({
             onTouchStart={preload}
             onFocus={preload}
             aria-label={`${playLabel}: ${film.name} (${film.durationLabel})`}
-            className="group absolute inset-0 z-10 h-full w-full cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+            className={styles.play}
           >
             <video
               ref={loopRef}
-              className="ambient-video absolute inset-0 h-full w-full object-cover"
+              className={`ambient-video ${styles.fill}`}
               poster={film.loopPoster}
               autoPlay
               muted
@@ -293,32 +286,17 @@ export default function FilmPlayer({
               <source src={film.loopWebm} type="video/webm" />
               <source src={film.loopMp4} type="video/mp4" />
             </video>
-            <span className="absolute inset-0 bg-black/15 transition-colors duration-300 group-hover:bg-black/5" />
-            {/* Bottom-right: the teaser loops keep their burned-in titles and
-                end cards clear of this corner. */}
-            <span className="absolute bottom-3 right-3 flex min-h-[44px] items-center gap-2 rounded-full bg-white/90 py-1.5 pl-1.5 pr-3 sm:pr-4 text-[#010208] shadow-[0_8px_30px_rgba(0,0,0,0.45)] ring-1 ring-white/40 backdrop-blur-sm transition-transform duration-300 group-hover:scale-105 md:bottom-4 md:right-4">
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#425EEB] text-white">
-                <svg className="ml-0.5 h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
-                  <path d="M8 5v14l11-7z" />
-                </svg>
-              </span>
-              {/* On phones the frame is narrow enough that the full label would
-                  run into the loop's centred titles: icon + duration only. */}
-              <span className="hidden font-heading text-sm font-semibold sm:inline">
-                {playLabel}
-              </span>
-              <span className="font-RobotoMono text-xs text-[#010208]/60">
-                {film.durationLabel}
-              </span>
+            <span className={styles.label}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+                <path d="M6 3.5v17a1 1 0 0 0 1.53.85l13.6-8.5a1 1 0 0 0 0-1.7L7.53 2.65A1 1 0 0 0 6 3.5Z" />
+              </svg>
+              <span className={styles.words}>{playLabel}</span>
+              <span className={styles.time}>{film.durationLabel}</span>
             </span>
           </button>
         )}
       </div>
-      {caption && (
-        <figcaption className="mt-3 text-center text-sm text-white/60 lg:text-left">
-          {caption}
-        </figcaption>
-      )}
+      {caption && <figcaption className={styles.caption}>{caption}</figcaption>}
     </figure>
   )
 }

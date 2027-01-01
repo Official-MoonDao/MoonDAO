@@ -1,7 +1,7 @@
-import Link from 'next/link'
-import { useState, useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import { useSafeBalances } from '@/lib/nance/SafeHooks'
+import { formatTokenAmount } from '@/lib/safe/safeTransactionActions'
 import {
   toBaseUnits,
   TreasuryBalance,
@@ -9,13 +9,15 @@ import {
   treasuryTokenKey,
   typedAmount,
 } from '@/lib/safe/sendAmount'
+import { createdText, safeErrorText } from '@/lib/safe/transactionSummary'
 import { SafeData } from '@/lib/safe/useSafe'
 import useNetworkMismatch from '@/lib/thirdweb/hooks/useNetworkMismatch'
-import { formatUnits } from 'ethers/lib/utils'
-import Modal from '../layout/Modal'
+import SiteDialog from '../layout/SiteDialog'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
-import { SafeAsset } from './SafeBalances'
+import SafeAddress, { shortAddress } from './SafeAddress'
 import SafeNetworkMismatch from './SafeNetworkMismatch'
+import form from '../layout/Form.module.css'
+import styles from './Safe.module.css'
 
 type SafeModalProps = {
   safeData: SafeData
@@ -26,8 +28,8 @@ type SafeModalProps = {
 export default function SafeSendModal({ safeData, safeAddress, setEnabled }: SafeModalProps) {
   const [amount, setAmount] = useState('')
   const [to, setTo] = useState('')
+  const [leftAddress, setLeftAddress] = useState(false)
   const [selectedToken, setSelectedToken] = useState<string>('native')
-  const [isValid, setIsValid] = useState(false)
   const isNetworkMismatch = useNetworkMismatch()
 
   const { data: safeBalances, isLoading } = useSafeBalances(
@@ -36,172 +38,186 @@ export default function SafeSendModal({ safeData, safeAddress, setEnabled }: Saf
     process.env.NEXT_PUBLIC_CHAIN === 'mainnet' ? 'arbitrum' : 'sepolia'
   )
 
-  const selectedBalance: TreasuryBalance | undefined = safeBalances?.find(
-    (b: TreasuryBalance) => treasuryTokenKey(b) === selectedToken
-  )
-
   useEffect(() => {
     setAmount('')
   }, [selectedToken])
 
-  useEffect(() => {
-    // Validate inputs
-    const isAddressValid = to.length === 42 && to.startsWith('0x')
-    const isAmountValid = Number(amount) > 0
-    setIsValid(isAddressValid && isAmountValid)
-  }, [to, amount])
+  const isAddressValid = to.length === 42 && to.startsWith('0x')
+  const isValid = isAddressValid && Number(amount) > 0
+
+  const selected: TreasuryBalance | undefined = safeBalances?.find(
+    (b: TreasuryBalance) => treasuryTokenKey(b) === selectedToken
+  )
+  const symbol = selected?.token?.symbol || (selected?.tokenAddress ? 'tokens' : 'ETH')
 
   const handleSend = async () => {
     if (!to || !amount) {
-      return toast.error('Please fill in all fields.')
+      return toast.error('Fill in the address and the amount.')
     } else if (to.length !== 42 || !to.startsWith('0x')) {
-      return toast.error('Invalid address.')
+      return toast.error("That isn't a wallet address.")
     } else if (Number(amount) <= 0) {
-      return toast.error('Invalid amount.')
+      return toast.error('Enter an amount above 0.')
     }
 
     try {
       if (selectedToken === 'native') {
         await safeData.sendFunds(to, toBaseUnits(amount, 18))
       } else {
-        if (!selectedBalance?.tokenAddress) {
-          return toast.error('Token not found.')
+        if (!selected?.tokenAddress) {
+          return toast.error("That token isn't in the treasury any more.")
         }
-        if (selectedBalance.token?.decimals == null) {
-          return toast.error('We don’t know how this token counts its amounts. Use the Safe app.')
+        if (selected.token?.decimals == null) {
+          return toast.error("We can't tell how this token counts its amounts. Use the Safe app.")
         }
         await safeData.sendFunds(
           to,
-          toBaseUnits(amount, treasuryTokenDecimals(selectedBalance)),
-          selectedBalance.tokenAddress
+          toBaseUnits(amount, treasuryTokenDecimals(selected)),
+          selected.tokenAddress
         )
       }
       setTo('')
       setAmount('')
+      toast.success(createdText(safeData.threshold))
       setEnabled(false)
     } catch (error: any) {
       console.error(error?.message)
-      if (error?.message?.startsWith('Insufficient')) {
-        toast.error('Insufficient balance.')
-      }
+      toast.error(safeErrorText(error) ?? "The transaction wasn't created. Try again.")
     }
   }
 
   return (
-    <Modal id="safe-modal" setEnabled={setEnabled} title="Send Funds" size="lg">
-      <div data-testid="safe-modal-content" className="space-y-6">
-        <p className="text-gray-300 text-sm -mt-4">Safe Wallet</p>
+    <SiteDialog
+      id="safe-modal"
+      title="Send funds"
+      intro={
+        safeData.threshold > 1
+          ? `This creates a transaction for the signers. Nothing leaves the treasury until ${safeData.threshold} of them sign and one executes it.`
+          : 'This creates a transaction. Nothing leaves the treasury until it is signed and executed.'
+      }
+      onClose={() => setEnabled(false)}
+      footer={
+        isNetworkMismatch ? undefined : (
+          <>
+            {isValid && (
+              <p className={styles.summary}>
+                Send{' '}
+                <strong>
+                  {amount} {symbol}
+                </strong>{' '}
+                to {shortAddress(to)}
+              </p>
+            )}
+            <PrivyWeb3Button
+              dataTestId="send-button"
+              className={styles.wide}
+              label="Create transaction"
+              type="button"
+              action={handleSend}
+              isDisabled={!isValid}
+            />
+          </>
+        )
+      }
+    >
+      <div data-testid="safe-modal-content" className={form.form}>
         {isNetworkMismatch ? (
           <SafeNetworkMismatch />
         ) : (
           <>
-            {/* Current Safe Info */}
-            <div
-              data-testid="safe-info"
-              className="bg-black/20 border border-white/10 rounded-lg p-4"
-            >
-              <p className="text-gray-300 text-sm mb-2">Safe Address</p>
-              <p data-testid="safe-address" className="text-white font-mono text-sm">
-                <Link
-                  className="hover:text-blue-400 transition-colors"
-                  href={`https://app.safe.global/home?safe=${
-                    process.env.NEXT_PUBLIC_CHAIN === 'mainnet' ? 'arb1' : 'sep'
-                  }:${safeAddress}`}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                >
-                  {safeAddress.slice(0, 6)}...{safeAddress.slice(-4)}
-                </Link>
-              </p>
-            </div>
+            <SafeAddress safeAddress={safeAddress} />
 
-            <div className="flex flex-col gap-4" data-testid="safe-send-form">
-              {/* Token Selection */}
-              <div className="space-y-2">
-                <label className="text-gray-300 font-medium text-sm uppercase tracking-wide">
+            <div className={form.form} data-testid="safe-send-form">
+              <div>
+                <label className={form.label} htmlFor="send-token">
                   Token
                 </label>
-                <div className="flex flex-col gap-4">
-                  <select
-                    data-testid="token-select"
-                    className="flex-1 bg-black/20 border border-white/10 rounded-lg p-3 text-white hover:bg-black/30 hover:border-white/20 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50"
-                    onChange={({ target }) => setSelectedToken(target.value)}
-                    value={selectedToken}
-                  >
-                    {safeBalances?.map((balance: TreasuryBalance) => (
-                      <option
-                        key={treasuryTokenKey(balance)}
-                        value={treasuryTokenKey(balance)}
-                        className="bg-gray-900"
-                      >
-                        {balance.tokenAddress
-                          ? `${balance.token?.symbol || 'Token'} (${balance.tokenAddress.slice(
-                              0,
-                              6
-                            )}...${balance.tokenAddress.slice(-4)})`
-                          : 'ETH'}
-                      </option>
-                    ))}
-                  </select>
+                <select
+                  id="send-token"
+                  data-testid="token-select"
+                  className={form.field}
+                  onChange={({ target }) => setSelectedToken(target.value)}
+                  value={selectedToken}
+                  aria-describedby="send-balance"
+                >
+                  {!safeBalances?.some((b: TreasuryBalance) => !b.tokenAddress) && (
+                    <option value="native">ETH</option>
+                  )}
+                  {safeBalances?.map((balance: TreasuryBalance) => (
+                    <option key={treasuryTokenKey(balance)} value={treasuryTokenKey(balance)}>
+                      {/* Anyone can send in a token called USDC, so the contract is part of the name. */}
+                      {balance.tokenAddress
+                        ? `${balance.token?.symbol || 'Token'} (${shortAddress(
+                            balance.tokenAddress
+                          )})`
+                        : 'ETH'}
+                    </option>
+                  ))}
+                </select>
+                <p id="send-balance" className={form.hint} role="status">
+                  {isLoading
+                    ? 'Loading the balance…'
+                    : !safeBalances
+                    ? "The balance didn't load, so check that the treasury holds enough."
+                    : selected?.tokenAddress && selected.token?.decimals == null
+                    ? "We can't tell how this token counts its amounts, so send it from the Safe app."
+                    : `The treasury holds ${formatTokenAmount(
+                        selected?.balance || '0',
+                        treasuryTokenDecimals(selected)
+                      )} ${symbol}.`}
+                  {selected?.tokenAddress && ` Token contract: ${selected.tokenAddress}`}
+                </p>
+              </div>
 
-                  {(selectedBalance || selectedToken === 'native') && (
-                    <SafeAsset
-                      label={selectedBalance?.token?.symbol || 'ETH'}
-                      balance={formatUnits(
-                        selectedBalance?.balance || '0',
-                        treasuryTokenDecimals(selectedBalance)
-                      )}
-                    />
+              <div>
+                <label className={form.label} htmlFor="send-to">
+                  Send to
+                </label>
+                <input
+                  id="send-to"
+                  data-testid="recipient-address"
+                  type="text"
+                  className={form.field}
+                  value={to}
+                  onChange={(e) => setTo(e.target.value.trim())}
+                  onBlur={() => setLeftAddress(true)}
+                  placeholder="0x…"
+                  autoComplete="off"
+                  spellCheck={false}
+                  aria-invalid={leftAddress && !!to && !isAddressValid}
+                  aria-describedby="send-to-note"
+                />
+                <div id="send-to-note" aria-live="polite">
+                  {leftAddress && to && !isAddressValid && (
+                    <p className={form.error}>
+                      Enter the full wallet address: 0x and 40 more characters.
+                    </p>
                   )}
                 </div>
               </div>
 
-              {/* Recipient Address */}
-              <div className="space-y-2">
-                <label className="text-gray-300 font-medium text-sm uppercase tracking-wide">
-                  Recipient Address
+              <div>
+                <label className={form.label} htmlFor="send-amount">
+                  Amount <span>({symbol})</span>
                 </label>
                 <input
-                  data-testid="recipient-address"
-                  type="text"
-                  value={to}
-                  onChange={(e) => setTo(e.target.value)}
-                  placeholder="0x..."
-                  className="w-full bg-black/20 border border-white/10 rounded-lg p-4 text-white placeholder-gray-400 hover:bg-black/30 hover:border-white/20 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50"
-                />
-              </div>
-
-              {/* Amount */}
-              <div className="space-y-2">
-                <label className="text-gray-300 font-medium text-sm uppercase tracking-wide">
-                  Amount
-                </label>
-                <input
+                  id="send-amount"
                   data-testid="amount-input"
                   type="text"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  className={form.field}
                   value={amount}
                   onChange={({ target }) => {
-                    const next = typedAmount(target.value, selectedBalance)
+                    const next = typedAmount(target.value, selected)
                     if (next !== null) setAmount(next)
                   }}
                   placeholder="0.0"
-                  className="w-full bg-black/20 border border-white/10 rounded-lg p-4 text-white placeholder-gray-400 hover:bg-black/30 hover:border-white/20 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50"
                 />
               </div>
-
-              {/* Send Button */}
-              <PrivyWeb3Button
-                dataTestId="send-button"
-                className="w-full bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 disabled:from-gray-600 disabled:to-gray-700 text-white py-4 px-6 rounded-lg font-semibold transition-all duration-200 transform hover:scale-105 disabled:hover:scale-100 shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
-                label="Send"
-                type="button"
-                action={handleSend}
-                isDisabled={!isValid}
-              />
             </div>
           </>
         )}
       </div>
-    </Modal>
+    </SiteDialog>
   )
 }

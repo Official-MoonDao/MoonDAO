@@ -5,7 +5,6 @@ import useTranslation from 'next-translate/useTranslation'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/router'
 import React, { useContext, useEffect, useState } from 'react'
-import { Toaster } from 'react-hot-toast'
 import CitizenContext from '@/lib/citizen/citizen-context'
 import { FULLSCREEN_PATHS, isUntrackedPath } from '@/lib/layout/fullscreenPaths'
 import { useNavBars } from '@/lib/layout/useNavBars'
@@ -15,6 +14,7 @@ import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import useContract from '@/lib/thirdweb/hooks/useContract'
 import MobileMenuTop from './Sidebar/MobileMenuTop'
 import MobileSidebar from './Sidebar/MobileSidebar'
+import SiteToaster from './SiteToaster'
 import TopNavBar from './TopNavBar'
 
 // Lazy load non-critical components for better LCP
@@ -162,7 +162,7 @@ export default function Layout({ children, lightMode, setLightMode }: Layout) {
       </>
 
       <ClientOnly>
-        <Toaster />
+        <SiteToaster />
         {!untracked && <Analytics />}
       </ClientOnly>
     </div>

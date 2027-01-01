@@ -1,18 +1,16 @@
-import { ArrowDownTrayIcon, LinkIcon } from '@heroicons/react/24/outline'
 import { useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { trackMyMoonbase } from '@/lib/analytics/ga4'
+import { gameFontsReady } from '@/lib/games/cardText'
 import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
 import { baseSharePath, baseShareText, baseShareUrl, racesLine } from '@/lib/my-moonbase/share'
 import { canvasToBlob, composeBaseCard, shareBase } from '@/lib/my-moonbase/shareCard'
 import type { BaseSyncStatus } from '@/lib/my-moonbase/useMoonbaseSync'
-import Modal from '@/components/layout/Modal'
-import { HUD_LINK, HUD_PRIMARY, HUD_SECONDARY } from '@/components/lunar-atlas/hud'
+import home from '@/components/home/citizen/CitizenHome.module.css'
+import form from '@/components/layout/Form.module.css'
+import SiteDialog from '@/components/layout/SiteDialog'
 
 type Stage = 'preparing' | 'ready' | 'failed'
-
-const PRIMARY = `${HUD_PRIMARY} min-h-[44px] w-full px-4 text-[15px]`
-const SECONDARY = `${HUD_SECONDARY} min-h-[44px] flex-1 px-4 text-sm`
 
 function nextFrames(count: number): Promise<void> {
   return new Promise((resolve) => {
@@ -86,7 +84,7 @@ export default function ShareBaseModal({
       }
       setId(savedId)
       if (frame) {
-        await document.fonts?.ready.catch(() => undefined)
+        await gameFontsReady()
         const card = composeBaseCard({
           frame,
           name: current.name,
@@ -124,7 +122,7 @@ export default function ShareBaseModal({
       preferSheet: touch,
     })
     setNote(
-      result === 'clipboard' ? 'Image copied. Press Ctrl+V (⌘V) in the post to attach it.' : ''
+      result === 'clipboard' ? 'The image is copied. Press Ctrl+V (⌘V) in the post to add it.' : ''
     )
   }
 
@@ -141,13 +139,13 @@ export default function ShareBaseModal({
   }
 
   return (
-    <Modal id="share-base-modal" setEnabled={onClose} title="Share your base" size="md">
-      <div className="space-y-4 text-sm text-white/80" data-testid="share-base">
+    <SiteDialog id="share-base-modal" title="Share your base" onClose={onClose}>
+      <div className={form.form} data-testid="share-base">
         {blocked === 'local' && (
           <>
             <p>
-              Your base is saved in this browser only, so there is no link to it yet. Predict a race
-              or sign in and it is saved to your account, with a link anyone can open.
+              Your base is saved in this browser only. Predict a race or sign in to save it to your
+              account and get a link anyone can open.
             </p>
             <button
               type="button"
@@ -155,36 +153,33 @@ export default function ShareBaseModal({
                 onClose()
                 onSignIn()
               }}
-              className={PRIMARY}
+              className={home.button}
             >
               Sign in
             </button>
           </>
         )}
         {blocked === 'unavailable' && (
-          <p>Bases cannot be saved to an account on this server, so there is no link to share.</p>
+          <p>Bases can’t be saved to an account right now, so there is no link to share.</p>
         )}
         {blocked === 'conflict' && (
           <p>
-            Your account already holds a different base. Choose which one to keep, in the panel
-            behind this window, then share it.
+            Your account already holds a different base. Close this, choose which one to keep, then
+            share it.
           </p>
         )}
 
         {!blocked && (waiting || stage === 'preparing') && (
-          <div className="flex items-center gap-3 py-6 text-white/60">
-            <div className="h-4 w-4 animate-spin rounded-full border-2 border-white/20 border-t-white/70" />
-            Saving your base and taking its picture…
-          </div>
+          <p role="status">Saving your base and taking its picture…</p>
         )}
 
         {!blocked && !waiting && stage === 'failed' && (
           <>
-            <p className="text-amber-200">
-              Your base could not be saved to your account, so there is no link yet. Nothing is
-              lost: it is still in this browser.
+            <p role="alert">
+              Your base didn’t save to your account, so there is no link yet. It’s still in this
+              browser.
             </p>
-            <button type="button" onClick={() => setAttempt((n) => n + 1)} className={SECONDARY}>
+            <button type="button" onClick={() => setAttempt((n) => n + 1)} className={home.button}>
               Try again
             </button>
           </>
@@ -197,47 +192,57 @@ export default function ShareBaseModal({
               <img
                 src={imageUrl}
                 alt={`A picture of the base ${name}`}
-                className="w-full rounded-lg"
+                className="w-full rounded-xl"
               />
             )}
-            <p>
-              Anyone with this link can look around your base and see which hardware you predicted.
-              It always shows the base as you last left it.
-            </p>
-            <input
-              readOnly
-              value={link}
-              aria-label="Link to your base"
-              onFocus={(e) => e.currentTarget.select()}
-              className="w-full rounded-lg bg-white/[0.08] px-3 py-2.5 text-sm text-white/80 outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
-            />
-            <button type="button" onClick={() => void share()} className={PRIMARY}>
-              Share your base
+            <div>
+              <label htmlFor="share-base-link" className={form.label}>
+                Link to your base
+              </label>
+              <input
+                id="share-base-link"
+                readOnly
+                value={link}
+                onFocus={(e) => e.currentTarget.select()}
+                className={form.field}
+              />
+              <p className={form.hint}>
+                Anyone with it can look around your base and see what you predicted.{' '}
+                <a
+                  href={baseSharePath(id)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline underline-offset-4"
+                >
+                  See what they see
+                </a>
+              </p>
+            </div>
+            <button type="button" onClick={() => void share()} className={home.button}>
+              {touch ? 'Share your base' : 'Post it on X'}
             </button>
-            {note && <p className="text-sm text-white/70">{note}</p>}
-            <div className="flex gap-2">
-              <button type="button" onClick={() => void copyLink()} className={SECONDARY}>
-                <LinkIcon className="h-4 w-4" />
+            {note && <p role="status">{note}</p>}
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={() => void copyLink()}
+                className={`${home.ghost} flex-1`}
+              >
                 Copy link
               </button>
               {imageUrl && (
-                <a href={imageUrl} download="my-moonbase.png" className={SECONDARY}>
-                  <ArrowDownTrayIcon className="h-4 w-4" />
+                <a
+                  href={imageUrl}
+                  download="my-moonbase.png"
+                  className={`${home.ghost} flex-1 text-center`}
+                >
                   Save image
                 </a>
               )}
             </div>
-            <a
-              href={baseSharePath(id)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`inline-block text-sm text-white/70 ${HUD_LINK}`}
-            >
-              See what visitors see
-            </a>
           </>
         )}
       </div>
-    </Modal>
+    </SiteDialog>
   )
 }

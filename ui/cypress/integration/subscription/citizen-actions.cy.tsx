@@ -22,39 +22,33 @@ describe('<CitizenActions />', () => {
 
   it('Renders component', () => {
     cy.get('#citizen-actions-container').should('exist')
-    cy.contains('Create Project').should('exist')
-    cy.contains('Get Mooney').should('exist')
-    cy.contains('Submit Contribution').should('exist')
-    cy.contains('Explore Map').should('exist')
+    cy.contains('Propose a project').should('exist')
+    cy.contains('Get MOONEY').should('exist')
+    cy.contains('Submit a contribution').should('exist')
+    cy.contains('Explore the map').should('exist')
     cy.contains('Link Discord').should('exist')
-    cy.contains('Create a Team').should('exist')
+    cy.contains('Create a team').should('exist')
     cy.contains('Share on X').should('exist')
   })
 
   it('Invites a citizen with an empty profile to introduce themselves', () => {
     cy.mount(<CitizenActions {...props} incompleteProfile />)
-    cy.contains('Introduce Yourself').should('exist')
+    cy.contains('Introduce yourself').should('exist')
   })
 
   it('Displays lock action if user has mooney but no vmooney', () => {
-    cy.mount(
-      <CitizenActions {...props} mooneyBalance={100} vmooneyBalance={0} />
-    )
-    cy.contains('Lock to Vote').should('exist')
+    cy.mount(<CitizenActions {...props} mooneyBalance={100} vmooneyBalance={0} />)
+    cy.contains('Lock MOONEY to vote').should('exist')
   })
 
   it('Does not show Get Mooney action if user has mooney or vmooney', () => {
-    cy.mount(
-      <CitizenActions {...props} mooneyBalance={100} vmooneyBalance={0} />
-    )
-    cy.contains('Get Mooney').should('not.exist')
+    cy.mount(<CitizenActions {...props} mooneyBalance={100} vmooneyBalance={0} />)
+    cy.contains('Get MOONEY').should('not.exist')
   })
 
   it('Does not show Get Mooney action if user has vmooney', () => {
-    cy.mount(
-      <CitizenActions {...props} mooneyBalance={0} vmooneyBalance={50} />
-    )
-    cy.contains('Get Mooney').should('not.exist')
+    cy.mount(<CitizenActions {...props} mooneyBalance={0} vmooneyBalance={50} />)
+    cy.contains('Get MOONEY').should('not.exist')
   })
 
   it('Shows Discord link action by default', () => {
@@ -65,7 +59,7 @@ describe('<CitizenActions />', () => {
 
   it('Does not show Create a Team action for team members', () => {
     cy.mount(<CitizenActions {...props} isTeamMember={true} />)
-    cy.contains('Create a Team').should('not.exist')
+    cy.contains('Create a team').should('not.exist')
   })
 
   it('Only renders if address matches NFT owner', () => {

@@ -2,7 +2,6 @@
 
 .page {
   min-height: 100vh;
-  --tile: rgb(255 255 255 / 0.07);
   --well: rgb(7 11 52 / 0.55);
 }
 
@@ -841,7 +840,6 @@ a.who {
 }
 
 .dialog {
-  --tile: rgb(255 255 255 / 0.07);
   --well: rgb(7 11 52 / 0.55);
 
   min-height: 100vh;

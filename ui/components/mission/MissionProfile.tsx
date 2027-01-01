@@ -52,8 +52,8 @@ import { useElementVisibility } from '@/lib/utils/hooks/useElementVisibility'
 import { getAttribute } from '@/lib/utils/nft'
 import { useActiveAccount } from '@/lib/wallet/hooks'
 import home from '@/components/home/citizen/CitizenHome.module.css'
-import Modal from '@/components/layout/Modal'
 import { NoticeFooter } from '@/components/layout/NoticeFooter'
+import SiteDialog from '@/components/layout/SiteDialog'
 import styles from '@/components/mission/Mission.module.css'
 import { Mission } from '@/components/mission/MissionCard'
 import MissionInfo from '@/components/mission/MissionInfo'
@@ -552,15 +552,12 @@ export default function MissionProfile({
       )}
 
       {payChainGate != null && (
-        <Modal
+        <SiteDialog
           id="mission-pay-chain-alignment-gate"
-          setEnabled={(open) => {
-            if (!open) closePayChainGate()
-          }}
-          title="Switch app network"
-          size="sm"
+          title="Which network do you want to pay from?"
+          onClose={closePayChainGate}
         >
-          <div className={`${home.root} ${styles.sheet}`}>
+          <div className={styles.sheet}>
             <p>
               Most of your ETH is on <strong>{chainName(payChainGate.target)}</strong>, but the app
               is set to <strong>{chainName(selectedChain)}</strong>. Switch to pay from{' '}
@@ -609,7 +606,7 @@ export default function MissionProfile({
               {`Stay on ${chainName(selectedChain)} and continue`}
             </button>
           </div>
-        </Modal>
+        </SiteDialog>
       )}
 
       {/* Single modal instance for all contribute buttons */}

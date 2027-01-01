@@ -1,36 +1,5 @@
-@font-face {
-  font-family: 'Bricolage Grotesque';
-  font-weight: 200 800;
-  font-style: normal;
-  font-display: swap;
-  src: url('/fonts/citizen-home/BricolageGrotesque-Variable.woff2') format('woff2');
-}
-
-@font-face {
-  font-family: 'Instrument Sans';
-  font-weight: 400 700;
-  font-style: normal;
-  font-display: swap;
-  src: url('/fonts/citizen-home/InstrumentSans-Variable.woff2') format('woff2');
-}
-
+/* The tokens this uses (--night, --ink, --sun …) are on `:root` in styles/globals.css. */
 .root {
-  --night: #070b34;
-  --night-2: #0a1160;
-  --ultra: #1a2db4;
-  --signal: #ff2f45;
-  --print: #f7f4ff;
-  --ink: #ffffff;
-  --muted: rgb(255 255 255 / 0.84);
-  --faint: rgb(255 255 255 / 0.74);
-  --rule: rgb(255 255 255 / 0.24);
-  --print-ink: #101457;
-  --sun: #ffce5c;
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-ui: cubic-bezier(0.23, 1, 0.32, 1);
-  --gutter: clamp(1.25rem, 4.2vw, 5rem);
-  --measure: 1440px;
-
   overflow-x: clip;
   background: var(--night);
   color: var(--ink);
@@ -43,7 +12,6 @@
 
 @media (min-width: 1800px) {
   .root {
-    --measure: 1680px;
     font-size: 1.125rem;
   }
 }

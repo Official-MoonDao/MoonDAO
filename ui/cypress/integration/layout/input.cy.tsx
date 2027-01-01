@@ -37,7 +37,7 @@ describe('<Input />', () => {
   it('Renders with error message', () => {
     cy.mount(<Input error="This field is required" />)
     cy.contains('This field is required').should('exist')
-    cy.get('input').should('have.class', 'border-red-500')
+    cy.get('input').should('have.attr', 'aria-invalid', 'true')
   })
 
   it('Renders with maxLength', () => {

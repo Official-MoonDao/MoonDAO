@@ -1,15 +1,20 @@
-import { LockClosedIcon } from '@heroicons/react/24/outline'
 import CitizenABI from 'const/abis/Citizen.json'
 import { CITIZEN_ADDRESSES, DEFAULT_CHAIN_V5 } from 'const/config'
 import { useRouter } from 'next/router'
 import { useContext, useEffect, useState } from 'react'
 import CitizenContext from '@/lib/citizen/citizen-context'
-import { CITIZEN_GATED_ROUTES } from '@/lib/citizen/citizenSubscription'
+import {
+  CITIZEN_GATED_ROUTES,
+  formatCitizenshipExpiryDate,
+} from '@/lib/citizen/citizenSubscription'
 import { useReopenRenewalAfterOnramp } from '@/lib/subscription/renewalOnrampResume'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import useContract from '@/lib/thirdweb/hooks/useContract'
-import Modal from '../layout/Modal'
+import SiteDialog from '../layout/SiteDialog'
 import { SubscriptionModal } from './SubscriptionModal'
+import home from '../home/citizen/CitizenHome.module.css'
+import form from '../layout/Form.module.css'
+import styles from './Renewal.module.css'
 
 // Dismissals last for the browser session so the dialog doesn't reappear on
 // every navigation — but landing on a citizen-gated route overrides it, since
@@ -18,11 +23,19 @@ const DISMISSED_KEY = 'moondao_citizen_renewal_dismissed'
 
 const LOCKED_FEATURES = [
   'Your citizen dashboard',
-  'Quests and XP rewards',
-  'Applying to jobs on the job board',
-  'Citizen pricing in the marketplace',
+  'Quests and their rewards',
+  'Applying for jobs',
+  'Citizen prices in the marketplace',
   'Submitting contributions for rewards',
 ]
+
+function wasDismissed() {
+  try {
+    return Boolean(sessionStorage.getItem(DISMISSED_KEY))
+  } catch {
+    return false
+  }
+}
 
 /**
  * Global renewal prompt for citizens whose subscription has lapsed. Mounted
@@ -56,7 +69,7 @@ export default function CitizenExpiredModal() {
       return
     }
 
-    if (sessionStorage.getItem(DISMISSED_KEY)) return
+    if (wasDismissed()) return
     openRenewalModal()
   }, [isExpired, router.pathname, openRenewalModal])
 
@@ -98,57 +111,44 @@ export default function CitizenExpiredModal() {
     )
   }
 
-  const expirationDate = subscriptionExpiresAt
-    ? new Date(subscriptionExpiresAt * 1000).toLocaleDateString()
-    : null
+  const ended = subscriptionExpiresAt ? formatCitizenshipExpiryDate(subscriptionExpiresAt) : null
 
   return (
-    <Modal
+    <SiteDialog
       id="citizen-expired-modal"
-      setEnabled={dismiss}
-      title="Your Citizenship Has Expired"
-      size="lg"
-    >
-      <div data-testid="citizen-expired-content" className="flex flex-col gap-6">
-        <div className="flex gap-4">
-          <LockClosedIcon className="w-8 h-8 text-moon-orange flex-shrink-0" />
-          <p className="text-gray-300">
-            {expirationDate
-              ? `Your citizenship lapsed on ${expirationDate}. `
-              : 'Your citizenship has lapsed. '}
-            Extend it to restore access to everything the Space Acceleration Network unlocks.
-          </p>
-        </div>
-
-        <div className="bg-darkest-cool p-4 rounded-lg">
-          <h3 className="text-sm font-medium text-gray-300 mb-3">Currently locked</h3>
-          <ul className="flex flex-col gap-2">
-            {LOCKED_FEATURES.map((feature) => (
-              <li key={feature} className="text-gray-400 text-sm flex gap-2">
-                <span aria-hidden>•</span>
-                {feature}
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div className="flex flex-col sm:flex-row gap-3">
+      title="Your citizenship has expired"
+      onClose={dismiss}
+      footer={
+        <div className={form.actions}>
           <button
+            type="button"
             data-testid="renew-citizenship-button"
             onClick={() => setIsRenewing(true)}
-            className="flex-1 gradient-2 rounded-full py-3 px-6 text-white font-medium"
+            className={home.button}
           >
-            Extend Citizenship
+            Extend citizenship
           </button>
           <button
+            type="button"
             data-testid="dismiss-renewal-button"
             onClick={dismiss}
-            className="flex-1 rounded-full py-3 px-6 text-gray-300 border border-white/10 hover:bg-white/5 transition-colors"
+            className={home.ghost}
           >
-            Not Now
+            Not now
           </button>
         </div>
+      }
+    >
+      <div data-testid="citizen-expired-content">
+        <p className={styles.text}>
+          {ended ? `It ended on ${ended}. ` : ''}Extend it to get these back:
+        </p>
+        <ul className={styles.locked}>
+          {LOCKED_FEATURES.map((feature) => (
+            <li key={feature}>{feature}</li>
+          ))}
+        </ul>
       </div>
-    </Modal>
+    </SiteDialog>
   )
 }

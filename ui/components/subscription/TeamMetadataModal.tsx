@@ -2,11 +2,12 @@ import { Widget } from '@typeform/embed-react'
 import TeamTableABI from 'const/abis/TeamTable.json'
 import { DEFAULT_CHAIN_V5, TEAM_TABLE_ADDRESSES, TEAM_TABLE_NAMES } from 'const/config'
 import { useRouter } from 'next/router'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import toast from 'react-hot-toast'
 import { prepareContractCall, sendAndConfirmTransaction } from 'thirdweb'
 import { pinBlobOrFile } from '@/lib/ipfs/pinBlobOrFile'
 import { unpinTeamImage } from '@/lib/ipfs/unpin'
+import { safeErrorText } from '@/lib/safe/transactionSummary'
 import cleanData, { unescapeQuotes } from '@/lib/tableland/cleanData'
 import { waitForRow } from '@/lib/tableland/waitForRow'
 import { getChainSlug } from '@/lib/thirdweb/chain'
@@ -18,83 +19,113 @@ import { getAttribute } from '@/lib/utils/nft'
 import { addHttpsIfMissing, bytesOfString } from '@/lib/utils/strings'
 import { getAccessToken } from '@/lib/wallet/hooks'
 import ConditionCheckbox from '../layout/ConditionCheckbox'
-import Input from '../layout/Input'
-import Modal from '../layout/Modal'
+import SiteDialog from '../layout/SiteDialog'
 import { ImageGenerator } from '../onboarding/TeamImageGenerator'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
 import DeleteProfileData from './DeleteProfileData'
+import { Field, goToField, pressOnSubmit } from './TeamForm'
+import home from '../home/citizen/CitizenHome.module.css'
+import form from '../layout/Form.module.css'
+import styles from './TeamForm.module.css'
 
-function TeamMetadataForm({ teamData, setTeamData }: any) {
+type TeamData = {
+  name: string
+  description: string
+  twitter: string
+  communications: string
+  website: string
+  view: string
+}
+
+/** A bare handle is a profile on X. `https://@name` opens nothing. */
+const xLink = (value: string) =>
+  /^@?\w{1,15}$/.test(value) ? `https://x.com/${value.replace(/^@/, '')}` : addHttpsIfMissing(value)
+
+// Counted in bytes, because that is what the table counts.
+const limit = (value: string) => (bytesOfString(value) >= 1024 ? value.length : 1024)
+
+function TeamMetadataForm({
+  teamData,
+  setTeamData,
+  nameError,
+}: {
+  teamData: TeamData
+  setTeamData: (update: (prev: TeamData) => TeamData) => void
+  nameError?: string
+}) {
+  const text = (key: keyof TeamData) => ({
+    value: teamData[key],
+    onChange: (value: string) => setTeamData((prev) => ({ ...prev, [key]: value })),
+  })
   return (
-    <div className="w-full flex flex-col gap-4">
-      <Input
+    <>
+      <Field
+        {...text('name')}
         id="team-name-input"
-        label="Team Name *"
-        value={teamData.name}
-        onChange={(e) => setTeamData((prev: any) => ({ ...prev, name: e.target.value }))}
-        placeholder="Enter your team name"
+        label="Team name"
         maxLength={100}
-        variant="modern"
+        error={nameError}
       />
-      <Input
+      <Field
+        {...text('description')}
         id="team-bio-input"
-        label="Bio"
-        value={teamData.description}
-        onChange={(e) => setTeamData((prev: any) => ({ ...prev, description: e.target.value }))}
-        placeholder="Tell us about your team"
-        maxLength={bytesOfString(teamData.description) >= 1024 ? teamData.description.length : 1024}
-        variant="modern"
+        label="Short bio"
+        note="(optional)"
+        placeholder="What your team is building"
+        rows={4}
+        maxLength={limit(teamData.description)}
       />
-      <Input
-        id="team-twitter-input"
-        label="Twitter"
-        value={teamData.twitter}
-        onChange={(e) => setTeamData((prev: any) => ({ ...prev, twitter: e.target.value }))}
-        placeholder="Twitter profile or handle"
-        maxLength={bytesOfString(teamData.twitter) >= 1024 ? teamData.twitter.length : 1024}
-        variant="modern"
-      />
-      <Input
-        id="team-communications-input"
-        label="Communications"
-        value={teamData.communications}
-        onChange={(e) =>
-          setTeamData((prev: any) => ({
-            ...prev,
-            communications: e.target.value,
-          }))
-        }
-        placeholder="Discord, Slack, or other communication link"
-        maxLength={
-          bytesOfString(teamData.communications) >= 1024 ? teamData.communications.length : 1024
-        }
-        variant="modern"
-      />
-      <Input
+      <Field
+        {...text('website')}
         id="team-website-input"
         label="Website"
-        value={teamData.website}
-        onChange={(e) => setTeamData((prev: any) => ({ ...prev, website: e.target.value }))}
-        placeholder="Team website URL"
-        maxLength={bytesOfString(teamData.website) >= 1024 ? teamData.website.length : 1024}
-        variant="modern"
+        note="(optional)"
+        inputMode="url"
+        placeholder="example.com"
+        maxLength={limit(teamData.website)}
       />
-    </div>
+      <Field
+        {...text('twitter')}
+        id="team-twitter-input"
+        label="X"
+        note="(optional)"
+        placeholder="@yourteam"
+        maxLength={limit(teamData.twitter)}
+      />
+      <Field
+        {...text('communications')}
+        id="team-communications-input"
+        label="Discord or other chat"
+        note="(optional)"
+        inputMode="url"
+        placeholder="discord.gg/yourteam"
+        maxLength={limit(teamData.communications)}
+      />
+    </>
   )
 }
 
 export default function TeamMetadataModal({ account, nft, selectedChain, setEnabled }: any) {
   const router = useRouter()
+  const saved = (trait: string): string =>
+    (getAttribute(nft?.metadata?.attributes, trait) as any)?.value || ''
 
   const [stage, setStage] = useState(0)
 
-  const [currTeamImage, setCurrTeamImage] = useState<string>(nft?.metadata?.image)
+  const currTeamImage: string = nft?.metadata?.image
   const [newTeamImage, setNewTeamImage] = useState<File>()
-  const [teamData, setTeamData] = useState<any>()
-  const [formResponseId, setFormResponseId] = useState<string>(
-    getAttribute(nft?.metadata?.attributes, 'formId').value,
-  )
+  const [teamData, setTeamData] = useState<TeamData>(() => ({
+    name: nft?.metadata?.name || '',
+    description: nft?.metadata?.description || '',
+    twitter: saved('twitter'),
+    communications: saved('communications'),
+    website: saved('website'),
+    view: saved('view') || 'public',
+  }))
+  const [formResponseId, setFormResponseId] = useState<string>(saved('formId'))
+  const [isSavingEmail, setIsSavingEmail] = useState(false)
   const [agreedToOnChainData, setAgreedToOnChainData] = useState(false)
+  const [checked, setChecked] = useState(false)
 
   const teamTableContract = useContract({
     address: TEAM_TABLE_ADDRESSES[getChainSlug(selectedChain)],
@@ -102,274 +133,255 @@ export default function TeamMetadataModal({ account, nft, selectedChain, setEnab
     abi: TeamTableABI,
   })
 
-  const submitTypeform = useCallback(
-    async (formResponse: any) => {
-      try {
-        const { formId, responseId } = formResponse
+  const submitTypeform = useCallback(async (formResponse: any) => {
+    setIsSavingEmail(true)
+    try {
+      const { formId, responseId } = formResponse
 
-        await waitForResponse(formId, responseId)
+      await waitForResponse(formId, responseId)
 
-        const accessToken = await getAccessToken()
+      const accessToken = await getAccessToken()
 
-        const res = await fetch(`/api/typeform/response`, {
-          method: 'POST',
-          body: JSON.stringify({
-            accessToken: accessToken,
-            responseId: responseId,
-            formId: formId,
-          }),
-        })
+      const res = await fetch(`/api/typeform/response`, {
+        method: 'POST',
+        body: JSON.stringify({
+          accessToken: accessToken,
+          responseId: responseId,
+          formId: formId,
+        }),
+      })
+      if (!res.ok) throw new Error(`Email check failed with ${res.status}`)
 
-        if (res.ok) {
-          setFormResponseId(responseId)
-          setStage(3)
-        } else {
-          toast.error('Error submitting typeform, please contact support.', {
-            duration: 10000,
-          })
+      setFormResponseId(responseId)
+      setStage(3)
+    } catch (err: any) {
+      console.log(err)
+      toast.error("The new email didn't save. Send the form again, or keep the current email.", {
+        duration: 10000,
+      })
+    } finally {
+      setIsSavingEmail(false)
+    }
+  }, [])
+
+  async function save() {
+    setChecked(true)
+    if (!teamData.name.trim()) return goToField('team-name-input')
+
+    try {
+      let imageIpfsLink
+
+      if (!newTeamImage && currTeamImage && currTeamImage !== '') {
+        imageIpfsLink = currTeamImage
+      } else {
+        if (!newTeamImage) {
+          setStage(0)
+          return toast.error('Add a picture first.')
         }
-      } catch (err: any) {
-        console.log(err)
-      }
-    },
-    [teamTableContract, newTeamImage],
-  )
 
-  useEffect(() => {
-    setTeamData({
-      name: nft?.metadata?.name,
-      description: nft?.metadata?.description,
-      twitter: getAttribute(nft.metadata.attributes, 'twitter')?.value,
-      communications: getAttribute(nft.metadata.attributes, 'communications')?.value,
-      website: getAttribute(nft.metadata.attributes, 'website')?.value,
-      view: 'public',
-    })
-  }, [nft])
+        const renamedTeamImage = renameFile(newTeamImage, `${teamData?.name} Team Image`)
+
+        //pin new image
+        const { cid: newImageIpfsHash } = await pinBlobOrFile(renamedTeamImage)
+
+        //unpin old image
+        await unpinTeamImage(nft.metadata.id)
+
+        imageIpfsLink = `ipfs://${newImageIpfsHash}`
+      }
+
+      const oldFormResponseId = getAttribute(nft.metadata.attributes, 'formId')?.value
+
+      if (oldFormResponseId && oldFormResponseId !== formResponseId) {
+        //delete old typeform response
+        await deleteResponse(
+          process.env.NEXT_PUBLIC_TYPEFORM_TEAM_FORM_ID as string,
+          oldFormResponseId
+        )
+      }
+
+      const cleanedTeamData = cleanData(teamData)
+
+      const formattedTeamTwitter = cleanedTeamData.twitter
+        ? xLink(cleanedTeamData.twitter.trim())
+        : ''
+      const formattedTeamCommunications = cleanedTeamData.communications
+        ? addHttpsIfMissing(cleanedTeamData.communications)
+        : ''
+      const formattedTeamWebsite = cleanedTeamData.website
+        ? addHttpsIfMissing(cleanedTeamData.website)
+        : ''
+
+      const transaction = prepareContractCall({
+        contract: teamTableContract,
+        method: 'updateTableDynamic' as string,
+        params: [
+          nft.metadata.id,
+          [
+            'name',
+            'description',
+            'image',
+            'twitter',
+            'communications',
+            'website',
+            'view',
+            'formId',
+          ],
+          [
+            cleanedTeamData.name,
+            cleanedTeamData.description,
+            imageIpfsLink,
+            formattedTeamTwitter,
+            formattedTeamCommunications,
+            formattedTeamWebsite,
+            cleanedTeamData.view,
+            formResponseId,
+          ],
+        ],
+      })
+
+      const receipt = await sendAndConfirmTransaction({
+        transaction,
+        account,
+      })
+
+      if (receipt) {
+        toast.success('Profile saved. This page refreshes when it is ready, within a minute.')
+        setEnabled(false)
+        // Wait until the new data is indexed by Tableland, then
+        // refresh so the updated image/details show immediately.
+        const tableName = TEAM_TABLE_NAMES[getChainSlug(selectedChain)]
+        const statement = `SELECT id, name, description, image FROM ${tableName} WHERE id = ${nft.metadata.id}`
+        const expectedName = unescapeQuotes(cleanedTeamData.name ?? '')
+        const expectedDescription = unescapeQuotes(cleanedTeamData.description ?? '')
+        await waitForRow({
+          statement,
+          checkCondition: (rows) => {
+            const row = Array.isArray(rows) ? rows[0] : undefined
+            return (
+              !!row &&
+              row.image === imageIpfsLink &&
+              row.name === expectedName &&
+              (row.description ?? '') === expectedDescription
+            )
+          },
+          pollInterval: 3000,
+          maxRetries: 20,
+          cacheBusting: true,
+        })
+        router.reload()
+      }
+    } catch (err) {
+      console.log(err)
+      toast.error(safeErrorText(err) ?? "The profile wasn't saved. Try again.")
+    }
+  }
 
   return (
-    <Modal
+    <SiteDialog
       id="entity-metadata-modal-backdrop"
-      setEnabled={setEnabled}
-      title="Update Team Info"
-      size="3xl"
+      title="Edit team profile"
+      onClose={() => setEnabled(false)}
+      footer={
+        stage === 3 && (
+          <PrivyWeb3Button
+            v5
+            id="team-profile-save"
+            requiredChain={DEFAULT_CHAIN_V5}
+            label="Save changes"
+            isDisabled={!agreedToOnChainData}
+            action={save}
+            className={styles.full}
+            loadingLabel="Saving…"
+          />
+        )
+      }
     >
-      <div className="flex flex-col gap-6 items-start justify-start">
-        <p className="text-slate-300 text-sm -mt-4">Manage your team profile and settings</p>
-        {stage === 0 && (
-          <div className="w-full bg-gradient-to-b from-slate-700/30 to-slate-800/40 rounded-2xl border border-slate-600/30 p-6">
-            <div className="flex flex-col gap-4">
-              <div className="flex flex-col gap-2">
-                <h3 className="text-lg font-semibold text-white">Team Image</h3>
-                <p className="text-slate-300 text-sm">Upload or update your team image</p>
-              </div>
-              <ImageGenerator
-                setImage={setNewTeamImage}
-                nextStage={() => setStage(1)}
-                stage={stage}
-                currImage={currTeamImage}
-              />
-            </div>
+      {stage === 0 && (
+        <div className={form.form}>
+          <div className={styles.picture}>
+            <h3 className={styles.stepTitle}>Picture</h3>
+            <ImageGenerator
+              setImage={setNewTeamImage}
+              nextStage={() => setStage(1)}
+              currImage={currTeamImage}
+            />
           </div>
-        )}
-        {stage === 0 && (
           <DeleteProfileData
             nft={nft}
             setEnabled={setEnabled}
             tableContract={teamTableContract}
             tokenId={nft.metadata.id}
           />
-        )}
-        {stage === 1 && (
-          <div className="w-full bg-gradient-to-b from-slate-700/30 to-slate-800/40 rounded-2xl border border-slate-600/30 p-6">
-            <div className="flex flex-col gap-6">
-              <div className="flex flex-col gap-2">
-                <h3 className="text-lg font-semibold text-white">Email Update</h3>
-                <p className="text-slate-300">
-                  {"Would you like to update your team's email address?"}
-                </p>
-              </div>
-              <div className="flex gap-4">
-                <button
-                  className="px-6 py-3 rounded-2xl gradient-2 hover:scale-105 transition-transform font-medium text-white"
-                  onClick={() => setStage(2)}
-                >
-                  Yes, update email
-                </button>
-                <button
-                  className="px-6 py-3 rounded-2xl border-2 border-slate-600 hover:border-slate-400 transition-colors text-white font-medium"
-                  onClick={() => setStage(3)}
-                >
-                  No, skip this step
-                </button>
-              </div>
-            </div>
+        </div>
+      )}
+      {stage === 1 && (
+        <div className={form.form}>
+          <div>
+            <h3 className={styles.stepTitle}>Change the team&rsquo;s email address?</h3>
+            <p className={form.hint}>It isn&rsquo;t shown on your profile.</p>
           </div>
-        )}
-        {stage === 2 && (
-          <div className="w-full bg-gradient-to-b from-slate-700/30 to-slate-800/40 rounded-2xl border border-slate-600/30 overflow-hidden">
-            <div className="p-6 border-b border-slate-600/30">
-              <h3 className="text-lg font-semibold text-white">Update Email</h3>
-              <p className="text-slate-300 text-sm">
-                Please fill out the form below to update your email
-              </p>
-            </div>
-            <div className="relative">
-              <div className="min-h-[500px] max-h-[60vh] typeform-widget-container">
-                <Widget
-                  className="w-full"
-                  id={process.env.NEXT_PUBLIC_TYPEFORM_TEAM_EMAIL_FORM_ID as string}
-                  onSubmit={submitTypeform}
-                  height={500}
-                />
-              </div>
-              {/* Visible indicator for scroll/navigation */}
-              <div className="absolute bottom-4 right-4 bg-blue-600/80 text-white text-xs px-3 py-1 rounded-full backdrop-blur-sm border border-blue-400/30 shadow-lg pointer-events-none opacity-75 scroll-indicator">
-                ↕️ Scroll for more
-              </div>
-            </div>
+          <div className={form.actions}>
+            <button type="button" className={home.ghost} onClick={() => setStage(2)}>
+              Change the email
+            </button>
+            <button type="button" className={home.button} onClick={() => setStage(3)}>
+              Keep the email
+            </button>
           </div>
-        )}
-        {stage === 3 && (
-          <div className="w-full bg-gradient-to-b from-slate-700/30 to-slate-800/40 rounded-2xl border border-slate-600/30 p-6">
-            <div className="flex flex-col gap-6">
-              <div className="flex flex-col gap-2">
-                <h3 className="text-lg font-semibold text-white">Team Information</h3>
-                <p className="text-slate-300 text-sm">
-                  Update your team details and contact information
-                </p>
-              </div>
-              <TeamMetadataForm teamData={teamData} setTeamData={setTeamData} />
-              <div className="border-t border-slate-600/30 pt-4">
-                <ConditionCheckbox
-                  label="I acknowledge that this info will be stored permanently and publicly."
-                  agreedToCondition={agreedToOnChainData}
-                  setAgreedToCondition={setAgreedToOnChainData}
-                />
-              </div>
-              <PrivyWeb3Button
-                v5
-                className="mt-4 w-full gradient-2 hover:scale-105 transition-transform rounded-2xl py-3 font-medium"
-                requiredChain={DEFAULT_CHAIN_V5}
-                label="Update Team Information"
-                isDisabled={!agreedToOnChainData}
-                action={async () => {
-                  if (!teamData.name || teamData.name.trim() === '') {
-                    return toast.error('Please enter a name.')
-                  }
-
-                  try {
-                    let imageIpfsLink
-
-                    if (!newTeamImage && currTeamImage && currTeamImage !== '') {
-                      imageIpfsLink = currTeamImage
-                    } else {
-                      if (!newTeamImage) return console.error('No new image')
-
-                      const renamedTeamImage = renameFile(
-                        newTeamImage,
-                        `${teamData?.name} Team Image`,
-                      )
-
-                      //pin new image
-                      const { cid: newImageIpfsHash } = await pinBlobOrFile(renamedTeamImage)
-
-                      //unpin old iamge
-                      await unpinTeamImage(nft.metadata.id)
-
-                      imageIpfsLink = `ipfs://${newImageIpfsHash}`
-                    }
-
-                    const oldFormResponseId = getAttribute(nft.metadata.attributes, 'formId').value
-
-                    if (oldFormResponseId !== formResponseId) {
-                      //delete old typeform response
-                      await deleteResponse(
-                        process.env.NEXT_PUBLIC_TYPEFORM_TEAM_FORM_ID as string,
-                        oldFormResponseId,
-                      )
-                    }
-
-                    const cleanedTeamData = cleanData(teamData)
-
-                    const formattedTeamTwitter = cleanedTeamData.twitter
-                      ? addHttpsIfMissing(cleanedTeamData.twitter)
-                      : ''
-                    const formattedTeamCommunications = cleanedTeamData.communications
-                      ? addHttpsIfMissing(cleanedTeamData.communications)
-                      : ''
-                    const formattedTeamWebsite = cleanedTeamData.website
-                      ? addHttpsIfMissing(cleanedTeamData.website)
-                      : ''
-
-                    const transaction = prepareContractCall({
-                      contract: teamTableContract,
-                      method: 'updateTableDynamic' as string,
-                      params: [
-                        nft.metadata.id,
-                        [
-                          'name',
-                          'description',
-                          'image',
-                          'twitter',
-                          'communications',
-                          'website',
-                          'view',
-                          'formId',
-                        ],
-                        [
-                          cleanedTeamData.name,
-                          cleanedTeamData.description,
-                          imageIpfsLink,
-                          formattedTeamTwitter,
-                          formattedTeamCommunications,
-                          formattedTeamWebsite,
-                          cleanedTeamData.view,
-                          formResponseId,
-                        ],
-                      ],
-                    })
-
-                    const receipt = await sendAndConfirmTransaction({
-                      transaction,
-                      account,
-                    })
-
-                    if (receipt) {
-                      toast.success('Profile Edited Successfully')
-                      setEnabled(false)
-                      // Wait until the new data is indexed by Tableland, then
-                      // refresh so the updated image/details show immediately.
-                      const tableName = TEAM_TABLE_NAMES[getChainSlug(selectedChain)]
-                      const statement = `SELECT id, name, description, image FROM ${tableName} WHERE id = ${nft.metadata.id}`
-                      const expectedName = unescapeQuotes(cleanedTeamData.name ?? '')
-                      const expectedDescription = unescapeQuotes(cleanedTeamData.description ?? '')
-                      await waitForRow({
-                        statement,
-                        checkCondition: (rows) => {
-                          const row = Array.isArray(rows) ? rows[0] : undefined
-                          return (
-                            !!row &&
-                            row.image === imageIpfsLink &&
-                            row.name === expectedName &&
-                            (row.description ?? '') === expectedDescription
-                          )
-                        },
-                        pollInterval: 3000,
-                        maxRetries: 20,
-                        cacheBusting: true,
-                      })
-                      router.reload()
-                    }
-                  } catch (err) {
-                    console.log(err)
-                    toast.error('Something went wrong updating your profile. Please try again.')
-                  }
-                }}
-              />
-            </div>
+        </div>
+      )}
+      {stage === 2 && (
+        <div className={form.form}>
+          <div>
+            <h3 className={styles.stepTitle}>New email address</h3>
+            <p className={form.hint} role="status">
+              {isSavingEmail
+                ? 'Saving the email. This can take up to half a minute.'
+                : 'Fill in this form and send it. Scroll inside it if you don’t see the button.'}
+            </p>
           </div>
-        )}
-      </div>
-    </Modal>
+          <Widget
+            className={styles.typeform}
+            id={process.env.NEXT_PUBLIC_TYPEFORM_TEAM_EMAIL_FORM_ID as string}
+            onSubmit={submitTypeform}
+            height={500}
+          />
+          <div>
+            <button
+              type="button"
+              className={form.quiet}
+              disabled={isSavingEmail}
+              onClick={() => setStage(3)}
+            >
+              Keep the current email
+            </button>
+          </div>
+        </div>
+      )}
+      {stage === 3 && (
+        <form className={form.form} onSubmit={pressOnSubmit('team-profile-save')} noValidate>
+          {formResponseId !== saved('formId') && (
+            <p className={form.notice} data-tone="good">
+              Your new email is ready. It is used once you save the changes.
+            </p>
+          )}
+          <TeamMetadataForm
+            teamData={teamData}
+            setTeamData={setTeamData}
+            nameError={checked && !teamData.name.trim() ? 'Enter a team name.' : undefined}
+          />
+          <div>
+            <ConditionCheckbox
+              id="team-permanent-input"
+              label="I understand that this information is stored permanently and publicly."
+              agreedToCondition={agreedToOnChainData}
+              setAgreedToCondition={setAgreedToOnChainData}
+            />
+          </div>
+          <button type="submit" hidden />
+        </form>
+      )}
+    </SiteDialog>
   )
 }

@@ -3,19 +3,9 @@ module.exports = {
     './pages/**/*.{js,ts,jsx,tsx}',
     './components/**/*.{js,ts,jsx,tsx}',
     // The files in lib/ that name classes the site uses. Only files listed here are read.
+    './lib/layout/{styles,variants}.ts',
     './lib/discord/*.tsx',
     './lib/dashboard/dashboard-utils.ts/discord-config.ts',
-    './lib/nance/useProposalStatus.tsx',
-  ],
-  // Used only from files in lib/ that `content` does not list.
-  safelist: [
-    // lib/layout/variants.ts
-    'max-w-[300px]',
-    'max-w-[500px]',
-    // lib/layout/styles.ts
-    'placeholder:text-slate-400',
-    'focus:border-slate-500',
-    'focus:ring-slate-500/20',
   ],
   theme: {
     extend: {
@@ -35,7 +25,7 @@ module.exports = {
         navwide: '1650px',
       },
       fontFamily: {
-        heading: ['Archivo', 'sans-serif'],
+        heading: ['Bricolage Grotesque', 'system-ui', 'sans-serif'],
         RobotoMono: ['Roboto Mono', 'sans-serif'],
         Lato: ['Lato', 'sans-serif'],
       },

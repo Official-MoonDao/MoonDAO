@@ -1,10 +1,12 @@
 import Image from 'next/image'
+import Backdrop from '@/components/home/citizen/Backdrop'
+import styles from '@/components/home/citizen/CitizenHome.module.css'
+import Reveal from '@/components/home/citizen/Reveal'
+import s from '@/components/home/citizen/Sections.module.css'
 import CtaButton from '@/components/home/landing/CtaButton'
-import Reveal from '@/components/home/landing/Reveal'
-import SectionHeading from '@/components/home/landing/SectionHeading'
-import AdaptiveImage from '@/components/layout/AdaptiveImage'
-import PrintGrain from './PrintGrain'
+import c from '@/components/join/Campaign.module.css'
 import { FLOWN_CITIZENS, SeatFinePrint } from './SeatHero'
+import seat from './Seat.module.css'
 
 const SEAT_STEPS = [
   {
@@ -21,58 +23,46 @@ const SEAT_STEPS = [
   },
 ]
 
-type SeatStoryProps = {
-  href: string
-  frank?: { name: string; image?: string | null }
-}
-
 /**
  * The second screen of /citizenship/seat: who has already flown, what the
  * open seat is, and the three steps from Citizen to candidate. Every claim
  * comes from the Overview Effect Flight update and terms.
  */
-export default function SeatStory({ href, frank }: SeatStoryProps) {
+export default function SeatStory({ href }: { href: string }) {
   return (
     <>
       <section
         data-cta-location="paid_landing_seat_proof"
-        className="relative bg-gradient-to-b from-[#02030c] via-[#0c1878] to-[#1b2fb0] py-14 md:py-24"
+        className={`${s.section} ${styles.print} ${seat.proof}`}
       >
-        <PrintGrain />
-        <div className="relative z-10 mx-auto w-full max-w-4xl px-5 md:px-10">
-          <SectionHeading
-            eyebrow="Track record"
-            title="Two Citizens have already flown"
-            description="MoonDAO sent them to space. Now the community is choosing who flies with Frank White."
-          />
-          <ul className="mt-8 grid grid-cols-2 gap-3 md:mt-12 md:gap-6">
+        <div className={styles.wrap}>
+          <Reveal className={c.head}>
+            <h2 className={styles.heading}>Two Citizens have already flown.</h2>
+            <p className={styles.lead}>
+              MoonDAO sent them to space. Now the community is choosing who flies with Frank White.
+            </p>
+          </Reveal>
+          <ul className={seat.prints}>
             {FLOWN_CITIZENS.map((person, i) => (
-              <Reveal key={person.name} delay={0.08 * i} className="h-full">
-                <li className="flex h-full flex-col overflow-hidden border-[5px] border-[#f6f3ff] bg-[#f6f3ff] shadow-[0_18px_50px_rgba(2,3,20,0.55)] md:border-8">
+              <Reveal as="li" picture key={person.name} delay={i * 70}>
+                <div className={seat.print}>
                   <Image
                     src={person.image}
                     alt={person.name}
                     width={600}
                     height={600}
-                    sizes="(min-width: 768px) 400px, 50vw"
-                    className="aspect-square w-full object-cover"
+                    sizes="(min-width: 600px) 430px, 90vw"
                   />
-                  <div className="flex flex-col gap-1 px-2 pb-3 pt-3 md:px-4 md:pb-5 md:pt-5">
-                    <span className="font-RobotoMono text-[10px] uppercase tracking-[0.12em] text-[#b3202c] md:text-xs md:tracking-[0.22em]">
-                      Flew to space · {person.year}
-                    </span>
-                    <h3 className="font-heading text-base font-semibold leading-tight text-[#0a1050] md:text-xl">
-                      {person.name}
-                    </h3>
-                    <p className="text-xs leading-relaxed text-[#0a1050]/80 md:text-base">
-                      {person.note}
-                    </p>
+                  <div className={seat.printWords}>
+                    <h3 className={seat.printName}>{person.name}</h3>
+                    <p>Flew to space in {person.year}.</p>
+                    <p>{person.note}</p>
                   </div>
-                </li>
+                </div>
               </Reveal>
             ))}
           </ul>
-          <p className="mt-4 text-center text-xs text-white/85 md:text-sm">
+          <p className={seat.note}>
             Both flew on rockets. The open seat is a different kind of flight, to the stratosphere.
           </p>
         </div>
@@ -80,100 +70,66 @@ export default function SeatStory({ href, frank }: SeatStoryProps) {
 
       <section
         data-cta-location="paid_landing_seat_offer"
-        className="relative overflow-hidden bg-gradient-to-b from-[#1b2fb0] via-[#10209a] to-[#0a1050] pb-14 md:py-24"
+        className={`${s.section} ${styles.print} ${seat.seat}`}
       >
-        <PrintGrain />
-        <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-col items-center gap-8 md:flex-row md:gap-14 md:px-10">
-          <div className="relative w-full shrink-0 md:w-[44%] md:border-8 md:border-[#f6f3ff] md:shadow-[0_18px_50px_rgba(2,3,20,0.55)]">
+        <div className={`${styles.wrap} ${c.split}`}>
+          <Reveal picture className={seat.seatPicture}>
             <Image
               src="/assets/citizenship-seat/open-seat.webp"
               alt="Illustration of two seats at a capsule window above the Earth: one taken, one empty and glowing"
               width={1100}
               height={1240}
-              sizes="(min-width: 768px) 44vw, 100vw"
-              className="h-auto w-full"
+              sizes="(min-width: 1024px) 44vw, 92vw"
             />
-            <PrintGrain />
-            {frank?.image && (
-              <AdaptiveImage
-                src={frank.image}
-                alt={frank.name}
-                width={160}
-                height={160}
-                className="absolute bottom-4 left-4 z-10 h-20 w-20 border-[3px] border-[#f6f3ff] object-cover md:h-24 md:w-24"
-              />
-            )}
-          </div>
-          <div className="flex flex-col items-start gap-5 px-6 md:px-0">
-            <Reveal>
-              <span className="inline-flex items-center gap-3 font-RobotoMono text-[11px] uppercase tracking-[0.28em] text-moon-gold">
-                <span className="h-px w-6 bg-moon-gold/70" />
-                The open seat
-              </span>
-            </Reveal>
-            <Reveal delay={0.1}>
-              <h2 className="font-heading text-2xl font-semibold leading-[1.15] text-white md:text-4xl">
-                One seat beside Frank. Who gets it?
-              </h2>
-            </Reveal>
-            <Reveal delay={0.15}>
-              <p className="max-w-xl text-base leading-relaxed text-white/90 md:text-lg">
-                Frank White, author of <em>The Overview Effect</em>, is flying with MoonDAO to the
-                stratosphere, in a pressurized capsule lifted by a balloon, not on a rocket. The
-                seat beside him is open, and the community will choose who fills it.
-              </p>
-            </Reveal>
-            <Reveal delay={0.2}>
-              <p className="font-heading text-lg font-semibold text-[#ffd873] md:text-xl">
-                It goes to a Citizen.
-              </p>
-            </Reveal>
-            <Reveal delay={0.25}>
-              <div className="flex flex-col items-start gap-2">
-                <CtaButton href={href} variant="primary">
-                  Become a Citizen
-                </CtaButton>
-                <SeatFinePrint className="text-xs text-white/80" />
-              </div>
-            </Reveal>
-          </div>
+            {/* Portrait: planetary.org */}
+            <Image
+              src="/assets/home-voices/frank-white.webp"
+              alt="Frank White"
+              width={220}
+              height={220}
+              className={seat.portrait}
+            />
+          </Reveal>
+          <Reveal className={seat.words}>
+            <h2 className={styles.heading}>One seat beside Frank. Who gets it?</h2>
+            <p className={styles.body}>
+              Frank White, author of <em>The Overview Effect</em>, is flying with MoonDAO to the
+              stratosphere, in a pressurized capsule lifted by a balloon, not on a rocket. The seat
+              beside him is open, and the community will choose who fills it.
+            </p>
+            <p className={`${styles.title} ${seat.goes}`}>It goes to a Citizen.</p>
+            <CtaButton href={href}>Become a Citizen</CtaButton>
+            <SeatFinePrint />
+          </Reveal>
         </div>
       </section>
 
       <section
         data-cta-location="paid_landing_seat_steps"
-        className="relative overflow-hidden bg-[#05061a] pb-14 pt-[172px] md:pb-24 md:pt-[max(17rem,19vw)]"
+        className={`${s.section} ${styles.print}`}
       >
-        <Image
-          src="/assets/citizenship-seat/runway.webp"
-          alt=""
-          width={2000}
-          height={1300}
-          sizes="(min-width: 768px) 100vw, 200vw"
-          className="absolute left-1/2 top-0 h-[560px] w-auto max-w-none -translate-x-1/2 md:h-auto md:w-full"
-        />
-        <PrintGrain />
-        <div className="relative z-10 mx-auto w-full max-w-[1100px] px-5 md:px-10">
-          <SectionHeading eyebrow="How it works" title="Three steps to the selection" />
-          <ol className="mt-8 grid grid-cols-1 gap-4 md:mt-12 md:grid-cols-3 md:gap-6">
+        <Backdrop src="/assets/citizenship-seat/runway.webp" focus="50% 0%">
+          <div className={seat.runwayShade} />
+        </Backdrop>
+        <div className={`${styles.wrap} ${seat.stepsHead}`}>
+          <Reveal>
+            <h2 className={styles.heading}>Three steps to the selection</h2>
+          </Reveal>
+          <Reveal as="ol" className={`${s.nextSteps} ${c.steps}`} delay={60}>
             {SEAT_STEPS.map((step, i) => (
-              <Reveal key={step.title} delay={0.08 * i} className="h-full">
-                <li className="flex h-full flex-col gap-3 border-t-4 border-[#ff2a3a] bg-[#070a2c] p-6 md:p-8">
-                  <span className="font-RobotoMono text-xs uppercase tracking-[0.28em] text-[#ffd873]">
-                    Step {i + 1}
-                  </span>
-                  <h3 className="font-heading text-lg font-semibold text-white md:text-xl">
-                    {step.title}
-                  </h3>
-                  <p className="text-sm leading-relaxed text-white/80 md:text-base">{step.body}</p>
-                </li>
-              </Reveal>
+              <li key={step.title} className={s.nextStep}>
+                <span className={s.nextNumber} aria-hidden>
+                  {i + 1}
+                </span>
+                <div>
+                  <h3 className={s.nextName}>{step.title}</h3>
+                  <p className={s.nextDetail}>{step.body}</p>
+                </div>
+              </li>
             ))}
-          </ol>
-          <div className="mt-8 flex justify-center">
-            <CtaButton href={href} variant="primary">
-              Become a Citizen
-            </CtaButton>
+          </Reveal>
+          <div className={seat.stepsCta}>
+            <CtaButton href={href}>Become a Citizen</CtaButton>
           </div>
         </div>
       </section>

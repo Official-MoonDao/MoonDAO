@@ -1,0 +1,495 @@
+/* The vote pages: elections, the path forward vote and old proposals.
+   Sits on the homepage's `.root` tokens (CitizenHome.module.css). */
+
+.status {
+  margin-top: 1rem;
+  color: var(--ink);
+}
+
+.status b {
+  font-weight: 600;
+}
+
+.status p + p {
+  margin-top: 0.15rem;
+  color: var(--muted);
+}
+
+/* The vote, with who voted beside it on wide screens. */
+.layout {
+  display: grid;
+  gap: 3rem;
+}
+
+.layout > * {
+  min-width: 0;
+}
+
+@media (min-width: 1000px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) minmax(19rem, 23rem);
+    gap: 3rem clamp(3rem, 6vw, 6rem);
+    align-items: start;
+  }
+}
+
+/* On phones the result comes before a long text and the voters after it. */
+@media (max-width: 999px) {
+  .beside {
+    display: contents;
+  }
+
+  .beside > .result {
+    order: -1;
+  }
+}
+
+@media (min-width: 1000px) {
+  .result + .voters {
+    margin-top: 2.25rem;
+  }
+}
+
+.beside .bars {
+  gap: 1.1rem;
+  margin-top: 1rem;
+}
+
+.sort {
+  margin-block: 0.9rem 0.25rem;
+}
+
+.read {
+  max-width: 75ch;
+}
+
+.retry {
+  min-height: 2.75rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+
+.stack {
+  display: grid;
+  gap: 2.5rem;
+}
+
+.section {
+  margin-top: clamp(3.5rem, 7vw, 5.5rem);
+}
+
+.inSection {
+  margin-top: 2rem;
+}
+
+.text {
+  max-width: 64ch;
+  margin-top: 0.75rem;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.lead {
+  max-width: 48ch;
+  margin-top: 0.6rem;
+  color: var(--muted);
+  font-size: 1.1875rem;
+  text-wrap: pretty;
+}
+
+.sub {
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: 1.375rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+
+.notice {
+  max-width: 64ch;
+  margin-top: 1rem;
+  padding: 0.9rem 1.1rem;
+  border-radius: 0.8rem;
+  background: var(--tile);
+}
+
+/* Results: one bar for each choice. */
+.bars {
+  display: grid;
+  gap: 1.6rem;
+  margin: 1.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.barHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.barName {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.barShare {
+  flex: none;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: 1.375rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.barTrack {
+  display: block;
+  height: 0.65rem;
+  margin-block: 0.5rem 0.4rem;
+  border-radius: 3px;
+  background: var(--tile);
+}
+
+.barTrack > span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.45);
+}
+
+.barTrack > .for {
+  background: #00a888;
+}
+
+.barTrack > .against {
+  background: #eb6263;
+}
+
+.barDetail {
+  color: var(--faint);
+}
+
+/* A small heading's list of facts. */
+.facts {
+  max-width: 52rem;
+  margin: 1.25rem 0 0;
+}
+
+.facts > div {
+  display: grid;
+  gap: 0.15rem 1.5rem;
+  padding-block: 0.8rem;
+  border-top: 1px solid var(--rule);
+}
+
+.facts dt {
+  color: var(--faint);
+}
+
+.facts dd {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+@media (min-width: 640px) {
+  .facts > div {
+    grid-template-columns: 15rem minmax(0, 1fr);
+  }
+}
+
+.steps {
+  display: grid;
+  gap: 0.6rem;
+  max-width: 64ch;
+  margin: 1.1rem 0 0;
+  padding-left: 1.4rem;
+  color: var(--muted);
+  list-style: decimal;
+}
+
+.steps li {
+  padding-left: 0.35rem;
+}
+
+.steps li::marker {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Who or what is on the ballot, or an option with its details. */
+.entries {
+  display: grid;
+  max-width: 52rem;
+  margin: 1.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entry {
+  padding-block: 1.25rem;
+  border-top: 1px solid var(--rule);
+}
+
+.entry > p {
+  max-width: 64ch;
+  margin-top: 0.35rem;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.entryName {
+  font-size: 1.1875rem;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.entryName span {
+  color: var(--faint);
+  font-size: 1.0625rem;
+  font-weight: 400;
+}
+
+/* Opens in place. */
+.more {
+  max-width: 52rem;
+  border-top: 1px solid var(--rule);
+}
+
+.more:last-of-type {
+  border-bottom: 1px solid var(--rule);
+}
+
+.entry .more,
+.entry .more:last-of-type {
+  border: 0;
+}
+
+.more summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 3.25rem;
+  padding-block: 0.7rem;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.more summary::-webkit-details-marker {
+  display: none;
+}
+
+.more summary svg {
+  flex: none;
+  transition: transform 200ms var(--ease-ui);
+}
+
+.more[open] > summary svg {
+  transform: rotate(180deg);
+}
+
+.entry .more summary {
+  justify-content: flex-start;
+  gap: 0.5rem;
+  width: max-content;
+  max-width: 100%;
+  min-height: 2.75rem;
+}
+
+.moreBody {
+  padding-bottom: 1.25rem;
+}
+
+.moreBody > :is(p, ul) {
+  max-width: 64ch;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.moreBody > ul {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.75rem 0 0;
+  padding-left: 1.2rem;
+  list-style: disc;
+}
+
+.moreBody > * + p {
+  margin-top: 0.75rem;
+}
+
+.moreBody :is(h3, h4) {
+  font-weight: 600;
+}
+
+.moreBody :is(h3, h4) + p {
+  margin-top: 0.2rem;
+}
+
+.moreBody p + :is(h3, h4) {
+  margin-top: 1.1rem;
+}
+
+.moreBody .facts {
+  margin-top: 0;
+}
+
+.moreBody .facts > div:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.video {
+  width: 100%;
+  max-width: 44rem;
+  margin-top: 1.25rem;
+}
+
+/* Voting: the choices, then the voting power and the button. */
+.cast {
+  display: grid;
+  gap: 1.25rem;
+  margin-top: 1.75rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--rule);
+}
+
+@media (min-width: 640px) {
+  .cast {
+    grid-template-columns: minmax(0, 1fr) minmax(14rem, auto);
+    align-items: center;
+  }
+}
+
+.power {
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: 1.75rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.label {
+  color: var(--faint);
+}
+
+.warn {
+  margin-top: 0.4rem;
+  color: var(--bad);
+}
+
+.good {
+  margin-top: 0.4rem;
+  color: var(--good);
+}
+
+.inline {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 0.4);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+
+.options {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 52rem;
+  margin: 1.5rem 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 0.9rem;
+  padding: 1.1rem;
+  border-radius: 0.9rem;
+  background: var(--tile);
+  cursor: pointer;
+}
+
+.option:has(input:checked) {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+.option input {
+  width: 1.35rem;
+  height: 1.35rem;
+  margin: 0.1rem 0 0;
+  accent-color: var(--sun);
+}
+
+.option input:focus-visible {
+  outline: none;
+}
+
+.option:has(input:focus-visible) {
+  outline: 2px solid var(--sun);
+  outline-offset: 2px;
+}
+
+.option b {
+  font-weight: 600;
+}
+
+.option span {
+  display: block;
+}
+
+.option b + span,
+.option span + span {
+  margin-top: 0.25rem;
+  color: var(--muted);
+}
+
+/* Doubled, to outrank the look the wallet button brings. */
+.wide.wide {
+  width: 100%;
+}
+
+.status a:focus-visible,
+.more summary:focus-visible,
+.inline:focus-visible,
+.retry:focus-visible {
+  border-radius: 0.3rem;
+  outline: 2px solid var(--sun);
+  outline-offset: 3px;
+}
+
+@media (hover: hover) {
+  .more summary:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.25em;
+  }
+
+  .option:hover {
+    background: rgb(255 255 255 / 0.11);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .more summary svg {
+    transition: none;
+  }
+}

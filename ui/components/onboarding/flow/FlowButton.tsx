@@ -1,19 +1,23 @@
 import { ButtonHTMLAttributes, forwardRef, ReactNode } from 'react'
+import home from '@/components/home/citizen/CitizenHome.module.css'
+import form from '@/components/layout/Form.module.css'
 import Spinner from './Spinner'
+import flow from './Flow.module.css'
 
 type FlowButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: 'primary' | 'secondary' | 'quiet'
+  /** `danger` deletes something. `small` sits in a row. `quiet` is underlined words. */
+  variant?: 'primary' | 'secondary' | 'danger' | 'small' | 'quiet'
   pending?: boolean
   pendingLabel?: ReactNode
   icon?: ReactNode
 }
 
 const VARIANTS = {
-  primary:
-    'min-h-[48px] w-full rounded-xl bg-white px-5 text-[15px] font-semibold text-black hover:bg-slate-200',
-  secondary:
-    'min-h-[48px] w-full rounded-xl bg-white/[0.12] px-5 text-[15px] font-semibold text-white hover:bg-white/[0.18]',
-  quiet: 'min-h-[44px] rounded-lg px-3 text-sm font-medium text-slate-300 hover:text-white',
+  primary: `${home.button} ${flow.fill}`,
+  secondary: `${home.ghost} ${flow.fill}`,
+  danger: `${home.button} ${flow.fill} ${flow.danger}`,
+  small: form.small,
+  quiet: `${form.quiet} ${flow.quiet}`,
 }
 
 /**
@@ -40,9 +44,9 @@ const FlowButton = forwardRef<HTMLButtonElement, FlowButtonProps>(function FlowB
       type={type}
       disabled={disabled || pending}
       aria-busy={pending || undefined}
-      className={`relative inline-flex select-none items-center justify-center gap-2.5 transition-[background-color,border-color,color,transform,opacity] duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2 focus-visible:ring-offset-black active:scale-[0.985] motion-reduce:active:scale-100 ${
-        pending ? 'cursor-progress' : 'disabled:cursor-not-allowed disabled:opacity-40'
-      } ${VARIANTS[variant]} ${className}`}
+      className={`${VARIANTS[variant]} ${
+        pending ? flow.busy : disabled ? flow.off : ''
+      } ${className}`}
       {...rest}
     >
       {pending ? <Spinner /> : icon}

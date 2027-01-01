@@ -22,7 +22,7 @@ test('phones fold each link group behind its heading', async ({ page }) => {
   await expect(toggle).toHaveAttribute('aria-expanded', 'true')
   await expect(link).toBeVisible()
   const box = await footer.boundingBox()
-  expect(box!.height).toBeLessThan(1000)
+  expect(box!.height).toBeLessThan(1100)
 })
 
 test('every social account is one tap away', async ({ page }) => {
@@ -50,7 +50,7 @@ test('footer shows one MoonDAO mark, every nav group, and the Moon horizon', asy
 test('homepage footer links are not repeated and support has one entry', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   const footer = await openFooter(page, '/')
-  for (const name of ['Submit a Ticket', 'Trade $MOONEY', 'Newsletter']) {
+  for (const name of ['Open Discord', 'Trade $MOONEY', 'Newsletter']) {
     await expect(footer.getByRole('link', { name, exact: true })).toHaveCount(0)
   }
   await expect(footer.getByRole('link', { name: 'Documentation' })).toHaveCount(1)

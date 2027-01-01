@@ -1,5 +1,5 @@
+import { IdentificationIcon, WalletIcon } from '@heroicons/react/24/outline'
 import { DEFAULT_CHAIN_V5 } from 'const/config'
-import Image from 'next/image'
 import { useRouter } from 'next/router'
 import { useEffect, useState } from 'react'
 import { readContract, toEther } from 'thirdweb'
@@ -11,97 +11,101 @@ import {
 } from '@/lib/subscription/citizenCheckout'
 import viemChains from '@/lib/viem/viemChains'
 import { useFundWallet } from '@/lib/wallet/hooks'
-import Frame from '@/components/layout/Frame'
-import Action from './Action'
+import ProfileSection from '../profile/ProfileSection'
+import styles from '../profile/Records.module.css'
 
+/** What someone who isn't a Citizen yet can do next: join, or first add the money for it. */
 export default function GuestActions({ address, nativeBalance, citizenContract }: any) {
   const router = useRouter()
 
-  const [canBuyCitizen, setCanBuyCitizen] = useState(false)
+  // Undefined until the price is known.
+  const [totalCost, setTotalCost] = useState<number>()
+  const [failed, setFailed] = useState(false)
 
   const { fundWallet } = useFundWallet()
   const checkoutLive = useCitizenCheckoutLive()
 
   useEffect(() => {
-    async function checkIfCanBuyCitizen() {
-      const cost = await readContract({
-        contract: citizenContract,
-        method: 'getRenewalPrice' as string,
-        params: [address, 365 * 24 * 60 * 60],
-      })
+    let cancelled = false
+    async function readCost() {
+      try {
+        const cost = await readContract({
+          contract: citizenContract,
+          method: 'getRenewalPrice' as string,
+          params: [address, 365 * 24 * 60 * 60],
+        })
 
-      const pay = await walletPaymentForTreasury(
-        citizenContract.chain ?? DEFAULT_CHAIN_V5,
-        BigInt(cost.toString())
-      )
-      const estimatedMaxGas = L2_GAS_BUDGET_ETH
-      const totalCost = Number(toEther(pay)) + estimatedMaxGas
-
-      if (nativeBalance >= totalCost) {
-        setCanBuyCitizen(true)
-      } else {
-        setCanBuyCitizen(false)
+        const pay = await walletPaymentForTreasury(
+          citizenContract.chain ?? DEFAULT_CHAIN_V5,
+          BigInt(cost.toString())
+        )
+        if (!cancelled) setTotalCost(Number(toEther(pay)) + L2_GAS_BUDGET_ETH)
+      } catch (error) {
+        console.error('Failed to read the citizenship price:', error)
+        if (!cancelled) setFailed(true)
       }
     }
 
-    if (address && citizenContract) checkIfCanBuyCitizen()
-  }, [address, nativeBalance, citizenContract])
+    setTotalCost(undefined)
+    setFailed(false)
+    if (address && citizenContract) readCost()
+    return () => {
+      cancelled = true
+    }
+  }, [address, citizenContract])
+
+  const isChecking = address && citizenContract && totalCost === undefined && !failed
+  // The join page shows the price too, so it is the way on when the price can't be read here.
+  const canBuyCitizen = failed || (totalCost !== undefined && nativeBalance >= totalCost)
 
   return (
-    <div id="guest-actions-container" className="py-5 md:px-5 md:py-0 z-30">
-      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-5 pr-12">
-        <div className="flex gap-5 opacity-[50%]">
-          <h2 className="header font-heading font-semibold">Next Steps</h2>
-        </div>
-      </div>
-      <Frame
-        noPadding
-        marginBottom="0px"
-        bottomRight="2vmax"
-        topRight="2vmax"
-        topLeft="10px"
-        bottomLeft="2vmax"
-      >
-        <div className="mt-2 mb-5 grid grid-cols-1 gap-4 h-full">
-          {canBuyCitizen ? (
-            <Action
-              title="Become a Citizen"
-              description="Create your profile and join the Space Acceleration Network to take the next step in your journey and join a global movement dedicated to humanity expanding beyond Earth."
-              icon={
-                <Image src="/assets/icon-job.svg" alt="Browse open jobs" height={30} width={30} />
-              }
-              onClick={() => {
-                trackJoinCtaClick({ cta_location: 'dashboard', plan: 'citizen' })
-                router.push('/citizen')
-              }}
-            />
-          ) : (
-            <Action
-              title="Add Funds"
-              description={
-                checkoutLive
-                  ? 'Add funds to your account right here on the website so you can become a Citizen of the Space Acceleration Network. A quarter of the yearly fee buys MOONEY, and you can claim its voting power from your dashboard.'
-                  : 'Add funds to your account right here on the website so you can become a Citizen of the Space Acceleration Network. You will need enough for one year of citizenship, plus a small network fee.'
-              }
-              icon={
-                <Image
-                  src="/assets/icon-project.svg"
-                  alt="Submit a proposal"
-                  height={30}
-                  width={30}
-                />
-              }
-              onClick={() => {
-                if (address)
-                  fundWallet({
-                    address,
-                    options: { chain: viemChains['arbitrum'] },
-                  })
-              }}
-            />
-          )}
-        </div>
-      </Frame>
+    <div id="guest-actions-container">
+      <ProfileSection title="Next step">
+        {isChecking ? (
+          <div className={styles.waiting} role="status">
+            <span className="sr-only">Checking your balance</span>
+          </div>
+        ) : canBuyCitizen ? (
+          <button
+            type="button"
+            className={styles.tile}
+            onClick={() => {
+              trackJoinCtaClick({ cta_location: 'dashboard', plan: 'citizen' })
+              router.push('/citizen')
+            }}
+          >
+            <IdentificationIcon />
+            <span>
+              <span className={styles.tileTitle}>Become a Citizen</span>
+              <span className={styles.tileText}>
+                Create your profile and join the Space Acceleration Network.
+              </span>
+            </span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            className={styles.tile}
+            onClick={() => {
+              if (address)
+                fundWallet({
+                  address,
+                  options: { chain: viemChains['arbitrum'] },
+                })
+            }}
+          >
+            <WalletIcon />
+            <span>
+              <span className={styles.tileTitle}>Add funds</span>
+              <span className={styles.tileText}>
+                To become a Citizen you need enough for one year, plus a small network fee.
+                {checkoutLive &&
+                  ' A quarter of the yearly fee buys MOONEY, and you can claim its voting power from your dashboard.'}
+              </span>
+            </span>
+          </button>
+        )}
+      </ProfileSection>
     </div>
   )
 }

@@ -11,20 +11,9 @@ import { moonPayCurrencyCode } from '@/lib/moonpay/widget'
 import type { OnrampAsset } from '@/lib/onramp/assets'
 import { defaultFiatCurrencyForCountry } from '@/lib/onramp/fiatCurrency'
 import { getPrivyUserData } from '@/lib/privy'
+import { bearerToken, isValidEvmAddress } from '@/lib/privy/requestAuth'
 
 const MAX_AMOUNT: Record<OnrampAsset, number> = { ETH: 5, USDC: 10_000 }
-
-function getAccessTokenFromReq(req: NextApiRequest): string | null {
-  const authHeader = req.headers.authorization
-  if (authHeader?.startsWith('Bearer ')) {
-    return authHeader.slice('Bearer '.length).trim()
-  }
-  return null
-}
-
-function isValidEvmAddress(addr: unknown): addr is string {
-  return typeof addr === 'string' && /^0x[0-9a-fA-F]{40}$/.test(addr)
-}
 
 function verifiedEmail(userData: any): string | undefined {
   const accounts: any[] = userData?.linked_accounts ?? []
@@ -73,7 +62,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     return res.status(400).json({ error: 'Enter a valid amount.' })
   }
 
-  const accessToken = getAccessTokenFromReq(req)
+  const accessToken = bearerToken(req)
   if (!accessToken) {
     return res.status(401).json({ error: 'You must be signed in to buy crypto.' })
   }

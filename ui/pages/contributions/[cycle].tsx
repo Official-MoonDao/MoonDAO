@@ -10,7 +10,7 @@ import styles from '@/components/contribution/Contributions.module.css'
 import DirectoryShell from '@/components/directory/DirectoryShell'
 import home from '@/components/home/citizen/CitizenHome.module.css'
 import WebsiteHead from '@/components/layout/Head'
-import { NoticeFooter } from '@/components/layout/NoticeFooter'
+import { HELP_NOTICE, NoticeFooter } from '@/components/layout/NoticeFooter'
 
 type ContributionReportPageProps = {
   report: Report
@@ -37,13 +37,7 @@ export default function ContributionReportPage({ report }: ContributionReportPag
       >
         <ContributionReport html={report.bodyHtml} footnote={report.footnote} />
       </DirectoryShell>
-      <NoticeFooter
-        defaultTitle="Need Help?"
-        defaultDescription="Submit a ticket in the support channel on MoonDAO's Discord!"
-        defaultButtonText="Submit a Ticket"
-        defaultButtonLink="https://moondao.com/discord"
-        isFullwidth
-      />
+      <NoticeFooter {...HELP_NOTICE} isFullwidth />
     </>
   )
 }

@@ -46,7 +46,7 @@ describe('<RenewalsReportView />', () => {
     )
     // Four Teams and one just-expired Citizen: 1.467 ETH.
     cy.get('[data-testid="renewals-value"]').should('have.text', '$2,201')
-    cy.contains('3 fall due on 2027-02-13')
+    cy.contains('3 fall due on February 13, 2027')
     cy.contains('1 left out because the expiry could not be read')
     cy.get('[data-testid^="renewal-team-"]').should('have.length', 4)
     cy.get('[data-testid="renewal-team-1"]').contains('Website').should('not.exist')

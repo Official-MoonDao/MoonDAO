@@ -63,6 +63,7 @@ import OperationsPanel, { operationsTone, type JobRow } from './OperationsPanel'
 import ScorePanel from './ScorePanel'
 import BuilderScene, { SceneFallback } from './LazyBuilderScene'
 import ShareBaseModal from './ShareBaseModal'
+import styles from './Builder.module.css'
 import {
   buildAssetCatalog,
   type AssetInfo,
@@ -781,7 +782,8 @@ export default function MyMoonbase() {
   const isEmpty = layout.items.length === 0 && layout.roads.length === 0
 
   return (
-    <div className="relative h-[calc(100vh-4rem)] w-full overflow-hidden bg-black">
+    <div className={`${styles.stage} relative w-full overflow-hidden bg-black`}>
+      <h1 className="sr-only">My Moonbase</h1>
       <div
         className="absolute inset-0"
         role="region"
@@ -822,7 +824,7 @@ export default function MyMoonbase() {
               <div className="flex items-center justify-between gap-2">
                 <Link
                   href="/moonbase"
-                  className="-ml-1 inline-flex items-center gap-1 rounded-md text-[13px] text-white/60 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+                  className="-ml-1 inline-flex items-center gap-1 rounded-md text-sm text-white/70 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
                 >
                   <ChevronLeftIcon className="h-3.5 w-3.5" />
                   Moon Base Zero
@@ -830,7 +832,7 @@ export default function MyMoonbase() {
                 <button
                   type="button"
                   onClick={openShare}
-                  className={`${HUD_PRIMARY} h-8 px-3 text-[13px]`}
+                  className={`${HUD_PRIMARY} h-8 px-3 text-sm`}
                 >
                   Share
                 </button>
@@ -842,10 +844,10 @@ export default function MyMoonbase() {
                 placeholder={DEFAULT_BASE_NAME}
                 aria-label="Name your base"
                 spellCheck={false}
-                className="-ml-2 mt-2 w-[calc(100%+1rem)] truncate rounded-md bg-transparent px-2 py-1 text-xl font-semibold tracking-[-0.01em] text-white outline-none transition-colors placeholder:text-white/40 hover:bg-white/[0.06] focus:bg-white/[0.08]"
+                className="-ml-2 mt-2 w-[calc(100%+1rem)] truncate rounded-md bg-transparent px-2 py-1 text-xl font-semibold tracking-[-0.01em] text-white outline-none transition-colors placeholder:text-white/60 hover:bg-white/[0.06] focus:bg-white/[0.08]"
               />
               <div className="flex items-center justify-between gap-2">
-                <p className="text-[13px] text-white/50">
+                <p className="text-sm text-white/70">
                   {assetCount} {assetCount === 1 ? 'machine' : 'machines'}, {sceneryCount} scenery,{' '}
                   {layout.roads.length} road
                 </p>
@@ -855,7 +857,7 @@ export default function MyMoonbase() {
                   type="button"
                   onClick={() => togglePanel('operations')}
                   aria-expanded={panel === 'operations'}
-                  className={`${HUD_SECONDARY} h-9 px-2 text-[13px] ${
+                  className={`${HUD_SECONDARY} h-9 px-2 text-sm ${
                     panel === 'operations' ? 'bg-white/[0.18]' : ''
                   }`}
                 >
@@ -870,7 +872,7 @@ export default function MyMoonbase() {
                   type="button"
                   onClick={() => togglePanel('score')}
                   aria-expanded={scoreOpen}
-                  className={`${HUD_SECONDARY} h-9 px-2 text-[13px] ${
+                  className={`${HUD_SECONDARY} h-9 px-2 text-sm ${
                     scoreOpen ? 'bg-white/[0.18]' : ''
                   }`}
                 >
@@ -885,7 +887,7 @@ export default function MyMoonbase() {
                   type="button"
                   onClick={() => togglePanel('hardware')}
                   aria-expanded={panel === 'hardware'}
-                  className={`${HUD_SECONDARY} h-9 px-2 text-[13px] ${
+                  className={`${HUD_SECONDARY} h-9 px-2 text-sm ${
                     panel === 'hardware' ? 'bg-white/[0.18]' : ''
                   }`}
                 >
@@ -905,7 +907,7 @@ export default function MyMoonbase() {
                     <span className="block truncate text-sm font-medium text-white">
                       {rankHeadline(standing, listed)}
                     </span>
-                    <span className="block truncate text-[13px] text-white/50">
+                    <span className="block truncate text-sm text-white/70">
                       {listed
                         ? rivalLine(standing, baseScore.data.score.total) || 'On the leaderboard'
                         : 'Join the leaderboard to take the place'}
@@ -914,7 +916,7 @@ export default function MyMoonbase() {
                   <button
                     type="button"
                     onClick={openScore}
-                    className={`shrink-0 text-[13px] text-white/70 ${HUD_LINK}`}
+                    className={`shrink-0 text-sm text-white/70 ${HUD_LINK}`}
                   >
                     Leaderboard
                   </button>
@@ -922,7 +924,7 @@ export default function MyMoonbase() {
               )}
               <p
                 role="status"
-                className={`mt-3 text-[13px] leading-relaxed ${saveNote.warn ? 'text-amber-200' : 'text-white/45'}`}
+                className={`mt-3 text-sm leading-relaxed ${saveNote.warn ? 'text-amber-200' : 'text-white/70'}`}
               >
                 {saveNote.text}
                 {sync.status === 'error' && (
@@ -936,7 +938,7 @@ export default function MyMoonbase() {
               </p>
               {sync.status === 'conflict' && (
                 <div className="mt-3 rounded-lg bg-amber-200/10 p-3">
-                  <p className="text-[13px] leading-relaxed text-amber-100">
+                  <p className="text-sm leading-relaxed text-amber-100">
                     Your account already holds a different base, saved from somewhere else. Which
                     one do you want to keep? The other is replaced.
                   </p>
@@ -944,7 +946,7 @@ export default function MyMoonbase() {
                     <button
                       type="button"
                       onClick={sync.keepMine}
-                      className={`${HUD_SECONDARY} flex-1 px-2 py-1.5 text-[13px]`}
+                      className={`${HUD_SECONDARY} flex-1 px-2 py-1.5 text-sm`}
                     >
                       Keep this one
                     </button>
@@ -955,7 +957,7 @@ export default function MyMoonbase() {
                         setSelectedId(null)
                         sync.loadSaved()
                       }}
-                      className={`${HUD_SECONDARY} flex-1 px-2 py-1.5 text-[13px]`}
+                      className={`${HUD_SECONDARY} flex-1 px-2 py-1.5 text-sm`}
                     >
                       Load the saved one
                     </button>

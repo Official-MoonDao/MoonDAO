@@ -659,7 +659,7 @@ function Preview({
         {verdict && (
           <Html position={[0, 3, 0]} center zIndexRange={[5, 0]} style={{ pointerEvents: 'none' }}>
             <div
-              className={`-translate-y-14 whitespace-nowrap rounded-lg border bg-black/85 px-2.5 py-1.5 text-[11px] leading-snug shadow-lg ${
+              className={`-translate-y-14 whitespace-nowrap rounded-lg border bg-[#101113]/90 px-3 py-2 text-sm leading-snug ${
                 verdict.tone === 'bad'
                   ? 'border-red-400/60 text-red-200'
                   : verdict.tone === 'warn'

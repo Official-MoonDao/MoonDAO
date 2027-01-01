@@ -13,15 +13,13 @@ import type { GetServerSideProps } from 'next'
 import dynamic from 'next/dynamic'
 import { OG_IMAGE_HEIGHT, OG_IMAGE_WIDTH, previewOrigin } from '@/lib/og/preview'
 import { challengeQuery, parseChallenge, SHARE_PATH, type Challenge } from '@/lib/touchdown/share'
+import { GameLoading } from '@/components/games/GameStart'
+import { TOUCHDOWN } from '@/components/games/intros'
 import Head from '@/components/layout/Head'
 
 const TouchdownGame = dynamic(() => import('@/components/touchdown/TouchdownGame'), {
   ssr: false,
-  loading: () => (
-    <div className="flex h-[100dvh] w-full items-center justify-center bg-black text-sm font-semibold tracking-widest text-white/60">
-      BUILDING THE MOON…
-    </div>
-  ),
+  loading: () => <GameLoading game={TOUCHDOWN} />,
 })
 
 type Props = { challenge: Challenge | null }

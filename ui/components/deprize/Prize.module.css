@@ -9,14 +9,6 @@
 
 /* For pieces that also appear inside the Moonbase panels. */
 .standalone {
-  --signal: #ff2f45;
-  --ink: #ffffff;
-  --muted: rgb(255 255 255 / 0.84);
-  --faint: rgb(255 255 255 / 0.74);
-  --rule: rgb(255 255 255 / 0.24);
-  --sun: #ffce5c;
-  --ease-ui: cubic-bezier(0.23, 1, 0.32, 1);
-
   color: var(--ink);
   font-size: 1.0625rem;
   line-height: 1.5;
@@ -25,7 +17,6 @@
 .page,
 .dialog,
 .standalone {
-  --tile: rgb(255 255 255 / 0.07);
   --well: rgb(7 11 52 / 0.55);
 }
 
