@@ -149,7 +149,7 @@ export default function Job({
             {job.endTime
               ? `This listing ended on ${formatDate(job.endTime)}.`
               : 'This listing ended.'}{' '}
-            Only its managers see it. Edit it to post it again.
+            It&rsquo;s off the jobs board. Edit it to post it again.
           </p>
         )}
 

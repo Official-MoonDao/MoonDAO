@@ -119,6 +119,8 @@ export default function DashboardTourModal({
             ref={iframeRef}
             src={src}
             title="Welcome, Citizen: a tour of your dashboard"
+            // The dialog keeps Tab inside itself, and only finds a player that has this.
+            tabIndex={0}
             className={film.fill}
             allow="autoplay; fullscreen; picture-in-picture"
             allowFullScreen

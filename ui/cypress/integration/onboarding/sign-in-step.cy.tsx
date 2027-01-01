@@ -25,6 +25,12 @@ const SignInStep: typeof SignInStepComponent =
 
 const CODE = '#onboarding-otp-input'
 
+/** What the browser does when it fills a field in one go. */
+const setValue = (input: HTMLInputElement, value: string) => {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value)
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+}
+
 const askForCode = () => {
   cy.get('#onboarding-email-input').type('ada@example.com')
   cy.get('#onboarding-email-button').click()
@@ -52,18 +58,44 @@ describe('<SignInStep />', () => {
     cy.contains('[role="status"]', 'Signing you in').should('be.visible')
   })
 
+  it('keeps a digit typed in the same frame as the last step goes away', () => {
+    cy.mount(<SignInStep title="Sign in" />)
+    askForCode()
+    cy.get(CODE).then(async ($input) => {
+      const lost: string[] = []
+      let typed = ''
+      for (let frame = 0; frame < 45; frame++) {
+        await new Promise(requestAnimationFrame)
+        const now = ($input[0] as HTMLInputElement).value
+        if (now !== typed) lost.push(`${typed} became ${now}`)
+        typed = now.length < 5 ? `${now}${frame % 10}` : ''
+        setValue($input[0] as HTMLInputElement, typed)
+      }
+      expect(lost).to.deep.equal([])
+    })
+  })
+
   it('takes a pasted code with spaces in it', () => {
     cy.mount(<SignInStep title="Sign in" />)
     askForCode()
-    cy.get(CODE)
-      .invoke('val', '')
-      .then(($input) => {
-        const input = $input[0] as HTMLInputElement
-        const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
-        set.call(input, ' 123 456 ')
-        input.dispatchEvent(new Event('input', { bubbles: true }))
-      })
+    cy.get(CODE).then(($input) => setValue($input[0] as HTMLInputElement, ' 123 456 '))
     cy.get('@loginWithCode').should('have.been.calledOnceWith', { code: '123456' })
+  })
+
+  it('puts digits at the end, and lets a pasted code replace them', () => {
+    cy.mount(<SignInStep title="Sign in" />)
+    askForCode()
+    cy.get(CODE).type('123')
+    cy.get(CODE).then(($input) => ($input[0] as HTMLInputElement).setSelectionRange(0, 0))
+    cy.get(CODE).click('left')
+    cy.get(CODE).type('4').should('have.value', '1234')
+    cy.get(CODE).then(($input) => {
+      const clipboardData = new DataTransfer()
+      clipboardData.setData('text', '987 654')
+      const paste = { clipboardData, bubbles: true, cancelable: true }
+      $input[0].dispatchEvent(new ClipboardEvent('paste', paste))
+    })
+    cy.get('@loginWithCode').should('have.been.calledOnceWith', { code: '987654' })
   })
 
   it('clears a wrong code, says so, and is ready for another', () => {

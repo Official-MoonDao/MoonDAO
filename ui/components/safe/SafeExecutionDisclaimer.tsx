@@ -39,7 +39,11 @@ export default function SafeExecutionDisclaimer({
       toast.success('Transaction executed.')
     } catch (error) {
       console.error('Error executing transaction:', error)
-      toast.error(safeErrorText(error) ?? "The transaction didn't go through. Try again.")
+      // It can also stop after the wallet sent it, so don't say that it failed.
+      toast.error(
+        safeErrorText(error) ??
+          "We couldn't confirm that it went through. If it leaves the list, it worked."
+      )
     }
   }
 
@@ -70,7 +74,7 @@ export default function SafeExecutionDisclaimer({
       <div data-testid="safe-modal-content">
         <SafeTransactionSummary
           transaction={transaction}
-          requiredConfirmations={transaction.confirmationsRequired || 0}
+          requiredConfirmations={transaction.confirmationsRequired || safeData.threshold}
           tokenBalances={tokenBalances}
         />
         <SafeTransactionData

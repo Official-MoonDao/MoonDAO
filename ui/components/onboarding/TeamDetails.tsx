@@ -80,7 +80,7 @@ export default function TeamDetails({
                   aria-invalid={descriptionError ? true : undefined}
                   aria-describedby={descriptionError ? 'team-description-error' : undefined}
                   onChange={(event) => setField('description', event.target.value)}
-                  className={form.field}
+                  className={`${form.field} block`}
                 />
                 {descriptionError && (
                   <p id="team-description-error" role="alert" className={form.error}>

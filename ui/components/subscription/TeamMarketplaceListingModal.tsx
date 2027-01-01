@@ -12,6 +12,7 @@ import toast from 'react-hot-toast'
 import { prepareContractCall, sendAndConfirmTransaction } from 'thirdweb'
 import sendDiscordMessage from '@/lib/discord/sendDiscordMessage'
 import { pinBlobOrFile } from '@/lib/ipfs/pinBlobOrFile'
+import { formatListingPrice } from '@/lib/marketplace/listing'
 import { listingDiscordEmbed, listingOgFieldsFrom } from '@/lib/og/preview'
 import { loadOwnerDisplayName } from '@/lib/project/loadOwnerDisplayName'
 import { isProjectOwnerId, parseOwnerId } from '@/lib/project/projectOwnerId'
@@ -154,7 +155,8 @@ export default function TeamMarketplaceListingModal({
     ['listing-description-input', !listingData.description.trim() && 'Add a description.'],
     [
       'listing-price-input',
-      listingData.price.trim() === '' && 'Add a price. Enter 0 if it is free.',
+      !Number.isFinite(parseFloat(listingData.price.replace(/,/g, ''))) &&
+        'Add a price. Enter 0 if it is free.',
     ],
     ['listing-start-time-input', isTimed && !startTime && 'Choose a start date.'],
     [
@@ -165,6 +167,8 @@ export default function TeamMarketplaceListingModal({
           : startTime >= endTime && 'Choose a date after the start date.'),
     ],
   ]
+  // The same rule as the listing itself, so nobody misses a zero.
+  const price = formatListingPrice(listingData, true)
   const errorFor = (id: string) =>
     (checked && problems.find(([field]) => field === id)?.[1]) || undefined
 
@@ -445,7 +449,11 @@ export default function TeamMarketplaceListingModal({
             />
           </div>
           {!isGift && (
-            <p className={form.hint}>Citizens pay this price. Everyone else pays 10% more.</p>
+            <p className={form.hint}>
+              {price.isFree
+                ? 'Citizens pay this price. Everyone else pays 10% more.'
+                : `Citizens pay ${price.display}. Everyone else pays 10% more: ${price.full}.`}
+            </p>
           )}
         </div>
 

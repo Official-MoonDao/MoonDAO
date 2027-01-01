@@ -32,7 +32,7 @@ describe('<BuyTeamListingModal />', () => {
   })
 
   it('Renders the component', () => {
-    cy.contains('h2', 'Buy a Listing').should('be.visible')
+    cy.contains('h2', 'Buy a listing').should('be.visible')
     cy.contains(listing.title).should('be.visible')
     cy.contains(listing.description).should('be.visible')
     cy.contains(`${listing.price} ${listing.currency}`).should('be.visible')

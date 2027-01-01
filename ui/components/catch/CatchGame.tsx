@@ -38,20 +38,36 @@ import {
 } from '@/lib/catch/share'
 import { bestKey, loadPrefs, savePrefs, type CatchPrefs } from '@/lib/catch/storage'
 import { bragLine, formatScore, outcomeHeadline, verdictFor } from '@/lib/catch/verdicts'
-import { missionDateLabel, missionNumberFor } from '@/lib/touchdown/mission'
+import { gameFontsReady } from '@/lib/games/cardText'
+import { dayLabel } from '@/lib/games/dayLabel'
+import { keyBelongsToControl } from '@/lib/games/keys'
+import { missionNumberFor } from '@/lib/touchdown/mission'
+import Fold from '@/components/games/Fold'
+import styles from '@/components/games/Game.module.css'
+import GameBoard from '@/components/games/GameBoard'
+import {
+  HoldButton,
+  KeyGuide,
+  Meter,
+  PhotoButton,
+  Readout,
+  SoundButton,
+  Ticker,
+  TouchStick,
+} from '@/components/games/GameHud'
+import GameImageDialog from '@/components/games/GameImageDialog'
+import GameResult, { NameSave, ScoreRows, type ScoreRow } from '@/components/games/GameResult'
+import GameStart from '@/components/games/GameStart'
+import { RaceLoading } from '@/components/games/RaceView'
+import { STARSHIP_CATCH } from '@/components/games/intros'
+import { setTone } from '@/components/games/tone'
+import { Arrow } from '@/components/home/citizen/CitizenButton'
+import home from '@/components/home/citizen/CitizenHome.module.css'
 import { TOUCHDOWN_RACE_GOAL_ID } from '@/components/touchdown/TouchdownTeaser'
-import CatchLeaderboard from './CatchLeaderboard'
 import { CatchSound } from './audio'
 import type { Callout, CatchEngine, HudState } from './engine'
 
 type Screen = 'loading' | 'start' | 'flying' | 'ending' | 'result' | 'error'
-
-const TONE: Record<Callout['tone'], string> = {
-  info: 'text-white/85',
-  warn: 'text-amber-300',
-  good: 'text-emerald-300',
-  bad: 'text-rose-300',
-}
 
 const STRUCTURE_NAME: Record<string, string> = {
   tower: 'Launch tower',
@@ -67,10 +83,13 @@ const STRUCTURE_NAME: Record<string, string> = {
 }
 
 // The odds panel pulls in the chain reader: load it only when a flight has ended.
-const CatchRacePanel = dynamic(() => import('./CatchRacePanel'), {
+const RacePanel = dynamic(() => import('@/components/games/RacePanel'), {
   ssr: false,
-  loading: () => <div className="h-44 rounded-xl border border-white/10 bg-white/[0.04]" />,
+  loading: RaceLoading,
 })
+
+/** The ship in this game is the one entered in the race to land on the Moon. */
+const HLS_PROJECT_ID = 'spacex-starship-hls'
 
 const fmt = (n: number) => n.toLocaleString('en-US')
 
@@ -86,7 +105,6 @@ export default function CatchGame({ challenge = null }: { challenge?: Challenge 
   const [mode, setMode] = useState<ModeId>('easy')
   const modeRef = useRef<ModeId>('easy')
   const [isTouch, setIsTouch] = useState(false)
-  const [wide, setWide] = useState(true)
   const [callout, setCallout] = useState<Callout | null>(null)
   const calloutTimer = useRef(0)
   const [result, setResult] = useState<FlightResult | null>(null)
@@ -117,6 +135,7 @@ export default function CatchGame({ challenge = null }: { challenge?: Challenge 
   const [best, setBest] = useState<number | null>(null)
   const [newBest, setNewBest] = useState(false)
   const [cardUrl, setCardUrl] = useState<string | null>(null)
+  const [cardFailed, setCardFailed] = useState(false)
   const [photoUrl, setPhotoUrl] = useState<string | null>(null)
   const [modal, setModal] = useState<'card' | 'photo'>('card')
   const [showCard, setShowCard] = useState(false)
@@ -132,7 +151,7 @@ export default function CatchGame({ challenge = null }: { challenge?: Challenge 
   const [boardNote, setBoardNote] = useState('')
   const nameInputRef = useRef<HTMLInputElement>(null)
   /** Wide enough for a panel either side of the scene. */
-  const [desk, setDesk] = useState(true)
+  const [wide, setWide] = useState(true)
   const flownByBotRef = useRef(false)
   /** Which flight the result screen belongs to: a save or a card that finishes late is dropped. */
   const flightId = useRef(0)
@@ -156,36 +175,50 @@ export default function CatchGame({ challenge = null }: { challenge?: Challenge 
     nicknameRef.current = prefs.nickname
     setBest(prefs.best[bestKey(mission, modeRef.current)] ?? null)
     const mq = window.matchMedia('(min-width: 1024px)')
-    const update = () => setDesk(mq.matches)
+    const update = () => setWide(mq.matches)
     update()
     mq.addEventListener('change', update)
     return () => mq.removeEventListener('change', update)
   }, [mission])
 
   /** Put the score, verdict, name and rank over a frame and make it the share image. */
-  const stampCard = useCallback(async (r: FlightResult, v: string, name: string, rank: number | null, frame?: HTMLCanvasElement) => {
-    // Only the newest request may set the card: a slower, older one is dropped.
-    const seq = ++stampSeq.current
-    try {
-      const f = frame ?? frameRef.current ?? engineRef.current?.capture()
-      if (!f) return
-      frameRef.current = f
-      const blob = await canvasToBlob(composeCard({ frame: f, result: r, verdict: v, nickname: name, rank: rank ?? undefined }))
-      if (seq !== stampSeq.current) return
-      blobRef.current = blob
-      setCardUrl((old) => {
-        if (old) URL.revokeObjectURL(old)
-        return blob ? URL.createObjectURL(blob) : null
-      })
-    } catch {
-      if (seq !== stampSeq.current) return
-      blobRef.current = null
-      setCardUrl((old) => {
-        if (old) URL.revokeObjectURL(old)
-        return null
-      })
-    }
-  }, [])
+  const stampCard = useCallback(
+    async (
+      r: FlightResult,
+      v: string,
+      name: string,
+      rank: number | null,
+      frame?: HTMLCanvasElement
+    ) => {
+      // Only the newest request may set the card: a slower, older one is dropped.
+      const seq = ++stampSeq.current
+      try {
+        const f = frame ?? frameRef.current ?? engineRef.current?.capture()
+        if (!f) return
+        frameRef.current = f
+        await gameFontsReady()
+        const blob = await canvasToBlob(
+          composeCard({ frame: f, result: r, verdict: v, nickname: name, rank: rank ?? undefined })
+        )
+        if (seq !== stampSeq.current) return
+        blobRef.current = blob
+        setCardFailed(!blob)
+        setCardUrl((old) => {
+          if (old) URL.revokeObjectURL(old)
+          return blob ? URL.createObjectURL(blob) : null
+        })
+      } catch {
+        if (seq !== stampSeq.current) return
+        blobRef.current = null
+        setCardFailed(true)
+        setCardUrl((old) => {
+          if (old) URL.revokeObjectURL(old)
+          return null
+        })
+      }
+    },
+    []
+  )
 
   const handleEnd = useCallback(
     (r: FlightResult) => {
@@ -231,49 +264,51 @@ export default function CatchGame({ challenge = null }: { challenge?: Challenge 
   const altRef = useRef<HTMLSpanElement>(null)
   const vsRef = useRef<HTMLSpanElement>(null)
   const hsRef = useRef<HTMLSpanElement>(null)
-  const tiltRef = useRef<HTMLSpanElement>(null)
   const distRef = useRef<HTMLSpanElement>(null)
   const fuelRef = useRef<HTMLDivElement>(null)
-  const fuelTextRef = useRef<HTMLSpanElement>(null)
+  const fuelTextRef = useRef<HTMLElement>(null)
   const promptRef = useRef<HTMLDivElement>(null)
   const markerRef = useRef<HTMLDivElement>(null)
   const guideShipRef = useRef<SVGCircleElement>(null)
   const guideVelRef = useRef<SVGLineElement>(null)
-  const armsRef = useRef<HTMLSpanElement>(null)
+  const armsRef = useRef<HTMLElement>(null)
   const keyEls = useRef<Record<string, HTMLElement | null>>({})
 
   const writeHud = useCallback((h: HudState) => {
     const cfg = MODES[modeRef.current]
-    if (altRef.current) altRef.current.textContent = Math.abs(h.above) < 100 ? h.above.toFixed(1) : h.above.toFixed(0)
+    if (altRef.current)
+      altRef.current.textContent = Math.abs(h.above) < 100 ? h.above.toFixed(1) : h.above.toFixed(0)
     if (vsRef.current) {
       vsRef.current.textContent = h.vspeed.toFixed(1)
       const sink = -h.vspeed
       const danger = sink > cfg.pinLimit && h.above < 60
       const warn = sink > 3 + Math.max(0, h.above) * 0.2
-      vsRef.current.style.color = danger ? '#ff6b6b' : warn ? '#ffd34d' : sink < 3 ? '#7dffb0' : '#fff'
+      setTone(vsRef.current, danger ? 'bad' : warn ? 'warn' : sink < 3 ? 'good' : '')
     }
     if (hsRef.current) {
       hsRef.current.textContent = h.hspeed.toFixed(1)
-      hsRef.current.style.color = h.above < 30 ? (h.hspeed > 4 ? '#ff6b6b' : h.hspeed > 1.5 ? '#ffd34d' : '#7dffb0') : '#fff'
+      setTone(
+        hsRef.current,
+        h.above >= 30 ? '' : h.hspeed > 4 ? 'bad' : h.hspeed > 1.5 ? 'warn' : 'good'
+      )
     }
-    if (distRef.current) distRef.current.textContent = h.dist < 100 ? h.dist.toFixed(1) : h.dist.toFixed(0)
-    if (tiltRef.current) {
-      tiltRef.current.textContent = h.tilt.toFixed(0)
-      tiltRef.current.style.color = h.above < 20 && h.tilt > 8 ? '#ffd34d' : '#fff'
-    }
+    if (distRef.current)
+      distRef.current.textContent = h.dist < 100 ? h.dist.toFixed(1) : h.dist.toFixed(0)
     if (fuelRef.current) {
       fuelRef.current.style.transform = `scaleX(${Math.max(0, h.fuel)})`
-      fuelRef.current.style.background = h.fuel < 0.15 ? '#ff6b6b' : h.fuel < 0.3 ? '#ffd34d' : '#7dffb0'
+      setTone(fuelRef.current, h.fuel < 0.15 ? 'bad' : h.fuel < 0.3 ? 'warn' : 'good')
     }
-    if (fuelTextRef.current) fuelTextRef.current.textContent = `${Math.round(h.fuel * cfg.fuelSeconds)} s`
+    if (fuelTextRef.current)
+      fuelTextRef.current.textContent = `${Math.round(h.fuel * cfg.fuelSeconds)} s`
     if (armsRef.current) {
-      armsRef.current.textContent = h.armsClosing ? 'CLOSING' : 'OPEN'
-      armsRef.current.style.color = h.armsClosing ? '#7dffb0' : '#fff'
+      armsRef.current.textContent = h.armsClosing ? 'Closing' : 'Open'
+      setTone(armsRef.current, h.armsClosing ? 'good' : '')
     }
     if (promptRef.current) {
-      promptRef.current.textContent = h.prompt
+      // The last words fade out rather than the box emptying first.
+      if (h.prompt) promptRef.current.textContent = h.prompt
       promptRef.current.style.opacity = h.prompt ? '1' : '0'
-      promptRef.current.style.color = h.promptTone === 'warn' ? '#ffd34d' : '#fff'
+      if (h.prompt) setTone(promptRef.current, h.promptTone === 'warn' ? 'warn' : '')
     }
     if (markerRef.current) {
       markerRef.current.style.left = `${h.tx * 100}%`
@@ -288,7 +323,11 @@ export default function CatchGame({ challenge = null }: { challenge?: Challenge 
       const ok = h.dist < 2.5
       guideShipRef.current.setAttribute('cx', gx.toFixed(1))
       guideShipRef.current.setAttribute('cy', gy.toFixed(1))
-      guideShipRef.current.setAttribute('fill', ok ? '#7dffb0' : h.dist < 7 ? '#ffd34d' : '#ffffff')
+      guideShipRef.current.style.fill = ok
+        ? 'var(--good)'
+        : h.dist < 7
+        ? 'var(--sun)'
+        : 'var(--ink)'
       guideVelRef.current.setAttribute('x1', gx.toFixed(1))
       guideVelRef.current.setAttribute('y1', gy.toFixed(1))
       guideVelRef.current.setAttribute('x2', (gx + h.vAcross * 1.6).toFixed(1))
@@ -312,7 +351,7 @@ export default function CatchGame({ challenge = null }: { challenge?: Challenge 
     let ro: ResizeObserver | undefined
     ;(async () => {
       try {
-        const { CatchEngine } = await import('./engine')
+        const [{ CatchEngine }] = await Promise.all([import('./engine'), gameFontsReady()])
         if (cancelled) return
         const params = new URLSearchParams(window.location.search)
         const dev = process.env.NODE_ENV !== 'production'
@@ -330,7 +369,10 @@ export default function CatchGame({ challenge = null }: { challenge?: Challenge 
             onEnd: (r) => handleEndRef.current(r),
           },
           audio,
-          { mobile: coarse || window.innerWidth < 760, bloom: !(dev && params.get('bloom') === '0') }
+          {
+            mobile: coarse || window.innerWidth < 760,
+            bloom: !(dev && params.get('bloom') === '0'),
+          }
         )
         engineRef.current = engine
         engine.touch = coarse
@@ -363,40 +405,44 @@ export default function CatchGame({ challenge = null }: { challenge?: Challenge 
     }
   }, [conditions, setScreen, writeHud])
 
-  const fly = useCallback((retry?: unknown) => {
-    const engine = engineRef.current
-    if (!engine) return
-    const m = modeRef.current
-    trackCatch(retry === true ? 'catch_retry' : 'catch_start', { mode: m, mission })
-    if (retry === true) trackCatch('catch_start', { mode: m, mission })
-    // A new flight: nothing from the last one (a save in flight, its card, its photo) may show on this one.
-    flightId.current++
-    stampSeq.current++
-    setSaving(false)
-    blobRef.current = null
-    frameRef.current = null
-    setCardUrl((old) => {
-      if (old) URL.revokeObjectURL(old)
-      return null
-    })
-    setShowCard(false)
-    setPhotoUrl((old) => {
-      if (old) URL.revokeObjectURL(old)
-      return null
-    })
-    // A tap or key press is the only moment a browser lets sound start.
-    audioRef.current?.unlock()
-    engine.prepare(MODES[modeRef.current])
-    engine.start()
-    setResult(null)
-    setCallout(null)
-    burnedRef.current = false
-    setBurnHint(true)
-    setKeysFaded(false)
-    window.clearTimeout(keysTimer.current)
-    keysTimer.current = window.setTimeout(() => setKeysFaded(true), 12000)
-    setScreen('flying')
-  }, [mission, setScreen])
+  const fly = useCallback(
+    (retry?: unknown) => {
+      const engine = engineRef.current
+      if (!engine) return
+      const m = modeRef.current
+      trackCatch(retry === true ? 'catch_retry' : 'catch_start', { mode: m, mission })
+      if (retry === true) trackCatch('catch_start', { mode: m, mission })
+      // A new flight: nothing from the last one (a save in flight, its card, its photo) may show on this one.
+      flightId.current++
+      stampSeq.current++
+      setSaving(false)
+      blobRef.current = null
+      frameRef.current = null
+      setCardUrl((old) => {
+        if (old) URL.revokeObjectURL(old)
+        return null
+      })
+      setCardFailed(false)
+      setShowCard(false)
+      setPhotoUrl((old) => {
+        if (old) URL.revokeObjectURL(old)
+        return null
+      })
+      // A tap or key press is the only moment a browser lets sound start.
+      audioRef.current?.unlock()
+      engine.prepare(MODES[modeRef.current])
+      engine.start()
+      setResult(null)
+      setCallout(null)
+      burnedRef.current = false
+      setBurnHint(true)
+      setKeysFaded(false)
+      window.clearTimeout(keysTimer.current)
+      keysTimer.current = window.setTimeout(() => setKeysFaded(true), 12000)
+      setScreen('flying')
+    },
+    [mission, setScreen]
+  )
 
   const changeMode = useCallback(
     (m: ModeId) => {
@@ -409,16 +455,29 @@ export default function CatchGame({ challenge = null }: { challenge?: Challenge 
 
   // --- Sharing ------------------------------------------------------------------
   const shareUrl = useCallback(() => {
-    const q = result ? challengeQuery({ mission, score: result.score, mode: result.mode, nickname: nicknameRef.current }) : ''
+    const q = result
+      ? challengeQuery({
+          mission,
+          score: result.score,
+          mode: result.mode,
+          nickname: nicknameRef.current,
+        })
+      : ''
     return `${window.location.origin}${SHARE_PATH}${q ? `?${q}` : ''}`
   }, [mission, result])
 
   const share = useCallback(async () => {
     if (!result) return
-    const method = await shareCard({ blob: blobRef.current, text: shareText(result, savedRankRef.current ?? undefined), url: shareUrl(), preferSheet: isTouch })
+    const method = await shareCard({
+      blob: blobRef.current,
+      text: shareText(result, savedRankRef.current ?? undefined),
+      url: shareUrl(),
+      preferSheet: isTouch,
+    })
     if (method === 'cancelled') return
     trackCatch('catch_share', { method, mode: result.mode, outcome: result.outcome, mission })
-    if (method === 'clipboard') setShareNote('Image copied. Press Ctrl+V (⌘V) in the post to attach it.')
+    if (method === 'clipboard')
+      setShareNote('Image copied. Paste it into your post with Ctrl+V (⌘V on a Mac).')
     else if (method === 'fallback') {
       setModal('card')
       setShowCard(true)
@@ -443,9 +502,8 @@ export default function CatchGame({ challenge = null }: { challenge?: Challenge 
     stamped.width = raw.width
     stamped.height = raw.height
     stamped.getContext('2d')!.drawImage(raw, 0, 0)
-    stampPhoto(stamped)
     // Hand the clipboard a promise so the write still counts as part of this tap.
-    const photoBlob = canvasToBlob(stamped)
+    const photoBlob = gameFontsReady().then(() => canvasToBlob(stampPhoto(stamped)))
     const copied = await copyImage(photoBlob)
     const blob = await photoBlob
     setPhotoUrl((old) => {
@@ -453,10 +511,19 @@ export default function CatchGame({ challenge = null }: { challenge?: Challenge 
       return blob ? URL.createObjectURL(blob) : null
     })
     await stampCard(result, verdict, nicknameRef.current, savedRankRef.current, raw)
-    setShareNote(copied ? 'Photo copied to your clipboard and set as your share image.' : 'Photo set as your share image. Save it from the preview.')
+    setShareNote(
+      copied
+        ? 'Photo copied. It is now your share image too.'
+        : 'This photo is now your share image.'
+    )
     setModal('photo')
     setShowCard(true)
-    trackCatch('catch_share', { method: 'photo', mode: result.mode, outcome: result.outcome, mission })
+    trackCatch('catch_share', {
+      method: 'photo',
+      mode: result.mode,
+      outcome: result.outcome,
+      mission,
+    })
   }, [mission, result, stampCard, verdict])
   const takePhotoRef = useRef(takePhoto)
   takePhotoRef.current = takePhoto
@@ -480,14 +547,19 @@ export default function CatchGame({ challenge = null }: { challenge?: Challenge 
   )
   // Start screen: the board for the selected mode.
   useEffect(() => {
-    if (screen === 'start') void loadBoard(mode)
+    if (screen !== 'start') return
+    // If this board can't be read, don't leave the other difficulty's scores under this one.
+    void loadBoard(mode).then((data) => {
+      if (!data && modeRef.current === mode) setBoard((old) => (old?.mode === mode ? old : null))
+    })
   }, [screen, mode, loadBoard])
   // Result screen: where would this score rank?
   useEffect(() => {
     if (screen !== 'result' || !result) return
     let stale = false
     void loadBoard(result.mode, flownByBotRef.current ? undefined : result.score).then((data) => {
-      if (!stale && data?.enabled && data.rank && result.score > 0 && !flownByBotRef.current) setWouldRank(data.rank)
+      if (!stale && data?.enabled && data.rank && result.score > 0 && !flownByBotRef.current)
+        setWouldRank(data.rank)
     })
     return () => {
       stale = true
@@ -509,7 +581,12 @@ export default function CatchGame({ challenge = null }: { challenge?: Challenge 
       const res = await fetch('/api/catch/leaderboard', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ mission, mode: result.mode, name, replay: engineRef.current?.tapeBase64() ?? '' }),
+        body: JSON.stringify({
+          mission,
+          mode: result.mode,
+          name,
+          replay: engineRef.current?.tapeBase64() ?? '',
+        }),
       })
       const data = (await res.json()) as CatchBoardResponse
       // The player has already flown again: this answer belongs to the last flight.
@@ -554,7 +631,18 @@ export default function CatchGame({ challenge = null }: { challenge?: Challenge 
   )
 
   // --- Input ------------------------------------------------------------------------
-  const keys = useRef({ left: false, right: false, up: false, down: false, burn: false, arms: false })
+  const dialogUrl = modal === 'photo' ? photoUrl : cardUrl
+  const dialogOpen = showCard && !!dialogUrl && screen === 'result'
+  const dialogOpenRef = useRef(false)
+  dialogOpenRef.current = dialogOpen
+  const keys = useRef({
+    left: false,
+    right: false,
+    up: false,
+    down: false,
+    burn: false,
+    arms: false,
+  })
   const touch = useRef({ x: 0, y: 0, burn: false, arms: false })
   const pushInput = useCallback(() => {
     for (const name of ['up', 'down', 'left', 'right', 'burn', 'arms'] as const) {
@@ -568,7 +656,13 @@ export default function CatchGame({ challenge = null }: { challenge?: Challenge 
     const kx = (k.right ? 1 : 0) - (k.left ? 1 : 0)
     const ky = (k.up ? 1 : 0) - (k.down ? 1 : 0)
     const keyed = kx !== 0 || ky !== 0
-    engine.setControl(keyed ? kx : t.x, keyed ? ky : t.y, k.burn || t.burn, k.arms || t.arms, !keyed && (t.x !== 0 || t.y !== 0))
+    engine.setControl(
+      keyed ? kx : t.x,
+      keyed ? ky : t.y,
+      k.burn || t.burn,
+      k.arms || t.arms,
+      !keyed && (t.x !== 0 || t.y !== 0)
+    )
     if ((k.burn || t.burn) && !burnedRef.current && screenRef.current === 'flying') {
       burnedRef.current = true
       setBurnHint(false)
@@ -577,11 +671,10 @@ export default function CatchGame({ challenge = null }: { challenge?: Challenge 
 
   useEffect(() => {
     const set = (e: KeyboardEvent, down: boolean) => {
-      const el = e.target as HTMLElement | null
-      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return
+      if (dialogOpenRef.current) return
       if (down && (e.metaKey || e.ctrlKey || e.altKey)) return
-      // A focused button must not fire from Space or Enter in the middle of a flight.
-      if (el && (el.tagName === 'BUTTON' || el.tagName === 'A') && screenRef.current !== 'flying' && (e.code === 'Space' || e.code === 'Enter')) return
+      // In a flight every key is a flight control. Otherwise a focused button or field keeps its own.
+      if (screenRef.current !== 'flying' && keyBelongsToControl(e.target, e.code)) return
       const k = keys.current
       let handled = true
       switch (e.code) {
@@ -603,18 +696,29 @@ export default function CatchGame({ challenge = null }: { challenge?: Challenge 
           break
         case 'Space':
           k.burn = down
-          if (down && !e.repeat && (screenRef.current === 'start' || screenRef.current === 'result')) fly(screenRef.current === 'result')
+          if (
+            down &&
+            !e.repeat &&
+            (screenRef.current === 'start' || screenRef.current === 'result')
+          )
+            fly(screenRef.current === 'result')
           break
         case 'Enter':
           if (screenRef.current === 'flying') k.arms = down
-          else if (down && !e.repeat && (screenRef.current === 'start' || screenRef.current === 'result')) fly(screenRef.current === 'result')
+          else if (
+            down &&
+            !e.repeat &&
+            (screenRef.current === 'start' || screenRef.current === 'result')
+          )
+            fly(screenRef.current === 'result')
           else handled = false
           break
         case 'KeyC':
           k.arms = down
           break
         case 'KeyR':
-          if (down && !e.repeat && screenRef.current !== 'start' && screenRef.current !== 'loading') fly(true)
+          if (down && !e.repeat && screenRef.current !== 'start' && screenRef.current !== 'loading')
+            fly(true)
           break
         case 'KeyQ':
           if (down) engineRef.current?.orbit(-0.12, 0)
@@ -729,7 +833,8 @@ export default function CatchGame({ challenge = null }: { challenge?: Challenge 
     }
     touch.current.x = dx
     touch.current.y = -dy
-    if (knobRef.current) knobRef.current.style.transform = `translate(${dx * STICK_R}px, ${dy * STICK_R}px)`
+    if (knobRef.current)
+      knobRef.current.style.transform = `translate(${dx * STICK_R}px, ${dy * STICK_R}px)`
     pushInput()
   }
   const onStickUp = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -739,21 +844,15 @@ export default function CatchGame({ challenge = null }: { challenge?: Challenge 
     touch.current.x = 0
     touch.current.y = 0
     if (knobRef.current) knobRef.current.style.transform = 'translate(0px, 0px)'
-    if (stickRef.current) stickRef.current.style.opacity = '0.45'
+    if (stickRef.current) stickRef.current.style.opacity = '0.6'
     pushInput()
   }
-  const hold = (name: 'burn' | 'arms', on: boolean) => (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (on) e.currentTarget.setPointerCapture(e.pointerId)
-    touch.current[name] = on
-    pushInput()
-  }
-  useEffect(() => {
-    const mq = window.matchMedia('(min-width: 640px)')
-    const update = () => setWide(mq.matches)
-    update()
-    mq.addEventListener('change', update)
-    return () => mq.removeEventListener('change', update)
-  }, [])
+  const hold =
+    (name: 'burn' | 'arms', on: boolean) => (e: React.PointerEvent<HTMLButtonElement>) => {
+      if (on) e.currentTarget.setPointerCapture(e.pointerId)
+      touch.current[name] = on
+      pushInput()
+    }
   // The stick and buttons unmount when a flight ends; a thumb still down never
   // sends its pointer-up, and a key released after the flight is over (or with a
   // button focused) is not read as flight input. Clear both whenever we are not
@@ -768,585 +867,356 @@ export default function CatchGame({ challenge = null }: { challenge?: Challenge 
 
   const flying = screen === 'flying'
   const pro = mode === 'pro'
-  const keyCap =
-    "flex h-11 w-11 items-center justify-center rounded-lg border border-white/15 bg-black/55 text-lg text-white/70 backdrop-blur transition data-[on='1']:border-emerald-300 data-[on='1']:bg-emerald-500 data-[on='1']:text-white"
-
-  const modeToggle = (
-    <div role="radiogroup" aria-label="Difficulty" className="inline-flex shrink-0 rounded-lg border border-white/15 bg-black/50 p-0.5">
-      {(['easy', 'pro'] as ModeId[]).map((m) => (
-        <button
-          key={m}
-          type="button"
-          role="radio"
-          aria-checked={mode === m}
-          onClick={() => changeMode(m)}
-          className={`rounded-md px-3 py-2 text-xs font-bold transition ${mode === m ? (m === 'pro' ? 'bg-amber-300 text-black' : 'bg-white text-black') : 'text-white/65'}`}
-        >
-          {MODES[m].label}
-        </button>
-      ))}
-    </div>
-  )
-
-  const good = result?.outcome === 'caught'
-  const parts: [string, number, number][] = result
-    ? good
-      ? [
-          ['Catch', result.parts.caught, CATCH_POINTS],
-          ['Soft', result.parts.soft, SOFT_POINTS],
-          ['Fuel', result.parts.fuel, FUEL_POINTS],
-        ]
-      : [
-          ['Near miss', result.parts.near, NEAR_MISS_POINTS],
-          ['Soft landing', result.parts.water, result.outcome === 'ditched' ? DITCH_POINTS : SPLASHDOWN_POINTS],
-        ]
-    : []
+  const wind = `${conditions.windFrom} at ${(conditions.windSpeed * MODES[mode].windFactor).toFixed(
+    0
+  )} m/s`
 
   // Only a flight the player flew can go on the board, and only if it scored.
   const canSave = !!result && result.score > 0 && !!board?.enabled && !flownByBotRef.current
   const challenger = challenge?.nickname || 'Your challenger'
   const beatChallenge = !!result && !!challenge && result.score > challenge.score
 
-  const scoreBlock = (compact: boolean) =>
-    result && (
-      <div>
-        <div className="flex items-baseline gap-2">
-          <p className={`text-[11px] font-bold uppercase tracking-[0.18em] ${good ? (result.hard ? 'text-amber-300' : 'text-emerald-300') : 'text-rose-300'}`}>
-            {outcomeHeadline(result)}
-            {result.mode === 'pro' ? ' · PRO' : ''}
-          </p>
-          {newBest && <span className="rounded bg-emerald-400/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-200">New best</span>}
-        </div>
-        <div className="mt-0.5 flex items-baseline gap-2">
-          <span className={`font-heading font-extrabold tabular-nums ${compact ? 'text-4xl' : 'text-5xl'}`}>{fmt(result.score)}</span>
-          <span className="text-sm text-white/55">pts</span>
-          {compact && <span className="ml-auto text-right text-[11px] text-white/55">{bragLine(result)}</span>}
-        </div>
-        <p className={`font-semibold leading-snug ${compact ? 'mt-1 text-sm' : 'mt-1.5 text-[15px]'}`}>{verdict}</p>
-        {!compact && <p className="mt-1 text-xs text-white/55">{bragLine(result)}</p>}
-        {result.hard && <p className="mt-2 rounded-md bg-amber-300/10 px-2 py-1 text-xs font-semibold text-amber-100">The flaps did the catching, not the pins · points ×0.5</p>}
-        {challenge && challenge.mission === mission && (
-          <p className={`mt-1.5 text-xs font-semibold ${beatChallenge ? 'text-emerald-300' : 'text-amber-200'}`}>
-            {beatChallenge ? `You beat ${challenger}'s ${formatScore(challenge.score)}.` : `${challenger} still leads with ${formatScore(challenge.score)}.`}
-          </p>
-        )}
-        <dl className={`grid gap-1 text-center ${good ? 'grid-cols-3' : 'grid-cols-2'} ${compact ? 'mt-2' : 'mt-2.5'}`}>
-          {parts.map(([label, value, max]) => (
-            <div key={label} className={`rounded-md bg-white/[0.06] px-1 ${compact ? 'py-1' : 'py-1.5'}`}>
-              <dt className="text-[9px] uppercase tracking-wide text-white/50">{label}</dt>
-              <dd className="text-sm font-bold tabular-nums leading-tight">
-                {value}
-                <span className="text-[9px] font-normal text-white/35">/{max}</span>
-              </dd>
-            </div>
-          ))}
-        </dl>
-        {result.damage.length > 0 && (
-          <ul className="mt-2 space-y-0.5 rounded-md bg-rose-400/15 px-2 py-1.5 text-xs font-semibold text-rose-100">
-            {result.damage.map((id) => (
-              <li key={id} className="flex justify-between">
-                <span>{STRUCTURE_NAME[id] ?? id}</span>
-                <span className="tabular-nums">−{fmt(DAMAGE_COST[id])}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    )
-
-  // Name + Save: between the player's points and today's board.
-  const nameSave = result && (
-    <div>
-      <p className="text-xs font-semibold">
-        {canSave ? (
-          savedRank !== null ? (
-            <span className="text-emerald-300">Saved. You are #{savedRank} today.</span>
-          ) : wouldRank ? (
-            <span className="text-white">
-              That would put you <span className="text-emerald-300">#{wouldRank}</span> today
-            </span>
-          ) : (
-            <span className="text-white/85">Save your score to today&apos;s board</span>
-          )
-        ) : (
-          <span className="text-white/60">Name on your share image (optional)</span>
-        )}
-      </p>
-      <div className="mt-1.5 flex gap-2">
-        <input
-          ref={nameInputRef}
-          type="text"
-          maxLength={16}
-          defaultValue={nickname}
-          onBlur={(e) => void saveNickname(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key !== 'Enter') return
-            if (canSave && savedRank === null) void saveScore()
-            else (e.target as HTMLInputElement).blur()
-          }}
-          placeholder="Your name"
-          aria-label="Your name"
-          autoComplete="off"
-          className="min-w-0 flex-1 select-text rounded-md border border-white/15 bg-white/5 px-2.5 py-1.5 text-sm text-white placeholder:text-white/30 focus:border-emerald-300 focus:outline-none"
-        />
-        {canSave && savedRank === null && (
-          <button
-            type="button"
-            onClick={() => void saveScore()}
-            disabled={saving}
-            className="shrink-0 rounded-md bg-emerald-400 px-3.5 py-1.5 text-sm font-extrabold text-black transition hover:bg-emerald-300 disabled:opacity-60"
-          >
-            {saving ? 'Saving…' : 'Save'}
-          </button>
-        )}
-      </div>
-      {boardNote && <p className="mt-1.5 text-xs font-semibold text-amber-200">{boardNote}</p>}
-    </div>
+  const boardView = (rows: number, highlight?: string) => (
+    <GameBoard
+      board={board}
+      player="pilot"
+      empty="Nobody has caught one today. Be the first on the board."
+      highlight={highlight}
+      rows={rows}
+    />
   )
 
-  const shareButton = result && (
-    <button
-      type="button"
-      onClick={() => void share()}
-      className="catch-share relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-amber-300 via-orange-400 to-rose-400 py-3 text-base font-extrabold text-black transition hover:brightness-110"
-    >
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-        <path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M5 13v6a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6" />
-      </svg>
-      Share your {good ? 'catch' : result.outcome === 'splashdown' ? 'splashdown' : result.outcome === 'crashed' ? 'fireball' : 'flight'}
-    </button>
-  )
+  const sound = <SoundButton muted={muted} onToggle={toggleMute} />
 
-  const raceAndMore = result && (
-    <>
-      <CatchRacePanel compact={!desk} onMakeYourCall={() => trackCatch('catch_odds_click', { mode: result.mode, outcome: result.outcome })} />
-      <p className="px-0.5 text-[11px] leading-snug text-white/55">Starship is our gateway to a Moon base.</p>
-      <div className="grid grid-cols-2 gap-2">
-        <Link
-          href={`/moonbase?race=${TOUCHDOWN_RACE_GOAL_ID}`}
-          onClick={() => trackCatch('catch_moonbase_click', { mode: result.mode, outcome: result.outcome })}
-          className="flex items-center justify-center rounded-xl border border-white/20 bg-white/5 px-2 py-2.5 text-center text-[13px] font-bold text-white transition hover:bg-white/10"
-        >
-          Moon Base Zero →
-        </Link>
-        <Link
-          href="/touchdown"
-          onClick={() => trackCatch('catch_touchdown_click', { mode: result.mode, outcome: result.outcome })}
-          className="flex items-center justify-center rounded-xl border border-white/20 bg-white/5 px-2 py-2.5 text-center text-[13px] font-bold text-white transition hover:bg-white/10"
-        >
-          Land on the Moon →
-        </Link>
-      </div>
-    </>
-  )
-
-  const catchAgain = (
-    <div className="flex items-center gap-3 border-t border-white/10 p-3">
-      <button type="button" onClick={() => fly(true)} className="flex-1 rounded-xl bg-white py-3 text-base font-extrabold text-black transition hover:bg-white/90">
-        Catch Again
-      </button>
-      {modeToggle}
-    </div>
-  )
+  const good = result?.outcome === 'caught'
+  const scoreRows = (r: FlightResult): ScoreRow[] => [
+    ...(r.outcome === 'caught'
+      ? [
+          { label: 'Catch', value: fmt(r.parts.caught), of: CATCH_POINTS },
+          { label: 'Soft touch', value: fmt(r.parts.soft), of: SOFT_POINTS },
+          { label: 'Fuel left', value: fmt(r.parts.fuel), of: FUEL_POINTS },
+        ]
+      : [
+          { label: 'Near miss', value: fmt(r.parts.near), of: NEAR_MISS_POINTS },
+          {
+            label: 'Soft landing',
+            value: fmt(r.parts.water),
+            of: r.outcome === 'ditched' ? DITCH_POINTS : SPLASHDOWN_POINTS,
+          },
+        ]),
+    ...(r.mode === 'pro' ? [{ label: 'Pro', value: `×${MODES.pro.scoreMultiplier}` }] : []),
+    ...r.damage.map((id) => ({
+      label: `${STRUCTURE_NAME[id] ?? id} hit`,
+      value: `−${fmt(DAMAGE_COST[id])}`,
+      tone: 'bad' as const,
+    })),
+  ]
 
   return (
-    <div className="relative h-[100dvh] w-full select-none overflow-hidden bg-black text-white" style={{ touchAction: 'none', WebkitTouchCallout: 'none' }}>
-      {/* The share button's glow and shine, as on Touchdown. */}
-      <style>{`
-        @keyframes catch-shine { 0% { transform: translateX(-140%) skewX(-20deg); } 55%, 100% { transform: translateX(320%) skewX(-20deg); } }
-        @keyframes catch-glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(251, 146, 60, 0.6); } 55% { box-shadow: 0 0 0 12px rgba(251, 146, 60, 0); } }
-        .catch-share { animation: catch-glow 2.2s ease-out infinite; }
-        .catch-share::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 38%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.6), transparent); animation: catch-shine 2.8s ease-in-out infinite; pointer-events: none; }
-        @media (prefers-reduced-motion: reduce) { .catch-share, .catch-share::after { animation: none; } }
-      `}</style>
+    <div className={`${home.root} ${styles.page}`}>
       <canvas
         ref={canvasRef}
-        className="absolute inset-0 h-full w-full cursor-grab active:cursor-grabbing"
-        aria-label="Starship Catch: a Starship tower catch game"
+        className={styles.canvas}
+        aria-label="The scene: a Starship above the launch tower"
         onPointerDown={onLookDown}
         onPointerMove={onLookMove}
         onPointerUp={onLookUp}
         onPointerCancel={onLookUp}
         onDoubleClick={() => engineRef.current?.resetCamera()}
       />
+      {(flying || screen === 'ending' || screen === 'result') && (
+        <h1 className="sr-only">{STARSHIP_CATCH.title}</h1>
+      )}
 
-      <div className="pointer-events-none absolute bottom-2 right-3 z-10 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/45">
-        Daily conditions #{mission} · {missionDateLabel(mission)}
-      </div>
+      <p className={styles.day} data-flying={flying}>
+        Conditions {mission}, {dayLabel(mission)}
+      </p>
 
-      {/* Sound: always reachable */}
-      <button
-        type="button"
-        onClick={toggleMute}
-        aria-label={muted ? 'Unmute sound' : 'Mute sound'}
-        aria-pressed={muted}
-        className="absolute left-1/2 top-3 z-30 -translate-x-1/2 rounded-lg border border-white/15 bg-black/55 px-2.5 py-1.5 text-[11px] font-semibold text-white/80 backdrop-blur transition hover:text-white"
-      >
-        {muted ? 'Sound off' : 'Sound on'}
-      </button>
+      {!flying && (
+        <div className={styles.tools} data-result={screen === 'result'}>
+          {screen === 'result' && !dialogOpen && <PhotoButton onPhoto={() => void takePhoto()} />}
+          {sound}
+        </div>
+      )}
 
       {/* ------------------------------ HUD ------------------------------ */}
-      <div className={`pointer-events-none absolute inset-0 z-10 transition-opacity duration-300 ${flying ? 'opacity-100' : 'invisible opacity-0'}`} aria-hidden={!flying}>
-        <div className="absolute left-3 top-3 rounded-xl border border-white/10 bg-black/55 px-2.5 py-1.5 font-RobotoMono backdrop-blur-sm sm:px-3 sm:py-2">
-          <HudRow label="TO ARMS" unit="m" valueRef={altRef} big />
-          <HudRow label="V/S" unit="m/s" valueRef={vsRef} />
-          <HudRow label="H/S" unit="m/s" valueRef={hsRef} />
+      <div className={styles.hud} data-on={flying} aria-hidden={!flying}>
+        <div className={styles.strip}>
+          <dl className={styles.readouts}>
+            <Readout label="To arms" unit="m" valueRef={altRef} big />
+            <Readout label="Vertical" unit="m/s" valueRef={vsRef} />
+            <Readout label="Sideways" unit="m/s" valueRef={hsRef} />
+            <Readout label="To ring" unit="m" valueRef={distRef} />
+          </dl>
+          <dl className={styles.status}>
+            <Meter
+              label="Fuel"
+              valueRef={fuelTextRef}
+              barRef={fuelRef}
+              initial={`${MODES[mode].fuelSeconds} s`}
+              full
+            />
+            <div className={styles.facts}>
+              <div>
+                <dt>Arms</dt>
+                <dd ref={armsRef}>Open</dd>
+              </div>
+              <div>
+                <dt>Wind</dt>
+                <dd>{wind}</dd>
+              </div>
+              {pro && (
+                <div>
+                  <dt>Pro</dt>
+                </div>
+              )}
+            </div>
+            {flying && sound}
+          </dl>
         </div>
-
-        <div className="absolute right-3 top-3 w-36 rounded-xl border border-white/10 bg-black/55 px-2.5 py-1.5 font-RobotoMono backdrop-blur-sm sm:w-48 sm:px-3 sm:py-2">
-          <div className="flex items-baseline justify-between text-[10px] tracking-widest text-white/55">
-            <span>FUEL</span>
-            <span ref={fuelTextRef} className="text-xs text-white">
-              {MODES[mode].fuelSeconds} s
-            </span>
+        <div className={styles.under}>
+          {/* The arms from above: steer the dot into the ring. The tower is nearest the pilot. */}
+          <div className={styles.guide} aria-hidden>
+            <svg viewBox="-24 -32 48 78">
+              <rect x="-6" y="22" width="12" height="12" fill="#7b83b5" />
+              <path d="M-5.7 20.5v-36M5.7 20.5v-36" stroke="#b9bfdf" strokeWidth="1.6" />
+              <circle cx="0" cy="0" r="5.2" fill="none" stroke="var(--good)" strokeWidth="1.4" />
+              <line
+                ref={guideVelRef}
+                x1="0"
+                y1="30"
+                x2="0"
+                y2="30"
+                stroke="#ffffff"
+                strokeOpacity="0.8"
+                strokeWidth="1"
+              />
+              <circle ref={guideShipRef} cx="0" cy="30" r="3.6" fill="#ffffff" />
+            </svg>
+            <p>From above</p>
           </div>
-          <div className="mt-1 h-2 overflow-hidden rounded-full bg-white/15">
-            <div ref={fuelRef} className="h-full w-full origin-left rounded-full bg-emerald-300" />
-          </div>
-          <div className="mt-1.5 flex items-baseline justify-between sm:mt-2">
-            <span className="text-[10px] tracking-widest text-white/55">TO RING</span>
-            <span className="text-sm text-white">
-              <span ref={distRef}>0</span>
-              <span className="ml-1 text-[10px] text-white/55">m</span>
-            </span>
-          </div>
-          <div className="mt-1 flex items-baseline justify-between">
-            <span className="text-[10px] tracking-widest text-white/55">ARMS</span>
-            <span ref={armsRef} className="text-xs text-white">
-              OPEN
-            </span>
-          </div>
-          <div className="mt-1 flex items-baseline justify-between">
-            <span className="text-[10px] tracking-widest text-white/55">WIND</span>
-            <span className="text-xs text-white">
-              {conditions.windFrom} {(conditions.windSpeed * MODES[mode].windFactor).toFixed(0)} m/s
-            </span>
-          </div>
-          {pro && <div className="mt-1 text-[10px] tracking-widest text-amber-200/80">PRO</div>}
+          <p ref={promptRef} className={styles.prompt} />
         </div>
-
-        {/* Top view of the arms: steer the dot into the ring. */}
-        <div className="absolute left-3 top-[6.6rem] rounded-xl border border-white/10 bg-black/55 p-1.5 backdrop-blur-sm sm:bottom-24 sm:left-auto sm:right-3 sm:top-auto sm:p-2">
-          <svg viewBox="-24 -32 48 78" className="block h-[6.6rem] w-[4.1rem] sm:h-[11rem] sm:w-[6.8rem]" aria-hidden>
-            {/* The tower is nearest the pilot, its arms reaching away: the ship comes in over it. */}
-            <rect x="-6" y="22" width="12" height="12" fill="#5b6068" />
-            <line x1="-5.7" y1="20.5" x2="-5.7" y2="-15.5" stroke="#9aa0a8" strokeWidth="1.6" />
-            <line x1="5.7" y1="20.5" x2="5.7" y2="-15.5" stroke="#9aa0a8" strokeWidth="1.6" />
-            <circle cx="0" cy="0" r="5.2" fill="none" stroke="#7dffb0" strokeWidth="1.2" />
-            <line ref={guideVelRef} x1="0" y1="30" x2="0" y2="30" stroke="#ffffff" strokeOpacity="0.7" strokeWidth="1" />
-            <circle ref={guideShipRef} cx="0" cy="30" r="3.6" fill="#ffffff" />
-          </svg>
-          <p className="mt-0.5 text-center font-RobotoMono text-[8px] tracking-widest text-white/55 sm:text-[9px]">TOP VIEW</p>
-        </div>
-
-        <div
-          ref={promptRef}
-          className="absolute left-1/2 top-[31%] max-w-[92%] sm:top-[19%] -translate-x-1/2 whitespace-nowrap rounded-lg bg-black/60 px-3 py-1.5 text-center text-sm font-bold tracking-wide opacity-0 backdrop-blur-sm transition-opacity sm:px-4 sm:py-2 sm:text-xl"
-        />
-
-        <div ref={markerRef} data-off="0" className="group absolute -translate-x-1/2 -translate-y-1/2 transition-opacity">
-          <div className="h-7 w-7 rounded-full border-2 border-emerald-300/90 group-data-[off='1']:border-dashed group-data-[off='1']:border-amber-300" />
-          <div className="absolute left-1/2 top-full mt-0.5 -translate-x-1/2 whitespace-nowrap rounded bg-black/55 px-1 text-[10px] font-bold tracking-widest text-emerald-200 group-data-[off='1']:text-amber-200">
-            ARMS
-          </div>
+        <div ref={markerRef} data-off="0" className={styles.marker}>
+          <span>Arms</span>
         </div>
       </div>
 
-      {/* Desktop: the keys, bottom-left, on the start screen and in flight. */}
-      {wide && !isTouch && (screen === 'start' || flying) && (
-        <div className={`pointer-events-none absolute bottom-5 left-5 z-20 flex items-end gap-5 transition-opacity duration-1000 ${flying && keysFaded ? 'opacity-0' : 'opacity-100'}`} aria-hidden>
-          <div className="text-center">
-            <div className="grid grid-cols-3 gap-1.5">
-              <span />
-              <span ref={(el) => void (keyEls.current.up = el)} className={keyCap}>
-                ↑
-              </span>
-              <span />
-              <span ref={(el) => void (keyEls.current.left = el)} className={keyCap}>
-                ←
-              </span>
-              <span ref={(el) => void (keyEls.current.down = el)} className={keyCap}>
-                ↓
-              </span>
-              <span ref={(el) => void (keyEls.current.right = el)} className={keyCap}>
-                →
-              </span>
-            </div>
-            <p className="mt-1.5 text-[10px] font-bold tracking-[0.3em] text-white/70">STEER</p>
-          </div>
-          <div className="text-center">
-            <span
-              ref={(el) => void (keyEls.current.burn = el)}
-              className="flex h-11 w-44 items-center justify-center rounded-lg bg-gradient-to-b from-amber-400 to-orange-500 font-RobotoMono text-base font-extrabold tracking-[0.3em] text-white shadow-lg transition data-[on='1']:scale-95 data-[on='1']:brightness-125"
-            >
-              SPACE
-            </span>
-            <p className="mt-1.5 text-[10px] font-bold tracking-[0.3em] text-white/70">BURN</p>
-          </div>
-          {pro && (
-            <div className="text-center">
-              <span
-                ref={(el) => void (keyEls.current.arms = el)}
-                className="flex h-11 w-24 items-center justify-center rounded-lg bg-gradient-to-b from-emerald-400 to-emerald-600 font-RobotoMono text-base font-extrabold tracking-[0.2em] text-white shadow-lg transition data-[on='1']:scale-95 data-[on='1']:brightness-125"
-              >
-                ENTER
-              </span>
-              <p className="mt-1.5 text-[10px] font-bold tracking-[0.3em] text-white/70">CLOSE ARMS</p>
-            </div>
-          )}
-          <p className="mb-5 hidden rounded-lg bg-black/60 px-3 py-2 text-xs font-semibold leading-relaxed text-white/90 backdrop-blur md:block">
-            WASD works too · drag to look
-            <br />
-            scroll to zoom · R to restart
-          </p>
-        </div>
+      {!isTouch && (flying || (wide && screen === 'start')) && (
+        <KeyGuide
+          keyEls={keyEls}
+          move="Steer"
+          actions={[
+            { name: 'burn', keyLabel: 'Space', does: 'Burn' },
+            ...(pro ? [{ name: 'arms', keyLabel: 'Enter', does: 'Close arms' }] : []),
+          ]}
+          note={
+            <>
+              Drag to look, scroll to zoom
+              <br />R to restart, M for sound
+            </>
+          }
+          faded={flying && keysFaded}
+        />
       )}
 
       {/* First thing a desktop player sees in flight: how to fire the engines. */}
       {flying && burnHint && !isTouch && !engineRef.current?.autopilot && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-28 z-20 flex justify-center px-4">
-          <div className="animate-pulse rounded-2xl border-2 border-amber-300/80 bg-black/75 px-5 py-3 text-center shadow-2xl backdrop-blur">
-            <p className="text-lg font-extrabold tracking-wide text-white sm:text-xl">
-              Hold <kbd className="mx-1 inline-block rounded-lg border-2 border-white/70 bg-white/15 px-5 py-1 font-RobotoMono text-base sm:text-xl">SPACE</kbd> to fire the engines and brake
-            </p>
-            <p className="mt-1.5 text-xs font-semibold text-white/75 sm:text-sm">Release to fall. While the engines burn, the arrows steer: ↑ toward the tower, ↓ away from it.</p>
-          </div>
+        <div className={styles.firstMove}>
+          <p>
+            Hold <kbd className={styles.key}>Space</kbd> to fire the engines and brake
+          </p>
+          <p>Let go to fall. While they burn, ↑ steers toward the tower and ↓ away from it.</p>
         </div>
       )}
 
-      {/* Mission control ticker */}
-      <div
-        aria-live="polite"
-        className={`pointer-events-none absolute left-1/2 z-10 w-[min(92%,34rem)] -translate-x-1/2 text-center transition-opacity duration-300 ${isTouch ? 'bottom-[38%]' : 'bottom-8'} ${
-          callout && (flying || screen === 'ending') ? 'opacity-100' : 'opacity-0'
-        }`}
-      >
-        {callout && (
-          <span className={`inline-block rounded-lg bg-black/60 px-3 py-1.5 text-xs font-semibold backdrop-blur-sm sm:text-base ${TONE[callout.tone]}`}>
-            <span className="mr-2 text-[10px] tracking-widest text-white/45">TOWER</span>
-            {callout.text}
-          </span>
-        )}
-      </div>
+      <Ticker
+        from="Tower"
+        text={callout?.text}
+        tone={callout?.tone}
+        shown={!!callout && (flying || screen === 'ending')}
+        isTouch={isTouch}
+      />
 
       {/* ------------------------------ Touch controls ------------------------------ */}
       {isTouch && flying && (
         <>
-          <div className="absolute bottom-0 left-0 top-[30%] z-20 w-[58%]" onPointerDown={onStickDown} onPointerMove={onStickMove} onPointerUp={onStickUp} onPointerCancel={onStickUp}>
-            <div ref={stickRef} className="pointer-events-none absolute h-28 w-28 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white/35 bg-white/5 opacity-45" style={{ left: '34%', top: '68%' }}>
-              <div ref={knobRef} className="absolute left-1/2 top-1/2 -ml-6 -mt-6 h-12 w-12 rounded-full bg-white/70" />
-              <span className="absolute -top-5 left-1/2 -translate-x-1/2 text-[10px] font-bold tracking-widest text-white/60">STEER</span>
-            </div>
-          </div>
-          <button
-            type="button"
-            onPointerDown={hold('burn', true)}
-            onPointerUp={hold('burn', false)}
-            onPointerCancel={hold('burn', false)}
-            onContextMenu={(e) => e.preventDefault()}
-            className="absolute bottom-[9%] right-[6%] z-20 h-28 w-28 rounded-full border-2 border-amber-200/80 bg-amber-400/25 text-lg font-extrabold tracking-widest text-amber-100 active:bg-amber-400/60"
-          >
-            BURN
-          </button>
+          <TouchStick
+            label="Steer"
+            stickRef={stickRef}
+            knobRef={knobRef}
+            rest={{ left: '38%', top: '72%' }}
+            onPointerDown={onStickDown}
+            onPointerMove={onStickMove}
+            onPointerUp={onStickUp}
+          />
+          <HoldButton kind="main" onDown={hold('burn', true)} onUp={hold('burn', false)}>
+            Burn
+          </HoldButton>
           {pro && (
-            <button
-              type="button"
-              onPointerDown={hold('arms', true)}
-              onPointerUp={hold('arms', false)}
-              onPointerCancel={hold('arms', false)}
-              onContextMenu={(e) => e.preventDefault()}
-              className="absolute bottom-[calc(9%+8.5rem)] right-[8%] z-20 h-20 w-20 rounded-full border-2 border-emerald-200/80 bg-emerald-400/25 text-xs font-extrabold tracking-widest text-emerald-100 active:bg-emerald-400/60"
-            >
-              ARMS
-            </button>
+            <HoldButton kind="second" onDown={hold('arms', true)} onUp={hold('arms', false)}>
+              Close arms
+            </HoldButton>
           )}
         </>
       )}
 
       {/* ------------------------------ Start screen ------------------------------ */}
       {(screen === 'start' || screen === 'loading' || screen === 'error') && (
-        <div className="absolute inset-0 z-20 flex items-end justify-center bg-gradient-to-t from-black/70 via-transparent to-transparent p-3 sm:items-center sm:justify-end sm:bg-none sm:p-4 sm:pr-[6vw]">
-          <div className="w-full max-w-md rounded-2xl border border-white/10 bg-black/70 p-4 backdrop-blur-md sm:p-5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/55 sm:text-[11px]">Can you catch a Starship?</p>
-            <h1 className="mt-0.5 font-heading text-3xl font-extrabold leading-none tracking-tight sm:mt-1 sm:text-[2.6rem]">STARSHIP CATCH</h1>
-            <p className="mt-2 hidden text-sm leading-relaxed text-white/75 sm:block">
-              A Starship is coming in over the Gulf. Brake, clear the top of the tower, and drop it into the arms. Go long and you find the tank farm. New weather every day. Excitement guaranteed.
-            </p>
-            <p className="mt-2 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white/80">
-              Today: {conditions.sky.toLowerCase()}, wind from the {conditions.windFrom} at {conditions.windSpeed.toFixed(0)} m/s
-            </p>
-            <div className="mt-3 flex items-stretch gap-2 sm:mt-4 sm:block">
-              {modeToggle}
-              <button
-                type="button"
-                disabled={screen !== 'start'}
-                onClick={() => fly(false)}
-                className="flex-1 rounded-xl bg-white py-2.5 text-base font-extrabold tracking-wide text-black transition hover:bg-white/90 disabled:opacity-50 sm:mt-4 sm:w-full sm:py-3.5 sm:text-lg"
-              >
-                {screen === 'loading' ? 'Rolling out to the pad…' : screen === 'error' ? 'Could not start 3D' : 'CATCH IT'}
-              </button>
-            </div>
-            <p className="mt-2 text-[11px] leading-snug text-white/55 sm:mt-3 sm:text-xs">
-              {pro ? 'Pro: a faster approach, less fuel, full wind, and you close the arms yourself. Score ×1.25.' : 'Easy: more fuel, lighter wind, and the tower closes the arms for you.'}
-              {isTouch ? ' Left thumb steers. Right thumb holds BURN.' : ''}
-            </p>
-            {screen === 'error' && <p className="mt-2 text-xs text-rose-200">This browser could not start WebGL. Try another browser or device.</p>}
-            {challenge && challenge.mission === mission && (
-              <p className="mt-2 text-xs font-semibold text-amber-200">
+        <GameStart
+          game={STARSHIP_CATCH}
+          state={screen === 'start' ? 'ready' : screen}
+          day={`Today: ${conditions.sky.toLowerCase()}, wind from the ${wind}.`}
+          notes={
+            challenge && challenge.mission === mission ? (
+              <p className={styles.note} data-tone="warn">
                 {challenge.nickname || 'A friend'} scored {formatScore(challenge.score)}
                 {challenge.mode === 'pro' ? ' on Pro' : ''} today. Beat it.
               </p>
-            )}
-            {best !== null && best > 0 && <p className="mt-2 text-xs text-white/55">Your best today: {formatScore(best)}</p>}
-            {board?.enabled && (
-              <div className="mt-3 hidden border-t border-white/10 pt-3 sm:block">
-                <CatchLeaderboard board={board} highlight={nickname || undefined} rows={5} />
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Photo button: in the corner of the scene, clear of the panels. */}
-      {screen === 'result' && result && !showCard && (
-        <button
-          type="button"
-          onClick={() => void takePhoto()}
-          aria-label="Take a photo"
-          title="Take a photo (P). Drag the scene to frame it first. Copies to your clipboard and becomes your share image."
-          className="absolute left-3 top-3 z-30 flex items-center gap-2 rounded-full border border-white/25 bg-black/60 p-2.5 text-sm font-bold text-white backdrop-blur transition hover:bg-black/80 lg:bottom-5 lg:left-1/2 lg:top-auto lg:-translate-x-1/2 lg:rounded-xl lg:px-4 lg:py-2.5"
-        >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" />
-            <circle cx="12" cy="13.5" r="3.6" />
-          </svg>
-          <span className="hidden lg:inline">Take a photo</span>
-        </button>
-      )}
-
-      {/* ------------------------------ Result: wide screens ------------------------------ */}
-      {/* A panel either side, so the ship in the arms stays in the open middle. */}
-      {screen === 'result' && result && desk && (
-        <>
-          <div className="absolute left-3 top-3 z-20 max-h-[calc(100%-1.5rem)] w-[21rem] overflow-y-auto rounded-2xl border border-white/15 bg-black/50 p-4 shadow-2xl backdrop-blur-xl" style={{ touchAction: 'pan-y' }}>
-            {scoreBlock(false)}
-            <div className="mt-3 border-t border-white/10 pt-3">{nameSave}</div>
-            {board?.enabled && (
-              <div className="mt-3 border-t border-white/10 pt-3">
-                <CatchLeaderboard board={board} highlight={savedRank !== null ? nickname : undefined} rows={5} />
-              </div>
-            )}
-          </div>
-          <div className="absolute right-3 top-3 z-20 flex max-h-[calc(100%-1.5rem)] w-[22.5rem] flex-col rounded-2xl border border-white/10 bg-black/80 backdrop-blur-md">
-            <div className="flex-1 space-y-3 overflow-y-auto p-4" style={{ touchAction: 'pan-y' }}>
-              <div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setModal('card')
-                    setShowCard(true)
-                  }}
-                  disabled={!cardUrl}
-                  className="block aspect-[16/9] w-full overflow-hidden rounded-xl border border-white/15 bg-white/5"
-                  aria-label="Preview share image"
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {cardUrl && <img src={cardUrl} alt="" className="h-full w-full object-cover" />}
-                </button>
-                <div className="mt-2.5">{shareButton}</div>
-                <p className="mt-2 text-xs leading-snug text-white/60">Copies this image and opens X. Paste it in with Ctrl+V (⌘V).</p>
-                {shareNote && <p className="mt-1.5 text-xs font-semibold text-emerald-300">{shareNote}</p>}
-              </div>
-              {raceAndMore}
-            </div>
-            {catchAgain}
-          </div>
-        </>
-      )}
-
-      {/* ------------------------------ Result: phones ------------------------------ */}
-      {screen === 'result' && result && !desk && (
-        <div className="absolute inset-x-0 bottom-0 z-20 flex max-h-[58%] flex-col rounded-t-2xl border border-white/10 bg-black/85 backdrop-blur-md sm:left-1/2 sm:max-w-xl sm:-translate-x-1/2">
-          <div className="flex-1 space-y-2.5 overflow-y-auto p-3" style={{ touchAction: 'pan-y' }}>
-            {scoreBlock(true)}
-            <div className="flex items-stretch gap-2">
-              {cardUrl && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setModal('card')
-                    setShowCard(true)
-                  }}
-                  className="shrink-0 overflow-hidden rounded-lg border border-white/15"
-                  aria-label="Preview share image"
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={cardUrl} alt="" className="h-12 w-[5.35rem] object-cover" />
-                </button>
+            ) : null
+          }
+          mode={mode}
+          onMode={changeMode}
+          modeNote={
+            <>
+              {pro
+                ? `A faster approach, less fuel, and you close the arms yourself. Points ×${MODES.pro.scoreMultiplier}.`
+                : 'More fuel, less wind, and the tower closes the arms for you.'}
+              {isTouch ? ' Left thumb steers, right thumb holds Burn.' : ''}
+            </>
+          }
+          startLabel="Catch it"
+          onStart={() => fly(false)}
+          after={
+            <>
+              {best !== null && best > 0 && (
+                <p className={styles.quiet}>Your best today: {formatScore(best)}</p>
               )}
-              <div className="min-w-0 flex-1">{shareButton}</div>
-            </div>
-            {shareNote && <p className="text-xs font-semibold text-emerald-300">{shareNote}</p>}
-            {nameSave}
-            {raceAndMore}
-            {board?.enabled && (
-              <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3">
-                <CatchLeaderboard board={board} highlight={savedRank !== null ? nickname : undefined} rows={3} />
-              </div>
-            )}
-          </div>
-          {catchAgain}
-        </div>
+              {board?.enabled &&
+                (wide ? (
+                  boardView(5, nickname || undefined)
+                ) : (
+                  <Fold title="Today’s leaderboard">{boardView(5, nickname || undefined)}</Fold>
+                ))}
+            </>
+          }
+        />
       )}
 
-      {/* Share fallback / preview: the image to save, plus the X link */}
-      {showCard && (modal === 'photo' ? photoUrl : cardUrl) && result && (
-        <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/85 p-4" onClick={() => setShowCard(false)}>
-          <div className="w-full max-w-2xl" onClick={(e) => e.stopPropagation()}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={(modal === 'photo' ? photoUrl : cardUrl) ?? ''}
-              alt={modal === 'photo' ? 'Your Starship Catch photo' : 'Your Starship Catch result card'}
-              className="max-h-[70vh] w-full select-auto rounded-xl border border-white/15 object-contain"
+      {/* ------------------------------ Result ------------------------------ */}
+      {screen === 'result' && result && (
+        <GameResult
+          wide={wide}
+          isTouch={isTouch}
+          headline={`${outcomeHeadline(result)}${result.mode === 'pro' ? ' · Pro' : ''}`}
+          tone={good ? (result.hard ? 'warn' : 'good') : 'bad'}
+          score={fmt(result.score)}
+          newBest={newBest}
+          verdict={verdict}
+          detail={bragLine(result)}
+          notes={
+            <>
+              {result.hard && (
+                <p className={styles.note} data-tone="warn">
+                  The flaps did the catching, not the pins, so the points are halved.
+                </p>
+              )}
+              {challenge && challenge.mission === mission && (
+                <p className={styles.note} data-tone={beatChallenge ? 'good' : 'warn'}>
+                  {beatChallenge
+                    ? `You beat ${challenger}’s ${formatScore(challenge.score)}.`
+                    : `${challenger} still leads with ${formatScore(challenge.score)}.`}
+                </p>
+              )}
+            </>
+          }
+          breakdown={<ScoreRows rows={scoreRows(result)} />}
+          save={
+            <NameSave
+              canSave={canSave}
+              savedRank={savedRank}
+              wouldRank={wouldRank}
+              saving={saving}
+              note={boardNote}
+              name={nickname}
+              inputRef={nameInputRef}
+              onSave={() => void saveScore()}
+              onName={(name) => void saveNickname(name)}
             />
-            <p className="mt-2 text-center text-xs text-white/65">
-              {isTouch ? 'Press and hold the image to save it' : 'Right-click the image to copy or save it'}, then attach it to your post.
-            </p>
-            <div className="mt-3 flex justify-center gap-2">
-              <a
-                href={(modal === 'photo' ? photoUrl : cardUrl) ?? ''}
-                download={modal === 'photo' ? 'catch-photo.png' : 'catch.png'}
-                className="rounded-lg border border-white/20 bg-white/10 px-4 py-2 text-sm font-bold"
+          }
+          board={boardView(wide ? 5 : 3, savedRank !== null ? nickname : undefined)}
+          imageUrl={cardUrl}
+          imageFailed={cardFailed}
+          onImage={() => {
+            setModal('card')
+            setShowCard(true)
+          }}
+          shareLabel={`Share your ${
+            good
+              ? 'catch'
+              : result.outcome === 'splashdown'
+              ? 'splashdown'
+              : result.outcome === 'crashed'
+              ? 'fireball'
+              : 'flight'
+          }`}
+          onShare={() => void share()}
+          shareNote={shareNote}
+          race={
+            <RacePanel
+              goalId={TOUCHDOWN_RACE_GOAL_ID}
+              question="Will Starship be next to land upright on the Moon?"
+              follow={{ projectId: HLS_PROJECT_ID, name: 'Starship HLS' }}
+              onOpen={() =>
+                trackCatch('catch_odds_click', { mode: result.mode, outcome: result.outcome })
+              }
+            />
+          }
+          links={
+            <>
+              <Link
+                href={`/moonbase?race=${TOUCHDOWN_RACE_GOAL_ID}`}
+                onClick={() =>
+                  trackCatch('catch_moonbase_click', { mode: result.mode, outcome: result.outcome })
+                }
+                className={home.link}
               >
-                Save image
-              </a>
-              <a
-                href={xIntentUrl(shareText(result, savedRank ?? undefined), shareUrl())}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="rounded-lg bg-sky-400 px-4 py-2 text-sm font-bold text-black"
+                Moon Base Zero
+                <Arrow className={home.linkArrow} />
+              </Link>
+              <Link
+                href="/touchdown"
+                onClick={() =>
+                  trackCatch('catch_touchdown_click', {
+                    mode: result.mode,
+                    outcome: result.outcome,
+                  })
+                }
+                className={home.link}
               >
-                Post on X
-              </a>
-              <button type="button" onClick={() => setShowCard(false)} className="rounded-lg border border-white/20 px-4 py-2 text-sm font-bold">
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
+                Land on the Moon
+                <Arrow className={home.linkArrow} />
+              </Link>
+            </>
+          }
+          againLabel="Catch again"
+          onAgain={() => fly(true)}
+          mode={mode}
+          onMode={changeMode}
+        />
       )}
-    </div>
-  )
-}
 
-function HudRow({ label, unit, valueRef, big }: { label: string; unit: string; valueRef: React.RefObject<HTMLSpanElement>; big?: boolean }) {
-  return (
-    <div className="flex items-baseline justify-between gap-4">
-      <span className="text-[10px] tracking-widest text-white/55">{label}</span>
-      <span className={`tabular-nums ${big ? 'text-xl' : 'text-sm'}`}>
-        <span ref={valueRef}>0</span>
-        <span className="ml-1 text-[10px] text-white/55">{unit}</span>
-      </span>
+      {dialogOpen && result && dialogUrl && (
+        <GameImageDialog
+          title={modal === 'photo' ? 'Your photo' : 'Your result'}
+          url={dialogUrl}
+          alt={modal === 'photo' ? 'Your Starship Catch photo' : 'Your Starship Catch result card'}
+          fileName={modal === 'photo' ? 'catch-photo.png' : 'catch.png'}
+          postUrl={xIntentUrl(shareText(result, savedRank ?? undefined), shareUrl())}
+          isTouch={isTouch}
+          onClose={() => setShowCard(false)}
+        />
+      )}
     </div>
   )
 }

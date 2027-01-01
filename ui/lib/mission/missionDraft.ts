@@ -23,6 +23,8 @@ export type MissionData = {
 /** What the browser keeps. Older drafts can hold the goal as a number, or not at all. */
 export type MissionCache = Omit<MissionData, 'fundingGoal'> & {
   fundingGoal?: string | number
+  /** The team chosen in the form, for someone who manages more than one. */
+  teamId?: string
   timestamp: number
 }
 

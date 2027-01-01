@@ -16,6 +16,7 @@
   max-width: 30rem;
   font-size: 1.125rem;
   line-height: 1.45;
+  outline: 0;
 }
 
 .sent strong {

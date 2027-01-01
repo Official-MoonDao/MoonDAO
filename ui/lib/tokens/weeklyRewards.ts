@@ -1,3 +1,5 @@
+import { formatEther } from 'ethers/lib/utils'
+
 /** One network's answer to one question. `value` is null when it could not be read. */
 export type NetworkRead = { network: string; value: bigint | null }
 
@@ -27,25 +29,27 @@ export function keepKnown(next: NetworkRead[], previous: NetworkRead[] | null): 
 
 const SMALLEST_SHOWN = 0.0001
 
+const toNumber = (wei: bigint) => Number(formatEther(wei.toString()))
+
 /** Wei as ETH to four places. An amount too small for that is not rounded down to 0. */
 export function formatEth(wei: bigint): string {
   if (wei === BigInt(0)) return '0 ETH'
-  const eth = Number(wei) / 1e18
+  const eth = toNumber(wei)
   if (eth < SMALLEST_SHOWN) return `Under ${SMALLEST_SHOWN} ETH`
   return `${eth.toFixed(4)} ETH`
 }
 
-/** "1,234,567.12". Under 1, enough places that a small balance does not read as 0. */
+/** "1,234,567.1234". A balance too small for that is not rounded down to 0. */
 export function formatVMooney(wei: bigint): string {
-  const amount = Number(wei) / 1e18
-  if (amount > 0 && amount < 0.0001) return 'Under 0.0001'
-  return amount.toLocaleString('en-US', { maximumFractionDigits: amount < 1 ? 4 : 2 })
+  const amount = toNumber(wei)
+  if (amount > 0 && amount < SMALLEST_SHOWN) return `Under ${SMALLEST_SHOWN}`
+  return amount.toLocaleString('en-US', { maximumFractionDigits: 4 })
 }
 
 /** The dollar value to go with it, or null when there is no price or nothing to show. */
 export function formatEthInUsd(wei: bigint, ethPrice?: number | null): string | null {
   if (!ethPrice) return null
-  const usd = (Number(wei) / 1e18) * ethPrice
+  const usd = toNumber(wei) * ethPrice
   if (!Number.isFinite(usd) || usd < 0.01) return null
   return usd.toLocaleString('en-US', { style: 'currency', currency: 'USD' })
 }

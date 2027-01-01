@@ -246,7 +246,7 @@ export default function PhotoStudio({
     canAdjust || fileError ? (
       <div className={styles.controls} data-testid="photo-controls">
         {fileError && (
-          <p data-tone="bad" className={`${form.notice} w-full`}>
+          <p role="alert" data-tone="bad" className={`${form.notice} w-full`}>
             {fileError}
           </p>
         )}

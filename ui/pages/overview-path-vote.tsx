@@ -26,6 +26,7 @@ import {
 } from '@/lib/overview-path-vote/options'
 import type { PathVoteOption, PathVoteOptionId } from '@/lib/overview-path-vote/options'
 import { getPathVoteSnapshot, hasPathVoteSnapshot } from '@/lib/overview-path-vote/snapshot'
+import { formatPathVoteDate, formatVoteClosedMessage } from '@/lib/overview-path-vote/tally'
 import { arbitrum } from '@/lib/rpc/chains'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import useContract from '@/lib/thirdweb/hooks/useContract'
@@ -53,15 +54,6 @@ type OverviewPathVoteProps = {
 }
 
 const whole = (amount: number) => amount.toLocaleString('en-US', { maximumFractionDigits: 0 })
-
-// Dates are in UTC, so the server and every reader see the same day.
-const longDate = (date: Date) =>
-  date.toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-    timeZone: 'UTC',
-  })
 
 function optionName(option: PathVoteOption) {
   return option.id === 'abstain' ? option.title : `Option ${option.letter}: ${option.title}`
@@ -397,8 +389,6 @@ export default function OverviewPathVote({
 
   const previousOption = previousVote ? getPathVoteOption(previousVote.optionId) : null
 
-  const closedDate =
-    (deadlinePassed && deadline) || (voteClosedAt && new Date(voteClosedAt)) || null
   const votersLabel =
     visibleResults.totalVoters === 1 ? '1 person' : `${visibleResults.totalVoters} people`
 
@@ -448,8 +438,8 @@ export default function OverviewPathVote({
             <p>
               <b>{votingClosed ? 'Final results' : 'Voting is open'}</b>
               {votingClosed
-                ? closedDate && `. Voting closed on ${longDate(closedDate)}.`
-                : deadline && `. Closes on ${longDate(deadline)}.`}
+                ? `. ${formatVoteClosedMessage(deadlinePassed ? deadline : null, voteClosedAt)}`
+                : deadline && `. Closes on ${formatPathVoteDate(deadline)}.`}
             </p>
             {!failed && visibleResults.totalVoters > 0 && (
               <p>

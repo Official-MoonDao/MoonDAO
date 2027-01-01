@@ -95,7 +95,7 @@ describe('<DashboardHeader />', () => {
 
     mountHeader({ daysLeft: 12 })
     cy.get('[data-testid="citizen-renewal-date"]').should('contain', '12 days left')
-    cy.get('[data-testid="citizen-renew-button"]').should('contain', 'Extend Citizenship')
+    cy.get('[data-testid="citizen-renew-button"]').should('contain', 'Extend citizenship')
   })
 
   it('fits a phone with every item showing', () => {

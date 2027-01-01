@@ -137,7 +137,11 @@ export default function TeamListing({
       setTimeout(() => refreshListings(), 25000)
     } catch (err: any) {
       console.error('Delete listing error:', err)
-      const reason = err?.message?.match(/reason: (.+)/)?.[1] || err?.shortMessage || err?.message
+      const reason =
+        err?.message?.match(/reason: (.+)/)?.[1] ||
+        err?.data?.message ||
+        err?.shortMessage ||
+        err?.message
       toast.error(
         safeErrorText(err) ??
           (reason

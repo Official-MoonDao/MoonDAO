@@ -89,8 +89,9 @@ export default function CitizenPriceDetails({
       <p className="mt-4">
         {price.discountPercent !== null &&
           `Your invite takes ${price.discountPercent}% off the first year. Later years are full price. `}
-        {annualPaymentTerms} {citizenVotingTerms(price.checkoutLive)}
+        {annualPaymentTerms}
       </p>
+      <p className="mt-3">{citizenVotingTerms(price.checkoutLive)}</p>
     </>
   )
 }

@@ -42,12 +42,41 @@ import form from '../layout/Form.module.css'
 import styles from './BuyTeamListingModal.module.css'
 
 const SHIPPING_FIELDS = [
-  { key: 'streetAddress', label: 'Street address', autoComplete: 'street-address' },
-  { key: 'city', label: 'City', autoComplete: 'address-level2' },
-  { key: 'state', label: 'State or region', autoComplete: 'address-level1' },
-  { key: 'postalCode', label: 'Postal code', autoComplete: 'postal-code' },
-  { key: 'country', label: 'Country', autoComplete: 'country-name' },
+  {
+    key: 'streetAddress',
+    label: 'Street address',
+    autoComplete: 'street-address',
+    missing: 'Enter the street address.',
+  },
+  { key: 'city', label: 'City', autoComplete: 'address-level2', missing: 'Enter the city.' },
+  {
+    key: 'state',
+    label: 'State or region',
+    autoComplete: 'address-level1',
+    missing: 'Enter the state or region.',
+  },
+  {
+    key: 'postalCode',
+    label: 'Postal code',
+    autoComplete: 'postal-code',
+    missing: 'Enter the postal code.',
+  },
+  {
+    key: 'country',
+    label: 'Country',
+    autoComplete: 'country-name',
+    missing: 'Enter the country.',
+  },
 ] as const
+
+type BuyerField = 'email' | (typeof SHIPPING_FIELDS)[number]['key']
+
+type PaidProblem = {
+  title: string
+  text: string
+  /** The payment on the block explorer. */
+  link?: string
+}
 
 type BuyListingModalProps = {
   selectedChain: any
@@ -87,7 +116,15 @@ export default function BuyTeamListingModal({
   const [isLoading, setIsLoading] = useState<boolean>(false)
   const [giftLink, setGiftLink] = useState<string>()
   // Paid, but what follows the payment failed. Takes the place of the form, so nobody pays twice.
-  const [paidProblem, setPaidProblem] = useState<{ text: string; link?: string }>()
+  const [paidProblem, setPaidProblem] = useState<PaidProblem>()
+  const [fieldError, setFieldError] = useState<{ field: BuyerField; text: string }>()
+  const isOpen = useRef(true)
+  useEffect(() => {
+    isOpen.current = true
+    return () => {
+      isOpen.current = false
+    }
+  }, [])
 
   const citizenEmail = useCitizenEmail(citizen)
 
@@ -215,6 +252,25 @@ export default function BuyTeamListingModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [awaitingUsdcOnramp, isUsdcListing, hasEnoughUsdc, refetchUsdcBalance])
 
+  /** Says it under the field, and puts the cursor there. */
+  function point(field: BuyerField, text: string) {
+    setFieldError({ field, text })
+    document.getElementById(`buy-${field}`)?.focus()
+  }
+
+  function showPaidProblem(problem: PaidProblem) {
+    setPaidProblem(problem)
+    // They closed the pop-up while the payment was on its way.
+    if (!isOpen.current) {
+      toast.error(
+        `${problem.text} ${problem.title}. Don’t pay again. Email info@moondao.com and we’ll sort it out.`,
+        {
+          duration: 12000,
+        }
+      )
+    }
+  }
+
   async function buyListing() {
     if (!account || !resolvedRecipient) return
     if (purchaseInFlightRef.current) return
@@ -225,6 +281,7 @@ export default function BuyTeamListingModal({
 
     setIsLoading(true)
     let transactionHash
+    let confirmed = false
 
     try {
       // Execute the transaction
@@ -278,6 +335,7 @@ export default function BuyTeamListingModal({
           account,
         })
         transactionHash = receipt?.transactionHash
+        confirmed = receipt?.status === 'success'
       }
 
       if (transactionHash) {
@@ -349,9 +407,12 @@ export default function BuyTeamListingModal({
           if (isGift && returnedGiftLink) {
             // Keep the modal open so the buyer can copy/share the gift link.
             setGiftLink(returnedGiftLink)
-            toast.success('Purchase complete. Your gift link is ready.', {
-              duration: 10000,
-            })
+            toast.success(
+              isOpen.current
+                ? 'Purchase complete. Your gift link is ready.'
+                : 'Purchase complete. Your gift link is on its way by email.',
+              { duration: 10000 }
+            )
             setIsLoading(false)
             return
           }
@@ -359,8 +420,9 @@ export default function BuyTeamListingModal({
             // Payment went through but the gift link was never issued. Don't
             // close with a misleading generic success — surface it so the buyer
             // (and support) know the link still needs to be recovered.
-            setPaidProblem({
-              text: 'Your payment went through, but we could not make your gift link.',
+            showPaidProblem({
+              title: 'We could not make your gift link',
+              text: 'Your payment went through.',
               link: transactionLink === 'none' ? undefined : transactionLink,
             })
             setIsLoading(false)
@@ -372,16 +434,21 @@ export default function BuyTeamListingModal({
         } else {
           console.error('Purchase notification failed', responseMessage)
           if (transactionLink !== 'none') {
-            setPaidProblem({
-              text: 'Your payment went through, but we could not tell the seller about it.',
+            // ETH is sent without waiting for the network, so only a token payment is certain here.
+            showPaidProblem({
+              title: 'We could not confirm your order',
+              text: confirmed ? 'Your payment went through.' : 'Your payment was sent.',
               link: transactionLink,
             })
             setIsLoading(false)
             return
           }
+          // Nothing was paid, so the form stays open to try again.
           toast.error('We could not send your order. Try again, or email info@moondao.com.', {
             duration: 10000,
           })
+          setIsLoading(false)
+          return
         }
       }
 
@@ -411,7 +478,7 @@ export default function BuyTeamListingModal({
   return (
     <SiteDialog
       id="team-marketplace-buy-modal-backdrop"
-      title={giftLink ? 'Your gift link is ready' : paidProblem ? 'You have paid' : 'Buy a listing'}
+      title={giftLink ? 'Your gift link is ready' : paidProblem?.title ?? 'Buy a listing'}
       onClose={() => setEnabled(false)}
       footer={
         finished ? (
@@ -456,16 +523,10 @@ export default function BuyTeamListingModal({
               if (!resolvedRecipient)
                 return toast.error('Still loading the seller’s details. Try again in a moment.')
               if (!email || email.trim() === '' || !email.includes('@'))
-                return toast.error('Enter a valid email address.')
+                return point('email', 'Enter a valid email address.')
               if (listing.shipping === 'true') {
-                if (
-                  shippingInfo.streetAddress.trim() === '' ||
-                  shippingInfo.city.trim() === '' ||
-                  shippingInfo.state.trim() === '' ||
-                  shippingInfo.postalCode.trim() === '' ||
-                  shippingInfo.country.trim() === ''
-                )
-                  return toast.error('Fill in the whole shipping address.')
+                const empty = SHIPPING_FIELDS.find(({ key }) => shippingInfo[key].trim() === '')
+                if (empty) return point(empty.key, empty.missing)
               }
               if (isUsdcListing && !hasEnoughUsdc) {
                 return toast.error('You need more USDC on Arbitrum before you can buy this.')
@@ -482,7 +543,7 @@ export default function BuyTeamListingModal({
         <div className={form.form}>
           <p className={styles.text}>
             Send this one-time link to the person you want to give a citizenship to. They can use it
-            to become a citizen for free. We have emailed you a copy too.
+            to become a citizen for free. We’ll email it to you too, but copy it now to be safe.
           </p>
           <p className={form.notice}>{giftLink}</p>
         </div>
@@ -550,13 +611,24 @@ export default function BuyTeamListingModal({
               className={form.field}
               placeholder="you@example.com"
               value={email ?? ''}
-              onChange={(e) => setEmail(e.target.value)}
-              aria-describedby="buy-email-hint"
+              onChange={(e) => {
+                setEmail(e.target.value)
+                setFieldError(undefined)
+              }}
+              aria-invalid={fieldError?.field === 'email'}
+              aria-describedby={
+                fieldError?.field === 'email' ? 'buy-email-error' : 'buy-email-hint'
+              }
             />
+            {fieldError?.field === 'email' && (
+              <p id="buy-email-error" className={form.error} role="alert">
+                {fieldError.text}
+              </p>
+            )}
             <p id="buy-email-hint" className={form.hint}>
               {isGift
                 ? 'After you pay, we’ll email you a one-time link that gives someone a free citizenship.'
-                : 'After you pay, the seller sends your confirmation here.'}
+                : 'After you pay, we’ll email you a confirmation and tell the seller.'}
             </p>
           </div>
 
@@ -574,8 +646,18 @@ export default function BuyTeamListingModal({
                     autoComplete={autoComplete}
                     className={form.field}
                     value={shippingInfo[key]}
-                    onChange={(e) => setShippingInfo({ ...shippingInfo, [key]: e.target.value })}
+                    onChange={(e) => {
+                      setShippingInfo({ ...shippingInfo, [key]: e.target.value })
+                      setFieldError(undefined)
+                    }}
+                    aria-invalid={fieldError?.field === key}
+                    aria-describedby={fieldError?.field === key ? `buy-${key}-error` : undefined}
                   />
+                  {fieldError?.field === key && (
+                    <p id={`buy-${key}-error`} className={form.error} role="alert">
+                      {fieldError.text}
+                    </p>
+                  )}
                 </div>
               ))}
             </fieldset>

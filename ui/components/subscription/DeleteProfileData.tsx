@@ -125,6 +125,7 @@ export default function DeleteProfileData({
         <div className={form.actions}>
           <button
             type="button"
+            autoFocus
             onClick={() => setShowConfirmation(false)}
             disabled={isLoading}
             className={`${home.ghost} ${isLoading ? flow.off : ''}`}

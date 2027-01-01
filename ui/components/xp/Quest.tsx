@@ -945,7 +945,6 @@ export default function Quest({
                     duration: 3000,
                     style: toastStyle,
                   })
-                  if (isStaged) await fetchStagedProgress()
                   if (onClaimConfirmed) onClaimConfirmed()
                 }
               }}

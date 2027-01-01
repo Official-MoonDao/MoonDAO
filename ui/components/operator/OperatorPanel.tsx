@@ -323,7 +323,7 @@ export default function OperatorPanel({
           }),
         })
         const json = await res.json().catch(() => null)
-        if (!res.ok) {
+        if (!res.ok || !json) {
           throw new Error(json?.error || `The request failed (${res.status}).`)
         }
         setClearProgress((prev) =>

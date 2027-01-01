@@ -492,6 +492,18 @@
     background: rgb(255 255 255 / 0.06);
   }
 
+  /* No margin to fill inside another pop-up, so the words would touch the edge. */
+  .framed .othersButton:hover,
+  .framed .option:hover {
+    background: none;
+  }
+
+  .framed .othersButton:hover,
+  .framed .option:hover b {
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+
   .fine a:hover,
   .steps a:hover,
   .help a:hover {

@@ -63,7 +63,7 @@ export default function InvitePage({
   testimonials,
 }: InvitePageProps) {
   const { id, name, image } = inviter
-  const heroRef = useRef<HTMLElement>(null)
+  const heroRef = useRef<HTMLDivElement>(null)
   const footerRef = useRef<HTMLElement>(null)
   const title = `${name} is giving you a free month at MoonDAO`
   const href = `/citizen?invite=${referralToken(inviter.wallet)}`
@@ -88,16 +88,14 @@ export default function InvitePage({
         robots="noindex, nofollow"
       />
 
-      <section
-        ref={heroRef}
-        data-cta-location="invite_hero"
-        className={`${styles.print} ${c.hero}`}
-      >
+      <section className={`${styles.print} ${c.hero}`}>
         <Backdrop src="/assets/home-print/city-dusk.webp" focus="50% 100%" priority>
           <div className={c.heroShade} />
         </Backdrop>
         <div className={`${styles.wrap} ${JOIN_FILM_VIMEO_ID ? c.heroGrid : ''}`}>
-          <div className={styles.enterText}>
+          {/* The film stays outside: its own button isn't a click on the hero, and the join bar
+              shows as soon as this button is out of view. */}
+          <div ref={heroRef} data-cta-location="invite_hero" className={styles.enterText}>
             <Image
               src="/Original_White.png"
               alt="MoonDAO"

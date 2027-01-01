@@ -4,14 +4,13 @@
  * The image is the post: X suppresses links, so the card carries the end shot,
  * score, verdict, mission number and the URL printed on it.
  */
+import { drawGameCard, stampCredit } from '@/lib/games/shareCard'
 import type { ModeId } from './modes'
 import type { FlightResult } from './scoring'
 import { bragLine, formatScore, outcomeHeadline } from './verdicts'
 
 export const SHARE_PATH = '/touchdown'
 export const SHARE_URL_LABEL = 'moondao.com/touchdown'
-export const CARD_W = 1200
-export const CARD_H = 675
 
 export type Challenge = { mission: number; score: number; mode: ModeId; nickname?: string }
 
@@ -33,7 +32,9 @@ export function challengeQuery(c: Challenge): string {
   return q.toString()
 }
 
-export function parseChallenge(query: Record<string, string | string[] | undefined>): Challenge | null {
+export function parseChallenge(
+  query: Record<string, string | string[] | undefined>
+): Challenge | null {
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)
   const mission = Number(one(query.m))
   const score = Number(one(query.s))
@@ -95,21 +96,6 @@ export function shareText(result: FlightResult, rank?: number): string {
   return [...lines, '', dare].join('\n')
 }
 
-function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, maxLines: number): string[] {
-  const words = text.split(' ')
-  const lines: string[] = []
-  let line = ''
-  for (const w of words) {
-    const next = line ? `${line} ${w}` : w
-    if (ctx.measureText(next).width > maxWidth && line) {
-      lines.push(line)
-      line = w
-    } else line = next
-  }
-  if (line) lines.push(line)
-  return lines.slice(0, maxLines)
-}
-
 /** Compose the 1200×675 share card over a captured end-shot frame. */
 export function composeCard(args: {
   frame: HTMLCanvasElement
@@ -119,111 +105,25 @@ export function composeCard(args: {
   /** Leaderboard rank, once the score is saved. */
   rank?: number
 }): HTMLCanvasElement {
-  const { frame, result, verdict } = args
-  const c = document.createElement('canvas')
-  c.width = CARD_W
-  c.height = CARD_H
-  const g = c.getContext('2d')!
-
-  // Cover-fit the frame, biased slightly down so the lander clears the text.
-  const scale = Math.max(CARD_W / frame.width, CARD_H / frame.height)
-  const dw = frame.width * scale
-  const dh = frame.height * scale
-  g.fillStyle = '#000'
-  g.fillRect(0, 0, CARD_W, CARD_H)
-  g.drawImage(frame, (CARD_W - dw) / 2, (CARD_H - dh) * 0.5, dw, dh)
-
-  const top = g.createLinearGradient(0, 0, 0, 190)
-  top.addColorStop(0, 'rgba(0,0,0,0.78)')
-  top.addColorStop(1, 'rgba(0,0,0,0)')
-  g.fillStyle = top
-  g.fillRect(0, 0, CARD_W, 190)
-  const bottom = g.createLinearGradient(0, CARD_H - 300, 0, CARD_H)
-  bottom.addColorStop(0, 'rgba(0,0,0,0)')
-  bottom.addColorStop(0.55, 'rgba(0,0,0,0.72)')
-  bottom.addColorStop(1, 'rgba(0,0,0,0.92)')
-  g.fillStyle = bottom
-  g.fillRect(0, CARD_H - 300, CARD_W, 300)
-
-  const head = '"Archivo", "Lato", system-ui, sans-serif'
-  const body = '"Lato", system-ui, sans-serif'
-  g.textBaseline = 'alphabetic'
-
-  // Top row: brand + mission
-  g.fillStyle = '#fff'
-  g.font = `800 34px ${head}`
-  g.fillText('TOUCHDOWN', 48, 70)
-  const brandW = g.measureText('TOUCHDOWN').width
-  g.font = `600 22px ${body}`
-  g.fillStyle = 'rgba(255,255,255,0.75)'
-  const tagline = 'Land at Moon Base Zero'
-  g.fillText(tagline, 48 + brandW + 18, 68)
-  const taglineW = g.measureText(tagline).width
-  if (result.mode === 'pro') {
-    // Beside the title: the top-right corner belongs to the Earth.
-    const x = 48 + brandW + 18 + taglineW + 20
-    g.fillStyle = '#ffd34d'
-    roundRect(g, x, 38, 96, 42, 8)
-    g.fill()
-    g.fillStyle = '#111'
-    g.font = `800 24px ${head}`
-    g.textAlign = 'center'
-    g.fillText('PRO', x + 48, 68)
-    g.textAlign = 'left'
-  }
-
-  // Bottom block: headline, score, verdict, stats
-  const good = result.outcome === 'landed' || result.outcome === 'hard'
-  g.font = `800 26px ${head}`
-  g.fillStyle = good ? '#7dffb0' : '#ff8a6b'
-  g.fillText(outcomeHeadline(result), 48, CARD_H - 196)
-
-  g.fillStyle = '#fff'
-  g.font = `800 104px ${head}`
-  const scoreText = formatScore(result.score)
-  g.fillText(scoreText, 44, CARD_H - 100)
-  const scoreW = g.measureText(scoreText).width
-  g.font = `600 24px ${body}`
-  g.fillStyle = 'rgba(255,255,255,0.7)'
-  g.fillText('pts', 44 + scoreW + 12, CARD_H - 102)
-
-  g.font = `600 30px ${body}`
-  g.fillStyle = '#fff'
-  const textX = Math.max(360, 44 + scoreW + 90)
-  const lines = wrap(g, verdict, CARD_W - textX - 48, 3)
-  const startY = CARD_H - 112 - (lines.length - 1) * 38
-  lines.forEach((line, i) => g.fillText(line, textX, startY + i * 38))
-
-  g.font = `600 22px ${body}`
-  g.fillStyle = 'rgba(255,255,255,0.82)'
-  const nick = cleanNickname(args.nickname)
-  const place = args.rank ? `#${args.rank} today · ` : ''
-  g.fillText(`${nick ? `${nick} · ` : ''}${place}${bragLine(result)}`, 48, CARD_H - 44)
-  g.textAlign = 'right'
-  g.font = `700 24px ${body}`
-  g.fillStyle = '#fff'
-  g.fillText(SHARE_URL_LABEL, CARD_W - 48, CARD_H - 44)
-  g.textAlign = 'left'
-  return c
+  const { result } = args
+  const place = args.rank ? `#${args.rank} today` : ''
+  return drawGameCard({
+    frame: args.frame,
+    title: 'Touchdown',
+    tagline: 'Land at Moon Base Zero',
+    pro: result.mode === 'pro',
+    headline: outcomeHeadline(result),
+    tone: result.outcome === 'landed' || result.outcome === 'hard' ? 'good' : 'bad',
+    score: formatScore(result.score),
+    verdict: args.verdict,
+    detail: [cleanNickname(args.nickname), place, bragLine(result)].filter(Boolean).join(' · '),
+    url: SHARE_URL_LABEL,
+  })
 }
 
 /** Stamp a player photo with a small credit, bottom-right. Returns the same canvas. */
 export function stampPhoto(photo: HTMLCanvasElement): HTMLCanvasElement {
-  const g = photo.getContext('2d')
-  if (!g) return photo
-  const s = Math.max(photo.width, photo.height) / 1600
-  g.textBaseline = 'alphabetic'
-  g.textAlign = 'right'
-  g.shadowColor = 'rgba(0,0,0,0.8)'
-  g.shadowBlur = 8 * s
-  g.fillStyle = 'rgba(255,255,255,0.92)'
-  g.font = `800 ${Math.round(26 * s)}px "Archivo", "Lato", system-ui, sans-serif`
-  g.fillText('TOUCHDOWN', photo.width - 28 * s, photo.height - 54 * s)
-  g.font = `700 ${Math.round(20 * s)}px "Lato", system-ui, sans-serif`
-  g.fillText(SHARE_URL_LABEL, photo.width - 28 * s, photo.height - 26 * s)
-  g.shadowBlur = 0
-  g.textAlign = 'left'
-  return photo
+  return stampCredit(photo, 'Touchdown', SHARE_URL_LABEL)
 }
 
 /**
@@ -247,7 +147,14 @@ export async function copyImage(blob: Blob | null | Promise<Blob | null>): Promi
   }
 }
 
-function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+function roundRect(
+  g: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
   g.beginPath()
   g.moveTo(x + r, y)
   g.arcTo(x + w, y, x + w, y + h, r)

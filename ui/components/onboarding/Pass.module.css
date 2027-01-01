@@ -252,6 +252,18 @@
   }
 }
 
+/* So the date stays on one line. */
+@media (max-width: 359px) {
+  .row {
+    gap: 0.8rem;
+    padding-inline: 0.8rem;
+  }
+
+  .mark {
+    padding-left: 0.8rem;
+  }
+}
+
 .controls {
   display: flex;
   flex-wrap: wrap;

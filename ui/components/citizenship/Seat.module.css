@@ -93,8 +93,7 @@
 }
 
 .fine a {
-  display: inline-block;
-  padding-block: 0.4rem;
+  padding-block: 0.6rem;
   text-decoration: underline;
   text-underline-offset: 0.25em;
 }

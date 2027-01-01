@@ -74,6 +74,7 @@ export const FULLSCREEN_PATHS: string[] = [
   '/deprize/sep',
   '/deprize/sep/[id]',
   '/deprize/how-it-works',
+  '/deprize-play',
   '/bridge',
   '/townhall',
   '/resources',

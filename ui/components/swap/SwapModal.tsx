@@ -33,6 +33,8 @@ type SwapModalProps = {
   description?: string
 }
 
+const LOST_CONNECTION = /failed to fetch|load failed|network ?error|network connection/i
+
 type TokenPickProps = {
   label: string
   value: SwapTokenKey
@@ -115,6 +117,13 @@ export default function SwapModal({
     }
   }, [phase])
 
+  // With the pop-up closed there is no other place to say that a swap failed.
+  useEffect(() => {
+    if (!enabled && (phase === 'error' || phase === 'rejected' || phase === 'failed')) {
+      toast.error(failureReason || error || 'Your swap did not go through.')
+    }
+  }, [enabled, phase, failureReason, error])
+
   const handleClose = () => {
     reset()
     setAmount('')
@@ -179,6 +188,14 @@ export default function SwapModal({
 
   const isBusy = phase === 'quoting' || phase === 'executing' || phase === 'pending'
   const isSending = phase === 'executing' || phase === 'pending'
+
+  // A price is only on screen here when the swap itself was sent.
+  const errorText =
+    error && LOST_CONNECTION.test(error)
+      ? quote
+        ? 'We lost the connection, so we don’t know if your swap went through. Check your balance before you try again.'
+        : 'Could not get a price. Check your connection and try again.'
+      : error
 
   if (!enabled) return null
 
@@ -339,9 +356,9 @@ export default function SwapModal({
           </p>
         </div>
 
-        {phase === 'error' && error && (
+        {phase === 'error' && errorText && (
           <p className={form.notice} data-tone="bad" role="alert">
-            {error}
+            {errorText}
           </p>
         )}
 

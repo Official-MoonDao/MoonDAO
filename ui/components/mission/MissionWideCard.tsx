@@ -105,7 +105,7 @@ export default function MissionWideCard({
         ) : (
           <Stat
             label="Goal"
-            value={`${fundingGoal ? truncateTokenValue(goalInETH, 'ETH') : 0} ETH`}
+            value={fundingGoal ? `${truncateTokenValue(goalInETH, 'ETH')} ETH` : 'Not known yet'}
             note={fundingGoal ? inDollars(goalInETH) : undefined}
           />
         )}

@@ -261,12 +261,21 @@ export const SITE_PAGES: SitePage[] = [
   },
   {
     title: 'Send Frank to space',
-    description: 'The mission to fly Frank White, and who may fly beside him.',
+    description: 'The mission to fly Frank White, who named the Overview Effect.',
     href: '/mission/4',
     keywords: [
-      'overview vote', 'frank white', 'fly with frank', 'fly to space', 'send citizen to space',
-      'astronaut vote', 'overview token', 'overview delegation', 'space ticket', 'vote astronaut',
-      'overview mission', 'overview flight', 'leaderboard', 'citizen vote space',
+      'frank white', 'send frank', 'overview effect', 'overview flight', 'overview mission',
+      'overview token', 'space ticket',
+    ],
+  },
+  {
+    title: 'Fly with Frank leaderboard',
+    description: 'Who may fly beside Frank White, and how to back one of them.',
+    href: '/mission/4?tab=leaderboard',
+    keywords: [
+      'leaderboard', 'fly with frank', 'overview vote', 'fly to space', 'send citizen to space',
+      'astronaut vote', 'vote astronaut', 'overview token', 'overview delegation',
+      'overview mission', 'space ticket', 'citizen vote space',
     ],
   },
   {

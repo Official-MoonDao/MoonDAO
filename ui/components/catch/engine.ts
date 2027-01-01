@@ -820,7 +820,7 @@ export class CatchEngine {
       if (this.phaseT >= INTRO_T) {
         this.phase = 'flying'
         this.phaseT = 0
-        this.say(this.mode.coaching ? 'You have the ship. It is falling: hold BURN to brake.' : 'Pro approach. You have the ship and the arms.', 'warn')
+        this.say(this.mode.coaching ? 'You have the ship. It is falling: hold Burn to brake.' : 'Pro approach. You have the ship and the arms.', 'warn')
       }
     } else if (this.phase === 'flying') {
       if (this.autopilot) {
@@ -1621,26 +1621,26 @@ export class CatchEngine {
       const back = this.touch ? 'pull the stick back' : 'hold ↓'
       const fwd = this.touch ? 'push the stick forward' : 'hold ↑'
       if (lowForTower) {
-        h.prompt = s.burning ? 'Too low: the tower is in the way' : 'Tower ahead: BURN to stay above it'
+        h.prompt = s.burning ? 'Too low: the tower is in the way' : 'Tower ahead: burn to stay above it'
         h.promptTone = 'warn'
       } else if (!s.burning && s.vy < -4 && slack < 20 + 0.5 * -s.vy) {
-        h.prompt = 'BURN NOW'
+        h.prompt = 'Burn now'
         h.promptTone = 'warn'
       } else if (!s.burning && s.vy < -4 && slack < 150 && s.mode.coaching) {
-        h.prompt = 'Falling. Get ready to BURN'
+        h.prompt = 'Falling. Get ready to burn'
       } else if (s.mode.coaching) {
         if (s.burning && !overTower && h.above > 70 && s.vy > -7) h.prompt = 'Too high to brake: let go and fall'
         else if (h.vAlong > 3 && toRing < stop + 5 && s.gx < 0.1) {
-          h.prompt = `Coming in fast: BURN and ${back} to brake`
+          h.prompt = `Coming in fast: burn and ${back} to brake`
           h.promptTone = 'warn'
         } else if (toRing > 9 && h.vAlong < 4 && h.above < 220) {
-          h.prompt = `Short of the ring: BURN and ${fwd}`
+          h.prompt = `Short of the ring: burn and ${fwd}`
           h.promptTone = 'warn'
         } else if (toRing < -5) {
-          h.prompt = `Past the ring: BURN and ${back}`
+          h.prompt = `Past the ring: burn and ${back}`
           h.promptTone = 'warn'
         } else if (Math.abs(h.across) > 4 && h.above < 220) {
-          h.prompt = h.across > 0 ? 'Off to the right: BURN and steer left' : 'Off to the left: BURN and steer right'
+          h.prompt = h.across > 0 ? 'Off to the right: burn and steer left' : 'Off to the left: burn and steer right'
         } else if (h.dist <= 6 && h.above > 14 && h.hspeed < 4) h.prompt = 'Lined up. Let it down between the arms'
         else if (h.dist <= 6 && h.above <= 14 && h.above > 0) h.prompt = 'Gently. Let the pins settle on the rails'
       }

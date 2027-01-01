@@ -124,10 +124,12 @@ export default function AddToRetroactivesModal({ project, onClose, onSuccess }: 
   const submit = async () => {
     if (distroInvalid) {
       toast.error('The reward split must be valid JSON.', { style: toastStyle })
+      document.getElementById(`${id}-split`)?.focus()
       return
     }
     if (upfrontInvalid) {
       toast.error('The upfront payments must be valid JSON.', { style: toastStyle })
+      document.getElementById(`${id}-upfront`)?.focus()
       return
     }
     if (

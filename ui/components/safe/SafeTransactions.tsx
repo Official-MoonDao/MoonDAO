@@ -37,6 +37,7 @@ export default function SafeTransactions({
     currentNonce,
     pendingTransactions,
     isLoadingTransactions,
+    transactionsFailed,
   } = safeData
   const [expandedTx, setExpandedTx] = useState<string | null>(null)
   const [showDisclaimer, setShowDisclaimer] = useState(false)
@@ -127,7 +128,8 @@ export default function SafeTransactions({
                       address,
                       hasRejectionInGroup,
                     })
-                    const isCancel = summarizeTransaction(tx).kind === 'cancel'
+                    const summary = summarizeTransaction(tx)
+                    const onlyCancels = summary.kind === 'cancel' && summary.facts.length === 0
 
                     return (
                       <div
@@ -140,11 +142,14 @@ export default function SafeTransactions({
                           requiredConfirmations={requiredConfirmations}
                           tokenBalances={tokenBalances}
                         />
-                        {isCancel && (
+                        {onlyCancels && (
                           <p className={styles.next}>
-                            {transactions.length > 1
-                              ? 'It sends nothing. Executing it drops the other transaction with this number.'
-                              : 'It sends nothing. Executing it only uses up this number.'}
+                            It sends nothing.{' '}
+                            {transactions.length > 2
+                              ? 'Executing it drops the other transactions with this number.'
+                              : transactions.length > 1
+                              ? 'Executing it drops the other transaction with this number.'
+                              : 'Executing it only uses up this number.'}
                           </p>
                         )}
                         {showBlockedIndicator && (
@@ -254,6 +259,13 @@ export default function SafeTransactions({
           <p data-testid="transactions-loading" className={styles.sectionText} role="status">
             Loading the transactions…
           </p>
+        ) : transactionsFailed ? (
+          <div className={`${form.notice} ${styles.notice}`} data-tone="bad" role="alert">
+            <p>The pending transactions didn&rsquo;t load, so there may be some to sign.</p>
+            <button type="button" className={form.quiet} onClick={() => fetchPendingTransactions()}>
+              Try again
+            </button>
+          </div>
         ) : (
           <p data-testid="no-transactions-message" className={styles.sectionText}>
             No pending transactions.

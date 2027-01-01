@@ -18,12 +18,12 @@ const MILESTONES = [
   {
     when: 'Aug 2022',
     title: 'Liftoff on Blue Origin NS-22',
-    body: 'Coby flew to the edge of space on a New Shepard rocket, his seat paid for by a community.',
+    body: 'Coby flew to the edge of space on a New Shepard rocket. The first crowdraised astronaut, sent up by a community.',
   },
   {
     when: 'Aug 2024',
     title: 'A second astronaut, Dr. Eiman Jahangir',
-    body: 'Chosen through a public sweepstakes, he flew on Blue Origin NS-26.',
+    body: 'An everyday person, chosen through a public sweepstakes, flew on Blue Origin NS-26.',
   },
   {
     when: 'Early 2025',

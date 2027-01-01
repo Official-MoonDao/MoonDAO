@@ -80,12 +80,16 @@ export default function SafeTransactionAmount({
   }
 
   // Without its decimals the amount can only be a guess, and a signer would act on it.
-  const raw = decodedTokenTransfer(transaction)?.amount
-  if (!raw) return <span data-testid={testId}>tokens (the amount can&rsquo;t be read)</span>
+  const transfer = decodedTokenTransfer(transaction)
+  if (!transfer) return <span data-testid={testId}>tokens (the amount can&rsquo;t be read)</span>
   if (!chain.settled) return <span aria-label="tokens, loading the amount">…</span>
+  const token = chain.symbol || 'an unknown token'
   return (
     <span data-testid={testId}>
-      {raw} units of {chain.symbol || 'an unknown token'}
+      {/* The same call moves an amount of a token, or the one NFT with that number. */}
+      {transfer.method === 'transferFrom'
+        ? `${token}: number ${transfer.amount}, or that many units`
+        : `${transfer.amount} units of ${token}`}
     </span>
   )
 }

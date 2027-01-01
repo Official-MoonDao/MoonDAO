@@ -281,7 +281,7 @@ export function EditProfileForm({
                   aria-invalid={errors.description ? true : undefined}
                   aria-describedby="citizen-bio-note"
                   onChange={(event) => setField('description', event.target.value)}
-                  className={fields.field}
+                  className={`${fields.field} block`}
                 />
                 <p
                   id="citizen-bio-note"

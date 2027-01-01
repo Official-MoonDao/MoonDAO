@@ -194,6 +194,16 @@
   overflow-wrap: anywhere;
 }
 
+.lineName small {
+  display: block;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .lineNote {
   flex: none;
   max-width: 60%;
@@ -363,6 +373,7 @@ label.pick {
   color: var(--muted);
   font-size: 1rem;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .more {

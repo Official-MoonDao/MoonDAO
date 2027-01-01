@@ -174,7 +174,10 @@ export default function TeamMetadataModal({ account, nft, selectedChain, setEnab
       if (!newTeamImage && currTeamImage && currTeamImage !== '') {
         imageIpfsLink = currTeamImage
       } else {
-        if (!newTeamImage) return toast.error('Add a picture first. Close this and open it again.')
+        if (!newTeamImage) {
+          setStage(0)
+          return toast.error('Add a picture first.')
+        }
 
         const renamedTeamImage = renameFile(newTeamImage, `${teamData?.name} Team Image`)
 
@@ -369,14 +372,6 @@ export default function TeamMetadataModal({ account, nft, selectedChain, setEnab
             nameError={checked && !teamData.name.trim() ? 'Enter a team name.' : undefined}
           />
           <div>
-            <ConditionCheckbox
-              id="team-view-input"
-              label="Show in the team directory"
-              agreedToCondition={teamData.view === 'public'}
-              setAgreedToCondition={(listed) =>
-                setTeamData((prev) => ({ ...prev, view: listed ? 'public' : 'private' }))
-              }
-            />
             <ConditionCheckbox
               id="team-permanent-input"
               label="I understand that this information is stored permanently and publicly."

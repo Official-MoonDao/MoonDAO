@@ -49,7 +49,7 @@ export function CitizenRenewalStatusView({
         onClick={onRenew}
         className={form.small}
       >
-        Extend Citizenship
+        Extend citizenship
       </button>
     </div>
   )

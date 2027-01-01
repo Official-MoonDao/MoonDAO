@@ -1,6 +1,6 @@
 import { COUNTRY_COUNT } from 'const/citizenHomeContent'
 import { DEFAULT_CHAIN_V5 } from 'const/config'
-import { testimonials as testimonialsContent } from 'const/joinPageContent'
+import { annualPaymentTerms, testimonials as testimonialsContent } from 'const/joinPageContent'
 import type { TestimonialWithPhoto } from 'const/joinPageContent'
 import dynamic from 'next/dynamic'
 import Image from 'next/image'
@@ -133,7 +133,7 @@ const STEPS = [
   },
   {
     title: 'Review and pay',
-    body: 'One payment covers 12 months. It never renews on its own.',
+    body: annualPaymentTerms,
   },
   {
     title: 'Get involved',
@@ -350,13 +350,7 @@ export default function Citizenship({
         }
       />
 
-      <StickyJoinBar
-        price={price}
-        note="Never renews on its own"
-        href={JOIN_HREF}
-        showAfter={heroRef}
-        hideWhile={offerRef}
-      />
+      <StickyJoinBar price={price} href={JOIN_HREF} showAfter={heroRef} hideWhile={offerRef} />
     </div>
   )
 }

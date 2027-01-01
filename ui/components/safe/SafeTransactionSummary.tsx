@@ -29,7 +29,11 @@ export default function SafeTransactionSummary({
           {kind === 'send' && (
             <>
               {' '}
-              <SafeTransactionAmount transaction={transaction} tokenBalances={tokenBalances} />
+              {/* From the call itself, like the rest of the summary. */}
+              <SafeTransactionAmount
+                transaction={{ ...transaction, dataDecoded: null }}
+                tokenBalances={tokenBalances}
+              />
             </>
           )}
         </h4>

@@ -38,27 +38,34 @@ function QuestsContent() {
       </div>
     )
   }
-  if (!ready || (authenticated && (citizen || isLoading || lookupFailed))) {
-    return <CitizenLookup {...HEADER} />
-  }
+  if (authenticated && lookupFailed && !isLoading) return <CitizenLookup {...HEADER} />
+  const checking = !ready || (authenticated && (citizen || isLoading))
   return (
     <DirectoryShell
       {...HEADER}
       intro="Citizens earn MOONEY for things that help MoonDAO, like voting, joining a team and contributing code."
     >
-      <div className={styles.gate}>
-        <CitizenButton href="/citizen">Become a Citizen</CitizenButton>
-        {!authenticated && (
-          <button type="button" onClick={() => login()} className={home.ghost}>
-            Sign in
-          </button>
-        )}
-      </div>
-      <p className="mt-6 max-w-[46ch]">
-        {authenticated
-          ? "This account isn't a Citizen yet. If you joined with another email or wallet, sign in with that one."
-          : 'Already a Citizen? Sign in to see your quests.'}
-      </p>
+      {checking ? (
+        <p role="status" className={styles.gateHeight}>
+          Checking your Citizenship…
+        </p>
+      ) : (
+        <div className={styles.gateHeight}>
+          <div className={styles.gate}>
+            <CitizenButton href="/citizen">Become a Citizen</CitizenButton>
+            {!authenticated && (
+              <button type="button" onClick={() => login()} className={home.ghost}>
+                Sign in
+              </button>
+            )}
+          </div>
+          <p className="mt-6 max-w-[46ch]">
+            {authenticated
+              ? "This account isn't a Citizen yet. If you joined with another email or wallet, sign in with that one."
+              : 'Already a Citizen? Sign in to see your quests.'}
+          </p>
+        </div>
+      )}
       <ul className={`${styles.list} ${styles.preview}`} aria-label="Quests">
         {XP_VERIFIERS.map(({ verifierId, title, description }) => (
           <li key={verifierId} className={styles.quest}>

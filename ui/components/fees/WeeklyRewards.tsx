@@ -106,20 +106,15 @@ function ThisWeek({
     if (!read) return {}
     const value = readTotal(read, formatEth)
     const usd = read.total === null ? null : formatEthInUsd(read.total, ethPrice)
-    const aside = [
-      value !== UNREADABLE && usd && `About ${usd}.`,
-      value !== UNREADABLE && note,
-      read.total !== null && couldNotRead(read.missing),
-    ].filter(Boolean)
-    return { value, aside: aside.join(' ') }
+    const aside = value === UNREADABLE ? [] : [usd && `About ${usd}.`, note]
+    return { value, aside: aside.filter(Boolean).join(' ') }
   }
 
   const payoutFact = () => {
     if (!payout) return {}
     if (payout.unreadable) return { value: UNREADABLE }
-    const missing = couldNotRead(payout.missing)
-    if (payout.at === null) return { value: 'After the first check-in', aside: missing }
-    if (payout.at === 0) return { value: 'Due now', aside: missing }
+    if (payout.at === null) return { value: 'After the first check-in' }
+    if (payout.at === 0) return { value: 'Due now' }
     const day = new Date(payout.at).toLocaleDateString(undefined, {
       weekday: 'long',
       month: 'long',
@@ -129,12 +124,17 @@ function ThisWeek({
       hour: 'numeric',
       minute: '2-digit',
     })
-    return { value: day, aside: `Some time after ${time} your time. ${missing}` }
+    return { value: day, aside: `Some time after ${time} your time.` }
   }
 
-  const failed =
-    [pool, checkIns, showEstimate ? estimate : null].some((read) => read?.missing.length) ||
-    Boolean(payout?.missing.length)
+  // Said once, under the figures, rather than under each of them.
+  const missing = Array.from(
+    new Set(
+      [pool, checkIns, payout, showEstimate ? estimate : null].flatMap(
+        (read) => read?.missing ?? []
+      )
+    )
+  )
 
   return (
     <section className={styles.week}>
@@ -155,12 +155,12 @@ function ThisWeek({
         <Fact
           label="Check-ins so far"
           value={checkIns ? readTotal(checkIns, (total) => total.toLocaleString()) : undefined}
-          aside={checkIns?.total != null ? couldNotRead(checkIns.missing) : undefined}
         />
         <Fact label="Next payout" {...payoutFact()} />
       </dl>
-      {failed && (
+      {missing.length > 0 && (
         <div className={styles.failed} role="status">
+          <p>{listNames(missing)} could not be read, so some of this is missing.</p>
           <RetryButton look={form.small} onRetry={onRetry} />
         </div>
       )}

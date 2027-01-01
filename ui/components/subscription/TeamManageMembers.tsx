@@ -93,6 +93,7 @@ function TeamMember({
   const chainSlug = getChainSlug(selectedChain)
   const [removingHat, setRemovingHat] = useState<string | null>(null)
   const [confirmingHat, setConfirmingHat] = useState<string | null>(null)
+  const [keptHat, setKeptHat] = useState<string | null>(null)
   const [promoting, setPromoting] = useState<boolean>(false)
 
   const citizenName = citizenNFT?.metadata?.name
@@ -226,18 +227,17 @@ function TeamMember({
                     treasury&rsquo;s signers approve it.
                   </p>
                   <div className={styles.buttons}>
-                    <button
-                      type="button"
-                      autoFocus
-                      className={form.small}
-                      onClick={() => removeRole(hatId)}
-                    >
+                    <button type="button" className={form.small} onClick={() => removeRole(hatId)}>
                       Remove manager
                     </button>
                     <button
                       type="button"
+                      autoFocus
                       className={form.small}
-                      onClick={() => setConfirmingHat(null)}
+                      onClick={() => {
+                        setConfirmingHat(null)
+                        setKeptHat(hatId)
+                      }}
                     >
                       Keep manager
                     </button>
@@ -248,6 +248,7 @@ function TeamMember({
                   <span>{label}</span>
                   <button
                     type="button"
+                    autoFocus={keptHat === hatId}
                     className={form.quiet}
                     disabled={removingHat === hatId}
                     onClick={() => askToRemove(hatId)}

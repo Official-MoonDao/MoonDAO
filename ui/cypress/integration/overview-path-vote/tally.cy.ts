@@ -288,9 +288,7 @@ describe('Overview Path Vote – Tally Logic', () => {
   describe('formatVoteClosedMessage', () => {
     it('uses deadline when set', () => {
       const msg = formatVoteClosedMessage(new Date('2026-06-15T12:00:00Z'), null)
-      expect(msg).to.include('Voting closed on')
-      expect(msg).to.include('Results below are final')
-      expect(msg).to.include('June')
+      expect(msg).to.equal('Voting closed on June 15, 2026.')
     })
 
     it('uses snapshot date when deadline is null (flag-only close)', () => {
@@ -298,16 +296,12 @@ describe('Overview Path Vote – Tally Logic', () => {
         null,
         '2026-06-22T22:21:15.420Z'
       )
-      expect(msg).to.include('Voting closed on')
-      expect(msg).to.include('June')
-      expect(msg).to.not.include('null')
+      expect(msg).to.equal('Voting closed on June 22, 2026.')
     })
 
     it('falls back to generic copy when neither deadline nor snapshot date is set', () => {
       const msg = formatVoteClosedMessage(null, null)
-      expect(msg).to.equal(
-        'Voting is now closed. Results below are final.'
-      )
+      expect(msg).to.equal('Voting has closed.')
     })
 
     it('prefers deadline over snapshot date when both are set', () => {

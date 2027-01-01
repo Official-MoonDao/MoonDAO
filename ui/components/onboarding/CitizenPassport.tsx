@@ -116,7 +116,8 @@ export default function CitizenPassport({
           </div>
         </div>
       </div>
-      {(editable || name) && (
+      {/* Not on the sign-in step, where it would push the way in further down a phone. */}
+      {(editable || citizenNumber) && (
         <p aria-hidden className={styles.line}>
           {passportLine(name)}
         </p>

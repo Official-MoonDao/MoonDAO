@@ -323,7 +323,9 @@ describe('SafeTransactions', () => {
           ...mockSafeData.pendingTransactions[0],
           to: USDC_ADDRESSES.arbitrum,
           value: '0',
-          data: '0xa9059cbb',
+          data: new ethers.utils.Interface([
+            'function transfer(address to, uint256 value)',
+          ]).encodeFunctionData('transfer', [recipient, '250500000']),
           dataDecoded: {
             method: 'transfer',
             parameters: [
@@ -387,6 +389,36 @@ describe('SafeTransactions', () => {
     cy.get('[data-testid="transaction-value-0x123"]').should('contain', '1.5 WBTC')
     cy.get('[data-testid="transaction-method-0x123"]').should('contain', 'Send 1.5 WBTC')
     cy.get('[data-testid="transaction-data-0x123"]').should('not.exist')
+  })
+
+  it('does not show a delegate call as a payment', () => {
+    const [payment] = mockSafeData.pendingTransactions
+    cy.mount(
+      <TestnetProviders>
+        <SafeTransactions
+          address={mockAddress}
+          safeData={{ ...mockSafeData, pendingTransactions: [{ ...payment, operation: 1 }] }}
+        />
+      </TestnetProviders>
+    )
+    cy.get('[data-testid="transaction-method-0x123"]').should('not.contain', 'Send')
+    cy.get('[data-testid="transaction-0x123"]').should('contain', 'runs as the treasury')
+  })
+
+  it('does not say there is nothing pending when the list did not load', () => {
+    cy.mount(
+      <TestnetProviders>
+        <SafeTransactions
+          address={mockAddress}
+          safeData={{ ...mockSafeData, pendingTransactions: [], transactionsFailed: true }}
+        />
+      </TestnetProviders>
+    )
+    cy.get('[data-testid="no-transactions-message"]').should('not.exist')
+    cy.contains('button', 'Try again').click()
+    cy.then(() => {
+      expect(mockSafeData.fetchPendingTransactions).to.have.been.calledOnce
+    })
   })
 
   it('says which transaction a rejection cancels', () => {

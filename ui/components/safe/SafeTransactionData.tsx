@@ -1,6 +1,5 @@
 import { ethers } from 'ethers'
-import { isTokenTransfer } from '@/lib/safe/safeTransactionActions'
-import { transactionParameters } from '@/lib/safe/transactionSummary'
+import { summarizeTransaction, transactionParameters } from '@/lib/safe/transactionSummary'
 import { PendingTransaction } from '@/lib/safe/useSafe'
 import form from '../layout/Form.module.css'
 import styles from './Safe.module.css'
@@ -17,15 +16,17 @@ export default function SafeTransactionData({
   expanded,
   onToggle,
 }: SafeTransactionDataProps) {
-  const { data, dataDecoded, safeTxHash, to, value } = transaction
+  const { data, dataDecoded, operation, safeTxHash, to, value } = transaction
   const hasCall = !!data && data !== '0x'
   const facts = [
     ...(hasCall
       ? [
           {
-            label: isTokenTransfer(transaction) ? 'Token contract' : 'Contract',
+            label:
+              summarizeTransaction(transaction).kind === 'send' ? 'Token contract' : 'Contract',
             value: to,
           },
+          { label: 'Kind of call', value: Number(operation) === 1 ? 'Delegate call' : 'Call' },
           { label: 'Function', value: dataDecoded?.method || 'Unknown' },
           ...transactionParameters(transaction),
         ]

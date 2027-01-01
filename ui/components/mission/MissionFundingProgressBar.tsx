@@ -12,7 +12,7 @@ export default function MissionFundingProgressBar({
   fundingGoal: number
   /** In ETH. */
   volume: number
-  /** Only the bar and the share, without the caption. */
+  /** Only the share under the bar, without the words after it. */
   compact?: boolean
   /** When set, bar % uses this value (e.g. milestone-relative progress) instead of volume/goal */
   progressOverride?: number
@@ -42,9 +42,10 @@ export default function MissionFundingProgressBar({
       </div>
       <p className={styles.barNote}>
         <span>
-          <strong>{label}</strong> of the goal
+          <strong>{label}</strong>
+          {!compact && ' of the goal'}
         </span>
-        {!compact && caption && <span>{caption}</span>}
+        {caption && <span>{caption}</span>}
       </p>
     </div>
   )

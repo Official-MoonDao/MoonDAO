@@ -58,6 +58,11 @@ export default function Gate() {
   }
 
   const done = mode === 'signup' && signedUp
+  const result = useRef<HTMLSpanElement>(null)
+  // The button that had the focus is gone with the form.
+  useEffect(() => {
+    if (signedUp) result.current?.focus()
+  }, [signedUp])
 
   return (
     <>
@@ -69,9 +74,13 @@ export default function Gate() {
       <MessagePage
         title={done ? "You're on the list" : 'Not open yet'}
         text={
-          done
-            ? "Open the link we emailed you to confirm your address. We'll tell you when this opens."
-            : TEXT[mode]
+          done ? (
+            <span ref={result} role="status" tabIndex={-1} className={styles.result}>
+              Open the link we emailed you to confirm your address. We'll tell you when this opens.
+            </span>
+          ) : (
+            TEXT[mode]
+          )
         }
       >
         <div className={styles.form}>
@@ -181,6 +190,7 @@ function PasswordForm({ next }: { next: string }) {
             : "We can't check passwords right now. Try again later."
         )
         setSubmitting(false)
+        document.getElementById(FIELD.password)?.focus()
         return
       }
       // Full navigation rather than router.push: the cookie was just set, and

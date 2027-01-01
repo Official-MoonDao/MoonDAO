@@ -254,8 +254,9 @@ export default function CitizenInvites() {
             )}
           </div>
           <p className={form.hint}>
-            They are only shown here, so copy them before you leave or make more. Give each one to
-            one person: once used, it can&apos;t be used again.
+            Copy {links.length === 1 ? 'it' : 'them'} before you leave or make more, as{' '}
+            {links.length === 1 ? 'it is' : 'they are'} only shown here. Give each link to one
+            person: once used, it can&apos;t be used again.
             {createdDiscountBps === null || createdDiscountBps === 1000
               ? ''
               : ' The discount is for the first year only.'}

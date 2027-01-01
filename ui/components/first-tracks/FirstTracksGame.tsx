@@ -3,45 +3,90 @@
  * leaderboard. The 3D scene and the sim loop live in engine.ts; no three.js
  * object is ever held in React state.
  */
-import { siteFor } from '@/lib/first-tracks/day'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { trackFirstTracks } from '@/lib/analytics/ga4'
 import type { DriverKind } from '@/lib/first-tracks/autopilot'
+import { siteFor } from '@/lib/first-tracks/day'
 import { cleanBoardName, type FirstTracksBoardResponse } from '@/lib/first-tracks/leaderboard'
 import { MODES, type ModeId } from '@/lib/first-tracks/modes'
 import { BATTERY_PER_LEG, ROUTE_PER_LEG, type RunResult } from '@/lib/first-tracks/scoring'
-import { canvasToBlob, challengeQuery, cleanNickname, composeCard, copyImage, SHARE_PATH, shareCard, shareText, stampPhoto, xIntentUrl, type Challenge } from '@/lib/first-tracks/share'
+import {
+  canvasToBlob,
+  challengeQuery,
+  cleanNickname,
+  composeCard,
+  copyImage,
+  SHARE_PATH,
+  shareCard,
+  shareText,
+  stampPhoto,
+  xIntentUrl,
+  type Challenge,
+} from '@/lib/first-tracks/share'
 import { PRIZE_METRES, windowSecondsFor } from '@/lib/first-tracks/sim'
 import { FINDS, N_TARGETS, RICH_FINDS } from '@/lib/first-tracks/site'
 import { bestKey, loadPrefs, savePrefs, type FirstTracksPrefs } from '@/lib/first-tracks/storage'
-import { bragLine, formatScore, isGoodOutcome, outcomeHeadline, verdictFor } from '@/lib/first-tracks/verdicts'
-import { missionDateLabel, missionNumberFor } from '@/lib/touchdown/mission'
+import {
+  bragLine,
+  formatScore,
+  isGoodOutcome,
+  outcomeHeadline,
+  verdictFor,
+} from '@/lib/first-tracks/verdicts'
+import { gameFontsReady } from '@/lib/games/cardText'
+import { dayLabel } from '@/lib/games/dayLabel'
+import { keyBelongsToControl } from '@/lib/games/keys'
+import { missionNumberFor } from '@/lib/touchdown/mission'
+import Fold from '@/components/games/Fold'
+import styles from '@/components/games/Game.module.css'
+import GameBoard from '@/components/games/GameBoard'
+import {
+  Bar,
+  KeyGuide,
+  Meter,
+  PhotoButton,
+  SoundButton,
+  Ticker,
+  TouchStick,
+} from '@/components/games/GameHud'
+import GameImageDialog from '@/components/games/GameImageDialog'
+import GameResult, { NameSave, ScoreRows, type ScoreRow } from '@/components/games/GameResult'
+import GameStart from '@/components/games/GameStart'
+import { RaceLoading } from '@/components/games/RaceView'
+import { LUNAR_ROVER } from '@/components/games/intros'
+import { setTone } from '@/components/games/tone'
+import { Arrow } from '@/components/home/citizen/CitizenButton'
+import home from '@/components/home/citizen/CitizenHome.module.css'
+import { FIRST_TRACKS_RACE_GOAL_ID } from './FirstTracksTeaser'
 import { FirstTracksSound } from './audio'
 import type { Callout, FirstTracksEngine, HudState } from './engine'
-import FirstTracksLeaderboard from './FirstTracksLeaderboard'
-import { FIRST_TRACKS_RACE_GOAL_ID } from './FirstTracksRaceView'
 
 type Screen = 'loading' | 'start' | 'driving' | 'result' | 'error'
 
-const TONE: Record<Callout['tone'], string> = {
-  info: 'text-sky-200',
-  warn: 'text-amber-200',
-  good: 'text-emerald-300',
-  bad: 'text-rose-300',
-}
-
-const FirstTracksRacePanel = dynamic(() => import('./FirstTracksRacePanel'), {
+const RacePanel = dynamic(() => import('@/components/games/RacePanel'), {
   ssr: false,
-  loading: () => <div className="h-40 rounded-xl border border-white/10 bg-white/[0.04]" />,
+  loading: RaceLoading,
 })
+
+/** The pictures the image pop-up can show. */
+const IMAGES = {
+  card: { title: 'Your result', alt: 'Your Lunar Rover result card', file: 'lunar-rover.png' },
+  photo: { title: 'Your photo', alt: 'Your Lunar Rover photo', file: 'lunar-rover-photo.png' },
+  orbiter: {
+    title: 'View from orbit',
+    alt: "The orbiter's photo of the landing site with the rover's tracks",
+    file: 'lunar-rover-orbiter.png',
+  },
+}
 
 const fmt = (n: number) => n.toLocaleString('en-US')
 const clockText = (s: number) => {
   const sec = Math.ceil(s)
   return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`
 }
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 export default function FirstTracksGame({ challenge = null }: { challenge?: Challenge | null }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -57,8 +102,8 @@ export default function FirstTracksGame({ challenge = null }: { challenge?: Chal
   const [mode, setMode] = useState<ModeId>('easy')
   const modeRef = useRef<ModeId>('easy')
   const [isTouch, setIsTouch] = useState(false)
-  const [desk, setDesk] = useState(true)
-  const [short, setShort] = useState(false)
+  /** Room for a panel either side of the scene. */
+  const [wide, setWide] = useState(true)
   const [callout, setCallout] = useState<Callout | null>(null)
   const calloutTimer = useRef(0)
   const [result, setResult] = useState<RunResult | null>(null)
@@ -66,7 +111,11 @@ export default function FirstTracksGame({ challenge = null }: { challenge?: Chal
   const [muted, setMuted] = useState(false)
   // A challenge link replays the day it was set on; otherwise it is today's site.
   const [today] = useState(() => missionNumberFor())
-  const [mission] = useState(() => (challenge && challenge.mission >= 1 && challenge.mission <= missionNumberFor() ? challenge.mission : missionNumberFor()))
+  const [mission] = useState(() =>
+    challenge && challenge.mission >= 1 && challenge.mission <= missionNumberFor()
+      ? challenge.mission
+      : missionNumberFor()
+  )
   const [site] = useState(() => siteFor(mission))
   const prefsRef = useRef<FirstTracksPrefs | null>(null)
   const [nickname, setNickname] = useState('')
@@ -75,6 +124,7 @@ export default function FirstTracksGame({ challenge = null }: { challenge?: Chal
   const [best, setBest] = useState<number | null>(null)
   const [newBest, setNewBest] = useState(false)
   const [cardUrl, setCardUrl] = useState<string | null>(null)
+  const [cardFailed, setCardFailed] = useState(false)
   const [photoUrl, setPhotoUrl] = useState<string | null>(null)
   const [showCard, setShowCard] = useState(false)
   const [modal, setModal] = useState<'card' | 'photo' | 'orbiter'>('card')
@@ -119,8 +169,7 @@ export default function FirstTracksGame({ challenge = null }: { challenge?: Chal
 
   useEffect(() => {
     const update = () => {
-      setDesk(window.innerWidth >= 1024 && window.innerHeight >= 560)
-      setShort(window.innerHeight < 900)
+      setWide(window.innerWidth >= 1024 && window.innerHeight >= 560)
     }
     update()
     window.addEventListener('resize', update)
@@ -128,34 +177,42 @@ export default function FirstTracksGame({ challenge = null }: { challenge?: Chal
   }, [])
 
   /** Put the score, verdict, name and rank over the 3D shot of the drive and make it the share image. */
-  const stampCard = useCallback(async (r: RunResult, name: string, rank: number | null, photo?: HTMLCanvasElement) => {
-    // Only the newest request may set the card: a slower, older one is dropped.
-    const seq = ++stampSeq.current
-    try {
-      const frame = photo ?? frameRef.current ?? engineRef.current?.getShot()
-      if (!frame) return
-      frameRef.current = frame
-      const blob = await canvasToBlob(composeCard({ frame, result: r, nickname: name, rank: rank ?? undefined }))
-      if (seq !== stampSeq.current) return
-      blobRef.current = blob
-      setCardUrl((old) => {
-        if (old) URL.revokeObjectURL(old)
-        return blob ? URL.createObjectURL(blob) : null
-      })
-    } catch {
-      if (seq !== stampSeq.current) return
-      blobRef.current = null
-      frameRef.current = null
-      setShotUrl((old) => {
-        if (old) URL.revokeObjectURL(old)
-        return null
-      })
-      setCardUrl((old) => {
-        if (old) URL.revokeObjectURL(old)
-        return null
-      })
-    }
-  }, [])
+  const stampCard = useCallback(
+    async (r: RunResult, name: string, rank: number | null, photo?: HTMLCanvasElement) => {
+      // Only the newest request may set the card: a slower, older one is dropped.
+      const seq = ++stampSeq.current
+      try {
+        const frame = photo ?? frameRef.current ?? engineRef.current?.getShot()
+        if (!frame) return
+        frameRef.current = frame
+        await gameFontsReady()
+        const blob = await canvasToBlob(
+          composeCard({ frame, result: r, nickname: name, rank: rank ?? undefined })
+        )
+        if (seq !== stampSeq.current) return
+        blobRef.current = blob
+        setCardFailed(!blob)
+        setCardUrl((old) => {
+          if (old) URL.revokeObjectURL(old)
+          return blob ? URL.createObjectURL(blob) : null
+        })
+      } catch {
+        if (seq !== stampSeq.current) return
+        blobRef.current = null
+        setCardFailed(true)
+        frameRef.current = null
+        setShotUrl((old) => {
+          if (old) URL.revokeObjectURL(old)
+          return null
+        })
+        setCardUrl((old) => {
+          if (old) URL.revokeObjectURL(old)
+          return null
+        })
+      }
+    },
+    []
+  )
 
   const handleEnd = useCallback(
     (r: RunResult) => {
@@ -207,11 +264,12 @@ export default function FirstTracksGame({ challenge = null }: { challenge?: Chal
   handleEndRef.current = handleEnd
 
   // HUD refs: written by the engine about 12 times a second without a React render.
-  const clockRef = useRef<HTMLSpanElement>(null)
+  const clockRef = useRef<HTMLElement>(null)
   const clockLabelRef = useRef<HTMLSpanElement>(null)
   const odoRef = useRef<HTMLSpanElement>(null)
   const odoBarRef = useRef<HTMLDivElement>(null)
   const sciRef = useRef<HTMLSpanElement>(null)
+  const sciBarRef = useRef<HTMLDivElement>(null)
   const battRef = useRef<HTMLSpanElement>(null)
   const battBarRef = useRef<HTMLDivElement>(null)
   const sinkRef = useRef<HTMLDivElement>(null)
@@ -227,27 +285,37 @@ export default function FirstTracksGame({ challenge = null }: { challenge?: Chal
   const writeHud = useCallback((h: HudState) => {
     if (clockRef.current) {
       clockRef.current.textContent = clockText(h.clock)
-      clockRef.current.style.color = h.clockRunning && h.clock < 10 ? '#ffbf5e' : ''
+      setTone(clockRef.current, h.clockRunning && h.clock < 10 ? 'warn' : '')
     }
-    if (clockLabelRef.current) clockLabelRef.current.textContent = h.clockRunning || h.off ? 'Comms window' : 'Clock starts off the lander'
-    if (odoRef.current) odoRef.current.textContent = h.metres >= PRIZE_METRES ? `${h.metres.toFixed(0)} m ✓` : `${h.metres.toFixed(1)} / ${PRIZE_METRES} m`
+    if (clockLabelRef.current)
+      clockLabelRef.current.textContent =
+        h.clockRunning || h.off ? 'Comms window' : 'Clock starts off the lander'
+    if (odoRef.current)
+      odoRef.current.textContent =
+        h.metres >= PRIZE_METRES
+          ? `${h.metres.toFixed(0)} m ✓`
+          : `${h.metres.toFixed(1)} of ${PRIZE_METRES} m`
     if (odoBarRef.current) {
-      odoBarRef.current.style.width = `${Math.min(100, (h.metres / PRIZE_METRES) * 100)}%`
-      odoBarRef.current.style.background = h.metres >= PRIZE_METRES ? '#86e3a8' : '#8fd3ff'
+      odoBarRef.current.style.transform = `scaleX(${Math.min(1, h.metres / PRIZE_METRES)})`
+      setTone(odoBarRef.current, h.metres >= PRIZE_METRES ? 'good' : '')
     }
-    if (sciRef.current) sciRef.current.textContent = `${h.imaged} / ${N_TARGETS}`
+    if (sciRef.current) sciRef.current.textContent = `${h.imaged} of ${N_TARGETS}`
+    if (sciBarRef.current) sciBarRef.current.style.transform = `scaleX(${h.imaged / N_TARGETS})`
     if (battRef.current) battRef.current.textContent = `${Math.round(h.battery * 100)}%`
     if (battBarRef.current) {
-      battBarRef.current.style.width = `${h.battery * 100}%`
-      battBarRef.current.style.background = h.battery < 0.2 ? '#ff7a6b' : h.battery < 0.4 ? '#ffbf5e' : '#8fd3ff'
+      battBarRef.current.style.transform = `scaleX(${Math.max(0, h.battery)})`
+      setTone(battBarRef.current, h.battery < 0.2 ? 'bad' : h.battery < 0.4 ? 'warn' : '')
     }
-    if (sinkRef.current) sinkRef.current.style.opacity = h.sink > 0.04 ? '1' : '0.35'
+    if (sinkRef.current) sinkRef.current.style.opacity = h.sink > 0.04 ? '1' : '0'
     if (sinkBarRef.current) {
-      sinkBarRef.current.style.width = `${h.sink * 100}%`
-      sinkBarRef.current.style.background = h.sink > 0.6 ? '#ff7a6b' : '#ffbf5e'
+      sinkBarRef.current.style.transform = `scaleX(${Math.min(1, h.sink)})`
+      setTone(sinkBarRef.current, h.sink > 0.6 ? 'bad' : 'warn')
     }
     if (holdRef.current) holdRef.current.style.opacity = h.hold > 0.02 && h.hold < 1 ? '1' : '0'
-    if (holdBarRef.current) holdBarRef.current.style.width = `${h.hold * 100}%`
+    if (holdBarRef.current) {
+      holdBarRef.current.style.transform = `scaleX(${h.hold})`
+      setTone(holdBarRef.current, 'good')
+    }
     if (baseRef.current) {
       baseRef.current.style.left = `${h.baseX * 100}%`
       baseRef.current.style.top = `${h.baseY * 100}%`
@@ -286,7 +354,8 @@ export default function FirstTracksGame({ challenge = null }: { challenge?: Chal
     document.addEventListener('visibilitychange', onVisibility)
     ;(async () => {
       try {
-        const { FirstTracksEngine } = await import('./engine')
+        // The tags in the scene are drawn once, as the engine starts: have the fonts by then.
+        const [{ FirstTracksEngine }] = await Promise.all([import('./engine'), gameFontsReady()])
         if (cancelled) return
         const params = new URLSearchParams(window.location.search)
         const dev = process.env.NODE_ENV !== 'production'
@@ -303,7 +372,10 @@ export default function FirstTracksGame({ challenge = null }: { challenge?: Chal
             onEnd: (r) => handleEndRef.current(r),
           },
           audio,
-          { mobile: coarse || window.innerWidth < 760, bloom: !(dev && params.get('bloom') === '0') }
+          {
+            mobile: coarse || window.innerWidth < 760,
+            bloom: !(dev && params.get('bloom') === '0'),
+          }
         )
         engineRef.current = engine
         engine.minimap = mapRef.current
@@ -336,7 +408,10 @@ export default function FirstTracksGame({ challenge = null }: { challenge?: Chal
       const engine = engineRef.current
       if (!engine) return
       const m = modeRef.current
-      trackFirstTracks(retry === true ? 'first_tracks_retry' : 'first_tracks_start', { mode: m, mission })
+      trackFirstTracks(retry === true ? 'first_tracks_retry' : 'first_tracks_start', {
+        mode: m,
+        mission,
+      })
       if (retry === true) trackFirstTracks('first_tracks_start', { mode: m, mission })
       // A new run: nothing from the last one (a save in flight, its card, its photo) may show on this one.
       runId.current++
@@ -351,6 +426,7 @@ export default function FirstTracksGame({ challenge = null }: { challenge?: Chal
         if (old) URL.revokeObjectURL(old)
         return null
       })
+      setCardFailed(false)
       setShowCard(false)
       // A tap or key press is the only moment a browser lets sound start.
       audioRef.current?.unlock()
@@ -358,7 +434,9 @@ export default function FirstTracksGame({ challenge = null }: { challenge?: Chal
       engine.minimap = mapRef.current
       engine.link = linkRef.current
       const dev = process.env.NODE_ENV !== 'production'
-      const auto = dev ? (new URLSearchParams(window.location.search).get('autopilot') as DriverKind | null) : null
+      const auto = dev
+        ? (new URLSearchParams(window.location.search).get('autopilot') as DriverKind | null)
+        : null
       botRef.current = !!auto
       engine.start(MODES[m], auto || undefined)
       setResult(null)
@@ -382,16 +460,34 @@ export default function FirstTracksGame({ challenge = null }: { challenge?: Chal
 
   // --- Sharing ------------------------------------------------------------------
   const shareUrl = useCallback(() => {
-    const q = result ? challengeQuery({ mission, score: result.score, mode: result.mode, nickname: nicknameRef.current }) : ''
+    const q = result
+      ? challengeQuery({
+          mission,
+          score: result.score,
+          mode: result.mode,
+          nickname: nicknameRef.current,
+        })
+      : ''
     return `${window.location.origin}${SHARE_PATH}${q ? `?${q}` : ''}`
   }, [mission, result])
 
   const share = useCallback(async () => {
     if (!result) return
-    const method = await shareCard({ blob: blobRef.current, text: shareText(result, savedRankRef.current ?? undefined), url: shareUrl(), preferSheet: isTouch })
+    const method = await shareCard({
+      blob: blobRef.current,
+      text: shareText(result, savedRankRef.current ?? undefined),
+      url: shareUrl(),
+      preferSheet: isTouch,
+    })
     if (method === 'cancelled') return
-    trackFirstTracks('first_tracks_share', { method, mode: result.mode, outcome: result.outcome, mission })
-    if (method === 'clipboard') setShareNote('Image copied. Press Ctrl+V (⌘V) in the post to attach it.')
+    trackFirstTracks('first_tracks_share', {
+      method,
+      mode: result.mode,
+      outcome: result.outcome,
+      mission,
+    })
+    if (method === 'clipboard')
+      setShareNote('Image copied. Paste it into your post with Ctrl+V (⌘V on a Mac).')
     else if (method === 'fallback') {
       setModal('card')
       setShowCard(true)
@@ -416,9 +512,8 @@ export default function FirstTracksGame({ challenge = null }: { challenge?: Chal
     stamped.width = raw.width
     stamped.height = raw.height
     stamped.getContext('2d')!.drawImage(raw, 0, 0)
-    stampPhoto(stamped)
     // Hand the clipboard a promise so the write still counts as part of this tap.
-    const photoBlob = canvasToBlob(stamped)
+    const photoBlob = gameFontsReady().then(() => canvasToBlob(stampPhoto(stamped)))
     const copied = await copyImage(photoBlob)
     const blob = await photoBlob
     setShotUrl((old) => {
@@ -426,10 +521,19 @@ export default function FirstTracksGame({ challenge = null }: { challenge?: Chal
       return blob ? URL.createObjectURL(blob) : null
     })
     await stampCard(result, nicknameRef.current, savedRankRef.current, raw)
-    setShareNote(copied ? 'Photo copied to your clipboard and set as your share image.' : 'Photo set as your share image. Save it from the preview.')
+    setShareNote(
+      copied
+        ? 'Photo copied. It is now your share image too.'
+        : 'This photo is now your share image.'
+    )
     setModal('photo')
     setShowCard(true)
-    trackFirstTracks('first_tracks_share', { method: 'photo', mode: result.mode, outcome: result.outcome, mission })
+    trackFirstTracks('first_tracks_share', {
+      method: 'photo',
+      mode: result.mode,
+      outcome: result.outcome,
+      mission,
+    })
   }, [mission, result, stampCard])
   const takePhotoRef = useRef(takePhoto)
   takePhotoRef.current = takePhoto
@@ -454,13 +558,18 @@ export default function FirstTracksGame({ challenge = null }: { challenge?: Chal
     [mission]
   )
   useEffect(() => {
-    if (screen === 'start') void loadBoard(mode)
+    if (screen !== 'start') return
+    // If this board can't be read, don't leave the other difficulty's scores under this one.
+    void loadBoard(mode).then((data) => {
+      if (!data && modeRef.current === mode) setBoard((old) => (old?.mode === mode ? old : null))
+    })
   }, [screen, mode, loadBoard])
   useEffect(() => {
     if (screen !== 'result' || !result) return
     let stale = false
     void loadBoard(result.mode, botRef.current ? undefined : result.score).then((data) => {
-      if (!stale && data?.enabled && data.rank && result.score > 0 && !botRef.current) setWouldRank(data.rank)
+      if (!stale && data?.enabled && data.rank && result.score > 0 && !botRef.current)
+        setWouldRank(data.rank)
     })
     return () => {
       stale = true
@@ -482,7 +591,12 @@ export default function FirstTracksGame({ challenge = null }: { challenge?: Chal
       const res = await fetch('/api/first-tracks/leaderboard', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ mission, mode: result.mode, name, replay: engineRef.current?.tapeBase64() ?? '' }),
+        body: JSON.stringify({
+          mission,
+          mode: result.mode,
+          name,
+          replay: engineRef.current?.tapeBase64() ?? '',
+        }),
       })
       const data = (await res.json()) as FirstTracksBoardResponse
       // The player has already driven again: this answer belongs to the last run.
@@ -527,6 +641,10 @@ export default function FirstTracksGame({ challenge = null }: { challenge?: Chal
   )
 
   // --- Input ----------------------------------------------------------------------
+  const dialogUrl = modal === 'orbiter' ? photoUrl : modal === 'photo' ? shotUrl : cardUrl
+  const dialogOpen = showCard && !!dialogUrl && screen === 'result'
+  const dialogOpenRef = useRef(false)
+  dialogOpenRef.current = dialogOpen
   const keys = useRef({ left: false, right: false, up: false, down: false })
   const touch = useRef({ th: 0, st: 0 })
   const pushInput = useCallback(() => {
@@ -552,12 +670,8 @@ export default function FirstTracksGame({ challenge = null }: { challenge?: Chal
       ArrowRight: 'right',
       KeyD: 'right',
     }
-    const typing = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null
-      return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)
-    }
     const down = (e: KeyboardEvent) => {
-      if (typing(e) || e.metaKey || e.ctrlKey || e.altKey) return
+      if (dialogOpenRef.current || e.metaKey || e.ctrlKey || e.altKey) return
       const s = screenRef.current
       const k = MAP[e.code]
       if (s === 'driving') {
@@ -567,10 +681,11 @@ export default function FirstTracksGame({ challenge = null }: { challenge?: Chal
           keys.current[k] = true
           pushInput()
           setKeysFaded(true)
-        }
+        } else if (e.code === 'KeyM' && !e.repeat) toggleMute()
         return
       }
-      if (e.repeat) return
+      // Off the drive, a focused button or field keeps its own keys.
+      if (e.repeat || keyBelongsToControl(e.target, e.code)) return
       if (s === 'start' && (e.code === 'Enter' || e.code === 'Space')) {
         e.preventDefault()
         drive(false)
@@ -662,8 +777,10 @@ export default function FirstTracksGame({ challenge = null }: { challenge?: Chal
       dx /= d
       dy /= d
     }
-    if (knobRef.current) knobRef.current.style.transform = `translate(${dx * STICK_R}px, ${dy * STICK_R}px)`
-    const dead = (v: number) => (Math.abs(v) < 0.18 ? 0 : (Math.sign(v) * (Math.abs(v) - 0.18)) / 0.82)
+    if (knobRef.current)
+      knobRef.current.style.transform = `translate(${dx * STICK_R}px, ${dy * STICK_R}px)`
+    const dead = (v: number) =>
+      Math.abs(v) < 0.18 ? 0 : (Math.sign(v) * (Math.abs(v) - 0.18)) / 0.82
     touch.current = { th: dead(-dy), st: dead(dx) }
     pushInput()
   }
@@ -688,7 +805,7 @@ export default function FirstTracksGame({ challenge = null }: { challenge?: Chal
     stickOrigin.current = null
     touch.current = { th: 0, st: 0 }
     if (knobRef.current) knobRef.current.style.transform = 'translate(0px, 0px)'
-    if (stickRef.current) stickRef.current.style.opacity = '0.4'
+    if (stickRef.current) stickRef.current.style.opacity = '0.6'
     pushInput()
   }
   // The stick unmounts when a run ends; a thumb still down never sends its
@@ -702,594 +819,407 @@ export default function FirstTracksGame({ challenge = null }: { challenge?: Chal
   }, [screen, pushInput])
 
   const driving = screen === 'driving'
-  const modalUrl = modal === 'orbiter' ? photoUrl : modal === 'photo' ? shotUrl : cardUrl
   const pro = mode === 'pro'
   const cfg = MODES[mode]
   // The day's clock is sized from the day's site, so it differs from day to day.
   const windowSeconds = windowSecondsFor(site, cfg)
-  const keyCap =
-    "flex h-10 w-10 items-center justify-center rounded-lg border border-white/15 bg-black/55 text-base text-white/70 backdrop-blur transition data-[on='1']:border-sky-300 data-[on='1']:bg-sky-500 data-[on='1']:text-white"
-
-  const modeToggle = (
-    <div role="radiogroup" aria-label="Difficulty" className="inline-flex shrink-0 rounded-lg border border-white/15 bg-black/50 p-0.5">
-      {(['easy', 'pro'] as ModeId[]).map((m) => (
-        <button
-          key={m}
-          type="button"
-          role="radio"
-          aria-checked={mode === m}
-          onClick={() => changeMode(m)}
-          className={`rounded-md px-3 py-2 text-xs font-bold transition ${mode === m ? (m === 'pro' ? 'bg-amber-300 text-black' : 'bg-white text-black') : 'text-white/65'}`}
-        >
-          {MODES[m].label}
-        </button>
-      ))}
-    </div>
-  )
-
-  const good = !!result && isGoodOutcome(result)
-  const canSave = !!result && result.score > 0 && !!board?.enabled && boardOpen && !botRef.current
+  const boardLive = !!board?.enabled && boardOpen
+  const canSave = !!result && result.score > 0 && boardLive && !botRef.current
   const challenger = challenge?.nickname || 'Your challenger'
   const beatChallenge = !!result && !!challenge && result.score > challenge.score
+  const bestLabel = mission === today ? 'Your best today' : 'Your best on this site'
 
-  const scoreBlock = (compact: boolean) =>
-    result && (
-      <div>
-        <div className="flex items-baseline gap-2">
-          <p className={`text-[11px] font-bold uppercase tracking-[0.18em] ${good ? 'text-emerald-300' : result.firstTracks ? 'text-amber-300' : 'text-rose-300'}`}>
-            {outcomeHeadline(result)}
-            {result.mode === 'pro' ? ' · PRO' : ''}
-          </p>
-          {newBest && <span className="rounded bg-emerald-400/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-200">New best</span>}
-        </div>
-        <div className="mt-0.5 flex items-baseline gap-2">
-          <span className={`font-heading font-extrabold tabular-nums ${compact ? 'text-4xl' : 'text-5xl'}`}>{fmt(result.score)}</span>
-          <span className="text-sm text-white/55">pts</span>
-          {best !== null && best > result.score && <span className="ml-auto text-[11px] text-white/50">Best today {fmt(best)}</span>}
-        </div>
-        <p className={`font-semibold leading-snug ${compact ? 'mt-1 text-sm' : 'mt-1.5 text-[15px]'}`}>{verdict}</p>
-        {!compact && <p className="mt-1 text-xs text-white/55">{bragLine(result)}</p>}
-        {challenge && challenge.mission === mission && (
-          <p className={`mt-1.5 text-xs font-semibold ${beatChallenge ? 'text-emerald-300' : 'text-amber-200'}`}>
-            {beatChallenge ? `You beat ${challenger}'s ${formatScore(challenge.score)}.` : `${challenger} still leads with ${formatScore(challenge.score)}.`}
-          </p>
-        )}
-        <dl className={`space-y-1 ${compact ? 'mt-2' : 'mt-2.5'}`}>
-          {(
-            [
-              [`Science ${result.imaged}/${N_TARGETS}`, result.parts.targets, 0],
-              ['Route', result.parts.route, result.imaged * ROUTE_PER_LEG],
-              ['Battery', result.parts.battery, result.imaged * BATTERY_PER_LEG],
-            ] as const
-          ).map(([label, value, max]) => (
-            <div key={label} className="flex items-baseline gap-2 rounded-md bg-white/[0.06] px-2 py-1 text-[13px]">
-              <dt className="text-white/75">{label}</dt>
-              <dd className="ml-auto font-bold tabular-nums">
-                {value}
-                {max > 0 && <span className="text-[10px] font-normal text-white/35">/{max}</span>}
-              </dd>
-            </div>
-          ))}
-          {result.jobs.length > 0 && (
-            <div className="flex flex-wrap gap-1 px-2 pt-0.5">
-              {result.jobs.map((j, i) => (
-                <span
-                  key={i}
-                  className={`rounded px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
-                    j.find === 3 ? 'bg-emerald-400/20 text-emerald-200' : j.find === 2 ? 'bg-sky-400/15 text-sky-200' : j.find === 1 ? 'bg-white/10 text-white/70' : 'bg-rose-400/15 text-rose-200'
-                  }`}
-                >
-                  {FINDS[j.find].label.replace(' find', '')} ×{FINDS[j.find].factor} · {j.points}
-                </span>
-              ))}
-            </div>
-          )}
-          {result.off && (
-            <p className="px-2 pt-0.5 text-[11px] font-semibold text-amber-200">
-              {(() => {
-                const rich = result.jobs.filter((j) => j.find === 3).length
-                return rich >= RICH_FINDS ? `Both rich finds drilled. Now do it faster.` : `${rich} of ${RICH_FINDS} rich finds reached. The gold ${RICH_FINDS - rich === 1 ? 'beam marks the one' : 'beams mark the ones'} you missed: drive again?`
-              })()}
-            </p>
-          )}
-          {result.imaged > 0 && (
-            <p className="px-2 text-[11px] text-white/55">
-              {result.done.image} regolith {result.done.image === 1 ? 'image' : 'images'} · {result.done.rock} boulder {result.done.rock === 1 ? 'spectrum' : 'spectra'} · {result.done.ice} ice {result.done.ice === 1 ? 'core' : 'cores'}
-            </p>
-          )}
-          {(result.parts.time > 0 || result.condition !== 1 || result.mode === 'pro') && (
-            <div className="flex flex-wrap gap-x-3 gap-y-0.5 px-2 pt-0.5 text-[11px] text-white/60">
-              {result.parts.time > 0 && (
-                <span>
-                  Time left {Math.round(result.timeLeft)} s <span className="font-bold text-white/85">+{result.parts.time}</span>
-                </span>
-              )}
-              {result.condition !== 1 && (
-                <span>
-                  Rover condition <span className="font-bold text-rose-200">×{result.condition}</span>
-                </span>
-              )}
-              {result.mode === 'pro' && (
-                <span>
-                  Pro <span className="font-bold text-amber-200">×{MODES.pro.scoreMultiplier}</span>
-                </span>
-              )}
-            </div>
-          )}
-        </dl>
-      </div>
-    )
-
-  const nameSave = result && (
-    <div>
-      <p className="text-xs font-semibold">
-        {canSave ? (
-          savedRank !== null ? (
-            <span className="text-emerald-300">Saved. You are #{savedRank} today.</span>
-          ) : wouldRank ? (
-            <span className="text-white">
-              That would put you <span className="text-emerald-300">#{wouldRank}</span> today
-            </span>
-          ) : (
-            <span className="text-white/85">Save your score to today&apos;s board</span>
-          )
-        ) : (
-          <span className="text-white/60">Name on your share image (optional)</span>
-        )}
-      </p>
-      <div className="mt-1.5 flex gap-2">
-        <input
-          ref={nameInputRef}
-          type="text"
-          maxLength={16}
-          defaultValue={nickname}
-          onBlur={(e) => void saveNickname(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key !== 'Enter') return
-            if (canSave && savedRank === null) void saveScore()
-            else (e.target as HTMLInputElement).blur()
-          }}
-          placeholder="Your name"
-          aria-label="Your name"
-          autoComplete="off"
-          className="min-w-0 flex-1 select-text rounded-md border border-white/15 bg-white/5 px-2.5 py-1.5 text-sm text-white placeholder:text-white/30 focus:border-emerald-300 focus:outline-none"
-        />
-        {canSave && savedRank === null && (
-          <button
-            type="button"
-            onClick={() => void saveScore()}
-            disabled={saving}
-            className="shrink-0 rounded-md bg-emerald-400 px-3.5 py-1.5 text-sm font-extrabold text-black transition hover:bg-emerald-300 disabled:opacity-60"
-          >
-            {saving ? 'Saving…' : 'Save'}
-          </button>
-        )}
-      </div>
-      {boardNote && <p className="mt-1.5 text-xs font-semibold text-amber-200">{boardNote}</p>}
-    </div>
+  const boardView = (rows: number, highlight?: string) => (
+    <GameBoard
+      board={board}
+      player="driver"
+      empty="Nobody is on the board today. Lay the first tracks."
+      highlight={highlight}
+      rows={rows}
+    />
   )
 
-  const shareButton = result && (
-    <button
-      type="button"
-      onClick={() => void share()}
-      className="ft-share relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-amber-300 via-orange-400 to-rose-400 py-3 text-base font-extrabold text-black transition hover:brightness-110"
-    >
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-        <path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M5 13v6a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6" />
-      </svg>
-      Share your {result.off ? 'tracks' : 'drive'}
-    </button>
-  )
+  const sound = <SoundButton muted={muted} onToggle={toggleMute} />
 
-  const raceAndMore = result && (
-    <>
-      <FirstTracksRacePanel compact={!desk || short} onMakeYourCall={() => trackFirstTracks('first_tracks_odds_click', { mode: result.mode, outcome: result.outcome })} />
-      <div className="grid grid-cols-2 gap-2">
-        <Link
-          href={`/moonbase?race=${FIRST_TRACKS_RACE_GOAL_ID}`}
-          onClick={() => trackFirstTracks('first_tracks_moonbase_click', { mode: result.mode, outcome: result.outcome })}
-          className="flex items-center justify-center rounded-xl border border-white/20 bg-white/5 px-2 py-2.5 text-center text-[13px] font-bold text-white transition hover:bg-white/10"
-        >
-          Moon Base Zero →
-        </Link>
-        <Link
-          href="/touchdown"
-          onClick={() => trackFirstTracks('first_tracks_game_click', { mode: result.mode, outcome: result.outcome })}
-          className="flex items-center justify-center rounded-xl border border-white/20 bg-white/5 px-2 py-2.5 text-center text-[13px] font-bold text-white transition hover:bg-white/10"
-        >
-          Land on the Moon →
-        </Link>
-      </div>
-    </>
-  )
+  const scoreRows = (r: RunResult): ScoreRow[] => [
+    { label: `Science, ${r.imaged} of ${N_TARGETS} sites`, value: fmt(r.parts.targets) },
+    // What each kind of find paid, best first.
+    ...[3, 2, 1, 0].flatMap((find) => {
+      const jobs = r.jobs.filter((j) => j.find === find)
+      if (!jobs.length) return []
+      return [
+        {
+          label: `${jobs.length} ${FINDS[find].label.toLowerCase()}${
+            jobs.length === 1 ? '' : 's'
+          }, ×${FINDS[find].factor}`,
+          value: fmt(jobs.reduce((sum, j) => sum + j.points, 0)),
+          sub: true,
+        },
+      ]
+    }),
+    { label: 'Route', value: fmt(r.parts.route), of: r.imaged * ROUTE_PER_LEG },
+    { label: 'Battery', value: fmt(r.parts.battery), of: r.imaged * BATTERY_PER_LEG },
+    ...(r.parts.time > 0
+      ? [{ label: `Time left, ${Math.round(r.timeLeft)} s`, value: `+${fmt(r.parts.time)}` }]
+      : []),
+    ...(r.condition !== 1
+      ? [{ label: 'Rover condition', value: `×${r.condition}`, tone: 'bad' as const }]
+      : []),
+    ...(r.mode === 'pro' ? [{ label: 'Pro', value: `×${MODES.pro.scoreMultiplier}` }] : []),
+  ]
 
-  // The orbiter's photo of the tracks: the independent check the real prize asks for.
-  const orbiterLink = photoUrl && (
-    <button
-      type="button"
-      onClick={() => {
-        setModal('orbiter')
-        setShowCard(true)
-      }}
-      className="mt-2 flex w-full items-center gap-2.5 rounded-lg border border-white/10 bg-white/[0.04] p-1.5 text-left transition hover:bg-white/10"
-    >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={photoUrl} alt="" className="h-10 w-10 shrink-0 rounded object-cover" />
-      <span className="text-[11px] leading-snug text-white/65">
-        <span className="block font-bold text-white/90">Orbiter pass</span>
-        The photo from orbit that confirms your tracks
-      </span>
-    </button>
-  )
-
-  const driveAgain = (
-    <div className="flex items-center gap-3 border-t border-white/10 p-3">
-      <button type="button" onClick={() => drive(true)} className="flex-1 rounded-xl bg-white py-3 text-base font-extrabold text-black transition hover:bg-white/90">
-        Drive Again
-      </button>
-      {modeToggle}
-    </div>
-  )
-
-  const stat = 'rounded-lg border border-white/10 bg-black/55 px-2.5 py-1.5 backdrop-blur'
-  const label = 'text-[9px] font-semibold uppercase tracking-[0.14em] text-white/50'
-  const value = 'font-heading text-sm font-bold tabular-nums leading-tight sm:text-base'
-  const bar = 'relative mt-1 h-1.5 w-full overflow-hidden rounded-full bg-white/10'
+  const richFound = result ? result.jobs.filter((j) => j.find === 3).length : 0
+  const richMissed = RICH_FINDS - richFound
 
   return (
-    <div className="relative h-[100dvh] w-full select-none overflow-hidden bg-black text-white" style={{ touchAction: 'none', WebkitTouchCallout: 'none' }}>
-      <style>{`
-        @keyframes ft-shine { 0% { transform: translateX(-140%) skewX(-20deg); } 55%, 100% { transform: translateX(320%) skewX(-20deg); } }
-        @keyframes ft-glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(251, 146, 60, 0.6); } 55% { box-shadow: 0 0 0 12px rgba(251, 146, 60, 0); } }
-        .ft-share { animation: ft-glow 2.2s ease-out infinite; }
-        .ft-share::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 38%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.6), transparent); animation: ft-shine 2.8s ease-in-out infinite; pointer-events: none; }
-        @media (prefers-reduced-motion: reduce) { .ft-share, .ft-share::after { animation: none; } }
-      `}</style>
+    <div className={`${home.root} ${styles.page}`}>
       <canvas
         ref={canvasRef}
-        className="absolute inset-0 h-full w-full cursor-grab active:cursor-grabbing"
-        aria-label="Lunar Rover: First Tracks, a lunar rover driving game"
+        className={styles.canvas}
+        aria-label="The scene: a rover beside its lander on the Moon"
         onPointerDown={onLookDown}
         onPointerMove={onLookMove}
         onPointerUp={onLookUp}
         onPointerCancel={onLookUp}
         onDoubleClick={() => engineRef.current?.resetCamera()}
       />
+      {(driving || screen === 'result') && <h1 className="sr-only">{LUNAR_ROVER.title}</h1>}
 
       {!driving && (
-        <div className="pointer-events-none absolute bottom-2 right-3 z-10 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/45">
-          Daily site #{mission} · {missionDateLabel(mission)}
-        </div>
+        <p className={styles.day}>
+          Landing site {mission}, {dayLabel(mission)}
+        </p>
       )}
 
       {/* Moon Base Zero, out on the horizon: a label that floats over it wherever the camera looks. */}
-      <div ref={baseRef} className="pointer-events-none absolute z-[5] -translate-x-1/2 -translate-y-full opacity-0 transition-opacity">
-        <div className="whitespace-nowrap rounded border border-amber-200/40 bg-black/50 px-1.5 py-0.5 text-[9px] font-bold tracking-[0.18em] text-amber-100">MOON BASE ZERO</div>
-        <div className="mx-auto h-4 w-px bg-amber-200/50" />
+      <div ref={baseRef} className={styles.place3d}>
+        <span>Moon Base Zero</span>
       </div>
 
-      {/* Sound: always reachable */}
-      <button
-        type="button"
-        onClick={toggleMute}
-        aria-label={muted ? 'Unmute sound' : 'Mute sound'}
-        aria-pressed={muted}
-        className={`absolute z-30 rounded-lg border border-white/15 bg-black/55 px-2.5 py-1.5 text-[11px] font-semibold text-white/80 backdrop-blur transition hover:text-white ${
-          driving ? 'left-3 top-3' : 'left-1/2 top-3 -translate-x-1/2'
-        }`}
-      >
-        {muted ? 'Sound off' : 'Sound on'}
-      </button>
+      {!driving && (
+        <div className={styles.tools} data-result={screen === 'result'}>
+          {screen === 'result' && !dialogOpen && <PhotoButton onPhoto={() => void takePhoto()} />}
+          {sound}
+        </div>
+      )}
 
       {/* ------------------------------ HUD ------------------------------ */}
-      <div className={`pointer-events-none absolute inset-0 z-10 transition-opacity duration-300 ${driving ? 'opacity-100' : 'opacity-0'}`} aria-hidden={!driving}>
-        {/* Clock */}
-        <div className="absolute left-1/2 top-2.5 flex -translate-x-1/2 flex-col items-center sm:top-3">
-          <span ref={clockLabelRef} className={label}>
-            Comms window
-          </span>
-          <span ref={clockRef} className="font-heading text-3xl font-extrabold tabular-nums leading-none sm:text-4xl">
-            {clockText(windowSeconds)}
-          </span>
-          <span className="mt-1 rounded bg-black/50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-200">Picture is {cfg.downlink.toFixed(1)} s old</span>
-          <div ref={holdRef} className="mt-1.5 flex w-44 flex-col items-center opacity-0 transition-opacity">
-            <div className="whitespace-nowrap text-center text-[9px] font-bold uppercase tracking-widest text-emerald-200">{holdLabel || 'Hold still'}</div>
-            <div className={bar}>
-              <div ref={holdBarRef} className="absolute inset-y-0 left-0 rounded-full bg-emerald-300" style={{ width: 0 }} />
-            </div>
-          </div>
-        </div>
-        {/* Minimap */}
-        <div className="absolute right-2.5 top-2.5 sm:right-3 sm:top-3">
-          <canvas ref={mapRef} className="h-[104px] w-[104px] rounded-full sm:h-[156px] sm:w-[156px]" />
-          <p className="mt-1 text-center text-[9px] font-semibold uppercase tracking-[0.14em] text-white/45">
-            #{mission} · {cfg.label}
+      <div className={styles.hud} data-on={driving} aria-hidden={!driving}>
+        <div className={`${styles.strip} ${styles.roverStrip}`}>
+          <p className={styles.clock}>
+            <span ref={clockLabelRef}>Comms window</span>
+            <strong ref={clockRef}>{clockText(windowSeconds)}</strong>
           </p>
+          {driving && sound}
+          <dl className={styles.gauges}>
+            <Meter
+              label="First tracks"
+              valueRef={odoRef}
+              barRef={odoBarRef}
+              initial={`0.0 of ${PRIZE_METRES} m`}
+            />
+            <Meter
+              label="Science"
+              valueRef={sciRef}
+              barRef={sciBarRef}
+              initial={`0 of ${N_TARGETS}`}
+            />
+            <Meter label="Battery" valueRef={battRef} barRef={battBarRef} initial="100%" full />
+          </dl>
         </div>
-        {/* Telemetry */}
-        <div className={`absolute flex gap-1.5 ${isTouch ? 'left-2.5 top-12 w-[8.6rem] flex-col' : 'bottom-3 left-3 items-end'}`}>
-          <div className={`${stat} ${isTouch ? '' : 'w-36'}`}>
-            <div className={label}>First tracks</div>
-            <div className={value}>
-              <span ref={odoRef}>0.0 / {PRIZE_METRES} m</span>
-            </div>
-            <div className={bar}>
-              <div ref={odoBarRef} className="absolute inset-y-0 left-0 rounded-full" style={{ width: 0, background: '#8fd3ff' }} />
-            </div>
+        <div className={styles.instruments}>
+          {/* Commands on their way out and the picture on its way back. */}
+          <div className={styles.link}>
+            <p>
+              Commands take <strong>{cfg.uplink.toFixed(1)} s</strong>
+            </p>
+            <canvas ref={linkRef} />
+            <p className={styles.ends}>
+              <span>Earth</span>
+              <span>Moon</span>
+            </p>
+            <p>
+              The picture is <strong>{cfg.downlink.toFixed(1)} s</strong> old
+            </p>
           </div>
-          <div className={`flex gap-1.5 ${isTouch ? '' : 'contents'}`}>
-            <div className={`${stat} ${isTouch ? 'flex-1' : 'w-24'}`}>
-              <div className={label}>Science</div>
-              <div className={value}>
-                <span ref={sciRef}>0 / {N_TARGETS}</span>
-              </div>
-            </div>
-            <div className={`${stat} ${isTouch ? 'flex-1' : 'w-28'}`}>
-              <div className={label}>Battery</div>
-              <div className={value}>
-                <span ref={battRef}>100%</span>
-              </div>
-              <div className={bar}>
-                <div ref={battBarRef} className="absolute inset-y-0 left-0 rounded-full" style={{ width: '100%', background: '#8fd3ff' }} />
-              </div>
-            </div>
-          </div>
-          <div ref={sinkRef} className={`${stat} ${isTouch ? '' : 'w-28'} opacity-35 transition-opacity`}>
-            <div className={label}>Wheel sinkage</div>
-            <div className={`${bar} mt-1.5`}>
-              <div ref={sinkBarRef} className="absolute inset-y-0 left-0 rounded-full" style={{ width: 0, background: '#ffbf5e' }} />
-            </div>
-          </div>
-          <div className={`${stat} ${isTouch ? '' : 'w-64'}`}>
-            <div className={label}>
-              Commands in flight · <span className="text-sky-200">{cfg.uplink.toFixed(1)} s</span>
-            </div>
-            <canvas ref={linkRef} className={`mt-0.5 w-full ${isTouch ? 'h-8' : 'h-9'}`} />
-            <div className="flex justify-between text-[8px] font-semibold tracking-[0.14em] text-white/40">
-              <span>EARTH</span>
-              <span>MOON</span>
-            </div>
+          <div className={styles.map}>
+            <canvas ref={mapRef} />
+            <p>
+              Site {mission}, {cfg.label}
+            </p>
           </div>
         </div>
-        {/* Desktop: the keys, bottom-right. They light as they are pressed and fade once the drive is under way. */}
-        {!isTouch && (
-          <div className={`absolute bottom-3 right-3 flex flex-col items-end gap-1 transition-opacity duration-700 ${keysFaded ? 'opacity-30' : 'opacity-100'}`}>
-            <div className="flex gap-1">
-              <span
-                ref={(el) => {
-                  keyEls.current.up = el
-                }}
-                className={keyCap}
-              >
-                W
-              </span>
-            </div>
-            <div className="flex gap-1">
-              <span
-                ref={(el) => {
-                  keyEls.current.left = el
-                }}
-                className={keyCap}
-              >
-                A
-              </span>
-              <span
-                ref={(el) => {
-                  keyEls.current.down = el
-                }}
-                className={keyCap}
-              >
-                S
-              </span>
-              <span
-                ref={(el) => {
-                  keyEls.current.right = el
-                }}
-                className={keyCap}
-              >
-                D
-              </span>
-            </div>
-            <p className="rounded bg-black/55 px-1.5 py-0.5 text-[10px] font-semibold text-white/70">W S drive · A D steer · or the arrow keys</p>
+        <div className={styles.moments}>
+          <div ref={holdRef} className={styles.moment}>
+            <p>{holdLabel || 'Hold still'}</p>
+            <Bar barRef={holdBarRef} />
           </div>
-        )}
-        {/* Hint: always on a dark pill, never grey on a grey scene. */}
-        <div className={`absolute left-1/2 w-[min(92%,34rem)] -translate-x-1/2 text-center transition-opacity duration-300 ${isTouch ? 'bottom-3' : 'bottom-24'} ${hint ? 'opacity-100' : 'opacity-0'}`}>
-          <span className="inline-block rounded-lg bg-black/65 px-3 py-1.5 text-xs font-semibold text-sky-100 backdrop-blur-sm sm:text-sm">{hint}</span>
+          <div ref={sinkRef} className={styles.moment}>
+            <p>Wheels sinking</p>
+            <Bar barRef={sinkBarRef} />
+          </div>
         </div>
       </div>
 
-      {/* Mission control ticker */}
-      <div
-        aria-live="polite"
-        className={`pointer-events-none absolute left-1/2 z-10 w-[min(92%,34rem)] -translate-x-1/2 text-center transition-opacity duration-300 ${isTouch ? 'top-[38%]' : 'top-[22%]'} ${
-          callout && driving ? 'opacity-100' : 'opacity-0'
-        }`}
-      >
-        {callout && (
-          <span className={`inline-block rounded-lg bg-black/65 px-3 py-1.5 text-sm font-bold backdrop-blur-sm sm:text-lg ${TONE[callout.tone]}`}>
-            <span className="mr-2 text-[10px] tracking-widest text-white/45">MISSION CONTROL</span>
-            {callout.text}
-          </span>
-        )}
+      {!isTouch && driving && (
+        <KeyGuide
+          keyEls={keyEls}
+          set="letters"
+          move="Drive and steer"
+          note={
+            <>
+              Arrow keys work too
+              <br />M for sound
+            </>
+          }
+          faded={keysFaded}
+          side="right"
+        />
+      )}
+
+      <div className={styles.hint} data-on={!!hint && driving} data-touch={isTouch}>
+        {hint && <p className={styles.pill}>{hint}</p>}
       </div>
+
+      <Ticker
+        from="Mission control"
+        text={callout?.text}
+        tone={callout?.tone}
+        shown={!!callout && driving}
+        isTouch={isTouch}
+        place="upper"
+      />
 
       {/* ------------------------------ Touch controls ------------------------------ */}
       {isTouch && driving && (
-        <div className="absolute inset-x-0 bottom-0 top-[46%] z-20" onPointerDown={onStickDown} onPointerMove={onStickMove} onPointerUp={onStickUp} onPointerCancel={onStickUp} onContextMenu={(e) => e.preventDefault()}>
-          <div ref={stickRef} className="pointer-events-none absolute h-28 w-28 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white/35 bg-white/5 opacity-40 transition-opacity" style={{ left: '50%', top: '62%' }}>
-            <div ref={knobRef} className="absolute left-1/2 top-1/2 -ml-6 -mt-6 h-12 w-12 rounded-full bg-white/70" />
-            <span className="absolute -top-5 left-1/2 -translate-x-1/2 whitespace-nowrap text-[10px] font-bold tracking-widest text-white/60">{onLander ? 'DRAG TO DRIVE' : 'DRIVE'}</span>
-          </div>
-        </div>
+        <TouchStick
+          label={onLander ? 'Drag to drive' : 'Drive'}
+          stickRef={stickRef}
+          knobRef={knobRef}
+          wide
+          rest={{ left: '50%', top: '62%' }}
+          onPointerDown={onStickDown}
+          onPointerMove={onStickMove}
+          onPointerUp={onStickUp}
+        />
       )}
 
       {/* ------------------------------ Start screen ------------------------------ */}
       {(screen === 'start' || screen === 'loading' || screen === 'error') && (
-        // The wrapper lets drags through to the scene; only the card takes clicks.
-        <div className="pointer-events-none absolute inset-0 z-20 flex items-end justify-center bg-gradient-to-t from-black/70 via-transparent to-transparent p-3 sm:items-center sm:justify-end sm:bg-none sm:p-4 sm:pr-[5vw]">
-          <div className="pointer-events-auto w-full max-w-md rounded-2xl border border-white/10 bg-black/70 p-4 backdrop-blur-md sm:p-5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/55 sm:text-[11px]">Can you drive on the Moon?</p>
-            <h1 className="mt-0.5 font-heading text-3xl font-extrabold leading-none tracking-tight sm:mt-1 sm:text-[2.6rem]">LUNAR ROVER</h1>
-            <p className="mt-1 font-heading text-sm font-bold tracking-[0.3em] text-white/70 sm:text-base">FIRST TRACKS</p>
-            <p className="mt-2 hidden text-sm leading-relaxed text-white/75 sm:block">
-              Drive a rover off its lander and across the Moon. Every command arrives late, so you are always steering where the rover was. There are twelve science sites all round the lander and time for about half of them. What each one holds is hidden, the same for everyone today, and the rover reads a weak or strong signal once it is within 12 m. Hitting a rock burns 4 s. New site every day.
-            </p>
-            <div className="mt-3 flex items-stretch gap-2 sm:mt-4 sm:block">
-              {modeToggle}
-              <button
-                type="button"
-                disabled={screen !== 'start'}
-                onClick={() => drive(false)}
-                className="flex-1 rounded-xl bg-white py-2.5 text-base font-extrabold tracking-wide text-black transition hover:bg-white/90 disabled:opacity-50 sm:mt-4 sm:w-full sm:py-3.5 sm:text-lg"
-              >
-                {screen === 'loading' ? 'Unpacking the rover…' : screen === 'error' ? 'Could not start 3D' : 'START DRIVING'}
-              </button>
-            </div>
-            <p className="mt-2 text-[11px] leading-snug text-white/55 sm:mt-3 sm:text-xs">
-              {pro ? `Pro: the real ${cfg.uplink} s signal delay, no guide. Score ×${cfg.scoreMultiplier}.` : `Easy: ${cfg.uplink} s signal delay, and a ghost shows where the rover will be.`}
-              {isTouch ? ' Drag the lower half of the screen to drive.' : ''}
-            </p>
-            {screen === 'error' && <p className="mt-2 text-xs text-rose-200">This browser could not start WebGL. Try another browser or device.</p>}
-            {challenge && challenge.mission === mission && (
-              <p className="mt-2 text-xs font-semibold text-amber-200">
+        <GameStart
+          game={LUNAR_ROVER}
+          state={screen === 'start' ? 'ready' : screen}
+          notes={
+            challenge && challenge.mission === mission ? (
+              <p className={styles.note} data-tone="warn">
                 {challenge.nickname || 'A friend'} scored {formatScore(challenge.score)}
                 {challenge.mode === 'pro' ? ' on Pro' : ''} on this site. Beat it.
               </p>
-            )}
-            {best !== null && best > 0 && <p className="mt-2 text-xs text-white/55">Your best {mission === today ? 'today' : 'on this site'}: {formatScore(best)}</p>}
-            {board?.enabled && boardOpen && (
-              <div className="mt-3 hidden border-t border-white/10 pt-3 sm:block">
-                <FirstTracksLeaderboard board={board} highlight={nickname || undefined} rows={5} />
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* ------------------------------ Result: wide screens ------------------------------ */}
-      {screen === 'result' && result && desk && (
-        <>
-          <div className="absolute left-3 top-3 z-20 max-h-[calc(100%-1.5rem)] w-[21.5rem] overflow-y-auto rounded-2xl border border-white/15 bg-black/55 p-4 shadow-2xl backdrop-blur-xl" style={{ touchAction: 'pan-y' }}>
-            {scoreBlock(false)}
-            <div className="mt-3 border-t border-white/10 pt-3">{nameSave}</div>
-            {board?.enabled && boardOpen && (
-              <div className="mt-3 border-t border-white/10 pt-3">
-                <FirstTracksLeaderboard board={board} highlight={savedRank !== null ? nickname : undefined} rows={5} />
-              </div>
-            )}
-          </div>
-          <div className="absolute right-3 top-3 z-20 flex max-h-[calc(100%-1.5rem)] w-[22.5rem] flex-col rounded-2xl border border-white/10 bg-black/80 backdrop-blur-md">
-            <div className="flex-1 space-y-3 overflow-y-auto p-4" style={{ touchAction: 'pan-y' }}>
-              <div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setModal('card')
-                    setShowCard(true)
-                  }}
-                  disabled={!cardUrl}
-                  className="block aspect-[16/9] w-full overflow-hidden rounded-xl border border-white/15 bg-white/5"
-                  aria-label="Preview share image"
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {cardUrl && <img src={cardUrl} alt="" className="h-full w-full object-cover" />}
-                </button>
-                <div className="mt-2.5">{shareButton}</div>
-                <p className="mt-2 text-xs leading-snug text-white/60">Copies this image and opens X. Paste it in with Ctrl+V (⌘V).</p>
-                {shareNote && <p className="mt-1.5 text-xs font-semibold text-emerald-300">{shareNote}</p>}
-                {orbiterLink}
-              </div>
-              {raceAndMore}
-            </div>
-            {driveAgain}
-          </div>
-        </>
-      )}
-
-      {/* ------------------------------ Result: phones ------------------------------ */}
-      {screen === 'result' && result && !desk && (
-        <div className="absolute inset-x-0 bottom-0 z-20 flex max-h-[66%] flex-col rounded-t-2xl border border-white/10 bg-black/85 backdrop-blur-md sm:left-1/2 sm:max-w-xl sm:-translate-x-1/2">
-          <div className="flex-1 space-y-2.5 overflow-y-auto p-3" style={{ touchAction: 'pan-y' }}>
-            <div className="flex items-stretch gap-2">
-              {cardUrl && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setModal('card')
-                    setShowCard(true)
-                  }}
-                  className="shrink-0 overflow-hidden rounded-lg border border-white/15"
-                  aria-label="Preview share image"
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={cardUrl} alt="" className="h-12 w-[5.35rem] object-cover" />
-                </button>
+            ) : null
+          }
+          mode={mode}
+          onMode={changeMode}
+          modeNote={
+            <>
+              {pro
+                ? `The real ${cfg.uplink} s signal delay, and no guide. Points ×${cfg.scoreMultiplier}.`
+                : `A ${cfg.uplink} s signal delay, and a ghost rover shows where yours will be.`}
+              {isTouch ? ' Drag the lower half of the screen to drive.' : ''}
+            </>
+          }
+          startLabel="Start driving"
+          onStart={() => drive(false)}
+          after={
+            <>
+              {best !== null && best > 0 && (
+                <p className={styles.quiet}>
+                  {bestLabel}: {formatScore(best)}
+                </p>
               )}
-              <div className="min-w-0 flex-1">{shareButton}</div>
+              <Fold title="How to score">
+                <ul>
+                  <li>Drive {PRIZE_METRES} m from the lander to lay first tracks.</li>
+                  <li>
+                    {N_TARGETS} science sites lie around the lander. There is time for about half.
+                  </li>
+                  <li>
+                    What each one holds is hidden, and the same for everyone today. Within 12 m the
+                    rover reads a weak or strong signal.
+                  </li>
+                  <li>Hitting a rock takes {cfg.hitSeconds} s off the clock.</li>
+                </ul>
+              </Fold>
+              {boardLive &&
+                (wide ? (
+                  boardView(5, nickname || undefined)
+                ) : (
+                  <Fold title="Today’s leaderboard">{boardView(5, nickname || undefined)}</Fold>
+                ))}
+            </>
+          }
+        />
+      )}
+
+      {/* ------------------------------ Result ------------------------------ */}
+      {screen === 'result' && result && (
+        <GameResult
+          wide={wide}
+          isTouch={isTouch}
+          headline={`${outcomeHeadline(result)}${result.mode === 'pro' ? ' · Pro' : ''}`}
+          tone={isGoodOutcome(result) ? 'good' : result.firstTracks ? 'warn' : 'bad'}
+          score={fmt(result.score)}
+          newBest={newBest}
+          verdict={verdict}
+          detail={bragLine(result)}
+          notes={
+            <>
+              {/* The switch below can change the difficulty, and `best` with it. */}
+              {mode === result.mode && best !== null && best > result.score && (
+                <p className={styles.quiet}>
+                  {bestLabel}: {fmt(best)}
+                </p>
+              )}
+              {challenge && challenge.mission === mission && (
+                <p className={styles.note} data-tone={beatChallenge ? 'good' : 'warn'}>
+                  {beatChallenge
+                    ? `You beat ${challenger}’s ${formatScore(challenge.score)}.`
+                    : `${challenger} still leads with ${formatScore(challenge.score)}.`}
+                </p>
+              )}
+            </>
+          }
+          breakdown={
+            <div>
+              <ScoreRows rows={scoreRows(result)} />
+              {result.imaged > 0 && (
+                <p className={styles.quiet}>
+                  {[
+                    count(result.done.image, 'regolith image', 'regolith images'),
+                    count(result.done.rock, 'boulder spectrum', 'boulder spectra'),
+                    count(result.done.ice, 'ice core', 'ice cores'),
+                  ].join(', ')}
+                </p>
+              )}
+              {result.off && (
+                <p className={`${styles.note} ${styles.rich}`} data-tone="warn">
+                  {richMissed <= 0
+                    ? 'You reached both rich finds. Now do it faster.'
+                    : `You reached ${richFound} of ${RICH_FINDS} rich finds. ${
+                        richMissed === 1 ? 'A gold beam marks the one' : 'Gold beams mark the ones'
+                      } you missed.`}
+                </p>
+              )}
             </div>
-            {shareNote && <p className="text-xs font-semibold text-emerald-300">{shareNote}</p>}
-            {scoreBlock(true)}
-            {orbiterLink}
-            {nameSave}
-            {raceAndMore}
-            {board?.enabled && boardOpen && (
-              <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3">
-                <FirstTracksLeaderboard board={board} highlight={savedRank !== null ? nickname : undefined} rows={3} />
-              </div>
-            )}
-          </div>
-          {driveAgain}
-        </div>
-      )}
-
-      {/* Share fallback / preview: the image to save, plus the X link */}
-      {/* Photo button: in the corner of the scene, clear of the panels. */}
-      {screen === 'result' && result && !showCard && (
-        <button
-          type="button"
-          onClick={() => void takePhoto()}
-          aria-label="Take a photo"
-          title="Take a photo (P). Drag the scene to frame it first. Copies to your clipboard and becomes your share image."
-          className="absolute left-3 top-3 z-30 flex items-center gap-2 rounded-full border border-white/25 bg-black/60 p-2.5 text-sm font-bold text-white backdrop-blur transition hover:bg-black/80 lg:bottom-5 lg:left-1/2 lg:top-auto lg:-translate-x-1/2 lg:rounded-xl lg:px-4 lg:py-2.5"
-        >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" />
-            <circle cx="12" cy="13.5" r="3.6" />
-          </svg>
-          <span className="hidden lg:inline">Take a photo</span>
-        </button>
-      )}
-
-      {/* Share fallback / preview: the image to save, plus the X link */}
-      {showCard && modalUrl && result && (
-        <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/85 p-4" onClick={() => setShowCard(false)}>
-          <div className={`w-full ${modal === 'orbiter' ? 'max-w-xl' : 'max-w-2xl'}`} onClick={(e) => e.stopPropagation()}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={modalUrl}
-              alt={modal === 'orbiter' ? "The orbiter's photo of the landing site with the rover's tracks" : modal === 'photo' ? 'Your Lunar Rover photo' : 'Your Lunar Rover result card'}
-              className="max-h-[70vh] w-full select-auto rounded-xl border border-white/15 object-contain"
+          }
+          save={
+            <NameSave
+              canSave={canSave}
+              savedRank={savedRank}
+              wouldRank={wouldRank}
+              saving={saving}
+              note={boardNote}
+              name={nickname}
+              inputRef={nameInputRef}
+              onSave={() => void saveScore()}
+              onName={(name) => void saveNickname(name)}
             />
-            <p className="mt-2 text-center text-xs text-white/65">
-              {modal === 'orbiter' ? 'The view from orbit that confirms your tracks. ' : ''}
-              {isTouch ? 'Press and hold the image to save it' : 'Right-click the image to copy or save it'}
-              {modal === 'orbiter' ? '.' : ', then attach it to your post.'}
-            </p>
-            <div className="mt-3 flex justify-center gap-2">
-              <a href={modalUrl} download={modal === 'orbiter' ? 'lunar-rover-orbiter.png' : modal === 'photo' ? 'lunar-rover-photo.png' : 'lunar-rover.png'} className="rounded-lg border border-white/20 bg-white/10 px-4 py-2 text-sm font-bold">
-                Save image
-              </a>
-              <a href={xIntentUrl(shareText(result, savedRank ?? undefined), shareUrl())} target="_blank" rel="noopener noreferrer" className="rounded-lg bg-sky-400 px-4 py-2 text-sm font-bold text-black">
-                Post on X
-              </a>
-              <button type="button" onClick={() => setShowCard(false)} className="rounded-lg border border-white/20 px-4 py-2 text-sm font-bold">
-                Close
+          }
+          board={boardLive && boardView(wide ? 5 : 3, savedRank !== null ? nickname : undefined)}
+          imageUrl={cardUrl}
+          imageFailed={cardFailed}
+          onImage={() => {
+            setModal('card')
+            setShowCard(true)
+          }}
+          shareLabel={`Share your ${result.off ? 'tracks' : 'drive'}`}
+          onShare={() => void share()}
+          shareNote={shareNote}
+          extra={
+            // The orbiter's photo of the tracks: the independent check the real prize asks for.
+            photoUrl && (
+              <button
+                type="button"
+                className={styles.orbiter}
+                onClick={() => {
+                  setModal('orbiter')
+                  setShowCard(true)
+                }}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={photoUrl} alt="" />
+                <span>
+                  <strong>View from orbit</strong>
+                  The photo that confirms your tracks
+                </span>
               </button>
-            </div>
-          </div>
-        </div>
+            )
+          }
+          race={
+            <RacePanel
+              goalId={FIRST_TRACKS_RACE_GOAL_ID}
+              question="Which commercial rover will lay the first tracks on the Moon?"
+              onOpen={() =>
+                trackFirstTracks('first_tracks_odds_click', {
+                  mode: result.mode,
+                  outcome: result.outcome,
+                })
+              }
+            />
+          }
+          links={
+            <>
+              <Link
+                href={`/moonbase?race=${FIRST_TRACKS_RACE_GOAL_ID}`}
+                onClick={() =>
+                  trackFirstTracks('first_tracks_moonbase_click', {
+                    mode: result.mode,
+                    outcome: result.outcome,
+                  })
+                }
+                className={home.link}
+              >
+                Moon Base Zero
+                <Arrow className={home.linkArrow} />
+              </Link>
+              <Link
+                href="/touchdown"
+                onClick={() =>
+                  trackFirstTracks('first_tracks_game_click', {
+                    mode: result.mode,
+                    outcome: result.outcome,
+                  })
+                }
+                className={home.link}
+              >
+                Land on the Moon
+                <Arrow className={home.linkArrow} />
+              </Link>
+            </>
+          }
+          againLabel="Drive again"
+          onAgain={() => drive(true)}
+          mode={mode}
+          onMode={changeMode}
+        />
+      )}
+
+      {dialogOpen && result && dialogUrl && (
+        <GameImageDialog
+          title={IMAGES[modal].title}
+          intro={
+            modal === 'orbiter'
+              ? `The photo that confirms your tracks. ${
+                  isTouch ? 'Press and hold it to save it.' : 'Right-click it to copy or save it.'
+                }`
+              : undefined
+          }
+          url={dialogUrl}
+          alt={IMAGES[modal].alt}
+          fileName={IMAGES[modal].file}
+          postUrl={xIntentUrl(shareText(result, savedRank ?? undefined), shareUrl())}
+          isTouch={isTouch}
+          onClose={() => setShowCard(false)}
+        />
       )}
     </div>
   )

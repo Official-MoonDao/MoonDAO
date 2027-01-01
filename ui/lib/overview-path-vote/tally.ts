@@ -1,7 +1,7 @@
+import type { PathVoteResult, PathVoteResults, PathVoteVoter } from './fetchResults'
 import { PATH_VOTE_OPTIONS } from './options'
 import { isPathVoteOptionId } from './options'
 import type { PathVoteOptionId } from './options'
-import type { PathVoteResult, PathVoteResults, PathVoteVoter } from './fetchResults'
 
 export type ParsedPathVote = {
   voterAddress: string
@@ -9,10 +9,7 @@ export type ParsedPathVote = {
   storedAmount: number
 }
 
-const EMPTY_TOTALS: Record<
-  PathVoteOptionId,
-  { totalVoted: number; voterCount: number }
-> = {
+const EMPTY_TOTALS: Record<PathVoteOptionId, { totalVoted: number; voterCount: number }> = {
   'option-a': { totalVoted: 0, voterCount: 0 },
   'option-b': { totalVoted: 0, voterCount: 0 },
   'option-c': { totalVoted: 0, voterCount: 0 },
@@ -23,8 +20,7 @@ export function parsePathVotes(rows: any[]): ParsedPathVote[] {
   const votes: ParsedPathVote[] = []
   for (const row of rows) {
     try {
-      const vote =
-        typeof row.vote === 'string' ? JSON.parse(row.vote) : row.vote
+      const vote = typeof row.vote === 'string' ? JSON.parse(row.vote) : row.vote
       const entries = Object.entries(vote)
       if (entries.length > 0) {
         const [optionId, amount] = entries[0]
@@ -66,9 +62,7 @@ export function aggregatePathVotes(
 
   for (const v of votes) {
     const currentBalance = balanceMap[v.voterAddress] ?? 0
-    const effective = Number.isFinite(currentBalance)
-      ? currentBalance
-      : v.storedAmount
+    const effective = Number.isFinite(currentBalance) ? currentBalance : v.storedAmount
     if (effective <= 0) continue
     totals[v.optionId].totalVoted += effective
     totals[v.optionId].voterCount += 1
@@ -87,14 +81,8 @@ export function aggregatePathVotes(
     .filter((v) => v.votingPower > 0)
     .sort((a, b) => b.votingPower - a.votingPower)
 
-  const totalVoted = Object.values(totals).reduce(
-    (sum, t) => sum + t.totalVoted,
-    0
-  )
-  const totalVoters = Object.values(totals).reduce(
-    (sum, t) => sum + t.voterCount,
-    0
-  )
+  const totalVoted = Object.values(totals).reduce((sum, t) => sum + t.totalVoted, 0)
+  const totalVoters = Object.values(totals).reduce((sum, t) => sum + t.voterCount, 0)
 
   return { totals, voters, totalVoted, totalVoters }
 }
@@ -133,10 +121,7 @@ export function buildPathVoteResults(
     optionId: o.id,
     totalVoted: Math.round(totals[o.id].totalVoted * 100) / 100,
     voterCount: totals[o.id].voterCount,
-    percentage:
-      totalVoted > 0
-        ? Math.round((totals[o.id].totalVoted / totalVoted) * 1000) / 10
-        : 0,
+    percentage: totalVoted > 0 ? Math.round((totals[o.id].totalVoted / totalVoted) * 1000) / 10 : 0,
   }))
 
   return {
@@ -148,28 +133,28 @@ export function buildPathVoteResults(
   }
 }
 
+// In UTC, so the server and every reader see the same day.
 const DATE_FORMAT: Intl.DateTimeFormatOptions = {
   year: 'numeric',
   month: 'long',
   day: 'numeric',
+  timeZone: 'UTC',
+}
+
+export function formatPathVoteDate(date: Date): string {
+  return date.toLocaleDateString('en-US', DATE_FORMAT)
 }
 
 /**
- * User-facing copy for the "voting closed" banner. Safe for SSR when the vote
- * is closed via OVERVIEW_PATH_VOTE_CLOSED without an OVERVIEW_PATH_VOTE_DEADLINE.
+ * When voting closed, in a sentence. Works on the server too, and when the vote is closed via
+ * OVERVIEW_PATH_VOTE_CLOSED without an OVERVIEW_PATH_VOTE_DEADLINE.
  */
 export function formatVoteClosedMessage(
   deadline: Date | null,
   snapshotGeneratedAt?: string | null
 ): string {
-  if (deadline && !Number.isNaN(deadline.getTime())) {
-    return `Voting closed on ${deadline.toLocaleDateString(undefined, DATE_FORMAT)}. Results below are final.`
-  }
-  if (snapshotGeneratedAt) {
-    const closedAt = new Date(snapshotGeneratedAt)
-    if (!Number.isNaN(closedAt.getTime())) {
-      return `Voting closed on ${closedAt.toLocaleDateString(undefined, DATE_FORMAT)}. Results below are final.`
-    }
-  }
-  return 'Voting is now closed. Results below are final.'
+  const closedAt = [deadline, snapshotGeneratedAt && new Date(snapshotGeneratedAt)].find(
+    (date): date is Date => date instanceof Date && !Number.isNaN(date.getTime())
+  )
+  return closedAt ? `Voting closed on ${formatPathVoteDate(closedAt)}.` : 'Voting has closed.'
 }

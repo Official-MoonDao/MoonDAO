@@ -216,6 +216,8 @@ export default function CreateMission({
   const [logoUploading, setLogoUploading] = useState(false)
   const latestLogo = useRef(0)
   const draftDone = useRef(false)
+  // The draft's links are its team's, so the draft has to come back with the same team.
+  const draftTeam = useRef(missionCache?.teamId)
   const formTop = useRef<HTMLDivElement>(null)
 
   /** Changes the draft, and clears the message on the field it belongs to. */
@@ -423,9 +425,10 @@ export default function CreateMission({
     setMissionCache({
       ...missionData,
       logoUri: missionLogoUri || missionData.logoUri,
+      teamId: draftTeam.current,
       timestamp: getUnixTime(new Date()),
     })
-  }, [missionData, missionLogoUri])
+  }, [missionData, missionLogoUri, selectedTeamId])
 
   // The team's own links are a starting point. They never replace what someone typed.
   const linksFromTeam = useRef({ infoUri: '', socialLink: '' })
@@ -465,15 +468,14 @@ export default function CreateMission({
     }
   }, [selectedTeamId, selectedChain])
 
-  // Keeps the team someone chose while the list is read again.
+  // Keeps the team someone chose while the list is read again, if they still manage it.
   useEffect(() => {
     if (userTeamsAsManagerLoading) return
-    setSelectedTeamId((chosen) => {
-      const stillThere = userTeamsAsManager?.some(
-        ({ teamId }: any) => String(teamId) === String(chosen)
-      )
-      return stillThere ? chosen : userTeamsAsManager?.[0]?.teamId
-    })
+    const managed = (id: string | undefined) =>
+      userTeamsAsManager?.find(({ teamId }: any) => String(teamId) === String(id))?.teamId
+    setSelectedTeamId(
+      (shown) => managed(draftTeam.current) ?? managed(shown) ?? userTeamsAsManager?.[0]?.teamId
+    )
   }, [userTeamsAsManager, userTeamsAsManagerLoading])
 
   // A new step starts at its heading, for the eye and for a screen reader.
@@ -593,6 +595,7 @@ export default function CreateMission({
             signedIn={!!account}
             selectedId={selectedTeamId}
             onSelect={(teamId) => {
+              draftTeam.current = String(teamId)
               setSelectedTeamId(teamId)
               setErrors((prev) => ({ ...prev, team: undefined }))
             }}

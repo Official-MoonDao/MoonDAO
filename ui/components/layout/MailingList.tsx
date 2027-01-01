@@ -1,5 +1,5 @@
 import { CK_NEWSLETTER_FORM_ID } from 'const/config'
-import { type FormEvent, useId, useRef, useState } from 'react'
+import { type FormEvent, useEffect, useId, useRef, useState } from 'react'
 import { trackSignUp } from '@/lib/analytics/ga4'
 import useSubscribe from '@/lib/convert-kit/useSubscribe'
 import { SignupHoneypot } from '@/components/newsletter/SignupHoneypot'
@@ -30,8 +30,14 @@ export default function MailingList({
   const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle')
   const startedAt = useRef(Date.now())
   const field = useRef<HTMLInputElement>(null)
+  const done = useRef<HTMLParagraphElement>(null)
   const errorId = useId()
   const subscribe = useSubscribe(CK_NEWSLETTER_FORM_ID)
+
+  // The button that had the focus is gone with the form.
+  useEffect(() => {
+    if (state === 'sent') done.current?.focus()
+  }, [state])
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -57,7 +63,7 @@ export default function MailingList({
 
   if (state === 'sent') {
     return (
-      <p className={styles.sent} role="status">
+      <p ref={done} className={styles.sent} role="status" tabIndex={-1}>
         <strong>Check your email</strong>
         <span>Open the link we sent you to confirm your subscription.</span>
       </p>

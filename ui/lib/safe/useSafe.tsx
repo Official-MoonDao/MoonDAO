@@ -40,6 +40,8 @@ export type SafeData = {
   threshold: number
   pendingTransactions: PendingTransaction[]
   isLoadingTransactions: boolean
+  /** The last read of the pending transactions failed, so an empty list may not be true. */
+  transactionsFailed?: boolean
   transactionsToSign: PendingTransaction[]
   transactionsToExecute: PendingTransaction[]
   signPendingTransaction: (safeTxHash: string) => Promise<any>
@@ -76,6 +78,7 @@ export default function useSafe(
     PendingTransaction[]
   >([])
   const [isLoadingTransactions, setIsLoadingTransactions] = useState(true)
+  const [transactionsFailed, setTransactionsFailed] = useState(false)
   const [currentNonce, setCurrentNonce] = useState<number | null>(null)
   const pendingTxRequestId = useRef(0)
 
@@ -494,8 +497,10 @@ export default function useSafe(
         const pendingTxs = await safeApiKit.getPendingTransactions(safeAddress)
         if (requestId !== pendingTxRequestId.current) return
         setPendingTransactions(pendingTxs.results)
+        setTransactionsFailed(false)
       } catch (err) {
         console.error('Error fetching pending transactions:', err)
+        if (requestId === pendingTxRequestId.current) setTransactionsFailed(true)
       } finally {
         if (requestId === pendingTxRequestId.current) {
           setIsLoadingTransactions(false)
@@ -676,6 +681,7 @@ export default function useSafe(
     threshold,
     pendingTransactions,
     isLoadingTransactions,
+    transactionsFailed,
     transactionsToSign,
     transactionsToExecute,
     signPendingTransaction,

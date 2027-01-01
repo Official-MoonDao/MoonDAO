@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
 import form from '../layout/Form.module.css'
 import styles from './TeamPosts.module.css'
@@ -21,6 +22,7 @@ export default function DeleteConfirm({
   onDelete,
   onKeep,
 }: DeleteConfirmProps) {
+  const [opener] = useState(() => document.activeElement as HTMLElement | null)
   return (
     <div className={`${form.notice} ${styles.confirm}`} data-tone="warn">
       <p>{text}</p>
@@ -32,7 +34,14 @@ export default function DeleteConfirm({
           loadingLabel="Deleting…"
           action={onDelete}
         />
-        <button type="button" className={form.quiet} onClick={onKeep}>
+        <button
+          type="button"
+          className={form.quiet}
+          onClick={() => {
+            onKeep()
+            opener?.focus()
+          }}
+        >
           Keep it
         </button>
       </div>

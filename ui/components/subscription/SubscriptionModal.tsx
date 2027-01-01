@@ -407,6 +407,12 @@ export function SubscriptionModal({
     toast('Swap complete. Your ETH balance can take a moment to update. Then press Extend again.')
   }
 
+  // On a phone the offer lands under the buttons.
+  const swapOfferBox = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (swapOffer) swapOfferBox.current?.scrollIntoView({ block: 'nearest' })
+  }, [swapOffer])
+
   const extendRef = useRef(extendSubscription)
   extendRef.current = extendSubscription
   const shortfallRef = useRef(getShortfallWei)
@@ -623,6 +629,7 @@ export function SubscriptionModal({
 
         {swapOffer && (
           <div
+            ref={swapOfferBox}
             data-testid="renewal-swap-offer"
             className={form.notice}
             data-tone="warn"

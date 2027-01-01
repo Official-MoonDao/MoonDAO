@@ -6,6 +6,7 @@ import {
 } from '@heroicons/react/24/outline'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import type { OnrampAsset } from '@/lib/onramp/assets'
+import { networkName } from '@/lib/wallet/walletDisplay'
 import { LoadingSpinner } from '../layout/LoadingSpinner'
 import home from '../home/citizen/CitizenHome.module.css'
 import form from '../layout/Form.module.css'
@@ -260,8 +261,8 @@ export function PurchaseDetails({
       <p data-testid="onramp-purchase-details">
         {convertedFrom ? `Your card buys ${convertedFrom}, which we turn into ` : 'This buys '}
         <span data-testid="cbonramp-predetermined-amount">{quantity}</span>
-        {chainName ? ` on ${chainName}` : ''}. It goes to your own wallet, and anything left over
-        stays there.
+        {chainName ? ` on ${networkName({ name: chainName })}` : ''}. It goes to your own wallet,
+        and anything left over stays there.
       </p>
     </OnrampDetails>
   )

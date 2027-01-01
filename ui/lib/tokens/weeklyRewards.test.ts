@@ -54,7 +54,7 @@ describe('weekly rewards', () => {
     expect(formatEth(eth(0.1234))).to.equal('0.1234 ETH')
     expect(formatVMooney(BigInt(5))).to.equal('Under 0.0001')
     expect(formatVMooney(eth(0.0123))).to.equal('0.0123')
-    expect(formatVMooney(eth(1234.567))).to.equal('1,234.57')
+    expect(formatVMooney(eth(1234.56789))).to.equal('1,234.5679')
     expect(formatVMooney(BigInt(0))).to.equal('0')
   })
 

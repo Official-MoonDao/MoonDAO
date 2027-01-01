@@ -99,8 +99,11 @@
   display: grid;
   justify-items: start;
   gap: 1rem;
-  min-height: 18rem;
-  align-content: start;
+}
+
+/* Where to read on, below the summary. */
+.more {
+  margin-top: clamp(2.75rem, 5vw, 4.5rem);
 }
 
 .bar {

@@ -18,7 +18,7 @@ type StickyJoinBarProps = {
  */
 export default function StickyJoinBar({
   price,
-  note,
+  note = '12-month Citizenship',
   cta = 'Become a Citizen',
   href,
   showAfter,

@@ -1,5 +1,5 @@
 import { ethers } from 'ethers'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { getContract, prepareContractCall, sendAndConfirmTransaction } from 'thirdweb'
 import { walletErrorMessage } from '@/lib/deprize/walletError'
@@ -37,6 +37,9 @@ export default function SendModal({
   const [amount, setAmount] = useState<string>('')
   const [selectedToken, setSelectedToken] = useState<string>('native')
   const [isLoading, setIsLoading] = useState(false)
+  const [problem, setProblem] = useState<{ field: 'to' | 'amount'; text: string } | null>(null)
+  const toField = useRef<HTMLInputElement>(null)
+  const amountField = useRef<HTMLInputElement>(null)
 
   // Picked here, so sending on one network doesn't move the rest of the site to it.
   const [sendModalChain, setSendModalChain] = useState(selectedChain)
@@ -82,6 +85,7 @@ export default function SendModal({
   useEffect(() => {
     setSelectedToken('native')
     setAmount('')
+    setProblem(null)
   }, [sendModalChain.id])
 
   // Get the currently selected token data
@@ -125,19 +129,30 @@ export default function SendModal({
   const symbol = selectedTokenData?.TokenSymbol ?? nativeSymbol
   const amountSent = Number(amount) > 0 ? `${amount} ${symbol}` : null
 
+  /** Says it under the field, and puts the cursor there. */
+  const point = (field: 'to' | 'amount', text: string) => {
+    setProblem({ field, text })
+    const input = field === 'to' ? toField : amountField
+    input.current?.focus()
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setIsLoading(true)
+    setProblem(null)
 
     try {
       if (!to || !amount) {
-        return toast.error('Enter an address and an amount.')
+        return to
+          ? point('amount', 'Enter an amount.')
+          : point('to', 'Enter the address to send to.')
       } else if (to.length !== 42 || !to.startsWith('0x')) {
-        return toast.error(
+        return point(
+          'to',
           'That is not a wallet address. It should start with 0x and have 42 characters.'
         )
       } else if (Number(amount) <= 0) {
-        return toast.error('Enter an amount above 0.')
+        return point('amount', 'Enter an amount above 0.')
       }
 
       if (!selectedTokenData) {
@@ -146,7 +161,8 @@ export default function SendModal({
 
       const numAmount = Number(amount)
       if (numAmount > formattedBalance) {
-        return toast.error(
+        return point(
+          'amount',
           balanceKnown
             ? `You have ${formatBalance(formattedBalance)} ${symbol}. Enter that or less.`
             : `We could not read your ${symbol} balance on ${networkLabel}, so nothing was sent.`
@@ -154,7 +170,12 @@ export default function SendModal({
       }
 
       const decimals = parseInt(selectedTokenData.TokenDivisor)
-      const formattedAmount = ethers.utils.parseUnits(amount.toString(), decimals)
+      let formattedAmount
+      try {
+        formattedAmount = ethers.utils.parseUnits(amount.toString(), decimals)
+      } catch {
+        return point('amount', `Enter a number with ${decimals} decimal places at most.`)
+      }
 
       let receipt
       if (selectedToken === 'native') {
@@ -287,18 +308,28 @@ export default function SendModal({
             Send to
           </label>
           <input
+            ref={toField}
             id="send-to"
             type="text"
             className={form.field}
             value={to}
-            onChange={(e) => setTo(e.target.value)}
+            onChange={(e) => {
+              setTo(e.target.value)
+              setProblem(null)
+            }}
             placeholder="0x…"
             autoComplete="off"
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
-            aria-describedby="send-to-hint"
+            aria-invalid={problem?.field === 'to'}
+            aria-describedby={problem?.field === 'to' ? 'send-to-error' : 'send-to-hint'}
           />
+          {problem?.field === 'to' && (
+            <p id="send-to-error" className={form.error} role="alert">
+              {problem.text}
+            </p>
+          )}
           <p id="send-to-hint" className={form.hint}>
             The wallet address, on {networkLabel}. Sending can’t be undone.
           </p>
@@ -310,27 +341,46 @@ export default function SendModal({
           </label>
           <div className={styles.amountField}>
             <input
+              ref={amountField}
               id="send-amount"
               type="number"
               inputMode="decimal"
               className={form.field}
               value={amount}
-              onChange={(e) => setAmount(e.target.value)}
+              onChange={(e) => {
+                setAmount(e.target.value)
+                setProblem(null)
+              }}
               placeholder="0"
               step="any"
               min="0"
-              aria-describedby={balanceKnown ? 'send-available' : undefined}
+              aria-invalid={problem?.field === 'amount'}
+              aria-describedby={
+                problem?.field === 'amount'
+                  ? 'send-amount-error'
+                  : balanceKnown
+                  ? 'send-available'
+                  : undefined
+              }
             />
             {balanceKnown && (
               <button
                 type="button"
                 className={form.small}
-                onClick={() => setAmount(formattedBalance.toString())}
+                onClick={() => {
+                  setAmount(formattedBalance.toString())
+                  setProblem(null)
+                }}
               >
                 Max
               </button>
             )}
           </div>
+          {problem?.field === 'amount' && (
+            <p id="send-amount-error" className={form.error} role="alert">
+              {problem.text}
+            </p>
+          )}
           {balanceKnown && (
             <p id="send-available" className={form.hint}>
               You have {formatBalance(formattedBalance)} {symbol}.

@@ -63,7 +63,7 @@ export default function InAppBrowserNotice({ onDetected, onAction }: InAppBrowse
   if (collapsed) {
     return (
       <div className={`${form.notice} ${styles.notice}`} data-tone="warn" role="status">
-        {`Payment may not work in ${appName}'s browser. `}
+        <p>{`Payment may not work in ${appName}'s browser.`}</p>
         <button type="button" onClick={() => setCollapsed(false)} className={form.quiet}>
           {`Open in ${browserName}`}
         </button>

@@ -34,11 +34,22 @@ export default function OtpInput({
     if (!disabled) inputRef.current?.focus()
   }, [disabled])
 
+  // Tapping a filled box would put the next digit in the middle of the code.
+  const focusEnd = () => {
+    const input = inputRef.current
+    if (!input) return
+    input.focus()
+    const end = input.value.length
+    if (input.selectionStart === input.selectionEnd && input.selectionEnd !== end) {
+      input.setSelectionRange(end, end)
+    }
+  }
+
   return (
     <div
       className={`${flow.code} ${invalid ? 'animate-flowShake motion-reduce:animate-none' : ''}`}
       data-state={verified ? 'verified' : invalid ? 'invalid' : undefined}
-      onClick={() => inputRef.current?.focus()}
+      onClick={focusEnd}
     >
       <input
         ref={inputRef}
@@ -54,6 +65,14 @@ export default function OtpInput({
         readOnly={disabled}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
+        onPaste={(e) => {
+          // A whole code replaces the digits already there instead of landing behind them.
+          const pasted = normalizeOtpCode(e.clipboardData.getData('text'))
+          if (disabled || pasted.length !== LENGTH) return
+          e.preventDefault()
+          onChange(pasted)
+          onComplete(pasted)
+        }}
         onChange={(e) => {
           const next = normalizeOtpCode(e.target.value)
           onChange(next)

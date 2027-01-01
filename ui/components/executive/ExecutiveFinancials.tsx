@@ -483,8 +483,7 @@ export default function ExecutiveFinancials() {
                           shortAddr(w.address)
                         )}
                         {safe && (
-                          <>
-                            {', '}
+                          <small>
                             <a
                               href={safe}
                               target="_blank"
@@ -492,9 +491,9 @@ export default function ExecutiveFinancials() {
                               className={styles.link}
                               aria-label={`${w.name} in Safe`}
                             >
-                              open in Safe
+                              In Safe
                             </a>
-                          </>
+                          </small>
                         )}
                       </td>
                       <td className={table.number}>{w.usd == null ? 'Unavailable' : usd(w.usd)}</td>

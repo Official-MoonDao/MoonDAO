@@ -68,6 +68,8 @@ const ON_TOP =
 
 type BalanceLineProps = {
   symbol: string
+  /** Tells apart two tokens that use the same symbol. */
+  name?: string
   note?: string
   /** Leave out while it isn't known. */
   value?: number
@@ -75,18 +77,19 @@ type BalanceLineProps = {
   main?: boolean
 }
 
-function BalanceLine({ symbol, note, value, loading, main }: BalanceLineProps) {
+function BalanceLine({ symbol, name, note, value, loading, main }: BalanceLineProps) {
   return (
     <li className={main ? styles.main : undefined}>
       <TokenIcon symbol={symbol} />
       <span className={styles.lineName}>
         {symbol}
         {note && <span className="sr-only"> on {note}</span>}
+        {name && name !== symbol && <small>{name}</small>}
       </span>
       {value !== undefined ? (
         <span className={styles.amount}>{formatBalance(value)}</span>
       ) : (
-        <span className={styles.lineNote}>{loading ? 'Loading…' : 'Could not be read'}</span>
+        <span className={styles.lineNote}>{loading ? 'Loading…' : 'Could not load'}</span>
       )}
     </li>
   )
@@ -567,6 +570,7 @@ export function PrivyConnectWallet({ citizenContract, type }: PrivyConnectWallet
                   <BalanceLine
                     key={token.contractAddress}
                     symbol={token.symbol}
+                    name={token.name}
                     value={token.formattedBalance}
                   />
                 ))}
@@ -593,6 +597,9 @@ export function PrivyConnectWallet({ citizenContract, type }: PrivyConnectWallet
 
             <section className={styles.section}>
               <h3>{wallets.length > 1 ? 'Your wallets' : 'Your wallet'}</h3>
+              {wallets.length === 0 && (
+                <p className={styles.message}>No wallet is connected on this device yet.</p>
+              )}
               <ul className={styles.lines}>
                 {wallets.map((wallet, i) => {
                   const name = walletName(wallet.walletClientType, wallet.meta?.name)
