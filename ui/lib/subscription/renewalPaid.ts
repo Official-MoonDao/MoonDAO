@@ -31,3 +31,49 @@ export function takeRenewalPaid(
     return null
   }
 }
+
+// A payment that was handed to the wallet and has not come back yet. A phone can
+// reload the page while the wallet is open, and the new end date is not on chain
+// until the payment lands, so nothing else says that it may be on its way. Kept
+// for every tab, because a wallet often returns to a new one.
+const STARTED_KEY = 'moondao.renewalStarted'
+const STARTED_TTL_MS = 10 * 60 * 1000
+
+/** `endsAt` is the end date before this payment, in seconds. */
+export function rememberRenewalStarted(type: SubscriptionType, tokenId: string, endsAt: number) {
+  try {
+    window.localStorage.setItem(
+      STARTED_KEY,
+      JSON.stringify({ type, tokenId, endsAt, ts: Date.now() })
+    )
+  } catch {
+    // No storage, no warning.
+  }
+}
+
+export function forgetRenewalStarted() {
+  try {
+    window.localStorage.removeItem(STARTED_KEY)
+  } catch {
+    // Nothing was stored.
+  }
+}
+
+/** Whether a payment for this membership was started and its end date has not moved since. */
+export function renewalMayBeOnItsWay(
+  type: SubscriptionType,
+  tokenId: string,
+  endsAt: number
+): boolean {
+  try {
+    const started = JSON.parse(window.localStorage.getItem(STARTED_KEY) ?? 'null')
+    return (
+      started?.type === type &&
+      started?.tokenId === tokenId &&
+      started?.endsAt === endsAt &&
+      Date.now() - started.ts < STARTED_TTL_MS
+    )
+  } catch {
+    return false
+  }
+}

@@ -5,7 +5,12 @@ import { encodeUint, interceptRpc } from '@/cypress/mock/rpc'
 import { Toaster } from 'react-hot-toast'
 import { readContract, sendAndConfirmTransaction } from 'thirdweb'
 import { readRenewalResume, saveRenewalResume } from '@/lib/subscription/renewalOnrampResume'
-import { rememberRenewalPaid, takeRenewalPaid } from '@/lib/subscription/renewalPaid'
+import {
+  rememberRenewalPaid,
+  rememberRenewalStarted,
+  renewalMayBeOnItsWay,
+  takeRenewalPaid,
+} from '@/lib/subscription/renewalPaid'
 import * as WalletHooks from '@/lib/wallet/hooks'
 import '../../../styles/globals.css'
 
@@ -125,6 +130,39 @@ describe('Checking a renewal again before it is paid', () => {
     extend('Extend for 0.36 ETH')
     cy.get('@close').should('have.been.called')
     cy.then(() => expect(readRenewalResume()).to.equal(null))
+  })
+
+  it('warns before it pays again while an earlier payment may still land', () => {
+    cy.then(() => rememberRenewalStarted('team', '4', ENDS))
+    extend('Extend for 0.36 ETH')
+    cy.get('[data-testid="renewal-changed"]').should('contain', 'You may have just paid')
+    cy.get('@send').should('not.have.been.called')
+    extend('Extend for 0.36 ETH')
+    cy.get('@close').should('have.been.called')
+    cy.get('@send').should('have.been.calledOnce')
+    cy.then(() => expect(renewalMayBeOnItsWay('team', '4', ENDS)).to.equal(false))
+  })
+
+  it('remembers a payment that is still with the wallet', () => {
+    cy.then(() => {
+      send = (cy.stub().as('send') as any).returns(new Promise(() => {}))
+    })
+    extend('Extend for 0.36 ETH')
+    cy.get('@send').should('have.been.calledOnce')
+    cy.then(() => {
+      expect(renewalMayBeOnItsWay('team', '4', ENDS)).to.equal(true)
+      expect(renewalMayBeOnItsWay('team', '5', ENDS)).to.equal(false)
+      expect(renewalMayBeOnItsWay('team', '4', ENDS + YEAR)).to.equal(false)
+    })
+  })
+
+  it('does not warn after the person said no in their wallet', () => {
+    cy.then(() => {
+      send = (cy.stub().as('send') as any).rejects({ code: 4001, message: 'User rejected' })
+    })
+    extend('Extend for 0.36 ETH')
+    cy.contains('Cancelled in your wallet').should('exist')
+    cy.then(() => expect(renewalMayBeOnItsWay('team', '4', ENDS)).to.equal(false))
   })
 
   it('charges nothing when it cannot check', () => {

@@ -24,7 +24,7 @@ import {
   formatCitizenshipExpiryDate,
 } from '@/lib/citizen/citizenSubscription'
 import { settleReferralSoon } from '@/lib/citizen/referralClient'
-import { walletErrorMessage } from '@/lib/deprize/walletError'
+import { isWalletRejection, walletErrorMessage } from '@/lib/deprize/walletError'
 import useETHPrice from '@/lib/etherscan/useETHPrice'
 import { matchesOnrampReturnIntent, readOnrampReturnIntent } from '@/lib/onramp/onrampReturn'
 import { ARBITRUM_CHAIN_ID } from '@/lib/privy/swapTokens'
@@ -50,7 +50,12 @@ import {
   renewalOnrampContext,
   saveRenewalResume,
 } from '@/lib/subscription/renewalOnrampResume'
-import { rememberRenewalPaid } from '@/lib/subscription/renewalPaid'
+import {
+  forgetRenewalStarted,
+  rememberRenewalPaid,
+  rememberRenewalStarted,
+  renewalMayBeOnItsWay,
+} from '@/lib/subscription/renewalPaid'
 import { useRenewalQuote } from '@/lib/subscription/useRenewalQuote'
 import { assertTxSucceeded } from '@/lib/thirdweb/assertTxSucceeded'
 import { getChainSlug } from '@/lib/thirdweb/chain'
@@ -337,6 +342,13 @@ export function SubscriptionModal({
         setChanged(change)
         return
       }
+      if (renewalMayBeOnItsWay(renewalType, renewalTokenId, endsAt)) {
+        forgetRenewalStarted()
+        setChanged(
+          'You may have just paid for this. Nothing was charged this time. Check your wallet’s activity, and press Extend again only if that payment did not go through.'
+        )
+        return
+      }
 
       const shortfall = await getShortfallWei()
       if (shortfall > BigInt(0)) {
@@ -355,16 +367,15 @@ export function SubscriptionModal({
 
       let receipt: any
       if (useCheckout) {
-        receipt = await sendAndConfirmTransaction({
-          account,
-          transaction: prepareContractCall(
-            await citizenRenewalCall(checkout!, {
-              tokenId: nft?.metadata?.id ?? nft?.id,
-              years,
-              quote: { treasury, total },
-            })
-          ),
-        })
+        const transaction = prepareContractCall(
+          await citizenRenewalCall(checkout!, {
+            tokenId: nft?.metadata?.id ?? nft?.id,
+            years,
+            quote: { treasury, total },
+          })
+        )
+        rememberRenewalStarted(renewalType, renewalTokenId, endsAt)
+        receipt = await sendAndConfirmTransaction({ account, transaction })
         const unlocked = unlockedStakeFromReceipt(receipt)
         if (unlocked && unlocked > BigInt(0)) {
           if (address) rememberUnlockedCitizenshipMooney(address, unlocked)
@@ -379,6 +390,7 @@ export function SubscriptionModal({
           cost: treasury,
         })
 
+        rememberRenewalStarted(renewalType, renewalTokenId, endsAt)
         receipt = await sendAndConfirmTransaction({
           transaction: prepareContractCall({
             contract: subscriptionContract,
@@ -389,6 +401,8 @@ export function SubscriptionModal({
           account,
         })
       }
+      // It has landed, or failed for good.
+      forgetRenewalStarted()
       assertTxSucceeded(receipt)
       if (type === 'citizen') {
         const tokenId = nft?.metadata?.id ?? nft?.id
@@ -414,6 +428,7 @@ export function SubscriptionModal({
       router.reload()
     } catch (err: any) {
       console.error(err)
+      if (isInsufficientFundsError(err) || isWalletRejection(err)) forgetRenewalStarted()
       if (isInsufficientFundsError(err)) {
         // Our estimate was short (e.g. a gas spike) — fall back to the
         // funding flow instead of surfacing the raw RPC error.
