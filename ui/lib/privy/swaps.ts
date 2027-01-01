@@ -22,8 +22,6 @@ export type WalletActionStatus =
   | 'failed'
   | 'rejected'
 
-export const TERMINAL_STATUSES: WalletActionStatus[] = ['succeeded', 'failed', 'rejected']
-
 export interface SwapAsset {
   caip2: string
   // 'native' or a 0x ERC-20 address

@@ -1,7 +1,6 @@
 import type { TestimonialWithPhoto } from 'const/joinPageContent'
 import { motion, useReducedMotion } from 'framer-motion'
 import { useEffect, useState } from 'react'
-import Reveal from '@/components/home/landing/Reveal'
 import SectionHeading from '@/components/home/landing/SectionHeading'
 import AdaptiveImage from '@/components/layout/AdaptiveImage'
 

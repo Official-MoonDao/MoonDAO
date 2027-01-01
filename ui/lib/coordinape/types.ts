@@ -40,11 +40,3 @@ export type ContributionWithUser = Contribution & {
     }[]
   }
 }
-
-export type GetUserContributionsResponse = {
-  contributions: Contribution[]
-}
-
-export type GetAllCircleContributionsResponse = {
-  contributions: ContributionWithUser[]
-}

@@ -536,12 +536,6 @@ export function stripJobApplicationFields(
   return body ? { ...rest, body } : { ...rest, body: undefined }
 }
 
-/** True when a posting carries more than the four original fields. */
-export function isRichPosting(envelope: JobMetadataEnvelope, doc?: JobPostingDoc | null): boolean {
-  if (doc) return true
-  return Boolean(envelope.cid || envelope.compensation || envelope.location || envelope.commitment)
-}
-
 export function getJobHref(job: { id: number | string }): string {
   return `/jobs/${job.id}`
 }

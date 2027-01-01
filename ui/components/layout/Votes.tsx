@@ -1,12 +1,6 @@
 import { ReactNode } from 'react'
 import { classNames } from '@/lib/utils/tailwind'
 
-export interface SummaryData {
-  primaryStats: { label: string; value: string; color?: string }[]
-  visualIndicator?: ReactNode
-  secondaryStats: { label: string; value: string }[]
-}
-
 export interface VotesProps {
   summarySection?: ReactNode
   voteItems: ReactNode[]

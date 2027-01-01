@@ -92,7 +92,6 @@ export const config = {
 // Configuration constants
 const chain = DEFAULT_CHAIN_V5
 const chainSlug = getChainSlug(chain)
-const privateKey = process.env.XP_ORACLE_SIGNER_PK
 
 // Use the Bendystraw (Juicebox) subgraph which tracks participants and pay events
 const bendystrawUrl = `https://${

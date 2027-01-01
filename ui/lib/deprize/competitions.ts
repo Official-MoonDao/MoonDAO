@@ -605,11 +605,6 @@ export function isRaceBindingComplete(
   return outcomes.some((o) => !o.field)
 }
 
-/** True when this outcome is the Open Field slot. */
-export function isOpenFieldOutcome(outcome: DePrizeRaceOutcome | undefined): boolean {
-  return !!outcome?.field
-}
-
 /**
  * True when a shared goal actually has more than one entrant to bet between.
  * A single-competitor "race" (today, only `shared-mass-driver`: an

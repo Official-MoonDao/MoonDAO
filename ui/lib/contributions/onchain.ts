@@ -55,8 +55,6 @@ export const CONTRIBUTION_AREAS = [
   { code: 'other', label: 'Other', hint: 'Anything else that moves the mission forward' },
 ] as const
 
-export type ContributionAreaCode = (typeof CONTRIBUTION_AREAS)[number]['code']
-
 export function areaLabel(area: string): string {
   return CONTRIBUTION_AREAS.find((a) => a.code === area)?.label ?? area
 }

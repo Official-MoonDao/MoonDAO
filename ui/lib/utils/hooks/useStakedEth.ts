@@ -1,6 +1,6 @@
 import StakedEthABI from 'const/abis/StakingContract.json'
 import { STAKED_ETH_ADDRESS, MOONDAO_TREASURY } from 'const/config'
-import { Contract, utils } from 'ethers'
+import { Contract } from 'ethers'
 import client from 'lib/thirdweb/client'
 import { useState, useEffect } from 'react'
 import { readContract } from 'thirdweb'

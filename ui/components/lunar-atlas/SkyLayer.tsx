@@ -26,7 +26,7 @@ import { orgColor } from '@/lib/lunar-atlas/display'
 import { M_TO_UNITS, capCenterDirection, capOffsetLatLon } from '@/lib/lunar-atlas/southpole'
 import { latLonToVector3, type Vec3 } from '@/lib/lunar-atlas/geo'
 import type { TechTree } from '@/lib/lunar-atlas/selectors'
-import type { Organization, Project, ProjectType } from '@/lib/lunar-atlas/types'
+import type { Organization, Project } from '@/lib/lunar-atlas/types'
 import {
   RELAY_SCALE,
   RELAY_SPAN_M,

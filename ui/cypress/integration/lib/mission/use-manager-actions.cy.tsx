@@ -1,6 +1,5 @@
 import TestnetProviders from '@/cypress/mock/TestnetProviders'
 import { CYPRESS_CHAIN_V5 } from '@/cypress/mock/config'
-import { useState } from 'react'
 import { useManagerActions } from '@/lib/mission/useManagerActions'
 
 const ManagerActionsWrapper = ({
