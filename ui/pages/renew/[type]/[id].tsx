@@ -80,9 +80,10 @@ function Renewal({ membership, price, nowSec }: RenewPageProps & { membership: R
   const { authenticated, login } = usePrivyAccount()
   const address = useActiveAccount()?.address
   const [open, setOpen] = useState(false)
-  const [paid, setPaid] = useState(false)
+  const [paid, setPaid] = useState<{ endedAt: number } | null>(null)
   useEffect(() => {
-    if (takeRenewalPaid(kind, tokenId)) setPaid(true)
+    const payment = takeRenewalPaid(kind, tokenId)
+    if (payment) setPaid(payment)
   }, [kind, tokenId])
 
   const chainSlug = getChainSlug(DEFAULT_CHAIN_V5)
@@ -179,7 +180,7 @@ function Renewal({ membership, price, nowSec }: RenewPageProps & { membership: R
                   data-tone="good"
                 >
                   <strong>Payment received. Thank you.</strong>{' '}
-                  {expired
+                  {expired || expiresAt <= paid.endedAt
                     ? 'The new date can take a minute to show here. You don’t need to pay again.'
                     : `This ${noun} runs through ${formatRenewalDate(expiresAt)}.`}
                 </p>

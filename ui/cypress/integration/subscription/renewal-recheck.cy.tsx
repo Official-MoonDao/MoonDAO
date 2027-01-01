@@ -92,7 +92,7 @@ describe('Checking a renewal again before it is paid', () => {
     extend('Extend for 0.36 ETH')
     cy.get('@close').should('have.been.calledOnceWith', false)
     paid().should('have.length', 1)
-    cy.then(() => expect(takeRenewalPaid('team', '4')).to.equal(true))
+    cy.then(() => expect(takeRenewalPaid('team', '4')).to.deep.equal({ endedAt: ENDS }))
   })
 
   for (const [name, yearPrice, label] of [
@@ -178,15 +178,23 @@ describe('The renewal page', () => {
   })
 
   it('says the payment was received, once', () => {
-    cy.then(() => rememberRenewalPaid('team', '4'))
+    cy.then(() => rememberRenewalPaid('team', '4', ENDS))
     mountPage()
     cy.get('[data-testid="renew-paid"]').should('contain', 'Payment received')
     mountPage()
     cy.get('[data-testid="renew-paid"]').should('not.exist')
   })
 
+  it('does not give the old end date as the new one', () => {
+    cy.then(() => rememberRenewalPaid('team', '4', ENDS + YEAR))
+    mountPage()
+    cy.get('[data-testid="renew-paid"]')
+      .should('contain', 'You don’t need to pay again')
+      .and('not.contain', 'runs through')
+  })
+
   it('says nothing about another membership’s payment', () => {
-    cy.then(() => rememberRenewalPaid('team', '5'))
+    cy.then(() => rememberRenewalPaid('team', '5', ENDS))
     mountPage()
     cy.get('[data-testid="renew-paid"]').should('not.exist')
   })

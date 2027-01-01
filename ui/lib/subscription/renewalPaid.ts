@@ -5,22 +5,29 @@ import type { SubscriptionType } from './renewSubscription'
 const KEY = 'moondao.renewalPaid'
 const TTL_MS = 5 * 60 * 1000
 
-export function rememberRenewalPaid(type: SubscriptionType, tokenId: string) {
+/** `endedAt` is the end date from before the payment, in seconds. */
+export function rememberRenewalPaid(type: SubscriptionType, tokenId: string, endedAt: number) {
   try {
-    window.sessionStorage.setItem(KEY, JSON.stringify({ type, tokenId, ts: Date.now() }))
+    window.sessionStorage.setItem(KEY, JSON.stringify({ type, tokenId, endedAt, ts: Date.now() }))
   } catch {
     // No storage, no message. The page still shows the new date.
   }
 }
 
-/** True once, on the first page load after this membership was paid for. */
-export function takeRenewalPaid(type: SubscriptionType, tokenId: string): boolean {
+/**
+ * Answers once, on the first page load after this membership was paid for. A page
+ * that still has the end date from before the payment was read too early.
+ */
+export function takeRenewalPaid(
+  type: SubscriptionType,
+  tokenId: string
+): { endedAt: number } | null {
   try {
     const paid = JSON.parse(window.sessionStorage.getItem(KEY) ?? 'null')
-    if (paid?.type !== type || paid?.tokenId !== tokenId) return false
+    if (paid?.type !== type || paid?.tokenId !== tokenId) return null
     window.sessionStorage.removeItem(KEY)
-    return Date.now() - paid.ts < TTL_MS
+    return Date.now() - paid.ts < TTL_MS ? { endedAt: Number(paid.endedAt) || 0 } : null
   } catch {
-    return false
+    return null
   }
 }

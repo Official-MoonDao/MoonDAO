@@ -404,7 +404,7 @@ export function SubscriptionModal({
       } catch {
         // ignore
       }
-      rememberRenewalPaid(renewalType, renewalTokenId)
+      rememberRenewalPaid(renewalType, renewalTokenId, endsAt)
       setEnabled(false)
       router.reload()
     } catch (err: any) {
