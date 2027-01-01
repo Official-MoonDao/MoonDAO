@@ -32,6 +32,7 @@
     "lib/analytics/ga4Admin.test.ts",
     "scripts/join-benefits.test.ts",
     "scripts/newsletter-subscribe.test.ts",
+    "scripts/newsletter-tag.test.ts",
     "scripts/search-feed.test.ts",
     "scripts/typeform-parse-body.test.ts",
     "scripts/typeform-access.test.ts",
