@@ -1,7 +1,6 @@
-import { ArrowPathIcon } from '@heroicons/react/24/outline'
 import { DEPLOYED_ORIGIN } from 'const/config'
 import Link from 'next/link'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
 import {
   RENEWAL_PIPELINE_STAGES,
@@ -18,7 +17,12 @@ import {
   type RenewalPipelineStage,
 } from '@/lib/subscription/renewalPipeline'
 import { addHttpsIfMissing } from '@/lib/utils/strings'
-import { LoadingSpinner } from '@/components/layout/LoadingSpinner'
+import admin from '@/components/admin/Admin.module.css'
+import Segmented from '@/components/directory/Segmented'
+import home from '@/components/home/citizen/CitizenHome.module.css'
+import form from '@/components/layout/Form.module.css'
+import table from '@/components/layout/Table.module.css'
+import styles from './Renewals.module.css'
 
 export type RenewalRow = PipelineRow & { website?: string; communications?: string }
 
@@ -35,7 +39,10 @@ export type RenewalsReport = {
   citizens: RenewalSection | null
 }
 
-const PANEL = 'rounded-xl border border-white/10 bg-black/20 p-5'
+const KINDS: { value: MembershipKind; label: string }[] = [
+  { value: 'team', label: 'Teams' },
+  { value: 'citizen', label: 'Citizens' },
+]
 
 function money(eth: number, ethUsd: number | null): string {
   return ethUsd ? `$${Math.round(eth * ethUsd).toLocaleString('en-US')}` : `${trimEth(eth)} ETH`
@@ -67,9 +74,9 @@ function MessageEditor({ row }: { row: RenewalRow }) {
   const id = `draft-${row.kind}-${row.tokenId}`
 
   return (
-    <div className="mt-4">
-      <label htmlFor={id} className="text-sm text-gray-300">
-        Draft message. Edit it, then send it yourself.
+    <div className={styles.draft}>
+      <label htmlFor={id} className={form.label}>
+        Draft message
       </label>
       <textarea
         id={id}
@@ -79,9 +86,13 @@ function MessageEditor({ row }: { row: RenewalRow }) {
           setText(event.target.value)
           setCopied(null)
         }}
-        className="mt-2 w-full rounded-lg border border-white/15 bg-black/40 p-3 text-sm leading-relaxed text-white"
+        aria-describedby={`${id}-hint`}
+        className={form.field}
       />
-      <div className="mt-2 flex items-center gap-3">
+      <p id={`${id}-hint`} className={form.hint}>
+        Edit it, then send it yourself.
+      </p>
+      <div className={styles.copy}>
         <button
           type="button"
           onClick={() =>
@@ -90,11 +101,11 @@ function MessageEditor({ row }: { row: RenewalRow }) {
               () => setCopied('failed')
             )
           }
-          className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-[#070b34] hover:bg-slate-200"
+          className={form.small}
         >
           Copy message
         </button>
-        <span role="status" className="text-sm text-gray-300">
+        <span role="status">
           {copied === 'yes' && 'Copied'}
           {copied === 'failed' && 'Could not copy. Select the text instead.'}
         </span>
@@ -108,51 +119,44 @@ function RenewalItem({ row, ethUsd }: { row: RenewalRow; ethUsd: number | null }
   const links = contactLinks(row)
   const worth =
     row.yearEth == null
-      ? 'Price unread'
+      ? 'Price could not be read'
       : row.yearEth === 0
       ? 'Renews free'
       : `${money(row.yearEth, ethUsd)} a year`
 
   return (
-    <li className="py-4" data-testid={`renewal-${row.kind}-${row.tokenId}`}>
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0">
-          <p className="break-words font-semibold text-white">
+    <li data-testid={`renewal-${row.kind}-${row.tokenId}`}>
+      <div className={styles.head}>
+        <div className={styles.who}>
+          <p className={styles.name}>
             {row.name || `#${row.tokenId}`}
-            {row.freeMonth && (
-              <span className="ml-2 text-xs font-normal text-gray-400">free month</span>
-            )}
-            {row.isPrivate && (
-              <span className="ml-2 text-xs font-normal text-gray-400">private profile</span>
-            )}
+            {row.freeMonth && <small>Free month</small>}
+            {row.isPrivate && <small>Private profile</small>}
           </p>
-          <p className="text-sm text-gray-300">
+          <p className={styles.when}>
             {formatRenewalDate(row.expiresAt)}, {expiryPhrase(row.daysLeft)}. {worth}.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-4 text-sm">
+        <div className={styles.links}>
           {links.map(({ label, href }) => (
             <a
               key={label}
               href={href}
               target="_blank"
               rel="noreferrer noopener"
-              className="text-blue-300 underline hover:text-blue-200"
+              className={admin.link}
             >
               {label}
             </a>
           ))}
-          <Link
-            href={renewalPath(row.kind, row.tokenId)}
-            className="text-blue-300 underline hover:text-blue-200"
-          >
+          <Link href={renewalPath(row.kind, row.tokenId)} className={admin.link}>
             Renewal page
           </Link>
           <button
             type="button"
             aria-expanded={open}
             onClick={() => setOpen((value) => !value)}
-            className="rounded-lg border border-white/20 px-3 py-1.5 text-white hover:bg-white/10"
+            className={form.small}
           >
             {open ? 'Hide message' : 'Write message'}
           </button>
@@ -164,7 +168,14 @@ function RenewalItem({ row, ethUsd }: { row: RenewalRow; ethUsd: number | null }
 }
 
 /** The report itself, separate from loading so it can be tested with fixed data. */
-export function RenewalsReportView({ report }: { report: RenewalsReport }) {
+export function RenewalsReportView({
+  report,
+  refresh,
+}: {
+  report: RenewalsReport
+  /** Sits beside the Teams and Citizens switch. */
+  refresh?: ReactNode
+}) {
   const [kind, setKind] = useState<MembershipKind>('team')
   const [stage, setStage] = useState<RenewalPipelineStage | 'todo'>('todo')
   const { ethUsd } = report
@@ -187,136 +198,147 @@ export function RenewalsReportView({ report }: { report: RenewalsReport }) {
     stage === 'todo' ? row.stage !== 'active' && row.stage !== 'lapsed' : row.stage === stage
   )
   const partial = !report.teams || !report.citizens
+  const hasGaps =
+    !!section &&
+    (section.warnings.length > 0 ||
+      section.unreadCount > 0 ||
+      section.noTermCount > 0 ||
+      section.unpricedCount > 0)
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className={PANEL}>
-        <p className="text-sm text-gray-300">
-          If everyone due in the next 90 days, or expired in the last 30, extends for a year
-        </p>
-        <p
-          className="mt-1 font-heading text-4xl font-semibold text-white"
-          data-testid="renewals-value"
-        >
-          {money(reachable, ethUsd)}
-        </p>
-        <p className="mt-1 text-sm text-gray-400">
-          {trimEth(reachable)} ETH to the treasury at today’s prices.
-          {partial && ' Part of the list could not be read, so this is too low.'}
-        </p>
-      </div>
+    <>
+      <dl className={`${admin.figures} ${styles.worth}`}>
+        <div>
+          <dt>
+            If everyone due in the next 90 days, or expired in the last 30, extends for a year
+          </dt>
+          <dd className={admin.figure}>
+            <span data-testid="renewals-value">{money(reachable, ethUsd)}</span>
+          </dd>
+          <dd>
+            {trimEth(reachable)} ETH to the treasury at today’s prices.
+            {partial && ' Part of the list could not be read, so this is too low.'}
+          </dd>
+        </div>
+      </dl>
 
-      <div className="flex gap-2" role="group" aria-label="Membership type">
-        {(['team', 'citizen'] as const).map((value) => (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={kind === value}
-            onClick={() => {
-              setKind(value)
-              setStage('todo')
-            }}
-            className={`rounded-full px-5 py-2 text-sm font-semibold ${
-              kind === value
-                ? 'bg-white text-[#070b34]'
-                : 'border border-white/20 text-white hover:bg-white/10'
-            }`}
-          >
-            {value === 'team' ? 'Teams' : 'Citizens'}
-          </button>
-        ))}
+      <div className={admin.bar}>
+        <Segmented
+          label="Membership type"
+          options={KINDS}
+          value={kind}
+          onChange={(value) => {
+            setKind(value)
+            setStage('todo')
+          }}
+        />
+        {refresh}
       </div>
 
       {!section ? (
-        <div className="rounded-xl border border-rose-400/30 bg-rose-900/20 p-5 text-rose-200">
+        <p className={form.notice} data-tone="bad" role="alert">
           This list could not be read. Refresh to try again.
-        </div>
+        </p>
       ) : (
         <>
-          {(section.warnings.length > 0 ||
-            section.unreadCount > 0 ||
-            section.noTermCount > 0 ||
-            section.unpricedCount > 0) && (
-            <ul className="list-inside list-disc rounded-xl border border-amber-400/30 bg-amber-900/20 p-4 text-sm text-amber-100">
-              {section.unreadCount > 0 && (
-                <li>{section.unreadCount} left out because the expiry could not be read.</li>
+          {(hasGaps || section.clusters.length > 0) && (
+            <div className={admin.notices}>
+              {hasGaps && (
+                <div className={form.notice} data-tone="warn">
+                  <ul className={admin.points}>
+                    {section.unreadCount > 0 && (
+                      <li>{section.unreadCount} left out because the expiry could not be read.</li>
+                    )}
+                    {section.noTermCount > 0 && (
+                      <li>{section.noTermCount} left out because the membership was canceled.</li>
+                    )}
+                    {section.unpricedCount > 0 && (
+                      <li>
+                        {section.unpricedCount} counted as zero because the price could not be read.
+                      </li>
+                    )}
+                    {section.warnings.map((warning) => (
+                      <li key={warning}>{warning}</li>
+                    ))}
+                  </ul>
+                </div>
               )}
-              {section.noTermCount > 0 && (
-                <li>{section.noTermCount} left out because the membership was canceled.</li>
+              {section.clusters.length > 0 && (
+                <div className={form.notice}>
+                  {section.clusters.map((cluster) => (
+                    <p key={cluster.date}>
+                      {cluster.count} fall due on{' '}
+                      {formatRenewalDate(Date.parse(cluster.date) / 1000)}, worth{' '}
+                      {money(cluster.eth, ethUsd)}.
+                    </p>
+                  ))}
+                </div>
               )}
-              {section.unpricedCount > 0 && (
-                <li>
-                  {section.unpricedCount} counted as zero because the price could not be read.
-                </li>
-              )}
-              {section.warnings.map((warning) => (
-                <li key={warning}>{warning}</li>
-              ))}
-            </ul>
-          )}
-
-          {section.clusters.length > 0 && (
-            <div className="rounded-xl border border-amber-400/30 bg-amber-900/20 p-4 text-sm text-amber-100">
-              {section.clusters.map((cluster) => (
-                <p key={cluster.date}>
-                  {cluster.count} fall due on {cluster.date}, worth {money(cluster.eth, ethUsd)}.
-                </p>
-              ))}
             </div>
           )}
 
-          <table className={`${PANEL} w-full border-separate border-spacing-y-1 text-left text-sm`}>
-            <thead className="text-gray-400">
-              <tr>
-                <th className="font-normal">When</th>
-                <th className="text-right font-normal">Members</th>
-                <th className="text-right font-normal">Paying</th>
-                <th className="text-right font-normal">Worth a year</th>
-              </tr>
-            </thead>
-            <tbody>
-              {RENEWAL_PIPELINE_STAGES.map((key) => {
-                const total = section.totals.find((item) => item.stage === key)
-                return (
-                  <tr key={key} className="text-white">
-                    <td>
-                      <button
-                        type="button"
-                        aria-pressed={stage === key}
-                        onClick={() => setStage(stage === key ? 'todo' : key)}
-                        className={`text-left underline decoration-white/30 underline-offset-4 hover:decoration-white ${
-                          stage === key ? 'font-semibold text-moon-gold' : ''
-                        }`}
-                      >
-                        {STAGE_LABELS[key]}
-                      </button>
-                    </td>
-                    <td className="text-right tabular-nums">{total?.count ?? 0}</td>
-                    <td className="text-right tabular-nums">{total?.payingCount ?? 0}</td>
-                    <td className="text-right tabular-nums">{money(total?.eth ?? 0, ethUsd)}</td>
+          <section className={admin.section}>
+            <h2 className={admin.heading}>When they expire</h2>
+            <p className={admin.note}>Choose a row to list the people in it.</p>
+            <div className={table.scroll} role="region" aria-label="When they expire" tabIndex={0}>
+              <table className={table.table}>
+                <thead>
+                  <tr>
+                    <th scope="col">When</th>
+                    <th scope="col" className={table.number}>
+                      Members
+                    </th>
+                    <th scope="col" className={table.number}>
+                      Paying
+                    </th>
+                    <th scope="col" className={table.number}>
+                      Worth a year
+                    </th>
                   </tr>
-                )
-              })}
-            </tbody>
-          </table>
+                </thead>
+                <tbody>
+                  {RENEWAL_PIPELINE_STAGES.map((key) => {
+                    const total = section.totals.find((item) => item.stage === key)
+                    return (
+                      <tr key={key}>
+                        <th scope="row">
+                          <button
+                            type="button"
+                            aria-pressed={stage === key}
+                            onClick={() => setStage(stage === key ? 'todo' : key)}
+                            className={styles.stage}
+                          >
+                            {STAGE_LABELS[key]}
+                          </button>
+                        </th>
+                        <td className={table.number}>{total?.count ?? 0}</td>
+                        <td className={table.number}>{total?.payingCount ?? 0}</td>
+                        <td className={table.number}>{money(total?.eth ?? 0, ethUsd)}</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
 
-          <div className={PANEL}>
-            <h2 className="font-heading font-semibold text-white">
+          <section className={admin.section}>
+            <h2 className={admin.heading}>
               {stage === 'todo' ? 'To contact now' : STAGE_LABELS[stage]}
             </h2>
             {rows.length === 0 ? (
-              <p className="mt-3 text-sm text-gray-300">Nobody here right now.</p>
+              <p className={admin.note}>Nobody here right now.</p>
             ) : (
-              <ul className="mt-2 divide-y divide-white/10">
+              <ul className={styles.list}>
                 {rows.map((row) => (
                   <RenewalItem key={`${row.kind}-${row.tokenId}`} row={row} ethUsd={ethUsd} />
                 ))}
               </ul>
             )}
-          </div>
+          </section>
         </>
       )}
-    </div>
+    </>
   )
 }
 
@@ -351,34 +373,45 @@ export default function RenewalsDashboard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  return (
-    <div className="flex flex-col gap-4">
-      {report && (
-        <button
-          type="button"
-          onClick={load}
-          disabled={loading}
-          className="flex items-center gap-2 self-end text-sm text-gray-300 hover:text-white disabled:opacity-50"
-        >
-          <ArrowPathIcon className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-          Refresh
+  if (!report && loading) {
+    return (
+      <p className={admin.message} role="status">
+        Reading the memberships…
+      </p>
+    )
+  }
+
+  if (!report) {
+    return (
+      <div className={admin.message} role="alert">
+        <h2 className={home.title}>The renewals didn’t load</h2>
+        <p className={admin.note}>{error}</p>
+        <button type="button" className={home.ghost} onClick={load}>
+          Try again
         </button>
-      )}
+      </div>
+    )
+  }
+
+  return (
+    <>
       {error && (
-        <div className="rounded-xl border border-rose-400/30 bg-rose-900/20 p-5 text-rose-200">
-          <p>{error}</p>
-          <button type="button" onClick={load} className="mt-3 underline">
-            Try again
-          </button>
+        <div className={admin.notices}>
+          <p className={form.notice} data-tone="bad" role="alert">
+            These figures could not be refreshed, so they may be old. {error}
+          </p>
         </div>
       )}
-      {!report && loading && (
-        <div className={`${PANEL} flex items-center justify-center gap-3 text-gray-300`}>
-          <LoadingSpinner />
-          <span className="text-sm">Reading memberships…</span>
-        </div>
-      )}
-      {report && <RenewalsReportView report={report} />}
-    </div>
+      <div className={admin.report} aria-busy={loading}>
+        <RenewalsReportView
+          report={report}
+          refresh={
+            <button type="button" className={form.small} onClick={load} disabled={loading}>
+              {loading ? 'Loading…' : 'Refresh'}
+            </button>
+          }
+        />
+      </div>
+    </>
   )
 }

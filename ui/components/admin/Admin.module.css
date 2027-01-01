@@ -282,6 +282,10 @@
   list-style: disc;
 }
 
+.notices ul:first-child {
+  margin-top: 0;
+}
+
 .points > li + li {
   margin-top: 0.3rem;
 }

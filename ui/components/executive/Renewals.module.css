@@ -1,0 +1,96 @@
+/* The list of who to contact. Uses the tokens on `:root` in styles/globals.css. */
+
+.list {
+  margin: 0.9rem 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.list > li {
+  padding-block: 1.1rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+}
+
+.who {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.name {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.name small {
+  margin-left: 0.5rem;
+  color: var(--muted);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.when {
+  color: var(--muted);
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+}
+
+.draft {
+  margin-top: 1.25rem;
+  max-width: 46rem;
+}
+
+.copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  margin-top: 0.75rem;
+  color: var(--muted);
+}
+
+/* The headline figure: its label runs longer than a column. */
+.worth {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 46rem;
+  margin: 0 0 1.75rem;
+}
+
+/* A table row's name that filters the list below. */
+.stage {
+  min-height: 2.75rem;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 0.4);
+  text-underline-offset: 0.25em;
+}
+
+.stage[aria-pressed='true'] {
+  color: var(--sun);
+  font-weight: 600;
+}
+
+.stage:focus-visible {
+  border-radius: 0.2rem;
+  outline: 2px solid var(--sun);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .stage:hover {
+    text-decoration-color: currentColor;
+  }
+}
