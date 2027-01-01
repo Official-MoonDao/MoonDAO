@@ -32,7 +32,7 @@ import { generatePrettyLinkWithId } from '@/lib/subscription/pretty-links'
 import queryTable from '@/lib/tableland/queryTable'
 import { getChainSlug, v4SlugToV5Chain } from '@/lib/thirdweb/chain'
 import { serverClient } from '@/lib/thirdweb/serverClient'
-import { getBlocksInTimeframe } from '@/lib/utils/blocks'
+import { transactionAge } from '@/lib/utils/blocks'
 import {
   sendContributionThankYouEmail,
   subscribeContributorToNewsletter,
@@ -172,22 +172,12 @@ async function handler(req: any, res: any) {
     }
 
     // Check if transaction is recent (within 10 minutes)
-    const txBlockNumber = parseInt(
-      typeof txReceipt.blockNumber === 'object' &&
-        txReceipt.blockNumber &&
-        'toString' in txReceipt.blockNumber
-        ? (txReceipt.blockNumber as any).toString()
-        : String(txReceipt.blockNumber)
-    )
     const provider = ethers5Adapter.provider.toEthers({
       client: serverClient,
       chain: txChain,
     })
-    const currBlockNumber = await provider.getBlockNumber()
-    const maxBlocksAge = getBlocksInTimeframe(txChain, 10) // 10 minutes
-    const blockAge = currBlockNumber - txBlockNumber
-
-    if (blockAge > maxBlocksAge) {
+    const age = await transactionAge(provider, txChain, txReceipt.blockNumber, 10)
+    if (age.tooOld) {
       return res.status(400).json({
         message: `Transaction is too old`,
       })

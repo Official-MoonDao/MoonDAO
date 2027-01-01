@@ -51,7 +51,7 @@ import queryTable from '@/lib/tableland/queryTable'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import { serverClient } from '@/lib/thirdweb/serverClient'
 import { fetchResponseFromFormIds } from '@/lib/typeform/hasAccessToResponse'
-import { getBlocksInTimeframe } from '@/lib/utils/blocks'
+import { transactionAge } from '@/lib/utils/blocks'
 
 // Pages Router reads the timeout from `config.maxDuration`. Without it this
 // route sits on the ~10s platform default, which is shorter than vendor
@@ -346,18 +346,14 @@ async function handler(req: any, res: any) {
     }
 
     // Check if transaction is recent (within 10 minutes)
-    const txBlockNumber = Number(txReceipt.blockNumber)
     const provider = ethers5Adapter.provider.toEthers({
       client: serverClient,
       chain: DEFAULT_CHAIN_V5,
     })
-    const currBlockNumber = await provider.getBlockNumber()
-    const maxBlocksAge = getBlocksInTimeframe(DEFAULT_CHAIN_V5, 10) // 10 minutes
-    const blockAge = currBlockNumber - txBlockNumber
-
-    if (blockAge > maxBlocksAge) {
+    const age = await transactionAge(provider, DEFAULT_CHAIN_V5, txReceipt.blockNumber, 10)
+    if (age.tooOld) {
       return res.status(400).send({
-        message: `Transaction is too old. Must be within 10 minutes (${maxBlocksAge} blocks). Transaction is ${blockAge} blocks old.`,
+        message: `Transaction is too old. Must be within 10 minutes (${age.maxBlocks} blocks). Transaction is ${age.blocks} blocks old.`,
       })
     }
 

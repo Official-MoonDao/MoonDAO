@@ -1,4 +1,3 @@
-import { Redis } from '@upstash/redis'
 import { DEFAULT_CHAIN_V5 } from 'const/config'
 import { providers } from 'ethers'
 import { authMiddleware } from 'middleware/authMiddleware'
@@ -7,7 +6,6 @@ import withMiddleware from 'middleware/withMiddleware'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { probeCitizen } from '@/lib/citizen/probeCitizen'
 import {
-  CONTRIBUTION_GAS_SPONSOR_TTL_SECONDS,
   CONTRIBUTION_GAS_SPONSORSHIPS_PER_DAY,
   contributionGasBudgetWei,
   contributionGasSponsorKey,
@@ -15,38 +13,9 @@ import {
 } from '@/lib/contributions/contributionGas'
 import { contributionsTable } from '@/lib/contributions/onchain'
 import { walletFromSession } from '@/lib/deprize/sessionWallet'
+import { release, reserveCount, type Reservation } from '@/lib/gas/server'
 import { hsmRpcForChain, isHSMAvailable, sendEthFromHSM } from '@/lib/google/hsm-signer'
 import { getChainSlug } from '@/lib/thirdweb/chain'
-
-const redis = new Redis({
-  url: process.env.UPSTASH_REDIS_URL!,
-  token: process.env.UPSTASH_REDIS_TOKEN!,
-})
-
-/** Daily cap. A dead counter must not block a submission. */
-async function reserveSlot(
-  chainId: number,
-  wallet: string
-): Promise<'ok' | 'capped' | 'unchecked'> {
-  const key = contributionGasSponsorKey(chainId, wallet)
-  try {
-    const used = await redis.incr(key)
-    if (used === 1) await redis.expire(key, CONTRIBUTION_GAS_SPONSOR_TTL_SECONDS)
-    if (used > CONTRIBUTION_GAS_SPONSORSHIPS_PER_DAY) return 'capped'
-    return 'ok'
-  } catch (err) {
-    console.error('[contributions] gas rate limit unavailable', err)
-    return 'unchecked'
-  }
-}
-
-async function releaseSlot(chainId: number, wallet: string) {
-  try {
-    await redis.decr(contributionGasSponsorKey(chainId, wallet))
-  } catch {
-    // The counter was already unreachable, or this release lost the race.
-  }
-}
 
 // Tops up a Citizen's wallet so a Privy embedded wallet with no ETH can sign
 // `Contributions.submit`. Only the default chain, and only for a wallet that
@@ -109,7 +78,16 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     })
   }
 
-  const slot = await reserveSlot(chainId, wallet)
+  let slot: Reservation | 'capped' | null = null
+  try {
+    slot = await reserveCount(
+      contributionGasSponsorKey(chainId, wallet),
+      CONTRIBUTION_GAS_SPONSORSHIPS_PER_DAY
+    )
+  } catch (err) {
+    // Only Citizens get this far, so a dead counter must not block a submission.
+    console.error('[contributions] gas rate limit unavailable', err)
+  }
   if (slot === 'capped') {
     return res.status(429).json({
       sponsored: false,
@@ -121,7 +99,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     const txHash = await sendEthFromHSM(wallet, topUp, chainId)
     return res.status(200).json({ sponsored: true, txHash })
   } catch (err) {
-    if (slot === 'ok') await releaseSlot(chainId, wallet)
+    await release(slot)
     console.error('[contributions] gas sponsorship failed', err)
     return res.status(503).json({
       sponsored: false,
