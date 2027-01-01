@@ -28,9 +28,6 @@ abstract contract SafeBatchScript is Script {
     uint256 constant MAX_FEED_AGE = 25 hours;
     uint256 constant MAX_BLOCK_AGE = 1 hours;
 
-    /// @dev The committed file is out of date once ETH has moved this much.
-    string constant REGENERATE_AT = "5%";
-
     struct Call {
         address to;
         bytes data;
@@ -136,7 +133,7 @@ abstract contract SafeBatchScript is Script {
         (uint256 year, uint256 month, uint256 day) = DateTimeLib.timestampToDate(block.timestamp);
         return string.concat(
             "Made on ", vm.toString(year), month < 10 ? "-0" : "-", vm.toString(month), day < 10 ? "-0" : "-",
-            vm.toString(day), " at ETH = ", usdOf(1 ether, ethUsd), ". MAKE THIS FILE AGAIN ON SIGNING DAY if ETH has moved more than ", REGENERATE_AT, ". "
+            vm.toString(day), " at ETH = ", usdOf(1 ether, ethUsd), ". ALWAYS MAKE THIS FILE AGAIN ON SIGNING DAY. "
         );
     }
 }
