@@ -56,25 +56,22 @@
  * original audit.
  *
  * ============================================================================
- * Adding a snapshot for a NEW cycle (per-cycle EB workflow)
+ * Adding a snapshot for a NEW cycle
  * ============================================================================
  *
- * 1. After vote close (member vote: 5 days after the third Thursday of the
- *    quarter; retro: see `getRetroVoteCloseTimestamp`), run:
+ * Member vote: the `vote.ts` tally saves its own snapshot, which the audit
+ * uses until an entry is committed here (see `memberVoteSnapshotStore.ts`).
+ * An entry here always wins, and is needed only if the operator panel says
+ * the snapshot was not saved, or to replace a wrong one.
  *
- *        npm --prefix ui run snapshot:vmooney -- \
- *            --kind=member --quarter=N --year=YYYY
+ * Retro, or a member vote that needs an entry: after vote close (see
+ * `getRetroVoteCloseTimestamp` for retro), run
  *
- * 2. Paste the printed object as a new entry under
- *    MEMBER_VOTE_VMOONEY_SNAPSHOTS or RETRO_VMOONEY_SNAPSHOTS, keyed by
- *    `${year}-Q${quarter}`. Commit the file. From that deploy onward the
- *    audit for that cycle is frozen.
+ *     npm --prefix ui run snapshot:vmooney -- \
+ *         --kind=member --quarter=N --year=YYYY
  *
- * 3. The on-chain `vote.ts` POST handler also logs a `--method=projected`
- *    snapshot at close-time as a backup. Always prefer the
- *    `--method=historical` capture when possible — the projected one can
- *    drift if any voter changes their lock between vote close and the
- *    capture.
+ * and paste the printed object under MEMBER_VOTE_VMOONEY_SNAPSHOTS or
+ * RETRO_VMOONEY_SNAPSHOTS, keyed by `${year}-Q${quarter}`.
  *
  * ============================================================================
  * Schema
@@ -334,6 +331,57 @@ export const MEMBER_VOTE_VMOONEY_SNAPSHOTS: Record<string, VMooneySnapshot> = {
       '0xe99cad0078dd4ac9cbeaddc0dacf6759afd8ff43': { '136': 15, '140': 15, '141': 5, '142': 15, '144': 10, '147': 30, '148': 10 },
       '0xf2befa4b9489c1ef75e069d16a6f829f71b4b988': { '132': 10, '133': 10, '136': 10, '140': 5, '141': 5, '142': 10, '143': 15, '147': 15, '148': 20 },
       '0xf85dbc31d0c7bd46eb9ec684a64d97e41ab04ce3': { '136': 30, '141': 40, '147': 30 },
+    },
+  },
+  // Q4 2026 member vote (snapshot moment 2026-10-20 00:00:00 UTC).
+  // Captured via `snapshot:vmooney --kind=member --quarter=4 --year=2026`
+  // (historical balanceOfAt). Reproduces the published percentages to 4
+  // decimal places: MDP-276 36.2797%, MDP-274 29.3889%, MDP-273 16.0961%.
+  // No `teamWallets`: the script doesn't capture teams, so the audit still
+  // reads this cycle's project teams live.
+  '2026-Q4': {
+    quarter: 4,
+    year: 2026,
+    voteCloseTimestamp: 1792454400,
+    snapshotTakenAt: 1798812261,
+    method: 'historical',
+    blockAtClose: {
+      arbitrum: 26230066,
+      ethereum: 26230066,
+      polygon: 95832698,
+      base: 52832526,
+    },
+    vMOONEY: {
+      '0x37e6c43ae0341304ff181da55e8d2593f1728c45': 496761.73711382074,
+      '0x4911503fcf75ecb454ded9e4677e16a185569e25': 123978.19642949717,
+      '0x4cbf10c36b481d6aff063070e35b4f42e7aad201': 1771700.304117286,
+      '0x622bf00690e0996587768ccf8fa7f96e724b1526': 1560.0391628267914,
+      '0x79d0b453dd5d694da4685fbb94798335d5f77760': 401185.9757617961,
+      '0x7f79a7aaf569f350806813d41aeba544cbd017f4': 1614114.5358823088,
+      '0x86c779b3741e83a36a2a236780d436e4ec673af4': 2265571.4018599354,
+      '0x977e3f778d1afce209fa0d2299374b1875f5238a': 206958.31732674933,
+      '0x9f8fde32a0b73b3dd26d663cd998f6e50958167a': 0,
+      '0xa64f2228ccec96076c82abb903021c33859082f8': 1858365.892283294,
+      '0xac38e7653dce01e08d97cf7525042d048f0cf499': 0,
+      '0xe2d3ac725e6ffe2b28a9ed83bedaaf6672f2c801': 4622830.6454150295,
+      '0xe6d26d4b4785679e029a406c1e85b2a72e2c603b': 274700.39028431376,
+      '0xf9b86a59375617e1e8a548e3ed82742e658fe7fc': 172092.38624256206,
+    },
+    distributions: {
+      '0x37e6c43ae0341304ff181da55e8d2593f1728c45': { '151': 10, '155': 20, '156': 0, '157': 50, '158': 20 },
+      '0x4911503fcf75ecb454ded9e4677e16a185569e25': { '151': 10, '155': 10, '156': 10, '157': 10, '158': 60 },
+      '0x4cbf10c36b481d6aff063070e35b4f42e7aad201': { '155': 45, '156': 0, '157': 55 },
+      '0x622bf00690e0996587768ccf8fa7f96e724b1526': { '151': 10, '155': 20, '156': 50, '157': 10, '158': 10 },
+      '0x79d0b453dd5d694da4685fbb94798335d5f77760': { '151': 10, '155': 15, '156': 10, '157': 15, '158': 50 },
+      '0x7f79a7aaf569f350806813d41aeba544cbd017f4': { '156': 50, '158': 50 },
+      '0x86c779b3741e83a36a2a236780d436e4ec673af4': { '151': 25, '155': 25, '156': 25, '157': 25 },
+      '0x977e3f778d1afce209fa0d2299374b1875f5238a': { '158': 100 },
+      '0x9f8fde32a0b73b3dd26d663cd998f6e50958167a': { '151': 10, '155': 10, '156': 10, '157': 20, '158': 50 },
+      '0xa64f2228ccec96076c82abb903021c33859082f8': { '156': 100 },
+      '0xac38e7653dce01e08d97cf7525042d048f0cf499': { '158': 100 },
+      '0xe2d3ac725e6ffe2b28a9ed83bedaaf6672f2c801': { '151': 5, '155': 40, '156': 10, '157': 5, '158': 40 },
+      '0xe6d26d4b4785679e029a406c1e85b2a72e2c603b': { '156': 33, '157': 34, '158': 33 },
+      '0xf9b86a59375617e1e8a548e3ed82742e658fe7fc': { '156': 100 },
     },
   },
 }

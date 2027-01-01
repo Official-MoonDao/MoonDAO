@@ -46,8 +46,8 @@ import {
 } from '@/lib/proposals/selfVoteExclusions'
 import { fetchProjectTeamWallets } from '@/lib/project/projectTeamWallets'
 import { extractUsdBudget } from '@/lib/proposals/extractUsdBudget'
+import { loadMemberVoteSnapshot } from '@/lib/proposals/memberVoteSnapshotStore'
 import {
-  getMemberVoteVMooneySnapshot,
   resolveSnapshotDistributions,
   resolveSnapshotVMooney,
   snapshotHasDistributions,
@@ -197,14 +197,14 @@ export async function computeMemberVoteOutcome({
     return null
   }
 
-  // Distribution resolution. Past cycles read from the same frozen
-  // snapshot in `vMooneySnapshots.ts` that pins voting power, so the
+  // Distribution resolution. Tallied cycles read from the same frozen
+  // snapshot (committed, or saved by the tally) that pins voting power, so the
   // audit is fully drift-proof: neither vMOONEY changes nor post-close
   // Tableland edits (the wrapper contract still allows owner-side
   // updates and a row-edit middleware can fail open) can shift the
-  // numbers. The active cycle has no snapshot yet, so we still query
+  // numbers. A cycle that isn't tallied yet has no snapshot, so we still query
   // Tableland live for the in-flight preview.
-  const memberSnapshot = getMemberVoteVMooneySnapshot(quarter, year)
+  const memberSnapshot = await loadMemberVoteSnapshot(chainSlug, quarter, year)
   let rawVotes: DistributionVote[]
   if (snapshotHasDistributions(memberSnapshot)) {
     // Snapshot rows use `distribution`; live Tableland rows use `vote`.
@@ -340,16 +340,14 @@ export async function computeMemberVoteOutcome({
   const voteOpenTimestamp = Math.floor(
     getThirdThursdayOfQuarterTimestamp(quarter, year).getTime() / 1000
   )
-  // Voting power resolution. Past cycles read from a frozen snapshot in
-  // `vMooneySnapshots.ts` so the audit doesn't drift when voters touch
-  // their lock after vote close — see that file's header for the full
+  // Voting power resolution. Tallied cycles read from a frozen snapshot
+  // so the audit doesn't drift when voters touch their lock after vote
+  // close — see `vMooneySnapshots.ts` for the full
   // rationale (`balanceOf(addr, _t)` extrapolates from the LATEST user
   // point, so it's not actually a historical lookup).
   //
-  // The active cycle has no snapshot yet — it gets captured by the EB
-  // after the on-chain tally fires — so we still need the live RPC path
-  // to power the in-flight preview. Once the cycle's snapshot lands in
-  // the constants file and ships, the audit for that quarter freezes.
+  // The active cycle has no snapshot until the on-chain tally saves one,
+  // so we still need the live RPC path to power the in-flight preview.
   //
   // The default `voteCloseTimestamp` formula (third Thursday + 5 days)
   // matches the on-chain `vote.ts` close calculation, but the *actual*
@@ -361,10 +359,6 @@ export async function computeMemberVoteOutcome({
   // displayed close date so the audit page is internally consistent
   // (values come from the snapshot, displayed close date matches when
   // those values were captured).
-  // Reuse the snapshot already fetched at the top of the function for
-  // the distribution lookup. Lookup is a constant-time map read so a
-  // second call would also be cheap, but reusing the binding makes the
-  // dependency between the two reads explicit.
   const snapshot = memberSnapshot
   const voteCloseTimestamp =
     snapshot?.voteCloseTimestamp ?? voteOpenTimestamp + 60 * 60 * 24 * 5

@@ -151,12 +151,14 @@ Thursday):
 2. This calls `POST /api/proposals/vote`, which:
    - Tallies √vMOONEY-weighted distributions
    - Flips winners to `active` / losers to vote-failed on `ProjectTable` (HSM)
-   - Logs a vMOONEY + distributions snapshot to the server console
-3. **Paste that snapshot** into `ui/lib/proposals/vMooneySnapshots.ts` under
-   `MEMBER_VOTE_VMOONEY_SNAPSHOTS` and open a follow-up PR so the public audit
-   stays frozen.
-4. Optionally upgrade the snapshot later with  
-   `yarn --prefix ui snapshot:vmooney -- --kind=member --quarter=Q --year=Y`.
+   - Saves the vMOONEY + distributions + team snapshot that `/projects/audit`
+     reads, so the audit stays the same after people change their locks
+3. Check the message on screen. If it says the snapshot was not saved, or that
+   an earlier tally saved different numbers, run
+   `yarn --cwd ui snapshot:vmooney --kind=member --quarter=Q --year=Y`, paste
+   what it prints into `ui/lib/proposals/vMooneySnapshots.ts` under
+   `MEMBER_VOTE_VMOONEY_SNAPSHOTS`, and open a PR. A committed entry always
+   takes priority over the saved one.
 
 If the API returns “Voting period has not ended,” wait until the window is over
 (mainnet enforces this).
