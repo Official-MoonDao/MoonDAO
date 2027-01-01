@@ -250,6 +250,8 @@ export default function OperatorPanel({
         style: toastStyle,
         duration: 5000,
       })
+      if (json?.snapshot?.warning)
+        toast.error(json.snapshot.warning, { style: toastStyle, duration: 30_000 })
       onAfterChange?.()
     } catch (err: any) {
       toast.error(err?.message || 'The Member Vote tally failed. Try again.', {

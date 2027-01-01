@@ -56,25 +56,22 @@
  * original audit.
  *
  * ============================================================================
- * Adding a snapshot for a NEW cycle (per-cycle EB workflow)
+ * Adding a snapshot for a NEW cycle
  * ============================================================================
  *
- * 1. After vote close (member vote: 5 days after the third Thursday of the
- *    quarter; retro: see `getRetroVoteCloseTimestamp`), run:
+ * Member vote: the `vote.ts` tally saves its own snapshot, which the audit
+ * uses until an entry is committed here (see `memberVoteSnapshotStore.ts`).
+ * An entry here always wins, and is needed only if the operator panel says
+ * the snapshot was not saved, or to replace a wrong one.
  *
- *        npm --prefix ui run snapshot:vmooney -- \
- *            --kind=member --quarter=N --year=YYYY
+ * Retro, or a member vote that needs an entry: after vote close (see
+ * `getRetroVoteCloseTimestamp` for retro), run
  *
- * 2. Paste the printed object as a new entry under
- *    MEMBER_VOTE_VMOONEY_SNAPSHOTS or RETRO_VMOONEY_SNAPSHOTS, keyed by
- *    `${year}-Q${quarter}`. Commit the file. From that deploy onward the
- *    audit for that cycle is frozen.
+ *     npm --prefix ui run snapshot:vmooney -- \
+ *         --kind=member --quarter=N --year=YYYY
  *
- * 3. The on-chain `vote.ts` POST handler also logs a `--method=projected`
- *    snapshot at close-time as a backup. Always prefer the
- *    `--method=historical` capture when possible — the projected one can
- *    drift if any voter changes their lock between vote close and the
- *    capture.
+ * and paste the printed object under MEMBER_VOTE_VMOONEY_SNAPSHOTS or
+ * RETRO_VMOONEY_SNAPSHOTS, keyed by `${year}-Q${quarter}`.
  *
  * ============================================================================
  * Schema

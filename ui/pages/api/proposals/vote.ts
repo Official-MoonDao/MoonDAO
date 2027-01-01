@@ -25,6 +25,7 @@ import { readContract, prepareContractCall, sendAndConfirmTransaction, getContra
 import { getRpcUrlForChain } from 'thirdweb/chains'
 import { PROJECT_ACTIVE, PROJECT_VOTE_FAILED } from '@/lib/nance/types'
 import { excludeMemberVotesByAddress } from '@/lib/proposals/excludeMemberVotes'
+import { saveMemberVoteSnapshot } from '@/lib/proposals/memberVoteSnapshotStore'
 import {
   buildSelfVoteExclusions,
   isSelfVoteExcluded,
@@ -515,27 +516,9 @@ async function POST(req: NextApiRequest, res: NextApiResponse) {
     projectIdToTeamWallets = team.wallets
   }
 
-  // Emit a paste-ready vMOONEY snapshot for this cycle. The audit page
-  // currently re-queries `balanceOf(addr, voteCloseTimestamp)` on every
-  // load, but that contract method extrapolates from the LATEST user
-  // point — so post-vote lock changes silently shift past-cycle results.
-  // The fix is to freeze each cycle's voting power into
-  // `lib/proposals/vMooneySnapshots.ts` once vote close has fired.
-  // Capturing the values right here (during the on-chain tally) means we
-  // sample at the exact moment the tally consumed them, even if the EB
-  // doesn't run the standalone snapshot script until later.
-  //
-  // Action for the EB: copy the JSON object below into
-  // `MEMBER_VOTE_VMOONEY_SNAPSHOTS` in `lib/proposals/vMooneySnapshots.ts`,
-  // commit, and deploy. The audit for this quarter will then be static.
-  // Distributions snapshot: pin each voter's distribution at this
-  // exact moment so post-close edits to the Tableland row can't drift
-  // the audit. The compute pipeline already prefers a snapshot's
-  // `distributions` field over live Tableland (see
-  // `vMooneySnapshots.ts`), so persisting these here completes the
-  // freeze. Without this, the vMOONEY snapshot freezes voting power
-  // but the live `Proposals_*` row could still be edited and shift
-  // outcomes.
+  // The voting power, ballots and teams this tally used. `balanceOf(addr, _t)`
+  // extrapolates from the LATEST lock and ballots can still be edited, so the
+  // audit page needs these exact inputs to keep showing the same result.
   const snapshotDistributions: Record<string, Record<string, number>> = {}
   for (const v of votes) {
     const addr = (v as any).address?.toLowerCase()
@@ -575,15 +558,7 @@ async function POST(req: NextApiRequest, res: NextApiResponse) {
     distributions: snapshotDistributions,
     teamWallets: projectIdToTeamWallets,
   }
-  console.log(
-    `[vote tally] ===== SNAPSHOT (paste into vMooneySnapshots.ts under MEMBER_VOTE_VMOONEY_SNAPSHOTS['${year}-Q${quarter}']) =====`
-  )
-  console.log(JSON.stringify(snapshotEntry, null, 2))
-  console.log('[vote tally] ===== END SNAPSHOT =====')
-  console.log(
-    '[vote tally] NOTE: this is a `projected` capture (vMOONEY uses `balanceOf(addr,_t)`, not `balanceOfAt`). Re-run `npm --prefix ui run snapshot:vmooney -- --kind=member --quarter=' +
-      quarter + ' --year=' + year + '` after this tally lands to upgrade vMOONEY to a `historical` capture before pinning. Distributions in this log are correct as-is.'
-  )
+  console.log('[vote tally] Snapshot:', JSON.stringify(snapshotEntry))
 
   // Build project id -> author address so we exclude author's vote on their own proposal
   const projectIdToAuthorAddress: Record<string, string> = {}
@@ -776,12 +751,20 @@ async function POST(req: NextApiRequest, res: NextApiResponse) {
     }
   }
 
+  // After the on-chain writes, so an unfinished tally never becomes the record.
+  // A testnet tally can run mid-vote, when there is no final count to save.
+  const snapshot =
+    currentTimestamp > voteCloseTimestamp
+      ? await saveMemberVoteSnapshot(chainSlug, snapshotEntry)
+      : undefined
+
   return res.status(200).json({
     url: 'https://moondao.com/projects',
     outcome: outcome,
     approved: projectIdToApproved,
     multisigFollowUps,
     approvedMultisigFollowUps,
+    snapshot,
   })
 }
 // The tally reads every cohort project on-chain, fetches each proposal from
