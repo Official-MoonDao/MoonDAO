@@ -91,7 +91,9 @@ export function OfferSection({ offer }: { offer: CitizenOffer }) {
                 </li>
               ))}
             </ul>
-            <p className={c.passNote}>Your citizenship is permanent and publicly verifiable.</p>
+            <p className={c.passNote}>
+              Your citizenship lasts 12 months and is publicly verifiable.
+            </p>
           </CitizenPass>
         </Reveal>
       </div>
