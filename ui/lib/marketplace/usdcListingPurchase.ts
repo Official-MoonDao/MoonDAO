@@ -11,6 +11,10 @@ export function parseListingPrice(price: string | number): number {
   return parseFloat(String(price).replace(/,/g, ''))
 }
 
+export function isFreePrice(price: string | number): boolean {
+  return parseListingPrice(price) <= 0
+}
+
 /**
  * Final amount the buyer pays. Gifted citizenship and citizen buyers pay the
  * flat listing price; non-citizens pay a 10% markup.
@@ -45,14 +49,14 @@ export type UsdcPurchaseGate = {
  * Decide whether the buyer can purchase a USDC-priced listing or must onramp
  * first. An unresolved balance (null) is treated as insufficient so we show
  * the onramp instead of a Buy button that would fail — mirrors the mission
- * fund-UI pattern. Non-USDC listings always pass.
+ * fund-UI pattern. Non-USDC and free listings always pass.
  */
 export function evaluateUsdcPurchase(params: {
   isUsdcListing: boolean
   usdcBalance: number | null
   purchasePrice: number
 }): UsdcPurchaseGate {
-  if (!params.isUsdcListing) {
+  if (!params.isUsdcListing || params.purchasePrice <= 0) {
     return { hasEnoughUsdc: true, usdcDeficit: 0 }
   }
   if (params.usdcBalance == null) {

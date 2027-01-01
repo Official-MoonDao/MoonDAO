@@ -2,6 +2,7 @@ import TeamABI from 'const/abis/Team.json'
 import TeamTableABI from 'const/abis/TeamTable.json'
 import {
   DEFAULT_CHAIN_V5,
+  MARKETPLACE_TABLE_NAMES,
   TEAM_ADDRESSES,
   TEAM_TABLE_ADDRESSES,
 } from 'const/config'
@@ -32,7 +33,11 @@ const teamTableContract = getContract({
 
 async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method === 'POST') {
-    const { teamId, accessToken } = req.body
+    const { accessToken, image } = req.body
+    const teamId = Number(req.body.teamId ?? NaN)
+    if (!Number.isInteger(teamId) || teamId < 0) {
+      return res.status(400).json({ error: 'Invalid team' })
+    }
 
     try {
       const privyUserData = await getPrivyUserData(accessToken)
@@ -70,24 +75,41 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         params: [],
       })
 
-      const team: any = await queryTable(
+      const rows: any = await queryTable(
         DEFAULT_CHAIN_V5,
-        `SELECT * FROM ${teamTableName} WHERE id = ${teamId}`
+        `SELECT image FROM ${teamTableName} WHERE id = ${teamId}`
       )
+      const currentImage: string = rows?.[0]?.image ?? ''
+      const cid = currentImage.startsWith('ipfs://') ? currentImage.slice('ipfs://'.length) : ''
+      // The caller names the picture it means to remove, so a team that has
+      // already moved on never loses its new one.
+      if (!cid || !/^[A-Za-z0-9]+$/.test(cid) || currentImage !== image) {
+        return res.status(200).json({ unpinned: false })
+      }
 
-      const unpinRes = await fetch(
-        `https://api.pinata.cloud/pinning/unpin/${
-          team.image.split('ipfs://')[1]
-        }`,
-        {
-          method: 'DELETE',
-          headers: {
-            Authorization: `Bearer ${process.env.PINATA_JWT_KEY}`,
-          },
-        }
-      )
-      const data = await unpinRes.json()
-      return res.status(200).json(data)
+      // The same file has the same address everywhere, so a logo may also be
+      // the picture of another team or of something the team sells.
+      const [teams, listings]: any[] = await Promise.all([
+        queryTable(
+          DEFAULT_CHAIN_V5,
+          `SELECT id FROM ${teamTableName} WHERE image = '${currentImage}' LIMIT 2`
+        ),
+        queryTable(
+          DEFAULT_CHAIN_V5,
+          `SELECT id FROM ${MARKETPLACE_TABLE_NAMES[chainSlug]} WHERE image = '${currentImage}' LIMIT 1`
+        ),
+      ])
+      if (teams?.length !== 1 || listings?.length !== 0) {
+        return res.status(200).json({ unpinned: false })
+      }
+
+      const unpinRes = await fetch(`https://api.pinata.cloud/pinning/unpin/${cid}`, {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${process.env.PINATA_JWT_KEY}`,
+        },
+      })
+      return res.status(200).json({ unpinned: unpinRes.ok })
     } catch (error) {
       console.error('Error processing request:', error)
       return res.status(500).json('Error processing request')

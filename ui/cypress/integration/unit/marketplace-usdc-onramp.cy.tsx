@@ -140,6 +140,15 @@ describe('Marketplace USDC onramp', () => {
       expect(gate.usdcDeficit).to.equal(0)
     })
 
+    it('a free listing passes before the balance is known', () => {
+      const gate = evaluateUsdcPurchase({
+        isUsdcListing: true,
+        usdcBalance: null,
+        purchasePrice: 0,
+      })
+      expect(gate).to.deep.equal({ hasEnoughUsdc: true, usdcDeficit: 0 })
+    })
+
     it('unresolved balance is treated as insufficient for the full price', () => {
       const gate = evaluateUsdcPurchase({
         isUsdcListing: true,

@@ -60,7 +60,7 @@ describe('on-chain notification route', () => {
   })
 
   beforeEach(() => {
-    receipt = { from: WALLET, to: CONTRACT, blockNumber: 1000n }
+    receipt = { status: 'success', from: WALLET, to: CONTRACT, blockNumber: 1000n }
     currentBlock = 1001
     discordOk = true
     posted = []
@@ -102,13 +102,19 @@ describe('on-chain notification route', () => {
     receipt.from = CONTRACT
     expect(await call()).to.equal('403 Transaction sender does not match authenticated user')
 
-    receipt = { from: WALLET, to: WALLET, blockNumber: 1000n }
+    receipt = { ...receipt, from: WALLET, to: WALLET }
     expect(await call()).to.equal('400 Wrong contract')
 
     receipt.to = CONTRACT
     currentBlock = 10_000_000
     expect(await call()).to.equal('400 Transaction is too old')
 
+    expect(posted).to.have.length(0)
+  })
+
+  it('says nothing about a transaction that failed', async () => {
+    receipt.status = 'reverted'
+    expect(await call()).to.equal('400 Transaction did not go through')
     expect(posted).to.have.length(0)
   })
 

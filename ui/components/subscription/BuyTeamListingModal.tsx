@@ -21,10 +21,11 @@ import {
   rememberPayment,
   unfinishedPayment,
 } from '@/lib/marketplace/listingPayment'
-import { postMarketplacePurchase } from '@/lib/marketplace/purchaseNotification'
+import { FREE_ORDER_TX, postMarketplacePurchase } from '@/lib/marketplace/purchaseNotification'
 import {
   computePurchasePrice,
   evaluateUsdcPurchase,
+  isFreePrice,
   parseListingPrice,
   parseUsdcBalance,
 } from '@/lib/marketplace/usdcListingPurchase'
@@ -158,6 +159,7 @@ export default function BuyTeamListingModal({
   })
 
   const numericPrice = useMemo(() => parseListingPrice(listing.price), [listing.price])
+  const isFree = isFreePrice(listing.price)
 
   // Final USDC/ETH/etc amount the buyer will pay (includes non-citizen markup).
   const purchasePrice = useMemo(
@@ -298,8 +300,8 @@ export default function BuyTeamListingModal({
       // Execute the transaction
       if (transactionHash) {
         // Already paid: only the order is left to finish.
-      } else if (numericPrice <= 0) {
-        transactionHash = 'none'
+      } else if (isFree) {
+        transactionHash = FREE_ORDER_TX
       } else if (listing.currency === 'ETH') {
         // buy with eth
         const tx = await account?.sendTransaction({
@@ -350,7 +352,7 @@ export default function BuyTeamListingModal({
         transactionHash = tx?.transactionHash
       }
 
-      if (transactionHash && transactionHash !== 'none') {
+      if (transactionHash && transactionHash !== FREE_ORDER_TX) {
         rememberPayment(account.address, listing.id, transactionHash)
         setPaidHash(transactionHash)
         await confirmPayment({
@@ -361,7 +363,8 @@ export default function BuyTeamListingModal({
       }
 
       if (transactionHash) {
-        const transactionLink = transactionHash === 'none' ? 'none' : EXPLORER + transactionHash
+        const transactionLink =
+          transactionHash === FREE_ORDER_TX ? FREE_ORDER_TX : EXPLORER + transactionHash
 
         const shipping = Object.values(shippingInfo).join(', ')
 
@@ -395,6 +398,7 @@ export default function BuyTeamListingModal({
         // route 401s and nobody (buyer, vendor, or info@) is emailed.
         const {
           success,
+          status,
           message: responseMessage,
           giftLink: returnedGiftLink,
         } = await postMarketplacePurchase({
@@ -445,21 +449,26 @@ export default function BuyTeamListingModal({
             setIsLoading(false)
             return
           }
-          toast.success('Purchase complete. A confirmation email is on its way.', {
-            duration: 10000,
-          })
+          toast.success(
+            `${isFree ? 'Order sent' : 'Purchase complete'}. A confirmation email is on its way.`,
+            { duration: 10000 }
+          )
         } else {
           console.error('Purchase notification failed', responseMessage)
-          if (transactionHash !== 'none') {
+          if (transactionHash !== FREE_ORDER_TX) {
             // Keep the form open, so they can finish the order they paid for.
             tellIfClosed()
             setIsLoading(false)
             return
           }
           // Nothing was paid, so the form stays open to try again.
-          toast.error('We could not send your order. Try again, or email info@moondao.com.', {
-            duration: 10000,
-          })
+          toast.error(
+            // They ordered it already, and the route says so.
+            status === 409
+              ? responseMessage
+              : 'We could not send your order. Try again, or email info@moondao.com.',
+            { duration: 10000 }
+          )
           setIsLoading(false)
           return
         }
@@ -492,12 +501,15 @@ export default function BuyTeamListingModal({
   buyListingRef.current = buyListing
 
   const needsUsdc = isUsdcListing && Boolean(account?.address) && !hasEnoughUsdc && !hasPaid
-  const price = `${truncateTokenValue(purchasePrice, listing.currency)} ${listing.currency}`
+  const price = isFree
+    ? 'Free'
+    : `${truncateTokenValue(purchasePrice, listing.currency)} ${listing.currency}`
+  const busyLabel = isFree ? 'Sending…' : 'Buying…'
 
   return (
     <SiteDialog
       id="team-marketplace-buy-modal-backdrop"
-      title={giftLink ? 'Your gift link is ready' : 'Buy a listing'}
+      title={giftLink ? 'Your gift link is ready' : isFree ? 'Get a free listing' : 'Buy a listing'}
       onClose={() => setEnabled(false)}
       footer={
         giftLink ? (
@@ -526,14 +538,16 @@ export default function BuyTeamListingModal({
             requiredChain={DEFAULT_CHAIN_V5}
             label={
               isLoading
-                ? 'Buying…'
+                ? busyLabel
                 : hasPaid
                 ? 'Finish my order'
                 : resolvedRecipient
-                ? `Buy for ${price}`
+                ? isFree
+                  ? 'Get it free'
+                  : `Buy for ${price}`
                 : 'Loading the seller’s details…'
             }
-            loadingLabel="Buying…"
+            loadingLabel={busyLabel}
             action={async () => {
               if (!resolvedRecipient)
                 return toast.error('Still loading the seller’s details. Try again in a moment.')
@@ -603,7 +617,7 @@ export default function BuyTeamListingModal({
               <p id="listing-price" className={styles.price}>
                 {price}
               </p>
-              {!citizen && !isGift && (
+              {!citizen && !isGift && !isFree && (
                 <p className={styles.text}>This includes a 10% fee for non-citizens.</p>
               )}
             </div>
@@ -644,6 +658,8 @@ export default function BuyTeamListingModal({
             <p id="buy-email-hint" className={form.hint}>
               {isGift
                 ? 'After you pay, we’ll email you a one-time link that gives someone a free citizenship.'
+                : isFree
+                ? 'We’ll email you a confirmation and tell the seller.'
                 : 'After you pay, we’ll email you a confirmation and tell the seller.'}
             </p>
           </div>
@@ -731,7 +747,7 @@ export default function BuyTeamListingModal({
 
           {isLoading && (
             <p className={form.notice} role="status">
-              Keep this page open until your payment is done.
+              Keep this page open until your {isFree ? 'order is sent' : 'payment is done'}.
             </p>
           )}
         </form>

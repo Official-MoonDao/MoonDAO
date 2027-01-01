@@ -39,7 +39,8 @@ export async function unpinCitizenImage(citizenId: string | number, image: strin
   }
 }
 
-export async function unpinTeamImage(teamId: string) {
+/** Removes `image` from storage while it is still this team's picture and nothing else uses it. */
+export async function unpinTeamImage(teamId: string | number, image: string) {
   try {
     const accessToken = await getAccessToken()
     const res = await fetch('/api/ipfs/unpinTeamImage', {
@@ -48,7 +49,7 @@ export async function unpinTeamImage(teamId: string) {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${accessToken}`,
       },
-      body: JSON.stringify({ teamId, accessToken }),
+      body: JSON.stringify({ teamId, accessToken, image }),
     })
     const data = await res.json()
     return data

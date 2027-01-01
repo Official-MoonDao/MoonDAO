@@ -132,6 +132,31 @@ describe('Paying for a listing', () => {
     })
   })
 
+  it('sends a free order without a payment, and says what went wrong', () => {
+    const answers = [
+      { statusCode: 409, body: { message: 'You already ordered this today.' } },
+      { success: true },
+    ]
+    cy.intercept('POST', ROUTE, (req) => req.reply(answers.shift()!)).as('order')
+    cy.then(() => {
+      listing = { ...listing, price: '0', currency: 'USDC' }
+    })
+    cy.then(open)
+    cy.get('#listing-price').should('have.text', 'Free')
+    cy.contains('10% fee').should('not.exist')
+    cy.contains('You need USDC').should('not.exist')
+    cy.get('input[placeholder="you@example.com"]').type('buyer@example.com')
+    cy.contains('button', 'Get it free').click()
+    cy.wait('@order').its('request.body').should('include', { txHash: 'none', listingId: 1 })
+    cy.contains('You already ordered this today.').should('exist')
+    cy.contains('button', 'Get it free').should('be.enabled').click()
+    cy.contains('Order sent. A confirmation email is on its way.').should('exist')
+    cy.wrap(null).should(() => {
+      expect(setEnabled).to.have.been.calledWith(false)
+      expect(account.sendTransaction).to.have.callCount(0)
+    })
+  })
+
   it('tells a payment that was turned down from one it could not check', async () => {
     const payment = { transactionHash: HASH } as any
     await ListingPayment.confirmPayment(payment, async () => ({ status: 'success' }))

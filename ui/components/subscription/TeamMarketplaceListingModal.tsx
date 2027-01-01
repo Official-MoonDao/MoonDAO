@@ -13,6 +13,7 @@ import { prepareContractCall, sendAndConfirmTransaction } from 'thirdweb'
 import sendDiscordMessage from '@/lib/discord/sendDiscordMessage'
 import { pinBlobOrFile } from '@/lib/ipfs/pinBlobOrFile'
 import { formatListingPrice } from '@/lib/marketplace/listing'
+import { isFreePrice } from '@/lib/marketplace/usdcListingPurchase'
 import { listingDiscordEmbed, listingOgFieldsFrom } from '@/lib/og/preview'
 import { loadOwnerDisplayName } from '@/lib/project/loadOwnerDisplayName'
 import { isProjectOwnerId, parseOwnerId } from '@/lib/project/projectOwnerId'
@@ -450,7 +451,9 @@ export default function TeamMarketplaceListingModal({
           </div>
           {!isGift && (
             <p className={form.hint}>
-              {price.isFree
+              {isFreePrice(listingData.price)
+                ? 'Free for everyone. We’ll email you each order.'
+                : price.isFree
                 ? 'Citizens pay this price. Everyone else pays 10% more.'
                 : `Citizens pay ${price.display}. Everyone else pays 10% more: ${price.full}.`}
             </p>
