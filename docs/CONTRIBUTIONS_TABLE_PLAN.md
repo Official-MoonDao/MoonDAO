@@ -175,11 +175,15 @@ every field as plain text, never as HTML.
 2. On a schedule, a cron job reads the open cycle and computes an ELO-style wrap-up: each
    contribution's share of the pool and what it should be paid. That scoring script is separate
    from this contract.
-3. `.github/workflows/contributions-quarter-close.yml` runs on the 24th of March, June,
-   September, and December and calls the site route. The route proposes one Safe transaction
-   whose only call is `closeCycle(next)`, derived from the current quarter code (`20264` becomes
-   `20271`), with an override. A dry run returns the calldata and Transaction Builder JSON and
-   proposes nothing. Signers execute on or after the quarter's last day. Until they do, new
+3. `.github/workflows/contributions-quarter-close.yml` runs daily from the 24th of March,
+   June, September, and December to the end of that month, and for the first ten days of the
+   next, and calls the site route. It does nothing when the same close is already in the Safe
+   queue, or when the open cycle ends more than 8 days from now, which is the case once the
+   close has executed. Otherwise the route proposes one Safe transaction whose only call is
+   `closeCycle(next)`, derived from the current quarter code (`20264` becomes `20271`). To
+   choose another code or close early, use `ui/scripts/propose-contributions-close-cycle.ts`,
+   which does not check the date. A dry run returns the calldata and Transaction Builder JSON
+   and proposes nothing. Signers execute on or after the quarter's last day. Until they do, new
    submissions stay in the open cycle. `recordResults` and the payments are a separate later
    batch. A late close cannot be backdated.
 4. Once signers execute the close, `currentCycleId` has moved on and that cycle's contributions

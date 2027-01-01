@@ -4,13 +4,15 @@ permissions:
 on:
   schedule:
     # 16:00 UTC is 08:00 America/Los_Angeles in December (PST) and 09:00 in
-    # March, June, and September (PDT). All four are still the 24th locally.
-    # 00:00 UTC is still the 23rd in Los Angeles.
-    - cron: '0 16 24 3,6,9,12 *'
+    # March, June, and September (PDT), so the local and UTC dates agree.
+    # Daily from the 24th to the 10th of the next month. The route does nothing
+    # once the close is queued or executed, so extra runs are safe.
+    - cron: '0 16 24-31 3,6,9,12 *'
+    - cron: '0 16 1-10 1,4,7,10 *'
   workflow_dispatch:
     inputs:
       live:
-        description: 'Pass 1 to propose. Anything else, including the default, is a dry run.'
+        description: 'Pass 1 to propose, if a close is due and not already queued. Anything else, including the default, is a dry run.'
         required: false
         default: '0'
         type: string
@@ -81,6 +83,8 @@ jobs:
             current: .current,
             next: .next,
             quarterEnd: .quarterEnd,
+            due: .due,
+            pending: .pending,
             safeUrl: .safeUrl,
             calldata: .calldata
           }' "$body_file")"

@@ -6,6 +6,10 @@ export const ADMIN_SAFE = '0x29B0D7d7f0C88Ce0DF1De5888b37B90A6faF75cB'
 export const EXPECTED_HSM = '0xb206325E6562517532686dFeeEaD4C104D9F5d32'
 export const QUEUE_URL = `https://app.safe.global/transactions/queue?safe=arb1:${ADMIN_SAFE}`
 
+/** The schedule starts on the 24th, at most 7 days before a quarter ends. */
+const DUE_DAYS_AHEAD = 8
+const DAY_MS = 24 * 60 * 60 * 1000
+
 const PAGE_LIMIT = 100
 const MAX_PAGES = 20
 
@@ -23,6 +27,8 @@ export type ClosePlan = {
   current: number
   next: number
   quarterEnd: string
+  /** A close is already waiting in the Safe queue. With an override, only the identical one counts. */
+  pending: boolean
   calldata: string
   transactionBuilder: ReturnType<typeof transactionBuilder>
   safeUrl: string
@@ -64,6 +70,15 @@ export function quarterEnd(cycleId: number): string {
   return `${year}-${ends[quarter - 1]}`
 }
 
+/**
+ * Once a close executes, the open cycle is the new quarter, and its own close
+ * is about three months away. Without this check the next daily run would
+ * propose closing it.
+ */
+export function isCloseDue(cycleEnd: string, now: number = Date.now()): boolean {
+  return Date.parse(cycleEnd) - now <= DUE_DAYS_AHEAD * DAY_MS
+}
+
 export function assertOwner(actual: string, expected: string): void {
   if (actual.toLowerCase() !== expected.toLowerCase()) {
     throw new CloseCycleRefusal('owner is not the Admin Safe')
@@ -77,6 +92,15 @@ export function identicalPending(rows: PendingRow[], to: string, calldata: strin
     if (!row.to || !row.data) return false
     return row.to.toLowerCase() === toLower && row.data.toLowerCase() === dataLower
   })
+}
+
+/** Any queued close counts, because two that both execute would also close the next quarter. */
+export function closePending(rows: PendingRow[], to: string): boolean {
+  const selector = encodeCloseCycle(0).slice(0, 10)
+  return rows.some(
+    (row) =>
+      row.to?.toLowerCase() === to.toLowerCase() && !!row.data?.toLowerCase().startsWith(selector)
+  )
 }
 
 export function encodeCloseCycle(next: number): string {
@@ -126,13 +150,18 @@ export function planClose(input: {
   const next = resolveNext(current, input.override)
   const calldata = encodeCloseCycle(next)
   const to = CONTRIBUTIONS_ADDRESSES.arbitrum
-  if (identicalPending(input.pending, to, calldata)) {
-    throw new CloseCycleRefusal('an identical close is already pending')
+  const end = quarterEnd(current)
+  if (!/^\d{4}-/.test(end)) {
+    throw new CloseCycleRefusal(`cannot read a close date from cycle ${current}`)
   }
   return {
     current,
     next,
-    quarterEnd: quarterEnd(current),
+    quarterEnd: end,
+    pending:
+      input.override === undefined
+        ? closePending(input.pending, to)
+        : identicalPending(input.pending, to, calldata),
     calldata,
     transactionBuilder: transactionBuilder({ safe: ADMIN_SAFE, to, next, data: calldata }),
     safeUrl: QUEUE_URL,
@@ -212,6 +241,9 @@ export async function prepareClose(input: { override?: number } = {}): Promise<C
 export async function proposePrepared(
   plan: ClosePlan
 ): Promise<{ safeTxHash: string; safeUrl: string }> {
+  if (plan.pending) {
+    throw new CloseCycleRefusal('a close is already pending')
+  }
   const { getHSMSigner, isHSMAvailable } = await import('../google/hsm-signer')
   if (!isHSMAvailable()) {
     throw new CloseCycleRefusal('HSM credentials are not available')

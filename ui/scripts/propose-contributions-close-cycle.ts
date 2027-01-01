@@ -55,7 +55,8 @@ async function main() {
   console.log(`SAFE_URL ${plan.safeUrl}`)
   console.log(`CALLDATA ${plan.calldata}`)
   console.log(JSON.stringify(plan.transactionBuilder, null, 2))
-  if (!live) return
+  console.log(`ALREADY_PENDING ${plan.pending}`)
+  if (!live || plan.pending) return
   const proposed = await proposePrepared(plan)
   console.log('MODE proposed')
   console.log(`SAFE_URL ${proposed.safeUrl}`)
