@@ -146,6 +146,49 @@ contract GasBurner {
     }
 }
 
+/// @dev Calls back into the checkout whenever it is sent ETH, as a referrer that
+///      is being paid or as a buyer that is being refunded, and then returns as
+///      much data as its gas allows.
+contract Reentrant {
+    CitizenCheckoutV3 checkout;
+    uint256 token;
+    bool bomb;
+    uint256 public calls;
+    uint256 public reentered;
+
+    constructor(CitizenCheckoutV3 checkout_, uint256 token_, bool bomb_) {
+        checkout = checkout_;
+        token = token_;
+        bomb = bomb_;
+    }
+
+    function renew(uint256 value, uint256 sent) external {
+        token = value;
+        checkout.renew{value: sent}(value, 365 days, 1, address(0));
+    }
+
+    receive() external payable {
+        calls++;
+        uint256 price = address(this).balance;
+        CitizenCheckoutV3.Profile memory p;
+        p.to = address(0xBEEF);
+        try checkout.renew{value: price}(token, 365 days, 1, address(0)) {
+            reentered++;
+        } catch {}
+        try checkout.mint{value: price}(p, 1, address(this)) {
+            reentered++;
+        } catch {}
+        try checkout.mintSponsored{value: price}(p, 0, 1) {
+            reentered++;
+        } catch {}
+        if (bomb) {
+            assembly {
+                return(0, 120000)
+            }
+        }
+    }
+}
+
 contract CitizenCheckoutV3Test is Test {
     uint64 constant YEAR = 365 days;
     // $99, $25 and $25 at $1,600 per ETH, rounded to easy numbers.
@@ -444,6 +487,67 @@ contract CitizenCheckoutV3Test is Test {
         assertEq(buyer.balance, 10 ether);
         _assertSplit(0, 0, 0);
         assertFalse(checkout.hasPaid(id));
+    }
+
+    // ----- Attacks -----
+
+    /// @dev Whatever is bought, every wei paid goes to the treasury, to MOONEY
+    ///      or to the referrer, and nobody gets a year for less than its price.
+    function testFuzzEveryWeiIsAccountedFor(uint256 price, uint8 yearsBought, uint256 extra, bool existing, bool ref)
+        public
+    {
+        price = bound(price, OLD_TREASURY + MOONEY_SHARE + REFERRAL + 1, 0.5 ether);
+        uint256 count = bound(yearsBought, 1, 10);
+        extra = bound(extra, 0, 1 ether);
+        checkout.setAmounts(price, MOONEY_SHARE, REFERRAL);
+        uint256 id = 0;
+        address who = member;
+        if (!existing) {
+            // A free trial: a token that V3 has never been paid for.
+            id = nft.give(buyer, 30 days);
+            who = buyer;
+        }
+        bool old = existing && OLD_TOTAL < price;
+        uint256 due = old ? OLD_TOTAL + (count - 1) * price : count * price;
+        (,, uint256 total) = checkout.quote(who, uint64(count * 365 days));
+        assertEq(total, due);
+
+        address payer = makeAddr("v3-payer");
+        vm.deal(payer, due + extra);
+        vm.prank(payer);
+        checkout.renew{value: due + extra}(id, uint64(count * 365 days), 1, ref ? referrer : address(0));
+        uint256 reward = ref && !existing ? REFERRAL : 0;
+        uint256 toMooney = old ? OLD_TOTAL - OLD_TREASURY + (count - 1) * MOONEY_SHARE : count * MOONEY_SHARE;
+        assertEq(payer.balance, extra);
+        _assertSplit(due - toMooney - reward, toMooney, reward);
+    }
+
+    function testAReferrerCannotReenterOrBlockAMint() public {
+        for (uint256 i = 0; i < 2; i++) {
+            Reentrant evil = new Reentrant(checkout, 0, i == 1);
+            nft.give(address(evil), YEAR);
+            uint256 supply = nft.totalSupply();
+            address to = makeAddr(i == 0 ? "v3-a" : "v3-b");
+            vm.deal(to, PRICE);
+            uint256 before = gasleft();
+            _mint(to, address(evil));
+            assertLt(before - gasleft(), 1_500_000);
+            assertEq(evil.reentered(), 0);
+            assertEq(nft.totalSupply(), supply + 1);
+            assertTrue(checkout.getsOldPrice(0));
+            assertEq(address(checkout).balance, 0);
+        }
+    }
+
+    function testABuyerCannotReenterFromTheRefundToReuseTheOldPrice() public {
+        Reentrant evil = new Reentrant(checkout, 0, false);
+        vm.deal(address(evil), 1 ether);
+        evil.renew(0, OLD_TOTAL * 3);
+        assertEq(evil.calls(), 1);
+        assertEq(evil.reentered(), 0);
+        assertEq(nft.expiresAt(0), block.timestamp + 2 * 365 days);
+        assertEq(address(evil).balance, 1 ether - OLD_TOTAL);
+        assertTrue(checkout.usedOldPrice(0));
     }
 
     // ----- Admin -----

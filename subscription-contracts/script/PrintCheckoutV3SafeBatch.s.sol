@@ -105,6 +105,10 @@ contract PrintCheckoutV3SafeBatch is SafeBatchScript {
         _add(checkout, abi.encodeCall(CitizenCheckoutV3.setPaymentToken, (USDC, STABLE_POOL_FEE)), "Accept USDC");
         _add(checkout, abi.encodeCall(CitizenCheckoutV3.setPaymentToken, (USDT, STABLE_POOL_FEE)), "Accept USDT");
         _addAmounts(ethUsd);
+        // An undo leaves V3 paused. Without this, nobody could join after a redo.
+        if (checkout.code.length > 0 && CitizenCheckoutV3(payable(checkout)).paused()) {
+            _add(checkout, abi.encodeCall(IPausable.setPaused, (false)), "Unpause CitizenCheckoutV3");
+        }
         _add(
             CITIZEN,
             abi.encodeCall(ICitizenAdmin.setWhitelist, (allowlist)),
@@ -125,7 +129,21 @@ contract PrintCheckoutV3SafeBatch is SafeBatchScript {
         referralWei = toWei(REFERRAL_USD, ethUsd);
         uint256 nftPerSecond = ICitizenAdmin(CITIZEN).pricePerSecond();
         uint256 treasury = yearWei - mooneyWei - referralWei;
-        if (treasury <= nftPerSecond * ONE_YEAR) {
+        // PrintCitizenPriceLockSafeBatch has raised the NFT price to V3's price.
+        // Keep the two equal: lowering it here would undo the lock.
+        uint256 livePrice = checkout.code.length > 0 ? CitizenCheckoutV3(payable(checkout)).yearPriceWei() : 0;
+        bool locked = livePrice > 0 && nftPerSecond * ONE_YEAR >= livePrice;
+        if (locked) {
+            uint256 perSecond = (yearWei + ONE_YEAR - 1) / ONE_YEAR;
+            _add(
+                CITIZEN,
+                abi.encodeCall(ICitizenAdmin.setPricePerSecond, (perSecond)),
+                string.concat(
+                    "MoonDAOCitizen.setPricePerSecond(", vm.toString(perSecond),
+                    "): keep a direct renewal at the checkout price, ", ethOf(yearWei)
+                )
+            );
+        } else if (treasury <= nftPerSecond * ONE_YEAR) {
             _add(
                 checkout,
                 abi.encodeCall(CitizenCheckoutV3.setAmounts, (0.5 ether, mooneyWei, referralWei)),

@@ -33,6 +33,8 @@ interface ICitizenLive is IMoonDAOCitizen {
     function setApprovalForAll(address operator, bool approved) external;
     function cancelSubscription(uint256 tokenId) external payable;
     function setWhitelist(address whitelist) external;
+    function setPricePerSecond(uint256 pricePerSecond) external;
+    function transferFrom(address from, address to, uint256 tokenId) external;
 }
 
 interface ITeamLive {
@@ -516,19 +518,148 @@ contract PricingBatchesForkTest is LzDelivery {
             old[i].setPaused(true);
         }
 
-        _multiSend(
-            abi.encodePacked(
-                _pack(address(v3), abi.encodeCall(CitizenCheckoutV3.setPaused, (true))),
-                _pack(address(CITIZEN), abi.encodeCall(ICitizenLive.setWhitelist, (V2_ALLOWLIST))),
-                _pack(address(V2), abi.encodeCall(CitizenCheckoutV2.setPaused, (false)))
-            )
-        );
+        _undoV3();
         (,, uint256 total) = V2.quote(buyer, YEAR);
         vm.startPrank(buyer);
         V2.mint{value: total}(_v2Profile(buyer), 1);
         V2.renew{value: total}(id, YEAR, 1);
         vm.expectRevert(CitizenCheckoutV3.PausedCheckout.selector);
         v3.renew{value: 1 ether}(id, YEAR, 1, address(0));
+        vm.stopPrank();
+    }
+
+    /// @dev The calls of undo-checkout-v3.json. Setting the NFT price matters
+    ///      after a price lock or a batch made at a high ETH price.
+    function _undoV3() internal {
+        _multiSend(
+            abi.encodePacked(
+                _pack(address(v3), abi.encodeCall(CitizenCheckoutV3.setPaused, (true))),
+                _pack(address(CITIZEN), abi.encodeCall(ICitizenLive.setPricePerSecond, (856165313))),
+                _pack(address(CITIZEN), abi.encodeCall(ICitizenLive.setWhitelist, (V2_ALLOWLIST))),
+                _pack(address(V2), abi.encodeCall(CitizenCheckoutV2.setPaused, (false)))
+            )
+        );
+    }
+
+    function _lockPrice() internal {
+        PrintCitizenPriceLockSafeBatch lock = new PrintCitizenPriceLockSafeBatch();
+        lock.build(address(v3));
+        _runCalls(lock);
+    }
+
+    function _usdNow() internal view returns (uint256) {
+        return uint256(FEED.latestAnswer());
+    }
+
+    function runCalls(SafeBatchScript script) external {
+        _runCalls(script);
+    }
+
+    /// @dev Not from the file, so that a later run of the script finds the same
+    ///      address whatever the compiler settings are.
+    function _openV3FromTheScript() internal {
+        PrintCheckoutV3SafeBatch script = new PrintCheckoutV3SafeBatch();
+        script.build(_usdNow());
+        v3 = CitizenCheckoutV3(payable(script.checkout()));
+        _runCalls(script);
+    }
+
+    /// @dev Anyone can send one of the deployments first, which makes that step
+    ///      fail. Nothing of the batch may stick, and a new file must work.
+    function testForkABatchThatFailsHalfWayChangesNothing() public {
+        if (!_citizenReady()) return;
+        uint256 usd = _usdNow();
+        PrintCheckoutV3SafeBatch script = new PrintCheckoutV3SafeBatch();
+        script.build(usd);
+        SafeBatchScript.Call[] memory calls = script.batch();
+        if (calls.length != 9) return; // Another length: high ETH price, or sent for real.
+        address adapter = script.adapter();
+        // Only the third step is front-run, so two steps succeed before it fails.
+        (bool ok,) = calls[2].to.call(calls[2].data);
+        assertTrue(ok);
+        assertGt(adapter.code.length, 0);
+
+        uint256 nonce = ADMIN.nonce();
+        vm.expectRevert(bytes("GS013"));
+        // The failed deployment burns the gas it is given.
+        this.runCalls{gas: 60_000_000}(script);
+        assertEq(ADMIN.nonce(), nonce);
+        assertEq(script.checkout().code.length, 0);
+        // The old checkout still sells.
+        (,, uint256 total) = V2.quote(buyer, YEAR);
+        vm.prank(buyer);
+        V2.mint{value: total}(_v2Profile(buyer), 1);
+
+        PrintCheckoutV3SafeBatch again = new PrintCheckoutV3SafeBatch();
+        again.build(usd);
+        assertEq(again.batch().length, 8);
+        _runCalls(again);
+        v3 = CitizenCheckoutV3(payable(again.checkout()));
+        uint256 price = v3.yearPriceWei();
+        vm.prank(friend);
+        v3.mint{value: price}(_profile(friend), 1);
+        // Whoever joined at the old price just before the batch is existing.
+        assertTrue(v3.getsOldPrice(CITIZEN.getOwnedToken(buyer)));
+        assertFalse(v3.getsOldPrice(CITIZEN.getOwnedToken(friend)));
+    }
+
+    function testForkABatchAfterAnUndoOpensTheCheckoutAgain() public {
+        if (!_citizenReady()) return;
+        _openV3FromTheScript();
+        _lockPrice();
+        uint256 cutoff = v3.firstNewTokenId();
+        _undoV3();
+        (,, uint256 total) = V2.quote(buyer, YEAR);
+        assertEq(total, 856165313 * uint256(YEAR) * 4 / 3);
+        vm.prank(buyer);
+        V2.mint{value: total}(_v2Profile(buyer), 1);
+
+        PrintCheckoutV3SafeBatch script = new PrintCheckoutV3SafeBatch();
+        script.build(_usdNow());
+        _runCalls(script);
+        assertFalse(v3.paused());
+        assertTrue(V2.paused());
+        assertEq(v3.firstNewTokenId(), cutoff);
+        uint256 price = v3.yearPriceWei();
+        vm.prank(friend);
+        v3.mint{value: price}(_profile(friend), 1);
+    }
+
+    /// @dev Prices are reviewed every quarter with the same script.
+    function testForkAPriceReviewKeepsThePriceLock() public {
+        if (!_citizenReady()) return;
+        _openV3FromTheScript();
+        _lockPrice();
+        PrintCheckoutV3SafeBatch script = new PrintCheckoutV3SafeBatch();
+        script.build(_usdNow() * 3 / 2);
+        _runCalls(script);
+        uint256 price = v3.yearPriceWei();
+        assertEq(price, script.yearWei());
+        assertGe(CITIZEN.getRenewalPrice(buyer, YEAR), price);
+        vm.prank(buyer);
+        uint256 id = v3.mint{value: price}(_profile(buyer), 1);
+        vm.prank(buyer);
+        vm.expectRevert();
+        CITIZEN.renewSubscription{value: price - 1e12}(id, YEAR);
+    }
+
+    /// @dev Cancelling does not bring the old price back, and the token cannot
+    ///      be moved to another wallet to get it again.
+    function testForkTheOldPriceCannotBeUsedTwice() public {
+        if (!_citizenReady()) return;
+        _openV3();
+        (uint256 id, address owner) = _existing(false);
+        (,, uint256 total) = v3.quote(owner, YEAR);
+        vm.deal(owner, 10 ether);
+        vm.startPrank(owner);
+        v3.renew{value: total}(id, YEAR, 1, address(0));
+        CITIZEN.cancelSubscription(id);
+        vm.expectRevert(
+            abi.encodeWithSelector(CitizenCheckoutV3.PaymentTooLow.selector, v3.yearPriceWei(), total)
+        );
+        v3.renew{value: total}(id, YEAR, 1, address(0));
+        vm.expectRevert("You may not transfer your token!");
+        CITIZEN.transferFrom(owner, friend, id);
         vm.stopPrank();
     }
 
@@ -556,10 +687,8 @@ contract PricingBatchesForkTest is LzDelivery {
     function testForkPriceLock() public {
         if (!_citizenReady()) return;
         _openV3();
-        PrintCitizenPriceLockSafeBatch lock = new PrintCitizenPriceLockSafeBatch();
-        lock.build(address(v3));
         uint256 cheap = CITIZEN.getRenewalPrice(buyer, YEAR);
-        _runCalls(lock);
+        _lockPrice();
 
         (uint256 id, address owner) = _existing(false);
         vm.prank(buyer);
