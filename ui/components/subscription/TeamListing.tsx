@@ -202,7 +202,7 @@ export default function TeamListing({
               className={`${form.small} ${styles.buy}`}
               onClick={() => setEnabledBuyListingModal(true)}
             >
-              Buy
+              {price.isFree ? 'Get it free' : 'Buy'}
               <span className="sr-only"> {listing.title}</span>
             </button>
           )}

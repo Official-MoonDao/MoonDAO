@@ -81,6 +81,7 @@ export function citizenDisplay(citizen: NotificationCitizen | null, address: str
  *
  * The client sends `txHash` and a Privy `accessToken` in the body, plus details for
  * the message. Before posting, this checks that the transaction:
+ *   - went through,
  *   - was sent by one of the signed-in user's wallets,
  *   - went to the expected contract,
  *   - is recent, and
@@ -143,6 +144,10 @@ export function createTxNotificationHandler({
       })
       if (!txReceipt) {
         return res.status(400).json({ message: 'Transaction not found' })
+      }
+      // A reverted transaction has a receipt too, but nothing happened.
+      if (txReceipt.status !== 'success') {
+        return res.status(400).json({ message: 'Transaction did not go through' })
       }
 
       const voterAddress = txReceipt.from?.toLowerCase()

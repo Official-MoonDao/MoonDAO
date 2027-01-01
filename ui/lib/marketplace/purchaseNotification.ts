@@ -22,6 +22,9 @@ export const VENDOR_MISSING_SUBJECT =
 export const OPS_FALLBACK_SUBJECT =
   'MoonDAO | Marketplace Purchase (buyer receipt failed, please follow up)'
 
+/** Sent as the transaction of an order that had nothing to pay. */
+export const FREE_ORDER_TX = 'none'
+
 export const PURCHASE_NOTIFICATION_PATH = '/api/marketplace/marketplace-purchase'
 
 export type PurchaseMailContent = {

@@ -21,6 +21,10 @@ describe('Marketplace purchase API', () => {
   let status: 'success' | 'reverted'
   let invites: string[]
   let mail: string[]
+  let sent: any[]
+  let listing: any
+  let counts: Record<string, number>
+  let mailWorks: boolean
   let hashes = 0
   const restore: (() => void)[] = []
 
@@ -41,7 +45,17 @@ describe('Marketplace purchase API', () => {
     const route = require.resolve('../pages/api/marketplace/marketplace-purchase')
     const setInterval = global.setInterval
     stub('../middleware/authMiddleware', { authMiddleware: pass })
-    stub('../lib/privy', { getPrivyUserData: async () => ({ walletAddresses: [BUYER] }) })
+    stub('../lib/privy', {
+      getPrivyUserData: async () => ({ userId: 'user', walletAddresses: [BUYER] }),
+    })
+    stub('../lib/gas/server', {
+      reserveCount: async (key: string, limit: number) => {
+        if ((counts[key] ?? 0) >= limit) return 'capped'
+        counts[key] = (counts[key] ?? 0) + 1
+        return { key, amount: 1 }
+      },
+      releaseAll: async (held: any[]) => held.forEach(({ key }) => counts[key]--),
+    })
     stub('../lib/thirdweb/serverClient', { serverClient: {} })
     stub('thirdweb', {
       getContract: (options: any) => options,
@@ -59,7 +73,12 @@ describe('Marketplace purchase API', () => {
       },
     })
     stub('thirdweb/extensions/erc721', { getOwnedNFTs: async () => [{ id: BigInt(EB_TEAM_ID) }] })
-    stub('../lib/tableland/queryTable', { default: async () => [LISTING] })
+    stub('../lib/tableland/queryTable', {
+      default: async (_chain: unknown, statement: string) =>
+        /WHERE id = \d+$/.test(statement)
+          ? [listing]
+          : [{ id: listing.teamId, name: 'Space Mice' }],
+    })
     stub('../lib/citizen/inviteTokens', {
       generateInviteToken: () => 'gift-token',
       insertMarketplaceGiftTx: async () => true,
@@ -70,13 +89,20 @@ describe('Marketplace purchase API', () => {
     })
     stub('../lib/marketplace/vendorEmail', {
       extractEmailFromTypeformAnswers: () => null,
+      isValidEmail: (value: unknown) => String(value).includes('@'),
       lookupVendorEmail: async () => 'team@example.com',
       resolveVendorTeamId: () => EB_TEAM_ID,
       safeTransactionApiUrl: () => null,
     })
     stub('../lib/nodemailer/nodemailer', {
       opEmail: 'ops@example.com',
-      getMoonDaoGmailTransport: () => ({ sendMail: async ({ to }: any) => mail.push(to) }),
+      getMoonDaoGmailTransport: () => ({
+        sendMail: async (message: any) => {
+          if (!mailWorks) throw new Error('mailer down')
+          mail.push(message.to)
+          sent.push(message)
+        },
+      }),
     })
     delete require.cache[route]
     restore.push(() => delete require.cache[route])
@@ -93,6 +119,10 @@ describe('Marketplace purchase API', () => {
     status = 'success'
     invites = []
     mail = []
+    sent = []
+    listing = LISTING
+    counts = {}
+    mailWorks = true
   })
 
   const buy = async (over: Record<string, unknown> = {}) => {
@@ -131,5 +161,69 @@ describe('Marketplace purchase API', () => {
     }
     expect(invites).to.deep.equal([])
     expect(mail).to.deep.equal([])
+  })
+
+  it('checks a payment even when the browser says the order is free', async () => {
+    await buy({ isGift: false, isFree: true })
+    expect(sent[1].text).to.contain('Please verify the transaction')
+  })
+
+  describe('a listing that is free', () => {
+    const FREE = { ...LISTING, tag: '', price: '0', title: 'Poster <b>', shipping: 'false' }
+    const order = (over = {}) => buy({ isGift: false, txHash: 'none', ...over })
+
+    beforeEach(() => {
+      listing = FREE
+    })
+
+    it('sends the order, described by the listing and not by the browser', async () => {
+      const { status: code, body } = await order({
+        item: 'Something else',
+        value: 500,
+        teamLink: 'https://example.com',
+      })
+      expect(code).to.equal(200)
+      expect(body).to.deep.equal({ success: true })
+      expect(mail).to.deep.equal(['buyer@example.com', 'team@example.com'])
+      for (const { text, html } of sent) {
+        expect(text).to.contain('Item: Poster <b>').and.to.contain('Value: Free')
+        expect(html).to.contain('Poster &lt;b&gt;')
+        expect(text + html).not.to.match(/Something else|https:\/\/example\.com|undefined/)
+      }
+      expect(sent[0].text).to.contain('/team/space-mice')
+      expect(sent[1].text).to.contain('no payment to check').and.to.contain(BUYER)
+    })
+
+    it('takes one order a day for each listing', async () => {
+      await order()
+      const { status: code, body } = await order()
+      expect(code).to.equal(409)
+      expect(body.message).to.contain('You already ordered this today')
+      expect(mail).to.have.length(2)
+    })
+
+    it('can be ordered again when no email got out', async () => {
+      mailWorks = false
+      expect((await order()).status).to.equal(500)
+      mailWorks = true
+      expect((await order()).status).to.equal(200)
+    })
+
+    it('never lets a listing with a price, a gift or an ended listing through', async () => {
+      const refused: [object, object?][] = [
+        [{ ...FREE, price: '20' }],
+        [{ ...FREE, price: '' }],
+        [{ ...FREE, tag: CITIZENSHIP_GIFT_TAG }],
+        [FREE, { isGift: true }],
+        [{ ...FREE, endTime: 1 }],
+        [FREE, { email: 'nobody' }],
+      ]
+      for (const [row, over] of refused) {
+        listing = row
+        expect((await order(over)).status).to.equal(400)
+      }
+      expect(invites).to.deep.equal([])
+      expect(mail).to.deep.equal([])
+    })
   })
 })

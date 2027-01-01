@@ -3,6 +3,7 @@ import {
   CK_NEWSLETTER_FORM_ID,
 } from 'const/config'
 import { getMoonDaoGmailTransport, opEmail } from '@/lib/nodemailer/nodemailer'
+import { escapeHtml } from '@/lib/utils/strings'
 
 export async function tagMissionFrankDonor(email: string): Promise<void> {
   const apiKey = process.env.CONVERT_KIT_API_KEY
@@ -76,12 +77,4 @@ export async function sendContributionThankYouEmail(toEmail: string): Promise<vo
   console.info('[contribution-email] thank-you sent', {
     messageId: info.messageId,
   })
-}
-
-function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
 }

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { prepareContractCall, sendAndConfirmTransaction } from 'thirdweb'
 import { unpinTeamImage } from '@/lib/ipfs/unpin'
+import { assertTxSucceeded } from '@/lib/thirdweb/assertTxSucceeded'
 import deleteResponse from '@/lib/typeform/deleteResponse'
 import { getAttribute } from '@/lib/utils/nft'
 import { useActiveAccount } from '@/lib/wallet/hooks'
@@ -37,21 +38,6 @@ export default function DeleteProfileData({
     const formResponseId = getAttribute(nft?.metadata?.attributes, 'formId')?.value
 
     try {
-      try {
-        await unpinTeamImage(tokenId)
-      } catch (e) {
-        console.warn('Failed to unpin team image:', e)
-      }
-
-      try {
-        await deleteResponse(
-          process.env.NEXT_PUBLIC_TYPEFORM_TEAM_FORM_ID as string,
-          formResponseId
-        )
-      } catch (e) {
-        console.warn('Failed to delete typeform response:', e)
-      }
-
       const transaction = prepareContractCall({
         contract: tableContract,
         method: 'updateTableDynamic' as string,
@@ -83,13 +69,20 @@ export default function DeleteProfileData({
         return
       }
 
-      const receipt = await sendAndConfirmTransaction({
-        transaction,
-        account,
-      })
+      assertTxSucceeded(
+        await sendAndConfirmTransaction({
+          transaction,
+          account,
+        })
+      )
+      setDeleted(true)
 
-      if (receipt) {
-        setDeleted(true)
+      // Last to go are the picture and the email, so a cancelled or failed
+      // transaction loses nothing.
+      const image = nft?.metadata?.image
+      if (image) void unpinTeamImage(tokenId, image).catch(() => {})
+      if (formResponseId) {
+        void deleteResponse(process.env.NEXT_PUBLIC_TYPEFORM_TEAM_FORM_ID as string, formResponseId)
       }
 
       setTimeout(() => {

@@ -31,27 +31,40 @@ import {
   issueMarketplaceGiftInvite,
   readyMarketplaceGiftToken,
 } from '@/lib/marketplace/giftInviteIssuance'
+import { freeOrderLimits } from '@/lib/marketplace/freeOrder'
 import { validateGiftPurchase } from '@/lib/marketplace/giftPurchase'
 import {
+  getListingAvailability,
+  isGiftListing,
+  requiresShipping,
+} from '@/lib/marketplace/listing'
+import { fetchListingById } from '@/lib/marketplace/marketplaceTable'
+import {
   deliverMarketplaceReceipts,
+  FREE_ORDER_TX,
   parsePurchaseBody,
 } from '@/lib/marketplace/purchaseNotification'
+import { isFreePrice } from '@/lib/marketplace/usdcListingPurchase'
 import { isNativeContactId, readCitizenContact } from '@/lib/citizen/contactStore'
 import {
   extractEmailFromTypeformAnswers,
+  isValidEmail,
   lookupVendorEmail,
   resolveVendorTeamId,
   safeTransactionApiUrl,
 } from '@/lib/marketplace/vendorEmail'
+import { releaseAll, reserveCount, type Reservation } from '@/lib/gas/server'
 import { profileStorageReady, readProfile } from '@/lib/citizen/privateProfile/store'
 import { getMoonDaoGmailTransport, opEmail } from '@/lib/nodemailer/nodemailer'
 import { getPrivyUserData } from '@/lib/privy'
-import { parseOwnerId } from '@/lib/project/projectOwnerId'
+import { ownerHref, parseOwnerId } from '@/lib/project/projectOwnerId'
+import { generatePrettyLink } from '@/lib/subscription/pretty-links'
 import queryTable from '@/lib/tableland/queryTable'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import { serverClient } from '@/lib/thirdweb/serverClient'
 import { fetchResponseFromFormIds } from '@/lib/typeform/hasAccessToResponse'
 import { transactionAge } from '@/lib/utils/blocks'
+import { escapeHtml } from '@/lib/utils/strings'
 
 // Pages Router reads the timeout from `config.maxDuration`. Without it this
 // route sits on the ~10s platform default, which is shorter than vendor
@@ -196,12 +209,20 @@ const generateHTML = (htmlData: any) => {
 
 const textLine = (label: string, value: unknown) => `${label}: ${value ?? ''}`
 
-const generateVendorEmailContent = (payload: any) => {
-  const { address, email, item, value, currency, quantity, shipping, txLink, isCitizen } = payload
+const asHtml = (value: unknown) => escapeHtml(String(value ?? ''))
 
-  const citizenship = isCitizen
+const generateVendorEmailContent = (payload: any) => {
+  const { address, email, item, value, currency, quantity, shipping, txLink, isCitizen, isFree } =
+    payload
+
+  const citizenship = isFree
+    ? 'Free for everyone'
+    : isCitizen
     ? 'Buyer is a citizen (regular price)'
     : 'Buyer is not a citizen (10% markup)'
+  const reminder = isFree
+    ? 'This listing is free, so there is no payment to check.'
+    : 'Please verify the transaction before fulfilling the order.'
 
   const text = [
     textLine('Wallet Address', address),
@@ -212,28 +233,28 @@ const generateVendorEmailContent = (payload: any) => {
     textLine('Quantity', quantity),
     textLine('Shipping Address', shipping),
     textLine('Transaction', txLink),
-    'Please verify the transaction before fulfilling the order.',
+    reminder,
   ].join('\n\n')
 
   const htmlData = `
     <div>
     <label for="name"><strong>Wallet Address</strong></label>
-    <p>${address}</p>
+    <p>${asHtml(address)}</p>
     <label for="email"><strong>Email</strong></label>
-    <p>${email}</p>
+    <p>${asHtml(email)}</p>
     <label for="item"><strong>Item</strong></label>
-    <p>${item}</p>
+    <p>${asHtml(item)}</p>
     <label for="value"><strong>Value</strong></label>
-    <p>${value} ${currency}</p>
+    <p>${asHtml(`${value ?? ''} ${currency ?? ''}`.trim())}</p>
     <label for="citizenship"><strong>Citizenship</strong></label>
     <p>${citizenship}</p>
     <label for="quantity"><strong>Quantity</strong></label>
-    <p>${quantity}</p>
+    <p>${asHtml(quantity)}</p>
     <label for="shipping"><strong>Shipping Address</strong></label>
-    <p>${shipping}</p>
+    <p>${asHtml(shipping)}</p>
     <label for="tx"><strong>Transaction</strong></label>
-    <p>${txLink}</p>
-    <p>Please verify the transaction before fulfilling the order.</p>
+    <p>${asHtml(txLink)}</p>
+    <p>${reminder}</p>
     </div>
     `
 
@@ -257,15 +278,15 @@ const generateCitizenEmailContent = (payload: any) => {
   const htmlData = `
   <div>
     <label for="teamLink"><strong>Team</strong></label>
-    <p>${teamLink}</p>
+    <p>${asHtml(teamLink)}</p>
     <label for="item"><strong>Item</strong></label>
-    <p>${item}</p>
+    <p>${asHtml(item)}</p>
     <label for="value"><strong>Value</strong></label>
-    <p>${value} ${currency}</p>
+    <p>${asHtml(`${value ?? ''} ${currency ?? ''}`.trim())}</p>
     <label for="quantity"><strong>Quantity</strong></label>
-    <p>${quantity}</p>
+    <p>${asHtml(quantity)}</p>
     <label for="tx"><strong>Transaction</strong></label>
-    <p>${txLink}</p>
+    <p>${asHtml(txLink)}</p>
     ${giftSection}
   </div>
   `
@@ -285,6 +306,136 @@ const generateCitizenEmailContent = (payload: any) => {
     text,
     html: generateHTML(htmlData),
   }
+}
+
+function mailReceipts(params: {
+  buyerEmail: string
+  buyerPayload: any
+  vendorPayload: any
+  vendorTeamId: string | null
+}) {
+  const { vendorTeamId } = params
+  return deliverMarketplaceReceipts({
+    buyerEmail: params.buyerEmail,
+    opsEmail: opEmail,
+    buyerContent: generateCitizenEmailContent(params.buyerPayload),
+    vendorContent: generateVendorEmailContent(params.vendorPayload),
+    lookupVendorEmail: async () => {
+      if (!vendorTeamId) return null
+      try {
+        return await lookupVendorEmail(vendorTeamId, {
+          getTeamFormId,
+          fetchTypeformEmail,
+          getTeamOwner,
+          getSafeOwners,
+          getCitizenFormId,
+          teamFormIds: [
+            process.env.NEXT_PUBLIC_TYPEFORM_TEAM_FORM_ID as string,
+            process.env.NEXT_PUBLIC_TYPEFORM_TEAM_EMAIL_FORM_ID as string,
+          ].filter(Boolean),
+          citizenFormIds: [
+            process.env.NEXT_PUBLIC_TYPEFORM_CITIZEN_FORM_ID as string,
+            process.env.NEXT_PUBLIC_TYPEFORM_CITIZEN_SHORT_FORM_ID as string,
+            process.env.NEXT_PUBLIC_TYPEFORM_CITIZEN_EMAIL_FORM_ID as string,
+          ].filter(Boolean),
+        })
+      } catch (err: any) {
+        console.log('Error looking up vendor email for marketplace purchase:', err)
+        return null
+      }
+    },
+    sendMail: async (mail) => {
+      await getMoonDaoGmailTransport().sendMail({
+        from: opEmail,
+        to: mail.to,
+        ...(mail.bcc && mail.bcc.length > 0 ? { bcc: mail.bcc } : {}),
+        subject: mail.subject,
+        text: mail.text,
+        html: mail.html,
+      })
+    },
+  })
+}
+
+/**
+ * An order for a listing that costs nothing. There is no payment to check, so
+ * the listing's own price decides, the emails describe the listing on record
+ * rather than what the browser sent, and orders per account are limited.
+ */
+async function handleFreeOrder(
+  res: any,
+  payload: Record<string, unknown>,
+  { userId, walletAddresses }: { userId: string; walletAddresses: string[] }
+) {
+  const email = payload.email
+  if (!isValidEmail(email)) {
+    return res.status(400).send({ message: 'Enter a valid email address' })
+  }
+
+  let listing: Awaited<ReturnType<typeof fetchListingById>>
+  try {
+    listing = await fetchListingById(DEFAULT_CHAIN_V5, Number(payload.listingId ?? NaN))
+  } catch (err) {
+    console.error('Error looking up a free listing:', err)
+    return res.status(503).send({ message: 'Could not load this listing. Try again.' })
+  }
+  if (!listing) {
+    return res.status(400).send({ message: 'Listing not found' })
+  }
+  // A gift gives away a paid citizenship, so it always needs a payment.
+  if (!isFreePrice(listing.price) || isGiftListing(listing) || payload.isGift === true) {
+    return res.status(400).send({ message: 'This listing has to be paid for' })
+  }
+  if (!getListingAvailability(listing).isPurchasable) {
+    return res.status(400).send({ message: 'This listing is not available right now' })
+  }
+
+  const held: Reservation[] = []
+  try {
+    for (const { key, limit, message } of freeOrderLimits(userId, listing.id)) {
+      const reservation = await reserveCount(key, limit)
+      if (reservation === 'capped') {
+        await releaseAll(held)
+        return res.status(409).send({ message })
+      }
+      held.push(reservation)
+    }
+  } catch (err) {
+    // Without the counter nothing would limit how much mail this route sends.
+    console.error('Free order limit unavailable:', err)
+    await releaseAll(held)
+    return res.status(503).send({ message: 'Free orders are unavailable right now. Try again.' })
+  }
+
+  const order = {
+    address:
+      walletAddresses.find(
+        (wallet) => wallet.toLowerCase() === String(payload.address).toLowerCase()
+      ) ?? walletAddresses[0],
+    email: email.trim(),
+    item: listing.title,
+    value: 'Free',
+    quantity: 1,
+    shipping: requiresShipping(listing) ? payload.shipping : 'Not needed',
+    teamLink: `${DEPLOYED_ORIGIN}${ownerHref(listing.teamId, {
+      teamSlug: listing.teamName ? generatePrettyLink(listing.teamName) : undefined,
+      projectMDP: listing.projectMDP,
+    })}`,
+    txLink: 'None, this listing is free',
+    isFree: true,
+  }
+  const delivery = await mailReceipts({
+    buyerEmail: order.email,
+    buyerPayload: order,
+    vendorPayload: order,
+    vendorTeamId: resolveVendorTeamId({ listingTeamId: listing.teamId }),
+  })
+  // Once the seller or MoonDAO has the order, sending it again would only repeat it.
+  if (!delivery.vendorSent && !delivery.opsNotified) {
+    await releaseAll(held)
+    return res.status(500).send({ message: 'We could not send your order. Try again.' })
+  }
+  return res.status(200).json({ success: true })
 }
 
 async function handler(req: any, res: any) {
@@ -317,6 +468,10 @@ async function handler(req: any, res: any) {
     const { walletAddresses } = privyUserData
     if (walletAddresses.length === 0) {
       return res.status(400).send({ message: 'No wallet addresses found' })
+    }
+
+    if (txHash === FREE_ORDER_TX) {
+      return handleFreeOrder(res, payload, privyUserData)
     }
 
     // Verify transaction exists and is valid
@@ -507,51 +662,16 @@ async function handler(req: any, res: any) {
     // timeout, and a Safe-owned team walks owner citizen forms — that used to
     // run first and the ~10s platform limit killed the function with zero mail.
     // A missing or rejected buyer address must still notify the vendor and ops.
-    const buyerPayload = giftLink ? { ...payload, giftLink } : payload
-    const delivery = await deliverMarketplaceReceipts({
+    const delivery = await mailReceipts({
       buyerEmail: email,
-      opsEmail: opEmail,
-      buyerContent: generateCitizenEmailContent(buyerPayload),
-      vendorContent: generateVendorEmailContent(payload),
-      lookupVendorEmail: async () => {
-        const vendorTeamId = resolveVendorTeamId({
-          listingTeamId: listingRow?.teamId,
-          onchainTeamTokenId: teamTokenId,
-          clientTeamId: teamId,
-        })
-        if (!vendorTeamId) return null
-        try {
-          return await lookupVendorEmail(vendorTeamId, {
-            getTeamFormId,
-            fetchTypeformEmail,
-            getTeamOwner,
-            getSafeOwners,
-            getCitizenFormId,
-            teamFormIds: [
-              process.env.NEXT_PUBLIC_TYPEFORM_TEAM_FORM_ID as string,
-              process.env.NEXT_PUBLIC_TYPEFORM_TEAM_EMAIL_FORM_ID as string,
-            ].filter(Boolean),
-            citizenFormIds: [
-              process.env.NEXT_PUBLIC_TYPEFORM_CITIZEN_FORM_ID as string,
-              process.env.NEXT_PUBLIC_TYPEFORM_CITIZEN_SHORT_FORM_ID as string,
-              process.env.NEXT_PUBLIC_TYPEFORM_CITIZEN_EMAIL_FORM_ID as string,
-            ].filter(Boolean),
-          })
-        } catch (err: any) {
-          console.log('Error looking up vendor email for marketplace purchase:', err)
-          return null
-        }
-      },
-      sendMail: async (mail) => {
-        await getMoonDaoGmailTransport().sendMail({
-          from: opEmail,
-          to: mail.to,
-          ...(mail.bcc && mail.bcc.length > 0 ? { bcc: mail.bcc } : {}),
-          subject: mail.subject,
-          text: mail.text,
-          html: mail.html,
-        })
-      },
+      // Set here, so that a browser can't claim either.
+      buyerPayload: { ...payload, giftLink },
+      vendorPayload: { ...payload, isFree: false },
+      vendorTeamId: resolveVendorTeamId({
+        listingTeamId: listingRow?.teamId,
+        onchainTeamTokenId: teamTokenId,
+        clientTeamId: teamId,
+      }),
     })
 
     if (!delivery.buyerSent) {

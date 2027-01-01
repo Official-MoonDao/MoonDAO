@@ -4,6 +4,14 @@ export const removeMarkdownFormatting = (text: string) => {
   return text.replace(/[#_*~`]/g, '')
 }
 
+export const escapeHtml = (text: string) => {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+}
+
 export const addHttpsIfMissing = (url: string) => {
   if (!url) return url
   // Leave any URL that already declares a scheme (https://, http://, ipfs://,

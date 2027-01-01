@@ -41,7 +41,7 @@ export default function ListingPurchasePanel({
 
       {availability.isPurchasable ? (
         <button id="listing-buy-button" type="button" onClick={onBuy} className={home.button}>
-          <span>Buy now</span>
+          <span>{price.isFree ? 'Get it free' : 'Buy now'}</span>
         </button>
       ) : null}
       {(!availability.isPurchasable || listing.endTime > 0) && (

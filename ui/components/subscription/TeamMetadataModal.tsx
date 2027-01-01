@@ -6,10 +6,10 @@ import { useCallback, useState } from 'react'
 import toast from 'react-hot-toast'
 import { prepareContractCall, sendAndConfirmTransaction } from 'thirdweb'
 import { pinBlobOrFile } from '@/lib/ipfs/pinBlobOrFile'
-import { unpinTeamImage } from '@/lib/ipfs/unpin'
 import { safeErrorText } from '@/lib/safe/transactionSummary'
 import cleanData, { unescapeQuotes } from '@/lib/tableland/cleanData'
 import { waitForRow } from '@/lib/tableland/waitForRow'
+import { assertTxSucceeded, TransactionRevertedError } from '@/lib/thirdweb/assertTxSucceeded'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import useContract from '@/lib/thirdweb/hooks/useContract'
 import deleteResponse from '@/lib/typeform/deleteResponse'
@@ -181,23 +181,10 @@ export default function TeamMetadataModal({ account, nft, selectedChain, setEnab
 
         const renamedTeamImage = renameFile(newTeamImage, `${teamData?.name} Team Image`)
 
-        //pin new image
+        // The old picture stays in storage: other pages may use the same file.
         const { cid: newImageIpfsHash } = await pinBlobOrFile(renamedTeamImage)
 
-        //unpin old image
-        await unpinTeamImage(nft.metadata.id)
-
         imageIpfsLink = `ipfs://${newImageIpfsHash}`
-      }
-
-      const oldFormResponseId = getAttribute(nft.metadata.attributes, 'formId')?.value
-
-      if (oldFormResponseId && oldFormResponseId !== formResponseId) {
-        //delete old typeform response
-        await deleteResponse(
-          process.env.NEXT_PUBLIC_TYPEFORM_TEAM_FORM_ID as string,
-          oldFormResponseId
-        )
       }
 
       const cleanedTeamData = cleanData(teamData)
@@ -240,12 +227,23 @@ export default function TeamMetadataModal({ account, nft, selectedChain, setEnab
         ],
       })
 
-      const receipt = await sendAndConfirmTransaction({
-        transaction,
-        account,
-      })
+      const receipt = assertTxSucceeded(
+        await sendAndConfirmTransaction({
+          transaction,
+          account,
+        })
+      )
 
       if (receipt) {
+        // Only now is the old email unused. Deleting it any earlier would lose
+        // it when the wallet request is cancelled.
+        const oldFormResponseId = saved('formId')
+        if (oldFormResponseId && oldFormResponseId !== formResponseId) {
+          void deleteResponse(
+            process.env.NEXT_PUBLIC_TYPEFORM_TEAM_FORM_ID as string,
+            oldFormResponseId
+          )
+        }
         toast.success('Profile saved. This page refreshes when it is ready, within a minute.')
         setEnabled(false)
         // Wait until the new data is indexed by Tableland, then
@@ -273,7 +271,11 @@ export default function TeamMetadataModal({ account, nft, selectedChain, setEnab
       }
     } catch (err) {
       console.log(err)
-      toast.error(safeErrorText(err) ?? "The profile wasn't saved. Try again.")
+      toast.error(
+        err instanceof TransactionRevertedError
+          ? err.message
+          : safeErrorText(err) ?? "The profile wasn't saved. Try again."
+      )
     }
   }
 
