@@ -323,8 +323,14 @@ async function handler(req: any, res: any) {
     const txReceipt = await waitForReceipt({
       client: serverClient,
       chain: DEFAULT_CHAIN_V5,
-      transactionHash: txHash,
+      transactionHash: txHash as `0x${string}`,
     })
+
+    // A reverted transaction still has a receipt, a sender, a recipient and an
+    // ETH value, but no money moved.
+    if (txReceipt.status !== 'success') {
+      return res.status(400).send({ message: 'This payment did not go through' })
+    }
 
     // Verify transaction is from user's wallet
     let txIsFromUsersWallet = false
