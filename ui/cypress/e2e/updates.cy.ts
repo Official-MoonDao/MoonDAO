@@ -20,7 +20,7 @@ describe('MoonDAO App | Updates', () => {
     cy.visit('/updates/who-builds-the-first-moonbase', { timeout: 60000 })
     cy.contains('h1', 'Who builds the first Moonbase?', { timeout: 60000 }).should('be.visible')
     cy.contains('Newsletter').should('exist')
-    cy.get('#update-body article p').should('have.length.greaterThan', 1)
+    cy.get('article#update-body p').should('have.length.greaterThan', 1)
   })
 
   it('should list the same entries on /news and /updates', () => {
