@@ -7,7 +7,7 @@ import { useRouter } from 'next/router'
 import React, { useContext, useEffect, useState } from 'react'
 import { Toaster } from 'react-hot-toast'
 import CitizenContext from '@/lib/citizen/citizen-context'
-import { FULLSCREEN_PATHS } from '@/lib/layout/fullscreenPaths'
+import { FULLSCREEN_PATHS, isUntrackedPath } from '@/lib/layout/fullscreenPaths'
 import { useNavBars } from '@/lib/layout/useNavBars'
 import useNavigation from '@/lib/navigation/useNavigation'
 import { getChainSlug } from '@/lib/thirdweb/chain'
@@ -74,6 +74,7 @@ export default function Layout({ children, lightMode, setLightMode }: Layout) {
 
   useTranslation('common')
 
+  const untracked = isUntrackedPath(router.pathname, router.asPath)
   const isFullscreen = FULLSCREEN_PATHS.includes(router.pathname)
   const isHomepage = router.pathname === '/' || router.pathname === '/moonbase/tour'
   // The games (Touchdown, Catch, First Tracks) own the whole viewport: no nav, search
@@ -153,7 +154,8 @@ export default function Layout({ children, lightMode, setLightMode }: Layout) {
               <ElectionBanner />
             </>
           )}
-          <AnalyticsConsent />
+          {/* It saves the landing address when the link carries a campaign tag. */}
+          {!untracked && <AnalyticsConsent />}
           {/* The renewal page has its own payment dialog. A second one could charge twice. */}
           {!isChromeless && router.pathname !== '/renew/[type]/[id]' && <CitizenExpiredModal />}
         </ClientOnly>
@@ -161,7 +163,7 @@ export default function Layout({ children, lightMode, setLightMode }: Layout) {
 
       <ClientOnly>
         <Toaster />
-        <Analytics />
+        {!untracked && <Analytics />}
       </ClientOnly>
     </div>
   )

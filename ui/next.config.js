@@ -259,6 +259,12 @@ module.exports = withBundleAnalyzer(
           // visit. A replaced font needs a new file name to reach people who have
           // the old one. Images do get replaced under the same name, so they are
           // checked again in the background after an hour.
+          // A pitch page's address is its key. A mistyped link never reaches the
+          // page's own code, so the rule is set here for every address under it.
+          {
+            source: '/partnerships/for/:path*',
+            headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
+          },
           {
             source: '/fonts/:path*',
             headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],

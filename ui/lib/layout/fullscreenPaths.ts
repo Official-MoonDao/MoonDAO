@@ -68,6 +68,7 @@ export const FULLSCREEN_PATHS: string[] = [
   '/townhall',
   '/resources',
   '/roadmap',
+  '/partnerships/for/[token]',
   '/moonbase',
   '/moonbase/[projectId]',
   '/moonbase/mine',
@@ -78,6 +79,25 @@ export const FULLSCREEN_PATHS: string[] = [
   '/starship',
   '/rover',
 ]
+
+/**
+ * True when the address holds a secret, such as the token of a pitch page.
+ * Matches anywhere in the path and in any letter case, because a locale prefix
+ * or a mistyped link still shows the token.
+ */
+export function isUntrackedAddress(address: string): boolean {
+  return /\/partnerships\/for\//i.test(address.split(/[?#]/)[0])
+}
+
+/**
+ * Pages whose address is a secret. No analytics loads on them, because every
+ * analytics tool records the address. The address counts as well as the route:
+ * an error renders /_error and a mangled link renders /404, both with the
+ * secret still in the address bar.
+ */
+export function isUntrackedPath(pathname: string, asPath = ''): boolean {
+  return isUntrackedAddress(pathname) || isUntrackedAddress(asPath)
+}
 
 export function isLayoutPadded(pathname: string): boolean {
   if (pathname === '/' || pathname === '/moonbase/tour') return false
