@@ -205,6 +205,9 @@ describe('<ProjectBanner />', () => {
       cy.contains('Total budget').should('not.exist')
       cy.contains('Max per project').should('not.exist')
     } else {
+      // On a phone the banner keeps to the deadline.
+      cy.contains('Total budget').should('not.be.visible')
+      cy.viewport(1280, 800)
       cy.contains('Total budget').should('be.visible')
       cy.contains('Max per project').should('be.visible')
     }
