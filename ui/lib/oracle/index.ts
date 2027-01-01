@@ -11,6 +11,7 @@ import { getContract, readContract } from 'thirdweb'
 import { getHSMSigner, isHSMAvailable } from '@/lib/google/hsm-signer'
 import { arbitrum, sepolia } from '@/lib/rpc/chains'
 import { serverClient } from '@/lib/thirdweb/serverClient'
+import { signProofAsAuthorized, type ProofSigner } from './proofSignature'
 
 type Address = `0x${string}`
 type Hex = `0x${string}`
@@ -66,6 +67,46 @@ const XP_ORACLE_ABI = [
   },
 ]
 
+function privateKeySigner(): ProofSigner {
+  const wallet = new Wallet(normalizePk(process.env.XP_ORACLE_SIGNER_PK))
+  return {
+    address: wallet.address as Address,
+    sign: async ({ domain, types, value }) =>
+      (await wallet._signTypedData(domain, types, value)) as Hex,
+  }
+}
+
+/** The HSM key with the private key behind it, or the private key alone without an HSM. */
+async function selectSigners(): Promise<{ primary: ProofSigner; fallback?: () => ProofSigner }> {
+  if (isHSMAvailable()) {
+    try {
+      const hsm = getHSMSigner()
+      return {
+        primary: {
+          address: await hsm.getAddress(),
+          sign: async ({ domain, types, value }) =>
+            (await hsm.signTypedData(domain, types, value)).signature,
+        },
+        fallback: privateKeySigner,
+      }
+    } catch (error) {
+      console.warn('HSM signer failed, falling back to private key:', error)
+      return { primary: privateKeySigner() }
+    }
+  }
+
+  const primary = privateKeySigner()
+  if (
+    GCP_HSM_SIGNER_ADDRESS &&
+    primary.address.toLowerCase() !== GCP_HSM_SIGNER_ADDRESS.toLowerCase()
+  ) {
+    console.warn(
+      `Address mismatch: private key address ${primary.address} does not match expected HSM address ${GCP_HSM_SIGNER_ADDRESS}`
+    )
+  }
+  return { primary }
+}
+
 export async function signOracleProof(params: {
   user: Address
   verifier: Address
@@ -78,38 +119,7 @@ export async function signOracleProof(params: {
     throw new Error('Oracle env not configured')
   }
 
-  // Use HSM signer if available, otherwise fall back to private key
-  let signerAddress: Address
-  let signer: any
-
-  // Use HSM signer if we have full KMS setup, otherwise use private key
-  if (isHSMAvailable()) {
-    try {
-      const hsmSigner = getHSMSigner()
-      signerAddress = await hsmSigner.getAddress()
-      signer = hsmSigner
-    } catch (error) {
-      console.warn('HSM signer failed, falling back to private key:', error)
-      const wallet = new Wallet(normalizePk(process.env.XP_ORACLE_SIGNER_PK))
-      signerAddress = wallet.address as Address
-      signer = wallet
-    }
-  } else {
-    // Use private key signer
-    const wallet = new Wallet(normalizePk(process.env.XP_ORACLE_SIGNER_PK))
-    signerAddress = wallet.address as Address
-    signer = wallet
-
-    // Check if the private key address matches the expected HSM address
-    if (
-      GCP_HSM_SIGNER_ADDRESS &&
-      signerAddress.toLowerCase() !== GCP_HSM_SIGNER_ADDRESS.toLowerCase()
-    ) {
-      console.warn(
-        `Address mismatch: private key address ${signerAddress} does not match expected HSM address ${GCP_HSM_SIGNER_ADDRESS}`
-      )
-    }
-  }
+  const { primary, fallback } = await selectSigners()
 
   // Pre-flight: check if signer has enough funds to complete transactions
   const twChain =
@@ -117,7 +127,7 @@ export async function signOracleProof(params: {
 
   // Check wallet balance using existing Infura chain configurations
   const provider = new providers.JsonRpcProvider(twChain.rpc)
-  const balance = await provider.getBalance(signerAddress)
+  const balance = await provider.getBalance(primary.address)
 
   // Ensure minimum balance for gas fees (0.01 ETH equivalent)
   const minBalance = BigInt(10_000_000_000_000_000) // 0.01 ETH in wei
@@ -130,7 +140,6 @@ export async function signOracleProof(params: {
     )
   }
 
-  // Pre-flight: ensure signer is authorized on the oracle
   const oracleAddress = XP_ORACLE_ADDRESSES[XP_ORACLE_CHAIN] as Address
   const oracleContract = getContract({
     client: serverClient,
@@ -143,17 +152,19 @@ export async function signOracleProof(params: {
     method: 'domainSeparator',
     params: [],
   })) as Hex
-  const authorized = (await readContract({
-    contract: oracleContract,
-    method: 'isSigner',
-    params: [signerAddress],
-  })) as boolean
-  if (!authorized) {
-    throw new Error(
-      `Oracle signer not authorized: ${signerAddress}\noracle: ${oracleAddress}\nchainId: ${Number(
-        XP_ORACLE_CHAIN_ID
-      )}`
-    )
+  const assertAuthorized = async (address: Address) => {
+    const authorized = (await readContract({
+      contract: oracleContract,
+      method: 'isSigner',
+      params: [address],
+    })) as boolean
+    if (!authorized) {
+      throw new Error(
+        `Oracle signer not authorized: ${address}\noracle: ${oracleAddress}\nchainId: ${Number(
+          XP_ORACLE_CHAIN_ID
+        )}`
+      )
+    }
   }
 
   const now = Math.floor(Date.now() / 1000)
@@ -202,51 +213,12 @@ export async function signOracleProof(params: {
     ],
   }
 
-  let signature: Hex
-
-  // Use the signer that was selected above
-  if (isHSMAvailable() && signer.signTypedData) {
-    try {
-      // Use HSM signer for typed data
-      const result = await signer.signTypedData(domain, types, proof)
-      signature = result.signature
-
-      // Test signature recovery to verify it matches HSM address
-      try {
-        const messageHash = ethersUtils._TypedDataEncoder.hash(
-          domain,
-          types,
-          proof
-        )
-        // CORRECT - this is for EIP-712 signatures
-        const recoveredAddress = ethersUtils.recoverAddress(
-          messageHash,
-          signature
-        )
-      } catch (recoveryError) {
-        console.warn('Failed to recover address from signature:', recoveryError)
-      }
-    } catch (error) {
-      console.error('HSM signing failed:', error)
-      console.log('Falling back to private key signing...')
-      // Fall back to private key signing
-      const wallet = new Wallet(normalizePk(process.env.XP_ORACLE_SIGNER_PK))
-      signature = (await wallet._signTypedData(
-        domain as any,
-        types as any,
-        proof as any
-      )) as Hex
-      console.log('Private key signing successful, signature:', signature)
-    }
-  } else {
-    console.log('Using ethers wallet for signing...')
-    // Use ethers wallet for typed data
-    signature = (await signer._signTypedData(
-      domain as any,
-      types as any,
-      proof as any
-    )) as Hex
-  }
+  const signature = await signProofAsAuthorized({
+    primary,
+    fallback,
+    assertAuthorized,
+    proof: { domain, types, value: proof },
+  })
 
   return { validAfter, validBefore, signature }
 }
