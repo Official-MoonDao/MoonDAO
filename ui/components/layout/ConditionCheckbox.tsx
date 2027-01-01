@@ -34,6 +34,8 @@ export default function ConditionCheckbox({
         />
         <svg
           aria-hidden
+          width="20"
+          height="20"
           viewBox="0 0 24 24"
           className="pointer-events-none absolute inset-1 opacity-0 peer-checked:opacity-100"
           fill="none"
