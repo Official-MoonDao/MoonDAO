@@ -70,6 +70,7 @@ import ProfileShell, { type ProfileFact } from '@/components/profile/ProfileShel
 import Action from '@/components/subscription/Action'
 import EBRewards from '@/components/subscription/EBRewards'
 import { SubscriptionModal } from '@/components/subscription/SubscriptionModal'
+import TeamRenewalNotice from '@/components/subscription/TeamRenewalNotice'
 import TeamJobModal from '@/components/subscription/TeamJobModal'
 import TeamJobs from '@/components/subscription/TeamJobs'
 import type { TeamListing } from '@/components/subscription/TeamListing'
@@ -365,6 +366,10 @@ function TeamDetailPageContent({ tokenId, nft, safeOwners, initialRoles, initial
         facts={facts}
         links={headerLinks}
       >
+        {/* Once it has ended, the header button and the section below say so instead. */}
+        {isActive && canExtend && expiresAt && (
+          <TeamRenewalNotice tokenId={String(tokenId)} expiresAt={Number(expiresAt)} />
+        )}
         {isActive && (canEditPosts || isOwner) && (
           <ProfileSection title="Manage your team">
             <div

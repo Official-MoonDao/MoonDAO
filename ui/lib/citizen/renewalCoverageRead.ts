@@ -308,7 +308,7 @@ async function loadRedisEmailSet(
  * Unread is reported, not treated as "nobody is on a free month": that would
  * send new members the 30-day renewal email on their first day.
  */
-async function loadTrialEnds(): Promise<{ checked: boolean; ends: Map<string, number> }> {
+export async function loadTrialEnds(): Promise<{ checked: boolean; ends: Map<string, number> }> {
   const url = process.env.UPSTASH_REDIS_URL
   const token = process.env.UPSTASH_REDIS_TOKEN
   if (!url || !token) return { checked: false, ends: new Map() }
