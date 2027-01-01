@@ -2637,8 +2637,51 @@ function solstarWifi(k: Kit) {
   )
 }
 
+// Zeno's Survive-the-Night package: a 5 W americium-241 heater with its own structure,
+// radio, power, data and thermal systems, riding on a Firefly Blue Ghost no earlier than 2028
+// (World Nuclear News, August 2026). NO DESIGN IS PUBLISHED. Drawn as an insulated box on
+// standoffs, the heater under a domed cap on its lid, a radio mast beside it. 0.7 m long.
+function nightPackage(k: Kit) {
+  const y0 = 0.09
+  const y1 = 0.43
+  for (const x of [-0.18, 0.18])
+    k.sides((s) => {
+      k.cyl('metal', 0.014, 0.014, y0, [x, y0 / 2, s * 0.27], { seg: 14, color: TONE.steel })
+      k.cyl('metal', 0.034, 0.042, 0.016, [x, 0.008, s * 0.27], { seg: 20, color: TONE.darkGrey })
+    })
+  // Box: a tray, a blanketed body, a clamped lid.
+  k.box('metal', [0.48, 0.025, 0.7], [0, y0 + 0.012, 0], { color: TONE.steel })
+  k.box('foil', [0.44, y1 - y0 - 0.05, 0.66], [0, (y0 + y1) / 2, 0], {
+    color: TONE.gold,
+    chamfer: 0.02,
+  })
+  k.box('paint', [0.47, 0.035, 0.69], [0, y1, 0], { color: TONE.white, chamfer: 0.01 })
+  for (const z of [-0.24, 0, 0.24])
+    k.sides((s) => k.box('metal', [0.012, 0.05, 0.04], [s * 0.238, y1 - 0.02, z], { color: TONE.steel }))
+  // The heater, in its own can so it can go in last.
+  k.cyl('metal', 0.115, 0.125, 0.03, [0, y1 + 0.03, 0.17], { seg: 36, color: TONE.darkGrey })
+  k.cyl('metal', 0.088, 0.088, 0.1, [0, y1 + 0.09, 0.17], { seg: 36, color: TONE.aluminium })
+  k.sphere('metal', 0.088, [0, y1 + 0.14, 0.17], {
+    top: HALF,
+    scale: [1, 0.45, 1],
+    color: TONE.aluminium,
+  })
+  for (const a of ring(8, 0.104))
+    k.cyl('metal', 0.007, 0.007, 0.014, [a[0], y1 + 0.05, 0.17 + a[1]], { seg: 6, color: TONE.steel })
+  // Connector plate on the front.
+  k.box('metal', [0.012, 0.15, 0.26], [0.224, 0.27, 0.12], { color: '#4a4d52' })
+  for (const z of [0.04, 0.12, 0.2]) plug(k, [0.23, 0.27, z], TO_X, 0.016)
+  // Radio: a short mast with a patch antenna, and a whip.
+  k.cyl('metal', 0.03, 0.036, 0.03, [0, y1 + 0.03, -0.22], { seg: 20, color: TONE.darkGrey })
+  k.cyl('metal', 0.012, 0.014, 0.36, [0, y1 + 0.21, -0.22], { seg: 16, color: TONE.offWhite })
+  k.cyl('metal', 0.07, 0.07, 0.012, [0, y1 + 0.395, -0.22], { seg: 32, color: TONE.aluminium })
+  k.cyl('paint', 0.052, 0.056, 0.03, [0, y1 + 0.415, -0.22], { seg: 32, color: TONE.white })
+  k.cyl('paint', 0.005, 0.008, 0.5, [-0.14, y1 + 0.27, -0.28], { seg: 10, color: TONE.offWhite })
+}
+
 export const POWER: Record<string, { build: (k: Kit) => void; sizeM: number }> = {
   'zeno-harmonia': { build: benchClean(harmonia), sizeM: 1.1 },
+  'zeno-survive-the-night': { build: benchClean(nightPackage), sizeM: 0.96 },
   'astrobotic-nite': { build: benchClean(nite), sizeM: 1.0 },
   'venturi-lunar-battery': { build: benchClean(venturiPack, 0.1), sizeM: 0.8 },
   'perpetual-atomics-endure': { build: benchClean(endure, 0.06), sizeM: 0.15 },

@@ -4,6 +4,8 @@
  */
 
 import { expect } from 'chai'
+import { readFileSync } from 'fs'
+import { join } from 'path'
 import {
   findDePrizeIdForGoal,
   getDePrizeRaceBinding,
@@ -12,10 +14,6 @@ import {
 import { LADDER_GOAL_IDS } from '../../../lib/deprize/capabilityLadder'
 import { BASE_PLAN } from '../../../lib/lunar-atlas/baseplan'
 import { mergeLiveMarketInto } from '../../../lib/deprize/goal-market'
-import {
-  EARTH_SIDE_VENUE,
-  earthSideVenue,
-} from '../../../lib/lunar-atlas/display'
 import { SEED_ATLAS } from '../../../lib/lunar-atlas/seed'
 import { buildTechTrees, sharedGoalById } from '../../../lib/lunar-atlas/selectors'
 
@@ -69,120 +67,66 @@ describe('lunar-atlas × DePrize binding', () => {
     )
   })
 
-  it('seeds Night Shift as an unbound planned race with seven named systems', () => {
+  it('seeds Night Shift as an unbound planned race, one entry per company', () => {
     expect(nightShift).to.exist
     expect(nightShift!.title).to.match(/Night Shift/)
     expect(nightShift!.projectIds).to.deep.equal([
-      'zeno-harmonia',
+      'astrolab-night',
+      'zeno-survive-the-night',
+      'lunar-outpost-night',
+      'firefly-night',
       'astrobotic-nite',
-      'venturi-lunar-battery',
-      'perpetual-atomics-endure',
-      'cnnc-lunar-rtg',
-      'rosatom-lunar-rtg',
-      'isro-barc-rhu',
+      'ispace-night',
     ])
     // Power chip only. `category` is the unique tech-tree race, and fission
     // already owns Power — Night Shift must not take that binding.
     expect(nightShift!.category).to.equal(undefined)
     expect(nightShift!.indexCategory).to.equal('power')
-    expect(nightShift!.description).to.match(
-      /^Deliver at least 10 watts of electricity, continuously, for 354 hours/,
-    )
-    expect(nightShift!.description).to.match(/not a 9\.8 W waiver/)
-    const sustained = nightShift!.criteria?.find((c) => c.id === 'sustained-output')
-    expect(sustained?.threshold).to.match(/first hour/)
-    expect(sustained?.threshold).to.not.match(/over the window/)
-    expect(nightShift!.criteria?.some((c) => c.id === 'size-disclosure')).to.equal(true)
-    expect(nightShift!.criteria?.some((c) => c.id === 'independent-meters')).to.equal(true)
-  })
-
-  // v0.7 closed the hole that owning the meters does not make the meters good
-  // enough: a legitimately calibrated instrument reading high turns a 9.85 We
-  // article into an honest file that passes every other check. The public
-  // criteria have to carry it, or the site advertises a bar the rules no longer
-  // set.
-  it('states the measurement-uncertainty rule on the criteria the site renders', () => {
-    const tenWatts = nightShift!.criteria?.find((c) => c.id === 'ten-watts')
-    expect(tenWatts?.threshold).to.match(/lower bound/)
-    expect(tenWatts?.threshold).to.match(/uncertainty/)
-
-    const meters = nightShift!.criteria?.find((c) => c.id === 'independent-meters')
-    expect(meters?.threshold).to.match(/0\.5% expanded uncertainty/)
-    expect(meters?.threshold).to.match(/traceably calibrated/)
     expect(nightShift!.market?.status).to.equal('planned')
     expect(findDePrizeIdForGoal('sepolia', 'shared-night-shift')).to.equal(undefined)
+    const companies = new Set<string>()
     for (const id of nightShift!.projectIds) {
       const project = SEED_ATLAS.projects.find((p) => p.id === id)
       expect(project, id).to.exist
-      expect(project!.sharedGoalIds).to.include('shared-night-shift')
-      expect(project!.location, `${id} must stay off the globe`).to.equal(undefined)
+      // Its own entry, never a machine from another race: backing FLIP to drive first is
+      // not backing it to last the night.
+      expect(project!.sharedGoalIds, id).to.deep.equal(['shared-night-shift'])
+      companies.add(project!.orgId)
     }
+    expect(companies.size, 'one slot per company').to.equal(nightShift!.projectIds.length)
+    for (const orgId of companies) {
+      const org = SEED_ATLAS.organizations.find((o) => o.id === orgId)
+      expect(org?.kind, `${orgId} has to be a company`).to.equal('company')
+    }
+  })
+
+  // The race is won on the Moon by working through the dark. The site must not describe the
+  // chamber test it was first planned as, or a watt figure the draft rules do not ask for.
+  it('describes the night on the Moon that the draft rules describe', () => {
+    const draft = readFileSync(join(__dirname, '../../../../docs/DEPRIZE_LUNAR_NIGHT.md'), 'utf8')
+    const text = JSON.stringify([nightShift!.description, nightShift!.criteria])
+    expect(text).to.not.match(/chamber|torr|\bwatts?\b|\bWe\b/)
+    expect(nightShift!.description).to.match(/at least 120 hours of unbroken darkness/)
+    expect(nightShift!.description).to.match(/These rules are a draft/)
+    expect(draft).to.match(/at least 120 hours/)
+    expect(draft).to.match(/not approved, not registered, not open/)
+    expect(nightShift!.criteria?.map((c) => c.id)).to.deep.equal([
+      'company-run',
+      'full-night',
+      'clock-in',
+      'own-power',
+      'after-sunrise',
+      'outside-word',
+    ])
   })
 })
 
-// Night Shift's machines stand on the base like everyone else's, but the race is won in
-// a chamber on Earth, so the atlas says so. These lock the marking to the facts that
-// justify it: the moment the dataset stops describing a chamber test, the marking is a
-// lie and one of these fails.
-describe('EARTH_SIDE_VENUE — races the Moon does not settle', () => {
-  const marked = Object.keys(EARTH_SIDE_VENUE)
-  const nightShift = sharedGoalById(SEED_ATLAS, 'shared-night-shift')
-
-  it('marks Night Shift, and nothing else', () => {
-    expect(marked).to.deep.equal(['shared-night-shift'])
-    expect(earthSideVenue('shared-night-shift')?.chip).to.match(/Earth/)
-    expect(earthSideVenue('shared-next-landing')).to.equal(undefined)
-    expect(earthSideVenue(null)).to.equal(undefined)
-  })
-
-  it('only marks goals that exist', () => {
-    for (const id of marked) {
-      expect(sharedGoalById(SEED_ATLAS, id), id).to.exist
-    }
-  })
-
-  // The panel renders the region pin and the Earth card in the same slot. A
-  // goal carrying both would claim a patch of lunar ground and an Earth
-  // chamber in consecutive lines.
-  it('never marks a goal that also claims somewhere on the Moon', () => {
-    for (const id of marked) {
-      const goal = sharedGoalById(SEED_ATLAS, id)!
-      expect(goal.location, `${id} cannot be marked AND sited`).to.equal(undefined)
-      expect(goal.regionLabel, `${id} cannot be marked AND sited`).to.equal(
-        undefined
-      )
-    }
-  })
-
-  // The justification, not a restatement of it. If the bar ever becomes a
-  // surface demonstration, the Earth-side treatment has to go.
-  it('marks it because the bar really is an Earth chamber test', () => {
-    const env = nightShift!.criteria?.find((c) => c.id === 'environment')
-    expect(env?.threshold).to.match(/100 K/)
-    expect(env?.threshold).to.match(/torr/)
-    const unplug = nightShift!.criteria?.find((c) => c.id === 'unplug')
-    expect(unplug?.statement).to.match(/chamber boundary/)
-    expect(nightShift!.description).to.match(/vacuum chamber/)
-  })
-
-  // One of the four we ship, which is where a wrong idea of the venue costs most.
-  it('is a shipping race, which is why silence would not do', () => {
-    for (const id of marked) {
-      expect(LADDER_GOAL_IDS, `${id} is marked but not on the ladder`).to.include(
-        id
-      )
-    }
-  })
-
-  // Every ladder race is either on the ground or explained. A fifth state —
-  // on the ladder, off the globe, unexplained — is the gap this closes.
-  //
-  // "On the ground" is asked of the base plan, not of the dataset's
-  // coordinates. Almost nothing here carries real coordinates: the colony
-  // layout sites a competitor by its hardware TYPE and lets the street plan
-  // decide where, which is why First Tracks' five rovers stand in a district
-  // without one of them having a lat/lon.
-  it('leaves no shipping race both off the globe and unexplained', () => {
+describe('shipping races on the base', () => {
+  // "On the ground" is asked of the base plan, not of the dataset's coordinates. Almost
+  // nothing here carries real coordinates: the colony layout sites a competitor by its
+  // hardware TYPE and lets the street plan decide where, which is why First Tracks' five
+  // rovers stand in a district without one of them having a lat/lon.
+  it('fields something the base plan can site in every one', () => {
     for (const id of LADDER_GOAL_IDS) {
       const goal = sharedGoalById(SEED_ATLAS, id)
       if (!goal) continue
@@ -190,25 +134,7 @@ describe('EARTH_SIDE_VENUE — races the Moon does not settle', () => {
         const type = SEED_ATLAS.projects.find((p) => p.id === pid)?.type
         return type ? Boolean(BASE_PLAN[type]) : false
       })
-      expect(
-        couldStand || Boolean(earthSideVenue(id)),
-        `${id} fields nothing the base plan can site, and says nowhere it happens instead`
-      ).to.equal(true)
-    }
-  })
-
-  // Night Shift's field stands on the base to be compared, which makes it easy to take
-  // for a race run there. So the note has to say both: where it is settled, and why the
-  // machines are here anyway.
-  it('says why a race settled on Earth stands on the Moon', () => {
-    for (const id of marked) {
-      const stands = sharedGoalById(SEED_ATLAS, id)!.projectIds.some((pid) => {
-        const type = SEED_ATLAS.projects.find((p) => p.id === pid)?.type
-        return type ? Boolean(BASE_PLAN[type]) : false
-      })
-      const { note } = earthSideVenue(id)!
-      expect(note, id).to.match(/not won on the Moon/)
-      if (stands) expect(note, id).to.match(/stand together on the base so you can compare/)
+      expect(couldStand, `${id} fields nothing the base plan can site`).to.equal(true)
     }
   })
 })

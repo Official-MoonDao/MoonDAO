@@ -3334,7 +3334,9 @@ export const LANDERS: Record<string, { build: (k: Kit) => void; sizeM: number }>
   'blue-origin-blue-moon-mk2': { build: mk2, sizeM: 16 },
   'cnsa-change-7': { build: change7, sizeM: 4.8 },
   'ispace-apex': { build: ultra, sizeM: 3.6 },
+  'ispace-night': { build: ultra, sizeM: 3.6 },
   'firefly-blue-ghost': { build: blueGhost, sizeM: 3.5 },
+  'firefly-night': { build: blueGhost, sizeM: 3.5 },
   'im-nova-c': { build: (k) => novaC(k), sizeM: 5.7 },
   'im-4-volatiles': { build: (k) => novaC(k, true), sizeM: 5.7 },
 }

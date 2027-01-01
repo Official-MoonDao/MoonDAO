@@ -1,6 +1,5 @@
 import {
   MOONDAO_PROOF,
-  NIGHT_SHIFT_OPERATIONS,
   OPERATIONS_COVERS,
   PARTNERSHIPS_EMAIL,
   PRIZE_STATUS_NOTE,
@@ -200,7 +199,6 @@ function PitchPage({ pitch, taken, token, internal }: PitchProps) {
               <p className="mt-2 text-white/75">
                 {formatUSD(offer.purseUSD)} goes to the prize purse and{' '}
                 {formatUSD(offer.operationsUSD)} runs the prize. {OPERATIONS_COVERS}
-                {isNightShift && ` ${NIGHT_SHIFT_OPERATIONS}`}
               </p>
               <ul className="mt-5 list-disc space-y-2 pl-5 text-white/90 marker:text-moon-gold">
                 {offer.includes.map((item) => (

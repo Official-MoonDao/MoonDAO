@@ -335,4 +335,5 @@ function flipWheel(k: Kit, x: number, z: number, r: number, w: number) {
 export const SCOUTS = {
   'blue-origin-viper': { build: viper, sizeM: 2.5 },
   'astrolab-flip': { build: flip, sizeM: 2.32 },
+  'astrolab-night': { build: flip, sizeM: 2.32 },
 }

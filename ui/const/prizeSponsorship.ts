@@ -15,10 +15,8 @@ export const SPONSOR_CALL_URL = 'https://calendly.com/pablo-moondao'
 export const PRIZE_FIGURES = {
   touchdownDataHours: 24,
   firstTracksMetres: 10,
-  nightShiftHours: 354,
-  nightShiftWatts: 10,
-  nightShiftMaxKelvin: 100,
-  nightShiftEndOutputPercent: 98,
+  nightShiftDarkHours: 120,
+  nightShiftClockInHours: 24,
 } as const
 
 export type SponsoredPrize = {
@@ -133,29 +131,29 @@ export const SPONSORED_PRIZES: readonly SponsoredPrize[] = [
     goalId: 'shared-night-shift',
     name: 'Night Shift',
     status: 'preparing',
-    goal: 'the first power system that can work through a full lunar night',
-    why: 'Most landers stop working when the two-week lunar night begins.',
+    goal: 'the first company to keep a machine working through a full night on the Moon',
+    why: 'No company’s machine has worked through a lunar night yet.',
     problem: [
-      'Night on the Moon lasts about two weeks and drops below −170 °C. Most commercial landers stop working when it begins, so each mission starts again from nothing.',
-      'The few machines that made electricity through the night used plutonium that companies cannot simply buy. Rovers, instruments and ice prospecting all need a power source they can order.',
+      'Night on the Moon can last two weeks and drops below −170 °C. No company’s machine has worked through one yet, so each mission ends around sunset and the next one starts again from nothing.',
+      'Governments have done it, with plutonium that companies cannot simply buy. Rovers, instruments and ice prospecting all need machines that are still working in the morning.',
     ],
     requirements: [
       {
-        title: `${PRIZE_FIGURES.nightShiftWatts} watts for ${PRIZE_FIGURES.nightShiftHours} hours`,
-        detail: `One full lunar night without a break, with at least ${PRIZE_FIGURES.nightShiftEndOutputPercent}% of the starting power still there at the end.`,
+        title: 'A whole night on the Moon',
+        detail: `At least ${PRIZE_FIGURES.nightShiftDarkHours} hours of unbroken darkness, and still working after sunrise.`,
       },
       {
-        title: 'Tested on Earth',
-        detail: `In a vacuum chamber colder than ${PRIZE_FIGURES.nightShiftMaxKelvin} kelvin (−173 °C). Nobody has to wait for a launch.`,
+        title: 'On the job every day',
+        detail: `A picture, a measurement, a move or a signal at least once every ${PRIZE_FIGURES.nightShiftClockInHours} hours. A machine that sleeps until sunrise does not win.`,
       },
       {
-        title: 'Nothing plugged in',
+        title: 'Run by a company',
+        detail: 'Companies and universities can win. Government machines cannot.',
+      },
+      {
+        title: 'Confirmed by others',
         detail:
-          'Only data crosses the chamber wall. All the energy has to be on board from the start.',
-      },
-      {
-        title: 'Something others can buy',
-        detail: 'The energy source needs an invoice or a published price.',
+          'A space agency, someone who received its signal or a published paper confirms it worked in the dark.',
       },
     ],
   },
@@ -235,9 +233,6 @@ export const SPONSOR_PACKAGES: readonly SponsorPackage[] = [
 export const OPERATIONS_COVERS =
   'Running a prize covers checking the evidence, outreach to teams and MoonDAO staff time.'
 
-export const NIGHT_SHIFT_OPERATIONS =
-  'Night Shift also needs a test chamber and measurement equipment.'
-
 export type SponsorTerm = {
   question: string
   answer: string
@@ -250,7 +245,8 @@ export const SPONSOR_TERMS: readonly SponsorTerm[] = [
     question: 'What does the purse pay for?',
     answer:
       'It buys a small payload on the winner’s next flight. It is not cash for the winner. The purse is held in ETH, so its dollar value can change.',
-    nightShiftNote: 'Night Shift has not opened, so its purse rules could still change.',
+    nightShiftNote:
+      'Night Shift has not opened, so its purse rules could still change. It may also take years to win.',
   },
   {
     question: 'What if nobody claims the purse?',

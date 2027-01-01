@@ -10,6 +10,7 @@ export const MACHINE_FOOTPRINT_M: Record<string, number> = {
   // Small rovers
   'blue-origin-viper': 0.9,
   'astrolab-flip': 1.3,
+  'astrolab-night': 1.3,
   'lunar-outpost-mapp': 0.29,
   'voyager-cuberover': 0.26,
   'ispace-tenacious': 0.31,
@@ -18,6 +19,7 @@ export const MACHINE_FOOTPRINT_M: Record<string, number> = {
   // Crewed rovers
   'astrolab-flex': 2.31,
   'lunar-outpost-lunar-dawn': 2.47,
+  'lunar-outpost-night': 2.47,
   'im-moon-racer': 2.44,
   'jaxa-lunar-cruiser': 3.41,
   'nasa-moonfall': 1,
@@ -43,6 +45,7 @@ export const MACHINE_FOOTPRINT_M: Record<string, number> = {
   'ix-fission-surface-power': 9.7,
   // Night power
   'zeno-harmonia': 0.55,
+  'zeno-survive-the-night': 0.48,
   'astrobotic-nite': 0.6,
   'venturi-lunar-battery': 0.42,
   'perpetual-atomics-endure': 0.09,
@@ -62,8 +65,10 @@ export const MACHINE_FOOTPRINT_M: Record<string, number> = {
   'im-nova-c': 2.32,
   'im-4-volatiles': 2.32,
   'firefly-blue-ghost': 1.74,
+  'firefly-night': 1.74,
   'cnsa-change-7': 2.4,
   'ispace-apex': 1.65,
+  'ispace-night': 1.65,
   'spacex-starship-hls': 9.27,
   'blue-origin-blue-moon-mk2': 6.48,
 }

@@ -482,12 +482,12 @@ describe('lunar-atlas selectors', () => {
     // assigns every plot from the base plan, so requiring a location here only
     // hid the ladder races nobody had placed yet.
     it('sites a race whose competitors have no coordinates', () => {
-      const nightShift = trees.find((t) => t.raceId === 'shared-night-shift')
-      expect(nightShift, 'Night Shift has no site').to.not.equal(undefined)
-      expect(nightShift!.projects.length).to.be.greaterThan(1)
+      const firstTracks = trees.find((t) => t.raceId === 'shared-first-tracks')
+      expect(firstTracks, 'First Tracks has no site').to.not.equal(undefined)
+      expect(firstTracks!.projects.length).to.be.greaterThan(1)
       expect(
-        nightShift!.projects.every((p) => !p.location),
-        'fixture drifted: Night Shift now has placed competitors'
+        firstTracks!.projects.every((p) => !p.location),
+        'fixture drifted: First Tracks now has placed competitors'
       ).to.equal(true)
     })
 

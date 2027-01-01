@@ -4,12 +4,12 @@
 | Rung names and one-line bars | `always` editable until that rung registers (`prepareCondition` then freezes its roster) |
 | LIVE / PLANNED status | `always` editorial until a market exists |
 | Purse language | `open` — see [DEPRIZE_PAYLOAD_PURSE.md](DEPRIZE_PAYLOAD_PURSE.md) |
-| Night Shift placeholder paragraph | `always` — no public spec href |
+| Night Shift paragraph | `always` — no public spec href while its rules are a draft |
 
 # DePrize capability ladder
 
 **Owner:** *unassigned — product*  
-**Last updated:** 2026-12-11
+**Last updated:** 2027-01-01
 
 Touchdown is registered on the public registries (Arbitrum #1, Sepolia #1). First Tracks
 is registered and open on the public Arbitrum registry as #2 and on the public Sepolia
@@ -23,15 +23,17 @@ markets. Nothing on this page is an offer to award a prize.
 | 0 | Touchdown | next upright working landing | LIVE · Arbitrum #1 · Sepolia #1 |
 | 1 | First Tracks | commercial rover egress + drive | LIVE · Arbitrum #2 · Sepolia #2 · Rehearsal: LIVE (Sepolia #5) · Arbitrum #4, earlier registries |
 | 2 | Water Ice | 2027 in-situ surface water ice | LIVE · Arbitrum #3 · Sepolia #3 · Rehearsal: LIVE (Sepolia #6) · Arbitrum #5, earlier registries |
-| 3 | Night Shift | chamber proxy now · surface 2028+ | Rehearsal: LIVE (Sepolia #3) · Arbitrum #3, earlier registries |
+| 3 | Night Shift | first company machine to work through a lunar night | Rehearsal: LIVE (Sepolia #3) · Arbitrum #3, earlier registries |
 
 **Why this order.** Upright landing is proven (Blue Ghost 1). Wheels are not. Ice is the 2027
-science prize. Night is later.
+science prize. Night is later: no company's machine has worked through one.
 
-**Why Night Shift is 2028+ (placeholder only).** No 2026–27 lander on the Touchdown roster is
-designed to operate through a full lunar night. Zeno RHU on Blue Ghost is NET 2028. A chamber
-prize was drafted as a proxy and then taken out of the public repo. This rung's public text
-is this paragraph only: chamber proxy now · surface-night market 2028+. Sepolia id 3 is the dress rehearsal. Arbitrum id 3 is the same roster on the earlier Arbitrum registry.
+**Night Shift is still planned.** It was first drafted as a vacuum chamber test on Earth,
+and that draft was taken out of the public repo. The plan is now a prize won on the Moon, by
+the first company to keep a machine working through a full night. The rules are a
+[draft for review](DEPRIZE_LUNAR_NIGHT.md): not approved, not registered, not open. It may take
+years to win. Sepolia id 3 was the dress rehearsal for the chamber version, and
+Arbitrum id 3 was the same roster on the earlier Arbitrum registry.
 
 **Each rung has its own roster** (when it has one at all). Touchdown slots are landing-vehicle
 operators. First Tracks slots will be rover operators — not a crewed LTV race. Do not copy
@@ -53,5 +55,5 @@ there is no response. It is not a cheque to a CLPS operator.
 |---|---|---|
 | Rung order Touchdown → First Tracks → Ice → Night Shift | *unassigned — product* | A rung's capability is demonstrated before the rung below it |
 | Four rungs, not three or five | *unassigned — product* | A fifth capability acquires a credible 2027–28 attempt |
-| Night Shift stays a public placeholder with no spec | *unassigned — product* | An RHU-equipped lander with a published night-survival objective enters a 12-month window |
+| Night Shift stays planned, and the site does not link its draft rules | *unassigned — product* | MoonDAO approves the draft rules |
 | Purse = payload purchase | *unassigned — product* | A later change replaces the payload waterfall |

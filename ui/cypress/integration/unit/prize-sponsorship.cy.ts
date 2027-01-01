@@ -35,13 +35,8 @@ describe('Prize sponsorship offer', () => {
       `at least ${PRIZE_FIGURES.firstTracksMetres} metres`
     )
     const night = 'shared-night-shift'
-    expect(threshold(night, 'ten-watts')).to.contain(`≥ ${PRIZE_FIGURES.nightShiftWatts}.0 We`)
-    expect(threshold(night, 'ten-watts')).to.contain(`${PRIZE_FIGURES.nightShiftHours} hours`)
-    expect(threshold(night, 'environment')).to.contain(`≤ ${PRIZE_FIGURES.nightShiftMaxKelvin} K`)
-    expect(threshold(night, 'sustained-output')).to.contain(
-      `≥ ${PRIZE_FIGURES.nightShiftEndOutputPercent}%`
-    )
-    expect(threshold(night, 'procurable')).to.match(/invoice or published price/i)
+    expect(threshold(night, 'full-night')).to.contain(`≥ ${PRIZE_FIGURES.nightShiftDarkHours} hours`)
+    expect(threshold(night, 'clock-in')).to.contain(`${PRIZE_FIGURES.nightShiftClockInHours}-hour`)
   })
 
   it('splits every price fully between the purse and running costs', () => {

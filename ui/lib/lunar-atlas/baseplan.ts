@@ -969,6 +969,15 @@ export const RACE_PLAN: Record<string, SitePlan & { name: string }> = {
     name: 'Ice prospectors',
     ...offGrid(-950, { turn: 8, front: 'flank', flankSide: 1, block: 10 }),
   },
+  // NIGHT SHIFT: the hardware built only for the night, on open ground past the head of
+  // Main Avenue. The rovers and landers in the race stand where their other races put them.
+  'shared-night-shift': {
+    name: 'Night Shift',
+    ...at(SPINE_END_M + 70, 90),
+    alongM: SPINE_END_M + 70,
+    turn: 0,
+    front: 'lot',
+  },
 }
 
 // ---------------------------------------------------------------------------
@@ -1543,7 +1552,8 @@ export function shuttleAt(
 
 // Where a category the plan doesn't zone explicitly stands: past the head of Main Avenue
 // on the north side of the guideway, so a race added to the dataset lands on open regolith
-// beyond the built plan, clear of the launcher's corridor and of the reactors' track.
-export const FALLBACK_ALONG_M = SPINE_END_M + 70
+// beyond the built plan, clear of the launcher's corridor and of the reactors' track, and
+// past Night Shift's ground.
+export const FALLBACK_ALONG_M = SPINE_END_M + 130
 export const FALLBACK_ACROSS_M = 90
 export const FALLBACK_SPREAD_M = 25

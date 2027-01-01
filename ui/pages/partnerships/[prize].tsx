@@ -1,6 +1,5 @@
 import {
   MOONDAO_PROOF,
-  NIGHT_SHIFT_OPERATIONS,
   OPERATIONS_COVERS,
   PARTNERSHIPS_EMAIL,
   PRIZE_STATUS_NOTE,
@@ -127,7 +126,7 @@ export default function PrizeBrief({ slug }: Props) {
               </tbody>
             </table>
             <p className="note">
-              {isNightShift ? `${OPERATIONS_COVERS} ${NIGHT_SHIFT_OPERATIONS}` : OPERATIONS_COVERS}
+              {OPERATIONS_COVERS}
             </p>
 
             <h2>Terms</h2>

@@ -56,6 +56,9 @@ v2 registration will not show up as a live market in the UI.
 
 ## Night Shift — the one prize to deploy now
 
+**Superseded.** This section describes the chamber test, which is no longer the plan. See
+the [draft rules](DEPRIZE_LUNAR_NIGHT.md) for the prize won on the Moon.
+
 Atlas goal `shared-night-shift`. Seven named systems plus the Open Field.
 The provisioner already reserves this mapping:
 

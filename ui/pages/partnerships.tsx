@@ -1,7 +1,6 @@
 import {
   MOONDAO_PROOF,
   NEW_PRIZE_STEPS,
-  NIGHT_SHIFT_OPERATIONS,
   OPERATIONS_COVERS,
   PARTNERSHIPS_EMAIL,
   PRIZE_STATUS_LABEL,
@@ -139,7 +138,7 @@ export default function Partnerships() {
             </h2>
             <p className={styles.lead}>
               The prices are the same for each prize. Every sponsorship is split between the purse
-              and the cost of running the prize. {OPERATIONS_COVERS} {NIGHT_SHIFT_OPERATIONS}
+              and the cost of running the prize. {OPERATIONS_COVERS}
             </p>
             <ul className={styles.packages}>
               {SPONSOR_PACKAGES.map((item) => (

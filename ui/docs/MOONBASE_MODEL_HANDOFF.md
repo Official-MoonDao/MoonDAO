@@ -228,6 +228,10 @@ All seven competitors in `shared-night-shift` used to fall through to the bare
 | 5% | Rosatom | Rosatom lunar RTG | `rosatom-lunar-rtg` | **done** — `RosatomLunarRtg` |
 | 5% | ISRO / BARC | BARC / LUPEX night survival | `isro-barc-rhu` | **done** — `IsroBarcRhu` |
 
+Since January 2027 Night Shift has been planned as a prize won on the Moon by companies
+(`docs/DEPRIZE_LUNAR_NIGHT.md`, a draft). NITE is still in the race. The other six stay in
+the atlas but stand in no race.
+
 None of the seven carry solar panels, because the race's premise is surviving
 354 hours of lunar night at ≤ 100 K with nothing plugged in and no sunlight.
 Each silhouette is anchored to a distinct thermal/power architecture so no two

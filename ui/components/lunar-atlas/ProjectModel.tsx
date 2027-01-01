@@ -227,6 +227,12 @@ export const CARRIED_BY: Record<string, string> = {
 // at the Nova-C on the landing ground. There is no separate mesh.
 export const SAME_VEHICLE: Record<string, string> = {
   'im-4-volatiles': 'im-nova-c',
+  // Night Shift is run by companies, with machines that already stand in other races. Each
+  // has an entry of its own so that backing it there is not also backing it here.
+  'astrolab-night': 'astrolab-flip',
+  'lunar-outpost-night': 'lunar-outpost-lunar-dawn',
+  'firefly-night': 'firefly-blue-ghost',
+  'ispace-night': 'ispace-apex',
 }
 
 // Rover body reused standalone and parked in the base compound.

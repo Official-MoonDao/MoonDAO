@@ -34,9 +34,9 @@ export const STAGE_MARKS: StageMark[] = [
   { step: 'water', projectId: 'blue-origin-viper', aheadM: 27, rightM: 5 },
   { step: 'water', projectId: 'isro-jaxa-lupex', aheadM: 40, rightM: 12 },
   { step: 'water', projectId: 'im-4-volatiles', aheadM: 48, rightM: 9 },
-  { step: 'night', projectId: 'zeno-harmonia', aheadM: 32, rightM: 12.8 },
+  { step: 'night', projectId: 'zeno-survive-the-night', aheadM: 32, rightM: 12.8 },
   { step: 'night', projectId: 'astrobotic-nite', aheadM: 41, rightM: 22 },
-  { step: 'night', projectId: 'venturi-lunar-battery', aheadM: 28.5, rightM: 14.5 },
+  { step: 'night', projectId: 'lunar-outpost-night', aheadM: 46, rightM: 16 },
 ]
 
 const DEG = Math.PI / 180

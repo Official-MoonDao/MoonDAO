@@ -3815,6 +3815,7 @@ export const ROVERS: Record<string, { build: (k: Kit) => void; sizeM: number }> 
   'voyager-cuberover': { build: cubeRover, sizeM: 0.4 },
   'astrolab-flex': { build: clv1, sizeM: 4.0 },
   'lunar-outpost-lunar-dawn': { build: pegasus, sizeM: 3.82 },
+  'lunar-outpost-night': { build: pegasus, sizeM: 3.82 },
   'im-moon-racer': { build: moonRacer, sizeM: 4.6 },
   'ispace-tenacious': { build: tenacious, sizeM: 0.54 },
   'cmu-iris': { build: iris, sizeM: 0.38 },

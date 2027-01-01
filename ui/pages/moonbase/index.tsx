@@ -17,7 +17,7 @@ import { SEED_ATLAS } from '@/lib/lunar-atlas'
 import { BEST_SIDE_DEG, crewedPadOf } from '@/lib/lunar-atlas/baseplan'
 import { NOTHING_COVERED, clearOf, coveredBy, type Covered } from '@/lib/lunar-atlas/clearView'
 import { racePlan, raceShot, useSitedColony } from '@/lib/lunar-atlas/colonyLayout'
-import { PROJECT_TYPE_LABEL, TIME_STATUS_OPACITY, earthSideVenue } from '@/lib/lunar-atlas/display'
+import { PROJECT_TYPE_LABEL, TIME_STATUS_OPACITY } from '@/lib/lunar-atlas/display'
 import { centroidDirection, vector3ToLatLon } from '@/lib/lunar-atlas/geo'
 import type { Vec3 } from '@/lib/lunar-atlas/geo'
 import {
@@ -49,7 +49,6 @@ import MoonGlobeLazy from '@/components/lunar-atlas/MoonGlobeLazy'
 import {
   CARRIED_BY,
   SAME_VEHICLE,
-  hasOwnModel,
   displaySizeM,
 } from '@/components/lunar-atlas/ProjectModel'
 import ProjectPanel from '@/components/lunar-atlas/ProjectPanel'
@@ -94,18 +93,14 @@ export default function MoonBaseZeroIndex({ standings }: MoonBaseZeroProps) {
 
   // What the timeline is allowed to talk about.
   //
-  // A project the base cannot show — nothing placed for it and no model ever
-  // authored — has no hardware anywhere in the scene. Counting it puts a bar on
-  // the year slider's calendar for something the user then
-  // cannot find at any camera position, which is worse than omitting it: the
-  // scrubber's whole claim is that it describes the base. Today that is the
-  // seven-strong night-power field, which has no surface location in the
-  // dataset, plus Gateway (in orbit, never on the base) and ispace's HAKUTO-R.
+  // A project that stands nowhere has nothing in the scene. Counting it puts a bar on the
+  // year slider, and a company in the list of companies, for something the user then
+  // cannot find at any camera position, which is worse than omitting it: the scrubber's
+  // whole claim is that it describes the base. Today that is hardware in no race, such as
+  // the night power units built for tests on Earth, and Gateway, which is in orbit.
   //
-  // A project that IS placed stays even without a model of its own — standing
-  // as the generic shape for its type is a stand-in, not an absence. So does
-  // one that has a model but no lot yet, because the asset exists and the gap
-  // is in placement; hiding those would bury the fact that they need a home.
+  // A project that IS placed stays even without a model of its own — standing as the
+  // generic shape for its type is a stand-in, not an absence.
   //
   // Read off the unfiltered dataset on purpose: the year range and the bar
   // heights are a property of the atlas, not of whichever orgs are filtered in,
@@ -118,7 +113,7 @@ export default function MoonBaseZeroIndex({ standings }: MoonBaseZeroProps) {
         )
         .map((p) => p.id)
     )
-    return dataset.projects.filter((p) => placed.has(p.id) || hasOwnModel(p))
+    return dataset.projects.filter((p) => placed.has(p.id))
   }, [dataset.projects, dataset.sharedGoals])
 
   const yearRange = useMemo(
@@ -324,18 +319,6 @@ export default function MoonBaseZeroIndex({ standings }: MoonBaseZeroProps) {
         return a.onLadder ? rung(a.raceId) - rung(z.raceId) : z.teams - a.teams
       })
   }, [dataset, chainSlug, standings])
-
-  // What the GLOBE is told is open, which is not always what the panel has
-  // open. Opening a race dims every district except its own, and that reads as
-  // "look here" — so an Earth-side race with no district on the map should not
-  // dim the whole settlement to point at nothing. Once an Earth-side race DOES
-  // stand on a district (like Night Shift's outlier row once every entrant has
-  // its own model), pass it through so its beacon highlights and the rest of
-  // the base dims normally.
-  const globeRaceId =
-    selectedRaceId && earthSideVenue(selectedRaceId) && !layout.districts.has(selectedRaceId)
-      ? null
-      : selectedRaceId
 
   // Companies with something on the base to show.
   const companies = useMemo(() => {
@@ -818,7 +801,7 @@ export default function MoonBaseZeroIndex({ standings }: MoonBaseZeroProps) {
             focus={focus}
             trees={sitedTrees}
             organizations={dataset.organizations}
-            selectedRaceId={globeRaceId}
+            selectedRaceId={selectedRaceId}
             selectedProject={selectedProject ?? null}
             hoveredRaceId={hoveredRaceId}
             litProjectIds={litProjectIds}
