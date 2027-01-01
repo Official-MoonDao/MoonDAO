@@ -184,7 +184,7 @@ const PROPOSALS_ABI_FRAGMENT = [
   'function tempCheckApproved(uint256) view returns (bool)',
 ]
 
-const TABLELAND_QUERY_URL = 'https://tableland.network/api/v1/query'
+const TABLELAND_QUERY_URL = 'https://tableland.moondao.com/api/v1/query'
 
 /**
  * Fetch the (address, distribution) rows for a cycle. Returns
