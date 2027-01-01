@@ -2,6 +2,7 @@ import { DEFAULT_CHAIN_V5 } from 'const/defaultChain'
 import { FlagProvider } from 'const/flags'
 import { SessionProvider } from 'next-auth/react'
 import { NextQueryParamProvider } from 'next-query-params'
+import Head from 'next/head'
 import { useRouter } from 'next/router'
 import React, { useEffect, useState, useMemo, startTransition } from 'react'
 import { Chain as ChainV5 } from 'thirdweb/chains'
@@ -9,6 +10,7 @@ import { useLightMode } from '../lib/utils/hooks/useLightMode'
 import CitizenProvider from '@/lib/citizen/CitizenProvider'
 import { nextDeprizeChainPin } from '@/lib/deprize/deprizeChainPin'
 import { chainForDeprizePath } from '@/lib/deprize/route-chain'
+import { isUntrackedPath } from '@/lib/layout/fullscreenPaths'
 import {
   reportWebVitals as reportVitals,
   monitorLongTasks,
@@ -76,11 +78,27 @@ function App({ Component, pageProps: { session, ...pageProps } }: any) {
   }, [])
 
   // Initialize performance monitoring
+  const untracked = isUntrackedPath(router.pathname, router.asPath)
   useEffect(() => {
+    if (untracked) return
     monitorLongTasks()
     const cleanup = monitorPageVisibility()
     return cleanup
-  }, [])
+  }, [untracked])
+
+  // Leave an untracked page with a full page load. Other pages load analytics,
+  // which would then record this address if the reader came back to it within
+  // the same visit.
+  useEffect(() => {
+    if (!untracked) return
+    const leave = (url: string, { shallow }: { shallow: boolean }) => {
+      if (shallow) return
+      window.location.assign(url)
+      throw 'Leaving with a full page load'
+    }
+    router.events.on('routeChangeStart', leave)
+    return () => router.events.off('routeChangeStart', leave)
+  }, [untracked, router.events])
 
   const chainContextValue = useMemo(
     () => ({
@@ -97,10 +115,20 @@ function App({ Component, pageProps: { session, ...pageProps } }: any) {
 
   return (
     <SessionProvider session={session}>
-      <GTag GTAG={process.env.NEXT_PUBLIC_GTAG as string} />
-      <AttributionCapture />
-      <MetaPixel />
-      <MoonbaseEngagement />
+      {untracked && (
+        <Head>
+          {/* Backs up the header, so the next page is never told this address. */}
+          <meta name="referrer" content="no-referrer" />
+        </Head>
+      )}
+      {!untracked && (
+        <>
+          <GTag GTAG={process.env.NEXT_PUBLIC_GTAG as string} />
+          <AttributionCapture />
+          <MetaPixel />
+          <MoonbaseEngagement />
+        </>
+      )}
       <ChainContextV5.Provider value={chainContextValue}>
         <PrivyWalletContext.Provider value={walletContextValue}>
           <WalletProvider selectedChain={selectedChainV5}>

@@ -48,6 +48,12 @@ function adminToolGroups(): AdminToolGroup[] {
           description:
             "See who's visiting moondao.com, how they find us, and what they do once they arrive.",
         },
+        {
+          name: 'Sponsors',
+          href: '/admin/sponsors',
+          description:
+            'Track sponsor conversations, make a private pitch page for each company, and see how often it was read.',
+        },
       ],
     },
     {
