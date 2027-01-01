@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { DealWithViews } from '@/lib/sponsors/dealStore'
+import { DEAL_CHANGED } from '@/lib/sponsors/deals'
 import { SponsorPipelineView } from '@/components/executive/SponsorPipeline'
 
 const deal = (change: Partial<DealWithViews>): DealWithViews => ({
@@ -22,7 +23,8 @@ const deal = (change: Partial<DealWithViews>): DealWithViews => ({
 
 const mount = (deals: DealWithViews[], reply: string | null = null) => {
   const send = cy.stub().as('send').resolves(reply)
-  cy.mount(<SponsorPipelineView deals={deals} today="2026-12-28" send={send} />)
+  const reload = cy.stub().as('reload').resolves(null)
+  cy.mount(<SponsorPipelineView deals={deals} today="2026-12-28" send={send} reload={reload} />)
 }
 
 describe('<SponsorPipelineView />', () => {
@@ -71,7 +73,7 @@ describe('<SponsorPipelineView />', () => {
     cy.get('@send').should('have.been.calledWith', { action: 'unshare', id: 'd1' })
     cy.contains('button', 'Delete this company').click()
     cy.contains('button', 'Yes, delete Acme Drills').click()
-    cy.get('@send').should('have.been.calledWith', { action: 'delete', id: 'd1' })
+    cy.get('@send').should('have.been.calledWith', { action: 'delete', id: 'd1', updatedAt: 1 })
   })
 
   it('stays open after a save, so the new link is there to copy', () => {
@@ -81,10 +83,12 @@ describe('<SponsorPipelineView />', () => {
         <SponsorPipelineView
           deals={deals}
           today="2026-12-28"
-          send={async () => {
+          send={async (body) => {
+            expect(body).to.deep.equal({ action: 'share', id: 'd1', updatedAt: 1 })
             setDeals([deal({ pitch: 'Yes', pitchToken: 'b'.repeat(32), updatedAt: 2 })])
             return null
           }}
+          reload={async () => null}
         />
       )
     }
@@ -112,11 +116,68 @@ describe('<SponsorPipelineView />', () => {
   })
 
   it('keeps what was typed when a save fails', () => {
-    mount([deal({})], 'Someone else changed this deal.')
+    mount([deal({})], 'Check the website address.')
     cy.contains('button', 'Open').click()
     cy.get('[data-testid="deal-contact"]').type('Partnerships desk')
     cy.contains('button', 'Save').click()
-    cy.get('[role="alert"]').should('contain', 'Someone else changed this deal.')
+    cy.get('[role="alert"]').should('contain', 'Check the website address.')
     cy.get('[data-testid="deal-contact"]').should('have.value', 'Partnerships desk')
+    cy.contains('button', 'Load the latest version').should('not.exist')
+  })
+
+  it('keeps the typed text after someone else’s change, until the operator loads theirs', () => {
+    const Conflict = () => {
+      const [deals, setDeals] = useState([deal({ contact: 'Old desk' })])
+      return (
+        <SponsorPipelineView
+          deals={deals}
+          today="2026-12-28"
+          send={async () => DEAL_CHANGED}
+          reload={async () => {
+            setDeals([deal({ contact: 'Their desk', updatedAt: 2 })])
+            return null
+          }}
+        />
+      )
+    }
+    cy.mount(<Conflict />)
+    cy.contains('button', 'Open').click()
+    cy.get('[data-testid="deal-contact"]').clear()
+    cy.get('[data-testid="deal-contact"]').type('My desk')
+    cy.contains('button', 'Save').click()
+    cy.get('[role="alert"]').should('contain', 'What you typed is still here.')
+    cy.get('[role="alert"]').should('not.contain', 'Refresh')
+    cy.get('[data-testid="deal-contact"]').should('have.value', 'My desk')
+    cy.contains('button', 'Load the latest version').click()
+    cy.get('[data-testid="deal-contact"]').should('have.value', 'Their desk')
+    cy.get('[role="alert"]').should('not.exist')
+    cy.contains('Saved').should('not.exist')
+  })
+
+  it('warns, without blocking, when a deal is marked Signed beyond the spots', () => {
+    mount([
+      deal({ packageId: 'title' }),
+      deal({ id: 'd2', company: 'Rival Rigs', packageId: 'title', stage: 'won' }),
+    ])
+    cy.contains('li', 'Acme Drills').should('contain', 'Water Ice has no title sponsor spots left.')
+    cy.contains('button', 'Open').click()
+    cy.get('[data-testid="deal-spots"]').should('not.exist')
+    cy.get('[data-testid="deal-stage"]').select('Signed')
+    cy.get('[data-testid="deal-spots"]').should('contain', 'goes over the limit')
+    cy.contains('button', 'Save').click()
+    cy.get('@send').should('have.been.calledWithMatch', { action: 'save', id: 'd1' })
+  })
+
+  it('lets the same import file be chosen again', () => {
+    mount([], 'Acme Drills: Choose a prize.')
+    cy.contains('button', 'Import a list').click()
+    cy.get('input[type="file"]').selectFile({
+      contents: Cypress.Buffer.from('[{"name":"Acme Drills"}]'),
+      fileName: 'prospects.json',
+      mimeType: 'application/json',
+    })
+    cy.get('[role="alert"]').should('contain', 'Choose a prize.')
+    cy.get('@send').should('have.been.calledWithMatch', { action: 'import' })
+    cy.get('input[type="file"]').should('have.value', '')
   })
 })

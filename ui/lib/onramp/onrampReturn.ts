@@ -1,3 +1,4 @@
+import { isUntrackedAddress } from '../layout/fullscreenPaths'
 import type { OnrampProvider } from './providerSelection'
 
 /**
@@ -99,7 +100,8 @@ export function setOnrampReturn(path?: string): void {
   try {
     const target =
       path || sanitizeDefaultOnrampReturn(window.location.pathname, window.location.search)
-    if (!target || target === '/') return
+    // Coming back would be an in-app move from a page that has analytics loaded.
+    if (!target || target === '/' || isUntrackedAddress(target)) return
     const payload: OnrampReturn = { path: target, ts: Date.now() }
     window.localStorage.setItem(KEY, JSON.stringify(payload))
   } catch {

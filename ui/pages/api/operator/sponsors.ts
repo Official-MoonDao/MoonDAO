@@ -49,10 +49,12 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       )
     } else if (!id) {
       return res.status(400).json({ error: 'Unknown request.' })
-    } else if (body.action === 'share' || body.action === 'unshare') {
-      await setPitchLive(redis, id, body.action === 'share')
+    } else if (body.action === 'share') {
+      await setPitchLive(redis, id, true, Number(body.updatedAt))
+    } else if (body.action === 'unshare') {
+      await setPitchLive(redis, id, false)
     } else if (body.action === 'delete') {
-      await deleteDeal(redis, id)
+      await deleteDeal(redis, id, Number(body.updatedAt))
     } else {
       return res.status(400).json({ error: 'Unknown request.' })
     }

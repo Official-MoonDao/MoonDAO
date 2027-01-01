@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
 import type { DealWithViews } from '@/lib/sponsors/dealStore'
 import {
+  DEAL_CHANGED,
+  DEAL_DELETED,
   DEAL_LIMITS,
   DEAL_STAGES,
   DEAL_STAGE_LABELS,
@@ -76,14 +78,18 @@ function CopyButton({
 
 function DealEditor({
   deal,
+  deals,
   send,
+  reload,
   saved,
   onSaved,
   onDirty,
   onDone,
 }: {
   deal: DealWithViews | null
+  deals: DealWithViews[]
   send: SendAction
+  reload: () => Promise<string | null>
   saved: boolean
   onSaved: () => void
   onDirty: (dirty: boolean) => void
@@ -92,6 +98,8 @@ function DealEditor({
   const [form, setForm] = useState<DealInput>(deal ?? NEW_DEAL)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // Stays set until the latest version loads, whatever the form says meanwhile.
+  const [stale, setStale] = useState(false)
   const [confirming, setConfirming] = useState<'delete' | 'unshare' | null>(null)
   const status = useRef<HTMLSpanElement>(null)
 
@@ -105,12 +113,15 @@ function DealEditor({
     const problem = await send(body)
     setBusy(false)
     setError(problem)
+    if (problem === DEAL_CHANGED || problem === DEAL_DELETED) setStale(true)
     if (problem === null && body.action !== 'delete') onSaved()
     return problem === null
   }
   const dirty = (Object.keys(NEW_DEAL) as (keyof DealInput)[]).some(
     (key) => form[key] !== (deal ?? NEW_DEAL)[key]
   )
+  // The row already shows this for the saved deal. Here it covers what is being typed.
+  const spots = dirty ? soldOutNote({ ...form, id: deal?.id }, deals) : null
   // This site's own address: a preview keeps its deals apart from the live site.
   const url = deal?.pitchToken ? `${window.location.origin}${pitchPath(deal.pitchToken)}` : null
 
@@ -239,10 +250,33 @@ function DealEditor({
           {busy ? 'Working…' : saved && !dirty ? 'Saved' : ''}
         </span>
       </div>
-      {error && (
-        <p role="alert" className="text-sm text-rose-300">
-          {error}
+      {spots && (
+        <p className="text-sm text-amber-200" data-testid="deal-spots">
+          {spots}
         </p>
+      )}
+      {error && (
+        <div role="alert" className="text-sm text-rose-300">
+          <p>{error}</p>
+          {stale && (
+            <p className="mt-2">
+              <button
+                type="button"
+                disabled={busy}
+                className={SECONDARY}
+                onClick={async () => {
+                  setBusy(true)
+                  const problem = await reload()
+                  setBusy(false)
+                  setError(problem)
+                }}
+              >
+                Load the latest version
+              </button>{' '}
+              This replaces what you typed, so copy anything you want to keep first.
+            </p>
+          )}
+        </div>
       )}
 
       {deal && (
@@ -297,7 +331,7 @@ function DealEditor({
                   type="button"
                   disabled={busy || dirty || !deal.pitch}
                   className={`mt-3 ${SECONDARY}`}
-                  onClick={() => run({ action: 'share', id: deal.id })}
+                  onClick={() => run({ action: 'share', id: deal.id, updatedAt: deal.updatedAt })}
                 >
                   Turn on pitch page
                 </button>
@@ -326,7 +360,7 @@ function DealEditor({
             className="text-sm text-rose-300 underline disabled:opacity-50"
             onClick={() =>
               confirming === 'delete'
-                ? run({ action: 'delete', id: deal.id })
+                ? run({ action: 'delete', id: deal.id, updatedAt: deal.updatedAt })
                 : setConfirming('delete')
             }
           >
@@ -345,6 +379,7 @@ function DealItem({
   deals,
   today,
   send,
+  reload,
   open,
   onToggle,
   saved,
@@ -355,6 +390,7 @@ function DealItem({
   deals: DealWithViews[]
   today: string
   send: SendAction
+  reload: () => Promise<string | null>
   open: boolean
   onToggle: () => void
   saved: boolean
@@ -391,7 +427,9 @@ function DealItem({
       {open && (
         <DealEditor
           deal={deal}
+          deals={deals}
           send={send}
+          reload={reload}
           saved={saved}
           onSaved={onSaved}
           onDirty={onDirty}
@@ -416,6 +454,8 @@ function ImportProspects({ send, onDone }: { send: SendAction; onDone: () => voi
           onChange={async (event) => {
             const file = event.target.files?.[0]
             if (!file) return
+            // Otherwise choosing the same file again, once it is fixed, does nothing.
+            event.target.value = ''
             setError(null)
             let prospects: unknown
             try {
@@ -444,11 +484,14 @@ export function SponsorPipelineView({
   deals,
   today,
   send,
+  reload,
   notice,
 }: {
   deals: DealWithViews[]
   today: string
   send: SendAction
+  /** Fetches the saved deals again. Resolves like `send`. */
+  reload: () => Promise<string | null>
   notice?: string | null
 }) {
   const [stage, setStage] = useState<DealStage | 'open'>('open')
@@ -467,6 +510,12 @@ export function SponsorPipelineView({
     setSavedId(null)
     setPanel(next.panel ?? null)
     setOpenId(next.id ?? null)
+  }
+  const loadLatest = async () => {
+    const problem = await reload()
+    // The reloaded form holds someone else's save, not this operator's.
+    if (problem === null) setSavedId(null)
+    return problem
   }
   const totals = stageSummary(deals)
   const signed = totals.find((total) => total.stage === 'won')!
@@ -514,7 +563,9 @@ export function SponsorPipelineView({
           <h2 className="font-heading font-semibold text-white">Add a company</h2>
           <DealEditor
             deal={null}
+            deals={deals}
             send={send}
+            reload={loadLatest}
             saved={false}
             onSaved={() => onDirty(false)}
             onDirty={onDirty}
@@ -567,6 +618,7 @@ export function SponsorPipelineView({
                 deals={deals}
                 today={today}
                 send={send}
+                reload={loadLatest}
                 open={openId === deal.id}
                 onToggle={() => show(openId === deal.id ? {} : { id: deal.id })}
                 saved={savedId === deal.id}
@@ -654,6 +706,7 @@ export default function SponsorPipeline() {
       // The operator's own date, as YYYY-MM-DD.
       today={new Date().toLocaleDateString('en-CA')}
       send={request}
+      reload={() => request()}
       notice={notice}
     />
   )

@@ -74,6 +74,7 @@ export default function Layout({ children, lightMode, setLightMode }: Layout) {
 
   useTranslation('common')
 
+  const untracked = isUntrackedPath(router.pathname, router.asPath)
   const isFullscreen = FULLSCREEN_PATHS.includes(router.pathname)
   const isHomepage = router.pathname === '/' || router.pathname === '/moonbase/tour'
   // The games (Touchdown, Catch, First Tracks) own the whole viewport: no nav, search
@@ -153,14 +154,15 @@ export default function Layout({ children, lightMode, setLightMode }: Layout) {
               <ElectionBanner />
             </>
           )}
-          <AnalyticsConsent />
+          {/* It saves the landing address when the link carries a campaign tag. */}
+          {!untracked && <AnalyticsConsent />}
           {!isChromeless && <CitizenExpiredModal />}
         </ClientOnly>
       </>
 
       <ClientOnly>
         <Toaster />
-        {!isUntrackedPath(router.pathname) && <Analytics />}
+        {!untracked && <Analytics />}
       </ClientOnly>
     </div>
   )

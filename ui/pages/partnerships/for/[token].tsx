@@ -15,12 +15,12 @@ import {
 import type { GetServerSideProps } from 'next'
 import Image from 'next/image'
 import Link from 'next/link'
-import { useRouter } from 'next/router'
 import { useEffect } from 'react'
 import { packageById, prizeBySlug, type PackageId, type PublicPitch } from '@/lib/sponsors/deals'
 import Head from '@/components/layout/Head'
 
-type Props = { pitch: PublicPitch; token: string; internal: boolean }
+type PitchProps = { pitch: PublicPitch; taken: PackageId[]; token: string; internal: boolean }
+type Props = PitchProps | { unavailable: true }
 
 /** Long enough that a mail scanner or link preview is not counted as a reader. */
 const READ_AFTER_MS = 8_000
@@ -62,23 +62,20 @@ function SponsorPreview({
   )
 }
 
-export default function PitchPage({ pitch, token, internal }: Props) {
+function PageHead() {
+  return (
+    <Head
+      title="Sponsorship proposal"
+      description="A private sponsorship proposal from MoonDAO."
+      robots="noindex, nofollow"
+    />
+  )
+}
+
+function PitchPage({ pitch, taken, token, internal }: PitchProps) {
   const prize = prizeBySlug(pitch.prize)!
   const offer = packageById(pitch.packageId)!
   const isNightShift = prize.slug === 'night-shift'
-
-  // Leave with a full page load. Other pages load analytics, which would then
-  // record this address if the reader came back to it within the same visit.
-  const { events } = useRouter()
-  useEffect(() => {
-    const leave = (url: string, { shallow }: { shallow: boolean }) => {
-      if (shallow) return
-      window.location.assign(url)
-      throw 'Leaving with a full page load'
-    }
-    events.on('routeChangeStart', leave)
-    return () => events.off('routeChangeStart', leave)
-  }, [events])
 
   useEffect(() => {
     if (internal) return
@@ -106,11 +103,7 @@ export default function PitchPage({ pitch, token, internal }: Props) {
 
   return (
     <div className="min-h-screen bg-[#010208] text-white">
-      <Head
-        title="Sponsorship proposal"
-        description="A private sponsorship proposal from MoonDAO."
-        robots="noindex, nofollow"
-      />
+      <PageHead />
       <section className="relative overflow-hidden">
         <Image
           src="/assets/home-print/earthrise.webp"
@@ -194,8 +187,15 @@ export default function PitchPage({ pitch, token, internal }: Props) {
               <p className="text-xl">
                 {offer.name}, <span className="font-semibold">{formatUSD(offer.priceUSD)}</span>
               </p>
-              {offer.availability !== 'Open' && (
-                <p className="mt-1 text-white/75">{offer.availability}.</p>
+              {taken.includes(offer.id) ? (
+                <p className="mt-1 font-semibold text-moon-gold" data-testid="pitch-taken">
+                  This level is already taken for {prize.name}. Book a call and we will find another
+                  way to work together.
+                </p>
+              ) : (
+                offer.availability !== 'Open' && (
+                  <p className="mt-1 text-white/75">{offer.availability}.</p>
+                )
               )}
               <p className="mt-2 text-white/75">
                 {formatUSD(offer.purseUSD)} goes to the prize purse and{' '}
@@ -218,7 +218,9 @@ export default function PitchPage({ pitch, token, internal }: Props) {
                     </p>
                     <p className="mt-1 text-sm text-white/70">
                       {item.includes.join('. ')}.
-                      {item.availability !== 'Open' && ` ${item.availability}.`}
+                      {taken.includes(item.id)
+                        ? ` Already taken for ${prize.name}.`
+                        : item.availability !== 'Open' && ` ${item.availability}.`}
                     </p>
                   </li>
                 ))}
@@ -272,15 +274,45 @@ export default function PitchPage({ pitch, token, internal }: Props) {
   )
 }
 
+function TryAgain() {
+  return (
+    <div className="min-h-screen bg-[#010208] text-white">
+      <PageHead />
+      <div className="mx-auto max-w-xl px-6 pb-24 pt-32">
+        <h1 className="font-heading text-4xl font-semibold leading-tight">
+          This page could not load just now
+        </h1>
+        <p className="mt-5 text-lg text-white/85">
+          Please try again shortly. If it keeps happening, write to{' '}
+          <a
+            href={`mailto:${PARTNERSHIPS_EMAIL}`}
+            className={`underline underline-offset-4 hover:text-moon-gold ${focusRing}`}
+          >
+            {PARTNERSHIPS_EMAIL}
+          </a>
+          .
+        </p>
+      </div>
+    </div>
+  )
+}
+
+export default function PitchRoute(props: Props) {
+  return 'unavailable' in props ? <TryAgain /> : <PitchPage {...props} />
+}
+
 export const getServerSideProps: GetServerSideProps<Props> = async ({ params, query, res }) => {
   res.setHeader('Cache-Control', 'private, no-store')
   res.setHeader('X-Robots-Tag', 'noindex, nofollow')
   // The address is the key to this page, so it is never passed on.
   res.setHeader('Referrer-Policy', 'no-referrer')
-  const { getDealRedis, readPitch } = await import('@/lib/sponsors/dealStore')
-  const redis = getDealRedis()
+  const { loadPitchPage } = await import('@/lib/sponsors/dealStore')
   const token = String(params?.token ?? '')
-  const pitch = redis ? await readPitch(redis, token) : null
-  if (!pitch) return { notFound: true }
-  return { props: { pitch, token, internal: query.internal === '1' } }
+  const { page, failed } = await loadPitchPage(token)
+  if (failed) {
+    res.statusCode = 503
+    return { props: { unavailable: true } }
+  }
+  if (!page) return { notFound: true }
+  return { props: { ...page, token, internal: query.internal === '1' } }
 }

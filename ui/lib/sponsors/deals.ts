@@ -1,4 +1,5 @@
 import {
+  PRIZE_STATUS_NOTE,
   SPONSORED_PRIZES,
   SPONSOR_PACKAGES,
   formatUSD,
@@ -163,7 +164,7 @@ export function parseProspects(raw: unknown): { deals: DealInput[]; errors: stri
       (option) => option.slug === prizeName || option.name.toLowerCase() === prizeName
     )
     const offer = SPONSOR_PACKAGES.find((option) => packageName.includes(option.id))
-    const notes = [
+    const research = [
       text(row.whyNow) && `Why now: ${text(row.whyNow)}`,
       text(row.role) && `Who to ask for: ${text(row.role)}`,
       text(row.conflict) && `Check first: ${text(row.conflict)}`,
@@ -176,7 +177,8 @@ export function parseProspects(raw: unknown): { deals: DealInput[]; errors: stri
     ]
       .filter(Boolean)
       .join('\n\n')
-      .slice(0, DEAL_LIMITS.notes)
+    // A cut through an emoji leaves half a character, which storage cannot read back.
+    const notes = research.slice(0, DEAL_LIMITS.notes).replace(/[\uD800-\uDBFF]$/, '')
     const parsed = parseDeal({
       ...EMPTY,
       company: name,
@@ -188,6 +190,11 @@ export function parseProspects(raw: unknown): { deals: DealInput[]; errors: stri
     if ('error' in parsed) {
       errors.push(`${label}: ${parsed.error}`)
       return
+    }
+    if (notes.length < research.length) {
+      errors.push(
+        `${label}: notes were cut to ${DEAL_LIMITS.notes.toLocaleString('en-US')} characters.`
+      )
     }
     seen.add(companyKey(name))
     deals.push(parsed.deal)
@@ -220,21 +227,29 @@ export function dealsDue<T extends DealInput>(deals: T[], today: string): T[] {
 
 const PACKAGE_SPOTS: Partial<Record<PackageId, number>> = { title: 1, partner: 4 }
 
-/** Set when this sponsorship is already sold out on this prize. */
-export function soldOutNote(deal: Deal, deals: Deal[]): string | null {
-  const spots = PACKAGE_SPOTS[deal.packageId]
-  if (!spots || !isOpen(deal)) return null
-  const signed = deals.filter(
-    (other) =>
-      other.id !== deal.id &&
-      other.stage === 'won' &&
-      other.prize === deal.prize &&
-      other.packageId === deal.packageId
-  )
-  if (signed.length < spots) return null
-  return `${prizeBySlug(deal.prize)?.name} has no ${packageById(
+/** The sponsorships these signed deals have sold out on this prize. */
+export function soldOutPackages(prize: PrizeSlug, deals: DealInput[]): PackageId[] {
+  const signed = deals.filter((deal) => deal.stage === 'won' && deal.prize === prize)
+  return SPONSOR_PACKAGES.map((item) => item.id).filter((id) => {
+    const spots = PACKAGE_SPOTS[id]
+    return !!spots && signed.filter((deal) => deal.packageId === id).length >= spots
+  })
+}
+
+/**
+ * Set when other companies have signed every spot for this sponsorship on this
+ * prize. A signed deal gets a note too, because it is one more than fits.
+ */
+export function soldOutNote(deal: DealInput & { id?: string }, deals: Deal[]): string | null {
+  if (deal.stage === 'lost') return null
+  const others = deals.filter((other) => other.id !== deal.id)
+  if (!soldOutPackages(deal.prize, others).includes(deal.packageId)) return null
+  const none = `${prizeBySlug(deal.prize)?.name} has no ${packageById(
     deal.packageId
-  )?.name.toLowerCase()} spots left.`
+  )?.name.toLowerCase()} spots left`
+  return deal.stage === 'won'
+    ? `${none}. Marking this deal Signed goes over the limit.`
+    : `${none}.`
 }
 
 export type PublicPitch = {
@@ -260,17 +275,30 @@ export function pitchPath(token: string): string {
 
 export const PITCH_TOKEN = /^[A-Za-z0-9_-]{32}$/
 
+/**
+ * Shown when the deal on screen is older than the saved one. The form keeps
+ * what was typed and offers to load the saved deal.
+ */
+export const DEAL_CHANGED =
+  'Someone else changed this deal after you opened it, so your change was not made. What you typed is still here.'
+export const DEAL_DELETED =
+  'Someone else deleted this deal after you opened it. What you typed is still here.'
+
 /** A message for an operator to edit and send themselves. Nothing sends it. */
 export function sponsorEmailDraft(deal: DealInput, pitchUrl: string | null): string {
   const prize = prizeBySlug(deal.prize)!
   const offer = packageById(deal.packageId)!
+  const preparing = prize.status === 'preparing'
   return [
     'Hi [first name],',
-    `MoonDAO runs ${prize.name}, a prize for ${prize.goal}. I'm writing because I think it fits ${deal.company}.`,
+    `MoonDAO ${preparing ? 'is preparing' : 'runs'} ${prize.name}, a prize for ${
+      prize.goal
+    }. I'm writing because I think it fits ${deal.company}.`,
     deal.pitch || '[One or two sentences on why this fits them.]',
     `The ${offer.name.toLowerCase()} package is ${formatUSD(offer.priceUSD)}. ${formatUSD(
       offer.purseUSD
     )} of it goes to the prize purse.`,
+    preparing ? PRIZE_STATUS_NOTE.preparing : '',
     pitchUrl ? `I put the details on one page for you: ${pitchUrl}` : '',
     'Would you have 20 minutes in the next couple of weeks? If someone else handles this, I’d be grateful for an introduction.',
   ]

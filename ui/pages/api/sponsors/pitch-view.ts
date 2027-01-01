@@ -3,7 +3,10 @@ import withMiddleware from 'middleware/withMiddleware'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { countPitchView, getDealRedis } from '@/lib/sponsors/dealStore'
 
-/** Counts one reading of a live pitch page. Keeps a number and nothing else. */
+/**
+ * Counts one reading of a live pitch page. The count is not linked to a reader.
+ * The site's rate limiter, used here as on other routes, briefly keeps an IP address.
+ */
 async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST')

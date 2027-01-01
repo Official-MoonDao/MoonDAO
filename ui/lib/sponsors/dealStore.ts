@@ -2,11 +2,15 @@
 import { Redis } from '@upstash/redis'
 import { randomBytes } from 'crypto'
 import {
+  DEAL_CHANGED,
+  DEAL_DELETED,
   PITCH_TOKEN,
   companyKey,
   publicPitch,
+  soldOutPackages,
   type Deal,
   type DealInput,
+  type PackageId,
   type PublicPitch,
 } from './deals'
 
@@ -41,8 +45,6 @@ const newId = () => `d${randomBytes(8).toString('hex')}`
 
 export class DealConflict extends Error {}
 
-const CHANGED = 'Someone else changed this deal. Refresh to see their changes.'
-
 // Checks the version and writes in one step, so two saves cannot both pass.
 // An empty new value deletes the deal.
 export const SWAP_DEAL_SCRIPT = `
@@ -62,7 +64,7 @@ async function swapDeal(redis: DealRedis, saved: Deal, next: Deal | null): Promi
     [keys().deals],
     [saved.id, String(saved.updatedAt), next ? JSON.stringify(next) : '']
   )
-  if (Number(swapped) !== 1) throw new DealConflict(CHANGED)
+  if (Number(swapped) !== 1) throw new DealConflict(DEAL_CHANGED)
 }
 
 export async function listDeals(redis: DealRedis): Promise<DealWithViews[]> {
@@ -99,9 +101,9 @@ export async function saveDeal(
     return deal
   }
   const saved = await redis.hget<Deal>(deals, existing.id)
-  if (!saved) throw new DealConflict('This deal was deleted. Refresh the page.')
+  if (!saved) throw new DealConflict(DEAL_DELETED)
   if (saved.updatedAt !== existing.seenUpdatedAt) {
-    throw new DealConflict(CHANGED)
+    throw new DealConflict(DEAL_CHANGED)
   }
   if (saved.pitchToken && !input.pitch) {
     throw new DealConflict('Turn off the pitch page before you clear its pitch.')
@@ -139,16 +141,24 @@ export async function importDeals(
   return { added: fresh.length, skipped: inputs.length - fresh.length }
 }
 
-/** Turns the pitch page on or off. Turning it off kills the old link for good. */
+/**
+ * Turns the pitch page on or off. Turning it off kills the old link for good.
+ * Turning it on checks `seenUpdatedAt`, so nobody publishes a pitch they have
+ * not read. Turning it off never does: it has to work from an old screen too.
+ */
 export async function setPitchLive(
   redis: DealRedis,
   id: string,
   live: boolean,
+  seenUpdatedAt?: number,
   now = Date.now()
 ): Promise<Deal> {
   const { deals, tokens } = keys()
   const saved = await redis.hget<Deal>(deals, id)
-  if (!saved) throw new DealConflict('This deal was deleted. Refresh the page.')
+  if (!saved) throw new DealConflict(DEAL_DELETED)
+  if (live && seenUpdatedAt !== undefined && saved.updatedAt !== seenUpdatedAt) {
+    throw new DealConflict(DEAL_CHANGED)
+  }
   if (live && !saved.pitch) {
     throw new DealConflict('Write the pitch first. It is the part they will read.')
   }
@@ -167,10 +177,16 @@ export async function setPitchLive(
   return deal
 }
 
-export async function deleteDeal(redis: DealRedis, id: string): Promise<void> {
+/** Deletes the deal the operator was looking at. A newer version is kept. */
+export async function deleteDeal(
+  redis: DealRedis,
+  id: string,
+  seenUpdatedAt: number
+): Promise<void> {
   const { deals, tokens, views } = keys()
   const saved = await redis.hget<Deal>(deals, id)
   if (!saved) return
+  if (saved.updatedAt !== seenUpdatedAt) throw new DealConflict(DEAL_CHANGED)
   await swapDeal(redis, saved, null)
   if (saved.pitchToken) await redis.hdel(tokens, saved.pitchToken)
   await redis.hdel(views, id)
@@ -191,7 +207,42 @@ export async function readPitch(redis: DealRedis, token: unknown): Promise<Publi
   return deal ? publicPitch(deal) : null
 }
 
-/** Adds one to the count for a live page. Nothing about the reader is kept. */
+export type PitchPage = {
+  pitch: PublicPitch
+  /** Sponsorships other companies have sold out on this prize. */
+  taken: PackageId[]
+}
+
+/** A live pitch for its page. Of the other deals, only `taken` leaves here. */
+export async function readPitchPage(redis: DealRedis, token: unknown): Promise<PitchPage | null> {
+  const deal = await dealForToken(redis, token)
+  if (!deal) return null
+  const stored = await redis.hgetall<Deal>(keys().deals)
+  const others = Object.values(stored ?? {}).filter((other) => other.id !== deal.id)
+  return { pitch: publicPitch(deal), taken: soldOutPackages(deal.prize, others) }
+}
+
+/**
+ * For the pitch page's server side. `failed` means storage did not answer,
+ * which says nothing about whether the link is good.
+ */
+export async function loadPitchPage(
+  token: unknown,
+  redis: DealRedis | null = getDealRedis()
+): Promise<{ page: PitchPage | null; failed: boolean }> {
+  try {
+    return { page: redis ? await readPitchPage(redis, token) : null, failed: false }
+  } catch (error) {
+    // Storage errors quote the command, which holds the link's token.
+    console.error('[partnerships/for] storage request failed:', (error as Error)?.name)
+    return { page: null, failed: true }
+  }
+}
+
+/**
+ * Adds one to the count for a live page. The count is not linked to a reader.
+ * The rate limiter on the route that calls this briefly keeps an IP address.
+ */
 export async function countPitchView(redis: DealRedis, token: unknown): Promise<boolean> {
   const deal = await dealForToken(redis, token)
   if (!deal) return false
