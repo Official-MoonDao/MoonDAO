@@ -1,0 +1,47 @@
+/* A private pitch to one company. Sits on the homepage's `.root` tokens
+   (CitizenHome.module.css) and shares the look of Partnerships.module.css. */
+
+/* What we wrote to them. Line breaks are kept as typed. */
+.pitch {
+  max-width: 48ch;
+  font-size: clamp(1.1875rem, 1.5vw, 1.4375rem);
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.preview {
+  margin: 0;
+  padding: clamp(1.5rem, 3.5vw, 2.75rem);
+  border: 1px solid var(--rule);
+  border-radius: 1rem;
+  background: var(--panel);
+  overflow-wrap: anywhere;
+}
+
+.preview strong {
+  color: var(--sun);
+  font-weight: inherit;
+}
+
+.credit {
+  margin-top: 1.5rem;
+  color: var(--muted);
+}
+
+.preview figcaption {
+  max-width: 52ch;
+  margin-top: 1.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rule);
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+.words {
+  display: grid;
+  gap: 1rem;
+  max-width: 62ch;
+  color: var(--muted);
+  font-size: 1.125rem;
+}

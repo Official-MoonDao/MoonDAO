@@ -62,6 +62,7 @@ export const FULLSCREEN_PATHS: string[] = [
   '/admin/citizen-invites',
   '/admin/financial-overview',
   '/admin/renewals',
+  '/admin/sponsors',
   '/final-reports',
   '/contributions',
   '/contributions/evaluate',

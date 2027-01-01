@@ -37,6 +37,18 @@ describe('buildBugReportHref', () => {
     expect(new URL(href).searchParams.get('page-url')).to.eq('https://moondao.com/citizen')
     expect(href).to.not.include('secret-token')
   })
+
+  it('drops the secret part of a pitch page’s address', () => {
+    for (const page of ['/partnerships/for/secret-token', '/fr/Partnerships/for/secret-token/x']) {
+      const href = buildBugReportHref({
+        pageUrl: `https://moondao.com${page}`,
+        environment: formatBugReportEnvironment({ chain: 'mainnet' }),
+      })
+
+      expect(href).to.not.include('secret-token')
+      expect(new URL(href).searchParams.get('page-url')).to.match(/\/partnerships\/for\/$/i)
+    }
+  })
 })
 
 describe('<ReportBugButton />', () => {
