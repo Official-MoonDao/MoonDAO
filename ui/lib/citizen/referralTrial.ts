@@ -182,6 +182,11 @@ export function decideReferral(input: {
   yearPriceWei: bigint
   /** The reward CitizenCheckoutV3 sets, when this person paid through it. */
   checkoutRewardWei?: bigint
+  /**
+   * The same reward, whoever this person paid. With the price lock on, half of
+   * the NFT contract's own price is twice as much as V3 pays.
+   */
+  maxRewardWei?: bigint
 }): ReferralDecision {
   const paid = hasPaidForYear({
     expiresAt: input.expiresAt,
@@ -199,7 +204,9 @@ export function decideReferral(input: {
       ? { next: 'close' }
       : { next: 'wait' }
   }
-  const rewardWei = input.checkoutRewardWei ?? referralRewardWei(input.yearPriceWei)
+  const half = referralRewardWei(input.yearPriceWei)
+  const max = input.maxRewardWei ?? half
+  const rewardWei = input.checkoutRewardWei ?? (half > max ? max : half)
   if (rewardWei <= BigInt(0)) return { next: 'review', rewardWei, reason: 'price_unavailable' }
   // While a trial is being set up the wallet can add time for free, so an
   // expiry that was already long the first time we looked proves nothing.

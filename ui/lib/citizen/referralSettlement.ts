@@ -119,6 +119,8 @@ async function readPayment(tokenId: string) {
     paidReferrer:
       referrerOf && referrerOf !== ZERO_ADDRESS ? String(referrerOf).toLowerCase() : null,
     checkoutRewardWei: hasPaid ? BigInt(referralWei.toString()) : undefined,
+    /** What V3 pays for anyone. Zero until it opens. */
+    maxRewardWei: referralWei?.gt(0) ? BigInt(referralWei.toString()) : undefined,
   }
 }
 
