@@ -282,7 +282,7 @@ Recommendation: **Senators allocate in v1**, with the public feed as the ballot.
 
 This is the piece that actually reduces administrative overhead. Policy without UI will fail the same way `#wdygdtw` failed.
 
-**Use `/contributions` + the published sheet as the system of record.** It already has a citizen-gated submit path, a public feed, Discord announce-on-new-row (`/api/cron/contribution-notifications`), and an XP verifier. Coordinape should be a write-through or retired — do not ask leads to post in two places.
+**Use `/contributions` + the published sheet as the system of record.** It already has a citizen-gated submit path, a public feed, Discord announce-on-new-row (`/api/contributions/notify`), and an XP verifier. Coordinape should be a write-through or retired — do not ask leads to post in two places.
 
 Required product changes:
 
@@ -364,7 +364,7 @@ v1: one form, one feed, project tags, senator allocation at quarter end. If the 
 
 | Step | Owner | Mechanism |
 |---|---|---|
-| Detect missed week | Cron (same pattern as `contribution-notifications`) | No row with `projectId` + week |
+| Detect missed week | Cron | No row with `projectId` + week |
 | Warn (1st miss) | Bot / Discord + in-app banner | No reward change |
 | 10% vMOONEY cut (2nd) | EB in Operator Panel | Stored penalty flag; allocate panel reads it |
 | Retro ineligible (3+) | EB confirm | Sets `eligible = 0` (already exists) |

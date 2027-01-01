@@ -1,61 +1,139 @@
 /// <reference types="node" />
 import { expect } from 'chai'
-import fs from 'fs'
-import path from 'path'
 import type { Contribution } from '../lib/contributions/getSheetContributions'
-import {
-  buildContent,
-  FIRST_RUN_ANNOUNCE_WINDOW_MS,
-  isWithinAnnounceWindow,
-  parseContributionTimestamp,
-  suppressLinkPreviews,
-} from '../lib/contributions/notifyNewContributions'
+import { buildContent, suppressLinkPreviews } from '../lib/contributions/notifyNewContributions'
 
-describe('contribution Discord announce window', () => {
-  const now = Date.UTC(2026, 9, 6, 22, 0, 0) // 2026-10-06T22:00:00Z
+const ROW = {
+  id: 7,
+  author: '0x1234567890abcdef1234567890abcdef12345678',
+  title: 'Lunar demo',
+  description: 'A write-up',
+  area: 'community',
+  links: '',
+  cycleId: 1,
+  createdAt: 0,
+  origin: 0,
+  hidden: 0,
+}
 
-  it('parses the Google Sheet timestamp format', () => {
-    expect(parseContributionTimestamp('10/6/2026 15:44:02')).to.equal(
-      Date.UTC(2026, 9, 6, 15, 44, 2)
-    )
-    expect(parseContributionTimestamp('4/9/2026 1:53:53')).to.equal(Date.UTC(2026, 3, 9, 1, 53, 53))
-    expect(parseContributionTimestamp('10/6/2026 8:11:42 PM')).to.equal(
-      Date.UTC(2026, 9, 6, 20, 11, 42)
-    )
+describe('contribution notify route', () => {
+  const originalFetch = global.fetch
+  const replaced: [string, NodeModule | undefined][] = []
+  const savedEnv: Record<string, string | undefined> = {}
+  let handler: (req: any, res: any) => Promise<void>
+  let row: any
+  let discordOk: boolean
+  let posted: { url: string; body: any }[]
+  const keys = new Map<string, string>()
+
+  function replaceModule(id: string, exports: Record<string, unknown>) {
+    const file = require.resolve(id)
+    replaced.push([file, require.cache[file]])
+    require.cache[file] = { id: file, filename: file, exports, loaded: true } as any
+  }
+  function reload(id: string) {
+    const file = require.resolve(id)
+    replaced.push([file, require.cache[file]])
+    delete require.cache[file]
+    return require(file)
+  }
+
+  before(function () {
+    this.timeout(30_000) // compiles the route
+    for (const name of ['UPSTASH_REDIS_URL', 'UPSTASH_REDIS_TOKEN', 'DISCORD_BOT_TOKEN']) {
+      savedEnv[name] = process.env[name]
+      process.env[name] = 'test'
+    }
+    replaceModule('@upstash/redis', {
+      Redis: class {
+        async set(key: string, value: string) {
+          if (keys.has(key)) return null
+          keys.set(key, value)
+          return 'OK'
+        }
+        async del(key: string) {
+          keys.delete(key)
+        }
+      },
+    })
+    replaceModule('../middleware/rateLimit', {
+      rateLimit: async (_req: any, _res: any, next: () => void) => next(),
+    })
+    replaceModule('../lib/thirdweb/serverClient', { serverClient: {} })
+    replaceModule('../lib/tableland/queryTable', {
+      __esModule: true,
+      default: async (_chain: unknown, statement: string) =>
+        /FROM CONTRIBUTIONS/i.test(statement) ? [row] : [],
+    })
+    reload('../lib/contributions/getOnchainContributions')
+    reload('../lib/contributions/notifyNewContributions')
+    handler = reload('../pages/api/contributions/notify').default
   })
 
-  it('rejects timestamps that are not real dates', () => {
-    expect(parseContributionTimestamp('')).to.equal(null)
-    expect(parseContributionTimestamp('not a date')).to.equal(null)
-    expect(parseContributionTimestamp('13/40/2026 10:00:00')).to.equal(null)
-    expect(parseContributionTimestamp('2/31/2026 10:00:00')).to.equal(null)
+  after(() => {
+    for (const [file, original] of replaced) {
+      if (original) require.cache[file] = original
+      else delete require.cache[file]
+    }
+    for (const [name, value] of Object.entries(savedEnv)) {
+      if (value === undefined) delete process.env[name]
+      else process.env[name] = value
+    }
+    global.fetch = originalFetch
   })
 
-  it('announces the last 14 days on the first poll and seeds older rows', () => {
-    expect(isWithinAnnounceWindow('10/6/2026 8:11:42', now)).to.equal(true)
-    expect(isWithinAnnounceWindow('9/23/2026 0:00:00', now)).to.equal(true)
-    expect(isWithinAnnounceWindow('9/22/2026 21:00:00', now)).to.equal(false)
-    expect(isWithinAnnounceWindow('4/9/2026 1:53:53', now)).to.equal(false)
-    expect(isWithinAnnounceWindow('nonsense', now)).to.equal(false)
-    expect(FIRST_RUN_ANNOUNCE_WINDOW_MS).to.equal(14 * 24 * 60 * 60 * 1000)
-  })
-})
-
-describe('contribution notification cron', () => {
-  const workflow = fs.readFileSync(
-    path.join(__dirname, '../../.github/workflows/contribution-notifications.yml'),
-    'utf8'
-  )
-
-  it('posts to www so the apex 307 cannot swallow the poll', () => {
-    expect(workflow).to.include('https://www.moondao.com')
-    expect(workflow).to.not.match(/BASE="\$\{SITE_URL:-https:\/\/moondao\.com\}"/)
-    expect(workflow).to.include('http://moondao.com|https://moondao.com')
+  beforeEach(() => {
+    row = { ...ROW, createdAt: Math.floor(Date.now() / 1000) }
+    discordOk = true
+    posted = []
+    keys.clear()
+    global.fetch = (async (url: string, init: any) => {
+      posted.push({ url, body: JSON.parse(init.body) })
+      return { ok: discordOk, status: 500, text: async () => '' }
+    }) as any
   })
 
-  it('fails the job unless the notifier reports ok', () => {
-    expect(workflow).to.include('"ok":true')
-    expect(workflow).to.include('exit 1')
+  async function call() {
+    const res: any = {
+      status(code: number) {
+        res.statusCode = code
+        return res
+      },
+      json(body: unknown) {
+        res.body = body
+        return res
+      },
+    }
+    await handler({ method: 'POST', body: { id: 7 }, headers: {} }, res)
+    return { status: res.statusCode, body: res.body }
+  }
+
+  it('announces a new onchain row once', async () => {
+    expect(await call()).to.deep.equal({ status: 200, body: { posted: true } })
+    expect(await call()).to.deep.equal({ status: 200, body: { posted: false, duplicate: true } })
+    expect(posted).to.have.length(1)
+    expect(posted[0].url).to.match(/discord\.com\/api\/v10\/channels\/\d+\/messages$/)
+    expect(posted[0].body.content).to.include('**Lunar demo** · Community Growth & Engagement')
+    expect(posted[0].body.allowed_mentions).to.deep.equal({ parse: [] })
+  })
+
+  it('skips a row older than a day', async () => {
+    row.createdAt -= 25 * 60 * 60
+    expect(await call()).to.deep.equal({ status: 200, body: { posted: false } })
+    expect(posted).to.have.length(0)
+  })
+
+  it('can be retried after Discord fails', async () => {
+    const originalError = console.error
+    console.error = () => {}
+    try {
+      discordOk = false
+      expect((await call()).status).to.equal(502)
+    } finally {
+      console.error = originalError
+    }
+    discordOk = true
+    expect((await call()).body).to.deep.equal({ posted: true })
   })
 })
 
