@@ -130,9 +130,9 @@ export default function GoalDePrizeDetail({
   const status = demoMarket
     ? 'This is a demo market. No ETH moves.'
     : canPredict
-    ? 'Predict the winner for free now. Betting with ETH opens soon.'
+    ? 'Predict the winner for free now. Betting with ETH is not open.'
     : hasRace
-    ? 'The market for this race opens soon.'
+    ? 'There is no market for this race yet.'
     : 'No funded team has entered this race yet, so there is no market.'
 
   return (
