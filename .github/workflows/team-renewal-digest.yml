@@ -1,0 +1,47 @@
+name: Team renewal digest
+permissions:
+  contents: read
+# Mondays at 14:23 UTC. Posts to the operators' private Discord channel in
+# TEAM_RENEWAL_CHANNEL_ID. Until that is set on the site, nothing is posted.
+on:
+  schedule:
+    - cron: '23 14 * * 1'
+  workflow_dispatch:
+    inputs:
+      live:
+        description: 'Pass 1 to post. Anything else, including the default, is a dry run.'
+        required: false
+        default: '0'
+        type: string
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call the Team renewal digest
+        env:
+          SITE_URL: ${{ secrets.MOONDAO_SITE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          LIVE_INPUT: ${{ github.event.inputs.live }}
+        run: |
+          # The apex redirects to www, and curl drops Authorization across hosts.
+          BASE="${SITE_URL:-https://www.moondao.com}"
+          BASE="${BASE%/}"
+          case "$BASE" in
+            http://moondao.com|https://moondao.com) BASE="https://www.moondao.com" ;;
+          esac
+          URL="$BASE/api/cron/team-renewal-digest"
+          if [ "${GITHUB_EVENT_NAME}" != "workflow_dispatch" ] || [ "${LIVE_INPUT}" = "1" ]; then
+            URL="${URL}?live=1"
+          fi
+          body_file="$(mktemp)"
+          trap 'rm -f "$body_file"' EXIT
+          http_code="$(curl -sS -o "$body_file" -w "%{http_code}" -X POST "$URL" \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -H "Accept: application/json" || true)"
+          if [ "$http_code" != "200" ]; then
+            echo "Team renewal digest HTTP ${http_code}" >&2
+            exit 1
+          fi
+          # Counts only. Team names stay in Discord.
+          jq -c '{posted, configured, live, teams, unread, nothingDue}' "$body_file"

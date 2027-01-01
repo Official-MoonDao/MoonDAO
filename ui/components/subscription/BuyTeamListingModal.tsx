@@ -11,9 +11,15 @@ import {
 } from 'const/config'
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { prepareContractCall, sendAndConfirmTransaction, toUnits } from 'thirdweb'
+import { prepareContractCall, sendTransaction, toUnits } from 'thirdweb'
 import CitizenContext from '@/lib/citizen/citizen-context'
 import useCitizenEmail from '@/lib/citizen/useCitizenEmail'
+import {
+  confirmPayment,
+  forgetPayment,
+  rememberPayment,
+  unfinishedPayment,
+} from '@/lib/marketplace/listingPayment'
 import { postMarketplacePurchase } from '@/lib/marketplace/purchaseNotification'
 import {
   computePurchasePrice,
@@ -24,6 +30,7 @@ import {
 import { ownerHref } from '@/lib/project/projectOwnerId'
 import useOwnerNFT from '@/lib/project/useOwnerNFT'
 import { generatePrettyLink } from '@/lib/subscription/pretty-links'
+import { TransactionRevertedError } from '@/lib/thirdweb/assertTxSucceeded'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import client from '@/lib/thirdweb/client'
 import useContract from '@/lib/thirdweb/hooks/useContract'
@@ -37,6 +44,9 @@ import IPFSRenderer from '../layout/IPFSRenderer'
 import Input from '../layout/Input'
 import Modal from '../layout/Modal'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
+
+const PAID_BUT_UNFINISHED =
+  'Your payment was sent, but we could not confirm your order. Press Finish my order to try again. You will not be charged twice. If it keeps failing, email info@moondao.com.'
 
 type BuyListingModalProps = {
   selectedChain: any
@@ -75,6 +85,12 @@ export default function BuyTeamListingModal({
   })
   const [isLoading, setIsLoading] = useState<boolean>(false)
   const [giftLink, setGiftLink] = useState<string>()
+  // The buyer paid, but the order isn't finished. Trying again must not pay again.
+  const [hasPaid, setHasPaid] = useState(false)
+
+  useEffect(() => {
+    setHasPaid(Boolean(unfinishedPayment(account?.address, listing.id)))
+  }, [account?.address, listing.id])
 
   const citizenEmail = useCitizenEmail(citizen)
 
@@ -210,11 +226,13 @@ export default function BuyTeamListingModal({
     const price = purchasePrice
 
     setIsLoading(true)
-    let transactionHash
+    let transactionHash = unfinishedPayment(account.address, listing.id)
 
     try {
       // Execute the transaction
-      if (numericPrice <= 0) {
+      if (transactionHash) {
+        // Already paid: only the order is left to finish.
+      } else if (numericPrice <= 0) {
         transactionHash = 'none'
       } else if (listing.currency === 'ETH') {
         // buy with eth
@@ -259,11 +277,21 @@ export default function BuyTeamListingModal({
           method: 'transfer' as string,
           params: [resolvedRecipient, toUnits(String(price), currencyDecimals[listing.currency])],
         })
-        const receipt = await sendAndConfirmTransaction({
+        const tx = await sendTransaction({
           transaction,
           account,
         })
-        transactionHash = receipt?.transactionHash
+        transactionHash = tx?.transactionHash
+      }
+
+      if (transactionHash && transactionHash !== 'none') {
+        rememberPayment(account.address, listing.id, transactionHash)
+        setHasPaid(true)
+        await confirmPayment({
+          client,
+          chain: selectedChain,
+          transactionHash: transactionHash as `0x${string}`,
+        })
       }
 
       if (transactionHash) {
@@ -332,6 +360,10 @@ export default function BuyTeamListingModal({
         })
 
         if (success) {
+          if (!isGift || returnedGiftLink) {
+            forgetPayment(account.address, listing.id)
+            setHasPaid(false)
+          }
           if (isGift && returnedGiftLink) {
             // Keep the modal open so the buyer can copy/share the gift link.
             setGiftLink(returnedGiftLink)
@@ -357,6 +389,12 @@ export default function BuyTeamListingModal({
           })
         } else {
           console.log(responseMessage)
+          if (transactionHash !== 'none') {
+            // Keep the form open, so they can finish the order they paid for.
+            toast.error(PAID_BUT_UNFINISHED, { duration: 12000 })
+            setIsLoading(false)
+            return
+          }
           toast.error('Purchase failed. Please contact support.', {
             duration: 10000,
           })
@@ -366,7 +404,14 @@ export default function BuyTeamListingModal({
       setEnabled(false)
     } catch (err: any) {
       console.log(err)
-      if (err && !err.message.startsWith('user rejected transaction')) {
+      if (err instanceof TransactionRevertedError) {
+        // No money moved, so they can pay again.
+        forgetPayment(account.address, listing.id)
+        setHasPaid(false)
+        toast.error(err.message)
+      } else if (unfinishedPayment(account.address, listing.id)) {
+        toast.error(PAID_BUT_UNFINISHED, { duration: 12000 })
+      } else if (err && !err.message.startsWith('user rejected transaction')) {
         toast.error(err.message)
       }
     } finally {
@@ -549,7 +594,7 @@ export default function BuyTeamListingModal({
               </div>
             </div>
           )}
-          {isUsdcListing && account?.address && !hasEnoughUsdc && (
+          {isUsdcListing && account?.address && !hasEnoughUsdc && !hasPaid && (
             <div data-testid="marketplace-usdc-onramp" className="w-full flex flex-col gap-3">
               <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3">
                 <p className="text-amber-100 text-sm font-medium">
@@ -606,11 +651,19 @@ export default function BuyTeamListingModal({
               )}
             </div>
           )}
-          {(!isUsdcListing || !account?.address || hasEnoughUsdc) && (
+          {(!isUsdcListing || !account?.address || hasEnoughUsdc || hasPaid) && (
             <PrivyWeb3Button
               v5
               requiredChain={DEFAULT_CHAIN_V5}
-              label={isLoading ? 'Processing...' : resolvedRecipient ? 'Buy' : 'Loading vendor...'}
+              label={
+                isLoading
+                  ? 'Processing...'
+                  : hasPaid
+                  ? 'Finish my order'
+                  : resolvedRecipient
+                  ? 'Buy'
+                  : 'Loading vendor...'
+              }
               action={async () => {
                 if (!resolvedRecipient)
                   return toast.error(
@@ -628,7 +681,7 @@ export default function BuyTeamListingModal({
                   )
                     return toast.error('Please fill out all fields.')
                 }
-                if (isUsdcListing && !hasEnoughUsdc) {
+                if (isUsdcListing && !hasEnoughUsdc && !hasPaid) {
                   return toast.error('You need more USDC on Arbitrum before purchasing.')
                 }
                 await buyListing()

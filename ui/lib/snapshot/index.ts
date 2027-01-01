@@ -170,16 +170,6 @@ export async function getVotingInfoOfProposals(
   return data.proposals
 }
 
-export function useVotingInfoOfProposals(
-  proposalIds: string[],
-  shouldFetch: boolean = true
-) {
-  return useSWR(
-    shouldFetch ? [endpoint, 'useVotingInfoOfProposals', proposalIds] : null,
-    async (url) => getVotingInfoOfProposals(proposalIds)
-  )
-}
-
 export interface VotesOfProposal {
   votes: SnapshotGraphqlVote[]
   proposal: SnapshotGraphqlProposalVotingInfo
@@ -257,18 +247,6 @@ export async function getVotingPower(
   return data?.vp
 }
 
-export function useVotingPower(
-  voter: string | undefined,
-  space: string | undefined,
-  proposal: string | undefined,
-  shouldFetch: boolean = true
-) {
-  return useSWR(
-    shouldFetch ? [endpoint, 'useVotingPower', voter, space, proposal] : null,
-    async (url) => getVotingPower(voter, space, proposal)
-  )
-}
-
 // map indexed choice number to choice string
 export function getChoiceLabel(
   type: ProposalType,
@@ -336,17 +314,6 @@ export async function getVotesOfAddress(
   return allVotes
 }
 
-export function useVotesOfAddress(
-  address: string | undefined,
-  first: number = 1000,
-  shouldFetch: boolean = true
-) {
-  return useSWR(
-    shouldFetch ? [endpoint, 'useVotesOfAddress', address, first] : null,
-    async (url) => getVotesOfAddress(address, first)
-  )
-}
-
 export async function getVoteCountOfAddress(
   address: string | undefined
 ): Promise<number> {
@@ -356,14 +323,4 @@ export async function getVoteCountOfAddress(
 
   const votes = await getVotesOfAddress(address)
   return votes.length
-}
-
-export function useVoteCountOfAddress(
-  address: string | undefined,
-  shouldFetch: boolean = true
-) {
-  return useSWR(
-    shouldFetch ? [endpoint, 'useVoteCountOfAddress', address] : null,
-    async (url) => getVoteCountOfAddress(address)
-  )
 }

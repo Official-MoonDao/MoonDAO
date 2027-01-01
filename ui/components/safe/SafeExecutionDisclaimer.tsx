@@ -2,6 +2,7 @@ import { ethers } from 'ethers'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
 import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
+import { SafeActionFailedError } from '@/lib/safe/executionResult'
 import {
   getRecipientAddress,
   getTransactionMethod,
@@ -54,6 +55,11 @@ export default function SafeExecutionDisclaimer({
       toast.success('Transaction executed successfully!', { style: toastStyle })
     } catch (error) {
       console.error('Error executing transaction:', error)
+      if (error instanceof SafeActionFailedError) {
+        setEnabled(false)
+        toast.error(error.message, { style: toastStyle, duration: 12000 })
+        return
+      }
       toast.error('Failed to execute transaction', { style: toastStyle })
     }
   }

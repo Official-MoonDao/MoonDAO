@@ -5,7 +5,7 @@
  * person, and never at a rover that was lost on a real mission. Real events
  * are stated as fact. Never the words bet, gamble or wager. US English.
  */
-import type { Grade, RunResult } from './scoring'
+import type { RunResult } from './scoring'
 import { PRIZE_METRES } from './sim'
 import { N_TARGETS } from './site'
 
@@ -150,8 +150,4 @@ export function formatScore(n: number): string {
 export function bragLine(r: RunResult): string {
   if (!r.off) return 'Zero meters of tracks'
   return `${r.imaged} science ${r.imaged === 1 ? 'job' : 'jobs'} · ${r.metres.toFixed(0)} m of tracks · ${Math.round(r.batteryLeft * 100)}% battery left`
-}
-
-export function gradeColor(g: Grade): string {
-  return g === 'Near perfect' ? 'text-emerald-300' : g === 'Tidy' ? 'text-sky-300' : g === 'Room to improve' ? 'text-amber-300' : g === 'Wasteful' ? 'text-rose-300' : 'text-white/40'
 }

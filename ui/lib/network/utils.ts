@@ -44,10 +44,6 @@ export function buildSearchClause(search: string, column: string = 'name'): stri
   return `WHERE ${column} LIKE '%${sanitized}%'`
 }
 
-export function buildSearchClauseForCount(search: string, column: string = 'name'): string {
-  return buildSearchClause(search, column)
-}
-
 /**
  * Builds a WHERE clause that searches across citizen name, bio (description),
  * and location so that queries like "engineer", "Brazil", or "satellite" return
@@ -91,4 +87,3 @@ export function appendToWhereClause(whereClause: string, condition: string): str
   if (!whereClause) return `WHERE ${condition}`
   return `${whereClause} AND ${condition}`
 }
-

@@ -3,6 +3,7 @@
 import assert from 'assert'
 import fs from 'fs'
 import path from 'path'
+import * as metaPixel from './metaPixel'
 import { isPixelPath, isValidPixelId, pixelAllowed } from './metaPixel'
 
 const allowed = {
@@ -69,6 +70,74 @@ describe('metaPixel', () => {
       assert.strictEqual(isValidPixelId('123456789012345'), true)
       assert.strictEqual(isValidPixelId('12345'), false)
       assert.strictEqual(isValidPixelId('123abc456789'), false)
+    })
+  })
+
+  describe('a first visit, while the country lookup is still running', () => {
+    const originalId = metaPixel.META_PIXEL_ID
+    const originalWindow = (global as { window?: unknown }).window
+    let consent: string | null
+    let sent: unknown[]
+    const location = { pathname: '/citizenship' }
+
+    beforeEach(() => {
+      consent = null
+      sent = []
+      location.pathname = '/citizenship'
+      metaPixel.resetMetaPixelState()
+      Object.assign(metaPixel, { META_PIXEL_ID: '123456789012345' })
+      ;(global as { window?: unknown }).window = {
+        location,
+        localStorage: { getItem: (key: string) => (key === 'cookie_consent' ? consent : null) },
+        fbq: (...args: unknown[]) => sent.push(args[1]),
+      }
+    })
+
+    afterEach(() => {
+      Object.assign(metaPixel, { META_PIXEL_ID: originalId })
+      metaPixel.resetMetaPixelState()
+      ;(global as { window?: unknown }).window = originalWindow
+    })
+
+    it('holds the landing view and sends it once when consent is granted', () => {
+      metaPixel.pixelViewContent('Citizenship landing')
+      metaPixel.releaseHeldPixelView()
+      assert.deepStrictEqual(sent, [])
+      consent = 'true'
+      metaPixel.releaseHeldPixelView()
+      metaPixel.releaseHeldPixelView()
+      assert.deepStrictEqual(sent, ['ViewContent'])
+    })
+
+    it('never sends it after a decline, even if consent is granted later', () => {
+      metaPixel.pixelViewContent('Citizenship landing')
+      consent = 'false'
+      metaPixel.releaseHeldPixelView()
+      consent = 'true'
+      metaPixel.releaseHeldPixelView()
+      assert.deepStrictEqual(sent, [])
+    })
+
+    it('drops it when the visitor has left the page', () => {
+      metaPixel.pixelViewContent('Citizenship landing')
+      location.pathname = '/citizen'
+      consent = 'true'
+      metaPixel.releaseHeldPixelView()
+      assert.deepStrictEqual(sent, [])
+    })
+
+    it('starts again after an opt-out is taken back', () => {
+      consent = 'true'
+      metaPixel.pixelPageView()
+      metaPixel.revokePixel()
+      metaPixel.pixelPageView()
+      assert.deepStrictEqual(sent.slice(-3), ['revoke', 'grant', 'PageView'])
+    })
+
+    it('reports whether a page view was really sent', () => {
+      assert.strictEqual(metaPixel.pixelPageView(), false)
+      consent = 'true'
+      assert.strictEqual(metaPixel.pixelPageView(), true)
     })
   })
 

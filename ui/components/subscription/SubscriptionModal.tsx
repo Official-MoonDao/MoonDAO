@@ -19,6 +19,7 @@ import {
   trackExtendCitizenshipSuccess,
 } from '@/lib/analytics/ga4'
 import { clearCachedCitizenExpiry } from '@/lib/citizen/citizenSubscription'
+import { settleReferralSoon } from '@/lib/citizen/referralClient'
 import useETHPrice from '@/lib/etherscan/useETHPrice'
 import { matchesOnrampReturnIntent, readOnrampReturnIntent } from '@/lib/onramp/onrampReturn'
 import { ARBITRUM_CHAIN_ID } from '@/lib/privy/swapTokens'
@@ -36,17 +37,16 @@ import {
   renewalDurationSeconds,
   toRenewalValue,
 } from '@/lib/subscription/renewSubscription'
-import { settleReferralSoon } from '@/lib/citizen/referralClient'
 import {
   clearRenewalResume,
   isRenewalResumePending,
   renewalOnrampContext,
   saveRenewalResume,
 } from '@/lib/subscription/renewalOnrampResume'
+import { useRenewalQuote } from '@/lib/subscription/useRenewalQuote'
 import { assertTxSucceeded } from '@/lib/thirdweb/assertTxSucceeded'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import client from '@/lib/thirdweb/client'
-import useRead from '@/lib/thirdweb/hooks/useRead'
 import { useActiveAccount, usePrivy, useWallets } from '@/lib/wallet/hooks'
 import Input from '../layout/Input'
 import { LoadingSpinner } from '../layout/LoadingSpinner'
@@ -151,32 +151,31 @@ export function SubscriptionModal({
   )
   const canSwap = isPrivyEmbedded && DEFAULT_CHAIN_V5.id === ARBITRUM_CHAIN_ID
 
-  const { data: subscriptionCost, isLoading: isLoadingSubscriptionCost } = useRead({
-    contract: subscriptionContract,
-    method: 'getRenewalPrice',
-    params: [address, (Number.isFinite(years) && years >= 1 ? years : 1) * SECONDS_PER_YEAR],
-    deps: [years, address],
-  })
-  const [payCost, setPayCost] = useState<bigint | null>(null)
-
-  useEffect(() => {
-    if (subscriptionCost == null || subscriptionCost === '') {
-      setPayCost(null)
-      return
+  const quotedYears = Number.isFinite(years) && years >= 1 ? years : 1
+  const {
+    quote,
+    isLoading: isLoadingSubscriptionCost,
+    failed: priceFailed,
+    retry: retryPrice,
+  } = useRenewalQuote(
+    subscriptionContract && address
+      ? `${type}:${subscriptionContract.address}:${address}:${quotedYears}`
+      : null,
+    async () => {
+      const treasury = toRenewalValue(
+        await readContract({
+          contract: subscriptionContract,
+          method: 'getRenewalPrice' as string,
+          params: [address, quotedYears * SECONDS_PER_YEAR],
+        })
+      )
+      const total =
+        type === 'citizen' ? await walletPaymentForTreasury(DEFAULT_CHAIN_V5, treasury) : treasury
+      return { treasury, total }
     }
-    const treasury = toRenewalValue(subscriptionCost)
-    if (type !== 'citizen') {
-      setPayCost(treasury)
-      return
-    }
-    let cancelled = false
-    walletPaymentForTreasury(DEFAULT_CHAIN_V5, treasury).then((total) => {
-      if (!cancelled) setPayCost(total)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [subscriptionCost, type])
+  )
+  const subscriptionCost = quote?.treasury
+  const payCost = quote?.total ?? null
 
   const { effectiveGasPrice } = useGasPrice(DEFAULT_CHAIN_V5)
 
@@ -192,7 +191,9 @@ export function SubscriptionModal({
   // rather than whatever chain the wallet happens to be on. Citizens pay the
   // checkout total (membership plus the MOONEY quarter) once that contract is live.
   const getShortfallWei = useCallback(async () => {
-    if (!address || payCost == null) return BigInt(0)
+    if (!address) return BigInt(0)
+    // Not zero: that would say the wallet can already afford it.
+    if (payCost == null) throw new Error('The price is still loading. Try again in a moment.')
     const balance = await eth_getBalance(getRpcClient({ client, chain: DEFAULT_CHAIN_V5 }), {
       address,
     })
@@ -514,6 +515,18 @@ export function SubscriptionModal({
                   <div className="flex items-center justify-center space-x-2">
                     <LoadingSpinner width="w-4" height="h-4" />
                   </div>
+                ) : priceFailed ? (
+                  <span>
+                    could not be read.{' '}
+                    <button
+                      type="button"
+                      data-testid="retry-price-button"
+                      className="text-moon-orange underline"
+                      onClick={retryPrice}
+                    >
+                      Try again
+                    </button>
+                  </span>
                 ) : (
                   <span className="text-white font-medium">
                     {payCost != null ? formatEthCeil(payEth) : '0.00'} ETH

@@ -7,6 +7,7 @@ import {
   pixelInitiateCheckout,
   pixelPurchase,
 } from './metaPixel'
+import type { MintEvent } from './mintMarkers'
 
 /**
  * GA4 helpers for moondao.com (stream G-QPFCD9VH46).
@@ -558,8 +559,11 @@ export function trackMintSuccess(
     plan: AnalyticsPlan
     payment_method: PaymentMethod
     mint_type?: MintType
+    /** Asked before each event is sent. False when another tab already sent it. */
+    claim?: (event: MintEvent) => boolean
   }
 ) {
+  const { claim = () => true } = params
   const transactionId = transactionIdFromReceipt(params.receipt)
   const settlement = membershipSettlement(params, params.mint_type)
   const citizen = params.plan === 'citizen'
@@ -573,12 +577,14 @@ export function trackMintSuccess(
       : {}),
     ...gaDebugParam(),
   }
-  sendEvent(
-    citizen ? 'citizen_mint_success' : 'team_mint_success',
-    { plan: params.plan, ...shared },
-    true
-  )
-  if (settlement !== 'paid' || !transactionId) return
+  if (claim('mint')) {
+    sendEvent(
+      citizen ? 'citizen_mint_success' : 'team_mint_success',
+      { plan: params.plan, ...shared },
+      true
+    )
+  }
+  if (settlement !== 'paid' || !transactionId || !claim('purchase')) return
   if (citizen) pixelPurchase(transactionId)
   sendEvent(
     'purchase',

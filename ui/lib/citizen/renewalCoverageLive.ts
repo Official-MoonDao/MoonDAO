@@ -298,13 +298,6 @@ export function renewalTagNames(env: NodeJS.ProcessEnv): RenewalTagNames {
   return names
 }
 
-export function isRenewalLiveEnabled(
-  env: NodeJS.ProcessEnv,
-  liveParam: string | undefined
-): boolean {
-  return env.RENEWAL_REMINDERS_LIVE === 'true' && liveParam === '1'
-}
-
 export function renewalLiveDecision(
   env: NodeJS.ProcessEnv,
   liveParam: string | undefined,

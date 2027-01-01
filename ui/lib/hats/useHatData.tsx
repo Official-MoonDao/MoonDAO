@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Chain, readContract } from 'thirdweb'
+import { readContract } from 'thirdweb'
 import { fetchFromIPFSWithFallback } from '@/lib/ipfs/gateway'
 
 export function useHatData(selectedChain: any, hatsContract: any, hatId: any) {

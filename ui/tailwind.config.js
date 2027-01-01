@@ -1,5 +1,19 @@
 module.exports = {
   content: ['./pages/**/*.{js,ts,jsx,tsx}', './components/**/*.{js,ts,jsx,tsx}'],
+  // Used only from lib/, which `content` does not scan.
+  safelist: [
+    // lib/layout/variants.ts
+    'max-w-[300px]',
+    'max-w-[500px]',
+    // lib/layout/styles.ts
+    'placeholder:text-slate-400',
+    'focus:border-slate-500',
+    'focus:ring-slate-500/20',
+    // lib/dashboard/dashboard-utils.ts/discord-config.ts
+    'text-moon-blue',
+    'text-orange-500',
+    'text-orange-700',
+  ],
   theme: {
     extend: {
       screens: {

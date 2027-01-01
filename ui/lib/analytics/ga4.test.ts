@@ -10,10 +10,12 @@ import {
   updateCitizenReferral,
 } from '../citizen/referral'
 import { analyticsDefault, COOKIE_CONSENT_EXEMPT_REGIONS } from '../geo/countryCode'
+import { mintClaim, reportRecoveredMint } from '../onboarding/recoveredMint'
 import {
   readCitizenOnrampProvider,
   rememberCitizenOnrampProvider,
 } from '../onramp/citizenOnrampProvider'
+import { applyAnalyticsConsent } from './consent'
 import {
   buildGtagInitScript,
   buildPiiStripScript,
@@ -71,6 +73,7 @@ import {
   transactionIdFromReceipt,
 } from './ga4'
 import * as metaPixel from './metaPixel'
+import { MINT_MARKER_KEY_PREFIX } from './mintMarkers'
 
 const TX = `0x${'ab'.repeat(32)}`
 const WALLET = `0x${'cd'.repeat(20)}`
@@ -411,6 +414,232 @@ describe('ga4 events', () => {
       Object.assign(metaPixel, { META_PIXEL_ID: originalId })
       metaPixel.resetMetaPixelState()
     }
+  })
+
+  describe('a citizenship found after its payment looked lost', () => {
+    const DAY_MS = 24 * 60 * 60 * 1000
+    const OTHER_WALLET = `0x${'12'.repeat(20)}`
+    const OTHER_TX = `0x${'ef'.repeat(32)}`
+    const payment = {
+      kind: 'tx_submitted_unverified' as const,
+      mode: 'direct' as const,
+      address: WALLET,
+      txHash: TX,
+      chainId: 42161,
+      memberWei: '36',
+      paymentMethod: 'card' as const,
+    }
+    const paidInThisTab = {
+      plan: 'citizen',
+      receipt: RECEIPT,
+      memberWei: BigInt(36),
+      payment_method: 'card',
+      mint_type: 'paid',
+    } as const
+    let calls: unknown[][]
+    let storage: Storage
+
+    const installStorage = (initial: Record<string, string>) => {
+      storage = memoryStorage(initial)
+      Object.assign(window, { localStorage: storage })
+    }
+    const names = () => calls.map((call) => call[1])
+    const markers = () =>
+      Array.from({ length: storage.length }, (_, index) => storage.key(index) || '').filter((key) =>
+        key.startsWith(MINT_MARKER_KEY_PREFIX)
+      )
+    /** One tab's report. Each status is one answer from the network. */
+    const recover = async (changes: object, ...statuses: unknown[]) => {
+      const waits: number[] = []
+      const before = calls.length
+      await reportRecoveredMint(
+        { ...payment, submittedAt: Date.now(), ...changes },
+        {
+          readReceiptStatus: async () => {
+            const status = statuses.shift()
+            if (status instanceof Error) throw status
+            return status
+          },
+          delay: async (ms) => void waits.push(ms),
+        }
+      )
+      return { sent: names().slice(before), waits }
+    }
+
+    beforeEach(() => {
+      calls = installGtag()
+      installStorage({ cookie_consent: 'true' })
+    })
+
+    it('keeps asking the network until the payment is confirmed', async () => {
+      const { sent, waits } = await recover({}, null, new Error('offline'), '0x1')
+      assert.deepStrictEqual(sent, ['citizen_mint_success', 'purchase'])
+      assert.deepStrictEqual(waits, [1000, 3000])
+      includes(calls[1][2], { transaction_id: TX, settlement: 'paid', payment_method: 'card' })
+      const crossChain = { mode: 'cross_chain', address: OTHER_WALLET, txHash: OTHER_TX }
+      assert.deepStrictEqual((await recover(crossChain, 'success')).sent, [
+        'citizen_mint_success',
+        'purchase',
+      ])
+    })
+
+    it('counts a purchase only when the network confirmed what the member paid', async () => {
+      const notPurchases: [object, unknown][] = [
+        [{ memberWei: undefined }, '0x1'],
+        [{ mode: 'discount' }, '0x1'],
+        [{ mode: 'discount' }, undefined],
+        [{ mode: 'free', txHash: undefined, chainId: undefined }, undefined],
+      ]
+      for (const [changes, status] of notPurchases) {
+        installStorage({ cookie_consent: 'true' })
+        assert.deepStrictEqual((await recover(changes, status)).sent, ['citizen_mint_success'])
+      }
+    })
+
+    it('counts nothing for a payment the network rejected or cannot confirm', async () => {
+      for (const status of ['0x0', 'reverted']) {
+        assert.deepStrictEqual((await recover({}, status)).sent, [])
+        assert.deepStrictEqual((await recover({ mode: 'discount' }, status)).sent, [])
+      }
+      const unread = await recover({ mode: 'cross_chain' })
+      assert.deepStrictEqual(unread.sent, [])
+      assert.deepStrictEqual(unread.waits, [1000, 3000, 9000])
+      assert.deepStrictEqual((await recover({ txHash: undefined })).sent, [])
+      assert.deepStrictEqual(markers(), [])
+      // Nothing was claimed, so the tab that can read the payment still counts it.
+      assert.deepStrictEqual((await recover({}, '0x1')).sent, ['citizen_mint_success', 'purchase'])
+    })
+
+    it('does not count a payment sent more than a day ago', async () => {
+      let asked = false
+      await reportRecoveredMint(
+        { ...payment, submittedAt: Date.now() - DAY_MS - 1000 },
+        {
+          readReceiptStatus: async () => {
+            asked = true
+            return '0x1'
+          },
+        }
+      )
+      assert.deepStrictEqual(names(), [])
+      assert.strictEqual(asked, false)
+      assert.deepStrictEqual(markers(), [])
+      const recent = await recover({ submittedAt: Date.now() - DAY_MS + 60_000 }, '0x1')
+      assert.deepStrictEqual(recent.sent, ['citizen_mint_success', 'purchase'])
+    })
+
+    it('lets only one tab count a payment', async () => {
+      assert.deepStrictEqual((await recover({}, '0x1')).sent, ['citizen_mint_success', 'purchase'])
+      const sameWallet = WALLET.toUpperCase().replace('0X', '0x')
+      assert.deepStrictEqual((await recover({ address: sameWallet }, '0x1')).sent, [])
+      trackMintSuccess({ ...paidInThisTab, claim: mintClaim(WALLET, TX.toUpperCase()) })
+      assert.strictEqual(calls.length, 2)
+      // Another wallet's payment is a different citizenship.
+      const other = await recover({ address: OTHER_WALLET, txHash: OTHER_TX }, '0x1')
+      assert.deepStrictEqual(other.sent, ['citizen_mint_success', 'purchase'])
+    })
+
+    it('never lets a tab without proof take the purchase from the tab that has it', async () => {
+      const pixelCalls: unknown[][] = []
+      const originalId = metaPixel.META_PIXEL_ID
+      Object.assign(window, {
+        location: { pathname: '/citizen' },
+        fbq: (...args: unknown[]) => pixelCalls.push(args),
+      })
+      Object.assign(metaPixel, { META_PIXEL_ID: '123456789012345' })
+      try {
+        // Only the server knows a discount was paid, so this tab cannot say.
+        assert.deepStrictEqual((await recover({ mode: 'discount' }, '0x1')).sent, [
+          'citizen_mint_success',
+        ])
+        const confirmed = {
+          ...paidInThisTab,
+          receipt: { ...RECEIPT, memberSettlement: 'paid' },
+          mint_type: 'discount',
+          claim: mintClaim(WALLET, TX),
+        } as const
+        trackMintSuccess(confirmed)
+        trackMintSuccess(confirmed)
+        assert.deepStrictEqual(names(), ['citizen_mint_success', 'purchase'])
+        assert.deepStrictEqual(pixelCalls, [
+          ['track', 'Purchase', { content_name: 'Citizenship' }, { eventID: TX }],
+        ])
+      } finally {
+        Object.assign(metaPixel, { META_PIXEL_ID: originalId })
+        metaPixel.resetMetaPixelState()
+      }
+    })
+
+    it('counts a free citizenship once, whichever tab finds it', async () => {
+      const free = { mode: 'free', txHash: undefined, chainId: undefined, memberWei: undefined }
+      const claimed = {
+        ...paidInThisTab,
+        mint_type: 'sponsored',
+        claim: mintClaim(WALLET),
+      } as const
+      trackMintSuccess(claimed)
+      assert.deepStrictEqual(names(), ['citizen_mint_success'])
+      assert.deepStrictEqual((await recover(free)).sent, [])
+
+      installStorage({ cookie_consent: 'true' })
+      assert.deepStrictEqual((await recover(free)).sent, ['citizen_mint_success'])
+      assert.deepStrictEqual((await recover(free)).sent, [])
+      trackMintSuccess(claimed)
+      assert.strictEqual(calls.length, 2)
+    })
+
+    it('keeps a marker only while analytics is on, and never the wallet or payment', async () => {
+      for (const consent of [undefined, 'false']) {
+        installStorage(consent ? { cookie_consent: consent } : {})
+        await recover({}, '0x1')
+        assert.deepStrictEqual(markers(), [])
+      }
+      installStorage({ cookie_consent: 'true' })
+      await recover({}, '0x1')
+      assert.strictEqual(markers().length, 2)
+      for (const key of markers()) {
+        assert.ok(!key.includes(WALLET.slice(2)) && !key.includes(TX.slice(2)))
+        assert.ok(Math.abs(Date.now() - Number(storage.getItem(key))) < 60_000)
+      }
+      applyAnalyticsConsent(false)
+      assert.deepStrictEqual(markers(), [])
+    })
+
+    it('forgets a marker after a day and clears old ones away', () => {
+      const realNow = Date.now
+      const start = realNow()
+      try {
+        Date.now = () => start
+        assert.strictEqual(mintClaim(WALLET, TX)('purchase'), true)
+        assert.strictEqual(mintClaim(WALLET, TX)('purchase'), false)
+        assert.strictEqual(mintClaim(OTHER_WALLET)('mint'), true)
+        Date.now = () => start + DAY_MS + 1
+        assert.strictEqual(mintClaim(WALLET, TX)('purchase'), true)
+        assert.strictEqual(markers().length, 1)
+      } finally {
+        Date.now = realNow
+      }
+    })
+
+    it('never throws into the checkout', async () => {
+      const realWarn = console.warn
+      console.warn = () => {}
+      try {
+        const broken = () => {
+          throw new Error('broken')
+        }
+        const submitted = { ...payment, submittedAt: Date.now() }
+        await reportRecoveredMint(null, { readReceiptStatus: broken })
+        await reportRecoveredMint(submitted, { readReceiptStatus: broken, delay: broken })
+        await reportRecoveredMint(submitted, {
+          readReceiptStatus: async () => '0x1',
+          track: broken,
+        })
+        assert.deepStrictEqual(names(), [])
+      } finally {
+        console.warn = realWarn
+      }
+    })
   })
 
   it('fires team_mint_success beside purchase', () => {

@@ -190,13 +190,6 @@ export function exitMockPosition(
   return valueEth
 }
 
-/** Wipe all demo markets/positions (a "reset demo data" escape hatch for QA). */
-export function resetMockData() {
-  if (typeof window === 'undefined') return
-  window.localStorage.removeItem(STORAGE_KEY)
-  window.dispatchEvent(new Event(UPDATE_EVENT))
-}
-
 function subscribeMockMarket(cb: () => void): () => void {
   if (typeof window === 'undefined') return () => {}
   window.addEventListener(UPDATE_EVENT, cb)

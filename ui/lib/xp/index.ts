@@ -15,7 +15,6 @@ import {
 } from 'const/config'
 import { utils as ethersUtils } from 'ethers'
 import { NextApiRequest } from 'next'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   getContract,
   prepareContractCall,
@@ -25,7 +24,7 @@ import {
 import { Address, Hex } from 'thirdweb'
 import { privateKeyToAccount as twPrivateKeyToAccount } from 'thirdweb/wallets'
 import { isHSMAvailable, createHSMWallet } from '@/lib/google/hsm-signer'
-import { arbitrum, base, ethereum, polygon, sepolia } from '@/lib/rpc/chains'
+import { arbitrum, sepolia } from '@/lib/rpc/chains'
 import { serverClient } from '@/lib/thirdweb/serverClient'
 import { XP_VERIFIERS } from '@/lib/xp/config'
 import { signOracleProof } from '../oracle'
@@ -168,41 +167,6 @@ const VERIFIER_ABI = [
   },
 ]
 
-// ABI for staged verifier functions
-const STAGED_VERIFIER_ABI = [
-  {
-    type: 'function',
-    name: 'isBulkEligible',
-    stateMutability: 'view',
-    inputs: [
-      { name: 'user', type: 'address' },
-      { name: 'context', type: 'bytes' },
-    ],
-    outputs: [
-      { name: 'eligible', type: 'bool' },
-      { name: 'totalXP', type: 'uint256' },
-      { name: 'highestStage', type: 'uint256' },
-    ],
-  },
-  {
-    type: 'function',
-    name: 'bulkClaimId',
-    stateMutability: 'view',
-    inputs: [
-      { name: 'user', type: 'address' },
-      { name: 'context', type: 'bytes' },
-    ],
-    outputs: [{ type: 'bytes32' }],
-  },
-  {
-    type: 'function',
-    name: 'getUserHighestStage',
-    stateMutability: 'view',
-    inputs: [{ name: 'user', type: 'address' }],
-    outputs: [{ type: 'uint256' }],
-  },
-] as const
-
 /**
  * Check whether a user has already claimed XP from a given verifier/context.
  * Works with any IXPVerifier implementation as long as you supply the exact context
@@ -276,118 +240,6 @@ export async function hasClaimedFromVerifier(params: {
   })) as boolean
 
   return alreadyClaimed
-}
-
-/**
- * Check bulk eligibility for a staged verifier - see what stages user can claim and total XP
- */
-export async function checkBulkEligibility(params: {
-  user: Address
-  context: Hex
-  verifierAddress: Address
-}): Promise<{
-  eligible: boolean
-  totalXP: bigint
-  highestStage: bigint
-  alreadyClaimed: boolean
-}> {
-  const twChain =
-    process.env.NEXT_PUBLIC_CHAIN === 'mainnet' ? arbitrum : sepolia
-
-  const verifierContract = getContract({
-    client: serverClient,
-    chain: twChain,
-    address: params.verifierAddress,
-    abi: STAGED_VERIFIER_ABI as any,
-  })
-
-  // Check bulk eligibility
-  const [eligible, totalXP, highestStage] = (await readContract({
-    contract: verifierContract,
-    method: 'isBulkEligible',
-    params: [params.user, params.context],
-  })) as [boolean, bigint, bigint]
-
-  // Check if already claimed using bulk claim ID
-  const bulkClaimId = (await readContract({
-    contract: verifierContract,
-    method: 'bulkClaimId',
-    params: [params.user, params.context],
-  })) as Hex
-
-  const xpManagerAddress = XP_MANAGER_ADDRESSES[XP_ORACLE_CHAIN] as Address
-  const xpManagerContract = getContract({
-    client: serverClient,
-    chain: twChain,
-    address: xpManagerAddress,
-    abi: XP_MANAGER_READ_ABI as any,
-  })
-
-  const alreadyClaimed = (await readContract({
-    contract: xpManagerContract,
-    method: 'usedProofs',
-    params: [bulkClaimId],
-  })) as boolean
-
-  return {
-    eligible,
-    totalXP,
-    highestStage,
-    alreadyClaimed,
-  }
-}
-
-export function useHasClaimedFromVerifier(params: {
-  user?: Address
-  context?: Hex
-  verifierAddress?: Address
-  verifierId?: bigint
-  xpManager?: Address
-}) {
-  const { user, context, verifierAddress, verifierId, xpManager } = params
-  const [claimed, setClaimed] = useState<boolean>(false)
-  const [isLoading, setIsLoading] = useState<boolean>(false)
-  const [error, setError] = useState<Error | undefined>(undefined)
-  const mountedRef = useRef(true)
-
-  useEffect(() => {
-    mountedRef.current = true
-    return () => {
-      mountedRef.current = false
-    }
-  }, [])
-
-  const canQuery = useMemo(() => {
-    return Boolean(
-      user && context && (verifierAddress || typeof verifierId !== 'undefined')
-    )
-  }, [user, context, verifierAddress, verifierId])
-
-  const refetch = useCallback(async () => {
-    if (!canQuery) return
-    setIsLoading(true)
-    setError(undefined)
-    try {
-      const result = await hasClaimedFromVerifier({
-        user: user as Address,
-        context: context as Hex,
-        verifierAddress,
-        verifierId,
-        xpManager,
-      })
-      if (mountedRef.current) setClaimed(result)
-    } catch (e: any) {
-      if (mountedRef.current) setError(e as Error)
-    } finally {
-      if (mountedRef.current) setIsLoading(false)
-    }
-  }, [canQuery, user, context, verifierAddress, verifierId, xpManager])
-
-  useEffect(() => {
-    refetch()
-  }, [refetch])
-
-  return { claimed, isLoading, error, refetch, canQuery }
 }
 
 async function fetchVerifierXp(verifierAddress: Address): Promise<bigint> {
@@ -559,95 +411,6 @@ export async function signOwnsCitizenProof(params: {
     validBefore,
     signature,
     context,
-  }
-}
-
-/**
- * Fetch the user's total MOONEY token balance across all supported chains
- * @param user User address
- * @returns Total MOONEY balance across all chains
- */
-export async function fetchUserMooneyBalance(user: Address): Promise<bigint> {
-  // Import MOONEY addresses for all chains
-  const { MOONEY_ADDRESSES } = await import('const/config')
-
-  // Simple ERC20 balanceOf ABI
-  const ERC20_ABI = [
-    {
-      type: 'function',
-      name: 'balanceOf',
-      stateMutability: 'view',
-      inputs: [{ name: 'account', type: 'address' }],
-      outputs: [{ name: '', type: 'uint256' }],
-    },
-  ] as const
-
-  // Get contracts for all supported chains
-  const ethMooneyContract = getContract({
-    client: serverClient,
-    chain: ethereum,
-    address: MOONEY_ADDRESSES['ethereum'] as Address,
-    abi: ERC20_ABI as any,
-  })
-
-  const polygonMooneyContract = getContract({
-    client: serverClient,
-    chain: polygon,
-    address: MOONEY_ADDRESSES['polygon'] as Address,
-    abi: ERC20_ABI as any,
-  })
-
-  const arbMooneyContract = getContract({
-    client: serverClient,
-    chain: arbitrum,
-    address: MOONEY_ADDRESSES['arbitrum'] as Address,
-    abi: ERC20_ABI as any,
-  })
-
-  const baseMooneyContract = getContract({
-    client: serverClient,
-    chain: base,
-    address: MOONEY_ADDRESSES['base'] as Address,
-    abi: ERC20_ABI as any,
-  })
-
-  try {
-    // Fetch balances from all chains in parallel
-    const results = await Promise.allSettled([
-      readContract({
-        contract: ethMooneyContract,
-        method: 'balanceOf',
-        params: [user],
-      }),
-      readContract({
-        contract: polygonMooneyContract,
-        method: 'balanceOf',
-        params: [user],
-      }),
-      readContract({
-        contract: arbMooneyContract,
-        method: 'balanceOf',
-        params: [user],
-      }),
-      readContract({
-        contract: baseMooneyContract,
-        method: 'balanceOf',
-        params: [user],
-      }),
-    ])
-
-    // Sum up all successful balance reads
-    const totalBalance = results.reduce((total, result) => {
-      if (result.status === 'fulfilled') {
-        return total + BigInt(result.value as any)
-      }
-      return total
-    }, BigInt(0))
-
-    return totalBalance
-  } catch (error) {
-    console.error('Error fetching MOONEY balance:', error)
-    return BigInt(0)
   }
 }
 
@@ -1079,28 +842,6 @@ export async function signHasCompletedCitizenProfileProof(params: {
   }
 }
 
-/**
- * Submit a bulk claim for citizen profile completion XP
- * @param params User address and context
- * @returns Transaction hash
- */
-export async function submitHasCompletedCitizenProfileBulkClaimFor(params: {
-  user: Address
-  context: Hex
-}): Promise<{ txHash: Hex }> {
-  const verifierAddress = HAS_COMPLETED_CITIZEN_PROFILE_VERIFIER_ADDRESSES[
-    XP_ORACLE_CHAIN
-  ] as Address
-  const verifierId = getVerifierId(verifierAddress)
-
-  return submitBulkClaimFor({
-    user: params.user,
-    context: params.context,
-    verifierId,
-    verifierAddress,
-  })
-}
-
 export async function signHasJoinedTeamProof(params: {
   user: Address
   validitySeconds?: number
@@ -1337,58 +1078,6 @@ export async function submitHasSubmittedPRBulkClaimFor(params: {
   })
 }
 
-export async function signHasSubmittedIssueProof(params: {
-  user: Address
-  issueCount: bigint
-  validitySeconds?: number
-}): Promise<SignedProofResult> {
-  if (
-    !XP_ORACLE_NAME ||
-    !XP_ORACLE_VERSION ||
-    !XP_ORACLE_ADDRESSES[XP_ORACLE_CHAIN]
-  ) {
-    throw new Error('Oracle env not configured')
-  }
-
-  // For bulk claims, the context hash is based on the user's issue count
-  const contextHash = keccak256(
-    defaultAbiCoder.encode(['uint256'], [params.issueCount.toString()])
-  ) as Hex
-
-  const verifierAddress = HAS_SUBMITTED_ISSUE_VERIFIER_ADDRESSES[
-    XP_ORACLE_CHAIN
-  ] as Address
-
-  // For staged verifiers, we use 0 as xpAmount since it will be calculated by the contract
-  const { validAfter, validBefore, signature } = await signOracleProof({
-    user: params.user,
-    verifier: verifierAddress,
-    contextHash,
-    xpAmount: BigInt(0), // XP amount not used in verification for staged verifiers
-    validitySeconds: params.validitySeconds,
-  })
-
-  // Context format for staged verifiers: (issueCount, xpAmount, validAfter, validBefore, signature)
-  // The xpAmount is set to 0 since the staged verifier will calculate it
-  const context = defaultAbiCoder.encode(
-    ['uint256', 'uint256', 'uint256', 'uint256', 'bytes'],
-    [
-      params.issueCount.toString(), // User's issue count
-      '0', // XP amount not used for staged verifiers
-      validAfter.toString(),
-      validBefore.toString(),
-      signature,
-    ]
-  ) as Hex
-
-  return {
-    validAfter,
-    validBefore,
-    signature,
-    context,
-  }
-}
-
 export async function signHasSubmittedIssueProofSingle(params: {
   user: Address
   validitySeconds?: number
@@ -1440,23 +1129,6 @@ export async function signHasSubmittedIssueProofSingle(params: {
     signature,
     context,
   }
-}
-
-export async function submitHasSubmittedIssueClaimFor(params: {
-  user: Address
-  context: Hex
-}): Promise<{ txHash: Hex }> {
-  const verifierAddress = HAS_SUBMITTED_ISSUE_VERIFIER_ADDRESSES[
-    XP_ORACLE_CHAIN
-  ] as Address
-  const verifierId = getVerifierId(verifierAddress)
-
-  return submitBulkClaimFor({
-    user: params.user,
-    context: params.context,
-    verifierId,
-    verifierAddress,
-  })
 }
 
 export async function submitHasSubmittedIssueClaimForSingle(params: {

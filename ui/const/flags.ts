@@ -52,21 +52,6 @@ export function FlagProvider({ children }: { children: React.ReactNode }) {
   return children
 }
 
-// Client hook for hiding UI (nav entries, buttons) that points at unreleased
-// routes. Starts `false` so the server render and the first client render agree
-// — no hydration mismatch — then settles to the real answer after mount. The
-// routes themselves are gated server-side regardless, so the brief pre-mount
-// visibility of a link on the production site is harmless: following it just
-// lands on /coming-soon. Password-gated pages (moonbase, DePrize) should not
-// use this hook — they are meant to be visible, then locked by /gate.
-export function useHiddenOnProduction(): boolean {
-  const [hidden, setHidden] = useState(false)
-  useEffect(() => {
-    setHidden(isPublicProductionHost(window.location.host))
-  }, [])
-  return hidden
-}
-
 // The local demo-bet ledger (lib/deprize/mockMarket.ts) for races with no
 // on-chain market. Off on the public site, where fake pools and odds would read
 // as real. Starts off so production never flashes it before mount.

@@ -1,9 +1,7 @@
-import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { trackJoinCtaClick } from '@/lib/analytics/ga4'
 import { truncateTokenValue } from '@/lib/utils/numbers'
-import Frame from '@/components/layout/Frame'
 import AdaptiveImage from './AdaptiveImage'
 
 type StandardDetailCardProps = {

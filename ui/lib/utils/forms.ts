@@ -3,12 +3,6 @@ export interface FormValidationResult {
   error?: string
 }
 
-export interface FormSubmissionOptions {
-  onSuccess?: () => void
-  onError?: (error: string) => void
-  validateBeforeSubmit?: () => FormValidationResult | Promise<FormValidationResult>
-}
-
 export const formUtils = {
   validateRequired: (value: string | undefined | null, fieldName: string): FormValidationResult => {
     if (!value || value.trim() === '') {

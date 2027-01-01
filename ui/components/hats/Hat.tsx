@@ -3,7 +3,6 @@ import { useRouter } from 'next/router'
 import { useEffect, useState } from 'react'
 import { useHatData } from '@/lib/hats/useHatData'
 import { loadOwnerNft } from '@/lib/tableland/tableNft'
-import client from '@/lib/thirdweb/client'
 import IPFSRenderer from '../layout/IPFSRenderer'
 
 type HatProps = {

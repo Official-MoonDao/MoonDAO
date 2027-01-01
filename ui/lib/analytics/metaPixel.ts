@@ -47,6 +47,9 @@ let loaded = false
 /** Switched off earlier on this page load, so Meta needs a yes before it sends again. */
 let revoked = false
 
+/** A landing view that arrived before the country lookup answered. */
+let heldView: { pathname: string; contentName: string } | null = null
+
 export function isValidPixelId(id: string | undefined | null): boolean {
   return !!id && PIXEL_ID_PATTERN.test(id)
 }
@@ -181,24 +184,44 @@ export function revokePixel(): void {
   loaded = false
 }
 
-function send(event: string, params?: Record<string, unknown>, eventId?: string): void {
-  if (typeof window === 'undefined') return
+/** Returns whether the event went to the pixel. */
+function send(event: string, params?: Record<string, unknown>, eventId?: string): boolean {
+  if (typeof window === 'undefined') return false
   try {
-    if (!ensurePixel(window.location?.pathname || '')) return
+    if (!ensurePixel(window.location?.pathname || '')) return false
     if (eventId) window.fbq!('track', event, params || {}, { eventID: eventId })
     else if (params) window.fbq!('track', event, params)
     else window.fbq!('track', event)
+    return true
   } catch {
     // Analytics must never break checkout.
+    return false
   }
 }
 
-export function pixelPageView(): void {
-  send('PageView')
+export function pixelPageView(): boolean {
+  return send('PageView')
 }
 
+/**
+ * On a first visit the page renders while the country lookup is still running,
+ * so the view waits in memory. Nothing reaches Meta unless analytics turns on
+ * while the visitor is still on the same page.
+ */
 export function pixelViewContent(contentName: string): void {
-  send('ViewContent', { content_name: contentName, content_category: 'membership' })
+  heldView = null
+  if (send('ViewContent', { content_name: contentName, content_category: 'membership' })) return
+  if (typeof window === 'undefined' || readConsent() !== null) return
+  heldView = { pathname: window.location?.pathname || '', contentName }
+}
+
+/** Sends the held landing view if analytics is now on, or drops it. */
+export function releaseHeldPixelView(): void {
+  const view = heldView
+  heldView = null
+  if (!view || typeof window === 'undefined') return
+  if (window.location?.pathname !== view.pathname) return
+  pixelViewContent(view.contentName)
 }
 
 export function pixelInitiateCheckout(valueUsd: number): void {
@@ -235,4 +258,5 @@ export function pixelPurchase(transactionId: string): void {
 export function resetMetaPixelState(): void {
   loaded = false
   revoked = false
+  heldView = null
 }

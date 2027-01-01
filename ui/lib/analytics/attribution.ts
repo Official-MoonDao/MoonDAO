@@ -7,6 +7,7 @@
  * The object is empty on the server, when analytics consent is missing, and
  * when nothing has been stored.
  */
+import { isUntrackedAddress } from '../layout/fullscreenPaths'
 
 export const ATTRIBUTION_PARAM_KEYS = [
   'utm_source',
@@ -658,6 +659,8 @@ export function getPassthroughParams(): Partial<Record<AttributionParamKey, stri
 
 export function captureClientAttribution(now = Date.now()): void {
   if (typeof window === 'undefined') return
+  // The record keeps the landing path and sends it to GA4 and Kit.
+  if (isUntrackedAddress(window.location.pathname)) return
   exposeGetAttribution()
   try {
     const consent = readAnalyticsConsent()

@@ -4,7 +4,7 @@ import {
   RocketLaunchIcon,
   XMarkIcon,
 } from '@heroicons/react/20/solid'
-import { GetMarkdown, SetMarkdown } from '@nance/nance-editor'
+import { SetMarkdown } from '@nance/nance-editor'
 import MissionTableABI from 'const/abis/MissionTable.json'
 import { DEFAULT_CHAIN_V5, IPFS_GATEWAY, MISSION_TABLE_ADDRESSES } from 'const/config'
 import { LAUNCHPAD_WHITELISTED_CITIZENS } from 'const/missions'
@@ -49,12 +49,10 @@ import MissionTokenomicsExplainer from './MissionTokenomicsExplainer'
 import MissionWideCard from './MissionWideCard'
 import TeamRequirementModal from './TeamRequirementModal'
 
-let getMarkdown: GetMarkdown
 let setMarkdown: SetMarkdown
 
 const NanceEditor = dynamic(
   async () => {
-    getMarkdown = (await import('@nance/nance-editor')).getMarkdown
     setMarkdown = (await import('@nance/nance-editor')).setMarkdown
     return import('@nance/nance-editor').then((mod) => mod.NanceEditor)
   },

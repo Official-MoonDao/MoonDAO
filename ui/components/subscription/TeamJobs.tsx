@@ -8,7 +8,6 @@ import { useTablelandQuery } from '@/lib/swr/useTablelandQuery'
 import Job, { Job as JobType } from '../jobs/Job'
 import JobCitizenUpsell from '../jobs/JobCitizenUpsell'
 import StandardButton from '../layout/StandardButton'
-import Card from './Card'
 import TeamJobModal from './TeamJobModal'
 
 type TeamJobsProps = {
