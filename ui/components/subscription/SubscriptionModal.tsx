@@ -334,6 +334,10 @@ export function SubscriptionModal({
         return
       }
 
+      // A card purchase left to finish extends by itself when the page loads, and
+      // this payment ends in a reload.
+      clearRenewalResume()
+
       const treasury = toRenewalValue(subscriptionCost)
       const total = type === 'citizen' ? payCost ?? treasury : treasury
       const checkout = type === 'citizen' ? await resolveCitizenCheckout(DEFAULT_CHAIN_V5) : null

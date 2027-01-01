@@ -4,6 +4,7 @@ import { mockModule } from '@/cypress/mock/mockModule'
 import { encodeUint, interceptRpc } from '@/cypress/mock/rpc'
 import { Toaster } from 'react-hot-toast'
 import { readContract, sendAndConfirmTransaction } from 'thirdweb'
+import { readRenewalResume, saveRenewalResume } from '@/lib/subscription/renewalOnrampResume'
 import { rememberRenewalPaid, takeRenewalPaid } from '@/lib/subscription/renewalPaid'
 import * as WalletHooks from '@/lib/wallet/hooks'
 import '../../../styles/globals.css'
@@ -117,6 +118,13 @@ describe('Checking a renewal again before it is paid', () => {
     // Someone who does want more time can still press it again.
     extend('Extend for 0.36 ETH')
     cy.get('@send').should('have.been.calledOnce')
+  })
+
+  it('forgets a card purchase once it pays, so that the reload does not pay again', () => {
+    cy.then(() => saveRenewalResume('team', '4'))
+    extend('Extend for 0.36 ETH')
+    cy.get('@close').should('have.been.called')
+    cy.then(() => expect(readRenewalResume()).to.equal(null))
   })
 
   it('charges nothing when it cannot check', () => {
