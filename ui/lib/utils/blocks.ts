@@ -12,3 +12,15 @@ export const getBlocksInTimeframe = (chain: any, minutes: number): number => {
 
   return Math.floor((minutes * 60) / blockTime)
 }
+
+/** How many blocks ago a transaction landed, and how many blocks fit in `minutes`. */
+export async function transactionAge(
+  provider: { getBlockNumber: () => Promise<number> },
+  chain: any,
+  blockNumber: bigint | number,
+  minutes: number
+): Promise<{ blocks: number; maxBlocks: number; tooOld: boolean }> {
+  const blocks = (await provider.getBlockNumber()) - Number(blockNumber)
+  const maxBlocks = getBlocksInTimeframe(chain, minutes)
+  return { blocks, maxBlocks, tooOld: blocks > maxBlocks }
+}

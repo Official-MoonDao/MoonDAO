@@ -40,6 +40,7 @@
     "scripts/proposal-text.test.ts",
     "scripts/gift-purchase-validation.test.ts",
     "scripts/marketplace-purchase-api.test.ts",
+    "scripts/payment-route-checks.test.ts",
     "scripts/marketplace-vendor-email.test.ts",
     "scripts/usdc-bridge.test.ts",
     "scripts/tableland-clean-data.test.ts",
