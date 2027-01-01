@@ -141,6 +141,14 @@ export const CITIZEN_CHECKOUT_V2_ADDRESSES: Index = {
   arbitrum: '0xf4C5B94d830A64fC05b314fEfD722d70d8C97DD2',
 }
 
+// CitizenCheckoutV3 sets its own yearly price. The address is the CREATE2 result
+// of subscription-contracts/script/PrintCheckoutV3SafeBatch.s.sol and does not
+// depend on the ETH price. It is live once `yearPriceWei()` is above zero. Code
+// at the address proves nothing: anyone can send the deployment early.
+export const CITIZEN_CHECKOUT_V3_ADDRESSES: Index = {
+  arbitrum: '0x1b523585514B8F4d7674D5303d50F7a6C4c32117',
+}
+
 export const UNISWAP_V3_QUOTER_V2_ADDRESSES: Index = {
   arbitrum: '0x61fFE014bA17989E743c5F6cB21bF9697530B21e',
   ethereum: '0x61fFE014bA17989E743c5F6cB21bF9697530B21e',
