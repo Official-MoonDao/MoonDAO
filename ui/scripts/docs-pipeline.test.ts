@@ -1,7 +1,6 @@
 /// <reference types="node" />
 import fs from 'fs'
 import path from 'path'
-import * as config from '../const/config'
 import { parseFrontmatter } from '../lib/docs/frontmatter'
 import {
   allProducedSlugs,
@@ -30,6 +29,7 @@ import {
   slugifyFilePath,
   slugifySegment,
 } from '../lib/docs/slug'
+import * as config from '../const/config'
 
 const FIXTURE = path.join(__dirname, '..', 'lib', 'docs', 'fixtures', 'contentIndex.json')
 
@@ -658,6 +658,7 @@ describe('docs contract addresses', () => {
     'Citizen Row Controller': config.CITIZEN_ROW_CONTROLLER_ADDRESSES,
     'Citizen Checkout': config.CITIZEN_CHECKOUT_ADDRESSES,
     'Citizen Checkout V2': config.CITIZEN_CHECKOUT_V2_ADDRESSES,
+    'Citizen Checkout V3': config.CITIZEN_CHECKOUT_V3_ADDRESSES,
     'Citizen Cross-Chain Mint': config.CITIZEN_CROSS_CHAIN_MINT_ADDRESSES,
     'Citizen Cross-Chain Receiver': config.CITIZEN_CROSS_CHAIN_RECEIVER_ADDRESSES,
     Team: config.TEAM_ADDRESSES,
