@@ -33,7 +33,6 @@
     "exclude": [
       ".next/**",
       "node_modules/**",
-      "archive/**",
       "public/**",
       "lib/**",
       "pages/**",

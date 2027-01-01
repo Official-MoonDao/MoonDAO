@@ -53,7 +53,6 @@ describe('secrets stay out of client bundles', () => {
           '-lE',
           'process\\.env(\\.|\\[.)NEXT_PUBLIC_THIRDWEB_[A-Z_]*SECRET',
           '--',
-          ':!archive',
           ':!public',
         ],
         { cwd: UI_ROOT, encoding: 'utf8' }

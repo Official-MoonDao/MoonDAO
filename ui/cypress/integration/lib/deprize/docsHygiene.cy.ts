@@ -35,7 +35,7 @@ const A_PRIME_ALLOWLIST = [
   'ui/cypress/integration/lib/deprize/docsHygiene.cy.ts',
 ]
 
-const SKIP_DIR = new Set(['node_modules', '.next', 'archive', 'public', '.git'])
+const SKIP_DIR = new Set(['node_modules', '.next', 'public', '.git'])
 const SKIP_FILE = new Set(['yarn.lock', 'package-lock.json', 'docsHygiene.cy.ts'])
 
 function walkFiles(dir: string, acc: string[] = []): string[] {
@@ -97,7 +97,7 @@ function ndaHits(): { file: string; line: number; text: string }[] {
   }
   try {
     const out = execSync(
-      `rg -n -g '!node_modules/**' -g '!.next/**' -g '!archive/**' '${NDA_NEEDLE_A}|${NDA_NEEDLE_B}' docs ui`,
+      `rg -n -g '!node_modules/**' -g '!.next/**' '${NDA_NEEDLE_A}|${NDA_NEEDLE_B}' docs ui`,
       { cwd: REPO_ROOT, encoding: 'utf8' }
     )
     return parseGrepHits(out)

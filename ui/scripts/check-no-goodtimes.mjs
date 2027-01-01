@@ -3,7 +3,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const skipDirs = new Set(['node_modules', '.next', 'archive'])
+const skipDirs = new Set(['node_modules', '.next'])
 const textNeedles = ['GoodTimes', 'Good Times', 'goodtimesrg']
 const textExt = new Set(['.ts', '.tsx', '.js', '.jsx', '.css', '.md', '.mjs'])
 const hits = []
@@ -33,7 +33,7 @@ function walk(dir) {
 walk(root)
 
 if (hits.length) {
-  console.error('Good Times is not allowed in ui/ (archive/ is ignored):')
+  console.error('Good Times is not allowed in ui/:')
   for (const hit of hits) console.error(`  ${hit}`)
   process.exit(1)
 }

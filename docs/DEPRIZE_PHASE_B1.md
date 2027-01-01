@@ -98,7 +98,7 @@ The fix is already available: the parent holds `statusMap` (L417-422). Partition
 
 ### 7. Right-size the outcome cap
 
-The audit result here is better than expected. Production is already dynamic: `numOutcomes = deprize?.teamIds.length ?? 0` ([ui/pages/deprize/[id].tsx](../ui/pages/deprize/[id].tsx) L108-117), and `MAX_OUTCOMES = 3` ([ui/const/config.ts](../ui/const/config.ts) L450) is referenced only by the `deprize-play` harness and `ui/archive/`. The largest planned race is 4 competitors (landing pads, comms), not 8.
+The audit result here is better than expected. Production is already dynamic: `numOutcomes = deprize?.teamIds.length ?? 0` ([ui/pages/deprize/[id].tsx](../ui/pages/deprize/[id].tsx) L108-117), and `MAX_OUTCOMES = 3` ([ui/const/config.ts](../ui/const/config.ts) L450) is referenced only by the `deprize-play` harness. The largest planned race is 4 competitors (landing pads, comms), not 8.
 
 So: move the constant into [ui/pages/deprize-play.tsx](../ui/pages/deprize-play.tsx) as a local (or rename to `PLAY_MAX_OUTCOMES`) so nobody mistakes it for a production limit, and extend `OUTCOME_COLORS` ([ui/lib/deprize/constants.ts](../ui/lib/deprize/constants.ts) L41-48) from 6 to 8 entries since it wraps with `% length`. The index's `ranked.slice(0, 3)` (L215-229) plus the existing `teamIds.length > 3` footer (L392-395) already degrade correctly for 4 competitors — leave them.
 
