@@ -33,7 +33,7 @@ export type MembershipTerm = {
   yearEth: number | null
   /** In a free month, so a renewal would be this member's first payment. */
   freeMonth?: boolean
-  /** Hidden profile. Operators see the name, but it is not posted anywhere. */
+  /** Hidden profile. Its name is never posted. Operators see it unless the profile is off-chain. */
   isPrivate?: boolean
 }
 

@@ -11,9 +11,12 @@ import {
 } from 'const/config'
 import { BLOCKED_CITIZENS, BLOCKED_TEAMS } from 'const/whitelist'
 import { ethers } from 'ethers'
+import { mergePrivateProfiles } from '@/lib/citizen/privateProfile/read'
+import { citizenLabel } from '@/lib/citizen/privateProfile/shared'
 import { loadTrialEnds } from '@/lib/citizen/renewalCoverageRead'
 import { isFreeMonthTerm } from '@/lib/citizen/trialInvite'
-import { contributionsTable } from '@/lib/contributions/onchain'
+import { isArchiveConfigured } from '@/lib/contributions/archive'
+import { getContributions } from '@/lib/contributions/getContributions'
 import { SECONDS_PER_YEAR } from '@/lib/subscription/renewSubscription'
 import {
   parseTokenId,
@@ -108,6 +111,19 @@ async function readTerms(kind: MembershipKind, tokenIds: string[]) {
   return terms
 }
 
+/** Table rows with public off-chain Citizen profiles filled in. Hidden ones keep their label. */
+async function readProfiles(kind: MembershipKind, statement: string): Promise<any[]> {
+  const rows = (await queryTable(chain, statement)) ?? []
+  return kind === 'citizen' ? mergePrivateProfiles(rows) : rows
+}
+
+/** A hidden off-chain profile still has a public `view` onchain. Only the label gives it away. */
+const isHiddenOffchain = (kind: MembershipKind, row: any): boolean =>
+  kind === 'citizen' && Boolean(row.offchain) && row.name === citizenLabel(row.id)
+
+const isPrivateRow = (kind: MembershipKind, row: any): boolean =>
+  !row.view || row.view === 'private' || isHiddenOffchain(kind, row)
+
 export type MembershipListing = MembershipTerm & {
   website?: string
   communications?: string
@@ -121,13 +137,14 @@ export async function loadMembershipTerms(
   kind: MembershipKind
 ): Promise<{ terms: MembershipListing[]; warnings: string[] }> {
   const table = kind === 'team' ? TEAM_TABLE_NAMES[chainSlug] : CITIZEN_TABLE_NAMES[chainSlug]
-  const columns = kind === 'team' ? 'id, name, view, website, communications' : 'id, name, view'
+  const columns =
+    kind === 'team' ? 'id, name, view, website, communications' : 'id, name, view, formId'
   const [rows, trials] = await Promise.all([
-    queryTable(chain, `SELECT ${columns} FROM ${table} ORDER BY id`) as Promise<any[]>,
+    readProfiles(kind, `SELECT ${columns} FROM ${table} ORDER BY id`),
     kind === 'citizen' ? loadTrialEnds() : null,
   ])
   const blocked = kind === 'team' ? BLOCKED_TEAMS : BLOCKED_CITIZENS
-  const profiles = (rows ?? []).filter(
+  const profiles = rows.filter(
     (row) =>
       parseTokenId(String(row.id)) !== null &&
       // Deleting a profile blanks every field, so there is nobody to write to.
@@ -143,10 +160,11 @@ export async function loadMembershipTerms(
     terms: profiles.map((row, i) => ({
       kind,
       tokenId: terms[i].tokenId,
-      name: String(row.name ?? '').trim(),
+      // "Citizen #300" is a label, not a name to greet somebody with.
+      name: isHiddenOffchain(kind, row) ? '' : String(row.name ?? '').trim(),
       expiresAt: terms[i].expiresAt,
       yearEth: terms[i].yearEth,
-      isPrivate: !row.view || row.view === 'private',
+      isPrivate: isPrivateRow(kind, row),
       ...(kind === 'team'
         ? {
             website: String(row.website ?? ''),
@@ -206,6 +224,18 @@ async function countSince(table: string | undefined, where: string): Promise<num
   }
 }
 
+async function contributionsSince(owner: string, since: number): Promise<number> {
+  // Work from before the in-app form is only in the archive, so a count without it is too low.
+  if (!isArchiveConfigured()) return 0
+  try {
+    const entries = await withTimeout(getContributions({ wallet: owner }))
+    return entries.filter((entry) => entry.createdAt >= since).length
+  } catch (error) {
+    console.error('[renew] contribution count failed', error)
+    return 0
+  }
+}
+
 /** The public facts behind one membership's renewal page. Null when it doesn't exist. */
 export async function loadRenewalPage(
   kind: MembershipKind,
@@ -219,11 +249,14 @@ export async function loadRenewalPage(
   const [rows, terms] = await Promise.all([
     // Extending only needs the chain, so a profile outage must not block it.
     withTimeout(
-      queryTable(chain, `SELECT id, name, image, view FROM ${table} WHERE id = ${id} LIMIT 1`)
-    ).catch((error) => {
+      readProfiles(
+        kind,
+        `SELECT id, name, image, view, formId FROM ${table} WHERE id = ${id} LIMIT 1`
+      )
+    ).catch((error): any[] => {
       console.error('[renew] profile read failed', error)
       return [{}]
-    }) as Promise<any[]>,
+    }),
     withTimeout(readTerms(kind, [id])),
   ])
   const row = rows?.[0]
@@ -232,7 +265,7 @@ export async function loadRenewalPage(
   if (term.expiresAt == null) throw new Error('Membership expiry is unavailable')
 
   const since = nowSec - SECONDS_PER_YEAR
-  const isPublic = Boolean(row.view) && row.view !== 'private'
+  const isPublic = !isPrivateRow(kind, row)
   const facts: YearFact[] = []
   if (isPublic && kind === 'team') {
     const [jobs, listings] = await Promise.all([
@@ -251,10 +284,7 @@ export async function loadRenewalPage(
       })
     }
   } else if (isPublic) {
-    const contributions = await countSince(
-      contributionsTable(chainSlug)?.name,
-      `lower(author) = '${term.owner.toLowerCase()}' AND hidden = 0 AND createdAt >= ${since}`
-    )
+    const contributions = await contributionsSince(term.owner, since)
     if (contributions) {
       facts.push({
         figure: contributions,

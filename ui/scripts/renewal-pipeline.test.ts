@@ -1,4 +1,6 @@
 import { expect } from 'chai'
+import { ethers } from 'ethers'
+import type { ContributionEntry } from '../lib/contributions/archive'
 import {
   DAY_SECONDS,
   buildRenewalPipeline,
@@ -198,5 +200,184 @@ describe('trimEth', () => {
     expect(trimEth(10)).to.equal('10')
     expect(trimEth(0)).to.equal('0')
     expect(trimEth(Number.NaN)).to.equal('0')
+  })
+})
+
+describe('Citizen renewal reads', () => {
+  const OWNER = '0x' + 'ab'.repeat(20)
+  const ORDINARY = { id: 5, name: 'Ryan', image: 'ipfs://ryan', view: 'public', formId: 'f5' }
+  // What a signup from Europe leaves onchain, whether or not the person is hidden.
+  const PLACEHOLDER = {
+    id: 300,
+    name: 'MoonDAO Citizen',
+    image: 'ipfs://badge',
+    view: 'public',
+    formId: '',
+  }
+  const provider = ethers.providers.JsonRpcProvider.prototype as any
+  const realSend = provider.send
+  const restore: (() => void)[] = []
+
+  let read: typeof import('../lib/subscription/renewalPipelineRead')
+  let store: typeof import('../lib/citizen/privateProfile/store')
+  let citizens: Record<string, unknown>[]
+  let onchain: { createdAt: number; origin?: number }[]
+  let archive: () => Promise<ContributionEntry[]>
+  let archiveConfigured: boolean
+  let expiresAt: number
+
+  const archived = (days: number, wallet = OWNER.toLowerCase()) =>
+    ({ key: `archive:${days}`, wallet, createdAt: at(days) } as ContributionEntry)
+  const facts = async (id: number) => (await read.loadRenewalPage('citizen', `${id}`, NOW))!.facts
+
+  before(function () {
+    this.timeout(30_000) // compiles the readers
+    const stub = (path: string, values: Record<string, unknown>) => {
+      const id = require.resolve(path)
+      const previous = require.cache[id]
+      require.cache[id] = { id, filename: id, loaded: true, exports: values } as any
+      restore.push(() => {
+        if (previous) require.cache[id] = previous
+        else delete require.cache[id]
+      })
+    }
+    const { labelPlaceholderRows } = require('../lib/citizen/privateProfile/shared')
+    const archiveModule = { ...require('../lib/contributions/archive') }
+    stub('../lib/thirdweb/serverClient', { serverClient: {} })
+    stub('../lib/tableland/queryTable', {
+      __esModule: true,
+      default: async (_chain: unknown, statement: string) => {
+        if (/FROM CONTRIBUTIONS/i.test(statement)) {
+          return onchain.map((row, i) => ({ id: i, author: OWNER, origin: 0, links: '', ...row }))
+        }
+        const id = /WHERE id = (\d+)/.exec(statement)?.[1]
+        // Only the columns asked for come back, as from the real table.
+        const columns = /^SELECT (.+?) FROM/.exec(statement)![1].split(', ')
+        return labelPlaceholderRows(
+          citizens
+            .filter((row) => !id || String(row.id) === id)
+            .map((row) => Object.fromEntries(columns.map((column) => [column, row[column]])))
+        )
+      },
+    })
+    stub('../lib/contributions/archive', {
+      ...archiveModule,
+      isArchiveConfigured: () => archiveConfigured,
+      getArchiveEntries: () => archive(),
+    })
+    for (const path of [
+      '../lib/contributions/getOnchainContributions',
+      '../lib/contributions/getContributions',
+      '../lib/subscription/renewalPipelineRead',
+    ]) {
+      const id = require.resolve(path)
+      delete require.cache[id]
+      restore.push(() => delete require.cache[id])
+    }
+    store = require('../lib/citizen/privateProfile/store')
+    read = require('../lib/subscription/renewalPipelineRead')
+
+    const multicall = new ethers.utils.Interface([
+      'function aggregate3((address target, bool allowFailure, bytes callData)[] calls) view returns ((bool success, bytes returnData)[] returnData)',
+    ])
+    const membership = new ethers.utils.Interface([
+      'function expiresAt(uint256) view returns (uint256)',
+      'function ownerOf(uint256) view returns (address)',
+      'function getRenewalPrice(address, uint64) view returns (uint256)',
+    ])
+    provider.send = async function (this: any, method: string, params: any[]) {
+      if (method === 'eth_chainId') return ethers.utils.hexValue(this.network.chainId)
+      if (method !== 'eth_call') throw new Error(`Unexpected ${method}`)
+      const { calls } = multicall.decodeFunctionData('aggregate3', params[0].data)
+      const answers: Record<string, unknown> = { expiresAt, ownerOf: OWNER, getRenewalPrice: 1 }
+      const results = calls.map(({ callData }: any) => {
+        const { name } = membership.getFunction(callData.slice(0, 10))
+        return [true, membership.encodeFunctionResult(name as any, [answers[name]])]
+      })
+      return multicall.encodeFunctionResult('aggregate3', [results])
+    }
+  })
+  after(() => {
+    provider.send = realSend
+    restore.forEach((undo) => undo())
+    store.setProfileDbForTests(null)
+  })
+  beforeEach(() => {
+    store.setProfileDbForTests(store.createMemoryDb())
+    citizens = [ORDINARY, PLACEHOLDER]
+    onchain = [{ createdAt: at(-10) }]
+    archive = async () => [
+      archived(-100),
+      archived(-200),
+      archived(-500),
+      archived(-100, '0xother'),
+    ]
+    archiveConfigured = true
+    expiresAt = at(20)
+  })
+
+  const saveProfile = (isPublic: boolean) =>
+    store.saveProfile(300, {
+      status: 'active',
+      name: 'Amélie Dupont',
+      photoId: null,
+      isPublic,
+    } as any)
+
+  it('counts archived and onchain work from the past year', async () => {
+    onchain.push({ createdAt: at(-400) }, { createdAt: at(-90), origin: 1 })
+    expect(await facts(5)).to.deep.equal([
+      { figure: 3, label: 'contributions shared this past year' },
+    ])
+  })
+
+  it('leaves the count out when the archive cannot be read', async () => {
+    const realError = console.error
+    console.error = () => {}
+    try {
+      archive = async () => {
+        throw new Error('down')
+      }
+      expect(await facts(5)).to.deep.equal([])
+    } finally {
+      console.error = realError
+    }
+    archive = async () => []
+    archiveConfigured = false
+    expect(await facts(5)).to.deep.equal([])
+  })
+
+  it('shows nothing about a hidden off-chain profile', async () => {
+    const hidden = { name: null, image: null, facts: [] }
+    expect(await read.loadRenewalPage('citizen', '300', NOW)).to.deep.include(hidden)
+    await saveProfile(false)
+    expect(await read.loadRenewalPage('citizen', '300', NOW)).to.deep.include(hidden)
+  })
+
+  it('shows an off-chain profile its owner made public', async () => {
+    await saveProfile(true)
+    const page = await read.loadRenewalPage('citizen', '300', NOW)
+    expect(page).to.include({ name: 'Amélie Dupont', image: 'ipfs://badge' })
+    expect(page!.facts).to.have.length(1)
+  })
+
+  it('tells operators a hidden profile is private, and greets nobody by its label', async () => {
+    const terms = async () => (await read.loadMembershipTerms('citizen')).terms
+    const [ordinary, hidden] = await terms()
+    expect(ordinary).to.include({ name: 'Ryan', isPrivate: false })
+    expect(hidden).to.include({ tokenId: '300', name: '', isPrivate: true })
+    const { rows } = buildRenewalPipeline([hidden], NOW)
+    expect(outreachDraft(rows[0], 'u')).to.match(/^Hi,/)
+
+    await saveProfile(true)
+    expect((await terms())[1]).to.include({ name: 'Amélie Dupont', isPrivate: false })
+  })
+
+  it('keeps a regular Citizen who shares the placeholder name public', async () => {
+    citizens = [{ ...PLACEHOLDER, formId: 'f300' }]
+    const page = await read.loadRenewalPage('citizen', '300', NOW)
+    expect(page).to.include({ name: 'MoonDAO Citizen' })
+    const { terms } = await read.loadMembershipTerms('citizen')
+    expect(terms[0]).to.include({ name: 'MoonDAO Citizen', isPrivate: false })
   })
 })
