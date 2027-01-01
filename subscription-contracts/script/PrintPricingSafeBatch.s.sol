@@ -12,6 +12,10 @@ interface IPricingAdmin {
     function setWhitelist(address whitelist) external;
 }
 
+/// ALREADY EXECUTED on 2026-10-07. Do not sign it again and do not use it for a
+/// price change: it would also undo later batches. The current price scripts are
+/// PrintTeamPricingSafeBatch and PrintCheckoutV3SafeBatch.
+///
 /// @notice Safe Transaction Builder batch for the Admin Safe
 ///         `0x29B0D7d7f0C88Ce0DF1De5888b37B90A6faF75cB` (Arbitrum, 2 of 4).
 ///
