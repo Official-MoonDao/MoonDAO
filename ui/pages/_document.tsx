@@ -7,25 +7,19 @@ class WebsiteDocument extends Document {
     return (
       <Html>
         <Head>
-          {/* Preload critical fonts to prevent FOUT */}
-          <link
-            rel="preload"
-            href="/fonts/Lato-Regular.woff2"
-            as="font"
-            type="font/woff2"
-            crossOrigin="anonymous"
-          />
-          <link rel="preconnect" href="https://fonts.googleapis.com" />
-          <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-          {/* Archivo at the expanded width. Google serves that face as family "Archivo" with
-              font-stretch: expanded. Linked here because an @import in globals.css holds back
-              first paint until two stylesheets have loaded one after the other. */}
-          <link
-            rel="stylesheet"
-            href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,600;125,700;125,800&display=swap"
-          />
+          {/* Both are used above the fold on every page. */}
+          {['BricolageGrotesque-Variable', 'InstrumentSans-Variable'].map((font) => (
+            <link
+              key={font}
+              rel="preload"
+              as="font"
+              type="font/woff2"
+              href={`/fonts/citizen-home/${font}.woff2`}
+              crossOrigin="anonymous"
+            />
+          ))}
 
-          <meta name="theme-color" content="#54c3ff" />
+          <meta name="theme-color" content="#070b34" />
           <link rel="icon" href="/favicon.ico" />
 
           <script

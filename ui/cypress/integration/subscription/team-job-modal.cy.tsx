@@ -7,6 +7,9 @@ import { serverClient } from '@/lib/thirdweb/serverClient'
 import { Job } from '@/components/jobs/Job'
 import TeamJobModal from '@/components/subscription/TeamJobModal'
 
+// Component tests don't load the site's global styles, so the pop-up is wider than its frame here.
+const NO_STYLES = { force: true }
+
 describe('<TeamJobModal />', () => {
   let job: Job
   let props: any
@@ -40,14 +43,13 @@ describe('<TeamJobModal />', () => {
         <TeamJobModal {...props} />
       </TestnetProviders>
     )
-    cy.get('[data-testid="modal-title"]').should('contain', 'Create Job')
-    cy.get('#job-expiration-status').should(
-      'have.text',
-      `*This job post will end on ${new Date(job.endTime * 1000).toLocaleDateString()}`
-    )
+    cy.get('[data-testid="modal-title"]').should('have.text', 'Add a job')
+    cy.get('#job-expiration-status')
+      .invoke('text')
+      .should('match', /^This listing (ends|ended) on \w+ \d+, \d{4}\./)
   })
 
-  it('Shows disabled styling when required fields are empty', () => {
+  it('Starts empty, with a button that says what to do next', () => {
     cy.mount(
       <TestnetProviders>
         <TeamJobModal {...props} />
@@ -56,19 +58,21 @@ describe('<TeamJobModal />', () => {
 
     cy.get('#job-title-input').should('have.value', '')
     cy.get('#job-application-link-input').should('have.value', '')
-    cy.get('button[type="submit"]').should('have.class', 'opacity-50')
+    cy.get('#team-job-save').should('be.visible').and('be.enabled')
   })
 
-  it('Removes disabled styling when required fields are filled', () => {
+  it('Keeps what is typed', () => {
     cy.mount(
       <TestnetProviders>
         <TeamJobModal {...props} />
       </TestnetProviders>
     )
 
-    cy.get('#job-title-input').type('Test Job')
-    cy.get('#job-description-input').type('A test description')
-    cy.get('#job-application-link-input').type('https://example.com')
-    cy.get('button[type="submit"]').should('not.have.class', 'opacity-50')
+    cy.get('#job-title-input').type('Test Job', NO_STYLES)
+    cy.get('#job-description-input').type('A test description', NO_STYLES)
+    cy.get('#job-application-link-input').type('https://example.com', NO_STYLES)
+    cy.get('#job-title-input').should('have.value', 'Test Job')
+    cy.get('#job-description-input').should('have.value', 'A test description')
+    cy.get('#job-application-link-input').should('have.value', 'https://example.com')
   })
 })

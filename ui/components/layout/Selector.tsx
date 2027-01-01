@@ -1,8 +1,4 @@
-import { Listbox, Transition } from '@headlessui/react'
-import { CheckIcon } from '@heroicons/react/20/solid'
-import { ChevronUpDownIcon } from '@heroicons/react/24/outline'
-import { Fragment } from 'react'
-import { classNames } from '@/lib/utils/tailwind'
+import form from './Form.module.css'
 
 type Option<T> = {
   label: string
@@ -13,87 +9,37 @@ type SelectorProps<T> = {
   value: T
   onChange: (value: T) => void
   options: Option<T>[]
-  className?: string
-  buttonClassName?: string
+  /** What is being chosen, for screen readers. */
+  label?: string
   placeholder?: string
 }
 
+/** A native select, so phones open their own picker. Its values can be anything, not only text. */
 export default function Selector<T>({
   value,
   onChange,
   options,
-  className = 'relative w-[8rem] text-xs uppercase',
-  buttonClassName = 'relative w-full cursor-default rounded-md bg-mid-cool-2 py-1 px-2 text-left shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 text-xs uppercase',
+  label = 'Choose an option',
   placeholder = 'Select option',
 }: SelectorProps<T>) {
-  const selectedOption = options.find((o) => o.value === value)
-
+  const index = options.findIndex((option) => option.value === value)
   return (
-    <Listbox
-      value={selectedOption}
-      onChange={(option) => onChange(option.value)}
+    <select
+      aria-label={label}
+      className={form.field}
+      value={index}
+      onChange={(event) => onChange(options[Number(event.target.value)].value)}
     >
-      {({ open }) => (
-        <div className={className}>
-          <Listbox.Button className={buttonClassName}>
-            <span className="block truncate text-white">
-              {selectedOption ? selectedOption.label : placeholder}
-            </span>
-            <span className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-              <ChevronUpDownIcon
-                className="h-4 w-4 text-gray-400"
-                aria-hidden="true"
-              />
-            </span>
-          </Listbox.Button>
-
-          <Transition
-            show={open}
-            as={Fragment}
-            leave="transition ease-in duration-100"
-            leaveFrom="opacity-100"
-            leaveTo="opacity-0"
-          >
-            <Listbox.Options className="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-mid-cool-2 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-              {options.map((option, optionIdx) => (
-                <Listbox.Option
-                  key={optionIdx}
-                  className={({ active }) =>
-                    classNames(
-                      active ? 'bg-indigo-600 text-white' : 'text-white',
-                      'relative cursor-default select-none py-2 pl-3 pr-9'
-                    )
-                  }
-                  value={option}
-                >
-                  {({ selected, active }) => (
-                    <>
-                      <span
-                        className={classNames(
-                          selected ? 'font-semibold' : 'font-normal'
-                        )}
-                      >
-                        {option.label}
-                      </span>
-
-                      {selected ? (
-                        <span
-                          className={classNames(
-                            active ? 'text-white' : 'text-indigo-600',
-                            'absolute inset-y-0 right-0 flex items-center pr-4'
-                          )}
-                        >
-                          <CheckIcon className="h-5 w-5" aria-hidden="true" />
-                        </span>
-                      ) : null}
-                    </>
-                  )}
-                </Listbox.Option>
-              ))}
-            </Listbox.Options>
-          </Transition>
-        </div>
+      {index < 0 && (
+        <option value={-1} disabled>
+          {placeholder}
+        </option>
       )}
-    </Listbox>
+      {options.map((option, i) => (
+        <option key={option.label} value={i}>
+          {option.label}
+        </option>
+      ))}
+    </select>
   )
 }

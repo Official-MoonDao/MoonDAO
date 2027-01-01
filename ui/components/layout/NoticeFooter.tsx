@@ -1,13 +1,18 @@
-import { useContext, useEffect, useState } from 'react'
+import { useContext } from 'react'
 import { useCitizen } from '@/lib/citizen/useCitizen'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import { ExpandedFooter } from './ExpandedFooter'
 
+/** For pages where the next step is asking someone. */
+export const HELP_NOTICE = {
+  defaultTitle: 'Need a hand?',
+  defaultDescription: 'Ask in the support channel on our Discord.',
+  defaultButtonText: 'Open Discord',
+  defaultButtonLink: 'https://moondao.com/discord',
+}
+
 type NoticeFooterProps = {
-  managerTitle?: string
-  managerDescription?: string
-  managerButtonText?: string
-  managerButtonLink?: string
+  /** What people who are signed in as a Citizen see. A way to get help, unless the page has better. */
   citizenTitle?: string
   citizenDescription?: string
   citizenButtonText?: string
@@ -16,33 +21,23 @@ type NoticeFooterProps = {
   defaultDescription?: string
   defaultButtonText?: string
   defaultButtonLink?: string
-  imageWidth?: number
-  imageHeight?: number
-  iconWidth?: number
-  iconHeight?: number
   darkBackground?: boolean
+  /** Shows the Citizen version to everyone. */
   citizenNotice?: boolean
   disclaimerOnly?: boolean
   isFullwidth?: boolean
 }
 
+/** The site's footer, with one suggestion above it. */
 export function NoticeFooter({
-  defaultTitle = 'Join the Network',
-  defaultDescription = 'Be part of the Space Acceleration Network and play a role in establishing a permanent human presence on the Moon and beyond.',
-  defaultButtonText = 'Learn More',
+  defaultTitle = 'Become a Citizen',
+  defaultDescription = 'Join the people funding, voting on and building space projects.',
+  defaultButtonText = 'See what you get',
   defaultButtonLink = '/join',
-  managerTitle = 'Need Help?',
-  managerDescription = "Submit a ticket in the support channel on MoonDAO's Discord!",
-  managerButtonText = 'Submit a Ticket',
-  managerButtonLink = 'https://moondao.com/discord',
-  citizenTitle = 'Need Help?',
-  citizenDescription = "Submit a ticket in the support channel on MoonDAO's Discord!",
-  citizenButtonText = 'Submit a Ticket',
-  citizenButtonLink = 'https://moondao.com/discord',
-  imageWidth = 120,
-  imageHeight = 120,
-  iconWidth = 40,
-  iconHeight = 40,
+  citizenTitle = HELP_NOTICE.defaultTitle,
+  citizenDescription = HELP_NOTICE.defaultDescription,
+  citizenButtonText = HELP_NOTICE.defaultButtonText,
+  citizenButtonLink = HELP_NOTICE.defaultButtonLink,
   darkBackground = true,
   citizenNotice = false,
   disclaimerOnly = false,
@@ -50,53 +45,14 @@ export function NoticeFooter({
 }: NoticeFooterProps) {
   const { selectedChain } = useContext(ChainContextV5)
   const isCitizen = useCitizen(selectedChain)
-
-  const [notice, setNotice] = useState({
-    title: defaultTitle,
-    description: defaultDescription,
-    buttonText: defaultButtonText,
-    buttonLink: defaultButtonLink,
-  })
-
-  useEffect(() => {
-    if (isCitizen || citizenNotice) {
-      setNotice({
-        title: citizenTitle,
-        description: citizenDescription,
-        buttonText: citizenButtonText,
-        buttonLink: citizenButtonLink,
-      })
-    } else {
-      setNotice({
-        title: defaultTitle,
-        description: defaultDescription,
-        buttonText: defaultButtonText,
-        buttonLink: defaultButtonLink,
-      })
-    }
-  }, [
-    isCitizen,
-    managerTitle,
-    managerDescription,
-    managerButtonText,
-    managerButtonLink,
-    citizenTitle,
-    citizenDescription,
-    citizenButtonText,
-    citizenButtonLink,
-    defaultTitle,
-    defaultDescription,
-    defaultButtonText,
-    defaultButtonLink,
-    citizenNotice,
-  ])
+  const forCitizens = Boolean(isCitizen) || citizenNotice
 
   return (
-    <ExpandedFooter 
-      callToActionTitle={notice.title}
-      callToActionBody={notice.description}
-      callToActionButtonText={notice.buttonText}
-      callToActionButtonLink={notice.buttonLink}
+    <ExpandedFooter
+      callToActionTitle={forCitizens ? citizenTitle : defaultTitle}
+      callToActionBody={forCitizens ? citizenDescription : defaultDescription}
+      callToActionButtonText={forCitizens ? citizenButtonText : defaultButtonText}
+      callToActionButtonLink={forCitizens ? citizenButtonLink : defaultButtonLink}
       hasCallToAction={true}
       darkBackground={darkBackground}
       isFullwidth={isFullwidth}

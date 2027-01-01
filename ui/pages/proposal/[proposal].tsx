@@ -1,152 +1,59 @@
-import { CheckCircleIcon, XCircleIcon } from '@heroicons/react/24/outline'
 import { NanceProvider } from '@nance/nance-hooks'
-import { ProposalPacket, getActionsFromBody, getProposal } from '@nance/nance-sdk'
+import { getProposal, ProposalPacket } from '@nance/nance-sdk'
 import { BLOCKED_PROPOSALS } from 'const/whitelist'
 import { GetServerSideProps } from 'next'
 import { createEnumParam, useQueryParams, withDefault } from 'next-query-params'
-import Image from 'next/image'
+import { useRouter } from 'next/router'
 import { formatNumberUSStyle } from '@/lib/nance'
 import { NANCE_API_URL, NANCE_SPACE_NAME } from '@/lib/nance/constants'
-import { STATUS_CONFIG, STATUS_DISPLAY_LABELS } from '@/lib/nance/useProposalStatus'
+import { proposalOutcome, voteChoiceTone } from '@/lib/nance/proposalOutcome'
+import { withoutTitle } from '@/lib/project/proposalText'
 import {
-  useVotesOfProposal,
   SnapshotGraphqlProposalVotingInfo,
+  useVotesOfProposal,
   VotesOfProposal,
 } from '@/lib/snapshot'
-import Container from '@/components/layout/Container'
-import ContentLayout from '@/components/layout/ContentLayout'
-import WebsiteHead from '@/components/layout/Head'
+import DirectoryEmpty from '@/components/directory/DirectoryEmpty'
+import DirectoryShell from '@/components/directory/DirectoryShell'
+import Segmented from '@/components/directory/Segmented'
+import home from '@/components/home/citizen/CitizenHome.module.css'
+import Head from '@/components/layout/Head'
 import { NoticeFooter } from '@/components/layout/NoticeFooter'
-import { AddressLink, ShortAddressLink } from '@/components/nance/AddressLink'
-import ColorBar from '@/components/nance/ColorBar'
+import Votes from '@/components/layout/Votes'
+import { AddressLink } from '@/components/nance/AddressLink'
 import MarkdownWithTOC from '@/components/nance/MarkdownWithTOC'
+import ResultBars from '@/components/vote/ResultBars'
+import styles from '@/components/vote/Vote.module.css'
+import VoterRow from '@/components/vote/VoterRow'
 
-const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000'
-
-function ProposalPacketInfo({ proposalPacket }: { proposalPacket: ProposalPacket }) {
-  const config = STATUS_CONFIG[proposalPacket.status as keyof typeof STATUS_CONFIG] || {
-    bg: 'bg-gray-500/10',
-    border: 'border-gray-500/30',
-    text: 'text-gray-400',
-    dot: 'bg-gray-500',
-  }
-  const displayLabel =
-    STATUS_DISPLAY_LABELS[proposalPacket.status as keyof typeof STATUS_DISPLAY_LABELS] ??
-    proposalPacket.status
+function SnapshotVotingResults({ info }: { info: SnapshotGraphqlProposalVotingInfo }) {
+  const choices = info.choices || []
+  const scores = info.scores || []
+  const total = info.scores_total || 0
+  // The count for a proposal that needed a minimum turnout, and whether it got there.
+  const shortOfQuorum = info.quorum > 0 && total < info.quorum
 
   return (
-    <div className="flex min-w-0 flex-col gap-x-4 sm:flex-row">
-      <div className="min-w-0 flex-auto">
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-2">
-            <div
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border ${config.bg} ${config.border} backdrop-blur-sm`}
-            >
-              <div className={`w-2 h-2 rounded-full ${config.dot}`}></div>
-              <span
-                className={`text-xs font-medium ${config.text} font-RobotoMono uppercase tracking-wider`}
-              >
-                {displayLabel}
-              </span>
-            </div>
-          </div>
-          <div className="flex items-center gap-x-1">
-            <Image
-              src={`https://cdn.stamp.fyi/avatar/${proposalPacket.authorAddress || ZERO_ADDRESS}`}
-              alt=""
-              className="h-6 w-6 flex-none rounded-full bg-gray-50"
-              width={75}
-              height={75}
-            />
-            <div>
-              <p className="text-gray-400 font-RobotoMono text-xs">Author</p>
-              <div className="text-center text-white font-RobotoMono text-xs">
-                <AddressLink address={proposalPacket.authorAddress} />
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function SnapshotVotingResults({
-  votingInfo,
-  votesData,
-  threshold,
-}: {
-  votingInfo: SnapshotGraphqlProposalVotingInfo
-  votesData: VotesOfProposal
-  threshold: number
-}) {
-  const choices = votingInfo.choices || []
-  const scores = votingInfo.scores || []
-  const scoresTotal = votingInfo.scores_total || 0
-
-  const forScore = scores[0] || 0
-  const againstScore = scores[1] || 0
-  const abstainScore = scores[2] || 0
-  const passed = forScore > againstScore
-  const quorumMet = threshold === 0 || scoresTotal >= threshold
-
-  return (
-    <div className="p-6">
-      <div className="mb-6">
-        <div className="flex items-center justify-between mb-6">
-          <h3 className="text-xl font-bold text-white font-heading">Voting Results</h3>
-          <div
-            className={`flex items-center gap-2 px-3 py-1 rounded-full text-sm font-medium ${
-              passed && quorumMet
-                ? 'bg-green-500/20 text-green-400 border border-green-500/30'
-                : 'bg-red-500/20 text-red-400 border border-red-500/30'
-            }`}
-          >
-            {passed && quorumMet ? (
-              <CheckCircleIcon className="w-4 h-4" />
-            ) : (
-              <XCircleIcon className="w-4 h-4" />
-            )}
-            {passed && quorumMet ? 'PASSED' : 'FAILED'}
-          </div>
-        </div>
-
-        <div className="grid grid-cols-3 gap-4 mb-6 p-4 bg-white/5 rounded-lg">
-          <div className="text-center">
-            <p className="text-2xl font-bold text-white">{votesData.votes?.length || 0}</p>
-            <p className="text-xs text-gray-400 uppercase tracking-wide">Total Voters</p>
-          </div>
-          <div className="text-center">
-            <p className={`text-2xl font-bold ${passed ? 'text-green-400' : 'text-red-400'}`}>
-              {scoresTotal > 0 ? ((forScore / scoresTotal) * 100).toFixed(1) : '0'}%
-            </p>
-            <p className="text-xs text-gray-400 uppercase tracking-wide">Support</p>
-          </div>
-          <div className="text-center">
-            <p className="text-2xl font-bold text-white">
-              {formatNumberUSStyle(scoresTotal, true)}
-            </p>
-            <p className="text-xs text-gray-400 uppercase tracking-wide">Total VP</p>
-          </div>
-        </div>
-      </div>
-
-      <div className="mb-4">
-        <ColorBar greenScore={forScore} redScore={againstScore} threshold={threshold} noTooltip />
-      </div>
-
-      <div className="space-y-3">
-        {choices.map((choice, i) => (
-          <div key={i} className="flex justify-between text-sm">
-            <span
-              className={i === 0 ? 'text-green-400' : i === 1 ? 'text-red-400' : 'text-gray-400'}
-            >
-              {choice}
-            </span>
-            <span className="text-white">{formatNumberUSStyle(scores[i] || 0, true)} VP</span>
-          </div>
-        ))}
-      </div>
+    <div className={styles.result}>
+      <h2 className={styles.sub}>Result</h2>
+      {choices.length === 0 || total === 0 ? (
+        <p className={styles.text}>No votes were counted.</p>
+      ) : (
+        <ResultBars
+          bars={choices.map((choice, i) => ({
+            key: i,
+            name: choice,
+            percent: ((scores[i] || 0) / total) * 100,
+            detail: `${formatNumberUSStyle(scores[i] || 0, true)} voting power`,
+            tone: voteChoiceTone(choice),
+          }))}
+        />
+      )}
+      {shortOfQuorum && (
+        <p className={styles.text}>
+          The vote needed {formatNumberUSStyle(info.quorum, true)} voting power in total to count.
+        </p>
+      )}
     </div>
   )
 }
@@ -154,48 +61,43 @@ function SnapshotVotingResults({
 function SnapshotVotesList({
   votesData,
   sortBy,
-  onToggleSort,
+  onSort,
 }: {
   votesData: VotesOfProposal
-  sortBy: string
-  onToggleSort: () => void
+  sortBy: 'time' | 'vp'
+  onSort: (sortBy: 'time' | 'vp') => void
 }) {
+  const isClosed = votesData.proposal.state === 'closed'
+  // They arrive newest first.
+  const votes = [...(votesData.votes ?? [])]
+  if (sortBy === 'vp') votes.sort((a, b) => b.vp - a.vp)
+
   return (
-    <div className="px-4 md:px-[40px] p-4 md:p-5">
-      <button
-        className="text-base md:text-lg font-semibold leading-6 text-gray-900 dark:text-white w-full text-left"
-        id="votes"
-        onClick={onToggleSort}
-      >
-        <h3 className="font-heading font-semibold pb-2 text-gray-400">Votes</h3>
-        <span className="ml-2 text-center text-xs text-gray-300">
-          sort by {sortBy === 'vp' ? 'voting power' : 'time'}
-        </span>
-      </button>
-      <div className="pb-4 md:pb-5 mt-4 space-y-2">
-        {votesData.votes?.map((vote) => (
-          <div
+    <div id="votes" className={styles.voters}>
+      <h2 className={styles.sub}>{votes.length === 1 ? '1 voter' : `${votes.length} voters`}</h2>
+      {votes.length > 1 && (
+        <Segmented
+          label="Sort the votes"
+          options={[
+            { value: 'time', label: 'Newest' },
+            { value: 'vp', label: 'Most power' },
+          ]}
+          value={sortBy}
+          onChange={onSort}
+          className={styles.sort}
+        />
+      )}
+      <Votes
+        emptyStateMessage={isClosed ? 'No one voted.' : 'No one has voted yet.'}
+        voteItems={votes.map((vote) => (
+          <VoterRow
             key={vote.id}
-            className="flex items-center justify-between py-2 border-b border-white/10"
-          >
-            <div className="flex items-center gap-2">
-              <ShortAddressLink address={vote.voter} />
-              <span
-                className={`text-xs px-2 py-0.5 rounded ${
-                  vote.choiceLabel === 'For'
-                    ? 'bg-green-500/20 text-green-400'
-                    : vote.choiceLabel === 'Against'
-                    ? 'bg-red-500/20 text-red-400'
-                    : 'bg-gray-500/20 text-gray-400'
-                }`}
-              >
-                {vote.choiceLabel || 'Unknown'}
-              </span>
-            </div>
-            <span className="text-xs text-gray-400">{formatNumberUSStyle(vote.vp, true)} VP</span>
-          </div>
+            voter={{ address: vote.voter }}
+            choice={vote.choiceLabel === '🔐' ? 'Hidden until voting closes' : vote.choiceLabel}
+            power={formatNumberUSStyle(vote.vp, true)}
+          />
         ))}
-      </div>
+      />
     </div>
   )
 }
@@ -204,107 +106,127 @@ function Proposal({ proposalPacket }: { proposalPacket: ProposalPacket }) {
   const [query, setQuery] = useQueryParams({
     sortBy: withDefault(createEnumParam(['time', 'vp']), 'time'),
   })
+  const sortBy = query.sortBy === 'vp' ? 'vp' : 'time'
 
-  const description = proposalPacket.body
-    ? proposalPacket.body.replace(/[#*_\[\]()>`~|]/g, '').substring(0, 160)
-    : ''
-
-  if (proposalPacket) {
-    proposalPacket = {
-      ...proposalPacket,
-      actions:
-        proposalPacket.actions && proposalPacket.actions.length > 0
-          ? proposalPacket.actions
-          : getActionsFromBody(proposalPacket.body) || [],
-    }
-  }
-
-  const { proposalIdPrefix } = proposalPacket?.proposalInfo || {}
-  const headerTitle =
+  const { proposalIdPrefix } = proposalPacket.proposalInfo || {}
+  const title =
     proposalIdPrefix && proposalPacket.proposalId
       ? `${proposalIdPrefix}${proposalPacket.proposalId}: ${proposalPacket.title}`
       : proposalPacket.title
+  const description = (proposalPacket.body || '').replace(/[#*_\[\]()>`~|]/g, '').substring(0, 160)
 
-  const fetchVotes =
-    proposalPacket?.voteURL !== undefined &&
-    (proposalPacket?.status === 'Voting' ||
-      proposalPacket?.status === 'Approved' ||
-      proposalPacket?.status === 'Cancelled' ||
-      proposalPacket?.status === 'Archived')
+  const hasVote =
+    Boolean(proposalPacket.voteURL) &&
+    ['Voting', 'Approved', 'Cancelled', 'Archived'].includes(proposalPacket.status)
 
-  const { data: votes, mutate } = useVotesOfProposal(
-    proposalPacket?.voteURL,
+  const {
+    data: votes,
+    error,
+    mutate,
+  } = useVotesOfProposal(
+    proposalPacket.voteURL,
     1000, // first
     0, // skip
-    query.sortBy as 'created' | 'vp', // orderBy
-    fetchVotes // shouldFetch
+    'created', // orderBy
+    hasVote // shouldFetch
   )
+  // Some old proposals point at a vote that was never held.
+  const showVote = hasVote && !(votes && !votes.proposal)
 
-  // Determine the number of grid columns based on the presence of votes
-  const gridCols =
-    proposalPacket.voteURL && votes ? 'grid-cols-1 lg:grid-cols-3' : 'grid-cols-1 lg:grid-cols-2'
-
-  return (
-    <Container>
-      <WebsiteHead title={proposalPacket.title} description={description} />
-      <ContentLayout
-        header={headerTitle}
-        mode="compact"
-        headerSize="max(20px, 2vw)"
-        description={<ProposalPacketInfo proposalPacket={proposalPacket} />}
-        preFooter={<NoticeFooter darkBackground={true} />}
-        mainPadding
-        popOverEffect={false}
-        isProfile
-      >
-        <div className="mb-6 mt-6 w-full md:mb-10 md:mt-10">
-          <div className={`grid ${gridCols} gap-4 md:gap-8 w-full max-w-full`}>
-            <div className="lg:col-span-2 relative w-full">
-              <div className="w-full pr-8 md:pr-0">
-                <MarkdownWithTOC body={proposalPacket.body || '--- No content ---'} />
-              </div>
-            </div>
-
-            {proposalPacket.voteURL && votes && votes?.proposal && (
-              <div className="mt-0 md:mt-0 bg-dark-cool lg:bg-darkest-cool rounded-[20px] flex flex-col h-fit">
-                {votes.proposal?.state === 'closed' ? (
-                  <SnapshotVotingResults
-                    votingInfo={votes.proposal}
-                    votesData={votes}
-                    threshold={votes.proposal.quorum}
-                  />
-                ) : (
-                  <SnapshotVotesList
-                    votesData={votes}
-                    sortBy={query.sortBy as string}
-                    onToggleSort={() =>
-                      setQuery({ sortBy: query.sortBy === 'time' ? 'vp' : 'time' })
-                    }
-                  />
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-      </ContentLayout>
-    </Container>
-  )
-}
-
-export default function ProposalPage({ proposalPacket }: { proposalPacket: ProposalPacket }) {
   return (
     <>
-      <WebsiteHead title={proposalPacket.title} />
-      <NanceProvider apiUrl={NANCE_API_URL}>
-        <Proposal proposalPacket={proposalPacket} />
-      </NanceProvider>
+      <Head title={title} description={description} />
+      <DirectoryShell
+        title={title}
+        longTitle
+        details={
+          <div className={styles.status}>
+            <p>
+              <b>{proposalOutcome(proposalPacket.status, votes?.proposal?.state)}</b>
+            </p>
+            {proposalPacket.authorAddress && (
+              <p>
+                By <AddressLink address={proposalPacket.authorAddress} />
+              </p>
+            )}
+          </div>
+        }
+        artwork="/assets/home-print/control-land.webp"
+      >
+        <div className={showVote ? styles.layout : undefined}>
+          <div className={styles.read}>
+            {proposalPacket.body?.trim() ? (
+              <MarkdownWithTOC body={withoutTitle(proposalPacket.body, proposalPacket.title)} />
+            ) : (
+              <p className={styles.lead}>This proposal has no text.</p>
+            )}
+          </div>
+
+          {showVote && (
+            <div className={styles.beside}>
+              {votes?.proposal ? (
+                <>
+                  {votes.proposal.state === 'closed' && (
+                    <SnapshotVotingResults info={votes.proposal} />
+                  )}
+                  <SnapshotVotesList
+                    votesData={votes}
+                    sortBy={sortBy}
+                    onSort={(next) => setQuery({ sortBy: next }, 'replaceIn')}
+                  />
+                </>
+              ) : error ? (
+                <div role="status">
+                  <h2 className={styles.sub}>The votes didn’t load</h2>
+                  <button type="button" className={styles.retry} onClick={() => mutate()}>
+                    Try again
+                  </button>
+                </div>
+              ) : (
+                <p className={styles.text} role="status">
+                  Loading the votes
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      </DirectoryShell>
+      <NoticeFooter isFullwidth />
     </>
   )
 }
 
-export const getServerSideProps: GetServerSideProps<{
-  proposalPacket: ProposalPacket
-}> = async (context) => {
+type ProposalPageProps = {
+  /** Null when the proposal could not be read. */
+  proposalPacket: ProposalPacket | null
+}
+
+export default function ProposalPage({ proposalPacket }: ProposalPageProps) {
+  const router = useRouter()
+
+  if (!proposalPacket) {
+    return (
+      <>
+        <Head title="Proposal" robots="noindex" />
+        <DirectoryShell title="Proposal" artwork="/assets/home-print/control-land.webp">
+          <DirectoryEmpty
+            message="This proposal didn’t load."
+            action={{ label: 'Try again', onClick: () => router.reload() }}
+          />
+        </DirectoryShell>
+        <NoticeFooter isFullwidth />
+      </>
+    )
+  }
+
+  return (
+    <NanceProvider apiUrl={NANCE_API_URL}>
+      <Proposal proposalPacket={proposalPacket} />
+    </NanceProvider>
+  )
+}
+
+export const getServerSideProps: GetServerSideProps<ProposalPageProps> = async (context) => {
   try {
     const params = context.params
     const uuid = params?.proposal as string
@@ -318,8 +240,13 @@ export const getServerSideProps: GetServerSideProps<{
     }
   } catch (error) {
     console.error(error)
-    return {
-      notFound: true,
-    }
+    // The proposal server names an error when it has no such proposal. Anything else is a failed
+    // read, which must not look like a page that never existed.
+    const isMissing =
+      error instanceof Error &&
+      /Proposal not found|fetching the data: (?!undefined)/.test(error.message)
+    if (isMissing) return { notFound: true }
+    context.res.statusCode = 503
+    return { props: { proposalPacket: null } }
   }
 }

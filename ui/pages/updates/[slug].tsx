@@ -3,23 +3,24 @@ import { GetStaticPaths, GetStaticProps } from 'next'
 import { useChainDefault } from '@/lib/thirdweb/hooks/useChainDefault'
 import { loadNewsletterPosts } from '@/lib/updates/loadFeed'
 import { allUpdateStaticPaths, getUpdate, listUpdates } from '@/lib/updates/loadUpdates'
-import { mergeFeed, standaloneIssues } from '@/lib/updates/newsletter'
+import { mergeFeed, NEWSLETTER_ORIGIN, standaloneIssues } from '@/lib/updates/newsletter'
 import {
   isNewsletterSlug,
   listNewsletterBodySlugs,
   loadNewsletterIssue,
 } from '@/lib/updates/newsletterIssues'
 import snapshot from '@/lib/updates/newsletterSnapshot.json'
+import { countSections } from '@/lib/updates/sections'
 import type { Update, UpdateMeta } from '@/lib/updates/types'
-import Container from '@/components/layout/Container'
+import home from '@/components/home/citizen/CitizenHome.module.css'
 import WebsiteHead from '@/components/layout/Head'
 import { NoticeFooter } from '@/components/layout/NoticeFooter'
+import styles from '@/components/updates/Article.module.css'
 import ScrollProgress from '@/components/updates/ScrollProgress'
 import UpdateFooter from '@/components/updates/UpdateFooter'
 import UpdateHeader from '@/components/updates/UpdateHeader'
 import UpdateMarkdown from '@/components/updates/UpdateMarkdown'
 import UpdateToc from '@/components/updates/UpdateToc'
-import UpdatesPanel from '@/components/updates/UpdatesPanel'
 
 type UpdatePageProps = {
   update: Update
@@ -31,7 +32,7 @@ const ARTICLE_ID = 'update-body'
 
 export default function UpdatePage({ update, prev, next }: UpdatePageProps) {
   useChainDefault()
-  const hasToc = (update.body.match(/^## /gm) || []).length >= 3
+  const hasToc = countSections(update.body) >= 3
 
   return (
     <>
@@ -49,46 +50,32 @@ export default function UpdatePage({ update, prev, next }: UpdatePageProps) {
         <meta property="article:section" content={update.category} />
       </WebsiteHead>
       <ScrollProgress />
-      <section className="mt-3 flex w-full animate-fadeIn flex-col items-start justify-start sm:px-5 md:mt-5">
-        <Container>
-          <UpdatesPanel className="py-7 sm:px-8 md:px-12 md:py-14">
-            <UpdateHeader update={update} />
-            <div
-              className={
-                hasToc
-                  ? 'mt-8 md:mt-12 xl:grid xl:grid-cols-[200px_minmax(0,1fr)] xl:gap-14'
-                  : 'mt-8 md:mt-12'
-              }
-            >
-              {hasToc && (
-                <div className="hidden xl:block">
-                  <UpdateToc articleId={ARTICLE_ID} />
-                </div>
-              )}
-              <div
-                id={ARTICLE_ID}
-                className={`mx-auto w-full max-w-[760px] ${hasToc ? 'xl:mx-0' : ''}`}
-              >
-                <UpdateMarkdown body={update.body} />
-                <UpdateFooter
-                  tags={update.tags}
-                  prev={prev || undefined}
-                  next={next || undefined}
-                />
-              </div>
-            </div>
-          </UpdatesPanel>
-        </Container>
-      </section>
+      <div className={`${home.root} ${styles.page}`}>
+        <div className={home.wrap}>
+          <UpdateHeader update={update} />
+          <div className={styles.columns}>
+            {hasToc && (
+              <aside className={styles.contents}>
+                <UpdateToc articleId={ARTICLE_ID} />
+              </aside>
+            )}
+            <article id={ARTICLE_ID} className={styles.main}>
+              <UpdateMarkdown body={update.body} />
+              <UpdateFooter prev={prev || undefined} next={next || undefined} />
+            </article>
+          </div>
+        </div>
+      </div>
       <NoticeFooter
-        defaultTitle="Follow the mission"
-        defaultDescription="Get weekly updates from MoonDAO — missions, governance, and what we're building next."
-        defaultButtonText="Read the newsletter"
-        defaultButtonLink="/news"
-        citizenTitle="Follow the mission"
-        citizenDescription="Get weekly updates from MoonDAO — missions, governance, and what we're building next."
-        citizenButtonText="Read the newsletter"
-        citizenButtonLink="/news"
+        defaultTitle="Get the newsletter"
+        defaultDescription="Missions, votes and what we're building, by email."
+        defaultButtonText="Subscribe"
+        defaultButtonLink={NEWSLETTER_ORIGIN}
+        citizenTitle="Get the newsletter"
+        citizenDescription="Missions, votes and what we're building, by email."
+        citizenButtonText="Subscribe"
+        citizenButtonLink={NEWSLETTER_ORIGIN}
+        isFullwidth
       />
     </>
   )

@@ -14,6 +14,7 @@ import toast from 'react-hot-toast'
 import { prepareContractCall, sendTransaction, toUnits } from 'thirdweb'
 import CitizenContext from '@/lib/citizen/citizen-context'
 import useCitizenEmail from '@/lib/citizen/useCitizenEmail'
+import { walletErrorMessage } from '@/lib/deprize/walletError'
 import {
   confirmPayment,
   forgetPayment,
@@ -41,12 +42,46 @@ import { FundOnramp } from '@/components/onramp/FundOnramp'
 import { TeamListing } from '@/components/subscription/TeamListing'
 import ExpandableText from '../layout/ExpandableText'
 import IPFSRenderer from '../layout/IPFSRenderer'
-import Input from '../layout/Input'
-import Modal from '../layout/Modal'
+import SiteDialog from '../layout/SiteDialog'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
+import home from '../home/citizen/CitizenHome.module.css'
+import form from '../layout/Form.module.css'
+import styles from './BuyTeamListingModal.module.css'
 
-const PAID_BUT_UNFINISHED =
-  'Your payment was sent, but we could not confirm your order. Press Finish my order to try again. You will not be charged twice. If it keeps failing, email info@moondao.com.'
+const SHIPPING_FIELDS = [
+  {
+    key: 'streetAddress',
+    label: 'Street address',
+    autoComplete: 'street-address',
+    missing: 'Enter the street address.',
+  },
+  { key: 'city', label: 'City', autoComplete: 'address-level2', missing: 'Enter the city.' },
+  {
+    key: 'state',
+    label: 'State or region',
+    autoComplete: 'address-level1',
+    missing: 'Enter the state or region.',
+  },
+  {
+    key: 'postalCode',
+    label: 'Postal code',
+    autoComplete: 'postal-code',
+    missing: 'Enter the postal code.',
+  },
+  {
+    key: 'country',
+    label: 'Country',
+    autoComplete: 'country-name',
+    missing: 'Enter the country.',
+  },
+] as const
+
+type BuyerField = 'email' | (typeof SHIPPING_FIELDS)[number]['key']
+
+const EXPLORER =
+  process.env.NEXT_PUBLIC_CHAIN === 'mainnet'
+    ? 'https://arbiscan.io/tx/'
+    : 'https://sepolia.etherscan.io/tx/'
 
 type BuyListingModalProps = {
   selectedChain: any
@@ -86,10 +121,19 @@ export default function BuyTeamListingModal({
   const [isLoading, setIsLoading] = useState<boolean>(false)
   const [giftLink, setGiftLink] = useState<string>()
   // The buyer paid, but the order isn't finished. Trying again must not pay again.
-  const [hasPaid, setHasPaid] = useState(false)
+  const [paidHash, setPaidHash] = useState<string>()
+  const hasPaid = Boolean(paidHash)
+  const [fieldError, setFieldError] = useState<{ field: BuyerField; text: string }>()
+  const isOpen = useRef(true)
+  useEffect(() => {
+    isOpen.current = true
+    return () => {
+      isOpen.current = false
+    }
+  }, [])
 
   useEffect(() => {
-    setHasPaid(Boolean(unfinishedPayment(account?.address, listing.id)))
+    setPaidHash(unfinishedPayment(account?.address, listing.id))
   }, [account?.address, listing.id])
 
   const citizenEmail = useCitizenEmail(citizen)
@@ -168,7 +212,8 @@ export default function BuyTeamListingModal({
   } = useOwnerNFT(listing.teamId, { includeOwner: true, teamContract })
 
   useEffect(() => {
-    setEmail(citizenEmail)
+    // Whatever the buyer has typed stays.
+    setEmail((current) => current || citizenEmail)
   }, [citizenEmail])
 
   // The recipient prop comes from the parent's team-owner lookup, which can be
@@ -193,12 +238,12 @@ export default function BuyTeamListingModal({
     if (autoBuyInFlightRef.current) return
     if (hasValidBuyerDetails && buyListingRef.current) {
       autoBuyInFlightRef.current = true
-      toast.success('USDC received! Completing your purchase…')
+      toast.success('USDC received. Completing your purchase…')
       void Promise.resolve(buyListingRef.current()).finally(() => {
         autoBuyInFlightRef.current = false
       })
     } else {
-      toast.success('USDC received! Enter your details and click Buy to complete your purchase.')
+      toast.success('USDC received. Enter your details, then press Buy.')
     }
   }
 
@@ -216,6 +261,27 @@ export default function BuyTeamListingModal({
     return () => clearInterval(id)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [awaitingUsdcOnramp, isUsdcListing, hasEnoughUsdc, refetchUsdcBalance])
+
+  /** Says it under the field, and puts the cursor there. */
+  function point(field: BuyerField, text: string) {
+    setFieldError({ field, text })
+    document.getElementById(`buy-${field}`)?.focus()
+  }
+
+  // The button is at the bottom of a long form, and what happened is said at the top.
+  const unfinishedNotice = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (paidHash && !isLoading) unfinishedNotice.current?.scrollIntoView({ block: 'nearest' })
+  }, [paidHash, isLoading])
+
+  /** The form says so itself, unless they closed it while the payment was on its way. */
+  function tellIfClosed() {
+    if (isOpen.current) return
+    toast.error(
+      'You paid, but we could not finish your order. Without reloading the page, open the listing again and press “Finish my order”. You won’t be charged twice.',
+      { duration: 12000 }
+    )
+  }
 
   async function buyListing() {
     if (!account || !resolvedRecipient) return
@@ -286,7 +352,7 @@ export default function BuyTeamListingModal({
 
       if (transactionHash && transactionHash !== 'none') {
         rememberPayment(account.address, listing.id, transactionHash)
-        setHasPaid(true)
+        setPaidHash(transactionHash)
         await confirmPayment({
           client,
           chain: selectedChain,
@@ -295,12 +361,7 @@ export default function BuyTeamListingModal({
       }
 
       if (transactionHash) {
-        const etherscanUrl =
-          process.env.NEXT_PUBLIC_CHAIN === 'mainnet'
-            ? 'https://arbiscan.io/tx/'
-            : 'https://sepolia.etherscan.io/tx/'
-
-        const transactionLink = numericPrice <= 0 ? 'none' : etherscanUrl + transactionHash
+        const transactionLink = transactionHash === 'none' ? 'none' : EXPLORER + transactionHash
 
         const shipping = Object.values(shippingInfo).join(', ')
 
@@ -362,57 +423,65 @@ export default function BuyTeamListingModal({
         if (success) {
           if (!isGift || returnedGiftLink) {
             forgetPayment(account.address, listing.id)
-            setHasPaid(false)
+            setPaidHash(undefined)
           }
           if (isGift && returnedGiftLink) {
             // Keep the modal open so the buyer can copy/share the gift link.
             setGiftLink(returnedGiftLink)
-            toast.success('Purchase complete! Your gift link is ready below.', {
-              duration: 10000,
-            })
+            toast.success(
+              isOpen.current
+                ? 'Purchase complete. Your gift link is ready.'
+                : 'Purchase complete. Your gift link is on its way by email.',
+              { duration: 10000 }
+            )
             setIsLoading(false)
             return
           }
           if (isGift && !returnedGiftLink) {
             // Payment went through but the gift link was never issued. Don't
-            // close with a misleading generic success — surface it so the buyer
-            // (and support) know the link still needs to be recovered.
-            toast.error(
-              'Your payment went through, but we could not generate your gift link. Please contact support with your transaction to claim it.',
-              { duration: 12000 }
-            )
+            // close with a misleading generic success: the form stays open, so
+            // the buyer can ask for the link again.
+            tellIfClosed()
             setIsLoading(false)
             return
           }
-          toast.success('Purchase complete! Confirmation email on the way.', {
+          toast.success('Purchase complete. A confirmation email is on its way.', {
             duration: 10000,
           })
         } else {
-          console.log(responseMessage)
+          console.error('Purchase notification failed', responseMessage)
           if (transactionHash !== 'none') {
             // Keep the form open, so they can finish the order they paid for.
-            toast.error(PAID_BUT_UNFINISHED, { duration: 12000 })
+            tellIfClosed()
             setIsLoading(false)
             return
           }
-          toast.error('Purchase failed. Please contact support.', {
+          // Nothing was paid, so the form stays open to try again.
+          toast.error('We could not send your order. Try again, or email info@moondao.com.', {
             duration: 10000,
           })
+          setIsLoading(false)
+          return
         }
       }
 
       setEnabled(false)
     } catch (err: any) {
-      console.log(err)
+      console.error(err)
       if (err instanceof TransactionRevertedError) {
         // No money moved, so they can pay again.
         forgetPayment(account.address, listing.id)
-        setHasPaid(false)
+        setPaidHash(undefined)
         toast.error(err.message)
       } else if (unfinishedPayment(account.address, listing.id)) {
-        toast.error(PAID_BUT_UNFINISHED, { duration: 12000 })
-      } else if (err && !err.message.startsWith('user rejected transaction')) {
-        toast.error(err.message)
+        tellIfClosed()
+      } else if (!String(err?.message).startsWith('user rejected transaction')) {
+        toast.error(
+          walletErrorMessage(
+            err,
+            'That did not go through. Check your wallet’s activity before you try again.'
+          )
+        )
       }
     } finally {
       purchaseInFlightRef.current = false
@@ -422,201 +491,209 @@ export default function BuyTeamListingModal({
 
   buyListingRef.current = buyListing
 
+  const needsUsdc = isUsdcListing && Boolean(account?.address) && !hasEnoughUsdc && !hasPaid
+  const price = `${truncateTokenValue(purchasePrice, listing.currency)} ${listing.currency}`
+
   return (
-    <Modal
+    <SiteDialog
       id="team-marketplace-buy-modal-backdrop"
-      setEnabled={setEnabled}
-      title="Buy a Listing"
-      size="lg"
-    >
-      {giftLink ? (
-        <div className="w-full flex flex-col gap-4 items-start justify-start">
-          <p className="font-heading font-semibold">Your gift is ready!</p>
-          <p className="opacity-80 text-[90%]">
-            Share this one-time link with the person you want to gift a citizenship to. They can use
-            it to mint their free citizenship. A copy has also been sent to your email.
-          </p>
-          <div className="w-full flex gap-2 items-center bg-darkest-cool rounded-[10px] p-3">
-            <p className="break-all text-[85%]">{giftLink}</p>
-          </div>
-          <div className="w-full flex gap-2">
+      title={giftLink ? 'Your gift link is ready' : 'Buy a listing'}
+      onClose={() => setEnabled(false)}
+      footer={
+        giftLink ? (
+          <div className={form.actions}>
             <button
               type="button"
-              className="gradient-2 rounded-[5vmax] px-4 py-2"
+              className={home.button}
               onClick={async () => {
                 try {
                   await navigator.clipboard.writeText(giftLink)
-                  toast.success('Gift link copied to clipboard.')
+                  toast.success('Gift link copied.')
                 } catch {
-                  toast.error('Could not copy. Please copy the link manually.')
+                  toast.error('Could not copy it. Select the link and copy it yourself.')
                 }
               }}
             >
               Copy link
             </button>
-            <button
-              type="button"
-              className="rounded-[5vmax] px-4 py-2 border border-white/20"
-              onClick={() => setEnabled(false)}
-            >
+            <button type="button" className={home.ghost} onClick={() => setEnabled(false)}>
               Done
             </button>
           </div>
+        ) : needsUsdc ? undefined : (
+          <PrivyWeb3Button
+            v5
+            requiredChain={DEFAULT_CHAIN_V5}
+            label={
+              isLoading
+                ? 'Buying…'
+                : hasPaid
+                ? 'Finish my order'
+                : resolvedRecipient
+                ? `Buy for ${price}`
+                : 'Loading the seller’s details…'
+            }
+            loadingLabel="Buying…"
+            action={async () => {
+              if (!resolvedRecipient)
+                return toast.error('Still loading the seller’s details. Try again in a moment.')
+              if (!email || email.trim() === '' || !email.includes('@'))
+                return point('email', 'Enter a valid email address.')
+              if (listing.shipping === 'true') {
+                const empty = SHIPPING_FIELDS.find(({ key }) => shippingInfo[key].trim() === '')
+                if (empty) return point(empty.key, empty.missing)
+              }
+              if (isUsdcListing && !hasEnoughUsdc && !hasPaid) {
+                return toast.error('You need more USDC on Arbitrum before you can buy this.')
+              }
+              await buyListing()
+            }}
+            className="w-full"
+            isDisabled={isLoading || !resolvedRecipient}
+          />
+        )
+      }
+    >
+      {giftLink ? (
+        <div className={form.form}>
+          <p className={styles.text}>
+            Send this one-time link to the person you want to give a citizenship to. They can use it
+            to become a citizen for free. We’ll email it to you too, but copy it now to be safe.
+          </p>
+          <p className={form.notice}>{giftLink}</p>
         </div>
       ) : (
         <form
-          className="w-full flex flex-col gap-3 items-start justify-start"
+          className={form.form}
           onSubmit={(e) => {
             e.preventDefault()
           }}
         >
-          <div className="w-full flex gap-3 rounded-2xl border border-white/10 bg-black/30 p-3">
+          {hasPaid && !isLoading && (
+            <div ref={unfinishedNotice} className={form.notice} data-tone="warn" role="alert">
+              <p>
+                <strong>You have paid, but your order isn’t finished.</strong> Press “Finish my
+                order” to try again, and don’t reload the page first. You won’t be charged twice.
+              </p>
+              <p>
+                If it keeps failing, email <a href="mailto:info@moondao.com">info@moondao.com</a>{' '}
+                with{' '}
+                <a href={`${EXPLORER}${paidHash}`} target="_blank" rel="noopener noreferrer">
+                  the link to your payment
+                </a>
+                .
+              </p>
+            </div>
+          )}
+          <div className={styles.listing}>
             {listing.image && (
-              <div
-                id="image-container"
-                className="relative h-20 w-20 flex-shrink-0 overflow-hidden rounded-xl"
-              >
+              <div id="image-container" className={styles.picture}>
                 <IPFSRenderer
                   src={listing.image}
-                  width={160}
-                  height={160}
-                  alt="Listing Image"
+                  width={240}
+                  height={240}
+                  alt=""
                   className="object-cover"
                   fillContainer
                 />
-                <span className="absolute left-1 top-1 rounded-full bg-black/60 px-1.5 py-0.5 text-[10px] font-medium text-white/80 backdrop-blur-sm">
-                  {`#${listing.id}`}
-                </span>
               </div>
             )}
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <h3 className="font-heading font-semibold text-base leading-tight text-white break-words">
-                {listing.title}
-              </h3>
-              <ExpandableText className="text-xs leading-snug text-white/60" lines={4}>
-                {listing.description}
-              </ExpandableText>
-              <div className="mt-auto flex flex-wrap items-center gap-2">
-                <p
-                  id="listing-price"
-                  className="font-heading font-semibold text-lg text-white"
-                >{`${truncateTokenValue(purchasePrice, listing.currency)} ${listing.currency}`}</p>
-                {!citizen && !isGift && (
-                  <span className="rounded-full bg-white/5 px-2 py-0.5 text-[10px] text-white/50">
-                    +10% non-citizen fee
-                  </span>
-                )}
-              </div>
+            <div className={styles.about}>
+              <h3 className={`${home.title} ${styles.name}`}>{listing.title}</h3>
+              <p id="listing-price" className={styles.price}>
+                {price}
+              </p>
+              {!citizen && !isGift && (
+                <p className={styles.text}>This includes a 10% fee for non-citizens.</p>
+              )}
             </div>
           </div>
-          <p className="text-xs opacity-60">
-            {isGift
-              ? 'Enter your email and confirm the transaction. You will receive a one-time link to gift a free citizenship to whoever you choose.'
-              : "Enter your details and confirm the transaction. You'll receive a confirmation email from the vendor."}
-          </p>
-          <Input
-            type="text"
-            variant="dark"
-            label="Email"
-            className="text-white"
-            maxWidth="max-w-full"
-            placeholder="you@example.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            formatNumbers={false}
-          />
+          <ExpandableText
+            className={styles.text}
+            lines={4}
+            buttonClassName={`${form.quiet} ${styles.more}`}
+          >
+            {listing.description}
+          </ExpandableText>
+
+          <div>
+            <label htmlFor="buy-email" className={form.label}>
+              Email
+            </label>
+            <input
+              id="buy-email"
+              type="email"
+              autoComplete="email"
+              className={form.field}
+              placeholder="you@example.com"
+              value={email ?? ''}
+              onChange={(e) => {
+                setEmail(e.target.value)
+                setFieldError(undefined)
+              }}
+              aria-invalid={fieldError?.field === 'email'}
+              aria-describedby={
+                fieldError?.field === 'email' ? 'buy-email-error' : 'buy-email-hint'
+              }
+            />
+            {fieldError?.field === 'email' && (
+              <p id="buy-email-error" className={form.error} role="alert">
+                {fieldError.text}
+              </p>
+            )}
+            <p id="buy-email-hint" className={form.hint}>
+              {isGift
+                ? 'After you pay, we’ll email you a one-time link that gives someone a free citizenship.'
+                : 'After you pay, we’ll email you a confirmation and tell the seller.'}
+            </p>
+          </div>
+
           {listing.shipping === 'true' && (
-            <div className="w-full flex flex-col gap-2 rounded-2xl border border-white/10 bg-black/20 p-3">
-              <p className="font-heading font-semibold text-xs text-white">Shipping Address</p>
-              <Input
-                type="text"
-                variant="dark"
-                className="text-white"
-                maxWidth="max-w-full"
-                placeholder="Street Address"
-                value={shippingInfo.streetAddress}
-                onChange={(e) =>
-                  setShippingInfo({
-                    ...shippingInfo,
-                    streetAddress: e.target.value,
-                  })
-                }
-                formatNumbers={false}
-              />
-              <div className="w-full flex flex-col sm:flex-row gap-2">
-                <Input
-                  type="text"
-                  variant="dark"
-                  className="text-white"
-                  maxWidth="max-w-full"
-                  placeholder="City"
-                  value={shippingInfo.city}
-                  onChange={(e) => setShippingInfo({ ...shippingInfo, city: e.target.value })}
-                  formatNumbers={false}
-                />
-                <Input
-                  type="text"
-                  variant="dark"
-                  className="text-white"
-                  maxWidth="max-w-full"
-                  placeholder="State"
-                  value={shippingInfo.state}
-                  onChange={(e) => setShippingInfo({ ...shippingInfo, state: e.target.value })}
-                  formatNumbers={false}
-                />
-              </div>
-              <div className="w-full flex flex-col sm:flex-row gap-2">
-                <Input
-                  type="text"
-                  variant="dark"
-                  className="text-white"
-                  maxWidth="max-w-full"
-                  placeholder="Postal Code"
-                  value={shippingInfo.postalCode}
-                  onChange={(e) =>
-                    setShippingInfo({
-                      ...shippingInfo,
-                      postalCode: e.target.value,
-                    })
-                  }
-                  formatNumbers={false}
-                />
-                <Input
-                  type="text"
-                  variant="dark"
-                  className="text-white"
-                  maxWidth="max-w-full"
-                  placeholder="Country"
-                  value={shippingInfo.country}
-                  onChange={(e) => setShippingInfo({ ...shippingInfo, country: e.target.value })}
-                  formatNumbers={false}
-                />
-              </div>
-            </div>
+            <fieldset className={styles.shipping}>
+              <legend>Shipping address</legend>
+              {SHIPPING_FIELDS.map(({ key, label, autoComplete }) => (
+                <div key={key}>
+                  <label htmlFor={`buy-${key}`} className={form.label}>
+                    {label}
+                  </label>
+                  <input
+                    id={`buy-${key}`}
+                    type="text"
+                    autoComplete={autoComplete}
+                    className={form.field}
+                    value={shippingInfo[key]}
+                    onChange={(e) => {
+                      setShippingInfo({ ...shippingInfo, [key]: e.target.value })
+                      setFieldError(undefined)
+                    }}
+                    aria-invalid={fieldError?.field === key}
+                    aria-describedby={fieldError?.field === key ? `buy-${key}-error` : undefined}
+                  />
+                  {fieldError?.field === key && (
+                    <p id={`buy-${key}-error`} className={form.error} role="alert">
+                      {fieldError.text}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </fieldset>
           )}
-          {isUsdcListing && account?.address && !hasEnoughUsdc && !hasPaid && (
-            <div data-testid="marketplace-usdc-onramp" className="w-full flex flex-col gap-3">
-              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3">
-                <p className="text-amber-100 text-sm font-medium">
-                  You need USDC on Arbitrum to buy this listing
-                </p>
-                <p className="text-amber-100/70 text-xs mt-1 leading-relaxed">
-                  {isUsdcBalanceLoading || usdcBalance == null
-                    ? `Add ${truncateTokenValue(
-                        purchasePrice,
-                        'USDC'
-                      )} USDC to your wallet to continue.`
-                    : `Your wallet has ${truncateTokenValue(
+
+          {needsUsdc && account && (
+            <div data-testid="marketplace-usdc-onramp" className={form.form}>
+              <div className={form.notice} data-tone="warn" role="status">
+                <p>
+                  <strong>You need USDC on Arbitrum to buy this.</strong>{' '}
+                  {isUsdcBalanceLoading
+                    ? 'Checking how much you have…'
+                    : usdcBalance == null
+                    ? `We could not read your balance. This costs ${price}.`
+                    : `You have ${truncateTokenValue(
                         usdcBalance,
                         'USDC'
-                      )} USDC. Add ${truncateTokenValue(
-                        usdcDeficit,
-                        'USDC'
-                      )} more to cover this purchase.`}
+                      )} USDC. Add ${truncateTokenValue(usdcDeficit, 'USDC')} more.`}
                 </p>
-                {awaitingUsdcOnramp && (
-                  <p className="text-amber-100/60 text-xs mt-2">Waiting for USDC to arrive…</p>
-                )}
+                {awaitingUsdcOnramp && <p>Waiting for your USDC to arrive…</p>}
               </div>
               {usdcDeficit > 0 && (
                 <FundOnramp
@@ -651,55 +728,14 @@ export default function BuyTeamListingModal({
               )}
             </div>
           )}
-          {(!isUsdcListing || !account?.address || hasEnoughUsdc || hasPaid) && (
-            <PrivyWeb3Button
-              v5
-              requiredChain={DEFAULT_CHAIN_V5}
-              label={
-                isLoading
-                  ? 'Processing...'
-                  : hasPaid
-                  ? 'Finish my order'
-                  : resolvedRecipient
-                  ? 'Buy'
-                  : 'Loading vendor...'
-              }
-              action={async () => {
-                if (!resolvedRecipient)
-                  return toast.error(
-                    'Still loading the vendor details. Please try again in a moment.'
-                  )
-                if (!email || email.trim() === '' || !email.includes('@'))
-                  return toast.error('Please enter a valid email.')
-                if (listing.shipping === 'true') {
-                  if (
-                    shippingInfo.streetAddress.trim() === '' ||
-                    shippingInfo.city.trim() === '' ||
-                    shippingInfo.state.trim() === '' ||
-                    shippingInfo.postalCode.trim() === '' ||
-                    shippingInfo.country.trim() === ''
-                  )
-                    return toast.error('Please fill out all fields.')
-                }
-                if (isUsdcListing && !hasEnoughUsdc && !hasPaid) {
-                  return toast.error('You need more USDC on Arbitrum before purchasing.')
-                }
-                await buyListing()
-              }}
-              className="w-full gradient-2 rounded-[5vmax]"
-              isDisabled={isLoading || !resolvedRecipient}
-            />
-          )}
-          {!resolvedRecipient && !isLoading && (
-            <p className="w-full text-center text-sm opacity-60">Loading vendor details...</p>
-          )}
+
           {isLoading && (
-            <p className="w-full text-center text-sm opacity-60">
-              Do not leave the page until the transaction is complete.
+            <p className={form.notice} role="status">
+              Keep this page open until your payment is done.
             </p>
           )}
         </form>
       )}
-    </Modal>
+    </SiteDialog>
   )
 }

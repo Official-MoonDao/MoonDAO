@@ -1,0 +1,110 @@
+/* What the team's forms add to Form.module.css. */
+
+.full {
+  width: 100%;
+}
+
+.more {
+  border-top: 1px solid var(--rule);
+}
+
+.more + .more {
+  margin-top: -1.5rem;
+}
+
+.more:last-child {
+  border-bottom: 1px solid var(--rule);
+}
+
+.more > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 1rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.more > summary strong {
+  display: block;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.more > summary span span {
+  display: block;
+  margin-top: 0.15rem;
+  max-width: 60ch;
+  color: var(--muted);
+}
+
+.more > summary svg {
+  flex: none;
+  transition: transform 160ms var(--ease-ui);
+}
+
+.more[open] > summary svg {
+  transform: rotate(180deg);
+}
+
+.more > summary:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 2px;
+  border-radius: 0.3rem;
+}
+
+.moreFields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  padding-block: 0.5rem 1.75rem;
+}
+
+.preview {
+  position: relative;
+  overflow: hidden;
+  width: min(100%, 14rem);
+  aspect-ratio: 1;
+  margin-bottom: 0.75rem;
+  border-radius: 0.9rem;
+  background: var(--tile);
+}
+
+.preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.saving {
+  margin-top: 0.75rem;
+  color: var(--muted);
+}
+
+.stepTitle {
+  font-size: 1.1875rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.picture {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.typeform {
+  width: 100%;
+  overflow: hidden;
+  border-radius: 0.8rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .more > summary svg {
+    transition: none;
+  }
+}

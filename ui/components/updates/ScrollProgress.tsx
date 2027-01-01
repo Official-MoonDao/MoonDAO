@@ -1,32 +1,24 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef } from 'react'
+import styles from './Article.module.css'
 
+/** A line along the top of the window that grows as the reader moves down the page. */
 export default function ScrollProgress() {
-  const [progress, setProgress] = useState(0)
+  const line = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    function onScroll() {
-      const doc = document.documentElement
-      const height = doc.scrollHeight - window.innerHeight
-      setProgress(height > 0 ? Math.min(1, Math.max(0, window.scrollY / height)) : 0)
+    const update = () => {
+      const room = document.documentElement.scrollHeight - window.innerHeight
+      const read = room > 0 ? Math.min(1, Math.max(0, window.scrollY / room)) : 0
+      if (line.current) line.current.style.transform = `scaleX(${read})`
     }
-    onScroll()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    window.addEventListener('resize', onScroll)
+    update()
+    window.addEventListener('scroll', update, { passive: true })
+    window.addEventListener('resize', update)
     return () => {
-      window.removeEventListener('scroll', onScroll)
-      window.removeEventListener('resize', onScroll)
+      window.removeEventListener('scroll', update)
+      window.removeEventListener('resize', update)
     }
   }, [])
 
-  return (
-    <div
-      aria-hidden
-      className="pointer-events-none fixed left-0 top-0 z-50 h-0.5 w-full bg-white/10"
-    >
-      <div
-        className="h-full bg-gradient-to-r from-blue-400 to-purple-400"
-        style={{ width: `${progress * 100}%` }}
-      />
-    </div>
-  )
+  return <div ref={line} className={styles.progress} aria-hidden />
 }

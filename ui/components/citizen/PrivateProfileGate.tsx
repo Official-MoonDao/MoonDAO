@@ -1,7 +1,8 @@
 import { ReactNode } from 'react'
 import { type OwnProfileState, useOwnProfileState } from '@/lib/citizen/privateProfile/client'
+import flow from '@/components/onboarding/flow/Flow.module.css'
 import FlowButton from '@/components/onboarding/flow/FlowButton'
-import Spinner from '@/components/onboarding/flow/Spinner'
+import Waiting from '@/components/onboarding/flow/Waiting'
 
 type Found = Exclude<OwnProfileState, { state: 'none' }>
 
@@ -15,16 +16,11 @@ export default function PrivateProfileGate({ children }: PrivateProfileGateProps
 
   if (own && own.state !== 'none') return <>{children(own, refresh)}</>
   if (!own && !error) {
-    return (
-      <div role="status" className="flex flex-col items-center gap-4 py-16 text-slate-300">
-        <Spinner className="h-6 w-6" />
-        <p className="text-base">Opening your profile</p>
-      </div>
-    )
+    return <Waiting label="Opening your profile" />
   }
   return (
-    <div data-testid="private-profile-unavailable" className="space-y-4 py-8 text-center">
-      <p role="alert" className="text-[15px] leading-relaxed text-slate-300">
+    <div data-testid="private-profile-unavailable" className={`${flow.step} ${flow.stack}`}>
+      <p role="alert" className={flow.sub}>
         {own
           ? 'Your profile is still being set up. This can take a few minutes after you join.'
           : 'We couldn’t load your profile. Check your connection and try again.'}

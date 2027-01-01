@@ -21,6 +21,7 @@ import { MAX_TAPE_STEPS, recordTape, tapeToBase64 } from '@/lib/first-tracks/rep
 import { KIND_POINTS, scoreRun, type RunResult } from '@/lib/first-tracks/scoring'
 import { BATTERY, clockLeft, createSim, DT, ghostOf, holdSteps, PRIZE_METRES, STEP_HZ, stepSim, toInput, type Sim } from '@/lib/first-tracks/sim'
 import { BODY, CLEAR, DECK, DECK_Y, FINDS, HALF_L, HALF_W, HOLD_SECONDS, inRect, LANDER_CENTER_Z, smooth, TARGET_RING, WHEEL_R, type Site, type TargetKind } from '@/lib/first-tracks/site'
+import { TEXT_FONT } from '@/lib/games/cardText'
 import { mulberry32 } from '@/lib/touchdown/mission'
 import { makeEnvMap, regolithTextures, type Bag } from '@/components/touchdown/models'
 import { buildMoonBase, type BaseModel } from '@/components/touchdown/moonbase'
@@ -54,12 +55,12 @@ export type HudState = {
 
 /** What each kind of target is, in the words the HUD and the photo use. */
 export const KIND_COLOR: Record<TargetKind, number> = { image: 0x8fd3ff, rock: 0xffbf5e, ice: 0xd9b8ff }
-const KIND_TAG: Record<TargetKind, string> = { image: 'IMAGE', rock: 'ROCK', ice: 'ICE' }
+const KIND_TAG: Record<TargetKind, string> = { image: 'Image', rock: 'Rock', ice: 'Ice' }
 const KIND_SITE: Record<TargetKind, string> = { image: 'imaging', rock: 'boulder', ice: 'ice' }
 /** How near the rover has to come to a target to read how strong its signal is, m. */
 const CLUE_RANGE = 12
 const KIND_DONE: Record<TargetKind, string> = { image: 'Regolith imaged', rock: 'Boulder spectrum taken', ice: 'Ice core drilled' }
-const KIND_HOLD: Record<TargetKind, string> = { image: 'Imaging · hold still', rock: 'Reading the boulder · hold still', ice: 'Drilling for ice · hold still' }
+const KIND_HOLD: Record<TargetKind, string> = { image: 'Taking the image. Hold still', rock: 'Reading the boulder. Hold still', ice: 'Drilling for ice. Hold still' }
 const KIND_HINT: Record<TargetKind, string> = {
   image: 'Regolith imaging: stop inside the ring and hold still',
   rock: 'Boulder spectrum: park beside the boulder, inside the ring, and hold still',
@@ -844,12 +845,12 @@ totalEmissiveRadiance += vec3(0.16, 0.42, 1.0) * (pow(earthRim, 2.2) * 0.9 + pow
       g.lineWidth = 3
       g.stroke()
       g.fillStyle = edge
-      g.font = `800 ${/\d/.test(right) ? 34 : 28}px "Archivo", "Lato", system-ui, sans-serif`
+      g.font = `600 ${/\d/.test(right) ? 36 : 31}px ${TEXT_FONT}`
       g.textBaseline = 'middle'
       g.fillText(kind ? KIND_TAG[kind] : left, 18, 38)
       g.fillStyle = rightCol
       g.textAlign = 'right'
-      g.font = `800 ${/\d/.test(right) ? 30 : 23}px "Lato", system-ui, sans-serif`
+      g.font = `600 ${/\d/.test(right) ? 32 : 28}px ${TEXT_FONT}`
       g.fillText(right, 238, 38)
       const t = this.track(new THREE.CanvasTexture(c))
       t.colorSpace = THREE.SRGBColorSpace
@@ -859,9 +860,9 @@ totalEmissiveRadiance += vec3(0.16, 0.42, 1.0) * (pow(earthRim, 2.2) * 0.9 + pow
     // Far off: the job and its base points. What the site holds is hidden.
     const tags = each((kind) => tagTexture(kind, `${KIND_POINTS[kind]} \u00d7 ?`))
     // Within instrument range: a weak or a strong signal. Poor and fair finds read weak, good and rich read strong.
-    this.clueTex = each((kind) => [tagTexture(kind, 'WEAK', '#ff9c8f'), tagTexture(kind, 'STRONG', '#86e3a8')])
+    this.clueTex = each((kind) => [tagTexture(kind, 'Weak', '#ff9c8f'), tagTexture(kind, 'Strong', '#86e3a8')])
     // After the run: where the rich finds were.
-    this.richTex = [tagTexture(null, 'MISSED', '#ffd24a', 'RICH'), tagTexture(null, 'FOUND', '#86e3a8', 'RICH')]
+    this.richTex = [tagTexture(null, 'Missed', '#ffd24a', 'Rich'), tagTexture(null, 'Found', '#86e3a8', 'Rich')]
     this.tagTex = tags
     site.targets.forEach((t) => {
       const group = new THREE.Group()
@@ -1374,7 +1375,7 @@ totalEmissiveRadiance += vec3(0.16, 0.42, 1.0) * (pow(earthRim, 2.2) * 0.9 + pow
         }
         case 'ten':
           this.tenShown = sim.tenAt
-          this.cb.onCallout({ text: `${PRIZE_METRES} m. First tracks!`, tone: 'good' })
+          this.cb.onCallout({ text: `${PRIZE_METRES} m. First tracks.`, tone: 'good' })
           this.audio?.cue('ten')
           break
         case 'end': {
@@ -1383,7 +1384,7 @@ totalEmissiveRadiance += vec3(0.16, 0.42, 1.0) * (pow(earthRim, 2.2) * 0.9 + pow
             tipped: ['Tipped over', 'bad'],
             stuck: ['Stuck. The wheels dug in.', 'bad'],
             flat: ['Battery flat. The rover is asleep.', 'bad'],
-            complete: ['Every job done!', 'good'],
+            complete: ['Every job done.', 'good'],
             window: ['Comms window closed', 'info'],
             parked: ['Comms window closed', 'info'],
           }
@@ -1703,7 +1704,7 @@ totalEmissiveRadiance += vec3(0.16, 0.42, 1.0) * (pow(earthRim, 2.2) * 0.9 + pow
     const m = this.mode
     if (this.phase !== 'play') return ''
     if (!p.off) return 'Turn to face the ramp. The tray is only 1.6 m wide, and the clock starts when you are off the lander.'
-    if (p.sink > 0.35) return 'Sinking! Drive straight, or reverse out.'
+    if (p.sink > 0.35) return 'Sinking. Drive straight, or reverse out.'
     this.holdLabel = ''
     for (let i = 0; i < this.site.targets.length; i++) {
       if (this.shownImaged[i]) continue
@@ -2002,7 +2003,6 @@ totalEmissiveRadiance += vec3(0.16, 0.42, 1.0) * (pow(earthRim, 2.2) * 0.9 + pow
     const k = S / 1024
     const ppm = S / side
     const px = (x: number, z: number): [number, number] => [(0.5 + (cx - x) / side) * S, (0.5 - (z - cz) / side) * S]
-    const mono = '"IBM Plex Mono", "SFMono-Regular", Menlo, Consolas, monospace'
     g.textBaseline = 'alphabetic'
     g.lineWidth = Math.max(1.5, 2 * k)
     const call = (x: number, z: number, label: string, col: string, half = 20) => {
@@ -2023,23 +2023,23 @@ totalEmissiveRadiance += vec3(0.16, 0.42, 1.0) * (pow(earthRim, 2.2) * 0.9 + pow
         g.lineTo(u + sx * (s - t), v + sy * s)
       }
       g.stroke()
-      g.font = `600 ${Math.round(17 * k)}px ${mono}`
+      g.font = `600 ${Math.round(20 * k)}px ${TEXT_FONT}`
       const w = g.measureText(label).width
       const lx = u + s + 6 * k + w > S - 8 ? u - s - 6 * k - w : u + s + 6 * k
       g.fillStyle = 'rgba(0,0,0,0.6)'
-      g.fillRect(lx - 3 * k, v - 13 * k, w + 6 * k, 19 * k)
+      g.fillRect(lx - 3 * k, v - 16 * k, w + 6 * k, 24 * k)
       g.fillStyle = col
       g.fillText(label, lx, v + 2 * k)
     }
-    call(0, LANDER_CENTER_Z + 1.2, 'LANDER', '#ffffff', Math.max(20, 3.6 * ppm))
+    call(0, LANDER_CENTER_Z + 1.2, 'Lander', '#ffffff', Math.max(20, 3.6 * ppm))
     this.site.targets.forEach((t, i) => {
       const rich = t.find === 3
-      if (sim.imaged[i]) call(t.x, t.z, rich ? `${KIND_TAG[t.kind]} \u00b7 RICH \u00d72.5` : KIND_TAG[t.kind], '#86e3a8', 14)
+      if (sim.imaged[i]) call(t.x, t.z, rich ? `${KIND_TAG[t.kind]} \u00b7 rich \u00d72.5` : KIND_TAG[t.kind], '#86e3a8', 14)
       else if (rich) {
         // A rich find the rover never reached: marked where it is, or on the frame's edge with how far off it lies.
         const [u, v] = px(t.x, t.z)
         const m = 34 * k
-        if (u >= m && u <= S - m && v >= 60 * k && v <= S - m) call(t.x, t.z, 'RICH FIND \u00b7 MISSED', '#ffd24a', 14)
+        if (u >= m && u <= S - m && v >= 60 * k && v <= S - m) call(t.x, t.z, 'Rich find, missed', '#ffd24a', 14)
         else {
           const eu = Math.max(m, Math.min(S - m, u))
           const ev = Math.max(64 * k, Math.min(S - 70 * k, v))
@@ -2052,27 +2052,27 @@ totalEmissiveRadiance += vec3(0.16, 0.42, 1.0) * (pow(earthRim, 2.2) * 0.9 + pow
           g.lineTo(eu + Math.cos(a - 2.5) * 10 * k, ev + Math.sin(a - 2.5) * 10 * k)
           g.closePath()
           g.fill()
-          const label = `RICH FIND ${off} m`
-          g.font = `600 ${Math.round(17 * k)}px ${mono}`
+          const label = `Rich find ${off} m`
+          g.font = `600 ${Math.round(20 * k)}px ${TEXT_FONT}`
           const w = g.measureText(label).width
           const lx = Math.max(8 * k, Math.min(S - w - 8 * k, eu - Math.cos(a) * (20 * k + w / 2) - w / 2))
           const ly = Math.max(64 * k, Math.min(S - 70 * k, ev - Math.sin(a) * 26 * k + 6 * k))
           g.fillStyle = 'rgba(0,0,0,0.6)'
-          g.fillRect(lx - 3 * k, ly - 15 * k, w + 6 * k, 19 * k)
+          g.fillRect(lx - 3 * k, ly - 17 * k, w + 6 * k, 24 * k)
           g.fillStyle = '#ffd24a'
           g.fillText(label, lx, ly)
         }
       }
     })
     if (sim.tenAt) call(sim.tenAt[0], sim.tenAt[1], '10 m', '#ffbf5e', 12)
-    if (sim.off) call(sim.x, sim.z, 'ROVER', '#8fd3ff', 16)
+    if (sim.off) call(sim.x, sim.z, 'Rover', '#8fd3ff', 16)
 
     // Header and scale bar.
     g.fillStyle = 'rgba(0,0,0,0.62)'
     g.fillRect(0, 0, S, 44 * k)
     g.fillStyle = '#fff'
-    g.font = `600 ${Math.round(19 * k)}px ${mono}`
-    g.fillText(`ORBITER PASS · LUNAR ROVER · SITE #${this.site.mission}`, 16 * k, 29 * k)
+    g.font = `600 ${Math.round(22 * k)}px ${TEXT_FONT}`
+    g.fillText(`Lunar Rover from orbit, site ${this.site.mission}`, 16 * k, 29 * k)
     const bar = side > 70 ? 20 : 10
     const bw = bar * ppm
     g.fillStyle = 'rgba(0,0,0,0.62)'
@@ -2081,7 +2081,7 @@ totalEmissiveRadiance += vec3(0.16, 0.42, 1.0) * (pow(earthRim, 2.2) * 0.9 + pow
     g.fillRect(26 * k, S - 26 * k, bw, 4 * k)
     g.fillRect(26 * k, S - 32 * k, 2 * k, 10 * k)
     g.fillRect(26 * k + bw - 2 * k, S - 32 * k, 2 * k, 10 * k)
-    g.font = `600 ${Math.round(16 * k)}px ${mono}`
+    g.font = `600 ${Math.round(20 * k)}px ${TEXT_FONT}`
     g.fillText(`${bar} m`, 26 * k, S - 36 * k)
     return cv
   }

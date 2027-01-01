@@ -1,0 +1,63 @@
+/* Uses the tokens on `:root` in styles/globals.css. */
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  margin-bottom: 1.25rem;
+}
+
+.range {
+  width: min(100%, 20rem);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  color: var(--muted);
+}
+
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.legend span::before {
+  content: '';
+  width: 1.1rem;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--sun);
+}
+
+/* Stands where the chart would be, at its height. */
+.message {
+  display: grid;
+  place-items: center;
+  border-block: 1px solid var(--rule);
+  color: var(--muted);
+  text-align: center;
+}
+
+.tip {
+  padding: 0.55rem 0.8rem;
+  border-radius: 0.6rem;
+  background: var(--panel);
+  box-shadow: 0 0 0 1px var(--rule);
+  color: var(--ink);
+  line-height: 1.35;
+}
+
+.tip strong {
+  display: block;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.tip span {
+  color: var(--muted);
+}

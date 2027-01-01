@@ -1,24 +1,22 @@
-//This modal is used to inform the user that they need to be a manager of a team to create a mission
-import Link from 'next/link'
-import { useRouter } from 'next/router'
-import Modal from '../layout/Modal'
-import TeamTier from '../onboarding/TeamTier'
+import CitizenButton from '../home/citizen/CitizenButton'
+import SiteDialog from '../layout/SiteDialog'
+import home from '../home/citizen/CitizenHome.module.css'
+import form from '../layout/Form.module.css'
 
-export default function TeamRequirementModal({ setStatus, setEnabled }: any) {
-  const router = useRouter()
-
-  const handleClose = () => {
-    router.reload()
-  }
-
+/** Someone started a mission without a team to launch it from. */
+export default function TeamRequirementModal({ onClose }: { onClose: () => void }) {
   return (
-    <Modal id="team-requirement-modal" setEnabled={handleClose} title="Team Required" size="2xl">
-      <div className="flex flex-col gap-4 items-start justify-start">
-        <p>{`You need to be a manager of a team to create a mission. Please create a team or join one as a manager to continue.`}</p>
-        <Link href="/team" passHref>
-          <TeamTier setSelectedTier={() => {}} compact />
-        </Link>
+    <SiteDialog id="team-requirement-modal" title="You need a team first" onClose={onClose}>
+      <p>
+        A mission belongs to a team, and only a manager of that team can launch it. Create a team,
+        or ask one to make you a manager. What you’ve filled in stays saved in this browser.
+      </p>
+      <div className={`${form.actions} mt-6`}>
+        <CitizenButton href="/team">Create a team</CitizenButton>
+        <button type="button" className={home.ghost} onClick={onClose}>
+          Back to the Launchpad
+        </button>
       </div>
-    </Modal>
+    </SiteDialog>
   )
 }

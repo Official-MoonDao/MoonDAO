@@ -35,7 +35,7 @@ function Part({
     <li>
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-sm font-medium text-white">{label}</span>
-        <span className="text-[13px] tabular-nums text-white/60">
+        <span className="text-sm tabular-nums text-white/70">
           {points} of {max}
         </span>
       </div>
@@ -45,7 +45,7 @@ function Part({
           style={{ width: `${Math.min(100, (points / max) * 100)}%` }}
         />
       </div>
-      <p className="mt-1 text-[13px] leading-snug text-white/45">{note}</p>
+      <p className="mt-1 text-sm leading-snug text-white/70">{note}</p>
     </li>
   )
 }
@@ -113,7 +113,7 @@ export default function ScorePanel({
           className="flex w-full shrink-0 items-center justify-between gap-2 rounded-xl px-5 py-4 text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white"
         >
           <span className="min-w-0">
-            <span className="block text-sm font-medium text-white/60">
+            <span className="block text-sm font-medium text-white/70">
               Base Score
             </span>
             <span className="mt-1 flex items-baseline gap-2">
@@ -121,16 +121,16 @@ export default function ScorePanel({
                 {data ? formatScore(data.score.total) : '—'}
               </span>
               {data && (
-                <span className="truncate text-[13px] text-white/60">
+                <span className="truncate text-sm text-white/70">
                   {rankHeadline(data.rank.all, data.listed)}
                 </span>
               )}
             </span>
           </span>
           {collapsed ? (
-            <ChevronDownIcon className="h-4 w-4 shrink-0 text-white/50" />
+            <ChevronDownIcon className="h-4 w-4 shrink-0 text-white/70" />
           ) : (
-            <ChevronUpIcon className="h-4 w-4 shrink-0 text-white/50" />
+            <ChevronUpIcon className="h-4 w-4 shrink-0 text-white/70" />
           )}
         </button>
       )}
@@ -142,25 +142,25 @@ export default function ScorePanel({
       >
         {!onToggle && (
         <div>
-          <p className="mb-1 text-sm font-medium text-white/60">
+          <p className="mb-1 text-sm font-medium text-white/70">
             Base Score
           </p>
           {data ? (
             <p className="text-3xl font-semibold leading-none tabular-nums text-white">
               {formatScore(data.score.total)}
-              <span className="ml-1 text-sm font-medium text-white/45">
+              <span className="ml-1 text-sm font-medium text-white/70">
                 of {formatScore(SCORE_MAX)}
               </span>
             </p>
           ) : (
-            <p className="text-3xl font-semibold leading-none tabular-nums text-white/30">—</p>
+            <p className="text-3xl font-semibold leading-none tabular-nums text-white/70">—</p>
           )}
         </div>
         )}
 
         {status === 'unsaved' && (
           <div>
-            <p className="text-[13px] leading-relaxed text-white/60">
+            <p className="text-sm leading-relaxed text-white/70">
               A base is scored once it is saved to an account. Predict a race or sign in, and your
               score appears here.
             </p>
@@ -173,12 +173,12 @@ export default function ScorePanel({
             </button>
           </div>
         )}
-        {status === 'loading' && <p className="text-[13px] text-white/55">Scoring your base…</p>}
+        {status === 'loading' && <p className="text-sm text-white/70">Scoring your base…</p>}
         {status === 'unavailable' && (
-          <p className="text-[13px] text-white/55">Scores are not available on this server.</p>
+          <p className="text-sm text-white/70">Scores are not available on this server.</p>
         )}
         {error && (
-          <p className="text-[13px] text-amber-200">
+          <p className="text-sm text-amber-200">
             {error}{' '}
             <button type="button" onClick={onRetry} className="font-semibold underline">
               Try again
@@ -208,13 +208,13 @@ export default function ScorePanel({
                 note={`A pick grows to its full worth over ${FULL_TENURE_DAYS} days, and changing it starts again. A pick few others share is worth more.`}
               />
             </ul>
-            <p className="text-[13px] text-white/45">Updates a moment after your base saves.</p>
+            <p className="text-sm text-white/70">Updates a moment after your base saves.</p>
 
             <div className="rounded-lg bg-white/[0.05] p-4">
               <p className="text-sm font-medium text-white">
                 <span>{rankHeadline(data.rank.all, data.listed)}</span>
                 {WEEKLY_BOARD_SHOWN && (
-                  <span className="text-white/50">
+                  <span className="text-white/70">
                     {', '}
                     this week{' '}
                     {placeLabel(data.rank.week, data.listed)}
@@ -222,11 +222,11 @@ export default function ScorePanel({
                 )}
               </p>
               {rivalLine(data.rank.all, data.score.total) && (
-                <p className="mt-0.5 text-[13px] text-white/60">
+                <p className="mt-0.5 text-sm text-white/70">
                   {rivalLine(data.rank.all, data.score.total)}.
                 </p>
               )}
-              <p className="mt-1 text-[13px] leading-snug text-white/50">
+              <p className="mt-1 text-sm leading-snug text-white/70">
                 {unnamed
                   ? data.listed
                     ? 'Your base is on the leaderboard without a name of its own. Give it one so people can tell it from the rest.'
@@ -251,10 +251,10 @@ export default function ScorePanel({
                     aria-label="Name your base for the leaderboard"
                     spellCheck={false}
                     autoComplete="off"
-                    className="w-full rounded-lg bg-white/[0.08] px-3 py-2 text-sm text-white outline-none transition-colors placeholder:text-white/40 focus:bg-white/[0.12] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+                    className="w-full rounded-lg bg-white/[0.08] px-3 py-2 text-sm text-white outline-none transition-colors placeholder:text-white/60 focus:bg-white/[0.12] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
                   />
                   {nameValue.trim().length >= 2 && !nameToUse && (
-                    <p className="mt-1 text-[13px] text-amber-200">
+                    <p className="mt-1 text-sm text-amber-200">
                       Please choose a different name.
                     </p>
                   )}
@@ -285,7 +285,7 @@ export default function ScorePanel({
                     void onSetListed(false).then(() => setChanging(false))
                   }}
                   disabled={changing}
-                  className={`${HUD_QUIET} mt-1.5 h-9 w-full px-3 text-[13px]`}
+                  className={`${HUD_QUIET} mt-1.5 h-9 w-full px-3 text-sm`}
                 >
                   Leave the leaderboard
                 </button>

@@ -1,25 +1,22 @@
+/* Uses the tokens on `:root` in styles/globals.css. */
+
 .footer {
-  --ink: #f2f0ec;
-  --muted: rgb(242 240 236 / 0.64);
-  --faint: rgb(242 240 236 / 0.44);
-  --rule: rgb(242 240 236 / 0.1);
-  --accent: #f9b95c;
-  --ease-ui: cubic-bezier(0.23, 1, 0.32, 1);
-  --pad-x: clamp(1.25rem, 4vw, 3rem);
+  --pad-x: var(--gutter);
 
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  color: var(--ink);
-  background: #06070b;
   border-top: 1px solid var(--rule);
+  background: var(--night);
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
 
+/* On a page that brings its own margins. */
 .footer[data-variant='inset'] {
   --pad-x: 0px;
-  background: transparent;
-  border-top: 0;
 }
 
 .footer :where(h3, p, ul) {
@@ -30,9 +27,9 @@
   position: relative;
   z-index: 1;
   width: 100%;
-  max-width: 1320px;
+  max-width: var(--measure);
   margin-inline: auto;
-  padding: clamp(2rem, 4vw, 3.5rem) var(--pad-x) 1.25rem;
+  padding: clamp(1.75rem, 4vw, 3.5rem) var(--pad-x) 1rem;
 }
 
 .top {
@@ -43,7 +40,7 @@
 @media (min-width: 1200px) {
   .top {
     grid-template-columns: minmax(16rem, 1fr) auto;
-    gap: clamp(3rem, 5vw, 6rem);
+    gap: clamp(2rem, 4vw, 5rem);
   }
 }
 
@@ -52,62 +49,46 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 1.25rem;
+  gap: 1rem;
 }
 
 .logo {
   display: inline-flex;
-  border-radius: 6px;
+  align-items: center;
+  min-height: 2.75rem;
+  border-radius: 0.4rem;
+}
+
+/* The drawing is 1.2 times its box and starts to the left of it. The padding puts its edge here. */
+.wordmark {
+  display: block;
+  width: 10.1rem;
+  padding-left: 1.2rem;
 }
 
 .signoff {
   display: grid;
   justify-items: start;
-  gap: 0.875rem;
-  max-width: 24rem;
+  gap: 0.75rem;
+  max-width: 26rem;
 }
 
 .statement {
-  font-size: clamp(1.375rem, 2vw, 1.75rem);
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: clamp(1.625rem, 2.2vw, 2.125rem);
+  font-weight: 560;
+  letter-spacing: -0.022em;
   line-height: 1.08;
-  font-weight: 600;
-  letter-spacing: -0.025em;
-  color: var(--ink);
   text-wrap: balance;
 }
 
 .tagline {
-  font-size: 0.9375rem;
-  line-height: 1.5;
   color: var(--muted);
   text-wrap: pretty;
 }
 
 .button {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5em;
-  min-height: 2.875rem;
-  padding: 0.7em 1.15em;
-  border-radius: 0.65em;
-  background: var(--ink);
-  color: #0b0b0e;
-  font-weight: 600;
-  font-size: 0.9375rem;
-  line-height: 1.2;
-  box-shadow: inset 0 0.1em 0.08em -0.04em rgb(255 255 255 / 0.55),
-    inset 0 -0.14em 0.1em -0.04em rgb(0 0 0 / 0.22);
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-  transition: background-color 200ms ease, transform 160ms var(--ease-ui);
-}
-
-.buttonArrow {
-  transition: transform 200ms var(--ease-ui);
-}
-
-.button:active {
-  transform: scale(0.97);
+  margin-top: 0.5rem;
 }
 
 /* Link index. Phones fold each group behind its heading. */
@@ -130,7 +111,6 @@
 
 .toggle svg {
   flex: none;
-  color: var(--muted);
   transition: transform 200ms var(--ease-ui);
 }
 
@@ -143,35 +123,33 @@
 }
 
 .columnTitle {
-  font-size: 0.9375rem;
+  font-size: 1rem;
   font-weight: 600;
   line-height: 1.3;
-  color: var(--ink);
 }
 
 .columnTitle a {
   display: inline-block;
-  padding-block: 0.15rem;
-  transition: color 150ms ease;
+  padding-block: 0.25rem;
 }
 
 .links {
   display: none;
-  list-style: none;
   padding: 0;
+  list-style: none;
 }
 
 .column[data-open='true'] .links {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 1.5rem;
+  gap: 0 1rem;
   padding-bottom: 0.75rem;
 }
 
 @media (min-width: 640px) {
   .columns {
     display: grid;
-    grid-template-columns: repeat(5, auto);
+    grid-template-columns: repeat(3, auto);
     justify-content: space-between;
     gap: 2rem clamp(1rem, 2.6vw, 3rem);
   }
@@ -186,7 +164,7 @@
 
   .columnName {
     display: block;
-    margin-bottom: 0.5rem;
+    margin-bottom: 0.4rem;
   }
 
   .links,
@@ -196,123 +174,103 @@
   }
 }
 
+@media (min-width: 960px) {
+  .columns {
+    grid-template-columns: repeat(5, auto);
+    column-gap: clamp(1rem, 1.8vw, 2.5rem);
+  }
+}
+
 .link {
   display: inline-block;
-  padding-block: 0.5rem;
-  font-size: 0.9375rem;
-  line-height: 1.35;
+  padding-block: 0.7rem;
   color: var(--muted);
-  transition: color 150ms ease;
+  line-height: 1.35;
 }
 
 @media (min-width: 640px) {
   .link {
-    padding-block: 0.22rem;
+    padding-block: 0.3rem;
+    white-space: nowrap;
   }
 }
 
-/* Social */
 .socialList {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.375rem;
-  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 2.75rem));
+  gap: 0.25rem;
+  width: 100%;
+  margin-left: -0.65rem !important;
   padding: 0;
+  list-style: none;
+}
+
+/* Seven side by side would be too narrow to tap here. */
+@media (max-width: 359px) {
+  .socialList {
+    grid-template-columns: repeat(4, 2.75rem);
+  }
 }
 
 .socialLink {
   display: grid;
-  place-items: center;
-  width: 2.625rem;
-  height: 2.625rem;
-  border-radius: 0.75rem;
+  height: 2.75rem;
+  border-radius: 0.6rem;
   color: var(--ink);
-  background: rgb(242 240 236 / 0.045);
-  box-shadow: inset 0 0 0 1px var(--rule);
-  opacity: 0.8;
+  place-items: center;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  transition: opacity 150ms ease, background-color 150ms ease, box-shadow 150ms ease,
-    transform 160ms var(--ease-ui);
-}
-
-.socialLink:active {
-  transform: scale(0.94);
 }
 
 .socialLink svg {
-  width: 1.125rem;
-  height: 1.125rem;
-}
-
-/* All seven stay on one line in the narrowest phones and the desktop column. */
-@media (max-width: 380px) {
-  .socialList {
-    gap: 0.25rem;
-  }
-
-  .socialLink {
-    width: 2.25rem;
-    height: 2.25rem;
-  }
-}
-
-@media (min-width: 1200px) {
-  .socialList {
-    gap: 0.25rem;
-  }
-
-  .socialLink {
-    width: 2rem;
-    height: 2rem;
-    border-radius: 0.6rem;
-  }
+  width: 1.25rem;
+  height: 1.25rem;
 }
 
 /* Legal */
 .bottom {
   display: grid;
   gap: 0.75rem;
-  margin-top: 1.25rem;
-  padding-top: 1.25rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
   border-top: 1px solid var(--rule);
 }
 
 .disclaimer {
-  max-width: 110ch;
-  color: var(--ink);
+  max-width: 100ch;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.disclaimer a {
+  text-decoration-color: rgb(255 255 255 / 0.4);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
 }
 
 .legal {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.25rem 1.5rem;
-  font-size: 0.8125rem;
-  color: var(--faint);
+  gap: 0 1.5rem;
+  color: var(--muted);
 }
 
 .legalLink {
-  padding-block: 0.4rem;
-  transition: color 150ms ease;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
 }
 
-.legal .bugLink {
-  gap: 0.4rem;
-  padding: 0.4rem 0;
-  border: 0;
-  background: none;
-  font-size: inherit;
-  font-weight: inherit;
-  color: inherit;
+.privacyLink {
+  gap: 0.5rem;
 }
 
 .copyright {
   margin-right: auto;
-  padding-block: 0.4rem;
 }
 
-@media (max-width: 639px) {
+@media (max-width: 899px) {
   .copyright {
     flex-basis: 100%;
   }
@@ -337,50 +295,35 @@
   translate: -50% -7%;
 }
 
-.button:focus-visible,
-.toggle:focus-visible,
-.columnTitle a:focus-visible,
-.link:focus-visible,
-.socialLink:focus-visible,
-.legal .bugLink:focus-visible,
-.legalLink:focus-visible,
-.logo:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-  border-radius: 6px;
+.footer :is(a, button):focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 2px;
+  border-radius: 0.35rem;
+}
+
+.footer .button:focus-visible {
+  border-radius: 0.7em;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .button:hover {
-    background: #ffffff;
-  }
-
-  .button:hover .buttonArrow {
-    transform: translateX(3px);
-  }
-
   .columnTitle a:hover {
-    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
   }
 
   .link:hover,
   .legalLink:hover,
-  .legal .bugLink:hover {
+  .disclaimer a:hover {
     color: var(--ink);
   }
 
   .socialLink:hover {
-    opacity: 1;
-    background: rgb(242 240 236 / 0.1);
-    box-shadow: inset 0 0 0 1px rgb(242 240 236 / 0.24);
+    background: rgb(255 255 255 / 0.12);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .button,
-  .buttonArrow,
-  .toggle svg,
-  .socialLink {
+  .toggle svg {
     transition: none;
   }
 }

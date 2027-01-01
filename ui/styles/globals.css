@@ -2,6 +2,52 @@
 @tailwind components;
 @tailwind utilities;
 
+/* The site's two typefaces: Bricolage Grotesque for headings, Instrument Sans for the rest. */
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+  src: url('/fonts/citizen-home/BricolageGrotesque-Variable.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Instrument Sans';
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+  src: url('/fonts/citizen-home/InstrumentSans-Variable.woff2') format('woff2');
+}
+
+/* Design tokens. On the document, so menus, pop-ups and messages drawn outside a page have them. */
+:root {
+  --night: #070b34;
+  --night-2: #0a1160;
+  --panel: #0f1550;
+  --ultra: #1a2db4;
+  --signal: #ff2f45;
+  --print: #f7f4ff;
+  --ink: #ffffff;
+  --muted: rgb(255 255 255 / 0.84);
+  --faint: rgb(255 255 255 / 0.74);
+  --rule: rgb(255 255 255 / 0.24);
+  --tile: rgb(255 255 255 / 0.07);
+  --print-ink: #101457;
+  --sun: #ffce5c;
+  --good: #9be7b0;
+  --bad: #ffb086;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-ui: cubic-bezier(0.23, 1, 0.32, 1);
+  --gutter: clamp(1.25rem, 4.2vw, 5rem);
+  --measure: 1440px;
+}
+
+@media (min-width: 1800px) {
+  :root {
+    --measure: 1680px;
+  }
+}
+
 @font-face {
   font-family: 'Roboto Mono';
   src: url('/fonts/RobotoMono-Regular.woff2') format('woff2');
@@ -35,7 +81,7 @@ html,
 body {
   padding: 0;
   margin: 0;
-  font-family: 'Lato';
+  font-family: 'Instrument Sans', Lato, system-ui, sans-serif;
   overflow: auto;
   -webkit-overflow-scrolling: touch; /* Better iOS/Safari scrolling */
   background-color: #000000;
@@ -179,8 +225,7 @@ a {
   justify-content: left;
   align-items: center;
   text-align: left;
-  font-family: Archivo, sans-serif;
-  font-stretch: expanded;
+  font-family: 'Bricolage Grotesque', sans-serif;
   letter-spacing: 1px;
   width: 300px;
   max-width: 325px;
@@ -222,10 +267,6 @@ a {
     @apply relative bg-gradient-to-br from-white via-gray-50 to-zinc-50 dark:from-black dark:via-slate-950 dark:to-gray-950;
   }
 
-  .font-heading {
-    font-stretch: expanded;
-  }
-
   .page-title {
     @apply text-[#071732] dark:text-white font-heading font-semibold text-center text-3xl md:text-4xl lg:text-left;
   }
@@ -257,7 +298,7 @@ a {
 
 .background-dark {
   position: relative;
-  background: #000000 !important;
+  background: var(--night) !important;
 }
 
 .background-light {

@@ -32,8 +32,8 @@ export default function TourRail({ active }: TourRailProps) {
             <li key={id} className="flex flex-col items-end">
               {startsAct && (
                 <span
-                  className={`mb-2 text-xs transition-colors duration-300 ${
-                    inActiveAct ? 'text-white/80' : 'text-white/45'
+                  className={`mb-2 text-sm transition-colors duration-300 ${
+                    inActiveAct ? 'text-white' : 'text-white/70'
                   } ${i === 0 ? '' : 'mt-3'}`}
                 >
                   {TOUR_ACT_LABELS[act]}
@@ -46,10 +46,10 @@ export default function TourRail({ active }: TourRailProps) {
                 className="group flex items-center gap-3"
               >
                 <span
-                  className={`text-[13px] transition-opacity duration-200 ${
+                  className={`text-sm transition-opacity duration-200 ${
                     isActive
                       ? 'text-white opacity-100'
-                      : 'text-white/70 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100'
+                      : 'text-white/80 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100'
                   }`}
                 >
                   {TOUR_STOPS[id].label}

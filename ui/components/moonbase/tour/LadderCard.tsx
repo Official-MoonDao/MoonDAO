@@ -39,7 +39,7 @@ export default function LadderCard({ pinned, onBuildChange }: LadderCardProps) {
       <h2 className="font-heading font-semibold text-[clamp(1.9rem,4vw,3.25rem)] leading-[1.05] text-white [text-shadow:0_2px_24px_rgba(1,2,8,0.6)]">
         One race at a time.
       </h2>
-      <p className="mt-3 max-w-lg text-base text-white/70 md:text-lg [text-shadow:0_1px_12px_rgba(1,2,8,0.7)]">
+      <p className="mt-3 max-w-lg text-base text-white/90 md:text-lg [text-shadow:0_1px_12px_rgba(1,2,8,0.7)]">
         DePrize races follow a ladder. Each rung is a capability a lunar base needs before the next
         one matters, and each has its own market and prize. Scroll to watch the base fill in.
       </p>
@@ -56,7 +56,7 @@ export default function LadderCard({ pinned, onBuildChange }: LadderCardProps) {
             <h3 className="font-heading text-xl font-semibold text-white md:text-2xl">
               {rung.label}
             </h3>
-            <p className="mt-2 max-w-md text-sm leading-relaxed text-white/70 md:text-base [text-shadow:0_1px_12px_rgba(1,2,8,0.7)]">
+            <p className="mt-2 max-w-md text-base leading-relaxed text-white/90 [text-shadow:0_1px_12px_rgba(1,2,8,0.7)]">
               {rung.bar}
             </p>
           </motion.div>

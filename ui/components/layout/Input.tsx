@@ -1,8 +1,7 @@
-import { ReactNode, useCallback } from 'react'
-import { inputStyles } from '@/lib/layout/styles'
-import { inputSizes } from '@/lib/layout/variants'
+import { ReactNode, useCallback, useId } from 'react'
 import { InputVariant, InputSize } from '@/lib/layout/variants'
 import Tooltip from './Tooltip'
+import form from './Form.module.css'
 
 export interface InputProps {
   id?: string
@@ -14,7 +13,9 @@ export interface InputProps {
   className?: string
   disabled?: boolean
   maxLength?: number
+  /** @deprecated Every field looks the same now. */
   variant?: InputVariant
+  /** @deprecated Every field looks the same now. */
   size?: InputSize
   error?: string
   icon?: ReactNode
@@ -42,8 +43,6 @@ export default function Input({
   className = '',
   disabled = false,
   maxLength,
-  variant = 'default',
-  size = 'md',
   error,
   icon,
   extra,
@@ -51,7 +50,7 @@ export default function Input({
   onBlur,
   onFocus,
   rows,
-  maxWidth = 'max-w-[400px]',
+  maxWidth = 'max-w-full',
   min,
   max,
   formatNumbers = true,
@@ -62,12 +61,9 @@ export default function Input({
   const isDate = type === 'date'
   const shouldFormatNumbers = formatNumbers && !isTextarea && !isDate
 
-  const baseVariantClass = inputStyles[variant] || inputStyles.default
-  const variantClass =
-    isTextarea && baseVariantClass.includes('rounded-full')
-      ? baseVariantClass.replace('rounded-full', 'rounded-sm')
-      : baseVariantClass
-  const sizeClass = inputSizes[size] || ''
+  const ownId = useId()
+  const inputId = id ?? ownId
+  const errorId = `${inputId}-error`
 
   const formatInputWithCommas = useCallback((value: string) => {
     if (!value) return ''
@@ -163,67 +159,52 @@ export default function Input({
     return props
   }
 
+  const shared = {
+    id: inputId,
+    placeholder,
+    className: `${form.field} ${className}`,
+    onChange: handleChange,
+    disabled,
+    maxLength,
+    onBlur,
+    onFocus,
+    'aria-invalid': error ? true : undefined,
+    'aria-describedby': error ? errorId : undefined,
+  }
   const inputElement = isTextarea ? (
-    <textarea
-      id={id}
-      placeholder={placeholder}
-      className={`w-full ${variantClass} ${sizeClass} ${className} ${
-        error ? 'border-red-500' : ''
-      }`}
-      onChange={handleChange}
-      value={value}
-      disabled={disabled}
-      maxLength={maxLength}
-      onBlur={onBlur}
-      onFocus={onFocus}
-      rows={rows || 4}
-    />
+    <textarea {...shared} value={value} rows={rows || 4} />
   ) : (
     <input
-      id={id}
+      {...shared}
       type={shouldFormatNumbers && type === 'number' ? 'text' : type}
-      placeholder={placeholder}
-      className={`w-full ${variantClass} ${sizeClass} ${className} ${
-        error ? 'border-red-500' : ''
-      } ${
-        isDate && variant === 'dark'
-          ? '[&::-webkit-calendar-picker-indicator]:filter [&::-webkit-calendar-picker-indicator]:invert'
-          : ''
-      }`}
-      onChange={handleChange}
+      inputMode={shouldFormatNumbers && type === 'number' ? 'decimal' : undefined}
       value={getDisplayValue()}
-      disabled={disabled}
-      maxLength={maxLength}
-      onBlur={onBlur}
-      onFocus={onFocus}
       {...getMinMaxProps()}
     />
+  )
+  const errorElement = error && (
+    <p id={errorId} role="alert" className={form.error}>
+      {error}
+    </p>
   )
 
   if (bare) {
     return (
       <>
         {inputElement}
-        {error && <p className="text-red-500 text-sm mt-1">{error}</p>}
+        {errorElement}
       </>
     )
   }
 
   return (
-    <div
-      data-cy="input-wrapper"
-      className={`w-full h-full py-1 flex flex-col justify-between gap-2 ${maxWidth} ${wrapperClassName}`}
-    >
+    <div data-cy="input-wrapper" className={`w-full ${maxWidth} ${wrapperClassName}`}>
       {(label || tooltip) && (
-        <div className="flex flex-row items-center gap-2">
+        <div className="flex items-center gap-2">
           {label && (
-            <p
-              className={`text-sm font-heading font-semibold ${
-                variant === 'modern' ? 'text-white' : ''
-              }`}
-            >
+            <label htmlFor={inputId} className={form.label}>
               {label}
-            </p>
+            </label>
           )}
           {tooltip && (
             <Tooltip text={tooltip} disabled={disabled}>
@@ -232,12 +213,12 @@ export default function Input({
           )}
         </div>
       )}
-      <div className="flex flex-row items-center gap-2">
+      <div className="flex items-center gap-2">
         {icon && <div className="flex-shrink-0">{icon}</div>}
         {inputElement}
         {extra && <div className="flex-shrink-0">{extra}</div>}
       </div>
-      {error && <p className="text-red-500 text-sm mt-1">{error}</p>}
+      {errorElement}
     </div>
   )
 }

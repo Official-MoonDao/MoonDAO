@@ -5,8 +5,10 @@ import { updateErrorMessage, useUpdateCitizen } from '@/lib/citizen/useUpdateCit
 import { unpinCitizenImage } from '@/lib/ipfs/unpin'
 import deleteResponse from '@/lib/typeform/deleteResponse'
 import { getAttribute } from '@/lib/utils/nft'
+import flow from '@/components/onboarding/flow/Flow.module.css'
 import FlowButton from '@/components/onboarding/flow/FlowButton'
 import SettingCard from './SettingCard'
+import styles from './Settings.module.css'
 
 const EMPTY_PROFILE: CitizenColumns = {
   name: '',
@@ -64,33 +66,31 @@ export default function DeleteDataSetting({ onDeleted }: { onDeleted: () => void
     <SettingCard
       testId="delete-setting"
       title="Delete my profile data"
-      detail={
-        confirming ? undefined : 'Clears your profile and your email. You stay a citizen.'
-      }
+      detail={confirming ? undefined : 'Clears your profile and your email. You stay a citizen.'}
       action={
         !confirming && (
-          <button
-            type="button"
+          <FlowButton
+            variant="small"
+            className={styles.delete}
             disabled={!ready}
             onClick={() => setConfirming(true)}
-            className="min-h-[44px] rounded-lg px-3 text-sm font-medium text-rose-300 transition-colors hover:text-rose-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 disabled:opacity-40"
           >
             Delete
-          </button>
+          </FlowButton>
         )
       }
       error={error}
     >
       {confirming && (
-        <div className="space-y-4">
-          <p className="text-[13px] leading-relaxed text-slate-300">
+        <div className={flow.stack}>
+          <p className={flow.text}>
             This clears your name, photo, bio, location, links and email from MoonDAO. It can’t be
             undone. You keep your citizenship, and earlier versions stay in the blockchain’s
             history.
           </p>
-          <div className="space-y-2">
+          <div className={flow.tight}>
             <FlowButton
-              className="!bg-rose-500 !text-white hover:!bg-rose-400"
+              variant="danger"
               pending={deleting}
               pendingLabel="Deleting"
               onClick={() => void deleteData()}

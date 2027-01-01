@@ -8,6 +8,7 @@ import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import { useLogin, useWallets } from '@/lib/wallet/hooks'
 import { warmUpWallet } from '@/lib/wallet/loadWalletRuntime'
 import { LoadingSpinner } from '../layout/LoadingSpinner'
+import home from '../home/citizen/CitizenHome.module.css'
 
 /*
 Button States:
@@ -40,6 +41,7 @@ type PrivyWeb3BtnProps = {
   requiredChain?: any
   v5?: boolean
   noPadding?: boolean
+  /** Drops the site's button look, so `className` can bring its own. */
   noGradient?: boolean
   showSignInLabel?: boolean
   /** Custom label shown when the user is signed out (state 0). Takes
@@ -61,14 +63,13 @@ function Button({
   noPadding = false,
   noGradient = false,
 }: any) {
+  const look = noGradient ? `${noPadding ? '' : 'px-5 py-3'} text-lg text-white` : home.button
   return (
     <button
       id={id}
       data-testid={dataTestId}
       type={type}
-      className={`${noPadding ? '' : 'px-5 py-3'} text-lg ${
-        noGradient ? '' : 'gradient-2'
-      } text-white disabled:opacity-50 ${className}`}
+      className={`${look} disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
       onClick={onClick}
       onPointerEnter={onPointerEnter}
       disabled={isDisabled}
@@ -248,12 +249,12 @@ export function PrivyWeb3Button({
           {isLoading ? (
             <div className="w-full flex justify-center items-center gap-2">
               <LoadingSpinner width="w-5" height="h-5" />
-              {loadingLabel ? (
-                <span className="text-sm font-medium text-center leading-snug">{loadingLabel}</span>
-              ) : null}
+              <span className="whitespace-normal text-center text-base font-medium leading-snug">
+                Switching network
+              </span>
             </div>
           ) : (
-            'Switch Network'
+            'Switch network'
           )}
         </Button>
       )}
@@ -292,7 +293,9 @@ export function PrivyWeb3Button({
             <div className="w-full flex justify-center items-center gap-2">
               <LoadingSpinner width="w-5" height="h-5" />
               {loadingLabel ? (
-                <span className="text-sm font-medium text-center leading-snug">{loadingLabel}</span>
+                <span className="whitespace-normal text-center text-base font-medium leading-snug">
+                  {loadingLabel}
+                </span>
               ) : null}
             </div>
           ) : (

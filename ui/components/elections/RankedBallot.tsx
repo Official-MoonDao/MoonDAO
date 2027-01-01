@@ -1,5 +1,8 @@
-import { ChevronDownIcon, ChevronUpIcon, PlusIcon, XMarkIcon } from '@heroicons/react/24/solid'
+import { ChevronDownIcon, ChevronUpIcon, XMarkIcon } from '@heroicons/react/24/solid'
+import { useEffect, useRef } from 'react'
 import type { RankedChoice } from '@/lib/elections/rankedChoice'
+import vote from '@/components/vote/Vote.module.css'
+import styles from './Elections.module.css'
 
 export type BallotChoice = RankedChoice & {
   handle?: string
@@ -14,25 +17,20 @@ export function ordinal(n: number) {
 
 function ChoiceDetails({ choice }: { choice: BallotChoice }) {
   return (
-    <div className="min-w-0">
-      <p className="font-semibold text-white text-sm sm:text-base break-words">
+    <div className={styles.details}>
+      <p className={styles.choiceName}>
         {choice.label}
-        {choice.handle && (
-          <span className="ml-2 text-gray-400 font-normal text-xs sm:text-sm">{choice.handle}</span>
-        )}
+        {choice.handle && <span>{choice.handle}</span>}
       </p>
-      {choice.bio && (
-        <p className="text-gray-400 text-xs sm:text-sm leading-relaxed mt-0.5">{choice.bio}</p>
-      )}
+      {choice.bio && <p>{choice.bio}</p>}
       {choice.platformUrl && (
         <a
           href={choice.platformUrl}
           target="_blank"
-          rel="noreferrer"
-          onClick={(e) => e.stopPropagation()}
-          className="mt-1 inline-block text-xs sm:text-sm text-indigo-300 hover:underline"
+          rel="noopener noreferrer"
+          className={styles.about}
         >
-          Read platform
+          More about {choice.label}
         </a>
       )}
     </div>
@@ -50,26 +48,39 @@ export default function RankedBallot({
   onChange: (value: number[]) => void
   disabled?: boolean
 }) {
-  const byKey = (key: number) => choices.find((c) => c.key === key)
-  const labelFor = (key: number) => byKey(key)?.label ?? `Choice ${key}`
+  const labelFor = (key: number) => choices.find((c) => c.key === key)?.label ?? `Choice ${key}`
   const unranked = choices.filter((c) => !value.includes(c.key))
+
+  // The button that was pressed often goes away, so the focus moves to the next useful one.
+  const root = useRef<HTMLDivElement>(null)
+  const focusNext = useRef<string[] | null>(null)
+  useEffect(() => {
+    const names = focusNext.current
+    focusNext.current = null
+    for (const name of names ?? []) {
+      const button = root.current?.querySelector<HTMLButtonElement>(`[data-button="${name}"]`)
+      if (button && !button.disabled) return button.focus()
+    }
+  }, [value])
+
+  const change = (next: number[], focus: string[]) => {
+    focusNext.current = focus
+    onChange(next)
+  }
 
   const move = (from: number, to: number) => {
     if (to < 0 || to >= value.length) return
     const next = [...value]
     const [item] = next.splice(from, 1)
     next.splice(to, 0, item)
-    onChange(next)
+    change(next, to < from ? [`up-${item}`, `down-${item}`] : [`down-${item}`, `up-${item}`])
   }
-
-  const iconButton =
-    'p-2 rounded-lg text-white/70 hover:text-white hover:bg-white/10 disabled:opacity-25 disabled:hover:bg-transparent transition-colors'
 
   if (disabled) {
     return (
-      <ul className="space-y-2">
+      <ul className={`${styles.choices} ${styles.ballot}`} style={{ gap: 0 }}>
         {choices.map((choice) => (
-          <li key={choice.key} className="rounded-xl p-3 sm:p-4 border bg-black/20 border-white/10">
+          <li key={choice.key} className={styles.choice}>
             <ChoiceDetails choice={choice} />
           </li>
         ))}
@@ -78,100 +89,95 @@ export default function RankedBallot({
   }
 
   return (
-    <div className="space-y-6">
+    <div ref={root} className={styles.ballot}>
       <section>
-        <div className="flex items-baseline justify-between mb-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-gray-400">
-            Your ranking
-          </h3>
+        <div className={styles.head}>
+          <h3 className={vote.sub}>Your ranking</h3>
           {value.length > 0 && (
             <button
               type="button"
-              onClick={() => onChange([])}
-              className="text-xs text-gray-400 hover:text-white transition-colors"
+              onClick={() =>
+                change(
+                  [],
+                  choices.map((c) => `add-${c.key}`)
+                )
+              }
+              className={styles.clear}
             >
               Clear
             </button>
           )}
         </div>
         {value.length > 0 ? (
-          <ol className="space-y-2" aria-label="Your ranking">
+          <ol className={styles.ranking} aria-label="Your ranking">
             {value.map((key, rank) => (
-              <li
-                key={key}
-                className="flex items-center justify-between gap-2 rounded-xl py-2 pl-3 pr-1.5 border bg-blue-500/15 border-blue-400/40"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <span className="w-9 shrink-0 text-center text-xs font-bold uppercase text-blue-200 bg-blue-500/30 rounded-md py-1">
-                    {ordinal(rank + 1)}
-                  </span>
-                  <p className="font-medium text-white break-words min-w-0">{labelFor(key)}</p>
-                </div>
-                <div className="flex items-center shrink-0">
+              <li key={key} className={styles.ranked}>
+                <span className={styles.place}>{ordinal(rank + 1)}</span>
+                <p className={styles.name}>{labelFor(key)}</p>
+                <div className={styles.tools}>
                   <button
                     type="button"
-                    className={iconButton}
+                    className={styles.tool}
+                    data-button={`up-${key}`}
                     onClick={() => move(rank, rank - 1)}
                     disabled={rank === 0}
                     aria-label={`Move ${labelFor(key)} up`}
                   >
-                    <ChevronUpIcon className="h-4 w-4" />
+                    <ChevronUpIcon className="h-5 w-5" aria-hidden />
                   </button>
                   <button
                     type="button"
-                    className={iconButton}
+                    className={styles.tool}
+                    data-button={`down-${key}`}
                     onClick={() => move(rank, rank + 1)}
                     disabled={rank === value.length - 1}
                     aria-label={`Move ${labelFor(key)} down`}
                   >
-                    <ChevronDownIcon className="h-4 w-4" />
+                    <ChevronDownIcon className="h-5 w-5" aria-hidden />
                   </button>
                   <button
                     type="button"
-                    className="p-2 rounded-lg text-red-400/80 hover:text-red-300 hover:bg-red-500/15 transition-colors"
-                    onClick={() => onChange(value.filter((k) => k !== key))}
+                    className={styles.tool}
+                    onClick={() =>
+                      change(
+                        value.filter((k) => k !== key),
+                        [`add-${key}`]
+                      )
+                    }
                     aria-label={`Remove ${labelFor(key)} from your ranking`}
                   >
-                    <XMarkIcon className="h-4 w-4" />
+                    <XMarkIcon className="h-5 w-5" aria-hidden />
                   </button>
                 </div>
               </li>
             ))}
           </ol>
         ) : (
-          <p className="rounded-xl border border-dashed border-white/15 p-4 text-center text-gray-400 text-xs sm:text-sm">
-            Tap a choice below to make it your 1st choice.
-          </p>
+          <p className={styles.none}>Choose someone below to make them your 1st choice.</p>
         )}
       </section>
 
       {unranked.length > 0 && (
         <section>
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-2">
-            {value.length === 0 ? 'Choices' : 'Add more (optional)'}
-          </h3>
-          <ul className="space-y-2">
-            {unranked.map((choice) => (
-              <li key={choice.key}>
-                <div
-                  role="button"
-                  tabIndex={0}
+          <div className={styles.head}>
+            <h3 className={vote.sub}>{value.length === 0 ? 'Choices' : 'Add more if you like'}</h3>
+          </div>
+          <ul className={styles.choices}>
+            {unranked.map((choice, index) => (
+              <li key={choice.key} className={styles.choice}>
+                <ChoiceDetails choice={choice} />
+                <button
+                  type="button"
+                  className={styles.add}
+                  data-button={`add-${choice.key}`}
                   aria-label={`Rank ${choice.label} ${ordinal(value.length + 1)}`}
-                  onClick={() => onChange([...value, choice.key])}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault()
-                      onChange([...value, choice.key])
-                    }
+                  onClick={() => {
+                    const next = unranked[index + 1] ?? unranked[index - 1]
+                    change([...value, choice.key], [next ? `add-${next.key}` : `up-${choice.key}`])
                   }}
-                  className="group flex items-center justify-between gap-3 rounded-xl p-3 sm:p-4 border bg-black/20 border-white/10 hover:bg-white/5 hover:border-blue-400/40 cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
                 >
-                  <ChoiceDetails choice={choice} />
-                  <span className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-white/15 px-2.5 py-1.5 text-xs font-semibold text-white/80 group-hover:border-blue-400/60 group-hover:text-white transition-colors">
-                    <PlusIcon className="h-3.5 w-3.5" />
-                    {ordinal(value.length + 1)}
-                  </span>
-                </div>
+                  Rank {ordinal(value.length + 1)}
+                </button>
               </li>
             ))}
           </ul>

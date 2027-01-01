@@ -7,6 +7,7 @@ import CitizenContext from '@/lib/citizen/citizen-context'
 import { toProjectOwnerId } from '@/lib/project/projectOwnerId'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import useContract from '@/lib/thirdweb/hooks/useContract'
+import form from '@/components/layout/Form.module.css'
 import TeamJobs from '@/components/subscription/TeamJobs'
 import TeamMarketplace from '@/components/subscription/TeamMarketplace'
 
@@ -48,43 +49,39 @@ export default function ProjectJobsAndMarketplace({
 
   if (section === 'marketplace') {
     return (
-      <div className="bg-gradient-to-b from-slate-700/20 to-slate-800/30 rounded-2xl border border-slate-600/30">
-        <TeamMarketplace
-          selectedChain={selectedChain}
-          marketplaceTableContract={marketplaceTableContract}
-          teamContract={teamContract}
-          teamId={ownerId}
-          isManager={canManage}
-          isCitizen={citizen}
-        />
-      </div>
+      <TeamMarketplace
+        selectedChain={selectedChain}
+        marketplaceTableContract={marketplaceTableContract}
+        teamContract={teamContract}
+        teamId={ownerId}
+        isManager={canManage}
+        isCitizen={citizen}
+        flush
+      />
     )
   }
 
   if (!isActive && !canManage) {
-    return (
-      <p className="text-slate-300 text-center py-8">
-        This project isn&apos;t active, so it has no open roles.
-      </p>
-    )
+    return <p>This project isn&apos;t active, so it has no open roles.</p>
   }
 
   return (
-    <div className="bg-gradient-to-b from-slate-700/20 to-slate-800/30 rounded-2xl border border-slate-600/30">
-      {canManage && (
-        <p className="text-slate-300 text-sm px-6 pt-6">
-          {isActive
-            ? 'Roles you post appear on the MoonDAO job board while this project is active.'
-            : 'This project is inactive, so its roles are hidden from the job board.'}
-        </p>
-      )}
+    <>
       <TeamJobs
         teamId={ownerId}
         jobTableContract={jobTableContract}
         isManager={canManage}
         isCitizen={citizen}
         showWhenEmpty
+        flush
       />
-    </div>
+      {canManage && (
+        <p className={form.hint}>
+          {isActive
+            ? 'Jobs you post here also show on the jobs board while this project is active.'
+            : "This project isn't active, so its jobs don't show on the jobs board."}
+        </p>
+      )}
+    </>
   )
 }

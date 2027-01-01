@@ -7,8 +7,10 @@ export type BugReportContext = {
 
 // Query strings and fragments can carry one-time secrets such as the citizen
 // invite token (`/citizen?invite=<token>`), which must never reach a public issue.
+// A pitch page's address is a secret itself. A mistyped one shows the 404 page, whose
+// footer has this link, so everything after `/partnerships/for/` goes too.
 export function stripBugReportPageUrl(pageUrl: string): string {
-  return pageUrl.split(/[?#]/)[0]
+  return pageUrl.split(/[?#]/)[0].replace(/(\/partnerships\/for\/).*$/i, '$1')
 }
 
 export function buildBugReportHref({ pageUrl, environment }: BugReportContext): string {

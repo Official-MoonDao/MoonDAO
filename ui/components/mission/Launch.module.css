@@ -1,0 +1,348 @@
+/* The form for launching a mission. Sits on the homepage's `.root` tokens (CitizenHome.module.css). */
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  margin-top: 0.75rem;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+
+.back:focus-visible {
+  border-radius: 0.3rem;
+  outline: 2px solid var(--sun);
+  outline-offset: 3px;
+}
+
+.layout {
+  display: grid;
+  gap: 2.25rem;
+  scroll-margin-top: 6rem;
+}
+
+.layout > * {
+  min-width: 0;
+}
+
+@media (min-width: 1000px) {
+  .layout {
+    grid-template-columns: 11rem minmax(0, 48rem);
+    gap: clamp(3rem, 6vw, 6rem);
+    align-items: start;
+  }
+
+  .layout > ol {
+    position: sticky;
+    top: 6.5rem;
+  }
+}
+
+.stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem;
+}
+
+.stageHead:focus {
+  outline: none;
+}
+
+.stageHead p {
+  max-width: 58ch;
+  margin-top: 0.6rem;
+  color: var(--muted);
+  font-size: 1.125rem;
+  text-wrap: pretty;
+}
+
+/* The main button sits where it was on every step. */
+.stageActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+@media (max-width: 559px) {
+  .stageActions > * {
+    flex: 1 1 100%;
+  }
+}
+
+.quietText {
+  max-width: 62ch;
+  color: var(--muted);
+}
+
+.quietText a,
+.rules a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+
+/* Which team */
+
+.teams {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.teams:focus {
+  outline: none;
+}
+
+.loadingTeams {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--muted);
+}
+
+.teamList {
+  display: grid;
+  gap: 0.6rem;
+}
+
+@media (min-width: 640px) {
+  .teamList {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.team {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.teamList .team {
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--rule);
+  border-radius: 0.8rem;
+  cursor: pointer;
+}
+
+.teamList .team:has(input:checked) {
+  border-color: var(--ink);
+  background: var(--tile);
+}
+
+.teamList .team:has(input:focus-visible) {
+  outline: 2px solid var(--sun);
+  outline-offset: 2px;
+}
+
+.team input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--sun);
+}
+
+.teamImage {
+  position: relative;
+  overflow: hidden;
+  flex: none;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 0.7rem;
+  background: rgb(255 255 255 / 0.1);
+}
+
+.teamImage img {
+  object-fit: cover;
+}
+
+.teamName {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* The logo, with the one chosen beside it. */
+
+.logo {
+  display: grid;
+  gap: 1rem;
+}
+
+.logoShown {
+  width: 8.5rem;
+  height: 8.5rem;
+  border-radius: 0.9rem;
+  background: var(--tile);
+  object-fit: cover;
+}
+
+@media (min-width: 560px) {
+  .logo:has(.logoShown) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+  }
+}
+
+/* How the money works */
+
+.rules {
+  display: grid;
+  gap: 1.1rem;
+  padding-top: 1.75rem;
+  border-top: 1px solid var(--rule);
+}
+
+.rules h3 {
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: 1.5rem;
+  font-weight: 560;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.rules > p {
+  color: var(--muted);
+}
+
+.splits {
+  display: grid;
+  gap: 1.75rem clamp(1.5rem, 4vw, 3rem);
+}
+
+@media (min-width: 640px) {
+  .splits {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.splits h4 {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.splits dl {
+  margin: 0.5rem 0 0;
+}
+
+.splits dl > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.6rem;
+  border-top: 1px solid var(--rule);
+}
+
+.splits dt {
+  color: var(--muted);
+}
+
+.splits dd {
+  flex: none;
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.rules ul {
+  display: grid;
+  gap: 0.8rem;
+  max-width: 68ch;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  color: var(--muted);
+  list-style: none;
+}
+
+.rules li strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Something said beside the launch button. */
+.waiting {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.waiting > :first-child {
+  flex: none;
+}
+
+/* How the mission will look, on the last step. */
+
+.preview {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.previewHead {
+  display: grid;
+  gap: 1.25rem;
+}
+
+@media (min-width: 560px) {
+  .previewHead {
+    grid-template-columns: 11rem minmax(0, 1fr);
+    align-items: center;
+    gap: 1.75rem;
+  }
+}
+
+.previewArt {
+  width: 100%;
+  max-width: 11rem;
+  aspect-ratio: 1;
+  border-radius: 1rem;
+  background: var(--tile);
+  object-fit: cover;
+}
+
+.previewHead h2 {
+  overflow-wrap: anywhere;
+}
+
+.previewTagline {
+  margin-top: 0.5rem;
+  color: var(--muted);
+  font-size: 1.125rem;
+  overflow-wrap: anywhere;
+}
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem clamp(1.75rem, 4vw, 3.25rem);
+  margin: 0;
+}
+
+.stats dt {
+  color: var(--faint);
+}
+
+.stats dd {
+  margin: 0.1rem 0 0;
+  font-size: 1.1875rem;
+  font-weight: 600;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats dd + dd {
+  color: var(--muted);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.story {
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--rule);
+}

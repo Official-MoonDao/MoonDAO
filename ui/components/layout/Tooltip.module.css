@@ -1,0 +1,53 @@
+/* A short explanation, opened from the mark beside a label. */
+
+.mark {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.14);
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: help;
+}
+
+/* The mark is small, the area to tap is not. */
+.mark::after {
+  content: '';
+  position: absolute;
+  inset: -0.65rem;
+}
+
+.mark:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 2px;
+}
+
+.mark:disabled {
+  opacity: 0.45;
+}
+
+/* Above the pop-ups (9999), because a mark can sit inside one. */
+.tip {
+  position: fixed;
+  z-index: 10000;
+  width: max-content;
+  max-width: min(20rem, calc(100vw - 2rem));
+  padding: 0.65rem 0.85rem;
+  border-radius: 0.7rem;
+  background: var(--ink);
+  color: #0a0e45;
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+  box-shadow: 0 0.8rem 1.8rem rgb(0 0 0 / 0.4);
+}

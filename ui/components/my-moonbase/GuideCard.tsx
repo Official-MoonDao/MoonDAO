@@ -68,12 +68,12 @@ export default function GuideCard({
       >
         <span className="min-w-0">
           <span className="block truncate text-[15px] font-semibold text-white">{heading}</span>
-          {progress && <span className="block text-[13px] text-white/50">{progress}</span>}
+          {progress && <span className="block text-sm text-white/70">{progress}</span>}
         </span>
         {open ? (
-          <ChevronUpIcon className="h-3.5 w-3.5 shrink-0 text-white/50" />
+          <ChevronUpIcon className="h-3.5 w-3.5 shrink-0 text-white/70" />
         ) : (
-          <ChevronDownIcon className="h-3.5 w-3.5 shrink-0 text-white/50" />
+          <ChevronDownIcon className="h-3.5 w-3.5 shrink-0 text-white/70" />
         )}
       </button>
       {open && (

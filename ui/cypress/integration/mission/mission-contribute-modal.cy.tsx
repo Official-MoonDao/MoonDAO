@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import * as WalletHooks from '@/lib/wallet/hooks'
+import SiteToaster from '@/components/layout/SiteToaster'
 import TestnetProviders from '../../mock/TestnetProviders'
 import { CYPRESS_CHAIN_V5 } from '../../mock/config'
 import { mockModule, settlePrivyButton } from '../../mock/mockModule'
@@ -65,6 +66,8 @@ function Page({ setModalEnabled }: { setModalEnabled: (enabled: boolean) => void
         usdInput={usdInput}
         setUsdInput={setUsdInput}
       />
+      {/* The page's layout shows these messages. */}
+      <SiteToaster />
     </TestnetProviders>
   )
 }

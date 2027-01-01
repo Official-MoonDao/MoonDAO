@@ -37,10 +37,10 @@ const FRAME: Record<SceneVariant, Record<'box' | 'tag' | 'note' | 'caption', str
     caption: 'min-h-[4.5em] text-base leading-normal text-white/85 sm:min-h-[3em]',
   },
   tour: {
-    box: 'h-[290px] rounded-2xl border border-white/[0.08] bg-[#070a12]/90 p-4 backdrop-blur-md sm:p-5',
-    tag: 'text-[11px]',
-    note: 'text-[11px] text-gray-500',
-    caption: 'min-h-[2.5em] text-xs leading-snug text-gray-400',
+    box: 'h-[332px] rounded-2xl bg-[#070a12]/90 p-4 backdrop-blur-md sm:p-5',
+    tag: 'text-[13px]',
+    note: 'text-[13px] text-white/70',
+    caption: 'min-h-[2.6em] text-sm leading-snug text-white/85',
   },
 }
 
@@ -120,7 +120,7 @@ export function SceneFrame({
             {tag.label}
           </span>
           <span className={`truncate ${look.note}`}>
-            {variant === 'page' ? 'Example' : `${title} · illustration`}
+            {variant === 'page' ? 'Example' : `${title}, an example`}
           </span>
         </div>
         <div
@@ -159,7 +159,7 @@ export function SceneFrame({
             <button
               type="button"
               onClick={onReplay}
-              className="shrink-0 rounded-full border border-white/15 px-2.5 py-1 text-[11px] font-medium text-gray-300 hover:border-white/30 hover:text-white"
+              className="min-h-[36px] shrink-0 rounded-lg bg-white/10 px-3 text-sm font-medium text-white transition-colors hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffce5c]"
             >
               Replay
             </button>

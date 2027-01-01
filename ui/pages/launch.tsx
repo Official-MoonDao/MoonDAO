@@ -1,10 +1,8 @@
-import HatsABI from 'const/abis/Hats.json'
 import JBV5Controller from 'const/abis/JBV5Controller.json'
 import MissionCreator from 'const/abis/MissionCreator.json'
 import TeamABI from 'const/abis/Team.json'
 import {
   DEFAULT_CHAIN_V5,
-  HATS_ADDRESS,
   JBV5_CONTROLLER_ADDRESS,
   MISSION_CREATOR_ADDRESSES,
   MISSION_TABLE_ADDRESSES,
@@ -64,12 +62,6 @@ export default function Launch({ missions, featuredMissionData }: LaunchProps) {
     abi: MissionCreator.abi as any,
   })
 
-  const hatsContract = useContract({
-    address: HATS_ADDRESS,
-    chain: selectedChain,
-    abi: HatsABI as any,
-  })
-
   const { userTeams, isLoading: userTeamsLoading } = useTeamWearer(
     teamContract,
     selectedChain,
@@ -91,16 +83,22 @@ export default function Launch({ missions, featuredMissionData }: LaunchProps) {
 
   if (status === 'create' && citizenHasAccess) {
     return (
-      <CreateMission
-        selectedChain={selectedChain}
-        missionCreatorContract={missionCreatorContract}
-        teamContract={teamContract}
-        hatsContract={hatsContract}
-        setStatus={setStatus}
-        userTeams={userTeams}
-        userTeamsAsManager={userTeamsAsManager}
-        userTeamsAsManagerLoading={userTeamsLoading || userTeamsAsManagerLoading}
-      />
+      <>
+        <Head
+          title="Launch a mission"
+          description="Set up a crowdfunding campaign for a space mission."
+        />
+        <CreateMission
+          selectedChain={selectedChain}
+          missionCreatorContract={missionCreatorContract}
+          teamContract={teamContract}
+          setStatus={setStatus}
+          userTeams={userTeams}
+          userTeamsAsManager={userTeamsAsManager}
+          userTeamsAsManagerLoading={userTeamsLoading || userTeamsAsManagerLoading}
+        />
+        <NoticeFooter isFullwidth />
+      </>
     )
   }
 

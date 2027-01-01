@@ -1,8 +1,10 @@
 import { ChevronDownIcon } from '@heroicons/react/20/solid'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { ReactNode, useId, useState } from 'react'
+import form from '@/components/layout/Form.module.css'
 import FlowButton from './FlowButton'
 import LegalLine from './LegalLine'
+import flow from './Flow.module.css'
 
 type PaySectionProps = {
   /** What is being bought, for example "Citizen, 12 months". */
@@ -44,32 +46,25 @@ export default function PaySection({
   const detailsId = useId()
 
   return (
-    <section aria-label="Payment" className="w-full">
-      <div className="flex items-baseline justify-between gap-4">
-        <p className="text-[15px] text-slate-300">{item}</p>
-        <p className="text-right text-xl font-semibold tabular-nums text-white">{price}</p>
+    <section aria-label="Payment" className={flow.pay}>
+      <div className={flow.priceRow}>
+        <p>{item}</p>
+        <p className={flow.price}>{price}</p>
       </div>
-      <div className="mt-0.5 flex items-center justify-between gap-4 text-[13px] text-slate-400">
-        {details ? (
+      <div className={flow.priceRow}>
+        {details && (
           <button
             type="button"
             aria-expanded={open}
             aria-controls={detailsId}
             onClick={() => setOpen((prev) => !prev)}
-            className="-ml-1 inline-flex min-h-[36px] items-center gap-1 rounded-md px-1 transition-colors hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+            className={flow.toggle}
           >
             Price details
-            <ChevronDownIcon
-              aria-hidden
-              className={`h-4 w-4 transition-transform duration-200 motion-reduce:transition-none ${
-                open ? 'rotate-180' : ''
-              }`}
-            />
+            <ChevronDownIcon aria-hidden />
           </button>
-        ) : (
-          <span />
         )}
-        {priceNote && <p className="text-right tabular-nums">{priceNote}</p>}
+        {priceNote && <p className={flow.priceNote}>{priceNote}</p>}
       </div>
       <AnimatePresence initial={false}>
         {details && open && (
@@ -82,18 +77,17 @@ export default function PaySection({
             transition={{ duration: reduceMotion ? 0 : 0.2, ease: [0.32, 0.72, 0, 1] }}
             className="overflow-hidden"
           >
-            <div className="border-t border-white/10 pb-1 pt-3 text-[13px] leading-relaxed text-slate-300">
-              {details}
-            </div>
+            <div className={`${flow.details} ${flow.text}`}>{details}</div>
           </motion.div>
         )}
       </AnimatePresence>
-      <div className="mt-4">
+      <div className={`${flow.tight} pt-4`}>
         {error && (
           <p
             role="alert"
             data-testid="onboarding-pay-error"
-            className="mb-3 text-sm leading-relaxed text-rose-300"
+            data-tone="bad"
+            className={form.notice}
           >
             {error}
           </p>
@@ -107,9 +101,9 @@ export default function PaySection({
         >
           {actionLabel}
         </FlowButton>
+        {note && <p className={flow.text}>{note}</p>}
+        <LegalLine />
       </div>
-      {note && <p className="mt-3 text-center text-[13px] text-slate-400">{note}</p>}
-      <LegalLine className="mt-2" />
     </section>
   )
 }

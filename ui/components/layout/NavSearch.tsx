@@ -1,9 +1,27 @@
-import { MagnifyingGlassIcon } from '@heroicons/react/24/outline'
 import dynamic from 'next/dynamic'
 import { useEffect, useRef, useState } from 'react'
+import styles from './SiteNav.module.css'
 
-// Only the open menu needs the search mappings and documentation index.
-const GlobalSearch = dynamic(() => import('./GlobalSearch'), { ssr: false })
+// Only the open menu needs the list of pages and the documentation index.
+const GlobalSearch = dynamic(() => import('./GlobalSearch'), {
+  ssr: false,
+  loading: ({ error, retry }) => (
+    <div className={styles.search}>
+      <div className={styles.searchNote} role="status">
+        {error ? (
+          <>
+            Search didn&apos;t load.{' '}
+            <button type="button" className={styles.retry} onClick={retry}>
+              Try again
+            </button>
+          </>
+        ) : (
+          'Opening search…'
+        )}
+      </div>
+    </div>
+  ),
+})
 
 export default function NavSearch() {
   const [open, setOpen] = useState(false)
@@ -38,12 +56,19 @@ export default function NavSearch() {
       <button
         ref={trigger}
         type="button"
-        aria-label="Search MoonDAO"
+        aria-label="Search"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className="grid h-11 w-11 place-items-center rounded-full text-white/80 hover:bg-white/10 hover:text-white"
+        className={styles.icon}
       >
-        <MagnifyingGlassIcon className="h-5 w-5" aria-hidden />
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
+          <path
+            d="M20.5 20.5l-5-5M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Z"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+        </svg>
       </button>
       {open && <GlobalSearch onClose={close} />}
     </div>

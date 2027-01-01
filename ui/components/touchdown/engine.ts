@@ -1106,7 +1106,7 @@ totalEmissiveRadiance += vec3(0.16, 0.42, 1.0) * (pow(earthRim, 2.2) * 0.9 + pow
     this.phaseT = 0
     this.resetCamera()
     this.say(
-      this.mode.coaching ? 'Touchdown, you are GO for powered descent.' : 'Pro descent. You have the stick.',
+      this.mode.coaching ? 'Touchdown, you are go for powered descent.' : 'Pro descent. You have the stick.',
       'info'
     )
   }
@@ -1261,13 +1261,13 @@ totalEmissiveRadiance += vec3(0.16, 0.42, 1.0) * (pow(earthRim, 2.2) * 0.9 + pow
         this.shake = Math.min(1.4, 0.15 + ev.speed * 0.12)
         this.audio.thud(Math.min(1.2, ev.speed / 5))
         this.burst(sim.px, sim.pz, 80 + ev.speed * 60, 3 + ev.speed * 1.8)
-        if (ev.speed < 2.2) this.say('Contact light!', 'good')
-        else if (ev.speed < this.mode.legCollapseSpeed) this.say('Contact! That was firm.', 'warn')
+        if (ev.speed < 2.2) this.say('Contact light.', 'good')
+        else if (ev.speed < this.mode.legCollapseSpeed) this.say('Contact. That was firm.', 'warn')
       } else if (ev.type === 'legbreak') {
         this.shake = 1.2
         this.slowUntil = this.clock + 0.9
         this.audio.thud(1.3)
-        this.say('Gear collapse!', 'bad')
+        this.say('The landing gear gave way.', 'bad')
       } else if (ev.type === 'structure') {
         this.shake = Math.max(this.shake, 1 + Math.min(1.2, ev.speed * 0.15))
         this.slowUntil = Math.max(this.slowUntil, this.clock + 0.5)
@@ -1275,8 +1275,8 @@ totalEmissiveRadiance += vec3(0.16, 0.42, 1.0) * (pow(earthRim, 2.2) * 0.9 + pow
         this.burst(sim.px, sim.pz, 160, 6 + ev.speed)
         this.flash.position.set(sim.px, sim.py, sim.pz)
         this.flash.intensity = 500
-        if (sim.baseDamage === 1) this.say('You just hit Moon Base Zero! That is coming off your score.', 'bad')
-        else if (sim.baseDamage === 3) this.say('Stop hitting the base!', 'bad')
+        if (sim.baseDamage === 1) this.say('You just hit Moon Base Zero. That is coming off your score.', 'bad')
+        else if (sim.baseDamage === 3) this.say('Stop hitting the base.', 'bad')
       } else if (ev.type === 'hull') {
         this.shake = Math.max(this.shake, Math.min(1.2, ev.speed * 0.2))
         this.audio.thud(Math.min(1.4, ev.speed / 4))
@@ -1318,17 +1318,17 @@ totalEmissiveRadiance += vec3(0.16, 0.42, 1.0) * (pow(earthRim, 2.2) * 0.9 + pow
         this.say('Quarter tank. Start thinking about the ground.', 'warn')
       } else {
         this.audio.alarm()
-        this.say('Bingo fuel. Land it now.', 'bad')
+        this.say('Almost out of fuel. Land it now.', 'bad')
       }
     }
     if (this.alarmAt > 0 && this.alarmStage === 0 && alt < this.alarmAt) {
       this.alarmStage = 1
       this.alarmAt = this.clock + 3.2
       this.audio.alarm()
-      this.say('PROGRAM ALARM. 1202.', 'warn')
+      this.say('Program alarm. 1202.', 'warn')
     } else if (this.alarmStage === 1 && this.clock > this.alarmAt) {
       this.alarmStage = 2
-      this.say("We're GO on that alarm.", 'good')
+      this.say("We're go on that alarm.", 'good')
     }
   }
 
@@ -1889,29 +1889,29 @@ totalEmissiveRadiance += vec3(0.16, 0.42, 1.0) * (pow(earthRim, 2.2) * 0.9 + pow
         const stopDist = (closing * closing) / (2 * 1.1)
         const sinkLimit = 2.5 + alt * 0.11
         if (alt < 70 && -s.vy > sinkLimit) {
-          h.prompt = 'TOO FAST — BURN'
+          h.prompt = 'Too fast: burn'
           h.promptTone = 'warn'
         } else if (closing > 3 && stopDist > dx + 20) {
-          h.prompt = 'TOO FAST — tilt back + burn'
+          h.prompt = 'Too fast: tilt back and burn'
           h.promptTone = 'warn'
         } else if (Math.abs(s.vz) > 3.5) {
-          h.prompt = 'DRIFTING'
+          h.prompt = 'Drifting sideways'
           h.promptTone = 'warn'
         } else if (alt < 160 && Math.abs(t.target.z - s.pz) > 22) {
           h.prompt = t.target.z > s.pz ? 'Target is to the right' : 'Target is to the left'
         } else if (fuelLow) {
-          h.prompt = 'LOW FUEL'
+          h.prompt = 'Low fuel'
           h.promptTone = 'warn'
         } else if (s.t < 5) {
-          h.prompt = 'Tilt back + burn to brake'
+          h.prompt = 'Tilt back and burn to brake'
         } else if (alt < 12 && h.hspeed < 2) {
-          h.prompt = 'Level out. Feather the burn.'
+          h.prompt = 'Level out. Burn gently'
         } else if (dx < -15) {
-          h.prompt = 'Overshot — tilt back + burn'
+          h.prompt = 'Past the target: tilt back and burn'
           h.promptTone = 'warn'
         }
       } else if (fuelLow) {
-        h.prompt = 'LOW FUEL'
+        h.prompt = 'Low fuel'
         h.promptTone = 'warn'
       }
     }

@@ -19,8 +19,10 @@ import { getIPFSGateway } from '@/lib/ipfs/gateway'
 import { celebrate } from '@/lib/onboarding/celebrate'
 import { generatePrettyLinkWithId } from '@/lib/subscription/pretty-links'
 import { getAttribute } from '@/lib/utils/nft'
+import fields from '@/components/layout/Form.module.css'
 import CitizenPassport from '@/components/onboarding/CitizenPassport'
 import PhotoStudio from '@/components/onboarding/PhotoStudio'
+import flow from '@/components/onboarding/flow/Flow.module.css'
 import FlowButton from '@/components/onboarding/flow/FlowButton'
 import FlowField from '@/components/onboarding/flow/FlowField'
 import FlowHeading from '@/components/onboarding/flow/FlowHeading'
@@ -183,72 +185,78 @@ export function EditProfileForm({
     <form
       noValidate
       data-testid="edit-profile"
+      className={flow.split}
       onSubmit={(event) => {
         event.preventDefault()
         void save()
       }}
     >
-      {result ? (
-        <FlowHeading title={result.firstTime ? `Nice to meet you, ${result.firstName}` : 'Saved'}>
-          {privacy && !privacy.isPublic
-            ? 'Only you can see your profile.'
-            : result.indexed
-            ? 'Your profile is live.'
-            : 'It can take a few minutes to show up everywhere.'}
-        </FlowHeading>
-      ) : introducing ? (
-        <FlowHeading title="Introduce yourself">
-          A line about you and where you’re based is plenty. Only your name is required.
-        </FlowHeading>
-      ) : (
-        <FlowHeading title="Edit your profile" />
-      )}
-
-      <PhotoStudio
-        photo={photo}
-        onPhotoChange={(next) => {
-          setPhoto(next)
-          setSaveError(null)
-        }}
-        fallbackUrl={image ? getIPFSGateway(image) : DEFAULT_PHOTO}
-        emptyLabel={image ? 'Change photo' : 'Add photo'}
-        size="card"
-        disabled={locked}
-        hadExistingProfile
-      >
-        {({ frame, controls }) => (
-          <>
-            <CitizenPassport
-              name={form.name}
-              onNameChange={result ? undefined : (name) => setField('name', name)}
-              nameError={errors.name}
-              locked={locked}
-              validUntil={validUntil}
-              citizenNumber={String(tokenId)}
-              photo={frame}
-            />
-            {!locked && controls && <div className="pt-3">{controls}</div>}
-            {!locked && !photo && image && privacy?.onRemovePhoto && (
-              <div className="pt-2 text-center">
-                <FlowButton
-                  variant="quiet"
-                  id="remove-photo-button"
-                  pending={removing}
-                  pendingLabel="Removing"
-                  onClick={() => void removePhoto()}
-                >
-                  Remove photo
-                </FlowButton>
-              </div>
-            )}
-          </>
+      <div className={flow.head}>
+        {result ? (
+          <FlowHeading title={result.firstTime ? `Nice to meet you, ${result.firstName}` : 'Saved'}>
+            {privacy && !privacy.isPublic
+              ? 'Only you can see your profile.'
+              : result.indexed
+              ? 'Your profile is live.'
+              : 'It can take a few minutes to show up everywhere.'}
+          </FlowHeading>
+        ) : introducing ? (
+          <FlowHeading title="Introduce yourself">
+            A line about you and where you’re based is plenty. Only your name is required.
+          </FlowHeading>
+        ) : (
+          <FlowHeading title="Edit your profile" />
         )}
-      </PhotoStudio>
+      </div>
 
-      <div className="pt-6">
+      <div className={flow.pass}>
+        <PhotoStudio
+          photo={photo}
+          onPhotoChange={(next) => {
+            setPhoto(next)
+            setSaveError(null)
+          }}
+          fallbackUrl={image ? getIPFSGateway(image) : DEFAULT_PHOTO}
+          fallbackIsTheirs={Boolean(image)}
+          emptyLabel={image ? 'Change photo' : 'Add photo'}
+          size="card"
+          disabled={locked}
+          hadExistingProfile
+        >
+          {({ frame, controls }) => (
+            <>
+              <CitizenPassport
+                name={form.name}
+                onNameChange={result ? undefined : (name) => setField('name', name)}
+                nameError={errors.name}
+                locked={locked}
+                validUntil={validUntil}
+                citizenNumber={String(tokenId)}
+                photo={frame}
+              />
+              {!locked && controls}
+              {!locked && !photo && image && privacy?.onRemovePhoto && (
+                <div className="pt-3">
+                  <FlowButton
+                    variant="small"
+                    id="remove-photo-button"
+                    pending={removing}
+                    pendingLabel="Removing"
+                    onClick={() => void removePhoto()}
+                  >
+                    Remove photo
+                  </FlowButton>
+                </div>
+              )}
+            </>
+          )}
+        </PhotoStudio>
+      </div>
+
+      <div className={flow.body}>
         <StepTransition stepKey={result ? 'saved' : 'form'}>
           {result ? (
-            <div data-testid="profile-saved" className="space-y-3">
+            <div data-testid="profile-saved" className={flow.tight}>
               <FlowButton onClick={result.firstTime ? toDashboard : toProfile}>
                 {result.firstTime ? 'Go to your dashboard' : 'See your profile'}
               </FlowButton>
@@ -257,13 +265,10 @@ export function EditProfileForm({
               </FlowButton>
             </div>
           ) : (
-            <div className="space-y-5">
+            <div className={flow.stack}>
               {privacy?.children}
               <div>
-                <label
-                  htmlFor="citizen-bio-input"
-                  className="mb-1.5 block text-sm font-medium text-slate-200"
-                >
+                <label htmlFor="citizen-bio-input" className={fields.label}>
                   About you
                 </label>
                 <textarea
@@ -276,17 +281,16 @@ export function EditProfileForm({
                   aria-invalid={errors.description ? true : undefined}
                   aria-describedby="citizen-bio-note"
                   onChange={(event) => setField('description', event.target.value)}
-                  className="block w-full resize-none rounded-xl border border-white/15 bg-white/[0.04] px-4 py-3 text-base text-white placeholder:text-slate-500 transition-colors duration-150 hover:border-white/25 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-400/30 disabled:opacity-60"
+                  className={`${fields.field} block`}
                 />
                 <p
                   id="citizen-bio-note"
                   role={errors.description ? 'alert' : undefined}
-                  className={`text-[13px] ${
-                    errors.description ? 'mt-1.5 text-rose-300' : 'text-right text-slate-400'
-                  }`}
+                  className={errors.description ? fields.error : `${fields.hint} empty:hidden`}
                 >
                   {errors.description ||
-                    (bioLeft <= 80 && <span className="mt-1.5 block">{bioLeft} left</span>)}
+                    (bioLeft <= 80 &&
+                      `${bioLeft} ${bioLeft === 1 ? 'character' : 'characters'} left`)}
                 </p>
               </div>
               <FlowField
@@ -302,7 +306,12 @@ export function EditProfileForm({
                 onChange={(event) => setField('location', event.target.value)}
               />
               <ProfileLinks form={form} errors={errors} disabled={locked} onChange={setField} />
-              <div>
+              <div className={flow.tight}>
+                {saveError && (
+                  <p role="alert" data-tone="bad" className={fields.notice}>
+                    {saveError}
+                  </p>
+                )}
                 <FlowButton
                   id="save-profile-button"
                   type="submit"
@@ -312,26 +321,16 @@ export function EditProfileForm({
                 >
                   Save
                 </FlowButton>
-                {saveError && (
-                  <p role="alert" className="mt-3 text-center text-sm text-rose-300">
-                    {saveError}
-                  </p>
-                )}
-                <p className="mt-4 text-center text-xs leading-relaxed text-slate-400">
+                <p className={flow.text}>
                   {!privacy
                     ? 'Your profile is public, and past versions stay on the blockchain.'
                     : privacy.isPublic
                     ? 'Your profile is public. It is stored privately, not on the blockchain.'
                     : 'Only you can see your profile. It is stored privately, not on the blockchain.'}
                 </p>
-                <p className="mt-1 text-center text-xs leading-relaxed text-slate-400">
+                <p className={flow.text}>
                   Looking for your email or privacy?{' '}
-                  <Link
-                    href="/citizen/settings"
-                    className="text-slate-300 underline decoration-white/25 underline-offset-2 hover:text-white"
-                  >
-                    Open settings
-                  </Link>
+                  <Link href="/citizen/settings">Open settings</Link>
                 </p>
               </div>
             </div>

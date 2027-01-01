@@ -4,7 +4,7 @@ import DirectoryShell from '@/components/directory/DirectoryShell'
 import LinkList from '@/components/directory/LinkList'
 import list from '@/components/directory/LinkList.module.css'
 import WebsiteHead from '@/components/layout/Head'
-import { NoticeFooter } from '@/components/layout/NoticeFooter'
+import { HELP_NOTICE, NoticeFooter } from '@/components/layout/NoticeFooter'
 
 const VOTE = [
   {
@@ -93,13 +93,7 @@ export default function Governance() {
         </LinkList>
         <LinkList heading="How it works" items={HOW_IT_WORKS} />
       </DirectoryShell>
-      <NoticeFooter
-        defaultTitle="Need Help?"
-        defaultDescription="Submit a ticket in the support channel on MoonDAO's Discord!"
-        defaultButtonText="Submit a Ticket"
-        defaultButtonLink="https://moondao.com/discord"
-        isFullwidth
-      />
+      <NoticeFooter {...HELP_NOTICE} isFullwidth />
     </>
   )
 }

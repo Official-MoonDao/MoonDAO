@@ -1,26 +1,24 @@
-import Selector from './Selector'
+import Segmented from '../directory/Segmented'
+
+const RANGES = [
+  { label: '7 days', value: '7' },
+  { label: '30 days', value: '30' },
+  { label: '1 year', value: '365' },
+]
 
 export default function RangeSelector({
   range,
   setRange,
 }: {
-  range: any
-  setRange: any
+  range: number
+  setRange: (days: number) => void
 }) {
-  const rangeOptions = [
-    {
-      label: `7 days`,
-      value: 7,
-    },
-    {
-      label: `30 days`,
-      value: 30,
-    },
-    {
-      label: `1 year`,
-      value: 365,
-    },
-  ]
-
-  return <Selector value={range} onChange={setRange} options={rangeOptions} />
+  return (
+    <Segmented
+      label="Time shown"
+      options={RANGES}
+      value={String(range)}
+      onChange={(value) => setRange(Number(value))}
+    />
+  )
 }

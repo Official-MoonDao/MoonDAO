@@ -1,0 +1,519 @@
+/* Paying by card: the sheet, and every screen inside it. */
+
+/* The sheet. A box from 640px up. */
+.shade {
+  background: rgb(3 5 26 / 0.82);
+}
+
+.sheet {
+  border-radius: 1.1rem 1.1rem 0 0;
+}
+
+.sheet.sheet {
+  overflow-y: auto;
+  background: var(--panel);
+}
+
+@media (min-width: 640px) {
+  .sheet {
+    max-width: 30rem;
+    border-radius: 1.1rem;
+  }
+}
+
+/* The same screens inside another pop-up. */
+.panel {
+  width: 100%;
+  color: var(--ink);
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+
+/* A line above, not a box in a box. */
+.framed {
+  --edge: 0rem;
+  border-top: 1px solid var(--rule);
+}
+
+.narrow {
+  max-width: 30rem;
+  margin-inline: auto;
+}
+
+.head {
+  position: sticky;
+  z-index: 10;
+  top: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.25rem var(--edge, 1.25rem) 0.5rem;
+  background: var(--panel);
+}
+
+.framed .head {
+  position: static;
+  background: none;
+}
+
+.head > :first-child {
+  min-width: 0;
+}
+
+.head h2 {
+  font-size: 1.625rem;
+  overflow-wrap: anywhere;
+}
+
+.framed .head h2 {
+  font-size: 1.375rem;
+}
+
+.summary {
+  margin-top: 0.3rem;
+  color: var(--muted);
+}
+
+.close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: -0.35rem -0.35rem 0 0;
+  border-radius: 0.6rem;
+  background: rgb(255 255 255 / 0.1);
+  color: var(--ink);
+}
+
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  padding: 0.75rem var(--edge, 1.25rem) 1.25rem;
+}
+
+.body p,
+.status p {
+  margin: 0;
+}
+
+.above {
+  padding: 0.75rem var(--edge, 1.25rem) 0;
+}
+
+.below {
+  padding: 0 var(--edge, 1.25rem) 1.25rem;
+}
+
+/* The price. Its height stays put while the figure loads. */
+.price {
+  display: flex;
+  align-items: center;
+  height: 3rem;
+}
+
+.figure {
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: 2.75rem;
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 3rem;
+}
+
+.unknown {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.note {
+  min-height: 3rem;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+
+.price + .note {
+  margin-top: 0.25rem;
+}
+
+.dollars {
+  position: relative;
+}
+
+.dollars > span {
+  position: absolute;
+  top: 50%;
+  left: 1rem;
+  color: var(--muted);
+  font-size: 1.5rem;
+  line-height: 1;
+  transform: translateY(-50%);
+}
+
+.dollars.dollars input {
+  padding-left: 2.4rem;
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.primary.primary,
+.secondary.secondary {
+  width: 100%;
+  white-space: normal;
+}
+
+.primary.primary:disabled,
+.secondary.secondary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.fine {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  min-height: 4.5rem;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+
+.fine a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 0.4);
+  text-underline-offset: 0.2em;
+}
+
+.pending {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6em;
+}
+
+/* Something to open: what a payment buys, or how to use an exchange. */
+.more summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+.more summary::-webkit-details-marker {
+  display: none;
+}
+
+.more summary svg {
+  flex: none;
+  transition: transform 180ms var(--ease-ui);
+}
+
+.more[open] summary svg {
+  transform: rotate(180deg);
+}
+
+.more > :not(summary) {
+  padding-bottom: 0.5rem;
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.9rem;
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+.steps ol {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding-left: 1.25rem;
+  list-style: decimal;
+}
+
+.steps a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 0.4);
+  text-underline-offset: 0.2em;
+}
+
+.address {
+  color: var(--ink);
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+
+/* What happened after paying. */
+.status {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 1rem;
+  min-height: 16rem;
+  padding: 1rem var(--edge, 1.25rem) 1.5rem;
+}
+
+.status:focus {
+  outline: none;
+}
+
+.mark {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 999px;
+  background: var(--tile);
+}
+
+.mark[data-tone='progress'] {
+  color: var(--sun);
+}
+
+.mark[data-tone='done'] {
+  color: var(--good);
+}
+
+.mark[data-tone='problem'] {
+  color: var(--bad);
+}
+
+.said {
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: 1.375rem;
+  font-weight: 560;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.next.next {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  max-width: 46ch;
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+.choices {
+  display: grid;
+  gap: 0.6rem;
+  width: 100%;
+  margin-top: 0.25rem;
+}
+
+.help {
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+.help a {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 0.4);
+  text-underline-offset: 0.2em;
+  overflow-wrap: anywhere;
+}
+
+/* Other ways to pay. */
+.others {
+  border-top: 1px solid var(--rule);
+}
+
+/* Holds the row's place while loading, so nothing below moves. */
+.gap {
+  height: calc(3.5rem + 1px);
+}
+
+.othersButton {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  min-height: 3.5rem;
+  padding: 0.5rem var(--edge, 1.25rem);
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.othersButton svg {
+  flex: none;
+  transition: transform 180ms var(--ease-ui);
+}
+
+.othersButton[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+.others ul {
+  margin: 0;
+  padding: 0 0 0.5rem;
+  list-style: none;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  min-height: 3.75rem;
+  padding: 0.6rem var(--edge, 1.25rem);
+  border-top: 1px solid var(--rule);
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 1.4;
+  text-align: left;
+}
+
+.option > :first-child {
+  min-width: 0;
+}
+
+.option b {
+  display: block;
+  font-weight: 600;
+}
+
+.option small,
+.brand {
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+.brand {
+  flex: none;
+}
+
+/* Grey shapes where the words will be. */
+.bone {
+  border-radius: 0.6rem;
+  background: rgb(255 255 255 / 0.12);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bone {
+    animation: breathe 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes breathe {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* A phone number or email that Coinbase has already checked. */
+.verified {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  color: var(--muted);
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.verified svg {
+  flex: none;
+  margin-top: 0.15rem;
+  color: var(--good);
+}
+
+.verified span {
+  min-width: 0;
+}
+
+/* Another company's checkout, shown inside ours. */
+.embed {
+  position: relative;
+  overflow: hidden;
+  border-radius: 0.9rem;
+  background: var(--tile);
+}
+
+.wait {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+.close:focus-visible,
+.more summary:focus-visible,
+.fine a:focus-visible,
+.steps a:focus-visible,
+.help a:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 2px;
+}
+
+.more summary:focus-visible,
+.fine a:focus-visible,
+.steps a:focus-visible,
+.help a:focus-visible {
+  border-radius: 0.3rem;
+}
+
+.othersButton:focus-visible,
+.option:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: -3px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .close:hover {
+    background: rgb(255 255 255 / 0.2);
+  }
+
+  .othersButton:hover,
+  .option:hover {
+    background: rgb(255 255 255 / 0.06);
+  }
+
+  /* No margin to fill inside another pop-up, so the words would touch the edge. */
+  .framed .othersButton:hover,
+  .framed .option:hover {
+    background: none;
+  }
+
+  .framed .othersButton:hover,
+  .framed .option:hover b {
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+
+  .fine a:hover,
+  .steps a:hover,
+  .help a:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .more summary svg,
+  .othersButton svg {
+    transition: none;
+  }
+}

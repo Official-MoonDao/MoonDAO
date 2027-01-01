@@ -1,11 +1,15 @@
-import Image from 'next/image'
 import { useRouter } from 'next/router'
 import { useEffect, useState } from 'react'
 import { readContract } from 'thirdweb'
+import { getListingAvailability } from '@/lib/marketplace/listing'
+import { isProjectOwnerId } from '@/lib/project/projectOwnerId'
 import { useTablelandQuery } from '@/lib/swr/useTablelandQuery'
-import StandardButton from '../layout/StandardButton'
 import TeamListing, { TeamListing as TeamListingType } from './TeamListing'
 import TeamMarketplaceListingModal from './TeamMarketplaceListingModal'
+import home from '../home/citizen/CitizenHome.module.css'
+import form from '../layout/Form.module.css'
+import marketplace from '../marketplace/Marketplace.module.css'
+import styles from './TeamPosts.module.css'
 
 type TeamMarketplaceProps = {
   selectedChain: any
@@ -17,6 +21,8 @@ type TeamMarketplaceProps = {
   listings?: TeamListingType[] // Optional: can be provided externally to avoid fetching
   /** Re-reads `listings` when they are provided externally. */
   onRefresh?: () => void
+  /** For a place that already has its own space around it. */
+  flush?: boolean
 }
 
 export default function TeamMarketplace({
@@ -28,6 +34,7 @@ export default function TeamMarketplace({
   isCitizen,
   listings: externalListings,
   onRefresh,
+  flush = false,
 }: TeamMarketplaceProps) {
   const router = useRouter()
 
@@ -35,6 +42,7 @@ export default function TeamMarketplace({
   const [listingModalEnabled, setListingModalEnabled] = useState(false)
   const [queriedListingId, setQueriedListingId] = useState<number>()
   const [tableName, setTableName] = useState<string | null>(null)
+  const [tableFailed, setTableFailed] = useState(false)
 
   const shouldFetch = !externalListings
 
@@ -51,6 +59,7 @@ export default function TeamMarketplace({
         setTableName(name)
       } catch (error) {
         console.error('Error fetching table name:', error)
+        setTableFailed(true)
       }
     }
     getTableName()
@@ -59,7 +68,7 @@ export default function TeamMarketplace({
   // Build statement and fetch with SWR
   const statement =
     shouldFetch && tableName ? `SELECT * FROM ${tableName} WHERE teamId = ${teamId}` : null
-  const { data, mutate } = useTablelandQuery(statement, {
+  const { data, error, mutate } = useTablelandQuery(statement, {
     revalidateOnFocus: false,
   })
 
@@ -69,7 +78,10 @@ export default function TeamMarketplace({
     }
   }, [data])
 
-  const listings = externalListings || internalListings
+  // Managers also see what isn't on sale yet or any more, so they can edit or delete it.
+  const listings = (externalListings || internalListings)?.filter(
+    (listing) => isManager || getListingAvailability(listing).status === 'live'
+  )
 
   const getEntityMarketplaceListings = () => {
     if (externalListings) onRefresh?.()
@@ -92,49 +104,46 @@ export default function TeamMarketplace({
     }
   }, [router.query.listing])
 
+  const failed = !listings && (tableFailed || !!error)
+  const owner = isProjectOwnerId(teamId) ? 'project' : 'team'
+
   return (
-    <div id="team-marketplace" className="w-full p-4 sm:p-6">
-      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-5 mb-6">
-        <div className="flex gap-5 items-center">
-          <Image
-            src={'/assets/icon-marketplace.svg'}
-            alt="Marketplace icon"
-            width={30}
-            height={30}
-            className="opacity-70"
-          />
-          <h2 className="font-heading font-semibold text-2xl text-white">Marketplace</h2>
-        </div>
+    <div id="team-marketplace" className={flush ? undefined : styles.padded}>
+      <div className={styles.head}>
+        <h2 className={home.title}>For sale</h2>
         {isManager && (
-          <StandardButton
-            className="min-w-[200px] gradient-2 rounded-[2vmax] rounded-bl-[10px] transition-all duration-200 hover:scale-105"
-            onClick={() => setListingModalEnabled(true)}
-          >
-            Create a Listing
-          </StandardButton>
+          <button type="button" className={form.small} onClick={() => setListingModalEnabled(true)}>
+            Add a listing
+          </button>
         )}
       </div>
-      <div className="mt-4">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {listings?.[0] &&
-            listings.map((listing, i) => (
-              <TeamListing
-                key={`team-listing-${i}`}
-                selectedChain={selectedChain}
-                listing={listing}
-                marketplaceTableContract={marketplaceTableContract}
-                teamContract={teamContract}
-                editable={isManager}
-                refreshListings={getEntityMarketplaceListings}
-                queriedListingId={queriedListingId}
-                isCitizen={isCitizen}
-              />
-            ))}
+
+      {listings?.length ? (
+        <div className={marketplace.items}>
+          {listings.map((listing) => (
+            <TeamListing
+              key={listing.id}
+              selectedChain={selectedChain}
+              listing={listing}
+              marketplaceTableContract={marketplaceTableContract}
+              teamContract={teamContract}
+              editable={isManager}
+              refreshListings={getEntityMarketplaceListings}
+              queriedListingId={queriedListingId}
+              isCitizen={isCitizen}
+            />
+          ))}
         </div>
-      </div>
-      {!listings?.[0] && (
-        <p className="text-slate-300 text-center py-8">{`This team hasn't listed any items for sale yet.`}</p>
+      ) : (
+        <p className={styles.status} role="status">
+          {failed
+            ? "The listings didn't load. Refresh the page to try again."
+            : !listings
+            ? 'Loading the listings…'
+            : `This ${owner} has nothing for sale${isManager ? ' yet' : ' right now'}.`}
+        </p>
       )}
+
       {listingModalEnabled && (
         <TeamMarketplaceListingModal
           teamId={Number(teamId)}

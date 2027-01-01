@@ -1,0 +1,48 @@
+/* The team's picture, printed on MoonDAO's flag. Uses the tokens on `:root`. */
+
+.stack {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+}
+
+.picture {
+  overflow: hidden;
+  width: min(100%, 25rem);
+  border-radius: 0.9rem;
+  background: var(--tile);
+}
+
+/* Saved as it looks here, so nothing around it may be part of it. */
+.flag {
+  display: flex;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 1;
+  background-size: cover;
+}
+
+.print {
+  width: 75%;
+  height: 48%;
+  margin: 29% 0 0 15%;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
+  mix-blend-mode: multiply;
+}
+
+.current {
+  width: 100%;
+  aspect-ratio: 1;
+}
+
+.current img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.actions {
+  width: 100%;
+}

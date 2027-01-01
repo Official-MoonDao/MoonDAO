@@ -17,28 +17,23 @@ export default function DocsLink({
   href,
   className,
   children,
-  onClick,
+  'aria-current': ariaCurrent,
 }: {
   href: string
   className?: string
   children: ReactNode
-  onClick?: (e: React.MouseEvent) => void
+  'aria-current'?: 'page'
 }) {
   if (href.startsWith('/docs')) {
     return (
-      <a href={href} className={className} onClick={onClick}>
+      <a href={href} className={className} aria-current={ariaCurrent}>
         {children}
       </a>
     )
   }
   return (
-    <Link href={href} className={className} onClick={onClick}>
+    <Link href={href} className={className} aria-current={ariaCurrent}>
       {children}
     </Link>
   )
-}
-
-/** Where a docs URL should send the browser (used for programmatic navigation). */
-export function navigateToDoc(href: string) {
-  window.location.assign(href)
 }

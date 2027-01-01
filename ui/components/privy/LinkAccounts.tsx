@@ -1,246 +1,142 @@
 import { ChevronDownIcon } from '@heroicons/react/24/outline'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import toast from 'react-hot-toast'
 import { usePrivy } from '@/lib/wallet/hooks'
+import form from '../layout/Form.module.css'
+import styles from './Wallet.module.css'
 
-export function LinkAccounts({ user }: any) {
-  const [enabled, setEnabled] = useState(false)
-  const [linkedAccounts, setLinkedAccounts] = useState<any>({})
-  const {
-    linkWallet,
-    linkEmail,
-    linkPhone,
-    linkGoogle,
-    linkDiscord,
-    linkGithub,
-    unlinkWallet,
-    unlinkPhone,
-    unlinkGoogle,
-    unlinkEmail,
-    unlinkDiscord,
-    unlinkGithub,
-  } = usePrivy()
+type LinkedAccount = {
+  type?: string
+  walletClientType?: string
+  subject?: string
+  address?: string
+  number?: string
+}
 
-  function LinkAcctBtn({ link, unlink, linked, children, accountType }: any) {
-    // Check if this is the only account - determine if unlinking should be disabled
-    const isLastAccount =
-      user.linkedAccounts &&
-      user.linkedAccounts.filter((acc: any) => {
-        // Filter out privy wallets and count only authentication methods
-        return acc.walletClientType !== 'privy'
-      }).length <= 1
+type Method = {
+  name: string
+  /** What Privy calls this kind of account. */
+  types: string[]
+  link: () => unknown
+  unlink: (id: string) => Promise<unknown>
+  /** What Privy needs to remove it. */
+  id: (account: LinkedAccount) => string | undefined
+}
 
-    const handleUnlink = async () => {
-      if (!linked) {
-        link()
-        return
-      }
+const bySubject = (account: LinkedAccount) => account.subject
 
-      if (!user.linkedAccounts) {
-        console.error('No linked accounts found')
-        return
-      }
+export function LinkAccounts({ user }: { user: { linkedAccounts?: unknown[] } | null }) {
+  const [open, setOpen] = useState(false)
+  const [removing, setRemoving] = useState<string | null>(null)
+  const privy = usePrivy()
 
-      // This check should no longer be needed since we disable the button,
-      // but keeping as a safety net
-      if (isLastAccount) {
-        return
-      }
+  const methods: Method[] = [
+    {
+      name: 'Discord',
+      types: ['discord_oauth', 'discord'],
+      link: privy.linkDiscord,
+      unlink: privy.unlinkDiscord,
+      id: bySubject,
+    },
+    {
+      name: 'Another wallet',
+      types: ['wallet'],
+      link: privy.linkWallet,
+      unlink: privy.unlinkWallet,
+      id: (account) => account.address,
+    },
+    {
+      name: 'Text message',
+      types: ['phone'],
+      link: privy.linkPhone,
+      unlink: privy.unlinkPhone,
+      id: (account) => account.number,
+    },
+    {
+      name: 'Google',
+      types: ['google_oauth', 'google'],
+      link: privy.linkGoogle,
+      unlink: privy.unlinkGoogle,
+      id: bySubject,
+    },
+    {
+      name: 'GitHub',
+      types: ['github_oauth', 'github'],
+      link: privy.linkGithub,
+      unlink: privy.unlinkGithub,
+      id: bySubject,
+    },
+  ]
 
-      try {
-        // Handle different account types that need specific identifiers
-        if (accountType === 'discord_oauth') {
-          const discordAccount = user.linkedAccounts.find(
-            (acc: any) => acc.type === 'discord_oauth' || acc.type === 'discord'
-          )
-          if (discordAccount?.subject) {
-            await unlink(discordAccount.subject)
-          } else {
-            console.error('Discord account subject not found', discordAccount)
-            await unlink()
-          }
-        } else if (accountType === 'wallet') {
-          const walletAccount = user.linkedAccounts.find(
-            (acc: any) => acc.type === 'wallet'
-          )
-          if (walletAccount?.address) {
-            await unlink(walletAccount.address)
-          } else {
-            console.error('Wallet account address not found', walletAccount)
-            await unlink()
-          }
-        } else if (accountType === 'phone') {
-          const phoneAccount = user.linkedAccounts.find(
-            (acc: any) => acc.type === 'phone'
-          )
-          if (phoneAccount?.number) {
-            await unlink(phoneAccount.number)
-          } else {
-            console.error('Phone account number not found', phoneAccount)
-            await unlink()
-          }
-        } else if (accountType === 'google') {
-          const googleAccount = user.linkedAccounts.find(
-            (acc: any) => acc.type === 'google_oauth' || acc.type === 'google'
-          )
-          if (googleAccount?.subject) {
-            await unlink(googleAccount.subject)
-          } else {
-            console.error('Google account subject not found', googleAccount)
-            await unlink()
-          }
-        } else if (accountType === 'github_oauth') {
-          const githubAccount = user.linkedAccounts.find(
-            (acc: any) => acc.type === 'github_oauth' || acc.type === 'github'
-          )
-          if (githubAccount?.subject) {
-            await unlink(githubAccount.subject)
-          } else {
-            console.error('GitHub account subject not found', githubAccount)
-            console.log('Attempting to unlink without subject...')
-            await unlink()
-          }
-        } else {
-          // Fallback for other account types
-          await unlink()
-        }
-      } catch (error: any) {
-        console.error('Error unlinking account:', error)
+  // The wallet we made for them isn't a way to sign in.
+  const accounts = ((user?.linkedAccounts ?? []) as LinkedAccount[]).filter(
+    (account) => account.walletClientType !== 'privy'
+  )
+  const isOnlyMethod = accounts.length <= 1
 
-        // Handle specific Privy errors with user-friendly messages
-        if (
-          error.message?.includes(
-            'Cannot unlink when user has only one account'
-          ) ||
-          error.message?.includes('only one account')
-        ) {
-          console.error(
-            'Attempted to unlink last account - this should be prevented by UI'
-          )
-        } else if (
-          error.message?.includes('subject') &&
-          error.message?.includes('required')
-        ) {
-          alert(
-            'Unable to unlink account - missing account identifier. Please try refreshing the page and try again.'
-          )
-        } else {
-          alert(
-            `Failed to unlink account: ${
-              error.message || 'Unknown error occurred'
-            }`
-          )
-        }
-      }
+  async function remove(method: Method, account: LinkedAccount) {
+    const id = method.id(account)
+    if (!id) {
+      toast.error(`Could not remove ${method.name}. Reload the page and try again.`)
+      return
     }
-
-    return (
-      <div className="pt-1 text-[13px]">
-        <div className="flex w-full items-center justify-between px-2">
-          {children}
-          <div className="flex gap-2">
-            {linked && isLastAccount ? (
-              <span className="text-gray-500 text-[11px]">Only method</span>
-            ) : (
-              <button
-                onClick={handleUnlink}
-                className={
-                  linked && isLastAccount ? 'opacity-50 cursor-not-allowed' : ''
-                }
-                disabled={linked && isLastAccount}
-              >
-                <p>{linked ? 'Unlink' : 'Add'}</p>
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-    )
+    setRemoving(method.name)
+    try {
+      await method.unlink(id)
+      toast.success(`${method.name} removed.`)
+    } catch (error) {
+      console.error('Failed to unlink account:', error)
+      toast.error(`Could not remove ${method.name}. Try again.`)
+    } finally {
+      setRemoving(null)
+    }
   }
 
-  useEffect(() => {
-    console.log('LINKED ACCOUNTS', user.linkedAccounts)
-    if (user.linkedAccounts) {
-      let linkedAccounts: any = {}
-      user.linkedAccounts.forEach((acc: any) => {
-        if (acc.walletClientType !== 'privy') {
-          // Handle different GitHub account type variations
-          if (acc.type === 'github_oauth' || acc.type === 'github') {
-            linkedAccounts.github_oauth = true
-          } else {
-            linkedAccounts[acc.type] = true
-          }
-          console.log(
-            'Processing account:',
-            acc.type,
-            '->',
-            acc.type === 'github_oauth' || acc.type === 'github'
-              ? 'github_oauth'
-              : acc.type
-          )
-        }
-      })
-      console.log('Processed linked accounts:', linkedAccounts)
-      setLinkedAccounts(linkedAccounts)
-    }
-  }, [user.linkedAccounts])
-
   return (
-    <div className="flex flex-col gap-1">
+    <div className={styles.fold}>
       <button
-        className="flex justify-between w-3/4"
-        onClick={() => setEnabled(!enabled)}
+        type="button"
+        className={styles.foldButton}
+        aria-expanded={open}
+        aria-controls="wallet-sign-in-methods"
+        onClick={() => setOpen(!open)}
       >
-        <strong>Link Accounts:</strong>
-        <button
-          className={`duration-150 ease-in-out ${enabled && 'rotate-180'}`}
-        >
-          <ChevronDownIcon height={20} width={20} />
-        </button>
+        Ways to sign in
+        <ChevronDownIcon width={18} height={18} strokeWidth={2.2} aria-hidden />
       </button>
-      {enabled && (
-        <div className="flex flex-col justify-center divide-y gap-1">
-          <LinkAcctBtn
-            link={linkDiscord}
-            unlink={unlinkDiscord}
-            linked={linkedAccounts?.discord_oauth}
-            accountType="discord_oauth"
-          >
-            Discord:
-          </LinkAcctBtn>
-          <LinkAcctBtn
-            link={linkWallet}
-            unlink={unlinkWallet}
-            linked={linkedAccounts?.wallet}
-            accountType="wallet"
-          >
-            Wallet:
-          </LinkAcctBtn>
-          <LinkAcctBtn
-            link={linkPhone}
-            unlink={unlinkPhone}
-            linked={linkedAccounts?.phone}
-            accountType="phone"
-          >
-            SMS:
-          </LinkAcctBtn>
-          <LinkAcctBtn
-            link={linkGoogle}
-            unlink={unlinkGoogle}
-            linked={linkedAccounts.google}
-            accountType="google"
-          >
-            Google:
-          </LinkAcctBtn>
-          <LinkAcctBtn
-            link={linkGithub}
-            unlink={unlinkGithub}
-            linked={linkedAccounts?.github_oauth}
-            accountType="github_oauth"
-          >
-            GitHub:
-          </LinkAcctBtn>
-          <div />
-        </div>
+      {open && (
+        <ul id="wallet-sign-in-methods" className={styles.lines}>
+          {methods.map((method) => {
+            const account = accounts.find(({ type }) => type && method.types.includes(type))
+            return (
+              <li key={method.name}>
+                <span className={styles.lineName}>{method.name}</span>
+                {!account ? (
+                  <button
+                    type="button"
+                    className={form.small}
+                    aria-label={`Add ${method.name}`}
+                    onClick={() => method.link()}
+                  >
+                    Add
+                  </button>
+                ) : isOnlyMethod ? (
+                  <span className={styles.lineNote}>Your only way in</span>
+                ) : (
+                  <button
+                    type="button"
+                    className={form.small}
+                    aria-label={`Remove ${method.name}`}
+                    disabled={removing !== null}
+                    onClick={() => void remove(method, account)}
+                  >
+                    {removing === method.name ? 'Removing…' : 'Remove'}
+                  </button>
+                )}
+              </li>
+            )
+          })}
+        </ul>
       )}
     </div>
   )

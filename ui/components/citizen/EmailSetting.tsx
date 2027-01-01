@@ -14,9 +14,11 @@ import {
 import deleteResponse from '@/lib/typeform/deleteResponse'
 import fetchEmail from '@/lib/typeform/fetchEmail'
 import { getAttribute } from '@/lib/utils/nft'
+import flow from '@/components/onboarding/flow/Flow.module.css'
 import FlowButton from '@/components/onboarding/flow/FlowButton'
 import FlowField from '@/components/onboarding/flow/FlowField'
 import SettingCard from './SettingCard'
+import styles from './Settings.module.css'
 
 const LEGACY_FORM_ID = process.env.NEXT_PUBLIC_TYPEFORM_CITIZEN_FORM_ID as string
 
@@ -107,18 +109,20 @@ export default function EmailSetting() {
       title="Email"
       detail={
         email === undefined ? (
-          <span className="inline-block h-4 w-40 animate-pulse rounded bg-white/10 align-middle motion-reduce:animate-none" />
+          <span className={`${flow.placeholder} animate-pulse motion-reduce:animate-none`} />
         ) : (
           <span role="status">
-            {email === null ? 'We couldn’t load your email.' : email || 'No email yet'}
-            {saved && !editing && <span className="text-emerald-300"> · Saved</span>}
+            {email === null
+              ? 'We couldn’t load your email. Reload the page to try again.'
+              : email || 'No email yet'}
+            {saved && !editing && <span className={styles.saved}> · Saved</span>}
           </span>
         )
       }
       action={
         !editing && (
           <FlowButton
-            variant="quiet"
+            variant="small"
             disabled={email === undefined}
             aria-label="Change email"
             onClick={() => {
@@ -128,14 +132,14 @@ export default function EmailSetting() {
               setEditing(true)
             }}
           >
-            {email ? 'Change' : 'Add'}
+            {email === '' ? 'Add' : 'Change'}
           </FlowButton>
         )
       }
       error={error}
     >
       {editing && (
-        <form noValidate onSubmit={save} className="space-y-3">
+        <form noValidate onSubmit={save} className={flow.stack}>
           <FlowField
             ref={inputRef}
             id="settings-email-input"
@@ -160,7 +164,7 @@ export default function EmailSetting() {
               setDraft(event.target.value)
             }}
           />
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-5">
             <FlowButton
               type="submit"
               pending={saving}

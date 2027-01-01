@@ -12,7 +12,7 @@ import { serverClient } from '@/lib/thirdweb/serverClient'
 import DirectoryEmpty from '@/components/directory/DirectoryEmpty'
 import DirectoryShell from '@/components/directory/DirectoryShell'
 import WebsiteHead from '@/components/layout/Head'
-import { NoticeFooter } from '@/components/layout/NoticeFooter'
+import { HELP_NOTICE, NoticeFooter } from '@/components/layout/NoticeFooter'
 import styles from '@/components/nance/FinalReport.module.css'
 import FinalReportEditor, { type ReportProject } from '@/components/nance/FinalReportEditor'
 
@@ -53,13 +53,7 @@ export default function FinalReportsPage({ projects, quarterLabel, failed }: Fin
           <FinalReportEditor projects={projects} />
         )}
       </DirectoryShell>
-      <NoticeFooter
-        defaultTitle="Need Help?"
-        defaultDescription="Submit a ticket in the support channel on MoonDAO's Discord!"
-        defaultButtonText="Submit a Ticket"
-        defaultButtonLink="https://moondao.com/discord"
-        isFullwidth
-      />
+      <NoticeFooter {...HELP_NOTICE} isFullwidth />
     </>
   )
 }

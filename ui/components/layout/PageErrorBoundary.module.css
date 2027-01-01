@@ -1,0 +1,19 @@
+/* Uses the tokens on `:root` in styles/globals.css. */
+
+.error {
+  max-width: 40rem;
+  margin-inline: auto;
+  padding: clamp(3rem, 12vh, 8rem) var(--gutter);
+}
+
+.error p {
+  margin-top: 0.75rem;
+  color: var(--muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}

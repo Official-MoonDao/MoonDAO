@@ -1,137 +1,111 @@
-import Link from 'next/link'
-import React from 'react'
-import { useChainDefault } from '@/lib/thirdweb/hooks/useChainDefault'
-import Container from '../components/layout/Container'
-import ContentLayout from '../components/layout/ContentLayout'
-import WebsiteHead from '../components/layout/Head'
+import DirectoryShell from '@/components/directory/DirectoryShell'
+import LinkList from '@/components/directory/LinkList'
+import WebsiteHead from '@/components/layout/Head'
 import { NoticeFooter } from '@/components/layout/NoticeFooter'
 
-const InfoCard = ({
-  icon,
-  iconAlt,
-  header,
-  paragraph,
-  link,
-}: {
-  icon?: string
-  iconAlt?: string
-  header?: string
-  paragraph?: React.ReactNode
-  link: string
-}) => (
-  <Link
-    href={link}
-    className="group flex w-full min-w-0 items-start gap-4 rounded-xl border border-white/10 bg-white/5 p-4 transition-colors hover:border-white/20 hover:bg-white/10"
-  >
-    {icon && (
-      <img
-        className="h-10 w-10 flex-shrink-0 object-contain md:h-12 md:w-12"
-        src={icon}
-        alt={iconAlt || ''}
-      />
-    )}
-    <div className="min-w-0 flex-1">
-      <h3 className="mb-1 break-words font-heading text-lg font-semibold text-white">{header}</h3>
-      <div className="break-words text-sm leading-relaxed text-slate-300">{paragraph}</div>
-    </div>
-  </Link>
-)
+const DISCORD = 'https://moondao.com/discord'
 
-const infoCards = [
+const GROUPS = [
   {
-    icon: '/assets/icon-news.svg',
-    iconAlt: 'News and Updates',
-    header: 'News & Updates',
-    link: '/news',
-    hovertext: 'Read More',
-    paragraph:
-      'Weekly updates from MoonDAO about projects, proposals, open votes, and other initiatives. Be sure to subscribe to get updates in your inbox.',
+    heading: 'What’s happening',
+    items: [
+      {
+        title: 'News',
+        note: 'Announcements, essays and every newsletter.',
+        href: '/news',
+      },
+      {
+        title: 'Town Hall',
+        note: 'Our weekly call: when it’s on, recordings and written summaries.',
+        href: '/townhall',
+      },
+      {
+        title: 'This week at MoonDAO',
+        note: 'Votes, new Citizens, jobs and contributions from the past seven days.',
+        href: '/this-week',
+      },
+    ],
   },
   {
-    icon: '/assets/icon-events.svg',
-    iconAlt: 'Town Hall Summaries',
-    header: 'Town Hall Summaries',
-    link: '/townhall',
-    hovertext: 'View Summaries',
-    paragraph:
-      'Weekly summaries of our Town Hall meetings with key topics, decisions, action items, and important updates for community members.',
+    heading: 'How MoonDAO works',
+    items: [
+      {
+        title: 'FAQ',
+        note: 'Short answers about MoonDAO, MOONEY, voting and projects.',
+        href: '/faq',
+      },
+      {
+        title: 'Documentation',
+        note: 'Our mission, how we run projects and how to propose one.',
+        href: '/docs',
+      },
+      {
+        title: 'Governance',
+        note: 'Who decides what, and how to vote.',
+        href: '/governance',
+      },
+      {
+        title: 'Constitution',
+        note: 'The rules MoonDAO is run by.',
+        href: '/constitution',
+      },
+      {
+        title: 'Roadmap',
+        note: 'What we’re working toward.',
+        href: '/roadmap',
+      },
+      {
+        title: 'Treasury',
+        note: 'What MoonDAO holds, and what comes in and goes out.',
+        href: '/treasury',
+      },
+    ],
   },
   {
-    icon: '/assets/icon-about.svg',
-    iconAlt: 'Documentation',
-    header: 'Documentation',
-    link: '/docs',
-    hovertext: 'Read the Docs',
-    paragraph:
-      'Learn about how MoonDAO operates, how you can contribute or propose a project, read about our mission and vision, and more.',
-  },
-  {
-    icon: '/assets/icon-analytics.svg',
-    iconAlt: 'MoonDAO Treasury',
-    header: 'Treasury',
-    link: '/treasury',
-    hovertext: 'Learn More',
-    paragraph:
-      'Transparent data and analytics related to our treasury, token, transactions, and more.',
-  },
-  {
-    icon: '/assets/icon-contract.svg',
-    iconAlt: 'FAQ',
-    header: 'FAQ',
-    link: '/faq',
-    hovertext: 'Read the FAQ',
-    paragraph: 'Find answers to common questions about MoonDAO, projects, and more.',
+    heading: 'For press and builders',
+    items: [
+      {
+        title: 'Press',
+        note: 'Coverage, logos and who to contact.',
+        href: '/press',
+      },
+      {
+        title: 'Resources',
+        note: 'Data, software and communities for people working on space.',
+        href: '/resources',
+      },
+    ],
   },
 ]
 
-const Info: React.FC = () => {
-  const title = 'Information Center'
-  const description = "Learn More About The Internet's Space Program"
-  const image = '/assets/MoonDAO-OG.png'
-
-  useChainDefault()
-
+export default function Info() {
   return (
     <>
-      <WebsiteHead title={title} description={description} image={image} />
-      <section>
-        <Container>
-          <ContentLayout
-            header="Info Center"
-            headerSize="max(20px, 3vw)"
-            description="News, docs, events, and treasury analytics."
-            preFooter={
-              <NoticeFooter
-                defaultTitle="Need Help?"
-                defaultDescription="Submit a ticket in the support channel on MoonDAO's Discord!"
-                defaultButtonText="Submit a Ticket"
-                defaultButtonLink="https://moondao.com/discord"
-                imageWidth={200}
-                imageHeight={200}
-              />
-            }
-            mainPadding
-            mode="compact"
-            popOverEffect={false}
-            isProfile
-          >
-            <div className="grid grid-cols-1 gap-3 pb-4 md:grid-cols-2 md:gap-4">
-              {infoCards.map((card) => (
-                <InfoCard
-                  key={card.link}
-                  icon={card.icon}
-                  iconAlt={card.iconAlt}
-                  header={card.header}
-                  paragraph={card.paragraph}
-                  link={card.link}
-                />
-              ))}
-            </div>
-          </ContentLayout>
-        </Container>
-      </section>
+      <WebsiteHead
+        title="Learn about MoonDAO"
+        description="News, town halls, documentation, governance and the treasury, in one place."
+        image="/assets/MoonDAO-OG.png"
+      />
+      <DirectoryShell
+        title="Learn about MoonDAO"
+        intro="What we’re doing, how we decide and where the money goes."
+        artwork="/assets/home-print/map-lines.webp"
+      >
+        {GROUPS.map((group) => (
+          <LinkList key={group.heading} {...group} />
+        ))}
+      </DirectoryShell>
+      <NoticeFooter
+        defaultTitle="Didn’t find it?"
+        defaultDescription="Ask in the support channel on our Discord."
+        defaultButtonText="Open Discord"
+        defaultButtonLink={DISCORD}
+        citizenTitle="Didn’t find it?"
+        citizenDescription="Ask in the support channel on our Discord."
+        citizenButtonText="Open Discord"
+        citizenButtonLink={DISCORD}
+        isFullwidth
+      />
     </>
   )
 }
-
-export default Info

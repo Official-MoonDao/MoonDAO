@@ -8,7 +8,10 @@ import { useIsExecutive } from '@/lib/operator/useIsExecutive'
 import { Project } from '@/lib/project/useProjectData'
 import { getProposalCycle } from '@/lib/projectCycle/cycleQuarters'
 import { formatSubmissionWindowClose, getSubmissionWindowClose } from '@/lib/utils/dates'
+import tools from '@/components/admin/AdminTools.module.css'
+import form from '@/components/layout/Form.module.css'
 import AddToRetroactivesModal from './AddToRetroactivesModal'
+import styles from './OperatorPanel.module.css'
 
 type Props = {
   proposals: Project[]
@@ -65,6 +68,12 @@ function phaseLabel(phase: ProjectCyclePhase | null | undefined): string {
   }
 }
 
+const plural = (n: number) => `${n} project${n === 1 ? '' : 's'}`
+
+/** For a reply that isn't ours: a gateway timeout answers with a web page, not JSON. */
+const noAnswer = (status: number) =>
+  `The request failed (${status}). It may have partly gone through, so check before trying again.`
+
 // EB-only operator panel. Renders nothing for non-EB members.
 //
 // The per-cycle defaults live in `PROJECT_CYCLE` (`const/config.ts`). This
@@ -88,17 +97,23 @@ export default function OperatorPanel({
 
   // Cycle phase advance
   const [phaseInfo, setPhaseInfo] = useState<PhaseInfo | null>(null)
+  const [phaseUnread, setPhaseUnread] = useState(false)
   const [advancing, setAdvancing] = useState(false)
   const [tallying, setTallying] = useState(false)
   const [advanceResult, setAdvanceResult] = useState<any | null>(null)
 
   const loadPhase = () => {
+    setPhaseUnread(false)
     fetch('/api/operator/phase-status')
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (data) setPhaseInfo(data as PhaseInfo)
+        else setPhaseUnread(true)
       })
-      .catch((err) => console.warn('phase-status fetch failed:', err))
+      .catch((err) => {
+        console.warn('phase-status fetch failed:', err)
+        setPhaseUnread(true)
+      })
   }
 
   useEffect(() => {
@@ -117,14 +132,14 @@ export default function OperatorPanel({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ dryRun: true }),
       })
-      const json = await res.json()
+      const json = await res.json().catch(() => null)
       setAdvanceResult(json)
-      if (!res.ok) throw new Error(json?.error || 'Preview failed')
-      toast.success('Preview ready — review below before advancing.', {
+      if (!res.ok || !json) throw new Error(json?.error || `The preview failed (${res.status}).`)
+      toast.success('Preview ready. Nothing has changed yet.', {
         style: toastStyle,
       })
     } catch (err: any) {
-      toast.error(err?.message || 'Preview failed.', { style: toastStyle })
+      toast.error(err?.message || 'The preview failed. Try again.', { style: toastStyle })
     } finally {
       setAdvancing(false)
     }
@@ -149,26 +164,26 @@ export default function OperatorPanel({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ force }),
       })
-      const json = await res.json()
+      const json = await res.json().catch(() => null)
       setAdvanceResult(json)
       if (!res.ok) {
         if (res.status === 409) {
-          toast.error(
-            'Blocked: some proposals are not closed. Review below, then Force if intended.',
-            { style: toastStyle }
-          )
+          toast.error('Not advanced. See what is in the way, then force it only if you mean to.', {
+            style: toastStyle,
+          })
           return
         }
-        throw new Error(json?.error || 'Advance failed')
+        throw new Error(json?.error || noAnswer(res.status))
       }
-      toast.success(`Phase advanced to ${phaseLabel(json.newPhase)}.`, {
+      if (!json) throw new Error(noAnswer(res.status))
+      toast.success(`The live phase is now ${phaseLabel(json.newPhase)}.`, {
         style: toastStyle,
         duration: 5000,
       })
       loadPhase()
       onAfterChange?.()
     } catch (err: any) {
-      toast.error(err?.message || 'Advance failed.', { style: toastStyle })
+      toast.error(err?.message || 'The phase was not advanced. Try again.', { style: toastStyle })
     } finally {
       setAdvancing(false)
     }
@@ -191,17 +206,17 @@ export default function OperatorPanel({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ reset: true }),
       })
-      const json = await res.json()
+      const json = await res.json().catch(() => null)
       setAdvanceResult(json)
-      if (!res.ok) throw new Error(json?.error || 'Reset failed')
-      toast.success(`Phase reset to ${phaseLabel(json.newPhase)}.`, {
+      if (!res.ok || !json) throw new Error(json?.error || noAnswer(res.status))
+      toast.success(`The live phase is back to ${phaseLabel(json.newPhase)}.`, {
         style: toastStyle,
         duration: 5000,
       })
       loadPhase()
       onAfterChange?.()
     } catch (err: any) {
-      toast.error(err?.message || 'Reset failed.', { style: toastStyle })
+      toast.error(err?.message || 'The phase was not reset. Try again.', { style: toastStyle })
     } finally {
       setAdvancing(false)
     }
@@ -228,16 +243,16 @@ export default function OperatorPanel({
         throw new Error(
           json?.error ||
             (res.status === 504
-              ? 'Tally timed out (504). Some projects may already be updated; check the server logs before re-running.'
-              : `Tally failed (HTTP ${res.status})`)
+              ? 'The tally timed out (504). Some projects may already be updated, so check the server logs before running it again.'
+              : `The tally failed (${res.status}).`)
         )
-      toast.success('Member Vote tallied on-chain.', {
+      toast.success('The Member Vote is tallied on-chain.', {
         style: toastStyle,
         duration: 5000,
       })
       onAfterChange?.()
     } catch (err: any) {
-      toast.error(err?.message || 'Member Vote tally failed.', {
+      toast.error(err?.message || 'The Member Vote tally failed. Try again.', {
         style: toastStyle,
       })
     } finally {
@@ -270,7 +285,7 @@ export default function OperatorPanel({
 
   const clearCohort = async () => {
     if (eligibleCohort.length === 0) {
-      toast.error('No projects currently have eligible = 1.', {
+      toast.error('No projects are up for rewards, so there is nothing to clear.', {
         style: toastStyle,
       })
       return
@@ -307,9 +322,9 @@ export default function OperatorPanel({
             markInactive: Number(project.active) === PROJECT_ACTIVE,
           }),
         })
-        const json = await res.json()
-        if (!res.ok) {
-          throw new Error(json?.error || `Request failed with status ${res.status}`)
+        const json = await res.json().catch(() => null)
+        if (!res.ok || !json) {
+          throw new Error(json?.error || `The request failed (${res.status}).`)
         }
         setClearProgress((prev) =>
           prev
@@ -340,12 +355,14 @@ export default function OperatorPanel({
       if (!finalProgress) return finalProgress
       const successCount = finalProgress.done - finalProgress.failed.length
       if (finalProgress.failed.length === 0) {
-        toast.success(`Cleared eligible flag on ${successCount} project(s).`, {
+        toast.success(`${plural(successCount)} taken out of the rewards.`, {
           style: toastStyle,
         })
       } else {
         toast.error(
-          `Cleared ${successCount}/${finalProgress.total}; ${finalProgress.failed.length} failed (see panel).`,
+          `${successCount} of ${plural(
+            finalProgress.total
+          )} cleared. The rest are listed in the panel.`,
           { style: toastStyle }
         )
       }
@@ -356,232 +373,250 @@ export default function OperatorPanel({
 
   if (!isExecutive) return null
 
+  const cycle = phaseInfo && `Q${phaseInfo.quarter} ${phaseInfo.year}`
+  const isOverridden = phaseInfo !== null && phaseInfo.livePhase !== phaseInfo.configPhase
+  const blockers: SenateTallyRow[] = advanceResult?.blockers ?? []
+  const tally: SenateTallyRow[] = advanceResult?.senateTally ?? []
+
   return (
-    <div
-      id="operator-panel"
-      className="w-full min-w-0 max-w-full overflow-hidden bg-gradient-to-br from-purple-900/30 via-blue-900/20 to-black/40 border border-purple-400/30 rounded-xl p-4 sm:p-5"
-    >
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h3 className="text-sm sm:text-base font-heading font-semibold text-purple-200 uppercase tracking-wider">
-            Operator Panel
-          </h3>
-          <p className="text-xs text-gray-400 mt-1">
-            Visible only to Executive Branch members. Advance the cycle phase and run project-level
-            actions — all on-chain calls are signed by the GCP HSM owner wallet.
+    <section id="operator-panel" className={`${tools.box} ${styles.panel}`}>
+      <h2 className={tools.title}>Operator panel</h2>
+      <p className={tools.text}>
+        Only Executive Branch members see this. On-chain actions here are signed by the owner wallet
+        on our server (GCP HSM), not by yours.
+      </p>
+
+      <div className={tools.tool}>
+        <h3 className={tools.heading}>Cycle phase</h3>
+        {phaseUnread && (
+          <>
+            <p className={tools.text} role="alert">
+              {phaseInfo
+                ? 'The live phase could not be read again, so this may be out of date.'
+                : 'The live phase could not be read.'}
+            </p>
+            <div className={tools.buttons}>
+              <button type="button" className={form.small} onClick={loadPhase}>
+                Try again
+              </button>
+            </div>
+          </>
+        )}
+        {!phaseInfo && !phaseUnread && (
+          <p className={tools.text} role="status">
+            Reading the live phase…
           </p>
-        </div>
-      </div>
-
-      <div className="mt-4 grid grid-cols-1 gap-3">
-        {/* Cycle phase advance — one-click Senate → Member → wrap-up */}
-        <div className="min-w-0 bg-black/30 rounded-lg p-3 border border-emerald-400/20 flex flex-col gap-2">
-          <h4 className="text-xs uppercase tracking-wider text-emerald-200 font-RobotoMono">
-            Cycle Phase
-          </h4>
-          {!phaseInfo ? (
-            <p className="text-[11px] text-gray-500 italic">Loading phase…</p>
-          ) : (
-            <>
-              <p className="text-xs text-gray-300">
-                Live phase:{' '}
-                <span className="font-semibold text-white">{phaseLabel(phaseInfo.livePhase)}</span>{' '}
-                <span className="text-gray-500">
-                  (Q{phaseInfo.quarter} {phaseInfo.year})
-                </span>
+        )}
+        {phaseInfo && (
+          <>
+            <p className={tools.text}>
+              Live now: <strong>{phaseLabel(phaseInfo.livePhase)}</strong>, {cycle}.
+            </p>
+            {isOverridden && (
+              <p className={`${tools.text} ${tools.warn}`}>
+                This was set from the panel. The default in the code is{' '}
+                {phaseLabel(phaseInfo.configPhase)}.
+                {phaseInfo.override?.setBy
+                  ? ` Set by ${phaseInfo.override.setBy.slice(0, 6)}….`
+                  : ''}
               </p>
-              {phaseInfo.livePhase !== phaseInfo.configPhase && (
-                <p className="text-[11px] text-amber-300">
-                  Runtime override active — config default is {phaseLabel(phaseInfo.configPhase)}.
-                  {phaseInfo.override?.setBy
-                    ? ` Set by ${phaseInfo.override.setBy.slice(0, 6)}…`
-                    : ''}
+            )}
+            {phaseInfo.overrideIsStale && (
+              <p className={`${tools.text} ${tools.warn}`}>
+                A phase set in an earlier cycle is being ignored, so the default in the code
+                applies.
+              </p>
+            )}
+
+            {phaseInfo.livePhase === 'intake' && (
+              <>
+                <p className={tools.text}>
+                  Collecting {cycle} proposals. Submit by{' '}
+                  {formatSubmissionWindowClose(getSubmissionWindowClose()).label}; edits close{' '}
+                  {PROJECT_CYCLE.editingDeadline}; the Senate Vote opens {PROJECT_CYCLE.votingDate}.
                 </p>
-              )}
-              {phaseInfo.overrideIsStale && (
-                <p className="text-[11px] text-amber-300">
-                  A previous cycle&apos;s override is being ignored. Live phase follows the config
-                  default.
+                <div className={tools.buttons}>
+                  <button
+                    type="button"
+                    onClick={previewAdvance}
+                    disabled={advancing}
+                    className={form.small}
+                  >
+                    {advancing ? 'Working…' : 'Preview (dry run)'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => doAdvance(false)}
+                    disabled={advancing}
+                    className={`${form.small} ${tools.main}`}
+                  >
+                    {advancing ? 'Working…' : 'Open Senate Vote'}
+                  </button>
+                </div>
+              </>
+            )}
+
+            {phaseInfo.livePhase === 'senate' && (
+              <>
+                <p className={tools.text}>
+                  Closing the Senate Vote signs <code>tallyVotes(mdp)</code> for every pending{' '}
+                  {cycle} proposal, then opens the Member Vote and the retroactive rewards.
                 </p>
-              )}
+                <div className={tools.buttons}>
+                  <button
+                    type="button"
+                    onClick={previewAdvance}
+                    disabled={advancing}
+                    className={form.small}
+                  >
+                    {advancing ? 'Working…' : 'Preview (dry run)'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => doAdvance(false)}
+                    disabled={advancing}
+                    className={`${form.small} ${tools.main}`}
+                  >
+                    {advancing ? 'Working…' : 'Close Senate and open Member Vote'}
+                  </button>
+                </div>
+              </>
+            )}
 
-              {phaseInfo.livePhase === 'intake' && (
-                <>
-                  <p className="text-xs text-gray-400">
-                    Collecting Q{phaseInfo.quarter} {phaseInfo.year} proposals. Submit by{' '}
-                    {formatSubmissionWindowClose(getSubmissionWindowClose()).label}; edits close{' '}
-                    {PROJECT_CYCLE.editingDeadline}; Senate Vote opens {PROJECT_CYCLE.votingDate}.
-                  </p>
-                  <div className="flex flex-wrap gap-2 mt-1">
-                    <button
-                      type="button"
-                      onClick={previewAdvance}
-                      disabled={advancing}
-                      className="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/15 text-gray-200 text-xs font-RobotoMono shadow disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      {advancing ? 'Working…' : 'Preview (dry run)'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => doAdvance(false)}
-                      disabled={advancing}
-                      className="px-3 py-2 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white text-xs font-RobotoMono shadow disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      {advancing ? 'Advancing…' : 'Open Senate Vote'}
-                    </button>
-                  </div>
-                </>
-              )}
-
-              {phaseInfo.livePhase === 'senate' && (
-                <>
-                  <p className="text-xs text-gray-400">
-                    Closes the Senate Vote on-chain (signs <code>tallyVotes(mdp)</code> for every
-                    pending proposal in Q{phaseInfo.quarter} {phaseInfo.year}), then opens the
-                    Member Vote + Retroactive rewards.
-                  </p>
-                  <div className="flex flex-wrap gap-2 mt-1">
-                    <button
-                      type="button"
-                      onClick={previewAdvance}
-                      disabled={advancing}
-                      className="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/15 text-gray-200 text-xs font-RobotoMono shadow disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      {advancing ? 'Working…' : 'Preview (dry run)'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => doAdvance(false)}
-                      disabled={advancing}
-                      className="px-3 py-2 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white text-xs font-RobotoMono shadow disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      {advancing ? 'Advancing…' : 'Close Senate & Open Member Vote'}
-                    </button>
-                  </div>
-                </>
-              )}
-
-              {phaseInfo.livePhase === 'member' && (
-                <>
-                  <p className="text-xs text-gray-400">
-                    Run the Member Vote on-chain tally first (flips winners to active), then wrap up
-                    the cycle UI.
-                  </p>
-                  <div className="flex flex-wrap gap-2 mt-1">
-                    <button
-                      type="button"
-                      onClick={runMemberTally}
-                      disabled={tallying}
-                      className="px-3 py-2 rounded-lg bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white text-xs font-RobotoMono shadow disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      {tallying ? 'Tallying…' : 'Run Member Vote Tally'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => doAdvance(false)}
-                      disabled={advancing}
-                      className="px-3 py-2 rounded-lg bg-gradient-to-r from-amber-500 to-rose-600 hover:from-amber-600 hover:to-rose-700 text-white text-xs font-RobotoMono shadow disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      {advancing ? 'Wrapping…' : 'Wrap Up Cycle'}
-                    </button>
-                  </div>
-                </>
-              )}
-
-              {phaseInfo.livePhase === 'idle' && (
-                <p className="text-xs text-gray-400">
-                  Cycle is idle. Start the next cycle by editing <code>PROJECT_CYCLE</code> in{' '}
-                  <code>const/config.ts</code> (new quarter, budget, retro pool, phase: intake) and
-                  deploying.
+            {phaseInfo.livePhase === 'member' && (
+              <>
+                <p className={tools.text}>
+                  Run the Member Vote tally first: it makes the winning projects active on-chain.
+                  Then wrap up, which closes the vote on the site.
                 </p>
-              )}
+                <div className={tools.buttons}>
+                  <button
+                    type="button"
+                    onClick={runMemberTally}
+                    disabled={tallying}
+                    className={`${form.small} ${tools.main}`}
+                  >
+                    {tallying ? 'Tallying…' : 'Run Member Vote tally'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => doAdvance(false)}
+                    disabled={advancing}
+                    className={`${form.small} ${tools.danger}`}
+                  >
+                    {advancing ? 'Working…' : 'Wrap up cycle'}
+                  </button>
+                </div>
+              </>
+            )}
 
-              {phaseInfo.livePhase !== phaseInfo.configPhase && (
+            {phaseInfo.livePhase === 'idle' && (
+              <p className={tools.text}>
+                To start the next cycle, edit <code>PROJECT_CYCLE</code> in{' '}
+                <code>const/config.ts</code> (new quarter, budget, retro pool, phase: intake) and
+                deploy.
+              </p>
+            )}
+
+            {isOverridden && (
+              <div className={tools.buttons}>
                 <button
                   type="button"
                   onClick={resetToConfig}
                   disabled={advancing}
-                  className="self-start px-3 py-2 rounded-lg bg-white/10 hover:bg-white/15 text-gray-200 text-xs font-RobotoMono shadow disabled:opacity-50 disabled:cursor-not-allowed"
+                  className={form.small}
                 >
                   Reset to config default
                 </button>
-              )}
+              </div>
+            )}
 
-              {advanceResult?.blockers?.length > 0 && (
-                <div className="mt-1">
-                  <p className="text-[11px] text-rose-300">
-                    {advanceResult.blockers.length} proposal(s) block the advance (below quorum or
-                    errored):
-                  </p>
-                  <ul className="mt-1 ml-4 list-disc text-[11px] text-rose-200 space-y-0.5">
-                    {(advanceResult.blockers as SenateTallyRow[]).map((b) => (
-                      <li key={b.mdp}>
-                        MDP-{b.mdp} {b.name ? `“${b.name}” ` : ''}— {b.status}
-                        {b.status === 'below-quorum' && b.voteCount != null && b.quorum != null
-                          ? ` (${b.voteCount}/${b.quorum})`
-                          : ''}
-                        {b.error ? `: ${b.error}` : ''}
-                      </li>
-                    ))}
-                  </ul>
-                  {(phaseInfo.livePhase === 'intake' || phaseInfo.livePhase === 'senate') && (
+            {advanceResult?.dryRun && blockers.length === 0 && (
+              <p className={tools.text}>Preview: nothing is in the way of the next phase.</p>
+            )}
+
+            {blockers.length > 0 && (
+              <div className={styles.result}>
+                <p className={tools.bad}>
+                  {advanceResult.success
+                    ? 'The phase was forced past these:'
+                    : 'These are in the way of the next phase:'}
+                </p>
+                <ul className={tools.list}>
+                  {blockers.map((b) => (
+                    <li key={b.mdp}>
+                      {/* The editing window blocks too, and it isn't a proposal. */}
+                      {b.mdp > 0
+                        ? `MDP-${b.mdp}${b.name ? `, ${b.name}` : ''}: ${b.status}`
+                        : b.name}
+                      {b.status === 'below-quorum' && b.voteCount != null && b.quorum != null
+                        ? `, ${b.voteCount} of ${b.quorum} votes needed`
+                        : ''}
+                      {b.error ? `. ${b.error}` : ''}
+                    </li>
+                  ))}
+                </ul>
+                {(phaseInfo.livePhase === 'intake' || phaseInfo.livePhase === 'senate') && (
+                  <div className={tools.buttons}>
                     <button
                       type="button"
                       onClick={() => doAdvance(true)}
                       disabled={advancing}
-                      className="mt-2 px-3 py-2 rounded-lg bg-rose-600/80 hover:bg-rose-600 text-white text-xs font-RobotoMono shadow disabled:opacity-50 disabled:cursor-not-allowed"
+                      className={`${form.small} ${tools.danger}`}
                     >
                       Force advance past blockers
                     </button>
-                  )}
-                </div>
-              )}
+                  </div>
+                )}
+              </div>
+            )}
 
-              {advanceResult?.senateTally?.length > 0 && (
-                <details className="mt-1 text-[11px] text-gray-300">
-                  <summary className="cursor-pointer text-gray-400 hover:text-gray-200">
-                    Senate tally detail ({advanceResult.senateTally.length})
-                    {advanceResult.dryRun ? ' — preview' : ''}
-                  </summary>
-                  <ul className="mt-1 ml-4 list-disc space-y-0.5">
-                    {(advanceResult.senateTally as SenateTallyRow[]).map((r) => (
-                      <li key={r.mdp}>
-                        MDP-{r.mdp}
-                        {r.name ? ` “${r.name}”` : ''}: {r.status}
-                        {r.approvalCount != null && r.voteCount != null
-                          ? ` (${r.approvalCount}/${r.voteCount})`
-                          : ''}
-                        {r.txHash ? ' ✓' : ''}
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              )}
-            </>
-          )}
-        </div>
+            {tally.length > 0 && (
+              <details className={tools.more}>
+                <summary>
+                  Senate tally, {tally.length} proposal{tally.length === 1 ? '' : 's'}
+                  {advanceResult.dryRun ? ' (preview)' : ''}
+                </summary>
+                <ul className={tools.list}>
+                  {tally.map((r) => (
+                    <li key={r.mdp}>
+                      MDP-{r.mdp}
+                      {r.name ? `, ${r.name}` : ''}: {r.status}
+                      {r.approvalCount != null && r.voteCount != null
+                        ? `, ${r.approvalCount} of ${r.voteCount} in favor`
+                        : ''}
+                      {r.txHash ? ', sent on-chain' : ''}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </>
+        )}
+      </div>
 
-        {/* Add final report + add to retroactives */}
-        <div className="min-w-0 bg-black/30 rounded-lg p-3 border border-white/10 flex flex-col gap-2">
-          <h4 className="text-xs uppercase tracking-wider text-gray-300 font-RobotoMono">
-            Add Final Report &amp; Mark Eligible
-          </h4>
-          <p className="text-xs text-gray-400">
-            Pick a project, fill in its final report URL and reward split, then sign the owner-only
-            updates with one click.
-          </p>
-          <div className="flex flex-col sm:flex-row gap-2 mt-1 min-w-0">
+      <div className={tools.tool}>
+        <h3 className={tools.heading}>Add final report and mark eligible</h3>
+        <p className={tools.text}>
+          Add a project’s final report and reward split, and put it up for retroactive rewards.
+        </p>
+        <div className={tools.fields}>
+          <div>
+            <label htmlFor="operator-project" className={form.label}>
+              Project
+            </label>
             <select
+              id="operator-project"
               value={selectedProjectId}
               onChange={(e) => setSelectedProjectId(e.target.value)}
-              className="flex-1 min-w-0 max-w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-white text-xs focus:outline-none focus:border-blue-400/40 truncate"
+              className={form.field}
             >
-              <option value="">Select a project…</option>
+              <option value="">Choose a project</option>
               {[...currentProjects, ...pastProjects]
                 .slice()
                 .sort((a, b) => b.id - a.id)
                 .map((p) => {
-                  const label = `#${p.id} — ${p.name} (Q${p.quarter} ${p.year})`
+                  const label = `#${p.id} ${p.name} (Q${p.quarter} ${p.year})`
                   const truncated = label.length > 60 ? label.slice(0, 57) + '…' : label
                   return (
                     <option key={p.id} value={String(p.id)} title={label}>
@@ -590,87 +625,80 @@ export default function OperatorPanel({
                   )
                 })}
             </select>
-            <button
-              type="button"
-              onClick={() => {
-                const proj = projectMap.get(selectedProjectId)
-                if (!proj) {
-                  toast.error('Pick a project first.', { style: toastStyle })
-                  return
-                }
-                setModalProject(proj)
-              }}
-              className="shrink-0 px-3 py-2 rounded-lg bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white text-xs font-RobotoMono shadow"
-            >
-              Open
-            </button>
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              const proj = projectMap.get(selectedProjectId)
+              if (!proj) {
+                toast.error('Choose a project first.', { style: toastStyle })
+                return
+              }
+              setModalProject(proj)
+            }}
+            className={form.small}
+          >
+            Open
+          </button>
         </div>
+      </div>
 
-        {/* Clear retro cohort — end-of-cycle cleanup */}
-        <div className="min-w-0 bg-black/30 rounded-lg p-3 border border-white/10 flex flex-col gap-2">
-          <h4 className="text-xs uppercase tracking-wider text-gray-300 font-RobotoMono">
-            Clear Retro Cohort
-          </h4>
-          <p className="text-xs text-gray-400">
-            Sets <code>eligible = 0</code> on every project currently flagged
-            <code className="mx-1">eligible = 1</code> and retires any that are still{' '}
-            <code className="mx-1">active = 2</code> to
-            <code className="mx-1">active = 0</code> (ended), removing them from both the
-            Retroactives and Active tabs. Run this once a cycle&apos;s retro voting has closed and
-            payouts have been settled, before marking next cycle&apos;s projects eligible.
+      <div className={tools.tool}>
+        <h3 className={tools.heading}>Clear retro cohort</h3>
+        <p className={tools.text}>
+          Takes every project off the retroactive rewards (<code>eligible = 0</code>) and ends any
+          still running (<code>active = 0</code>), so they leave the Rewards and Active tabs. Do
+          this after a cycle’s reward vote has closed and the payouts are settled, and before
+          marking next cycle’s projects.
+        </p>
+        {eligibleCohort.length === 0 ? (
+          <p className={tools.text}>
+            No projects are up for rewards now, so there is nothing to clear.
           </p>
-          {eligibleCohort.length === 0 ? (
-            <p className="text-[11px] text-gray-500 italic">
-              No projects are currently eligible — nothing to clear.
-            </p>
-          ) : (
-            <details className="text-[11px] text-gray-300">
-              <summary className="cursor-pointer text-gray-400 hover:text-gray-200">
-                {eligibleCohort.length} project(s) will be cleared
-              </summary>
-              <ul className="mt-1 ml-4 list-disc space-y-0.5">
-                {eligibleCohort.map((p) => (
-                  <li key={p.id}>
-                    #{p.id} — {p.name}{' '}
-                    <span className="text-gray-500">
-                      (Q{p.quarter} {p.year})
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
+        ) : (
+          <details className={tools.more}>
+            <summary>See the {plural(eligibleCohort.length)} this clears</summary>
+            <ul className={tools.list}>
+              {eligibleCohort.map((p) => (
+                <li key={p.id}>
+                  #{p.id} {p.name} (Q{p.quarter} {p.year})
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+        <div className={tools.buttons}>
           <button
             type="button"
             onClick={clearCohort}
             disabled={isClearing || eligibleCohort.length === 0}
-            className="self-start mt-1 px-3 py-2 rounded-lg bg-gradient-to-r from-amber-500 to-rose-600 hover:from-amber-600 hover:to-rose-700 text-white text-xs font-RobotoMono shadow disabled:opacity-50 disabled:cursor-not-allowed"
+            className={`${form.small} ${tools.danger}`}
           >
             {isClearing
-              ? `Clearing… ${clearProgress?.done ?? 0}/${clearProgress?.total ?? 0}`
-              : `Clear ${eligibleCohort.length} project(s)`}
+              ? `Clearing ${clearProgress?.done ?? 0} of ${clearProgress?.total ?? 0}…`
+              : eligibleCohort.length === 0
+              ? 'Clear retro cohort'
+              : `Clear ${plural(eligibleCohort.length)}`}
           </button>
-          {clearProgress && !isClearing && (
-            <div className="mt-1 text-[11px] text-gray-300">
-              <p>
-                Done: {clearProgress.done - clearProgress.failed.length}/{clearProgress.total}
-                {clearProgress.failed.length > 0 && (
-                  <span className="text-rose-400"> • {clearProgress.failed.length} failed</span>
-                )}
-              </p>
-              {clearProgress.failed.length > 0 && (
-                <ul className="mt-1 ml-4 list-disc text-rose-300 space-y-0.5">
-                  {clearProgress.failed.map((f) => (
-                    <li key={f.projectId}>
-                      #{f.projectId}: {f.error}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
         </div>
+        {clearProgress && !isClearing && (
+          <div className={styles.result} role="status">
+            <p>
+              {clearProgress.done - clearProgress.failed.length} of {plural(clearProgress.total)}{' '}
+              cleared.
+              {clearProgress.failed.length > 0 && ' These failed:'}
+            </p>
+            {clearProgress.failed.length > 0 && (
+              <ul className={`${tools.list} ${tools.bad}`}>
+                {clearProgress.failed.map((f) => (
+                  <li key={f.projectId}>
+                    #{f.projectId}: {f.error}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
       </div>
 
       {modalProject && (
@@ -682,6 +710,6 @@ export default function OperatorPanel({
           }}
         />
       )}
-    </div>
+    </section>
   )
 }

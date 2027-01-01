@@ -1,0 +1,13 @@
+/* Sits above a checkout, on its own page or inside a pop-up. */
+.notice {
+  max-width: 40rem;
+  margin: 0 auto 1.5rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.25rem;
+  margin-top: 1rem;
+}

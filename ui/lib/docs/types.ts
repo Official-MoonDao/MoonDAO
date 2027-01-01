@@ -60,7 +60,7 @@ export type DocsPageProps = {
 }
 
 /** A page before its Markdown is parsed. */
-export type DocsPageSource = Omit<DocsPageProps, 'content'> & { body: string }
+export type DocsPageSource = Omit<DocsPageProps, 'content' | 'toc'> & { body: string }
 
 export type DocsSearchEntry = {
   title: string

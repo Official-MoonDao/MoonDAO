@@ -7,16 +7,21 @@ import {
   DISCORD_CITIZEN_ROLE_ID,
 } from 'const/config'
 import Image from 'next/image'
-import { useContext, useEffect, useState } from 'react'
+import { useContext, useEffect, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 import { prepareContractCall, sendAndConfirmTransaction } from 'thirdweb'
 import sendDiscordMessage from '@/lib/discord/sendDiscordMessage'
 import { pinBlobOrFile } from '@/lib/ipfs/pinBlobOrFile'
+import { formatListingPrice } from '@/lib/marketplace/listing'
 import { listingDiscordEmbed, listingOgFieldsFrom } from '@/lib/og/preview'
 import { loadOwnerDisplayName } from '@/lib/project/loadOwnerDisplayName'
 import { isProjectOwnerId, parseOwnerId } from '@/lib/project/projectOwnerId'
 import { writeProjectTable } from '@/lib/project/projectTableWrite'
+import { safeErrorText } from '@/lib/safe/transactionSummary'
+import { dateToUnix, unixToDate } from '@/lib/subscription/dateField'
 import cleanData from '@/lib/tableland/cleanData'
+import { readTableRowId } from '@/lib/tableland/readTableRowId'
+import { waitForReceipt } from '@/lib/tableland/waitForReceipt'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
 import useContract from '@/lib/thirdweb/hooks/useContract'
@@ -25,12 +30,15 @@ import useCurrUnixTime from '@/lib/utils/hooks/useCurrUnixTime'
 import { bytesOfString } from '@/lib/utils/strings'
 import { useActiveAccount } from '@/lib/wallet/hooks'
 import TeamABI from '../../const/abis/Team.json'
+import ConditionCheckbox from '../layout/ConditionCheckbox'
 import FileInput from '../layout/FileInput'
 import IPFSRenderer from '../layout/IPFSRenderer'
-import Input from '../layout/Input'
-import Modal from '../layout/Modal'
+import SiteDialog from '../layout/SiteDialog'
 import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
+import { Field, goToField, pressOnSubmit } from './TeamForm'
 import { TeamListing } from './TeamListing'
+import form from '../layout/Form.module.css'
+import styles from './TeamForm.module.css'
 
 type ListingData = {
   title: string
@@ -42,6 +50,14 @@ type ListingData = {
   metadata: string
   shipping: string
 }
+
+const CURRENCIES = ['ETH', 'MOONEY', 'DAI', 'USDC'].map((value) => ({ value, label: value }))
+
+/** Digits and one point. */
+const toPrice = (value: string) =>
+  value
+    .replace(/[^0-9.]/g, '')
+    .replace(/\./g, (point, at, all) => (all.indexOf('.') === at ? point : ''))
 
 type TeamMarketplaceListingModalProps = {
   teamId: number
@@ -64,10 +80,11 @@ export default function TeamMarketplaceListingModal({
   const { selectedChain } = useContext(ChainContextV5)
   const chainSlug = getChainSlug(selectedChain)
   const [isLoading, setIsLoading] = useState(false)
-  const [isExpired, setIsExpired] = useState(false)
-  const [isUpcoming, setIsUpcoming] = useState(false)
+  const [checked, setChecked] = useState(false)
 
-  const [isTimed, setIsTimed] = useState(listing && listing?.startTime > 0)
+  const [isTimed, setIsTimed] = useState(
+    Boolean(listing && (listing.startTime > 0 || listing.endTime > 0))
+  )
   const [startTime, setStartTime] = useState(listing?.startTime || 0)
   const [endTime, setEndTime] = useState(listing?.endTime || 0)
   const [listingData, setListingData] = useState<ListingData>(
@@ -76,7 +93,7 @@ export default function TeamMarketplaceListingModal({
           title: listing?.title || '',
           description: listing?.description || '',
           image: listing?.image || '',
-          price: listing?.price || '',
+          price: String(listing?.price ?? ''),
           currency: listing?.currency || 'ETH',
           tag: listing?.tag || '',
           metadata: listing?.metadata || '',
@@ -94,11 +111,6 @@ export default function TeamMarketplaceListingModal({
         }
   )
 
-  const isValid =
-    listingData.title.trim() !== '' &&
-    listingData.description.trim() !== '' &&
-    listingData.price.trim() !== ''
-
   // The "gift a citizenship" listing type is only available on the EB team.
   const isEBTeam = String(teamId) === EB_TEAM_ID
   const isGift = listingData.tag === CITIZENSHIP_GIFT_TAG
@@ -112,408 +124,405 @@ export default function TeamMarketplaceListingModal({
   })
 
   useEffect(() => {
-    if (listing) {
-      if (currTime < listing.startTime) {
-        setIsUpcoming(true)
-      } else {
-        setIsUpcoming(false)
-      }
-
-      if (currTime > listing.endTime && listing.endTime !== 0 && listing.endTime !== undefined) {
-        setIsExpired(true)
-      } else {
-        setIsExpired(false)
-      }
-    }
-  }, [currTime, listing])
-
-  useEffect(() => {
     if (!isTimed) {
       setStartTime(0)
       setEndTime(0)
     }
   }, [isTimed])
 
+  // One address per chosen picture, given back when it is replaced.
+  const picture = useMemo(
+    () =>
+      listingData.image && typeof listingData.image !== 'string'
+        ? URL.createObjectURL(listingData.image)
+        : null,
+    [listingData.image]
+  )
+  useEffect(() => {
+    if (!picture) return
+    return () => URL.revokeObjectURL(picture)
+  }, [picture])
+
+  const update = (patch: Partial<ListingData>) => setListingData((prev) => ({ ...prev, ...patch }))
+
+  // Some old rows hold an address without a file.
+  const hasPicture = !!listingData.image && !/^ipfs:\/\/(undefined)?$/.test(listingData.image)
+
+  // In the order they appear, so the first one is where to go.
+  const problems: [string, string | false][] = [
+    ['listing-image-input', !hasPicture && 'Add a picture.'],
+    ['listing-title-input', !listingData.title.trim() && 'Add a title.'],
+    ['listing-description-input', !listingData.description.trim() && 'Add a description.'],
+    [
+      'listing-price-input',
+      !Number.isFinite(parseFloat(listingData.price.replace(/,/g, ''))) &&
+        'Add a price. Enter 0 if it is free.',
+    ],
+    ['listing-start-time-input', isTimed && !startTime && 'Choose a start date.'],
+    [
+      'listing-end-time-input',
+      isTimed &&
+        (!endTime
+          ? 'Choose an end date.'
+          : startTime >= endTime && 'Choose a date after the start date.'),
+    ],
+  ]
+  // The same rule as the listing itself, so nobody misses a zero.
+  const price = formatListingPrice(listingData, true)
+  const errorFor = (id: string) =>
+    (checked && problems.find(([field]) => field === id)?.[1]) || undefined
+
+  async function announce(listingId: string | undefined, image: string) {
+    try {
+      const teamName = await loadOwnerDisplayName(selectedChain, String(teamId))
+      const link = listingId
+        ? `${DEPLOYED_ORIGIN}/marketplace/${listingId}`
+        : `${DEPLOYED_ORIGIN}/marketplace`
+      const fields = listingOgFieldsFrom(
+        {
+          title: listingData.title,
+          price: listingData.price.replace(/,/g, ''),
+          currency: listingData.currency,
+          tag: listingData.tag,
+          image,
+          teamName,
+        },
+        teamName
+      )
+      sendDiscordMessage(
+        'networkNotifications',
+        `## [**${teamName}** has ${
+          edit ? 'updated a' : 'posted a new'
+        } listing ](${link}) <@&${DISCORD_CITIZEN_ROLE_ID}>`,
+        [listingDiscordEmbed({ fields, summary: listingData.description, url: link, teamName })]
+      )
+    } catch (error) {
+      console.error('Failed to send listing Discord notification:', error)
+    }
+  }
+
+  /**
+   * The transaction confirming doesn't mean the listing was saved: Tableland can
+   * still reject the row. Announce and close only once it has been accepted.
+   */
+  async function finishSave(
+    chainId: number,
+    transactionHash: string,
+    listingId: string | undefined,
+    image: string
+  ) {
+    const result = await waitForReceipt({ chainId, transactionHash })
+
+    if (result.status === 'rejected') {
+      console.error('Tableland rejected the listing:', result.error)
+      throw new Error(
+        `The transaction went through, but the listing wasn't saved. Your details are still here, so you can try again. (${result.error})`
+      )
+    }
+
+    if (result.status === 'saved') {
+      await announce(listingId, image)
+    } else {
+      toast(
+        'The transaction went through, but the listing is taking longer than usual to save. Check the marketplace in a few minutes before you post it again.',
+        { duration: 15000 }
+      )
+    }
+
+    refreshListings()
+    setIsLoading(false)
+    setEnabled(false)
+  }
+
+  async function save() {
+    setChecked(true)
+    const problem = problems.find(([, text]) => text)
+    if (problem) {
+      goToField(problem[0])
+      return
+    }
+
+    if (!account) return toast.error('Connect your wallet first.')
+
+    setIsLoading(true)
+
+    const cleanedData = cleanData({
+      ...listingData,
+      price: listingData.price.replace(/,/g, ''),
+    })
+
+    let imageIpfsLink: any
+
+    try {
+      if (
+        typeof listingData.image === 'string' &&
+        listingData.image !== 'ipfs://undefined' &&
+        listingData.image !== 'ipfs://'
+      ) {
+        imageIpfsLink = listingData.image
+      } else {
+        const renamedListingImage = renameFile(
+          listingData.image,
+          `Team#${teamId} ${cleanedData.title} Listing Image`
+        )
+        const { cid: imageIpfsHash } = await pinBlobOrFile(renamedListingImage)
+        imageIpfsLink = `ipfs://${imageIpfsHash}`
+      }
+    } catch (error) {
+      // `pinBlobOrFile` has said what went wrong.
+      console.error('Failed to upload the listing image:', error)
+      setIsLoading(false)
+      return
+    }
+
+    let transaction
+
+    try {
+      if (isProjectOwnerId(teamId)) {
+        const result = await writeProjectTable({
+          table: 'marketplace',
+          action: edit ? 'update' : 'insert',
+          projectId: parseOwnerId(teamId).id,
+          rowId: edit ? listing?.id : undefined,
+          fields: {
+            title: cleanedData.title,
+            description: cleanedData.description,
+            image: imageIpfsLink,
+            price: cleanedData.price,
+            currency: cleanedData.currency,
+            startTime,
+            endTime,
+            timestamp: currTime,
+            tag: cleanedData.tag,
+            metadata: '',
+            shipping: cleanedData.shipping,
+          },
+        })
+        // The relay always writes on the app's default chain.
+        await finishSave(
+          DEFAULT_CHAIN_V5.id,
+          result.transactionHash,
+          edit ? String(listing?.id) : result.rowId,
+          imageIpfsLink
+        )
+        return
+      } else if (edit) {
+        transaction = prepareContractCall({
+          contract: marketplaceTableContract,
+          method: 'updateTable' as string,
+          params: [
+            listing?.id,
+            cleanedData.title,
+            cleanedData.description,
+            imageIpfsLink,
+            teamId,
+            cleanedData.price,
+            cleanedData.currency,
+            startTime,
+            endTime,
+            currTime,
+            cleanedData.tag,
+            '',
+            cleanedData.shipping,
+          ],
+        })
+      } else {
+        transaction = prepareContractCall({
+          contract: marketplaceTableContract,
+          method: 'insertIntoTable' as string,
+          params: [
+            cleanedData.title,
+            cleanedData.description,
+            imageIpfsLink,
+            teamId,
+            cleanedData.price,
+            cleanedData.currency,
+            startTime,
+            endTime,
+            currTime,
+            cleanedData.tag,
+            '',
+            cleanedData.shipping,
+          ],
+        })
+      }
+
+      const receipt: any = await sendAndConfirmTransaction({ transaction, account })
+
+      await finishSave(
+        marketplaceTableContract.chain.id,
+        receipt.transactionHash,
+        edit ? String(listing?.id) : readTableRowId(receipt, marketplaceTableContract.address),
+        imageIpfsLink
+      )
+    } catch (err: any) {
+      console.log(err)
+      toast.error(safeErrorText(err) ?? (err?.message || "The listing wasn't saved. Try again."), {
+        duration: 15000,
+      })
+      setIsLoading(false)
+    }
+  }
+
+  const text = (id: string, key: 'title' | 'description' | 'currency') => ({
+    id,
+    value: listingData[key],
+    error: errorFor(id),
+    onChange: (value: string) => update({ [key]: value }),
+  })
+
   return (
-    <Modal
+    <SiteDialog
       id="team-marketplace-listing-modal-backdrop"
-      setEnabled={setEnabled}
-      title={edit ? 'Edit Listing' : 'Create Listing'}
-      size="lg"
+      title={edit ? 'Edit listing' : 'Add a listing'}
+      onClose={() => setEnabled(false)}
+      footer={
+        <>
+          <PrivyWeb3Button
+            id="team-listing-save"
+            requiredChain={DEFAULT_CHAIN_V5}
+            label={edit ? 'Save changes' : 'Post listing'}
+            isDisabled={!marketplaceTableContract || !teamContract || isLoading}
+            action={save}
+            className={styles.full}
+            loadingLabel="Saving…"
+          />
+          {isLoading && (
+            <p className={styles.saving} role="status">
+              Saving can take up to 90 seconds. Keep this window open to see whether it worked.
+            </p>
+          )}
+        </>
+      }
     >
-      <form
-        className="w-full flex flex-col gap-2 items-start justify-start"
-        onSubmit={async (e) => {
-          e.preventDefault()
-          if (!account) return
-          if (
-            listingData.title.trim() === '' ||
-            listingData.description.trim() === '' ||
-            listingData.price.trim() === ''
-          )
-            return toast.error('Please fill out all fields.')
-
-          if (!listingData.image) {
-            return toast.error('Please upload an image.')
-          }
-
-          if (isTimed) {
-            if (startTime >= endTime) {
-              return toast.error('Start time must be before end time.')
-            } else if (endTime <= startTime) {
-              return toast.error('End time must be after start time.')
-            } else if (startTime === 0 || endTime === 0) {
-              return toast.error('Please set start and end times.')
-            }
-          }
-
-          setIsLoading(true)
-
-          const cleanedData = cleanData({
-            ...listingData,
-            price: listingData.price.replace(/,/g, ''),
-          })
-
-          let imageIpfsLink
-
-          if (
-            typeof listingData.image === 'string' &&
-            listingData.image !== 'ipfs://undefined' &&
-            listingData.image !== 'ipfs://'
-          ) {
-            imageIpfsLink = listingData.image
-          } else {
-            const renamedListingImage = renameFile(
-              listingData.image,
-              `Team#${teamId} ${cleanedData.title} Listing Image`
-            )
-            const { cid: imageIpfsHash } = await pinBlobOrFile(renamedListingImage)
-            imageIpfsLink = `ipfs://${imageIpfsHash}`
-          }
-
-          let transaction
-          let listingId: string | undefined
-          let listingTeamId: string
-
-          try {
-            if (isProjectOwnerId(teamId)) {
-              const result = await writeProjectTable({
-                table: 'marketplace',
-                action: edit ? 'update' : 'insert',
-                projectId: parseOwnerId(teamId).id,
-                rowId: edit ? listing?.id : undefined,
-                fields: {
-                  title: cleanedData.title,
-                  description: cleanedData.description,
-                  image: imageIpfsLink,
-                  price: cleanedData.price,
-                  currency: cleanedData.currency,
-                  startTime,
-                  endTime,
-                  timestamp: currTime,
-                  tag: cleanedData.tag,
-                  metadata: '',
-                  shipping: cleanedData.shipping,
-                },
-              })
-              listingId = result.rowId
-              listingTeamId = String(teamId)
-            } else if (edit) {
-              transaction = prepareContractCall({
-                contract: marketplaceTableContract,
-                method: 'updateTable' as string,
-                params: [
-                  listing?.id,
-                  cleanedData.title,
-                  cleanedData.description,
-                  imageIpfsLink,
-                  teamId,
-                  cleanedData.price,
-                  cleanedData.currency,
-                  startTime,
-                  endTime,
-                  currTime,
-                  cleanedData.tag,
-                  '',
-                  cleanedData.shipping,
-                ],
-              })
-            } else {
-              transaction = prepareContractCall({
-                contract: marketplaceTableContract,
-                method: 'insertIntoTable' as string,
-                params: [
-                  cleanedData.title,
-                  cleanedData.description,
-                  imageIpfsLink,
-                  teamId,
-                  cleanedData.price,
-                  cleanedData.currency,
-                  startTime,
-                  endTime,
-                  currTime,
-                  cleanedData.tag,
-                  '',
-                  cleanedData.shipping,
-                ],
-              })
-            }
-
-            if (transaction) {
-              const receipt: any = await sendAndConfirmTransaction({
-                transaction,
-                account,
-              })
-
-              //Get listing id from receipt and send discord notification
-              listingId = parseInt(receipt.logs[1].topics[1], 16).toString()
-              listingTeamId = parseInt(receipt.logs[1].topics[2], 16).toString()
-            }
-
-            // The row is already on-chain. A failed NFT read (project contract
-            // still unset, or the RPC errors) must not look like the save failed,
-            // or another submit inserts a second listing.
-            try {
-              const teamName = await loadOwnerDisplayName(selectedChain, listingTeamId!)
-              const link = listingId
-                ? `${DEPLOYED_ORIGIN}/marketplace/${listingId}`
-                : `${DEPLOYED_ORIGIN}/marketplace`
-              const fields = listingOgFieldsFrom(
-                {
-                  title: cleanedData.title,
-                  price: cleanedData.price,
-                  currency: cleanedData.currency,
-                  tag: cleanedData.tag,
-                  image: imageIpfsLink,
-                  teamName,
-                },
-                teamName
-              )
-              sendDiscordMessage(
-                'networkNotifications',
-                `## [**${teamName}** has ${
-                  edit ? 'updated a' : 'posted a new'
-                } listing ](${link}) <@&${DISCORD_CITIZEN_ROLE_ID}>`,
-                [
-                  listingDiscordEmbed({
-                    fields,
-                    summary: cleanedData.description,
-                    url: link,
-                    teamName,
-                  }),
-                ]
-              )
-            } catch (error) {
-              console.error('Failed to send listing Discord notification:', error)
-            }
-
-            setTimeout(() => {
-              refreshListings()
-              setIsLoading(false)
-              setEnabled(false)
-            }, 25000)
-          } catch (err: any) {
-            console.log(err)
-            toast.error('Something went wrong, please contact support if this issue persists.', {
-              duration: 10000,
-            })
-            setIsLoading(false)
-          }
-        }}
-      >
-        {/* File input for listingdata.image */}
-        {listingData.image && (
-          <>
-            {typeof listingData.image === 'string' ? (
-              <IPFSRenderer src={listingData.image} height={200} width={200} alt="" />
-            ) : (
-              <Image
-                className="w-[200px] h-[200px]"
-                src={URL.createObjectURL(listingData.image)}
-                width={200}
-                height={200}
-                alt=""
-              />
-            )}
-          </>
-        )}
-        <div className="w-full flex flex-col gap-2 p-2 mt-2 rounded-t-[20px] rounded-bl-[10px] items-start justify-start bg-darkest-cool">
-          <FileInput
-            file={listingData.image}
-            setFile={(file: any) => setListingData({ ...listingData, image: file })}
-            accept="image/png, image/jpeg, image/webp, image/gif, image/svg"
-            acceptText="Accepted file types: PNG, JPEG, WEBP, GIF, SVG"
-          />
-
-          <Input
-            id="listing-title-input"
-            type="text"
-            placeholder="Title"
-            variant="dark"
-            className="text-white"
-            onChange={(e) => {
-              setListingData({ ...listingData, title: e.target.value })
-            }}
-            value={listingData.title}
-            maxLength={100}
-            formatNumbers={false}
-          />
-          <Input
-            id="listing-description-input"
-            type="textarea"
-            placeholder="Description"
-            variant="dark"
-            className="h-[200px] text-white"
-            onChange={(e) => {
-              setListingData({ ...listingData, description: e.target.value })
-            }}
-            value={listingData.description}
-            rows={8}
-            maxLength={
-              bytesOfString(listingData.description) >= 1024 ? listingData.description.length : 1024
-            }
-            formatNumbers={false}
-          />
-          <div className="flex gap-2">
-            <Input
-              id="listing-price-input"
-              type="text"
-              placeholder="Price"
-              variant="dark"
-              className="text-white"
-              onChange={(e) => {
-                setListingData({ ...listingData, price: e.target.value })
-              }}
-              value={listingData.price}
-              formatNumbers={true}
-            />
-
-            <select
-              id="listing-currency-input"
-              className="p-2 bg-[#0f152f] disabled:opacity-50"
-              onChange={(e) => setListingData({ ...listingData, currency: e.target.value })}
-              value={listingData.currency}
-              disabled={isGift}
-            >
-              <option value="ETH">ETH</option>
-              <option value="MOONEY">MOONEY</option>
-              <option value="DAI">DAI</option>
-              <option value="USDC">USDC</option>
-            </select>
-          </div>
-          {isEBTeam && (
-            <div className="w-full flex flex-col gap-1">
-              <div className="flex gap-2">
-                <p className="">Gift a Citizenship</p>
-                <input
-                  id="listing-gift-citizenship-input"
-                  className="w-[20px] p-2 border-2 dark:border-0 dark:bg-[#0f152f] rounded-sm"
-                  type="checkbox"
-                  checked={isGift}
-                  onChange={({ target }) =>
-                    setListingData({
-                      ...listingData,
-                      tag: target.checked ? CITIZENSHIP_GIFT_TAG : '',
-                      // Gift purchases are paid in ETH (citizen price) and never shipped.
-                      currency: target.checked ? 'ETH' : listingData.currency,
-                      shipping: target.checked ? 'false' : listingData.shipping,
-                    })
-                  }
-                />
-              </div>
-              {isGift && (
-                <p className="text-[75%] opacity-60">
-                  {`On purchase, the buyer receives a one-time link to mint a free citizenship that they can gift to anyone. Set the price to the standard citizen price, 0.036 ETH for one year.`}
-                </p>
+      <form className={form.form} onSubmit={pressOnSubmit('team-listing-save')} noValidate>
+        <div>
+          {hasPicture && (
+            <div className={styles.preview}>
+              {picture ? (
+                <Image src={picture} width={224} height={224} alt="" unoptimized />
+              ) : (
+                <IPFSRenderer src={listingData.image} height={224} width={224} alt="" />
               )}
             </div>
           )}
+          <FileInput
+            id="listing-image-input"
+            label="Picture"
+            file={listingData.image}
+            setFile={(image: any) => update({ image })}
+            accept="image/png, image/jpeg, image/webp, image/gif"
+            acceptText="PNG, JPEG, WebP or GIF"
+          />
+          {errorFor('listing-image-input') && (
+            <p className={form.error}>{errorFor('listing-image-input')}</p>
+          )}
+        </div>
+
+        <Field {...text('listing-title-input', 'title')} label="Title" maxLength={100} />
+
+        <Field
+          {...text('listing-description-input', 'description')}
+          label="Description"
+          rows={6}
+          maxLength={
+            bytesOfString(listingData.description) >= 1024 ? listingData.description.length : 1024
+          }
+        />
+
+        <div>
+          <div className={form.pair}>
+            <Field
+              id="listing-price-input"
+              label="Price"
+              inputMode="decimal"
+              autoComplete="off"
+              value={listingData.price}
+              onChange={(value) => update({ price: toPrice(value) })}
+              error={errorFor('listing-price-input')}
+            />
+            <Field
+              {...text('listing-currency-input', 'currency')}
+              label="Currency"
+              options={CURRENCIES}
+              disabled={isGift}
+            />
+          </div>
           {!isGift && (
-            <div className="w-full flex gap-2">
-              <p className="">Require shipping address</p>
-              <input
-                id="listing-shipping-input"
-                className="w-[20px] p-2 border-2 dark:border-0 dark:bg-[#0f152f] rounded-sm"
-                type="checkbox"
-                checked={listingData.shipping === 'true'}
-                onChange={({ target }) =>
-                  setListingData({
-                    ...listingData,
-                    shipping: String(target.checked),
+            <p className={form.hint}>
+              {price.isFree
+                ? 'Citizens pay this price. Everyone else pays 10% more.'
+                : `Citizens pay ${price.display}. Everyone else pays 10% more: ${price.full}.`}
+            </p>
+          )}
+        </div>
+
+        <div>
+          {isEBTeam && (
+            <>
+              <ConditionCheckbox
+                id="listing-gift-citizenship-input"
+                label="This is a citizenship to give as a gift"
+                agreedToCondition={isGift}
+                setAgreedToCondition={(gift) =>
+                  update({
+                    tag: gift ? CITIZENSHIP_GIFT_TAG : '',
+                    // Gift purchases are paid in ETH (citizen price) and never shipped.
+                    ...(gift ? { currency: 'ETH', shipping: 'false' } : {}),
                   })
                 }
               />
-            </div>
+              {isGift && (
+                <p className={form.hint}>
+                  The buyer gets a one-time link that mints a free citizenship, which they can give
+                  to anyone. Set the price to the standard citizen price: 0.036 ETH for one year.
+                </p>
+              )}
+            </>
           )}
-          <div className="w-full flex flex-col gap-2">
-            <div className="flex gap-2">
-              <p className="">Timed</p>
-              <input
-                id="listing-timed-input"
-                className="w-[20px] p-2 border-2 dark:border-0 dark:bg-[#0f152f] rounded-sm"
-                type="checkbox"
-                checked={isTimed}
-                onChange={({ target }) => setIsTimed(target.checked)}
-              />
-            </div>
-            {isTimed && (
-              <div className="w-full flex gap-2 text-black">
-                <input
-                  id="listing-start-time-input"
-                  className="p-2 rounded-sm "
-                  type="date"
-                  min={
-                    listing && listing?.startTime > 0
-                      ? new Date(listing?.startTime * 1000).toISOString().split('T')[0]
-                      : new Date().toISOString().split('T')[0]
-                  }
-                  value={startTime > 0 ? new Date(startTime * 1000).toISOString().split('T')[0] : 0}
-                  onChange={({ target }: any) => {
-                    const date = new Date(target.value)
-                    const timezoneOffset = date.getTimezoneOffset() * 60 * 1000
-                    const adjustedDate = new Date(date.getTime() + timezoneOffset)
-                    const unixTime = Math.floor(adjustedDate.getTime() / 1000)
-                    setStartTime(unixTime)
-                  }}
-                />
-                <input
-                  id="listing-end-time-input"
-                  className="p-2 rounded-sm"
-                  type="date"
-                  min={
-                    listing && listing?.endTime > 0
-                      ? new Date(listing?.endTime * 1000).toISOString().split('T')[0]
-                      : ''
-                  }
-                  value={endTime > 0 ? new Date(endTime * 1000).toISOString().split('T')[0] : 0}
-                  onChange={({ target }: any) => {
-                    const date = new Date(target.value)
-                    const timezoneOffset = date.getTimezoneOffset() * 60 * 1000
-                    const adjustedDate = new Date(date.getTime() + timezoneOffset)
-                    const unixTime = Math.floor(adjustedDate.getTime() / 1000)
-                    setEndTime(unixTime)
-                  }}
-                />
-              </div>
-            )}
-          </div>
-          {!isGift && <p className="opacity-60">{`Listings are marked up 10% for non-citizens`}</p>}
+          {!isGift && (
+            <ConditionCheckbox
+              id="listing-shipping-input"
+              label="Ask the buyer for a shipping address"
+              agreedToCondition={listingData.shipping === 'true'}
+              setAgreedToCondition={(shipping) => update({ shipping: String(shipping) })}
+            />
+          )}
+          <ConditionCheckbox
+            id="listing-timed-input"
+            label="Sell it only between two dates"
+            agreedToCondition={isTimed}
+            setAgreedToCondition={setIsTimed}
+          />
         </div>
-        <PrivyWeb3Button
-          requiredChain={DEFAULT_CHAIN_V5}
-          label={edit ? 'Edit Listing' : 'Add Listing'}
-          type="submit"
-          isDisabled={!marketplaceTableContract || !teamContract || isLoading || !isValid}
-          action={() => {}}
-          className={`w-full gradient-2 rounded-t0 rounded-b-[2vmax] ${
-            !isValid ? 'opacity-50 cursor-not-allowed' : ''
-          }`}
-        />
 
-        {isLoading && (
-          <p className="opacity-60">{`This action may take up to 60 seconds. You can close this modal at any time.`}</p>
+        {isTimed && (
+          <div className={form.pair}>
+            <Field
+              id="listing-start-time-input"
+              label="Starts"
+              type="date"
+              min={unixToDate(
+                listing && listing.startTime > 0 ? listing.startTime : Date.now() / 1000
+              )}
+              value={unixToDate(startTime)}
+              onChange={(value) => setStartTime(dateToUnix(value) || 0)}
+              error={errorFor('listing-start-time-input')}
+            />
+            <Field
+              id="listing-end-time-input"
+              label="Ends"
+              hint="It stops selling when this day starts."
+              type="date"
+              min={unixToDate(startTime)}
+              value={unixToDate(endTime)}
+              onChange={(value) => setEndTime(dateToUnix(value) || 0)}
+              error={errorFor('listing-end-time-input')}
+            />
+          </div>
         )}
+        <button type="submit" hidden />
       </form>
-    </Modal>
+    </SiteDialog>
   )
 }

@@ -1,8 +1,5 @@
-'use client'
-
 import TeamABI from 'const/abis/Team.json'
 import { DEFAULT_CHAIN_V5, TEAM_ADDRESSES } from 'const/config'
-import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
 import { useTeamWearer } from '@/lib/hats/useTeamWearer'
 import { getLinkedEvmAddresses } from '@/lib/privy/linkedEvmAddresses'
@@ -10,6 +7,8 @@ import { loadTeamNames } from '@/lib/tableland/tableNft'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import useContract from '@/lib/thirdweb/hooks/useContract'
 import { useActiveAccount, usePrivy } from '@/lib/wallet/hooks'
+import { NavLink } from '../NavLink'
+import styles from '../SiteNav.module.css'
 
 // Names that have already been read from the team table this session.
 const teamNameCache = new Map<string, string>()
@@ -47,100 +46,67 @@ export function UserTeamsList({ variant, onNavigate }: UserTeamsListProps) {
   })
   const { userTeams, isLoading } = useTeamWearer(teamContract, membershipChain, wearerAddresses)
 
-  const shouldShowLoading =
+  const loading =
     wearerAddresses.length > 0 && (!teamContract || isLoading || userTeams === undefined)
 
-  const isDesktop = variant === 'desktop'
-
-  const baseLinkClass = isDesktop
-    ? 'block px-4 py-2 text-sm transition-all duration-200 mx-2 rounded-lg text-gray-300 hover:text-white hover:bg-purple-500/20'
-    : 'text-gray-300 hover:text-white my-3 flex items-center transition-colors duration-200'
-
-  const wrap = (content: React.ReactNode, key?: string) =>
-    isDesktop ? (
-      <div key={key}>{content}</div>
-    ) : (
-      <li key={key} className="list-disc marker:text-white group">
-        {content}
-      </li>
-    )
-
-  if (shouldShowLoading) {
-    return wrap(
-      <span
-        className={
-          isDesktop
-            ? 'block px-4 py-2 mx-2 text-gray-400 text-sm'
-            : 'my-3 block text-gray-400 text-sm'
-        }
-      >
-        Loading your teams...
-      </span>
-    )
-  }
-
-  if (!userTeams || userTeams.length === 0) {
-    return wrap(
-      <Link href="/team" className={baseLinkClass} onClick={onNavigate}>
-        No teams yet — create one
-      </Link>
-    )
-  }
-
   return (
-    <>
-      {userTeams.map((team: any) =>
-        wrap(
-          <TeamNavItem teamId={team.teamId} baseClass={baseLinkClass} onNavigate={onNavigate} />,
-          String(team.teamId)
-        )
-      )}
-    </>
+    <TeamLinks
+      teamIds={loading ? undefined : (userTeams ?? []).map((team: any) => String(team.teamId))}
+      variant={variant}
+      onNavigate={onNavigate}
+    />
   )
 }
 
-function TeamNavItem({
-  teamId,
-  baseClass,
+/** Links to these teams. `undefined` while they are being read. */
+export function TeamLinks({
+  teamIds,
+  variant,
   onNavigate,
-}: {
-  teamId: string
-  baseClass: string
-  onNavigate?: () => void
-}) {
-  const [name, setName] = useState<string | null>(null)
+}: UserTeamsListProps & { teamIds: string[] | undefined }) {
+  const names = useTeamNames(teamIds)
+  const lineClass = variant === 'desktop' ? styles.note : styles.subNote
+
+  if (!teamIds) return <p className={lineClass}>Loading your teams…</p>
+  if (!teamIds.length) return <p className={lineClass}>No teams found.</p>
+
+  return (
+    <ul>
+      {teamIds.map((id) => (
+        <li key={id}>
+          <NavLink
+            href={`/team/${id}`}
+            className={variant === 'desktop' ? styles.item : styles.subLink}
+            onClick={onNavigate}
+          >
+            <span className={styles.clamp}>{names.get(id) ?? `Team ${id}`}</span>
+          </NavLink>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** Names for these teams, read in one request. A team that has none yet is left out. */
+function useTeamNames(teamIds: string[] | undefined): Map<string, string> {
+  const [, setLoads] = useState(0)
+  const key = teamIds?.join(',') ?? ''
 
   useEffect(() => {
-    // teamId "0" is valid (Executive Branch); avoid `!teamId` which drops numeric 0.
-    if (teamId == null || teamId === '' || (typeof teamId === 'number' && !Number.isFinite(teamId)))
-      return
-
-    const teamIdKey = String(teamId)
-    const cachedName = teamNameCache.get(teamIdKey)
-    if (cachedName) {
-      setName(cachedName)
-      return
-    }
-
+    // Team "0" is a real one, the Executive Branch.
+    const missing = key.split(',').filter((id) => id !== '' && !teamNameCache.has(id))
+    if (!missing.length) return
     let cancelled = false
-    loadTeamNames(DEFAULT_CHAIN_V5, [teamIdKey])
-      .then((names) => {
-        if (cancelled) return
-        const resolvedName = names.get(teamIdKey)
-        if (resolvedName) teamNameCache.set(teamIdKey, resolvedName)
-        setName(resolvedName || `Team #${teamIdKey}`)
+    loadTeamNames(DEFAULT_CHAIN_V5, missing)
+      .then((found) => {
+        found.forEach((name, id) => name && teamNameCache.set(id, name))
+        if (!cancelled) setLoads((count) => count + 1)
       })
-      .catch(() => {
-        if (!cancelled) setName(`Team #${teamIdKey}`)
-      })
+      .catch((error) => console.error('Loading team names failed:', error))
     return () => {
       cancelled = true
     }
-  }, [teamId])
+  }, [key])
 
-  return (
-    <Link href={`/team/${String(teamId)}`} className={baseClass} onClick={onNavigate}>
-      {name || `Team #${teamId}`}
-    </Link>
-  )
+  return teamNameCache
 }

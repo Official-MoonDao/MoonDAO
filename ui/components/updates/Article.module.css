@@ -1,0 +1,365 @@
+/* One post at /updates/<slug>. Sits on the homepage's `.root` tokens (CitizenHome.module.css);
+   the text itself is styled by nance/MarkdownWithTOC.module.css, the blocks inside it below. */
+
+/* The site's body hides its overflow, which also switches sticky off. Clipping doesn't. */
+body:has(.page) {
+  overflow: clip;
+}
+
+.page {
+  padding-bottom: clamp(3.5rem, 7vw, 6.5rem);
+}
+
+/* How far down the page the reader is. */
+.progress {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 50;
+  height: 3px;
+  background: var(--sun);
+  transform: scaleX(0);
+  transform-origin: left;
+  pointer-events: none;
+}
+
+/* Header */
+.header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem clamp(2rem, 5vw, 5rem);
+  padding-block: 1rem clamp(2rem, 4vw, 3.5rem);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  font-weight: 600;
+}
+
+.header h1 {
+  margin-top: 0.75rem;
+  font-size: clamp(2.125rem, 4.2vw, 4rem);
+  line-height: 1.03;
+  overflow-wrap: anywhere;
+}
+
+.header .lead {
+  max-width: 48ch;
+  margin-top: 1.1rem;
+}
+
+.byline {
+  margin-top: 1.25rem;
+  color: var(--muted);
+}
+
+.byline strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.byline span {
+  display: block;
+}
+
+.share {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 1.25rem;
+}
+
+.cover {
+  margin: 0;
+}
+
+.cover img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1200 / 630;
+  object-fit: cover;
+  border-radius: 1rem;
+}
+
+.cover figcaption {
+  margin-top: 0.6rem;
+  color: var(--faint);
+  font-size: 1rem;
+}
+
+/* Contents and text */
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+.main {
+  min-width: 0;
+  width: 100%;
+  max-width: 47rem;
+  margin-inline: auto;
+}
+
+.contents {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .header:has(.cover) {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    align-items: center;
+    padding-top: 2rem;
+  }
+}
+
+@media (min-width: 1140px) {
+  .columns:has(.contents) {
+    grid-template-columns: 15rem minmax(0, 1fr);
+    gap: clamp(3rem, 5vw, 5.5rem);
+  }
+
+  .columns:has(.contents) .main {
+    margin-inline: 0;
+  }
+
+  .contents {
+    display: block;
+    position: sticky;
+    top: 5.5rem;
+    max-height: calc(100vh - 7rem);
+    overflow-y: auto;
+    padding: 4px;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(255 255 255 / 0.3) transparent;
+  }
+}
+
+.toc h2 {
+  margin-bottom: 0.5rem;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.toc ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.toc a {
+  display: block;
+  padding-block: 0.4rem;
+  color: var(--muted);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.toc a[aria-current='true'] {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* The text: a little larger than in a proposal, because these are for reading. */
+.body.body {
+  font-size: 1.125rem;
+  line-height: 1.65;
+}
+
+.body.body > p:first-of-type {
+  font-size: 1.25rem;
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+.body h2.section {
+  margin-top: 2.2em;
+}
+
+.body h2.section:first-child {
+  margin-top: 0;
+}
+
+.body blockquote.quote {
+  margin-block: 1.6em;
+  padding-left: 1.25rem;
+  border-left: 3px solid var(--sun);
+  color: var(--ink);
+  font-size: 1.3125rem;
+  line-height: 1.4;
+}
+
+.body blockquote.quote > :last-child {
+  margin-bottom: 0;
+}
+
+.body .picture {
+  display: block;
+  width: 100%;
+  margin-block: 1.75rem;
+}
+
+.body .frame {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  margin-block: 1.75rem;
+  border: 0;
+  border-radius: 0.8rem;
+}
+
+.body figure.figure {
+  margin-block: 1.75rem;
+}
+
+.body figure.figure :is(.picture, .frame) {
+  margin-block: 0;
+}
+
+.body figure.figure figcaption {
+  margin-top: 0.6rem;
+}
+
+.body figure.figure figcaption p {
+  margin: 0;
+}
+
+/* A link the newsletter shows as a button. */
+.action {
+  display: flex;
+  margin-block: 1.5rem;
+}
+
+.body .action a,
+.body .actions a {
+  color: #0a0e45;
+  text-align: center;
+  text-decoration: none;
+  white-space: normal;
+}
+
+.body .actions a[data-second] {
+  color: var(--ink);
+}
+
+.aside {
+  margin-block: 1.75rem;
+  padding: 1.25rem 1.35rem;
+  border-radius: 1rem;
+  background: var(--tile);
+}
+
+.aside > :last-child {
+  margin-bottom: 0;
+}
+
+.body .asideTitle {
+  margin-bottom: 0.6rem;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Questions that open */
+.body details {
+  border-top: 1px solid var(--rule);
+}
+
+.body details:not(:has(+ details)) {
+  margin-bottom: 1.75rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.body summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 3.5rem;
+  padding-block: 0.75rem;
+  color: var(--ink);
+  font-weight: 600;
+  line-height: 1.3;
+  list-style: none;
+  cursor: pointer;
+}
+
+.body summary::-webkit-details-marker {
+  display: none;
+}
+
+.body summary svg {
+  flex: none;
+  transition: transform 180ms var(--ease-ui);
+}
+
+.body details[open] > summary svg {
+  transform: rotate(180deg);
+}
+
+.body details > :last-child:not(summary) {
+  margin-bottom: 1.25rem;
+}
+
+/* After the text */
+.footer {
+  margin-top: clamp(2.5rem, 5vw, 4rem);
+}
+
+.neighbors {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.neighbors li {
+  border-bottom: 1px solid var(--rule);
+}
+
+.neighbors a {
+  display: block;
+  padding-block: 1.05rem;
+}
+
+.neighbors span {
+  display: block;
+  color: var(--muted);
+}
+
+.neighbors strong {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 1.1875rem;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.back:focus-visible,
+.toc a:focus-visible,
+.body summary:focus-visible,
+.neighbors a:focus-visible {
+  border-radius: 0.4rem;
+  outline: 2px solid var(--sun);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .back:hover,
+  .toc a:hover,
+  .neighbors a:hover strong {
+    color: var(--ink);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.25em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .body summary svg {
+    transition: none;
+  }
+}

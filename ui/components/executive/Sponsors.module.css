@@ -1,0 +1,104 @@
+/* The sponsor pipeline. Uses the tokens on `:root` in styles/globals.css, and the list
+   in Renewals.module.css. */
+
+.signed.signed {
+  flex: 1 1 18rem;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 32rem;
+  margin: 0;
+}
+
+.signed.signed > div {
+  padding-block: 0;
+  border: 0;
+}
+
+.row,
+.copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.copy {
+  color: var(--muted);
+}
+
+.row > button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Several lines after an import: what was added, then each row with a problem. */
+.notice {
+  margin-bottom: 1.75rem;
+  white-space: pre-line;
+}
+
+.upload {
+  max-width: 46rem;
+  margin-top: 1rem;
+}
+
+.after {
+  max-width: 46rem;
+  margin-top: 0.75rem;
+}
+
+/* Filters for the list below. The one in use is lit. */
+.stages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+}
+
+.stages > button[aria-pressed='true'][aria-pressed] {
+  background: var(--ink);
+  color: #0a0e45;
+}
+
+.editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  max-width: 56rem;
+  margin-top: 1.25rem;
+}
+
+.fields {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.status {
+  color: var(--muted);
+}
+
+.status:focus {
+  outline: none;
+}
+
+.part {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--rule);
+}
+
+.part h4 {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.email {
+  width: 100%;
+  white-space: pre-line;
+}
+
+.part .delete {
+  color: var(--bad);
+}

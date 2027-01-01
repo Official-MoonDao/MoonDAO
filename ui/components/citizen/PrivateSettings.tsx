@@ -7,11 +7,14 @@ import {
 } from '@/lib/citizen/privateProfile/client'
 import type { OwnPrivateProfile, PrivateProfileInput } from '@/lib/citizen/privateProfile/shared'
 import { isValidEmail } from '@/lib/marketplace/vendorEmail'
+import form from '@/components/layout/Form.module.css'
+import flow from '@/components/onboarding/flow/Flow.module.css'
 import FlowButton from '@/components/onboarding/flow/FlowButton'
 import FlowField from '@/components/onboarding/flow/FlowField'
 import PrivateProfileGate from './PrivateProfileGate'
 import SettingCard from './SettingCard'
 import SettingSwitch from './SettingSwitch'
+import styles from './Settings.module.css'
 
 const errorMessage = (err: unknown) =>
   err instanceof Error && err.message ? err.message : 'Something went wrong. Try again.'
@@ -25,14 +28,13 @@ export default function PrivateSettings() {
   return (
     <PrivateProfileGate>
       {(own, refresh) => (
-        <div className="space-y-3">
+        <div className={flow.stack}>
           {own.state === 'active' ? (
-            <ActiveSettings profile={own.profile} refresh={refresh} onLeftover={setLeftover} />
+            <div className={styles.rows}>
+              <ActiveSettings profile={own.profile} refresh={refresh} onLeftover={setLeftover} />
+            </div>
           ) : (
-            <p
-              data-testid="private-profile-empty"
-              className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-[13px] leading-relaxed text-slate-300"
-            >
+            <p data-testid="private-profile-empty" className={form.notice}>
               We don’t store a profile for you. This doesn’t change your citizenship.
             </p>
           )}
@@ -40,7 +42,8 @@ export default function PrivateSettings() {
             <p
               role="status"
               data-testid="unsubscribe-by-link"
-              className="rounded-2xl border border-amber-400/25 bg-amber-500/10 px-4 py-3 text-[13px] leading-relaxed text-amber-200"
+              data-tone="warn"
+              className={form.notice}
             >
               We can’t confirm that {leftover} is yours, so we didn’t unsubscribe it. If newsletters
               still arrive there, use the unsubscribe link in any of them.
@@ -127,7 +130,7 @@ function ActiveSettings({ profile, refresh, onLeftover }: ActiveSettingsProps) {
         action={
           draft === null && (
             <FlowButton
-              variant="quiet"
+              variant="small"
               aria-label="Change email"
               onClick={() => {
                 setEmailError(null)
@@ -140,7 +143,7 @@ function ActiveSettings({ profile, refresh, onLeftover }: ActiveSettingsProps) {
         }
       >
         {draft !== null && (
-          <form noValidate onSubmit={saveEmail} className="space-y-3">
+          <form noValidate onSubmit={saveEmail} className={flow.stack}>
             <FlowField
               id="private-settings-email-input"
               label="New email"
@@ -161,7 +164,7 @@ function ActiveSettings({ profile, refresh, onLeftover }: ActiveSettingsProps) {
                 setDraft(event.target.value)
               }}
             />
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-5">
               <FlowButton type="submit" pending={busy === 'email'} pendingLabel="Saving">
                 Save email
               </FlowButton>
@@ -220,7 +223,7 @@ function ActiveSettings({ profile, refresh, onLeftover }: ActiveSettingsProps) {
         error={errorIn('download')}
         action={
           <FlowButton
-            variant="quiet"
+            variant="small"
             pending={busy === 'download'}
             disabled={busy !== null}
             onClick={() => void download()}
@@ -241,26 +244,26 @@ function ActiveSettings({ profile, refresh, onLeftover }: ActiveSettingsProps) {
         error={errorIn('erase')}
         action={
           !confirming && (
-            <button
-              type="button"
+            <FlowButton
+              variant="small"
+              className={styles.delete}
               onClick={() => setConfirming(true)}
-              className="min-h-[44px] rounded-lg px-3 text-sm font-medium text-rose-300 transition-colors hover:text-rose-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
             >
               Delete
-            </button>
+            </FlowButton>
           )
         }
       >
         {confirming && (
-          <div className="space-y-4">
-            <p className="text-[13px] leading-relaxed text-slate-300">
+          <div className={flow.stack}>
+            <p className={flow.text}>
               This permanently deletes your name, email, photo, and profile details. Your
               citizenship doesn’t change, and your wallet address, NFT, and payment stay on the
               blockchain.
             </p>
-            <div className="space-y-2">
+            <div className={flow.tight}>
               <FlowButton
-                className="!bg-rose-500 !text-white hover:!bg-rose-400"
+                variant="danger"
                 pending={busy === 'erase'}
                 pendingLabel="Deleting"
                 onClick={() => void run('erase', () => apply(eraseOwnProfile()))}

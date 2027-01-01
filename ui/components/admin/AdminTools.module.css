@@ -1,0 +1,192 @@
+/* Team-only controls inside a page the public also sees. Sits on the tokens on `:root`. */
+
+.box {
+  padding: 1.25rem 1.1rem;
+  border-radius: 1.1rem;
+  background: var(--tile);
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.title {
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.text {
+  max-width: 72ch;
+  margin-top: 0.35rem;
+  color: var(--muted);
+}
+
+.text strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.warn {
+  color: var(--sun);
+}
+
+.bad {
+  color: var(--bad);
+}
+
+/* One job. */
+.tool {
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--rule);
+}
+
+.heading {
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.9rem;
+}
+
+/* The step to take next. Set after Form.module.css's `.small`, hence the doubled names. */
+.main.main {
+  background: var(--ink);
+  color: #0a0e45;
+}
+
+/* Can't be undone, or takes something away. */
+.danger.danger {
+  background: rgb(255 176 134 / 0.1);
+  box-shadow: inset 0 0 0 1px var(--bad);
+  color: var(--bad);
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: end;
+  gap: 1rem;
+  max-width: 46rem;
+  margin-top: 1rem;
+}
+
+.fields > button {
+  justify-self: start;
+  min-height: 3.25rem;
+}
+
+.more {
+  margin-top: 0.6rem;
+}
+
+.more summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 0.4);
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+
+.more summary:focus-visible,
+.link:focus-visible {
+  border-radius: 0.3rem;
+  outline: 2px solid var(--sun);
+  outline-offset: 2px;
+}
+
+.list {
+  margin: 0.4rem 0 0;
+  padding-left: 1.2rem;
+  color: var(--muted);
+  list-style: disc;
+}
+
+.list > li + li {
+  margin-top: 0.25rem;
+}
+
+.link {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* One choice out of a few, with its own words. */
+.choices {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.choices legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.choices legend span {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.choices label {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding-block: 0.6rem;
+  cursor: pointer;
+}
+
+.choices input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: 0.15rem;
+  accent-color: var(--sun);
+}
+
+.choices input:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 3px;
+}
+
+.choices small {
+  display: block;
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+@media (min-width: 640px) {
+  .box {
+    padding: 1.6rem 1.75rem;
+  }
+
+  .fields {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .fields[data-count='3'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .main.main:hover:not(:disabled) {
+    background: #ffffff;
+  }
+
+  .danger.danger:hover:not(:disabled) {
+    background: rgb(255 176 134 / 0.22);
+  }
+}

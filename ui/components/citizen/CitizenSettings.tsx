@@ -2,12 +2,14 @@ import { useRouter } from 'next/router'
 import { useContext, useState } from 'react'
 import CitizenContext from '@/lib/citizen/citizen-context'
 import { isOffchainCitizen } from '@/lib/citizen/privateProfile/client'
+import flow from '@/components/onboarding/flow/Flow.module.css'
 import FlowButton from '@/components/onboarding/flow/FlowButton'
 import FlowHeading from '@/components/onboarding/flow/FlowHeading'
 import DeleteDataSetting from './DeleteDataSetting'
 import DirectorySetting from './DirectorySetting'
 import EmailSetting from './EmailSetting'
 import PrivateSettings from './PrivateSettings'
+import styles from './Settings.module.css'
 
 export default function CitizenSettings() {
   const router = useRouter()
@@ -16,7 +18,7 @@ export default function CitizenSettings() {
 
   if (deleted) {
     return (
-      <div data-testid="profile-deleted">
+      <div data-testid="profile-deleted" className={flow.step}>
         <FlowHeading title="Your profile data is deleted">
           You’re still a citizen. You can fill in your profile again any time.
         </FlowHeading>
@@ -26,18 +28,18 @@ export default function CitizenSettings() {
   }
 
   return (
-    <div data-testid="citizen-settings">
+    <div data-testid="citizen-settings" className={flow.wideStep}>
       <FlowHeading title="Settings" />
       {isOffchainCitizen(citizen) ? (
         <PrivateSettings />
       ) : (
-        <div className="space-y-3">
+        <div className={styles.rows}>
           <EmailSetting />
           <DirectorySetting />
           <DeleteDataSetting onDeleted={() => setDeleted(true)} />
         </div>
       )}
-      <div className="pt-4 text-center">
+      <div className="pt-5">
         <FlowButton variant="quiet" onClick={() => void router.push('/citizen/edit')}>
           Edit your profile
         </FlowButton>

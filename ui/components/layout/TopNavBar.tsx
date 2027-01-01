@@ -1,15 +1,16 @@
-import { ChevronDownIcon } from '@heroicons/react/24/outline'
 import useTranslation from 'next-translate/useTranslation'
 import { useRouter } from 'next/router'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { moveMenuFocus } from '@/lib/layout/menuKeys'
 import { isGroupActive, type NavGroup } from '@/lib/navigation/nav-config'
 import useHideOnScrollDown from '@/lib/utils/hooks/useHideOnScrollDown'
 import { LogoSidebar } from '../assets'
 import { PrivyConnectWallet } from '../privy/PrivyConnectWallet'
+import Chevron from './Chevron'
 import { NavLink } from './NavLink'
 import NavSearch from './NavSearch'
-import LanguageChange from './Sidebar/LanguageChange'
 import AccountMenu from './account/AccountMenu'
+import styles from './SiteNav.module.css'
 
 interface TopNavBarProps {
   navigation: NavGroup[]
@@ -18,157 +19,188 @@ interface TopNavBarProps {
   citizenContract: any
 }
 
+type OpenMenu = {
+  name: string
+  /** Opened by a click or a key, so it stays when the pointer leaves. */
+  pinned: boolean
+}
+
 const TopNavBar = ({ navigation, citizenContract }: TopNavBarProps) => {
   const router = useRouter()
-  const { t } = useTranslation('common')
-  const [openDropdown, setOpenDropdown] = useState<string | null>(null)
   const isVisible = useHideOnScrollDown()
-  const dropdownTimerRef = useRef<NodeJS.Timeout | null>(null)
+  const [open, setOpen] = useState<OpenMenu | null>(null)
+  const leaving = useRef<ReturnType<typeof setTimeout>>()
+  const groups = useRef<HTMLUListElement>(null)
 
-  const handleDropdownEnter = (itemName: string) => {
-    if (dropdownTimerRef.current) {
-      clearTimeout(dropdownTimerRef.current)
-      dropdownTimerRef.current = null
-    }
-    setOpenDropdown(itemName)
-  }
+  const stay = () => clearTimeout(leaving.current)
 
-  const handleDropdownLeave = () => {
-    if (dropdownTimerRef.current) {
-      clearTimeout(dropdownTimerRef.current)
-    }
-    dropdownTimerRef.current = setTimeout(() => {
-      setOpenDropdown(null)
-      dropdownTimerRef.current = null
-    }, 500)
-  }
-
-  useEffect(() => {
-    return () => {
-      if (dropdownTimerRef.current) {
-        clearTimeout(dropdownTimerRef.current)
-      }
-    }
-  }, [])
+  useEffect(() => () => clearTimeout(leaving.current), [])
 
   // Close any open menu once navigation actually happens, so the panel does not
   // hang over the page the user just asked for.
   useEffect(() => {
-    const close = () => setOpenDropdown(null)
+    const close = () => setOpen(null)
     router.events.on('routeChangeComplete', close)
     return () => router.events.off('routeChangeComplete', close)
   }, [router.events])
 
+  useEffect(() => {
+    if (!open) return
+    const dismiss = (event: Event) => {
+      if (!groups.current?.contains(event.target as Node)) setOpen(null)
+    }
+    // Also for a menu the mouse opened, when no key has reached the bar yet.
+    const onEscape = (event: globalThis.KeyboardEvent) => event.key === 'Escape' && setOpen(null)
+    document.addEventListener('pointerdown', dismiss)
+    document.addEventListener('keydown', onEscape)
+    return () => {
+      document.removeEventListener('pointerdown', dismiss)
+      document.removeEventListener('keydown', onEscape)
+    }
+  }, [open])
+
   return (
-    <nav
-      className={`fixed top-0 left-0 right-0 z-[9999] border-b border-white/[0.08] bg-dark-cool transition-transform duration-300 ease-in-out focus-within:translate-y-0 ${
-        isVisible ? 'translate-y-0' : '-translate-y-full'
-      }`}
-    >
-      {/* One step, at `navwide` (see tailwind.config): the md:/lg:/xl: steps this
-          used to carry were dead code, because Layout only mounts this bar from
-          xl: up and hands everything narrower to the mobile drawer. */}
-      <div className="mx-auto flex h-16 min-w-0 items-stretch px-4 navwide:px-6">
-        {/* The logo is scaled up from its centre, so it sits about 16px left of this margin. */}
-        <NavLink
-          href="/"
-          aria-label="MoonDAO home"
-          className="ml-6 mr-4 flex shrink-0 cursor-pointer items-center navwide:ml-8 navwide:mr-8"
-        >
-          <div className="w-28 navwide:w-32">
+    <nav className={styles.bar} data-hidden={!isVisible} aria-label="Main">
+      <div className={styles.row}>
+        <NavLink href="/" aria-label="MoonDAO home" className={styles.logo}>
+          <span className={styles.wordmark}>
             <LogoSidebar />
-          </div>
+          </span>
         </NavLink>
 
-        <div className="flex min-w-0 flex-1 items-stretch justify-center">
-          {navigation.map((item) => {
-            const isActive = isGroupActive(item, router.pathname)
-            const isOpen = openDropdown === item.name
+        <ul className={styles.groups} ref={groups}>
+          {navigation.map((group) => (
+            <GroupMenu
+              key={group.name}
+              group={group}
+              isOpen={open?.name === group.name}
+              onHover={() => {
+                stay()
+                if (open?.name !== group.name) setOpen({ name: group.name, pinned: false })
+              }}
+              onLeave={() => {
+                stay()
+                if (!open?.pinned) leaving.current = setTimeout(() => setOpen(null), 300)
+              }}
+              onToggle={() => {
+                stay()
+                // Pointing at a group opens it, so the click that follows must not close it.
+                const close = open?.name === group.name && open.pinned
+                setOpen(close ? null : { name: group.name, pinned: true })
+              }}
+              onOpen={() => setOpen({ name: group.name, pinned: true })}
+              onClose={() => {
+                stay()
+                setOpen(null)
+              }}
+            />
+          ))}
+        </ul>
 
-            return (
-              <div
-                key={item.name}
-                className="relative flex items-stretch"
-                onMouseEnter={() => handleDropdownEnter(item.name)}
-                onMouseLeave={handleDropdownLeave}
-              >
-                {/* The group name is a link and the chevron is a button, which
-                    is the whole of the fix for the old behaviour: this was a
-                    single <button> whose tooltip read "Single click: open
-                    menu. Double click: go to page." Nobody double-clicks a
-                    nav item, so five landing pages were unreachable from the
-                    bar except via a child link that duplicated the parent. */}
-                <NavLink
-                  href={item.href}
-                  className={`relative flex cursor-pointer items-center px-2.5 text-[13px] font-medium tracking-wide whitespace-nowrap navwide:px-3.5 ${
-                    isActive ? 'text-white' : 'text-white/55 hover:text-white'
-                  }`}
-                >
-                  {t(item.name)}
-                  {isActive && (
-                    <span className="pointer-events-none absolute inset-x-2.5 bottom-[-1px] h-px bg-moon-gold navwide:inset-x-3.5" />
-                  )}
-                </NavLink>
-                <button
-                  type="button"
-                  onClick={() => (isOpen ? setOpenDropdown(null) : handleDropdownEnter(item.name))}
-                  aria-expanded={isOpen}
-                  aria-label={`${item.name} menu`}
-                  className={`flex cursor-pointer items-center pr-1 ${
-                    isActive || isOpen ? 'text-white/80' : 'text-white/35 hover:text-white'
-                  }`}
-                >
-                  <ChevronDownIcon
-                    className={`h-3 w-3 transition-transform duration-200 ${
-                      isOpen ? 'rotate-180' : ''
-                    }`}
-                  />
-                </button>
-
-                {isOpen && (
-                  <>
-                    {/* Bridges the gap between the item and the panel so the
-                        pointer can cross it without triggering mouseleave. */}
-                    <div className="absolute top-full left-0 right-0 z-40 h-2" aria-hidden="true" />
-                    <div className="absolute top-full left-0 z-50 pt-1.5">
-                      <div className="min-w-[13.5rem] rounded-md border border-white/[0.08] bg-[#0b1020] py-1.5 shadow-[0_16px_40px_rgba(0,0,0,0.45)]">
-                        {item.children.map((child) => {
-                          const isChildActive = router.asPath === child.href
-                          return (
-                            <NavLink
-                              key={child.href}
-                              href={child.href}
-                              className={`block w-full whitespace-nowrap px-3.5 py-2 text-left text-[13px] ${
-                                isChildActive
-                                  ? 'text-moon-gold'
-                                  : 'text-white/70 hover:bg-white/[0.04] hover:text-white'
-                              }`}
-                            >
-                              {child.name}
-                            </NavLink>
-                          )
-                        })}
-                      </div>
-                    </div>
-                  </>
-                )}
-              </div>
-            )
-          })}
-        </div>
-
-        <div className="flex shrink-0 items-center gap-3 navwide:gap-4">
+        <div className={styles.end}>
           <NavSearch />
-          <div className="max-w-[200px] min-w-0 shrink-0 overflow-hidden [&>*]:max-w-full [&>*]:overflow-hidden [&>*]:text-ellipsis [&>*]:whitespace-nowrap [&>button]:max-w-[200px]">
+          <div className={styles.wallet}>
             <PrivyConnectWallet type="desktop" citizenContract={citizenContract} />
           </div>
-          <div className="flex shrink-0 items-center justify-center">
-            <AccountMenu />
-          </div>
-          <LanguageChange />
+          <AccountMenu />
         </div>
       </div>
     </nav>
+  )
+}
+
+type GroupMenuProps = {
+  group: NavGroup
+  isOpen: boolean
+  onHover: () => void
+  onLeave: () => void
+  onToggle: () => void
+  onOpen: () => void
+  onClose: () => void
+}
+
+/** One group: its name is a link, and the arrow beside it opens the rest. */
+function GroupMenu({ group, isOpen, onHover, onLeave, onToggle, onOpen, onClose }: GroupMenuProps) {
+  const router = useRouter()
+  const { t } = useTranslation('common')
+  const button = useRef<HTMLButtonElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
+  // Set when a key asked for the menu, which is drawn only after this render.
+  const focusOnOpen = useRef<'ArrowDown' | 'ArrowUp' | null>(null)
+  const isActive = isGroupActive(group, router.pathname)
+  const menuId = `nav-${group.href.replace(/\W+/g, '')}`
+
+  useEffect(() => {
+    if (!isOpen || !focusOnOpen.current) return
+    moveMenuFocus(menu.current, focusOnOpen.current)
+    focusOnOpen.current = null
+  }, [isOpen])
+
+  // A finger has no hover: without this check one tap would open the menu and close it again.
+  const withMouse = (run: () => void) => (event: PointerEvent) => {
+    if (event.pointerType === 'mouse') run()
+  }
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === 'Escape' && isOpen) {
+      onClose()
+      button.current?.focus()
+      return
+    }
+    if (isOpen && moveMenuFocus(menu.current, event.key)) {
+      event.preventDefault()
+      return
+    }
+    if (!isOpen && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+      event.preventDefault()
+      focusOnOpen.current = event.key
+      onOpen()
+    }
+  }
+
+  return (
+    <li
+      className={styles.group}
+      onPointerEnter={withMouse(onHover)}
+      onPointerLeave={withMouse(onLeave)}
+      onKeyDown={onKeyDown}
+      onBlur={(event) => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node))
+          onClose()
+      }}
+    >
+      <NavLink href={group.href} className={styles.groupLink} data-active={isActive}>
+        {t(group.name)}
+      </NavLink>
+      <button
+        ref={button}
+        type="button"
+        className={styles.chevron}
+        onClick={onToggle}
+        aria-expanded={isOpen}
+        aria-controls={menuId}
+        aria-label={`${group.name} menu`}
+      >
+        <Chevron />
+      </button>
+      {isOpen && (
+        <div id={menuId} ref={menu} className={styles.menu}>
+          <ul>
+            {group.children.map((child) => (
+              <li key={child.href}>
+                <NavLink
+                  href={child.href}
+                  className={styles.item}
+                  aria-current={router.asPath === child.href ? 'page' : undefined}
+                >
+                  {child.name}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </li>
   )
 }
 

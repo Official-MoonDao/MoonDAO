@@ -30,8 +30,8 @@ export default function TourCard({
       </Heading>
       {children && (
         <div
-          className={`max-w-lg leading-relaxed text-white/75 [text-shadow:0_1px_12px_rgba(1,2,8,0.7)] ${
-            visual ? 'mt-3 text-sm md:text-base' : 'mt-5 text-base md:text-lg'
+          className={`max-w-lg leading-relaxed text-white/90 [text-shadow:0_1px_12px_rgba(1,2,8,0.7)] ${
+            visual ? 'mt-3 text-base' : 'mt-5 text-base md:text-lg'
           }`}
         >
           {children}
@@ -42,7 +42,7 @@ export default function TourCard({
           <span className="font-heading text-2xl font-semibold text-white md:text-3xl">
             {stat.value}
           </span>
-          <span className="text-sm text-white/60">{stat.label}</span>
+          <span className="text-base text-white/80">{stat.label}</span>
         </div>
       )}
       {visual && <div className="mt-5">{visual}</div>}

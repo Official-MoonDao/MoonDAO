@@ -1,5 +1,7 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import home from '../home/citizen/CitizenHome.module.css'
+import styles from './Onramp.module.css'
 
 const EXIT_MS = 180
 const DIALOG_SELECTOR = '[data-onramp-dialog]'
@@ -115,6 +117,7 @@ export function OnrampDialog({
   const [visible, setVisible] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
+  const openings = useRef(0)
   const onExitedRef = useRef(onExited)
   const onRequestCloseRef = useRef(onRequestClose)
   useEffect(() => {
@@ -141,10 +144,13 @@ export function OnrampDialog({
     const panel = panelRef.current
     const opener = returnFocusRef?.current ?? (document.activeElement as HTMLElement | null)
     const release = lockBodyScroll()
+    const opening = ++openings.current
     panel?.focus({ preventScroll: true })
     return () => {
       release()
       setTimeout(() => {
+        // Open again already, so the focus belongs here.
+        if (openings.current !== opening) return
         const active = document.activeElement
         const focusIsFree = !active || active === document.body || panel?.contains(active)
         if (focusIsFree && opener?.isConnected) opener.focus({ preventScroll: true })
@@ -184,6 +190,8 @@ export function OnrampDialog({
       ref={rootRef}
       id={id}
       data-onramp-dialog
+      // Tells a `SiteDialog` underneath that the keyboard is ours.
+      data-site-dialog
       // React events bubble to the parent tree through the portal, and parent
       // modals close on mousedown.
       onMouseDown={(event) => event.stopPropagation()}
@@ -193,7 +201,9 @@ export function OnrampDialog({
         aria-hidden
         data-testid="onramp-dialog-backdrop"
         onClick={closeOnOutsideClick ? onRequestClose : undefined}
-        className={`absolute inset-0 bg-black/75 transition-opacity duration-200 ease-out motion-reduce:transition-none ${
+        className={`${
+          styles.shade
+        } absolute inset-0 transition-opacity duration-200 ease-out motion-reduce:transition-none ${
           visible ? '' : 'opacity-0'
         }`}
       />
@@ -204,7 +214,9 @@ export function OnrampDialog({
         aria-modal="true"
         aria-label={label}
         tabIndex={-1}
-        className={`relative w-full overflow-y-auto overscroll-contain rounded-t-2xl border border-white/10 bg-neutral-950 pb-[env(safe-area-inset-bottom)] text-white shadow-2xl outline-none transition-[transform,opacity] duration-200 motion-reduce:transition-none sm:max-w-[420px] sm:rounded-2xl sm:pb-0 ${
+        className={`${home.root} ${
+          styles.sheet
+        } relative w-full overscroll-contain pb-[env(safe-area-inset-bottom)] outline-none transition-[transform,opacity] duration-200 motion-reduce:transition-none sm:pb-0 ${
           visible
             ? 'ease-out'
             : 'translate-y-full ease-in sm:translate-y-2 sm:scale-[0.98] sm:opacity-0'

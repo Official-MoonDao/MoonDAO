@@ -37,7 +37,7 @@ describe('<SafeExecutionDisclaimer />', () => {
       </TestnetProviders>
     )
     cy.get('input[type="checkbox"]').click({ force: true })
-    cy.contains('button', 'Execute Transaction').should('be.enabled').click()
+    cy.contains('button', 'Execute transaction').should('be.enabled').click()
   }
 
   it('says so when the action inside failed', () => {
@@ -45,11 +45,11 @@ describe('<SafeExecutionDisclaimer />', () => {
       throw new SafeActionFailedError()
     })
     cy.contains('the action inside it failed').should('exist')
-    cy.contains('executed successfully').should('not.exist')
+    cy.contains('Transaction executed.').should('not.exist')
   })
 
   it('says so when it worked', () => {
     execute(async () => {})
-    cy.contains('Transaction executed successfully!').should('exist')
+    cy.contains('Transaction executed.').should('exist')
   })
 })

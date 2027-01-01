@@ -27,16 +27,16 @@ describe('<TeamMetadataModal /> ', () => {
   })
 
   it('Renders the component and all stages', () => {
-    cy.get('[data-testid="modal-title"]').contains('Update Team Info')
+    cy.get('[data-testid="modal-title"]').contains('Edit team profile')
     cy.get('button').contains('Continue').click()
-    cy.get('button').contains('Yes, update email').should('exist')
-    cy.get('button').contains('No, skip this step').should('exist').click()
-    cy.get('p').contains('Name').should('exist')
+    cy.get('button').contains('Change the email').should('exist')
+    cy.get('button').contains('Keep the email').should('exist').click()
+    cy.get('label').contains('name').should('exist')
   })
 
   it('Renders form inputs with correct initial values', () => {
     cy.get('button').contains('Continue').click()
-    cy.get('button').contains('No, skip this step').click()
+    cy.get('button').contains('Keep the email').click()
     cy.get('#team-name-input').should('have.value', nft.metadata.name)
     cy.get('#team-bio-input').should('have.value', nft.metadata.description)
     cy.get('#team-twitter-input').should(

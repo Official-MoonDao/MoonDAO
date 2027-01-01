@@ -1,6 +1,9 @@
 import Link from 'next/link'
 import type { PrivateChoices } from '@/lib/onboarding/useCitizenCheckout'
 import SettingSwitch from '@/components/citizen/SettingSwitch'
+import settings from '@/components/citizen/Settings.module.css'
+import ConditionCheckbox from '@/components/layout/ConditionCheckbox'
+import flow from './flow/Flow.module.css'
 
 const PRIVACY_POLICY_PATH = '/privacy-policy'
 
@@ -14,11 +17,11 @@ type PrivateSignupChoicesProps = {
 export function PrivateSignupChoices({ choices, onChange, disabled }: PrivateSignupChoicesProps) {
   const { isPublic, newsletter } = choices
   return (
-    <div className="divide-y divide-white/10 rounded-2xl border border-white/10 bg-white/[0.03] text-left">
-      <div className="flex items-center justify-between gap-4 p-4">
+    <div className={settings.rows}>
+      <div className={settings.line}>
         <div className="min-w-0">
-          <p className="text-[15px] font-medium text-white">Show my profile publicly</p>
-          <p className="mt-0.5 text-[13px] leading-relaxed text-slate-400">
+          <p className={settings.title}>Show my profile publicly</p>
+          <p className={flow.text}>
             {isPublic
               ? 'Anyone can see your name, photo, and the details you add.'
               : 'Others see only your citizen number. You can change this anytime.'}
@@ -32,32 +35,26 @@ export function PrivateSignupChoices({ choices, onChange, disabled }: PrivateSig
           onToggle={() => onChange({ isPublic: !isPublic })}
         />
       </div>
-      <label className="flex min-h-[44px] cursor-pointer items-center gap-3 p-4 text-[13px] leading-relaxed text-slate-300">
-        <input
-          type="checkbox"
+      <div className={settings.check}>
+        <ConditionCheckbox
           id="newsletter-opt-in"
-          checked={newsletter}
+          label="Email me the MoonDAO newsletter. I can unsubscribe anytime."
+          agreedToCondition={newsletter}
+          setAgreedToCondition={(next) => onChange({ newsletter: next })}
           disabled={disabled}
-          onChange={(event) => onChange({ newsletter: event.target.checked })}
-          className="h-5 w-5 shrink-0 accent-indigo-500"
         />
-        Email me the MoonDAO newsletter. I can unsubscribe anytime.
-      </label>
+      </div>
     </div>
   )
 }
 
 export function PrivateSignupNotice() {
   return (
-    <p id="private-signup-notice" className="text-[13px] leading-relaxed text-slate-400">
+    <p id="private-signup-notice" className={flow.text}>
       Under GDPR, we store your profile privately, and you can delete it anytime. Your wallet
       address, citizenship NFT, and payment are recorded on a public blockchain and can’t be
       deleted.{' '}
-      <Link
-        href={PRIVACY_POLICY_PATH}
-        target="_blank"
-        className="text-slate-300 underline decoration-white/25 underline-offset-2 hover:text-white"
-      >
+      <Link href={PRIVACY_POLICY_PATH} target="_blank">
         Privacy policy
       </Link>
     </p>

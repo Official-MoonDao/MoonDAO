@@ -32,7 +32,7 @@ import DirectorySearch from '@/components/directory/DirectorySearch'
 import DirectoryShell from '@/components/directory/DirectoryShell'
 import CitizenButton from '@/components/home/citizen/CitizenButton'
 import WebsiteHead from '@/components/layout/Head'
-import { NoticeFooter } from '@/components/layout/NoticeFooter'
+import { HELP_NOTICE, NoticeFooter } from '@/components/layout/NoticeFooter'
 import ProposalFeed from '@/components/nance/ProposalFeed'
 import styles from '@/components/nance/ProposalFeed.module.css'
 
@@ -123,13 +123,7 @@ export default function GovernanceProposalsPage({
         <div id="proposals-content">{renderRows()}</div>
         <DirectoryPages page={page} maxPage={maxPage} onChange={changePage} />
       </DirectoryShell>
-      <NoticeFooter
-        defaultTitle="Need Help?"
-        defaultDescription="Submit a ticket in the support channel on MoonDAO's Discord!"
-        defaultButtonText="Submit a Ticket"
-        defaultButtonLink="https://moondao.com/discord"
-        isFullwidth
-      />
+      <NoticeFooter {...HELP_NOTICE} isFullwidth />
     </>
   )
 }

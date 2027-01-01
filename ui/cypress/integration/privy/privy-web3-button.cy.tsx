@@ -59,7 +59,7 @@ describe('<PrivyWeb3Button />', () => {
       cy.get('button').should('exist')
 
       cy.get('button').then(($btn) => {
-        if ($btn.text().includes('Switch Network')) {
+        if ($btn.text().includes('Switch network')) {
           cy.get('button').click()
           // Button should be disabled during loading
           cy.get('button').should('be.disabled')
@@ -129,7 +129,7 @@ describe('<PrivyWeb3Button />', () => {
         .then((buttonText: string) => {
           const text = buttonText.trim()
           const isActionState =
-            text !== 'Switch Network' && text !== 'Sign In' && !text.includes('Sign In')
+            text !== 'Switch network' && text !== 'Sign In' && !text.includes('Sign In')
 
           if (!isActionState) {
             cy.log(
@@ -318,7 +318,7 @@ describe('<PrivyWeb3Button />', () => {
         .then((buttonText: string) => {
           const text = buttonText.trim()
           const isActionState =
-            text !== 'Switch Network' && text !== 'Sign In' && !text.includes('Sign In')
+            text !== 'Switch network' && text !== 'Sign In' && !text.includes('Sign In')
 
           if (!isActionState) {
             cy.log(
@@ -392,7 +392,7 @@ describe('<PrivyWeb3Button />', () => {
         .then((buttonText: string) => {
           const text = buttonText.trim()
           const isActionState =
-            text !== 'Switch Network' && text !== 'Sign In' && !text.includes('Sign In')
+            text !== 'Switch network' && text !== 'Sign In' && !text.includes('Sign In')
 
           if (!isActionState) {
             cy.log(

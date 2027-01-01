@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { normalizeOtpCode } from '@/lib/onboarding/citizenProfile'
+import flow from './Flow.module.css'
 
 const LENGTH = 6
 
@@ -33,10 +34,22 @@ export default function OtpInput({
     if (!disabled) inputRef.current?.focus()
   }, [disabled])
 
+  // Tapping a filled box would put the next digit in the middle of the code.
+  const focusEnd = () => {
+    const input = inputRef.current
+    if (!input) return
+    input.focus()
+    const end = input.value.length
+    if (input.selectionStart === input.selectionEnd && input.selectionEnd !== end) {
+      input.setSelectionRange(end, end)
+    }
+  }
+
   return (
     <div
-      className={`relative ${invalid ? 'animate-flowShake motion-reduce:animate-none' : ''}`}
-      onClick={() => inputRef.current?.focus()}
+      className={`${flow.code} ${invalid ? 'animate-flowShake motion-reduce:animate-none' : ''}`}
+      data-state={verified ? 'verified' : invalid ? 'invalid' : undefined}
+      onClick={focusEnd}
     >
       <input
         ref={inputRef}
@@ -52,31 +65,31 @@ export default function OtpInput({
         readOnly={disabled}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
+        onPaste={(e) => {
+          // A whole code replaces the digits already there instead of landing behind them.
+          const pasted = normalizeOtpCode(e.clipboardData.getData('text'))
+          if (disabled || pasted.length !== LENGTH) return
+          e.preventDefault()
+          onChange(pasted)
+          onComplete(pasted)
+        }}
         onChange={(e) => {
           const next = normalizeOtpCode(e.target.value)
           onChange(next)
           if (next.length === LENGTH && next !== value) onComplete(next)
         }}
-        className="absolute inset-0 z-10 h-full w-full cursor-text bg-transparent text-base text-transparent caret-transparent opacity-0"
       />
-      <div aria-hidden className="grid grid-cols-6 gap-2">
+      <div aria-hidden className={flow.boxes}>
         {Array.from({ length: LENGTH }, (_, i) => {
           const active = focused && !disabled && i === Math.min(value.length, LENGTH - 1)
-          const tone = verified
-            ? 'border-emerald-400/70 bg-emerald-400/10'
-            : invalid
-            ? 'border-rose-400/70 bg-rose-400/[0.06]'
-            : active
-            ? 'border-indigo-400 bg-white/[0.06] ring-2 ring-indigo-400/30'
-            : value[i]
-            ? 'border-white/30 bg-white/[0.06]'
-            : 'border-white/15 bg-white/[0.04]'
           return (
             <div
               key={i}
-              className={`flex h-14 items-center justify-center rounded-xl border text-2xl font-semibold tabular-nums text-white transition-colors duration-150 ${tone}`}
+              className={flow.box}
+              data-active={active || undefined}
+              data-filled={value[i] ? true : undefined}
             >
-              {value[i] ?? (active ? <span className="h-6 w-px animate-pulse bg-white/80" /> : '')}
+              {value[i] ?? (active ? <span className={flow.caret} /> : '')}
             </div>
           )
         })}

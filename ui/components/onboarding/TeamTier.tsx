@@ -21,16 +21,16 @@ const TeamTier = ({ setSelectedTier, compact = false }: TeamTierProps) => {
         price={quote.yearEth}
         usdPrice={quote.yearUsd}
         pricePending={quote.pending}
-        label="Create a Team"
-        description="Teams are driving innovation and tackling ambitious space challenges together. From non-profits to startups and university teams, every group has something to contribute to our multiplanetary future. We are all a part of Team Space."
+        label="Create a team"
+        description="For startups, nonprofits, university teams and any other group working on space."
         points={[
           'Funding: Pitch a project for review. Funding requires approval.',
-          'Professional Network: Hire top talent including full-time roles or posting bounties, and connect with other cutting-edge organizations.',
-          'Marketplace Listing: Sell products and services in a dedicated space marketplace, whether payload space or satellite imagery.',
-          'Capital Raising Tools: Leverage new tools to raise capital or solicit donations from a global network of space enthusiasts.',
-          'Team Tools: Use secure, built-in tools to manage your organization, members, and funds.',
+          'Hiring: Post jobs and bounties for citizens to apply to.',
+          'Marketplace: Sell your products and services to other members.',
+          'Fundraising: Raise money for a mission from people around the world.',
+          'Team tools: Manage your page, members and shared funds in one place.',
         ]}
-        buttoncta={compact ? 'Learn More' : 'Create a Team'}
+        buttoncta={compact ? 'See what you get' : 'Create a team'}
         onClick={compact ? () => {} : handleTeamClick}
         type="team"
         compact={compact}
