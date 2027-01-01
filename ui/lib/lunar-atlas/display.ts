@@ -167,6 +167,7 @@ export const MODEL_NOTE: Record<string, string> = {
   'lunar-resources-mre': NO_DESIGN,
   'cislune-lunar-isru': NO_DESIGN,
   'zeno-harmonia': NO_DESIGN,
+  'zeno-survive-the-night': NO_DESIGN,
   'astrobotic-nite': NO_DESIGN,
   'perpetual-atomics-endure': NO_DESIGN,
   'rosatom-lunar-rtg': NO_DESIGN,
@@ -180,50 +181,6 @@ export const MODEL_NOTE: Record<string, string> = {
   'solstar-lunar-wifi': NO_DESIGN,
   'lunar-mass-driver-concept':
     'No design has been published. This is our illustration of the kind of launcher engineers have studied since the 1970s.',
-}
-
-// Races that are not settled on the Moon at all.
-//
-// Almost every capability here is won by hardware standing on the surface, so
-// a race with no district usually just means nobody has modelled its hardware
-// yet — a gap, and one worth filling. Night Shift is not that, and treating it
-// as a gap would misstate the race.
-//
-// Read its own criteria. A sealed article in a chamber below 100 K and
-// 1e-5 torr, nothing crossing the boundary but data, weighed and instrumented
-// on day 0, seals checked and files collected on day 15. That is a test
-// campaign with two site visits, and the only place it can happen is Earth.
-// CAPABILITY_LADDER already says as much on the rung itself ("Chamber proxy
-// now · surface night 2028+"); this is the same fact, said where someone
-// looking at the Moon can see it.
-//
-// So Night Shift carries an explicit Earth-side venue note — even though its
-// entrants stand on the base for comparison, the panel still has to say where
-// the prize is actually decided.
-export type EarthSideVenue = {
-  /** Short enough for a legend row. */
-  chip: string
-  /** The panel's answer to "then where does this happen?" */
-  note: string
-}
-
-export const EARTH_SIDE_VENUE: Record<string, EarthSideVenue> = {
-  'shared-night-shift': {
-    chip: 'Settled on Earth',
-    note:
-      'This one is not won on the Moon. The bar is 354 hours — one lunar ' +
-      'night — in a thermal-vacuum chamber below 100 K, with nothing crossing ' +
-      'the chamber boundary but data. The verifier weighs and seals the ' +
-      'article on day 0 and collects the files on day 15. The entrants stand ' +
-      'together on the base so you can compare them while they qualify on ' +
-      'Earth.',
-  },
-}
-
-export function earthSideVenue(
-  goalId: string | null | undefined
-): EarthSideVenue | undefined {
-  return goalId ? EARTH_SIDE_VENUE[goalId] : undefined
 }
 
 export const LOCATION_PRECISION_LABEL: Record<string, string> = {

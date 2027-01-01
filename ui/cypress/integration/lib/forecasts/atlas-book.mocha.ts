@@ -40,6 +40,14 @@ describe('atlas forecast book', () => {
     }
   })
 
+  // Picks saved there named companies and power systems in the chamber test. Read against
+  // today's field they would become votes for somebody else.
+  it('never goes back to the id Night Shift used for its chamber test', () => {
+    for (const id of Object.values(ATLAS_FORECAST_VOTE_IDS)) {
+      expect(id).to.not.equal(ATLAS_FORECAST_VOTE_ID_BASE + 4)
+    }
+  })
+
   it('opens a book for every race with at least two competitors', () => {
     for (const goal of SEED_ATLAS.sharedGoals) {
       const book = atlasForecastBook(goal.id, goal.projectIds)

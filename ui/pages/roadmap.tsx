@@ -46,7 +46,7 @@ const PHASES: Phase[] = [
       },
       {
         label: 'Night Shift prize',
-        detail: 'In preparation: a prize for power that lasts through a full lunar night.',
+        detail: 'In preparation: a prize for the first company to keep a machine working through a full lunar night.',
         ahead: true,
       },
     ],

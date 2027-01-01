@@ -48,8 +48,8 @@ export default function DePrizeIndexContent({ restricted }: DePrizePageProps) {
   const [positionsMap, setPositionsMap] = useState<Record<string, boolean>>({})
 
   // Capability races Moon Base Zero tracks, plus any other market-bearing
-  // shared goal (Touchdown is a live landing prize; Night Shift is a chamber
-  // night-power prize — neither is a tech-tree site). The index stays
+  // shared goal (Touchdown is a live landing prize; Night Shift is won
+  // by companies, whatever they build — neither is a tech-tree site). The index stays
   // atlas-sourced so it cannot drift into on-chain registry fixtures.
   const races = useMemo<Race[]>(() => {
     return (

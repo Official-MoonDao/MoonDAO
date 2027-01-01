@@ -57,7 +57,7 @@ export const CAPABILITY_LADDER: readonly CapabilityRung[] = [
     rung: 3,
     key: 'night-shift',
     label: 'Night Shift',
-    bar: 'Chamber proxy now · surface night 2028+',
+    bar: 'First company machine to work through a lunar night',
     sharedGoalId: 'shared-night-shift',
     specHref: '',
   },

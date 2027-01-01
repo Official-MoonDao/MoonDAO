@@ -19,7 +19,10 @@ export const ATLAS_FORECAST_VOTE_IDS: Readonly<Record<string, number>> = Object.
   'shared-next-landing': ATLAS_FORECAST_VOTE_ID_BASE + 1,
   'shared-first-tracks': ATLAS_FORECAST_VOTE_ID_BASE + 2,
   'shared-ice': ATLAS_FORECAST_VOTE_ID_BASE + 3,
-  'shared-night-shift': ATLAS_FORECAST_VOTE_ID_BASE + 4,
+  // +4 held predictions on the chamber test Night Shift was first planned as, against a
+  // different field. It is retired: reading those picks against the lunar field would hand
+  // them to companies nobody chose. Never reuse it.
+  'shared-night-shift': ATLAS_FORECAST_VOTE_ID_BASE + 13,
   'shared-landing-pads': ATLAS_FORECAST_VOTE_ID_BASE + 5,
   'shared-crewed-lander': ATLAS_FORECAST_VOTE_ID_BASE + 6,
   'shared-isru-oxygen': ATLAS_FORECAST_VOTE_ID_BASE + 7,
@@ -61,13 +64,12 @@ export const ATLAS_FORECAST_OUTCOMES: Readonly<Record<string, Readonly<Record<st
       'nasa-promise': 4,
     }),
     'shared-night-shift': Object.freeze({
-      'zeno-harmonia': 0,
-      'astrobotic-nite': 1,
-      'venturi-lunar-battery': 2,
-      'perpetual-atomics-endure': 3,
-      'cnnc-lunar-rtg': 4,
-      'rosatom-lunar-rtg': 5,
-      'isro-barc-rhu': 6,
+      'astrolab-night': 0,
+      'zeno-survive-the-night': 1,
+      'lunar-outpost-night': 2,
+      'firefly-night': 3,
+      'astrobotic-nite': 4,
+      'ispace-night': 5,
     }),
     'shared-landing-pads': Object.freeze({
       'icon-project-olympus': 0,

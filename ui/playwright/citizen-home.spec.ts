@@ -370,7 +370,7 @@ test.describe('citizen homepage', () => {
       ['Land', /Griffin|Nova-C|Blue Ghost|Blue Moon|Chang|ispace|Starship/, '/deprize/arb/1'],
       ['Drive', /FLIP|CubeRover|MAPP|Tenacious|Iris/, '/deprize/arb/2'],
       ['Water', /Chang|VIPER|IM-4|LUPEX|PROMISE/, '/deprize/arb/3'],
-      ['Night', /Harmonia|NITE|battery/, '/deprize/shared-night-shift'],
+      ['Night', /NITE|heater|Pegasus/, '/deprize/shared-night-shift'],
     ] as const) {
       await section.getByRole('button', { name: new RegExp(`^${step}`) }).click()
       const link = section.getByRole('link', { name: 'Predict for free' })

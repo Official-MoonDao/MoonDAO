@@ -33,7 +33,8 @@ export type MoonBaseStep = {
 }
 
 // The capability ladder (docs/DEPRIZE_CAPABILITY_LADDER.md), one step at a time, ending
-// on the base. A lunar night is 354 hours. The last step is phase 3 of NASA's March 2026
+// on the base. Night Shift's 120 hours is NASA's own planning figure for darkness at the
+// south pole (docs/DEPRIZE_LUNAR_NIGHT.md, a draft). The last step is phase 3 of NASA's March 2026
 // Moon Base plan (nasa.gov, "building-the-moon-base").
 export const MOON_BASE_STEPS: MoonBaseStep[] = [
   {
@@ -75,13 +76,13 @@ export const MOON_BASE_STEPS: MoonBaseStep[] = [
     race: 'night-shift',
     tab: 'Night',
     name: 'Night Shift',
-    figure: { value: '354', unit: 'hours of darkness' },
-    title: 'Who keeps the power on all night?',
+    figure: { before: 'At least', value: '120', unit: 'hours of darkness' },
+    title: 'Who works through the night first?',
     detail:
-      'Lunar nights last two weeks, and many landers never wake up. Teams prove their power on Earth first. This prize is still being planned.',
+      'A lunar night can last two weeks, and no company’s machine has worked through one yet. This prize is still being planned.',
     labels: [
       { projectId: 'astrobotic-nite', label: 'NITE' },
-      { projectId: 'zeno-harmonia', label: 'Harmonia' },
+      { projectId: 'zeno-survive-the-night', label: 'Zeno’s heater' },
     ],
   },
   {

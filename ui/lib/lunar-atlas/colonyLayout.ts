@@ -98,8 +98,7 @@ export function buildColonyLayout(trees: TechTree[]): ColonyLayout {
   // built for: there is no district it could be mistaken for, so it stands
   // past the head of the spine. But out there it has no district of like
   // hardware to make a generic model read correctly, so every machine has to
-  // be itself. Night Shift fields seven reactors all typed `other`, all
-  // unmodelled, which is seven identical crates under seven companies' names.
+  // be itself, not one identical crate per company.
   //
   // A race that stands nowhere keeps its legend row, its panel and its market.
   const unplanned = (t: TechTree) => !BASE_PLAN[t.category]

@@ -154,7 +154,9 @@ describe('rules of record', () => {
     expect(waterIce).to.include('peer-reviewed paper')
   })
 
-  it('Night Shift has no spec file and no ladder link', () => {
+  it('Night Shift has only a draft, and the ladder does not link it', () => {
+    const draft = fs.readFileSync(path.join(DOCS, 'DEPRIZE_LUNAR_NIGHT.md'), 'utf8')
+    expect(draft).to.include('not approved, not registered, not open')
     expect(fs.existsSync(path.join(DOCS, `${WITHDRAWN_SPEC}.md`))).to.equal(false)
     const href = (key: string) => CAPABILITY_LADDER.find((rung) => rung.key === key)?.specHref
     expect(href('first-tracks')).to.include('DEPRIZE_FIRST_TRACKS.md')

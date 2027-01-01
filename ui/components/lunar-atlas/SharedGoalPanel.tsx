@@ -19,7 +19,7 @@ import { DEPRIZE_TERMS_URL, positionRedeemValue, UNIT } from '@/lib/deprize/cons
 import { fmt } from '@/lib/deprize/format'
 import type { Outcome } from '@/lib/deprize/useDePrizeMarket'
 import { atlasForecastBook } from '@/lib/forecasts/atlasBook'
-import { earthSideVenue, participationKind } from '@/lib/lunar-atlas/display'
+import { participationKind } from '@/lib/lunar-atlas/display'
 import { raceCopy, raceYears } from '@/lib/lunar-atlas/raceCopy'
 import { teamMaker, teamName } from '@/lib/lunar-atlas/teamName'
 import type { Organization, Project, SharedGoal } from '@/lib/lunar-atlas/types'
@@ -115,7 +115,6 @@ export default function SharedGoalPanel({
   // only the mass driver, a concept study nobody has committed to. Without this gate its lone
   // row would price at 100% and offer Predict, as if MoonDAO had named it the winner.
   const hasRace = isCompetitiveRace(competitors.length)
-  const venue = earthSideVenue(goal.id)
   const marketDeprizeId = bound ? deprizeId ?? findDePrizeIdForGoal(chainSlug!, goal.id) : undefined
   // Every race has a prize page: a bound one by market id, the rest by goal slug.
   const prizeHref = chainSlug
@@ -418,7 +417,6 @@ export default function SharedGoalPanel({
         <div className={b.folds}>
           {!!goal.criteria?.length && (
             <Fold title="How it's won">
-              {venue && <p>{venue.note}</p>}
               <ol className={b.steps}>
                 {goal.criteria.map((c) => (
                   <li key={c.id}>

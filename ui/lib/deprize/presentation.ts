@@ -16,6 +16,7 @@ const GOAL_ARTWORK: Record<string, PrizeArtwork> = {
   'shared-next-landing': { src: '/assets/home-base/land.webp', focus: '16% 60%' },
   'shared-first-tracks': { src: '/assets/home-base/drive.webp', focus: '32% 62%' },
   'shared-ice': { src: '/assets/home-base/night.webp', focus: '58% 62%' },
+  'shared-night-shift': { src: '/assets/home-base/base.webp', focus: '92% 66%' },
 }
 
 const CATEGORY_ARTWORK: Partial<Record<ProjectType, PrizeArtwork>> = {

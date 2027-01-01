@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-30",
+  "updatedAt": "2027-01-01",
   "organizations": [
     {
       "id": "nasa",
@@ -3139,6 +3139,121 @@
       "visibility": "public"
     },
     {
+      "id": "astrolab-night",
+      "orgId": "astrolab",
+      "name": "FLIP and CLV-1",
+      "type": "rover",
+      "summary": "Astrolab's entry in Night Shift: any rover it runs counts. FLIP rides on Griffin-1, which NASA lists for early 2027. CLV-1 is the crew rover NASA awarded $219 million to build and deliver, and it can be driven with nobody aboard.",
+      "locationPrecision": "region",
+      "regionLabel": "South pole region (planned)",
+      "milestones": [],
+      "sharedGoalIds": [
+        "shared-night-shift"
+      ],
+      "rosterStatus": "listed",
+      "sources": [
+        {
+          "label": "NASA — Griffin Mission One",
+          "url": "https://www.nasa.gov/event/clps-flight-astrobotics-griffin-mission-one/",
+          "retrievedAt": "2027-01-01"
+        },
+        {
+          "label": "NASA — Moon Base rovers and landers update",
+          "url": "https://www.nasa.gov/news-release/nasa-provides-update-on-moon-base-rovers-landers-missions/",
+          "retrievedAt": "2027-01-01"
+        }
+      ],
+      "visibility": "public"
+    },
+    {
+      "id": "zeno-survive-the-night",
+      "orgId": "zeno-power",
+      "name": "Survive-the-Night package",
+      "type": "other",
+      "summary": "A 5-watt americium heater with its own electronics and radio, riding on a Firefly Blue Ghost lander no earlier than 2028. The lander works by day, then the package takes over at night. It counts for Zeno, not for Firefly.",
+      "locationPrecision": "region",
+      "regionLabel": "Near side (planned)",
+      "milestones": [],
+      "sharedGoalIds": [
+        "shared-night-shift"
+      ],
+      "rosterStatus": "listed",
+      "sources": [
+        {
+          "label": "World Nuclear News — Blue Ghost to carry nuclear power source",
+          "url": "https://world-nuclear-news.org/articles/blue-ghost-to-carry-nuclear-power-source-to-the-moon",
+          "retrievedAt": "2027-01-01"
+        }
+      ],
+      "visibility": "public"
+    },
+    {
+      "id": "lunar-outpost-night",
+      "orgId": "lunar-outpost",
+      "name": "Pegasus and MAPP",
+      "type": "rover",
+      "summary": "Lunar Outpost's entry in Night Shift: any rover it runs counts. NASA awarded $220 million to build and deliver Pegasus, a crew rover meant to run for up to a year and to drive with nobody aboard.",
+      "locationPrecision": "region",
+      "regionLabel": "South pole region (planned)",
+      "milestones": [],
+      "sharedGoalIds": [
+        "shared-night-shift"
+      ],
+      "rosterStatus": "listed",
+      "sources": [
+        {
+          "label": "NASA — Moon Base rovers and landers update",
+          "url": "https://www.nasa.gov/news-release/nasa-provides-update-on-moon-base-rovers-landers-missions/",
+          "retrievedAt": "2027-01-01"
+        }
+      ],
+      "visibility": "public"
+    },
+    {
+      "id": "firefly-night",
+      "orgId": "firefly",
+      "name": "Blue Ghost landers",
+      "type": "lander",
+      "summary": "Firefly's entry in Night Shift. Blue Ghost Mission 1 kept working for about five hours after sunset in March 2025, then shut down. Zeno's package rides on a later Blue Ghost and counts for Zeno.",
+      "locationPrecision": "region",
+      "regionLabel": "Lunar surface",
+      "milestones": [],
+      "sharedGoalIds": [
+        "shared-night-shift"
+      ],
+      "rosterStatus": "listed",
+      "sources": [
+        {
+          "label": "Firefly Aerospace — Blue Ghost",
+          "url": "https://fireflyspace.com/blue-ghost/",
+          "retrievedAt": "2027-01-01"
+        }
+      ],
+      "visibility": "public"
+    },
+    {
+      "id": "ispace-night",
+      "orgId": "ispace",
+      "name": "ULTRA lander",
+      "type": "lander",
+      "summary": "ispace's entry in Night Shift. Its Mission 3, planned for 2028, lists a deployable blanket for surviving the night.",
+      "locationPrecision": "region",
+      "regionLabel": "Lunar surface (planned)",
+      "milestones": [],
+      "sharedGoalIds": [
+        "shared-night-shift"
+      ],
+      "rosterStatus": "listed",
+      "sources": [
+        {
+          "label": "ispace — Mission 3",
+          "url": "https://www.ispace-inc.com/mission-3/",
+          "retrievedAt": "2027-01-01"
+        }
+      ],
+      "visibility": "public"
+    },
+    {
       "id": "zeno-harmonia",
       "orgId": "zeno-power",
       "name": "Harmonia",
@@ -3163,9 +3278,7 @@
           ]
         }
       ],
-      "sharedGoalIds": [
-        "shared-night-shift"
-      ],
+      "sharedGoalIds": [],
       "rosterStatus": "listed",
       "sources": [
         {
@@ -3181,7 +3294,7 @@
       "orgId": "astrobotic",
       "name": "NITE",
       "type": "other",
-      "summary": "Astrobotic's non-nuclear lunar night power system — chemical and fuel-cell based — funded by a ~$2.8M NASA Tipping Point award. Thermal-vacuum testing at Penn State encountered leakage and an oxidizer pump failure under vacuum; assessed at roughly TRL 4.",
+      "summary": "Astrobotic's non-nuclear lunar night power system — chemical and fuel-cell based — funded by a ~$2.8M NASA Tipping Point award. Thermal-vacuum testing at Penn State encountered leakage and an oxidizer pump failure under vacuum; assessed at roughly TRL 4. In Night Shift this entry stands for any machine Voyager runs, including its CubeRover rovers and Griffin landers.",
       "locationPrecision": "region",
       "regionLabel": "Earth thermal-vacuum chamber (no committed lunar site)",
       "milestones": [
@@ -3219,7 +3332,7 @@
       "orgId": "venturi-space",
       "name": "Lunar-cycle battery",
       "type": "other",
-      "summary": "Venturi Space packs qualified across −240 °C to +130 °C, already endurance-tested over lunar cycles under vacuum. The 98% sustained-output rule forces oversizing; the scoreboard then shows what that costs in kilograms.",
+      "summary": "Venturi Space packs qualified across −240 °C to +130 °C, already endurance-tested over lunar cycles under vacuum.",
       "locationPrecision": "region",
       "regionLabel": "Earth thermal-vacuum chamber (no committed lunar site)",
       "milestones": [
@@ -3239,9 +3352,7 @@
           ]
         }
       ],
-      "sharedGoalIds": [
-        "shared-night-shift"
-      ],
+      "sharedGoalIds": [],
       "rosterStatus": "listed",
       "sources": [
         {
@@ -3277,9 +3388,7 @@
           ]
         }
       ],
-      "sharedGoalIds": [
-        "shared-night-shift"
-      ],
+      "sharedGoalIds": [],
       "rosterStatus": "listed",
       "sources": [
         {
@@ -3295,7 +3404,7 @@
       "orgId": "cnnc",
       "name": "Chang'e lunar RTG",
       "type": "other",
-      "summary": "The only organization besides Apollo with flight-proven lunar night electricity. Chang'e-4's Pu-238 RTG delivers 2.5 We plus 120 W thermal while the bus sleeps. State plutonium does not clear the prize's commercial procurement rule.",
+      "summary": "The only organization besides Apollo with flight-proven lunar night electricity. Chang'e-4's Pu-238 RTG delivers 2.5 We plus 120 W thermal while the bus sleeps.",
       "locationPrecision": "region",
       "regionLabel": "Earth thermal-vacuum chamber (no committed lunar site)",
       "milestones": [
@@ -3314,9 +3423,7 @@
           ]
         }
       ],
-      "sharedGoalIds": [
-        "shared-night-shift"
-      ],
+      "sharedGoalIds": [],
       "rosterStatus": "listed",
       "sources": [
         {
@@ -3352,9 +3459,7 @@
           ]
         }
       ],
-      "sharedGoalIds": [
-        "shared-night-shift"
-      ],
+      "sharedGoalIds": [],
       "rosterStatus": "listed",
       "sources": [
         {
@@ -3389,9 +3494,7 @@
           ]
         }
       ],
-      "sharedGoalIds": [
-        "shared-night-shift"
-      ],
+      "sharedGoalIds": [],
       "rosterStatus": "listed",
       "sources": [
         {
@@ -4140,86 +4243,76 @@
     },
     {
       "id": "shared-night-shift",
-      "title": "Night Shift — first machine that works through a lunar night",
-      "description": "Deliver at least 10 watts of electricity, continuously, for 354 hours, in a vacuum chamber colder than 100 kelvin, with nothing plugged in — and still be delivering the same 10 watts at the end. Publish the data. The 98% rule is a last-hour / first-hour slope limit, not a 9.8 W waiver: every rolling hour must stay ≥ 10.0 We. Unlike NASA Watts on the Moon (store and distribute night power), this is one unplugged article plus a commercial procurement rule. The slot is the power system, not the host lander. Firefly, Intuitive Machines, and ispace sit in the Open Field only if they bring their own article. State plutonium does not clear. Thermal wadis compete in the Open Field; mass and occupied volume are published so a warehouse-sized heat store cannot hide.",
+      "title": "Night Shift — first company machine that works through a lunar night",
+      "description": "Keep a machine working on the Moon through a full night, with at least 120 hours of unbroken darkness, and still have it working after sunrise. The machine can be a lander, a rover or a payload, and a company or university has to run it. It has to do something useful at least once a day in the dark, on its own power, and someone outside the company has to confirm it. These rules are a draft and can change until the prize opens.",
       "projectIds": [
-        "zeno-harmonia",
+        "astrolab-night",
+        "zeno-survive-the-night",
+        "lunar-outpost-night",
+        "firefly-night",
         "astrobotic-nite",
-        "venturi-lunar-battery",
-        "perpetual-atomics-endure",
-        "cnnc-lunar-rtg",
-        "rosatom-lunar-rtg",
-        "isro-barc-rhu"
+        "ispace-night"
       ],
       "criteria": [
         {
-          "id": "unplug",
-          "statement": "Nothing crosses the chamber boundary into the article except data",
-          "threshold": "No wall power, heat, propellant, coolant, gas, or mass during the window"
+          "id": "company-run",
+          "statement": "A company or university runs the machine",
+          "threshold": "Machines owned by a government agency, or run by a laboratory for one, do not count. The crew rovers Astrolab and Lunar Outpost are building for NASA do"
         },
         {
-          "id": "environment",
-          "statement": "Run in a lunar-night thermal-vacuum environment",
-          "threshold": "≤ 1×10⁻⁵ torr and ≤ 100 K shroud throughout, with published excursion limits"
+          "id": "full-night",
+          "statement": "Stay on the surface through one whole night",
+          "threshold": "≥ 120 hours of unbroken darkness around local midnight, starting after the prize opens"
         },
         {
-          "id": "ten-watts",
-          "statement": "Deliver useful electrical work continuously",
-          "threshold": "≥ 10.0 We averaged over every rolling 60-minute window for 354 hours, scored on the lower bound of the entrant's own measurement uncertainty rather than the raw reading"
+          "id": "clock-in",
+          "statement": "Do something useful every day in the dark",
+          "threshold": "A picture, a measurement of something outside itself, a move, a job for other equipment or a signal received on Earth, at least once in every 24-hour block. One missed block is forgiven, but not the last. A space agency's statement that it recorded data or transmitted throughout the night also counts"
         },
         {
-          "id": "sustained-output",
-          "statement": "Output is undiminished at the end of the night",
-          "threshold": "Mean power in the last hour ≥ 98% of mean power in the first hour. This is a slope limit, not a 9.8 W waiver — the 10.0 We rolling-hour floor is separate"
+          "id": "own-power",
+          "statement": "Run on its own power in the dark",
+          "threshold": "Nothing fed from a panel in sunlight by mast, cable or beam. Batteries, fuel cells, stored heat and radioisotopes are all allowed"
         },
         {
-          "id": "size-disclosure",
-          "statement": "Publish article mass and occupied chamber volume",
-          "threshold": "Weigh-in and convex envelope as mounted. Not a cap — a thermal wadi must be visible on the scoreboard"
+          "id": "after-sunrise",
+          "statement": "Still be working after sunrise",
+          "threshold": "At least one sign of work dated after the night ends"
         },
         {
-          "id": "independent-meters",
-          "statement": "Independent instruments, two site visits",
-          "threshold": "Day 0: weigh, seal, install the verifier's sensors. Day 15: check seals and take the files. Sensors must be traceably calibrated to ≤ 0.5% expanded uncertainty with the budget published, because a legitimately calibrated meter reading high is the cheapest way to pass without clearing the bar. Live telemetry and clock-in-frame video corroborate; they do not replace the meters"
-        },
-        {
-          "id": "procurable",
-          "statement": "The energy source can be bought",
-          "threshold": "Invoice or published price for the fuel or stored energy used in the run"
+          "id": "outside-word",
+          "statement": "Have someone outside the company confirm it",
+          "threshold": "A space agency with a stake in the flight, an outside party that received the signal, or a peer-reviewed paper or public data archive"
         }
       ],
       "targetWindow": {
-        "from": "2026",
+        "from": "2027",
         "to": "2030"
       },
       "market": {
         "status": "planned",
-        "resolutionAuthority": "senate",
-        "impliedOdds": {
-          "zeno-harmonia": 0.32,
-          "venturi-lunar-battery": 0.22,
-          "astrobotic-nite": 0.16,
-          "perpetual-atomics-endure": 0.12,
-          "cnnc-lunar-rtg": 0.08,
-          "isro-barc-rhu": 0.05,
-          "rosatom-lunar-rtg": 0.05
-        }
+        "resolutionAuthority": "senate"
       },
       "sources": [
         {
-          "label": "Zeno Power",
-          "url": "https://www.zenopower.com/",
-          "retrievedAt": "2026-09-04"
+          "label": "NASA — Moon Base Architecture User's Guide",
+          "url": "https://www.nasa.gov/wp-content/uploads/2026/04/moon-base-architecture-users-guide.pdf",
+          "retrievedAt": "2027-01-01"
         },
         {
-          "label": "NASA — Tipping Point partnerships",
-          "url": "https://www.nasa.gov/news-release/nasa-partners-with-american-companies-on-key-moon-exploration-tech/",
-          "retrievedAt": "2026-09-04"
+          "label": "NASA — Ignition",
+          "url": "https://www.nasa.gov/ignition/",
+          "retrievedAt": "2027-01-01"
         },
         {
-          "label": "NASA — Watts on the Moon Challenge",
-          "url": "https://www.nasa.gov/prizes-challenges-and-crowdsourcing/centennial-challenges/watts-on-the-moon-challenge/",
-          "retrievedAt": "2026-09-07"
+          "label": "NASA — Moon Base rovers and landers update",
+          "url": "https://www.nasa.gov/news-release/nasa-provides-update-on-moon-base-rovers-landers-missions/",
+          "retrievedAt": "2027-01-01"
+        },
+        {
+          "label": "World Nuclear News — Blue Ghost to carry nuclear power source",
+          "url": "https://world-nuclear-news.org/articles/blue-ghost-to-carry-nuclear-power-source-to-the-moon",
+          "retrievedAt": "2027-01-01"
         }
       ],
       "indexCategory": "power"

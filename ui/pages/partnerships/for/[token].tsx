@@ -1,6 +1,5 @@
 import {
   MOONDAO_PROOF,
-  NIGHT_SHIFT_OPERATIONS,
   OPERATIONS_COVERS,
   PARTNERSHIPS_EMAIL,
   PRIZE_STATUS_NOTE,
@@ -197,7 +196,6 @@ function PitchPage({ pitch, taken, token, internal }: PitchProps) {
             <p className={partner.lead}>
               Every sponsorship is split between the purse and the cost of running the prize.{' '}
               {OPERATIONS_COVERS}
-              {isNightShift && ` ${NIGHT_SHIFT_OPERATIONS}`}
             </p>
             <SponsorPackages
               packages={[offer, ...SPONSOR_PACKAGES.filter((item) => item.id !== offer.id)]}

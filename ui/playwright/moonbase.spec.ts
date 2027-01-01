@@ -25,7 +25,7 @@ for (const [name, viewport] of [
         /Who lands next/,
         /Whose rover drives first/,
         /Who finds water ice first/,
-        /Who keeps the power on all night/,
+        /Who works through the night first/,
       ]) {
         const row = page.getByRole('button', { name: question })
         await expect(row).toBeVisible()
