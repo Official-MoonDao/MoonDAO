@@ -155,6 +155,7 @@
     "scripts/profile-links.test.ts",
     "scripts/citizen-links.test.ts",
     "scripts/lock-form.test.ts",
+    "scripts/tailwind-lib-classes.test.ts",
     "scripts/hero-intro.test.ts",
     "scripts/home-moon-base.test.ts",
     "scripts/moonbase-panels.test.ts"

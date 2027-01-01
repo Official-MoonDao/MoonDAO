@@ -1,6 +1,13 @@
 module.exports = {
-  content: ['./pages/**/*.{js,ts,jsx,tsx}', './components/**/*.{js,ts,jsx,tsx}'],
-  // Used only from lib/, which `content` does not scan.
+  content: [
+    './pages/**/*.{js,ts,jsx,tsx}',
+    './components/**/*.{js,ts,jsx,tsx}',
+    // The files in lib/ that name classes the site uses. Only files listed here are read.
+    './lib/discord/*.tsx',
+    './lib/dashboard/dashboard-utils.ts/discord-config.ts',
+    './lib/nance/useProposalStatus.tsx',
+  ],
+  // Used only from files in lib/ that `content` does not list.
   safelist: [
     // lib/layout/variants.ts
     'max-w-[300px]',
@@ -9,10 +16,6 @@ module.exports = {
     'placeholder:text-slate-400',
     'focus:border-slate-500',
     'focus:ring-slate-500/20',
-    // lib/dashboard/dashboard-utils.ts/discord-config.ts
-    'text-moon-blue',
-    'text-orange-500',
-    'text-orange-700',
   ],
   theme: {
     extend: {
