@@ -232,6 +232,14 @@ describe('Citizen renewal reads', () => {
 
   before(function () {
     this.timeout(30_000) // compiles the readers
+    // CI holds the real credentials, and the free-month read would use them.
+    for (const key of ['UPSTASH_REDIS_URL', 'UPSTASH_REDIS_TOKEN']) {
+      const saved = process.env[key]
+      delete process.env[key]
+      restore.push(() => {
+        if (saved !== undefined) process.env[key] = saved
+      })
+    }
     const stub = (path: string, values: Record<string, unknown>) => {
       const id = require.resolve(path)
       const previous = require.cache[id]
