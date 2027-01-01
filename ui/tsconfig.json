@@ -108,5 +108,5 @@
     "pages/api/nodemailer",
     "next-sitemap.config.js"
   ],
-  "exclude": ["node_modules", "archive", "playwright", "playwright.config.ts"]
+  "exclude": ["node_modules", "playwright", "playwright.config.ts"]
 }

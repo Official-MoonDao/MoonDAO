@@ -14,7 +14,7 @@ keep comments concise and actionable.
 - `xp/` — Foundry/Solidity contracts (OpenZeppelin). `xp/lib/**` is vendored
   dependencies — **do not review or flag anything under the vendored Solidity
   `lib/` dirs (`xp/lib/**`, `subscription-contracts/lib/**`, `fee-hook/lib/**`),
-  `node_modules/**`, `ui/archive/**`, or the generated ABI files in
+  `node_modules/**`, or the generated ABI files in
   `ui/const/abis/**`. Note: `ui/lib/**` is FIRST-PARTY app code — review it
   normally.**
 - `ui/const/` — shared config: contract `*_ADDRESSES` keyed by chain slug, ABIs
@@ -110,7 +110,7 @@ keep comments concise and actionable.
 
 - Vendored / generated paths only: the Solidity `lib/` deps (`xp/lib/**`,
   `subscription-contracts/lib/**`, `fee-hook/lib/**`), `node_modules/**`,
-  `ui/archive/**`, the ABI JSON in `ui/const/abis/**`, build output (`.next/`,
+  the ABI JSON in `ui/const/abis/**`, build output (`.next/`,
   `out/`), and Cypress fixtures. Do NOT add a blanket `**/lib/**` or `**/*.json`
   ignore — `ui/lib/**` is first-party code and JSON configs (tsconfig, prettier,
   package.json) should still be reviewed.

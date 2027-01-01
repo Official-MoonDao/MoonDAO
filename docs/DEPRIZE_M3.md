@@ -54,7 +54,7 @@ DePrizeMint.bet()
 
 ### Why "quantity + maxCost + refund"
 
-LMSR prices a *quantity* of outcome tokens, not a fixed spend. The frontend derives `qty` from the bettor's desired ETH (via `calcNetCost`, the pattern in the archived `ui/archive/components/betting/Market.tsx`). The Gnosis `MarketMaker.trade` charges `calcNetCost(amounts) + calcMarketFee(calcNetCost(amounts))` — i.e. `calcNetCost` **excludes** the 1% LMSR fee — so the router funds, approves, and caps `maxCost` against that fee-inclusive total. Both calls are atomic in the same tx (and `calcMarketFee` uses identical integer math), so the computed `cost` equals exactly what the market pulls; any unspent ETH is refunded. `maxCost` is the explicit slippage cap.
+LMSR prices a *quantity* of outcome tokens, not a fixed spend. The frontend derives `qty` from the bettor's desired ETH (via `calcNetCost`, the pattern in the old betting page, since deleted). The Gnosis `MarketMaker.trade` charges `calcNetCost(amounts) + calcMarketFee(calcNetCost(amounts))` — i.e. `calcNetCost` **excludes** the 1% LMSR fee — so the router funds, approves, and caps `maxCost` against that fee-inclusive total. Both calls are atomic in the same tx (and `calcMarketFee` uses identical integer math), so the computed `cost` equals exactly what the market pulls; any unspent ETH is refunded. `maxCost` is the explicit slippage cap.
 
 ### Why `trade` and not `tradeWithTWAP`
 

@@ -31,7 +31,7 @@ forbidden. But complex tasks genuinely require reading more, and that is expecte
   enough to understand the pattern. Do not read the entire feature folder.
 
 ## Hard limits — always apply regardless of task type
-- NEVER read `node_modules`, `.next`, `yarn.lock`, `package-lock.json`, `archive/`, `public/`,
+- NEVER read `node_modules`, `.next`, `yarn.lock`, `package-lock.json`, `public/`,
   or generated artifacts.
 - Do not read files outside the task's domain without a specific reason.
 - If genuinely blocked after targeted searching, ask one precise question rather than
