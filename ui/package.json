@@ -55,6 +55,7 @@
     "export:deprize-compliance": "tsx --tsconfig tsconfig.json scripts/export-deprize-compliance-log.ts",
     "discord:register": "tsx --tsconfig tsconfig.json scripts/register-discord-commands.ts",
     "analytics:entry-path": "tsx --tsconfig tsconfig.json scripts/register-ga4-entry-path.ts",
+    "safe:queue": "tsx --tsconfig tsconfig.json scripts/propose-safe-queue.ts",
     "deprize:signer-tx": "tsx --tsconfig tsconfig.json scripts/build-deprize-signer-tx.ts",
     "deprize:deny": "tsx --tsconfig tsconfig.json scripts/deprize-wallet-deny.ts",
     "deprize:redeploy-h01": "tsx --tsconfig tsconfig.json scripts/redeploy-h01-markets.ts"
