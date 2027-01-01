@@ -230,7 +230,7 @@ export default function MoonbaseTour() {
               visual={<BetScene variant="tour" active={activeId === 'bet'} />}
             >
               A share costs the current chance and pays 1 ETH if that team wins.
-              <span className="mt-1 block text-xs text-white/50">
+              <span className="mt-2 block text-sm text-white/80">
                 {DEPRIZE_AVAILABILITY_LEGEND}
               </span>
             </TourCard>
