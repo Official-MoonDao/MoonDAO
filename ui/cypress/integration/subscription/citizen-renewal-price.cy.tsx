@@ -41,6 +41,8 @@ const read = ({ contract, method, params }: any) => {
       return at === V3 ? !chain.v3Open : chain.v3Open
     case 'referralBps':
       return BigInt(100)
+    case 'hasPaid':
+      return false
     case 'yearPriceWei':
       return FULL
     case 'mooneyWei':
