@@ -6,6 +6,7 @@ import { Toaster } from 'react-hot-toast'
 import { readContract, sendAndConfirmTransaction } from 'thirdweb'
 import { rememberRenewalPaid, takeRenewalPaid } from '@/lib/subscription/renewalPaid'
 import * as WalletHooks from '@/lib/wallet/hooks'
+import '../../../styles/globals.css'
 
 const ETH = BigInt('1000000000000000000')
 const YEAR = 31_536_000
@@ -126,8 +127,8 @@ describe('Checking a renewal again before it is paid', () => {
   })
 })
 
-describe('The renewal page after a payment', () => {
-  const mountPage = () => {
+describe('The renewal page', () => {
+  const mountPage = (image: string | null = null) => {
     cy.mountNextRouter('/renew/team/4')
     cy.mount(
       <TestnetProviders>
@@ -136,7 +137,7 @@ describe('The renewal page after a payment', () => {
             kind: 'team',
             tokenId: '4',
             name: 'Team 4',
-            image: null,
+            image,
             owner: account.address,
             expiresAt: ENDS + YEAR,
             free: false,
@@ -149,6 +150,24 @@ describe('The renewal page after a payment', () => {
     )
     cy.contains('h1', 'Team 4').should('be.visible')
   }
+
+  it('lines the picture up with the title under it', () => {
+    cy.intercept('**/*picture*', {
+      headers: { 'content-type': 'image/svg+xml' },
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="224" height="224"/>',
+    })
+    mountPage('ipfs://picture')
+    cy.contains('h1', 'Team 4').then(([title]) =>
+      cy
+        .get('img[alt="Team 4"]')
+        .should(([picture]) =>
+          expect(picture.getBoundingClientRect().left).to.be.closeTo(
+            title.getBoundingClientRect().left,
+            1
+          )
+        )
+    )
+  })
 
   it('says the payment was received, once', () => {
     cy.then(() => rememberRenewalPaid('team', '4'))
