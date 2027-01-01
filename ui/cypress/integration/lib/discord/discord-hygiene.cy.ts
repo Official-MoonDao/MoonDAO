@@ -20,11 +20,9 @@ describe('discord G1 hygiene', () => {
     'lib/discord/handleInteraction.ts',
     'lib/discord/prizeArg.ts',
     'lib/discord/outcomeLabels.ts',
-    'lib/discord/oddsWireStore.ts',
+    'lib/discord/commandRedis.ts',
     'pages/api/discord/interactions.ts',
     'pages/api/discord/send.ts',
-    'pages/api/cron/deprize-odds-wire.ts',
-    'lib/deprize/oddsWire.ts',
   ].map((rel) => path.join(UI_ROOT, rel))
 
   it('does not call evaluateEligibility, forecast POST, or the browser send helper', () => {

@@ -16,7 +16,6 @@ describe('compliance export scan boundary', () => {
     for (const pattern of matches) {
       expect(pattern.startsWith('deprize:'), pattern).to.equal(true)
       expect(pattern.startsWith('forecast:'), pattern).to.equal(false)
-      expect(pattern.includes('oddswire'), pattern).to.equal(false)
       expect(pattern.startsWith('@upstash/ratelimit'), pattern).to.equal(false)
     }
   })
@@ -28,7 +27,7 @@ describe('compliance export scan boundary', () => {
     }
     for (const pattern of matches) {
       expect(wouldMatch(pattern, 'forecast:user:1')).to.equal(false)
-      expect(wouldMatch(pattern, 'deprize:oddswire:latest')).to.equal(false)
+      expect(wouldMatch(pattern, 'deprize:discord:rl:1')).to.equal(false)
       expect(wouldMatch(pattern, '@upstash/ratelimit:ip')).to.equal(false)
     }
   })

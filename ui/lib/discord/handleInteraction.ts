@@ -7,11 +7,10 @@ import {
 } from '@/lib/deprize/competitions'
 import { DEPRIZE_AVAILABILITY_LEGEND, UNIT } from '@/lib/deprize/constants'
 import { DePrizeState } from '@/lib/deprize/constants'
-import { ODDS_ACK_BUDGET_MS } from '@/lib/deprize/oddsWire'
 import { readServerMarket } from '@/lib/deprize/serverMarket'
+import { discordGuildThrottleKey, getDiscordCommandRedis } from '@/lib/discord/commandRedis'
 import { escapeDiscordUserText } from '@/lib/discord/escapeUserText'
 import { gmLeaderboardEmbed, gmStreakMessage } from '@/lib/discord/gmStreak'
-import { discordGuildThrottleKey, getOddsWireRedis } from '@/lib/discord/oddsWireStore'
 import { deprizeOutcomeLabels } from '@/lib/discord/outcomeLabels'
 import { DEFAULT_DEPRIZE_CHAIN, parsePrizeArg } from '@/lib/discord/prizeArg'
 import { verifyDiscordRequest } from '@/lib/discord/verifyInteraction'
@@ -19,6 +18,7 @@ import { forecastChainId } from '@/lib/forecasts/constants'
 
 const GUILD_THROTTLE_PER_MIN = 30
 const SKEW_SEC = 300
+const ODDS_ACK_BUDGET_MS = 2000
 
 function readRawBody(req: NextApiRequest): Promise<Buffer> {
   return new Promise((resolve, reject) => {
@@ -71,7 +71,7 @@ export const config = {
 export type InteractionDeps = {
   readMarket?: typeof readServerMarket
   nowMs?: () => number
-  redis?: ReturnType<typeof getOddsWireRedis>
+  redis?: ReturnType<typeof getDiscordCommandRedis>
 }
 
 export async function handleDiscordInteraction(
@@ -122,7 +122,7 @@ export async function handleDiscordInteraction(
   }
 
   const guildId = String(body?.guild_id || body?.member?.user?.id || body?.user?.id || 'unknown')
-  const redis = deps.redis ?? getOddsWireRedis()
+  const redis = deps.redis ?? getDiscordCommandRedis()
   if (redis) {
     const key = discordGuildThrottleKey(guildId)
     const n = Number(await redis.incr(key))
