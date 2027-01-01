@@ -216,7 +216,7 @@ the prize opens.
 | Survive-the-Night package | Zeno Power | A 5-watt americium heater with its own electronics and radio, booked on a Blue Ghost lander no earlier than 2028 |
 | Pegasus and MAPP | Lunar Outpost | NASA awarded it $220 million to build and deliver Pegasus, which is meant to run for up to a year |
 | Blue Ghost landers | Firefly Aerospace | Blue Ghost Mission 1 kept working for about five hours after sunset in March 2025 |
-| CubeRover, Griffin, and NITE | Voyager Technologies (formerly Astrobotic) | NASA has funded its work on keeping small rovers and payloads alive at night |
+| CubeRover, Griffin, and NITE | Voyager Lunar Systems (formerly Astrobotic, owned by Voyager Technologies) | NASA has funded its work on keeping small rovers and payloads alive at night |
 | ULTRA lander | ispace | Its 2028 mission lists a deployable blanket for surviving the night |
 | Open Field | Any other company or university | |
 

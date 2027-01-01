@@ -4257,7 +4257,7 @@
         {
           "id": "company-run",
           "statement": "A company or university runs the machine",
-          "threshold": "Machines owned by a government agency, or run by a laboratory for one, do not count"
+          "threshold": "Machines owned by a government agency, or run by a laboratory for one, do not count. The crew rovers Astrolab and Lunar Outpost are building for NASA do"
         },
         {
           "id": "full-night",

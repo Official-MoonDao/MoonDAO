@@ -148,7 +148,7 @@ export const SPONSORED_PRIZES: readonly SponsoredPrize[] = [
       },
       {
         title: 'Run by a company',
-        detail: 'Companies and universities can win. Government machines cannot.',
+        detail: 'Companies and universities can win. Government agencies cannot.',
       },
       {
         title: 'Confirmed by others',
