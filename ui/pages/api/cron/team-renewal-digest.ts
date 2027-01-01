@@ -10,8 +10,9 @@ export const config = { maxDuration: 60 }
 
 /**
  * Weekly note to operators about Teams due to renew. It goes to the private
- * channel in TEAM_RENEWAL_CHANNEL_ID and never to a Team. Without that channel,
- * or without live=1, it only reports counts.
+ * channel in TEAM_RENEWAL_CHANNEL_ID and never to a Team. Without live=1 it only
+ * reports counts. A live run with something to post and no channel fails, so the
+ * missing setting is noticed.
  */
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'POST') {
@@ -40,10 +41,19 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       unread: pipeline.unreadCount,
       nothingDue: content === null,
     }
-    if (!content || !live || !configured)
-      return res.status(200).json({ ok: true, posted: false, ...summary })
+    if (!content || !live) return res.status(200).json({ ok: true, posted: false, ...summary })
+    if (!configured) {
+      const message = channelId
+        ? 'TEAM_RENEWAL_CHANNEL_ID is not a Discord channel ID'
+        : 'TEAM_RENEWAL_CHANNEL_ID is not set'
+      return res.status(503).json({ ok: false, posted: false, message, ...summary })
+    }
     const result = await postDiscordChannelMessage({ channelId, content })
-    return res.status(result.ok ? 200 : 502).json({ ok: result.ok, posted: result.ok, ...summary })
+    if (!result.ok) {
+      const message = `Discord post failed: ${result.reason}`
+      return res.status(502).json({ ok: false, posted: false, message, ...summary })
+    }
+    return res.status(200).json({ ok: true, posted: true, ...summary })
   } catch (error) {
     console.error('[team-renewal-digest]', error)
     return res.status(502).json({ ok: false, message: 'Team renewals could not be read' })

@@ -193,6 +193,115 @@ describe('Team names in the digest', () => {
   })
 })
 
+describe('Team renewal digest route', () => {
+  const CHANNEL = '123456789012345678'
+  const realFetch = global.fetch
+  const restore: (() => void)[] = []
+  let handler: (req: any, res: any) => Promise<any>
+  let terms: MembershipTerm[]
+  let discordStatus: number
+  let posts: string[]
+
+  before(function () {
+    this.timeout(30_000) // compiles the route
+    const stub = (path: string, values?: Record<string, unknown>) => {
+      const id = require.resolve(path)
+      const previous = require.cache[id]
+      if (values) require.cache[id] = { id, filename: id, loaded: true, exports: values } as any
+      else delete require.cache[id]
+      restore.push(() => {
+        if (previous) require.cache[id] = previous
+        else delete require.cache[id]
+      })
+    }
+    for (const key of ['CRON_SECRET', 'DISCORD_BOT_TOKEN', 'TEAM_RENEWAL_CHANNEL_ID']) {
+      const saved = process.env[key]
+      restore.push(() => {
+        if (saved === undefined) delete process.env[key]
+        else process.env[key] = saved
+      })
+    }
+    stub('../lib/etherscan', { getETHPrice: async () => 1500 })
+    stub('../lib/subscription/renewalPipelineRead', {
+      loadMembershipTerms: async () => ({ terms }),
+    })
+    stub('../pages/api/cron/team-renewal-digest')
+    handler = require('../pages/api/cron/team-renewal-digest').default
+  })
+  after(() => {
+    global.fetch = realFetch
+    restore.forEach((undo) => undo())
+  })
+  beforeEach(() => {
+    process.env.CRON_SECRET = 'secret'
+    process.env.DISCORD_BOT_TOKEN = 'token'
+    delete process.env.TEAM_RENEWAL_CHANNEL_ID
+    terms = [{ ...team('1', null), expiresAt: Math.floor(Date.now() / 1000) + 10 * DAY_SECONDS }]
+    discordStatus = 200
+    posts = []
+    global.fetch = (async (url: string) => {
+      posts.push(url)
+      return new Response('{"id":"1"}', { status: discordStatus })
+    }) as any
+  })
+
+  async function call(query: Record<string, string>) {
+    const res: any = {
+      setHeader() {},
+      status(code: number) {
+        res.statusCode = code
+        return res
+      },
+      json(body: unknown) {
+        res.body = body
+        return res
+      },
+    }
+    await handler({ method: 'POST', headers: { authorization: 'Bearer secret' }, query }, res)
+    return { status: res.statusCode, body: res.body }
+  }
+
+  it('fails a live run when the channel is not set', async () => {
+    const { status, body } = await call({ live: '1' })
+    expect(status).to.equal(503)
+    expect(body).to.include({ ok: false, message: 'TEAM_RENEWAL_CHANNEL_ID is not set', teams: 1 })
+    process.env.TEAM_RENEWAL_CHANNEL_ID = '#renewals'
+    expect((await call({ live: '1' })).body.message).to.equal(
+      'TEAM_RENEWAL_CHANNEL_ID is not a Discord channel ID'
+    )
+    expect(posts).to.have.length(0)
+  })
+
+  it('still reports counts on a dry run without a channel', async () => {
+    const { status, body } = await call({})
+    expect(status).to.equal(200)
+    expect(body).to.include({ ok: true, posted: false, configured: false, live: false, teams: 1 })
+  })
+
+  it('stays green when nothing is due', async () => {
+    terms = []
+    const { status, body } = await call({ live: '1' })
+    expect(status).to.equal(200)
+    expect(body).to.include({ ok: true, posted: false, nothingDue: true })
+  })
+
+  it('posts when the channel is set, and says why when Discord refuses', async () => {
+    process.env.TEAM_RENEWAL_CHANNEL_ID = CHANNEL
+    expect((await call({ live: '1' })).body).to.include({ ok: true, posted: true })
+    expect(posts).to.deep.equal([`https://discord.com/api/v10/channels/${CHANNEL}/messages`])
+    const realError = console.error
+    console.error = () => {}
+    try {
+      discordStatus = 403
+      const { status, body } = await call({ live: '1' })
+      expect(status).to.equal(502)
+      expect(body.message).to.equal('Discord post failed: discord-rejected')
+    } finally {
+      console.error = realError
+    }
+  })
+})
+
 describe('trimEth', () => {
   it('formats amounts for people', () => {
     expect(trimEth(0.36)).to.equal('0.36')

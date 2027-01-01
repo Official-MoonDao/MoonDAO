@@ -2,7 +2,7 @@ name: Team renewal digest
 permissions:
   contents: read
 # Mondays at 14:23 UTC. Posts to the operators' private Discord channel in
-# TEAM_RENEWAL_CHANNEL_ID. Until that is set on the site, nothing is posted.
+# TEAM_RENEWAL_CHANNEL_ID. Until that is set on the site, a run with Teams due fails.
 on:
   schedule:
     - cron: '23 14 * * 1'
@@ -40,7 +40,8 @@ jobs:
             -H "Authorization: Bearer ${CRON_SECRET}" \
             -H "Accept: application/json" || true)"
           if [ "$http_code" != "200" ]; then
-            echo "Team renewal digest HTTP ${http_code}" >&2
+            reason="$(jq -r '.message // empty' "$body_file" 2>/dev/null || true)"
+            echo "::error::Team renewal digest HTTP ${http_code}${reason:+: ${reason}}"
             exit 1
           fi
           # Counts only. Team names stay in Discord.
