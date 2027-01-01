@@ -73,9 +73,9 @@ import { headerOrBodyToken, isValidEvmAddress } from '@/lib/privy/requestAuth'
 import { L2_GAS_BUDGET_WEI, starterGasWei } from '@/lib/rpc/gasBudget'
 import {
   checkoutProfileTuple,
+  citizenPayment,
   resolveCitizenCheckout,
   quoteMinMooneyOut,
-  walletPaymentForTreasury,
 } from '@/lib/subscription/citizenCheckout'
 import { escapeSingleQuotes } from '@/lib/tableland/cleanData'
 import queryTable from '@/lib/tableland/queryTable'
@@ -277,8 +277,8 @@ async function readTreasuryPrice(address: string): Promise<bigint> {
 }
 
 async function quotedInviteFullPrice(address: string): Promise<bigint> {
-  const treasury = await readTreasuryPrice(address)
-  return walletPaymentForTreasury(chain, treasury, serverClient)
+  const treasuryWei = await readTreasuryPrice(address)
+  return (await citizenPayment(chain, { wallet: address, treasuryWei }, serverClient)).total
 }
 
 async function loadDiscountPayment(txHash: string): Promise<LoadedPayment | null> {
@@ -973,11 +973,11 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       const checkout = await resolveCitizenCheckout(chain, serverClient)
       const useCheckout = Boolean(checkout)
       // A partial invite already paid the discounted wallet total to the
-      // sponsor. One quarter of that payment buys MOONEY. Fully sponsored
-      // invites buy none.
+      // sponsor. The same share of it buys MOONEY as of a full price. Fully
+      // sponsored invites buy none.
       const stakeWei =
-        useCheckout && partialDiscount && discountPayment
-          ? discountPayment.valueWei / BigInt(4)
+        checkout && partialDiscount && discountPayment
+          ? (discountPayment.valueWei * checkout.mooneyWei) / checkout.yearWei
           : BigInt(0)
       const mintValueWei = useCheckout ? treasury + stakeWei : treasury
       if (sponsorBalanceWei !== null && sponsorBalanceWei < mintValueWei + MIN_SPONSOR_GAS_WEI) {

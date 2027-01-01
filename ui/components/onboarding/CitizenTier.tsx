@@ -5,7 +5,7 @@ import { useContext } from 'react'
 import toast from 'react-hot-toast'
 import { getContract, readContract } from 'thirdweb'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
-import { useCitizenCheckoutLive } from '@/lib/subscription/citizenCheckout'
+import { useCitizenMooneyShare } from '@/lib/subscription/citizenCheckout'
 import useYearQuote from '@/lib/subscription/useYearQuote'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import ChainContextV5 from '@/lib/thirdweb/chain-context-v5'
@@ -21,7 +21,7 @@ type CitizenTierProps = {
 const CitizenTier = ({ setSelectedTier, compact = false }: CitizenTierProps) => {
   const { selectedChain } = useContext(ChainContextV5)
   const quote = useYearQuote('citizen')
-  const stakeIncluded = useCitizenCheckoutLive()
+  const mooneyShare = useCitizenMooneyShare()
   const chainSlug = getChainSlug(selectedChain)
   const account = useActiveAccount()
   const address = account?.address
@@ -80,7 +80,7 @@ const CitizenTier = ({ setSelectedTier, compact = false }: CitizenTierProps) => 
         type="citizen"
         compact={compact}
         gateOnAuth={false}
-        priceNote={`${annualPaymentTerms} ${citizenVotingTerms(stakeIncluded)}`}
+        priceNote={`${annualPaymentTerms} ${citizenVotingTerms(mooneyShare)}`}
       />
     </div>
   )

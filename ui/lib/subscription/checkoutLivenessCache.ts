@@ -1,23 +1,28 @@
 /**
- * Remember a CitizenCheckout liveness read.
+ * Remember a CitizenCheckout read.
  *
- * Only a positive result sticks. poolFee() is called on a CREATE2 address
- * that has no code until the pricing Safe batch, and that batch also rejects
- * direct citizen mints. Keeping a miss would leave the app on the closed path.
+ * Only a real answer is kept. A failed read, or one that found nothing, is
+ * dropped as soon as it lands, so the app never stays on a closed checkout
+ * because of one bad answer. With `ttlMs` a real answer is dropped after that
+ * time too, for reads whose answer changes when the Admin Safe acts.
  */
-export function rememberCheckoutLiveness(
-  cache: Map<string, Promise<boolean>>,
+export function rememberCheckoutLiveness<T>(
+  cache: Map<string, Promise<T>>,
   key: string,
-  pending: Promise<boolean>
-): Promise<boolean> {
+  pending: Promise<T>,
+  ttlMs?: number
+): Promise<T> {
   cache.set(key, pending)
-  void pending.then(
-    (live) => {
-      if (!live && cache.get(key) === pending) cache.delete(key)
-    },
-    () => {
-      if (cache.get(key) === pending) cache.delete(key)
+  const drop = () => {
+    if (cache.get(key) === pending) cache.delete(key)
+  }
+  void pending.then((answer) => {
+    if (!answer) drop()
+    else if (ttlMs !== undefined) {
+      // A server must not stay alive for this.
+      const timer: any = setTimeout(drop, ttlMs)
+      timer?.unref?.()
     }
-  )
+  }, drop)
   return pending
 }

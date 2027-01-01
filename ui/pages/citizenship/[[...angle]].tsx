@@ -247,7 +247,7 @@ export default function Citizenship({
     <CitizenOfferCard
       ref={offerRef}
       price={price}
-      cardCheckoutLive={offer.cardCheckoutLive}
+      mooneyShare={offer.mooneyShare}
       href={JOIN_HREF}
       benefits={isSeat ? SEAT_OFFER_BENEFITS : OFFER_BENEFITS}
       art={
@@ -291,7 +291,7 @@ export default function Citizenship({
             }
             title={headline.title}
             subtitle={headline.sub}
-            includesMooney={offer.cardCheckoutLive}
+            mooneyShare={offer.mooneyShare}
           />
         )}
       </div>

@@ -1,14 +1,12 @@
 import { IdentificationIcon, WalletIcon } from '@heroicons/react/24/outline'
 import { DEFAULT_CHAIN_V5 } from 'const/config'
+import { mooneySharePhrase } from 'const/joinPageContent'
 import { useRouter } from 'next/router'
 import { useEffect, useState } from 'react'
 import { readContract, toEther } from 'thirdweb'
 import { trackJoinCtaClick } from '@/lib/analytics/ga4'
 import { L2_GAS_BUDGET_ETH } from '@/lib/rpc/gasBudget'
-import {
-  useCitizenCheckoutLive,
-  walletPaymentForTreasury,
-} from '@/lib/subscription/citizenCheckout'
+import { citizenPayment, useCitizenMooneyShare } from '@/lib/subscription/citizenCheckout'
 import viemChains from '@/lib/viem/viemChains'
 import { useFundWallet } from '@/lib/wallet/hooks'
 import ProfileSection from '../profile/ProfileSection'
@@ -23,7 +21,7 @@ export default function GuestActions({ address, nativeBalance, citizenContract }
   const [failed, setFailed] = useState(false)
 
   const { fundWallet } = useFundWallet()
-  const checkoutLive = useCitizenCheckoutLive()
+  const mooneyShare = useCitizenMooneyShare()
 
   useEffect(() => {
     let cancelled = false
@@ -35,11 +33,11 @@ export default function GuestActions({ address, nativeBalance, citizenContract }
           params: [address, 365 * 24 * 60 * 60],
         })
 
-        const pay = await walletPaymentForTreasury(
-          citizenContract.chain ?? DEFAULT_CHAIN_V5,
-          BigInt(cost.toString())
-        )
-        if (!cancelled) setTotalCost(Number(toEther(pay)) + L2_GAS_BUDGET_ETH)
+        const { total } = await citizenPayment(citizenContract.chain ?? DEFAULT_CHAIN_V5, {
+          wallet: address,
+          treasuryWei: BigInt(cost.toString()),
+        })
+        if (!cancelled) setTotalCost(Number(toEther(total)) + L2_GAS_BUDGET_ETH)
       } catch (error) {
         console.error('Failed to read the citizenship price:', error)
         if (!cancelled) setFailed(true)
@@ -99,8 +97,10 @@ export default function GuestActions({ address, nativeBalance, citizenContract }
               <span className={styles.tileTitle}>Add funds</span>
               <span className={styles.tileText}>
                 To become a Citizen you need enough for one year, plus a small network fee.
-                {checkoutLive &&
-                  ' A quarter of the yearly fee buys MOONEY, and you can claim its voting power from your dashboard.'}
+                {mooneyShare &&
+                  ` ${mooneySharePhrase(
+                    mooneyShare
+                  )} of the yearly fee buys MOONEY, and you can claim its voting power from your dashboard.`}
               </span>
             </span>
           </button>

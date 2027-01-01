@@ -1,6 +1,6 @@
 import { useContext } from 'react'
 import CitizenContext from '@/lib/citizen/citizen-context'
-import { useCitizenCheckoutLive } from '@/lib/subscription/citizenCheckout'
+import { useCitizenMooneyShare } from '@/lib/subscription/citizenCheckout'
 import type { YearQuote } from '@/lib/subscription/publicYearPrice'
 import useYearQuote from '@/lib/subscription/useYearQuote'
 
@@ -18,7 +18,8 @@ export type CitizenYearQuote = YearQuote & {
 export default function useCitizenOffer(serverQuote?: CitizenYearQuote) {
   const { citizen } = useContext(CitizenContext)
   const quote = useYearQuote('citizen', serverQuote)
-  const cardCheckoutLive = useCitizenCheckoutLive()
+  const liveMooneyShare = useCitizenMooneyShare()
+  const mooneyShare = liveMooneyShare ?? serverQuote?.mooneyShare ?? null
   const isCitizen = !!citizen
 
   return {
@@ -29,11 +30,13 @@ export default function useCitizenOffer(serverQuote?: CitizenYearQuote) {
     yearEthLabel: quote.yearEth ? `${Number(quote.yearEth.toFixed(4))} ETH` : null,
     /** Today's dollar value, or null when nothing real is available to quote. */
     quotedUsd: quote.yearUsd,
-    /** How much of `quotedUsd` comes back as MOONEY, or null when it can't be worked out. */
-    mooneyUsd: Math.round((quote.yearUsd ?? 0) * (serverQuote?.mooneyShare ?? 0)) || null,
+    /** How much of the price buys MOONEY, from 0 to 1, or null when it can't be worked out. */
+    mooneyShare,
+    /** The same in dollars. */
+    mooneyUsd: Math.round((quote.yearUsd ?? 0) * (mooneyShare ?? 0)) || null,
     yearLabel: quote.label,
     perMonthUsd: quote.yearUsd ? Math.max(1, Math.round(quote.yearUsd / 12)) : null,
-    cardCheckoutLive,
+    cardCheckoutLive: liveMooneyShare !== null,
   }
 }
 

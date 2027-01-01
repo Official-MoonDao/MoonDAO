@@ -1,4 +1,5 @@
 import { DEFAULT_CHAIN_V5, USDC_ADDRESSES } from 'const/config'
+import { mooneySharePhrase } from 'const/joinPageContent'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -29,17 +30,18 @@ import { matchesOnrampReturnIntent, readOnrampReturnIntent } from '@/lib/onramp/
 import { ARBITRUM_CHAIN_ID } from '@/lib/privy/swapTokens'
 import { useGasPrice } from '@/lib/rpc/useGasPrice'
 import {
+  citizenPayment,
+  formatEthAmount,
+  MAX_CITIZEN_YEARS,
   resolveCitizenCheckout,
-  quoteMinMooneyOut,
   unlockedStakeFromReceipt,
-  walletPaymentForTreasury,
 } from '@/lib/subscription/citizenCheckout'
 import { rememberUnlockedCitizenshipMooney } from '@/lib/subscription/citizenshipMooneyClaim'
+import { citizenRenewalCall } from '@/lib/subscription/renewCitizen'
 import {
   SECONDS_PER_YEAR,
   buildRenewSubscriptionCall,
   renewalChange,
-  renewalDurationSeconds,
   toRenewalValue,
 } from '@/lib/subscription/renewSubscription'
 import {
@@ -169,9 +171,13 @@ export function SubscriptionModal({
         params: [address, quotedYears * SECONDS_PER_YEAR],
       })
     )
-    const total =
-      type === 'citizen' ? await walletPaymentForTreasury(DEFAULT_CHAIN_V5, treasury) : treasury
-    return { treasury, total }
+    if (type !== 'citizen' || !address) return { treasury, total: treasury }
+    const { total, mooney, laterYear } = await citizenPayment(DEFAULT_CHAIN_V5, {
+      wallet: address,
+      treasuryWei: treasury,
+      years: quotedYears,
+    })
+    return { treasury: total - mooney, total, laterYear }
   }
 
   const {
@@ -231,10 +237,14 @@ export function SubscriptionModal({
 
   const payEth = payCost != null ? Number(toEther(payCost)) : 0
   const { data: costUsd, ethPrice } = useETHPrice(payEth, 'ETH_TO_USD')
+  const inEthAndUsd = (wei: bigint) =>
+    `${formatEthAmount(wei)} ETH${
+      ethPrice ? ` (about $${Math.round((Number(wei) / 1e18) * ethPrice)})` : ''
+    }`
 
   // Renewal is paid on Arbitrum only, so check the Arbitrum balance directly
   // rather than whatever chain the wallet happens to be on. Citizens pay the
-  // checkout total (membership plus the MOONEY quarter) once that contract is live.
+  // checkout total (membership plus MOONEY).
   const getShortfallWei = useCallback(async () => {
     if (!address) return BigInt(0)
     // Not zero: that would say the wallet can already afford it.
@@ -345,20 +355,15 @@ export function SubscriptionModal({
 
       let receipt: any
       if (useCheckout) {
-        const duration = renewalDurationSeconds(years)
-        const tokenId = nft?.metadata?.id ?? nft?.id
         receipt = await sendAndConfirmTransaction({
           account,
-          transaction: prepareContractCall({
-            contract: checkout!.contract,
-            method: 'renew' as string,
-            params: [
-              tokenId,
-              duration,
-              await quoteMinMooneyOut(DEFAULT_CHAIN_V5, total - treasury),
-            ],
-            value: total,
-          }),
+          transaction: prepareContractCall(
+            await citizenRenewalCall(checkout!, {
+              tokenId: nft?.metadata?.id ?? nft?.id,
+              years,
+              quote: { treasury, total },
+            })
+          ),
         })
         const unlocked = unlockedStakeFromReceipt(receipt)
         if (unlocked && unlocked > BigInt(0)) {
@@ -633,7 +638,9 @@ export function SubscriptionModal({
           </dl>
           {priceFailed && (
             <p className={form.hint} role="status">
-              Without the price you can’t extend yet.{' '}
+              {type === 'citizen' && quotedYears > MAX_CITIZEN_YEARS
+                ? `You can add up to ${MAX_CITIZEN_YEARS} years at a time. `
+                : 'Without the price you can’t extend yet. '}
               <button
                 type="button"
                 className={form.quiet}
@@ -648,10 +655,17 @@ export function SubscriptionModal({
             payCost != null &&
             subscriptionCost != null &&
             payCost > subscriptionCost && (
-              <p className={form.hint}>
-                A quarter of this buys MOONEY in this payment. A one-year extension is 0.036 ETH.
-                Claim the voting power from your dashboard unless it was added to a lock you already
-                have.
+              <p className={form.hint} data-testid="citizen-price-terms">
+                {quote?.laterYear
+                  ? `${
+                      quotedYears > 1
+                        ? 'One of these years is at the price from before it went up. Each other year is'
+                        : 'This is one more year at the price from before it went up. After that, a year is'
+                    } ${inEthAndUsd(quote.laterYear)}. `
+                  : ''}
+                {mooneySharePhrase(Number(payCost - subscriptionCost) / Number(payCost))} of this
+                buys MOONEY in this payment. Claim the voting power from your dashboard unless it
+                was added to a lock you already have.
               </p>
             )}
           <p className={form.hint}>

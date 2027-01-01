@@ -19,6 +19,7 @@ import { loadOwnerDisplayName } from '@/lib/project/loadOwnerDisplayName'
 import { isProjectOwnerId, parseOwnerId } from '@/lib/project/projectOwnerId'
 import { writeProjectTable } from '@/lib/project/projectTableWrite'
 import { safeErrorText } from '@/lib/safe/transactionSummary'
+import { usePublicYearEth } from '@/lib/subscription/citizenCheckout'
 import { dateToUnix, unixToDate } from '@/lib/subscription/dateField'
 import cleanData from '@/lib/tableland/cleanData'
 import { readTableRowId } from '@/lib/tableland/readTableRowId'
@@ -80,6 +81,7 @@ export default function TeamMarketplaceListingModal({
   const account = useActiveAccount()
   const { selectedChain } = useContext(ChainContextV5)
   const chainSlug = getChainSlug(selectedChain)
+  const citizenYearEth = usePublicYearEth('citizen')
   const [isLoading, setIsLoading] = useState(false)
   const [checked, setChecked] = useState(false)
 
@@ -478,7 +480,8 @@ export default function TeamMarketplaceListingModal({
               {isGift && (
                 <p className={form.hint}>
                   The buyer gets a one-time link that mints a free citizenship, which they can give
-                  to anyone. Set the price to the standard citizen price: 0.036 ETH for one year.
+                  to anyone. Set the price to the standard citizen price
+                  {citizenYearEth ? `: ${Number(citizenYearEth.toFixed(5))} ETH for one year` : ''}.
                 </p>
               )}
             </>

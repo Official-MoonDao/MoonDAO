@@ -1,6 +1,7 @@
 //server-side only
 import {
   CITIZEN_ADDRESSES,
+  CITIZEN_CHECKOUT_V3_ADDRESSES,
   CITIZEN_TABLE_NAMES,
   DEFAULT_CHAIN_V5,
   EB_TEAM_ID,
@@ -36,9 +37,17 @@ const MEMBERSHIP_ABI = new ethers.utils.Interface([
   'function expiresAt(uint256 tokenId) view returns (uint256)',
   'function ownerOf(uint256 tokenId) view returns (address)',
   'function getRenewalPrice(address owner, uint64 duration) view returns (uint256)',
+  // CitizenCheckoutV3
+  'function paused() view returns (bool)',
+  'function yearPriceWei() view returns (uint256)',
+  'function quote(address who, uint64 duration) view returns (uint256 treasury, uint256 stake, uint256 total)',
 ])
 
-type Call = { target: string; fn: 'expiresAt' | 'ownerOf' | 'getRenewalPrice'; args: unknown[] }
+type Call = {
+  target: string
+  fn: 'expiresAt' | 'ownerOf' | 'getRenewalPrice' | 'paused' | 'yearPriceWei' | 'quote'
+  args: unknown[]
+}
 
 function multicallContract() {
   return new ethers.Contract(
@@ -85,28 +94,46 @@ function contractFor(kind: MembershipKind): string {
 
 async function readTerms(kind: MembershipKind, tokenIds: string[]) {
   const target = contractFor(kind)
-  const base = await readMany(
-    tokenIds.flatMap((tokenId): Call[] => [
-      { target, fn: 'expiresAt', args: [tokenId] },
-      { target, fn: 'ownerOf', args: [tokenId] },
-    ])
-  )
+  const checkout = kind === 'citizen' ? CITIZEN_CHECKOUT_V3_ADDRESSES[chainSlug] : undefined
+  const [base, sale] = await Promise.all([
+    readMany(
+      tokenIds.flatMap((tokenId): Call[] => [
+        { target, fn: 'expiresAt', args: [tokenId] },
+        { target, fn: 'ownerOf', args: [tokenId] },
+      ])
+    ),
+    checkout
+      ? readMany([
+          { target: checkout, fn: 'paused', args: [] },
+          { target: checkout, fn: 'yearPriceWei', args: [] },
+        ])
+      : [],
+  ])
+  // V3 sets its own prices, and only while it is open.
+  const fullPriceWei = sale[0]?.[0] === false && sale[1]?.[0].gt(0) ? sale[1]![0] : null
   const terms = tokenIds.map((tokenId, i) => ({
     tokenId,
     expiresAt: base[i * 2] ? Number(base[i * 2]![0].toString()) : null,
     owner: base[i * 2 + 1] ? String(base[i * 2 + 1]![0]) : null,
     yearEth: null as number | null,
+    keptYearEth: null as number | null,
   }))
   const owned = terms.filter((term) => term.owner)
   const prices = await readMany(
     owned.map((term) => ({
-      target,
-      fn: 'getRenewalPrice',
+      target: fullPriceWei ? checkout! : target,
+      fn: fullPriceWei ? 'quote' : 'getRenewalPrice',
       args: [term.owner, SECONDS_PER_YEAR],
     }))
   )
+  const eth = (wei: ethers.BigNumber) => Number(ethers.utils.formatEther(wei))
   owned.forEach((term, i) => {
-    if (prices[i]) term.yearEth = Number(ethers.utils.formatEther(prices[i]![0]))
+    const price = prices[i]
+    if (!price) return
+    term.yearEth = eth(price[0])
+    if (fullPriceWei && price.total.gt(0) && price.total.lt(fullPriceWei)) {
+      term.keptYearEth = eth(price.total)
+    }
   })
   return terms
 }
@@ -195,6 +222,8 @@ export type RenewalPageData = {
   expiresAt: number
   /** This member is on the free list, so a year costs nothing. */
   free: boolean
+  /** What this Citizen pays while they have one more year at the price from before it went up. */
+  keptYearEth: number | null
   facts: YearFact[]
 }
 
@@ -301,6 +330,7 @@ export async function loadRenewalPage(
     expiresAt: term.expiresAt,
     // A Team's price depends on who pays, so only a Citizen's can be known here.
     free: kind === 'citizen' && term.yearEth === 0,
+    keptYearEth: term.keptYearEth,
     facts,
   }
 }

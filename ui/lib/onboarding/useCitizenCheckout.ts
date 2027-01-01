@@ -81,7 +81,7 @@ import {
   submitNativeCitizenProfile,
   validateCitizenProfileInput,
 } from '@/lib/onboarding/citizenProfile'
-import { friendlyMintError, WALLET_NOT_READY } from '@/lib/onboarding/mintErrors'
+import { friendlyMintError, priceChanged, WALLET_NOT_READY } from '@/lib/onboarding/mintErrors'
 import { mintClaim, reportRecoveredMint } from '@/lib/onboarding/recoveredMint'
 import {
   applyGasBuffer,
@@ -106,13 +106,13 @@ import { useGasPrice } from '@/lib/rpc/useGasPrice'
 import {
   checkoutProfileTuple,
   citizenCheckoutMintCall,
+  citizenPayment,
   quoteMinMooneyOut,
   resolveCitizenCheckout,
   unlockedStakeFromReceipt,
-  useCitizenCheckoutLive,
+  useCitizenMooneyShare,
   useCrossChainCheckoutLive,
   usePublicYearEth,
-  walletPaymentForTreasury,
 } from '@/lib/subscription/citizenCheckout'
 import { rememberUnlockedCitizenshipMooney } from '@/lib/subscription/citizenshipMooneyClaim'
 import { generatePrettyLinkWithId, keepNameOutOfLinks } from '@/lib/subscription/pretty-links'
@@ -553,8 +553,9 @@ export function useCitizenCheckout({
   const [estimatedGas, setEstimatedGas] = useState<bigint>(BigInt(0))
   const [isLoadingGasEstimate, setIsLoadingGasEstimate] = useState(false)
   const [renewalPriceWei, setRenewalPriceWei] = useState<bigint | null>(null)
-  const [stakeIncluded, setStakeIncluded] = useState(false)
-  const checkoutLive = useCitizenCheckoutLive()
+  // The price on the button when it was pressed. Null after a reload.
+  const agreedWeiRef = useRef<bigint | null>(null)
+  const mooneyShare = useCitizenMooneyShare()
   const [isLoadingRenewalPrice, setIsLoadingRenewalPrice] = useState(false)
 
   // ===== Analytics =====
@@ -933,6 +934,7 @@ export function useCitizenCheckout({
     async (
       imageIpfsHash: string,
       cost: bigint,
+      expectedWei: bigint,
       profile: CitizenProfileMintFields,
       onPaymentConfirmed?: (txHash: string) => void,
       onSent?: (txHash: string) => void
@@ -943,8 +945,14 @@ export function useCitizenCheckout({
 
       const treasury = BigInt(cost)
       const checkout = await resolveCitizenCheckout(selectedChain)
-      const useCheckout = Boolean(checkout)
-      const pay = useCheckout ? await walletPaymentForTreasury(selectedChain, treasury) : treasury
+      const { total: pay, mooney } = await citizenPayment(selectedChain, {
+        wallet: address ?? account.address,
+        treasuryWei: treasury,
+      })
+      if (pay !== expectedWei) {
+        setRenewalPriceWei(pay)
+        throw new Error(priceChanged(pay))
+      }
       const profileTuple = checkoutProfileTuple({
         to: address ?? account.address,
         // Escape single quotes so an apostrophe (e.g. "Brazil's") can't produce
@@ -961,28 +969,21 @@ export function useCitizenCheckout({
         viewData: profile.view,
         formId: escapeSingleQuotes(mintFormId),
       })
-      // A referral link pays the referrer from the MOONEY quarter, so the
-      // slippage floor is quoted on the smaller swap. If the contract rejects
-      // the referrer (not a citizen), the swap only gets bigger and the floor
-      // still holds. V1 ignores referrals.
-      const referrer = checkout?.isV2 ? peekCitizenReferral(address) : undefined
-      let swapWei = pay > treasury ? pay - treasury : BigInt(0)
-      if (referrer && swapWei > BigInt(0)) {
-        const referralBps = BigInt(
-          (await readContract({
-            contract: checkout!.contract,
-            method: 'referralBps' as string,
-            params: [],
-          })) as any
-        )
-        swapWei -= (pay * referralBps) / BigInt(1000)
+      const referrer = checkout && checkout.version > 1 ? peekCitizenReferral(address) : undefined
+      let swapWei = mooney
+      // V2 pays the referrer from the MOONEY quarter, so the slippage floor is
+      // quoted on the smaller swap. If the contract rejects the referrer (not a
+      // citizen), the swap only gets bigger and the floor still holds. V3 pays
+      // the referrer separately and always swaps the full amount.
+      if (referrer && checkout?.version === 2) {
+        swapWei -= (pay * checkout.referralWei) / checkout.yearWei
       }
       const minMooneyOut =
         swapWei > BigInt(0) ? await quoteMinMooneyOut(selectedChain, swapWei) : BigInt(1)
-      const transaction = useCheckout
+      const transaction = checkout
         ? await prepareContractCall({
-            contract: checkout!.contract,
-            ...citizenCheckoutMintCall(checkout!, profileTuple, minMooneyOut, referrer),
+            contract: checkout.contract,
+            ...citizenCheckoutMintCall(checkout, profileTuple, minMooneyOut, referrer),
             value: pay,
           })
         : await prepareContractCall({
@@ -1180,7 +1181,10 @@ export function useCitizenCheckout({
       })
 
       const treasuryWei = BigInt(String(cost))
-      const payWei = await walletPaymentForTreasury(DEFAULT_CHAIN_V5, treasuryWei)
+      const { total: payWei } = await citizenPayment(DEFAULT_CHAIN_V5, {
+        wallet: address,
+        treasuryWei,
+      })
       let gasEstimate: bigint = BigInt(0)
 
       if (isCrossChain) {
@@ -1626,7 +1630,15 @@ export function useCitizenCheckout({
               params: [address, 365 * 24 * 60 * 60],
             })
             treasuryWei = BigInt(String(cost))
-            payWei = await walletPaymentForTreasury(DEFAULT_CHAIN_V5, treasuryWei)
+            payWei = (await citizenPayment(DEFAULT_CHAIN_V5, { wallet: address, treasuryWei }))
+              .total
+            if (agreedWeiRef.current !== null && payWei !== agreedWeiRef.current) {
+              setRenewalPriceWei(payWei)
+              setPayError(priceChanged(payWei))
+              setIsLoadingMint(false)
+              setCheckoutSubstate(null)
+              return
+            }
 
             const balanceCheck = evaluateCheckoutBalance({
               balanceWei: currentBalanceWei,
@@ -1845,6 +1857,7 @@ export function useCitizenCheckout({
           mint = await executeDirectMint(
             newImageIpfsHash,
             treasuryWei,
+            payWei,
             profile,
             (txHash) => {
               confirmedTxHash = txHash
@@ -2163,7 +2176,11 @@ export function useCitizenCheckout({
         method: 'getRenewalPrice' as string,
         params: [address, 365 * 24 * 60 * 60],
       })
-      const payWei = await walletPaymentForTreasury(DEFAULT_CHAIN_V5, BigInt(String(cost)))
+      if (!address) return false
+      const { total: payWei } = await citizenPayment(DEFAULT_CHAIN_V5, {
+        wallet: address,
+        treasuryWei: BigInt(String(cost)),
+      })
       return evaluateCheckoutBalance({
         balanceWei: currentBalanceWei,
         freeMint: false,
@@ -2208,17 +2225,18 @@ export function useCitizenCheckout({
       .then(async (cost: unknown) => {
         if (cancelled) return
         const treasury = BigInt(String(cost))
-        const pay = await walletPaymentForTreasury(DEFAULT_CHAIN_V5, treasury)
+        const { total } = await citizenPayment(DEFAULT_CHAIN_V5, {
+          wallet: address,
+          treasuryWei: treasury,
+        })
         if (cancelled) return
-        setRenewalPriceWei(pay)
-        setStakeIncluded(pay > treasury)
+        setRenewalPriceWei(total)
         setIsLoadingRenewalPrice(false)
       })
       .catch((err) => {
         console.error('Failed to fetch citizenship renewal price:', err)
         if (!cancelled) {
           setRenewalPriceWei(null)
-          setStakeIncluded(false)
           setIsLoadingRenewalPrice(false)
         }
       })
@@ -2810,6 +2828,7 @@ export function useCitizenCheckout({
   const pay = useCallback(async () => {
     if (payRunningRef.current || mintInFlightRef.current) return
     payRunningRef.current = true
+    agreedWeiRef.current = renewalPriceWei
     setPayPending(true)
     setPayError(null)
     setAgreedToCondition(true)
@@ -2863,7 +2882,14 @@ export function useCitizenCheckout({
       payRunningRef.current = false
       setPayPending(false)
     }
-  }, [saveProfile, saveProgress, setAgreedToCondition, setCitizenData, trackSignupStep])
+  }, [
+    renewalPriceWei,
+    saveProfile,
+    saveProgress,
+    setAgreedToCondition,
+    setCitizenData,
+    trackSignupStep,
+  ])
 
   // The wait for card funds is bounded and drops `onrampSuccess` from the URL when
   // it ends, with or without a payment.
@@ -3009,8 +3035,8 @@ export function useCitizenCheckout({
         : mintCostBreakdown.gasEth,
       bridgeFeeEth: discountQuote ? 0 : mintCostBreakdown.bridgeEth,
       ethUsd: publicEthPrice ?? null,
-      includesMooney: stakeIncluded,
-      checkoutLive,
+      /** How much of a full price buys MOONEY, from 0 to 1. */
+      mooneyShare,
       chainName: payChain?.name ?? 'Arbitrum',
       isLoading: invitePending || (!discountQuote && !freeMint && isLoadingRenewalPrice),
     },

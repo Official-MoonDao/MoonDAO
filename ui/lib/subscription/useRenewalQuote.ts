@@ -4,8 +4,10 @@ import { useEffect, useState } from 'react'
 export type RenewalQuote = {
   /** Goes to the treasury. */
   treasury: bigint
-  /** Leaves the wallet. Citizens also buy MOONEY with a quarter of it. */
+  /** Leaves the wallet. For Citizens, what is not for the treasury buys MOONEY. */
   total: bigint
+  /** Set when one of these years is at the price from before it went up: what the others cost. */
+  laterYear?: bigint
 }
 
 /**

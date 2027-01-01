@@ -4,6 +4,7 @@ import { ReactNode, useEffect, useMemo, useState } from 'react'
 import { suggestEmailFix } from '@/lib/onboarding/accountPrefill'
 import type { TeamProfileField } from '@/lib/onboarding/teamProfile'
 import type { useTeamCheckout } from '@/lib/onboarding/useTeamCheckout'
+import NonprofitTeamPrice from '@/components/subscription/NonprofitTeamPrice'
 import InAppBrowserNotice from './InAppBrowserNotice'
 import TeamCard from './TeamCard'
 import TeamCheckoutProgress from './TeamCheckoutProgress'
@@ -231,7 +232,18 @@ export default function TeamCreationScreen({
                           ? `${formatEth(checkout.priceEth)} ETH`
                           : undefined
                       }
-                      note="Two MoonDAO stewards start as co-signers of your team’s treasury. Renew yourself each year. No automatic charges."
+                      note={
+                        <>
+                          Two MoonDAO stewards start as co-signers of your team’s treasury. Renew
+                          yourself each year. No automatic charges.
+                          {checkout.nonprofitPrice && (
+                            <>
+                              {' '}
+                              <NonprofitTeamPrice price={checkout.nonprofitPrice} />
+                            </>
+                          )}
+                        </>
+                      }
                       details={
                         <ul className="list-disc space-y-2 pl-5">
                           <li>{annualPaymentTerms}</li>

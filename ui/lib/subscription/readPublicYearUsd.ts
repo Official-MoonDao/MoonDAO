@@ -1,49 +1,14 @@
-import {
-  CITIZEN_ADDRESSES,
-  CITIZEN_CHECKOUT_ADDRESSES,
-  DEFAULT_CHAIN_V5,
-  TEAM_ADDRESSES,
-} from 'const/config'
-import { getContract, readContract } from 'thirdweb'
+import { DEFAULT_CHAIN_V5 } from 'const/config'
 import { getETHPrice } from '@/lib/etherscan'
+import { readPublicYearPrice, resolveCitizenCheckout } from '@/lib/subscription/citizenCheckout'
 import {
-  citizenMooneyWei,
   FALLBACK_CITIZEN_YEAR_ETH,
   FALLBACK_CITIZEN_YEAR_USD,
   FALLBACK_TEAM_YEAR_ETH,
   FALLBACK_TEAM_YEAR_USD,
-  publicYearWei,
   yearlyUsd,
 } from '@/lib/subscription/publicYearPrice'
-import { getChainSlug } from '@/lib/thirdweb/chain'
 import { serverClient } from '@/lib/thirdweb/serverClient'
-
-const YEAR_PRICE_ABI = [
-  {
-    inputs: [],
-    name: 'pricePerSecond',
-    outputs: [{ internalType: 'uint256', name: '', type: 'uint256' }],
-    stateMutability: 'view',
-    type: 'function',
-  },
-  {
-    inputs: [],
-    name: 'discount',
-    outputs: [{ internalType: 'uint256', name: '', type: 'uint256' }],
-    stateMutability: 'view',
-    type: 'function',
-  },
-] as const
-
-const POOL_FEE_ABI = [
-  {
-    inputs: [],
-    name: 'poolFee',
-    outputs: [{ internalType: 'uint24', name: '', type: 'uint24' }],
-    stateMutability: 'view',
-    type: 'function',
-  },
-] as const
 
 const READ_TIMEOUT_MS = 8_000
 
@@ -54,6 +19,8 @@ export type PublicYearlyUsd = {
   teamYearEth: number | null
   /** How much of `citizenYearEth` buys MOONEY for the new citizen. */
   citizenMooneyEth: number | null
+  /** What a listed nonprofit or school pays for a Team year. Null while there is no such price. */
+  teamNonprofitEth: number | null
   /** Null when no live quote was available, in which case the USD figures are placeholders. */
   ethUsd: number | null
 }
@@ -74,67 +41,12 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   })
 }
 
-async function checkoutIsLive(chain: typeof DEFAULT_CHAIN_V5, chainSlug: string): Promise<boolean> {
-  const address = CITIZEN_CHECKOUT_ADDRESSES[chainSlug]
-  if (!address) return false
-  try {
-    await readContract({
-      contract: getContract({
-        client: serverClient,
-        address,
-        chain,
-        abi: POOL_FEE_ABI as any,
-      }),
-      method: 'poolFee' as string,
-      params: [],
-    })
-    return true
-  } catch {
-    return false
-  }
-}
-
-async function readYear(
-  kind: 'citizen' | 'team'
-): Promise<{ eth: number; mooneyEth: number } | null> {
-  const chain = DEFAULT_CHAIN_V5
-  const chainSlug = getChainSlug(chain)
-  const address = kind === 'citizen' ? CITIZEN_ADDRESSES[chainSlug] : TEAM_ADDRESSES[chainSlug]
-  if (!address) return null
-
-  const contract = getContract({
-    client: serverClient,
-    address,
-    chain,
-    abi: YEAR_PRICE_ABI as any,
-  })
-  const pricePerSecond = BigInt(
-    (await readContract({
-      contract,
-      method: 'pricePerSecond' as string,
-      params: [],
-    })) as any
-  )
-  const teamDiscount =
-    kind === 'team'
-      ? BigInt(
-          (await readContract({
-            contract,
-            method: 'discount' as string,
-            params: [],
-          })) as any
-        )
-      : BigInt(0)
-  const citizenCheckoutLive = kind === 'citizen' ? await checkoutIsLive(chain, chainSlug) : false
-  const wei = publicYearWei({
-    kind,
-    pricePerSecond,
-    teamDiscount,
-    citizenCheckoutLive,
-  })
-  const eth = Number(wei) / 1e18
-  if (!Number.isFinite(eth) || eth <= 0) return null
-  return { eth, mooneyEth: Number(citizenMooneyWei(pricePerSecond, citizenCheckoutLive)) / 1e18 }
+async function readYear(kind: 'citizen' | 'team') {
+  const { eth, nonprofitEth } = await readPublicYearPrice(kind, serverClient)
+  if (!eth) return null
+  const checkout =
+    kind === 'citizen' ? await resolveCitizenCheckout(DEFAULT_CHAIN_V5, serverClient) : null
+  return { eth, nonprofitEth, mooneyEth: checkout ? Number(checkout.mooneyWei) / 1e18 : 0 }
 }
 
 async function readEthUsd(): Promise<number | null> {
@@ -179,6 +91,7 @@ async function readPublicYearlyUsdInner(): Promise<PublicYearlyUsd> {
     citizenYearEth: citizenEth,
     teamYearEth: teamEth,
     citizenMooneyEth: citizen?.mooneyEth ?? null,
+    teamNonprofitEth: team?.nonprofitEth ?? null,
     ethUsd,
   }
 }
@@ -195,6 +108,7 @@ export async function readPublicYearlyUsd(): Promise<PublicYearlyUsd> {
       citizenYearEth: null,
       teamYearEth: null,
       citizenMooneyEth: null,
+      teamNonprofitEth: null,
       ethUsd: null,
     }
   }
