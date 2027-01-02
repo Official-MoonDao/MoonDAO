@@ -79,6 +79,14 @@
   font-size: 1.25rem;
 }
 
+/* The class is doubled to win over the button's own size. */
+.release.release {
+  min-height: 44px;
+  font-size: 1rem;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
 /* Keeps the card's place until it is known whether there is anything to claim. */
 .holding {
   min-height: 11rem;

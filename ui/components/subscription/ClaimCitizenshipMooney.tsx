@@ -18,7 +18,13 @@ import {
   readUnlockedCitizenshipMooney,
   type CitizenshipMooneyLog,
 } from '@/lib/subscription/citizenshipMooneyClaim'
-import { lockCitizenshipMooney } from '@/lib/subscription/lockCitizenshipMooney'
+import {
+  lockHeldMooney,
+  readHeldMooney,
+  releaseHeldMooney,
+  type HeldMooney,
+} from '@/lib/subscription/heldCitizenshipMooney'
+import { lockCitizenshipMooney, MOONEY_ABI } from '@/lib/subscription/lockCitizenshipMooney'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import client from '@/lib/thirdweb/client'
 import { useActiveAccount } from '@/lib/wallet/hooks'
@@ -26,21 +32,12 @@ import { PrivyWeb3Button } from '../privy/PrivyWeb3Button'
 import home from '../home/citizen/CitizenHome.module.css'
 import styles from './Renewal.module.css'
 
-const BALANCE_ABI = [
-  {
-    inputs: [{ internalType: 'address', name: 'account', type: 'address' }],
-    name: 'balanceOf',
-    outputs: [{ internalType: 'uint256', name: '', type: 'uint256' }],
-    stateMutability: 'view',
-    type: 'function',
-  },
-] as const
-
 type ClaimView =
   | { kind: 'loading' }
   | { kind: 'hidden' }
   | { kind: 'claim'; amount: bigint; pending: bigint; shortfall: boolean }
   | { kind: 'missing' }
+  | { kind: 'held'; held: HeldMooney }
 
 async function logsFor(address: string, topic: string, wallet: string): Promise<any[]> {
   const provider = ethers5Adapter.provider.toEthers({
@@ -55,8 +52,12 @@ async function logsFor(address: string, topic: string, wallet: string): Promise<
   })
 }
 
+/** A new purchase can take a few seconds to show up in a read. */
+const READ_AGAIN_MS = 2000
+const READ_AGAIN_TIMES = 4
+
 /**
- * Pending citizenship MOONEY. A failed log read keeps the amount saved at mint
+ * Pending citizenship MOONEY that an earlier checkout sent to the wallet. A failed log read keeps the amount saved at mint
  * time when the wallet still holds it. A successful read that shows the stake
  * was locked clears that saved amount.
  */
@@ -72,7 +73,7 @@ export async function resolveCitizenshipMooneyClaim(wallet: string): Promise<Cla
           client,
           address: mooneyAddress,
           chain: DEFAULT_CHAIN_V5,
-          abi: BALANCE_ABI as any,
+          abi: MOONEY_ABI as any,
         }),
         method: 'balanceOf' as string,
         params: [wallet],
@@ -151,6 +152,7 @@ export default function ClaimCitizenshipMooney({
   const account = useActiveAccount()
   const [view, setView] = useState<ClaimView>({ kind: 'loading' })
   const [refreshKey, setRefreshKey] = useState(0)
+  const [heldDone, setHeldDone] = useState(false)
 
   useEffect(() => {
     if (!address) {
@@ -158,13 +160,26 @@ export default function ClaimCitizenshipMooney({
       return
     }
     let cancelled = false
-    resolveCitizenshipMooneyClaim(address).then((next) => {
-      if (!cancelled) setView(next)
-    })
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const load = async (triesLeft: number) => {
+      // Once it is locked, a read that has not caught up must not offer it again.
+      const held = heldDone ? null : await readHeldMooney(DEFAULT_CHAIN_V5, address)
+      const next: ClaimView = held
+        ? { kind: 'held', held }
+        : await resolveCitizenshipMooneyClaim(address)
+      if (cancelled) return
+      if (next.kind === 'hidden' && triesLeft > 0) {
+        timer = setTimeout(() => void load(triesLeft - 1), READ_AGAIN_MS)
+        return
+      }
+      setView(next)
+    }
+    void load(plain && refreshKey === 0 ? READ_AGAIN_TIMES : 0)
     return () => {
       cancelled = true
+      clearTimeout(timer)
     }
-  }, [address, refreshKey])
+  }, [address, refreshKey, heldDone, plain])
 
   if (!address || view.kind === 'hidden') return null
   if (view.kind === 'loading') {
@@ -173,10 +188,76 @@ export default function ClaimCitizenshipMooney({
     return plain ? <div aria-hidden className={`${styles.claim} ${styles.holding}`} /> : null
   }
 
+  const move = (send: typeof lockHeldMooney, done: string, failed: string) => async () => {
+    if (!account) throw new Error('Connect a wallet to lock MOONEY')
+    try {
+      await send({ account, chain: DEFAULT_CHAIN_V5 })
+      toast.success(done)
+      setHeldDone(true)
+      setRefreshKey((key) => key + 1)
+    } catch (err: any) {
+      const detail = `${err?.reason || ''} ${err?.message || ''}`
+      toast.error(
+        /reject|denied|cancel/i.test(detail)
+          ? 'Cancelled. Your MOONEY is still held for you.'
+          : /NO_MOONEY_TO_OPEN_A_LOCK/.test(detail)
+          ? 'Opening a lock takes a little MOONEY in your wallet. Get 1 MOONEY, then try again.'
+          : failed
+      )
+      throw err
+    }
+  }
+
   return (
     <div id="claim-citizenship-mooney" className={styles.claim}>
       <h3 className={`${home.title} ${styles.claimTitle}`}>Claim your voting power</h3>
-      {view.kind === 'missing' ? (
+      {view.kind === 'held' ? (
+        <>
+          <p className={styles.text}>
+            {formatMooneyAmount(view.held.amount)} MOONEY from your citizenship is held for you.
+            Lock it for a year to get vMOONEY voting power. Your wallet may ask you to confirm three
+            or four times.
+          </p>
+          <PrivyWeb3Button
+            id="claim-citizenship-mooney-button"
+            label="Lock MOONEY"
+            loadingLabel="Locking…"
+            requiredChain={DEFAULT_CHAIN_V5}
+            className={plain ? 'w-full' : ''}
+            action={move(
+              lockHeldMooney,
+              'Locked. You have vMOONEY voting power.',
+              'Could not finish locking. Your MOONEY is safe. Try again to continue.'
+            )}
+          />
+          {view.held.releaseAt * 1000 <= Date.now() ? (
+            <PrivyWeb3Button
+              id="release-citizenship-mooney-button"
+              label="Move it to my wallet instead"
+              loadingLabel="Moving…"
+              requiredChain={DEFAULT_CHAIN_V5}
+              noGradient
+              noPadding
+              className={styles.release}
+              action={move(
+                releaseHeldMooney,
+                'Done. The MOONEY is in your wallet.',
+                'Could not move it. Your MOONEY is still held for you.'
+              )}
+            />
+          ) : (
+            <p className={styles.text}>
+              If you’d rather not lock it, you can move it to your wallet from{' '}
+              {new Date(view.held.releaseAt * 1000).toLocaleDateString('en-US', {
+                month: 'long',
+                day: 'numeric',
+                year: 'numeric',
+              })}
+              .
+            </p>
+          )}
+        </>
+      ) : view.kind === 'missing' ? (
         <p className={styles.text}>
           The MOONEY from your citizenship is no longer in this wallet, so it can’t be locked for
           voting power.

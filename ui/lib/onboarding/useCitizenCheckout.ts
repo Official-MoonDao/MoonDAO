@@ -107,6 +107,7 @@ import {
   checkoutProfileTuple,
   citizenCheckoutMintCall,
   citizenPayment,
+  heldStakeInReceipt,
   quoteMinMooneyOut,
   resolveCitizenCheckout,
   unlockedStakeFromReceipt,
@@ -148,7 +149,7 @@ const PAY_READY_TIMEOUT_MS = 20_000
 const NEW_ACCOUNT_MS = 5 * 60_000
 const RECOGNISE_TIMEOUT_MS = 2_500
 
-// lzReceive runs CitizenCheckout.mint (citizen mint + MOONEY swap): ~510k gas on Arbitrum.
+// lzReceive runs CitizenCheckout.mint (citizen mint + MOONEY swap): ~530k gas on Arbitrum.
 const LZ_RECEIVE_GAS_LIMIT = 900000
 
 const EMPTY_CITIZEN: CitizenData = {
@@ -1002,6 +1003,7 @@ export function useCitizenCheckout({
         if (address) rememberUnlockedCitizenshipMooney(address, unlocked)
         setStakeToClaim(true)
       }
+      if (heldStakeInReceipt(receipt)) setStakeToClaim(true)
       return { receipt, memberWei: pay }
     },
     [account, citizenContract, address, mintName, mintFormId, selectedChain]

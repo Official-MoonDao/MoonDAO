@@ -193,7 +193,7 @@ describe('referral settlement', () => {
     const REWARD = BigInt('15490000000000000')
     const NOBODY = '0x' + '0'.repeat(40)
     before(() => {
-      CITIZEN_CHECKOUT_V3_ADDRESSES[slug] = '0x1b523585514B8F4d7674D5303d50F7a6C4c32117'
+      CITIZEN_CHECKOUT_V3_ADDRESSES[slug] = '0xbcC06c84b17985593a42E256F922012782975d4A'
     })
     after(() => {
       if (configured) CITIZEN_CHECKOUT_V3_ADDRESSES[slug] = configured

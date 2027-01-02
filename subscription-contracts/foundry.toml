@@ -19,7 +19,9 @@ fs_permissions = [
     { access = "read-write", path = "./script/safe-tx-checkout-v2-batch.json"},
     { access = "read-write", path = "./script/safe-tx-team-pricing-batch.json"},
     { access = "read-write", path = "./script/safe-tx-checkout-v3-batch.json"},
+    { access = "read-write", path = "./script/safe-tx-mooney-liquidity-batch.json"},
     { access = "read-write", path = "./script/safe-tx-citizen-price-lock-batch.json"},
+    { access = "read", path = "../ui/const/config.ts"},
     # DePrize v2 surface allowlist: the test reads forge artifacts and the
     # committed selector lists (write only when DEPRIZE_SURFACE_WRITE=true).
     { access = "read", path = "./out/"},

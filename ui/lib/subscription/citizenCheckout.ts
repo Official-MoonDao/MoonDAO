@@ -542,6 +542,14 @@ export async function renewalPaysReferrer(
 }
 
 const STAKE_TOPIC = keccakId('Stake(address,uint256,bool)')
+const HELD_TOPIC = keccakId('MooneyHeld(address,uint256,uint256,uint256)')
+
+/** Whether this purchase left MOONEY waiting in CitizenCheckoutV3 for a lock. */
+export function heldStakeInReceipt(receipt: { logs?: any[] } | null | undefined): boolean {
+  return (receipt?.logs ?? []).some(
+    (log) => String(log?.topics?.[0]).toLowerCase() === HELD_TOPIC.toLowerCase()
+  )
+}
 
 /** MOONEY amount from a checkout receipt that still needs a wallet lock. */
 export function unlockedStakeFromReceipt(

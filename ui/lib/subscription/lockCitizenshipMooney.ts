@@ -6,7 +6,14 @@ import { SECONDS_PER_YEAR } from '@/lib/subscription/citizenCheckout'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import client from '@/lib/thirdweb/client'
 
-const ERC20_ABI = [
+export const MOONEY_ABI = [
+  {
+    inputs: [{ internalType: 'address', name: 'account', type: 'address' }],
+    name: 'balanceOf',
+    outputs: [{ internalType: 'uint256', name: '', type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
   {
     inputs: [
       { internalType: 'address', name: 'spender', type: 'address' },
@@ -44,7 +51,7 @@ export async function lockCitizenshipMooney({
     client,
     address: MOONEY_ADDRESSES[chainSlug],
     chain: chain as any,
-    abi: ERC20_ABI as any,
+    abi: MOONEY_ABI as any,
   })
   const ve = getContract({
     client,
