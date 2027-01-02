@@ -2,17 +2,18 @@
 pragma solidity ^0.8.20;
 
 import "forge-std/Test.sol";
+import {VmSafe} from "forge-std/Vm.sol";
 import {CitizenCheckoutV2} from "../src/CitizenCheckoutV2.sol";
 import {CitizenCheckoutV3, IMoonDAOCitizen} from "../src/CitizenCheckoutV3.sol";
 import {CrossChainCheckoutAdapter} from "../src/CrossChainCheckoutAdapter.sol";
 import {CrossChainMinter} from "../src/CrossChainMinter.sol";
 import {Origin} from "@layerzerolabs/oapp-evm/contracts/oapp/OApp.sol";
-import {TeamDiscountList} from "../src/TeamDiscountList.sol";
 import {LzDelivery} from "./CrossChainCheckoutAdapter.t.sol";
 import {SafeBatchScript} from "../script/SafeBatchScript.sol";
 import {PrintTeamPricingSafeBatch} from "../script/PrintTeamPricingSafeBatch.s.sol";
 import {PrintCheckoutV3SafeBatch} from "../script/PrintCheckoutV3SafeBatch.s.sol";
 import {PrintCitizenPriceLockSafeBatch} from "../script/PrintCitizenPriceLockSafeBatch.s.sol";
+import {PrintMooneyLiquiditySafeBatch} from "../script/PrintMooneyLiquiditySafeBatch.s.sol";
 
 interface ISafe {
     function getOwners() external view returns (address[] memory);
@@ -81,10 +82,65 @@ interface IList {
 interface IERC20Like {
     function balanceOf(address who) external view returns (uint256);
     function approve(address spender, uint256 amount) external returns (bool);
+    function allowance(address owner, address spender) external view returns (uint256);
+}
+
+/// @dev Stands for a smart contract wallet: it has code and can hold an NFT.
+contract SmartWallet {
+    function onERC721Received(address, address, uint256, bytes calldata) external pure returns (bytes4) {
+        return this.onERC721Received.selector;
+    }
 }
 
 interface IPool {
     function slot0() external view returns (uint160, int24, uint16, uint16, uint16, uint8, bool);
+}
+
+interface IPositions {
+    function balanceOf(address who) external view returns (uint256);
+    function tokenOfOwnerByIndex(address who, uint256 index) external view returns (uint256);
+    function positions(uint256 id)
+        external
+        view
+        returns (uint96, address, address, address, uint24, int24, int24, uint128, uint256, uint256, uint128, uint128);
+    function decreaseLiquidity(DecreaseParams calldata) external payable returns (uint256, uint256);
+    function collect(CollectParams calldata) external payable returns (uint256, uint256);
+
+    struct DecreaseParams {
+        uint256 tokenId;
+        uint128 liquidity;
+        uint256 amount0Min;
+        uint256 amount1Min;
+        uint256 deadline;
+    }
+
+    struct CollectParams {
+        uint256 tokenId;
+        address recipient;
+        uint128 amount0Max;
+        uint128 amount1Max;
+    }
+}
+
+interface IVe {
+    function create_lock(uint256 value, uint256 unlockTime) external;
+    function withdraw() external;
+    function balanceOf(address who) external view returns (uint256);
+    function locked(address who) external view returns (int128, uint256);
+}
+
+interface IRouter02 {
+    struct Params {
+        address tokenIn;
+        address tokenOut;
+        uint24 fee;
+        address recipient;
+        uint256 amountIn;
+        uint256 amountOutMinimum;
+        uint160 sqrtPriceLimitX96;
+    }
+
+    function exactInputSingle(Params calldata params) external payable returns (uint256);
 }
 
 interface ILzEndpoint {
@@ -100,8 +156,8 @@ interface IFeed {
     function latestAnswer() external view returns (int256);
 }
 
-/// @notice Runs the committed pricing batches through the live Admin Safe with
-///         two of its owners, then buys everything they change the price of.
+/// @notice Runs the pricing batches through the live Safes with the owners they
+///         need, then buys everything they change the price of.
 ///         `-vv` prints where every payment went.
 ///
 ///   forge test --match-path test/PricingBatchesFork.t.sol \
@@ -116,7 +172,6 @@ contract PricingBatchesForkTest is LzDelivery {
     ITeamLive constant TEAM = ITeamLive(0xAB2C354eC32880C143e87418f80ACc06334Ff55F);
     ITeamCreatorLive constant TEAM_CREATOR = ITeamCreatorLive(0xb11017A04dB4503066Bfbb8acB6a71Fc26869C9d);
     IList constant OLD_TEAM_LIST = IList(0x96E054924258E51d8e3b3aB8A6A27920f6cE53ee);
-    ISafe constant LIST_OPERATOR = ISafe(0xB39d2874908F64dB33adde8b4739a9bFe83F9cFC);
     IList constant INVITES = IList(0x755D48e6C3744B723bd0326C57F99A92a3Ca3287);
     address constant SIGNER = 0xb206325E6562517532686dFeeEaD4C104D9F5d32;
     CitizenCheckoutV2 constant V2 = CitizenCheckoutV2(payable(0xf4C5B94d830A64fC05b314fEfD722d70d8C97DD2));
@@ -128,9 +183,14 @@ contract PricingBatchesForkTest is LzDelivery {
 
     uint64 constant YEAR = 365 days;
     string constant TEAM_FILE = "script/safe-tx-team-pricing-batch.json";
-    string constant CITIZEN_FILE = "script/safe-tx-checkout-v3-batch.json";
+    ISafe constant TREASURY_SAFE = ISafe(TREASURY);
+    IVe constant VE = IVe(0xB255c74F8576f18357cE6184DA033c6d93C71899);
+    IPositions constant POSITIONS = IPositions(0xC36442b4a4522E871399CD717aBDD847Ab11FE88);
+    IRouter02 constant ROUTER = IRouter02(0x68b3465833fb72A70ecDF485E0e4C7bD8665Fc45);
+    address constant WETH = 0x82aF49447D8a07e3bd95BD0d56f35241523fBab1;
 
     CitizenCheckoutV3 v3;
+    address v3Adapter;
     address buyer = makeAddr("pricing-fork-buyer");
     address friend = makeAddr("pricing-fork-friend");
     address referrer = makeAddr("pricing-fork-referrer");
@@ -150,12 +210,14 @@ contract PricingBatchesForkTest is LzDelivery {
     }
 
     function _teamReady() internal view returns (bool) {
-        return _onArbitrum() && TEAM.discount() == 0;
+        return _onArbitrum() && TEAM.pricePerSecond() == 11415525114;
     }
 
-    function _citizenReady() internal view returns (bool) {
+    function _citizenReady() internal returns (bool) {
         if (!_onArbitrum()) return false;
-        address predicted = _checkoutIn(CITIZEN_FILE);
+        PrintCheckoutV3SafeBatch script = new PrintCheckoutV3SafeBatch();
+        script.build(_usdNow());
+        address predicted = script.checkout();
         return predicted.code.length == 0 || CitizenCheckoutV3(payable(predicted)).yearPriceWei() == 0;
     }
 
@@ -185,11 +247,19 @@ contract PricingBatchesForkTest is LzDelivery {
 
     function _multiSend(bytes memory packed) internal {
         assertEq(ADMIN.getThreshold(), 2);
-        _exec(ADMIN, MULTI_SEND, abi.encodeWithSignature("multiSend(bytes)", packed), 1);
+        _multiSendFrom(ADMIN, packed);
+    }
+
+    function _multiSendFrom(ISafe safe, bytes memory packed) internal {
+        _exec(safe, MULTI_SEND, abi.encodeWithSignature("multiSend(bytes)", packed), 1);
     }
 
     function _pack(address to, bytes memory data) internal pure returns (bytes memory) {
-        return abi.encodePacked(uint8(0), to, uint256(0), data.length, data);
+        return _pack(to, 0, data);
+    }
+
+    function _pack(address to, uint256 value, bytes memory data) internal pure returns (bytes memory) {
+        return abi.encodePacked(uint8(0), to, value, data.length, data);
     }
 
     function _runFile(string memory file) internal {
@@ -211,30 +281,21 @@ contract PricingBatchesForkTest is LzDelivery {
         SafeBatchScript.Call[] memory calls = script.batch();
         bytes memory packed;
         for (uint256 i = 0; i < calls.length; i++) {
-            packed = abi.encodePacked(packed, _pack(calls[i].to, calls[i].data));
+            packed = abi.encodePacked(packed, _pack(calls[i].to, calls[i].value, calls[i].data));
         }
-        _multiSend(packed);
+        _multiSendFrom(ISafe(script.safe()), packed);
     }
 
     function _tx(uint256 i) internal pure returns (string memory) {
         return string.concat(".transactions[", vm.toString(i), "]");
     }
 
-    /// @dev The checkout in the Citizen file: where `setPaymentToken` is sent.
-    function _checkoutIn(string memory file) internal view returns (address target) {
-        string memory json = vm.readFile(file);
-        for (uint256 i = 0; vm.keyExistsJson(json, _tx(i)); i++) {
-            bytes memory data = vm.parseJsonBytes(json, string.concat(_tx(i), ".data"));
-            if (bytes4(data) == CitizenCheckoutV3.setPaymentToken.selector) {
-                return vm.parseJsonAddress(json, string.concat(_tx(i), ".to"));
-            }
-        }
-        revert("no checkout in the file");
-    }
-
     function _openV3() internal {
-        v3 = CitizenCheckoutV3(payable(_checkoutIn(CITIZEN_FILE)));
-        _runFile(CITIZEN_FILE);
+        PrintCheckoutV3SafeBatch script = new PrintCheckoutV3SafeBatch();
+        script.build(_usdNow());
+        v3 = CitizenCheckoutV3(payable(script.checkout()));
+        v3Adapter = script.adapter();
+        _runCalls(script);
     }
 
     // ----- Measuring -----
@@ -247,7 +308,14 @@ contract PricingBatchesForkTest is LzDelivery {
     }
 
     function _before(address citizen) internal view returns (Before memory) {
-        return Before(TREASURY.balance, referrer.balance, MOONEY.balanceOf(citizen), citizen);
+        return Before(TREASURY.balance, referrer.balance, _mooneyOf(citizen), citizen);
+    }
+
+    /// @dev What is in the wallet, held for it, and locked.
+    function _mooneyOf(address who) internal view returns (uint256) {
+        (uint192 waiting,) = v3.held(who);
+        (int128 locked,) = VE.locked(who);
+        return MOONEY.balanceOf(who) + waiting + uint128(locked);
     }
 
     /// @dev Prints and checks one Citizen payment of `total` wei.
@@ -256,7 +324,7 @@ contract PricingBatchesForkTest is LzDelivery {
         uint256 toReferrer = referrer.balance - b.referrer;
         uint256 toMooney = total - toTreasury - toReferrer;
         assertEq(address(v3).balance, 0, "ETH left in the checkout");
-        if (total > 0) assertGt(MOONEY.balanceOf(b.citizen), b.mooney, "no MOONEY");
+        if (total > 0) assertGt(_mooneyOf(b.citizen), b.mooney, "no MOONEY");
         console.log(
             string.concat(
                 what, ": paid ", _usd(total), " = ", _usd(toTreasury), " treasury + ", _usd(toMooney), " MOONEY + ",
@@ -323,20 +391,17 @@ contract PricingBatchesForkTest is LzDelivery {
     function testForkTeamBatch() public {
         if (!_teamReady()) return;
         _runFile(TEAM_FILE);
-        TeamDiscountList list = TeamDiscountList(_listInFile());
-        address listAddress = address(list);
-        assertEq(list.owner(), address(LIST_OPERATOR));
-
         uint256 full = TEAM.getRenewalPrice(buyer, YEAR);
 
-        // Wallets on the old list, among them owners of the Admin Safe, pay in full.
+        // Everyone pays the same. That includes wallets on the list the contract
+        // still has, which a discount would bring back to life.
         address[] memory owners = ADMIN.getOwners();
-        uint256 listedBefore;
+        uint256 listed;
         for (uint256 i = 0; i < owners.length; i++) {
-            if (OLD_TEAM_LIST.isWhitelisted(owners[i])) listedBefore++;
+            if (OLD_TEAM_LIST.isWhitelisted(owners[i])) listed++;
             assertEq(TEAM.getRenewalPrice(owners[i], YEAR), full);
         }
-        assertGt(listedBefore, 0);
+        assertGt(listed, 0);
 
         uint256 t = TREASURY.balance;
         uint256 team = _createTeam(buyer, full);
@@ -347,46 +412,43 @@ contract PricingBatchesForkTest is LzDelivery {
         console.log("Team renewal: paid", _usd(full), "treasury", _usd(TREASURY.balance - t - full));
         assertEq(TEAM.expiresAt(team), block.timestamp + 2 * YEAR);
 
-        // One owner of the operations Safe adds a nonprofit.
-        assertEq(LIST_OPERATOR.getThreshold(), 1);
-        _exec(LIST_OPERATOR, listAddress, abi.encodeCall(TeamDiscountList.addNonprofit, (friend)), 0);
-        uint256 low = TEAM.getRenewalPrice(friend, YEAR);
-        assertEq(low, full * 399 / 1000);
-        t = TREASURY.balance;
-        uint256 nonprofit = _createTeam(friend, low);
-        vm.prank(friend);
-        TEAM.renewSubscription{value: low}(friend, nonprofit, YEAR);
-        console.log("Nonprofit Team, then renewal: paid twice", _usd(low), "treasury", _usd(TREASURY.balance - t));
-        assertEq(TREASURY.balance - t, 2 * low);
-
-        // The entry ends by itself, and the wallet pays the standard price again.
-        vm.warp(block.timestamp + 30 days);
-        assertEq(TEAM.getRenewalPrice(friend, YEAR), full);
-        vm.prank(friend);
-        vm.expectRevert();
-        TEAM.renewSubscription{value: low}(friend, nonprofit, YEAR);
-
         // Undo.
-        _multiSend(
-            abi.encodePacked(
-                _pack(address(TEAM), abi.encodeCall(ITeamLive.setDiscount, (0))),
-                _pack(address(TEAM), abi.encodeCall(ITeamLive.setPricePerSecond, (11415525114)))
-            )
-        );
+        _multiSend(_pack(address(TEAM), abi.encodeCall(ITeamLive.setPricePerSecond, (11415525114))));
         assertEq(TEAM.getRenewalPrice(buyer, YEAR), 11415525114 * uint256(YEAR));
     }
 
-    /// @dev The new list, from the `setDiscountList` call in the file.
-    function _listInFile() internal view returns (address list) {
-        string memory json = vm.readFile(TEAM_FILE);
-        for (uint256 i = 0; vm.keyExistsJson(json, _tx(i)); i++) {
-            bytes memory data = vm.parseJsonBytes(json, string.concat(_tx(i), ".data"));
-            if (bytes4(data) != bytes4(keccak256("setDiscountList(address)"))) continue;
-            assembly {
-                list := mload(add(data, 36))
-            }
+    /// @dev Naming another wallet, listed or not, never lowers the price.
+    function testForkNamingAnotherWalletDoesNotLowerTheTeamPrice() public {
+        if (!_teamReady()) return;
+        _runFile(TEAM_FILE);
+        uint256 full = TEAM.getRenewalPrice(buyer, YEAR);
+        address[] memory owners = ADMIN.getOwners();
+        for (uint256 i = 0; i < owners.length; i++) {
+            vm.prank(buyer);
+            vm.expectRevert();
+            TEAM.renewSubscription{value: full - 1}(owners[i], 1, YEAR);
         }
-        assertTrue(list != address(0), "no list in the file");
+    }
+
+    /// @dev Why the batch has no `setDiscount`: with it, one listed wallet gives
+    ///      every Team its price.
+    function testForkWhyTheTeamDiscountStaysOff() public {
+        if (!_teamReady()) return;
+        _runFile(TEAM_FILE);
+        uint256 full = TEAM.getRenewalPrice(buyer, YEAR);
+        vm.prank(address(ADMIN));
+        TEAM.setDiscount(601);
+        address[] memory owners = ADMIN.getOwners();
+        address listed;
+        for (uint256 i = 0; i < owners.length; i++) {
+            if (OLD_TEAM_LIST.isWhitelisted(owners[i])) listed = owners[i];
+        }
+        assertTrue(listed != address(0), "nobody listed");
+        uint256 from = TEAM.expiresAt(1);
+        if (from < block.timestamp) from = block.timestamp;
+        vm.prank(buyer);
+        TEAM.renewSubscription{value: full * 399 / 1000}(listed, 1, YEAR);
+        assertEq(TEAM.expiresAt(1), from + YEAR);
     }
 
     // ----- Citizen batch -----
@@ -416,10 +478,70 @@ contract PricingBatchesForkTest is LzDelivery {
         _usdcMint("New Citizen, USDC, no referrer", makeAddr("pricing-fork-usdc-1"), address(0));
         _usdcMint("New Citizen, USDC, referrer", makeAddr("pricing-fork-usdc-2"), referrer);
 
-        // MOONEY reached wallets that have never opened a lock: it is not staked.
-        (int128 locked,) = v3.ve().locked(buyer);
-        assertEq(locked, 0);
-        assertGt(MOONEY.balanceOf(buyer), 0);
+        // Without a lock they can spend only the one MOONEY that opens it.
+        assertEq(MOONEY.balanceOf(buyer), 1 ether);
+        (uint192 waiting, uint64 releaseAt) = v3.held(buyer);
+        assertGt(waiting, 1000 ether);
+        assertEq(releaseAt, block.timestamp + YEAR);
+    }
+
+    /// @dev The citizen's own steps on the real vMOONEY, which decides who may
+    ///      lock and for how long.
+    function testForkACitizenLocksTheirMooneyAndCanVote() public {
+        if (!_citizenReady()) return;
+        _openV3();
+        uint256 price = v3.yearPriceWei();
+        vm.prank(buyer, buyer);
+        uint256 id = v3.mint{value: price}(_profile(buyer), 1);
+        uint256 mine = _mooneyOf(buyer);
+        assertEq(VE.balanceOf(buyer), 0);
+
+        vm.startPrank(buyer, buyer);
+        MOONEY.approve(address(VE), type(uint256).max);
+        VE.create_lock(1 ether, block.timestamp + YEAR);
+        v3.lockHeldMooney();
+        vm.stopPrank();
+        (int128 locked,) = VE.locked(buyer);
+        assertEq(uint128(locked), mine);
+        assertEq(MOONEY.balanceOf(buyer), 0);
+        assertEq(MOONEY.balanceOf(address(v3)), 0);
+        // One year of the four that count in full, less up to a week.
+        assertApproxEqRel(VE.balanceOf(buyer), mine / 4, 0.03e18);
+
+        // The next renewal goes straight into the lock, if it is long enough.
+        vm.prank(friend);
+        v3.renew{value: price}(id, YEAR, 1, address(0));
+        assertGt(_mooneyOf(buyer), mine);
+        assertEq(MOONEY.balanceOf(buyer), 0);
+        assertEq(MOONEY.balanceOf(address(v3)), 0);
+    }
+
+    /// @dev vMOONEY on Arbitrum accepts contract wallets too. And whoever never
+    ///      locks gets all of it after a year.
+    function testForkAContractWalletCanLockAndAnyoneCanWaitInstead() public {
+        if (!_citizenReady()) return;
+        _openV3();
+        address smart = address(new SmartWallet());
+        uint256 price = v3.yearPriceWei();
+        vm.startPrank(buyer);
+        v3.mint{value: price}(_profile(smart), 1);
+        v3.mint{value: price}(_profile(buyer), 1);
+        vm.stopPrank();
+        uint256 mine = _mooneyOf(smart);
+        vm.startPrank(smart, friend);
+        MOONEY.approve(address(VE), type(uint256).max);
+        VE.create_lock(1 ether, block.timestamp + YEAR);
+        v3.lockHeldMooney();
+        vm.stopPrank();
+        (int128 locked,) = VE.locked(smart);
+        assertEq(uint128(locked), mine);
+
+        mine = _mooneyOf(buyer);
+        vm.warp(block.timestamp + YEAR);
+        vm.prank(buyer);
+        v3.releaseHeldMooney();
+        assertEq(MOONEY.balanceOf(buyer), mine);
+        assertEq(MOONEY.balanceOf(address(v3)), 0);
     }
 
     function _usdcMint(string memory what, address who, address ref) internal {
@@ -569,15 +691,6 @@ contract PricingBatchesForkTest is LzDelivery {
         _runCalls(script);
     }
 
-    /// @dev Not from the file, so that a later run of the script finds the same
-    ///      address whatever the compiler settings are.
-    function _openV3FromTheScript() internal {
-        PrintCheckoutV3SafeBatch script = new PrintCheckoutV3SafeBatch();
-        script.build(_usdNow());
-        v3 = CitizenCheckoutV3(payable(script.checkout()));
-        _runCalls(script);
-    }
-
     /// @dev Anyone can send one of the deployments first, which makes that step
     ///      fail. Nothing of the batch may stick, and a new file must work.
     function testForkABatchThatFailsHalfWayChangesNothing() public {
@@ -619,7 +732,7 @@ contract PricingBatchesForkTest is LzDelivery {
 
     function testForkABatchAfterAnUndoOpensTheCheckoutAgain() public {
         if (!_citizenReady()) return;
-        _openV3FromTheScript();
+        _openV3();
         _lockPrice();
         uint256 cutoff = v3.firstNewTokenId();
         _undoV3();
@@ -642,7 +755,7 @@ contract PricingBatchesForkTest is LzDelivery {
     /// @dev Prices are reviewed every quarter with the same script.
     function testForkAPriceReviewKeepsThePriceLock() public {
         if (!_citizenReady()) return;
-        _openV3FromTheScript();
+        _openV3();
         _lockPrice();
         PrintCheckoutV3SafeBatch script = new PrintCheckoutV3SafeBatch();
         script.build(_usdNow() * 3 / 2);
@@ -731,7 +844,7 @@ contract PricingBatchesForkTest is LzDelivery {
         if (!_citizenReady()) return;
         _openV3();
         CrossChainMinter minter = CrossChainMinter(0x613B64AE4A5f5354bA15c9e5c988A6A32c14b6da);
-        CrossChainCheckoutAdapter adapter = CrossChainCheckoutAdapter(_adapterInFile());
+        CrossChainCheckoutAdapter adapter = CrossChainCheckoutAdapter(v3Adapter);
         assertEq(address(adapter.checkout()), address(v3));
         vm.prank(minter.owner());
         minter.setCitizenAddress(address(adapter));
@@ -746,63 +859,125 @@ contract PricingBatchesForkTest is LzDelivery {
         assertEq(CITIZEN.balanceOf(traveler), 1);
     }
 
-    function _adapterInFile() internal view returns (address) {
-        string memory json = vm.readFile(CITIZEN_FILE);
-        bytes memory data = vm.parseJsonBytes(json, string.concat(_tx(2), ".data"));
-        bytes memory init = new bytes(data.length - 32);
-        for (uint256 i = 0; i < init.length; i++) {
-            init[i] = data[i + 32];
+    // ----- Liquidity batch -----
+
+    function _liquidityScript() internal returns (PrintMooneyLiquiditySafeBatch script) {
+        script = new PrintMooneyLiquiditySafeBatch();
+        script.build(_usdNow());
+    }
+
+    /// @dev Until the batch is executed for real, the pool is too thin.
+    function _poolIsThin(PrintCheckoutV3SafeBatch citizen) internal returns (bool) {
+        return citizen.impactBps(citizen.mooneyWei()) > citizen.MAX_IMPACT_BPS();
+    }
+
+    function _buyMooney(uint256 ethIn) internal {
+        vm.prank(buyer);
+        ROUTER.exactInputSingle{value: ethIn}(IRouter02.Params(WETH, address(MOONEY), 10000, buyer, ethIn, 0, 0));
+    }
+
+    function _sellMooney(uint256 mooneyIn) internal {
+        deal(address(MOONEY), friend, mooneyIn);
+        vm.startPrank(friend);
+        MOONEY.approve(address(ROUTER), mooneyIn);
+        ROUTER.exactInputSingle(IRouter02.Params(address(MOONEY), WETH, 10000, friend, mooneyIn, 0, 0));
+        vm.stopPrank();
+    }
+
+    function testForkLiquidityBatchMakesThePoolDeepEnough() public {
+        if (!_citizenReady()) return;
+        PrintCheckoutV3SafeBatch citizen = new PrintCheckoutV3SafeBatch();
+        citizen.build(_usdNow());
+        if (!_poolIsThin(citizen)) return;
+        uint256 before = citizen.impactBps(citizen.mooneyWei());
+        vm.expectRevert(bytes("the MOONEY pool is too thin: execute the PrintMooneyLiquiditySafeBatch file first"));
+        citizen.checkPool();
+
+        PrintMooneyLiquiditySafeBatch script = _liquidityScript();
+        uint256 eth = TREASURY.balance;
+        uint256 mooney = MOONEY.balanceOf(TREASURY);
+        uint256 owned = POSITIONS.balanceOf(TREASURY);
+        _runCalls(script);
+        citizen.checkPool();
+        console.log(
+            string.concat(
+                _usd(citizen.mooneyWei()), " of MOONEY moves the price by ", vm.toString(before), " bps before and ",
+                vm.toString(citizen.impactBps(citizen.mooneyWei())), " bps after"
+            )
+        );
+
+        // Nearly all of both went in, nothing stays approved, and the Safe owns it.
+        uint256 ethIn = eth - TREASURY.balance;
+        uint256 mooneyIn = mooney - MOONEY.balanceOf(TREASURY);
+        assertApproxEqRel(ethIn, script.ethAmount(), 0.005e18);
+        assertApproxEqRel(mooneyIn, script.mooneyAmount(), 0.005e18);
+        assertEq(IERC20Like(address(MOONEY)).allowance(TREASURY, address(POSITIONS)), 0);
+        assertEq(address(POSITIONS).balance, 0);
+        assertEq(POSITIONS.balanceOf(TREASURY), owned + 1);
+
+        // And it can take all of it out again.
+        uint256 id = POSITIONS.tokenOfOwnerByIndex(TREASURY, owned);
+        (,,,,,,, uint128 liquidity,,,,) = POSITIONS.positions(id);
+        vm.startPrank(TREASURY);
+        POSITIONS.decreaseLiquidity(IPositions.DecreaseParams(id, liquidity, 0, 0, block.timestamp));
+        (uint256 mooneyOut, uint256 ethOut) =
+            POSITIONS.collect(IPositions.CollectParams(id, TREASURY, type(uint128).max, type(uint128).max));
+        vm.stopPrank();
+        assertApproxEqAbs(mooneyOut, mooneyIn, 2);
+        assertApproxEqAbs(ethOut, ethIn, 2);
+    }
+
+    /// @dev Between making the file and the fifth signature the price moves, or
+    ///      someone moves it on purpose. Small moves pass, large ones revert.
+    function testForkLiquidityBatchAcceptsOnlyPricesNearTheFile() public {
+        if (!_citizenReady()) return;
+        PrintCheckoutV3SafeBatch citizen = new PrintCheckoutV3SafeBatch();
+        citizen.build(_usdNow());
+        if (!_poolIsThin(citizen)) return;
+        PrintMooneyLiquiditySafeBatch script = _liquidityScript();
+        uint256 price = citizen.mooneyPriceWad();
+        uint256 snapshot = vm.snapshot();
+        // ETH into the pool, or MOONEY, and whether the batch should then work.
+        uint256[2][4] memory moves =
+            [[uint256(0.0035 ether), 0], [uint256(0.012 ether), 0], [uint256(0), 13_000 ether], [uint256(0), 200_000 ether]];
+        for (uint256 i = 0; i < 4; i++) {
+            if (moves[i][0] > 0) _buyMooney(moves[i][0]);
+            else _sellMooney(moves[i][1]);
+            uint256 moved = citizen.mooneyPriceWad() * 1000 / price;
+            bool near = moved > 900 && moved < 1100;
+            console.log(string.concat("Price at ", vm.toString(moved), " thousandths: ", near ? "accepted" : "refused"));
+            assertEq(near, i % 2 == 0, "pick other amounts");
+            if (!near) vm.expectRevert(bytes("GS013"));
+            this.runCalls(script);
+            vm.revertTo(snapshot);
+            snapshot = vm.snapshot();
         }
-        return vm.computeCreate2Address(bytes32(data), keccak256(init), 0x4e59b44847b379578588920cA78FbF26c0B4956C);
+        vm.warp(block.timestamp + 15 days);
+        vm.expectRevert(bytes("GS013"));
+        this.runCalls(script);
     }
 
     // ----- Known limits: what these tests show is true, and the signers should know it -----
 
-    /// @dev MoonDAOTeam prices a renewal by the address the caller types in, so
-    ///      one listed nonprofit gives every Team its price.
-    function testForkAnyoneCanNameAListedWalletForTheNonprofitPrice() public {
-        if (!_teamReady()) return;
-        _runFile(TEAM_FILE);
-        _exec(LIST_OPERATOR, _listInFile(), abi.encodeCall(TeamDiscountList.addNonprofit, (friend)), 0);
-        uint256 full = TEAM.getRenewalPrice(buyer, YEAR);
-        uint256 low = TEAM.getRenewalPrice(friend, YEAR);
-        uint256 from = TEAM.expiresAt(1);
-        if (from < block.timestamp) from = block.timestamp;
-        vm.prank(buyer);
-        TEAM.renewSubscription{value: low}(friend, 1, YEAR);
-        assertEq(TEAM.expiresAt(1), from + YEAR);
-        console.log("A Team that is not listed renewed for", _usd(low), "instead of", _usd(full));
-    }
-
-    /// @dev The same file without its last call, `setDiscount`.
-    function testForkTheTeamBatchWithoutTheDiscountChargesEveryoneTheSame() public {
-        if (!_teamReady()) return;
-        string memory json = vm.readFile(TEAM_FILE);
-        bytes memory packed;
-        uint256 left;
-        for (uint256 i = 0; vm.keyExistsJson(json, _tx(i)); i++) {
-            bytes memory data = vm.parseJsonBytes(json, string.concat(_tx(i), ".data"));
-            if (bytes4(data) == ITeamLive.setDiscount.selector) {
-                left++;
-                continue;
-            }
-            packed = abi.encodePacked(packed, _pack(vm.parseJsonAddress(json, string.concat(_tx(i), ".to")), data));
-        }
-        assertEq(left, 1);
-        _multiSend(packed);
-        _exec(LIST_OPERATOR, _listInFile(), abi.encodeCall(TeamDiscountList.addNonprofit, (friend)), 0);
-        uint256 full = TEAM.getRenewalPrice(buyer, YEAR);
-        assertEq(TEAM.getRenewalPrice(friend, YEAR), full);
-        vm.prank(buyer);
-        vm.expectRevert();
-        TEAM.renewSubscription{value: full * 399 / 1000}(friend, 1, YEAR);
-    }
-
-    /// @dev The Arbitrum pool is small, so a Citizen gets less MOONEY than the
-    ///      amount spent on it. This prints how much less.
+    /// @dev What $25 of MOONEY is worth to five Citizens in a row, in the pool as
+    ///      it is now and after the liquidity batch.
     function testForkWhatTheMooneyIsWorth() public {
         if (!_citizenReady()) return;
+        PrintCheckoutV3SafeBatch citizen = new PrintCheckoutV3SafeBatch();
+        citizen.build(_usdNow());
+        bool thin = _poolIsThin(citizen);
         _openV3();
+        uint256 snapshot = vm.snapshot();
+        uint256 last = _fiveInARow("Today: ");
+        if (!thin) return;
+        assertLt(last, v3.mooneyWei() / 2);
+        vm.revertTo(snapshot);
+        _runCalls(_liquidityScript());
+        // 1% is the pool's own fee. The fifth also pays for the four before.
+        assertGt(_fiveInARow("With the liquidity: "), v3.mooneyWei() * 93 / 100);
+    }
+
+    function _fiveInARow(string memory what) internal returns (uint256 worth) {
         (uint160 start,,,,,,) = IPool(0x0ec73F74cF191501BEB9Ed9FA5cd733651854938).slot0();
         uint256 price = v3.yearPriceWei();
         for (uint256 i = 1; i <= 5; i++) {
@@ -810,9 +985,11 @@ contract PricingBatchesForkTest is LzDelivery {
             vm.deal(who, price);
             vm.prank(who);
             v3.mint{value: price}(_profile(who), 1);
-            uint256 worth = MOONEY.balanceOf(who) * start / (1 << 96) * start / (1 << 96);
+            worth = _mooneyOf(who) * start / (1 << 96) * start / (1 << 96);
             assertLt(worth, v3.mooneyWei());
-            console.log(string.concat("Citizen ", vm.toString(i), " in a row: ", _usd(v3.mooneyWei()), " bought MOONEY worth ", _usd(worth)));
+            console.log(
+                string.concat(what, "Citizen ", vm.toString(i), ", ", _usd(v3.mooneyWei()), " bought MOONEY worth ", _usd(worth))
+            );
         }
     }
 
@@ -843,15 +1020,14 @@ contract PricingBatchesForkTest is LzDelivery {
         console.log(string.concat("The person pays ", _usd(paid), ", the server ", _usd(open), " before the lock and ", _usd(locked), " after"));
     }
 
-    /// @dev Why the minter should not be pointed at the adapter yet. Anyone may
-    ///      execute a verified message without its ETH. That uses it up, and the
-    ///      traveler gets nothing.
-    function testForkAStrangerCanUseUpAMintFromAnotherChain() public {
+    /// @dev Anyone may execute a verified message without its ETH. That fails,
+    ///      and the traveler's own payment still works afterwards.
+    function testForkAStrangerCannotUseUpAMintFromAnotherChain() public {
         if (!_citizenReady()) return;
         _openV3();
         CrossChainMinter minter = CrossChainMinter(0x613B64AE4A5f5354bA15c9e5c988A6A32c14b6da);
         vm.prank(minter.owner());
-        minter.setCitizenAddress(_adapterInFile());
+        minter.setCitizenAddress(v3Adapter);
         ILzEndpoint endpoint = ILzEndpoint(0x1a44076050125825900e736c501f859c50fE728c);
         bytes32 source = minter.peers(BASE_EID);
         Origin memory origin = Origin(BASE_EID, source, endpoint.inboundNonce(address(minter), BASE_EID, source) + 1);
@@ -861,31 +1037,34 @@ contract PricingBatchesForkTest is LzDelivery {
         vm.prank(lib);
         endpoint.verify(origin, address(minter), keccak256(abi.encodePacked(guid, _payload(traveler))));
 
-        vm.prank(friend);
-        endpoint.lzReceive(origin, address(minter), guid, _payload(traveler), "");
         uint256 price = v3.yearPriceWei();
+        vm.prank(friend);
+        vm.expectRevert(abi.encodeWithSelector(CrossChainCheckoutAdapter.PaymentMissing.selector, price, 0));
+        endpoint.lzReceive(origin, address(minter), guid, _payload(traveler), "");
         vm.prank(buyer);
-        vm.expectRevert();
         endpoint.lzReceive{value: price}(origin, address(minter), guid, _payload(traveler), "");
-        assertEq(CITIZEN.balanceOf(traveler), 0);
+        assertEq(CITIZEN.balanceOf(traveler), 1);
     }
 
     // ----- The files -----
 
-    /// @dev Only the amounts may differ from what the scripts build today. The
-    ///      coverage build compiles other bytecode, so it cannot compare.
-    function testForkFilesMatchTheScripts() public {
-        if (!_teamReady() || !_citizenReady()) return;
+    /// @dev Only the amount may differ from what the script builds today. There
+    ///      is no Citizen file: its script makes one once the pool is deep enough.
+    function testForkTheTeamFileMatchesItsScript() public {
+        if (!_teamReady()) return;
         PrintTeamPricingSafeBatch team = new PrintTeamPricingSafeBatch();
         team.build(1600e8);
-        PrintCheckoutV3SafeBatch citizen = new PrintCheckoutV3SafeBatch();
-        citizen.build(1600e8);
-        if (citizen.checkout() != _checkoutIn(CITIZEN_FILE)) {
-            console.log("Other compiler settings: skipped");
-            return;
-        }
         _compare(TEAM_FILE, team);
-        _compare(CITIZEN_FILE, citizen);
+    }
+
+    /// @dev The coverage build compiles other bytecode, which has another address.
+    function testForkTheSiteHasTheAddressOfV3() public {
+        if (!_citizenReady() || vm.isContext(VmSafe.ForgeContext.Coverage)) return;
+        PrintCheckoutV3SafeBatch citizen = new PrintCheckoutV3SafeBatch();
+        vm.expectRevert(bytes("put the new CitizenCheckoutV3 address in ui/const/config.ts and deploy the site first"));
+        citizen.checkSite(makeAddr("another-v3"));
+        citizen.build(_usdNow());
+        citizen.checkSite(citizen.checkout());
     }
 
     function _compare(string memory file, SafeBatchScript script) internal view {
@@ -896,9 +1075,7 @@ contract PricingBatchesForkTest is LzDelivery {
             bytes memory data = vm.parseJsonBytes(json, string.concat(_tx(i), ".data"));
             bytes4 selector = bytes4(data);
             assertEq(selector, bytes4(calls[i].data));
-            if (selector == ITeamLive.setPricePerSecond.selector || selector == CitizenCheckoutV3.setAmounts.selector) {
-                continue;
-            }
+            if (selector == ITeamLive.setPricePerSecond.selector) continue;
             assertEq(data, calls[i].data);
         }
         assertFalse(vm.keyExistsJson(json, _tx(calls.length)));

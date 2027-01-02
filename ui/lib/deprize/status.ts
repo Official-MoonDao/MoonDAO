@@ -14,6 +14,23 @@ export type BettingStatusView = {
 }
 
 /**
+ * What the prize page says while trading is paused on a prize that is still
+ * open. Undefined otherwise: after lock or settlement the page has its own copy.
+ */
+export function pausedMarketNotice(opts: {
+  bettingOpen: boolean
+  marketStage: number | undefined
+  /** The competition's own reason, when it has one. */
+  reason?: string
+}): string | undefined {
+  if (!opts.bettingOpen || opts.marketStage !== MarketStage.Paused) return undefined
+  return (
+    opts.reason ??
+    'Betting and selling are paused on this market for now. Bets already placed still count.'
+  )
+}
+
+/**
  * Reconcile registry lifecycle with the LMSR trading stage into ONE status so
  * the header can't say "Accepting bets" while the market is paused/closed or
  * the bet router isn't wired.

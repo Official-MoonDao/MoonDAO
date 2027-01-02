@@ -236,10 +236,10 @@ export default function TeamCreationScreen({
                         <>
                           Two MoonDAO stewards start as co-signers of your team’s treasury. Renew
                           yourself each year. No automatic charges.
-                          {checkout.nonprofitPrice && (
+                          {checkout.nonprofitUsd && (
                             <>
                               {' '}
-                              <NonprofitTeamPrice price={checkout.nonprofitPrice} />
+                              <NonprofitTeamPrice usd={checkout.nonprofitUsd} />
                             </>
                           )}
                         </>

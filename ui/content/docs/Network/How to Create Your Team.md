@@ -20,7 +20,7 @@ _\* If you already have an external wallet such as [MetaMask](https://metamask.i
 
 ## **Price**
 
-Anyone can create a team. There is no application and no member discount. Pay the amount shown at checkout, on Arbitrum. If there is a lower price for nonprofits and schools, checkout says so and how to ask for it.
+Anyone can create a team. There is no application and no member discount. Pay the amount shown at checkout, on Arbitrum. If there is a lower price for nonprofits and schools, checkout says so. They pay in full first, and MoonDAO refunds the difference.
 
 ## **Fund Your Wallet**
 

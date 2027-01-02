@@ -63,7 +63,7 @@ function Screen({ overrides }: { overrides: Overrides }) {
     hasLogo: false,
     priceEth: 0.36,
     priceUsd: 1260,
-    nonprofitPrice: null,
+    nonprofitUsd: null,
     canPayFromWallet: false,
     payError: null,
     isPaying: false,
@@ -174,13 +174,14 @@ describe('<CreateTeam />', () => {
     cy.contains('$').should('not.exist')
   })
 
-  it('offers nonprofits and schools their price only while the contract has one', () => {
+  it('offers nonprofits and schools their refund only while there is one', () => {
     mountScreen()
     cy.contains('No automatic charges').should('be.visible')
     cy.get('[data-testid="nonprofit-team-price"]').should('not.exist')
-    mountScreen({ nonprofitPrice: 'about $199' })
+    mountScreen({ nonprofitUsd: 199 })
     cy.get('[data-testid="nonprofit-team-price"]')
-      .should('contain', 'pay about $199 a year')
+      .should('contain', 'pay $199 a year')
+      .and('contain', 'refund the difference')
       .find('a')
       .should('have.attr', 'href', 'mailto:info@moondao.com')
   })

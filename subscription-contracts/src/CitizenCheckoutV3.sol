@@ -75,7 +75,8 @@ interface IVotingEscrow {
 /// @notice Sells citizenship at a price this contract sets, instead of a
 ///         multiple of the price on MoonDAOCitizen. From every paid year:
 ///
-///         - `mooneyWei` buys MOONEY for the citizen, always in full;
+///         - `mooneyWei` buys MOONEY for the citizen, always in full, and
+///           locks it as their vMOONEY (see `held`);
 ///         - `referralWei` goes to a valid referrer, once per new paying
 ///           citizen;
 ///         - everything else goes through MoonDAOCitizen to the treasury.
@@ -157,6 +158,20 @@ contract CitizenCheckoutV3 is Ownable, ReentrancyGuard {
     ///         through. Zero means the token is not accepted.
     mapping(address => uint24) public paymentTokenPoolFee;
 
+    /// @notice Sent to a wallet with no MOONEY, so that it can open a lock.
+    uint256 public constant SEED = 1 ether;
+
+    struct Held {
+        uint192 amount;
+        uint64 releaseAt;
+    }
+
+    /// @notice MOONEY that belongs to a citizen and waits for their vMOONEY
+    ///         lock. Only that citizen can move it: into a lock at any time, or
+    ///         out unlocked from `releaseAt`. The owner cannot, and a pause does
+    ///         not stop it.
+    mapping(address => Held) public held;
+
     struct Profile {
         address to;
         string name;
@@ -170,7 +185,12 @@ contract CitizenCheckoutV3 is Ownable, ReentrancyGuard {
         string formId;
     }
 
+    /// @dev `locked` is always true here. The older checkouts also emit it for
+    ///      MOONEY that they sent out unlocked.
     event Stake(address indexed citizen, uint256 mooneyAmount, bool locked);
+    /// @dev `total` is everything now held for them, after the seed.
+    event MooneyHeld(address indexed citizen, uint256 bought, uint256 total, uint256 releaseAt);
+    event MooneyReleased(address indexed citizen, uint256 amount);
     event ReferralReward(address indexed referrer, address indexed citizen, uint256 tokenId, uint256 amount);
     event AmountsUpdated(uint256 yearPriceWei, uint256 mooneyWei, uint256 referralWei);
     event OldPriceUsed(uint256 indexed tokenId);
@@ -188,6 +208,10 @@ contract CitizenCheckoutV3 is Ownable, ReentrancyGuard {
     error BadDuration();
     error TokenNotAccepted(address token);
     error UnexpectedEth();
+    error NothingHeld();
+    error StillHeld(uint256 releaseAt);
+    error LockTooShort(uint256 end, uint256 needed);
+    error OnlySelf();
 
     constructor(
         address owner_,
@@ -623,27 +647,75 @@ contract CitizenCheckoutV3 is Ownable, ReentrancyGuard {
                 sqrtPriceLimitX96: 0
             })
         );
-        mooney.safeTransfer(to, bought);
-        bool locked = _tryLock(to, bought);
-        emit Stake(to, bought, locked);
+        _lockOrHold(to, bought);
     }
 
-    /// @dev vMOONEY `deposit_for` pulls MOONEY from the citizen, and only into
-    ///      a lock that is already open. So this locks only for a wallet that
-    ///      already has a lock and has approved vMOONEY to take its MOONEY. Any
-    ///      other wallet simply receives the MOONEY, and has no voting power
-    ///      from it until it signs `approve` and `create_lock` itself.
-    function _tryLock(address to, uint256 amount) internal returns (bool locked) {
-        try ve.locked(to) returns (int128 lockedAmount, uint256 end) {
-            if (lockedAmount <= 0 || end <= block.timestamp) return false;
-            if (mooney.allowance(to, address(ve)) < amount) return false;
-            try ve.deposit_for(to, amount) {
-                return true;
-            } catch {
-                return false;
-            }
-        } catch {
-            return false;
+    // ----- The citizen's MOONEY -----
+
+    /// @notice Lock the MOONEY held for the caller as their vMOONEY. They need
+    ///         an open vMOONEY lock that runs until about `held.releaseAt`, and
+    ///         an approval for vMOONEY to take that much MOONEY.
+    function lockHeldMooney() external nonReentrant {
+        Held memory mine = _takeHeld();
+        _lock(msg.sender, mine.amount, mine.releaseAt);
+        emit Stake(msg.sender, mine.amount, true);
+    }
+
+    /// @notice Take the held MOONEY unlocked, once it has waited about as long
+    ///         as a lock would have lasted. So nobody's MOONEY is stuck here if
+    ///         they never lock it, or if vMOONEY ever stops accepting them.
+    function releaseHeldMooney() external nonReentrant {
+        Held memory mine = _takeHeld();
+        if (block.timestamp < mine.releaseAt) revert StillHeld(mine.releaseAt);
+        mooney.safeTransfer(msg.sender, mine.amount);
+        emit MooneyReleased(msg.sender, mine.amount);
+    }
+
+    function _takeHeld() internal returns (Held memory mine) {
+        mine = held[msg.sender];
+        if (mine.amount == 0) revert NothingHeld();
+        delete held[msg.sender];
+    }
+
+    /// @dev vMOONEY lets nobody open a lock for someone else, and a new lock
+    ///      needs some MOONEY in the wallet. So whoever has no suitable lock gets
+    ///      `SEED` to open one with, and the rest waits here.
+    ///
+    ///      With MOONEY from an earlier purchase still waiting, the date becomes
+    ///      the average of the two, weighted by amount. Taking the later date
+    ///      would let every early renewal put all of it off for another year.
+    function _lockOrHold(address to, uint256 bought) internal {
+        Held memory mine = held[to];
+        uint256 amount = mine.amount + bought;
+        uint256 releaseAt =
+            (uint256(mine.amount) * mine.releaseAt + bought * (block.timestamp + ONE_YEAR) + amount - 1) / amount;
+        try this.lockFor(to, amount, releaseAt) {
+            delete held[to];
+            emit Stake(to, amount, true);
+            return;
+        } catch {}
+        if (mooney.balanceOf(to) < SEED) {
+            uint256 seed = amount < SEED ? amount : SEED;
+            amount -= seed;
+            mooney.safeTransfer(to, seed);
         }
+        held[to] = Held(uint192(amount), uint64(releaseAt));
+        emit MooneyHeld(to, bought, amount, releaseAt);
+    }
+
+    /// @dev Only for `_lockOrHold`. As a call of its own, a deposit that fails
+    ///      also takes back the transfer before it.
+    function lockFor(address to, uint256 amount, uint256 releaseAt) external {
+        if (msg.sender != address(this)) revert OnlySelf();
+        _lock(to, amount, releaseAt);
+    }
+
+    /// @dev `deposit_for` takes the MOONEY from the citizen's own wallet, so it
+    ///      passes through there. A lock ends on a whole week, hence the slack.
+    function _lock(address to, uint256 amount, uint256 releaseAt) internal {
+        (, uint256 end) = ve.locked(to);
+        if (end + 1 weeks < releaseAt || end <= block.timestamp) revert LockTooShort(end, releaseAt);
+        mooney.safeTransfer(to, amount);
+        ve.deposit_for(to, amount);
     }
 }

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
 
+import {LibString} from "solady/utils/LibString.sol";
 import {console, SafeBatchScript} from "./SafeBatchScript.sol";
+import {MooneyPool} from "./MooneyPool.sol";
 import {CitizenCheckoutV3} from "../src/CitizenCheckoutV3.sol";
 import {CheckoutOnlyMinter} from "../src/CheckoutOnlyMinter.sol";
 import {CrossChainCheckoutAdapter} from "../src/CrossChainCheckoutAdapter.sol";
@@ -19,6 +21,10 @@ interface IPausable {
 /// @notice Admin Safe batch for the Citizen price: $99 a year, of which $25 buys
 ///         MOONEY for the citizen and $25 goes to a valid referrer. Citizens who
 ///         exist when it runs keep today's price for one more year.
+///
+///         It makes no file while $25 of MOONEY moves the pool's price by more
+///         than 1%. PrintMooneyLiquiditySafeBatch fixes that, and has to be
+///         executed by the Treasury Safe first.
 ///
 ///   cd subscription-contracts
 ///   ETH_USD=1605.47 forge script script/PrintCheckoutV3SafeBatch.s.sol \
@@ -38,18 +44,15 @@ interface IPausable {
 /// call CrossChainMinter.setCitizenAddress(<printed adapter>) to let other
 /// chains mint through V3. It still points at the NFT contract, which has
 /// refused its mints since minting closed to everyone but a checkout.
-contract PrintCheckoutV3SafeBatch is SafeBatchScript {
+contract PrintCheckoutV3SafeBatch is SafeBatchScript, MooneyPool {
     address constant CHECKOUT_V1 = 0xdCad6AD8B576FbD113e17dDB50C924453DE1D04D;
     address constant CHECKOUT_V2 = 0xf4C5B94d830A64fC05b314fEfD722d70d8C97DD2;
     address constant SWAP_ROUTER = 0x68b3465833fb72A70ecDF485E0e4C7bD8665Fc45;
-    address constant WETH = 0x82aF49447D8a07e3bd95BD0d56f35241523fBab1;
-    address constant MOONEY = 0x1Fa56414549BdccBB09916f61f0A5827f779a85c;
     address constant VE = 0xB255c74F8576f18357cE6184DA033c6d93C71899;
     address constant SPONSOR = 0xb206325E6562517532686dFeeEaD4C104D9F5d32;
     address constant CROSS_CHAIN_MINTER = 0x613B64AE4A5f5354bA15c9e5c988A6A32c14b6da;
     address constant USDC = 0xaf88d065e77c8cC2239327C5EDb3A432268e5831;
     address constant USDT = 0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9;
-    uint24 constant MOONEY_POOL_FEE = 10000;
     uint24 constant STABLE_POOL_FEE = 500;
 
     bytes32 constant CHECKOUT_SALT = keccak256("moonDAO.citizenCheckout.v3");
@@ -73,6 +76,8 @@ contract PrintCheckoutV3SafeBatch is SafeBatchScript {
         uint256 ethUsd = parseUsd(vm.envString("ETH_USD"));
         checkPrice(ethUsd);
         build(ethUsd);
+        checkPool();
+        checkSite(checkout);
         _write(
             OUTPUT,
             "Citizen price: $99, with $25 of MOONEY and a $25 referral",
@@ -86,10 +91,28 @@ contract PrintCheckoutV3SafeBatch is SafeBatchScript {
         console.log("Cross-chain adapter", adapter);
     }
 
+    /// @notice Reverts while the pool is too thin for one citizen's MOONEY.
+    function checkPool() public {
+        require(
+            impactBps(mooneyWei) <= MAX_IMPACT_BPS,
+            "the MOONEY pool is too thin: execute the PrintMooneyLiquiditySafeBatch file first"
+        );
+    }
+
+    /// @notice Reverts when the site has another address for V3, which happens
+    ///         when the contract was changed afterwards. Nobody could then join
+    ///         once the batch has paused the older checkouts.
+    function checkSite(address v3) public view {
+        require(
+            LibString.contains(vm.readFile("../ui/const/config.ts"), vm.toString(v3)),
+            "put the new CitizenCheckoutV3 address in ui/const/config.ts and deploy the site first"
+        );
+    }
+
     function build(uint256 ethUsd) public {
         bytes memory init = abi.encodePacked(
             type(CitizenCheckoutV3).creationCode,
-            abi.encode(SAFE, CITIZEN, SWAP_ROUTER, WETH, MOONEY, VE, SPONSOR, MOONEY_POOL_FEE)
+            abi.encode(SAFE, CITIZEN, SWAP_ROUTER, WETH, MOONEY, VE, SPONSOR, POOL_FEE)
         );
         checkout = _deploy(CHECKOUT_SALT, init, "CitizenCheckoutV3");
         allowlist = _deploy(

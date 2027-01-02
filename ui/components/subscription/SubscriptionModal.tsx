@@ -34,6 +34,7 @@ import {
   formatEthAmount,
   MAX_CITIZEN_YEARS,
   resolveCitizenCheckout,
+  heldStakeInReceipt,
   unlockedStakeFromReceipt,
 } from '@/lib/subscription/citizenCheckout'
 import { rememberUnlockedCitizenshipMooney } from '@/lib/subscription/citizenshipMooneyClaim'
@@ -382,8 +383,10 @@ export function SubscriptionModal({
         rememberRenewalStarted(renewalType, renewalTokenId, endsAt)
         receipt = await sendAndConfirmTransaction({ account, transaction })
         const unlocked = unlockedStakeFromReceipt(receipt)
-        if (unlocked && unlocked > BigInt(0)) {
-          if (address) rememberUnlockedCitizenshipMooney(address, unlocked)
+        if (address && unlocked && unlocked > BigInt(0)) {
+          rememberUnlockedCitizenshipMooney(address, unlocked)
+        }
+        if (unlocked || heldStakeInReceipt(receipt)) {
           toast('Citizenship extended. Claim the voting power from your dashboard.')
         }
       } else {

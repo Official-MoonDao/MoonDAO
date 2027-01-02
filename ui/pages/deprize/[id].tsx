@@ -56,7 +56,8 @@ import { useDePrizeOnrampReturn } from '@/lib/deprize/useDePrizeOnrampReturn'
 import { buildAmounts } from '@/lib/deprize/quote'
 import { rankOutcomes } from '@/lib/deprize/rank-outcomes'
 import { deprizeReadChain, deprizeReadClient, rpcRead } from '@/lib/deprize/read'
-import { isMintConfigured, reconcileBettingStatus } from '@/lib/deprize/status'
+import { isMintConfigured, pausedMarketNotice,
+  reconcileBettingStatus } from '@/lib/deprize/status'
 import { useDePrize } from '@/lib/deprize/useDePrize'
 import { useDePrizeActivity } from '@/lib/deprize/useDePrizeActivity'
 import { useDePrizeMarket } from '@/lib/deprize/useDePrizeMarket'
@@ -653,6 +654,13 @@ function DePrizeDetailContent({ restricted }: DePrizePageProps) {
         body: 'The market did not load. Refresh the page to try again.',
       })
     }
+    const paused = pausedMarketNotice({
+      bettingOpen: !!deprize?.bettingOpen,
+      marketStage: market.stage,
+      reason: competition.pausedNotice,
+    })
+    // Ahead of every other amber notice, since only one of those is shown.
+    if (paused) items.push({ id: 'market-paused', tone: 'amber', priority: 0, body: paused })
     const notice = onrampReturn.notice
     if (notice?.kind === 'wrong-wallet') {
       items.push({
@@ -690,7 +698,15 @@ function DePrizeDetailContent({ restricted }: DePrizePageProps) {
       })
     }
     return items
-  }, [market.error, onrampReturn.notice, activity.priorBets, market.marketStartMs])
+  }, [
+    market.error,
+    market.stage,
+    deprize?.bettingOpen,
+    competition.pausedNotice,
+    onrampReturn.notice,
+    activity.priorBets,
+    market.marketStartMs,
+  ])
 
   const heading = knownCompetition ? competition.title : `DePrize #${deprizeId}`
   const category = raceGoal ? goalIndexCategory(raceGoal) : undefined

@@ -22,7 +22,7 @@ import { decodeAbiParameters, keccakId } from 'thirdweb/utils'
 import { rememberCheckoutLiveness } from '@/lib/subscription/checkoutLivenessCache'
 import {
   citizenMooneyWei,
-  nonprofitTeamYearWei,
+  nonprofitTeamYearUsd,
   publicYearWei,
   withMooneyQuarter,
 } from '@/lib/subscription/publicYearPrice'
@@ -76,13 +76,6 @@ const YEAR_PRICE_ABI = [
     stateMutability: 'view',
     type: 'function',
   },
-  {
-    inputs: [],
-    name: 'discount',
-    outputs: [{ internalType: 'uint256', name: '', type: 'uint256' }],
-    stateMutability: 'view',
-    type: 'function',
-  },
 ] as const
 
 // The V1 getter is missing from its published ABI, and all three have it.
@@ -98,8 +91,8 @@ const PAUSED_ABI = [
 
 type PublicYearPrice = {
   eth: number | null
-  /** What a listed nonprofit or school pays. Null for Citizens, and while there is no such price. */
-  nonprofitEth: number | null
+  /** What a nonprofit or school pays after a refund. Null for Citizens, and while there is no such price. */
+  nonprofitUsd: number | null
 }
 
 /** What a year costs someone new, read from the contracts that would charge it. */
@@ -110,7 +103,7 @@ export async function readPublicYearPrice(
   const chain = DEFAULT_CHAIN_V5
   if (kind === 'citizen') {
     const checkout = await resolveCitizenCheckout(chain, rpcClient)
-    if (checkout) return { eth: Number(checkout.yearWei) / 1e18, nonprofitEth: null }
+    if (checkout) return { eth: Number(checkout.yearWei) / 1e18, nonprofitUsd: null }
   }
   const contract = getContract({
     client: rpcClient,
@@ -118,16 +111,12 @@ export async function readPublicYearPrice(
     chain,
     abi: YEAR_PRICE_ABI as any,
   })
-  const read = async (method: string) =>
-    BigInt((await readContract({ contract, method, params: [] })) as any)
-  const [pricePerSecond, discount] = await Promise.all([
-    read('pricePerSecond'),
-    kind === 'team' ? read('discount') : BigInt(0),
-  ])
-  const nonprofit = nonprofitTeamYearWei(pricePerSecond, discount)
+  const pricePerSecond = BigInt(
+    (await readContract({ contract, method: 'pricePerSecond' as string, params: [] })) as any
+  )
   return {
     eth: Number(publicYearWei({ kind, pricePerSecond, citizenCheckoutLive: false })) / 1e18,
-    nonprofitEth: nonprofit === null ? null : Number(nonprofit) / 1e18,
+    nonprofitUsd: kind === 'team' ? nonprofitTeamYearUsd(pricePerSecond) : null,
   }
 }
 
@@ -142,7 +131,7 @@ export function usePublicYearPrice(
 ): PublicYearPrice & { settled: boolean } {
   const [price, setPrice] = useState<PublicYearPrice & { settled: boolean }>({
     eth: null,
-    nonprofitEth: null,
+    nonprofitUsd: null,
     settled: false,
   })
   useEffect(() => {
@@ -553,6 +542,14 @@ export async function renewalPaysReferrer(
 }
 
 const STAKE_TOPIC = keccakId('Stake(address,uint256,bool)')
+const HELD_TOPIC = keccakId('MooneyHeld(address,uint256,uint256,uint256)')
+
+/** Whether this purchase left MOONEY waiting in CitizenCheckoutV3 for a lock. */
+export function heldStakeInReceipt(receipt: { logs?: any[] } | null | undefined): boolean {
+  return (receipt?.logs ?? []).some(
+    (log) => String(log?.topics?.[0]).toLowerCase() === HELD_TOPIC.toLowerCase()
+  )
+}
 
 /** MOONEY amount from a checkout receipt that still needs a wallet lock. */
 export function unlockedStakeFromReceipt(

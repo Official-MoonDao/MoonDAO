@@ -40,20 +40,31 @@ Treasury Safe signers, so submit it in the Treasury Safe app.
 
 ## Steps
 
-**0. Around the landing attempt: pause or not (to be decided before the first attempt).**
-While the market runs after a touchdown, anyone can buy the winner for less than it will pay. The
-loss falls on the market's seed money and can't exceed 0.056 ETH; a 0.1-token buy in the rehearsal
-made 0.039 ETH. `market.pause()` (Executive Safe, `0x8456cb59`) stops this and can be undone with
-`market.resume()` (`0x046f7da2`). It also stops holders selling, and Terms §7.6 limits when
-MoonDAO pauses new bets on the site and requires saying so there. Recommended: pause at
-touchdown, post a notice, and resume if the landing doesn't qualify. Don't use `lock` for this.
+**0. At touchdown, Executive Safe.** `market.pause()` `0x8456cb59`, as soon as a touchdown is reported.
+Nobody can bet or sell until it is resumed. Queue it before the landing attempt and have two owners
+sign, so the third only has to sign and execute. A queued transaction holds the Safe's next nonce, so
+clear anything else first.
+
+- **Why.** While the market runs after a touchdown, anyone can buy the winner for less than it will
+  pay. The loss falls on the market's seed money and can't exceed 0.056 ETH; a 0.1-token buy in the
+  rehearsal made 0.039 ETH.
+- **Notice.** Terms §7.6 requires saying on the site why bets are paused. The prize page does that by
+  itself once the market is paused: "Betting and selling are paused while MoonDAO checks a landing
+  attempt…". Open the page and check it's there. If you ever pause for another reason, change
+  `pausedNotice` in `ui/lib/deprize/competitions.ts` first, because the text would be wrong.
+- **If the landing doesn't qualify.** Executive Safe: `market.resume()` `0x046f7da2`. Trading opens again
+  and the notice goes away.
+- **If nothing lands, or the attempt is called off.** Don't pause.
+- Don't use `lock` for this. It can't be undone.
 
 **1. Decide the result (Terms §7.2).** Publish the filled-in checklist → ERC memo → Senate vote →
 publish the result → **at least 72 hours** for challenges. If the checklist can't be filled from
-public sources within 14 days of touchdown, the landing isn't yet qualified and the market stays open.
+public sources within 14 days of touchdown, the landing isn't yet qualified. The prize stays open, so resume the
+market (step 0).
 
 **2. Executive Safe, one batch.** `registry.lock(1)` `0xdd467064…01`, then `market.pause()`
-`0x8456cb59`. If step 0 already paused the market, send `lock(1)` **alone**: the batch fails on a paused market.
+`0x8456cb59`. Step 0 normally has the market paused already. Then send `lock(1)` **alone**: the batch
+fails on a paused market.
 
 **3. Executive Safe, after the challenge window.** `registry.settleWinner(1, teamId)` with the team
 id from the table below, or `registry.settleNoWinner(1)`.
@@ -108,6 +119,7 @@ closed to cash-outs and buys the payload flight.
 1. Executive Safe: `registry.announceCancellation(1)`. New bets stop. **Leave the market running**, so
    holders can sell (Terms §8.1).
 2. At least seven days later, Executive Safe, one batch: `registry.cancel(1)`, then `market.pause()`.
+   If the market is already paused, send `cancel(1)` alone.
 3. Steps 4 to 8 above, with `[1,1,1,1,1,1,1]`.
 
 ## Rerun the rehearsal

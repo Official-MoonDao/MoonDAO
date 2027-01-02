@@ -100,23 +100,36 @@ contract Router is ISwapRouter {
     }
 }
 
+/// @dev The rules of VotingEscrow.vy that matter here: only the owner of a
+///      wallet opens its lock, with some MOONEY and until a whole week, and a
+///      deposit takes the MOONEY from that wallet.
 contract Ve is IVotingEscrow {
     MockERC20 mooney;
     mapping(address => uint256) public amounts;
+    mapping(address => uint256) public ends;
 
     constructor(MockERC20 mooney_) {
         mooney = mooney_;
     }
 
-    function open(address who) external {
-        amounts[who] = 1;
+    function create_lock(uint256 value, uint256 unlockTime) external {
+        require(value > 0 && amounts[msg.sender] == 0, "Withdraw old tokens first");
+        ends[msg.sender] = unlockTime / 1 weeks * 1 weeks;
+        require(ends[msg.sender] > block.timestamp, "Can only lock until time in the future");
+        _take(msg.sender, value);
     }
 
     function locked(address who) external view returns (int128, uint256) {
-        return (int128(uint128(amounts[who])), amounts[who] == 0 ? 0 : block.timestamp + 365 days);
+        return (int128(uint128(amounts[who])), ends[who]);
     }
 
     function deposit_for(address who, uint256 value) external {
+        require(value > 0 && amounts[who] > 0, "No existing lock found");
+        require(ends[who] > block.timestamp, "Cannot add to expired lock. Withdraw");
+        _take(who, value);
+    }
+
+    function _take(address who, uint256 value) internal {
         mooney.transferFrom(who, address(this), value);
         amounts[who] += value;
     }
@@ -251,7 +264,25 @@ contract CitizenCheckoutV3Test is Test {
         assertEq(router.ethIn(), toMooney, "mooney");
         assertEq(referrer.balance, toReferrer, "referrer");
         assertEq(address(checkout).balance, 0, "stranded ETH");
-        assertEq(mooney.balanceOf(address(checkout)), 0, "stranded MOONEY");
+        assertEq(mooney.balanceOf(address(checkout)), _held(buyer) + _held(member) + _held(referrer), "stranded MOONEY");
+    }
+
+    function _held(address who) internal view returns (uint256 amount) {
+        (amount,) = checkout.held(who);
+    }
+
+    /// @dev All MOONEY that is this citizen's and not in a lock.
+    function _mooneyOf(address who) internal view returns (uint256) {
+        return mooney.balanceOf(who) + _held(who);
+    }
+
+    /// @dev What the site asks a citizen to do: approve, then open a lock with
+    ///      the MOONEY in the wallet.
+    function _openLock(address who, uint256 duration) internal {
+        vm.startPrank(who);
+        mooney.approve(address(ve), type(uint256).max);
+        ve.create_lock(mooney.balanceOf(who), block.timestamp + duration);
+        vm.stopPrank();
     }
 
     // ----- New citizens -----
@@ -259,7 +290,7 @@ contract CitizenCheckoutV3Test is Test {
     function testMintSplitsThePrice() public {
         uint256 id = _mint(buyer, address(0));
         _assertSplit(PRICE - MOONEY_SHARE, MOONEY_SHARE, 0);
-        assertEq(mooney.balanceOf(buyer), MOONEY_SHARE * 1000);
+        assertEq(_mooneyOf(buyer), MOONEY_SHARE * 1000);
         assertEq(nft.ownerOf(id), buyer);
         assertFalse(checkout.settling());
     }
@@ -267,7 +298,7 @@ contract CitizenCheckoutV3Test is Test {
     function testAReferralComesOutOfTheTreasuryShareNotTheMooney() public {
         uint256 id = _mint(buyer, referrer);
         _assertSplit(PRICE - MOONEY_SHARE - REFERRAL, MOONEY_SHARE, REFERRAL);
-        assertEq(mooney.balanceOf(buyer), MOONEY_SHARE * 1000);
+        assertEq(_mooneyOf(buyer), MOONEY_SHARE * 1000);
         assertEq(checkout.referrerOf(id), referrer);
         assertEq(checkout.referralEarnings(referrer), REFERRAL);
     }
@@ -298,7 +329,7 @@ contract CitizenCheckoutV3Test is Test {
             uint256 before = gasleft();
             uint256 id = _mint(to, bad[i]);
             assertLt(before - gasleft(), 1_500_000);
-            assertEq(mooney.balanceOf(to), (MOONEY_SHARE + REFERRAL) * 1000);
+            assertEq(_mooneyOf(to), (MOONEY_SHARE + REFERRAL) * 1000);
             assertEq(checkout.referrerOf(id), address(0));
             assertEq(checkout.referralEarnings(bad[i]), 0);
         }
@@ -334,21 +365,6 @@ contract CitizenCheckoutV3Test is Test {
         assertEq(usdc.balanceOf(address(checkout)), 0);
     }
 
-    function testMooneyIsLockedOnlyWithAnOpenLockAndAnApproval() public {
-        ve.open(buyer);
-        vm.prank(buyer);
-        mooney.approve(address(ve), type(uint256).max);
-        _mint(buyer, address(0));
-        assertEq(mooney.balanceOf(buyer), 0);
-        assertEq(mooney.balanceOf(address(ve)), MOONEY_SHARE * 1000);
-
-        // An open lock without the approval is not enough.
-        ve.open(member);
-        vm.prank(member);
-        checkout.renew{value: OLD_TOTAL}(0, YEAR, 1, address(0));
-        assertGt(mooney.balanceOf(member), 0);
-    }
-
     /// The checkout encodes the profile by hand. Every byte of the call must
     /// match what the compiler would send, for any length of each field.
     function testFuzzTheWholeProfileReachesTheNftContract(uint8[9] memory lengths) public {
@@ -375,23 +391,225 @@ contract CitizenCheckoutV3Test is Test {
         checkout.mint{value: PRICE}(profile, 1, address(0));
     }
 
-    function testABrokenVotingContractNeverBlocksAMint() public {
-        ve.open(buyer);
+    // ----- The citizen's MOONEY -----
+
+    uint256 constant BOUGHT = MOONEY_SHARE * 1000;
+
+    /// @dev Nobody can spend the MOONEY on the day they buy it, except the one
+    ///      that opens a lock.
+    function testANewCitizensMooneyWaitsForTheirLock() public {
+        vm.expectEmit(address(checkout));
+        emit CitizenCheckoutV3.MooneyHeld(buyer, BOUGHT, BOUGHT - 1 ether, block.timestamp + YEAR);
+        _mint(buyer, address(0));
+        assertEq(mooney.balanceOf(buyer), 1 ether);
+        (uint192 amount, uint64 releaseAt) = checkout.held(buyer);
+        assertEq(amount, BOUGHT - 1 ether);
+        assertEq(releaseAt, block.timestamp + YEAR);
+        assertEq(mooney.balanceOf(address(checkout)), amount);
+
+        // The site's three steps. Afterwards every bit of it is locked.
+        _openLock(buyer, YEAR);
+        vm.expectEmit(address(checkout));
+        emit CitizenCheckoutV3.Stake(buyer, BOUGHT - 1 ether, true);
         vm.prank(buyer);
-        mooney.approve(address(ve), type(uint256).max);
+        checkout.lockHeldMooney();
+        assertEq(ve.amounts(buyer), BOUGHT);
+        assertEq(_mooneyOf(buyer), 0);
+        assertEq(mooney.balanceOf(address(checkout)), 0);
+
+        vm.prank(buyer);
+        vm.expectRevert(CitizenCheckoutV3.NothingHeld.selector);
+        checkout.lockHeldMooney();
+    }
+
+    function testAWalletThatHasMooneyGetsNoSeed() public {
+        mooney.mint(buyer, 1 ether);
+        _mint(buyer, address(0));
+        assertEq(mooney.balanceOf(buyer), 1 ether);
+        assertEq(_held(buyer), BOUGHT);
+    }
+
+    function testALongEnoughLockWithAnApprovalIsToppedUpAtOnce() public {
+        mooney.mint(buyer, 5 ether);
+        _openLock(buyer, YEAR);
+        vm.expectEmit(address(checkout));
+        emit CitizenCheckoutV3.Stake(buyer, BOUGHT, true);
+        _mint(buyer, address(0));
+        assertEq(ve.amounts(buyer), BOUGHT + 5 ether);
+        assertEq(_mooneyOf(buyer), 0);
+    }
+
+    /// @dev MOONEY held from before a lock was opened goes in with the next purchase.
+    function testARenewalAlsoLocksWhatWasHeld() public {
+        uint256 id = _mint(buyer, address(0));
+        _openLock(buyer, YEAR);
+        vm.prank(buyer);
+        checkout.renew{value: PRICE}(id, YEAR, 1, address(0));
+        assertEq(ve.amounts(buyer), 2 * BOUGHT);
+        assertEq(_mooneyOf(buyer), 0);
+    }
+
+    function testALockWithoutTheApprovalKeepsItHeld() public {
+        mooney.mint(buyer, 5 ether);
+        _openLock(buyer, YEAR);
+        vm.prank(buyer);
+        mooney.approve(address(ve), 1 ether);
+        _mint(buyer, address(0));
+        // The failed deposit took the transfer before it back too.
+        assertEq(mooney.balanceOf(buyer), 1 ether);
+        assertEq(_held(buyer), BOUGHT - 1 ether);
+        assertEq(ve.amounts(buyer), 5 ether);
+    }
+
+    /// @dev Otherwise a one-week lock would be a way to spend it in a week.
+    function testAShortLockIsNotEnough() public {
+        mooney.mint(buyer, 5 ether);
+        _openLock(buyer, YEAR - 3 weeks);
+        _mint(buyer, address(0));
+        assertEq(ve.amounts(buyer), 5 ether);
+        uint256 end = ve.ends(buyer);
+        vm.prank(buyer);
+        vm.expectRevert(abi.encodeWithSelector(CitizenCheckoutV3.LockTooShort.selector, end, block.timestamp + YEAR));
+        checkout.lockHeldMooney();
+        assertEq(_mooneyOf(buyer), BOUGHT);
+    }
+
+    function testAfterAYearItCanBeTakenOutUnlocked() public {
+        _mint(buyer, address(0));
+        (, uint64 releaseAt) = checkout.held(buyer);
+        vm.warp(releaseAt - 1);
+        vm.prank(buyer);
+        vm.expectRevert(abi.encodeWithSelector(CitizenCheckoutV3.StillHeld.selector, releaseAt));
+        checkout.releaseHeldMooney();
+        vm.warp(releaseAt);
+        vm.expectEmit(address(checkout));
+        emit CitizenCheckoutV3.MooneyReleased(buyer, BOUGHT - 1 ether);
+        vm.startPrank(buyer);
+        checkout.releaseHeldMooney();
+        assertEq(mooney.balanceOf(buyer), BOUGHT);
+        vm.expectRevert(CitizenCheckoutV3.NothingHeld.selector);
+        checkout.releaseHeldMooney();
+    }
+
+    /// @dev An early renewal moves the date by its share, not by a whole year.
+    function testASecondPurchaseAveragesTheDate() public {
+        uint256 id = _mint(buyer, address(0));
+        (uint192 first, uint64 firstDate) = checkout.held(buyer);
+        vm.warp(block.timestamp + 300 days);
+        vm.prank(buyer);
+        checkout.renew{value: PRICE}(id, YEAR, 1, address(0));
+        (uint192 amount, uint64 releaseAt) = checkout.held(buyer);
+        assertEq(amount, first + BOUGHT);
+        uint256 secondDate = block.timestamp + YEAR;
+        assertApproxEqAbs(releaseAt, (uint256(first) * firstDate + BOUGHT * secondDate) / amount, 1);
+        assertGt(releaseAt, firstDate);
+        assertLt(releaseAt, secondDate);
+    }
+
+    /// @dev Paying for someone else's year cannot hold their MOONEY for long:
+    ///      it only adds to it, and waits a year from now at the most.
+    function testFuzzTheDateIsNeverMoreThanAYearAway(uint32[6] memory waits) public {
+        uint256 id = _mint(buyer, address(0));
+        vm.deal(member, 100 ether);
+        for (uint256 i = 0; i < waits.length; i++) {
+            vm.warp(block.timestamp + bound(waits[i], 0, 200 days));
+            uint256 before = _mooneyOf(buyer);
+            vm.prank(member);
+            checkout.renew{value: PRICE}(id, YEAR, 1, address(0));
+            (, uint64 releaseAt) = checkout.held(buyer);
+            assertLe(releaseAt, block.timestamp + YEAR);
+            assertEq(_mooneyOf(buyer), before + BOUGHT);
+        }
+    }
+
+    function testOnlyTheCitizenCanMoveTheirMooney() public {
+        _mint(buyer, address(0));
+        uint256 mine = _held(buyer);
+        vm.startPrank(member);
+        vm.expectRevert(CitizenCheckoutV3.NothingHeld.selector);
+        checkout.lockHeldMooney();
+        vm.expectRevert(CitizenCheckoutV3.NothingHeld.selector);
+        checkout.releaseHeldMooney();
+        vm.expectRevert(CitizenCheckoutV3.OnlySelf.selector);
+        checkout.lockFor(member, 1, block.timestamp);
+        vm.stopPrank();
+        // Not even the owner of the checkout.
+        vm.expectRevert(CitizenCheckoutV3.OnlySelf.selector);
+        checkout.lockFor(buyer, mine, block.timestamp);
+        assertEq(_held(buyer), mine);
+    }
+
+    function testAPauseDoesNotStopACitizenFromMovingTheirMooney() public {
+        _mint(buyer, address(0));
+        _mint(sponsor, address(0));
+        checkout.setPaused(true);
+        _openLock(buyer, YEAR);
+        vm.prank(buyer);
+        checkout.lockHeldMooney();
+        vm.warp(block.timestamp + YEAR);
+        vm.prank(sponsor);
+        checkout.releaseHeldMooney();
+        assertEq(mooney.balanceOf(address(checkout)), 0);
+    }
+
+    /// @dev Whoever buys, locks and releases in any order, the checkout has
+    ///      exactly what it owes, and no MOONEY appears or disappears.
+    function testFuzzTheCheckoutAlwaysHoldsWhatItOwes(uint8[24] memory steps) public {
+        address[3] memory people = [buyer, sponsor, makeAddr("v3-third")];
+        vm.deal(people[2], 100 ether);
+        vm.deal(buyer, 100 ether);
+        vm.deal(sponsor, 100 ether);
+        for (uint256 i = 0; i < steps.length; i++) {
+            address who = people[steps[i] % 3];
+            uint256 what = (steps[i] / 3) % 5;
+            if (what == 0 && nft.balanceOf(who) == 0) {
+                _mint(who, address(0));
+            } else if (what <= 1 && nft.balanceOf(who) == 1) {
+                uint256 id = nft.getOwnedToken(who);
+                vm.prank(who);
+                checkout.renew{value: PRICE}(id, YEAR, 1, address(0));
+            } else if (what == 2 && ve.amounts(who) == 0 && mooney.balanceOf(who) > 0) {
+                _openLock(who, YEAR);
+            } else if (what == 3) {
+                vm.prank(who);
+                try checkout.lockHeldMooney() {} catch {}
+            } else if (what == 4) {
+                vm.warp(block.timestamp + 90 days);
+                vm.prank(who);
+                try checkout.releaseHeldMooney() {} catch {}
+            }
+            uint256 owed;
+            uint256 everywhere = mooney.balanceOf(address(ve));
+            for (uint256 j = 0; j < 3; j++) {
+                owed += _held(people[j]);
+                everywhere += _mooneyOf(people[j]);
+            }
+            assertEq(mooney.balanceOf(address(checkout)), owed);
+            assertEq(everywhere, router.ethIn() * 1000);
+        }
+    }
+
+    function testABrokenVotingContractNeverBlocksAMint() public {
+        mooney.mint(buyer, 1 ether);
+        _openLock(buyer, YEAR);
 
         // The lock is open and approved, but the deposit fails.
         vm.mockCallRevert(address(ve), abi.encodeWithSelector(ve.deposit_for.selector), "deposit");
-        _mint(buyer, address(0));
-        assertEq(mooney.balanceOf(buyer), MOONEY_SHARE * 1000);
-        assertEq(mooney.balanceOf(address(ve)), 0);
+        uint256 id = _mint(buyer, address(0));
+        assertEq(_mooneyOf(buyer), BOUGHT);
 
         // The lock cannot even be read.
         vm.mockCallRevert(address(ve), abi.encodeWithSelector(ve.locked.selector), "locked");
         vm.prank(buyer);
-        checkout.renew{value: PRICE}(2, YEAR, 1, address(0));
-        assertEq(mooney.balanceOf(buyer), 2 * MOONEY_SHARE * 1000);
-        assertEq(mooney.balanceOf(address(checkout)), 0);
+        checkout.renew{value: PRICE}(id, YEAR, 1, address(0));
+        assertEq(_mooneyOf(buyer), 2 * BOUGHT);
+        assertEq(ve.amounts(buyer), 1 ether);
+
+        // And it can still be taken out after a year.
+        vm.warp(block.timestamp + YEAR);
+        vm.prank(buyer);
+        checkout.releaseHeldMooney();
+        assertEq(mooney.balanceOf(buyer), 2 * BOUGHT);
     }
 
     // ----- Existing citizens -----
@@ -449,8 +667,8 @@ contract CitizenCheckoutV3Test is Test {
     function testAnyoneCanPayAndTheOwnerGetsTheMooney() public {
         vm.prank(buyer);
         checkout.renew{value: OLD_TOTAL}(0, YEAR, 1, address(0));
-        assertGt(mooney.balanceOf(member), 0);
-        assertEq(mooney.balanceOf(buyer), 0);
+        assertGt(_held(member), 0);
+        assertEq(_mooneyOf(buyer), 0);
     }
 
     function testStablecoinRenewal() public {

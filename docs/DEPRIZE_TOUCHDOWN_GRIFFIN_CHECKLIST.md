@@ -19,6 +19,13 @@ If all five tests pass, the winner is **Astrobotic, team id 601**, whatever happ
 The last two must be **published before touchdown**. Save a dated copy, because tests 3 and 4 are judged
 against them.
 
+## At touchdown
+
+☐ The Executive Safe paused the market as soon as touchdown was reported
+([runbook](./DEPRIZE_TOUCHDOWN_CLOSEOUT.md), step 0). Time, UTC: ____________ Transaction: ____________
+
+☐ The prize page says that betting is paused, and why.
+
 ## The five tests
 
 | # | Test | Evidence that counts | Met? | Links |
@@ -39,7 +46,7 @@ conservative one.
 | | When |
 |---|---|
 | Earliest test 4 can pass | Touchdown + 24 hours |
-| Last day to fill this in | Touchdown + 14 days. After that, the landing isn't yet qualified and the market stays open |
+| Last day to fill this in | Touchdown + 14 days. After that, the landing isn't yet qualified. The prize stays open and the market is resumed |
 | ERC memo published | |
 | Senate vote | |
 | Result published, challenges open | |
