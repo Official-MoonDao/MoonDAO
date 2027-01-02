@@ -29,18 +29,18 @@ export function publicYearWei(input: {
   return input.kind === 'citizen' && input.citizenCheckoutLive ? withMooneyQuarter(year) : year
 }
 
+/** A Team year from before it became $499, 0.36 ETH. */
+const OLD_TEAM_PRICE_PER_SECOND = BigInt(11_415_525_114)
+const NONPROFIT_TEAM_YEAR_USD = 199
+
 /**
- * A Team year for wallets on the contract's discount list, which are nonprofits
- * and schools. Null while there is no discount. Nobody else pays this price.
+ * What a Team year costs a nonprofit or school once MoonDAO has refunded the
+ * difference. Everyone pays the contract's full price: its own discount cannot
+ * be kept to the wallets on its list. Null until the $499 price is live.
  */
-export function nonprofitTeamYearWei(
-  pricePerSecond: bigint,
-  /** In parts per thousand. */
-  discount: bigint
-): bigint | null {
-  if (pricePerSecond <= BigInt(0) || discount <= BigInt(0)) return null
-  const year = pricePerSecond * BigInt(SECONDS_PER_YEAR)
-  return (year * (BigInt(1000) - discount)) / BigInt(1000)
+export function nonprofitTeamYearUsd(pricePerSecond: bigint): number | null {
+  if (pricePerSecond <= BigInt(0) || pricePerSecond === OLD_TEAM_PRICE_PER_SECOND) return null
+  return NONPROFIT_TEAM_YEAR_USD
 }
 
 /** The part of a citizen year that buys MOONEY for the new citizen. Zero without the checkout. */

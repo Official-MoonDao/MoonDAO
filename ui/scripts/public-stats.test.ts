@@ -11,7 +11,7 @@ import {
   FALLBACK_TEAM_YEAR_USD,
   formatYearlyUsd,
   citizenMooneyWei,
-  nonprofitTeamYearWei,
+  nonprofitTeamYearUsd,
   publicYearWei,
   SECONDS_PER_YEAR,
   withMooneyQuarter,
@@ -93,20 +93,18 @@ describe('public yearly USD', () => {
     )
   })
 
-  it('keeps the lower team price apart, since only listed wallets are charged it', () => {
+  it('offers nonprofits $199 only once the $499 price is live', () => {
     const perSecond = BigInt(9_804_033_486)
-    const standard = publicYearWei({
+    const year = publicYearWei({
       kind: 'team',
       pricePerSecond: perSecond,
       citizenCheckoutLive: false,
     })
-    const nonprofit = nonprofitTeamYearWei(perSecond, BigInt(601))!
-    assert.strictEqual(nonprofit, (standard * BigInt(399)) / BigInt(1000))
-    assert.strictEqual(Math.round((Number(standard) / 1e18) * 1613.96), 499)
-    assert.strictEqual(Math.round((Number(nonprofit) / 1e18) * 1613.96), 199)
-    // No discount on the contract means no such price to show.
-    assert.strictEqual(nonprofitTeamYearWei(perSecond, BigInt(0)), null)
-    assert.strictEqual(nonprofitTeamYearWei(BigInt(0), BigInt(601)), null)
+    assert.strictEqual(Math.round((Number(year) / 1e18) * 1613.96), 499)
+    assert.strictEqual(nonprofitTeamYearUsd(perSecond), 199)
+    // 0.36 ETH, what a year costs until the Safe batch runs.
+    assert.strictEqual(nonprofitTeamYearUsd(BigInt(11_415_525_114)), null)
+    assert.strictEqual(nonprofitTeamYearUsd(BigInt(0)), null)
   })
 
   it('counts the MOONEY part of a citizen year only once the checkout is live', () => {

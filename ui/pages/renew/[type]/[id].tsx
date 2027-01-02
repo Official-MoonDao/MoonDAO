@@ -38,7 +38,7 @@ type Price = {
   usd: number
   /** What the years after this one cost, in dollars, when that is more. */
   laterUsd: number | null
-  /** What listed nonprofits and schools pay for a Team, in dollars. */
+  /** What nonprofits and schools pay for a Team after a refund. */
   nonprofitUsd: number | null
 } | null
 
@@ -240,7 +240,7 @@ function Renewal({ membership, price, nowSec }: RenewPageProps & { membership: R
               </p>
               {price?.nonprofitUsd && (
                 <p className={styles.terms}>
-                  <NonprofitTeamPrice price={`about $${price.nonprofitUsd}`} />
+                  <NonprofitTeamPrice usd={price.nonprofitUsd} />
                 </p>
               )}
               <p className={styles.terms}>
@@ -301,7 +301,7 @@ export const getServerSideProps: GetServerSideProps<RenewPageProps> = async ({ p
               eth,
               usd: usd(eth)!,
               laterUsd: membership.keptYearEth ? usd(fullEth) : null,
-              nonprofitUsd: isTeam ? usd(yearly.teamNonprofitEth) : null,
+              nonprofitUsd: isTeam ? yearly.teamNonprofitUsd : null,
             }
           : null,
       nowSec,

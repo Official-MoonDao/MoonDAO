@@ -7,7 +7,6 @@ import {CitizenCheckoutV3, IMoonDAOCitizen} from "../src/CitizenCheckoutV3.sol";
 import {CrossChainCheckoutAdapter} from "../src/CrossChainCheckoutAdapter.sol";
 import {CrossChainMinter} from "../src/CrossChainMinter.sol";
 import {Origin} from "@layerzerolabs/oapp-evm/contracts/oapp/OApp.sol";
-import {TeamDiscountList} from "../src/TeamDiscountList.sol";
 import {LzDelivery} from "./CrossChainCheckoutAdapter.t.sol";
 import {SafeBatchScript} from "../script/SafeBatchScript.sol";
 import {PrintTeamPricingSafeBatch} from "../script/PrintTeamPricingSafeBatch.s.sol";
@@ -116,7 +115,6 @@ contract PricingBatchesForkTest is LzDelivery {
     ITeamLive constant TEAM = ITeamLive(0xAB2C354eC32880C143e87418f80ACc06334Ff55F);
     ITeamCreatorLive constant TEAM_CREATOR = ITeamCreatorLive(0xb11017A04dB4503066Bfbb8acB6a71Fc26869C9d);
     IList constant OLD_TEAM_LIST = IList(0x96E054924258E51d8e3b3aB8A6A27920f6cE53ee);
-    ISafe constant LIST_OPERATOR = ISafe(0xB39d2874908F64dB33adde8b4739a9bFe83F9cFC);
     IList constant INVITES = IList(0x755D48e6C3744B723bd0326C57F99A92a3Ca3287);
     address constant SIGNER = 0xb206325E6562517532686dFeeEaD4C104D9F5d32;
     CitizenCheckoutV2 constant V2 = CitizenCheckoutV2(payable(0xf4C5B94d830A64fC05b314fEfD722d70d8C97DD2));
@@ -150,7 +148,7 @@ contract PricingBatchesForkTest is LzDelivery {
     }
 
     function _teamReady() internal view returns (bool) {
-        return _onArbitrum() && TEAM.discount() == 0;
+        return _onArbitrum() && TEAM.pricePerSecond() == 11415525114;
     }
 
     function _citizenReady() internal view returns (bool) {
@@ -323,20 +321,17 @@ contract PricingBatchesForkTest is LzDelivery {
     function testForkTeamBatch() public {
         if (!_teamReady()) return;
         _runFile(TEAM_FILE);
-        TeamDiscountList list = TeamDiscountList(_listInFile());
-        address listAddress = address(list);
-        assertEq(list.owner(), address(LIST_OPERATOR));
-
         uint256 full = TEAM.getRenewalPrice(buyer, YEAR);
 
-        // Wallets on the old list, among them owners of the Admin Safe, pay in full.
+        // Everyone pays the same. That includes wallets on the list the contract
+        // still has, which a discount would bring back to life.
         address[] memory owners = ADMIN.getOwners();
-        uint256 listedBefore;
+        uint256 listed;
         for (uint256 i = 0; i < owners.length; i++) {
-            if (OLD_TEAM_LIST.isWhitelisted(owners[i])) listedBefore++;
+            if (OLD_TEAM_LIST.isWhitelisted(owners[i])) listed++;
             assertEq(TEAM.getRenewalPrice(owners[i], YEAR), full);
         }
-        assertGt(listedBefore, 0);
+        assertGt(listed, 0);
 
         uint256 t = TREASURY.balance;
         uint256 team = _createTeam(buyer, full);
@@ -347,46 +342,43 @@ contract PricingBatchesForkTest is LzDelivery {
         console.log("Team renewal: paid", _usd(full), "treasury", _usd(TREASURY.balance - t - full));
         assertEq(TEAM.expiresAt(team), block.timestamp + 2 * YEAR);
 
-        // One owner of the operations Safe adds a nonprofit.
-        assertEq(LIST_OPERATOR.getThreshold(), 1);
-        _exec(LIST_OPERATOR, listAddress, abi.encodeCall(TeamDiscountList.addNonprofit, (friend)), 0);
-        uint256 low = TEAM.getRenewalPrice(friend, YEAR);
-        assertEq(low, full * 399 / 1000);
-        t = TREASURY.balance;
-        uint256 nonprofit = _createTeam(friend, low);
-        vm.prank(friend);
-        TEAM.renewSubscription{value: low}(friend, nonprofit, YEAR);
-        console.log("Nonprofit Team, then renewal: paid twice", _usd(low), "treasury", _usd(TREASURY.balance - t));
-        assertEq(TREASURY.balance - t, 2 * low);
-
-        // The entry ends by itself, and the wallet pays the standard price again.
-        vm.warp(block.timestamp + 30 days);
-        assertEq(TEAM.getRenewalPrice(friend, YEAR), full);
-        vm.prank(friend);
-        vm.expectRevert();
-        TEAM.renewSubscription{value: low}(friend, nonprofit, YEAR);
-
         // Undo.
-        _multiSend(
-            abi.encodePacked(
-                _pack(address(TEAM), abi.encodeCall(ITeamLive.setDiscount, (0))),
-                _pack(address(TEAM), abi.encodeCall(ITeamLive.setPricePerSecond, (11415525114)))
-            )
-        );
+        _multiSend(_pack(address(TEAM), abi.encodeCall(ITeamLive.setPricePerSecond, (11415525114))));
         assertEq(TEAM.getRenewalPrice(buyer, YEAR), 11415525114 * uint256(YEAR));
     }
 
-    /// @dev The new list, from the `setDiscountList` call in the file.
-    function _listInFile() internal view returns (address list) {
-        string memory json = vm.readFile(TEAM_FILE);
-        for (uint256 i = 0; vm.keyExistsJson(json, _tx(i)); i++) {
-            bytes memory data = vm.parseJsonBytes(json, string.concat(_tx(i), ".data"));
-            if (bytes4(data) != bytes4(keccak256("setDiscountList(address)"))) continue;
-            assembly {
-                list := mload(add(data, 36))
-            }
+    /// @dev Naming another wallet, listed or not, never lowers the price.
+    function testForkNamingAnotherWalletDoesNotLowerTheTeamPrice() public {
+        if (!_teamReady()) return;
+        _runFile(TEAM_FILE);
+        uint256 full = TEAM.getRenewalPrice(buyer, YEAR);
+        address[] memory owners = ADMIN.getOwners();
+        for (uint256 i = 0; i < owners.length; i++) {
+            vm.prank(buyer);
+            vm.expectRevert();
+            TEAM.renewSubscription{value: full - 1}(owners[i], 1, YEAR);
         }
-        assertTrue(list != address(0), "no list in the file");
+    }
+
+    /// @dev Why the batch has no `setDiscount`: with it, one listed wallet gives
+    ///      every Team its price.
+    function testForkWhyTheTeamDiscountStaysOff() public {
+        if (!_teamReady()) return;
+        _runFile(TEAM_FILE);
+        uint256 full = TEAM.getRenewalPrice(buyer, YEAR);
+        vm.prank(address(ADMIN));
+        TEAM.setDiscount(601);
+        address[] memory owners = ADMIN.getOwners();
+        address listed;
+        for (uint256 i = 0; i < owners.length; i++) {
+            if (OLD_TEAM_LIST.isWhitelisted(owners[i])) listed = owners[i];
+        }
+        assertTrue(listed != address(0), "nobody listed");
+        uint256 from = TEAM.expiresAt(1);
+        if (from < block.timestamp) from = block.timestamp;
+        vm.prank(buyer);
+        TEAM.renewSubscription{value: full * 399 / 1000}(listed, 1, YEAR);
+        assertEq(TEAM.expiresAt(1), from + YEAR);
     }
 
     // ----- Citizen batch -----
@@ -757,46 +749,6 @@ contract PricingBatchesForkTest is LzDelivery {
     }
 
     // ----- Known limits: what these tests show is true, and the signers should know it -----
-
-    /// @dev MoonDAOTeam prices a renewal by the address the caller types in, so
-    ///      one listed nonprofit gives every Team its price.
-    function testForkAnyoneCanNameAListedWalletForTheNonprofitPrice() public {
-        if (!_teamReady()) return;
-        _runFile(TEAM_FILE);
-        _exec(LIST_OPERATOR, _listInFile(), abi.encodeCall(TeamDiscountList.addNonprofit, (friend)), 0);
-        uint256 full = TEAM.getRenewalPrice(buyer, YEAR);
-        uint256 low = TEAM.getRenewalPrice(friend, YEAR);
-        uint256 from = TEAM.expiresAt(1);
-        if (from < block.timestamp) from = block.timestamp;
-        vm.prank(buyer);
-        TEAM.renewSubscription{value: low}(friend, 1, YEAR);
-        assertEq(TEAM.expiresAt(1), from + YEAR);
-        console.log("A Team that is not listed renewed for", _usd(low), "instead of", _usd(full));
-    }
-
-    /// @dev The same file without its last call, `setDiscount`.
-    function testForkTheTeamBatchWithoutTheDiscountChargesEveryoneTheSame() public {
-        if (!_teamReady()) return;
-        string memory json = vm.readFile(TEAM_FILE);
-        bytes memory packed;
-        uint256 left;
-        for (uint256 i = 0; vm.keyExistsJson(json, _tx(i)); i++) {
-            bytes memory data = vm.parseJsonBytes(json, string.concat(_tx(i), ".data"));
-            if (bytes4(data) == ITeamLive.setDiscount.selector) {
-                left++;
-                continue;
-            }
-            packed = abi.encodePacked(packed, _pack(vm.parseJsonAddress(json, string.concat(_tx(i), ".to")), data));
-        }
-        assertEq(left, 1);
-        _multiSend(packed);
-        _exec(LIST_OPERATOR, _listInFile(), abi.encodeCall(TeamDiscountList.addNonprofit, (friend)), 0);
-        uint256 full = TEAM.getRenewalPrice(buyer, YEAR);
-        assertEq(TEAM.getRenewalPrice(friend, YEAR), full);
-        vm.prank(buyer);
-        vm.expectRevert();
-        TEAM.renewSubscription{value: full * 399 / 1000}(friend, 1, YEAR);
-    }
 
     /// @dev The Arbitrum pool is small, so a Citizen gets less MOONEY than the
     ///      amount spent on it. This prints how much less.

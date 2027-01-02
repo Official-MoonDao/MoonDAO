@@ -241,17 +241,17 @@ describe('the public yearly prices', () => {
     expect(await price()).to.equal(0.06134)
   })
 
-  it('show everybody the standard team price, and the lower one only when there is one', async () => {
-    const team = async (pricePerSecond: bigint, discount: bigint) => {
-      chain = { [TEAM_ADDRESSES[slug]]: { pricePerSecond, discount } }
+  it('show everybody the full team price, and the nonprofit refund once the new price is live', async () => {
+    const team = async (pricePerSecond: bigint) => {
+      chain = { [TEAM_ADDRESSES[slug]]: { pricePerSecond } }
       return load().readPublicYearPrice('team')
     }
-    const now = await team(BigInt(11415525114), BigInt(0))
+    const now = await team(BigInt(11415525114))
     expect(now.eth).to.be.closeTo(0.36, 1e-6)
-    expect(now.nonprofitEth).to.equal(null)
-    const next = await team(BigInt(9804033486), BigInt(601))
+    expect(now.nonprofitUsd).to.equal(null)
+    const next = await team(BigInt(9804033486))
     expect(next.eth).to.be.closeTo(0.30918, 1e-5)
-    expect(next.nonprofitEth).to.be.closeTo(0.12336, 1e-5)
+    expect(next.nonprofitUsd).to.equal(199)
   })
 })
 

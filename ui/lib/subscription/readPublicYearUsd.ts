@@ -19,8 +19,8 @@ export type PublicYearlyUsd = {
   teamYearEth: number | null
   /** How much of `citizenYearEth` buys MOONEY for the new citizen. */
   citizenMooneyEth: number | null
-  /** What a listed nonprofit or school pays for a Team year. Null while there is no such price. */
-  teamNonprofitEth: number | null
+  /** What a nonprofit or school pays for a Team year after a refund. Null while there is no such price. */
+  teamNonprofitUsd: number | null
   /** Null when no live quote was available, in which case the USD figures are placeholders. */
   ethUsd: number | null
 }
@@ -42,11 +42,11 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 }
 
 async function readYear(kind: 'citizen' | 'team') {
-  const { eth, nonprofitEth } = await readPublicYearPrice(kind, serverClient)
+  const { eth, nonprofitUsd } = await readPublicYearPrice(kind, serverClient)
   if (!eth) return null
   const checkout =
     kind === 'citizen' ? await resolveCitizenCheckout(DEFAULT_CHAIN_V5, serverClient) : null
-  return { eth, nonprofitEth, mooneyEth: checkout ? Number(checkout.mooneyWei) / 1e18 : 0 }
+  return { eth, nonprofitUsd, mooneyEth: checkout ? Number(checkout.mooneyWei) / 1e18 : 0 }
 }
 
 async function readEthUsd(): Promise<number | null> {
@@ -91,7 +91,7 @@ async function readPublicYearlyUsdInner(): Promise<PublicYearlyUsd> {
     citizenYearEth: citizenEth,
     teamYearEth: teamEth,
     citizenMooneyEth: citizen?.mooneyEth ?? null,
-    teamNonprofitEth: team?.nonprofitEth ?? null,
+    teamNonprofitUsd: team?.nonprofitUsd ?? null,
     ethUsd,
   }
 }
@@ -108,7 +108,7 @@ export async function readPublicYearlyUsd(): Promise<PublicYearlyUsd> {
       citizenYearEth: null,
       teamYearEth: null,
       citizenMooneyEth: null,
-      teamNonprofitEth: null,
+      teamNonprofitUsd: null,
       ethUsd: null,
     }
   }

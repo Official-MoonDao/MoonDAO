@@ -223,7 +223,7 @@ export function useTeamCheckout({
   }, [])
 
   // ===== Pricing =====
-  const { eth: livePriceEth, nonprofitEth } = usePublicYearPrice('team')
+  const { eth: livePriceEth, nonprofitUsd } = usePublicYearPrice('team')
   const listedPriceEth = priceEthProp ?? livePriceEth
   // What the contract charges this wallet, which is less for a listed nonprofit or school.
   const [quotedCostWei, setQuotedCostWei] = useState<bigint | null>(null)
@@ -1513,13 +1513,8 @@ export function useTeamCheckout({
 
     priceEth: teamPriceEth,
     priceUsd: teamUsdPrice,
-    /** What listed nonprofits and schools pay. Null when there is no such price, or this wallet has it. */
-    nonprofitPrice:
-      nonprofitEth && teamPriceEth && teamPriceEth > nonprofitEth * 1.001
-        ? teamEthPrice
-          ? `about $${Math.round(nonprofitEth * teamEthPrice)}`
-          : `${Number(nonprofitEth.toFixed(4))} ETH`
-        : null,
+    /** What nonprofits and schools pay after a refund. Null while there is no such price. */
+    nonprofitUsd,
     canPayFromWallet,
 
     pay,
