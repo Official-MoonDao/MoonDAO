@@ -59,10 +59,12 @@ clear anything else first.
 
 **1. Decide the result (Terms §7.2).** Publish the filled-in checklist → ERC memo → Senate vote →
 publish the result → **at least 72 hours** for challenges. If the checklist can't be filled from
-public sources within 14 days of touchdown, the landing isn't yet qualified and the market stays open.
+public sources within 14 days of touchdown, the landing isn't yet qualified. The prize stays open, so resume the
+market (step 0).
 
 **2. Executive Safe, one batch.** `registry.lock(1)` `0xdd467064…01`, then `market.pause()`
-`0x8456cb59`. Step 0 normally has the market paused already. Then send `lock(1)` **alone**: the batch fails on a paused market.
+`0x8456cb59`. Step 0 normally has the market paused already. Then send `lock(1)` **alone**: the batch
+fails on a paused market.
 
 **3. Executive Safe, after the challenge window.** `registry.settleWinner(1, teamId)` with the team
 id from the table below, or `registry.settleNoWinner(1)`.
@@ -117,6 +119,7 @@ closed to cash-outs and buys the payload flight.
 1. Executive Safe: `registry.announceCancellation(1)`. New bets stop. **Leave the market running**, so
    holders can sell (Terms §8.1).
 2. At least seven days later, Executive Safe, one batch: `registry.cancel(1)`, then `market.pause()`.
+   If the market is already paused, send `cancel(1)` alone.
 3. Steps 4 to 8 above, with `[1,1,1,1,1,1,1]`.
 
 ## Rerun the rehearsal
