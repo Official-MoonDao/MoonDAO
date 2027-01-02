@@ -6,6 +6,7 @@ import {CitizenCheckoutV2} from "../src/CitizenCheckoutV2.sol";
 import {CitizenCheckoutV3, IMoonDAOCitizen} from "../src/CitizenCheckoutV3.sol";
 import {CrossChainCheckoutAdapter} from "../src/CrossChainCheckoutAdapter.sol";
 import {CrossChainMinter} from "../src/CrossChainMinter.sol";
+import {Origin} from "@layerzerolabs/oapp-evm/contracts/oapp/OApp.sol";
 import {TeamDiscountList} from "../src/TeamDiscountList.sol";
 import {LzDelivery} from "./CrossChainCheckoutAdapter.t.sol";
 import {SafeBatchScript} from "../script/SafeBatchScript.sol";
@@ -80,6 +81,19 @@ interface IList {
 interface IERC20Like {
     function balanceOf(address who) external view returns (uint256);
     function approve(address spender, uint256 amount) external returns (bool);
+}
+
+interface IPool {
+    function slot0() external view returns (uint160, int24, uint16, uint16, uint16, uint8, bool);
+}
+
+interface ILzEndpoint {
+    function verify(Origin calldata origin, address receiver, bytes32 payloadHash) external;
+    function lzReceive(Origin calldata origin, address receiver, bytes32 guid, bytes calldata message, bytes calldata extra)
+        external
+        payable;
+    function getReceiveLibrary(address receiver, uint32 eid) external view returns (address, bool);
+    function inboundNonce(address receiver, uint32 eid, bytes32 sender) external view returns (uint64);
 }
 
 interface IFeed {
@@ -740,6 +754,120 @@ contract PricingBatchesForkTest is LzDelivery {
             init[i] = data[i + 32];
         }
         return vm.computeCreate2Address(bytes32(data), keccak256(init), 0x4e59b44847b379578588920cA78FbF26c0B4956C);
+    }
+
+    // ----- Known limits: what these tests show is true, and the signers should know it -----
+
+    /// @dev MoonDAOTeam prices a renewal by the address the caller types in, so
+    ///      one listed nonprofit gives every Team its price.
+    function testForkAnyoneCanNameAListedWalletForTheNonprofitPrice() public {
+        if (!_teamReady()) return;
+        _runFile(TEAM_FILE);
+        _exec(LIST_OPERATOR, _listInFile(), abi.encodeCall(TeamDiscountList.addNonprofit, (friend)), 0);
+        uint256 full = TEAM.getRenewalPrice(buyer, YEAR);
+        uint256 low = TEAM.getRenewalPrice(friend, YEAR);
+        uint256 from = TEAM.expiresAt(1);
+        if (from < block.timestamp) from = block.timestamp;
+        vm.prank(buyer);
+        TEAM.renewSubscription{value: low}(friend, 1, YEAR);
+        assertEq(TEAM.expiresAt(1), from + YEAR);
+        console.log("A Team that is not listed renewed for", _usd(low), "instead of", _usd(full));
+    }
+
+    /// @dev The same file without its last call, `setDiscount`.
+    function testForkTheTeamBatchWithoutTheDiscountChargesEveryoneTheSame() public {
+        if (!_teamReady()) return;
+        string memory json = vm.readFile(TEAM_FILE);
+        bytes memory packed;
+        uint256 left;
+        for (uint256 i = 0; vm.keyExistsJson(json, _tx(i)); i++) {
+            bytes memory data = vm.parseJsonBytes(json, string.concat(_tx(i), ".data"));
+            if (bytes4(data) == ITeamLive.setDiscount.selector) {
+                left++;
+                continue;
+            }
+            packed = abi.encodePacked(packed, _pack(vm.parseJsonAddress(json, string.concat(_tx(i), ".to")), data));
+        }
+        assertEq(left, 1);
+        _multiSend(packed);
+        _exec(LIST_OPERATOR, _listInFile(), abi.encodeCall(TeamDiscountList.addNonprofit, (friend)), 0);
+        uint256 full = TEAM.getRenewalPrice(buyer, YEAR);
+        assertEq(TEAM.getRenewalPrice(friend, YEAR), full);
+        vm.prank(buyer);
+        vm.expectRevert();
+        TEAM.renewSubscription{value: full * 399 / 1000}(friend, 1, YEAR);
+    }
+
+    /// @dev The Arbitrum pool is small, so a Citizen gets less MOONEY than the
+    ///      amount spent on it. This prints how much less.
+    function testForkWhatTheMooneyIsWorth() public {
+        if (!_citizenReady()) return;
+        _openV3();
+        (uint160 start,,,,,,) = IPool(0x0ec73F74cF191501BEB9Ed9FA5cd733651854938).slot0();
+        uint256 price = v3.yearPriceWei();
+        for (uint256 i = 1; i <= 5; i++) {
+            address who = makeAddr(string.concat("pricing-fork-mooney-", vm.toString(i)));
+            vm.deal(who, price);
+            vm.prank(who);
+            v3.mint{value: price}(_profile(who), 1);
+            uint256 worth = MOONEY.balanceOf(who) * start / (1 << 96) * start / (1 << 96);
+            assertLt(worth, v3.mooneyWei());
+            console.log(string.concat("Citizen ", vm.toString(i), " in a row: ", _usd(v3.mooneyWei()), " bought MOONEY worth ", _usd(worth)));
+        }
+    }
+
+    /// @dev A second wallet that once had a free month is a valid referrer.
+    function testForkOnesOwnLapsedTrialWalletIsPaidAsReferrer() public {
+        if (!_citizenReady()) return;
+        _openV3();
+        _serverMint(friend, true);
+        vm.warp(block.timestamp + 60 days);
+        uint256 price = v3.yearPriceWei();
+        uint256 before = friend.balance;
+        vm.prank(buyer);
+        v3.mint{value: price}(_profile(buyer), 1, friend);
+        assertEq(friend.balance - before, v3.referralWei());
+    }
+
+    /// @dev The server pays the NFT contract's price for an invite, and the
+    ///      price lock raises that price.
+    function testForkAHalfPriceInviteCostsMoreUnderThePriceLock() public {
+        if (!_citizenReady()) return;
+        _openV3();
+        uint256 paid = v3.yearPriceWei() / 2;
+        uint256 stake = paid / 4; // ui/pages/api/mission/freeMint.ts
+        uint256 open = CITIZEN.getRenewalPrice(buyer, YEAR) + stake;
+        _lockPrice();
+        uint256 locked = CITIZEN.getRenewalPrice(buyer, YEAR) + stake;
+        assertGt(locked, paid * 2);
+        console.log(string.concat("The person pays ", _usd(paid), ", the server ", _usd(open), " before the lock and ", _usd(locked), " after"));
+    }
+
+    /// @dev Why the minter should not be pointed at the adapter yet. Anyone may
+    ///      execute a verified message without its ETH. That uses it up, and the
+    ///      traveler gets nothing.
+    function testForkAStrangerCanUseUpAMintFromAnotherChain() public {
+        if (!_citizenReady()) return;
+        _openV3();
+        CrossChainMinter minter = CrossChainMinter(0x613B64AE4A5f5354bA15c9e5c988A6A32c14b6da);
+        vm.prank(minter.owner());
+        minter.setCitizenAddress(_adapterInFile());
+        ILzEndpoint endpoint = ILzEndpoint(0x1a44076050125825900e736c501f859c50fE728c);
+        bytes32 source = minter.peers(BASE_EID);
+        Origin memory origin = Origin(BASE_EID, source, endpoint.inboundNonce(address(minter), BASE_EID, source) + 1);
+        address traveler = makeAddr("pricing-fork-used-up");
+        bytes32 guid = keccak256("pricing-fork-guid");
+        (address lib,) = endpoint.getReceiveLibrary(address(minter), BASE_EID);
+        vm.prank(lib);
+        endpoint.verify(origin, address(minter), keccak256(abi.encodePacked(guid, _payload(traveler))));
+
+        vm.prank(friend);
+        endpoint.lzReceive(origin, address(minter), guid, _payload(traveler), "");
+        uint256 price = v3.yearPriceWei();
+        vm.prank(buyer);
+        vm.expectRevert();
+        endpoint.lzReceive{value: price}(origin, address(minter), guid, _payload(traveler), "");
+        assertEq(CITIZEN.balanceOf(traveler), 0);
     }
 
     // ----- The files -----

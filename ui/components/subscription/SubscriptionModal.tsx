@@ -47,6 +47,7 @@ import {
 import {
   clearRenewalResume,
   isRenewalResumePending,
+  readRenewalResume,
   renewalOnrampContext,
   saveRenewalResume,
 } from '@/lib/subscription/renewalOnrampResume'
@@ -135,9 +136,6 @@ export function SubscriptionModal({
   const renewalType = type === 'team' ? 'team' : 'citizen'
   const renewalTokenId = String(nft?.metadata?.id ?? nft?.id ?? '')
   const onrampContext = renewalOnrampContext(renewalType)
-  const rememberRenewal = useCallback(async () => {
-    saveRenewalResume(renewalType, renewalTokenId)
-  }, [renewalType, renewalTokenId])
 
   useEffect(() => {
     if (typeof window === 'undefined' || !Number.isFinite(years) || years < 1) return
@@ -198,6 +196,11 @@ export function SubscriptionModal({
   )
   const subscriptionCost = quote?.treasury
   const payCost = quote?.total ?? null
+  const rememberRenewal = useCallback(async () => {
+    saveRenewalResume(renewalType, renewalTokenId, payCost)
+  }, [renewalType, renewalTokenId, payCost])
+  // The price agreed to before a card page reloaded this one.
+  const agreedWeiRef = useRef<string | undefined>()
 
   // Set when a last look before paying finds a later expiry than the page had.
   const [newerExpiry, setNewerExpiry] = useState<number | null>(null)
@@ -219,8 +222,10 @@ export function SubscriptionModal({
         params: [BigInt(renewalTokenId)],
       }).then(Number),
     ])
+    const agreedWei = agreedWeiRef.current
+    agreedWeiRef.current = undefined
     const change = renewalChange({ shown: quote, fresh, shownExpiry: endsAt, expiry })
-    if (!change) return null
+    if (!change && (!agreedWei || agreedWei === fresh.total.toString())) return null
     replaceQuote(fresh)
     if (change === 'extended') {
       setNewerExpiry(expiry)
@@ -509,6 +514,7 @@ export function SubscriptionModal({
       return
     }
     resumedRef.current = true
+    agreedWeiRef.current = readRenewalResume()?.priceWei
     clearRenewalResume()
 
     const intent = readOnrampReturnIntent()

@@ -16,7 +16,13 @@ const KEY = 'moondao.renewalOnrampResume'
 const TTL_MS = 45 * 60 * 1000
 
 export type RenewalType = 'citizen' | 'team'
-export type RenewalResume = { type: RenewalType; tokenId: string; ts: number }
+export type RenewalResume = {
+  type: RenewalType
+  tokenId: string
+  /** The price on the screen when the person left to buy ETH, in wei. */
+  priceWei?: string
+  ts: number
+}
 
 export function renewalOnrampContext(type: RenewalType): string {
   return type === 'team' ? 'team-renewal' : 'citizen-renewal'
@@ -32,10 +38,14 @@ export function renewalResumeMatches(
   return resume.type === expected.type && resume.tokenId === expected.tokenId
 }
 
-export function saveRenewalResume(type: RenewalType, tokenId: string): void {
+export function saveRenewalResume(
+  type: RenewalType,
+  tokenId: string,
+  priceWei?: bigint | null
+): void {
   if (typeof window === 'undefined' || !tokenId) return
   try {
-    const payload: RenewalResume = { type, tokenId, ts: Date.now() }
+    const payload: RenewalResume = { type, tokenId, priceWei: priceWei?.toString(), ts: Date.now() }
     window.localStorage.setItem(KEY, JSON.stringify(payload))
   } catch {
     // Storage may be unavailable — the user just extends again by hand.

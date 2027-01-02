@@ -235,6 +235,13 @@ describe('referral settlement', () => {
       await S.settleReferral(A)
       expect(sent).to.deep.equal([[R, BigInt('13500000000000000')]])
     })
+    it('never sends more than the checkout pays when the NFT contract has its full price', async () => {
+      await pay()
+      chainState.getRenewalPrice = BigInt('62880000000000000')
+      open({})
+      await S.settleReferral(A)
+      expect(sent).to.deep.equal([[R, REWARD]])
+    })
     it('closes the referral when the reward went to somebody else', async () => {
       await pay()
       open({ hasPaid: true, referrerOf: '0x' + 'c'.repeat(40) })
