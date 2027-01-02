@@ -84,11 +84,29 @@ contract CrossChainCheckoutAdapterTest is LzDelivery {
         assertEq(buyer.balance, 0.001 ether);
     }
 
-    function testTreasuryOnlyPaymentIsRefunded() public {
-        _deliver(address(endpoint), address(minter), BASE_MINTER, buyer, TREASURY);
+    /// @dev The price rose a little after they paid on the other chain.
+    function testAPaymentJustBelowThePriceIsRefunded() public {
+        uint256 paid = TOTAL * 90 / 100 + 1;
+        _deliver(address(endpoint), address(minter), BASE_MINTER, buyer, paid);
         assertEq(citizen.lastTo(), address(0));
         assertEq(router.pulled(), 0);
-        assertEq(buyer.balance, TREASURY);
+        assertEq(buyer.balance, paid);
+    }
+
+    /// @dev Anyone can execute a verified message with any amount of ETH. Far
+    ///      below the price it reverts, so the message can still be used.
+    function testAMessageWithoutItsPaymentRevertsAndStaysUsable() public {
+        uint256[4] memory sent = [uint256(0), 1, TREASURY, TOTAL * 90 / 100 - 1];
+        for (uint256 i = 0; i < sent.length; i++) {
+            vm.deal(address(endpoint), sent[i]);
+            vm.prank(address(endpoint));
+            vm.expectRevert(abi.encodeWithSelector(CrossChainCheckoutAdapter.PaymentMissing.selector, TOTAL, sent[i]));
+            minter.lzReceive{value: sent[i]}(
+                Origin(BASE_EID, bytes32(uint256(uint160(BASE_MINTER))), 1), keccak256("guid"), _payload(buyer), address(0), ""
+            );
+        }
+        _deliver(address(endpoint), address(minter), BASE_MINTER, buyer, TOTAL);
+        assertEq(citizen.lastTo(), buyer);
     }
 
     function testCheckoutRevertIsRefunded() public {
@@ -101,10 +119,11 @@ contract CrossChainCheckoutAdapterTest is LzDelivery {
 
     function testRejectedRefundRevertsSoTheMessageCanBeRetried() public {
         address rejecter = address(new RejectsEth());
-        vm.deal(address(endpoint), TREASURY);
+        uint256 paid = TOTAL * 95 / 100;
+        vm.deal(address(endpoint), paid);
         vm.prank(address(endpoint));
         vm.expectRevert(bytes("refund"));
-        minter.lzReceive{value: TREASURY}(
+        minter.lzReceive{value: paid}(
             Origin(BASE_EID, bytes32(uint256(uint160(BASE_MINTER))), 1), keccak256("guid"), _payload(rejecter), address(0), ""
         );
     }
@@ -127,7 +146,7 @@ contract CrossChainCheckoutAdapterForkTest is LzDelivery {
     address constant MINTER = 0x613B64AE4A5f5354bA15c9e5c988A6A32c14b6da;
     address constant BASE_MINTER = 0xe5709Bc44427DCEF81fF2F718DFc6A032fD23bbF;
     address constant CHECKOUT_V2 = 0xf4C5B94d830A64fC05b314fEfD722d70d8C97DD2;
-    address constant CHECKOUT_V3 = 0x1b523585514B8F4d7674D5303d50F7a6C4c32117;
+    address constant CHECKOUT_V3 = 0xbcC06c84b17985593a42E256F922012782975d4A;
     address constant CITIZEN = 0x6E464F19e0fEF3DB0f3eF9FD3DA91A297DbFE002;
     address constant ENDPOINT = 0x1a44076050125825900e736c501f859c50fE728c;
 
