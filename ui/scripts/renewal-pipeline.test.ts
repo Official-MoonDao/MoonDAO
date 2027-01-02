@@ -12,7 +12,6 @@ import {
   parseMembershipKind,
   parseTokenId,
   renewalStage,
-  teamRenewalDigest,
   trimEth,
   type MembershipTerm,
 } from '../lib/subscription/renewalPipeline'
@@ -129,69 +128,6 @@ describe('renewal pipeline', () => {
     expect(trial).to.match(/^Hi,/)
     expect(trial).to.contain('free month')
     expect(trial).not.to.contain('Citizenship runs through')
-  })
-})
-
-describe('Team renewal digest', () => {
-  it('is silent when nothing is due', () => {
-    expect(
-      teamRenewalDigest(buildRenewalPipeline([team('1', 200)], NOW), 'https://m.test', 1500)
-    ).to.equal(null)
-  })
-
-  it('still speaks up when expiries could not be read', () => {
-    const note = teamRenewalDigest(
-      buildRenewalPipeline([team('1', null)], NOW),
-      'https://m.test',
-      null
-    )
-    expect(note).to.contain('1 could not be read')
-  })
-
-  it('totals only what is due and links to the admin page', () => {
-    const note = teamRenewalDigest(
-      buildRenewalPipeline([team('1', 47), team('2', -3), team('3', 75), team('4', -80)], NOW),
-      'https://m.test',
-      1500
-    )!
-    expect(note).to.contain('2 due within 60 days')
-    expect(note).to.contain('0.72 ETH (about $1,080)')
-    expect(note).to.contain('https://m.test/admin/renewals')
-    expect(note).not.to.contain('Team 3')
-    expect(note).not.to.contain('Team 4')
-  })
-
-  it('strips Discord formatting and stays inside the message limit', () => {
-    const many = Array.from({ length: 200 }, (_, i) =>
-      team(String(i + 1), 10, { name: `@everyone **[x](http://evil.test)** ${'n'.repeat(90)}` })
-    )
-    const note = teamRenewalDigest(buildRenewalPipeline(many, NOW), 'https://m.test', 1500)!
-    expect(note.length).to.be.lessThan(2000)
-    expect(note).not.to.contain('@everyone')
-    expect(note).not.to.contain('](http')
-    expect(note).to.match(/…and \d+ more/)
-  })
-})
-
-describe('Team names in the digest', () => {
-  const digest = (extra: Partial<MembershipTerm>) =>
-    teamRenewalDigest(buildRenewalPipeline([team('7', 10, extra)], NOW), 'https://m.test', null)!
-
-  it('cannot add links or fake lines', () => {
-    const note = digest({ name: 'https://evil.test\n• Fake Team: paid' })
-    expect(note).not.to.contain('https://evil')
-    expect(note.split('\n')).to.have.length(3)
-  })
-
-  it('never posts a private name', () => {
-    const note = digest({ name: 'Hidden Co', isPrivate: true })
-    expect(note).not.to.contain('Hidden')
-    expect(note).to.contain('Team 7')
-  })
-
-  it('stays silent for a canceled membership', () => {
-    const canceled = buildRenewalPipeline([{ ...team('7', 10), expiresAt: 0 }], NOW)
-    expect(teamRenewalDigest(canceled, 'https://m.test', null)).to.equal(null)
   })
 })
 

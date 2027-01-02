@@ -33,7 +33,7 @@ export type MembershipTerm = {
   yearEth: number | null
   /** In a free month, so a renewal would be this member's first payment. */
   freeMonth?: boolean
-  /** Hidden profile. Its name is never posted. Operators see it unless the profile is off-chain. */
+  /** Hidden profile. Operators see its name unless the profile is off-chain. */
   isPrivate?: boolean
 }
 
@@ -209,53 +209,6 @@ export function outreachDraft(
     `You can extend it here: ${renewUrl}`,
     `If something kept you from getting more out of it, I'd like to hear what.`,
   ].join('\n\n')
-}
-
-const DIGEST_MAX_LINES = 20
-const DISCORD_MAX_CHARS = 1900
-
-/** Weekly operator note on Team renewals, or null when there is nothing to do. */
-export function teamRenewalDigest(
-  pipeline: RenewalPipeline,
-  origin: string,
-  ethUsd: number | null
-): string | null {
-  const rows = pipeline.rows.filter(
-    (row) =>
-      row.kind === 'team' && (row.stage === 'grace' || row.daysLeft <= 60) && row.stage !== 'lapsed'
-  )
-  if (rows.length === 0 && pipeline.unreadCount === 0) return null
-  const eth = rows.reduce((sum, row) => sum + (row.yearEth ?? 0), 0)
-  const worth = `${trimEth(eth)} ETH${
-    ethUsd ? ` (about $${Math.round(eth * ethUsd).toLocaleString('en-US')})` : ''
-  }`
-  const head = `**Team renewals:** ${rows.length} due within 60 days or just expired, worth ${worth} a year.`
-  const foot = [
-    pipeline.unreadCount > 0
-      ? `${pipeline.unreadCount} could not be read from the chain and are not included.`
-      : '',
-    `Drafts and links: ${origin}/admin/renewals`,
-  ].filter(Boolean)
-
-  const lines: string[] = []
-  const budget = DISCORD_MAX_CHARS - head.length - foot.join('\n').length - 60
-  let used = 0
-  for (const row of rows) {
-    // Team names come from a public table, so drop anything Discord would format.
-    const name =
-      (row.isPrivate ? '' : row.name)
-        .replace(/[*_`~|<>[\]()\\@#]/g, '')
-        .replace(/:\/\//g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim()
-        .slice(0, 60) || `Team ${row.tokenId}`
-    const line = `• ${name}: ${expiryPhrase(row.daysLeft)}`
-    if (lines.length >= DIGEST_MAX_LINES || used + line.length + 1 > budget) break
-    lines.push(line)
-    used += line.length + 1
-  }
-  if (lines.length < rows.length) lines.push(`…and ${rows.length - lines.length} more`)
-  return [head, ...lines, ...foot].join('\n')
 }
 
 /** 0.36 rather than 0.3600, and never exponent notation. */
