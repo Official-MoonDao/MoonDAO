@@ -1,13 +1,36 @@
+import { getDePrizeCompetition } from '@/lib/deprize/competitions'
 import { MarketStage } from '@/lib/deprize/constants'
 import { DePrizeState } from '@/lib/deprize/lifecycle'
 import {
   deprizeListBucket,
   formatBettingCloses,
   isMintConfigured,
+  pausedMarketNotice,
   reconcileBettingStatus,
 } from '@/lib/deprize/status'
 
 describe('deprize status helpers', () => {
+  describe('pausedMarketNotice', () => {
+    const paused = { bettingOpen: true, marketStage: MarketStage.Paused }
+
+    it('says why Touchdown is paused, and that selling is too', () => {
+      const reason = getDePrizeCompetition('arbitrum', 1).pausedNotice
+      const notice = pausedMarketNotice({ ...paused, reason })
+      expect(notice).to.include('landing attempt')
+      expect(notice).to.include('selling')
+    })
+
+    it('says something on a market with no reason of its own', () => {
+      expect(pausedMarketNotice(paused)).to.include('paused')
+    })
+
+    it('says nothing while the market runs, loads, or the prize is no longer open', () => {
+      expect(pausedMarketNotice({ ...paused, marketStage: MarketStage.Running })).to.equal(undefined)
+      expect(pausedMarketNotice({ ...paused, marketStage: undefined })).to.equal(undefined)
+      expect(pausedMarketNotice({ ...paused, bettingOpen: false })).to.equal(undefined)
+    })
+  })
+
   describe('reconcileBettingStatus', () => {
     it('keeps the registry "Accepting bets" copy when trading is Running and mint is wired', () => {
       const view = reconcileBettingStatus({

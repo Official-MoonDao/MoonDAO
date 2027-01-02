@@ -99,6 +99,11 @@ export type DePrizeCompetition = {
   unlisted?: boolean
   /** Relevant /updates/<slug> field guide or launch article for this prize. */
   articleHref?: string
+  /**
+   * Shown on the prize page while the market is paused and the prize is still
+   * open. Terms §7.6 requires saying on the site why new bets are paused.
+   */
+  pausedNotice?: string
 }
 
 export const GENERIC_DEPRIZE_COMPETITION: DePrizeCompetition = {
@@ -207,6 +212,9 @@ const DEPRIZE_COMPETITIONS: Record<string, Record<number, DePrizeCompetition>> =
         { projectId: 'spacex-starship-hls', teamId: 24, vehicleLabel: 'Starship HLS' },
       ],
       articleHref: '/updates/ai-forecasters-first-bets-on-touchdown',
+      // The signers pause this market at touchdown (docs/DEPRIZE_TOUCHDOWN_CLOSEOUT.md, step 0).
+      pausedNotice:
+        'Betting and selling are paused while MoonDAO checks a landing attempt against the prize rules. Bets already placed still count. If the landing doesn’t qualify, trading opens again.',
     },
     // Public First Tracks on the same registry, opened by the executive Safe.
     // Rows under vote id 2 predate it (the previous registry's Touchdown
