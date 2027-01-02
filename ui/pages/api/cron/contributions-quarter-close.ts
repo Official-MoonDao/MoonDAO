@@ -2,6 +2,7 @@ import type { NextApiRequest, NextApiResponse } from 'next'
 import { authorizeRenewalCron } from '@/lib/citizen/renewalCronAuth'
 import {
   CloseCycleRefusal,
+  isCloseDue,
   prepareClose,
   proposePrepared,
   type ClosePlan,
@@ -33,6 +34,8 @@ function dryRunBody(plan: ClosePlan) {
     current: plan.current,
     next: plan.next,
     quarterEnd: plan.quarterEnd,
+    due: isCloseDue(plan.quarterEnd),
+    pending: plan.pending,
     safeUrl: plan.safeUrl,
     calldata: plan.calldata,
     transactionBuilder: plan.transactionBuilder,
@@ -64,6 +67,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   if (!live) {
     return res.status(200).json(dryRunBody(plan))
+  }
+
+  // The schedule repeats daily, so these two are normal days, not failures.
+  if (plan.pending) {
+    return res.status(200).json({ ...dryRunBody(plan), mode: 'already-pending', live: true })
+  }
+  if (!isCloseDue(plan.quarterEnd)) {
+    return res.status(200).json({ ...dryRunBody(plan), mode: 'not-due', live: true })
   }
 
   try {
