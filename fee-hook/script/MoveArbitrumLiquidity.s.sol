@@ -52,7 +52,7 @@ contract ArbitrumLiquidityMover {
     address public constant V3_POSITIONS = 0xC36442b4a4522E871399CD717aBDD847Ab11FE88;
     uint256 public constant V4_TOKEN_ID = 101540;
 
-    // The MOONEY/WETH pool the citizenship checkout buys from.
+    // The MOONEY/WETH pool CitizenCheckoutV2 buys from.
     uint24 constant V3_FEE = 10000;
     int24 constant FULL_RANGE = 887200;
 
@@ -115,7 +115,10 @@ contract ArbitrumLiquidityMover {
 }
 
 /// @notice Moves the liquidity in Arbitrum's FeeHook pool into the Uniswap v3
-///         pool that every citizenship purchase buys MOONEY from.
+///         pool that CitizenCheckoutV2 buys MOONEY from.
+///
+/// DO NOT SEND THIS once CitizenCheckoutV3 is open. V3 buys from the FeeHook
+/// pool, and nobody could join or renew with its liquidity gone.
 ///
 /// The FeeHook owner sends it. Dry run, which sends nothing:
 ///

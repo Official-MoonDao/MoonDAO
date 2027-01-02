@@ -2,6 +2,11 @@
 pragma solidity ^0.8.20;
 
 import "forge-std/Test.sol";
+import {IUnlockCallback} from "v4-core/src/interfaces/callback/IUnlockCallback.sol";
+import {BalanceDelta, toBalanceDelta} from "v4-core/src/types/BalanceDelta.sol";
+import {Currency} from "v4-core/src/types/Currency.sol";
+import {PoolKey} from "v4-core/src/types/PoolKey.sol";
+import {SwapParams} from "v4-core/src/types/PoolOperation.sol";
 import {CitizenCheckoutV3, IMoonDAOCitizen, ISwapRouter, IVotingEscrow} from "../src/CitizenCheckoutV3.sol";
 import {CheckoutDiscountList, IDiscountList} from "../src/CheckoutDiscountList.sol";
 import {CrossChainCheckoutAdapter} from "../src/CrossChainCheckoutAdapter.sol";
@@ -73,23 +78,12 @@ contract CitizenNft {
     }
 }
 
-/// @dev Swaps at 1 ETH = 1000 MOONEY = 1,600 USDC, and adds up what it was given.
+/// @dev Swaps at 1 ETH = 1,600 USDC.
 contract Router is ISwapRouter {
     MockWETH weth;
-    MockERC20 mooney;
-    uint256 public ethIn;
 
-    constructor(MockWETH weth_, MockERC20 mooney_) {
+    constructor(MockWETH weth_) {
         weth = weth_;
-        mooney = mooney_;
-    }
-
-    function exactInputSingle(ExactInputSingleParams calldata p) external payable returns (uint256 out) {
-        weth.transferFrom(msg.sender, address(this), p.amountIn);
-        ethIn += p.amountIn;
-        out = p.amountIn * 1000;
-        require(out >= p.amountOutMinimum, "slip");
-        mooney.mint(p.recipient, out);
     }
 
     function exactOutputSingle(ExactOutputSingleParams calldata p) external payable returns (uint256 amountIn) {
@@ -97,6 +91,61 @@ contract Router is ISwapRouter {
         require(amountIn <= p.amountInMaximum, "too much in");
         MockERC20(p.tokenIn).transferFrom(msg.sender, address(this), amountIn);
         weth.mint(p.recipient, p.amountOut);
+    }
+}
+
+/// @dev Uniswap v4's pool manager with one pool, at 1 ETH = 1000 MOONEY. Like the
+///      real one it works only while unlocked, and wants to be paid in full for
+///      what it gave by the end.
+contract PoolManager {
+    MockERC20 mooney;
+    address hook;
+    int256 owedEth;
+    int256 owedMooney;
+    bool unlocked;
+    uint256 public ethIn;
+    /// @dev The most ETH the pool can still swap.
+    uint256 public depth = type(uint128).max;
+
+    constructor(MockERC20 mooney_, address hook_) {
+        mooney = mooney_;
+        hook = hook_;
+    }
+
+    function setDepth(uint256 value) external {
+        depth = value;
+    }
+
+    function unlock(bytes calldata data) external returns (bytes memory result) {
+        require(!unlocked, "AlreadyUnlocked");
+        unlocked = true;
+        result = IUnlockCallback(msg.sender).unlockCallback(data);
+        require(owedEth == 0 && owedMooney == 0, "CurrencyNotSettled");
+        unlocked = false;
+    }
+
+    function swap(PoolKey memory key, SwapParams memory params, bytes calldata hookData) external returns (BalanceDelta) {
+        require(unlocked, "ManagerLocked");
+        require(Currency.unwrap(key.currency0) == address(0) && Currency.unwrap(key.currency1) == address(mooney), "pair");
+        require(key.fee == 10_000 && key.tickSpacing == 200 && address(key.hooks) == hook, "another pool");
+        require(params.zeroForOne && params.amountSpecified < 0 && hookData.length == 0, "swap");
+        uint256 amount = uint256(-params.amountSpecified);
+        if (amount > depth) amount = depth;
+        owedEth += int256(amount);
+        owedMooney -= int256(amount * 1000);
+        return toBalanceDelta(-int128(int256(amount)), int128(int256(amount * 1000)));
+    }
+
+    function settle() external payable returns (uint256) {
+        ethIn += msg.value;
+        owedEth -= int256(msg.value);
+        return msg.value;
+    }
+
+    function take(Currency currency, address to, uint256 amount) external {
+        require(Currency.unwrap(currency) == address(mooney), "currency");
+        owedMooney += int256(amount);
+        mooney.mint(to, amount);
     }
 }
 
@@ -218,6 +267,8 @@ contract CitizenCheckoutV3Test is Test {
     MockERC20 mooney;
     MockERC20 usdc;
     Router router;
+    PoolManager pool;
+    address feeHook = makeAddr("v3-fee-hook");
     Ve ve;
     CitizenCheckoutV3 checkout;
 
@@ -235,10 +286,11 @@ contract CitizenCheckoutV3Test is Test {
         weth = new MockWETH();
         mooney = new MockERC20();
         usdc = new MockERC20();
-        router = new Router(weth, mooney);
+        router = new Router(weth);
+        pool = new PoolManager(mooney, feeHook);
         ve = new Ve(mooney);
         checkout = new CitizenCheckoutV3(
-            address(this), address(nft), address(router), address(weth), address(mooney), address(ve), sponsor, 10000
+            address(this), address(nft), address(router), address(weth), address(mooney), address(ve), sponsor, address(pool), feeHook
         );
         checkout.setPaymentToken(address(usdc), 500);
         checkout.setAmounts(PRICE, MOONEY_SHARE, REFERRAL);
@@ -261,7 +313,7 @@ contract CitizenCheckoutV3Test is Test {
 
     function _assertSplit(uint256 toTreasury, uint256 toMooney, uint256 toReferrer) internal view {
         assertEq(treasury.balance, toTreasury, "treasury");
-        assertEq(router.ethIn(), toMooney, "mooney");
+        assertEq(pool.ethIn(), toMooney, "mooney");
         assertEq(referrer.balance, toReferrer, "referrer");
         assertEq(address(checkout).balance, 0, "stranded ETH");
         assertEq(mooney.balanceOf(address(checkout)), _held(buyer) + _held(member) + _held(referrer), "stranded MOONEY");
@@ -585,7 +637,7 @@ contract CitizenCheckoutV3Test is Test {
                 everywhere += _mooneyOf(people[j]);
             }
             assertEq(mooney.balanceOf(address(checkout)), owed);
-            assertEq(everywhere, router.ethIn() * 1000);
+            assertEq(everywhere, pool.ethIn() * 1000);
         }
     }
 
@@ -829,11 +881,46 @@ contract CitizenCheckoutV3Test is Test {
         assertTrue(checkout.usedOldPrice(0));
     }
 
+    // ----- The MOONEY pool -----
+
+    function testTheMinimumMooneyIsEnforced() public {
+        uint256 bought = MOONEY_SHARE * 1000;
+        vm.startPrank(buyer);
+        vm.expectRevert(CitizenCheckoutV3.Slippage.selector);
+        checkout.mint{value: PRICE}(_profile(buyer), bought + 1);
+        vm.expectRevert(CitizenCheckoutV3.Slippage.selector);
+        checkout.mint{value: PRICE}(_profile(buyer), 0);
+        checkout.mint{value: PRICE}(_profile(buyer), bought);
+        vm.stopPrank();
+        assertEq(_mooneyOf(buyer), bought);
+    }
+
+    /// @dev Also what happens when the FeeHook's owner has taken the liquidity.
+    function testAPoolThatRunsOutStopsThePaymentInsteadOfKeepingTheEth() public {
+        uint256[2] memory depths = [MOONEY_SHARE - 1, 0];
+        for (uint256 i = 0; i < 2; i++) {
+            pool.setDepth(depths[i]);
+            vm.prank(buyer);
+            vm.expectRevert(CitizenCheckoutV3.Slippage.selector);
+            checkout.mint{value: PRICE}(_profile(buyer), 1);
+        }
+        assertEq(buyer.balance, 10 ether);
+    }
+
+    function testOnlyThePoolManagerCanCallBack() public {
+        vm.deal(address(checkout), 1 ether);
+        vm.expectRevert(CitizenCheckoutV3.NotPoolManager.selector);
+        checkout.unlockCallback(abi.encode(uint256(1 ether)));
+        vm.prank(checkout.owner());
+        vm.expectRevert(CitizenCheckoutV3.NotPoolManager.selector);
+        checkout.unlockCallback(abi.encode(uint256(1 ether)));
+    }
+
     // ----- Admin -----
 
     function testItSellsNothingUntilTheFirstAmountsAreSet() public {
         CitizenCheckoutV3 early = new CitizenCheckoutV3(
-            address(this), address(nft), address(router), address(weth), address(mooney), address(ve), sponsor, 10000
+            address(this), address(nft), address(router), address(weth), address(mooney), address(ve), sponsor, address(pool), feeHook
         );
         assertEq(early.yearPriceWei(), 0);
         vm.expectRevert(CitizenCheckoutV3.NotOpen.selector);

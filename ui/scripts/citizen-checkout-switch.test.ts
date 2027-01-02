@@ -9,7 +9,11 @@ import {
   CITIZEN_CHECKOUT_V2_ADDRESSES,
   CITIZEN_CHECKOUT_V3_ADDRESSES,
   DEFAULT_CHAIN_V5,
+  FEE_HOOK_ADDRESSES,
+  MOONEY_ADDRESSES,
   TEAM_ADDRESSES,
+  UNISWAP_V3_QUOTER_V2_ADDRESSES,
+  UNISWAP_V4_QUOTER_ADDRESSES,
   ZERO_ADDRESS,
 } from 'const/config'
 import { citizenVotingTerms, mooneySharePhrase } from 'const/joinPageContent'
@@ -252,6 +256,48 @@ describe('the public yearly prices', () => {
     const next = await team(BigInt(9804033486))
     expect(next.eth).to.be.closeTo(0.30918, 1e-5)
     expect(next.nonprofitUsd).to.equal(199)
+  })
+})
+
+describe('the least MOONEY a checkout may accept', () => {
+  const stake = milli(0.01549)
+
+  it('comes from the pool that checkout buys from', async () => {
+    const asked: Record<string, any> = {}
+    chain = {
+      [UNISWAP_V3_QUOTER_V2_ADDRESSES.arbitrum]: {
+        quoteExactInputSingle: ([params]: any[]) => {
+          asked.v3 = params
+          return [BigInt(1000), BigInt(0), 0, BigInt(0)]
+        },
+      },
+      [UNISWAP_V4_QUOTER_ADDRESSES.arbitrum]: {
+        quoteExactInputSingle: ([params]: any[]) => {
+          asked.v4 = params
+          return [BigInt(2000), BigInt(0)]
+        },
+      },
+    }
+    const { quoteMinMooneyOut } = load()
+    for (const version of [1, 2] as const) {
+      expect(await quoteMinMooneyOut(arbitrum, { version }, stake)).to.equal(BigInt(950))
+    }
+    expect(asked.v4).to.equal(undefined)
+    expect(await quoteMinMooneyOut(arbitrum, { version: 3 }, stake)).to.equal(BigInt(1900))
+    expect(asked.v3.amountIn).to.equal(stake)
+    expect(asked.v4).to.deep.equal({
+      // The same key as MOONEY_POOL_FEE and its neighbours in CitizenCheckoutV3.
+      poolKey: {
+        currency0: ZERO_ADDRESS,
+        currency1: MOONEY_ADDRESSES.arbitrum,
+        fee: 10_000,
+        tickSpacing: 200,
+        hooks: FEE_HOOK_ADDRESSES.arbitrum,
+      },
+      zeroForOne: true,
+      exactAmount: stake,
+      hookData: '0x',
+    })
   })
 })
 

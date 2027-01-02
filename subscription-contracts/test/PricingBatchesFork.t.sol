@@ -13,7 +13,6 @@ import {SafeBatchScript} from "../script/SafeBatchScript.sol";
 import {PrintTeamPricingSafeBatch} from "../script/PrintTeamPricingSafeBatch.s.sol";
 import {PrintCheckoutV3SafeBatch} from "../script/PrintCheckoutV3SafeBatch.s.sol";
 import {PrintCitizenPriceLockSafeBatch} from "../script/PrintCitizenPriceLockSafeBatch.s.sol";
-import {PrintMooneyLiquiditySafeBatch} from "../script/PrintMooneyLiquiditySafeBatch.s.sol";
 
 interface ISafe {
     function getOwners() external view returns (address[] memory);
@@ -92,34 +91,10 @@ contract SmartWallet {
     }
 }
 
-interface IPool {
-    function slot0() external view returns (uint160, int24, uint16, uint16, uint16, uint8, bool);
-}
-
-interface IPositions {
-    function balanceOf(address who) external view returns (uint256);
-    function tokenOfOwnerByIndex(address who, uint256 index) external view returns (uint256);
-    function positions(uint256 id)
-        external
-        view
-        returns (uint96, address, address, address, uint24, int24, int24, uint128, uint256, uint256, uint128, uint128);
-    function decreaseLiquidity(DecreaseParams calldata) external payable returns (uint256, uint256);
-    function collect(CollectParams calldata) external payable returns (uint256, uint256);
-
-    struct DecreaseParams {
-        uint256 tokenId;
-        uint128 liquidity;
-        uint256 amount0Min;
-        uint256 amount1Min;
-        uint256 deadline;
-    }
-
-    struct CollectParams {
-        uint256 tokenId;
-        address recipient;
-        uint128 amount0Max;
-        uint128 amount1Max;
-    }
+interface IFeeHook {
+    function owner() external view returns (address);
+    function transferOwnership(address newOwner) external;
+    function transferPosition(address to, uint256 tokenId) external;
 }
 
 interface IVe {
@@ -127,20 +102,6 @@ interface IVe {
     function withdraw() external;
     function balanceOf(address who) external view returns (uint256);
     function locked(address who) external view returns (int128, uint256);
-}
-
-interface IRouter02 {
-    struct Params {
-        address tokenIn;
-        address tokenOut;
-        uint24 fee;
-        address recipient;
-        uint256 amountIn;
-        uint256 amountOutMinimum;
-        uint160 sqrtPriceLimitX96;
-    }
-
-    function exactInputSingle(Params calldata params) external payable returns (uint256);
 }
 
 interface ILzEndpoint {
@@ -156,8 +117,8 @@ interface IFeed {
     function latestAnswer() external view returns (int256);
 }
 
-/// @notice Runs the pricing batches through the live Safes with the owners they
-///         need, then buys everything they change the price of.
+/// @notice Runs the pricing batches through the live Admin Safe with the owners
+///         it needs, then buys everything they change the price of.
 ///         `-vv` prints where every payment went.
 ///
 ///   forge test --match-path test/PricingBatchesFork.t.sol \
@@ -183,11 +144,9 @@ contract PricingBatchesForkTest is LzDelivery {
 
     uint64 constant YEAR = 365 days;
     string constant TEAM_FILE = "script/safe-tx-team-pricing-batch.json";
-    ISafe constant TREASURY_SAFE = ISafe(TREASURY);
     IVe constant VE = IVe(0xB255c74F8576f18357cE6184DA033c6d93C71899);
-    IPositions constant POSITIONS = IPositions(0xC36442b4a4522E871399CD717aBDD847Ab11FE88);
-    IRouter02 constant ROUTER = IRouter02(0x68b3465833fb72A70ecDF485E0e4C7bD8665Fc45);
-    address constant WETH = 0x82aF49447D8a07e3bd95BD0d56f35241523fBab1;
+    IFeeHook constant FEE_HOOK = IFeeHook(0x6D9C97c94c88a67d1A93BBC8ccAe3a5322208844);
+    uint256 constant FEE_HOOK_POSITION = 101540;
 
     CitizenCheckoutV3 v3;
     address v3Adapter;
@@ -247,19 +206,11 @@ contract PricingBatchesForkTest is LzDelivery {
 
     function _multiSend(bytes memory packed) internal {
         assertEq(ADMIN.getThreshold(), 2);
-        _multiSendFrom(ADMIN, packed);
-    }
-
-    function _multiSendFrom(ISafe safe, bytes memory packed) internal {
-        _exec(safe, MULTI_SEND, abi.encodeWithSignature("multiSend(bytes)", packed), 1);
+        _exec(ADMIN, MULTI_SEND, abi.encodeWithSignature("multiSend(bytes)", packed), 1);
     }
 
     function _pack(address to, bytes memory data) internal pure returns (bytes memory) {
-        return _pack(to, 0, data);
-    }
-
-    function _pack(address to, uint256 value, bytes memory data) internal pure returns (bytes memory) {
-        return abi.encodePacked(uint8(0), to, value, data.length, data);
+        return abi.encodePacked(uint8(0), to, uint256(0), data.length, data);
     }
 
     function _runFile(string memory file) internal {
@@ -281,9 +232,9 @@ contract PricingBatchesForkTest is LzDelivery {
         SafeBatchScript.Call[] memory calls = script.batch();
         bytes memory packed;
         for (uint256 i = 0; i < calls.length; i++) {
-            packed = abi.encodePacked(packed, _pack(calls[i].to, calls[i].value, calls[i].data));
+            packed = abi.encodePacked(packed, _pack(calls[i].to, calls[i].data));
         }
-        _multiSendFrom(ISafe(script.safe()), packed);
+        _multiSend(packed);
     }
 
     function _tx(uint256 i) internal pure returns (string memory) {
@@ -859,139 +810,88 @@ contract PricingBatchesForkTest is LzDelivery {
         assertEq(CITIZEN.balanceOf(traveler), 1);
     }
 
-    // ----- Liquidity batch -----
+    // ----- The FeeHook's MOONEY pool -----
 
-    function _liquidityScript() internal returns (PrintMooneyLiquiditySafeBatch script) {
-        script = new PrintMooneyLiquiditySafeBatch();
-        script.build(_usdNow());
-    }
-
-    /// @dev Until the batch is executed for real, the pool is too thin.
-    function _poolIsThin(PrintCheckoutV3SafeBatch citizen) internal returns (bool) {
-        return citizen.impactBps(citizen.mooneyWei()) > citizen.MAX_IMPACT_BPS();
-    }
-
-    function _buyMooney(uint256 ethIn) internal {
-        vm.prank(buyer);
-        ROUTER.exactInputSingle{value: ethIn}(IRouter02.Params(WETH, address(MOONEY), 10000, buyer, ethIn, 0, 0));
-    }
-
-    function _sellMooney(uint256 mooneyIn) internal {
-        deal(address(MOONEY), friend, mooneyIn);
-        vm.startPrank(friend);
-        MOONEY.approve(address(ROUTER), mooneyIn);
-        ROUTER.exactInputSingle(IRouter02.Params(address(MOONEY), WETH, 10000, friend, mooneyIn, 0, 0));
-        vm.stopPrank();
-    }
-
-    function testForkLiquidityBatchMakesThePoolDeepEnough() public {
+    function testForkOneSignUpMovesThePoolByAboutThreePercent() public {
         if (!_citizenReady()) return;
         PrintCheckoutV3SafeBatch citizen = new PrintCheckoutV3SafeBatch();
         citizen.build(_usdNow());
-        if (!_poolIsThin(citizen)) return;
-        uint256 before = citizen.impactBps(citizen.mooneyWei());
-        vm.expectRevert(bytes("the MOONEY pool is too thin: execute the PrintMooneyLiquiditySafeBatch file first"));
         citizen.checkPool();
-
-        PrintMooneyLiquiditySafeBatch script = _liquidityScript();
-        uint256 eth = TREASURY.balance;
-        uint256 mooney = MOONEY.balanceOf(TREASURY);
-        uint256 owned = POSITIONS.balanceOf(TREASURY);
-        _runCalls(script);
-        citizen.checkPool();
-        console.log(
-            string.concat(
-                _usd(citizen.mooneyWei()), " of MOONEY moves the price by ", vm.toString(before), " bps before and ",
-                vm.toString(citizen.impactBps(citizen.mooneyWei())), " bps after"
-            )
-        );
-
-        // Nearly all of both went in, nothing stays approved, and the Safe owns it.
-        uint256 ethIn = eth - TREASURY.balance;
-        uint256 mooneyIn = mooney - MOONEY.balanceOf(TREASURY);
-        assertApproxEqRel(ethIn, script.ethAmount(), 0.005e18);
-        assertApproxEqRel(mooneyIn, script.mooneyAmount(), 0.005e18);
-        assertEq(IERC20Like(address(MOONEY)).allowance(TREASURY, address(POSITIONS)), 0);
-        assertEq(address(POSITIONS).balance, 0);
-        assertEq(POSITIONS.balanceOf(TREASURY), owned + 1);
-
-        // And it can take all of it out again.
-        uint256 id = POSITIONS.tokenOfOwnerByIndex(TREASURY, owned);
-        (,,,,,,, uint128 liquidity,,,,) = POSITIONS.positions(id);
-        vm.startPrank(TREASURY);
-        POSITIONS.decreaseLiquidity(IPositions.DecreaseParams(id, liquidity, 0, 0, block.timestamp));
-        (uint256 mooneyOut, uint256 ethOut) =
-            POSITIONS.collect(IPositions.CollectParams(id, TREASURY, type(uint128).max, type(uint128).max));
-        vm.stopPrank();
-        assertApproxEqAbs(mooneyOut, mooneyIn, 2);
-        assertApproxEqAbs(ethOut, ethIn, 2);
-    }
-
-    /// @dev Between making the file and the fifth signature the price moves, or
-    ///      someone moves it on purpose. Small moves pass, large ones revert.
-    function testForkLiquidityBatchAcceptsOnlyPricesNearTheFile() public {
-        if (!_citizenReady()) return;
-        PrintCheckoutV3SafeBatch citizen = new PrintCheckoutV3SafeBatch();
-        citizen.build(_usdNow());
-        if (!_poolIsThin(citizen)) return;
-        PrintMooneyLiquiditySafeBatch script = _liquidityScript();
+        uint256 expected = citizen.impactBps(citizen.mooneyWei());
         uint256 price = citizen.mooneyPriceWad();
-        uint256 snapshot = vm.snapshot();
-        // ETH into the pool, or MOONEY, and whether the batch should then work.
-        uint256[2][4] memory moves =
-            [[uint256(0.0035 ether), 0], [uint256(0.012 ether), 0], [uint256(0), 13_000 ether], [uint256(0), 200_000 ether]];
-        for (uint256 i = 0; i < 4; i++) {
-            if (moves[i][0] > 0) _buyMooney(moves[i][0]);
-            else _sellMooney(moves[i][1]);
-            uint256 moved = citizen.mooneyPriceWad() * 1000 / price;
-            bool near = moved > 900 && moved < 1100;
-            console.log(string.concat("Price at ", vm.toString(moved), " thousandths: ", near ? "accepted" : "refused"));
-            assertEq(near, i % 2 == 0, "pick other amounts");
-            if (!near) vm.expectRevert(bytes("GS013"));
-            this.runCalls(script);
-            vm.revertTo(snapshot);
-            snapshot = vm.snapshot();
-        }
-        vm.warp(block.timestamp + 15 days);
-        vm.expectRevert(bytes("GS013"));
-        this.runCalls(script);
+        _openV3();
+        uint256 total = v3.yearPriceWei();
+        vm.prank(buyer);
+        v3.mint{value: total}(_profile(buyer), 1);
+        uint256 moved = citizen.mooneyPriceWad() * 10_000 / price - 10_000;
+        console.log(string.concat(_usd(v3.mooneyWei()), " of MOONEY moves the price by ", vm.toString(moved), " bps"));
+        assertApproxEqAbs(moved, expected, 1);
+
+        vm.expectRevert(bytes("the FeeHook's MOONEY pool is too thin: add liquidity first"));
+        this.checkPoolFor(citizen, 2000e8 / 4);
     }
 
-    // ----- Known limits: what these tests show is true, and the signers should know it -----
+    /// @dev At a low enough ETH price, $25 is too much ETH for the pool.
+    function checkPoolFor(PrintCheckoutV3SafeBatch citizen, uint256 ethUsd) external {
+        citizen.build(ethUsd);
+        citizen.checkPool();
+    }
 
-    /// @dev What $25 of MOONEY is worth to five Citizens in a row, in the pool as
-    ///      it is now and after the liquidity batch.
+    /// @dev What $25 of MOONEY is worth to five Citizens in a row, and that the
+    ///      FeeHook gets the pool's fee on every one of them.
     function testForkWhatTheMooneyIsWorth() public {
         if (!_citizenReady()) return;
         PrintCheckoutV3SafeBatch citizen = new PrintCheckoutV3SafeBatch();
-        citizen.build(_usdNow());
-        bool thin = _poolIsThin(citizen);
         _openV3();
-        uint256 snapshot = vm.snapshot();
-        uint256 last = _fiveInARow("Today: ");
-        if (!thin) return;
-        assertLt(last, v3.mooneyWei() / 2);
-        vm.revertTo(snapshot);
-        _runCalls(_liquidityScript());
-        // 1% is the pool's own fee. The fifth also pays for the four before.
-        assertGt(_fiveInARow("With the liquidity: "), v3.mooneyWei() * 93 / 100);
-    }
-
-    function _fiveInARow(string memory what) internal returns (uint256 worth) {
-        (uint160 start,,,,,,) = IPool(0x0ec73F74cF191501BEB9Ed9FA5cd733651854938).slot0();
+        uint256 start = citizen.mooneyPriceWad();
         uint256 price = v3.yearPriceWei();
+        uint256 rewards = address(FEE_HOOK).balance;
+        uint256 worth;
         for (uint256 i = 1; i <= 5; i++) {
             address who = makeAddr(string.concat("pricing-fork-mooney-", vm.toString(i)));
             vm.deal(who, price);
             vm.prank(who);
             v3.mint{value: price}(_profile(who), 1);
-            worth = _mooneyOf(who) * start / (1 << 96) * start / (1 << 96);
+            worth = _mooneyOf(who) * start / 1e18;
             assertLt(worth, v3.mooneyWei());
             console.log(
-                string.concat(what, "Citizen ", vm.toString(i), ", ", _usd(v3.mooneyWei()), " bought MOONEY worth ", _usd(worth))
+                string.concat("Citizen ", vm.toString(i), ": ", _usd(v3.mooneyWei()), " bought MOONEY worth ", _usd(worth))
             );
         }
+        // 1% is the pool's own fee. The fifth also pays for the four before.
+        assertGt(worth, v3.mooneyWei() * 83 / 100);
+        uint256 earned = address(FEE_HOOK).balance - rewards;
+        console.log(string.concat("Weekly rewards from these five: ", _usd(earned)));
+        assertGe(earned, v3.mooneyWei() * 5 / 100);
     }
+
+    /// @dev Whoever owns the FeeHook can stop every sale, so it must be the Safe.
+    function testForkTheCitizenFileNeedsTheTreasurySafeToOwnTheFeeHook() public {
+        if (!_citizenReady()) return;
+        PrintCheckoutV3SafeBatch citizen = new PrintCheckoutV3SafeBatch();
+        address owner = FEE_HOOK.owner();
+        if (owner != TREASURY) {
+            vm.expectRevert(
+                bytes("the Treasury Safe must own the FeeHook first: run fee-hook/script/TransferFeeHookOwnership.s.sol")
+            );
+            citizen.checkFeeHookOwner();
+            vm.prank(owner);
+            FEE_HOOK.transferOwnership(TREASURY);
+        }
+        citizen.checkFeeHookOwner();
+
+        _openV3();
+        uint256 price = v3.yearPriceWei();
+        vm.prank(TREASURY);
+        FEE_HOOK.transferPosition(TREASURY, FEE_HOOK_POSITION);
+        uint256 balance = buyer.balance;
+        vm.prank(buyer);
+        vm.expectRevert();
+        v3.mint{value: price}(_profile(buyer), 1);
+        assertEq(buyer.balance, balance);
+    }
+
+    // ----- Known limits: what these tests show is true, and the signers should know it -----
 
     /// @dev A second wallet that once had a free month is a valid referrer.
     function testForkOnesOwnLapsedTrialWalletIsPaidAsReferrer() public {
@@ -1049,7 +949,7 @@ contract PricingBatchesForkTest is LzDelivery {
     // ----- The files -----
 
     /// @dev Only the amount may differ from what the script builds today. There
-    ///      is no Citizen file: its script makes one once the pool is deep enough.
+    ///      is no Citizen file: its script makes one once the Treasury Safe owns the FeeHook.
     function testForkTheTeamFileMatchesItsScript() public {
         if (!_teamReady()) return;
         PrintTeamPricingSafeBatch team = new PrintTeamPricingSafeBatch();

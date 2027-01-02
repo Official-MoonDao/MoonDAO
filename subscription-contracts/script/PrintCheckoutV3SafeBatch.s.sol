@@ -14,6 +14,10 @@ interface ICitizenAdmin {
     function setWhitelist(address whitelist) external;
 }
 
+interface IFeeHookOwner {
+    function owner() external view returns (address);
+}
+
 interface IPausable {
     function setPaused(bool paused) external;
 }
@@ -22,9 +26,11 @@ interface IPausable {
 ///         MOONEY for the citizen and $25 goes to a valid referrer. Citizens who
 ///         exist when it runs keep today's price for one more year.
 ///
-///         It makes no file while $25 of MOONEY moves the pool's price by more
-///         than 1%. PrintMooneyLiquiditySafeBatch fixes that, and has to be
-///         executed by the Treasury Safe first.
+///         The MOONEY comes from the FeeHook's pool. The script makes no file
+///         while $25 moves that pool's price by more than 3.5%, or while the
+///         Treasury Safe does not own the FeeHook: whoever owns it can take the
+///         liquidity out, and nobody could then join or renew. To hand it over,
+///         run fee-hook/script/TransferFeeHookOwnership.s.sol.
 ///
 ///   cd subscription-contracts
 ///   ETH_USD=1605.47 forge script script/PrintCheckoutV3SafeBatch.s.sol \
@@ -45,6 +51,7 @@ interface IPausable {
 /// chains mint through V3. It still points at the NFT contract, which has
 /// refused its mints since minting closed to everyone but a checkout.
 contract PrintCheckoutV3SafeBatch is SafeBatchScript, MooneyPool {
+    address constant TREASURY = 0xAF26a002d716508b7e375f1f620338442F5470c0;
     address constant CHECKOUT_V1 = 0xdCad6AD8B576FbD113e17dDB50C924453DE1D04D;
     address constant CHECKOUT_V2 = 0xf4C5B94d830A64fC05b314fEfD722d70d8C97DD2;
     address constant SWAP_ROUTER = 0x68b3465833fb72A70ecDF485E0e4C7bD8665Fc45;
@@ -77,6 +84,7 @@ contract PrintCheckoutV3SafeBatch is SafeBatchScript, MooneyPool {
         checkPrice(ethUsd);
         build(ethUsd);
         checkPool();
+        checkFeeHookOwner();
         checkSite(checkout);
         _write(
             OUTPUT,
@@ -93,9 +101,14 @@ contract PrintCheckoutV3SafeBatch is SafeBatchScript, MooneyPool {
 
     /// @notice Reverts while the pool is too thin for one citizen's MOONEY.
     function checkPool() public {
+        require(impactBps(mooneyWei) <= MAX_IMPACT_BPS, "the FeeHook's MOONEY pool is too thin: add liquidity first");
+    }
+
+    /// @notice Reverts while a single wallet can take the pool's liquidity out.
+    function checkFeeHookOwner() public view {
         require(
-            impactBps(mooneyWei) <= MAX_IMPACT_BPS,
-            "the MOONEY pool is too thin: execute the PrintMooneyLiquiditySafeBatch file first"
+            IFeeHookOwner(FEE_HOOK).owner() == TREASURY,
+            "the Treasury Safe must own the FeeHook first: run fee-hook/script/TransferFeeHookOwnership.s.sol"
         );
     }
 
@@ -112,7 +125,7 @@ contract PrintCheckoutV3SafeBatch is SafeBatchScript, MooneyPool {
     function build(uint256 ethUsd) public {
         bytes memory init = abi.encodePacked(
             type(CitizenCheckoutV3).creationCode,
-            abi.encode(SAFE, CITIZEN, SWAP_ROUTER, WETH, MOONEY, VE, SPONSOR, POOL_FEE)
+            abi.encode(SAFE, CITIZEN, SWAP_ROUTER, WETH, MOONEY, VE, SPONSOR, POOL_MANAGER, FEE_HOOK)
         );
         checkout = _deploy(CHECKOUT_SALT, init, "CitizenCheckoutV3");
         allowlist = _deploy(

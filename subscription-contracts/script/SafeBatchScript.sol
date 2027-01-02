@@ -30,7 +30,6 @@ abstract contract SafeBatchScript is Script {
 
     struct Call {
         address to;
-        uint256 value;
         bytes data;
         string note;
     }
@@ -83,16 +82,7 @@ abstract contract SafeBatchScript is Script {
     }
 
     function _add(address to, bytes memory data, string memory note) internal {
-        calls.push(Call(to, 0, data, note));
-    }
-
-    function _addWithValue(address to, uint256 value, bytes memory data, string memory note) internal {
-        calls.push(Call(to, value, data, note));
-    }
-
-    /// @notice The Safe that signs the file.
-    function safe() public view virtual returns (address) {
-        return SAFE;
+        calls.push(Call(to, data, note));
     }
 
     /// @dev A CREATE2 deployment. Anyone can send the same bytes first, and the
@@ -121,8 +111,7 @@ abstract contract SafeBatchScript is Script {
                 txs,
                 i == 0 ? "" : ",",
                 "{\"to\":\"", vm.toString(calls[i].to),
-                "\",\"value\":\"", vm.toString(calls[i].value),
-                "\",\"data\":\"", vm.toString(calls[i].data),
+                "\",\"value\":\"0\",\"data\":\"", vm.toString(calls[i].data),
                 "\",\"contractMethod\":null,\"contractInputsValues\":null}"
             );
             console.log(string.concat(vm.toString(i + 1), ". ", calls[i].note));
@@ -133,7 +122,7 @@ abstract contract SafeBatchScript is Script {
             string.concat(
                 "{\"version\":\"1.0\",\"chainId\":\"42161\",\"createdAt\":0,\"meta\":{\"name\":\"", name,
                 "\",\"description\":\"", description,
-                "\",\"txBuilderVersion\":\"1.16.5\",\"createdFromSafeAddress\":\"", vm.toString(safe()),
+                "\",\"txBuilderVersion\":\"1.16.5\",\"createdFromSafeAddress\":\"", vm.toString(SAFE),
                 "\"},\"transactions\":[", txs, "]}"
             )
         );
