@@ -1,11 +1,19 @@
 export const annualPaymentTerms =
   'Pay once in ETH for 12 months. Renew manually. Card funding is available where supported. Network and payment fees may apply.'
 
-export function citizenVotingTerms(includesMooney: boolean) {
+/** How much of a year's price buys MOONEY, in words that stay true when the split is set in ETH. */
+export function mooneySharePhrase(share: number): string {
+  if (Math.abs(share - 0.25) < 0.0005) return 'One quarter'
+  if (Math.abs(share - 0.25) < 0.015) return 'About a quarter'
+  return `About ${Math.round(share * 100)}%`
+}
+
+/** `mooneyShare` is the part of the price that buys MOONEY, from 0 to 1, or null when none does. */
+export function citizenVotingTerms(mooneyShare: number | null) {
   return [
-    includesMooney ? 'One quarter of paid Citizen dues buys MOONEY.' : '',
+    mooneyShare ? `${mooneySharePhrase(mooneyShare)} of paid Citizen dues buys MOONEY.` : '',
     'Voting power requires locked MOONEY, not just membership.',
-    includesMooney ? 'If your MOONEY is unlocked, you can lock it from your dashboard.' : '',
+    mooneyShare ? 'If your MOONEY is unlocked, you can lock it from your dashboard.' : '',
   ]
     .filter(Boolean)
     .join(' ')
@@ -107,7 +115,7 @@ export const whyJoinPillars: WhyJoinPillar[] = [
     iconAlt: 'Astronaut',
     header: 'Flights & Experiences',
     paragraph:
-      "From Zero-G flights to Blue Origin launches, MoonDAO has sent everyday citizens to space and keeps opening doors to experiences that once felt impossible.",
+      'From Zero-G flights to Blue Origin launches, MoonDAO has sent everyday citizens to space and keeps opening doors to experiences that once felt impossible.',
   },
   {
     icon: '/assets/icon-governance.svg',

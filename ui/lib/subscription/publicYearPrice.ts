@@ -12,27 +12,35 @@ export const FALLBACK_ETH_USD = 3_500
 export const FALLBACK_CITIZEN_YEAR_USD = Math.round(FALLBACK_CITIZEN_YEAR_ETH * FALLBACK_ETH_USD)
 export const FALLBACK_TEAM_YEAR_USD = Math.round(FALLBACK_TEAM_YEAR_ETH * FALLBACK_ETH_USD)
 
-/** Wallet total is 4/3 of the treasury share, so one quarter buys MOONEY. */
+/** Before V3, the wallet total is 4/3 of the treasury share, so one quarter buys MOONEY. */
 export function withMooneyQuarter(treasuryWei: bigint): bigint {
   if (treasuryWei <= BigInt(0)) return BigInt(0)
   return (treasuryWei * BigInt(4)) / BigInt(3)
 }
 
+/** From the NFT contract's own price. CitizenCheckoutV3 sets its price itself. */
 export function publicYearWei(input: {
   kind: 'citizen' | 'team'
   pricePerSecond: bigint
-  teamDiscount?: bigint
   citizenCheckoutLive: boolean
 }): bigint {
   if (input.pricePerSecond <= BigInt(0)) return BigInt(0)
-  let year = input.pricePerSecond * BigInt(SECONDS_PER_YEAR)
-  if (input.kind === 'team') {
-    const discount = input.teamDiscount ?? BigInt(0)
-    year = (year * (BigInt(1000) - discount)) / BigInt(1000)
-  } else if (input.citizenCheckoutLive) {
-    year = withMooneyQuarter(year)
-  }
-  return year > BigInt(0) ? year : BigInt(0)
+  const year = input.pricePerSecond * BigInt(SECONDS_PER_YEAR)
+  return input.kind === 'citizen' && input.citizenCheckoutLive ? withMooneyQuarter(year) : year
+}
+
+/**
+ * A Team year for wallets on the contract's discount list, which are nonprofits
+ * and schools. Null while there is no discount. Nobody else pays this price.
+ */
+export function nonprofitTeamYearWei(
+  pricePerSecond: bigint,
+  /** In parts per thousand. */
+  discount: bigint
+): bigint | null {
+  if (pricePerSecond <= BigInt(0) || discount <= BigInt(0)) return null
+  const year = pricePerSecond * BigInt(SECONDS_PER_YEAR)
+  return (year * (BigInt(1000) - discount)) / BigInt(1000)
 }
 
 /** The part of a citizen year that buys MOONEY for the new citizen. Zero without the checkout. */

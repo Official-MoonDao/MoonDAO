@@ -559,7 +559,9 @@ export default function CitizenProvider({ selectedChain, children, mock = false 
       setCitizen,
       seedCitizen,
       updateCitizen,
-      isLoading: isLoading || isExpirationPending,
+      // The query counts on its own: a page's effects run before the one above that
+      // turns `isLoading` on, and would act on a lookup that has only just started.
+      isLoading: isLoading || isLoadingQuery || isExpirationPending,
       lookupFailed: Boolean(citizenQueryError),
       retryLookup: async () => {
         await mutate()
@@ -575,6 +577,7 @@ export default function CitizenProvider({ selectedChain, children, mock = false 
       seedCitizen,
       updateCitizen,
       isLoading,
+      isLoadingQuery,
       citizenQueryError,
       mutate,
       isExpirationPending,

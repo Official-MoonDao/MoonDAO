@@ -3,6 +3,7 @@
  * No network. Each describe is one feature.
  */
 import { expect } from 'chai'
+import CitizenCheckoutV3ABI from 'const/abis/CitizenCheckoutV3.json'
 import CitizenCheckoutV2ABI from 'const/abis/CitizenCheckoutV2.json'
 import { createThirdwebClient, encode, getContract, prepareContractCall } from 'thirdweb'
 import fs from 'fs'
@@ -13,7 +14,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import JoinHero from '@/components/join/JoinHero'
 import CitizenCheckoutProgress from '@/components/onboarding/CitizenCheckoutProgress'
 import TeamCheckoutProgress from '@/components/onboarding/TeamCheckoutProgress'
-import { friendlyMintError } from '@/lib/onboarding/mintErrors'
+import { friendlyMintError, priceChanged } from '@/lib/onboarding/mintErrors'
 import { passportLine } from '@/lib/onboarding/passportLine'
 import { waitUntil } from '@/lib/onboarding/waitUntil'
 import { needsEmbeddedWallet } from '@/lib/privy/embeddedWallet'
@@ -1252,6 +1253,9 @@ describe('Citizen sign-up screen', () => {
       'Something went wrong. Try again.'
     )
     expect(friendlyMintError(undefined)).to.equal('Something went wrong. Try again.')
+    expect(friendlyMintError(new Error(priceChanged(BigInt(61340000000000000))))).to.equal(
+      'The price is now 0.0613 ETH. Nothing was charged. Pay again to accept it.'
+    )
     expect(friendlyMintError(new Error('Switch your wallet to Arbitrum and try again.'))).to.equal(
       'Switch your wallet to Arbitrum and try again.'
     )
@@ -1704,7 +1708,7 @@ describe('Join hero first paint', () => {
       React.createElement(JoinHero, {
         citizenCount: 1,
         citizenPrice: '~$54 / Year',
-        includesMooney: true,
+        mooneyShare: 0.25,
         title: 'Who decides what we build on the Moon?',
       })
     )
@@ -1721,7 +1725,7 @@ describe('Join hero first paint', () => {
       React.createElement(JoinHero, {
         citizenCount: 261,
         citizenPrice: '~$54 / Year',
-        includesMooney: true,
+        mooneyShare: 0.25,
       })
     )
     const text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
@@ -2772,25 +2776,26 @@ describe('Citizen checkout mint call', () => {
     viewData: 'public',
     formId: '0000',
   })
-  const contract = getContract({
-    client: createThirdwebClient({ clientId: 'test' }),
-    address,
-    chain: arbitrum,
-    abi: CitizenCheckoutV2ABI as any,
-  })
-
-  for (const [label, referrer] of [
-    ['without a referral', undefined],
-    ['with a referral', address],
+  for (const [version, abi, label, referrer] of [
+    [2, CitizenCheckoutV2ABI, 'without a referral', undefined],
+    [2, CitizenCheckoutV2ABI, 'with a referral', address],
+    [3, CitizenCheckoutV3ABI, 'without a referral', undefined],
+    [3, CitizenCheckoutV3ABI, 'with a referral', address],
   ] as const) {
-    it(`encodes the V2 mint ${label}`, async () => {
+    it(`encodes the V${version} mint ${label}`, async () => {
+      const contract = getContract({
+        client: createThirdwebClient({ clientId: 'test' }),
+        address,
+        chain: arbitrum,
+        abi: abi as any,
+      })
       const data = await encode(
         prepareContractCall({
           contract,
-          ...citizenCheckoutMintCall({ isV2: true }, profile, BigInt(1), referrer),
+          ...citizenCheckoutMintCall({ version }, profile, BigInt(1), referrer),
         } as any)
       )
-      const iface = new ethers.utils.Interface(CitizenCheckoutV2ABI as any)
+      const iface = new ethers.utils.Interface(abi as any)
       const call = iface.parseTransaction({ data })
       expect(call.name).to.equal('mint')
       expect(call.args.length).to.equal(referrer ? 3 : 2)
@@ -2799,7 +2804,7 @@ describe('Citizen checkout mint call', () => {
   }
 
   it('passes only two arguments to V1, which has no referrals', () => {
-    const { method, params } = citizenCheckoutMintCall({ isV2: false }, profile, BigInt(1), address)
+    const { method, params } = citizenCheckoutMintCall({ version: 1 }, profile, BigInt(1), address)
     expect(params).to.have.length(2)
     expect(method.inputs).to.have.length(2)
   })

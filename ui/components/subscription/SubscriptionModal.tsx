@@ -1,4 +1,5 @@
 import { DEFAULT_CHAIN_V5, USDC_ADDRESSES } from 'const/config'
+import { mooneySharePhrase } from 'const/joinPageContent'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -23,30 +24,39 @@ import {
   formatCitizenshipExpiryDate,
 } from '@/lib/citizen/citizenSubscription'
 import { settleReferralSoon } from '@/lib/citizen/referralClient'
-import { walletErrorMessage } from '@/lib/deprize/walletError'
+import { isWalletRejection, walletErrorMessage } from '@/lib/deprize/walletError'
 import useETHPrice from '@/lib/etherscan/useETHPrice'
 import { matchesOnrampReturnIntent, readOnrampReturnIntent } from '@/lib/onramp/onrampReturn'
 import { ARBITRUM_CHAIN_ID } from '@/lib/privy/swapTokens'
 import { useGasPrice } from '@/lib/rpc/useGasPrice'
 import {
+  citizenPayment,
+  formatEthAmount,
+  MAX_CITIZEN_YEARS,
   resolveCitizenCheckout,
-  quoteMinMooneyOut,
   unlockedStakeFromReceipt,
-  walletPaymentForTreasury,
 } from '@/lib/subscription/citizenCheckout'
 import { rememberUnlockedCitizenshipMooney } from '@/lib/subscription/citizenshipMooneyClaim'
+import { citizenRenewalCall } from '@/lib/subscription/renewCitizen'
 import {
   SECONDS_PER_YEAR,
   buildRenewSubscriptionCall,
-  renewalDurationSeconds,
+  renewalChange,
   toRenewalValue,
 } from '@/lib/subscription/renewSubscription'
 import {
   clearRenewalResume,
   isRenewalResumePending,
+  readRenewalResume,
   renewalOnrampContext,
   saveRenewalResume,
 } from '@/lib/subscription/renewalOnrampResume'
+import {
+  forgetRenewalStarted,
+  rememberRenewalPaid,
+  rememberRenewalStarted,
+  renewalMayBeOnItsWay,
+} from '@/lib/subscription/renewalPaid'
 import { useRenewalQuote } from '@/lib/subscription/useRenewalQuote'
 import { assertTxSucceeded } from '@/lib/thirdweb/assertTxSucceeded'
 import { getChainSlug } from '@/lib/thirdweb/chain'
@@ -126,9 +136,6 @@ export function SubscriptionModal({
   const renewalType = type === 'team' ? 'team' : 'citizen'
   const renewalTokenId = String(nft?.metadata?.id ?? nft?.id ?? '')
   const onrampContext = renewalOnrampContext(renewalType)
-  const rememberRenewal = useCallback(async () => {
-    saveRenewalResume(renewalType, renewalTokenId)
-  }, [renewalType, renewalTokenId])
 
   useEffect(() => {
     if (typeof window === 'undefined' || !Number.isFinite(years) || years < 1) return
@@ -159,29 +166,77 @@ export function SubscriptionModal({
   const canSwap = isPrivyEmbedded && DEFAULT_CHAIN_V5.id === ARBITRUM_CHAIN_ID
 
   const quotedYears = Number.isFinite(years) && years >= 1 ? years : 1
+  const readQuote = async () => {
+    const treasury = toRenewalValue(
+      await readContract({
+        contract: subscriptionContract,
+        method: 'getRenewalPrice' as string,
+        params: [address, quotedYears * SECONDS_PER_YEAR],
+      })
+    )
+    if (type !== 'citizen' || !address) return { treasury, total: treasury }
+    const { total, mooney, laterYear } = await citizenPayment(DEFAULT_CHAIN_V5, {
+      wallet: address,
+      treasuryWei: treasury,
+      years: quotedYears,
+    })
+    return { treasury: total - mooney, total, laterYear }
+  }
+
   const {
     quote,
     failed: priceFailed,
     retry: retryPrice,
+    replace: replaceQuote,
   } = useRenewalQuote(
     subscriptionContract && address
       ? `${type}:${subscriptionContract.address}:${address}:${quotedYears}`
       : null,
-    async () => {
-      const treasury = toRenewalValue(
-        await readContract({
-          contract: subscriptionContract,
-          method: 'getRenewalPrice' as string,
-          params: [address, quotedYears * SECONDS_PER_YEAR],
-        })
-      )
-      const total =
-        type === 'citizen' ? await walletPaymentForTreasury(DEFAULT_CHAIN_V5, treasury) : treasury
-      return { treasury, total }
-    }
+    readQuote
   )
   const subscriptionCost = quote?.treasury
   const payCost = quote?.total ?? null
+  const rememberRenewal = useCallback(async () => {
+    saveRenewalResume(renewalType, renewalTokenId, payCost)
+  }, [renewalType, renewalTokenId, payCost])
+  // The price agreed to before a card page reloaded this one.
+  const agreedWeiRef = useRef<string | undefined>()
+
+  // Set when a last look before paying finds a later expiry than the page had.
+  const [newerExpiry, setNewerExpiry] = useState<number | null>(null)
+  const [changed, setChanged] = useState<string | null>(null)
+  useEffect(() => setChanged(null), [quotedYears])
+  const endsAt = newerExpiry ?? Number(expiresAt)
+  const stillActive = newerExpiry ? newerExpiry * 1000 > Date.now() : validPass
+
+  /**
+   * The contract keeps anything overpaid and sells another year every time it
+   * is paid. So read both again, and say what changed instead of charging.
+   */
+  async function changedSinceShown(): Promise<string | null> {
+    const [fresh, expiry] = await Promise.all([
+      readQuote(),
+      readContract({
+        contract: subscriptionContract,
+        method: 'expiresAt' as string,
+        params: [BigInt(renewalTokenId)],
+      }).then(Number),
+    ])
+    const agreedWei = agreedWeiRef.current
+    agreedWeiRef.current = undefined
+    const change = renewalChange({ shown: quote, fresh, shownExpiry: endsAt, expiry })
+    if (!change && (!agreedWei || agreedWei === fresh.total.toString())) return null
+    replaceQuote(fresh)
+    if (change === 'extended') {
+      setNewerExpiry(expiry)
+      return `This ${term} was already extended and now runs through ${formatCitizenshipExpiryDate(
+        expiry
+      )}. Nothing was charged this time. Press Extend only if you want to add more.`
+    }
+    return `The price is now ${formatEthCeil(
+      Number(toEther(fresh.total))
+    )} ETH. Nothing was charged. Press Extend to pay the new price.`
+  }
 
   const { effectiveGasPrice } = useGasPrice(DEFAULT_CHAIN_V5)
 
@@ -192,10 +247,14 @@ export function SubscriptionModal({
 
   const payEth = payCost != null ? Number(toEther(payCost)) : 0
   const { data: costUsd, ethPrice } = useETHPrice(payEth, 'ETH_TO_USD')
+  const inEthAndUsd = (wei: bigint) =>
+    `${formatEthAmount(wei)} ETH${
+      ethPrice ? ` (about $${Math.round((Number(wei) / 1e18) * ethPrice)})` : ''
+    }`
 
   // Renewal is paid on Arbitrum only, so check the Arbitrum balance directly
   // rather than whatever chain the wallet happens to be on. Citizens pay the
-  // checkout total (membership plus the MOONEY quarter) once that contract is live.
+  // checkout total (membership plus MOONEY).
   const getShortfallWei = useCallback(async () => {
     if (!address) return BigInt(0)
     // Not zero: that would say the wallet can already afford it.
@@ -275,11 +334,36 @@ export function SubscriptionModal({
     try {
       if (!account) throw new Error('No account found')
 
+      setChanged(null)
+      let change: string | null
+      try {
+        change = await changedSinceShown()
+      } catch (err) {
+        console.error('Could not check the renewal before paying', err)
+        toast.error('We couldn’t check the price, so nothing was charged. Try again in a moment.')
+        return
+      }
+      if (change) {
+        setChanged(change)
+        return
+      }
+      if (renewalMayBeOnItsWay(renewalType, renewalTokenId, endsAt)) {
+        forgetRenewalStarted()
+        setChanged(
+          'You may have just paid for this. Nothing was charged this time. Check your wallet’s activity, and press Extend again only if that payment did not go through.'
+        )
+        return
+      }
+
       const shortfall = await getShortfallWei()
       if (shortfall > BigInt(0)) {
         await handleShortfall(shortfall)
         return
       }
+
+      // A card purchase left to finish extends by itself when the page loads, and
+      // this payment ends in a reload.
+      clearRenewalResume()
 
       const treasury = toRenewalValue(subscriptionCost)
       const total = type === 'citizen' ? payCost ?? treasury : treasury
@@ -288,21 +372,15 @@ export function SubscriptionModal({
 
       let receipt: any
       if (useCheckout) {
-        const duration = renewalDurationSeconds(years)
-        const tokenId = nft?.metadata?.id ?? nft?.id
-        receipt = await sendAndConfirmTransaction({
-          account,
-          transaction: prepareContractCall({
-            contract: checkout!.contract,
-            method: 'renew' as string,
-            params: [
-              tokenId,
-              duration,
-              await quoteMinMooneyOut(DEFAULT_CHAIN_V5, total - treasury),
-            ],
-            value: total,
-          }),
-        })
+        const transaction = prepareContractCall(
+          await citizenRenewalCall(checkout!, {
+            tokenId: nft?.metadata?.id ?? nft?.id,
+            years,
+            quote: { treasury, total },
+          })
+        )
+        rememberRenewalStarted(renewalType, renewalTokenId, endsAt)
+        receipt = await sendAndConfirmTransaction({ account, transaction })
         const unlocked = unlockedStakeFromReceipt(receipt)
         if (unlocked && unlocked > BigInt(0)) {
           if (address) rememberUnlockedCitizenshipMooney(address, unlocked)
@@ -317,6 +395,7 @@ export function SubscriptionModal({
           cost: treasury,
         })
 
+        rememberRenewalStarted(renewalType, renewalTokenId, endsAt)
         receipt = await sendAndConfirmTransaction({
           transaction: prepareContractCall({
             contract: subscriptionContract,
@@ -327,6 +406,8 @@ export function SubscriptionModal({
           account,
         })
       }
+      // It has landed, or failed for good.
+      forgetRenewalStarted()
       assertTxSucceeded(receipt)
       if (type === 'citizen') {
         const tokenId = nft?.metadata?.id ?? nft?.id
@@ -347,10 +428,12 @@ export function SubscriptionModal({
       } catch {
         // ignore
       }
+      rememberRenewalPaid(renewalType, renewalTokenId, endsAt)
       setEnabled(false)
       router.reload()
     } catch (err: any) {
       console.error(err)
+      if (isInsufficientFundsError(err) || isWalletRejection(err)) forgetRenewalStarted()
       if (isInsufficientFundsError(err)) {
         // Our estimate was short (e.g. a gas spike) — fall back to the
         // funding flow instead of surfacing the raw RPC error.
@@ -393,11 +476,15 @@ export function SubscriptionModal({
     toast('Swap complete. Your ETH balance can take a moment to update. Then press Extend again.')
   }
 
-  // On a phone the offer lands under the buttons.
+  // On a phone these land under the buttons.
   const swapOfferBox = useRef<HTMLDivElement>(null)
+  const changedBox = useRef<HTMLParagraphElement>(null)
   useEffect(() => {
     if (swapOffer) swapOfferBox.current?.scrollIntoView({ block: 'nearest' })
   }, [swapOffer])
+  useEffect(() => {
+    if (changed) changedBox.current?.scrollIntoView({ block: 'nearest' })
+  }, [changed])
 
   const extendRef = useRef(extendSubscription)
   extendRef.current = extendSubscription
@@ -427,6 +514,7 @@ export function SubscriptionModal({
       return
     }
     resumedRef.current = true
+    agreedWeiRef.current = readRenewalResume()?.priceWei
     clearRenewalResume()
 
     const intent = readOnrampReturnIntent()
@@ -478,7 +566,6 @@ export function SubscriptionModal({
 
   const priceKnown = payCost != null
   const cannotPay = payCost == null || !years || years < 1
-  const endsAt = Number(expiresAt)
   const endDate = endsAt > 0 ? formatCitizenshipExpiryDate(endsAt) : null
 
   return (
@@ -534,7 +621,7 @@ export function SubscriptionModal({
               aria-describedby="renewal-years-hint"
             />
             <p id="renewal-years-hint" className={form.hint}>
-              {validPass
+              {stillActive
                 ? 'They start when your current term ends.'
                 : 'They start on the day you pay.'}
             </p>
@@ -544,7 +631,7 @@ export function SubscriptionModal({
         <div>
           <dl className={form.facts}>
             <div data-testid="subscription-info">
-              <dt>{validPass ? 'Current term ends' : 'Last term ended'}</dt>
+              <dt>{stillActive ? 'Current term ends' : 'Last term ended'}</dt>
               <dd data-testid="expiration-date">{endDate ?? 'Could not be read'}</dd>
             </div>
             <div data-testid="cost-section">
@@ -572,7 +659,9 @@ export function SubscriptionModal({
           </dl>
           {priceFailed && (
             <p className={form.hint} role="status">
-              Without the price you can’t extend yet.{' '}
+              {type === 'citizen' && quotedYears > MAX_CITIZEN_YEARS
+                ? `You can add up to ${MAX_CITIZEN_YEARS} years at a time. `
+                : 'Without the price you can’t extend yet. '}
               <button
                 type="button"
                 className={form.quiet}
@@ -587,10 +676,17 @@ export function SubscriptionModal({
             payCost != null &&
             subscriptionCost != null &&
             payCost > subscriptionCost && (
-              <p className={form.hint}>
-                A quarter of this buys MOONEY in this payment. A one-year extension is 0.036 ETH.
-                Claim the voting power from your dashboard unless it was added to a lock you already
-                have.
+              <p className={form.hint} data-testid="citizen-price-terms">
+                {quote?.laterYear
+                  ? `${
+                      quotedYears > 1
+                        ? 'One of these years is at the price from before it went up. Each other year is'
+                        : 'This is one more year at the price from before it went up. After that, a year is'
+                    } ${inEthAndUsd(quote.laterYear)}. `
+                  : ''}
+                {mooneySharePhrase(Number(payCost - subscriptionCost) / Number(payCost))} of this
+                buys MOONEY in this payment. Claim the voting power from your dashboard unless it
+                was added to a lock you already have.
               </p>
             )}
           <p className={form.hint}>
@@ -601,6 +697,18 @@ export function SubscriptionModal({
             .
           </p>
         </div>
+
+        {changed && (
+          <p
+            ref={changedBox}
+            data-testid="renewal-changed"
+            className={form.notice}
+            data-tone="warn"
+            role="alert"
+          >
+            {changed}
+          </p>
+        )}
 
         {swapOffer && (
           <div

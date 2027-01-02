@@ -10,6 +10,9 @@ interface ICitizenAdmin {
     function setWhitelist(address whitelist) external;
 }
 
+/// ALREADY EXECUTED on 2026-12-22. Do not sign it again. Step 2 below, by the
+/// CrossChainMinter owner, had not been done as of 2027-01-01.
+///
 /// @notice Safe Transaction Builder batch for the Admin Safe
 ///         `0x29B0D7d7f0C88Ce0DF1De5888b37B90A6faF75cB` (Arbitrum, 2 of 4)
 ///         that replaces CitizenCheckout with CitizenCheckoutV2 (referral

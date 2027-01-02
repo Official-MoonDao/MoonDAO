@@ -141,6 +141,7 @@
     "cypress/integration/unit/safe-transaction-actions.cy.tsx",
     "cypress/integration/unit/guest-checkout-phone.cy.ts",
     "cypress/integration/unit/checkout-liveness-cache.cy.ts",
+    "scripts/citizen-checkout-switch.test.ts",
     "cypress/integration/lib/layout/styles.cy.tsx",
     "cypress/integration/lib/mission/mission-preview.cy.ts",
     "cypress/integration/lib/mission/refund-quote.cy.ts",

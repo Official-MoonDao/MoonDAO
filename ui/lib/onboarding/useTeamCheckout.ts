@@ -27,6 +27,7 @@ import {
   runPostMintNonCriticalTasks,
 } from '@/lib/onboarding/citizenCheckoutState'
 import { waitForPrivyAccessToken } from '@/lib/onboarding/citizenProfile'
+import { priceChanged } from '@/lib/onboarding/mintErrors'
 import {
   applyGasBuffer,
   DEFAULT_TEAM_IMAGE_PATH,
@@ -70,7 +71,7 @@ import type { OnrampProvider } from '@/lib/onramp/providerSelection'
 import PrivyWalletContext from '@/lib/privy/privy-wallet-context'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
 import { useGasPrice } from '@/lib/rpc/useGasPrice'
-import { usePublicYearEth } from '@/lib/subscription/citizenCheckout'
+import { usePublicYearPrice } from '@/lib/subscription/citizenCheckout'
 import { generatePrettyLink } from '@/lib/subscription/pretty-links'
 import { escapeSingleQuotes } from '@/lib/tableland/cleanData'
 import { getChainSlug } from '@/lib/thirdweb/chain'
@@ -222,14 +223,23 @@ export function useTeamCheckout({
   }, [])
 
   // ===== Pricing =====
-  const livePriceEth = usePublicYearEth('team')
-  const teamPriceEth = priceEthProp ?? livePriceEth
+  const { eth: livePriceEth, nonprofitEth } = usePublicYearPrice('team')
+  const listedPriceEth = priceEthProp ?? livePriceEth
+  // What the contract charges this wallet, which is less for a listed nonprofit or school.
+  const [quotedCostWei, setQuotedCostWei] = useState<bigint | null>(null)
+  // The price on the button when it was pressed. Null after a reload.
+  const agreedWeiRef = useRef<bigint | null>(null)
+  const teamPriceEth = quotedCostWei !== null ? Number(quotedCostWei) / 1e18 : listedPriceEth
   const {
     data: liveUsdPrice,
     isLoading: isLoadingTeamUsd,
     ethPrice: teamEthPrice,
   } = useETHPrice(teamPriceEth ?? 0, 'ETH_TO_USD')
-  const teamUsdPrice = Math.round(liveUsdPrice) || priceUsdProp || null
+  const listedUsdFallback =
+    priceUsdProp && teamPriceEth && listedPriceEth
+      ? Math.round((priceUsdProp * teamPriceEth) / listedPriceEth)
+      : priceUsdProp
+  const teamUsdPrice = Math.round(liveUsdPrice) || listedUsdFallback || null
 
   // ===== State: Form & Profile =====
   // `form` is what is on screen. `teamData` is the saved profile the payment is
@@ -263,7 +273,6 @@ export function useTeamCheckout({
   const [isLoadingGasEstimate, setIsLoadingGasEstimate] = useState<boolean>(false)
   const [estimatedGas, setEstimatedGas] = useState<bigint>(BigInt(0))
   const [estimatedFor, setEstimatedFor] = useState<string | null>(null)
-  const [quotedCostWei, setQuotedCostWei] = useState<bigint | null>(null)
   const [checkoutSubstate, setCheckoutSubstate] = useState<TeamCheckoutSubstate | null>(null)
   const [activeTxHash, setActiveTxHash] = useState<string | undefined>()
   const [unresolvedPayment, setUnresolvedPayment] = useState<UnresolvedTeamCheckoutPayment | null>(
@@ -878,6 +887,13 @@ export function useTeamCheckout({
           }
 
           const costWei = BigInt(costRaw as any)
+          if (agreedWeiRef.current !== null && costWei !== agreedWeiRef.current) {
+            setQuotedCostWei(costWei)
+            setCheckoutSubstate(null)
+            setIsLoadingMint(false)
+            setPayError(priceChanged(costWei))
+            return
+          }
           const balanceWei = freshBalance?.wei ?? nativeBalanceWei ?? BigInt(0)
           const balanceCheck = evaluateCheckoutBalance({
             balanceWei,
@@ -1349,6 +1365,7 @@ export function useTeamCheckout({
     setFieldError(null)
 
     payInFlightRef.current = true
+    agreedWeiRef.current = quotedCostWei
     setAgreedToCondition(true)
     setPayPending(true)
     try {
@@ -1494,8 +1511,15 @@ export function useTeamCheckout({
     isPreparingLogo,
     hasLogo: isWelcome ? welcomeHasLogo : Boolean(teamImage),
 
-    priceEth: quotedCostWei !== null ? Number(quotedCostWei) / 1e18 : teamPriceEth,
+    priceEth: teamPriceEth,
     priceUsd: teamUsdPrice,
+    /** What listed nonprofits and schools pay. Null when there is no such price, or this wallet has it. */
+    nonprofitPrice:
+      nonprofitEth && teamPriceEth && teamPriceEth > nonprofitEth * 1.001
+        ? teamEthPrice
+          ? `about $${Math.round(nonprofitEth * teamEthPrice)}`
+          : `${Number(nonprofitEth.toFixed(4))} ETH`
+        : null,
     canPayFromWallet,
 
     pay,

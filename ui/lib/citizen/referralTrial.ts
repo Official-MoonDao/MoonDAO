@@ -4,7 +4,8 @@
  * Every citizen has one permanent link. Whoever joins through it gets a free
  * one-month citizenship, minted on chain by the same path as an operator trial
  * invite. If that person then pays for a year, the citizen who referred them
- * is sent half of the treasury price of a year in ETH.
+ * gets a reward in ETH: what CitizenCheckoutV3 sets once it is open, and half
+ * of the treasury price of a year until then. V3 usually pays it itself.
  *
  * The link is an invite token that is never used up: `ref-<wallet>`. It is not
  * a secret. What limits it is one trial per account, one citizenship per
@@ -12,8 +13,8 @@
  *
  * Nothing here touches Redis or a chain, so every rule can be unit tested.
  */
-import { isIdOnlyLink } from '@/lib/subscription/pretty-links'
 import { DAY_SECONDS, trialSeconds, type TrialDays } from '@/lib/citizen/trialInvite'
+import { isIdOnlyLink } from '@/lib/subscription/pretty-links'
 
 export const REFERRAL_TRIAL_DAYS: TrialDays = 30
 
@@ -179,6 +180,13 @@ export function decideReferral(input: {
   expiresAt: number
   onDiscountList: boolean
   yearPriceWei: bigint
+  /** The reward CitizenCheckoutV3 sets, when this person paid through it. */
+  checkoutRewardWei?: bigint
+  /**
+   * The same reward, whoever this person paid. With the price lock on, half of
+   * the NFT contract's own price is twice as much as V3 pays.
+   */
+  maxRewardWei?: bigint
 }): ReferralDecision {
   const paid = hasPaidForYear({
     expiresAt: input.expiresAt,
@@ -196,7 +204,9 @@ export function decideReferral(input: {
       ? { next: 'close' }
       : { next: 'wait' }
   }
-  const rewardWei = referralRewardWei(input.yearPriceWei)
+  const half = referralRewardWei(input.yearPriceWei)
+  const max = input.maxRewardWei ?? half
+  const rewardWei = input.checkoutRewardWei ?? (half > max ? max : half)
   if (rewardWei <= BigInt(0)) return { next: 'review', rewardWei, reason: 'price_unavailable' }
   // While a trial is being set up the wallet can add time for free, so an
   // expiry that was already long the first time we looked proves nothing.

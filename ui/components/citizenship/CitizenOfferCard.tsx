@@ -11,7 +11,7 @@ import c from '@/components/join/Campaign.module.css'
 
 type CitizenOfferCardProps = {
   price: string
-  cardCheckoutLive: boolean
+  mooneyShare: number | null
   href: string
   benefits: string[]
   /** Artwork behind the offer. */
@@ -20,7 +20,7 @@ type CitizenOfferCardProps = {
 
 /** What a year as a Citizen costs and includes, with the terms next to the button. */
 const CitizenOfferCard = forwardRef<HTMLElement, CitizenOfferCardProps>(function CitizenOfferCard(
-  { price, cardCheckoutLive, href, benefits, art },
+  { price, mooneyShare, href, benefits, art },
   ref
 ) {
   return (
@@ -42,7 +42,7 @@ const CitizenOfferCard = forwardRef<HTMLElement, CitizenOfferCardProps>(function
           <p className={`${c.price} mt-6`}>{price}</p>
           <div className={c.terms}>
             <p>{annualPaymentTerms}</p>
-            <p>{citizenVotingTerms(cardCheckoutLive)}</p>
+            <p>{citizenVotingTerms(mooneyShare)}</p>
           </div>
           <div className={c.offerCta}>
             <CtaButton href={href}>Become a Citizen</CtaButton>

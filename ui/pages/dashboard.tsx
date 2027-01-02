@@ -54,7 +54,7 @@ import { serverClient } from '@/lib/thirdweb/serverClient'
 import { getUpcomingLumaEvents } from '@/lib/townhall/luma'
 import { getSummaries } from '@/lib/townhall/summaries'
 import { loadFeedProps } from '@/lib/updates/loadFeed'
-import { useLogin } from '@/lib/wallet/hooks'
+import { useActiveAccount, useLogin, useWallets } from '@/lib/wallet/hooks'
 import Container from '../components/layout/Container'
 import WebsiteHead from '../components/layout/Head'
 import { LoadingSpinner } from '../components/layout/LoadingSpinner'
@@ -79,7 +79,16 @@ export default function Dashboard(props: DashboardProps) {
   const { ready, authenticated } = usePrivyAccount()
   const { login } = useLogin()
   const { citizen, expiredCitizen, isLoading } = useContext(CitizenContext)
-  const checking = !ready || isLoading
+  const address = useActiveAccount()?.address
+  const { ready: walletsReady, wallets } = useWallets()
+  // Citizenship is looked up by wallet, and the wallet connects after the sign-in.
+  const connecting =
+    authenticated &&
+    !citizen &&
+    !expiredCitizen &&
+    !address &&
+    (!walletsReady || wallets.length > 0)
+  const checking = !ready || isLoading || connecting
 
   // Signed-in non-citizens still go home. A logged-out visit stays here so
   // the reminder email can show a sign-in button instead of bouncing to '/'.
@@ -93,8 +102,13 @@ export default function Dashboard(props: DashboardProps) {
   if (checking) {
     return (
       <Container>
-        <div className="flex items-center justify-center min-h-screen">
+        <div className="flex flex-col items-center justify-center gap-6 min-h-screen">
           <LoadingSpinner width="w-12" height="h-12" />
+          {connecting && (
+            <p role="status" className="px-6 text-center text-white/80">
+              Connecting your wallet… If this takes long, refresh the page or sign out and back in.
+            </p>
+          )}
         </div>
       </Container>
     )

@@ -2,10 +2,11 @@ import CitizenABI from 'const/abis/Citizen.json'
 import TeamABI from 'const/abis/Team.json'
 import { CITIZEN_ADDRESSES, DEFAULT_CHAIN_V5, TEAM_ADDRESSES } from 'const/config'
 import type { GetServerSideProps } from 'next'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
 import { readPublicYearlyUsd } from '@/lib/subscription/readPublicYearUsd'
 import { useReopenRenewalAfterOnramp } from '@/lib/subscription/renewalOnrampResume'
+import { takeRenewalPaid } from '@/lib/subscription/renewalPaid'
 import {
   daysUntil,
   expiryPhrase,
@@ -28,10 +29,18 @@ import Head from '@/components/layout/Head'
 import IPFSRenderer from '@/components/layout/IPFSRenderer'
 import MessagePage from '@/components/layout/MessagePage'
 import { NoticeFooter } from '@/components/layout/NoticeFooter'
+import NonprofitTeamPrice from '@/components/subscription/NonprofitTeamPrice'
 import styles from '@/components/subscription/RenewPage.module.css'
 import { SubscriptionModal } from '@/components/subscription/SubscriptionModal'
 
-type Price = { eth: number; usd: number } | null
+type Price = {
+  eth: number
+  usd: number
+  /** What the years after this one cost, in dollars, when that is more. */
+  laterUsd: number | null
+  /** What listed nonprofits and schools pay for a Team, in dollars. */
+  nonprofitUsd: number | null
+} | null
 
 type RenewPageProps = {
   membership: RenewalPageData | null
@@ -79,6 +88,11 @@ function Renewal({ membership, price, nowSec }: RenewPageProps & { membership: R
   const { authenticated, login } = usePrivyAccount()
   const address = useActiveAccount()?.address
   const [open, setOpen] = useState(false)
+  const [paid, setPaid] = useState<{ endedAt: number } | null>(null)
+  useEffect(() => {
+    const payment = takeRenewalPaid(kind, tokenId)
+    if (payment) setPaid(payment)
+  }, [kind, tokenId])
 
   const chainSlug = getChainSlug(DEFAULT_CHAIN_V5)
   const contract = useContract({
@@ -161,8 +175,29 @@ function Renewal({ membership, price, nowSec }: RenewPageProps & { membership: R
                   <p className={styles.price}>
                     <strong>About ${price.usd.toLocaleString('en-US')}</strong> for 12 months (
                     {trimEth(price.eth)} ETH)
+                    {price.laterUsd && (
+                      <span data-testid="renew-later-price">
+                        . This is one more year at the price from before it went up. After that, a
+                        year is about ${price.laterUsd.toLocaleString('en-US')}.
+                      </span>
+                    )}
                   </p>
                 )
+              )}
+
+              {/* By the button, which is where a phone is still scrolled to after paying. */}
+              {paid && (
+                <p
+                  role="status"
+                  data-testid="renew-paid"
+                  className={`${form.notice} ${styles.paid}`}
+                  data-tone="good"
+                >
+                  <strong>Payment received. Thank you.</strong>{' '}
+                  {expired || expiresAt <= paid.endedAt
+                    ? 'The new date can take a minute to show here. You don’t need to pay again.'
+                    : `This ${noun} runs through ${formatRenewalDate(expiresAt)}.`}
+                </p>
               )}
 
               <div className={styles.action}>
@@ -203,6 +238,11 @@ function Renewal({ membership, price, nowSec }: RenewPageProps & { membership: R
                 You pay once and it never renews by itself.
                 {isTeam && ' Anyone on your team can pay, with no Safe approval needed.'}
               </p>
+              {price?.nonprofitUsd && (
+                <p className={styles.terms}>
+                  <NonprofitTeamPrice price={`about $${price.nonprofitUsd}`} />
+                </p>
+              )}
               <p className={styles.terms}>
                 Questions? <a href="mailto:info@moondao.com">info@moondao.com</a>
               </p>
@@ -246,12 +286,24 @@ export const getServerSideProps: GetServerSideProps<RenewPageProps> = async ({ p
     return { props: { membership: null, price: null, nowSec } }
   }
   if (!membership) return { notFound: true }
-  const eth = kind === 'team' ? yearly.teamYearEth : yearly.citizenYearEth
+  const isTeam = kind === 'team'
+  const fullEth = isTeam ? yearly.teamYearEth : yearly.citizenYearEth
+  const eth = membership.keptYearEth ?? fullEth
+  const usd = (amount: number | null) =>
+    amount && yearly.ethUsd ? Math.round(amount * yearly.ethUsd) : null
   return {
     props: {
       membership,
       // Only a live quote is shown. The dialog has the exact price either way.
-      price: eth && yearly.ethUsd ? { eth, usd: Math.round(eth * yearly.ethUsd) } : null,
+      price:
+        eth && yearly.ethUsd
+          ? {
+              eth,
+              usd: usd(eth)!,
+              laterUsd: membership.keptYearEth ? usd(fullEth) : null,
+              nonprofitUsd: isTeam ? usd(yearly.teamNonprofitEth) : null,
+            }
+          : null,
       nowSec,
     },
   }

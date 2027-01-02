@@ -4,8 +4,10 @@ import { useEffect, useState } from 'react'
 export type RenewalQuote = {
   /** Goes to the treasury. */
   treasury: bigint
-  /** Leaves the wallet. Citizens also buy MOONEY with a quarter of it. */
+  /** Leaves the wallet. For Citizens, what is not for the treasury buys MOONEY. */
   total: bigint
+  /** Set when one of these years is at the price from before it went up: what the others cost. */
+  laterYear?: bigint
 }
 
 /**
@@ -43,5 +45,9 @@ export function useRenewalQuote(key: string | null, read: () => Promise<RenewalQ
     isLoading: key !== null && current === null,
     failed: current !== null && current.quote === null,
     retry: () => setAttempt((n) => n + 1),
+    /** Shows a price that was read again for the same key. */
+    replace: (quote: RenewalQuote) => {
+      if (key !== null) setAnswer({ key, quote })
+    },
   }
 }

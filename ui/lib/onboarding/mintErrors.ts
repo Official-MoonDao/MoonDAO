@@ -1,6 +1,10 @@
 import { classifyMintError } from '@/lib/analytics/ga4'
+import { formatEthAmount } from '@/lib/subscription/citizenCheckout'
 
 export const WALLET_NOT_READY = 'Your wallet is still connecting. Wait a few seconds and try again.'
+
+export const priceChanged = (wei: bigint) =>
+  `The price is now ${formatEthAmount(wei)} ETH. Nothing was charged. Pay again to accept it.`
 
 /** Wallets and RPCs answer in stack traces. Those are for the console, not the buyer. */
 function looksTechnical(message: string): boolean {

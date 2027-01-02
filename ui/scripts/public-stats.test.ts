@@ -11,6 +11,7 @@ import {
   FALLBACK_TEAM_YEAR_USD,
   formatYearlyUsd,
   citizenMooneyWei,
+  nonprofitTeamYearWei,
   publicYearWei,
   SECONDS_PER_YEAR,
   withMooneyQuarter,
@@ -55,7 +56,7 @@ describe('public citizen count', () => {
 })
 
 describe('public yearly USD', () => {
-  it('prices a citizen year with the MOONEY quarter and a team year with the discount', () => {
+  it('prices a citizen year with the MOONEY quarter and a team year at the standard price', () => {
     const perSecond = BigInt(1_000_000_000)
     const treasury = perSecond * BigInt(SECONDS_PER_YEAR)
     assert.strictEqual(
@@ -78,10 +79,9 @@ describe('public yearly USD', () => {
       publicYearWei({
         kind: 'team',
         pricePerSecond: perSecond,
-        teamDiscount: BigInt(100),
         citizenCheckoutLive: false,
       }),
-      (treasury * BigInt(900)) / BigInt(1000)
+      treasury
     )
     assert.strictEqual(
       publicYearWei({
@@ -91,6 +91,22 @@ describe('public yearly USD', () => {
       }),
       BigInt(0)
     )
+  })
+
+  it('keeps the lower team price apart, since only listed wallets are charged it', () => {
+    const perSecond = BigInt(9_804_033_486)
+    const standard = publicYearWei({
+      kind: 'team',
+      pricePerSecond: perSecond,
+      citizenCheckoutLive: false,
+    })
+    const nonprofit = nonprofitTeamYearWei(perSecond, BigInt(601))!
+    assert.strictEqual(nonprofit, (standard * BigInt(399)) / BigInt(1000))
+    assert.strictEqual(Math.round((Number(standard) / 1e18) * 1613.96), 499)
+    assert.strictEqual(Math.round((Number(nonprofit) / 1e18) * 1613.96), 199)
+    // No discount on the contract means no such price to show.
+    assert.strictEqual(nonprofitTeamYearWei(perSecond, BigInt(0)), null)
+    assert.strictEqual(nonprofitTeamYearWei(BigInt(0), BigInt(601)), null)
   })
 
   it('counts the MOONEY part of a citizen year only once the checkout is live', () => {

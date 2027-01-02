@@ -23,7 +23,7 @@ const priceDetails = (
         fullEth: 0.036,
         networkFeeEth: 0.00001,
         bridgeFeeEth: 0,
-        checkoutLive: true,
+        mooneyShare: 0.25,
         ...price,
       } as any,
       chains: [],
@@ -44,8 +44,14 @@ describe('annual signup disclosures', () => {
     assert.match(html, /Voting power requires locked MOONEY/)
   })
 
+  it('follows the split when the checkout sets it in ETH', () => {
+    const html = priceDetails({ dueEth: 0.06134, mooneyShare: 0.01549 / 0.06134 })
+    assert.match(html, /0.0613 ETH/)
+    assert.match(html, /About a quarter of paid Citizen dues buys MOONEY/)
+  })
+
   it('does not promise a MOONEY purchase when checkout is not live', () => {
-    const html = priceDetails({ checkoutLive: false })
+    const html = priceDetails({ mooneyShare: null })
     assert.doesNotMatch(html, /buys MOONEY|\$0 |invite/)
     assert.match(html, /Renew manually/)
   })

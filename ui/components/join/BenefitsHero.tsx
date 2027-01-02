@@ -43,7 +43,9 @@ export default function BenefitsHero({ offer }: { offer: CitizenOffer }) {
     {
       href: `#${VOTE_QUESTION_ID}`,
       name: 'Have a say in community decisions',
-      detail: offer.mooneyUsd ? `About $${offer.mooneyUsd} in MOONEY included` : 'Vote with MOONEY',
+      detail: offer.mooneyUsd
+        ? `About $${offer.mooneyUsd} of the price buys you MOONEY`
+        : 'Vote with MOONEY',
     },
   ]
 

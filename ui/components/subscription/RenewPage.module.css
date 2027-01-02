@@ -23,7 +23,8 @@
 .photo {
   width: 7rem;
   height: 7rem;
-  margin-bottom: 1.5rem;
+  /* The image component centers its picture. The title under it starts at the left. */
+  margin: 0 auto 1.5rem 0;
   border-radius: 1rem;
   object-fit: cover;
   background: var(--tile);
@@ -84,6 +85,7 @@
   font-weight: 600;
 }
 
+.paid,
 .action {
   margin-top: 1.25rem;
 }

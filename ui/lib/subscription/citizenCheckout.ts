@@ -1,9 +1,11 @@
 import CitizenCheckoutABI from 'const/abis/CitizenCheckout.json'
 import CitizenCheckoutV2ABI from 'const/abis/CitizenCheckoutV2.json'
+import CitizenCheckoutV3ABI from 'const/abis/CitizenCheckoutV3.json'
 import {
   CITIZEN_ADDRESSES,
   CITIZEN_CHECKOUT_ADDRESSES,
   CITIZEN_CHECKOUT_V2_ADDRESSES,
+  CITIZEN_CHECKOUT_V3_ADDRESSES,
   CITIZEN_CROSS_CHAIN_RECEIVER_ADDRESSES,
   DEFAULT_CHAIN_V5,
   TEAM_CREATOR_ADDRESSES,
@@ -12,12 +14,18 @@ import {
   TEAM_ADDRESSES,
   UNISWAP_V3_QUOTER_V2_ADDRESSES,
   WETH_ADDRESSES,
+  ZERO_ADDRESS,
 } from 'const/config'
 import { useEffect, useState } from 'react'
 import { getContract, readContract } from 'thirdweb'
 import { decodeAbiParameters, keccakId } from 'thirdweb/utils'
 import { rememberCheckoutLiveness } from '@/lib/subscription/checkoutLivenessCache'
-import { publicYearWei, withMooneyQuarter } from '@/lib/subscription/publicYearPrice'
+import {
+  citizenMooneyWei,
+  nonprofitTeamYearWei,
+  publicYearWei,
+  withMooneyQuarter,
+} from '@/lib/subscription/publicYearPrice'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import client from '@/lib/thirdweb/client'
 
@@ -51,35 +59,13 @@ const QUOTER_ABI = [
   },
 ] as const
 
-const liveCache = new Map<string, Promise<boolean>>()
-const v2LiveCache = new Map<string, Promise<boolean>>()
-
-export function citizenCheckoutAddress(chainSlug: string): string | undefined {
-  return CITIZEN_CHECKOUT_ADDRESSES[chainSlug]
-}
-
-export function citizenCheckoutV2Address(chainSlug: string): string | undefined {
-  return CITIZEN_CHECKOUT_V2_ADDRESSES[chainSlug]
-}
-
 /** Every address whose Stake logs count as citizenship MOONEY. */
 export function citizenCheckoutLogAddresses(chainSlug: string): string[] {
-  const addresses = [citizenCheckoutAddress(chainSlug), citizenCheckoutV2Address(chainSlug)]
-  return addresses.filter((a): a is string => Boolean(a))
-}
-
-/** Wallet total is 4/3 of the treasury share, so one quarter of the payment buys MOONEY. */
-export function citizenCheckoutTotalWei(treasuryWei: bigint): bigint {
-  return withMooneyQuarter(treasuryWei)
-}
-
-export async function walletPaymentForTreasury(
-  chain: { id: number },
-  treasuryWei: bigint,
-  rpcClient = client
-): Promise<bigint> {
-  if (!(await citizenCheckoutIsLive(chain, rpcClient))) return treasuryWei
-  return citizenCheckoutTotalWei(treasuryWei)
+  return [
+    CITIZEN_CHECKOUT_ADDRESSES[chainSlug],
+    CITIZEN_CHECKOUT_V2_ADDRESSES[chainSlug],
+    CITIZEN_CHECKOUT_V3_ADDRESSES[chainSlug],
+  ].filter(Boolean)
 }
 
 const YEAR_PRICE_ABI = [
@@ -99,48 +85,71 @@ const YEAR_PRICE_ABI = [
   },
 ] as const
 
-/** Public yearly price in ETH. Teams include the on-chain discount. Citizens include the MOONEY quarter once checkout is deployed. */
+// The V1 getter is missing from its published ABI, and all three have it.
+const PAUSED_ABI = [
+  {
+    inputs: [],
+    name: 'paused',
+    outputs: [{ internalType: 'bool', name: '', type: 'bool' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+] as const
+
+type PublicYearPrice = {
+  eth: number | null
+  /** What a listed nonprofit or school pays. Null for Citizens, and while there is no such price. */
+  nonprofitEth: number | null
+}
+
+/** What a year costs someone new, read from the contracts that would charge it. */
+export async function readPublicYearPrice(
+  kind: 'citizen' | 'team',
+  rpcClient = client
+): Promise<PublicYearPrice> {
+  const chain = DEFAULT_CHAIN_V5
+  if (kind === 'citizen') {
+    const checkout = await resolveCitizenCheckout(chain, rpcClient)
+    if (checkout) return { eth: Number(checkout.yearWei) / 1e18, nonprofitEth: null }
+  }
+  const contract = getContract({
+    client: rpcClient,
+    address: (kind === 'citizen' ? CITIZEN_ADDRESSES : TEAM_ADDRESSES)[getChainSlug(chain)],
+    chain,
+    abi: YEAR_PRICE_ABI as any,
+  })
+  const read = async (method: string) =>
+    BigInt((await readContract({ contract, method, params: [] })) as any)
+  const [pricePerSecond, discount] = await Promise.all([
+    read('pricePerSecond'),
+    kind === 'team' ? read('discount') : BigInt(0),
+  ])
+  const nonprofit = nonprofitTeamYearWei(pricePerSecond, discount)
+  return {
+    eth: Number(publicYearWei({ kind, pricePerSecond, citizenCheckoutLive: false })) / 1e18,
+    nonprofitEth: nonprofit === null ? null : Number(nonprofit) / 1e18,
+  }
+}
+
+/** Public yearly price in ETH, null until it has been read. */
 export function usePublicYearEth(kind: 'citizen' | 'team'): number | null {
   return usePublicYearPrice(kind).eth
 }
 
 /** The same price, plus whether the read has finished, so "loading" and "failed" can differ. */
-export function usePublicYearPrice(kind: 'citizen' | 'team'): {
-  eth: number | null
-  settled: boolean
-} {
-  const [price, setPrice] = useState<{ eth: number | null; settled: boolean }>({
+export function usePublicYearPrice(
+  kind: 'citizen' | 'team'
+): PublicYearPrice & { settled: boolean } {
+  const [price, setPrice] = useState<PublicYearPrice & { settled: boolean }>({
     eth: null,
+    nonprofitEth: null,
     settled: false,
   })
   useEffect(() => {
     let cancelled = false
-    const chain = DEFAULT_CHAIN_V5
-    const chainSlug = getChainSlug(chain)
-    const address = kind === 'citizen' ? CITIZEN_ADDRESSES[chainSlug] : TEAM_ADDRESSES[chainSlug]
-    const contract = getContract({
-      client,
-      address,
-      chain,
-      abi: YEAR_PRICE_ABI as any,
-    })
-    readContract({ contract, method: 'pricePerSecond' as string, params: [] })
-      .then(async (pps) => {
-        const pricePerSecond = BigInt(pps as any)
-        const teamDiscount =
-          kind === 'team'
-            ? BigInt(
-                (await readContract({ contract, method: 'discount' as string, params: [] })) as any
-              )
-            : BigInt(0)
-        const citizenCheckoutLive = kind === 'citizen' ? await citizenCheckoutIsLive(chain) : false
-        const year = publicYearWei({
-          kind,
-          pricePerSecond,
-          teamDiscount,
-          citizenCheckoutLive,
-        })
-        if (!cancelled) setPrice({ eth: Number(year) / 1e18, settled: true })
+    readPublicYearPrice(kind)
+      .then((year) => {
+        if (!cancelled) setPrice({ ...year, settled: true })
       })
       .catch((err) => {
         console.error('Failed to read subscription price', err)
@@ -159,66 +168,171 @@ export function formatEthAmount(wei: bigint): string {
   return eth.toFixed(4).replace(/0+$/, '').replace(/\.$/, '')
 }
 
-export function citizenCheckoutContract(chain: { id: number }, rpcClient = client) {
-  const chainSlug = getChainSlug(chain as any)
-  const address = citizenCheckoutAddress(chainSlug)
-  if (!address) return null
-  return getContract({
-    client: rpcClient,
-    address,
-    chain: chain as any,
-    abi: CitizenCheckoutABI as any,
-  })
+export type ResolvedCitizenCheckout = {
+  /** V1 pays no referrals. V2 takes them out of the MOONEY. V3 sets its own price. */
+  version: 1 | 2 | 3
+  contract: ReturnType<typeof getContract>
+  /** What a new Citizen pays for a year. */
+  yearWei: bigint
+  /** The part of `yearWei` that buys MOONEY for them. */
+  mooneyWei: bigint
+  /** The part of `yearWei` that goes to whoever brought them in. */
+  referralWei: bigint
 }
 
-export type ResolvedCitizenCheckout = {
-  contract: ReturnType<typeof getContract>
-  /** V2 pays referral rewards through the 3-argument mint. */
-  isV2: boolean
-}
+// Long enough that the parts of one page share a read, short enough that a new
+// price shows without a reload of the server. Every sale can also be closed again.
+const CHECKOUT_TTL_MS = 10_000
+const checkoutCache = new Map<string, Promise<ResolvedCitizenCheckout | null>>()
 
 /**
- * The checkout the app should transact with. V2 wins once it has code; before
- * that the V1 contract keeps serving, and after the Safe batch (which points
- * the citizen mint allowlist at V2) V1 could no longer mint anyway.
+ * The checkout that sells citizenship right now, with its price. Null on a chain
+ * that has none, where the NFT contract sells directly.
+ *
+ * The Admin Safe opens V3 and pauses V1 and V2 in one transaction, and an undo
+ * does the reverse. So an unpaused contract is the proof of which one is open.
+ * Code at the V3 address proves nothing, since anyone can deploy it early.
+ *
+ * Throws when none is known to be open. A guess would show a price that nobody
+ * charges, or renew on the NFT contract without the MOONEY.
  */
-export async function resolveCitizenCheckout(
+export function resolveCitizenCheckout(
   chain: { id: number },
   rpcClient = client
 ): Promise<ResolvedCitizenCheckout | null> {
   const chainSlug = getChainSlug(chain as any)
-  const v2Address = citizenCheckoutV2Address(chainSlug)
-  if (v2Address && (await citizenCheckoutV2IsLive(chain, rpcClient))) {
-    return {
-      contract: getContract({
-        client: rpcClient,
-        address: v2Address,
-        chain: chain as any,
-        abi: CitizenCheckoutV2ABI as any,
-      }),
-      isV2: true,
-    }
-  }
-  const v1 = citizenCheckoutContract(chain, rpcClient)
-  if (v1 && (await citizenCheckoutV1IsLive(chain, rpcClient))) {
-    return { contract: v1, isV2: false }
-  }
-  return null
+  const key = `${chainSlug}:${rpcClient === client ? 'browser' : 'server'}`
+  return (
+    checkoutCache.get(key) ??
+    rememberCheckoutLiveness(
+      checkoutCache,
+      key,
+      readOpenCheckout(chain, chainSlug, rpcClient),
+      CHECKOUT_TTL_MS
+    )
+  )
 }
 
-/** True once the pricing Safe batch has deployed CitizenCheckout. */
-export function useCitizenCheckoutLive(): boolean {
-  const [live, setLive] = useState(false)
+async function readOpenCheckout(
+  chain: { id: number },
+  chainSlug: string,
+  rpcClient: typeof client
+): Promise<ResolvedCitizenCheckout | null> {
+  const at = (address: string | undefined, abi: any) =>
+    address ? getContract({ client: rpcClient, address, chain: chain as any, abi }) : null
+  const read = (contract: any, method: string) => readContract({ contract, method, params: [] })
+  const wei = async (contract: any, method: string) => BigInt((await read(contract, method)) as any)
+  const isOpen = async ({ address }: any) =>
+    String(await read(at(address, PAUSED_ABI), 'paused')) === 'false'
+
+  const v1 = at(CITIZEN_CHECKOUT_ADDRESSES[chainSlug], CitizenCheckoutABI)
+  const v2 = at(CITIZEN_CHECKOUT_V2_ADDRESSES[chainSlug], CitizenCheckoutV2ABI)
+  const v3 = at(CITIZEN_CHECKOUT_V3_ADDRESSES[chainSlug], CitizenCheckoutV3ABI)
+  if (!v1 && !v2 && !v3) return null
+
+  const [third, v2Open] = await Promise.all([
+    v3
+      ? Promise.all([
+          isOpen(v3),
+          wei(v3, 'yearPriceWei'),
+          wei(v3, 'mooneyWei'),
+          wei(v3, 'referralWei'),
+        ]).catch(() => null)
+      : null,
+    v2 ? isOpen(v2) : false,
+  ])
+  if (third) {
+    const [open, yearWei, mooneyWei, referralWei] = third
+    if (open && yearWei > BigInt(0)) {
+      return { version: 3, contract: v3!, yearWei, mooneyWei, referralWei }
+    }
+  }
+
+  const nft = at(CITIZEN_ADDRESSES[chainSlug], YEAR_PRICE_ABI)
+  const quarterOnTop = async () => {
+    const pricePerSecond = await wei(nft, 'pricePerSecond')
+    return {
+      yearWei: publicYearWei({ kind: 'citizen', pricePerSecond, citizenCheckoutLive: true }),
+      mooneyWei: citizenMooneyWei(pricePerSecond, true),
+    }
+  }
+  if (v2Open) {
+    const [year, referralBps] = await Promise.all([quarterOnTop(), wei(v2, 'referralBps')])
+    return {
+      version: 2,
+      contract: v2!,
+      ...year,
+      referralWei: (year.yearWei * referralBps) / BigInt(1000),
+    }
+  }
+  if (v1 && (await isOpen(v1))) {
+    return { version: 1, contract: v1, ...(await quarterOnTop()), referralWei: BigInt(0) }
+  }
+  throw new Error('No citizen checkout is open, or it could not be read')
+}
+
+/** The most V3 sells at once. */
+export const MAX_CITIZEN_YEARS = 10
+
+export type CitizenPayment = {
+  /** Leaves the wallet. */
+  total: bigint
+  /** The part of `total` that buys MOONEY. */
+  mooney: bigint
+  /** Set when one of these years is at the price from before it went up: what the others cost. */
+  laterYear?: bigint
+}
+
+/**
+ * What one wallet pays for whole years. `treasuryWei` is the NFT contract's own
+ * price for that wallet and time, which is zero for a free invite.
+ */
+export async function citizenPayment(
+  chain: { id: number },
+  { wallet, treasuryWei, years = 1 }: { wallet: string; treasuryWei: bigint; years?: number },
+  rpcClient = client
+): Promise<CitizenPayment> {
+  const checkout = await resolveCitizenCheckout(chain, rpcClient)
+  if (!checkout || treasuryWei <= BigInt(0)) return { total: treasuryWei, mooney: BigInt(0) }
+  if (checkout.version < 3) {
+    const total = withMooneyQuarter(treasuryWei)
+    return { total, mooney: total - treasuryWei }
+  }
+  // A wallet that holds a citizenship gets the price of renewing that one.
+  const [, mooney, total] = (
+    (await readContract({
+      contract: checkout.contract,
+      method: 'quote' as string,
+      params: [wallet, years * SECONDS_PER_YEAR],
+    })) as any
+  ).map((value: any) => BigInt(value)) as bigint[]
+  return {
+    total,
+    mooney,
+    ...(total < checkout.yearWei * BigInt(years) ? { laterYear: checkout.yearWei } : {}),
+  }
+}
+
+/**
+ * How much of a year's price buys MOONEY, from 0 to 1. Null until it is known,
+ * and where no checkout sells citizenship.
+ */
+export function useCitizenMooneyShare(): number | null {
+  const [share, setShare] = useState<number | null>(null)
   useEffect(() => {
     let cancelled = false
-    citizenCheckoutIsLive(DEFAULT_CHAIN_V5).then((value) => {
-      if (!cancelled) setLive(value)
-    })
+    resolveCitizenCheckout(DEFAULT_CHAIN_V5)
+      .then((checkout) => {
+        if (!cancelled && checkout) {
+          setShare(Number(checkout.mooneyWei) / Number(checkout.yearWei))
+        }
+      })
+      .catch((err) => console.error('Could not read the citizen checkout', err))
     return () => {
       cancelled = true
     }
   }, [])
-  return live
+  return share
 }
 
 const CROSS_CHAIN_RECEIVER_ABI = [
@@ -241,14 +355,15 @@ const CROSS_CHAIN_ADAPTER_ABI = [
   },
 ] as const
 
-/** True once the destination CrossChainMinter mints through CitizenCheckout (CrossChainCheckoutAdapter). */
+/** True while the destination CrossChainMinter mints through the checkout that is open now. */
 export async function crossChainCheckoutIsLive(): Promise<boolean> {
   const chain = DEFAULT_CHAIN_V5
   const chainSlug = getChainSlug(chain)
   const receiver = CITIZEN_CROSS_CHAIN_RECEIVER_ADDRESSES[chainSlug]
-  const checkouts = citizenCheckoutLogAddresses(chainSlug).map((a) => a.toLowerCase())
-  if (!receiver || checkouts.length === 0) return false
+  if (!receiver) return false
   try {
+    const checkout = await resolveCitizenCheckout(chain)
+    if (!checkout) return false
     const target = await readContract({
       contract: getContract({
         client,
@@ -269,7 +384,7 @@ export async function crossChainCheckoutIsLive(): Promise<boolean> {
       method: 'checkout' as string,
       params: [],
     })
-    return checkouts.includes(String(adapterCheckout).toLowerCase())
+    return String(adapterCheckout).toLowerCase() === checkout.contract.address.toLowerCase()
   } catch {
     return false
   }
@@ -326,70 +441,6 @@ export function useTeamMintOpen(): boolean {
     }
   }, [])
   return open
-}
-
-/** True once either checkout generation can serve mints and renewals. */
-export async function citizenCheckoutIsLive(
-  chain: { id: number },
-  rpcClient = client
-): Promise<boolean> {
-  if (await citizenCheckoutV2IsLive(chain, rpcClient)) return true
-  return citizenCheckoutV1IsLive(chain, rpcClient)
-}
-
-function citizenCheckoutV1IsLive(chain: { id: number }, rpcClient = client): Promise<boolean> {
-  const chainSlug = getChainSlug(chain as any)
-  const address = citizenCheckoutAddress(chainSlug)
-  if (!address) return Promise.resolve(false)
-  const cached = liveCache.get(chainSlug)
-  if (cached) return cached
-  const pending = readContract({
-    contract: getContract({
-      client: rpcClient,
-      address,
-      chain: chain as any,
-      abi: CitizenCheckoutABI as any,
-    }),
-    method: 'poolFee' as string,
-    params: [],
-  })
-    .then(() => true)
-    .catch(() => false)
-  // Do not keep a miss. The pricing Safe batch deploys this contract and, in
-  // the same transaction, makes direct mintTo revert. A cached false — from
-  // the pre-deploy eth_call, or from one RPC blip — would keep paid and
-  // sponsored mints on that closed path for the life of the process.
-  return rememberCheckoutLiveness(liveCache, chainSlug, pending)
-}
-
-/**
- * True once the checkout-v2 Safe batch has deployed CitizenCheckoutV2 at its
- * CREATE2 address. `referralBps` only exists on V2, so the probe cannot
- * mistake V1 for it. Misses are not cached for the same reason as V1: that
- * batch also closes V1 minting in the same transaction.
- */
-export function citizenCheckoutV2IsLive(
-  chain: { id: number },
-  rpcClient = client
-): Promise<boolean> {
-  const chainSlug = getChainSlug(chain as any)
-  const address = citizenCheckoutV2Address(chainSlug)
-  if (!address) return Promise.resolve(false)
-  const cached = v2LiveCache.get(chainSlug)
-  if (cached) return cached
-  const pending = readContract({
-    contract: getContract({
-      client: rpcClient,
-      address,
-      chain: chain as any,
-      abi: CitizenCheckoutV2ABI as any,
-    }),
-    method: 'referralBps' as string,
-    params: [],
-  })
-    .then(() => true)
-    .catch(() => false)
-  return rememberCheckoutLiveness(v2LiveCache, chainSlug, pending)
 }
 
 export async function quoteMinMooneyOut(
@@ -454,24 +505,51 @@ export function checkoutProfileTuple(profile: CitizenCheckoutProfile) {
 }
 
 /**
- * The `mint` call for a checkout contract. V2 overloads `mint`, and thirdweb
- * resolves a method name to the first ABI entry that has it, whatever the
- * argument count. The entry has to be picked here by its number of inputs.
+ * The `mint` call for a checkout contract. V2 and V3 overload `mint`, and
+ * thirdweb resolves a method name to the first ABI entry that has it, whatever
+ * the argument count. The entry has to be picked here by its number of inputs.
  */
 export function citizenCheckoutMintCall(
-  checkout: { isV2: boolean },
+  { version }: Pick<ResolvedCitizenCheckout, 'version'>,
   profile: ReturnType<typeof checkoutProfileTuple>,
   minMooneyOut: bigint,
   referrer?: string
 ) {
   const params =
-    checkout.isV2 && referrer ? [profile, minMooneyOut, referrer] : [profile, minMooneyOut]
-  const abi = (checkout.isV2 ? CitizenCheckoutV2ABI : CitizenCheckoutABI) as any[]
+    version > 1 && referrer ? [profile, minMooneyOut, referrer] : [profile, minMooneyOut]
+  const abi = { 1: CitizenCheckoutABI, 2: CitizenCheckoutV2ABI, 3: CitizenCheckoutV3ABI }[
+    version
+  ] as any[]
   const method = abi.find(
     (item) =>
       item.type === 'function' && item.name === 'mint' && item.inputs.length === params.length
   )
   return { method, params }
+}
+
+/** Only V3 takes a referrer on a renewal, for the first payment after a free month. */
+export function citizenCheckoutRenewParams(
+  { version }: Pick<ResolvedCitizenCheckout, 'version'>,
+  tokenId: string | number | bigint,
+  seconds: number,
+  minMooneyOut: bigint,
+  referrer?: string | null
+) {
+  const params = [tokenId, seconds, minMooneyOut]
+  return version === 3 ? [...params, referrer ?? ZERO_ADDRESS] : params
+}
+
+/** Whether V3 would pay a referrer when this citizenship is renewed. */
+export async function renewalPaysReferrer(
+  { version, contract }: Pick<ResolvedCitizenCheckout, 'version' | 'contract'>,
+  tokenId: string | number | bigint
+): Promise<boolean> {
+  if (version < 3) return false
+  const [firstNewTokenId, hasPaid] = (await Promise.all([
+    readContract({ contract, method: 'firstNewTokenId' as string, params: [] }),
+    readContract({ contract, method: 'hasPaid' as string, params: [BigInt(tokenId)] }),
+  ])) as any[]
+  return BigInt(tokenId) >= BigInt(firstNewTokenId) && !hasPaid
 }
 
 const STAKE_TOPIC = keccakId('Stake(address,uint256,bool)')

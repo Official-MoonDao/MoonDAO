@@ -18,6 +18,7 @@ import { NextApiRequest, NextApiResponse } from 'next'
 import { getContract, readContract } from 'thirdweb'
 import { getETHPrice } from '@/lib/etherscan'
 import { arbitrum } from '@/lib/rpc/chains'
+import { resolveCitizenCheckout, SECONDS_PER_YEAR } from '@/lib/subscription/citizenCheckout'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import { serverClient } from '@/lib/thirdweb/serverClient'
 import {
@@ -65,18 +66,22 @@ async function getSubscriptionPricesETH(): Promise<SubscriptionPrices> {
       abi: TeamABI as any,
     })
 
-    const [citizenPricePerSecond, teamPricePerSecond, teamDiscount] = await Promise.all([
+    const [citizenPricePerSecond, teamPricePerSecond, checkout] = await Promise.all([
       readContract({ contract: citizenContract, method: 'pricePerSecond' }),
       readContract({ contract: teamContract, method: 'pricePerSecond' }),
-      readContract({ contract: teamContract, method: 'discount' }),
+      // Nothing may be open for a while, and the NFT price still holds then.
+      resolveCitizenCheckout(chain, serverClient).catch(() => null),
     ])
-    const teamFactor = (1000 - Number(teamDiscount)) / 1000
+    const citizenPerSecond =
+      checkout?.version === 3
+        ? Number(checkout.yearWei - checkout.mooneyWei) / SECONDS_PER_YEAR
+        : Number(citizenPricePerSecond)
 
     return {
-      // Citizen pricePerSecond is the treasury share. The extra quarter that
-      // buys MOONEY is not treasury revenue. Team discount is on-chain.
-      citizenPerMonth: (Number(citizenPricePerSecond) * SECONDS_PER_MONTH) / 1e18,
-      teamPerMonth: (Number(teamPricePerSecond) * SECONDS_PER_MONTH * teamFactor) / 1e18,
+      // The treasury share. The part that buys MOONEY is not treasury revenue.
+      citizenPerMonth: (citizenPerSecond * SECONDS_PER_MONTH) / 1e18,
+      // The standard price. The contract's discount is only for listed wallets.
+      teamPerMonth: (Number(teamPricePerSecond) * SECONDS_PER_MONTH) / 1e18,
       source: 'onchain',
     }
   } catch (err) {
@@ -136,7 +141,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         note: 'Active subscriber counts frozen on 2026-05-27 as EB programme reference point.',
       },
       subscriptionCosts: {
-        source: 'on-chain pricePerSecond from Citizen/Team NFT contracts on Arbitrum',
+        source:
+          'on-chain treasury share of a year, from the Citizen checkout and the Citizen/Team NFT contracts on Arbitrum',
         pricesSource: prices.source,
         perTierPerMonth: {
           citizenETH: prices.citizenPerMonth,

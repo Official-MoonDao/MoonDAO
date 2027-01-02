@@ -1,4 +1,5 @@
 import { expect } from 'chai'
+import { CITIZEN_CHECKOUT_V3_ADDRESSES, DEFAULT_CHAIN_V5 } from 'const/config'
 import { ethers } from 'ethers'
 import type { ContributionEntry } from '../lib/contributions/archive'
 import {
@@ -15,6 +16,7 @@ import {
   trimEth,
   type MembershipTerm,
 } from '../lib/subscription/renewalPipeline'
+import { getChainSlug } from '../lib/thirdweb/chain'
 
 const NOW = Date.UTC(2026, 11, 28) / 1000
 const at = (days: number) => NOW + days * DAY_SECONDS
@@ -225,6 +227,7 @@ describe('Citizen renewal reads', () => {
   let archive: () => Promise<ContributionEntry[]>
   let archiveConfigured: boolean
   let expiresAt: number
+  let checkout: Record<string, unknown>
 
   const archived = (days: number, wallet = OWNER.toLowerCase()) =>
     ({ key: `archive:${days}`, wallet, createdAt: at(days) } as ContributionEntry)
@@ -292,15 +295,29 @@ describe('Citizen renewal reads', () => {
       'function expiresAt(uint256) view returns (uint256)',
       'function ownerOf(uint256) view returns (address)',
       'function getRenewalPrice(address, uint64) view returns (uint256)',
+      'function paused() view returns (bool)',
+      'function yearPriceWei() view returns (uint256)',
+      'function quote(address, uint64) view returns (uint256, uint256, uint256)',
     ])
     provider.send = async function (this: any, method: string, params: any[]) {
       if (method === 'eth_chainId') return ethers.utils.hexValue(this.network.chainId)
       if (method !== 'eth_call') throw new Error(`Unexpected ${method}`)
       const { calls } = multicall.decodeFunctionData('aggregate3', params[0].data)
-      const answers: Record<string, unknown> = { expiresAt, ownerOf: OWNER, getRenewalPrice: 1 }
+      const answers: Record<string, unknown> = {
+        expiresAt,
+        ownerOf: OWNER,
+        getRenewalPrice: 1,
+        ...checkout,
+      }
       const results = calls.map(({ callData }: any) => {
         const { name } = membership.getFunction(callData.slice(0, 10))
-        return [true, membership.encodeFunctionResult(name as any, [answers[name]])]
+        const answer = answers[name]
+        // An address without code answers with nothing.
+        if (answer === undefined) return [true, '0x']
+        return [
+          true,
+          membership.encodeFunctionResult(name as any, Array.isArray(answer) ? answer : [answer]),
+        ]
       })
       return multicall.encodeFunctionResult('aggregate3', [results])
     }
@@ -322,6 +339,48 @@ describe('Citizen renewal reads', () => {
     ]
     archiveConfigured = true
     expiresAt = at(20)
+    checkout = {}
+  })
+
+  describe('prices a citizen renewal', () => {
+    const slug = getChainSlug(DEFAULT_CHAIN_V5)
+    const configured = CITIZEN_CHECKOUT_V3_ADDRESSES[slug]
+    const eth = (amount: string) => ethers.utils.parseEther(amount)
+    const kept = [eth('0.027'), eth('0.009'), eth('0.036')]
+    const full = [eth('0.04585'), eth('0.01549'), eth('0.06134')]
+    const price = async () => {
+      const [{ yearEth }] = (await read.loadMembershipTerms('citizen')).terms
+      const { keptYearEth, free } = (await read.loadRenewalPage('citizen', '5'))!
+      return { yearEth, keptYearEth, free }
+    }
+    before(() => {
+      CITIZEN_CHECKOUT_V3_ADDRESSES[slug] = '0x1b523585514B8F4d7674D5303d50F7a6C4c32117'
+    })
+    after(() => {
+      if (configured) CITIZEN_CHECKOUT_V3_ADDRESSES[slug] = configured
+      else delete CITIZEN_CHECKOUT_V3_ADDRESSES[slug]
+    })
+
+    it('from the NFT contract until the new checkout is open', async () => {
+      const before = { yearEth: 1e-18, keptYearEth: null, free: false }
+      expect(await price()).to.deep.equal(before)
+      checkout = { paused: false, yearPriceWei: 0, quote: full }
+      expect(await price()).to.deep.equal(before)
+      checkout = { paused: true, yearPriceWei: full[2], quote: full }
+      expect(await price()).to.deep.equal(before)
+    })
+    it('from the new checkout once it is open, without the MOONEY part', async () => {
+      checkout = { paused: false, yearPriceWei: full[2], quote: full }
+      expect(await price()).to.deep.equal({ yearEth: 0.04585, keptYearEth: null, free: false })
+    })
+    it('and says what somebody pays who has one more year at the earlier price', async () => {
+      checkout = { paused: false, yearPriceWei: full[2], quote: kept }
+      expect(await price()).to.deep.equal({ yearEth: 0.027, keptYearEth: 0.036, free: false })
+    })
+    it('and keeps free members free', async () => {
+      checkout = { paused: false, yearPriceWei: full[2], quote: [0, 0, 0] }
+      expect(await price()).to.deep.equal({ yearEth: 0, keptYearEth: null, free: true })
+    })
   })
 
   const saveProfile = (isPublic: boolean) =>

@@ -23,7 +23,8 @@ type JoinHeroProps = {
   /** On-chain Citizen totalSupply. Null when the server could not read it. */
   citizenCount: number | null
   citizenPrice: string
-  includesMooney: boolean
+  /** The part of the price that buys MOONEY, from 0 to 1. */
+  mooneyShare: number | null
   /** Shown above the headline, e.g. the logo on a page without site navigation. */
   eyebrow?: ReactNode
   title?: ReactNode
@@ -44,7 +45,7 @@ function supplyToNumber(supply: unknown): number | null {
 export default function JoinHero({
   citizenCount,
   citizenPrice,
-  includesMooney,
+  mooneyShare,
   eyebrow,
   title,
   subtitle,
@@ -89,7 +90,7 @@ export default function JoinHero({
             <p className={c.price}>{citizenPrice}</p>
             <div className={c.terms}>
               <p>{annualPaymentTerms}</p>
-              <p>{citizenVotingTerms(includesMooney)}</p>
+              <p>{citizenVotingTerms(mooneyShare)}</p>
             </div>
           </div>
           {JOIN_FILM_VIMEO_ID && (

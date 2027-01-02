@@ -2,10 +2,13 @@ import CitizenABI from 'const/abis/Citizen.json'
 import WhitelistABI from 'const/abis/Whitelist.json'
 import {
   CITIZEN_ADDRESSES,
+  CITIZEN_CHECKOUT_V3_ADDRESSES,
   CITIZEN_DISCOUNTLIST_ADDRESSES,
   DEFAULT_CHAIN_V5,
   DEPLOYED_ORIGIN,
+  ZERO_ADDRESS,
 } from 'const/config'
+import { utils } from 'ethers'
 import { getContract, readContract } from 'thirdweb'
 import { ethers5Adapter } from 'thirdweb/adapters/ethers5'
 import { sendReferralNeedsReviewEmail, sendReferralPaidEmail } from '@/lib/citizen/referralEmail'
@@ -25,10 +28,12 @@ import {
   buildReferralRecord,
   decideReferral,
   MAX_REFERRAL_PAYOUTS_PER_DAY,
+  referralRewardWei,
   type ReferralRecord,
 } from '@/lib/citizen/referralTrial'
 import { getHSMAddress, isHSMAvailable, sendEthFromHSM } from '@/lib/google/hsm-signer'
 import { L2_GAS_BUDGET_WEI } from '@/lib/rpc/gasBudget'
+import { resolveCitizenCheckout } from '@/lib/subscription/citizenCheckout'
 import { getChainSlug } from '@/lib/thirdweb/chain'
 import { serverClient } from '@/lib/thirdweb/serverClient'
 
@@ -55,6 +60,70 @@ export async function readYearPriceWei(address: string): Promise<bigint> {
   return BigInt(price)
 }
 
+const PRICE_ADDRESS = '0x0000000000000000000000000000000000000001'
+
+/** What bringing in one yearly member pays today. */
+export async function readYearlyRewardWei(): Promise<bigint> {
+  const checkout = await resolveCitizenCheckout(chain, serverClient).catch(() => null)
+  return checkout?.version === 3
+    ? checkout.referralWei
+    : referralRewardWei(await readYearPriceWei(PRICE_ADDRESS))
+}
+
+const MULTICALL3 = '0xcA11bde05977b3631167028862bE2a173976CA11'
+const PAYMENT_ABI = new utils.Interface([
+  'function expiresAt(uint256) view returns (uint256)',
+  'function hasPaid(uint256) view returns (bool)',
+  'function referrerOf(uint256) view returns (address)',
+  'function referralWei() view returns (uint256)',
+])
+
+/**
+ * The expiry, and what CitizenCheckoutV3 did with a payment for this token. Read
+ * in one call, so in one block. Read apart, a node that lags could show the year
+ * but not the reward that came with it, and the reward would be paid twice.
+ */
+async function readPayment(tokenId: string) {
+  const v3 = CITIZEN_CHECKOUT_V3_ADDRESSES[chainSlug]
+  const calls = [
+    { target: CITIZEN_ADDRESSES[chainSlug], fn: 'expiresAt', args: [tokenId] },
+    ...(v3
+      ? [
+          { target: v3, fn: 'hasPaid', args: [tokenId] },
+          { target: v3, fn: 'referrerOf', args: [tokenId] },
+          { target: v3, fn: 'referralWei', args: [] },
+        ]
+      : []),
+  ]
+  const results = (await readContract({
+    contract: getContract({ client: serverClient, chain, address: MULTICALL3 }),
+    method:
+      'function aggregate3((address target, bool allowFailure, bytes callData)[] calls) view returns ((bool success, bytes returnData)[] returnData)',
+    params: [
+      calls.map(({ target, fn, args }) => ({
+        target,
+        allowFailure: false,
+        callData: PAYMENT_ABI.encodeFunctionData(fn as any, args as any) as `0x${string}`,
+      })),
+    ],
+  })) as readonly { returnData: string }[]
+  // An address without code answers with nothing. V3 is not deployed then.
+  const [expiresAt, hasPaid, referrerOf, referralWei] = calls.map(({ fn }, i) =>
+    i > 0 && results[i].returnData === '0x'
+      ? undefined
+      : PAYMENT_ABI.decodeFunctionResult(fn as any, results[i].returnData)[0]
+  )
+  return {
+    expiresAt: Number(expiresAt),
+    /** Who V3 already paid for bringing this citizen in. */
+    paidReferrer:
+      referrerOf && referrerOf !== ZERO_ADDRESS ? String(referrerOf).toLowerCase() : null,
+    checkoutRewardWei: hasPaid ? BigInt(referralWei.toString()) : undefined,
+    /** What V3 pays for anyone. Zero until it opens. */
+    maxRewardWei: referralWei?.gt(0) ? BigInt(referralWei.toString()) : undefined,
+  }
+}
+
 /** Throws on a failed read, so an RPC error is never mistaken for an answer. */
 async function readReferralState(record: ReferralRecord) {
   const listAddress = CITIZEN_DISCOUNTLIST_ADDRESSES[chainSlug]
@@ -74,13 +143,8 @@ async function readReferralState(record: ReferralRecord) {
     }),
     readYearPriceWei(record.address),
   ])
-  const expiresAt = await readContract({
-    contract: citizenContract(),
-    method: 'expiresAt' as string,
-    params: [BigInt(record.tokenId)],
-  })
   return {
-    expiresAt: Number(expiresAt),
+    ...(await readPayment(record.tokenId)),
     onDiscountList: Boolean(onDiscountList),
     yearPriceWei,
   }
@@ -103,11 +167,9 @@ export async function settleReferral(address: string): Promise<SettleOutcome> {
 
   if (record.status === 'open') {
     const nowSeconds = Math.floor(Date.now() / 1000)
-    const decision = decideReferral({
-      record,
-      nowSeconds,
-      ...(await readReferralState(record)),
-    })
+    const state = await readReferralState(record)
+    if (state.paidReferrer) return paidByCheckout(record, state)
+    const decision = decideReferral({ record, nowSeconds, ...state })
     if (decision.next === 'wait') return { status: 'open' }
     if (decision.next === 'confirm') {
       await writeReferral({ ...record, confirmedAt: nowSeconds, updatedAt: nowSeconds }, false)
@@ -147,7 +209,29 @@ export async function settleReferral(address: string): Promise<SettleOutcome> {
     return { status: 'sending', ...(stuck ? { blocked: 'payout_outcome_unknown' } : {}) }
   }
   if (record.status !== 'due' || !record.rewardWei) return { status: record.status }
+  // A reward can wait here for days, and a later payment can settle it on chain.
+  const payment = await readPayment(record.tokenId)
+  if (payment.paidReferrer) return paidByCheckout(record, payment)
   return payReferral(record, BigInt(record.rewardWei))
+}
+
+/** The checkout sent the reward with the payment, so the server owes nothing. */
+async function paidByCheckout(
+  record: ReferralRecord,
+  { paidReferrer, checkoutRewardWei }: Awaited<ReturnType<typeof readPayment>>
+): Promise<SettleOutcome> {
+  const updatedAt = Math.floor(Date.now() / 1000)
+  // It pays once per citizen, and it went to somebody else.
+  if (paidReferrer !== record.referrer) {
+    await writeReferral({ ...record, status: 'closed', updatedAt }, true)
+    return { status: 'closed' }
+  }
+  const rewardWei = String(checkoutRewardWei)
+  // Only for the email, which two requests at the same time must not both send.
+  const first = await claimReferralPayout(record.address)
+  await writeReferral({ ...record, status: 'paid', rewardWei, updatedAt }, true)
+  if (first) await emailReferrer(record, rewardWei)
+  return { status: 'paid' }
 }
 
 async function payReferral(record: ReferralRecord, rewardWei: bigint): Promise<SettleOutcome> {
@@ -185,18 +269,22 @@ async function payReferral(record: ReferralRecord, rewardWei: bigint): Promise<S
   }
 
   await writeReferral({ ...record, status: 'paid', payoutTx, updatedAt: stamp() }, true)
-  // The money has moved and is recorded. The email is a courtesy on top.
+  await emailReferrer(record, rewardWei.toString(), payoutTx)
+  return { status: 'paid' }
+}
+
+/** The money has moved and is recorded. The email is a courtesy on top. */
+async function emailReferrer(record: ReferralRecord, rewardWei: string, payoutTx?: string) {
   try {
     await sendReferralPaidEmail({
       to: await readReferrerEmail(record.referrer),
-      rewardWei: rewardWei.toString(),
+      rewardWei,
       payoutTx,
       origin: DEPLOYED_ORIGIN,
     })
   } catch (err) {
     console.error('[citizen-referral] reward email lookup failed:', err)
   }
-  return { status: 'paid' }
 }
 
 /**

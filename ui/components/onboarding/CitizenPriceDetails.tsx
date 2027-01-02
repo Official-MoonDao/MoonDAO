@@ -41,7 +41,7 @@ export default function CitizenPriceDetails({
         {price.trialDays
           ? `Your invite is a free ${price.trialDays}-day trial. Your wallet asks you to approve it once, which is also free. `
           : 'Your invite covers the membership and the network fee. '}
-        {price.checkoutLive ? 'A free invite does not buy MOONEY. ' : ''}
+        {price.mooneyShare ? 'A free invite does not buy MOONEY. ' : ''}
         Nothing renews by itself.
         {price.trialDays && yearUsd
           ? ` Staying after that costs about $${Math.round(yearUsd)} a year.`
@@ -91,7 +91,7 @@ export default function CitizenPriceDetails({
           `Your invite takes ${price.discountPercent}% off the first year. Later years are full price. `}
         {annualPaymentTerms}
       </p>
-      <p className="mt-3">{citizenVotingTerms(price.checkoutLive)}</p>
+      <p className="mt-3">{citizenVotingTerms(price.mooneyShare)}</p>
     </>
   )
 }

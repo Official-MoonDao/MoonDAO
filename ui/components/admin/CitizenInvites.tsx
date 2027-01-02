@@ -1,3 +1,4 @@
+import { mooneySharePhrase } from 'const/joinPageContent'
 import { FormEvent, useId, useState } from 'react'
 import toast from 'react-hot-toast'
 import {
@@ -8,6 +9,7 @@ import {
 import { TRIAL_DAY_PRESETS, trialOfferLabel, type TrialDays } from '@/lib/citizen/trialInvite'
 import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
+import { useCitizenMooneyShare, usePublicYearEth } from '@/lib/subscription/citizenCheckout'
 import home from '@/components/home/citizen/CitizenHome.module.css'
 import form from '@/components/layout/Form.module.css'
 import styles from './CitizenInvites.module.css'
@@ -140,13 +142,17 @@ export default function CitizenInvites() {
     }
   }
 
+  const yearEth = usePublicYearEth('citizen')
+  const mooneyShare = useCitizenMooneyShare()
   const offer = trialDays
     ? `Each link gives one person a free ${trialDays}-day citizenship, fully sponsored. They approve MoonDAO's relayer once before minting so it can shorten the first year to the trial. Renewal after the trial is full price.`
     : discountBps === 1000
     ? 'Each link lets one person sign up and mint a free 1-year citizenship, fully sponsored. It does not buy MOONEY.'
-    : `Each link takes ${
-        discountBps / 10
-      }% off the first year. A full year is 0.036 ETH. The recipient pays the rest on Arbitrum, and a quarter of what they pay buys MOONEY. Renewal is full price.`
+    : `Each link takes ${discountBps / 10}% off the first year.${
+        yearEth ? ` A full year is ${Number(yearEth.toFixed(5))} ETH.` : ''
+      } The recipient pays the rest on Arbitrum.${
+        mooneyShare ? ` ${mooneySharePhrase(mooneyShare)} of what they pay buys MOONEY.` : ''
+      } Renewal is full price.`
 
   return (
     <div className={styles.columns}>

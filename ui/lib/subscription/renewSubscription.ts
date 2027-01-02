@@ -71,3 +71,26 @@ export function buildRenewSubscriptionCall({
     value,
   }
 }
+
+type Quote = { treasury: bigint; total: bigint }
+
+/**
+ * What changed between the quote on the screen and now. A later expiry comes
+ * first: someone, perhaps this member in another tab, has already paid.
+ */
+export function renewalChange({
+  shown,
+  fresh,
+  shownExpiry,
+  expiry,
+}: {
+  shown: Quote | null
+  fresh: Quote
+  /** Seconds. Not a positive number when the page could not read it. */
+  shownExpiry: number
+  expiry: number
+}): 'extended' | 'price' | null {
+  if (shownExpiry > 0 && expiry > shownExpiry) return 'extended'
+  if (shown?.treasury !== fresh.treasury || shown?.total !== fresh.total) return 'price'
+  return null
+}
