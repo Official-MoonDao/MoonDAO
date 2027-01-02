@@ -26,6 +26,7 @@ import {
   validateDiscountPayment,
   type DiscountBps,
 } from '@/lib/citizen/discountInvite'
+import { FREE_MONTHS_OPEN, FREE_MONTHS_PAUSED_MESSAGE } from '@/lib/citizen/inviteOffer'
 import {
   CitizenInvite,
   claimDiscountPayment,
@@ -714,6 +715,9 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
             .json({ error: 'You must be signed in with this wallet to redeem an invite.' })
         }
         if (referrer) {
+          if (!FREE_MONTHS_OPEN) {
+            return res.status(400).json({ error: FREE_MONTHS_PAUSED_MESSAGE, inviteRejected: true })
+          }
           let caller: Awaited<ReturnType<typeof referralCallerFromToken>> = null
           let referralInvite: CitizenInvite | null = null
           try {
@@ -774,6 +778,9 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
               .status(400)
               .json({ error: 'This invite link is invalid or has already been used.' })
           }
+          if (peekedTrialDays && !FREE_MONTHS_OPEN) {
+            return res.status(400).json({ error: FREE_MONTHS_PAUSED_MESSAGE, inviteRejected: true })
+          }
           if (peekedTrialDays && peekedTrialDays !== 'invalid') {
             const blocker = await trialApprovalBlocker(address, inviteToken)
             if (blocker) return res.status(blocker.status).json(blocker.body)
@@ -813,6 +820,12 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
               return res
                 .status(400)
                 .json({ error: 'This invite link is invalid or has already been used.' })
+            }
+            if (consumedTrialDays && !FREE_MONTHS_OPEN) {
+              await restoreInvite(inviteToken, consumed)
+              return res
+                .status(400)
+                .json({ error: FREE_MONTHS_PAUSED_MESSAGE, inviteRejected: true })
             }
             if (consumedTrialDays && !peekedTrialDays) {
               const blocker = await trialApprovalBlocker(address, inviteToken)
@@ -1313,6 +1326,10 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
           } catch (err) {
             console.error('getTotalPaid failed during trial invite check:', err)
           }
+        }
+        // They can still join at the regular price, which the page says.
+        if (!freeAlready && !FREE_MONTHS_OPEN) {
+          return res.status(400).json({ error: FREE_MONTHS_PAUSED_MESSAGE })
         }
         let trialOperator: string | undefined
         if (!freeAlready) {

@@ -5,8 +5,9 @@ import type { GetStaticPaths, GetStaticProps } from 'next'
 import dynamic from 'next/dynamic'
 import Image from 'next/image'
 import { useRef } from 'react'
+import { inviteHref, inviteOffer } from '@/lib/citizen/inviteOffer'
 import type { Inviter } from '@/lib/citizen/inviter'
-import { citizenIdFromSlug, inviteSlug, referralToken } from '@/lib/citizen/referralTrial'
+import { citizenIdFromSlug, inviteSlug } from '@/lib/citizen/referralTrial'
 import CampaignFooter from '@/components/citizenship/CampaignFooter'
 import CheckIcon from '@/components/citizenship/CheckIcon'
 import StickyJoinBar from '@/components/citizenship/StickyJoinBar'
@@ -35,7 +36,7 @@ const TestimonialsCarousel = dynamic(() => import('@/components/join/Testimonial
   loading: () => <SectionSkeleton />,
 })
 
-const CTA = 'Claim your free month'
+const offer = inviteOffer()
 const BENEFITS = [
   'Meet astronauts, scientists, and space builders',
   'Pitch your space project for funding',
@@ -65,8 +66,8 @@ export default function InvitePage({
   const { id, name, image } = inviter
   const heroRef = useRef<HTMLDivElement>(null)
   const footerRef = useRef<HTMLElement>(null)
-  const title = `${name} is giving you a free month at MoonDAO`
-  const href = `/citizen?invite=${referralToken(inviter.wallet)}`
+  const title = offer.pageTitle(name)
+  const href = inviteHref(inviter.wallet)
   const stats = [
     ...(citizenCount
       ? [{ value: citizenCount.toLocaleString('en-US'), label: 'Citizens have joined' }]
@@ -80,7 +81,7 @@ export default function InvitePage({
       <PrintHead />
       <Head
         title={title}
-        description="Meet astronauts, scientists, and space builders. Free for 30 days, no payment needed."
+        description={offer.pageDescription}
         image={`${DEPLOYED_ORIGIN}/api/og/invite?id=${id}`}
         imageWidth={1200}
         imageHeight={630}
@@ -116,9 +117,9 @@ export default function InvitePage({
               ))}
             </ul>
             <div className={c.cta}>
-              <CtaButton href={href}>{CTA}</CtaButton>
+              <CtaButton href={href}>{offer.cta}</CtaButton>
             </div>
-            <p className={c.price}>Free for 30 days. No payment needed. Never renews on its own.</p>
+            <p className={c.price}>{offer.terms}</p>
           </div>
           {JOIN_FILM_VIMEO_ID && (
             <div className={`${styles.enterPicture} ${c.film}`}>
@@ -128,8 +129,8 @@ export default function InvitePage({
                 playLabel="Watch the film"
                 eventPrefix="invite_film"
                 endCard={{
-                  title: `${name} is giving you a free month`,
-                  ctaLabel: CTA,
+                  title: offer.filmTitle(name),
+                  ctaLabel: offer.cta,
                   ctaHref: href,
                   replayLabel: 'Watch again',
                 }}
@@ -157,7 +158,7 @@ export default function InvitePage({
         <Reveal className={`${styles.wrap} ${c.closing}`}>
           <InviterAvatar name={name} image={image} size={88} />
           <h2 className={`${styles.heading} max-w-full break-words`}>Join {name} at MoonDAO</h2>
-          <CtaButton href={href}>{CTA}</CtaButton>
+          <CtaButton href={href}>{offer.cta}</CtaButton>
         </Reveal>
       </section>
 
@@ -166,9 +167,9 @@ export default function InvitePage({
       </CampaignFooter>
 
       <StickyJoinBar
-        price="Free for 30 days"
-        note="No payment needed"
-        cta="Claim it"
+        price={offer.price}
+        note={offer.priceNote}
+        cta={offer.shortCta}
         href={href}
         showAfter={heroRef}
         hideWhile={footerRef}

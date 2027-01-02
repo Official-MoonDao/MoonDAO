@@ -1,6 +1,11 @@
 import Link from 'next/link'
 import { useEffect, useState, type ReactNode } from 'react'
 import toast from 'react-hot-toast'
+import {
+  FREE_MONTHS_OPEN,
+  FREE_MONTHS_PAUSED_MESSAGE,
+  inviteOffer,
+} from '@/lib/citizen/inviteOffer'
 import type { ReferralOverview } from '@/lib/citizen/referralClient'
 import { inviteLink, REFERRAL_WINDOW_SECONDS } from '@/lib/citizen/referralTrial'
 import DirectoryShell from '@/components/directory/DirectoryShell'
@@ -144,6 +149,7 @@ export function InviteDashboardView({
   reward,
   toUsd,
 }: InviteDashboardViewProps) {
+  const offer = inviteOffer()
   const [link, setLink] = useState('')
   useEffect(() => {
     setLink(inviteLink(window.location.origin, { id: citizenId, name }))
@@ -156,10 +162,8 @@ export function InviteDashboardView({
   return (
     <div data-testid="invite-dashboard">
       <DirectoryShell
-        title={`Give a free month. Get ${reward ?? 'paid'}.`}
-        intro={`Every friend who joins through your link gets a free month of MoonDAO. When one becomes a paying member, we send you ${
-          reward ?? 'a reward'
-        }.`}
+        title={offer.shareTitle(reward)}
+        intro={offer.shareIntro(reward)}
         artwork="/assets/home-print/city-dusk.webp"
         focus="50% 100%"
       >
@@ -211,10 +215,7 @@ export function InviteDashboardView({
               Loading your friends…
             </p>
           ) : overview ? (
-            <p className={styles.none}>
-              No one has joined through your link yet. Send it to one person you think would love
-              this. They show up here as soon as they join.
-            </p>
+            <p className={styles.none}>{offer.nobodyYet}</p>
           ) : (
             <div className={styles.none} role="alert">
               <p>We couldn&apos;t load your friends. Your link still works.</p>
@@ -231,15 +232,15 @@ export function InviteDashboardView({
             <Tip title="Message one person at a time">
               Tell them why you thought of them. Start with engineers, scientists, students,
               founders, and the friend who watches every launch.
-              <CopyMessage
-                text={`I'm part of MoonDAO, a community that funds and builds real space projects. I can give you a free month as a member, no payment needed. I thought of you right away. ${link}`}
-              />
+              <CopyMessage text={`${offer.personalMessage} ${link}`} />
             </Tip>
-            <Tip title="Check in before their month ends">
-              Memberships never renew on their own, so a friend who loves it can still forget. We
-              mark the ones ending soon in your list.
-              <CopyMessage text="How has your free month at MoonDAO been? It ends soon and doesn't renew on its own. If you want to stay, you can extend from your MoonDAO profile. Happy to answer anything." />
-            </Tip>
+            {(FREE_MONTHS_OPEN || friends.length > 0) && (
+              <Tip title="Check in before their month ends">
+                Memberships never renew on their own, so a friend who loves it can still forget. We
+                mark the ones ending soon in your list.
+                <CopyMessage text="How has your free month at MoonDAO been? It ends soon and doesn't renew on its own. If you want to stay, you can extend from your MoonDAO profile. Happy to answer anything." />
+              </Tip>
+            )}
             <Tip title="Help them in their first week">
               Say hello in{' '}
               <a
@@ -271,11 +272,23 @@ export function InviteDashboardView({
           <h2 className={home.title}>Good to know</h2>
           <ul className={styles.facts}>
             <li>Your link never expires, and there is no limit on friends.</li>
-            <li>
-              You get paid once per friend, when they pay for a year within a year of joining. It
-              goes to your MoonDAO wallet, usually within an hour or two.
-            </li>
-            <li>Each person gets one free month, and it has to be their first membership.</li>
+            {FREE_MONTHS_OPEN ? (
+              <>
+                <li>
+                  You get paid once per friend, when they pay for a year within a year of joining.
+                  It goes to your MoonDAO wallet, usually within an hour or two.
+                </li>
+                <li>Each person gets one free month, and it has to be their first membership.</li>
+              </>
+            ) : (
+              <>
+                <li>
+                  You get paid once per friend, when they join. It goes straight to your MoonDAO
+                  wallet.
+                </li>
+                <li>{FREE_MONTHS_PAUSED_MESSAGE} Anyone already on one keeps it.</li>
+              </>
+            )}
             <li>People in the European Union and the United Kingdom can’t join yet.</li>
             <li>Your friend pays the same price with or without your link.</li>
           </ul>

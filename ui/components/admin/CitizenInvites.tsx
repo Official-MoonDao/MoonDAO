@@ -6,6 +6,7 @@ import {
   discountOfferLabel,
   type DiscountBps,
 } from '@/lib/citizen/discountInvite'
+import { FREE_MONTHS_OPEN } from '@/lib/citizen/inviteOffer'
 import { TRIAL_DAY_PRESETS, trialOfferLabel, type TrialDays } from '@/lib/citizen/trialInvite'
 import toastStyle from '@/lib/marketplace/marketplace-utils/toastConfig'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
@@ -179,7 +180,7 @@ export default function CitizenInvites() {
               disabled={isGenerating}
             >
               <option value="">1 year</option>
-              {TRIAL_DAY_PRESETS.map((days) => (
+              {(FREE_MONTHS_OPEN ? TRIAL_DAY_PRESETS : []).map((days) => (
                 <option key={days} value={days}>
                   {trialOfferLabel(days)}
                 </option>

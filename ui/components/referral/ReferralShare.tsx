@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
+import { inviteOffer } from '@/lib/citizen/inviteOffer'
 import { inviteLink } from '@/lib/citizen/referralTrial'
 import home from '@/components/home/citizen/CitizenHome.module.css'
 import form from '@/components/layout/Form.module.css'
 import { SHARE_ICONS } from '@/components/referral/shareIcons'
 import styles from './Referral.module.css'
 
-const SHARE_TEXT =
-  "I'm giving you a free month at MoonDAO, the Internet's Space Program. Come build the future of space with me."
+const { shareText: SHARE_TEXT, emailSubject } = inviteOffer()
 
 function shareTargets(link: string) {
   const url = encodeURIComponent(link)
@@ -21,7 +21,7 @@ function shareTargets(link: string) {
     { label: 'Facebook', href: `https://www.facebook.com/sharer/sharer.php?u=${url}` },
     {
       label: 'Email',
-      href: `mailto:?subject=${encodeURIComponent('A free month at MoonDAO')}&body=${both}`,
+      href: `mailto:?subject=${encodeURIComponent(emailSubject)}&body=${both}`,
     },
   ]
 }
