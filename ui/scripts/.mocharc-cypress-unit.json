@@ -62,6 +62,7 @@
     "scripts/citizen-contact-api.test.ts",
     "scripts/citizen-trial-invite.test.ts",
     "scripts/citizen-referral-trial.test.ts",
+    "scripts/free-months-paused.test.ts",
     "scripts/citizen-referral-settlement.test.ts",
     "scripts/renewal-pipeline.test.ts",
     "cypress/integration/unit/job-metadata.cy.ts",

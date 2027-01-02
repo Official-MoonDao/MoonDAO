@@ -2,6 +2,7 @@ import dynamic from 'next/dynamic'
 import { useRouter } from 'next/router'
 import { useContext } from 'react'
 import CitizenContext from '@/lib/citizen/citizen-context'
+import { inviteOffer } from '@/lib/citizen/inviteOffer'
 import { usePrivyAccount } from '@/lib/privy/usePrivyAccount'
 import { useLogin } from '@/lib/wallet/hooks'
 import CitizenLookup from '@/components/dashboard/CitizenLookup'
@@ -57,7 +58,7 @@ function InviteContent() {
   return (
     <DirectoryShell
       title="Invites are for Citizens"
-      intro="Once you join MoonDAO, you get your own link to give friends a free month, and you get paid when they become members."
+      intro={inviteOffer().forCitizens}
       artwork="/assets/home-print/city-dusk.webp"
       focus="50% 100%"
     >
@@ -74,10 +75,7 @@ function InviteContent() {
 export default function InviteHome() {
   return (
     <>
-      <Head
-        title="Invite friends"
-        description="Give a friend a free month of MoonDAO, and get paid when they become a member."
-      />
+      <Head title="Invite friends" description={inviteOffer().linkPreview} />
       <InviteContent />
       <NoticeFooter isFullwidth />
     </>

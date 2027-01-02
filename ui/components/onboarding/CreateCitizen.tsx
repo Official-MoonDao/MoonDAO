@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic'
 import { useRouter } from 'next/router'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { trackCitizenInAppAction, trackCitizenInAppBrowser } from '@/lib/analytics/ga4'
+import { FREE_MONTHS_OPEN } from '@/lib/citizen/inviteOffer'
 import { referrerFromToken, REFERRAL_TRIAL_DAYS } from '@/lib/citizen/referralTrial'
 import { isValidEmail } from '@/lib/marketplace/vendorEmail'
 import { nameFromEmail } from '@/lib/onboarding/accountPrefill'
@@ -75,12 +76,14 @@ type CreateCitizenProps = {
 export default function CreateCitizen({
   selectedChain,
   freeMintProp = false,
-  inviteToken,
+  inviteToken: token,
   holdPayment = false,
   isPrivate = false,
   statedCountry = null,
   ...view
 }: CreateCitizenProps) {
+  // While free months are paused, a citizen's link is a regular signup.
+  const inviteToken = !FREE_MONTHS_OPEN && referrerFromToken(token) ? undefined : token
   const checkout = useCitizenCheckout({
     selectedChain,
     freeMintProp,

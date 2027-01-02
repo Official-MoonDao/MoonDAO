@@ -1,3 +1,4 @@
+import { inviteOffer } from '@/lib/citizen/inviteOffer'
 import type { NextStepKey } from './nextStep'
 import type { DashboardProps, ProposalPreview } from './types'
 
@@ -162,7 +163,7 @@ export function opportunities({
       key: 'invite',
       label: 'Invite',
       title: 'Bring a friend to MoonDAO',
-      detail: `They get a free month. You get ${inviteReward ?? 'paid'} if they stay.`,
+      detail: inviteOffer().opportunity(inviteReward),
       href: '/invite',
       figure: inviteReward ?? 'Free',
     },

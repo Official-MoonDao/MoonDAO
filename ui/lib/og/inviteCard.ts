@@ -1,3 +1,4 @@
+import { inviteOffer } from '@/lib/citizen/inviteOffer'
 import { OG_IMAGE_HEIGHT, OG_IMAGE_WIDTH } from './preview'
 import { escapeXml, wrapText } from './svg'
 
@@ -18,7 +19,7 @@ export function renderInviteCardSvg(input: {
   const textX = photoDataUri ? 505 : 80
 
   const nameLines = wrapText(name, photoDataUri ? 21 : 34, 2)
-  const offer = ['is giving you a', 'free month at MoonDAO']
+  const { cardLines: offer, cta } = inviteOffer()
   const lineHeight = 70
   const textHeight = (nameLines.length + offer.length) * lineHeight
   // Centers the words and the button together.
@@ -67,6 +68,6 @@ export function renderInviteCardSvg(input: {
   ${offer.map((text, i) => line(text, nameLines.length + i, '#ffffff')).join('\n  ')}
   <rect x="${textX}" y="${buttonY}" width="330" height="64" rx="32" fill="#ffffff"/>
   <text x="${textX + 165}" y="${buttonY + 41}" text-anchor="middle" font-size="26" font-weight="700"
-    fill="#010208" font-family="${FONT}">Claim your free month</text>
+    fill="#010208" font-family="${FONT}">${cta}</text>
 </svg>`
 }

@@ -7,6 +7,7 @@ import {
   parseDiscountBps,
   percentOffFromBps,
 } from '@/lib/citizen/discountInvite'
+import { FREE_MONTHS_OPEN, FREE_MONTHS_PAUSED_MESSAGE } from '@/lib/citizen/inviteOffer'
 import { createInvite, generateInviteToken } from '@/lib/citizen/inviteTokens'
 import { resolveTrialDays, trialOfferLabel } from '@/lib/citizen/trialInvite'
 
@@ -69,6 +70,9 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
   const trialDays = resolveTrialDays(body.trialDays)
   if (trialDays === 'invalid') {
     return res.status(400).json({ error: 'trialDays must be 30 when set.' })
+  }
+  if (trialDays && !FREE_MONTHS_OPEN) {
+    return res.status(400).json({ error: FREE_MONTHS_PAUSED_MESSAGE })
   }
   if (trialDays && !isFullDiscount(discountBps)) {
     return res.status(400).json({ error: 'Free trials must be 100% off.' })

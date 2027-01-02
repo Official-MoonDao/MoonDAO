@@ -156,32 +156,21 @@ describe('<CreateCitizen />', () => {
     cy.contains('$126').should('not.exist')
   })
 
-  it('names the free month and who gave it before asking anyone to sign in', () => {
-    cy.intercept('GET', '/api/citizen/referral/**', { id: '42', name: 'Ryan', image: '' })
+  // Free months are paused, so a citizen's link is a regular signup.
+  it('promises no free month, and shows the price before asking anyone to sign in', () => {
     mountFlow({ inviteToken: referralToken })
-    cy.contains('Free for 30 days').should('be.visible')
-    cy.contains('Ryan is giving you a free month').should('be.visible')
     cy.get('#onboarding-google-button').should('be.visible')
-    cy.contains('About $').should('not.exist')
+    cy.contains('for 12 months. It never renews by itself.').should('be.visible')
+    cy.contains(/free month|free for 30 days/i).should('not.exist')
   })
 
-  const stubInvite = (data: Record<string, unknown>) => {
-    cy.intercept('GET', '/api/citizen/referral/**', { id: '42', name: 'Ryan', image: '' })
-    cy.intercept('GET', '/api/mission/freeMint*', {
-      success: true,
-      data: { eligible: true, sponsored: true, ...data },
-    })
-  }
-
-  it('offers the free month once signed in', () => {
-    stubInvite({ trialDays: 30, trialOperator: mockAddress })
+  it("asks for the regular price on a citizen's link while free months are paused", () => {
     signInAsMock('Ada Lovelace')
     mountFlow({ inviteToken: referralToken })
-    cy.contains('#citizen-checkout-button', 'Claim your free month', { timeout: 15000 }).should(
-      'not.be.disabled'
-    )
-    cy.contains('Citizenship trial, 30 days').should('be.visible')
-    cy.contains('You pay once').should('not.exist')
+    cy.get('#citizen-checkout-button', { timeout: 15000 })
+      .should('not.be.disabled')
+      .and('not.contain', 'free month')
+    cy.contains('Citizenship, 12 months').should('be.visible')
   })
 
   it('never offers to pay again while an earlier payment is unsettled', () => {

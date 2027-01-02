@@ -11,6 +11,7 @@ import {
 import { utils } from 'ethers'
 import { getContract, readContract } from 'thirdweb'
 import { ethers5Adapter } from 'thirdweb/adapters/ethers5'
+import { FREE_MONTHS_OPEN } from '@/lib/citizen/inviteOffer'
 import { sendReferralNeedsReviewEmail, sendReferralPaidEmail } from '@/lib/citizen/referralEmail'
 import {
   claimReferralPayout,
@@ -65,7 +66,8 @@ const PRICE_ADDRESS = '0x0000000000000000000000000000000000000001'
 /** What bringing in one yearly member pays today. */
 export async function readYearlyRewardWei(): Promise<bigint> {
   const checkout = await resolveCitizenCheckout(chain, serverClient).catch(() => null)
-  return checkout?.version === 3
+  // Without a free month first, the checkout pays the referrer itself.
+  return checkout && (checkout.version === 3 || !FREE_MONTHS_OPEN)
     ? checkout.referralWei
     : referralRewardWei(await readYearPriceWei(PRICE_ADDRESS))
 }

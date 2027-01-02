@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { inviteOffer } from '@/lib/citizen/inviteOffer'
 import type { ReferralOverview } from '@/lib/citizen/referralClient'
 import home from '@/components/home/citizen/CitizenHome.module.css'
 import InviterAvatar from '@/components/referral/InviterAvatar'
@@ -55,11 +56,8 @@ export function ReferralCardView({
 
   return (
     <section data-testid="referral-card" className={styles.card}>
-      <h2 className={home.title}>Give a free month. Get {reward ?? 'paid'}.</h2>
-      <p>
-        Give your friend a free month of MoonDAO. If they become a paying member, we send you{' '}
-        {reward ?? 'a reward'}. Invite as many friends as you like.
-      </p>
+      <h2 className={home.title}>{inviteOffer().shareTitle(reward)}</h2>
+      <p>{inviteOffer().shareIntro(reward)} Invite as many friends as you like.</p>
 
       <ReferralShare citizenId={citizenId} name={name} />
 
