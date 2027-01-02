@@ -5,6 +5,14 @@ import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {IPoolManager} from "v4-core/src/interfaces/IPoolManager.sol";
+import {IUnlockCallback} from "v4-core/src/interfaces/callback/IUnlockCallback.sol";
+import {IHooks} from "v4-core/src/interfaces/IHooks.sol";
+import {TickMath} from "v4-core/src/libraries/TickMath.sol";
+import {BalanceDelta} from "v4-core/src/types/BalanceDelta.sol";
+import {Currency} from "v4-core/src/types/Currency.sol";
+import {PoolKey} from "v4-core/src/types/PoolKey.sol";
+import {SwapParams} from "v4-core/src/types/PoolOperation.sol";
 
 interface IMoonDAOCitizen {
     function getRenewalPrice(address owner, uint64 duration) external view returns (uint256);
@@ -34,22 +42,10 @@ interface IMoonDAOCitizen {
 }
 
 interface IWETH9 {
-    function deposit() external payable;
     function withdraw(uint256 amount) external;
-    function approve(address spender, uint256 amount) external returns (bool);
 }
 
 interface ISwapRouter {
-    struct ExactInputSingleParams {
-        address tokenIn;
-        address tokenOut;
-        uint24 fee;
-        address recipient;
-        uint256 amountIn;
-        uint256 amountOutMinimum;
-        uint160 sqrtPriceLimitX96;
-    }
-
     struct ExactOutputSingleParams {
         address tokenIn;
         address tokenOut;
@@ -59,8 +55,6 @@ interface ISwapRouter {
         uint256 amountInMaximum;
         uint160 sqrtPriceLimitX96;
     }
-
-    function exactInputSingle(ExactInputSingleParams calldata params) external payable returns (uint256 amountOut);
 
     function exactOutputSingle(ExactOutputSingleParams calldata params) external payable returns (uint256 amountIn);
 }
@@ -94,7 +88,11 @@ interface IVotingEscrow {
 ///         Payment is ETH, or any owner-listed stablecoin: a stable payment
 ///         is swapped for exactly the ETH total up front (leftovers refunded
 ///         to the payer) and then settles identically to an ETH payment.
-contract CitizenCheckoutV3 is Ownable, ReentrancyGuard {
+///
+///         The MOONEY comes from the ETH/MOONEY pool that the FeeHook earns its
+///         fees from, so part of each purchase goes to vMOONEY holders. Nobody
+///         can buy here once the FeeHook's liquidity is taken out of that pool.
+contract CitizenCheckoutV3 is Ownable, ReentrancyGuard, IUnlockCallback {
     using SafeERC20 for IERC20;
 
     uint64 public constant ONE_YEAR = 365 days;
@@ -108,12 +106,18 @@ contract CitizenCheckoutV3 is Ownable, ReentrancyGuard {
     ///         from burning the gas of someone else's mint.
     uint256 public constant REFERRAL_GAS = 100_000;
 
+    /// @notice The fee and tick spacing of the FeeHook's ETH/MOONEY pool.
+    uint24 public constant MOONEY_POOL_FEE = 10_000;
+    int24 public constant MOONEY_POOL_TICK_SPACING = 200;
+
     IMoonDAOCitizen public immutable citizen;
+    /// @notice Swaps stablecoin payments into ETH. MOONEY is not bought here.
     ISwapRouter public immutable swapRouter;
     IWETH9 public immutable weth;
     IERC20 public immutable mooney;
     IVotingEscrow public immutable ve;
-    uint24 public immutable poolFee;
+    IPoolManager public immutable poolManager;
+    IHooks public immutable feeHook;
 
     /// @notice May call `mintSponsored` (the gas-sponsor key for free and partial invites).
     address public sponsor;
@@ -208,6 +212,7 @@ contract CitizenCheckoutV3 is Ownable, ReentrancyGuard {
     error BadDuration();
     error TokenNotAccepted(address token);
     error UnexpectedEth();
+    error NotPoolManager();
     error NothingHeld();
     error StillHeld(uint256 releaseAt);
     error LockTooShort(uint256 end, uint256 needed);
@@ -221,18 +226,21 @@ contract CitizenCheckoutV3 is Ownable, ReentrancyGuard {
         address mooney_,
         address ve_,
         address sponsor_,
-        uint24 poolFee_
+        address poolManager_,
+        address feeHook_
     ) Ownable(owner_) {
         require(owner_ != address(0) && citizen_ != address(0), "address");
         require(swapRouter_ != address(0) && weth_ != address(0), "address");
         require(mooney_ != address(0) && ve_ != address(0), "address");
+        require(poolManager_ != address(0) && feeHook_ != address(0), "address");
         citizen = IMoonDAOCitizen(citizen_);
         swapRouter = ISwapRouter(swapRouter_);
         weth = IWETH9(weth_);
         mooney = IERC20(mooney_);
         ve = IVotingEscrow(ve_);
         sponsor = sponsor_;
-        poolFee = poolFee_;
+        poolManager = IPoolManager(poolManager_);
+        feeHook = IHooks(feeHook_);
     }
 
     /// @notice Treasury share, MOONEY share, and wallet total for `who` over
@@ -634,20 +642,39 @@ contract CitizenCheckoutV3 is Ownable, ReentrancyGuard {
 
     function _buyAndDeliver(address to, uint256 stakeWei, uint256 minMooneyOut) internal {
         if (minMooneyOut == 0) revert Slippage();
-        weth.deposit{value: stakeWei}();
-        require(weth.approve(address(swapRouter), stakeWei), "approve");
-        uint256 bought = swapRouter.exactInputSingle(
-            ISwapRouter.ExactInputSingleParams({
-                tokenIn: address(weth),
-                tokenOut: address(mooney),
-                fee: poolFee,
-                recipient: address(this),
-                amountIn: stakeWei,
-                amountOutMinimum: minMooneyOut,
-                sqrtPriceLimitX96: 0
-            })
-        );
+        uint256 bought = abi.decode(poolManager.unlock(abi.encode(stakeWei)), (uint256));
+        if (bought < minMooneyOut) revert Slippage();
         _lockOrHold(to, bought);
+    }
+
+    /// @notice Only for Uniswap's pool manager, which calls it while
+    ///         `_buyAndDeliver` waits: swaps that ETH for MOONEY.
+    function unlockCallback(bytes calldata data) external returns (bytes memory) {
+        if (msg.sender != address(poolManager)) revert NotPoolManager();
+        uint256 stakeWei = abi.decode(data, (uint256));
+        // ETH is the zero address, so it is always currency0.
+        PoolKey memory key = PoolKey({
+            currency0: Currency.wrap(address(0)),
+            currency1: Currency.wrap(address(mooney)),
+            fee: MOONEY_POOL_FEE,
+            tickSpacing: MOONEY_POOL_TICK_SPACING,
+            hooks: feeHook
+        });
+        BalanceDelta delta = poolManager.swap(
+            key,
+            SwapParams({
+                zeroForOne: true,
+                amountSpecified: -int256(stakeWei),
+                sqrtPriceLimitX96: TickMath.MIN_SQRT_PRICE + 1
+            }),
+            ""
+        );
+        // A pool that runs out fills a part, and the rest of the ETH would stay here.
+        if (int256(delta.amount0()) != -int256(stakeWei) || delta.amount1() <= 0) revert Slippage();
+        uint256 bought = uint128(delta.amount1());
+        poolManager.settle{value: stakeWei}();
+        poolManager.take(key.currency1, address(this), bought);
+        return abi.encode(bought);
     }
 
     // ----- The citizen's MOONEY -----

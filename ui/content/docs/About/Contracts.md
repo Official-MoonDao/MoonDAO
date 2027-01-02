@@ -28,7 +28,7 @@ These are MoonDAO's main contracts. The addresses come from [`ui/const/config.ts
 | Citizen Row Controller | - | `0xFc2b60BE853Ee011aee48DA3ab2D8BF5681046f1` | - | `0x80620708C104633Ca9Ae6cbCb0768F66d9b13E25` | `0x18A0f907575b0387CcFEaa40e694FF1E83Fe5F18` |
 | Citizen Checkout | - | `0xdCad6AD8B576FbD113e17dDB50C924453DE1D04D` | - | - | - |
 | Citizen Checkout V2 | - | `0xf4C5B94d830A64fC05b314fEfD722d70d8C97DD2` | - | - | - |
-| Citizen Checkout V3 | - | `0xbcC06c84b17985593a42E256F922012782975d4A` | - | - | - |
+| Citizen Checkout V3 | - | `0x99C6DC9c16D6CB51fcD9D1aA46fbd1D975444eF4` | - | - | - |
 | Citizen Cross-Chain Mint | `0xDc07FbCcF7Dd55014C8A2a605C671d01137B4937` | - | `0xe5709Bc44427DCEF81fF2F718DFc6A032fD23bbF` | - | `0xF4f865fA947376f47C74ffD05dd59763c0824bAD` |
 | Citizen Cross-Chain Receiver | - | `0x613B64AE4A5f5354bA15c9e5c988A6A32c14b6da` | - | - | - |
 

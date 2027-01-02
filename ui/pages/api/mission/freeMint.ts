@@ -1016,7 +1016,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
               profile,
               stakeWei,
               stakeWei > BigInt(0)
-                ? await quoteMinMooneyOut(chain, stakeWei, serverClient)
+                ? await quoteMinMooneyOut(chain, checkout!, stakeWei, serverClient)
                 : BigInt(1),
             ],
             value: treasury + stakeWei,

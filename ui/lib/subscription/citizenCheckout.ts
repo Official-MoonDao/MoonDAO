@@ -1,6 +1,7 @@
 import CitizenCheckoutABI from 'const/abis/CitizenCheckout.json'
 import CitizenCheckoutV2ABI from 'const/abis/CitizenCheckoutV2.json'
 import CitizenCheckoutV3ABI from 'const/abis/CitizenCheckoutV3.json'
+import V4QuoterABI from 'const/abis/V4Quoter.json'
 import {
   CITIZEN_ADDRESSES,
   CITIZEN_CHECKOUT_ADDRESSES,
@@ -8,11 +9,14 @@ import {
   CITIZEN_CHECKOUT_V3_ADDRESSES,
   CITIZEN_CROSS_CHAIN_RECEIVER_ADDRESSES,
   DEFAULT_CHAIN_V5,
+  FEE_HOOK_ADDRESSES,
   TEAM_CREATOR_ADDRESSES,
   MOONEY_ADDRESSES,
   MOONEY_WETH_POOL_FEE,
   TEAM_ADDRESSES,
+  TICK_SPACING,
   UNISWAP_V3_QUOTER_V2_ADDRESSES,
+  UNISWAP_V4_QUOTER_ADDRESSES,
   WETH_ADDRESSES,
   ZERO_ADDRESS,
 } from 'const/config'
@@ -432,30 +436,51 @@ export function useTeamMintOpen(): boolean {
   return open
 }
 
+/**
+ * The least MOONEY a checkout may accept for `stakeWei`, quoted in the pool that
+ * checkout buys from: V3 uses the FeeHook's v4 pool, the older ones the v3 pool.
+ */
 export async function quoteMinMooneyOut(
   chain: { id: number },
+  checkout: Pick<ResolvedCitizenCheckout, 'version'>,
   stakeWei: bigint,
   rpcClient = client
 ): Promise<bigint> {
   if (stakeWei <= BigInt(0)) return BigInt(0)
   const chainSlug = getChainSlug(chain as any)
+  const feeHookPool = checkout.version === 3
   const quoter = getContract({
     client: rpcClient,
-    address: UNISWAP_V3_QUOTER_V2_ADDRESSES[chainSlug],
+    address: (feeHookPool ? UNISWAP_V4_QUOTER_ADDRESSES : UNISWAP_V3_QUOTER_V2_ADDRESSES)[
+      chainSlug
+    ],
     chain: chain as any,
-    abi: QUOTER_ABI as any,
+    abi: (feeHookPool ? V4QuoterABI : QUOTER_ABI) as any,
   })
   const quoted: any = await readContract({
     contract: quoter,
     method: 'quoteExactInputSingle' as string,
     params: [
-      {
-        tokenIn: WETH_ADDRESSES[chainSlug],
-        tokenOut: MOONEY_ADDRESSES[chainSlug],
-        amountIn: stakeWei,
-        fee: MOONEY_WETH_POOL_FEE,
-        sqrtPriceLimitX96: BigInt(0),
-      },
+      feeHookPool
+        ? {
+            poolKey: {
+              currency0: ZERO_ADDRESS,
+              currency1: MOONEY_ADDRESSES[chainSlug],
+              fee: MOONEY_WETH_POOL_FEE,
+              tickSpacing: TICK_SPACING,
+              hooks: FEE_HOOK_ADDRESSES[chainSlug],
+            },
+            zeroForOne: true,
+            exactAmount: stakeWei,
+            hookData: '0x',
+          }
+        : {
+            tokenIn: WETH_ADDRESSES[chainSlug],
+            tokenOut: MOONEY_ADDRESSES[chainSlug],
+            amountIn: stakeWei,
+            fee: MOONEY_WETH_POOL_FEE,
+            sqrtPriceLimitX96: BigInt(0),
+          },
     ],
   })
   const amountOut = BigInt(quoted[0] ?? quoted.amountOut ?? quoted)

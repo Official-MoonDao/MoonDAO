@@ -980,7 +980,9 @@ export function useCitizenCheckout({
         swapWei -= (pay * checkout.referralWei) / checkout.yearWei
       }
       const minMooneyOut =
-        swapWei > BigInt(0) ? await quoteMinMooneyOut(selectedChain, swapWei) : BigInt(1)
+        checkout && swapWei > BigInt(0)
+          ? await quoteMinMooneyOut(selectedChain, checkout, swapWei)
+          : BigInt(1)
       const transaction = checkout
         ? await prepareContractCall({
             contract: checkout.contract,

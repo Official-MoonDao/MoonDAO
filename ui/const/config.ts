@@ -146,7 +146,7 @@ export const CITIZEN_CHECKOUT_V2_ADDRESSES: Index = {
 // depend on the ETH price. It is live once `yearPriceWei()` is above zero. Code
 // at the address proves nothing: anyone can send the deployment early.
 export const CITIZEN_CHECKOUT_V3_ADDRESSES: Index = {
-  arbitrum: '0xbcC06c84b17985593a42E256F922012782975d4A',
+  arbitrum: '0x99C6DC9c16D6CB51fcD9D1aA46fbd1D975444eF4',
 }
 
 export const UNISWAP_V3_QUOTER_V2_ADDRESSES: Index = {

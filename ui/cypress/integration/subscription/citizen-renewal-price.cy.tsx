@@ -7,6 +7,7 @@ import {
   CITIZEN_CHECKOUT_V3_ADDRESSES,
   DEFAULT_CHAIN_V5,
   UNISWAP_V3_QUOTER_V2_ADDRESSES,
+  UNISWAP_V4_QUOTER_ADDRESSES,
   ZERO_ADDRESS,
 } from 'const/config'
 import { ethers } from 'ethers'
@@ -109,6 +110,7 @@ describe('What a Citizen is shown and charged for a renewal', () => {
     [CITIZEN_CHECKOUT_V2_ADDRESSES, V2],
     [CITIZEN_CHECKOUT_V3_ADDRESSES, V3],
     [UNISWAP_V3_QUOTER_V2_ADDRESSES, '0x' + 'c'.repeat(40)],
+    [UNISWAP_V4_QUOTER_ADDRESSES, '0x' + 'd'.repeat(40)],
   ] as const
   const configured = addresses.map(([list]) => list[slug])
 

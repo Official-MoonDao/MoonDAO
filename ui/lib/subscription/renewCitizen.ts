@@ -31,7 +31,7 @@ export async function citizenRenewalCall(
   { tokenId, years, quote }: { tokenId: string | number; years: number; quote: RenewalQuote }
 ) {
   const [minMooneyOut, referrer] = await Promise.all([
-    quoteMinMooneyOut(DEFAULT_CHAIN_V5, quote.total - quote.treasury),
+    quoteMinMooneyOut(DEFAULT_CHAIN_V5, checkout, quote.total - quote.treasury),
     renewalReferrer(checkout, String(tokenId)),
   ])
   return {
