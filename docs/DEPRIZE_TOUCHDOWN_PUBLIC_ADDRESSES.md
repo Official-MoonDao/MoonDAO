@@ -62,7 +62,7 @@ uses vote id 1. `complianceSigner` is the deployer. Registry `count()` is 1.
 | conditionId | `0x74903435e83c31673d67ceb23e243c99f4a95d0fe451ad2a62d5f4221ae532fa` | Oracle = treasury. 7 slots, unresolved. Tx `0x2ff2b7d3…a9f9602` |
 | market | `0x8dD77065A0934F3Cea5c7b8d58e9F5A966B1Da2d` | H-01 `createLMSRWithTWAP`, fee `2e16`, funding 0.056 ETH, stage running. Owner = executive Safe. Tx `0x75ef5fcf…7b10256`, ownership `0xa1ceadb2…726b286` |
 | jbProjectId | `87` | missionId `0`. Tx `0xe9eb0709…0e3a5098` |
-| payHook | `0xC3051321c106aeEc0926b18084eEfDE073041614` | Owner = executive Safe. `deprizeRegistry` is still unset |
+| payHook | `0xC3051321c106aeEc0926b18084eEfDE073041614` | Owner = executive Safe. `deprizeRegistry` is latched to the public registry |
 | sunset | `1856458310` | 29 Oct 2028, 11:51 AM PDT |
 | roster | `[601, 602, 603, 604, 605, 606, 24]` | |
 
